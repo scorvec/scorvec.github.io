@@ -391,6 +391,15 @@ IFS_DRIFT = HERE / "reference" / "ifs_capdrift.json"
 DRIFT_FILE = {"aifs": AIFS_DRIFT, "ifs": IFS_DRIFT, "aifs1": HERE / "reference" / "aifs1_capdrift.json"}
 
 
+def measured_levels(model: str) -> set:
+    """The levels whose drift measure_drift measured at every lead, whether drift_aifs applies it or, not significant,
+    leaves the level uncorrected: measured all the same, which is what the descent watch's reach asks of a level."""
+    f = DRIFT_FILE.get(model)
+    if f is None or not f.exists():
+        return set()
+    return {float(L) for L, e in json.loads(f.read_text())["levels"].items() if None not in e["drift"]}
+
+
 def measure_aifs_drift(history: Path, cycles: int = 25, every: int = 3, steps=(0, 72, 168, 240, 360)) -> int:
     return measure_drift("aifs", history, cycles, every, steps)
 
@@ -896,7 +905,8 @@ def main() -> int:
 
             valid = [run + pd.Timedelta(hours=h) for h in leads_f]
             try:  # the drip above stands whatever becomes of the watch
-                DW.reach(a.model, run, lv, Zf, valid, corrected, SOURCES[a.model], out / f"dwatch_reach_{a.model}.webp")
+                measured = corrected | measured_levels(a.model)
+                DW.reach(a.model, run, lv, Zf, valid, measured, SOURCES[a.model], out / f"dwatch_reach_{a.model}.webp")
             except Exception as e:  # noqa: BLE001
                 print(f"::warning::{name}: the descent watch's reach failed ({e!r})", flush=True)
     k10, k100, k1000 = lv.index(10.0), lv.index(100.0), lv.index(1000.0)

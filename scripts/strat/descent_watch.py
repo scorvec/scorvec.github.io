@@ -119,14 +119,14 @@ def base_rate(valid: pd.DatetimeIndex, key: str = "rate") -> np.ndarray:
     return np.array([d[key].get(f"{t:%m-%d}", [np.nan] * len(CHAIN)) for t in valid], float)
 
 
-def reach(model: str, init: pd.Timestamp, levels, Z: np.ndarray, valid, corrected, credit: str, out: Path) -> None:
+def reach(model: str, init: pd.Timestamp, levels, Z: np.ndarray, valid, measured, credit: str, out: Path) -> None:
     """Record and draw the run's reach from Z (member, day, level), the cap heights in standard deviations at `levels`
-    (hPa) and the valid times; `corrected` holds the levels whose drift is measured."""
+    (hPa) and the valid times; `measured` holds the levels whose drift is measured, applied or found too small to apply."""
     from scipy.stats import binom
 
     lab = RR.MODEL_LABEL[model]
     levels = [float(L) for L in levels]
-    deep = next((k for k, L in enumerate(CHAIN) if L not in levels or L not in corrected), len(CHAIN))
+    deep = next((k for k, L in enumerate(CHAIN) if L not in levels or L not in measured), len(CHAIN))
     depths = [L for L in DEPTHS if CHAIN.index(L) < deep]
     if not depths:
         print(f"  {lab}: no measured drift at every level from 100 to {DEPTHS[0]:.0f} hPa: no reach", flush=True)
