@@ -64,9 +64,9 @@ PAGES = [
         out="circulation.html",
         active="A_ATMOSPHERE",
         layout="stage",
-        title="Global Circulation and Jets &mdash; AAM, Torque, Walker &middot; Shawn Corvec",
-        desc="Daily global circulation from ECMWF AIFS-ENS: wave activity flux, dynamic tropopause, angular momentum "
-        "and torques, Hadley and Walker cells, and the jets.",
+        title="Global Circulation and Jets &mdash; Waves, Walker, Hadley &middot; Shawn Corvec",
+        desc="Daily global circulation from ECMWF AIFS-ENS: wave activity flux, dynamic tropopause, Hadley and Walker "
+        "cells, and the jets.",
         canonical="https://scorvec.com/circulation.html",
         image="https://scorvec.com/assets/sst/pacjet_aifs_wk1.webp",
     ),

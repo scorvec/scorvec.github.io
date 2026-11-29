@@ -28,7 +28,8 @@ carry their own ~1-2 degree orography).
 
   AAM mass term   M_m = Omega a^4/g sum p_s cos^3(phi) dlam dphi     (`aamm_*`)
 
-Units: torques in Hadley (1e18 N m); AAM in 1e25 kg m^2 s^-1. `--per-time` writes one row per sampled
+Units: torques in Hadley (1e18 N m); AAM in 1e25 kg m^2 s^-1. `--append --start auto` extends a daily file to the
+latest ERA5T day (the angular-momentum page's observed budget, aam-ifs.yml). `--per-time` writes one row per sampled
 time (hourly 2026 for the high-fidelity budget) instead of daily means. `--ranges5` reads surface pressure
 only and writes, per time, `mtn5_<R>` and the same 5-degree sum over the globe (`mtn5_glob`): sampled at 00 and
 12 UTC, the input of the live product's ERA5 reference (build_torque_range_sd.py).
@@ -288,6 +289,14 @@ def one_ranges5(t: pd.Timestamp, G: Grid, t0: pd.Timestamp):
     return t, out, None
 
 
+def last_day(*files) -> pd.Timestamp:
+    """The last date in the first of `files` that exists (daily csv, `date` column)."""
+    for f in files:
+        if f and Path(f).exists():
+            return pd.Timestamp(pd.read_csv(f, usecols=["date"]).date.max())
+    raise SystemExit("--start auto needs --out or --after to exist")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", required=True)
@@ -311,6 +320,14 @@ def main() -> int:
         help="per time, the site-exact 5-degree mountain torque of each range and the globe, from surface pressure "
         "alone (implies --per-time)",
     )
+    ap.add_argument(
+        "--append",
+        action="store_true",
+        help="daily mode: add the new complete days to --out (csv.gz) instead of replacing it; with --start auto the "
+        "run begins the day after the last day of --out, or of --after while --out does not exist yet",
+    )
+    ap.add_argument("--after", help="--start auto: the history file a new --out continues")
+    ap.add_argument("--max-days", type=int, default=0, help="at most this many days per run (0 = all)")
     a = ap.parse_args()
     fn = one_bands5 if a.bands5 else one_ranges5 if a.ranges5 else one
     if a.bands5 or a.ranges5:
@@ -328,7 +345,13 @@ def main() -> int:
     assert np.array_equal(ds.longitude.values.astype(np.float64), G.lon), "ARCO grid changed"
     hours = [int(x) for x in a.hours.split(",")]
     end = min(pd.Timestamp(a.end), tl.normalize())
-    days = pd.date_range(max(pd.Timestamp(a.start), tv0), end, freq="D")
+    start = pd.Timestamp(a.start) if a.start != "auto" else last_day(a.out, a.after) + pd.Timedelta(days=1)
+    days = pd.date_range(max(start, tv0), end, freq="D")
+    if a.max_days:
+        days = days[: a.max_days]
+    if not len(days):
+        print(f"nothing to add: next day {start:%Y-%m-%d}, ERA5 valid to {tl:%Y-%m-%d %HZ}")
+        return 0
     times = [d + pd.Timedelta(hours=h) for d in days for h in hours]
     print(
         f"{len(days)} days x {len(hours)} hours = {len(times)} times ({a.start}..{end:%Y-%m-%d}); "
@@ -375,6 +398,13 @@ def main() -> int:
         rows.append(r)
     df = pd.DataFrame(rows)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    if a.append:
+        new = df[df.nh == len(hours)]  # a day missing a time is fetched again next run
+        if Path(a.out).exists():
+            new = pd.concat([pd.read_csv(a.out), new]).drop_duplicates("date", keep="last").sort_values("date")
+        new.to_csv(a.out, index=False, float_format="%.7g", compression={"method": "gzip", "mtime": 0})
+        print(f"appended {int((df.nh == len(hours)).sum())} day(s) to {a.out} ({len(new)} days)", flush=True)
+        return 0 if len(bad) < 0.02 * len(times) else 1
     df.to_csv(a.out, index=False, float_format="%.9g")
     print(
         f"wrote {a.out}: {len(df)} days, {int((df.nh == len(hours)).sum())} complete, {len(bad)} bad times, "

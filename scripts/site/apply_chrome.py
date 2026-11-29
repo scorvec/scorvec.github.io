@@ -91,11 +91,11 @@ PRODUCTS = [
                         "Inflow, ascent and outflow in 50 members",
                     ),
                     (
-                        "/circulation.html#aam",
-                        "Angular momentum and torques",
-                        "Global atmospheric angular momentum through the 15-day forecast, its run-to-run trend, phase and distribution by latitude, with the mountain and friction torques that change it.",
+                        "/aam.html",
+                        "Angular momentum and day length",
+                        "How long today is against normal and how much of that is the atmosphere: the measured length of day, the atmosphere's angular momentum and its budget by hemisphere, the mountain torques that change it, and the 15-day forecast in milliseconds of day length.",
                         "Daily",
-                        "Global momentum, mountain and friction torques",
+                        "Day length, momentum budget, mountain torques",
                     ),
                     (
                         "/circulation.html#telecon15",
@@ -480,6 +480,7 @@ PAGES = [
     dict(path="circulation.html", mode="after-body", tabs="enso"),
     dict(path="stratosphere.html", mode="after-body", tabs="enso"),  # every stratosphere product
     dict(path="ssw.html", mode="site-header"),  # the days 1-15 sudden-warming summary (scripts/strat/ssw_summary.py)
+    dict(path="aam.html", mode="site-header"),  # angular momentum and the length of day (scripts/mjo/src/aam_page.py)
     dict(path="tropical-waves.html", mode="after-body", tabs="enso"),  # every tropical-wave product
     dict(
         path="subseasonal.html", mode="site-header", fixes=[]

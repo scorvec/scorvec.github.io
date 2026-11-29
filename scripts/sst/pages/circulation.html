@@ -8,7 +8,7 @@
 <main>
   <div class="page-header">
     <h1>Global circulation and jets</h1>
-    <p class="sub">The jets, Rossby waves, tropical overturning<!-- season:tc -->, cyclones<!-- /season:tc --> and angular momentum, from today&rsquo;s analysis to two weeks ahead.</p>
+    <p class="sub">The jets, Rossby waves, tropical overturning<!-- season:tc --> and cyclones<!-- /season:tc -->, from today&rsquo;s analysis to two weeks ahead.</p>
   </div>
   <div class="ss-layout">
     <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
@@ -70,18 +70,6 @@
 <p class="chart-sources">Data: ECMWF AIFS-ENS, AIFS single and IFS control open data (CC BY 4.0, Google Cloud mirror) &middot; NOAA GFS and HRRR (AWS open data) &middot; NOAA OISST v2.1 (NCEI) &middot; NOAA AOML/HRD real-time TDR centres &middot; NHC ATCF best track, vortex messages and SHIPS (provided as-is) &middot; updated every 6 hours while a storm is active.<br> References: Bister &amp; Emanuel 2002, <i>JGR</i> 107(D24), 4801 &middot; Chen, Knaff &amp; Marks 2006, <i>MWR</i> 134, 3190&ndash;3208 &middot; Corbosiero &amp; Molinari 2002, <i>MWR</i> 130, 2110&ndash;2123; 2003, <i>JAS</i> 60, 366&ndash;376 &middot; Davis, Snyder &amp; Didlake 2008, <i>MWR</i> 136, 2461&ndash;2477 &middot; Finocchio, Majumdar, Nolan &amp; Iskandarani 2016, <i>MWR</i> 144, 2155&ndash;2175 &middot; Finocchio &amp; Majumdar 2017, <i>MWR</i> 145, 361&ndash;378 &middot; Fischer, Reasor, Rogers &amp; Gamache 2022, <i>MWR</i> 150, 2255&ndash;2278 &middot; Fischer, Rogers, Reasor &amp; Dunion 2024, <i>MWR</i> 152, 203&ndash;225 &middot; Galarneau &amp; Davis 2013, <i>MWR</i> 141, 405&ndash;430 &middot; Gilford 2021, <i>GMD</i> 14, 2351&ndash;2369 &middot; Jones 1995, <i>QJRMS</i> 121, 821&ndash;851 &middot; Knaff, Sampson &amp; DeMaria 2005, <i>WAF</i> 20, 688&ndash;699 &middot; Reasor, Montgomery &amp; Grasso 2004, <i>JAS</i> 61, 3&ndash;22 &middot; Rios-Berrios &amp; Torn 2017, <i>MWR</i> 145, 1717&ndash;1738 &middot; Rios-Berrios, Davis &amp; Torn 2018, <i>JAS</i> 75, 4149&ndash;4173 &middot; Rios-Berrios et al. 2024, <i>JAS</i> 81, 713&ndash;741 &middot; Tang &amp; Emanuel 2012, <i>BAMS</i> 93, 1901&ndash;1912 &middot; Ueno 2007, <i>JMSJ</i> 85, 115&ndash;136 &middot; Velden &amp; Sears 2014, <i>WAF</i> 29, 1169&ndash;1180.</p>
 </template>
 <!-- /season:tc -->
-<template id="about-aam">
-<p class="chart-sources">Forecast: ECMWF IFS-ENS, 50 members (open data, CC BY 4.0, Google Cloud mirror) &middot; climatology &amp; this-year observed: ERA5 (Copernicus C3S / ECMWF) &middot; external check: GFZ ESMGFZ &middot; updated daily</p>
-</template>
-<template id="about-aam_phase">
-<p class="chart-sources">ERA5 &middot; IFS-ENS ensemble mean, 50 members (open data, CC BY 4.0) &middot; clim: ERA5 1991&ndash;2020 &middot; updated twice daily</p>
-</template>
-<template id="about-aam_zonal">
-<p class="chart-sources">ECMWF IFS-ENS zonal wind (13 levels shown, 50&ndash;1000&nbsp;hPa) + surface pressure, 50 members (open data, CC BY 4.0) &middot; ensemble mean &middot; updated twice daily</p>
-</template>
-<template id="about-torque">
-<p class="chart-sources">ECMWF IFS-ENS, 50 members: surface pressure and eastward turbulent surface stress (open data, CC BY 4.0, Google Cloud mirror) &middot; torque climatology from ERA5 1991&ndash;2020 (Copernicus C3S) &middot; daily means &middot; updated twice daily</p>
-</template>
 <template id="about-hadley">
 <p class="chart-sources">ECMWF AIFS-ENS 0-h analysis meridional wind (open data, CC BY 4.0) &middot; anomaly vs ERA5 1991&ndash;2020 &Psi; climatology (Copernicus C3S) &middot; 7-day means since July 2025, less the analysis&rsquo;s mean offset from ERA5 &middot; updated daily &middot; forecasts: AIFS-ENS and IFS-ENS 00&nbsp;UTC members (Google Cloud mirror of ECMWF open data) and GEFS (NOAA, AWS S3), drift against ERA5 (ARCO) from their archived runs, updated daily &middot; winters against ENSO: ERA5 DJF 1959/60&ndash;2025/26 (WeatherBench&nbsp;2, ARCO-ERA5), NOAA ERSSTv6 and CPC&rsquo;s RONI</p>
 </template>
@@ -119,11 +107,10 @@
       "@type": "WebPage",
       "name": "Live Atmospheric Circulation Diagnostics — Wave Activity Flux, AAM, Walker Circulation",
       "url": "https://scorvec.com/circulation.html",
-      "description": "Daily-updated global circulation diagnostics from ECMWF AIFS-ENS and IFS-ENS: Takaya-Nakamura wave activity flux (Rossby wave packet propagation, blocking precursors), atmospheric angular momentum and its mountain/friction torque budget, Hadley and Walker circulation mass streamfunctions, subtropical jet strength versus ERA5 climatology, 200 hPa velocity potential, and equatorial wind forecasts for ENSO monitoring.",
+      "description": "Daily-updated global circulation diagnostics from ECMWF AIFS-ENS and IFS-ENS: Takaya-Nakamura wave activity flux (Rossby wave packet propagation, blocking precursors), Hadley and Walker circulation mass streamfunctions, subtropical jet strength versus ERA5 climatology, 200 hPa velocity potential, and equatorial wind forecasts for ENSO monitoring.",
       "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec — Weather & Climate Monitors", "url": "https://scorvec.com/"},
       "about": [
         {"@type": "Thing", "name": "Wave activity flux", "sameAs": "https://en.wikipedia.org/wiki/Rossby_wave"},
-        {"@type": "Thing", "name": "Atmospheric angular momentum"},
         {"@type": "Thing", "name": "Walker circulation", "sameAs": "https://en.wikipedia.org/wiki/Walker_circulation"},
         {"@type": "Thing", "name": "Hadley cell", "sameAs": "https://en.wikipedia.org/wiki/Hadley_cell"},
         {"@type": "Thing", "name": "El Niño–Southern Oscillation", "sameAs": "https://en.wikipedia.org/wiki/El_Ni%C3%B1o%E2%80%93Southern_Oscillation"},
@@ -385,6 +372,7 @@ window.STAGE = {
   guide: "/guides/circulation.html",
   aliases: {hbranch: "hadley/branches",     // the outflow and descent views joined the Hadley cells product
             natemp: "/ens-anomalies.html#ifs/t2m/anom/P1",   // the ensemble anomaly maps are the world ensemble viewer
+            aam: "/aam.html#lod", torque: "/aam.html#budget",   // angular momentum and the torques have a page of their own
             /* season:tc */
             // the tropical-cyclone products became parts of one (a deep link's own state, #tcshear/<storm>/..., follows)
             tcshear: "tc/shear", tcjet: "tc/jet", tcens: "tc/storms", tcphase: "tc/phase",
@@ -397,7 +385,7 @@ window.STAGE = {
   {label: "Tropical cyclones", ico: "\u{1F300}", items: [["tc","Tropical cyclones","storms and odds, maps, phase space, shear, track record"]]},
   /* /season:tc */
   {label: "Tropical circulation", ico: "\u{1F327}", items: [["walker","Walker circulation","analysis, forecasts, by basin"],["hadley","Hadley cells","the cells, outflow and descent, turnover, sea-level pressure"],["vpot","Velocity potential","200 hPa, irrotational wind"],["gdps150","GDPS 150 hPa","outflow layer, wind and height"],["gillrain","Rain-forced circulation","Gill model vs the observed χ200"],["rainfc","Rain forecast, weeks 1–2","bias-adjusted, four ensembles and their blend"],["troughs","Convergence and monsoon troughs","850 hPa convergence and trough axes, days 1–15"]]},
-  {label: "Jets & angular momentum", ico: "\u2696", items: [["jets","Subtropical jets","strength and position"],["aam","Atmospheric angular momentum","series, trend, phase, by latitude"],["torque","Surface torques","friction and mountain"]]}
+  {label: "Jets", ico: "\u2696", items: [["jets","Subtropical jets","strength and position"]]}
 ],
   products: {
   // the days 1-15 teleconnections (scripts/ensmaps/ensmaps_telecon.py): figures in the frames store
@@ -442,14 +430,6 @@ window.STAGE = {
           about: function (a) { return {storms: "about-tcboard", jet: "about-tcjet", phase: "about-tcphase", shear: "about-tcshear", record: "about-tcrecord"}[a] || "about-tcboard"; },
           cap: function (a) { return {storms: "IFS-ENS and AIFS-ENS, 100 members.", jet: "IFS control, to day 10.", phase: "IFS control.", shear: "AIFS-ENS and four single runs, to day 5.", record: "Against best tracks since August 2024."}[a] || ""; }},
   /* /season:tc */
-  aam: {label: "Atmospheric angular momentum", a: {label: "View", items: [["series","Series and forecast"],["trend","Run-to-run trend"],["phase","Phase"],["zonal","By latitude (loop)"]]},
-          frame: function (a) { return a === "zonal" ? "sst_anim.html?embed=1&manifest=aam_zonal_manifest.json&region=aam_zonal" : null; },
-          img: function (a) { return "assets/sst/aam" + (a === "trend" ? "_trend" : a === "phase" ? "_phase" : "") + ".webp?v=__CACHE__"; },
-          about: function (a) { return a === "phase" || a === "zonal" ? "about-aam_" + a : "about-aam"; }, cap: function (a) { return {series: "Against 1991–2020; GFZ in green.", trend: "Successive runs.", phase: "AAM against its tendency.", zonal: "Latitude–pressure."}[a]; }},
-  torque: {label: "Surface torques", a: {label: "View", items: [["maps","Torque maps (loop)"],["series","Series"],["ranges","By mountain range"]]},
-          frame: function (a) { return a === "maps" ? "sst_anim.html?embed=1&manifest=torque_manifest.json&region=torque" : null; },
-          img: function (a) { return "assets/sst/torque_" + (a === "series" ? "timeseries" : "ranges") + ".webp?v=__CACHE__"; },
-          about: "about-torque", cap: function (a) { return a === "maps" ? "IFS-ENS, days 1–15." : a === "series" ? "Against the actual change in AAM." : "By barrier."; }},
   hadley: {label: "Hadley cells", a: {label: "Part", items: [["cells","The cells"],["branches","Outflow and descent"],["turnover","Turnover"],["slp","Sea-level pressure"]]},
           b: function (a) { return a === "branches" ? {label: "View", items: [["dt","Outflow on the tropopause, daily"],["map","Descent and ridges, weekly"],["fc","Descent and ridges, forecast"],["flow","Outflow and descent by basin"],["ridges","Ridges and highs by basin"]]}
             : a === "turnover" ? {label: "View", items: [["turnover","By basin"],["traj","Transit-time map"],["drop","Drop a particle"]]}

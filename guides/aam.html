@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Methods: the angular momentum page · Shawn Corvec</title>
+<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<link rel="canonical" href="https://scorvec.com/guides/aam.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Methods: the angular momentum page">
+<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta property="og:url" content="https://scorvec.com/guides/aam.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "Methods: the angular momentum page",
+ "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
+ "url": "https://scorvec.com/guides/aam.html",
+ "inLanguage": "en",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "publisher": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "isPartOf": "https://scorvec.com/aam.html"
+}
+</script>
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=0c5d1a63c9">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style><style>
+  .guide .lede { margin: 0 0 1.4rem; }
+  .guide .toc { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.95em; }
+  .guide .toc dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.3rem; margin: 0; }
+  .guide .toc dt { font-weight: 600; }
+  .guide .toc dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .guide .toc dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    .guide .toc dd { margin-bottom: 0.7rem; }
+  }
+  .guide section { scroll-margin-top: 1rem; }
+  .guide section:target { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin-left: calc(-0.9rem - 3px); }   /* the figure the reader came from */
+  .guide h3 { margin: 1.9rem 0 0.15rem; text-align: left; }
+  .guide pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide .open { font-size: 0.92em; margin: 0 0 0.6rem; }
+  .guide .src { font-size: 0.92em; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Pacific pressure and satellite</span><span class="sh-d">Pressure, wind and simulated IR</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, to day 35</span><span class="sh-d">Canada's extended ensemble</span></a></li>
+                  <li><a href="/gefs.html"><span class="sh-t">GEFS, to day 35</span><span class="sh-d">NOAA's extended ensemble</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                  <li><a href="/fci.html"><span class="sh-t">US credit conditions</span><span class="sh-d">Financial conditions, weekly since 1990</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic guide">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
+  <h1>Methods: the angular momentum page</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<section id="about">
+<h2>The page</h2>
+<p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
+more momentum about the Earth&rsquo;s axis and, because the total is conserved, the Earth beneath turns a little
+more slowly: the day gets longer. The page follows that exchange from three directions: the <b>length of day</b>
+measured by the International Earth Rotation and Reference Systems Service (IERS), the <b>atmosphere&rsquo;s
+angular momentum</b> that accounts for most of its changes from week to week, and the <b>torques</b> at the ground
+(mountains and friction) through which the momentum passes. The forecast is ECMWF&rsquo;s physics ensemble,
+IFS-ENS (50 members), from each 00 and 12&nbsp;UTC run; observed angular momentum and torques come from ERA5,
+which is published about five days behind real time, and from GFZ&rsquo;s analysis series, which is a day behind.
+Anomalies are against 1991&ndash;2020 unless a section says otherwise. Explainers:
+<a href="/topics/atmospheric-angular-momentum.html">atmospheric angular momentum</a> and
+<a href="/topics/mountain-torque.html">mountain torque</a>.</p>
+<p>Units. Angular momentum is in 10<sup>25</sup>&nbsp;kg&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>; torques in
+Hadley (1&nbsp;Hadley = 10<sup>18</sup>&nbsp;N&nbsp;m). Day length is the excess over 86,400&nbsp;s, in
+milliseconds. 10<sup>25</sup> of wind angular momentum is 0.166&nbsp;ms of day length; a torque of 1&nbsp;Hadley held
+for a day changes the day length by 1.43&nbsp;&micro;s; 1&nbsp;ms of day length is a rotation rate 11.6 parts per
+billion slower.</p>
+<p>Barnes, R.&nbsp;T.&nbsp;H. et al. (1983), <i>Proc. R. Soc. Lond. A</i> 387, 31&ndash;73 &middot; Dobslaw, H. et al.
+(2010), <i>J. Geophys. Res.</i> 115, B10406 &middot; Petit, G. and Luzum, B. (eds., 2010), <i>IERS Conventions
+(2010)</i>, IERS Technical Note 36 &middot; Weickmann, K.&nbsp;M. and Berry, E. (2009), <i>Mon. Wea. Rev.</i> 137,
+1187&ndash;1203.</p>
+</section>
+
+<h2>Earth&rsquo;s spin</h2>
+
+<section id="lod">
+<h3>Length of day</h3>
+<p class="open"><a href="/aam.html#lod">Open this figure</a></p>
+<p><b>The measurement.</b> The IERS Rapid Service publishes UT1&minus;UTC every day: how far the Earth&rsquo;s
+rotation angle has drifted from atomic time. Its rate of change is the length of day; here it is minus the centred
+difference of UT1&minus;UTC over two days (leap seconds taken out), as milliseconds over 86,400&nbsp;s. The same
+file carries the IERS&rsquo;s own prediction (dotted), about a year ahead. <b>Tides removed</b>: the Moon and Sun
+raise zonal tides in the solid Earth and oceans that change its moment of inertia, swinging the day by up to about
+a millisecond over 5 days to 18.6 years; the 62 terms of the IERS Conventions (2010) model (chapter&nbsp;8,
+RG_ZONT2) are taken out of UT1 first. The grey line is the day length with the tides still in.</p>
+<p><b>What the atmosphere explains.</b> GFZ Potsdam computes the atmosphere&rsquo;s effective angular momentum from
+ECMWF&rsquo;s operational analyses every three hours (ESMGFZ: inverted barometer over the oceans, atmospheric tides
+removed). Its axial term, wind and mass parts together, is a day length: 86,400&nbsp;s times the effective function,
+which carries the Earth&rsquo;s response (0.998 for the winds, 0.756 for the mass term; Barnes et al. 1983). The blue
+line adds it to the slow part below, so it lies on the black line wherever the atmosphere is the whole story.</p>
+<p><b>Normal.</b> What is left when the atmosphere&rsquo;s share is taken from the tide-free day length is slow: the
+Earth&rsquo;s core and mantle exchanging momentum over years to decades, plus the oceans and land water. That
+remainder is smoothed with a local linear fit (Gaussian weights, &sigma;&nbsp;=&nbsp;120&nbsp;days), which at the
+newest days extends the recent trend rather than bending back. The normal day length is that slow part plus the
+average seasonal cycle of the rest, three harmonics fitted over 1993&ndash;2020. The year-to-year rise and fall of
+the slow part is why a day in 1992 ran 2&nbsp;ms long and one in 2022 ran short; the &ldquo;Since 1992&rdquo; span
+shows it as monthly means.</p>
+<p><b>Against normal.</b> The tide-free day length less the normal; the rotation rate in the header is the same
+number in parts per billion (a longer day is a slower spin). <b>The atmosphere&rsquo;s share</b> is GFZ&rsquo;s
+atmospheric day length less its own 1993&ndash;2020 seasonal cycle: when the two lines move together the departure
+is the atmosphere&rsquo;s.</p>
+<p><b>The forecast.</b> Each IFS-ENS member&rsquo;s change in angular momentum from the start of the run, winds and
+mass term, turned into milliseconds the same way, is added to the IERS day length on the start date (its prediction
+when the start date is not measured yet). The model&rsquo;s mass term is used as a change only: its terrain is not
+GFZ&rsquo;s, so its level is not comparable. The shading is the members&rsquo; 10&ndash;90% range, the raw spread,
+not a calibrated interval. Over two weeks the oceans and land water move the day length by only a few hundredths of
+a millisecond, which is why the atmosphere alone makes a usable forecast.</p>
+<p class="src"><b>Sources.</b> IERS Rapid Service/Prediction Centre finals2000A (Bulletin A UT1&minus;UTC, observed and predicted) &middot; zonal tides: IERS Conventions (2010) chapter 8 &middot; GFZ ESMGFZ effective atmospheric angular momentum functions (Dobslaw et al. 2010) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; updated twice daily</p>
+</section>
+
+<section id="meter">
+<h3>Spin-up meter</h3>
+<p class="open"><a href="/aam.html#meter">Open this figure</a></p>
+<p>How fast the atmosphere is gaining (or losing) angular momentum today: the change in each member&rsquo;s total,
+winds plus mass term, over the first forecast day, in Hadley. A positive value is momentum taken from the solid Earth,
+so the day is lengthening; the line under the global gauge turns it into microseconds of day length per day. The
+needle is the members&rsquo; mean, the brown arc their 10&ndash;90% range, the tick the normal rate for the date, and
+the grey arcs &plusmn;1 and &plusmn;2 standard deviations of a single day&rsquo;s rate about that normal. The normal
+and spread come from ERA5 1991&ndash;2020: the daily total at 00, 06, 12 and 18&nbsp;UTC, its centred one-day change,
+a four-harmonic seasonal cycle and a two-harmonic fit to the squared departures. The hemispheres can move against
+each other: momentum crossing the equator changes each hemisphere and not the globe. Below, the global rate through
+the 15 days (bars: the members&rsquo; mean, whiskers their 10&ndash;90% range; grey: the normal &plusmn;1&sigma;).</p>
+<p class="src"><b>Sources.</b> ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p>
+</section>
+
+<section id="skill">
+<h3>Forecast track record</h3>
+<p class="open"><a href="/aam.html#skill">Open this figure</a></p>
+<p>Every run&rsquo;s ensemble-mean change in global angular momentum from day 0 to each lead is kept, AIFS-ENS from
+June to 16 October 2026 and IFS-ENS since; the archive holds the winds only, so the mass term is left out. Turned
+into day length, each is scored against what happened over the same days, two ways: the change in the IERS
+tide-free day length (the real thing, with the oceans, land water and measurement noise in it) and the change in
+GFZ&rsquo;s atmospheric share (the atmosphere alone). The score is the mean-squared-error skill against no change
+(persistence), 1 for a perfect forecast and 0 for none. Runs twice a day share most of their days, so the 95%
+interval comes from a block bootstrap over start dates in 10-day blocks, and a lead is drawn only when the interval
+is above zero and has at least eight blocks behind it; the table gives the score, its interval, the correlation and
+the root-mean-square error beside that of no change. A model with too few runs shows none.</p>
+<p class="src"><b>Sources.</b> Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p>
+</section>
+
+<h2>The budget</h2>
+
+<section id="budget">
+<h3>Budget by hemisphere</h3>
+<p class="open"><a href="/aam.html#budget">Open this figure</a></p>
+<p>Atmospheric angular momentum changes only through torques the Earth exerts on it. Three act: <b>friction</b>, the
+surface wind stress; <b>mountain</b> torque, pressure pushing on the terrain; and <b>gravity-wave drag</b>, the
+models&rsquo; stand-in for terrain too small to resolve. For a hemisphere a fourth term enters, momentum carried
+across the equator, which cancels in the global sum.</p>
+<p style="text-align:center;font-size:0.95rem">$$\frac{dM}{dt}=T_{\text{fric}}+T_{\text{mtn}}+T_{\text{gw}},\qquad T_{\text{mtn}}=a^2\!\iint h_s\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<p><b>Observed</b>: ERA5 at 00, 06, 12 and 18&nbsp;UTC each day (four hours, so the daily and half-daily pressure
+tides cancel in the mean): the wind term from the vertical integral of eastward mass flux, the mass term
+&Omega;a<sup>4</sup>/g&nbsp;&int;&int;p<sub>s</sub>cos<sup>3</sup>&phi;, mountain torque from 0.25&deg; surface
+pressure on ERA5&rsquo;s terrain, friction and gravity-wave drag from ERA5&rsquo;s own surface stresses; 1959 to
+the latest ERA5 day. The change in angular momentum (black) is the centred one-day change of wind plus mass terms.
+<b>Forecast</b> (dashed): the IFS-ENS members&rsquo; wind term on 14 levels and its mean change in the total;
+friction from the model&rsquo;s own eastward turbulent stress and mountain torque from its ensemble-mean surface
+pressure at 00 and 12&nbsp;UTC (the open data carry no gravity-wave stress). The top panel shows the wind term&rsquo;s
+anomaly (the forecast&rsquo;s against the same 14-level ERA5 normal) and ERA5&rsquo;s mass term.</p>
+<p><b>Everything is an anomaly</b> against the same quantity&rsquo;s 1991&ndash;2020 seasonal cycle in ERA5 (four
+harmonics), and that is deliberate. The <i>absolute</i> budget cannot be made to close: ERA5&rsquo;s own three terms
+sum to &minus;13.1&nbsp;Hadley in the 1979&ndash;2025 mean against a required zero (the
+<a href="/torque-enso.html">El Ni&ntilde;o and mountain torque study</a>): the reanalysis adds westerly angular
+momentum at every assimilation cycle, and the resolved mountain torque&rsquo;s mean depends on the grid it is
+computed on. Every one of those errors sits in the mean and cancels in an anomaly. The grey band is &plusmn;1 standard
+deviation of a single day&rsquo;s net (friction plus mountain) anomaly at that time of year.</p>
+<p><b>How much is this worth?</b> In ERA5&rsquo;s monthly means, 1979&ndash;2025, the net surface torque anomaly
+correlates 0.87 with the month&rsquo;s change in angular momentum (p&nbsp;&lt;&nbsp;0.001 even counting one
+independent value per year), with a slope of 0.74: the torques account for most of the month-to-month swing. Read
+them as a driver of week-to-month swings, never as something to accumulate. <b>Why IFS-ENS</b>: inside the
+forecasts themselves (winter 2025&ndash;26), AIFS-ENS&rsquo;s own torques stop accounting for its change in angular
+momentum after about day 10, while the physics-based IFS ensemble stays consistent at every lead:
+<a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a> Open data carry no IFS-ENS
+reforecasts, so any standing difference between today&rsquo;s IFS and the version behind ERA5 stays in the forecast
+anomalies.</p>
+<p class="src"><b>Sources.</b> ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="ranges">
+<h3>Mountain torques</h3>
+<p class="open"><a href="/aam.html#ranges">Open this figure</a></p>
+<p>The mountain torque anomaly over each barrier, summed on 5&deg; boxes: Himalaya and Tibet (70&ndash;105&deg;E,
+25&ndash;45&deg;N), the Rockies and western North America (128&ndash;102&deg;W, 30&ndash;62&deg;N), the Andes
+(78&ndash;64&deg;W, 56&deg;S&ndash;12&deg;N), Greenland (60&ndash;15&deg;W, 58&ndash;84&deg;N), Antarctica (south
+of 66&deg;S) and the Alps and Europe (0&ndash;45&deg;E, 36&ndash;50&deg;N). High pressure on a range&rsquo;s west
+side and low on its east pushes the atmosphere westward and takes momentum from it (negative); the reverse adds
+momentum. Black is ERA5 over the last 60 days, brown the IFS-ENS mean; the bands are &plusmn;1 and &plusmn;2 standard
+deviations of a single day&rsquo;s anomaly over that barrier in ERA5 1991&ndash;2020, so a 2&sigma; Andes event
+reads as one beside a quiet Antarctica. The panels are ordered by the forecast&rsquo;s largest departure in those
+units. <b>Maps (loop)</b>: friction (top) and mountain (bottom) torque-density anomaly, days 1&ndash;15, each the
+mean of its 24&nbsp;hours; red adds westerly momentum, blue removes it, and the grey contours are the standardised
+surface-pressure anomaly the mountain torque acts on. <b>Study</b>: <a href="/torque-enso.html">why the atmosphere
+spins up in El Ni&ntilde;o</a>, through mountain torque, mostly a standing shift in the pressure difference across
+the Andes.</p>
+<p class="src"><b>Sources.</b> ERA5 and ECMWF IFS-ENS surface pressure on 0.25&deg; with ERA5 orography, summed on 5&deg; boxes &middot; spread ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="runs">
+<h3>Run to run</h3>
+<p class="open"><a href="/aam.html#runs">Open this figure</a></p>
+<p>The ensemble-mean anomaly of the wind term from each of the last 14 IFS-ENS runs as it was issued, older runs
+paler, the newest in black, with ERA5 in grey for what happened. Runs that agree with each other and with the
+observed line are the ones to trust; a drift from run to run is the model changing its mind, not a forecast of its
+own.</p>
+<p class="src"><b>Sources.</b> ECMWF IFS-ENS ensemble means, each run as it was issued &middot; ERA5 &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<h2>Where the momentum is</h2>
+
+<section id="zonal">
+<h3>By latitude</h3>
+<p class="open"><a href="/aam.html#zonal">Open this figure</a></p>
+<p><b>Latitude&ndash;time</b>: the relative angular momentum in each 1.5&deg; band (13 levels, 50&ndash;1000&nbsp;hPa)
+less its ERA5 1991&ndash;2020 normal for the date, shown every 3&deg;: ERA5 over the last four months, then the IFS-ENS
+mean. Momentum anomalies that start in the tropics and drift poleward show as slanted streaks, the pattern behind the
+global wind oscillation. <b>Latitude&ndash;pressure (loop)</b>: where the momentum sits and where the forecast moves
+it. The top panel is the absolute density, dominated by the subtropical jets; the bottom is the change from the
+0-hour analysis, red adding and blue removing momentum, with the change in each latitude band along the top strip.
+Black contours are the zonal-mean zonal wind (bold = zero). IFS-ENS mean over its 50 members, days 0&ndash;15.</p>
+<p class="src"><b>Sources.</b> ERA5 13-level u and surface pressure (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="phase">
+<h3>Phase</h3>
+<p class="open"><a href="/aam.html#phase">Open this figure</a></p>
+<p>Each hemisphere&rsquo;s trajectory through (angular momentum anomaly, tendency), the hemispheric analogue of the
+Weickmann&ndash;Berry orbit: grey is the last 75 days (ERA5, then the IFS-ENS analyses of the runs since ERA5 ends),
+darker toward today; brown is the newest forecast mean to day 15 (star). Anomalies are of the wind term on 14 levels,
+smoothed over three points and differentiated once on the true time axis, so the observed trail and the forecast
+join without a step.</p>
+<p class="src"><b>Sources.</b> ERA5 &middot; ECMWF IFS-ENS analyses and ensemble mean &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
+</article>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This site is under constant development. Its products are generated automatically and published without review by a person; each page describes its automated checks and significance tests. There is no expectation of accuracy, completeness or availability; do not rely on it for decisions. Built from open data; sources are credited on each page.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

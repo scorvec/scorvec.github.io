@@ -655,6 +655,12 @@ def main() -> int:
                     "ranges": {nm: [round(float(x), 2) for x in series[nm]] for nm in series},
                     "global": [round(float(x), 2) for x in gtot],
                     "sd": {k: round(v, 2) for k, v in sd.items()},
+                    # the hemispheric budget (the angular-momentum page): friction and mountain anomalies, and
+                    # 1-sigma of their single-day sum at each valid date
+                    "hemi": {
+                        nm: {t: [round(float(x), 2) for x in arows[nm][t]] for t in ("fric", "mtn")} for nm in arows
+                    },
+                    "hemi_sd": {k: [round(float(x), 2) for x in v] for k, v in hsd.items()},
                 },
                 separators=(",", ":"),
             )

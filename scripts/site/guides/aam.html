@@ -1,0 +1,167 @@
+<section id="about">
+<h2>The page</h2>
+<p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
+more momentum about the Earth&rsquo;s axis and, because the total is conserved, the Earth beneath turns a little
+more slowly: the day gets longer. The page follows that exchange from three directions: the <b>length of day</b>
+measured by the International Earth Rotation and Reference Systems Service (IERS), the <b>atmosphere&rsquo;s
+angular momentum</b> that accounts for most of its changes from week to week, and the <b>torques</b> at the ground
+(mountains and friction) through which the momentum passes. The forecast is ECMWF&rsquo;s physics ensemble,
+IFS-ENS (50 members), from each 00 and 12&nbsp;UTC run; observed angular momentum and torques come from ERA5,
+which is published about five days behind real time, and from GFZ&rsquo;s analysis series, which is a day behind.
+Anomalies are against 1991&ndash;2020 unless a section says otherwise. Explainers:
+<a href="/topics/atmospheric-angular-momentum.html">atmospheric angular momentum</a> and
+<a href="/topics/mountain-torque.html">mountain torque</a>.</p>
+<p>Units. Angular momentum is in 10<sup>25</sup>&nbsp;kg&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>; torques in
+Hadley (1&nbsp;Hadley = 10<sup>18</sup>&nbsp;N&nbsp;m). Day length is the excess over 86,400&nbsp;s, in
+milliseconds. 10<sup>25</sup> of wind angular momentum is 0.166&nbsp;ms of day length; a torque of 1&nbsp;Hadley held
+for a day changes the day length by 1.43&nbsp;&micro;s; 1&nbsp;ms of day length is a rotation rate 11.6 parts per
+billion slower.</p>
+<p>Barnes, R.&nbsp;T.&nbsp;H. et al. (1983), <i>Proc. R. Soc. Lond. A</i> 387, 31&ndash;73 &middot; Dobslaw, H. et al.
+(2010), <i>J. Geophys. Res.</i> 115, B10406 &middot; Petit, G. and Luzum, B. (eds., 2010), <i>IERS Conventions
+(2010)</i>, IERS Technical Note 36 &middot; Weickmann, K.&nbsp;M. and Berry, E. (2009), <i>Mon. Wea. Rev.</i> 137,
+1187&ndash;1203.</p>
+</section>
+
+<h2>Earth&rsquo;s spin</h2>
+
+<section id="lod">
+<h3>Length of day</h3>
+<p><b>The measurement.</b> The IERS Rapid Service publishes UT1&minus;UTC every day: how far the Earth&rsquo;s
+rotation angle has drifted from atomic time. Its rate of change is the length of day; here it is minus the centred
+difference of UT1&minus;UTC over two days (leap seconds taken out), as milliseconds over 86,400&nbsp;s. The same
+file carries the IERS&rsquo;s own prediction (dotted), about a year ahead. <b>Tides removed</b>: the Moon and Sun
+raise zonal tides in the solid Earth and oceans that change its moment of inertia, swinging the day by up to about
+a millisecond over 5 days to 18.6 years; the 62 terms of the IERS Conventions (2010) model (chapter&nbsp;8,
+RG_ZONT2) are taken out of UT1 first. The grey line is the day length with the tides still in.</p>
+<p><b>What the atmosphere explains.</b> GFZ Potsdam computes the atmosphere&rsquo;s effective angular momentum from
+ECMWF&rsquo;s operational analyses every three hours (ESMGFZ: inverted barometer over the oceans, atmospheric tides
+removed). Its axial term, wind and mass parts together, is a day length: 86,400&nbsp;s times the effective function,
+which carries the Earth&rsquo;s response (0.998 for the winds, 0.756 for the mass term; Barnes et al. 1983). The blue
+line adds it to the slow part below, so it lies on the black line wherever the atmosphere is the whole story.</p>
+<p><b>Normal.</b> What is left when the atmosphere&rsquo;s share is taken from the tide-free day length is slow: the
+Earth&rsquo;s core and mantle exchanging momentum over years to decades, plus the oceans and land water. That
+remainder is smoothed with a local linear fit (Gaussian weights, &sigma;&nbsp;=&nbsp;120&nbsp;days), which at the
+newest days extends the recent trend rather than bending back. The normal day length is that slow part plus the
+average seasonal cycle of the rest, three harmonics fitted over 1993&ndash;2020. The year-to-year rise and fall of
+the slow part is why a day in 1992 ran 2&nbsp;ms long and one in 2022 ran short; the &ldquo;Since 1992&rdquo; span
+shows it as monthly means.</p>
+<p><b>Against normal.</b> The tide-free day length less the normal; the rotation rate in the header is the same
+number in parts per billion (a longer day is a slower spin). <b>The atmosphere&rsquo;s share</b> is GFZ&rsquo;s
+atmospheric day length less its own 1993&ndash;2020 seasonal cycle: when the two lines move together the departure
+is the atmosphere&rsquo;s.</p>
+<p><b>The forecast.</b> Each IFS-ENS member&rsquo;s change in angular momentum from the start of the run, winds and
+mass term, turned into milliseconds the same way, is added to the IERS day length on the start date (its prediction
+when the start date is not measured yet). The model&rsquo;s mass term is used as a change only: its terrain is not
+GFZ&rsquo;s, so its level is not comparable. The shading is the members&rsquo; 10&ndash;90% range, the raw spread,
+not a calibrated interval. Over two weeks the oceans and land water move the day length by only a few hundredths of
+a millisecond, which is why the atmosphere alone makes a usable forecast.</p>
+</section>
+
+<section id="meter">
+<h3>Spin-up meter</h3>
+<p>How fast the atmosphere is gaining (or losing) angular momentum today: the change in each member&rsquo;s total,
+winds plus mass term, over the first forecast day, in Hadley. A positive value is momentum taken from the solid Earth,
+so the day is lengthening; the line under the global gauge turns it into microseconds of day length per day. The
+needle is the members&rsquo; mean, the brown arc their 10&ndash;90% range, the tick the normal rate for the date, and
+the grey arcs &plusmn;1 and &plusmn;2 standard deviations of a single day&rsquo;s rate about that normal. The normal
+and spread come from ERA5 1991&ndash;2020: the daily total at 00, 06, 12 and 18&nbsp;UTC, its centred one-day change,
+a four-harmonic seasonal cycle and a two-harmonic fit to the squared departures. The hemispheres can move against
+each other: momentum crossing the equator changes each hemisphere and not the globe. Below, the global rate through
+the 15 days (bars: the members&rsquo; mean, whiskers their 10&ndash;90% range; grey: the normal &plusmn;1&sigma;).</p>
+</section>
+
+<section id="skill">
+<h3>Forecast track record</h3>
+<p>Every run&rsquo;s ensemble-mean change in global angular momentum from day 0 to each lead is kept, AIFS-ENS from
+June to 16 October 2026 and IFS-ENS since; the archive holds the winds only, so the mass term is left out. Turned
+into day length, each is scored against what happened over the same days, two ways: the change in the IERS
+tide-free day length (the real thing, with the oceans, land water and measurement noise in it) and the change in
+GFZ&rsquo;s atmospheric share (the atmosphere alone). The score is the mean-squared-error skill against no change
+(persistence), 1 for a perfect forecast and 0 for none. Runs twice a day share most of their days, so the 95%
+interval comes from a block bootstrap over start dates in 10-day blocks, and a lead is drawn only when the interval
+is above zero and has at least eight blocks behind it; the table gives the score, its interval, the correlation and
+the root-mean-square error beside that of no change. A model with too few runs shows none.</p>
+</section>
+
+<h2>The budget</h2>
+
+<section id="budget">
+<h3>Budget by hemisphere</h3>
+<p>Atmospheric angular momentum changes only through torques the Earth exerts on it. Three act: <b>friction</b>, the
+surface wind stress; <b>mountain</b> torque, pressure pushing on the terrain; and <b>gravity-wave drag</b>, the
+models&rsquo; stand-in for terrain too small to resolve. For a hemisphere a fourth term enters, momentum carried
+across the equator, which cancels in the global sum.</p>
+<p style="text-align:center;font-size:0.95rem">$$\frac{dM}{dt}=T_{\text{fric}}+T_{\text{mtn}}+T_{\text{gw}},\qquad T_{\text{mtn}}=a^2\!\iint h_s\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<p><b>Observed</b>: ERA5 at 00, 06, 12 and 18&nbsp;UTC each day (four hours, so the daily and half-daily pressure
+tides cancel in the mean): the wind term from the vertical integral of eastward mass flux, the mass term
+&Omega;a<sup>4</sup>/g&nbsp;&int;&int;p<sub>s</sub>cos<sup>3</sup>&phi;, mountain torque from 0.25&deg; surface
+pressure on ERA5&rsquo;s terrain, friction and gravity-wave drag from ERA5&rsquo;s own surface stresses; 1959 to
+the latest ERA5 day. The change in angular momentum (black) is the centred one-day change of wind plus mass terms.
+<b>Forecast</b> (dashed): the IFS-ENS members&rsquo; wind term on 14 levels and its mean change in the total;
+friction from the model&rsquo;s own eastward turbulent stress and mountain torque from its ensemble-mean surface
+pressure at 00 and 12&nbsp;UTC (the open data carry no gravity-wave stress). The top panel shows the wind term&rsquo;s
+anomaly (the forecast&rsquo;s against the same 14-level ERA5 normal) and ERA5&rsquo;s mass term.</p>
+<p><b>Everything is an anomaly</b> against the same quantity&rsquo;s 1991&ndash;2020 seasonal cycle in ERA5 (four
+harmonics), and that is deliberate. The <i>absolute</i> budget cannot be made to close: ERA5&rsquo;s own three terms
+sum to &minus;13.1&nbsp;Hadley in the 1979&ndash;2025 mean against a required zero (the
+<a href="/torque-enso.html">El Ni&ntilde;o and mountain torque study</a>): the reanalysis adds westerly angular
+momentum at every assimilation cycle, and the resolved mountain torque&rsquo;s mean depends on the grid it is
+computed on. Every one of those errors sits in the mean and cancels in an anomaly. The grey band is &plusmn;1 standard
+deviation of a single day&rsquo;s net (friction plus mountain) anomaly at that time of year.</p>
+<p><b>How much is this worth?</b> In ERA5&rsquo;s monthly means, 1979&ndash;2025, the net surface torque anomaly
+correlates 0.87 with the month&rsquo;s change in angular momentum (p&nbsp;&lt;&nbsp;0.001 even counting one
+independent value per year), with a slope of 0.74: the torques account for most of the month-to-month swing. Read
+them as a driver of week-to-month swings, never as something to accumulate. <b>Why IFS-ENS</b>: inside the
+forecasts themselves (winter 2025&ndash;26), AIFS-ENS&rsquo;s own torques stop accounting for its change in angular
+momentum after about day 10, while the physics-based IFS ensemble stays consistent at every lead:
+<a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a> Open data carry no IFS-ENS
+reforecasts, so any standing difference between today&rsquo;s IFS and the version behind ERA5 stays in the forecast
+anomalies.</p>
+</section>
+
+<section id="ranges">
+<h3>Mountain torques</h3>
+<p>The mountain torque anomaly over each barrier, summed on 5&deg; boxes: Himalaya and Tibet (70&ndash;105&deg;E,
+25&ndash;45&deg;N), the Rockies and western North America (128&ndash;102&deg;W, 30&ndash;62&deg;N), the Andes
+(78&ndash;64&deg;W, 56&deg;S&ndash;12&deg;N), Greenland (60&ndash;15&deg;W, 58&ndash;84&deg;N), Antarctica (south
+of 66&deg;S) and the Alps and Europe (0&ndash;45&deg;E, 36&ndash;50&deg;N). High pressure on a range&rsquo;s west
+side and low on its east pushes the atmosphere westward and takes momentum from it (negative); the reverse adds
+momentum. Black is ERA5 over the last 60 days, brown the IFS-ENS mean; the bands are &plusmn;1 and &plusmn;2 standard
+deviations of a single day&rsquo;s anomaly over that barrier in ERA5 1991&ndash;2020, so a 2&sigma; Andes event
+reads as one beside a quiet Antarctica. The panels are ordered by the forecast&rsquo;s largest departure in those
+units. <b>Maps (loop)</b>: friction (top) and mountain (bottom) torque-density anomaly, days 1&ndash;15, each the
+mean of its 24&nbsp;hours; red adds westerly momentum, blue removes it, and the grey contours are the standardised
+surface-pressure anomaly the mountain torque acts on. <b>Study</b>: <a href="/torque-enso.html">why the atmosphere
+spins up in El Ni&ntilde;o</a>, through mountain torque, mostly a standing shift in the pressure difference across
+the Andes.</p>
+</section>
+
+<section id="runs">
+<h3>Run to run</h3>
+<p>The ensemble-mean anomaly of the wind term from each of the last 14 IFS-ENS runs as it was issued, older runs
+paler, the newest in black, with ERA5 in grey for what happened. Runs that agree with each other and with the
+observed line are the ones to trust; a drift from run to run is the model changing its mind, not a forecast of its
+own.</p>
+</section>
+
+<h2>Where the momentum is</h2>
+
+<section id="zonal">
+<h3>By latitude</h3>
+<p><b>Latitude&ndash;time</b>: the relative angular momentum in each 1.5&deg; band (13 levels, 50&ndash;1000&nbsp;hPa)
+less its ERA5 1991&ndash;2020 normal for the date, shown every 3&deg;: ERA5 over the last four months, then the IFS-ENS
+mean. Momentum anomalies that start in the tropics and drift poleward show as slanted streaks, the pattern behind the
+global wind oscillation. <b>Latitude&ndash;pressure (loop)</b>: where the momentum sits and where the forecast moves
+it. The top panel is the absolute density, dominated by the subtropical jets; the bottom is the change from the
+0-hour analysis, red adding and blue removing momentum, with the change in each latitude band along the top strip.
+Black contours are the zonal-mean zonal wind (bold = zero). IFS-ENS mean over its 50 members, days 0&ndash;15.</p>
+</section>
+
+<section id="phase">
+<h3>Phase</h3>
+<p>Each hemisphere&rsquo;s trajectory through (angular momentum anomaly, tendency), the hemispheric analogue of the
+Weickmann&ndash;Berry orbit: grey is the last 75 days (ERA5, then the IFS-ENS analyses of the runs since ERA5 ends),
+darker toward today; brown is the newest forecast mean to day 15 (star). Anomalies are of the wind term on 14 levels,
+smoothed over three points and differentiated once on the true time axis, so the observed trail and the forecast
+join without a step.</p>
+</section>

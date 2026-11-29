@@ -41,6 +41,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://scorvec.com/aam.html</loc>
+    <lastmod>2026-11-29</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://scorvec.com/enso-forecasts.html</loc>
     <lastmod>2026-09-06</lastmod>
     <priority>0.7</priority>
@@ -115,12 +120,12 @@
   </url>
   <url>
     <loc>https://scorvec.com/topics/mountain-torque.html</loc>
-    <lastmod>2026-10-16</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/topics/atmospheric-angular-momentum.html</loc>
-    <lastmod>2026-10-16</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
@@ -197,6 +202,11 @@
   <url>
     <loc>https://scorvec.com/guides/circulation.html</loc>
     <lastmod>2026-11-26</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://scorvec.com/guides/aam.html</loc>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.6</priority>
   </url>
   <url>

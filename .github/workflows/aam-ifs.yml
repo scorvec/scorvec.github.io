@@ -1,8 +1,10 @@
 name: AAM and torque budget (IFS-ENS)
 
-# Atmospheric angular momentum (main figure + run-to-run trend, zonal loop, phase) and its surface-torque budget
-# (loop, time series, ranges) from the 50 IFS-ENS members: a physics model, so the torques are its own (its surface
-# stress, ewss) and its budget closes, where AIFS-ENS's does not (aifs-aam-budget.html). u on 14 levels at daily
+# The angular-momentum page (aam.html): atmospheric angular momentum (figure, zonal loop, phase) and its surface-torque
+# budget (loop, time series, ranges) from the 50 IFS-ENS members: a physics model, so the torques are its own (its
+# surface stress, ewss) and its budget closes, where AIFS-ENS's does not (aifs-aam-budget.html). Beside the forecast,
+# the IERS length of day and GFZ's atmospheric angular momentum (earth_rotation.py) and ERA5's daily budget extended to
+# the latest ERA5T day (torque_history_era5.py --append); aam_page.py joins them into the page's data. u on 14 levels at daily
 # steps (~8.4 GB), sp 12-hourly and ewss daily (~1.2 GB), msl from the shared IFS surface batch, all from the Google
 # Cloud mirror. IFS-ENS day 15 reaches the mirror ~08:50Z / 20:55Z; the dispatcher fires this at 09:15 / 21:15
 # (scripts/lib/dispatch_workflows.sh) and the crons below are its backstop. Jets, the dynamic tropopause and the
@@ -128,16 +130,33 @@ jobs:
       - name: The accumulating files as main has them now
         run: |
           git fetch -q --filter=blob:none --depth 1 origin main
-          for f in aam_forecast_archive_ifs.nc aam_history.nc aam_latband_history.nc; do
+          for f in aam_forecast_archive_ifs.nc aam_history.nc aam_latband_history.nc earth_rotation.csv.gz \
+                   torque_daily_recent.csv.gz; do
             git checkout origin/main -- "scripts/mjo/data/reference/$f" 2>/dev/null || echo "  $f: not on main yet"
           done
 
-      - name: AAM main figure + trend
+      - name: Length of day (IERS) and the atmosphere's share (GFZ)
+        working-directory: scripts/mjo
+        timeout-minutes: 10
+        run: |
+          python src/earth_rotation.py --out data/reference/earth_rotation.csv.gz \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Length of day"
+      # ERA5T lags real time by ~5 days; each run adds the complete days since the file's last (60 at most, ~10 s a
+      # day on a runner), continuing the 1959-2026 history in torque_daily_era5.csv.gz.
+      - name: ERA5 daily budget to the latest day
+        working-directory: scripts/mjo
+        timeout-minutes: 30
+        run: |
+          python src/torque_history_era5.py --append --start auto --end "$(date -u +%Y-%m-%d)" \
+            --after data/reference/torque_daily_era5.csv.gz --out data/reference/torque_daily_recent.csv.gz \
+            --max-days 60 --workers 24 \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "ERA5 daily budget"
+      - name: AAM members + figure
         working-directory: scripts/mjo
         timeout-minutes: 60
         run: |
-          python src/aam.py --date "$D" --time "$T" --out ../../assets/sst/aam.webp \
-            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "AAM main figure + trend"
+          python src/aam.py --date "$D" --time "$T" --out ../../assets/sst/aam.webp --members-out /tmp/aam_members.json \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "AAM members + figure"
       - name: AAM zonal loop
         working-directory: scripts/mjo
         run: |
@@ -148,7 +167,7 @@ jobs:
       - name: AAM phase figure
         working-directory: scripts/mjo
         run: |
-          python src/aam_phase.py --date "$D" --time "$T" --out ../../assets/sst/aam_phase.webp \
+          python src/aam_phase.py --date "$D" --time "$T" --out ../../assets/sst/aam_phase.webp --json-out /tmp/aam_phase.json \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "AAM phase figure"
       - name: Torque budget (loop, time series, ranges)
         working-directory: scripts/mjo
@@ -159,6 +178,12 @@ jobs:
             --ts-out ../../assets/sst/torque_timeseries.webp --ranges-out ../../assets/sst/torque_ranges.webp \
             --series-out ../../assets/sst/data/torque_ranges.json \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Torque budget"
+      - name: The page's data
+        working-directory: scripts/mjo
+        run: |
+          python src/aam_page.py --members /tmp/aam_members.json --phase /tmp/aam_phase.json \
+            --torque ../../assets/sst/data/torque_ranges.json --out ../../assets/sst/data/aam_page.json \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Angular-momentum page data"
 
       - name: Publish loop frames to the frames branch
         env:
@@ -170,21 +195,19 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Snapshot the outputs, then commit them on a clean sync of origin/main each attempt (never a rebase).
-          # circulation.html is not snapshotted: the cache keys are re-stamped on main's current page each attempt.
-          CB=$(date -u +%Y%m%d%H%M)
-          OUT="assets/sst/aam.webp assets/sst/aam_trend.webp assets/sst/aam_phase.webp \
+          OUT="assets/sst/aam.webp assets/sst/aam_phase.webp \
                assets/sst/anim/aam_zonal_manifest.json assets/sst/anim/torque_manifest.json \
                assets/sst/torque_timeseries.webp assets/sst/torque_ranges.webp assets/sst/data/torque_ranges.json \
+               assets/sst/data/aam_page.json \
                scripts/mjo/data/reference/aam_history.nc scripts/mjo/data/reference/aam_forecast_archive_ifs.nc \
-               scripts/mjo/data/reference/aam_latband_history.nc"
+               scripts/mjo/data/reference/aam_latband_history.nc scripts/mjo/data/reference/earth_rotation.csv.gz \
+               scripts/mjo/data/reference/torque_daily_recent.csv.gz"
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" --ignore-failed-read $OUT 2>/dev/null || true
           for i in 1 2 3 4 5; do
             if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar"
-            perl -0pi -e "s/((?:aam|aam_trend|aam_phase|torque_timeseries|torque_ranges)\.webp)\?v=\w+/\${1}?v=$CB/g" circulation.html
-            git add circulation.html
             for f in $OUT; do [ -e "$f" ] && git add "$f"; done
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -m "data update: ${D}_${T}z (AAM, IFS-ENS)"

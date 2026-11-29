@@ -47,6 +47,7 @@ LATBAND_HIST = REF / "aam_latband_history.nc"  # incrementally cached observed r
 LEVELS13 = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]
 OBS_DAYS = 60  # observed window (3-day steps)
 DSCALE = 1e23  # heatmap units
+PAGE_DAYS = 120  # observed window of the page's by-latitude chart
 
 
 def _band_share(lat, lc, half=0.75):
@@ -152,6 +153,50 @@ def band_clim(latc, dates):
     return sel_doy(tot, dates)  # leap-aware day-of-year lookup
 
 
+def orbit(t_o, m_o, t_f, m_f):
+    """ONE combined obs+forecast series (the first forecast point IS the last bridge analysis, so the duplicate is
+    dropped), smoothed and differentiated once on the true time axis: continuous by construction.
+    -> (times, smoothed anomaly, tendency per day, number of observed points)."""
+    t_all = list(t_o) + list(t_f[1:])
+    m_all = np.concatenate([m_o, m_f[1:]])
+    ms = pd.Series(m_all).rolling(3, center=True, min_periods=1).mean().values
+    tdays = np.array([(x - t_all[0]).total_seconds() / 86400.0 for x in t_all])
+    return t_all, ms, np.gradient(ms, tdays), len(m_o)
+
+
+def write_fragment(out, init, latc, band, phase, fvalid, fc_anom):
+    """The angular-momentum page's by-latitude and phase fragment (aam_page.py): the observed band anomalies of the
+    last PAGE_DAYS days at every cached time, the forecast's, and both orbits."""
+    import json
+
+    t0 = init - pd.Timedelta(days=PAGE_DAYS)
+    h = xr.open_dataarray(LATBAND_HIST).load()
+    h = h.sel(time=(pd.to_datetime(h.time.values) >= t0))
+    ht = pd.to_datetime(h.time.values)
+    obs = (h.values - band_clim(latc, ht))[:, band] / DSCALE
+    doc = {
+        "init": init.strftime("%Y-%m-%dT%H:%MZ"),
+        "lat": np.round(latc[band], 2).tolist(),
+        "unit": "1e23 kg m2/s per 1.5 deg band",
+        "obs_t": [t.strftime("%Y-%m-%dT%H:%M") for t in ht],
+        "obs": np.round(obs, 2).tolist(),
+        "fc_t": [t.strftime("%Y-%m-%dT%H:%M") for t in fvalid],
+        "fc": np.round(fc_anom, 2).tolist(),
+        "orbit": {},
+    }
+    for key in ("nh", "sh"):
+        t_all, ms, dm, n_o = orbit(*phase[key])
+        doc["orbit"][key] = {
+            "t": [pd.Timestamp(t).strftime("%Y-%m-%dT%H:%M") for t in t_all],
+            "m": np.round(ms, 3).tolist(),
+            "dm": np.round(dm, 4).tolist(),
+            "n_obs": int(n_o),
+        }
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(doc, separators=(",", ":")))
+    print(f"  wrote {out}")
+
+
 def _phase_words(hemi, m_anom, dm, band_change, bands):
     updown = "rising" if dm > 0 else "falling"
     hilo = "above-normal" if m_anom > 0 else "below-normal"
@@ -165,6 +210,7 @@ def main() -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
     ap.add_argument("--out", default="../../assets/sst/aam_phase.webp")
+    ap.add_argument("--json-out", help="the by-latitude and phase fragment for aam_page.py")
     args = ap.parse_args()
     init = pd.Timestamp(f"{args.date}T{args.time}:00")
     print("== AAM phase diagnostics ==", flush=True)
@@ -281,16 +327,7 @@ def main() -> int:
 
     for j, (hemi, key) in enumerate((("Northern Hemisphere", "nh"), ("Southern Hemisphere", "sh"))):
         axp = fig.add_subplot(gs[1, j])
-        t_o, m_o, t_f, m_f = phase[key]
-        # ONE combined obs+forecast series (the first forecast point IS the
-        # last bridge analysis — drop the duplicate), smoothed and
-        # differentiated once on the true time axis: continuous by construction
-        t_all = list(t_o) + list(t_f[1:])
-        m_all = np.concatenate([m_o, m_f[1:]])
-        ms = pd.Series(m_all).rolling(3, center=True, min_periods=1).mean().values
-        tdays = np.array([(x - t_all[0]).total_seconds() / 86400.0 for x in t_all])
-        dm = np.gradient(ms, tdays)
-        n_o = len(m_o)
+        _, ms, dm, n_o = orbit(*phase[key])
         axp.axhline(0, color="0.75", lw=0.8)
         axp.axvline(0, color="0.75", lw=0.8)
         axp.plot(ms[:n_o], dm[:n_o], color="0.45", lw=1.1, alpha=0.9, zorder=3)
@@ -341,6 +378,8 @@ def main() -> int:
     plt.close(fig)
     print("  " + " | ".join(head))
     print(f"  wrote {out}")
+    if args.json_out:
+        write_fragment(args.json_out, init, latc, band, phase, fvalid, fc_anom)
     return 0
 
 

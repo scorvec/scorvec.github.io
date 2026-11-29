@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""The angular-momentum page's data (aam.html): length of day, the hemispheric budget, the mountain ranges, AAM by
+latitude, the phase orbits, the run-to-run view and the length-of-day forecast's own track record, in one JSON.
+
+Inputs, nothing fetched here:
+  earth_rotation.csv.gz        IERS length of day (raw, tide-free; I/P) and GFZ's atmospheric share (earth_rotation.py)
+  torque_daily_era5.csv.gz     ERA5 daily budget 1959 -> 2026-10-03 (torque_history_era5.py, torque-history.yml)
+  torque_daily_recent.csv.gz   the same, extended every run to the latest ERA5T day (--append --start auto)
+  --members                    this run's IFS-ENS members (aam.py --members-out)
+  --phase                      the by-latitude and orbit fragment (aam_phase.py --json-out)
+  --torque                     the torque forecast (torque_map_anim.py: torque_ranges.json)
+  aam_forecast_archive{,_ifs}.nc  every archived run's ensemble-mean AAM (AIFS-ENS to 2026-10-16, IFS-ENS since)
+
+Day length from angular momentum: dLOD = 86 400 s x dchi3, with chi3 = 0.998 h / (C_m Omega) for the winds and
+0.756 dM_mass / (C_m Omega) for the mass term (Barnes et al. 1983), C_m the mantle's polar moment of inertia.
+"Normal" day length = the slow part (the tide-free day length less the atmosphere's share, smoothed with a local
+linear fit, Gaussian sigma 120 days: the core and the long-period rest) + its 1993-2020 seasonal cycle.
+
+    python src/aam_page.py --members m.json --phase p.json --torque ../../assets/sst/data/torque_ranges.json \
+        --out ../../assets/sst/data/aam_page.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+from doycal import noleap_doy
+
+REF = Path(__file__).resolve().parent.parent / "data" / "reference"
+ROT = REF / "earth_rotation.csv.gz"
+HIST = REF / "torque_daily_era5.csv.gz"
+RECENT = REF / "torque_daily_recent.csv.gz"
+ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
+AAM_CLIM = REF / "aam_clim.nc"
+
+DAY_S = 86400.0
+SCALE = 1e25  # 10^25 kg m^2 s^-1
+CM_OMEGA = 7.1236e37 * 7.292115e-5  # mantle polar moment of inertia x Omega
+K_MR = DAY_S * 1e3 * SCALE * 0.998 / CM_OMEGA  # ms of day length per 10^25 of wind AAM (0.166)
+K_MM = DAY_S * 1e3 * SCALE * 0.756 / CM_OMEGA  # ... per 10^25 of mass-term AAM (0.126)
+HADLEY_PER = SCALE / DAY_S / 1e18  # Hadley (10^18 N m) per 10^25 kg m^2 s^-1 a day (115.7)
+US_PER_HADLEY = K_MR * 1e3 / HADLEY_PER  # microseconds of day length gained per Hadley held one day (1.43)
+PPB_PER_MS = 1e9 / (DAY_S * 1e3)  # day length in ms -> rotation-rate change in parts per billion (11.6)
+
+BANDS = {"NH": ("b0030n", "b3060n", "b6090n"), "SH": ("b9060s", "b6030s", "b3000s")}
+TERMS = ("aam", "aamm", "mtn", "fric", "gwd")
+RANGES = {
+    "HIM": "Himalaya/Tibet",
+    "ROC": "Rockies/W. N.America",
+    "AND": "Andes",
+    "GRL": "Greenland",
+    "ANT": "Antarctica",
+    "ALP": "Alps/Europe",
+}
+NORMAL = (1991, 2020)  # the ERA5 normals
+LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
+OBS_DAYS = 120  # observed window of the budget and range charts
+LOD_DAYS = 730  # daily window of the day-length chart
+SLOW_SIGMA = 120.0  # days
+BOOT = 2000
+BLOCK_DAYS = 10
+MIN_BLOCKS = 8  # blocks of start dates a lead needs before its skill is shown
+RNG = np.random.default_rng(20261129)
+
+
+# ── small tools ──────────────────────────────────────────────────────────────
+def harm_X(dates, k: int) -> np.ndarray:
+    w = 2 * np.pi * np.asarray(noleap_doy(dates), dtype=float) / 365.0
+    return np.column_stack([np.ones_like(w)] + [f(j * w) for j in range(1, k + 1) for f in (np.cos, np.sin)])
+
+
+def harm_fit(dates, y, k: int = 4) -> np.ndarray:
+    y = np.asarray(y, dtype=float)
+    ok = np.isfinite(y)
+    return np.linalg.lstsq(harm_X(dates, k)[ok], y[ok], rcond=None)[0]
+
+
+def harm_eval(coef, dates) -> np.ndarray:
+    return harm_X(dates, (len(coef) - 1) // 2) @ coef
+
+
+def in_years(idx: pd.DatetimeIndex, years) -> np.ndarray:
+    return (idx.year >= years[0]) & (idx.year <= years[1])
+
+
+def seasonal_sd(dates, anom, fit_mask) -> callable:
+    """1-sigma of a daily anomaly by time of year: a two-harmonic fit to its square over the normal years."""
+    coef = harm_fit(dates[fit_mask], np.asarray(anom)[fit_mask] ** 2, k=2)
+    return lambda d: np.sqrt(np.clip(harm_eval(coef, d), 0, None))
+
+
+def loclin(t: np.ndarray, y: np.ndarray, t_eval: np.ndarray, sigma: float) -> np.ndarray:
+    """Local linear (Gaussian-weighted) fit of y(t) at t_eval; one-sided near the ends, so it extrapolates the trend."""
+    ok = np.isfinite(y)
+    t, y = t[ok], y[ok]
+    out = np.full(len(t_eval), np.nan)
+    for i, te in enumerate(t_eval):
+        m = np.abs(t - te) < 3 * sigma
+        if m.sum() < 60:
+            continue
+        x = t[m] - te
+        w = np.exp(-0.5 * (x / sigma) ** 2)
+        s0, s1, s2 = w.sum(), (w * x).sum(), (w * x * x).sum()
+        t0, t1 = (w * y[m]).sum(), (w * x * y[m]).sum()
+        out[i] = (s2 * t0 - s1 * t1) / (s0 * s2 - s1 * s1)
+    return out
+
+
+def r(x, nd: int = 3):
+    """A JSON-safe list: rounded, NaN -> null."""
+    a = np.asarray(x, dtype=float)
+    return (
+        [None if not math.isfinite(v) else round(float(v), nd) for v in a.ravel()]
+        if a.ndim <= 1
+        else [r(v, nd) for v in a]
+    )
+
+
+def stamp(s: str) -> pd.Timestamp:
+    """'2026-11-29T00Z' or '2026-11-29T00:00Z' -> Timestamp."""
+    s = s.rstrip("Z")
+    return pd.Timestamp(s + ":00" if len(s) == 13 else s)
+
+
+def days(idx) -> list:
+    return [pd.Timestamp(t).strftime("%Y-%m-%d") for t in idx]
+
+
+def clean(o):
+    """NaN/inf -> None through a nested structure (the fragments are written with Python's json, which allows NaN)."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [clean(v) for v in o]
+    return o
+
+
+# ── length of day ────────────────────────────────────────────────────────────
+def length_of_day(init: pd.Timestamp, until: pd.Timestamp) -> tuple[dict, pd.DataFrame]:
+    """The day-length block and the daily table it came from (normal included, for the forecast)."""
+    df = pd.read_csv(ROT, parse_dates=["date"]).set_index("date").sort_index()
+    df = df.reindex(pd.date_range(df.index[0], max(df.index[-1], until), freq="D"))
+    obs = df.flag == "I"
+    atm = df.atm_mass + df.atm_motion
+    t = (df.index - df.index[0]).days.to_numpy(dtype=float)
+    rest = (df.lod_tf - atm).where(obs)
+    df["slow"] = loclin(t, rest.to_numpy(), t, SLOW_SIGMA)
+    seas = harm_fit(
+        df.index[in_years(df.index, LOD_NORMAL) & obs], (df.lod_tf - df.slow)[in_years(df.index, LOD_NORMAL) & obs], k=3
+    )
+    df["normal"] = df.slow + harm_eval(seas, df.index)
+    base = in_years(df.index, LOD_NORMAL) & atm.notna()
+    acoef = harm_fit(df.index[base], atm[base], k=3)
+    df["atm"] = atm
+    df["atm_anom"] = atm - harm_eval(acoef, df.index)  # the atmosphere's share of the departure
+    df["dev"] = df.lod_tf - df.normal
+
+    last = df.index[obs][-1]
+    lastg = atm.last_valid_index()
+    w = df[(df.index > last - pd.Timedelta(days=LOD_DAYS)) & (df.index <= until)]
+    wo = w.flag == "I"
+    wp = w.flag == "P"
+    monthly = df.lod_tf.where(obs).resample("MS").mean().dropna()
+    block = {
+        "source": "IERS Bulletin A (finals2000A); atmosphere: GFZ ESMGFZ",
+        "last_obs": last.strftime("%Y-%m-%d"),
+        "last_atm": lastg.strftime("%Y-%m-%d") if lastg is not None else None,
+        "dates": days(w.index),
+        "n_obs": int(wo.sum()),
+        "lod": r(w.lod.where(wo)),
+        "lod_tf": r(w.lod_tf.where(wo)),
+        "pred_tf": r(w.lod_tf.where(wp)),  # IERS's own prediction
+        "normal": r(w.normal),
+        "atm_line": r(w.slow + w.atm),  # the slow part plus the atmosphere's share: lies on lod_tf where they agree
+        "dev": r(w.dev.where(wo)),
+        "dev_atm": r(w.atm_anom),
+        "monthly": {"dates": days(monthly.index), "lod_tf": r(monthly)},
+        "now": {
+            "lod": round(float(df.lod[last]), 3),
+            "lod_tf": round(float(df.lod_tf[last]), 3),
+            "dev": round(float(df.dev[last]), 3),
+            "ppb": round(float(df.dev[last] * PPB_PER_MS), 1),
+            "atm": round(float(df.atm_anom[lastg]), 3) if lastg is not None else None,
+        },
+    }
+    return block, df
+
+
+# ── ERA5 budget ──────────────────────────────────────────────────────────────
+def era5() -> pd.DataFrame:
+    cols = ["date"] + [f"{t}_{b}" for t in TERMS for b in ("glob", *BANDS["NH"], *BANDS["SH"])]
+    cols += [f"mtn5_{c}" for c in RANGES]
+    parts = [pd.read_csv(f, usecols=cols) for f in (HIST, RECENT) if f.exists()]
+    d = pd.concat(parts).drop_duplicates("date", keep="last")
+    d = d.set_index(pd.to_datetime(d.pop("date"))).sort_index()
+    out = pd.DataFrame(index=d.index)
+    for t in TERMS:
+        out[f"{t}_G"] = d[f"{t}_glob"]
+        for h, bs in BANDS.items():
+            out[f"{t}_{h}"] = d[[f"{t}_{b}" for b in bs]].sum(axis=1, min_count=len(bs))
+    for c in RANGES:
+        out[f"rng_{c}"] = d[f"mtn5_{c}"]
+    return out.asfreq("D")
+
+
+def budget(e: pd.DataFrame, fc: dict | None, tq: dict | None) -> tuple[dict, dict]:
+    """Observed (ERA5) and forecast budget per region, anomalies on 1991-2020; also the climatological pieces the
+    meter and the forecast need."""
+    norm = in_years(e.index, NORMAL)
+    win = e.index > e.index[-1] - pd.Timedelta(days=OBS_DAYS)
+    obs = {"dates": days(e.index[win])}
+    aux = {}
+    for reg in ("G", "NH", "SH"):
+        o = {}
+        for t in TERMS:
+            y = e[f"{t}_{reg}"]
+            coef = harm_fit(e.index[norm], y[norm])
+            aux[f"{t}_{reg}"] = coef
+            o[t] = r((y - harm_eval(coef, e.index))[win], 2)
+        m = e[f"aam_{reg}"] + e[f"aamm_{reg}"]
+        dmdt = pd.Series(np.gradient(m.to_numpy()) * HADLEY_PER, index=e.index)  # centred, per day -> Hadley
+        coef = harm_fit(e.index[norm], dmdt[norm])
+        an = dmdt - harm_eval(coef, e.index)
+        aux[f"dmdt_{reg}"] = coef
+        aux[f"dmdt_sd_{reg}"] = seasonal_sd(e.index, an.to_numpy(), norm & an.notna().to_numpy())
+        net = sum(e[f"{t}_{reg}"] - harm_eval(aux[f"{t}_{reg}"], e.index) for t in ("mtn", "fric"))
+        o["dmdt"] = r(an[win], 2)
+        o["dmdt_abs"] = r(dmdt[win], 2)
+        o["net_sd"] = r(seasonal_sd(e.index, net.to_numpy(), norm & net.notna().to_numpy())(e.index[win]), 2)
+        obs[reg] = o
+    rng = {}
+    for c in RANGES:
+        y = e[f"rng_{c}"]
+        coef = harm_fit(e.index[norm], y[norm])
+        rng[c] = r((y - harm_eval(coef, e.index))[win], 2)
+    obs["ranges"] = rng
+    out = {"obs": obs}
+
+    if fc is not None:
+        valid = pd.to_datetime(fc["valid"])
+        mid = valid[1:] - (valid[1:] - valid[:-1]) / 2
+        f = {"valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid], "mid": [v.strftime("%Y-%m-%dT%H:%M") for v in mid]}
+        for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
+            mr = np.asarray(fc[key]["mr"], dtype=float)
+            mrc = np.asarray(fc[key]["mr_clim"], dtype=float)
+            mm = np.asarray(fc[key]["mm_change"], dtype=float)
+            an = mr - mrc
+            mtot = mr + mm
+            span = (valid[1:] - valid[:-1]).total_seconds().to_numpy() / DAY_S
+            dmdt = np.diff(mtot, axis=1) / span * HADLEY_PER
+            cl = (np.diff(mrc) + np.diff(harm_eval(aux[f"aamm_{reg}"], valid))) / span * HADLEY_PER
+            f[reg] = {
+                "mr_anom": {
+                    "mean": r(an.mean(0)),
+                    "p10": r(np.percentile(an, 10, 0)),
+                    "p90": r(np.percentile(an, 90, 0)),
+                },
+                "dmdt": {
+                    "mean": r(dmdt.mean(0), 2),
+                    "p10": r(np.percentile(dmdt, 10, 0), 2),
+                    "p90": r(np.percentile(dmdt, 90, 0), 2),
+                    "anom": r((dmdt - cl).mean(0), 2),
+                    "clim": r(cl, 2),
+                    "sd": r(aux[f"dmdt_sd_{reg}"](mid), 2),
+                },
+            }
+        if tq and "hemi" in tq and stamp(tq["init"]) == stamp(fc["init"]):
+            f["torque_mid"] = tq["valid"]
+            for reg in ("G", "NH", "SH"):
+                f[reg]["fric"] = tq["hemi"][reg]["fric"]
+                f[reg]["mtn"] = tq["hemi"][reg]["mtn"]
+                f[reg]["net_sd"] = tq.get("hemi_sd", {}).get(reg)
+        out["fc"] = f
+    if tq:
+        out["ranges_fc"] = {
+            "init": tq["init"],
+            "valid": tq["valid"],
+            "series": {c: tq["ranges"].get(nm) for c, nm in RANGES.items()},
+            "sd": {c: tq["sd"].get(nm) for c, nm in RANGES.items()},
+            "names": RANGES,
+        }
+    return out, aux
+
+
+# ── the forecast in day length, and the run-to-run view ─────────────────────
+def lod_forecast(fc: dict, rot: pd.DataFrame) -> dict:
+    valid = pd.to_datetime(fc["valid"])
+    mr = np.asarray(fc["global"]["mr"], dtype=float)
+    mm = np.asarray(fc["global"]["mm_change"], dtype=float)
+    dl = K_MR * (mr - mr[:, :1]) + K_MM * mm  # members x leads, ms
+    d0 = valid[0].normalize()
+    flag = rot.flag.get(d0)
+    anchor = rot.lod_tf.get(d0)
+    if anchor is None or not np.isfinite(anchor):
+        return {}
+    normal = rot.normal.reindex(valid.normalize()).to_numpy()
+    lod = anchor + dl
+    return {
+        "valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid],
+        "anchor": round(float(anchor), 3),
+        "anchor_flag": flag,
+        "mean": r(lod.mean(0)),
+        "p10": r(np.percentile(lod, 10, 0)),
+        "p90": r(np.percentile(lod, 90, 0)),
+        "members": r(lod, 3),
+        "dev_mean": r(lod.mean(0) - normal),
+        "change15": {
+            "mean": round(float(dl[:, -1].mean()), 3),
+            "p10": round(float(np.percentile(dl[:, -1], 10)), 3),
+            "p90": round(float(np.percentile(dl[:, -1], 90)), 3),
+        },
+    }
+
+
+def run_to_run(n: int = 14) -> dict:
+    name, path = ARCHIVES[-1]
+    a = xr.open_dataset(path)
+    clim = xr.open_dataset(AAM_CLIM)
+    inits = pd.to_datetime(a.init.values)[-n:]
+    out = {"model": name, "runs": []}
+    for it in inits:
+        valid = pd.to_datetime([it + pd.Timedelta(days=int(lead)) for lead in a.lead.values])
+        x = 2 * np.pi * noleap_doy(valid) / 365.25  # the harmonics of aam.eval_clim (build_aam_clim.py)
+        X = np.column_stack([np.ones_like(x), np.cos(x), np.sin(x), np.cos(2 * x), np.sin(2 * x)])
+        run = {"init": it.strftime("%Y-%m-%dT%HZ"), "valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid]}
+        for key in ("global", "nh", "sh"):
+            fcv = a.fc_mean.sel(region=key, init=it).values
+            run[key] = r(fcv - X @ clim.coeffs.sel(region=key).values, 2)
+        out["runs"].append(run)
+    return out
+
+
+# ── the day-length forecast's track record ──────────────────────────────────
+def skill(rot: pd.DataFrame) -> dict:
+    """Each archived run's ensemble-mean change in day length (winds only: the archive holds no mass term), by lead,
+    against two truths: the IERS's measured tide-free change over the same days, and the change in GFZ's atmospheric
+    share (the atmosphere alone). Skill against no change (persistence), with a block bootstrap over start dates
+    (BLOCK_DAYS-day blocks); a lead counts only with MIN_BLOCKS blocks and the 95% interval above zero."""
+    truths = {
+        "lod": rot.lod_tf.where(rot.flag == "I").dropna(),
+        "atm": (rot.atm_mass + rot.atm_motion).dropna(),
+    }
+    out = {"leads": list(range(1, 16)), "block_days": BLOCK_DAYS}
+    for key, ob in truths.items():
+        out[key] = skill_vs(ob)
+    return out
+
+
+def skill_vs(ob: pd.Series) -> dict:
+    t0 = pd.Timestamp("2000-01-01")
+    tday = (ob.index - t0).days.to_numpy(dtype=float)
+
+    def at(ts):
+        x = (ts - t0) / pd.Timedelta(days=1)
+        if not len(tday) or x < tday[0] or x > tday[-1]:
+            return np.nan
+        return float(np.interp(x, tday, ob.to_numpy()))
+
+    rows = []
+    for name, path in ARCHIVES:
+        if not path.exists():
+            continue
+        a = xr.open_dataset(path)
+        g = a.fc_mean.sel(region="global").values  # (init, lead)
+        leads = a.lead.values.astype(int)
+        for i, it in enumerate(pd.to_datetime(a.init.values)):
+            o0 = at(it)
+            if not np.isfinite(o0) or not np.isfinite(g[i, 0]):
+                continue
+            for j, lead in enumerate(leads):
+                oL = at(it + pd.Timedelta(days=int(lead))) if lead >= 1 else np.nan
+                if np.isfinite(oL) and np.isfinite(g[i, j]):
+                    rows.append((name, it, int(lead), K_MR * (g[i, j] - g[i, 0]), oL - o0))
+    out = {}
+    if not rows:
+        return out
+    df = pd.DataFrame(rows, columns=["model", "init", "lead", "fc", "obs"])
+    for name, d in df.groupby("model"):
+        res = {
+            "n_runs": int(d.init.nunique()),
+            "first": d.init.min().strftime("%Y-%m-%d"),
+            "last": d.init.max().strftime("%Y-%m-%d"),
+        }
+        blk = ((d.init - d.init.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
+        cols = {k: [] for k in ("ss", "lo", "hi", "r", "rmse", "rmse_persist", "n")}
+        for lead in range(1, 16):
+            m = (d.lead == lead).to_numpy()
+            f, o, b = d.fc.to_numpy()[m], d.obs.to_numpy()[m], blk[m]
+            ub = np.unique(b)
+            if len(ub) < MIN_BLOCKS:
+                for k in cols:
+                    cols[k].append(None)
+                continue
+            idx = {k: np.flatnonzero(b == k) for k in ub}
+            boots = []
+            for _ in range(BOOT):
+                pick = np.concatenate([idx[k] for k in RNG.choice(ub, len(ub))])
+                boots.append(1 - np.mean((f[pick] - o[pick]) ** 2) / np.mean(o[pick] ** 2))
+            ql, qh = np.percentile(boots, [2.5, 97.5])
+            cols["ss"].append(round(float(1 - np.mean((f - o) ** 2) / np.mean(o**2)), 3))
+            cols["lo"].append(round(float(ql), 3))
+            cols["hi"].append(round(float(qh), 3))
+            cols["r"].append(round(float(np.corrcoef(f, o)[0, 1]), 3))
+            cols["rmse"].append(round(float(np.sqrt(np.mean((f - o) ** 2))), 4))
+            cols["rmse_persist"].append(round(float(np.sqrt(np.mean(o**2))), 4))
+            cols["n"].append(len(f))
+        res.update(cols)
+        res["significant"] = [x is not None and x > 0 for x in cols["lo"]]
+        out[name] = res
+    return out
+
+
+# ── the spin-up meter ────────────────────────────────────────────────────────
+def meter(bud: dict) -> dict | None:
+    fc = bud.get("fc")
+    if not fc:
+        return None
+    out = {"us_per_hadley": round(US_PER_HADLEY, 3)}
+    for reg in ("G", "NH", "SH"):
+        d = fc[reg]["dmdt"]
+        out[reg] = {"now": d["mean"][0], "p10": d["p10"][0], "p90": d["p90"][0], "clim": d["clim"][0], "sd": d["sd"][0]}
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--members", help="aam.py --members-out")
+    ap.add_argument("--phase", help="aam_phase.py --json-out")
+    ap.add_argument("--torque", help="torque_map_anim.py --series-out")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+
+    def load(p):
+        return json.loads(Path(p).read_text()) if p and Path(p).exists() else None
+
+    fc, ph, tq = load(a.members), load(a.phase), load(a.torque)
+    init = stamp(fc["init"]) if fc else pd.Timestamp.now().normalize()
+    until = init + pd.Timedelta(days=16)
+
+    lod, rot = length_of_day(init, until)
+    bud, _ = budget(era5(), fc, tq)
+    doc = {
+        "made": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC"),
+        "init": fc["init"] if fc else None,
+        "model": fc["model"] if fc else None,
+        "k": {
+            "ms_per_1e25_wind": round(K_MR, 4),
+            "ms_per_1e25_mass": round(K_MM, 4),
+            "ppb_per_ms": round(PPB_PER_MS, 3),
+        },
+        "lod": lod,
+        "budget": bud,
+        "meter": meter(bud),
+        "lod_fc": lod_forecast(fc, rot) if fc else {},
+        "runs": run_to_run(),
+        "skill": skill(rot),
+    }
+    if ph:
+        keep = slice(None, None, 2)  # every 3 degrees
+        doc["zonal"] = {
+            "lat": ph["lat"][keep],
+            "unit": ph["unit"],
+            "obs_t": ph["obs_t"],
+            "obs": [row[keep] for row in ph["obs"]],
+            "fc_t": ph["fc_t"],
+            "fc": [row[keep] for row in ph["fc"]],
+        }
+        doc["orbit"] = ph["orbit"]
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(clean(doc), separators=(",", ":"), allow_nan=False))
+    print(f"wrote {a.out} ({Path(a.out).stat().st_size / 1e3:.0f} kB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -38,7 +38,8 @@ PRODUCTS = {
     "/climate.html": {"json": "assets/climate/anim/data/meta.json", "field": "generated"},
     "/ar.html": {"stamp": ("assets/ar/anim/ar_det_manifest.json", "generated")},
     "/mjo.html": {"stamp": ("assets/mjo/rmm_manifest.json", "ver")},
-    "/circulation.html": {"stamp": ("assets/sst/anim/aam_zonal_manifest.json", "ver")},
+    "/circulation.html": {"stamp": ("assets/sst/anim/dt_manifest.json", "ver")},
+    "/aam.html": {"stamp": ("assets/sst/data/aam_page.json", "made")},
     # AIFS-ENS (strat.yml) and IFS-ENS (strat-ifs.yml) products: neither records more than its cycle
     "/stratosphere.html": {
         "stamps": [("assets/sst/data/heatflux100.json", "init"), ("assets/sst/data/ifs_heatflux100.json", "init")]

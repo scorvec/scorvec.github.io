@@ -132,6 +132,14 @@ GUIDES = [
         "absorption, the surface imprint outlook, the descent watch and the coupling clock.",
     ),
     dict(
+        slug="aam",
+        page="/aam.html",
+        name="angular momentum page",
+        desc="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its "
+        "normal and the atmosphere's share, the day-length forecast and its track record, the spin-up meter, the "
+        "budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
+    ),
+    dict(
         slug="monthly-outlook",
         page="/monthly-outlook.html",
         name="long-range forecast",

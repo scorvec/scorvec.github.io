@@ -53,6 +53,7 @@ DAILY_STEPS = [0, *range(24, 361, 24)]  # analysis + days 1..15
 SP_STEPS = tuple(range(0, 361, 12))
 A = 6.371e6
 G = 9.80665
+OMEGA = 7.292115e-5
 SCALE = 1e25  # plot units: 10²⁵ kg m² s⁻¹
 
 
@@ -103,23 +104,33 @@ def aam_of(u, p_pa, sp, lat, dlon, dlat):
     return (dens.sum(), dens[lat > 0].sum() + eq_half, dens[lat < 0].sum() + eq_half)
 
 
+def mass_of(sp, lat, dlon, dlat):
+    """(global, NH, SH) mass-term AAM, Omega a^4/g sum p_s cos^3(phi) dlam dphi, for one (lat,lon) surface pressure;
+    the equator row split as in aam_of."""
+    dens = OMEGA * A**4 / G * sp * (np.cos(np.deg2rad(lat)) ** 3)[:, None] * dlon * dlat
+    eq_half = 0.5 * dens[np.isclose(lat, 0.0)].sum()
+    return (dens.sum(), dens[lat > 0].sum() + eq_half, dens[lat < 0].sum() + eq_half)
+
+
 def compute(u, sp):
-    """-> members×steps arrays for global/NH/SH, and valid step hours."""
+    """-> ({global/nh/sh: members x steps relative AAM}, the same for the mass term, valid step hours)."""
     p_pa = u.isobaricInhPa.values * 100.0
     lat = u.latitude.values
     dlon = np.deg2rad(abs(float(u.longitude[1] - u.longitude[0])))
     dlat = np.deg2rad(abs(float(lat[1] - lat[0])))
     steps_h = (u.step / np.timedelta64(1, "h")).values.astype(int)
     rows = {"global": [], "nh": [], "sh": []}
+    mass = {"global": [], "nh": [], "sh": []}
     for m in u.number.values:  # one member at a time
         um = u.sel(number=m).values  # (step,lev,lat,lon)
         spm = sp.sel(number=m).values  # (step,lat,lon)
-        g, n, s = zip(*(aam_of(um[k], p_pa, spm[k], lat, dlon, dlat) for k in range(um.shape[0])))
-        rows["global"].append(g)
-        rows["nh"].append(n)
-        rows["sh"].append(s)
+        rel = [aam_of(um[k], p_pa, spm[k], lat, dlon, dlat) for k in range(um.shape[0])]
+        mas = [mass_of(spm[k], lat, dlon, dlat) for k in range(um.shape[0])]
+        for out, vals in ((rows, rel), (mass, mas)):
+            for j, key in enumerate(("global", "nh", "sh")):
+                out[key].append([v[j] for v in vals])
     print(f"  IFS-ENS: processed {u.sizes['number']} members", flush=True)
-    return {k: np.array(v) / SCALE for k, v in rows.items()}, steps_h
+    return {k: np.array(v) / SCALE for k, v in rows.items()}, {k: np.array(v) / SCALE for k, v in mass.items()}, steps_h
 
 
 CLIM_PATH = Path(__file__).resolve().parent.parent / "data" / "reference" / "aam_clim.nc"
@@ -363,77 +374,29 @@ def archive_forecast(init, data, steps_h):
     print(f"  archived forecast {pd.Timestamp(init):%Y-%m-%d %HZ} ({new.sizes['init']} runs total)")
 
 
-def plot_trend(out: Path, n_runs: int = 14):
-    """Overlay the last n_runs ensemble-mean AAM-anomaly forecasts (per region),
-    coloured by init date (newest bold) — the run-to-run forecast trend."""
-    import matplotlib.dates as mdates
-    from matplotlib import cm
+def write_members(init, data, mass, steps_h, out: Path):
+    """The angular-momentum page's forecast fragment (aam_page.py): every member's relative AAM and its anomaly on
+    the 1991-2020 climatology, and the mass term (its change from the start only: the model's orography is not
+    ERA5's, so its level is not comparable), global and per hemisphere, x 10^25 kg m^2 s^-1."""
+    import json
 
-    if not ARCHIVE_PATH.exists():
-        return
-    arch = xr.open_dataset(ARCHIVE_PATH)
-    clim = xr.open_dataset(CLIM_PATH) if CLIM_PATH.exists() else None
-    inits = pd.to_datetime(arch.init.values)[-n_runs:]
-    n = len(inits)
-    cmap = cm.plasma
-    fig, axes = plt.subplots(1, 3, figsize=(14, 5.1))
-    handles = []
-    for j, (key, title) in enumerate(REG):
-        ax = axes[j]
-        coef = clim["coeffs"].sel(region=key).values if clim is not None else None
-        for i, it in enumerate(inits):
-            fc = arch["fc_mean"].sel(region=key, init=it).values
-            valid = pd.to_datetime([it + pd.Timedelta(days=int(l)) for l in arch.lead.values])
-            y = fc - eval_clim(coef, noleap_doy(valid)) if coef is not None else fc
-            newest = i == n - 1
-            if newest:  # latest run: bold black, on top
-                color, lw, alpha, z = "k", 3.2, 1.0, 6
-            else:  # older runs: purple→orange, skipping plasma's pale-yellow top
-                frac = i / max(n - 2, 1)
-                color, lw, alpha, z = cmap(0.08 + 0.66 * frac), 1.1, 0.7, 2
-            (ln,) = ax.plot(
-                valid,
-                y,
-                color=color,
-                lw=lw,
-                alpha=alpha,
-                zorder=z,
-                label=f"{it:%b %d} {it:%H}Z" + ("  (latest)" if newest else ""),
-            )
-            if j == 0:
-                handles.append(ln)
-        ax.axhline(0, color="0.5", lw=0.8)
-        ax.grid(True, alpha=0.2)
-        ax.set_title(title, fontsize=11, fontweight="bold")
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
-        for lab in ax.get_xticklabels():
-            lab.set_rotation(45)
-            lab.set_ha("right")
-            lab.set_fontsize(7.5)
-    axes[0].set_ylabel("AAM anomaly (10²⁵ kg m² s⁻¹)")
-    fig.suptitle(
-        f"AAM anomaly forecast trend — successive IFS-ENS ensemble-mean runs "
-        f"through {inits[-1]:%Y-%m-%d %HZ} (newest = bold)",
-        fontsize=12,
-        fontweight="bold",
-    )
-    # legend in a row UNDER the panels (not to the right → panels use the full width)
-    fig.subplots_adjust(left=0.055, right=0.985, top=0.86, bottom=0.27)
-    fig.legend(
-        handles[::-1],
-        [h.get_label() for h in handles[::-1]],
-        loc="upper center",
-        bbox_to_anchor=(0.5, 0.13),
-        ncol=min(n, 7),
-        fontsize=8,
-        framealpha=0.9,
-        title="forecast init",
-        title_fontsize=8,
-    )
+    valid = pd.to_datetime([init + pd.Timedelta(hours=int(h)) for h in steps_h])
+    clim = xr.open_dataset(CLIM_PATH)
+    doc = {
+        "model": "IFS-ENS",
+        "init": init.strftime("%Y-%m-%dT%H:%MZ"),
+        "valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid],
+    }
+    for key, _ in REG:
+        base = eval_clim(clim["coeffs"].sel(region=key).values, noleap_doy(valid))
+        doc[key] = {
+            "mr": np.round(data[key], 3).tolist(),
+            "mr_clim": np.round(base, 3).tolist(),
+            "mm_change": np.round(mass[key] - mass[key][:, :1], 3).tolist(),
+        }
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=120)
-    plt.close(fig)
-    print(f"saved {out} ({len(inits)} runs)")
+    out.write_text(json.dumps(doc, separators=(",", ":")))
+    print(f"  wrote {out}")
 
 
 def main() -> int:
@@ -441,13 +404,15 @@ def main() -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
     ap.add_argument("--out", default="plots/aam.webp")
+    ap.add_argument("--members-out", help="the members fragment for aam_page.py (JSON)")
     args = ap.parse_args()
     init = pd.Timestamp(f"{args.date}T{args.time}:00")
-    data, steps_h = compute(*fields(args.date, args.time))
+    data, mass, steps_h = compute(*fields(args.date, args.time))
     hist = observed_history(init.year)
     plot(data, steps_h, init, hist, Path(args.out), gfz=gfz_series(init.year))
     archive_forecast(init, data, steps_h)
-    plot_trend(Path(args.out).with_name("aam_trend.webp"))
+    if args.members_out:
+        write_members(init, data, mass, steps_h, Path(args.members_out))
     return 0
 
 

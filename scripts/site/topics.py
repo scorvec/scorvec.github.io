@@ -201,7 +201,7 @@ the IFS ensemble's explained 89% at every lead.</p>
                 "Which mountain ranges are doing the work.",
             ),
         ],
-        live=("/circulation.html#torque", "Open the surface torque product in the circulation viewer"),
+        live=("/aam.html#budget", "Open the torque budget on the angular-momentum page"),
         related=["atmospheric-angular-momentum", "wave-activity-flux", "ep-flux"],
         refs=[
             "Weickmann, K. M., and P. D. Sardeshmukh, 1994: The atmospheric angular momentum cycle associated with a Madden–Julian oscillation. <i>J. Atmos. Sci.</i>, 51, 3194–3208.",
@@ -277,7 +277,7 @@ the AI ensemble's does not after about day 10:
                 "(days 12–15 against days 0–2) includes the model's own drift, which is not removed.",
             ),
         ],
-        live=("/circulation.html#aam", "Open the AAM product in the circulation viewer"),
+        live=("/aam.html", "Open the angular-momentum page"),
         related=["mountain-torque", "hadley-cell", "wave-activity-flux"],
         refs=[
             "Rosen, R. D., and D. A. Salstein, 1983: Variations in atmospheric angular momentum on global and regional scales and the length of day. <i>J. Geophys. Res.</i>, 88, 5451–5470.",
