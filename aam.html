@@ -37,6 +37,8 @@
   @media (max-width: 600px) { .pad { padding: 0 0.6rem 0.6rem; } }
   .note { margin: 0.2rem 1.4rem 0.6rem; font-size: 1.05rem; font-weight: 500; color: var(--ink2); }
   @media (max-width: 600px) { .note { margin: 0.2rem 0.6rem 0.5rem; } }
+  .chart-card-header p.flag { margin-top: 0.35rem; color: var(--ink); font-weight: 600; }
+  .chart-card-header p.flag:empty { display: none; }
   /* the spin-up meter: one gauge per region, drawn as SVG */
   .gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem 1.4rem; padding: 0.4rem 1.4rem 0.2rem; }
   @media (max-width: 760px) { .gauges { grid-template-columns: 1fr; padding: 0.4rem 0.6rem 0.2rem; } }
@@ -415,7 +417,7 @@
     </section>
 
     <section class="chart-card" id="card-ranges">
-      <div class="chart-card-header"><h2>Mountain torques</h2><p data-k="ranges_line">&ndash;</p></div>
+      <div class="chart-card-header"><h2>Mountain torques</h2><p data-k="ranges_line">&ndash;</p><p class="flag" data-k="ranges_note"></p></div>
       <div class="ranges" id="ranges"></div>
     </section>
 
@@ -1104,6 +1106,27 @@
   }
 
   // ── the mountain ranges ───────────────────────────────────────────────────
+  // a strong Rockies or Himalaya torque day in the winter forecast: what the temperatures downwind have done on such days
+  function surgeNote(R) {
+    var S = D.surge && D.surge.ranges, best = null;
+    if (!S) return "";
+    Object.keys(S).forEach(function (c) {
+      (R.series[c] || []).forEach(function (v, i) {
+        var z = v / R.sd[c], mon = +String(R.valid[i]).slice(5, 7);
+        if (Math.abs(z) >= 2 && (mon === 12 || mon <= 2) && (!best || Math.abs(z) > Math.abs(best.z))) best = { c: c, z: z, day: R.valid[i] };
+      });
+    });
+    if (!best) return "";
+    var r = S[best.c], e = r[best.z > 0 ? "pos" : "neg"], sig = function (k) { return e.q[k] < 0.05; };
+    var kel = function (k) { return fmt(Math.abs(e.mean[k]), 1) + " K " + (e.mean[k] < 0 ? "colder" : "warmer"); };
+    if (!sig(0)) return "";
+    var s = "IFS-ENS has the " + R.names[best.c] + " torque at " + fmt(best.z, 1, true) + "σ on " + dmy(best.day) + ". On winter days like that, " + r.box +
+      " has run " + kel(0) + " than normal" + (sig(1) ? " and " + kel(1) + " the day after" : "");
+    var later = -1;
+    for (var k = 2; k < e.mean.length; k++) if (sig(k) && e.mean[k] * e.mean[0] < 0 && (later < 0 || Math.abs(e.mean[k]) > Math.abs(e.mean[later]))) later = k;
+    if (later > 0) s += ", then " + kel(later) + " " + later + " days later";
+    return s + " (" + e.n + " events, ERA5 " + r.years[0] + "–" + r.years[1] + ").";
+  }
   function drawRanges() {
     var R = D.budget.ranges_fc, O = D.budget.obs, host = $("ranges");
     if (!R) { setK("ranges_line", "No torque forecast in this build."); return; }
@@ -1126,6 +1149,7 @@
       plot("rg_" + c, tr, layout({ showlegend: false, margin: { l: 40, r: 8, t: 6, b: 28 }, font: { family: SANS, size: 12, color: C.ink2 },
                                    xaxis: { gridcolor: C.grid, tickformat: "%-d %b", nticks: 4 }, yaxis: { gridcolor: C.grid, zerolinecolor: C.zero }, hovermode: "x unified" }));
     });
+    setK("ranges_note", surgeNote(R));
     setK("ranges_line", "Mountain torque anomaly by barrier, ERA5 for the last 60 days, then the IFS-ENS mean; the strongest forecast is " + R.names[top] + " at " + fmt(topz, 1, true) + "σ.");
   }
   function x2(a, b) { return a.concat(b); }

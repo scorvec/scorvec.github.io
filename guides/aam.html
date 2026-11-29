@@ -260,7 +260,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
   <h1>Methods: the angular momentum page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#outlook">The months ahead</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#closure">Does the budget close, and how good is the mountain torque?</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a><a href="#tqskill">Torque forecasts</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#outlook">The months ahead</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#closure">Does the budget close, and how good is the mountain torque?</a><a href="#ranges">Mountain torques</a><a href="#surge">Mountain torques and cold surges</a><a href="#runs">Run to run</a><a href="#tqskill">Torque forecasts</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
@@ -613,6 +613,32 @@ surface-pressure anomaly the mountain torque acts on. <b>Study</b>: <a href="/to
 spins up in El Ni&ntilde;o</a>, through mountain torque, mostly a standing shift in the pressure difference across
 the Andes.</p>
 <p class="src"><b>Sources.</b> ERA5 and ECMWF IFS-ENS surface pressure on 0.25&deg; with ERA5 orography, summed on 5&deg; boxes &middot; spread ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="surge">
+<h3>Mountain torques and cold surges</h3>
+<p class="open"><a href="/aam.html#surge">Open this figure</a></p>
+<p>A strong mountain torque over the Rockies or the Himalaya is the pressure pattern of a cold surge seen from the
+budget&rsquo;s side: high pressure banked against the eastern flank of the range is what pushes on it, and it is also
+the cold air arriving. When the IFS-ENS forecast has a December&ndash;February day beyond two standard deviations for
+either range, the view adds a note with what the temperatures downwind have done on such days.</p>
+<p><b>The reference.</b> ERA5, winters 1959&ndash;2026: days whose torque anomaly is beyond two standard deviations of
+a single day, the strongest first and at least 10 days apart, against the 2&nbsp;m temperature of a box downwind (the
+central United States, 30&ndash;45&deg;N 105&ndash;85&deg;W; eastern China, 25&ndash;40&deg;N 105&ndash;122&deg;E) as an
+anomaly from the same calendar day in the 21 years around it. Each mean is tested against 2,000 draws of as many random
+winter days, and the 28 tests (two ranges, two signs, the day and the six after) share one false-discovery rate of 5%.</p>
+<ul>
+<li><b>Rockies, positive</b> (178 events): the central United States runs 3.6&nbsp;K colder than normal that day and
+3.0&nbsp;K the next; nothing significant after.</li>
+<li><b>Rockies, negative</b> (198): warm for two days (+2.6, +1.7&nbsp;K), then cold on days 2&ndash;4 (about
+&minus;1&nbsp;K): a low forms east of the mountains and the cold air follows it.</li>
+<li><b>Himalaya, positive</b> (151): eastern China is cold for four days (&minus;2.1, &minus;2.5, &minus;1.6,
+&minus;0.5&nbsp;K).</li>
+<li><b>Himalaya, negative</b> (159): warm for three days, then about 1&nbsp;K cold on days 4&ndash;6.</li>
+</ul>
+<p>The torque mostly marks the surge on the day itself: it is a different view of the same event, not an early warning
+of it. The lead comes from the forecast of the torque, and from the reversal a few days after a negative event.
+Lott, F., Robertson, A.&nbsp;W. and Ghil, M. (2004), <i>J. Atmos. Sci.</i> 61, 1259&ndash;1283.</p>
 </section>
 
 <section id="runs">

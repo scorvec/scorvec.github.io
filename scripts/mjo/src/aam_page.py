@@ -13,6 +13,7 @@ Inputs, nothing fetched here:
   aam_forecast_archive{,_ifs}.nc  every archived run's ensemble-mean AAM (AIFS-ENS to 2026-10-16, IFS-ENS since)
   torque_forecast_{archive,backfill}_ifs.nc  IFS-ENS runs' daily mountain and friction torque anomalies
   earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
+  mtn_cold_surge.json          winter temperature composites around strong Rockies and Himalaya torque days
   nino_history.json            the ENSO pages' monthly Nino-3.4 and El Nino events (assets/sst/data)
   enso_forecast.json, lod_outlook_hindcast.csv  the seasonal models' Nino-3.4: this month's issue (assets/sst/data)
                                and their 1993-2016 hindcasts (build_lod_outlook_hindcast.py), for the outlook
@@ -83,6 +84,7 @@ MIN_BLOCKS = 8  # blocks a statistic needs before it is shown
 CHECK_LAGS = (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
 CHECK_N = 10  # the headline and year-by-year timescale, days
 CHECK_BLOCK = 30  # shortest bootstrap block, days (and at least twice the lag: overlapping changes share days)
+SURGE = REF / "mtn_cold_surge.json"  # winter temperatures around a strong mountain-torque day (build_mtn_cold_surge.py)
 OUTLOOK_HC = REF / "lod_outlook_hindcast.csv"  # the seasonal models' Nino-3.4 hindcasts (build_lod_outlook_hindcast.py)
 ENSO_FC = NINO.parent / "enso_forecast.json"  # the ENSO forecasts page's members, this month's issue
 ENSO_LAGS = tuple(range(-6, 13))  # months; positive: Nino-3.4 leads
@@ -1033,6 +1035,7 @@ def main() -> int:
         "water": water(rot),
         "enso": enso(rot),
         "outlook": outlook(rot),
+        "surge": json.loads(SURGE.read_text()) if SURGE.exists() else {},
     }
     if ph:
         keep = slice(None, None, 2)  # every 3 degrees
