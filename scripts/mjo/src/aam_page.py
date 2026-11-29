@@ -14,6 +14,8 @@ Inputs, nothing fetched here:
   torque_forecast_{archive,backfill}_ifs.nc  IFS-ENS runs' daily mountain and friction torque anomalies
   earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
   nino_history.json            the ENSO pages' monthly Nino-3.4 and El Nino events (assets/sst/data)
+  enso_forecast.json, lod_outlook_hindcast.csv  the seasonal models' Nino-3.4: this month's issue (assets/sst/data)
+                               and their 1993-2016 hindcasts (build_lod_outlook_hindcast.py), for the outlook
   lod_prediction_archive.csv.gz  each day's IERS Bulletin A prediction (earth_rotation.py), from 2026-11-29
 
 Day length from angular momentum: dLOD = 86 400 s x dchi3, with chi3 = 0.998 h / (C_m Omega) for the winds and
@@ -81,6 +83,8 @@ MIN_BLOCKS = 8  # blocks a statistic needs before it is shown
 CHECK_LAGS = (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
 CHECK_N = 10  # the headline and year-by-year timescale, days
 CHECK_BLOCK = 30  # shortest bootstrap block, days (and at least twice the lag: overlapping changes share days)
+OUTLOOK_HC = REF / "lod_outlook_hindcast.csv"  # the seasonal models' Nino-3.4 hindcasts (build_lod_outlook_hindcast.py)
+ENSO_FC = NINO.parent / "enso_forecast.json"  # the ENSO forecasts page's members, this month's issue
 ENSO_LAGS = tuple(range(-6, 13))  # months; positive: Nino-3.4 leads
 ENSO_BLOCK = 24  # bootstrap block, months (ENSO's memory)
 STEP_SIGMA = 10.0  # a one-day change this many robust standard deviations out is a break in a series, not a change
@@ -502,6 +506,75 @@ def vs_bulletin_a(rot: pd.DataFrame) -> dict:
     out.update(cols)
     out["significant"] = [lo is not None and (lo > 0 or hi < 0) for lo, hi in zip(cols["lo"], cols["hi"])]
     return out
+
+
+# ── the months ahead, from the seasonal models' Nino-3.4 ─────────────────────
+def outlook(rot: pd.DataFrame) -> dict:
+    """The atmosphere's push on the day length in the months ahead: the same-month fit on Nino-3.4 (as enso) applied
+    to the multi-model mean Nino-3.4 forecast of this month's issue. It is tested first on the models' 1993-2016
+    hindcasts: every start month's forecast, through a fit made without the verifying year, against the atmosphere's
+    monthly mean, as the skill 1 - sum(err^2) / sum(obs^2) against the normal with a 95% interval from resampling the
+    years. Only the lead months whose interval lies above zero are given, each with the 95% range of its hindcast
+    errors; `beyond` marks a forecast Nino-3.4 outside the fitted months' range."""
+    if not (OUTLOOK_HC.exists() and ENSO_FC.exists() and NINO.exists()):
+        return {}
+    nh = json.loads(NINO.read_text())
+    n34 = pd.Series(
+        nh["series"]["nino34"]["anom"], index=pd.to_datetime([m + "-01" for m in nh["months"]]), dtype=float
+    )
+    daily = rot.atm_anom
+    atm = daily.resample("MS").mean().where(daily.resample("MS").count() >= 20)
+    df = pd.DataFrame({"atm": atm, "n34": n34}).dropna()
+    hc = pd.read_csv(OUTLOOK_HC)
+    years = np.sort(hc.year.unique())
+    base = df.n34[(df.index.year >= years[0]) & (df.index.year <= years[-1])]
+    off = base.groupby(
+        base.index.month
+    ).mean()  # the models' anomalies are from their hindcast years: onto the observed normal
+    hc["valid"] = [pd.Timestamp(y, m, 1) + pd.DateOffset(months=k - 1) for m, y, k in zip(hc.start, hc.year, hc.lead)]
+    hc["obs"] = hc.valid.map(df.atm)
+    fits = {y: np.polyfit(*df.loc[df.index.year != y, ["n34", "atm"]].to_numpy().T, 1) for y in set(hc.valid.dt.year)}
+    x = hc.n34 + hc.valid.dt.month.map(off)
+    hc["pred"] = [fits[v.year][1] + fits[v.year][0] * q for v, q in zip(hc.valid, x)]
+    hc = hc.dropna(subset=["obs", "pred"])
+    fc = json.loads(ENSO_FC.read_text())
+    members = [np.array(m["n34"], float) for m in fc["models"].values()]  # [lead, member] per model
+    mean = np.mean([m.mean(1) for m in members], axis=0)
+    slope, icpt = np.polyfit(df.n34, df.atm, 1)
+    out = {"issue": fc["issue"], "models": len(members), "hindcast": [int(years[0]), int(years[-1])], "months": []}
+    out["fit_max"] = round(float(df.n34.max()), 2)
+    rng = np.random.default_rng(1993)  # its own stream: a month at the edge of significance does not come and go
+    for k, month in enumerate(fc["valid_months"], start=1):
+        q = hc[hc.lead == k]
+        yr = q.year.to_numpy()
+        e2 = pd.Series((q.pred - q.obs).to_numpy() ** 2).groupby(yr).sum().reindex(years, fill_value=0.0).to_numpy()
+        o2 = pd.Series(q.obs.to_numpy() ** 2).groupby(yr).sum().reindex(years, fill_value=0.0).to_numpy()
+        picks = rng.integers(0, len(years), size=(BOOT, len(years)))
+        lo, hi = np.percentile(1 - e2[picks].sum(1) / o2[picks].sum(1), [2.5, 97.5])
+        if len(q) < MIN_BLOCKS * 12 or not lo > 0:
+            continue  # not shown: no skill over the normal at 95%
+        x0 = float(mean[k - 1] + off[pd.Timestamp(month + "-01").month])
+        e_lo, e_hi = np.percentile((q.obs - q.pred).to_numpy(), [2.5, 97.5])
+        pred = icpt + slope * x0
+        out["months"].append(
+            {
+                "month": month,
+                "lead": k,
+                "n34": round(x0, 2),
+                "pred": round(float(pred), 3),
+                "lo": round(float(pred + e_lo), 3),
+                "hi": round(float(pred + e_hi), 3),
+                "skill": round(float(1 - e2.sum() / o2.sum()), 3),
+                "skill_lo": round(float(lo), 3),
+                "skill_hi": round(float(hi), 3),
+                "n": len(q),
+                "beyond": bool(x0 > df.n34.max() or x0 < df.n34.min()),
+            }
+        )
+    tail = atm.dropna().iloc[-24:]
+    out["obs"] = {"months": [d.strftime("%Y-%m") for d in tail.index], "atm": r(tail.to_numpy())}
+    out["slope"] = round(float(slope), 4)
+    return out if out["months"] else {}
 
 
 # ── the torque forecasts against ERA5 ────────────────────────────────────────
@@ -959,6 +1032,7 @@ def main() -> int:
         "check": check(rot),
         "water": water(rot),
         "enso": enso(rot),
+        "outlook": outlook(rot),
     }
     if ph:
         keep = slice(None, None, 2)  # every 3 degrees

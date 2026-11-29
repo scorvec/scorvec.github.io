@@ -391,6 +391,11 @@
       <div class="pad"><div class="plot" id="ch_enso"></div></div>
     </section>
 
+    <section class="chart-card" id="card-outlook">
+      <div class="chart-card-header"><h2>The months ahead</h2><p data-k="outlook_line">&ndash;</p></div>
+      <div class="pad"><div class="plot" id="ch_outlook"></div></div>
+    </section>
+
     <section class="chart-card" id="card-meter">
       <div class="chart-card-header"><h2>Spin-up meter</h2><p data-k="meter_line">&ndash;</p></div>
       <div class="gauges" id="gauges"></div>
@@ -442,6 +447,7 @@
 <template id="about-water"><p class="chart-sources">GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p></template>
 <template id="about-enso"><p class="chart-sources">GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p></template>
 <template id="about-how"><p class="chart-sources">Latest values: ERA5 daily budget (ARCO-ERA5, Copernicus C3S), anomalies on 1991&ndash;2020 &middot; day length: IERS Bulletin A, tides removed &middot; Barnes et al. (1983)</p></template>
+<template id="about-outlook"><p class="chart-sources">Ni&ntilde;o-3.4 forecasts: Copernicus C3S seasonal systems (ECMWF, Met Office, M&eacute;t&eacute;o-France, NCEP, ECCC), this month&rsquo;s issue and their 1993&ndash;2016 hindcasts &middot; atmosphere&rsquo;s share of the day length: GFZ ESMGFZ &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 and OISST v2.1</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
 <template id="about-skill"><p class="chart-sources">Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p></template>
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
@@ -465,6 +471,7 @@
         ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
         ["water", "Oceans and land water", "what the water cycle adds"],
         ["enso", "El Niño", "the day length in the big El Niños"],
+        ["outlook", "The months ahead", "the day length from El Niño forecasts"],
         ["meter", "Spin-up meter", "how fast the atmosphere gains momentum"],
         ["skill", "Forecast track record", "day-length forecasts against what happened"]] },
       { label: "The budget", ico: "⚖", items: [
@@ -497,6 +504,8 @@
         a: { label: "View", items: [["events", "The big El Niños"], ["link", "Scatter"], ["lags", "By lead"]] },
         dom: function () { return "card-enso"; }, about: "about-enso",
         cap: function (a) { return { events: "Monthly means; shading: what Niño-3.4 alone predicts for this event, 95%.", link: "Each dot a month; this event in colour; shading: the fit’s 95% interval.", lags: "Whiskers: 95% intervals; significant leads only." }[a]; } },
+      outlook: { label: "The months ahead", dom: function () { return "card-outlook"; }, about: "about-outlook",
+        cap: function () { return "Black: measured monthly means; brown: the outlook with its 95% range. Only months with proven skill are shown."; } },
       meter: { label: "Spin-up meter", dom: function () { return "card-meter"; }, about: "about-meter",
         cap: function () { return "IFS-ENS, today’s change in total atmospheric angular momentum."; } },
       skill: { label: "Forecast track record",
@@ -612,6 +621,25 @@
   var RKEY = { G: "global", NH: "nh", SH: "sh" };
 
   // ── header ────────────────────────────────────────────────────────────────
+  function drawOutlook() {
+    var O = D.outlook;
+    if (!O || !O.months || !O.months.length) { setK("outlook_line", "No month ahead has proven skill in this build."); return plot("ch_outlook", [], layout({})); }
+    var M = O.months, last = M[M.length - 1], pct = function (v) { return Math.round(v * 100) + "%"; };
+    var names = M.map(function (m) { return MON[+m.month.slice(5) - 1]; });
+    var s = "From the " + O.models + " seasonal models’ Niño-3.4 forecast (" + fmt(last.n34, 1, true) + " °C in " + names[M.length - 1] + "), the atmosphere should keep the day " +
+      M.map(function (m, i) { return fmt(Math.abs(m.pred), 2) + " ms " + (m.pred > 0 ? "longer" : "shorter") + " than normal in " + names[i] + " (95%: " + fmt(m.lo, 2, true) + " to " + fmt(m.hi, 2, true) + ")"; }).join("; ") +
+      ". Over " + O.hindcast[0] + "–" + O.hindcast[1] + " this outlook explained " + (M.length > 1 ? Math.round(last.skill * 100) + "–" : "") + pct(M[0].skill) + " of the month-to-month variance.";
+    if (M.some(function (m) { return m.beyond; })) s += " The forecast Niño-3.4 is beyond any month the link was fitted on (" + fmt(O.fit_max, 1, true) + " °C at most), so this is an extrapolation.";
+    setK("outlook_line", s);
+    var ox = O.obs.months.map(function (m) { return m + "-15"; }), fx = M.map(function (m) { return m.month + "-15"; });
+    var tr = [line(ox, O.obs.atm, "Measured (GFZ), monthly", C.ink, 2.2, { mode: "lines+markers", marker: { size: 5, color: C.ink }, hovertemplate: "%{y:.3f} ms" }),
+      { type: "scatter", mode: "markers", x: fx, y: M.map(function (m) { return m.pred; }), name: "Outlook, 95% range",
+        marker: { size: 11, color: C.accent }, customdata: M.map(function (m) { return "Niño-3.4 " + fmt(m.n34, 1, true) + " °C; skill " + pct(m.skill); }),
+        error_y: { type: "data", symmetric: false, array: M.map(function (m) { return m.hi - m.pred; }), arrayminus: M.map(function (m) { return m.pred - m.lo; }), color: C.accent, thickness: 1.6, width: 6 },
+        hovertemplate: "%{y:.2f} ms (%{customdata})" }];
+    return plot("ch_outlook", tr, layout({ xaxis: { gridcolor: C.grid, tickformat: "%b %Y", hoverformat: "%b %Y" },
+      yaxis: { title: { text: "day length from the atmosphere, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
+  }
   function drawHow() {
     typeset();
     var n = D.lod.now, o = D.budget && D.budget.obs, g = o && o.G, i = g ? g.aam.length - 1 : -1;
@@ -1173,6 +1201,7 @@
       else if (s.p === "check") drawCheck(s.a, s.b);
       else if (s.p === "water") drawWater(s.a);
       else if (s.p === "enso") drawEnso(s.a);
+      else if (s.p === "outlook") drawOutlook();
       else if (s.p === "meter") drawMeter();
       else if (s.p === "skill") drawSkill(s.a);
       else if (s.p === "budget") drawBudget(s.a, s.b);
