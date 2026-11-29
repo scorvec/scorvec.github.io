@@ -53,7 +53,7 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
        M1  M0 + F10.7 + Ap                -> the solar and the geomagnetic coefficients
        M2  M1 + F10.7 x QBO30             -> the solar modulation of the QBO's effect
      68 winters hold six solar cycles, so a coefficient's p comes from 5000 phase-randomised surrogates of the monthly
-     F10.7 and Ap series 1948-2026 (one set of random phases for both: their spectra and cross-spectrum are kept),
+     F10.7 and Ap series from 1948 (one set of random phases for both: their spectra and cross-spectrum are kept),
      carried through the same winter means and fits. PRIMARY: 4 targets x 3 coefficients (F10.7 and Ap in M1, the
      interaction in M2), one Holm family of 12, two-sided; with the R² that M1 and M2 add to M0 (surrogate p).
      SENSITIVITY: the satellite era alone (1979/80 on) and every winter kept. DESCRIPTIVE: F10.7's coefficient (M1) in
@@ -64,6 +64,9 @@ AMENDMENT 1 (2026-11-29; two of the eight ERA5 requests had come back, no test h
   MERRA-2's, held already, in place of ERA5's, so ERA5 is fetched for 1958-1987 only; the check of ERA5 against
   MERRA-2 at 60N, 10 hPa became the check of the 1980-1987 overlap. Tests, targets, predictors, winters and Holm
   families are unchanged.
+AMENDMENT 2 (2026-11-29; the first build stopped on a month GFZ's file lacks, before any test): the surrogates span the
+  longest unbroken run of months both series have, ending at the last of them, instead of 1948-01 to 2026-10; it
+  must open by October 1958 (the first winter's Ap window). The report gives the span and the months left out.
 
     python solar_strat.py merra2                                  # the MERRA-2 monthly table from the held daily files
     python solar_strat.py fetch [--budget-min 200] [--refresh]   # Actions only: CDS + HTTP, each unit uploaded
@@ -678,12 +681,25 @@ def winters(ix: pd.DataFrame, w: Winds) -> pd.DataFrame:
     return W
 
 
+def surrogate_span(ix: pd.DataFrame) -> tuple[pd.PeriodIndex, list[str]]:
+    """The longest unbroken run of months from 1948-01 to SERIES_END with both F10.7 and Ap that ends at the last such
+    month, and the months before its end that lack one; it must open by the first winter's Ap window."""
+    full = pd.period_range("1948-01", f"{SERIES_END[0]}-{SERIES_END[1]:02d}", freq="M")
+    ok = ix[["f107", "ap"]].reindex(full).notna().all(axis=1).to_numpy()
+    if not ok.any():
+        raise SystemExit("F10.7 and Ap have no month in common")
+    end = int(np.flatnonzero(ok)[-1])
+    start = end - int(np.argmin(ok[end::-1])) + 1 if not ok[: end + 1].all() else 0
+    gaps = [str(m) for m in full[: end + 1][~ok[: end + 1]]]
+    if full[start] > period(ERA5_SPANS[0][0], 10):
+        raise SystemExit(f"F10.7 or Ap lacks months the winters need: {', '.join(gaps)}")
+    return full[start : end + 1], gaps
+
+
 def surrogates(ix: pd.DataFrame) -> tuple[pd.PeriodIndex, np.ndarray]:
-    """[N, month, 2] phase-randomised monthly F10.7 and Ap (one set of phases for both), 1948-01 to the end month."""
-    span = pd.period_range("1948-01", f"{SERIES_END[0]}-{SERIES_END[1]:02d}", freq="M")
+    """[N, month, 2] phase-randomised monthly F10.7 and Ap (one set of phases for both) over surrogate_span."""
+    span, _ = surrogate_span(ix)
     X = ix[["f107", "ap"]].reindex(span).to_numpy()
-    if np.isnan(X).any():
-        raise SystemExit("F10.7 or Ap has a missing month in 1948 to the end month")
     F = np.fft.rfft(X - X.mean(0), axis=0)
     ph = RNG.uniform(0, 2 * np.pi, (SURROGATES, F.shape[0], 1))
     ph[:, 0] = 0
@@ -750,6 +766,8 @@ def test_c(ix: pd.DataFrame, w: Winds) -> dict:
         "all_winters": list(W.index),
     }
     out = dict(targets=list(TARGETS), terms=list(TERMS), unit="m/s per standard deviation of the predictor")
+    out["surrogate_span"] = f"{span[0]} to {span[-1]}"
+    out["surrogate_gaps"] = surrogate_span(ix)[1]
     for name, yrs in sets.items():
         sub = W.loc[yrs]
         r = vortex_fits(
@@ -1020,7 +1038,8 @@ def report(res: dict) -> str:
                 f"n {r['n']}  r(Ap) {r['r_ap']:+.2f}  resid AR1 {r['rho_resid']:+.2f}"
             )
     C = res["C"]
-    L += ["", f"C  u 60N 10 hPa, {C['unit']}"]
+    gaps = ", ".join(C["surrogate_gaps"]) or "none"
+    L += ["", f"C  u 60N 10 hPa, {C['unit']}", f"  surrogates over {C['surrogate_span']}; F10.7 or Ap missing: {gaps}"]
     for name in ("primary", "satellite_era", "all_winters"):
         P = C[name]
         L.append(f"  {name} ({P['n']} winters)")
