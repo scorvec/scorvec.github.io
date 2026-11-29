@@ -82,6 +82,8 @@
   .how li { margin-bottom: 0.35rem; }
   .how .eq { margin: 0.5rem 0; padding: 0.55rem 0.9rem; background: #faf9f6; border: 1px solid var(--rule); border-radius: 6px;
              font-family: var(--f-serif); font-size: 1.2rem; color: var(--ink); text-align: center; }
+  .how .eq .katex-display { margin: 0.2rem 0; overflow-x: auto; overflow-y: hidden; }
+  .how .eq .katex { font-size: 1em; }
   .how .eq small { display: block; font-family: var(--f-sans); font-size: 0.92rem; color: var(--ink2); margin-top: 0.2rem; }
   @media (min-width: 1800px) {
     .how { max-width: 1500px; } .how p, .how li { font-size: 1.2rem; } .how h3 { font-size: 1.3rem; }
@@ -325,6 +327,16 @@
           <small>M is the atmosphere&rsquo;s angular momentum about the Earth&rsquo;s axis</small></div>
         <div class="eq">change in M per day = T<sub>friction</sub> + T<sub>mountain</sub> + T<sub>gravity waves</sub>
           <small>the atmosphere gains or loses momentum only where it touches the ground: these three torques</small></div>
+        <h3>How the angular momentum is calculated</h3>
+        <p>M is summed over every parcel of air: its mass times its distance from the axis times its eastward speed.
+        The speed has two parts, the wind over the ground and the ground&rsquo;s own rotation, which give the two terms:</p>
+        <div class="eq" data-tex="M_{\text{winds}}=\frac{a^{3}}{g}\int_{0}^{p_s}\!\!\int_{-\pi/2}^{\pi/2}\!\int_{0}^{2\pi}u\,\cos^{2}\!\phi\;d\lambda\,d\phi\,dp">M<sub>winds</sub> = (a<sup>3</sup>/g) &int;&int;&int; u cos<sup>2</sup>&phi; d&lambda; d&phi; dp
+          <small>the eastward wind u, weighted by distance from the axis, through the depth of the atmosphere</small></div>
+        <div class="eq" data-tex="M_{\text{mass}}=\frac{\Omega\,a^{4}}{g}\int_{-\pi/2}^{\pi/2}\!\int_{0}^{2\pi}p_s\,\cos^{3}\!\phi\;d\lambda\,d\phi">M<sub>mass</sub> = (&Omega; a<sup>4</sup>/g) &int;&int; p<sub>s</sub> cos<sup>3</sup>&phi; d&lambda; d&phi;
+          <small>the surface pressure p<sub>s</sub> (the weight of the air above each point) turning with the planet</small></div>
+        <p>a is the Earth&rsquo;s radius, g gravity, &Omega; the rotation rate, &phi; latitude, &lambda; longitude and p pressure.
+        On this page the integrals are taken from ERA5 (and from each IFS-ENS member for the forecast), over the globe or
+        over one hemisphere.</p>
         <h3>The terms</h3>
         <table class="terms">
           <thead><tr><th>Term</th><th>What it is</th><th>A positive value means</th><th>Latest, against normal</th><th>See</th></tr></thead>
@@ -601,6 +613,7 @@
 
   // ── header ────────────────────────────────────────────────────────────────
   function drawHow() {
+    typeset();
     var n = D.lod.now, o = D.budget && D.budget.obs, g = o && o.G, i = g ? g.aam.length - 1 : -1;
     var had = function (v) { return fmt(v, 0, true) + " Hadley"; };
     if (g) {
@@ -618,6 +631,30 @@
     setHtml("h_clock", "<b>It adds up on the clock.</b> The day itself is " + fmt(Math.abs(n.lod), 2) + " ms " + (n.lod > 0 ? "longer" : "shorter") +
       " than 86,400 s; held for a year that puts the Earth’s own time " + fmt(Math.abs(n.lod) * 0.365, 2) + " s " + (n.lod > 0 ? "behind" : "ahead of") +
       " atomic clocks. Leap seconds exist to absorb that drift.");
+  }
+  var kxP = null;
+  function katex() {   // the equation renderer, loaded for the first view that has equations
+    if (!kxP) kxP = new Promise(function (ok, no) {
+      var base = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.";
+      var c = document.createElement("link"), j = document.createElement("script");
+      c.rel = "stylesheet"; c.href = base + "css"; c.crossOrigin = "anonymous";
+      c.integrity = "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+";
+      j.src = base + "js"; j.crossOrigin = "anonymous";
+      j.integrity = "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg";
+      j.onload = function () { ok(window.katex); }; j.onerror = no;
+      document.head.appendChild(c); document.head.appendChild(j);
+    });
+    return kxP;
+  }
+  function typeset() {   // an equation keeps its plain-text form if the renderer does not load
+    katex().then(function (K) {
+      Array.prototype.forEach.call(document.querySelectorAll(".eq[data-tex]"), function (e) {
+        var note = e.querySelector("small"), box = document.createElement("div");
+        K.render(e.getAttribute("data-tex"), box, { displayMode: true, throwOnError: false });
+        e.textContent = ""; e.appendChild(box); if (note) e.appendChild(note);
+        e.removeAttribute("data-tex");
+      });
+    }).catch(function () {});
   }
   function setHtml(k, v) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.innerHTML = v; }); }
   function header() {
