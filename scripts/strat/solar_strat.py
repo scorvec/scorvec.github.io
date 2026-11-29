@@ -213,7 +213,7 @@ def reduce_sbuv(raw: Path, dest: Path) -> None:
     names = [x.strip() for x in lines[head].split("  ") if x.strip()][1:]
     cols = [names.index(f"Lyr {n}") for n in SBUV_LAYERS]
     months, blocks, lat = [], [], None
-    for ln in lines[head + 1 :]:
+    for ln in lines[head - 2 :]:  # the first month's heading stands above the column names
         f = ln.split()
         if len(f) == 2 and f[0][:3] in calendar.month_abbr[1:] and f[1].isdigit():
             months.append(int(f[1]) * 100 + list(calendar.month_abbr).index(f[0][:3]))
