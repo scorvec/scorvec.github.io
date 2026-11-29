@@ -281,6 +281,11 @@
       <div class="pad"><div class="plot" id="ch_lod"></div></div>
     </section>
 
+    <section class="chart-card" id="card-check">
+      <div class="chart-card-header"><h2>Day length against the atmosphere</h2><p data-k="check_line">&ndash;</p></div>
+      <div class="pad"><div class="plot" id="ch_check"></div></div>
+    </section>
+
     <section class="chart-card" id="card-meter">
       <div class="chart-card-header"><h2>Spin-up meter</h2><p data-k="meter_line">&ndash;</p></div>
       <div class="gauges" id="gauges"></div>
@@ -323,6 +328,7 @@
 
 <!-- each figure's sources, printed in its section of the guide (scripts/site/guides.py) -->
 <template id="about-lod"><p class="chart-sources">IERS Rapid Service/Prediction Centre finals2000A (Bulletin A UT1&minus;UTC, observed and predicted) &middot; zonal tides: IERS Conventions (2010) chapter 8 &middot; GFZ ESMGFZ effective atmospheric angular momentum functions (Dobslaw et al. 2010) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; updated twice daily</p></template>
+<template id="about-check"><p class="chart-sources">IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
 <template id="about-skill"><p class="chart-sources">Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p></template>
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
@@ -341,6 +347,7 @@
     groups: [
       { label: "Earth’s spin", ico: "\u{1F30D}", items: [
         ["lod", "Length of day", "measured, the atmosphere’s part, the forecast"],
+        ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
         ["meter", "Spin-up meter", "how fast the atmosphere gains momentum"],
         ["skill", "Forecast track record", "day-length forecasts against what happened"]] },
       { label: "The budget", ico: "⚖", items: [
@@ -357,6 +364,11 @@
         b: function (a) { return { label: "Span", items: [["3m", "3 months"], ["1y", "1 year"], ["2y", "2 years"]].concat(a === "dev" ? [] : [["all", "Since 1992"]]) }; },
         dom: function () { return "card-lod"; }, about: "about-lod",
         cap: function (a) { return a === "dev" ? "Tides removed; blue is the atmosphere’s share." : "IERS, tides removed; blue is what the atmosphere explains."; } },
+      check: { label: "Day length vs the atmosphere",
+        a: { label: "View", items: [["changes", "Changes"], ["scatter", "Scatter"], ["lags", "By timescale"], ["years", "Year by year"]] },
+        b: function (a) { return a === "changes" || a === "scatter" ? { label: "Over", def: "10", items: [["1", "1 day"], ["5", "5 days"], ["10", "10 days"], ["30", "30 days"]] } : null; },
+        dom: function () { return "card-check"; }, about: "about-check",
+        cap: function (a) { return { changes: "The rapid values (dotted) are not scored.", scatter: "The last two years of final values; dashed is 1:1.", lags: "Whiskers: 95% intervals; significant timescales only.", years: "Whiskers: 95% intervals; significant years only." }[a]; } },
       meter: { label: "Spin-up meter", dom: function () { return "card-meter"; }, about: "about-meter",
         cap: function () { return "IFS-ENS, today’s change in total angular momentum."; } },
       skill: { label: "Forecast track record",
@@ -450,12 +462,6 @@
     var h = (n - 1) / 2;
     return y.map(function (_, i) { var s = 0, c = 0; for (var j = i - h; j <= i + h; j++) if (num(y[j])) { s += y[j]; c++; } return c === n ? s / c : null; });
   }
-  function pct(rows, p) {   // per column percentile of a [member][lead] array
-    return rows[0].map(function (_, j) {
-      var v = rows.map(function (r) { return r[j]; }).filter(num).sort(function (a, b) { return a - b; });
-      if (!v.length) return null; var k = (v.length - 1) * p, i = Math.floor(k); return v[i] + (v[Math.min(i + 1, v.length - 1)] - v[i]) * (k - i);
-    });
-  }
   var REGN = { G: "Global", NH: "Northern Hemisphere", SH: "Southern Hemisphere" };
   var RKEY = { G: "global", NH: "nh", SH: "sh" };
 
@@ -476,9 +482,10 @@
       setK("c_spin", fmt(m.G.now, 0, true) + " Hadley");
       setK("c_spin_s", "day " + (m.G.now > 0 ? "lengthening " : "shortening ") + fmt(Math.abs(m.G.now * m.us_per_hadley), 0) + " µs a day");
     }
-    var s = "Today’s day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal; the atmosphere accounts for " +
-            fmt(n.atm, 2, true) + " ms of it";
-    if (fc.change15) s += ", and IFS-ENS has the day " + (fc.change15.mean > 0 ? "lengthening" : "shortening") + " by " + fmt(Math.abs(fc.change15.mean), 2) + " ms over the next 15 days";
+    var s = "Today’s day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal, " +
+            fmt(n.atm, 2, true) + " ms of it the atmosphere’s";
+    var now = D.check && D.check.now;
+    if (now && now.significant) s += "; over the past year the atmosphere accounted for " + share(now.ve) + " of the " + D.check.n_head + "-day changes in the measured day length";
     $("lede").textContent = s + ".";
     setK("stamp", "IERS to " + dmy(D.lod.last_obs) + (D.init ? " · IFS-ENS " + D.init.slice(0, 10) + " " + D.init.slice(11, 13) + "Z" : "") + " · built " + D.made);
   }
@@ -517,6 +524,75 @@
     var V = vline(D.init ? D.init.slice(0, 16) : L.last_obs, "forecast →");
     return plot("ch_lod", tr, layout({ xaxis: { range: [x0, end], gridcolor: C.grid }, yaxis: { title: { text: "ms over 86,400 s" }, gridcolor: C.grid, zerolinecolor: C.zero },
                                        shapes: V.shapes, annotations: V.annotations }));
+  }
+
+  // ── the day length against the atmosphere ─────────────────────────────────
+  function share(v) { return num(v) ? Math.round(v * 100) + "%" : "\u2013"; }
+  function drawCheck(a, b) {
+    var K = D.check, L = D.lod;
+    if (!K || !K.lags) { setK("check_line", "No IERS final values in this build."); return plot("ch_check", [], layout({})); }
+    var n = parseInt(b || "10", 10), lag = function (key) { return key + " " + (key === 1 ? "day" : "days"); }, nday = function (key) { return key + "-day"; };
+    if (a === "lags") {
+      var xs = K.lags.map(function (v) { return String(v); });
+      var tr = [["all", "Since " + K.all.first.slice(0, 4), C.ink], ["year", "The last year", C.atm]].map(function (w) {
+        var W = K[w[0]], sig = W.significant;
+        return { type: "scatter", mode: "lines+markers", x: xs, y: W.ve.map(function (v, i) { return sig[i] ? v : null; }), name: w[1],
+                 line: { color: w[2], width: 2.2 }, marker: { size: 8, color: w[2] },
+                 error_y: { type: "data", symmetric: false, array: W.hi.map(function (v, i) { return sig[i] ? v - W.ve[i] : null; }),
+                            arrayminus: W.lo.map(function (v, i) { return sig[i] ? W.ve[i] - v : null; }), color: w[2], thickness: 1.2, width: 3 },
+                 customdata: W.r.map(function (v, i) { return sig[i] ? "r " + v.toFixed(2) + ", left over " + W.rms_resid[i].toFixed(3) + " of " + W.rms_lod[i].toFixed(3) + " ms rms" : ""; }),
+                 hovertemplate: "%{y:.0%} (%{customdata})<extra>" + w[1] + "</extra>" };
+      });
+      var A = K.all, said = [1, 10, 30].filter(function (v) { return A.significant[K.lags.indexOf(v)]; }).map(function (v) { return share(A.ve[K.lags.indexOf(v)]) + " over " + lag(v); });
+      if (said.length > 1) said = [said.slice(0, -1).join(", ") + " and " + said[said.length - 1]];
+      setK("check_line", said.length ? "Since " + A.first.slice(0, 4) + ", the atmosphere accounts for " + said[0].replace(" over ", " of the measured change in the day length over ") + "." :
+           "No timescale with a significant agreement since " + A.first.slice(0, 4) + ".");
+      return plot("ch_check", tr, layout({ hovermode: "x unified", xaxis: { title: { text: "change over (days)" }, type: "category", gridcolor: C.grid },
+                                           yaxis: { title: { text: "share of the measured change" }, tickformat: ".0%", range: [0, 1.02], gridcolor: C.grid } }));
+    }
+    if (a === "years") {
+      var Y = K.years, keep = Y.significant;
+      var yrs = Y.year.filter(function (_, i) { return keep[i]; }), ve = Y.ve.filter(function (_, i) { return keep[i]; });
+      var lo = Y.lo.filter(function (_, i) { return keep[i]; }), hi = Y.hi.filter(function (_, i) { return keep[i]; });
+      var rr = Y.r.filter(function (_, i) { return keep[i]; });
+      if (!yrs.length) { setK("check_line", "No year with a significant agreement in " + nday(K.n_head) + " changes."); return plot("ch_check", [], layout({})); }
+      var lo_i = ve.indexOf(Math.min.apply(null, ve)), hi_i = ve.indexOf(Math.max.apply(null, ve));
+      var latest = ve.length - 1 === lo_i || ve.length - 1 === hi_i ? "" : "; " + yrs[ve.length - 1] + ": " + share(ve[ve.length - 1]);
+      setK("check_line", nday(K.n_head) + " changes, year by year: the atmosphere accounted for between " + share(ve[lo_i]) + " (" + yrs[lo_i] + ") and " +
+           share(ve[hi_i]) + " (" + yrs[hi_i] + ") of the measured change" + latest + ".");
+      var floor = Math.max(0, Math.floor((Math.min.apply(null, lo) - 0.03) * 20) / 20);
+      return plot("ch_check", [{ type: "scatter", mode: "markers", x: yrs, y: ve, name: "share", marker: { color: C.ink, size: 8 },
+        error_y: { type: "data", symmetric: false, array: hi.map(function (v, i) { return v - ve[i]; }), arrayminus: lo.map(function (v, i) { return ve[i] - v; }), color: C.accent, thickness: 1.2, width: 3 },
+        customdata: rr.map(function (v, i) { return "r " + v.toFixed(2) + ", 95% " + share(lo[i]) + "\u2013" + share(hi[i]); }),
+        hovertemplate: "%{x}: %{y:.0%} (%{customdata})<extra></extra>" }],
+        layout({ hovermode: "closest", showlegend: false, xaxis: { dtick: narrow() ? 4 : 2, gridcolor: C.grid },
+                 yaxis: { title: { text: "share of the measured " + nday(K.n_head) + " change" }, tickformat: ".0%", range: [floor, 1.005], gridcolor: C.grid } }));
+    }
+    // changes and scatter: n-day changes from the daily series
+    var chg = function (v) { return v.map(function (_, i) { return i >= n && num(v[i]) && num(v[i - n]) ? v[i] - v[i - n] : null; }); };
+    var x = L.dates, dF = chg(L.lod_b), dA = chg(L.atm), dR = chg(L.lod_tf).map(function (v, i) { return x[i] > K.all.last ? v : null; });
+    var k = K.lags.indexOf(n), W = K.year.significant[k] ? K.year : K.all, since = W === K.year ? "Over the last year of final values" : "Since " + K.all.first.slice(0, 4);
+    var line1 = !W.significant[k] ? "No significant agreement over " + lag(n) + "." : since + ", the atmosphere accounts for " + share(W.ve[k]) + " (95%: " + share(W.lo[k]) + "\u2013" + share(W.hi[k]) + ") of the measured " + nday(n) +
+                " changes in the day length; correlation " + fmt(W.r[k], 2) + ", what is left " + fmt(W.rms_resid[k], 3) + " ms rms of " + fmt(W.rms_lod[k], 3) + ".";
+    if (a === "scatter") {
+      var A2 = K.all, cut = addDays(K.all.last, -365), pts = { old: [[], [], []], yr: [[], [], []] };
+      x.forEach(function (d, i) { if (num(dF[i]) && num(dA[i])) { var g = d > cut ? pts.yr : pts.old; g[0].push(dA[i]); g[1].push(dF[i]); g[2].push(dmy(d)); } });
+      var all = pts.old[0].concat(pts.yr[0], pts.old[1], pts.yr[1]).map(Math.abs), m = Math.max.apply(null, all.concat([0.01])) * 1.08;
+      setK("check_line", !A2.significant[k] ? "No significant agreement over " + lag(n) + "." : "Since " + A2.first.slice(0, 4) + ", the measured " + nday(n) +
+           " change in the day length against the atmosphere’s: slope " + fmt(A2.slope[k], 2) + ", correlation " + fmt(A2.r[k], 2) + ", " + share(A2.ve[k]) + " of the measured change accounted for.");
+      var dots = function (g, name, color) { return { type: "scatter", mode: "markers", x: g[0], y: g[1], customdata: g[2], name: name,
+        marker: { size: 6, color: color, opacity: 0.75, line: { width: 0.6, color: "#fff" } }, hovertemplate: "%{customdata}: atmosphere %{x:+.3f}, measured %{y:+.3f} ms<extra></extra>" }; };
+      return plot("ch_check", [line([-m, m], [-m, m], "1:1", C.muted, 1.4, { line: { color: C.muted, width: 1.4, dash: "dash" }, hoverinfo: "skip", showlegend: false }),
+                               dots(pts.old, "The year before", "#b9b4aa"), dots(pts.yr, "The last year", C.atm)],
+                  layout({ hovermode: "closest", xaxis: { title: { text: "the atmosphere’s change (GFZ), ms" }, range: [-m, m], gridcolor: C.grid, zerolinecolor: C.zero },
+                           yaxis: { title: { text: "measured change (IERS), ms" }, range: [-m, m], scaleanchor: "x", gridcolor: C.grid, zerolinecolor: C.zero } }));
+    }
+    setK("check_line", line1);
+    return plot("ch_check", [line(x, dF, "Measured (IERS final)", C.ink, 2, { hovertemplate: "%{y:+.3f} ms" }),
+                             line(x, dR, "Measured (IERS rapid)", C.ink, 1.6, { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:+.3f} ms" }),
+                             line(x, dA, "The atmosphere (GFZ)", C.atm, 2, { hovertemplate: "%{y:+.3f} ms" })],
+                layout({ xaxis: { range: [addDays(L.last_obs, -365), L.last_obs], gridcolor: C.grid },
+                         yaxis: { title: { text: nday(n) + " change, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
   }
 
   // ── spin-up meter ─────────────────────────────────────────────────────────
@@ -728,6 +804,7 @@
     last = s; if (!D || !s) return;
     try {
       if (s.p === "lod") drawLod(s.a, s.b);
+      else if (s.p === "check") drawCheck(s.a, s.b);
       else if (s.p === "meter") drawMeter();
       else if (s.p === "skill") drawSkill(s.a);
       else if (s.p === "budget") drawBudget(s.a, s.b);
@@ -744,7 +821,7 @@
 })();
 </script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
-<script src="/assets/stage.js?v=0a9aae58c5" defer></script>
+<script src="/assets/stage.js?v=15194d6404" defer></script>
 
 <!-- sf:start -->
 <footer class="sf">

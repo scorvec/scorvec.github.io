@@ -66,7 +66,11 @@ LOD_DAYS = 730  # daily window of the day-length chart
 SLOW_SIGMA = 120.0  # days
 BOOT = 2000
 BLOCK_DAYS = 10
-MIN_BLOCKS = 8  # blocks of start dates a lead needs before its skill is shown
+MIN_BLOCKS = 8  # blocks a statistic needs before it is shown
+# the spans (days) over which the measured and the atmosphere's changes in day length are compared
+CHECK_LAGS = (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
+CHECK_N = 10  # the headline and year-by-year timescale, days
+CHECK_BLOCK = 30  # shortest bootstrap block, days (and at least twice the lag: overlapping changes share days)
 RNG = np.random.default_rng(20261129)
 
 
@@ -146,11 +150,15 @@ def clean(o):
 
 # ── length of day ────────────────────────────────────────────────────────────
 def length_of_day(init: pd.Timestamp, until: pd.Timestamp) -> tuple[dict, pd.DataFrame]:
-    """The day-length block and the daily table it came from (normal included, for the forecast)."""
+    """The day-length block and the daily table it came from (normal included, for the forecast). The day length
+    dated d spans 00 UTC on d-1 to 00 UTC on d+1, so the atmosphere's is the mean of GFZ's days d-1 and d."""
     df = pd.read_csv(ROT, parse_dates=["date"]).set_index("date").sort_index()
     df = df.reindex(pd.date_range(df.index[0], max(df.index[-1], until), freq="D"))
+    if "lod_b" not in df:  # a table from before the final values were kept: no check this run
+        df["lod_b"] = np.nan
     obs = df.flag == "I"
-    atm = df.atm_mass + df.atm_motion
+    day = df.atm_mass + df.atm_motion
+    atm = (day + day.shift(1)) / 2
     t = (df.index - df.index[0]).days.to_numpy(dtype=float)
     rest = (df.lod_tf - atm).where(obs)
     df["slow"] = loclin(t, rest.to_numpy(), t, SLOW_SIGMA)
@@ -178,6 +186,8 @@ def length_of_day(init: pd.Timestamp, until: pd.Timestamp) -> tuple[dict, pd.Dat
         "n_obs": int(wo.sum()),
         "lod": r(w.lod.where(wo)),
         "lod_tf": r(w.lod_tf.where(wo)),
+        "lod_b": r(w.lod_b),  # the IERS final values (Bulletin B), about a month behind
+        "atm": r(w.atm),  # the atmosphere's day length (GFZ), unadjusted: the comparison of changes uses it
         "pred_tf": r(w.lod_tf.where(wp)),  # IERS's own prediction
         "normal": r(w.normal),
         "atm_line": r(w.slow + w.atm),  # the slow part plus the atmosphere's share: lies on lod_tf where they agree
@@ -347,7 +357,7 @@ def skill(rot: pd.DataFrame) -> dict:
     (BLOCK_DAYS-day blocks); a lead counts only with MIN_BLOCKS blocks and the 95% interval above zero."""
     truths = {
         "lod": rot.lod_tf.where(rot.flag == "I").dropna(),
-        "atm": (rot.atm_mass + rot.atm_motion).dropna(),
+        "atm": rot.atm.dropna(),
     }
     out = {"leads": list(range(1, 16)), "block_days": BLOCK_DAYS}
     for key, ob in truths.items():
@@ -419,6 +429,79 @@ def skill_vs(ob: pd.Series) -> dict:
     return out
 
 
+# ── the day length against the atmosphere ────────────────────────────────────
+def agreement(dx: np.ndarray, dy: np.ndarray, n: int) -> dict | None:
+    """How well the atmosphere's n-day changes `dy` account for the measured ones `dx` (daily, one calendar, NaN where
+    missing): the share of the measured variance they explain on the 1:1 line (no fitted slope), the correlation, the
+    slope of measured on atmosphere and the rms of the measured change and of what is left. The 95% interval is a
+    moving-block bootstrap over calendar blocks of max(CHECK_BLOCK, 2n) days; None with fewer than MIN_BLOCKS."""
+    ok = np.isfinite(dx) & np.isfinite(dy)
+    span = max(CHECK_BLOCK, 2 * n)
+    nb = len(dx) // span
+    if nb < MIN_BLOCKS or ok.sum() < nb * span // 2:
+        return None
+    x, y = np.where(ok, dx, np.nan), np.where(ok, dy, np.nan)
+
+    def ve(a, b):  # along the last axis, NaN-aware
+        return 1 - np.nanvar(a - b, axis=-1) / np.nanvar(a, axis=-1)
+
+    vals = []
+    for k in range(0, BOOT, 250):  # 250 resamples at a time keeps the index array small
+        starts = RNG.integers(0, len(dx) - span + 1, size=(min(250, BOOT - k), nb))
+        pick = (starts[:, :, None] + np.arange(span)).reshape(len(starts), -1)
+        vals.append(ve(x[pick], y[pick]))
+    lo, hi = np.percentile(np.concatenate(vals), [2.5, 97.5])
+    a, b = x[ok], y[ok]
+    return {
+        "ve": round(float(ve(a, b)), 3),
+        "lo": round(float(lo), 3),
+        "hi": round(float(hi), 3),
+        "r": round(float(np.corrcoef(a, b)[0, 1]), 3),
+        "slope": round(float(np.cov(a, b)[0, 1] / np.var(b, ddof=1)), 3),
+        "rms_lod": round(float(np.std(a)), 4),
+        "rms_resid": round(float(np.std(a - b)), 4),
+        "n": int(ok.sum()),
+        "significant": bool(lo > 0),
+    }
+
+
+def check(rot: pd.DataFrame) -> dict:
+    """The measured day length's changes against the atmosphere's (GFZ) over the same days: by lag since GFZ begins
+    and over the last year of IERS final values, and year by year at CHECK_N days. The truth is Bulletin B, the IERS
+    final values: Bulletin A's combination took in atmospheric angular momentum until February 2010. Changes, not
+    levels, so the page's normal plays no part."""
+    x, y = rot.lod_b, rot.atm
+    both = x.notna() & y.notna()
+    if both.sum() < 365:
+        return {}
+    first, last = x.index[both][0], x.index[x.notna()][-1]
+    keep = (rot.index >= first) & (rot.index <= last)
+    windows = {"all": keep, "year": keep & (rot.index > last - pd.Timedelta(days=365))}
+    out = {"truth": "IERS Bulletin B", "lags": list(CHECK_LAGS), "n_head": CHECK_N}
+    for key, m in windows.items():
+        res = {"first": rot.index[m & both][0].strftime("%Y-%m-%d"), "last": last.strftime("%Y-%m-%d")}
+        cols = {k: [] for k in ("ve", "lo", "hi", "r", "slope", "rms_lod", "rms_resid", "n", "significant")}
+        for n in CHECK_LAGS:
+            g = agreement(x.diff(n)[m].to_numpy(), y.diff(n)[m].to_numpy(), n)
+            for k in cols:
+                cols[k].append(g[k] if g else (False if k == "significant" else None))
+        res.update(cols)
+        out[key] = res
+    i = CHECK_LAGS.index(CHECK_N)
+    out["now"] = {k: out["year"][k][i] for k in ("ve", "lo", "hi", "r", "rms_resid", "significant")}
+    years = {k: [] for k in ("year", "ve", "lo", "hi", "r", "significant")}
+    dx, dy = x.diff(CHECK_N), y.diff(CHECK_N)
+    for yr in range(first.year, last.year + 1):
+        m = keep & (rot.index.year == yr)
+        g = agreement(dx[m].to_numpy(), dy[m].to_numpy(), CHECK_N) if m.sum() >= 240 else None
+        if g:
+            years["year"].append(yr)
+            for k in ("ve", "lo", "hi", "r", "significant"):
+                years[k].append(g[k])
+    out["years"] = years
+    return out
+
+
 # ── the spin-up meter ────────────────────────────────────────────────────────
 def meter(bud: dict) -> dict | None:
     fc = bud.get("fc")
@@ -463,6 +546,7 @@ def main() -> int:
         "lod_fc": lod_forecast(fc, rot) if fc else {},
         "runs": run_to_run(),
         "skill": skill(rot),
+        "check": check(rot),
     }
     if ph:
         keep = slice(None, None, 2)  # every 3 degrees

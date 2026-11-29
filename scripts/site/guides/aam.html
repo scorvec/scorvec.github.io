@@ -36,8 +36,11 @@ RG_ZONT2) are taken out of UT1 first. The grey line is the day length with the t
 <p><b>What the atmosphere explains.</b> GFZ Potsdam computes the atmosphere&rsquo;s effective angular momentum from
 ECMWF&rsquo;s operational analyses every three hours (ESMGFZ: inverted barometer over the oceans, atmospheric tides
 removed). Its axial term, wind and mass parts together, is a day length: 86,400&nbsp;s times the effective function,
-which carries the Earth&rsquo;s response (0.998 for the winds, 0.756 for the mass term; Barnes et al. 1983). The blue
-line adds it to the slow part below, so it lies on the black line wherever the atmosphere is the whole story.</p>
+which carries the Earth&rsquo;s response (0.998 for the winds, 0.756 for the mass term; Barnes et al. 1983). A day
+length dated <i>d</i> is the rotation from 00&nbsp;UTC on <i>d</i>&minus;1 to 00&nbsp;UTC on <i>d</i>+1, so the
+atmosphere&rsquo;s value for <i>d</i> is the mean of GFZ&rsquo;s daily means for <i>d</i>&minus;1 and <i>d</i>, the
+same two days. The blue line adds it to the slow part below, so it lies on the black line wherever the atmosphere is
+the whole story.</p>
 <p><b>Normal.</b> What is left when the atmosphere&rsquo;s share is taken from the tide-free day length is slow: the
 Earth&rsquo;s core and mantle exchanging momentum over years to decades, plus the oceans and land water. That
 remainder is smoothed with a local linear fit (Gaussian weights, &sigma;&nbsp;=&nbsp;120&nbsp;days), which at the
@@ -55,6 +58,35 @@ when the start date is not measured yet). The model&rsquo;s mass term is used as
 GFZ&rsquo;s, so its level is not comparable. The shading is the members&rsquo; 10&ndash;90% range, the raw spread,
 not a calibrated interval. Over two weeks the oceans and land water move the day length by only a few hundredths of
 a millisecond, which is why the atmosphere alone makes a usable forecast.</p>
+</section>
+
+<section id="check">
+<h3>Day length against the atmosphere</h3>
+<p><b>The test.</b> The two series measure the same exchange from opposite ends and share nothing: the day length
+comes from space geodesy (radio telescopes timing quasars, with satellite navigation data between), and GFZ&rsquo;s
+angular momentum comes from ECMWF&rsquo;s weather analyses. From days to a few months the oceans, land water and
+core move the day length much less than the atmosphere does, so if both are right, a change in one is matched by
+the same change in the other. The view compares <b>changes over <i>n</i> days</b> (the value on a date less the
+value <i>n</i> days before) rather than levels, so no normal or seasonal cycle is fitted on either side.</p>
+<p><b>The measured day length</b> is the IERS final values (Bulletin B, carried in the same finals2000A file), tide-free
+as above, about a month behind real time. The Rapid Service&rsquo;s daily values (Bulletin A) took atmospheric
+angular momentum into their combination of UT1 until February 2010 and still use it in the predictions, so they are
+not independent of the atmosphere: the month since the last final value is drawn dotted and left out of every
+number. The atmosphere is GFZ&rsquo;s, winds and mass term, over the same two days as the day length (above).</p>
+<p><b>The numbers.</b> The share of the measured change the atmosphere accounts for is
+1&nbsp;&minus;&nbsp;var(measured&nbsp;&minus;&nbsp;atmosphere)&nbsp;/&nbsp;var(measured), with the atmosphere&rsquo;s
+change taken as it is, no slope fitted: 100% means the two agree day for day, and it can fall below zero. The slope
+of the measured change on the atmosphere&rsquo;s checks the scale (1 when GFZ&rsquo;s amplitudes are right); the
+correlation and the root-mean-square of the measured change and of what is left are in the hover. Over a day or two
+what is left is mostly the measurement&rsquo;s own noise (the day length is good to about 10&ndash;20&nbsp;&micro;s)
+and the analyses&rsquo; error; over longer spans the oceans and land water take a larger part.</p>
+<p><b>Uncertainty.</b> Changes over <i>n</i> days overlap and both series are autocorrelated, so the 95% intervals
+come from a moving-block bootstrap: blocks of max(30,&nbsp;2<i>n</i>) days drawn with replacement, 2,000 times. A
+timescale or a year is shown only where the interval&rsquo;s lower end is above zero with at least eight blocks in
+the window. &ldquo;Since&rdquo; uses every final value from the start of GFZ&rsquo;s series; &ldquo;the last
+year&rdquo; the 365 days to the newest final value; the year-by-year bars 10-day changes in each calendar year with at
+least 240 days. The changes view shows the last year; the scatter every day of the last two years of final values,
+the newest year in blue, against the 1:1 line.</p>
 </section>
 
 <section id="meter">

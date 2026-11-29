@@ -1,8 +1,8 @@
 /* stage.js — the GEPS-page viewer, shared between pages. A page defines window.STAGE = {groups, products}
    and includes the .ss-layout markup (rail, crumb, opts-a/b/c, stage, cap, about); this script
    builds the rail, the option rows and the one figure on stage. Products:
-     label, fit (false = natural height), a/b/c option groups {label, items:[[v,label],…]} or a
-     function of the earlier choices, and ONE of
+     label, fit (false = natural height), a/b/c option groups {label, items:[[v,label],…], def (the item pressed
+     when the hash names none; else the first)} or a function of the earlier choices, and ONE of
        img(a,b,c)   -> image url            frame(a,b,c) -> iframe url (sst_anim embed), ratio(a,b,c)
        dom(a,b,c)   -> id of a hidden element to mount (interactive blocks, widgets)
      cap(a,b,c) -> caption text; about -> id of a <template> whose HTML goes under the caption
@@ -238,18 +238,20 @@
     host.setAttribute("role", "group");                  // a row of pills, one pressed: its label names the group
     if (group.label) { var l = document.createElement("span"); l.className = "seg-label"; l.textContent = group.label; l.id = host.id + "-l"; host.appendChild(l); host.setAttribute("aria-labelledby", l.id); }
     var valid = group.items.some(function (it) { return it[0] === sel[key]; });
+    // with no valid choice the group's `def` is pressed (when it names an item), else its first item
+    var dflt = group.items.some(function (it) { return it[0] === group.def; }) ? group.def : group.items[0][0];
     if (NARROW.matches && group.items.length > MANY) {
       var m = document.createElement("select"); m.className = "opt-menu";
       if (group.label) m.setAttribute("aria-labelledby", host.id + "-l");
       group.items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; m.appendChild(o); });
-      m.value = valid ? sel[key] : group.items[0][0]; sel[key] = m.value;
+      m.value = valid ? sel[key] : dflt; sel[key] = m.value;
       m.onchange = function () { sel[key] = m.value; render(); };
       host.appendChild(m);
       return sel[key];
     }
-    group.items.forEach(function (it, i) {
+    group.items.forEach(function (it) {
       var b = document.createElement("button"); b.className = "pill"; b.type = "button"; b.textContent = it[1]; b.dataset.v = it[0];
-      var on = (valid && sel[key] === it[0]) || (!valid && i === 0);
+      var on = valid ? sel[key] === it[0] : it[0] === dflt;
       if (on) { b.classList.add("on"); sel[key] = it[0]; }
       b.setAttribute("aria-pressed", on ? "true" : "false");
       b.onclick = function () { sel[key] = it[0]; render(); };

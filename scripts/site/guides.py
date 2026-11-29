@@ -43,7 +43,7 @@ GUIDES = [
         name="circulation page",
         desc="What each figure of the circulation page shows and how it is made: the dynamic tropopause, the North "
         "Pacific jet and its branches, wave activity flux and teleconnections, the Walker and Hadley circulations, "
-        "tropical rain, the subtropical jets, atmospheric angular momentum and the surface torques.",
+        "tropical rain and the subtropical jets.",
     ),
     dict(
         slug="stratosphere",
@@ -136,8 +136,9 @@ GUIDES = [
         page="/aam.html",
         name="angular momentum page",
         desc="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its "
-        "normal and the atmosphere's share, the day-length forecast and its track record, the spin-up meter, the "
-        "budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
+        "normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere, the "
+        "day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, "
+        "the runs and where the momentum sits.",
     ),
     dict(
         slug="monthly-outlook",

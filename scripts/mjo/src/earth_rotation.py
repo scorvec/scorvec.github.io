@@ -2,8 +2,10 @@
 """Length of day from the IERS and the atmosphere's share of it from GFZ, as one small daily table.
 
 Sources (fetched in Actions, never on a laptop):
-  IERS Rapid Service / Prediction Centre finals2000A.data (Bulletin A, 1992 onward + a year of predictions):
-      UT1-UTC per day, flagged I (observed) or P (predicted)
+  IERS Rapid Service / Prediction Centre finals2000A.data (1992 onward + a year of predictions): UT1-UTC per day
+      from Bulletin A, flagged I (observed) or P (predicted), and from Bulletin B, the IERS final values (the
+      space-geodetic combination, about a month behind). Bulletin A's combination took in atmospheric angular
+      momentum until February 2010 (now only its predictions do), so the test against the atmosphere uses Bulletin B.
   GFZ ESMGFZ effective atmospheric angular momentum functions (ECMWF operational analysis, 3-hourly, one file a
       year, inverted barometer over the oceans, atmospheric tides removed): chi3 mass and motion terms
 
@@ -14,7 +16,8 @@ The atmosphere's day length is 86 400 s x (chi3 mass + chi3 motion): the effecti
 Love-number factors (0.756 mass, 0.998 motion).
 
     python src/earth_rotation.py --out ../data/reference/earth_rotation.csv.gz
--> date, flag (I/P), lod (ms, raw), lod_tf (ms, tide-free), atm_mass, atm_motion (ms, GFZ; anomalies on 2003-2014)
+-> date, flag (I/P), lod (ms, raw), lod_tf (ms, tide-free, Bulletin A), lod_b (ms, tide-free, Bulletin B),
+   atm_mass, atm_motion (ms, GFZ daily means; anomalies on 2003-2014)
 """
 
 from __future__ import annotations
@@ -131,9 +134,17 @@ def zonal_tides(mjd) -> tuple[np.ndarray, np.ndarray]:
     return dut, dlod
 
 
+def num(ln: str, a: int, b: int) -> float:
+    """The float in columns a+1..b of a fixed-width line, NaN where blank or missing."""
+    try:
+        return float(ln[a:b])
+    except ValueError:
+        return np.nan
+
+
 def parse_finals(text: str) -> pd.DataFrame:
-    """finals2000A rows with a Bulletin A UT1-UTC: mjd (cols 8-15), flag I/P (col 58), UT1-UTC in s (cols 59-68) and
-    the Bulletin A LOD in ms where it is filled (cols 80-86)."""
+    """finals2000A rows with a Bulletin A UT1-UTC: mjd (cols 8-15), flag I/P (col 58), UT1-UTC in s (cols 59-68), the
+    Bulletin A LOD in ms where it is filled (cols 80-86) and the Bulletin B UT1-UTC in s where it is (cols 155-165)."""
     rows = []
     for ln in text.splitlines():
         if len(ln) < 68 or ln[57] not in "IP":
@@ -142,27 +153,26 @@ def parse_finals(text: str) -> pd.DataFrame:
             mjd, ut = float(ln[7:15]), float(ln[58:68])
         except ValueError:
             continue
-        try:
-            lod = float(ln[79:86])
-        except (ValueError, IndexError):
-            lod = np.nan
-        rows.append((mjd, ln[57], ut, lod))
-    df = pd.DataFrame(rows, columns=["mjd", "flag", "ut1utc", "lod_a"]).drop_duplicates("mjd").sort_values("mjd")
+        rows.append((mjd, ln[57], ut, num(ln, 79, 86), num(ln, 154, 165)))
+    cols = ["mjd", "flag", "ut1utc", "lod_a", "ut1utc_b"]
+    df = pd.DataFrame(rows, columns=cols).drop_duplicates("mjd").sort_values("mjd")
     if len(df) < 1000 or not np.allclose(np.diff(df.mjd), 1.0):
         raise ValueError(f"finals2000A: {len(df)} rows, or not one per day")
     return df.reset_index(drop=True)
 
 
 def day_length(df: pd.DataFrame) -> pd.DataFrame:
-    """Raw and tide-free length of day (ms over 86 400 s) from UT1-UTC, by centred differences over two days.
-    A leap second moves UT1-UTC up by 1 s; those steps come out before differencing."""
+    """Raw and tide-free length of day (ms over 86 400 s) from UT1-UTC, by centred differences over two days, so the
+    day length dated d is the mean rotation rate from 00 UTC on d-1 to 00 UTC on d+1. A leap second moves UT1-UTC up
+    by 1 s; those steps (found in Bulletin A, the same days in Bulletin B) come out before differencing."""
     ut = df.ut1utc.to_numpy()
     step = np.diff(ut)
     leaps = np.concatenate([[0.0], np.cumsum(np.where(step > 0.5, 1.0, 0.0))])
-    u = ut - leaps  # continuous UT1 - TAI + const
     dut, _ = zonal_tides(df.mjd.to_numpy())
+    u = ut - leaps  # continuous UT1 - TAI + const
+    ub = df.ut1utc_b.to_numpy() - leaps
     out = df[["mjd", "flag", "lod_a"]].copy()
-    for name, x in (("lod", u), ("lod_tf", u - dut)):
+    for name, x in (("lod", u), ("lod_tf", u - dut), ("lod_b", ub - dut)):
         v = np.full(len(x), np.nan)
         v[1:-1] = -(x[2:] - x[:-2]) / 2.0 * 1e3
         out[name] = v
@@ -229,10 +239,20 @@ def update(out: Path) -> int:
     )
     if not rms < 0.1:
         raise SystemExit("day length from UT1-UTC disagrees with the Bulletin A LOD column")
+    b = lod.lod_b.notna() & lod.lod_tf.notna() & (lod.flag == "I")
+    if b.sum() < 365:
+        raise SystemExit(f"finals2000A: Bulletin B day length on only {int(b.sum())} days")
+    recent = lod[b].iloc[-1000:]  # a misread column shows as a large difference from Bulletin A
+    rms_b = float(np.sqrt(np.mean((recent.lod_b - recent.lod_tf) ** 2)))
+    print(
+        f"  Bulletin B {lod.index[b][0]:%Y-%m-%d}..{lod.index[b][-1]:%Y-%m-%d}; vs Bulletin A, last 1000 days: rms {rms_b:.4f} ms"
+    )
+    if not rms_b < 0.1:
+        raise SystemExit("Bulletin B day length disagrees with Bulletin A")
     today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
     gfz_old = old[["atm_mass", "atm_motion"]].dropna() if old is not None else None
     gfz = fetch_gfz(gfz_old, today)
-    df = lod[["flag", "lod", "lod_tf"]].join(gfz, how="outer")
+    df = lod[["flag", "lod", "lod_tf", "lod_b"]].join(gfz, how="outer")
     df = df[df.index >= pd.Timestamp(GFZ_FIRST, 1, 1)]
     out.parent.mkdir(parents=True, exist_ok=True)
     df.reset_index().rename(columns={"index": "date"}).to_csv(
