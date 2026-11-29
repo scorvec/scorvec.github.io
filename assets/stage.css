@@ -107,6 +107,18 @@ details.built > summary { font-size: 0.95rem; }
   .stage { padding: 0.5rem 1.2rem 0.4rem; min-height: 260px; }
   .ss-rail { top: 3.6rem; }
 }
+/* ── Wide monitors: a wider rail whose type reads at the page's own size (under 1800 px the rail keeps its size). ── */
+@media (min-width: 1800px) {
+  .ss-layout { grid-template-columns: clamp(300px, 16vw, 400px) minmax(0, 1fr); gap: 1.4rem; }
+  .ss-rail { padding: 0.9rem 0.8rem 0.6rem; }
+  .ss-rail .rail-title { font-size: 1.25rem; padding: 0.5rem 0.55rem; }
+  .rail-title .car, .rail-title .n { font-size: 1rem; }
+  .rail-title .car { width: 1rem; }
+  .rail-title .ico { font-size: 1.2rem; }
+  .rail-group button[data-p] { font-size: 1.3rem; gap: 0.7rem; padding: 0.45rem 0.7rem 0.45rem 1.7rem; }
+  .rail-group button .ico { width: 1.5rem; font-size: 1.25rem; }
+  .rail-group button small { font-size: 1.15rem; line-height: 1.4; }
+}
 /* ── Phones and narrow windows: one compact bar replaces the rail's pills (previous / "Choose a plot: <current>" /
    next), sticky under the site header; the list opens in a sheet (stage.js openSheet). The crumb and the keyboard
    hint go, and option rows wrap (below). Tap targets are at least 44 px. ── */
