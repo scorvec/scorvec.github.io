@@ -137,7 +137,7 @@ GUIDES = [
         name="angular momentum page",
         desc="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its "
         "normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the "
-        "oceans and land water add, the "
+        "oceans and land water add, El Niño and the day length, the "
         "day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, "
         "the runs and where the momentum sits.",
     ),

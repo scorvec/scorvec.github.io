@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The angular-momentum page's data (aam.html): length of day, the hemispheric budget, the mountain ranges, AAM by
-latitude, the phase orbits, the run-to-run view and the length-of-day forecast's own track record, in one JSON.
+latitude, the phase orbits, the run-to-run view, the length-of-day forecast's own track record, the test of the
+measured day length against the atmosphere, what the oceans and land water add, and El Nino's push, in one JSON.
 
 Inputs, nothing fetched here:
   earth_rotation.csv.gz        IERS length of day (raw, tide-free; I/P) and GFZ's atmospheric share (earth_rotation.py)
@@ -10,6 +11,8 @@ Inputs, nothing fetched here:
   --phase                      the by-latitude and orbit fragment (aam_phase.py --json-out)
   --torque                     the torque forecast (torque_map_anim.py: torque_ranges.json)
   aam_forecast_archive{,_ifs}.nc  every archived run's ensemble-mean AAM (AIFS-ENS to 2026-10-16, IFS-ENS since)
+  earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
+  nino_history.json            the ENSO pages' monthly Nino-3.4 and El Nino events (assets/sst/data)
 
 Day length from angular momentum: dLOD = 86 400 s x dchi3, with chi3 = 0.998 h / (C_m Omega) for the winds and
 0.756 dM_mass / (C_m Omega) for the mass term (Barnes et al. 1983), C_m the mantle's polar moment of inertia.
@@ -40,6 +43,7 @@ RECENT = REF / "torque_daily_recent.csv.gz"
 ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
 AAM_CLIM = REF / "aam_clim.nc"
 WATER_TAB = REF / "earth_rotation_water.csv.gz"
+NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"  # the ENSO pages' table
 
 DAY_S = 86400.0
 SCALE = 1e25  # 10^25 kg m^2 s^-1
@@ -72,6 +76,8 @@ MIN_BLOCKS = 8  # blocks a statistic needs before it is shown
 CHECK_LAGS = (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
 CHECK_N = 10  # the headline and year-by-year timescale, days
 CHECK_BLOCK = 30  # shortest bootstrap block, days (and at least twice the lag: overlapping changes share days)
+ENSO_LAGS = tuple(range(-6, 13))  # months; positive: Nino-3.4 leads
+ENSO_BLOCK = 24  # bootstrap block, months (ENSO's memory)
 STEP_SIGMA = 10.0  # a one-day change this many robust standard deviations out is a break in a series, not a change
 RNG = np.random.default_rng(20261129)
 
@@ -438,8 +444,8 @@ def explained(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def block_picks(length: int, span: int, nb: int):
-    """BOOT moving-block resamples of a daily series: nb blocks of `span` days, as index arrays, 250 at a time (that
-    keeps the index array small)."""
+    """BOOT moving-block resamples of a series: nb blocks of `span` steps, as index arrays, 250 at a time (that keeps
+    the index array small)."""
     for k in range(0, BOOT, 250):
         starts = RNG.integers(0, length - span + 1, size=(min(250, BOOT - k), nb))
         yield (starts[:, :, None] + np.arange(span)).reshape(len(starts), -1)
@@ -650,6 +656,115 @@ def water(rot: pd.DataFrame) -> dict:
     return out
 
 
+# ── El Nino ──────────────────────────────────────────────────────────────────
+def boot_fit(x: np.ndarray, y: np.ndarray, block: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """BOOT moving-block resamples of the least-squares slope and intercept of y on x, and of their correlation."""
+    idx = np.concatenate(list(block_picks(len(x), block, len(x) // block)))
+    xb, yb = x[idx], y[idx]
+    xa, ya = xb - xb.mean(axis=1, keepdims=True), yb - yb.mean(axis=1, keepdims=True)
+    sxy, sxx, syy = (xa * ya).sum(axis=1), (xa**2).sum(axis=1), (ya**2).sum(axis=1)
+    slope = sxy / sxx
+    return slope, yb.mean(axis=1) - slope * xb.mean(axis=1), sxy / np.sqrt(sxx * syy)
+
+
+def enso(rot: pd.DataFrame) -> dict:
+    """The atmosphere's push on the day length (GFZ less its seasonal cycle, monthly means of months with 20 days or
+    more) against Nino-3.4 (the ENSO pages' monthly anomaly). The link is fitted on the years before the current El
+    Nino, so that event is held out: the same-month regression and correlation, and correlations at lags, with
+    moving-block bootstrap intervals (ENSO_BLOCK months). The big El Ninos are lined up from January of their onset
+    year; the current one is set against what Nino-3.4 alone predicts (the fit plus the 95% range of its held-out
+    residuals, each year's from a fit without that year). Since its onset (the first month at +0.5 or more) its mean
+    departure is ranked among every span of that length in the fit years."""
+    if not NINO.exists():
+        return {}
+    nh = json.loads(NINO.read_text())
+    months = pd.to_datetime([m + "-01" for m in nh["months"]])
+    n34 = pd.Series(nh["series"]["nino34"]["anom"], index=months, dtype=float)
+    daily = rot.atm_anom
+    atm = daily.resample("MS").mean().where(daily.resample("MS").count() >= 20)
+    df = pd.DataFrame({"atm": atm, "n34": n34}).loc[atm.first_valid_index() : atm.last_valid_index()]
+    events = [e for e in nh["events"] if e.get("default") and e["onset"] >= df.index[0].year]
+    cur = events[-1] if events and events[-1].get("peakOni") is None else None  # still developing
+    held = pd.Timestamp(cur["onset"], 1, 1) if cur else df.index[-1] + pd.offsets.MonthBegin(1)
+    fit = df[df.index < held].dropna()
+    if len(fit) // ENSO_BLOCK < MIN_BLOCKS:
+        return {}
+    x, y = fit.n34.to_numpy(), fit.atm.to_numpy()
+    slope, icpt = np.polyfit(x, y, 1)
+    sb, ib, rb = boot_fit(x, y, ENSO_BLOCK)
+    grid = np.linspace(min(x.min(), df.n34.min()), max(x.max(), df.n34.max()), 25)
+    band = np.percentile(ib[:, None] + sb[:, None] * grid[None], [2.5, 97.5], axis=0)
+    r_lo, r_hi = np.percentile(rb, [2.5, 97.5])
+    s_lo, s_hi = np.percentile(sb, [2.5, 97.5])
+    out = {
+        "fit": [int(fit.index[0].year), int(fit.index[-1].year)],
+        "n": len(fit),
+        "r": round(float(np.corrcoef(x, y)[0, 1]), 3),
+        "r_lo": round(float(r_lo), 3),
+        "r_hi": round(float(r_hi), 3),
+        "slope": round(float(slope), 4),
+        "slope_lo": round(float(s_lo), 4),
+        "slope_hi": round(float(s_hi), 4),
+        "significant": bool(r_lo > 0),
+        "line": {"x": r(grid, 2), "y": r(icpt + slope * grid, 4), "lo": r(band[0], 4), "hi": r(band[1], 4)},
+        "scatter": {"n34": r(x, 2), "atm": r(y), "t": [d.strftime("%Y-%m") for d in fit.index]},
+    }
+
+    lag = {k: [] for k in ("r", "lo", "hi", "sig")}
+    before = df[df.index < held]
+    for k in ENSO_LAGS:  # positive k: Nino-3.4 leads
+        pair = pd.DataFrame({"x": before.n34.shift(k), "y": before.atm}).dropna().to_numpy()
+        lo, hi = np.percentile(boot_fit(pair[:, 0], pair[:, 1], ENSO_BLOCK)[2], [2.5, 97.5])
+        lag["r"].append(round(float(np.corrcoef(pair[:, 0], pair[:, 1])[0, 1]), 3))
+        lag["lo"].append(round(float(lo), 3))
+        lag["hi"].append(round(float(hi), 3))
+        lag["sig"].append(bool(lo > 0 or hi < 0))
+    out["lags"] = {"k": list(ENSO_LAGS), **lag}
+
+    resid = pd.Series(np.nan, index=fit.index)
+    for yr in sorted(set(fit.index.year)):
+        mine = fit.index.year == yr
+        b1, b0 = np.polyfit(x[~mine], y[~mine], 1)
+        resid[mine] = y[mine] - (b0 + b1 * x[mine])
+    q_lo, q_hi = np.percentile(resid, [2.5, 97.5])
+    out["events"] = []
+    for e in events:
+        ev = df.reindex(pd.date_range(pd.Timestamp(e["onset"], 1, 1), periods=18, freq="MS"))
+        item = {
+            "label": e["label"].replace(" (current)", ""),
+            "year": int(e["onset"]),
+            "current": e is cur,
+            "atm": r(ev.atm),
+            "n34": r(ev.n34, 2),
+        }
+        if e is cur:
+            pred = icpt + slope * ev.n34
+            item.update(pred=r(pred, 4), pred_lo=r(pred + q_lo, 4), pred_hi=r(pred + q_hi, 4))
+        out["events"].append(item)
+
+    now = df[df.index >= held].dropna()
+    on = now.index[now.n34 >= 0.5]
+    if len(on):
+        since = now[now.index >= on[0]]
+        k, push = len(since), float(since.atm.mean())
+        dep = float((since.atm - (icpt + slope * since.n34)).mean())
+        spans = resid.rolling(k).mean().dropna()
+        ahead = spans[spans >= dep]
+        p = (len(ahead) + 1) / (len(spans) + 1)
+        out["onset"] = {
+            "month": on[0].strftime("%Y-%m"),
+            "last": since.index[-1].strftime("%Y-%m"),
+            "months": k,
+            "push": round(push, 3),
+            "push_rank": int((fit.atm.rolling(k).mean() > push).sum()) + 1,
+            "departure": round(dep, 3),
+            "p": round(p, 3),
+            "significant": bool(p < 0.05),
+            "ahead_years": sorted({int(d.year) for d in ahead.index}),
+        }
+    return out
+
+
 # ── the spin-up meter ────────────────────────────────────────────────────────
 def meter(bud: dict) -> dict | None:
     fc = bud.get("fc")
@@ -696,6 +811,7 @@ def main() -> int:
         "skill": skill(rot),
         "check": check(rot),
         "water": water(rot),
+        "enso": enso(rot),
     }
     if ph:
         keep = slice(None, None, 2)  # every 3 degrees

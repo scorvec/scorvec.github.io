@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Methods: the angular momentum page · Shawn Corvec</title>
-<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
 <link rel="canonical" href="https://scorvec.com/guides/aam.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Methods: the angular momentum page">
-<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
 <meta property="og:url" content="https://scorvec.com/guides/aam.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -20,7 +20,7 @@
  "@context": "https://schema.org",
  "@type": "TechArticle",
  "headline": "Methods: the angular momentum page",
- "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the oceans and land water add, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
+ "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
  "url": "https://scorvec.com/guides/aam.html",
  "inLanguage": "en",
  "author": {
@@ -260,7 +260,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
   <h1>Methods: the angular momentum page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
@@ -390,6 +390,35 @@ the poles toward the equator and lengthen the day, by about 1.3&nbsp;ms a centur
 <p>Dill, R. (2008), GFZ Scientific Technical Report STR08/09 &middot; Kiani Shahvandi, M. et al. (2024), <i>Proc. Natl.
 Acad. Sci.</i> 121, e2406930121 &middot; Agnew, D.&nbsp;C. (2024), <i>Nature</i> 628, 333&ndash;336.</p>
 <p class="src"><b>Sources.</b> GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p>
+</section>
+
+<section id="enso">
+<h3>El Ni&ntilde;o</h3>
+<p class="open"><a href="/aam.html#enso">Open this figure</a></p>
+<p><b>Why El Ni&ntilde;o lengthens the day.</b> A warm tropical Pacific strengthens the Hadley circulation and the
+subtropical westerly jets, so the atmosphere holds more westerly angular momentum. The total is conserved, so the solid
+Earth turns a little slower and the day lengthens, by a few tenths of a millisecond in a big event (Rosen et al. 1984).</p>
+<p><b>The data.</b> The atmosphere&rsquo;s push is GFZ&rsquo;s daily day length from the atmosphere less its seasonal
+cycle (as in the day-length view), averaged by calendar month (months with at least 20 days). Ni&ntilde;o-3.4 is the
+monthly anomaly of the ENSO pages: the NOAA ERSSTv6 box mean on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest
+months. The link is fitted on the years before the current El Ni&ntilde;o, so that event is held out of its own test.</p>
+<p><b>The big El Ni&ntilde;os.</b> The ENSO pages&rsquo; main events since 1992 and the current one, month by month for
+18 months from January of the year each began. The shading is what Ni&ntilde;o-3.4 alone predicts for the current
+event: the fit below plus the 95% range of the fit&rsquo;s held-out misses (each year&rsquo;s months from a fit without
+that year). From the month El Ni&ntilde;o set in (the first at +0.5&nbsp;&deg;C or more) to the latest month with both
+series, the event&rsquo;s mean miss is ranked among every span of that length in the fit years; the text states it
+only when fewer than 5% of those spans were as far above (p is that share, counting the event itself), and names the
+years they came in. The record is the mean push against every span of that length in the fit years.</p>
+<p><b>Scatter.</b> Each month&rsquo;s push against the same month&rsquo;s Ni&ntilde;o-3.4, with the least-squares
+line. Its 95% band and the intervals of the slope and correlation come from 2,000 moving-block bootstrap resamples with
+24-month blocks (an El Ni&ntilde;o and its aftermath stay in one block); the line is shown only when the
+correlation&rsquo;s interval is above zero.</p>
+<p><b>By lead.</b> The same correlation with Ni&ntilde;o-3.4 shifted by up to 12 months ahead or 6 behind, with the
+same bootstrap; a lead is drawn only where its 95% interval leaves out zero. Both series persist for months, so
+neighbouring leads share most of their information, and the correlation does not by itself say which drives which.</p>
+<p>Rosen, R.&nbsp;D., D.&nbsp;A. Salstein, T.&nbsp;M. Eubanks, J.&nbsp;O. Dickey and J.&nbsp;A. Steppe (1984),
+<i>Science</i> 225, 411&ndash;414.</p>
+<p class="src"><b>Sources.</b> GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p>
 </section>
 
 <section id="meter">

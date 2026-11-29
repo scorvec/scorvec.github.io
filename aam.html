@@ -271,7 +271,7 @@
       <p class="cap" id="cap"></p>
       <div id="about"></div>
       <div class="chart-card-footer">
-        <span class="chart-sources">Data: IERS Earth Orientation Centre and Rapid Service/Prediction Centre (Bulletin A) &middot; GFZ ESMGFZ effective angular momentum functions &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 (Copernicus Climate Change Service, ARCO-ERA5 on Google Cloud)</span>
+        <span class="chart-sources">Data: IERS Earth Orientation Centre and Rapid Service/Prediction Centre (Bulletin A) &middot; GFZ ESMGFZ effective angular momentum functions &middot; NOAA ERSSTv6 and OISST v2.1 (Ni&ntilde;o-3.4) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 (Copernicus Climate Change Service, ARCO-ERA5 on Google Cloud)</span>
         <span class="chart-updated"><span data-k="stamp">&ndash;</span></span>
       </div>
     </section>
@@ -290,6 +290,11 @@
     <section class="chart-card" id="card-water">
       <div class="chart-card-header"><h2>Oceans and land water</h2><p data-k="water_line">&ndash;</p></div>
       <div class="pad"><div class="plot" id="ch_water"></div></div>
+    </section>
+
+    <section class="chart-card" id="card-enso">
+      <div class="chart-card-header"><h2>El Ni&ntilde;o and the day length</h2><p data-k="enso_line">&ndash;</p></div>
+      <div class="pad"><div class="plot" id="ch_enso"></div></div>
     </section>
 
     <section class="chart-card" id="card-meter">
@@ -336,6 +341,7 @@
 <template id="about-lod"><p class="chart-sources">IERS Rapid Service/Prediction Centre finals2000A (Bulletin A UT1&minus;UTC, observed and predicted) &middot; zonal tides: IERS Conventions (2010) chapter 8 &middot; GFZ ESMGFZ effective atmospheric angular momentum functions (Dobslaw et al. 2010) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; updated twice daily</p></template>
 <template id="about-check"><p class="chart-sources">IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p></template>
 <template id="about-water"><p class="chart-sources">GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p></template>
+<template id="about-enso"><p class="chart-sources">GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
 <template id="about-skill"><p class="chart-sources">Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p></template>
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
@@ -356,6 +362,7 @@
         ["lod", "Length of day", "measured, the atmosphere’s part, the forecast"],
         ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
         ["water", "Oceans and land water", "what the water cycle adds"],
+        ["enso", "El Niño", "the day length in the big El Niños"],
         ["meter", "Spin-up meter", "how fast the atmosphere gains momentum"],
         ["skill", "Forecast track record", "day-length forecasts against what happened"]] },
       { label: "The budget", ico: "⚖", items: [
@@ -381,6 +388,10 @@
         a: { label: "View", items: [["lags", "By timescale"], ["year", "Over the year"]] },
         dom: function () { return "card-water"; }, about: "about-water",
         cap: function (a) { return a === "year" ? "Dots: measured less the atmosphere, whiskers 95%; dashed: the parts." : "Whiskers: 95% intervals; a step is drawn only where it adds significantly."; } },
+      enso: { label: "El Niño",
+        a: { label: "View", items: [["events", "The big El Niños"], ["link", "Scatter"], ["lags", "By lead"]] },
+        dom: function () { return "card-enso"; }, about: "about-enso",
+        cap: function (a) { return { events: "Monthly means; shading: what Niño-3.4 alone predicts for this event, 95%.", link: "Each dot a month; this event in colour; shading: the fit’s 95% interval.", lags: "Whiskers: 95% intervals; significant leads only." }[a]; } },
       meter: { label: "Spin-up meter", dom: function () { return "card-meter"; }, about: "about-meter",
         cap: function () { return "IFS-ENS, today’s change in total angular momentum."; } },
       skill: { label: "Forecast track record",
@@ -656,6 +667,76 @@
                                                    tickvals: [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100], ticktext: ["0.1%", "0.2%", "0.5%", "1%", "2%", "5%", "10%", "20%", "50%", "100%"] } }));
   }
 
+  // ── El Niño ───────────────────────────────────────────────────────────────
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function ym(s) { return MON[parseInt(s.slice(5, 7), 10) - 1] + " " + s.slice(0, 4); }
+  function yearList(ys) {   // 1993, 1995, 1997, 1998 -> "1993, 1995 and 1997–98"
+    var runs = [];
+    ys.forEach(function (y) { var r = runs[runs.length - 1]; if (r && y === r[1] + 1) r[1] = y; else runs.push([y, y]); });
+    var w = runs.map(function (r) { return r[0] === r[1] ? String(r[0]) : r[0] + "\u2013" + String(r[1]).slice(2); });
+    return w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0];
+  }
+  function drawEnso(a) {
+    var E = D.enso;
+    if (!E || !E.events) { setK("enso_line", "El Niño is not in this build."); return plot("ch_enso", [], layout({})); }
+    var fitYears = E.fit[0] + "\u2013" + E.fit[1], cur = E.events.filter(function (e) { return e.current; })[0];
+    if (a === "lags") {
+      var G = E.lags, ks = [], rs = [], lo = [], hi = [];
+      G.k.forEach(function (k, i) { if (G.sig[i]) { ks.push(k); rs.push(G.r[i]); lo.push(G.lo[i]); hi.push(G.hi[i]); } });
+      if (!ks.length) { setK("enso_line", "No significant link at any lead (" + fitYears + ")."); return plot("ch_enso", [], layout({})); }
+      var mo = function (k) { return Math.abs(k) + (Math.abs(k) === 1 ? " month" : " months"); };
+      var ahead = function (k) { return k === 0 ? "the same month" : k > 0 ? "Niño-3.4 " + mo(k) + " ahead" : "the atmosphere " + mo(k) + " ahead"; };
+      var top = rs.indexOf(Math.max.apply(null, rs));
+      setK("enso_line", fitYears + ": the link is closest with " + ahead(ks[top]) + " (correlation " + fmt(rs[top], 2) + ") and holds from " +
+           ahead(ks[0]) + " to " + ahead(ks[ks.length - 1]) + ".");
+      return plot("ch_enso", [{ type: "scatter", mode: "lines+markers", x: ks, y: rs, name: "correlation", line: { color: C.ink, width: 2.2 }, marker: { size: 8, color: C.ink },
+        error_y: { type: "data", symmetric: false, array: hi.map(function (v, i) { return v - rs[i]; }), arrayminus: lo.map(function (v, i) { return rs[i] - v; }), color: C.accent, thickness: 1.2, width: 3 },
+        customdata: ks.map(function (k, i) { return ahead(k) + ", 95% " + fmt(lo[i], 2) + "\u2013" + fmt(hi[i], 2); }),
+        hovertemplate: "%{y:.2f} (%{customdata})<extra></extra>" }],
+        layout({ hovermode: "closest", showlegend: false, xaxis: { title: { text: "Niño-3.4 ahead by (months)" }, dtick: 2, range: [G.k[0] - 0.6, G.k[G.k.length - 1] + 0.6], gridcolor: C.grid, zerolinecolor: C.zero },
+                 yaxis: { title: { text: "correlation" }, range: [0, Math.max.apply(null, hi) + 0.05], gridcolor: C.grid } }));
+    }
+    if (a === "link") {
+      if (!E.significant) { setK("enso_line", "No significant link between Niño-3.4 and the atmosphere’s push (" + fitYears + ")."); return plot("ch_enso", [], layout({})); }
+      setK("enso_line", fitYears + ": each 1 °C of Niño-3.4 lengthens the day by " + fmt(E.slope, 2) + " ms (95%: " + fmt(E.slope_lo, 2) + "\u2013" + fmt(E.slope_hi, 2) +
+           ") in the same month; correlation " + fmt(E.r, 2) + " (" + fmt(E.r_lo, 2) + "\u2013" + fmt(E.r_hi, 2) + ").");
+      var S = E.scatter, F = E.line;
+      var tr = band(F.x, F.lo, F.hi, "Fit, 95%", C.sd1).concat([line(F.x, F.y, "Fit " + fitYears, C.ink, 1.8, { hoverinfo: "skip" }),
+        { type: "scatter", mode: "markers", x: S.n34, y: S.atm, customdata: S.t.map(ym), name: "Months " + fitYears,
+          marker: { size: 6, color: "#b9b4aa", opacity: 0.8, line: { width: 0.6, color: "#fff" } }, hovertemplate: "%{customdata}: Niño-3.4 %{x:+.2f} °C, %{y:+.3f} ms<extra></extra>" }]);
+      if (cur) {
+        var px = [], py = [], pt = [], pl = [], on = E.onset ? E.onset.month : null;
+        cur.atm.forEach(function (v, i) {
+          if (!num(v) || !num(cur.n34[i])) return;
+          var m = cur.year + Math.floor(i / 12) + "-" + ("0" + (i % 12 + 1)).slice(-2);
+          px.push(cur.n34[i]); py.push(v); pt.push(ym(m)); pl.push(on && m >= on ? MON[i % 12] : "");
+        });
+        tr.push({ type: "scatter", mode: "markers+text", x: px, y: py, customdata: pt, text: pl, textposition: "top center", textfont: { size: 12, color: C.ink2 }, name: cur.label,
+                  marker: { size: 9, color: C.accent, line: { width: 1, color: "#fff" } }, hovertemplate: "%{customdata}: Niño-3.4 %{x:+.2f} °C, %{y:+.3f} ms<extra></extra>" });
+      }
+      return plot("ch_enso", tr, layout({ hovermode: "closest", xaxis: { title: { text: "Niño-3.4, °C" }, gridcolor: C.grid, zerolinecolor: C.zero },
+                                          yaxis: { title: { text: "day length from the atmosphere, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
+    }
+    // the big El Niños, from January of their onset year
+    var O = E.onset, xs = cur ? cur.atm.map(function (_, i) { return i; }) : [];
+    if (O && O.significant) setK("enso_line", "Since El Niño set in (" + ym(O.month) + "), the atmosphere has made the day " + fmt(O.push, 2) + " ms longer on average" +
+         (O.push_rank === 1 ? ", a record for " + O.months + " months since " + E.fit[0] : "") + ", and " + fmt(O.departure, 2) + " ms longer than Niño-3.4 alone predicts; only " +
+         yearList(O.ahead_years) + " had spans that far above (p = " + O.p.toFixed(2) + ").");
+    else if (O) setK("enso_line", "Since El Niño set in (" + ym(O.month) + "), the atmosphere has made the day " + fmt(O.push, 2) + " ms longer on average, in line with what Niño-3.4 predicts.");
+    else setK("enso_line", "The atmosphere’s push on the day length in the big El Niños since " + E.fit[0] + ".");
+    var styles = [[C.ink2, "solid"], [C.muted, "dash"], ["#a39e94", "dot"]], j = 0, tr2 = [];
+    if (cur && cur.pred) tr2 = tr2.concat(band(xs, cur.pred_lo, cur.pred_hi, "Niño-3.4 alone predicts, 95%", C.fan));
+    E.events.forEach(function (e) {
+      var when = e.atm.map(function (_, i) { return MON[i % 12] + " " + (e.year + Math.floor(i / 12)); });
+      var st = e.current ? [C.accent, "solid"] : styles[j++ % styles.length];
+      tr2.push(line(e.atm.map(function (_, i) { return i; }), e.atm, e.label, st[0], e.current ? 3 : 1.8,
+                    { line: { color: st[0], width: e.current ? 3 : 1.8, dash: st[1] }, customdata: when, hovertemplate: "%{customdata}: %{y:+.2f} ms" }));
+    });
+    var tv = [0, 2, 4, 6, 8, 10, 12, 14, 16];
+    return plot("ch_enso", tr2, layout({ xaxis: { tickvals: tv, ticktext: tv.map(function (v) { return MON[v % 12]; }), title: { text: "from January of the onset year" }, gridcolor: C.grid },
+                                         yaxis: { title: { text: "day length from the atmosphere, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
+  }
+
   // ── spin-up meter ─────────────────────────────────────────────────────────
   function arcPath(cx, cy, r0, r1, a0, a1) {   // an annulus sector between angles a0 > a1 (radians, 0 = right)
     var p = function (r, a) { return (cx + r * Math.cos(a)).toFixed(2) + " " + (cy - r * Math.sin(a)).toFixed(2); };
@@ -867,6 +948,7 @@
       if (s.p === "lod") drawLod(s.a, s.b);
       else if (s.p === "check") drawCheck(s.a, s.b);
       else if (s.p === "water") drawWater(s.a);
+      else if (s.p === "enso") drawEnso(s.a);
       else if (s.p === "meter") drawMeter();
       else if (s.p === "skill") drawSkill(s.a);
       else if (s.p === "budget") drawBudget(s.a, s.b);
