@@ -74,6 +74,29 @@
     .chip .v { font-size: 1.5rem; } .chip .l, .chip .s { font-size: 0.85rem; }
     .ss-host > :is(.page-header, header) > .sub { font-size: 1.08rem; }   /* the page's one sentence stays readable */
   }
+  .how { padding: 0 1.4rem 0.8rem; max-width: 1150px; }
+  @media (max-width: 600px) { .how { padding: 0 0.6rem 0.6rem; } }
+  .how h3 { margin: 1.1rem 0 0.35rem; font-size: 1.15rem; font-weight: 600; color: var(--ink); }
+  .how p, .how li { font-size: 1.05rem; line-height: 1.6; color: var(--ink2); }
+  .how ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+  .how li { margin-bottom: 0.35rem; }
+  .how .eq { margin: 0.5rem 0; padding: 0.55rem 0.9rem; background: #faf9f6; border: 1px solid var(--rule); border-radius: 6px;
+             font-family: var(--f-serif); font-size: 1.2rem; color: var(--ink); text-align: center; }
+  .how .eq small { display: block; font-family: var(--f-sans); font-size: 0.92rem; color: var(--ink2); margin-top: 0.2rem; }
+  @media (min-width: 1800px) {
+    .how { max-width: 1500px; } .how p, .how li { font-size: 1.2rem; } .how h3 { font-size: 1.3rem; }
+    .how .eq { font-size: 1.4rem; } .how .eq small { font-size: 1.05rem; } table.terms { font-size: 1.15rem; }
+  }
+  table.terms { border-collapse: collapse; width: 100%; margin: 0.4rem 0 0.2rem; font-size: 1.02rem; }
+  table.terms th, table.terms td { padding: 0.45rem 0.7rem 0.45rem 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; color: var(--ink2); }
+  table.terms th { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  table.terms td.v { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); }
+  table.terms a { white-space: nowrap; }
+  @media (max-width: 700px) {
+    table.terms thead { display: none; }
+    table.terms tr { display: block; padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+    table.terms th, table.terms td { display: block; border: 0; padding: 0.1rem 0; }
+  }
   table.rec { border-collapse: collapse; font-size: 1.08rem; margin: 0.4rem 0 0.6rem; font-variant-numeric: tabular-nums; }
   table.rec th, table.rec td { padding: 0.3rem 0.7rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
   table.rec th:first-child, table.rec td:first-child { text-align: left; }
@@ -292,6 +315,50 @@
     </section>
   </div>
   <div class="dom-holder">
+    <section class="chart-card" id="card-how">
+      <div class="chart-card-header"><h2>How it works</h2><p data-k="how_line">&ndash;</p></div>
+      <div class="how">
+        <p>The solid Earth and the air above it turn about the same axis and share one stock of angular momentum. Over
+        days to seasons almost nothing outside the pair changes that stock, so whatever the atmosphere gains the Earth
+        loses: when the winds speed up, the planet slows and the day gets longer.</p>
+        <div class="eq">Earth&rsquo;s spin + M = constant, &nbsp; M = M<sub>winds</sub> + M<sub>mass</sub>
+          <small>M is the atmosphere&rsquo;s angular momentum about the Earth&rsquo;s axis</small></div>
+        <div class="eq">change in M per day = T<sub>friction</sub> + T<sub>mountain</sub> + T<sub>gravity waves</sub>
+          <small>the atmosphere gains or loses momentum only where it touches the ground: these three torques</small></div>
+        <h3>The terms</h3>
+        <table class="terms">
+          <thead><tr><th>Term</th><th>What it is</th><th>A positive value means</th><th>Latest, against normal</th><th>See</th></tr></thead>
+          <tbody>
+            <tr><th>Wind term, M<sub>winds</sub></th><td>The momentum of air moving east faster than the ground: the jet streams above all.</td>
+              <td>Stronger westerlies than normal; a longer day.</td><td class="v" data-k="h_aam">&ndash;</td><td><a href="#zonal">By latitude</a></td></tr>
+            <tr><th>Mass term, M<sub>mass</sub></th><td>Where the air&rsquo;s weight sits: air nearer the equator is farther from the axis and carries more momentum.</td>
+              <td>More air over low latitudes than normal; a longer day.</td><td class="v" data-k="h_mass">&ndash;</td><td><a href="#budget">Budget</a></td></tr>
+            <tr><th>Friction torque</th><td>The drag between the surface wind and the ground. Easterly trade winds take momentum from the Earth; mid-latitude westerlies hand it back.</td>
+              <td>The atmosphere is gaining momentum by friction.</td><td class="v" data-k="h_fric">&ndash;</td><td><a href="#budget">Budget</a></td></tr>
+            <tr><th>Mountain torque</th><td>Pressure pushing on the terrain. Higher pressure on the east side of a range than the west pushes the Earth backwards and the air forwards.</td>
+              <td>The atmosphere is gaining momentum from the mountains.</td><td class="v" data-k="h_mtn">&ndash;</td><td><a href="#ranges">Mountain torques</a></td></tr>
+            <tr><th>Gravity-wave drag</th><td>The same push from terrain too small for the model&rsquo;s grid, which models estimate.</td>
+              <td>As the mountain torque.</td><td class="v" data-k="h_gwd">&ndash;</td><td><a href="#budget">Budget</a></td></tr>
+            <tr><th>Change in M</th><td>How fast the atmosphere is spinning up or down, measured from its winds and mass. It should equal the three torques; the gap is what the analysis does not capture.</td>
+              <td>The atmosphere is spinning up and the Earth is slowing.</td><td class="v" data-k="h_net">&ndash;</td><td><a href="#meter">Spin-up meter</a></td></tr>
+          </tbody>
+        </table>
+        <p>Torques are in Hadley (10<sup>18</sup>&nbsp;N&nbsp;m); momentum in 10<sup>25</sup>&nbsp;kg&nbsp;m<sup>2</sup>/s. 10<sup>25</sup> more
+        wind momentum is a day 0.166&nbsp;ms longer, and 1&nbsp;Hadley held for a day lengthens it by 1.43&nbsp;&micro;s.</p>
+        <h3>What a change in the Earth&rsquo;s spin means</h3>
+        <ul>
+          <li data-k="h_small">&ndash;</li>
+          <li data-k="h_clock">&ndash;</li>
+          <li><b>It measures the winds.</b> A longer day from the atmosphere means more westerly momentum in the air: stronger
+          subtropical jets, as in an El&nbsp;Ni&ntilde;o, or the stronger winds of northern winter. The day length is a
+          single number for the state of the whole circulation, measured independently of any weather model.</li>
+          <li><b>It does not cause weather, and not all of it is weather.</b> Nothing about it can be felt. The Moon&rsquo;s tides
+          lengthen the day by about 2&nbsp;ms a century and the Earth&rsquo;s core shifts it by milliseconds over decades, which is
+          why the page measures the day against a slowly moving normal with the tides removed.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="chart-card" id="card-lod">
       <div class="chart-card-header"><h2>Length of day</h2><p data-k="lod_line">&ndash;</p></div>
       <div class="pad"><div class="plot" id="ch_lod"></div></div>
@@ -362,6 +429,7 @@
 <template id="about-check"><p class="chart-sources">IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p></template>
 <template id="about-water"><p class="chart-sources">GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p></template>
 <template id="about-enso"><p class="chart-sources">GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p></template>
+<template id="about-how"><p class="chart-sources">Latest values: ERA5 daily budget (ARCO-ERA5, Copernicus C3S), anomalies on 1991&ndash;2020 &middot; day length: IERS Bulletin A, tides removed &middot; Barnes et al. (1983)</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
 <template id="about-skill"><p class="chart-sources">Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p></template>
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
@@ -380,6 +448,7 @@
     guide: "/guides/aam.html",
     groups: [
       { label: "Earth’s spin", ico: "\u{1F30D}", items: [
+        ["how", "How it works", "the budget’s terms, and what the spin means"],
         ["lod", "Length of day", "measured, the atmosphere’s part, the forecast"],
         ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
         ["water", "Oceans and land water", "what the water cycle adds"],
@@ -396,6 +465,8 @@
         ["phase", "Phase", "each hemisphere against its tendency"]] }
     ],
     products: {
+      how: { label: "How it works", dom: function () { return "card-how"; }, about: "about-how",
+        cap: function () { return ""; } },
       lod: { label: "Length of day",
         a: { label: "View", items: [["lod", "Day length"], ["dev", "Against normal"]] },
         b: function (a) { return { label: "Span", items: [["3m", "3 months"], ["1y", "1 year"], ["2y", "2 years"]].concat(a === "dev" ? [] : [["all", "Since 1992"]]) }; },
@@ -524,6 +595,26 @@
   var RKEY = { G: "global", NH: "nh", SH: "sh" };
 
   // ── header ────────────────────────────────────────────────────────────────
+  function drawHow() {
+    var n = D.lod.now, o = D.budget && D.budget.obs, g = o && o.G, i = g ? g.aam.length - 1 : -1;
+    var had = function (v) { return fmt(v, 0, true) + " Hadley"; };
+    if (g) {
+      setHtml("h_aam", fmt(g.aam[i], 1, true) + " × 10<sup>25</sup>");
+      setHtml("h_mass", fmt(g.aamm[i], 1, true) + " × 10<sup>25</sup>");
+      setK("h_fric", had(g.fric[i])); setK("h_mtn", had(g.mtn[i])); setK("h_gwd", had(g.gwd[i])); setK("h_net", had(g.dmdt[i]));
+      setHtml("how_line", "ERA5, " + dmy(o.dates[i]) + ": the atmosphere holds " + fmt(Math.abs(g.aam[i]), 1) + " × " + AAM_U + " " +
+        (g.aam[i] > 0 ? "more" : "less") + " wind momentum than normal and is " + (g.dmdt[i] > 0 ? "gaining" : "losing") + " it at " +
+        fmt(Math.abs(g.dmdt[i]), 0) + " Hadley; the day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal.");
+    } else setK("how_line", "The day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal.");
+    var slow = n.dev > 0, a = Math.abs(n.dev);
+    setHtml("h_small", "<b>How small it is.</b> Today the day runs " + fmt(a, 2) + " ms " + (slow ? "longer" : "shorter") + " than normal: the Earth is turning " +
+      fmt(Math.abs(n.ppb), 1) + " parts per billion " + (slow ? "slower" : "faster") + ", and a point on the equator, moving at 465 m/s, ends the day about " +
+      fmt(a * 46.5, 0) + " cm " + (slow ? "short of" : "ahead of") + " where it would otherwise be.");
+    setHtml("h_clock", "<b>It adds up on the clock.</b> The day itself is " + fmt(Math.abs(n.lod), 2) + " ms " + (n.lod > 0 ? "longer" : "shorter") +
+      " than 86,400 s; held for a year that puts the Earth’s own time " + fmt(Math.abs(n.lod) * 0.365, 2) + " s " + (n.lod > 0 ? "behind" : "ahead of") +
+      " atomic clocks. Leap seconds exist to absorb that drift.");
+  }
+  function setHtml(k, v) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.innerHTML = v; }); }
   function header() {
     var n = D.lod.now, fc = D.lod_fc || {}, m = D.meter;
     setK("c_lod", fmt(n.lod, 2, true) + " ms");
@@ -1029,7 +1120,8 @@
   function render(s) {
     last = s; if (!D || !s) return;
     try {
-      if (s.p === "lod") drawLod(s.a, s.b);
+      if (s.p === "how") drawHow();
+      else if (s.p === "lod") drawLod(s.a, s.b);
       else if (s.p === "check") drawCheck(s.a, s.b);
       else if (s.p === "water") drawWater(s.a);
       else if (s.p === "enso") drawEnso(s.a);
