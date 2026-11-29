@@ -32,6 +32,7 @@
   .plot { width: 100%; height: min(62vh, 560px); min-height: 340px; }
   .plot.tall { height: min(76vh, 700px); min-height: 460px; }
   .plot.short { height: min(36vh, 300px); min-height: 220px; }
+  .plot[hidden] { display: none; }
   .pad { padding: 0 1.4rem 0.8rem; }
   @media (max-width: 600px) { .pad { padding: 0 0.6rem 0.6rem; } }
   .note { margin: 0.2rem 1.4rem 0.6rem; font-size: 1.05rem; font-weight: 500; color: var(--ink2); }
@@ -63,12 +64,27 @@
   .orbits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1.2rem; padding: 0 1.4rem 0.6rem; }
   @media (max-width: 800px) { .orbits { grid-template-columns: 1fr; padding: 0 0.6rem 0.6rem; } }
   .orbits .plot { height: min(54vh, 460px); }
+  /* desktop: a chart ends above the fold (what sits over it is about 29rem), and a short screen gets a slimmer number band */
+  @media (min-width: 1001px) {
+    .plot { height: clamp(340px, calc(100svh - 30rem), 560px); }
+    .plot.tall { height: clamp(420px, calc(100svh - 30rem), 700px); min-height: 0; }
+    .orbits .plot { height: clamp(320px, calc(100svh - 32rem), 460px); }
+  }
+  @media (min-width: 1001px) and (max-height: 1000px) {
+    .chip .v { font-size: 1.5rem; } .chip .l, .chip .s { font-size: 0.85rem; }
+    .ss-host > :is(.page-header, header) > .sub { font-size: 1.08rem; }   /* the page's one sentence stays readable */
+  }
   table.rec { border-collapse: collapse; font-size: 1.08rem; margin: 0.4rem 0 0.6rem; font-variant-numeric: tabular-nums; }
   table.rec th, table.rec td { padding: 0.3rem 0.7rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
   table.rec th:first-child, table.rec td:first-child { text-align: left; }
   table.rec th { font-weight: 600; color: var(--ink); background: #faf9f6; white-space: normal; }
   .tblwrap { overflow-x: auto; padding: 0 1.4rem 0.6rem; }
   @media (max-width: 600px) { .tblwrap { padding: 0 0.6rem 0.6rem; } }
+  @media (max-width: 700px) {
+    .ss-host .chips > .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* five numbers, two a row: the last takes the row */
+    table.rec { font-size: 0.86rem; }
+    table.rec th, table.rec td { padding: 0.3rem 0.3rem; }
+  }
   @media (max-width: 1000px) {
     .ss-host .chips .chip .l { font-size: 0.85rem; } .ss-host .chips .chip .v { font-size: 1.35rem; }
   }
@@ -475,6 +491,12 @@
     return L;
   }
   function plot(id, tr, L) {
+    $(id).hidden = !tr.length;   // a view with nothing to draw is its sentence alone, without the chart's key
+    if (!tr.length) {
+      var cap = document.querySelector(".ss-main .cap");
+      if (cap) cap.textContent = "";
+      return Promise.resolve();
+    }
     return plotly().then(function (P) { return P.react($(id), tr, L, { displayModeBar: false, responsive: true }); });
   }
   function line(x, y, name, color, w, extra) {
