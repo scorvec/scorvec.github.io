@@ -546,6 +546,7 @@
   function setK(k, v) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.textContent = v; }); }
   var AAM_U = "10<sup>25</sup> kg m<sup>2</sup>/s";   // the unit as markup: the site font has no superscript 4-9
   function setH(k, html) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.innerHTML = html; }); }
+  function wide() { return window.matchMedia && window.matchMedia("(min-width: 1800px)").matches; }
   function narrow() { return window.matchMedia && window.matchMedia("(max-width: 600px)").matches; }
 
   function layout(o) {
@@ -553,7 +554,8 @@
       font: { family: SANS, size: narrow() ? 12.5 : 14, color: C.ink2 },
       paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
       margin: { l: narrow() ? 48 : 64, r: 16, t: 34, b: 44 },
-      hovermode: "x unified", hoverlabel: { font: { family: SANS, size: 13 } },
+      hovermode: "x unified",
+      hoverlabel: { font: { family: SANS, size: narrow() ? 13 : wide() ? 17 : 15, color: C.ink }, bgcolor: "#fff", bordercolor: C.zero, namelength: -1 },
       legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: narrow() ? 12 : 13.5 } },
       xaxis: { gridcolor: C.grid, linecolor: C.zero, ticks: "outside", tickcolor: C.zero },
       yaxis: { gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.2 }
@@ -568,6 +570,9 @@
       if (cap) cap.textContent = "";
       return Promise.resolve();
     }
+    // a date axis names the day in the hover box, without a time (Plotly drops a number format that asks for a "+" sign,
+    // so the hover templates give plain decimals)
+    if (/^\d{4}-\d\d-\d\d/.test(String((tr[0].x || [])[0])) && L.xaxis && !L.xaxis.hoverformat) L.xaxis.hoverformat = "%-d %b %Y";
     return plotly().then(function (P) { return P.react($(id), tr, L, { displayModeBar: false, responsive: true }); });
   }
   function line(x, y, name, color, w, extra) {
@@ -646,29 +651,29 @@
     var x0 = addDays(L.last_obs, -span);
     if (a === "dev") {
       setK("lod_line", "Departure from the normal day length on " + dmy(L.last_obs) + ": " + fmt(L.now.dev, 2, true) + " ms (" + fmt(L.now.ppb, 1, true) + " ppb in the rotation rate); the atmosphere’s share " + fmt(L.now.atm, 2, true) + " ms.");
-      var tr = [line(x, L.dev, "Measured, tides removed", C.ink, 2, { hovertemplate: "%{y:+.3f} ms" }),
-                line(x, L.dev_atm, "The atmosphere’s share (GFZ)", C.atm, 2, { hovertemplate: "%{y:+.3f} ms" }),
+      var tr = [line(x, L.dev, "Measured, tides removed", C.ink, 2, { hovertemplate: "%{y:.3f} ms" }),
+                line(x, L.dev_atm, "The atmosphere’s share (GFZ)", C.atm, 2, { hovertemplate: "%{y:.3f} ms" }),
                 line(x, L.pred_tf.map(function (v, i) { return num(v) && num(L.normal[i]) ? v - L.normal[i] : null; }), "IERS prediction", C.ink, 1.6,
-                     { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:+.3f} ms" })];
-      if (F.valid) tr.push(line(F.valid, F.dev_mean, "IFS-ENS forecast", C.accent, 2.6, { hovertemplate: "%{y:+.3f} ms" }));
+                     { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:.3f} ms" })];
+      if (F.valid) tr.push(line(F.valid, F.dev_mean, "IFS-ENS forecast", C.accent, 2.6, { hovertemplate: "%{y:.3f} ms" }));
       var V = vline(D.init ? D.init.slice(0, 16) : L.last_obs);
       return plot("ch_lod", tr, layout({ xaxis: { range: [x0, end], gridcolor: C.grid }, yaxis: { title: { text: "ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 }, shapes: V.shapes }));
     }
     if (b === "all") {
       setK("lod_line", "Monthly mean day length since 1992, tides removed: the slow swings are the Earth’s core; the yearly ones the atmosphere.");
-      return plot("ch_lod", [line(L.monthly.dates, L.monthly.lod_tf, "Tides removed, monthly", C.ink, 2, { hovertemplate: "%{y:+.3f} ms" })],
+      return plot("ch_lod", [line(L.monthly.dates, L.monthly.lod_tf, "Tides removed, monthly", C.ink, 2, { hovertemplate: "%{y:.3f} ms" })],
                   layout({ yaxis: { title: { text: "ms over 86,400 s" }, gridcolor: C.grid, zerolinecolor: C.zero }, hovermode: "x" }));
     }
     setK("lod_line", "Day length on " + dmy(L.last_obs) + ": " + fmt(L.now.lod, 3, true) + " ms over 86,400 s, " + fmt(L.now.lod_tf, 3, true) + " ms with the tides removed" +
          (F.change15 ? "; IFS-ENS: " + fmt(F.change15.mean, 2, true) + " ms by day 15." : "."));
-    var tr = [line(x, L.lod, "Measured (with tides)", C.raw, 1.2, { hovertemplate: "%{y:+.3f} ms" }),
-              line(x, L.normal, "Normal", C.muted, 1.6, { line: { color: C.muted, width: 1.6, dash: "dash" }, hovertemplate: "%{y:+.3f} ms" }),
-              line(x, L.atm_line, "What the atmosphere explains", C.atm, 1.8, { hovertemplate: "%{y:+.3f} ms" }),
-              line(x, L.lod_tf, "Tides removed", C.ink, 2.4, { hovertemplate: "%{y:+.3f} ms" }),
-              line(x, L.pred_tf, "IERS prediction", C.ink, 1.6, { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:+.3f} ms" })];
+    var tr = [line(x, L.lod, "Measured (with tides)", C.raw, 1.2, { hovertemplate: "%{y:.3f} ms" }),
+              line(x, L.normal, "Normal", C.muted, 1.6, { line: { color: C.muted, width: 1.6, dash: "dash" }, hovertemplate: "%{y:.3f} ms" }),
+              line(x, L.atm_line, "What the atmosphere explains", C.atm, 1.8, { hovertemplate: "%{y:.3f} ms" }),
+              line(x, L.lod_tf, "Tides removed", C.ink, 2.4, { hovertemplate: "%{y:.3f} ms" }),
+              line(x, L.pred_tf, "IERS prediction", C.ink, 1.6, { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:.3f} ms" })];
     if (F.valid) {
       tr = tr.concat(band(F.valid, F.p10, F.p90, "IFS-ENS 10–90%", C.fan));
-      tr.push(line(F.valid, F.mean, "IFS-ENS mean", C.accent, 2.8, { hovertemplate: "%{y:+.3f} ms" }));
+      tr.push(line(F.valid, F.mean, "IFS-ENS mean", C.accent, 2.8, { hovertemplate: "%{y:.3f} ms" }));
     }
     var V = vline(D.init ? D.init.slice(0, 16) : L.last_obs, "forecast →");
     return plot("ch_lod", tr, layout({ xaxis: { range: [x0, end], gridcolor: C.grid }, yaxis: { title: { text: "ms over 86,400 s" }, gridcolor: C.grid, zerolinecolor: C.zero },
@@ -730,16 +735,16 @@
       setK("check_line", !A2.significant[k] ? "No significant agreement over " + lag(n) + "." : "Since " + A2.first.slice(0, 4) + ", the measured " + nday(n) +
            " change in the day length against the atmosphere’s: slope " + fmt(A2.slope[k], 2) + ", correlation " + fmt(A2.r[k], 2) + ", " + share(A2.ve[k]) + " of the measured change accounted for.");
       var dots = function (g, name, color) { return { type: "scatter", mode: "markers", x: g[0], y: g[1], customdata: g[2], name: name,
-        marker: { size: 6, color: color, opacity: 0.75, line: { width: 0.6, color: "#fff" } }, hovertemplate: "%{customdata}: atmosphere %{x:+.3f}, measured %{y:+.3f} ms<extra></extra>" }; };
+        marker: { size: 6, color: color, opacity: 0.75, line: { width: 0.6, color: "#fff" } }, hovertemplate: "%{customdata}: atmosphere %{x:.3f}, measured %{y:.3f} ms<extra></extra>" }; };
       return plot("ch_check", [line([-m, m], [-m, m], "1:1", C.muted, 1.4, { line: { color: C.muted, width: 1.4, dash: "dash" }, hoverinfo: "skip", showlegend: false }),
                                dots(pts.old, "The year before", "#b9b4aa"), dots(pts.yr, "The last year", C.atm)],
                   layout({ hovermode: "closest", xaxis: { title: { text: "the atmosphere’s change (GFZ), ms" }, range: [-m, m], gridcolor: C.grid, zerolinecolor: C.zero },
                            yaxis: { title: { text: "measured change (IERS), ms" }, range: [-m, m], scaleanchor: "x", gridcolor: C.grid, zerolinecolor: C.zero } }));
     }
     setK("check_line", line1);
-    return plot("ch_check", [line(x, dF, "Measured (IERS final)", C.ink, 2, { hovertemplate: "%{y:+.3f} ms" }),
-                             line(x, dR, "Measured (IERS rapid)", C.ink, 1.6, { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:+.3f} ms" }),
-                             line(x, dA, "The atmosphere (GFZ)", C.atm, 2, { hovertemplate: "%{y:+.3f} ms" })],
+    return plot("ch_check", [line(x, dF, "Measured (IERS final)", C.ink, 2, { hovertemplate: "%{y:.3f} ms" }),
+                             line(x, dR, "Measured (IERS rapid)", C.ink, 1.6, { line: { color: C.ink, width: 1.6, dash: "dot" }, hovertemplate: "%{y:.3f} ms" }),
+                             line(x, dA, "The atmosphere (GFZ)", C.atm, 2, { hovertemplate: "%{y:.3f} ms" })],
                 layout({ xaxis: { range: [addDays(L.last_obs, -365), L.last_obs], gridcolor: C.grid },
                          yaxis: { title: { text: nday(n) + " change, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
   }
@@ -761,10 +766,10 @@
            share(S.ve) + " (95%: " + share(S.lo) + "\u2013" + share(S.hi) + ") of it.");
       var tr = [{ type: "scatter", mode: "markers", x: mo, y: S.resid, name: "Measured less the atmosphere", marker: { color: C.ink, size: 9 },
                   error_y: { type: "data", symmetric: false, array: S.resid_hi.map(function (v, i) { return v - S.resid[i]; }), arrayminus: S.resid_lo.map(function (v, i) { return S.resid[i] - v; }), color: C.ink2, thickness: 1.2, width: 3 },
-                  hovertemplate: "%{y:+.3f} ms<extra>measured less the atmosphere</extra>" },
-                line(mo, S.water, "Oceans, land water and sea level", C.ink2, 2.4, { hovertemplate: "%{y:+.3f} ms" }),
-                line(mo, S.ocn, "Oceans", C.ocn, 1.6, { line: { color: C.ocn, width: 1.6, dash: "dash" }, hovertemplate: "%{y:+.3f} ms" }),
-                line(mo, S.land, "Land water and sea level", C.land, 1.6, { line: { color: C.land, width: 1.6, dash: "dash" }, hovertemplate: "%{y:+.3f} ms" })];
+                  hovertemplate: "%{y:.3f} ms<extra>measured less the atmosphere</extra>" },
+                line(mo, S.water, "Oceans, land water and sea level", C.ink2, 2.4, { hovertemplate: "%{y:.3f} ms" }),
+                line(mo, S.ocn, "Oceans", C.ocn, 1.6, { line: { color: C.ocn, width: 1.6, dash: "dash" }, hovertemplate: "%{y:.3f} ms" }),
+                line(mo, S.land, "Land water and sea level", C.land, 1.6, { line: { color: C.land, width: 1.6, dash: "dash" }, hovertemplate: "%{y:.3f} ms" })];
       return plot("ch_water", tr, layout({ xaxis: { type: "category", gridcolor: C.grid }, yaxis: { title: { text: "day length, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
     }
     var xs = W.lags.map(String), steps = [["atm", "The atmosphere", C.atm], ["ocn", "+ the oceans", C.ocn], ["all", "+ land water and sea level", C.land]];
@@ -827,7 +832,7 @@
       var S = E.scatter, F = E.line;
       var tr = band(F.x, F.lo, F.hi, "Fit, 95%", C.sd1).concat([line(F.x, F.y, "Fit " + fitYears, C.ink, 1.8, { hoverinfo: "skip" }),
         { type: "scatter", mode: "markers", x: S.n34, y: S.atm, customdata: S.t.map(ym), name: "Months " + fitYears,
-          marker: { size: 6, color: "#b9b4aa", opacity: 0.8, line: { width: 0.6, color: "#fff" } }, hovertemplate: "%{customdata}: Niño-3.4 %{x:+.2f} °C, %{y:+.3f} ms<extra></extra>" }]);
+          marker: { size: 6, color: "#b9b4aa", opacity: 0.8, line: { width: 0.6, color: "#fff" } }, hovertemplate: "%{customdata}: Niño-3.4 %{x:.2f} °C, %{y:.3f} ms<extra></extra>" }]);
       if (cur) {
         var px = [], py = [], pt = [], pl = [], on = E.onset ? E.onset.month : null;
         cur.atm.forEach(function (v, i) {
@@ -836,7 +841,7 @@
           px.push(cur.n34[i]); py.push(v); pt.push(ym(m)); pl.push(on && m >= on ? MON[i % 12] : "");
         });
         tr.push({ type: "scatter", mode: "markers+text", x: px, y: py, customdata: pt, text: pl, textposition: "top center", textfont: { size: 12, color: C.ink2 }, name: cur.label,
-                  marker: { size: 9, color: C.accent, line: { width: 1, color: "#fff" } }, hovertemplate: "%{customdata}: Niño-3.4 %{x:+.2f} °C, %{y:+.3f} ms<extra></extra>" });
+                  marker: { size: 9, color: C.accent, line: { width: 1, color: "#fff" } }, hovertemplate: "%{customdata}: Niño-3.4 %{x:.2f} °C, %{y:.3f} ms<extra></extra>" });
       }
       return plot("ch_enso", tr, layout({ hovermode: "closest", xaxis: { title: { text: "Niño-3.4, °C" }, gridcolor: C.grid, zerolinecolor: C.zero },
                                           yaxis: { title: { text: "day length from the atmosphere, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
@@ -854,7 +859,7 @@
       var when = e.atm.map(function (_, i) { return MON[i % 12] + " " + (e.year + Math.floor(i / 12)); });
       var st = e.current ? [C.accent, "solid"] : styles[j++ % styles.length];
       tr2.push(line(e.atm.map(function (_, i) { return i; }), e.atm, e.label, st[0], e.current ? 3 : 1.8,
-                    { line: { color: st[0], width: e.current ? 3 : 1.8, dash: st[1] }, customdata: when, hovertemplate: "%{customdata}: %{y:+.2f} ms" }));
+                    { line: { color: st[0], width: e.current ? 3 : 1.8, dash: st[1] }, customdata: when, hovertemplate: "%{customdata}: %{y:.2f} ms" }));
     });
     var tv = [0, 2, 4, 6, 8, 10, 12, 14, 16];
     return plot("ch_enso", tr2, layout({ xaxis: { tickvals: tv, ticktext: tv.map(function (v) { return MON[v % 12]; }), title: { text: "from January of the onset year" }, gridcolor: C.grid },
@@ -879,10 +884,10 @@
       setK("tq_line", REGN[reg] + ", the run of " + yr(Z.init) + " 00 UTC: over " + (e + 1) + " days ERA5’s mountain torque added " + fmt(G.obs_mtn[e], 0, true) + " µs to the day and its friction " +
            fmt(G.obs_fric[e], 0, true) + " µs; the forecast " + fmt(G.fc_mtn[e], 0, true) + " and " + fmt(G.fc_fric[e], 0, true) + " µs.");
       var dash = function (c) { return { color: c, width: 2, dash: "dash" }; };
-      return plot("ch_tqskill", [line(Z.end, G.obs_mtn, "Mountain, ERA5", C.mtn, 2.4, { hovertemplate: "%{y:+.0f} µs" }),
-                                 line(Z.end, G.fc_mtn, "Mountain, IFS-ENS", C.mtn, 2, { line: dash(C.mtn), hovertemplate: "%{y:+.0f} µs" }),
-                                 line(Z.end, G.obs_fric, "Friction, ERA5", C.fric, 2.4, { hovertemplate: "%{y:+.0f} µs" }),
-                                 line(Z.end, G.fc_fric, "Friction, IFS-ENS", C.fric, 2, { line: dash(C.fric), hovertemplate: "%{y:+.0f} µs" })],
+      return plot("ch_tqskill", [line(Z.end, G.obs_mtn, "Mountain, ERA5", C.mtn, 2.4, { hovertemplate: "%{y:.0f} µs" }),
+                                 line(Z.end, G.fc_mtn, "Mountain, IFS-ENS", C.mtn, 2, { line: dash(C.mtn), hovertemplate: "%{y:.0f} µs" }),
+                                 line(Z.end, G.obs_fric, "Friction, ERA5", C.fric, 2.4, { hovertemplate: "%{y:.0f} µs" }),
+                                 line(Z.end, G.fc_fric, "Friction, IFS-ENS", C.fric, 2, { line: dash(C.fric), hovertemplate: "%{y:.0f} µs" })],
                   layout({ yaxis: { title: { text: "day length added, µs" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
     }
     var v = a === "skill" ? "ss" : "rms", lo = a === "skill" ? "lo" : "rms_lo", hi = a === "skill" ? "hi" : "rms_hi";
@@ -957,7 +962,7 @@
     var hi = f.clim.map(function (v, i) { return v + f.sd[i]; }), lo = f.clim.map(function (v, i) { return v - f.sd[i]; });
     var tr = band(x, lo, hi, "normal ±1σ", C.sd1, { showlegend: false }).concat([
       { type: "bar", x: x, y: f.mean, name: "IFS-ENS mean", showlegend: false, marker: { color: f.mean.map(function (v) { return v > 0 ? C.mtn : C.fric; }) }, error_y: err,
-        customdata: f.mean.map(function (v) { return fmt(v * us, 0, true) + " µs a day"; }), hovertemplate: "%{y:+.0f} Hadley (%{customdata})<extra></extra>" }]);
+        customdata: f.mean.map(function (v) { return fmt(v * us, 0, true) + " µs a day"; }), hovertemplate: "%{y:.0f} Hadley (%{customdata})<extra></extra>" }]);
     plot("ch_meter", tr, layout({ bargap: 0.35, yaxis: { title: { text: "Hadley" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 }, margin: { l: narrow() ? 48 : 64, r: 16, t: 30, b: 40 } }));
   }
 
@@ -1001,7 +1006,7 @@
     var B = D.budget, O = B.obs[reg], F = B.fc ? B.fc[reg] : null, xo = B.obs.dates.map(function (d) { return d + "T12:00"; });
     var y2 = { domain: [0, 0.6], title: { text: "torque, Hadley" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 };
     var y1 = { domain: [0.68, 1], title: { text: "AAM, " + AAM_U }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 };
-    var h = function (u) { return "%{y:+.1f} " + u; };
+    var h = function (u) { return "%{y:.1f} " + u; };
     var tr = [line(xo, roll(O.aam, n), "AAM (winds), ERA5", C.ink, 2.2, { yaxis: "y", hovertemplate: h("") }),
               line(xo, roll(O.aamm, n), "AAM (mass), ERA5", C.muted, 1.4, { yaxis: "y", line: { color: C.muted, width: 1.4, dash: "dash" }, hovertemplate: h("") })];
     if (F) {
@@ -1046,7 +1051,7 @@
       var ob = O.ranges[c].slice(-60);
       var tr = band(xs, xs.map(function () { return -2 * sd; }), xs.map(function () { return 2 * sd; }), "±2σ", C.sd2, { showlegend: false })
         .concat(band(xs, xs.map(function () { return -sd; }), xs.map(function () { return sd; }), "±1σ", C.sd1, { showlegend: false }))
-        .concat([line(xo, ob, "ERA5", C.ink, 1.6, { hovertemplate: "%{y:+.1f} Hadley" }), line(R.valid, s, "IFS-ENS", C.mtn, 2.2, { hovertemplate: "%{y:+.1f} Hadley" })]);
+        .concat([line(xo, ob, "ERA5", C.ink, 1.6, { hovertemplate: "%{y:.1f} Hadley" }), line(R.valid, s, "IFS-ENS", C.mtn, 2.2, { hovertemplate: "%{y:.1f} Hadley" })]);
       plot("rg_" + c, tr, layout({ showlegend: false, margin: { l: 40, r: 8, t: 6, b: 28 }, font: { family: SANS, size: 12, color: C.ink2 },
                                    xaxis: { gridcolor: C.grid, tickformat: "%-d %b", nticks: 4 }, yaxis: { gridcolor: C.grid, zerolinecolor: C.zero }, hovermode: "x unified" }));
     });
@@ -1060,11 +1065,11 @@
     var mix = function (t) { var c0 = [227, 205, 188], c1 = [138, 75, 42]; return "rgb(" + c0.map(function (v, i) { return Math.round(v + (c1[i] - v) * t); }).join(",") + ")"; };
     var O = D.budget.obs, x0 = addDays(R[0].valid[0], -21), keep = O.dates.map(function (d) { return d >= x0; });
     tr.push(line(O.dates.filter(function (_, i) { return keep[i]; }).map(function (d) { return d + "T12:00"; }),
-                 O[reg].aam.filter(function (_, i) { return keep[i]; }), "ERA5", "#9a958c", 2, { hovertemplate: "%{y:+.1f}" }));
+                 O[reg].aam.filter(function (_, i) { return keep[i]; }), "ERA5", "#9a958c", 2, { hovertemplate: "%{y:.1f}" }));
     R.forEach(function (r, i) {
       var newest = i === n - 1;
       tr.push(line(r.valid, r[k], newest ? "Newest, " + r.init : r.init, newest ? C.ink : mix(i / Math.max(1, n - 2)), newest ? 3 : 1.6,
-                   { showlegend: newest || i === 0, hovertemplate: "%{y:+.1f}<extra>" + r.init + "</extra>" }));
+                   { showlegend: newest || i === 0, hovertemplate: "%{y:.1f}<extra>" + r.init + "</extra>" }));
     });
     var a = R[n - 1][k], b = R[Math.max(0, n - 3)][k];
     setH("runs_line", REGN[reg] + ": the newest run ends at " + fmt(a[a.length - 1], 1, true) + " × " + AAM_U + " against normal, the run a day earlier at " + fmt(b[b.length - 1], 1, true) + ".");
@@ -1085,7 +1090,7 @@
     var tr = [{ type: "heatmap", x: x, y: Z.lat, z: z, zmin: -lim, zmax: lim, zmid: 0,
                 colorscale: [[0, "#1f5c99"], [0.25, "#7ea6cf"], [0.5, "#f3f1ec"], [0.75, "#e3a074"], [1, "#9c3d10"]],
                 colorbar: { title: { text: "10<sup>23</sup> kg m<sup>2</sup>/s", side: "right" }, thickness: 12, len: 0.9 },
-                hovertemplate: "%{y}°, %{x|%-d %b}: %{z:+.1f}<extra></extra>" }];
+                hovertemplate: "%{y}°, %{x|%-d %b}: %{z:.1f}<extra></extra>" }];
     var V = vline(D.init ? D.init.slice(0, 16) : Z.fc_t[0], "forecast →");
     setK("zonal_line", "Relative atmospheric angular momentum anomaly in each 1.5° band, ERA5 then the IFS-ENS mean: red is more westerly momentum than normal.");
     plot("ch_zonal", tr, layout({ hovermode: "closest", yaxis: { title: { text: "latitude" }, dtick: 15, gridcolor: "rgba(0,0,0,0.08)", zeroline: false },
@@ -1100,10 +1105,10 @@
       var o = O[h[0]], k = o.n_obs, cd = o.t.map(function (t) { return dmy(t); });
       var obs = { type: "scatter", mode: "lines+markers", x: o.m.slice(0, k), y: o.dm.slice(0, k), customdata: cd.slice(0, k), name: "ERA5 and analyses",
                   line: { color: "#9a958c", width: 1.4 }, marker: { size: 7, color: o.m.slice(0, k).map(function (_, i) { return i; }), colorscale: [[0, "#e6e2da"], [1, "#4a4744"]] },
-                  hovertemplate: "%{customdata}: %{x:+.2f}, %{y:+.3f} a day<extra></extra>" };
+                  hovertemplate: "%{customdata}: %{x:.2f}, %{y:.3f} a day<extra></extra>" };
       var fc = { type: "scatter", mode: "lines+markers", x: o.m.slice(k - 1), y: o.dm.slice(k - 1), customdata: cd.slice(k - 1), name: "IFS-ENS mean",
                  line: { color: C.accent, width: 2.8 }, marker: { size: o.m.slice(k - 1).map(function (_, i, a) { return i === a.length - 1 ? 14 : 5; }), symbol: o.m.slice(k - 1).map(function (_, i, a) { return i === a.length - 1 ? "star" : "circle"; }), color: C.accent },
-                 hovertemplate: "%{customdata}: %{x:+.2f}, %{y:+.3f} a day<extra></extra>" };
+                 hovertemplate: "%{customdata}: %{x:.2f}, %{y:.3f} a day<extra></extra>" };
       var mx = Math.max.apply(null, o.m.map(Math.abs).concat([1])) * 1.15, my = Math.max.apply(null, o.dm.map(Math.abs).concat([0.1])) * 1.2;
       var q = function (x, y, t, xa, ya) { return { x: x, y: y, xref: "paper", yref: "paper", text: t, showarrow: false, xanchor: xa, yanchor: ya, font: { size: 12.5, color: C.muted } }; };
       plot(h[1], [obs, fc], layout({ hovermode: "closest", title: { text: h[2], x: 0.01, xanchor: "left", y: 0.985, yanchor: "top", font: { size: 15, color: C.ink } }, showlegend: h[0] === "nh",
