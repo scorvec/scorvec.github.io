@@ -226,14 +226,20 @@ def _reach_figure(model, init, valid, share, more, base, n, depths, credit, out:
         ax2.spines[s].set_visible(False)
     ax2.legend(
         handles=[
-            Line2D([], [], color=house.INK2, lw=2.2, marker="o", ms=6.5, mfc=house.INK2, label="more members than usual"),
+            Line2D(
+                [], [], color=house.INK2, lw=2.2, marker="o", ms=6.5, mfc=house.INK2, label="more members than usual"
+            ),
             Line2D([], [], color=house.INK2, lw=2.2, marker="o", ms=6.5, mfc="white", label="no more than usual"),
             Line2D([], [], color=house.INK2, lw=1.1, ls=(0, (4, 3)), label="usual for the date (MERRA-2)"),
         ],
-        fontsize=8.5, loc="upper left", ncol=3, framealpha=0.9,
-    )  # fmt: skip
+        fontsize=8.5,
+        loc="lower left",
+        bbox_to_anchor=(0, 1.0),
+        ncol=3,
+        frameon=False,
+    )  # fmt: skip  (above the panel: the shares run along its top edge early in a run)
     ax2.set_title("Members connected from 100 hPa down to 300, 500 and 850 hPa", fontsize=11, fontweight="bold",
-                  loc="left")  # fmt: skip
+                  loc="left", pad=24)  # fmt: skip
     fig.suptitle(f"{RR.MODEL_LABEL[model]} · descent watch: how far down the weak-vortex anomaly reaches · run "
                  f"{init:%Y-%m-%d %HZ}", fontsize=13.5, fontweight="bold", x=0.07, ha="left", y=0.985)  # fmt: skip
     fig.text(0.07, 0.945, f"a member counts when its 65–90°N cap height is {THRESHOLD:+.1f} sd or more above normal at "
