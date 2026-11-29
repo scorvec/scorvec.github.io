@@ -80,6 +80,7 @@ jobs:
           sparse-checkout: |
             scripts/mjo
             scripts/ecmwf
+            scripts/era5
             scripts/lib
       - uses: actions/setup-python@v7
         with:
