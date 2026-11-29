@@ -64,6 +64,13 @@ AMENDMENT 1 (2026-11-29; two of the eight ERA5 requests had come back, no test h
   MERRA-2's, held already, in place of ERA5's, so ERA5 is fetched for 1958-1987 only; the check of ERA5 against
   MERRA-2 at 60N, 10 hPa became the check of the 1980-1987 overlap. Tests, targets, predictors, winters and Holm
   families are unchanged.
+AMENDMENT 3 (2026-11-29; the SWOOSH results of A had been seen): test A is run again on a second, independent record,
+  NASA's SBUV Merged Ozone Data v8.7 (MOD v2 release 3; Frith et al. 2020, Atmos. Meas. Tech. 13, 2733; Ziemke et al.
+  2021, Atmos. Meas. Tech. 14, 6407): nadir backscatter instruments only, monthly 5° zonal-mean layer amounts, 1970-01
+  to 2025-12. Same model, same months left out, same area (20S-20N, a month needs 75 % of its bands).
+  PRIMARY (A2): the six layers between 16.06 and 1.013 hPa (layers 10-15), 1984-01 on as SWOOSH, one Holm family.
+  DESCRIPTIVE: the same layers from 1970-01, El Chichón's months (1982-04 to 1983-12) left out too; the 5° bands at
+  each layer, FDR 5 %.
 AMENDMENT 2 (2026-11-29; the first build stopped on a month GFZ's file lacks, before any test): the surrogates span the
   longest unbroken run of months both series have, ending at the last of them, instead of 1948-01 to 2026-10; it
   must open by October 1958 (the first winter's Ap window). The report gives the span and the months left out.
@@ -101,6 +108,8 @@ from webget import DEFAULT_UA
 TAG = os.environ.get("SOLAR_TAG", "")  # release each fetched unit and the results go to (Actions)
 
 SWOOSH_URL = "https://csl.noaa.gov/groups/csl8/swoosh/data/v02.7/swoosh-v02.74-198401-202609-latpress-5deg-L31.nc"
+SBUV_URL = "https://acd-ext.gsfc.nasa.gov/Data_services/merged/data/sbuv_v87_mod.int_lyr.70-25.za.r3.txt"
+SBUV_LAYERS = tuple(range(10, 16))  # layer n lies between 1013.25 x 10^(-0.2 (n - 1)) hPa and the next: 16.06-1.013 hPa
 GFZ_URL = "https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt"
 ERA5_SET = "reanalysis-era5-pressure-levels-monthly-means"
 ERA5_LEVELS = (1, 3, 5, 10, 20, 30, 50, 70, 100)
@@ -113,6 +122,7 @@ LAST_WINTER = 2025  # December's year
 QBO_LEVELS = (10, 20, 30, 50, 70)
 VOLCANIC = (1963, 1964, 1982, 1983, 1991, 1992)  # winters (December's year) after Agung, El Chichón, Pinatubo
 PINATUBO = (pd.Period("1991-06", "M"), pd.Period("1993-12", "M"))
+CHICHON = (pd.Period("1982-04", "M"), pd.Period("1983-12", "M"))
 SURROGATES = 5000
 RNG = np.random.default_rng(20261129)
 ALPHA, FDR = 0.05, 0.05
@@ -192,6 +202,35 @@ def reduce_swoosh(raw: Path, dest: Path) -> None:
             raise SystemExit(f"SWOOSH file lacks combinedo3q, year or month: {sorted(ds.variables)}")
         ds[keep].load().to_netcdf(dest, encoding={v: {"zlib": True, "complevel": 4} for v in keep})
     print(f"  {dest.name}: {', '.join(keep)}", flush=True)
+
+
+def reduce_sbuv(raw: Path, dest: Path) -> None:
+    """SBUV MOD's text file (a block per month: 'Jan 1970', then a row per 5° band of layer amounts) -> the layers
+    SBUV_LAYERS [month, layer, lat]; a zero is a band without data."""
+    lines = raw.read_text().splitlines()
+    head = next(i for i, ln in enumerate(lines) if ln.split()[:2] == ["Lat", "Bin"])
+    print("\n".join("    " + ln for ln in lines[: head + 1]), flush=True)
+    names = [x.strip() for x in lines[head].split("  ") if x.strip()][1:]
+    cols = [names.index(f"Lyr {n}") for n in SBUV_LAYERS]
+    months, blocks, lat = [], [], None
+    for ln in lines[head + 1 :]:
+        f = ln.split()
+        if len(f) == 2 and f[0][:3] in calendar.month_abbr[1:] and f[1].isdigit():
+            months.append(int(f[1]) * 100 + list(calendar.month_abbr).index(f[0][:3]))
+            blocks.append([])
+        elif len(f) == len(names) + 2 and blocks:
+            blocks[-1].append([float(x) for x in f])
+    a = np.array(blocks)  # [month, band, 2 + columns]
+    if a.ndim != 3 or a.shape[1] != 36:
+        raise SystemExit(f"SBUV blocks are not 36 bands a month: {a.shape}")
+    lat = a[0, :, :2].mean(1)
+    o3 = a[:, :, 2:][:, :, cols].transpose(0, 2, 1)
+    o3[o3 <= 0] = np.nan
+    top = 1013.25 * 10 ** (-0.2 * (np.array(SBUV_LAYERS) - 1))
+    np.savez_compressed(dest, ym=np.array(months), lat=lat, bottom=top, top=top * 10**-0.2, o3=o3.astype(np.float32))
+    print(
+        f"  {dest.name}: {len(months)} months {months[0]}..{months[-1]}, columns {[names[c] for c in cols]}", flush=True
+    )
 
 
 def reduce_era5(raw: Path, dest: Path) -> None:
@@ -296,6 +335,14 @@ def fetch(budget_min: float, refresh: bool) -> int:
         download(SWOOSH_URL, raw)
         reduce_swoosh(raw, sw)
         upload(sw)
+    sb = d / "sbuv_mod.npz"
+    if sb.exists() and not refresh:
+        print(f"  {sb.name}: held", flush=True)
+    else:
+        raw = d / "raw" / SBUV_URL.rsplit("/", 1)[1]
+        download(SBUV_URL, raw)
+        reduce_sbuv(raw, sb)
+        upload(sb)
     if not (d / "merra2_zm.npz").exists():
         print(
             "::warning::merra2_zm.npz is not in the release: `solar_strat.py merra2` where MERRA-2 is held", flush=True
@@ -473,13 +520,31 @@ def swoosh(d: Path):
 
 
 def test_a(d: Path, ix: pd.DataFrame, qbo: pd.DataFrame) -> dict:
+    months, level, lat, grids = swoosh(d)
+    return ozone_fit(months, level, lat, grids["combinedo3q"][0], ix, qbo, primary=level <= 10)
+
+
+def test_a2(d: Path, ix: pd.DataFrame, qbo: pd.DataFrame) -> dict:
+    """Test A on SBUV MOD's layers: 1984 on (primary), and from 1970 with El Chichón's months out (descriptive)."""
+    z = np.load(d / "sbuv_mod.npz")
+    months, level = _months(z["ym"]), np.sqrt(z["bottom"] * z["top"])
+    o3, since = z["o3"].astype(float), months >= pd.Period("1984-01", "M")
+    out = ozone_fit(months[since], level, z["lat"], o3[since], ix, qbo, primary=np.ones(level.size, bool))
+    out["layers_hpa"] = [[float(b), float(t)] for b, t in zip(z["bottom"], z["top"])]
+    long = ozone_fit(months, level, z["lat"], o3, ix, qbo, primary=np.zeros(level.size, bool), out=(PINATUBO, CHICHON))
+    out["from_1970"] = dict(months=long["months"], tropics=long["tropics"])
+    return out
+
+
+def ozone_fit(months, level, lat, o3, ix, qbo, primary, out=(PINATUBO,)) -> dict:
+    """The solar regression of test A on an ozone record [month, level, lat]; `primary` marks the Holm family's levels,
+    `out` the spans left out."""
     from quantmet.stats import fdr_adjust, prais_winsten, segment_starts
 
-    months, level, lat, grids = swoosh(d)
-    o3 = grids["combinedo3q"][0]
     clim = np.stack([np.nanmean(o3[months.month == m], 0) for m in range(1, 13)])
     pct = (o3 - clim[months.month - 1]) / np.nanmean(clim, 0) * 100
-    pct[(months >= PINATUBO[0]) & (months <= PINATUBO[1])] = np.nan
+    for a, b in out:
+        pct[(months >= a) & (months <= b)] = np.nan
     t = (months.year + (months.month - 0.5) / 12 - 1984).to_numpy(float)
     X = np.column_stack(
         [
@@ -515,7 +580,7 @@ def test_a(d: Path, ix: pd.DataFrame, qbo: pd.DataFrame) -> dict:
         ok = np.isfinite(x)
         ym = np.where(ok.sum(1) >= 0.75 * trop.sum(), np.nansum(x * w, 1) / (ok * w).sum(1), np.nan)
         b, s, p, rho = fit(ym)
-        prof.append(dict(level=float(level[k]), beta=b, se=s, p=p, rho=rho, primary=bool(level[k] <= 10)))
+        prof.append(dict(level=float(level[k]), beta=b, se=s, p=p, rho=rho, primary=bool(primary[k])))
     prim = [r for r in prof if r["primary"] and np.isfinite(r["p"])]
     for r, h in zip(prim, holm([r["p"] for r in prim])):
         r["p_holm"] = float(h)
@@ -842,16 +907,19 @@ def _lim(a, cap: float) -> float:
     return float(min(cap, np.ceil(v * 2) / 2))
 
 
-def fig_a(A: dict, dest: Path) -> None:
+def fig_a(
+    A: dict, dest: Path, record: str = "SWOOSH v2.74", credit: str = "SWOOSH v2.74 merged ozone (NOAA CSL)"
+) -> None:
     plt, house = _plt()
     lat, lev = np.array(A["lat"]), np.array(A["level"])
     rows = (lev <= 100) & (lev >= 1)
+    bottom = 100 if lev[rows].max() > 20 else 20  # a record that stops at 16 hPa
     B, q = np.array(A["beta"], float)[rows], np.array(A["q"], float)[rows]
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(13.5, 5.4), gridspec_kw=dict(width_ratios=(1.7, 1)))
     lim = _lim(B, 8)
     pc = ax.pcolormesh(lat, lev[rows], B, cmap="RdBu_r", vmin=-lim, vmax=lim, shading="nearest")
     house.stipple(ax, lat, lev[rows], np.nan_to_num(q, nan=1) < FDR)
-    _logp(ax)
+    _logp(ax, bottom=bottom)
     ax.set_xlabel("latitude")
     ax.set_title("ozone change per 100 sfu of F10.7 (%); dots: FDR 5 %", loc="left")
     fig.colorbar(pc, ax=ax, pad=0.015, label="% per 100 sfu")
@@ -868,15 +936,15 @@ def fig_a(A: dict, dest: Path) -> None:
             lw=1.2,
         )
     bx.axvline(0, color=house.MUTED, lw=0.8)
-    _logp(bx)
+    _logp(bx, bottom=bottom)
     bx.set_xlabel("% per 100 sfu")
-    bx.set_title("20S–20N, 95 % interval; filled: Holm p < 0.05 (10–1 hPa)", loc="left")
+    bx.set_title("20S–20N, 95 % interval; filled: Holm p < 0.05", loc="left")
     fig.suptitle(
-        f"Stratospheric ozone and the solar cycle, SWOOSH v2.74 {A['months']}", x=0.01, ha="left", fontweight="semibold"
+        f"Stratospheric ozone and the solar cycle, {record} {A['months']}", x=0.01, ha="left", fontweight="semibold"
     )
     house.source(
         fig,
-        "SWOOSH v2.74 merged ozone (NOAA CSL); F10.7 at 1 AU (GFZ, NRCan); QBO: two EOFs of MERRA-2 equatorial u 10–70 hPa; "
+        f"{credit}; F10.7 at 1 AU (GFZ, NRCan); QBO: two EOFs of MERRA-2 equatorial u 10–70 hPa; "
         "with ONI (2-month lag), a trend hinged at 1997 and AR(1) errors; June 1991 to December 1993 left out",
     )
     house.clear(fig, 110)
@@ -1027,6 +1095,16 @@ def report(res: dict) -> str:
         L.append(
             f"  {r['level']:6.2f} hPa  {r['beta']:+6.2f} ± {1.96 * r['se']:.2f}  p {r['p']:.3g}  AR1 {r['rho']:.2f}  {tag}"
         )
+    A2 = res["A2"]
+    L += [
+        "",
+        f"A2 the same on SBUV MOD v8.7 layers, {A2['months']} (in brackets: from {A2['from_1970']['months'][:7]}, descriptive)",
+    ]
+    for r, (b, t), g in zip(A2["tropics"], A2["layers_hpa"], A2["from_1970"]["tropics"]):
+        L.append(
+            f"  {b:5.2f}-{t:5.2f} hPa  {r['beta']:+6.2f} ± {1.96 * r['se']:.2f}  p {r['p']:.3g}  AR1 {r['rho']:.2f}  "
+            f"Holm p {r['p_holm']:.3g}  [{g['beta']:+.2f} ± {1.96 * g['se']:.2f}, p {g['p']:.3g}]"
+        )
     B = res["B"]
     L += ["", f"B  polar ozone ({B['grid']}, {B['layer_hpa'][1]:g}-{B['layer_hpa'][0]:g} hPa layer), {B['unit']}"]
     for hemi in ("south", "north"):
@@ -1078,6 +1156,7 @@ def build() -> None:
         generated=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         sources=dict(
             swoosh=SWOOSH_URL,
+            sbuv=SBUV_URL,
             gfz=GFZ_URL,
             era5=f"{ERA5_SET}, to {JOIN - 1}",
             merra2=f"M2I3NPASM daily zonal means (doi:10.5067/QBZ6MG944HW0), from {JOIN}",
@@ -1086,6 +1165,7 @@ def build() -> None:
         join=w.join(),
         qbo_eof_variance=var,
         A=test_a(d, ix, qbo),
+        A2=test_a2(d, ix, qbo),
         B=test_b(d, ix),
         C=test_c(ix, w),
     )
@@ -1099,6 +1179,9 @@ def build() -> None:
         p = out / f"solar_strat_{name}.png"
         fn(res[key], p)
         paths.append(p)
+    p = out / "solar_strat_ozone_sbuv.png"
+    fig_a(res["A2"], p, "SBUV MOD v8.7 layers", "SBUV Merged Ozone Data v8.7 (NASA GSFC)")
+    paths.append(p)
     upload(*paths)
 
 
