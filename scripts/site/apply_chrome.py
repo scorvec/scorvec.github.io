@@ -92,7 +92,7 @@ PRODUCTS = [
                     ),
                     (
                         "/aam.html",
-                        "Angular momentum and day length",
+                        "Earth’s angular momentum and day length",
                         "How long today is against normal and how much of that is the atmosphere: the measured length of day, the atmosphere's angular momentum and its budget by hemisphere, the mountain torques that change it, and the 15-day forecast in milliseconds of day length.",
                         "Daily",
                         "Day length, momentum budget, mountain torques",
