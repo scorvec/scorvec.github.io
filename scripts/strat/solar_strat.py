@@ -233,6 +233,47 @@ def reduce_sbuv(raw: Path, dest: Path) -> None:
     )
 
 
+def mls_granules() -> list:
+    """Aura MLS Level 3 monthly binned ozone (ML3MBO3 v005): one netCDF file a year from 2004, at NASA GES DISC behind
+    an Earthdata login (EARTHDATA_USERNAME / EARTHDATA_PASSWORD)."""
+    import earthaccess
+
+    earthaccess.login(strategy="environment")
+    return sorted(earthaccess.search_data(short_name="ML3MBO3", version="005"), key=lambda g: g.data_links()[0])
+
+
+def mls_probe() -> None:
+    """Fetch the newest year's file and print what it holds: every group, variable, shape and the ends of each
+    coordinate. The reader is written against this."""
+    import earthaccess
+    import netCDF4
+
+    g = mls_granules()
+    print(
+        f"{len(g)} files: {g[0].data_links()[0].rsplit('/', 1)[1]} .. {g[-1].data_links()[0].rsplit('/', 1)[1]}",
+        flush=True,
+    )
+    raw = Path(earthaccess.download([g[-1]], str(folder() / "raw"))[0])
+    print(f"{raw.name}: {raw.stat().st_size / 1e6:.0f} MB", flush=True)
+
+    def walk(grp, pad=""):
+        for k in grp.ncattrs():
+            print(f"{pad}@{k} = {str(grp.getncattr(k))[:120]}")
+        for name, v in grp.variables.items():
+            a = np.ma.filled(v[:].astype(float), np.nan).ravel() if v.dtype.kind in "fiu" and v.size < 5000 else None
+            ends = f" [{a[0]:g} .. {a[-1]:g}]" if a is not None and a.size else ""
+            attrs = ", ".join(
+                f"{k}={str(v.getncattr(k))[:40]}" for k in v.ncattrs() if k in ("units", "long_name", "_FillValue")
+            )
+            print(f"{pad}{name} {v.dimensions} {v.shape} {v.dtype}{ends} {attrs}")
+        for name, sub in grp.groups.items():
+            print(f"{pad}[{name}]")
+            walk(sub, pad + "  ")
+
+    with netCDF4.Dataset(raw) as ds:
+        walk(ds)
+
+
 def reduce_era5(raw: Path, dest: Path) -> None:
     """GRIB of monthly means -> zonal-mean u [month, level, lat] (lat north to south)."""
     import eccodes
@@ -1192,10 +1233,14 @@ def main() -> None:
     f.add_argument("--budget-min", type=float, default=200)
     f.add_argument("--refresh", action="store_true", help="fetch GFZ, the ONI and SWOOSH again")
     sub.add_parser("build")
+    sub.add_parser("mls-probe", help="print the layout of one Aura MLS monthly ozone file (Actions, Earthdata login)")
     sub.add_parser("merra2", help="the MERRA-2 monthly table from the held daily zonal means (no download)")
     a = ap.parse_args()
     if a.cmd == "fetch":
         sys.exit(fetch(a.budget_min, a.refresh))
+    if a.cmd == "mls-probe":
+        mls_probe()
+        return
     if a.cmd == "merra2":
         dest = folder() / "merra2_zm.npz"
         reduce_merra2(dest)

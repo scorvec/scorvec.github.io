@@ -24,6 +24,10 @@ on:
         description: 'Fetch GFZ, the ONI and SWOOSH again'
         type: boolean
         default: false
+      mls_probe:
+        description: 'Only print the layout of one Aura MLS monthly ozone file (no tests)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # release assets only; nothing is committed
@@ -39,7 +43,32 @@ env:
   PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
 
 jobs:
+  # the layout of Aura MLS's monthly ozone file (one year, ~280 MB, Earthdata login), printed for the reader
+  mls-probe:
+    if: inputs.mls_probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOLAR_DIR: ${{ github.workspace }}/solar
+      EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+      EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat/solar_strat.py
+            scripts/sst/cpc_official_enso.py
+            scripts/lib/
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy pandas netCDF4 earthaccess
+      - run: python scripts/strat/solar_strat.py mls-probe
+
   run:
+    if: ${{ !inputs.mls_probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
