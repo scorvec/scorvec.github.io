@@ -286,7 +286,7 @@
 
 <main id="main">
   <div class="page-header">
-    <p class="eyebrow">The IERS length of day, GFZ and ERA5 angular momentum, and the 50-member IFS-ENS forecast</p>
+    <p class="eyebrow">The IERS length of day, GFZ and ERA5 atmospheric angular momentum, and the 50-member IFS-ENS forecast</p>
     <h1>Angular momentum and the length of day</h1>
     <p class="sub" id="lede">&ndash;</p>
     <div class="chips">
@@ -413,7 +413,7 @@
     </section>
 
     <section class="chart-card" id="card-zonal">
-      <div class="chart-card-header"><h2>Angular momentum by latitude</h2><p data-k="zonal_line">&ndash;</p></div>
+      <div class="chart-card-header"><h2>Atmospheric angular momentum by latitude</h2><p data-k="zonal_line">&ndash;</p></div>
       <div class="pad"><div class="plot tall" id="ch_zonal"></div></div>
     </section>
 
@@ -486,7 +486,7 @@
         dom: function () { return "card-enso"; }, about: "about-enso",
         cap: function (a) { return { events: "Monthly means; shading: what Niño-3.4 alone predicts for this event, 95%.", link: "Each dot a month; this event in colour; shading: the fit’s 95% interval.", lags: "Whiskers: 95% intervals; significant leads only." }[a]; } },
       meter: { label: "Spin-up meter", dom: function () { return "card-meter"; }, about: "about-meter",
-        cap: function () { return "IFS-ENS, today’s change in total angular momentum."; } },
+        cap: function () { return "IFS-ENS, today’s change in total atmospheric angular momentum."; } },
       skill: { label: "Forecast track record",
         a: { label: "Model", items: [["AIFS-ENS", "AIFS-ENS"], ["IFS-ENS", "IFS-ENS"]] },
         dom: function () { return "card-skill"; }, about: "about-skill",
@@ -1087,7 +1087,7 @@
                 colorbar: { title: { text: "10<sup>23</sup> kg m<sup>2</sup>/s", side: "right" }, thickness: 12, len: 0.9 },
                 hovertemplate: "%{y}°, %{x|%-d %b}: %{z:+.1f}<extra></extra>" }];
     var V = vline(D.init ? D.init.slice(0, 16) : Z.fc_t[0], "forecast →");
-    setK("zonal_line", "Relative angular momentum anomaly in each 1.5° band, ERA5 then the IFS-ENS mean: red is more westerly momentum than normal.");
+    setK("zonal_line", "Relative atmospheric angular momentum anomaly in each 1.5° band, ERA5 then the IFS-ENS mean: red is more westerly momentum than normal.");
     plot("ch_zonal", tr, layout({ hovermode: "closest", yaxis: { title: { text: "latitude" }, dtick: 15, gridcolor: "rgba(0,0,0,0.08)", zeroline: false },
                                   xaxis: { gridcolor: "rgba(0,0,0,0)" }, shapes: V.shapes, annotations: V.annotations, margin: { l: narrow() ? 44 : 60, r: 8, t: 30, b: 40 } }));
   }
