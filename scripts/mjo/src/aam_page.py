@@ -14,6 +14,7 @@ Inputs, nothing fetched here:
   torque_forecast_{archive,backfill}_ifs.nc  IFS-ENS runs' daily mountain and friction torque anomalies
   earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
   nino_history.json            the ENSO pages' monthly Nino-3.4 and El Nino events (assets/sst/data)
+  lod_prediction_archive.csv.gz  each day's IERS Bulletin A prediction (earth_rotation.py), from 2026-11-29
 
 Day length from angular momentum: dLOD = 86 400 s x dchi3, with chi3 = 0.998 h / (C_m Omega) for the winds and
 0.756 dM_mass / (C_m Omega) for the mass term (Barnes et al. 1983), C_m the mantle's polar moment of inertia.
@@ -45,6 +46,7 @@ ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aa
 # IFS-ENS runs' daily torque anomalies (torque_map_anim.py): the live runs, then the past ones torque-backfill.yml added
 TQ_ARCHIVES = (REF / "torque_forecast_archive_ifs.nc", REF / "torque_forecast_backfill_ifs.nc")
 AAM_CLIM = REF / "aam_clim.nc"
+PRED_ARCHIVE = REF / "lod_prediction_archive.csv.gz"
 WATER_TAB = REF / "earth_rotation_water.csv.gz"
 NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"  # the ENSO pages' table
 
@@ -437,6 +439,68 @@ def skill_vs(ob: pd.Series) -> dict:
         res.update(cols)
         res["significant"] = [x is not None and x > 0 for x in cols["lo"]]
         out[name] = res
+    return out
+
+
+def vs_bulletin_a(rot: pd.DataFrame) -> dict:
+    """The IFS-ENS day-length forecast against the IERS's own (Bulletin A, whose predictions take in NCEP's
+    angular-momentum forecasts), both scored on the change in the final (Bulletin B) day length from day s+1 to s+1+L,
+    s the Bulletin A issue's last observed day and s+1 the 00 UTC run's start (Bulletin A comes out later that day).
+    IFS-ENS: ensemble-mean winds term, as skill(). Per lead: rms errors and the IFS-ENS mean-square error against
+    Bulletin A's, 1 - mse_ifs / mse_a, with a block bootstrap over issues (BLOCK_DAYS); a lead counts with MIN_BLOCKS
+    blocks, and differs only where the 95% interval leaves zero."""
+    name, path = ARCHIVES[-1]
+    if not PRED_ARCHIVE.exists() or not path.exists():
+        return {}
+    pa = pd.read_csv(PRED_ARCHIVE, parse_dates=["issue", "date"])
+    truth = rot.lod_b.dropna()
+    a = xr.open_dataset(path)
+    g = a.fc_mean.sel(region="global")
+    inits = pd.to_datetime(a.init.values)
+    leads = a.lead.values.astype(int)
+    rows = []
+    for s, p in pa.groupby("issue"):
+        start = s + pd.Timedelta(days=1)
+        if start not in inits:
+            continue
+        pred = p.set_index("date").lod_tf
+        fi = g.sel(init=start).values
+        for L in range(1, 15):
+            d1 = start + pd.Timedelta(days=L)
+            j0, j1 = np.flatnonzero(leads == 0), np.flatnonzero(leads == L)
+            vals = (pred.get(start), pred.get(d1), truth.get(start), truth.get(d1))
+            if not len(j0) or not len(j1) or any(v is None or not np.isfinite(v) for v in vals):
+                continue
+            rows.append((s, L, vals[1] - vals[0], K_MR * (fi[j1[0]] - fi[j0[0]]), vals[3] - vals[2]))
+    out = {"model": name, "leads": list(range(1, 15)), "block_days": BLOCK_DAYS, "n_issues": int(pa.issue.nunique())}
+    if not rows:
+        return out
+    df = pd.DataFrame(rows, columns=["issue", "lead", "a", "ifs", "obs"])
+    out.update(first=df.issue.min().strftime("%Y-%m-%d"), last=df.issue.max().strftime("%Y-%m-%d"))
+    blk = ((df.issue - df.issue.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
+    cols = {k: [] for k in ("rmse_a", "rmse_ifs", "gain", "lo", "hi", "n")}
+    for L in out["leads"]:
+        m = (df.lead == L).to_numpy()
+        ea, ei, b = (df.a - df.obs).to_numpy()[m] ** 2, (df.ifs - df.obs).to_numpy()[m] ** 2, blk[m]
+        ub = np.unique(b)
+        if len(ub) < MIN_BLOCKS:
+            for k in cols:
+                cols[k].append(None)
+            continue
+        idx = {k: np.flatnonzero(b == k) for k in ub}
+        boots = []
+        for _ in range(BOOT):
+            pick = np.concatenate([idx[k] for k in RNG.choice(ub, len(ub))])
+            boots.append(1 - ei[pick].mean() / ea[pick].mean())
+        ql, qh = np.percentile(boots, [2.5, 97.5])
+        cols["rmse_a"].append(round(float(np.sqrt(ea.mean())), 4))
+        cols["rmse_ifs"].append(round(float(np.sqrt(ei.mean())), 4))
+        cols["gain"].append(round(float(1 - ei.mean() / ea.mean()), 3))
+        cols["lo"].append(round(float(ql), 3))
+        cols["hi"].append(round(float(qh), 3))
+        cols["n"].append(int(m.sum()))
+    out.update(cols)
+    out["significant"] = [lo is not None and (lo > 0 or hi < 0) for lo, hi in zip(cols["lo"], cols["hi"])]
     return out
 
 
@@ -890,6 +954,7 @@ def main() -> int:
         "lod_fc": lod_forecast(fc, rot) if fc else {},
         "runs": run_to_run(),
         "skill": skill(rot),
+        "vs_bulletin_a": vs_bulletin_a(rot),  # not drawn yet: the page gets a view once leads are significant
         "torque_skill": torque_skill(e, aux),
         "check": check(rot),
         "water": water(rot),

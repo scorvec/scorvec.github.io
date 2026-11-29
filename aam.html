@@ -676,8 +676,14 @@
     var s = "Today’s day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal, " +
             fmt(n.atm, 2, true) + " ms of it the atmosphere’s";
     var now = D.check && D.check.now;
-    if (now && now.significant) s += "; over the past year the atmosphere accounted for " + share(now.ve) + " of the " + D.check.n_head + "-day changes in the measured day length";
-    $("lede").textContent = s + ".";
+    if (now && now.significant) s += "; over the past year it accounted for " + share(now.ve) + " of the " + D.check.n_head + "-day changes in the measured day length";
+    s += ".";
+    // a record El Niño push leads the page (the El Niño view has the test)
+    var O = D.enso && D.enso.onset;
+    if (O && O.push_rank === 1) s += " Since El Niño set in (" + MON[parseInt(O.month.slice(5, 7), 10) - 1] + "), the atmosphere has made the day " +
+      fmt(O.push, 2) + " ms longer on average, the most for any " + O.months + "-month span since " + D.enso.fit[0] +
+      (O.significant ? " and " + fmt(O.departure, 2) + " ms more than Niño-3.4 alone predicts" : "") + ".";
+    $("lede").textContent = s;
     setK("stamp", "IERS to " + dmy(D.lod.last_obs) + (D.init ? " · IFS-ENS " + D.init.slice(0, 10) + " " + D.init.slice(11, 13) + "Z" : "") + " · built " + D.made);
   }
 

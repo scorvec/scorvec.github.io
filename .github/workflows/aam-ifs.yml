@@ -133,7 +133,7 @@ jobs:
           git fetch -q --filter=blob:none --depth 1 origin main
           for f in aam_forecast_archive_ifs.nc aam_history.nc aam_latband_history.nc earth_rotation.csv.gz \
                    earth_rotation_water.csv.gz torque_daily_recent.csv.gz torque_forecast_archive_ifs.nc \
-                   torque_forecast_backfill_ifs.nc; do
+                   torque_forecast_backfill_ifs.nc lod_prediction_archive.csv.gz; do
             git checkout origin/main -- "scripts/mjo/data/reference/$f" 2>/dev/null || echo "  $f: not on main yet"
           done
 
@@ -212,7 +212,7 @@ jobs:
                scripts/mjo/data/reference/aam_history.nc scripts/mjo/data/reference/aam_forecast_archive_ifs.nc \
                scripts/mjo/data/reference/aam_latband_history.nc scripts/mjo/data/reference/earth_rotation.csv.gz \
                scripts/mjo/data/reference/earth_rotation_water.csv.gz scripts/mjo/data/reference/torque_daily_recent.csv.gz \
-               scripts/mjo/data/reference/torque_forecast_archive_ifs.nc"
+               scripts/mjo/data/reference/torque_forecast_archive_ifs.nc scripts/mjo/data/reference/lod_prediction_archive.csv.gz"
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" --ignore-failed-read $OUT 2>/dev/null || true
           for i in 1 2 3 4 5; do

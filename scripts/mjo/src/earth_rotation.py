@@ -21,6 +21,8 @@ Love-number factors (0.756 mass, 0.998 motion).
     python src/earth_rotation.py --out ../data/reference/earth_rotation.csv.gz
 -> date, flag (I/P), lod (ms, raw), lod_tf (ms, tide-free, Bulletin A), lod_b (ms, tide-free, Bulletin B),
    atm_mass, atm_motion (ms, GFZ daily means; anomalies on 2003-2014)
+   and, beside it, lod_prediction_archive.csv.gz: each day's Bulletin A prediction (the file keeps only the newest),
+   issue (its last observed day), date, lead (days after issue), lod_tf (ms), for leads 0-PRED_LEADS
     python src/earth_rotation.py --water --out ../data/reference/earth_rotation_water.csv.gz
 -> date, atm_mass, atm_motion, ocn_mass, ocn_motion, hyd_mass, hyd_motion, slam_mass (ms, ESMGFZ v2 daily means)
 """
@@ -41,6 +43,7 @@ FINALS_URLS = (
     "https://datacenter.iers.org/data/10/finals2000A.data",
     "https://maia.usno.navy.mil/ser7/finals2000A.data",
 )
+PRED_LEADS = 20  # days of each Bulletin A prediction kept, for scoring against the IFS-ENS day-length forecast
 GFZ_URL = "https://datacenter.iers.org/products/geofluids/atmosphere/eamf/GGFC2010/GFZ/ESMGFZ_AAM_v1.0_03h_{year}.asc"
 GFZ_FIRST = 1992  # the IERS series starts in 1992
 ESM_URL = "https://esmdata.gfz.de/files/GGFC/angular-momentum/{p}/ESMGFZv20/ESMGFZ_{p}_{v}_{step}_{year}.asc"
@@ -240,6 +243,21 @@ def fetch_gfz(have: pd.DataFrame | None, today: pd.Timestamp) -> pd.DataFrame:
     return fetch_years(have, today, GFZ_URL, parse_eam, {today.year, (today - pd.Timedelta(days=20)).year})
 
 
+def archive_prediction(lod: pd.DataFrame, path: Path) -> None:
+    """Append this copy's Bulletin A prediction of the tide-free day length (leads 0 to PRED_LEADS days after its last
+    observed day; lead 0 already leans on the first predicted UT1). A newer copy of the same issue replaces it."""
+    issue = lod.index[lod.flag == "I"][-1]
+    p = lod.lod_tf[issue : issue + pd.Timedelta(days=PRED_LEADS)].dropna()
+    new = pd.DataFrame({"issue": issue, "date": p.index, "lead": (p.index - issue).days, "lod_tf": p.to_numpy()})
+    if path.exists():
+        old = pd.read_csv(path, parse_dates=["issue", "date"])
+        new = pd.concat([old[old.issue != issue], new])
+    new.sort_values(["issue", "lead"]).to_csv(
+        path, index=False, date_format="%Y-%m-%d", float_format="%.4f", compression={"method": "gzip", "mtime": 0}
+    )
+    print(f"  Bulletin A prediction of {issue:%Y-%m-%d} archived: {new.issue.nunique()} issues in {path.name}")
+
+
 def update(out: Path) -> int:
     old = None
     if out.exists():
@@ -284,6 +302,7 @@ def update(out: Path) -> int:
         out, index=False, date_format="%Y-%m-%d", float_format="%.4f", compression={"method": "gzip", "mtime": 0}
     )
     print(f"wrote {out}: {len(df)} days, GFZ to {gfz.index[-1]:%Y-%m-%d}")
+    archive_prediction(lod, out.with_name("lod_prediction_archive.csv.gz"))
     return 0
 
 
