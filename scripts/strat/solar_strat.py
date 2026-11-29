@@ -17,16 +17,20 @@ DATA (fetched in GitHub Actions only, each source once; the release keeps what w
          Canada): daily Ap (from 1932) and the 10.7 cm flux adjusted to 1 AU (from 1947-02-14); monthly means of the
          days present (a month needs 20).
   ENSO   CPC's ONI (ERSST, centred 3-month means, from 1950), keyed by the centre month.
-  Winds  ERA5 monthly means (CDS reanalysis-era5-pressure-levels-monthly-means; contains modified Copernicus Climate
-         Change Service information), u and T at 1-100 hPa on a 2.5° grid, 1958-01 to 2026-10, reduced to zonal means.
+  Winds  To 1979 ERA5 monthly means (CDS reanalysis-era5-pressure-levels-monthly-means; contains modified Copernicus
+         Climate Change Service information), u at 1-100 hPa on a 2.5° grid, reduced to zonal means; fetched for
+         1958-1987, the 1980s being the overlap that sets the join. From 1980 MERRA-2 (GMAO 2015, M2I3NPASM,
+         doi:10.5067/QBZ6MG944HW0), held as daily zonal means of the 00/06/12/18 UTC fields (40-90N on 42 levels;
+         50S-50N at 100-10 hPa): monthly means of the days present (a month needs 20), on ERA5's latitudes and levels.
+         ERA5 before 1980 is shifted by the mean MERRA-2 - ERA5 difference of the same calendar month in 1980-1987, at
+         each level and latitude; a point is used only where both reanalyses have it. MERRA-2 also leaves out ERA5's
+         2000-2006 stratospheric temperature bias (corrected in ERA5.1, which the monthly-means dataset does not carry).
          From 1958: the radiosonde network of the IGY; ERA5's stratosphere before it rests on very few observations.
-         The QBO is ERA5's own (5S-5N zonal-mean u). ERA5's u at 60N, 10 hPa is checked against MERRA-2 (the daily u10
-         of strat_history.nc, from 1980), 2000-2006 included, when ERA5's stratospheric temperatures carry a known
-         bias (corrected in ERA5.1, which the monthly-means dataset does not carry).
+         The QBO is the reanalyses' own (5S-5N zonal-mean u).
 
 DESIGN (fixed before the first run; a change after it is an amendment, reported as one)
   A  Each SWOOSH cell (5° latitude, 100-1 hPa): the monthly anomaly from the cell's calendar-month mean, in % of the
-     cell's mean, regressed on F10.7 (per 100 sfu), the first two EOFs of ERA5's equatorial u at 10-70 hPa (the QBO),
+     cell's mean, regressed on F10.7 (per 100 sfu), the first two EOFs of the equatorial u at 10-70 hPa (the QBO),
      the ONI two months earlier and a piecewise-linear trend hinged at 1997-01, with AR(1) errors (Prais-Winsten; a
      gap starts a new segment); June 1991 to December 1993 left out (Pinatubo: aerosol and SAGE-II/HALOE artefacts);
      a cell needs 60 % of its months.
@@ -41,7 +45,7 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
      SECONDARY: the north, the same layer, February, March and April (elevated-stratopause winters bring NOx down
      whatever Ap was: a confounder this design cannot remove). DESCRIPTIVE: month x level, each hemisphere, FDR 5 %.
   C  Winters 1958/59-2025/26 less the two after each large eruption (Agung 1963/64-1964/65, El Chichón 1982/83-
-     1983/84, Pinatubo 1991/92-1992/93): 62 winters. Target: ERA5 zonal-mean u at 60N, 10 hPa, in December, January,
+     1983/84, Pinatubo 1991/92-1992/93): 62 winters. Target: the zonal-mean u at 60N, 10 hPa, in December, January,
      February and DJF (weighted by days: a leap February counts 29). Predictors, each standardised over the winters
      used: the QBO (equatorial u at 30 and at 50 hPa, October-November), the ONI of DJF, F10.7 (November-January) and
      Ap (October-December).
@@ -56,6 +60,12 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
      u at 60N at each level 1-100 hPa, November to March, 1979/80 on, FDR 5 %; the Labitzke-van Loon split
      (January-February u at 60N, 10 hPa, against F10.7, by the sign of QBO30).
 
+AMENDMENT 1 (2026-11-29; two of the eight ERA5 requests had come back, no test had been run): the winds from 1980 are
+  MERRA-2's, held already, in place of ERA5's, so ERA5 is fetched for 1958-1987 only; the check of ERA5 against
+  MERRA-2 at 60N, 10 hPa became the check of the 1980-1987 overlap. Tests, targets, predictors, winters and Holm
+  families are unchanged.
+
+    python solar_strat.py merra2                                  # the MERRA-2 monthly table from the held daily files
     python solar_strat.py fetch [--budget-min 200] [--refresh]   # Actions only: CDS + HTTP, each unit uploaded
     python solar_strat.py build                                   # the tests, solar_strat.json, figures, report
 """
@@ -91,7 +101,12 @@ SWOOSH_URL = "https://csl.noaa.gov/groups/csl8/swoosh/data/v02.7/swoosh-v02.74-1
 GFZ_URL = "https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt"
 ERA5_SET = "reanalysis-era5-pressure-levels-monthly-means"
 ERA5_LEVELS = (1, 3, 5, 10, 20, 30, 50, 70, 100)
-ERA5_END = (2026, 10)
+ERA5_SPANS = ((1958, 1967), (1968, 1977), (1978, 1987))  # one CDS request each
+JOIN = 1980  # MERRA-2's first year: the winds are ERA5's before it, MERRA-2's from it
+M2_STRAT = REPO / "scripts" / "telecon" / "data" / "m2_strat"  # daily zonal means 40-90N, 42 levels (held)
+M2_ZMU = HERE / "data" / "m2_zmu"  # daily zonal-mean u 50S-50N, 100-10 hPa (held)
+SERIES_END = (2026, 10)  # the monthly F10.7 and Ap the surrogates span end here
+LAST_WINTER = 2025  # December's year
 QBO_LEVELS = (10, 20, 30, 50, 70)
 VOLCANIC = (1963, 1964, 1982, 1983, 1991, 1992)  # winters (December's year) after Agung, El Chichón, Pinatubo
 PINATUBO = (pd.Period("1991-06", "M"), pd.Period("1993-12", "M"))
@@ -106,25 +121,22 @@ def folder() -> Path:
 
 # ── fetch (Actions only) ─────────────────────────────────────────────────────
 def era5_units() -> list[dict]:
-    """One CDS request per decade (the current year alone: its months so far)."""
-    spans = [(1958, 1967), (1968, 1977), (1978, 1987), (1988, 1997), (1998, 2007), (2008, 2017), (2018, 2025)]
-    parts = [(f"{a}_{b}", range(a, b + 1), range(1, 13)) for a, b in spans]
-    parts.append((str(ERA5_END[0]), [ERA5_END[0]], range(1, ERA5_END[1] + 1)))
+    """One CDS request per decade, 1958-1987."""
     return [
         dict(
-            unit=f"era5_{name}",
+            unit=f"era5_{a}_{b}",
             req={
                 "product_type": ["monthly_averaged_reanalysis"],
-                "variable": ["u_component_of_wind", "temperature"],
+                "variable": ["u_component_of_wind"],
                 "pressure_level": [str(p) for p in ERA5_LEVELS],
-                "year": [str(y) for y in years],
-                "month": [f"{m:02d}" for m in months],
+                "year": [str(y) for y in range(a, b + 1)],
+                "month": [f"{m:02d}" for m in range(1, 13)],
                 "time": ["00:00"],
                 "grid": [2.5, 2.5],
                 "data_format": "grib",
             },
         )
-        for name, years, months in parts
+        for a, b in ERA5_SPANS
     ]
 
 
@@ -180,7 +192,7 @@ def reduce_swoosh(raw: Path, dest: Path) -> None:
 
 
 def reduce_era5(raw: Path, dest: Path) -> None:
-    """GRIB of monthly means -> zonal means u, t [month, level, lat] (lat north to south)."""
+    """GRIB of monthly means -> zonal-mean u [month, level, lat] (lat north to south)."""
     import eccodes
 
     fields, lat = {}, None
@@ -188,6 +200,8 @@ def reduce_era5(raw: Path, dest: Path) -> None:
         while (h := eccodes.codes_grib_new_from_file(fh)) is not None:
             try:
                 var = eccodes.codes_get(h, "shortName")
+                if var != "u":  # files fetched before the request dropped temperature hold it too
+                    continue
                 lev = eccodes.codes_get_long(h, "level")
                 ym = eccodes.codes_get_long(h, "dataDate") // 100
                 nj, ni = eccodes.codes_get_long(h, "Nj"), eccodes.codes_get_long(h, "Ni")
@@ -203,12 +217,59 @@ def reduce_era5(raw: Path, dest: Path) -> None:
             finally:
                 eccodes.codes_release(h)
     months = sorted({k[2] for k in fields})
-    arr = {
-        var: np.stack([np.stack([fields[(var, p, m)] for p in ERA5_LEVELS]) for m in months]).astype(np.float32)
-        for var in ("u", "t")
-    }
-    np.savez_compressed(dest, ym=np.array(months), level=np.array(ERA5_LEVELS), lat=lat, **arr)
+    u = np.stack([np.stack([fields[("u", p, m)] for p in ERA5_LEVELS]) for m in months]).astype(np.float32)
+    np.savez_compressed(dest, ym=np.array(months), level=np.array(ERA5_LEVELS), lat=lat, u=u)
     print(f"  {dest.name}: {len(months)} months {months[0]}..{months[-1]}", flush=True)
+
+
+def reduce_merra2(dest: Path) -> None:
+    """The held MERRA-2 daily zonal-mean u -> monthly means of the days present (a month needs 20) on ERA5's 2.5°
+    latitudes and ERA5_LEVELS, from 1980-01: m2_strat north of 40N (every level), m2_zmu at 50S-37.5N (100-10 hPa);
+    NaN where neither has the point. Nothing is downloaded."""
+    import xarray as xr
+
+    lat = np.arange(90, -90.1, -2.5)
+
+    def monthly(days: pd.DatetimeIndex, u: np.ndarray) -> tuple[pd.PeriodIndex, np.ndarray, np.ndarray]:
+        g = pd.DataFrame(u.reshape(len(days), -1), index=days.to_period("M")).groupby(level=0)
+        n = g.size()
+        return n.index, g.mean().to_numpy().reshape(len(n), *u.shape[1:]), n.to_numpy()
+
+    days, north = [], []
+    north_lat = lat[lat >= 40]
+    for f in sorted(M2_STRAT.glob("m2_strat_*.nc")):
+        with xr.open_dataset(f) as ds:
+            u = ds["ubar"].sel(lev=list(ERA5_LEVELS), method="nearest").transpose("time", "lev", "lat")
+            if not np.allclose(u.lev, ERA5_LEVELS):
+                raise SystemExit(f"{f.name} lacks a level of {ERA5_LEVELS}")
+            x, la = u.to_numpy(), u.lat.to_numpy()
+            north.append(np.apply_along_axis(lambda v, la=la: np.interp(north_lat, la, v), 2, x))
+            days.append(pd.DatetimeIndex(ds.time.values))
+    mn, un, nn = monthly(days[0].append(days[1:]), np.concatenate(north))
+    days, eq = [], []
+    eq_lat = lat[(lat >= -50) & (lat < 40)]
+    for f in sorted(M2_ZMU.glob("zmu_*.npz")):
+        z = np.load(f)
+        j = [int(np.flatnonzero(np.isclose(z["lat"], v))[0]) for v in eq_lat]
+        x = np.full((len(z["time"]), len(ERA5_LEVELS), len(eq_lat)), np.nan, np.float32)
+        for k, p in enumerate(ERA5_LEVELS):
+            if p in z["lev"]:
+                x[:, k] = z["u"][:, int(np.flatnonzero(z["lev"] == p)[0])][:, j]
+        eq.append(x)
+        days.append(pd.DatetimeIndex(z["time"]))
+    me, ue, ne = monthly(days[0].append(days[1:]), np.concatenate(eq))
+    months = pd.period_range(f"{JOIN}-01", max(mn[nn >= 20][-1], me[ne >= 20][-1]), freq="M")
+    u = np.full((len(months), len(ERA5_LEVELS), len(lat)), np.nan, np.float32)
+    count = {}
+    for m, x, n, sel, name in ((me, ue, ne, np.isin(lat, eq_lat), "eq"), (mn, un, nn, lat >= 40, "north")):
+        x[n < 20] = np.nan
+        u[months.get_indexer(m)[:, None], :, np.flatnonzero(sel)[None]] = x.transpose(0, 2, 1)
+        count[name] = pd.Series(n, m).reindex(months, fill_value=0).to_numpy()
+    ym = np.array([p.year * 100 + p.month for p in months])
+    np.savez_compressed(
+        dest, ym=ym, level=np.array(ERA5_LEVELS), lat=lat, u=u, days_north=count["north"], days_eq=count["eq"]
+    )
+    print(f"  {dest.name}: {len(months)} months {ym[0]}..{ym[-1]}", flush=True)
 
 
 def fetch(budget_min: float, refresh: bool) -> int:
@@ -232,6 +293,11 @@ def fetch(budget_min: float, refresh: bool) -> int:
         download(SWOOSH_URL, raw)
         reduce_swoosh(raw, sw)
         upload(sw)
+    if not (d / "merra2_zm.npz").exists():
+        print(
+            "::warning::merra2_zm.npz is not in the release: `solar_strat.py merra2` where MERRA-2 is held", flush=True
+        )
+        missing.append("merra2_zm")
     for u in era5_units():
         table, raw = d / f"{u['unit']}.npz", d / "raw" / f"{u['unit']}.grib"
         if table.exists():
@@ -272,38 +338,80 @@ def oni_monthly(path: Path) -> pd.Series:
     return s.sort_index()
 
 
-class Era5:
-    """Zonal-mean u, t [month, level, lat] on one continuous monthly axis."""
+def _months(ym) -> pd.PeriodIndex:
+    return pd.PeriodIndex([pd.Period(year=int(x // 100), month=int(x % 100), freq="M") for x in ym])
+
+
+class Winds:
+    """Monthly zonal-mean u [month, level, lat] on one continuous axis from 1958-01: ERA5 before JOIN, shifted by the
+    mean MERRA-2 - ERA5 difference of its calendar month over the overlap (JOIN to ERA5's end), MERRA-2 from JOIN."""
 
     def __init__(self, d: Path):
         parts = [np.load(d / f"{u['unit']}.npz") for u in era5_units()]
-        ym = np.concatenate([p["ym"] for p in parts])
-        self.months = pd.PeriodIndex([pd.Period(year=int(x // 100), month=int(x % 100), freq="M") for x in ym])
-        want = pd.period_range("1958-01", f"{ERA5_END[0]}-{ERA5_END[1]:02d}", freq="M")
-        if not self.months.equals(want):
-            raise SystemExit("ERA5 months are not the continuous 1958-01 to the end month")
+        em = _months(np.concatenate([p["ym"] for p in parts]))
+        if not em.equals(pd.period_range(f"{ERA5_SPANS[0][0]}-01", f"{ERA5_SPANS[-1][1]}-12", freq="M")):
+            raise SystemExit("ERA5 months are not continuous over the requested decades")
         self.lat, self.level = parts[0]["lat"], tuple(int(p) for p in parts[0]["level"])
-        self.u = np.concatenate([p["u"] for p in parts]).astype(float)
-        self.t = np.concatenate([p["t"] for p in parts]).astype(float)
+        e = np.concatenate([p["u"] for p in parts]).astype(float)
+        m2 = np.load(d / "merra2_zm.npz")
+        mm = _months(m2["ym"])
+        if not (np.allclose(m2["lat"], self.lat) and tuple(int(p) for p in m2["level"]) == self.level):
+            raise SystemExit("the MERRA-2 table is not on ERA5's levels and latitudes")
+        if mm[0] != pd.Period(f"{JOIN}-01", "M") or not mm.equals(pd.period_range(mm[0], mm[-1], freq="M")):
+            raise SystemExit(f"the MERRA-2 table is not one monthly axis from {JOIN}-01")
+        m = m2["u"].astype(float)
+        before, over = em < pd.Period(f"{JOIN}-01", "M"), em >= pd.Period(f"{JOIN}-01", "M")
+        self.overlap = em[over], e[over], m[: over.sum()]
+        diff = self.overlap[2] - self.overlap[1]
+        cal = self.overlap[0].month
+        shift = np.stack([np.nanmean(diff[cal == k], 0) for k in range(1, 13)])  # [calendar month, level, lat]
+        self.months = em[before].append(mm)
+        self.u = np.concatenate([e[before] + shift[em[before].month - 1], m])
+        self.days = {k: m2[k] for k in ("days_north", "days_eq")}
 
-    def at(self, var: str, lev: int, lat: float) -> pd.Series:
-        j = int(np.argmin(np.abs(self.lat - lat)))
-        return pd.Series(getattr(self, var)[:, self.level.index(lev), j], index=self.months)
+    def _at(self, x: np.ndarray, lev: int, lat: float) -> np.ndarray:
+        return x[:, self.level.index(lev), int(np.argmin(np.abs(self.lat - lat)))]
 
-    def band(self, var: str, lev: int, lo: float, hi: float) -> pd.Series:
+    def _band(self, x: np.ndarray, lev: int, lo: float, hi: float) -> np.ndarray:
         m = (self.lat >= lo) & (self.lat <= hi)
         w = np.cos(np.deg2rad(self.lat[m]))
-        x = getattr(self, var)[:, self.level.index(lev)][:, m]
-        return pd.Series(x @ w / w.sum(), index=self.months)
+        return x[:, self.level.index(lev)][:, m] @ w / w.sum()
+
+    def at(self, lev: int, lat: float) -> pd.Series:
+        return pd.Series(self._at(self.u, lev, lat), index=self.months)
+
+    def band(self, lev: int, lo: float, hi: float) -> pd.Series:
+        return pd.Series(self._band(self.u, lev, lo, hi), index=self.months)
+
+    def join(self) -> dict:
+        """ERA5 against MERRA-2 over the overlap, before the shift: u at 60N, 10 hPa and the equatorial u at 30 and
+        50 hPa; and how many MERRA-2 months lack days."""
+        months, e, m = self.overlap
+        win = months.month.isin([11, 12, 1, 2, 3])
+
+        def pair(a, b):
+            d = b - a
+            return dict(r=float(np.corrcoef(a, b)[0, 1]), mean_diff=float(d.mean()), sd_diff=float(d.std()))
+
+        out = dict(span=f"{months[0]} to {months[-1]}", months=len(months))
+        out["u60_10"] = pair(self._at(e, 10, 60), self._at(m, 10, 60))
+        out["u60_10"]["r_nov_mar"] = float(np.corrcoef(self._at(e, 10, 60)[win], self._at(m, 10, 60)[win])[0, 1])
+        for lev in (30, 50):
+            out[f"eq_{lev}"] = pair(self._band(e, lev, -5, 5), self._band(m, lev, -5, 5))
+        full = self.months[-len(self.days["days_north"]) :].days_in_month.to_numpy()
+        for k, n in self.days.items():
+            short = (n > 0) & (n < full)
+            out[k] = dict(months_short=int(short.sum()), fewest=int(n[n > 0].min()))
+        return out
 
 
 def deseason(s: pd.Series | pd.DataFrame):
     return s - s.groupby(s.index.month).transform("mean")
 
 
-def qbo_eofs(e5: Era5) -> tuple[pd.DataFrame, list[float]]:
+def qbo_eofs(w: Winds) -> tuple[pd.DataFrame, list[float]]:
     """The first two principal components (unit variance) of the deseasonalised equatorial u at 10-70 hPa."""
-    U = deseason(pd.DataFrame({p: e5.band("u", p, -5, 5) for p in QBO_LEVELS}))
+    U = deseason(pd.DataFrame({p: w.band(p, -5, 5) for p in QBO_LEVELS})).dropna()
     A = U.to_numpy() - U.to_numpy().mean(0)
     u_, s, _ = np.linalg.svd(A, full_matrices=False)
     pcs = u_[:, :2] * s[:2]
@@ -544,10 +652,10 @@ def days_mean(s: pd.Series, year: int, months) -> float:
     return float(s.reindex(per).to_numpy() @ w / w.sum())
 
 
-def winters(ix: pd.DataFrame, e5: Era5) -> pd.DataFrame:
+def winters(ix: pd.DataFrame, w: Winds) -> pd.DataFrame:
     """One row per winter (December's year): predictors and the u at 60N, 10 hPa targets."""
-    u10 = e5.at("u", 10, 60)
-    q30, q50 = e5.band("u", 30, -5, 5), e5.band("u", 50, -5, 5)
+    u10 = w.at(10, 60)
+    q30, q50 = w.band(30, -5, 5), w.band(50, -5, 5)
     rows = [
         dict(
             year=y,
@@ -562,7 +670,7 @@ def winters(ix: pd.DataFrame, e5: Era5) -> pd.DataFrame:
             DJF=days_mean(u10, y, (12, 13, 14)),
             JF=days_mean(u10, y, (13, 14)),
         )
-        for y in range(1958, ERA5_END[0])
+        for y in range(ERA5_SPANS[0][0], LAST_WINTER + 1)
     ]
     W = pd.DataFrame(rows).set_index("year")
     if W.isna().any().any():
@@ -572,7 +680,7 @@ def winters(ix: pd.DataFrame, e5: Era5) -> pd.DataFrame:
 
 def surrogates(ix: pd.DataFrame) -> tuple[pd.PeriodIndex, np.ndarray]:
     """[N, month, 2] phase-randomised monthly F10.7 and Ap (one set of phases for both), 1948-01 to the end month."""
-    span = pd.period_range("1948-01", f"{ERA5_END[0]}-{ERA5_END[1]:02d}", freq="M")
+    span = pd.period_range("1948-01", f"{SERIES_END[0]}-{SERIES_END[1]:02d}", freq="M")
     X = ix[["f107", "ap"]].reindex(span).to_numpy()
     if np.isnan(X).any():
         raise SystemExit("F10.7 or Ap has a missing month in 1948 to the end month")
@@ -631,10 +739,10 @@ def vortex_fits(W: pd.DataFrame, Y: np.ndarray, fs: np.ndarray, aps: np.ndarray)
     )
 
 
-def test_c(ix: pd.DataFrame, e5: Era5) -> dict:
+def test_c(ix: pd.DataFrame, w: Winds) -> dict:
     from quantmet.stats import fdr_adjust
 
-    W = winters(ix, e5)
+    W = winters(ix, w)
     span, S = surrogates(ix)
     sets = {
         "primary": [y for y in W.index if y not in VOLCANIC],
@@ -660,7 +768,7 @@ def test_c(ix: pd.DataFrame, e5: Era5) -> dict:
     yrs = sets["satellite_era"]
     sub = W.loc[yrs]
     cols = [(lev, m) for lev in ERA5_LEVELS for m in GRID_MONTHS]
-    Y = np.column_stack([[days_mean(e5.at("u", lev, 60), y, (m,)) for y in yrs] for lev, m in cols])
+    Y = np.column_stack([[days_mean(w.at(lev, 60), y, (m,)) for y in yrs] for lev, m in cols])
     g = vortex_fits(sub, Y, window_means(span, S, yrs, 0, 11, 3), window_means(span, S, yrs, 1, 10, 3))
     shape = (len(ERA5_LEVELS), len(GRID_MONTHS))
     out["grid"] = dict(
@@ -685,30 +793,6 @@ def test_c(ix: pd.DataFrame, e5: Era5) -> dict:
     out["labitzke"] = split
     out["winter_table"] = W.reset_index().to_dict("list")
     return out
-
-
-def era5_check(e5: Era5) -> dict:
-    """ERA5 monthly u at 60N, 10 hPa against MERRA-2's (strat_history.nc daily u10, filled days left out)."""
-    import xarray as xr
-
-    with xr.open_dataset(REPO / "scripts" / "strat" / "reference" / "strat_history.nc") as ds:
-        u = ds["u10"].where(ds["filled"] == 0).to_series()
-    g = u.groupby(u.index.to_period("M"))
-    m2 = g.mean().where(g.count() >= 25)
-    e = e5.at("u", 10, 60).reindex(m2.index)
-    ok = m2.notna() & e.notna()
-    diff = (e - m2)[ok]
-    span = (diff.index.year >= 2000) & (diff.index.year <= 2006)
-    win = diff.index.month.isin([11, 12, 1, 2, 3])
-    return dict(
-        months=int(ok.sum()),
-        r=float(np.corrcoef(e[ok], m2[ok])[0, 1]),
-        r_nov_mar=float(np.corrcoef(e[ok][win], m2[ok][win])[0, 1]),
-        mean_diff=float(diff.mean()),
-        mean_diff_2000_2006=float(diff[span].mean()),
-        mean_diff_other_years=float(diff[~span].mean()),
-        sd_diff=float(diff.std()),
-    )
 
 
 # ── figures and report ──────────────────────────────────────────────────────
@@ -774,7 +858,7 @@ def fig_a(A: dict, dest: Path) -> None:
     )
     house.source(
         fig,
-        "SWOOSH v2.74 merged ozone (NOAA CSL); F10.7 at 1 AU (GFZ, NRCan); QBO: two EOFs of ERA5 equatorial u 10–70 hPa; "
+        "SWOOSH v2.74 merged ozone (NOAA CSL); F10.7 at 1 AU (GFZ, NRCan); QBO: two EOFs of MERRA-2 equatorial u 10–70 hPa; "
         "with ONI (2-month lag), a trend hinged at 1997 and AR(1) errors; June 1991 to December 1993 left out",
     )
     house.clear(fig, 110)
@@ -878,14 +962,15 @@ def fig_c(C: dict, dest: Path) -> None:
     ax.set_title("Labitzke–van Loon split (QBO at 30 hPa, Oct–Nov)", loc="left")
     ax.legend(frameon=False, fontsize=8.5, loc="lower left")
     fig.suptitle(
-        "The polar vortex, the solar cycle and geomagnetic activity beyond the QBO and ENSO, ERA5 1958/59–2025/26",
+        "The polar vortex, the solar cycle and geomagnetic activity beyond the QBO and ENSO, 1958/59–2025/26",
         x=0.01,
         ha="left",
         fontweight="semibold",
     )
     house.source(
         fig,
-        "ERA5 monthly means (Copernicus); F10.7 and Ap from GFZ; ONI from CPC; eruption winters (Agung, El Chichón, Pinatubo) left out",
+        "ERA5 monthly means (Copernicus) to 1979, MERRA-2 (NASA GMAO) from 1980; F10.7 and Ap from GFZ; ONI from CPC; "
+        "eruption winters (Agung, El Chichón, Pinatubo) left out",
     )
     house.clear(fig, 110)
     fig.savefig(dest, dpi=110)
@@ -907,11 +992,14 @@ def clean(x):
 
 def report(res: dict) -> str:
     L = []
-    c = res["era5_check"]
+    c = res["join"]
+    u, a, b = c["u60_10"], c["eq_30"], c["eq_50"]
     L += [
-        "ERA5 u 60N 10 hPa vs MERRA-2 (monthly)",
-        f"  {c['months']} months: r {c['r']:.3f} (Nov-Mar {c['r_nov_mar']:.3f}); ERA5 - MERRA-2 {c['mean_diff']:+.2f} m/s "
-        f"(sd {c['sd_diff']:.2f}); 2000-2006 {c['mean_diff_2000_2006']:+.2f}, other years {c['mean_diff_other_years']:+.2f}",
+        f"ERA5 against MERRA-2 over the join, {c['span']} ({c['months']} months; MERRA-2 - ERA5, before the shift)",
+        f"  u 60N 10 hPa: r {u['r']:.3f} (Nov-Mar {u['r_nov_mar']:.3f}), {u['mean_diff']:+.2f} m/s (sd {u['sd_diff']:.2f})",
+        f"  equatorial u 30 hPa: r {a['r']:.3f}, {a['mean_diff']:+.2f} m/s; 50 hPa: r {b['r']:.3f}, {b['mean_diff']:+.2f} m/s",
+        f"  MERRA-2 months with days missing: 40-90N {c['days_north']['months_short']} (fewest "
+        f"{c['days_north']['fewest']}), 50S-37.5N {c['days_eq']['months_short']}",
         f"QBO EOFs: variance {res['qbo_eof_variance'][0]:.2f}, {res['qbo_eof_variance'][1]:.2f}",
         "",
         f"A  ozone per 100 sfu (% of mean), 20S-20N, SWOOSH {res['A']['months']}",
@@ -965,16 +1053,22 @@ def build() -> None:
     out.mkdir(parents=True, exist_ok=True)
     ix = gfz_monthly(d / "gfz_kp_ap_sn_f107.txt")
     ix["oni"] = oni_monthly(d / "cpc_oni.txt")
-    e5 = Era5(d)
-    qbo, var = qbo_eofs(e5)
+    w = Winds(d)
+    qbo, var = qbo_eofs(w)
     res = dict(
         generated=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
-        sources=dict(swoosh=SWOOSH_URL, gfz=GFZ_URL, era5=ERA5_SET, oni="CPC oni.ascii.txt"),
-        era5_check=era5_check(e5),
+        sources=dict(
+            swoosh=SWOOSH_URL,
+            gfz=GFZ_URL,
+            era5=f"{ERA5_SET}, to {JOIN - 1}",
+            merra2=f"M2I3NPASM daily zonal means (doi:10.5067/QBZ6MG944HW0), from {JOIN}",
+            oni="CPC oni.ascii.txt",
+        ),
+        join=w.join(),
         qbo_eof_variance=var,
         A=test_a(d, ix, qbo),
         B=test_b(d, ix),
-        C=test_c(ix, e5),
+        C=test_c(ix, w),
     )
     res = clean(res)
     text = report(res)
@@ -996,9 +1090,15 @@ def main() -> None:
     f.add_argument("--budget-min", type=float, default=200)
     f.add_argument("--refresh", action="store_true", help="fetch GFZ, the ONI and SWOOSH again")
     sub.add_parser("build")
+    sub.add_parser("merra2", help="the MERRA-2 monthly table from the held daily zonal means (no download)")
     a = ap.parse_args()
     if a.cmd == "fetch":
         sys.exit(fetch(a.budget_min, a.refresh))
+    if a.cmd == "merra2":
+        dest = folder() / "merra2_zm.npz"
+        reduce_merra2(dest)
+        upload(dest)
+        return
     build()
 
 
