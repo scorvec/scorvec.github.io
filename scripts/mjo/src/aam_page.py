@@ -456,6 +456,8 @@ def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
     a = a.isel(init=~a.get_index("init").duplicated()).sortby("init")  # a live run wins over its backfilled copy
     a = a.isel(init=pd.to_datetime(a.init.values).hour == 0).transpose("init", "region", "term", "day")
     inits = pd.to_datetime(a.init.values)
+    if not len(inits):  # 12 UTC runs only so far
+        return {}
     nday = a.sizes["day"]
     after = pd.to_timedelta(np.arange(nday), unit="D")
 
