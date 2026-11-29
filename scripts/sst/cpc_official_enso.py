@@ -58,8 +58,13 @@ CENTRE = {s: i + 1 for i, s in enumerate(SEAS)}
 
 def fetch_oni() -> dict:
     """{'YYYY-MM': anom} keyed by the season's CENTRE month."""
+    return parse_oni(get_text(ONI_URL))
+
+
+def parse_oni(text: str) -> dict:
+    """{'YYYY-MM': anom} keyed by the season's CENTRE month, from the text of oni.ascii.txt."""
     out = {}
-    for ln in get_text(ONI_URL).splitlines()[1:]:
+    for ln in text.splitlines()[1:]:
         f = ln.split()
         if len(f) != 4 or f[0] not in CENTRE:
             continue

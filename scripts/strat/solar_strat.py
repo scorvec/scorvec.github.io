@@ -1,0 +1,1006 @@
+#!/usr/bin/env python3
+"""Solar ultraviolet, energetic particles and the stratosphere: three tests on observations. Analysis only: nothing
+goes to the site; the report, JSON and figures go to release solar-strat-v1 and an artifact (solar-strat.yml).
+
+QUESTIONS
+  A  Does stratospheric ozone follow the 11-year ultraviolet cycle, where, and by how much?
+  B  Does energetic particle precipitation (geomagnetic activity, Ap) lower polar upper-stratospheric ozone?
+  C  Do solar ultraviolet (F10.7) and geomagnetic activity (Ap) change the polar vortex beyond what the QBO and ENSO
+     explain, and does the QBO's effect on the vortex depend on the solar cycle (Labitzke and van Loon)?
+
+DATA (fetched in GitHub Actions only, each source once; the release keeps what was fetched)
+  Ozone  SWOOSH v2.74 (NOAA CSL; Davis et al. 2016, Earth Syst. Sci. Data 8, 461), zonal monthly means 1984-01 to
+         2026-09 on the 5° latitude-pressure grid: the merged multi-instrument mixing ratio (combinedo3q) and, where
+         the file has one, its equivalent-latitude twin. Before Aura MLS (2004-08) the merged record is solar
+         occultation, which never sees the polar night, so test B starts in 2004-08.
+  Sun    GFZ Potsdam Kp_ap_Ap_SN_F107_since_1932.txt (Matzka et al. 2021, CC BY 4.0; F10.7 from Natural Resources
+         Canada): daily Ap (from 1932) and the 10.7 cm flux adjusted to 1 AU (from 1947-02-14); monthly means of the
+         days present (a month needs 20).
+  ENSO   CPC's ONI (ERSST, centred 3-month means, from 1950), keyed by the centre month.
+  Winds  ERA5 monthly means (CDS reanalysis-era5-pressure-levels-monthly-means; contains modified Copernicus Climate
+         Change Service information), u and T at 1-100 hPa on a 2.5° grid, 1958-01 to 2026-10, reduced to zonal means.
+         From 1958: the radiosonde network of the IGY; ERA5's stratosphere before it rests on very few observations.
+         The QBO is ERA5's own (5S-5N zonal-mean u). ERA5's u at 60N, 10 hPa is checked against MERRA-2 (the daily u10
+         of strat_history.nc, from 1980), 2000-2006 included, when ERA5's stratospheric temperatures carry a known
+         bias (corrected in ERA5.1, which the monthly-means dataset does not carry).
+
+DESIGN (fixed before the first run; a change after it is an amendment, reported as one)
+  A  Each SWOOSH cell (5° latitude, 100-1 hPa): the monthly anomaly from the cell's calendar-month mean, in % of the
+     cell's mean, regressed on F10.7 (per 100 sfu), the first two EOFs of ERA5's equatorial u at 10-70 hPa (the QBO),
+     the ONI two months earlier and a piecewise-linear trend hinged at 1997-01, with AR(1) errors (Prais-Winsten; a
+     gap starts a new segment); June 1991 to December 1993 left out (Pinatubo: aerosol and SAGE-II/HALOE artefacts);
+     a cell needs 60 % of its months.
+     PRIMARY: the 20S-20N area mean at each SWOOSH level from 10 to 1 hPa, one Holm family (alpha 0.05, two-sided).
+     DESCRIPTIVE: the latitude-pressure map, Benjamini-Hochberg FDR 5 % over its cells.
+  B  Polar ozone from 2004-08: the equivalent-latitude 65-90 mean (the vortex interior) if SWOOSH has it, otherwise
+     the geographic bins centred 67.5-82.5 (MLS reaches 82°). Each month's anomaly from that month's mean over the
+     years, in %, regressed across winters on the winter's mean Ap (south: May-July; north: November-January), with
+     F10.7 over the same months and a linear trend (upper-stratospheric ozone is recovering); OLS, two-sided; Ap's
+     coefficient is per standard deviation of the winter means.
+     PRIMARY: the south (the cleaner vortex), the 1-3.2 hPa layer, July, August and September: Holm family of 3.
+     SECONDARY: the north, the same layer, February, March and April (elevated-stratopause winters bring NOx down
+     whatever Ap was: a confounder this design cannot remove). DESCRIPTIVE: month x level, each hemisphere, FDR 5 %.
+  C  Winters 1958/59-2025/26 less the two after each large eruption (Agung 1963/64-1964/65, El Chichón 1982/83-
+     1983/84, Pinatubo 1991/92-1992/93): 62 winters. Target: ERA5 zonal-mean u at 60N, 10 hPa, in December, January,
+     February and DJF (weighted by days: a leap February counts 29). Predictors, each standardised over the winters
+     used: the QBO (equatorial u at 30 and at 50 hPa, October-November), the ONI of DJF, F10.7 (November-January) and
+     Ap (October-December).
+       M0  QBO30 + QBO50 + ONI
+       M1  M0 + F10.7 + Ap                -> the solar and the geomagnetic coefficients
+       M2  M1 + F10.7 x QBO30             -> the solar modulation of the QBO's effect
+     68 winters hold six solar cycles, so a coefficient's p comes from 5000 phase-randomised surrogates of the monthly
+     F10.7 and Ap series 1948-2026 (one set of random phases for both: their spectra and cross-spectrum are kept),
+     carried through the same winter means and fits. PRIMARY: 4 targets x 3 coefficients (F10.7 and Ap in M1, the
+     interaction in M2), one Holm family of 12, two-sided; with the R² that M1 and M2 add to M0 (surrogate p).
+     SENSITIVITY: the satellite era alone (1979/80 on) and every winter kept. DESCRIPTIVE: F10.7's coefficient (M1) in
+     u at 60N at each level 1-100 hPa, November to March, 1979/80 on, FDR 5 %; the Labitzke-van Loon split
+     (January-February u at 60N, 10 hPa, against F10.7, by the sign of QBO30).
+
+    python solar_strat.py fetch [--budget-min 200] [--refresh]   # Actions only: CDS + HTTP, each unit uploaded
+    python solar_strat.py build                                   # the tests, solar_strat.json, figures, report
+"""
+
+from __future__ import annotations
+
+import argparse
+import calendar
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import warnings
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path[:0] = [str(REPO / "scripts" / "lib"), str(REPO / "scripts" / "sst")]
+from cpc_official_enso import ONI_URL, parse_oni
+from localdirs import env_dir
+from webget import DEFAULT_UA
+
+TAG = os.environ.get("SOLAR_TAG", "")  # release each fetched unit and the results go to (Actions)
+
+SWOOSH_URL = "https://csl.noaa.gov/groups/csl8/swoosh/data/v02.7/swoosh-v02.74-198401-202609-latpress-5deg-L31.nc"
+GFZ_URL = "https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt"
+ERA5_SET = "reanalysis-era5-pressure-levels-monthly-means"
+ERA5_LEVELS = (1, 3, 5, 10, 20, 30, 50, 70, 100)
+ERA5_END = (2026, 10)
+QBO_LEVELS = (10, 20, 30, 50, 70)
+VOLCANIC = (1963, 1964, 1982, 1983, 1991, 1992)  # winters (December's year) after Agung, El Chichón, Pinatubo
+PINATUBO = (pd.Period("1991-06", "M"), pd.Period("1993-12", "M"))
+SURROGATES = 5000
+RNG = np.random.default_rng(20261129)
+ALPHA, FDR = 0.05, 0.05
+
+
+def folder() -> Path:
+    return env_dir("SOLAR_DIR")
+
+
+# ── fetch (Actions only) ─────────────────────────────────────────────────────
+def era5_units() -> list[dict]:
+    """One CDS request per decade (the current year alone: its months so far)."""
+    spans = [(1958, 1967), (1968, 1977), (1978, 1987), (1988, 1997), (1998, 2007), (2008, 2017), (2018, 2025)]
+    parts = [(f"{a}_{b}", range(a, b + 1), range(1, 13)) for a, b in spans]
+    parts.append((str(ERA5_END[0]), [ERA5_END[0]], range(1, ERA5_END[1] + 1)))
+    return [
+        dict(
+            unit=f"era5_{name}",
+            req={
+                "product_type": ["monthly_averaged_reanalysis"],
+                "variable": ["u_component_of_wind", "temperature"],
+                "pressure_level": [str(p) for p in ERA5_LEVELS],
+                "year": [str(y) for y in years],
+                "month": [f"{m:02d}" for m in months],
+                "time": ["00:00"],
+                "grid": [2.5, 2.5],
+                "data_format": "grib",
+            },
+        )
+        for name, years, months in parts
+    ]
+
+
+def upload(*paths: Path) -> None:
+    if not TAG:
+        return
+    for _ in range(3):
+        r = subprocess.run(
+            ["gh", "release", "upload", TAG, "--clobber", *map(str, paths)], capture_output=True, text=True, check=False
+        )
+        if r.returncode == 0:
+            print(f"    uploaded {', '.join(p.name for p in paths)} → {TAG}", flush=True)
+            return
+        print(f"    upload failed: {r.stderr.strip()[:300]}", flush=True)
+        time.sleep(10)
+    raise RuntimeError("release upload failed")
+
+
+def download(url: str, dest: Path, tries: int = 3) -> None:
+    """Stream url to dest (written atomically) with the pipeline's User-Agent."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": DEFAULT_UA})
+            with urllib.request.urlopen(req, timeout=180) as r, open(tmp, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+            os.replace(tmp, dest)
+            print(f"  {dest.name}: {dest.stat().st_size / 1e6:.1f} MB from {url}", flush=True)
+            return
+        except Exception as e:  # noqa: BLE001  retried, then raised
+            print(f"  {url}: try {i + 1} failed ({e})", flush=True)
+            if i == tries - 1:
+                raise
+            time.sleep(15 * (i + 1))
+
+
+def reduce_swoosh(raw: Path, dest: Path) -> None:
+    """Keep the merged ozone mixing ratio (geographic and, if present, equivalent-latitude grid) and the month axis;
+    list every merged ozone variable the file has."""
+    import xarray as xr
+
+    with xr.open_dataset(raw, decode_times=False) as ds:
+        print(f"  SWOOSH dims {dict(ds.sizes)}", flush=True)
+        o3 = sorted(v for v in ds.data_vars if v.startswith("combined") and "o3" in v)
+        for v in o3:
+            print(f"    {v} {ds[v].dims} {ds[v].attrs.get('units', '')} {ds[v].attrs.get('long_name', '')}", flush=True)
+        keep = [v for v in ("combinedo3q", "combinedo3qeq", "year", "month") if v in ds]
+        if "combinedo3q" not in keep or not {"year", "month"} <= set(keep):
+            raise SystemExit(f"SWOOSH file lacks combinedo3q, year or month: {sorted(ds.variables)}")
+        ds[keep].load().to_netcdf(dest, encoding={v: {"zlib": True, "complevel": 4} for v in keep})
+    print(f"  {dest.name}: {', '.join(keep)}", flush=True)
+
+
+def reduce_era5(raw: Path, dest: Path) -> None:
+    """GRIB of monthly means -> zonal means u, t [month, level, lat] (lat north to south)."""
+    import eccodes
+
+    fields, lat = {}, None
+    with open(raw, "rb") as fh:
+        while (h := eccodes.codes_grib_new_from_file(fh)) is not None:
+            try:
+                var = eccodes.codes_get(h, "shortName")
+                lev = eccodes.codes_get_long(h, "level")
+                ym = eccodes.codes_get_long(h, "dataDate") // 100
+                nj, ni = eccodes.codes_get_long(h, "Nj"), eccodes.codes_get_long(h, "Ni")
+                la1 = eccodes.codes_get_double(h, "latitudeOfFirstGridPointInDegrees")
+                la2 = eccodes.codes_get_double(h, "latitudeOfLastGridPointInDegrees")
+                v = eccodes.codes_get_values(h).reshape(nj, ni)
+                if eccodes.codes_get_long(h, "bitmapPresent"):
+                    raise ValueError(f"{var} {lev} hPa {ym}: missing points")
+                if la1 < la2:
+                    v = v[::-1]
+                lat = np.linspace(max(la1, la2), min(la1, la2), nj)
+                fields[(var, lev, ym)] = v.mean(1)
+            finally:
+                eccodes.codes_release(h)
+    months = sorted({k[2] for k in fields})
+    arr = {
+        var: np.stack([np.stack([fields[(var, p, m)] for p in ERA5_LEVELS]) for m in months]).astype(np.float32)
+        for var in ("u", "t")
+    }
+    np.savez_compressed(dest, ym=np.array(months), level=np.array(ERA5_LEVELS), lat=lat, **arr)
+    print(f"  {dest.name}: {len(months)} months {months[0]}..{months[-1]}", flush=True)
+
+
+def fetch(budget_min: float, refresh: bool) -> int:
+    if not os.environ.get("GITHUB_ACTIONS"):
+        raise SystemExit("fetch runs in GitHub Actions only (solar-strat.yml)")
+    from cds_seq import retrieve
+
+    d, t0, missing = folder(), time.time(), []
+    for url, name in ((GFZ_URL, "gfz_kp_ap_sn_f107.txt"), (ONI_URL, "cpc_oni.txt")):
+        dest = d / name
+        if dest.exists() and not refresh:
+            print(f"  {name}: held", flush=True)
+            continue
+        download(url, dest)
+        upload(dest)
+    sw = d / "swoosh_o3.nc"
+    if sw.exists() and not refresh:
+        print(f"  {sw.name}: held", flush=True)
+    else:
+        raw = d / "raw" / SWOOSH_URL.rsplit("/", 1)[1]
+        download(SWOOSH_URL, raw)
+        reduce_swoosh(raw, sw)
+        upload(sw)
+    for u in era5_units():
+        table, raw = d / f"{u['unit']}.npz", d / "raw" / f"{u['unit']}.grib"
+        if table.exists():
+            print(f"  {table.name}: held", flush=True)
+            continue
+        if not raw.exists():
+            ok = retrieve(ERA5_SET, u["req"], raw, u["unit"], start_by=t0 + budget_min * 60)
+            if not ok:
+                print(f"::warning::{u['unit']}: no ERA5 file this run", flush=True)
+                missing.append(u["unit"])
+                continue
+            upload(raw)
+        reduce_era5(raw, table)
+        upload(table)
+    print(f"fetch done in {(time.time() - t0) / 60:.1f} min; missing: {missing or 'none'}", flush=True)
+    return 0 if not missing else 2
+
+
+# ── inputs ───────────────────────────────────────────────────────────────────
+def gfz_monthly(path: Path) -> pd.DataFrame:
+    """Monthly means of daily Ap and F10.7 (1 AU) from GFZ's file; a month needs 20 days."""
+    lines = path.read_text().splitlines()
+    names = next(ln for ln in lines if ln.startswith("#YYY"))[1:].split()
+    rows = [ln.split() for ln in lines if ln.strip() and not ln.startswith("#")]
+    if any(len(r) != len(names) for r in rows):
+        raise SystemExit(f"GFZ rows do not match the header {names}")
+    a = np.array(rows, dtype=float)
+    df = pd.DataFrame({"ap": a[:, names.index("Ap")], "f107": a[:, names.index("F10.7adj")]})
+    df[df < 0] = np.nan  # GFZ marks a missing value with -1
+    df.index = pd.PeriodIndex([pd.Period(year=int(y), month=int(m), freq="M") for y, m in a[:, :2]])
+    g = df.groupby(level=0)
+    return g.mean().where(g.count() >= 20)
+
+
+def oni_monthly(path: Path) -> pd.Series:
+    s = pd.Series(parse_oni(path.read_text()))
+    s.index = pd.PeriodIndex(s.index, freq="M")
+    return s.sort_index()
+
+
+class Era5:
+    """Zonal-mean u, t [month, level, lat] on one continuous monthly axis."""
+
+    def __init__(self, d: Path):
+        parts = [np.load(d / f"{u['unit']}.npz") for u in era5_units()]
+        ym = np.concatenate([p["ym"] for p in parts])
+        self.months = pd.PeriodIndex([pd.Period(year=int(x // 100), month=int(x % 100), freq="M") for x in ym])
+        want = pd.period_range("1958-01", f"{ERA5_END[0]}-{ERA5_END[1]:02d}", freq="M")
+        if not self.months.equals(want):
+            raise SystemExit("ERA5 months are not the continuous 1958-01 to the end month")
+        self.lat, self.level = parts[0]["lat"], tuple(int(p) for p in parts[0]["level"])
+        self.u = np.concatenate([p["u"] for p in parts]).astype(float)
+        self.t = np.concatenate([p["t"] for p in parts]).astype(float)
+
+    def at(self, var: str, lev: int, lat: float) -> pd.Series:
+        j = int(np.argmin(np.abs(self.lat - lat)))
+        return pd.Series(getattr(self, var)[:, self.level.index(lev), j], index=self.months)
+
+    def band(self, var: str, lev: int, lo: float, hi: float) -> pd.Series:
+        m = (self.lat >= lo) & (self.lat <= hi)
+        w = np.cos(np.deg2rad(self.lat[m]))
+        x = getattr(self, var)[:, self.level.index(lev)][:, m]
+        return pd.Series(x @ w / w.sum(), index=self.months)
+
+
+def deseason(s: pd.Series | pd.DataFrame):
+    return s - s.groupby(s.index.month).transform("mean")
+
+
+def qbo_eofs(e5: Era5) -> tuple[pd.DataFrame, list[float]]:
+    """The first two principal components (unit variance) of the deseasonalised equatorial u at 10-70 hPa."""
+    U = deseason(pd.DataFrame({p: e5.band("u", p, -5, 5) for p in QBO_LEVELS}))
+    A = U.to_numpy() - U.to_numpy().mean(0)
+    u_, s, _ = np.linalg.svd(A, full_matrices=False)
+    pcs = u_[:, :2] * s[:2]
+    pcs /= pcs.std(0)
+    for k, lev in enumerate((30, 50)):  # orient: PC1 westerly at 30 hPa, PC2 westerly at 50 hPa
+        if np.corrcoef(pcs[:, k], U[lev])[0, 1] < 0:
+            pcs[:, k] *= -1
+    return pd.DataFrame(pcs, index=U.index, columns=["qbo1", "qbo2"]), (s[:2] ** 2 / (s**2).sum()).tolist()
+
+
+def holm(p) -> np.ndarray:
+    """Holm-adjusted p of a 1-D array."""
+    p = np.asarray(p, float)
+    o = np.argsort(p)
+    adj = np.maximum.accumulate(np.minimum(1.0, (p.size - np.arange(p.size)) * p[o]))
+    out = np.empty_like(adj)
+    out[o] = adj
+    return out
+
+
+def tdist_p(beta, se, dof):
+    """Two-sided p of beta / se on dof degrees of freedom."""
+    from scipy import stats
+
+    return 2 * stats.t.sf(np.abs(np.asarray(beta) / np.asarray(se)), dof)
+
+
+def ols(X: np.ndarray, Y: np.ndarray):
+    """beta (k, m), se (k, m), R² (m,), two-sided p (k, m) of OLS on Y (n, m)."""
+    n, k = X.shape
+    beta = np.linalg.lstsq(X, Y, rcond=None)[0]
+    ssr = ((Y - X @ beta) ** 2).sum(0)
+    r2 = 1 - ssr / ((Y - Y.mean(0)) ** 2).sum(0)
+    se = np.sqrt(np.outer(np.diag(np.linalg.inv(X.T @ X)), ssr / (n - k)))
+    return beta, se, r2, tdist_p(beta, se, n - k)
+
+
+# ── test A: ultraviolet and ozone ───────────────────────────────────────────
+def swoosh(d: Path):
+    """(months, level hPa, lat, {name: [month, level, lat]}) of the merged ozone (ppmv)."""
+    import xarray as xr
+
+    with xr.open_dataset(d / "swoosh_o3.nc", decode_times=False) as ds:
+        months = pd.PeriodIndex(
+            [pd.Period(year=int(y), month=int(m), freq="M") for y, m in zip(ds["year"].values, ds["month"].values)]
+        )
+        grids = {}
+        for v in (v for v in ds.data_vars if v.startswith("combined")):
+            da = ds[v]
+            tdim = ds["year"].dims[0]
+            ldim = next(x for x in da.dims if "lev" in x)
+            adim = next(x for x in da.dims if "lat" in x)
+            grids[v] = (da.transpose(tdim, ldim, adim).values.astype(float), ds[ldim].values, ds[adim].values)
+    level, lat = grids["combinedo3q"][1], grids["combinedo3q"][2]
+    return months, level, lat, grids
+
+
+def test_a(d: Path, ix: pd.DataFrame, qbo: pd.DataFrame) -> dict:
+    from quantmet.stats import fdr_adjust, prais_winsten, segment_starts
+
+    months, level, lat, grids = swoosh(d)
+    o3 = grids["combinedo3q"][0]
+    clim = np.stack([np.nanmean(o3[months.month == m], 0) for m in range(1, 13)])
+    pct = (o3 - clim[months.month - 1]) / np.nanmean(clim, 0) * 100
+    pct[(months >= PINATUBO[0]) & (months <= PINATUBO[1])] = np.nan
+    t = (months.year + (months.month - 0.5) / 12 - 1984).to_numpy(float)
+    X = np.column_stack(
+        [
+            np.ones(len(months)),
+            ix["f107"].reindex(months).to_numpy() / 100,
+            qbo.reindex(months).to_numpy(),
+            ix["oni"].reindex(months - 2).to_numpy(),
+            t,
+            np.maximum(0, t - 13),  # hinge at 1997-01
+        ]
+    )
+    okx = np.isfinite(X).all(1)
+    strat = (level <= 100) & (level >= 1)
+
+    def fit(y):
+        keep = np.isfinite(y) & okx
+        if keep.sum() < 0.6 * len(y):
+            return np.nan, np.nan, np.nan, np.nan
+        r = prais_winsten(y[keep], X[keep], start=segment_starts(keep))
+        return r.beta[1], r.se[1], float(tdist_p(r.beta[1], r.se[1], r.dof)), float(r.rho[0])
+
+    cells = np.full((4, level.size, lat.size), np.nan)
+    for k in np.flatnonzero(strat):
+        for j in range(lat.size):
+            cells[:, k, j] = fit(pct[:, k, j])
+    q = np.full(cells[2].shape, np.nan)
+    q[strat] = fdr_adjust(cells[2][strat])
+    trop = np.abs(lat) <= 20
+    w = np.cos(np.deg2rad(lat[trop]))
+    prof = []
+    for k in np.flatnonzero(strat):
+        x = pct[:, k][:, trop]
+        ok = np.isfinite(x)
+        ym = np.where(ok.sum(1) >= 0.75 * trop.sum(), np.nansum(x * w, 1) / (ok * w).sum(1), np.nan)
+        b, s, p, rho = fit(ym)
+        prof.append(dict(level=float(level[k]), beta=b, se=s, p=p, rho=rho, primary=bool(level[k] <= 10)))
+    prim = [r for r in prof if r["primary"] and np.isfinite(r["p"])]
+    for r, h in zip(prim, holm([r["p"] for r in prim])):
+        r["p_holm"] = float(h)
+    return dict(
+        unit="% of the cell's mean per 100 sfu of F10.7",
+        months=f"{months[0]}..{months[-1]}",
+        level=level.tolist(),
+        lat=lat.tolist(),
+        beta=cells[0].tolist(),
+        se=cells[1].tolist(),
+        p=cells[2].tolist(),
+        q=q.tolist(),
+        rho=cells[3].tolist(),
+        tropics=prof,
+        f107_range_sfu=[float(ix["f107"].reindex(months).min()), float(ix["f107"].reindex(months).max())],
+    )
+
+
+# ── test B: particles and polar ozone ───────────────────────────────────────
+# months counted from January of the winter's first year (13 = the next January); Ap over (first month, n months)
+POLAR = {
+    "south": dict(ap=(5, 3), months=range(6, 12), primary=(7, 8, 9)),
+    "north": dict(ap=(11, 3), months=range(12, 18), primary=(14, 15, 16)),
+}
+LAYER = (1.0, 3.2)
+
+
+def period(year: int, month: int) -> pd.Period:
+    """The month `month` counted from January of `year` (13 = the next January)."""
+    return pd.Period(year=year + (month - 1) // 12, month=(month - 1) % 12 + 1, freq="M")
+
+
+def winter_mean(s: pd.Series, year: int, start: int, n: int) -> float:
+    """Mean of n months from month `start` of `year` (see period); NaN if any is missing."""
+    x = s.reindex(pd.period_range(period(year, start), periods=n, freq="M"))
+    return float(x.mean()) if x.notna().all() else np.nan
+
+
+def month_pct(S: pd.DataFrame, years, m: int) -> np.ndarray:
+    """[year, level] anomaly of month m of each winter from its mean over the years, in % of that mean."""
+    Y = S.reindex([period(y, m) for y in years]).to_numpy()
+    return (Y / np.nanmean(Y, 0) - 1) * 100
+
+
+def fit_b(y, ap, f, years):
+    """OLS of y on standardised Ap and F10.7 and a linear trend: (Ap's beta, se, p, n, residual lag-1 r, r(y, Ap))."""
+    ok = np.isfinite(y) & np.isfinite(ap) & np.isfinite(f)
+    if ok.sum() < 15:
+        return (np.nan,) * 6
+    yr = np.asarray(years, float)[ok]
+    X = np.column_stack([np.ones(ok.sum()), zs(ap[ok]), zs(f[ok]), yr - yr.mean()])
+    beta, se, _, p = ols(X, y[ok][:, None])
+    res = y[ok] - X @ beta[:, 0]
+    rho = float(np.corrcoef(res[1:], res[:-1])[0, 1])
+    return (
+        float(beta[1, 0]),
+        float(se[1, 0]),
+        float(p[1, 0]),
+        int(ok.sum()),
+        rho,
+        float(np.corrcoef(y[ok], ap[ok])[0, 1]),
+    )
+
+
+def zs(v) -> np.ndarray:
+    v = np.asarray(v, float)
+    return (v - v.mean()) / v.std()
+
+
+def test_b(d: Path, ix: pd.DataFrame) -> dict:
+    from quantmet.stats import fdr_adjust
+
+    months, level, _, grids = swoosh(d)
+    eq = next((v for v in grids if v.endswith("o3qeq")), None)
+    o3, _, glat = grids[eq or "combinedo3q"]
+    layer = (level >= LAYER[0]) & (level <= LAYER[1])
+    out = dict(
+        grid="equivalent latitude 65-90" if eq else "geographic bins centred 67.5-82.5",
+        variable=eq or "combinedo3q",
+        layer_hpa=[float(level[layer].min()), float(level[layer].max())],
+        unit="% of the month's mean per standard deviation of the winter-mean Ap",
+    )
+    for hemi, cfg in POLAR.items():
+        lat = glat if hemi == "north" else -glat
+        band = (lat >= 65) if eq else (lat >= 67.5) & (lat <= 82.5)
+        w = np.cos(np.deg2rad(glat[band]))
+        x = o3[:, :, band]
+        ok = np.isfinite(x)
+        series = np.where(ok.sum(2) >= max(1, band.sum() // 2), np.nansum(x * w, 2) / (ok * w).sum(2), np.nan)
+        series[months < pd.Period("2004-08", "M")] = np.nan  # Aura MLS: the polar night is seen from here on
+        S = pd.DataFrame(series, index=months, columns=level)
+        years = list(range(2004, months[-1].year + 1))
+        ap = np.array([winter_mean(ix["ap"], y, *cfg["ap"]) for y in years])
+        f = np.array([winter_mean(ix["f107"], y, *cfg["ap"]) for y in years])
+        grid = np.full((3, len(cfg["months"]), level.size), np.nan)
+        prim, series_out = [], {}
+        for i, m in enumerate(cfg["months"]):
+            Y = month_pct(S, years, m)
+            for k in range(level.size):
+                grid[:, i, k] = fit_b(Y[:, k], ap, f, years)[:3]
+            if m in cfg["primary"]:
+                yl = np.nanmean(Y[:, layer], 1)
+                b, s, p, n, rho, r = fit_b(yl, ap, f, years)
+                name = calendar.month_abbr[period(2000, m).month]
+                prim.append(dict(month=name, beta=b, se=s, p=p, n=n, rho_resid=rho, r_ap=r))
+                series_out[name] = yl.tolist()
+        for r, h in zip(prim, holm([r["p"] for r in prim])):
+            r["p_holm"] = float(h)
+        okp = np.isfinite(ap) & np.isfinite(f)
+        out[hemi] = dict(
+            ap_window=[calendar.month_abbr[period(2000, cfg["ap"][0] + k).month] for k in range(cfg["ap"][1])],
+            years=years,
+            ap=ap.tolist(),
+            f107=f.tolist(),
+            corr_ap_f107=float(np.corrcoef(ap[okp], f[okp])[0, 1]),
+            months=[calendar.month_abbr[period(2000, m).month] for m in cfg["months"]],
+            level=level.tolist(),
+            beta=grid[0].tolist(),
+            se=grid[1].tolist(),
+            p=grid[2].tolist(),
+            q=fdr_adjust(grid[2]).tolist(),
+            primary=prim,
+            layer_series=series_out,
+        )
+    return out
+
+
+# ── test C: the polar vortex ────────────────────────────────────────────────
+TARGETS = ("Dec", "Jan", "Feb", "DJF")
+TERMS = ("f107", "ap", "f107 x qbo30")
+GRID_MONTHS = (11, 12, 13, 14, 15)  # November to March
+
+
+def days_mean(s: pd.Series, year: int, months) -> float:
+    per = [period(year, m) for m in months]
+    w = np.array([p.days_in_month for p in per], float)
+    return float(s.reindex(per).to_numpy() @ w / w.sum())
+
+
+def winters(ix: pd.DataFrame, e5: Era5) -> pd.DataFrame:
+    """One row per winter (December's year): predictors and the u at 60N, 10 hPa targets."""
+    u10 = e5.at("u", 10, 60)
+    q30, q50 = e5.band("u", 30, -5, 5), e5.band("u", 50, -5, 5)
+    rows = [
+        dict(
+            year=y,
+            qbo30=winter_mean(q30, y, 10, 2),
+            qbo50=winter_mean(q50, y, 10, 2),
+            oni=float(ix["oni"].get(period(y, 13), np.nan)),
+            f107=winter_mean(ix["f107"], y, 11, 3),
+            ap=winter_mean(ix["ap"], y, 10, 3),
+            Dec=days_mean(u10, y, (12,)),
+            Jan=days_mean(u10, y, (13,)),
+            Feb=days_mean(u10, y, (14,)),
+            DJF=days_mean(u10, y, (12, 13, 14)),
+            JF=days_mean(u10, y, (13, 14)),
+        )
+        for y in range(1958, ERA5_END[0])
+    ]
+    W = pd.DataFrame(rows).set_index("year")
+    if W.isna().any().any():
+        raise SystemExit(f"winter table has gaps:\n{W[W.isna().any(axis=1)]}")
+    return W
+
+
+def surrogates(ix: pd.DataFrame) -> tuple[pd.PeriodIndex, np.ndarray]:
+    """[N, month, 2] phase-randomised monthly F10.7 and Ap (one set of phases for both), 1948-01 to the end month."""
+    span = pd.period_range("1948-01", f"{ERA5_END[0]}-{ERA5_END[1]:02d}", freq="M")
+    X = ix[["f107", "ap"]].reindex(span).to_numpy()
+    if np.isnan(X).any():
+        raise SystemExit("F10.7 or Ap has a missing month in 1948 to the end month")
+    F = np.fft.rfft(X - X.mean(0), axis=0)
+    ph = RNG.uniform(0, 2 * np.pi, (SURROGATES, F.shape[0], 1))
+    ph[:, 0] = 0
+    if len(span) % 2 == 0:
+        ph[:, -1] = 0
+    return span, np.fft.irfft(F[None] * np.exp(1j * ph), n=len(span), axis=1) + X.mean(0)
+
+
+def window_means(span: pd.PeriodIndex, S: np.ndarray, years, col: int, start: int, n: int) -> np.ndarray:
+    pos = {p: i for i, p in enumerate(span)}
+    idx = np.array([[pos[period(y, start + k)] for k in range(n)] for y in years])
+    return S[:, idx, col].mean(-1)  # [N, year]
+
+
+def r2(X: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    beta = np.linalg.lstsq(X, Y, rcond=None)[0]
+    return beta, 1 - ((Y - X @ beta) ** 2).sum(0) / ((Y - Y.mean(0)) ** 2).sum(0)
+
+
+def vortex_fits(W: pd.DataFrame, Y: np.ndarray, fs: np.ndarray, aps: np.ndarray) -> dict:
+    """M0-M2 on the winters of W (targets Y [winter, m]); surrogate nulls from fs, aps [N, winter]."""
+    base = np.column_stack([np.ones(len(W)), zs(W.qbo30), zs(W.qbo50), zs(W.oni)])
+    zf, za, zq = zs(W.f107), zs(W.ap), zs(W.qbo30)
+    X1 = np.column_stack([base, zf, za])
+    X2 = np.column_stack([X1, zf * zq])
+    b0, se0, r20, p0 = ols(base, Y)
+    b1, se1, r21, p1 = ols(X1, Y)
+    b2, se2, r22, p2 = ols(X2, Y)
+    obs = np.stack([b1[4], b1[5], b2[6]])  # [term, m]
+    null = np.empty((SURROGATES, 3, Y.shape[1]))
+    dr = np.empty((SURROGATES, 2, Y.shape[1]))
+    for i in range(SURROGATES):
+        zfi, zai = zs(fs[i]), zs(aps[i])
+        c1, s1 = r2(np.column_stack([base, zfi, zai]), Y)
+        c2, s2 = r2(np.column_stack([base, zfi, zai, zfi * zq]), Y)
+        null[i] = (c1[4], c1[5], c2[6])
+        dr[i] = (s1 - r20, s2 - r20)
+    p_sur = (1 + (np.abs(null) >= np.abs(obs)).sum(0)) / (1 + SURROGATES)
+    d_obs = np.stack([r21 - r20, r22 - r20])
+    p_dr = (1 + (dr >= d_obs).sum(0)) / (1 + SURROGATES)
+    se = np.stack([se1[4], se1[5], se2[6]])
+    p_t = np.stack([p1[4], p1[5], p2[6]])
+    return dict(
+        n=len(W),
+        beta=obs,
+        se=se,
+        p_t=p_t,
+        p_sur=p_sur,
+        r2=np.stack([r20, r21, r22]),
+        dr2=d_obs,
+        p_dr2=p_dr,
+        m0=dict(beta=b0[1:], se=se0[1:], p=p0[1:]),
+    )
+
+
+def test_c(ix: pd.DataFrame, e5: Era5) -> dict:
+    from quantmet.stats import fdr_adjust
+
+    W = winters(ix, e5)
+    span, S = surrogates(ix)
+    sets = {
+        "primary": [y for y in W.index if y not in VOLCANIC],
+        "satellite_era": [y for y in W.index if y >= 1979 and y not in VOLCANIC],
+        "all_winters": list(W.index),
+    }
+    out = dict(targets=list(TARGETS), terms=list(TERMS), unit="m/s per standard deviation of the predictor")
+    for name, yrs in sets.items():
+        sub = W.loc[yrs]
+        r = vortex_fits(
+            sub,
+            sub[list(TARGETS)].to_numpy(),
+            window_means(span, S, yrs, 0, 11, 3),
+            window_means(span, S, yrs, 1, 10, 3),
+        )
+        res = {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in r.items() if k != "m0"}
+        res["m0"] = {k: v.tolist() for k, v in r["m0"].items()}
+        res["m0_terms"] = ["qbo30", "qbo50", "oni"]
+        res["winters"] = [f"{y}/{(y + 1) % 100:02d}" for y in yrs]
+        if name == "primary":
+            res["p_holm"] = holm(r["p_sur"].ravel()).reshape(r["p_sur"].shape).tolist()
+        out[name] = res
+    yrs = sets["satellite_era"]
+    sub = W.loc[yrs]
+    cols = [(lev, m) for lev in ERA5_LEVELS for m in GRID_MONTHS]
+    Y = np.column_stack([[days_mean(e5.at("u", lev, 60), y, (m,)) for y in yrs] for lev, m in cols])
+    g = vortex_fits(sub, Y, window_means(span, S, yrs, 0, 11, 3), window_means(span, S, yrs, 1, 10, 3))
+    shape = (len(ERA5_LEVELS), len(GRID_MONTHS))
+    out["grid"] = dict(
+        level=list(ERA5_LEVELS),
+        months=[calendar.month_abbr[period(2000, m).month] for m in GRID_MONTHS],
+        beta=g["beta"][0].reshape(shape).tolist(),
+        p_sur=g["p_sur"][0].reshape(shape).tolist(),
+        q=fdr_adjust(g["p_sur"][0]).reshape(shape).tolist(),
+        winters=f"{yrs[0]}/{(yrs[0] + 1) % 100:02d}-{yrs[-1]}/{(yrs[-1] + 1) % 100:02d}, eruption winters out",
+    )
+    P = W.loc[sets["primary"]]
+    split = {}
+    for phase, sel in (("west", P.qbo30 > 0), ("east", P.qbo30 <= 0)):
+        q = P[sel]
+        split[phase] = dict(
+            n=len(q),
+            r=float(np.corrcoef(q.f107, q.JF)[0, 1]),
+            f107=q.f107.tolist(),
+            u=q.JF.tolist(),
+            years=q.index.tolist(),
+        )
+    out["labitzke"] = split
+    out["winter_table"] = W.reset_index().to_dict("list")
+    return out
+
+
+def era5_check(e5: Era5) -> dict:
+    """ERA5 monthly u at 60N, 10 hPa against MERRA-2's (strat_history.nc daily u10, filled days left out)."""
+    import xarray as xr
+
+    with xr.open_dataset(REPO / "scripts" / "strat" / "reference" / "strat_history.nc") as ds:
+        u = ds["u10"].where(ds["filled"] == 0).to_series()
+    g = u.groupby(u.index.to_period("M"))
+    m2 = g.mean().where(g.count() >= 25)
+    e = e5.at("u", 10, 60).reindex(m2.index)
+    ok = m2.notna() & e.notna()
+    diff = (e - m2)[ok]
+    span = (diff.index.year >= 2000) & (diff.index.year <= 2006)
+    win = diff.index.month.isin([11, 12, 1, 2, 3])
+    return dict(
+        months=int(ok.sum()),
+        r=float(np.corrcoef(e[ok], m2[ok])[0, 1]),
+        r_nov_mar=float(np.corrcoef(e[ok][win], m2[ok][win])[0, 1]),
+        mean_diff=float(diff.mean()),
+        mean_diff_2000_2006=float(diff[span].mean()),
+        mean_diff_other_years=float(diff[~span].mean()),
+        sd_diff=float(diff.std()),
+    )
+
+
+# ── figures and report ──────────────────────────────────────────────────────
+def _plt():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import house
+    import matplotlib.pyplot as plt
+
+    house.apply()
+    return plt, house
+
+
+def _logp(ax, top: float = 1, bottom: float = 100) -> None:
+    from matplotlib.ticker import FixedLocator, NullLocator
+
+    ax.set_yscale("log")
+    ax.set_ylim(bottom, top)
+    ticks = [p for p in (100, 50, 30, 20, 10, 5, 3, 2, 1) if top <= p <= bottom]
+    ax.yaxis.set_major_locator(FixedLocator(ticks))
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.set_yticklabels([f"{p:g}" for p in ticks])
+    ax.set_ylabel("hPa")
+
+
+def _lim(a, cap: float) -> float:
+    v = np.nanmax(np.abs(a)) if np.isfinite(a).any() else 1.0
+    return float(min(cap, np.ceil(v * 2) / 2))
+
+
+def fig_a(A: dict, dest: Path) -> None:
+    plt, house = _plt()
+    lat, lev = np.array(A["lat"]), np.array(A["level"])
+    rows = (lev <= 100) & (lev >= 1)
+    B, q = np.array(A["beta"], float)[rows], np.array(A["q"], float)[rows]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(13.5, 5.4), gridspec_kw=dict(width_ratios=(1.7, 1)))
+    lim = _lim(B, 8)
+    pc = ax.pcolormesh(lat, lev[rows], B, cmap="RdBu_r", vmin=-lim, vmax=lim, shading="nearest")
+    house.stipple(ax, lat, lev[rows], np.nan_to_num(q, nan=1) < FDR)
+    _logp(ax)
+    ax.set_xlabel("latitude")
+    ax.set_title("ozone change per 100 sfu of F10.7 (%); dots: FDR 5 %", loc="left")
+    fig.colorbar(pc, ax=ax, pad=0.015, label="% per 100 sfu")
+    for r in A["tropics"]:
+        sig = r.get("p_holm", 1) < ALPHA
+        bx.errorbar(
+            r["beta"],
+            r["level"],
+            xerr=1.96 * r["se"],
+            fmt="o",
+            color=house.ACCENT,
+            mfc=house.ACCENT if sig else "white",
+            ms=6,
+            lw=1.2,
+        )
+    bx.axvline(0, color=house.MUTED, lw=0.8)
+    _logp(bx)
+    bx.set_xlabel("% per 100 sfu")
+    bx.set_title("20S–20N, 95 % interval; filled: Holm p < 0.05 (10–1 hPa)", loc="left")
+    fig.suptitle(
+        f"Stratospheric ozone and the solar cycle, SWOOSH v2.74 {A['months']}", x=0.01, ha="left", fontweight="semibold"
+    )
+    house.source(
+        fig,
+        "SWOOSH v2.74 merged ozone (NOAA CSL); F10.7 at 1 AU (GFZ, NRCan); QBO: two EOFs of ERA5 equatorial u 10–70 hPa; "
+        "with ONI (2-month lag), a trend hinged at 1997 and AR(1) errors; June 1991 to December 1993 left out",
+    )
+    house.clear(fig, 110)
+    fig.savefig(dest, dpi=110)
+    plt.close(fig)
+
+
+def fig_b(Bres: dict, dest: Path) -> None:
+    plt, house = _plt()
+    fig, axs = plt.subplots(1, 3, figsize=(15.5, 5.2), gridspec_kw=dict(width_ratios=(1, 1, 1.05)))
+    maps = [np.array(Bres[h]["beta"], float) for h in ("south", "north")]
+    lim = _lim(np.concatenate([m.ravel() for m in maps]), 20)
+    for ax, hemi, M in zip(axs[:2], ("south", "north"), maps):
+        h = Bres[hemi]
+        lev, q = np.array(h["level"]), np.array(h["q"], float)
+        rows = (lev <= 100) & (lev >= 1)
+        x = np.arange(len(h["months"]))
+        pc = ax.pcolormesh(x, lev[rows], M[:, rows].T, cmap="RdBu_r", vmin=-lim, vmax=lim, shading="nearest")
+        house.stipple(ax, x, lev[rows], np.nan_to_num(q[:, rows].T, nan=1) < FDR)
+        ax.set_xticks(x, h["months"])
+        _logp(ax)
+        ax.set_title(f"{hemi}, Ap {h['ap_window'][0]}–{h['ap_window'][-1]}", loc="left")
+    fig.colorbar(pc, ax=axs[:2], pad=0.015, label="% per standard deviation of Ap")
+    s = Bres["south"]
+    ax = axs[2]
+    yl = np.array(s["layer_series"]["Aug"], float)
+    ap = np.array(s["ap"], float)
+    ok = np.isfinite(yl) & np.isfinite(ap)
+    ax.scatter(ap[ok], yl[ok], s=30, color=house.ACCENT, zorder=3)
+    for a, y, yr in zip(ap[ok], yl[ok], np.array(s["years"])[ok]):
+        ax.annotate(str(yr), (a, y), xytext=(3, 2), textcoords="offset points", fontsize=7.5, color=house.MUTED)
+    ax.axhline(0, color=house.MUTED, lw=0.8)
+    ax.set_xlabel("May–July mean Ap (nT)")
+    ax.set_ylabel("% anomaly")
+    lo, hi = Bres["layer_hpa"]
+    ax.set_title(f"south, August, {hi:g}–{lo:g} hPa layer", loc="left")
+    fig.suptitle(
+        f"Polar ozone and geomagnetic activity, SWOOSH {Bres['grid']} (dots: FDR 5 %)",
+        x=0.01,
+        ha="left",
+        fontweight="semibold",
+    )
+    house.source(
+        fig,
+        "SWOOSH v2.74 merged ozone from 2004-08 (Aura MLS era); Ap and F10.7 from GFZ; OLS with F10.7 and a linear trend",
+    )
+    house.clear(fig, 110)
+    fig.savefig(dest, dpi=110)
+    plt.close(fig)
+
+
+def fig_c(C: dict, dest: Path) -> None:
+    plt, house = _plt()
+    fig, axs = plt.subplots(1, 3, figsize=(16, 5.2), gridspec_kw=dict(width_ratios=(1.1, 0.9, 1)))
+    ax = axs[0]
+    P = C["primary"]
+    beta, se, ph = (np.array(P[k], float) for k in ("beta", "se", "p_holm"))
+    colours = (house.ACCENT, house.WARM, house.COOL)
+    labels = ("F10.7", "Ap", "F10.7 × QBO30")
+    x = np.arange(len(TARGETS))
+    for k in range(3):
+        for j in range(len(TARGETS)):
+            ax.errorbar(
+                x[j] + (k - 1) * 0.22,
+                beta[k, j],
+                yerr=1.96 * se[k, j],
+                fmt="o",
+                ms=6,
+                lw=1.2,
+                color=colours[k],
+                mfc=colours[k] if ph[k, j] < ALPHA else "white",
+                label=labels[k] if j == 0 else None,
+            )
+    ax.axhline(0, color=house.MUTED, lw=0.8)
+    ax.set_xticks(x, TARGETS)
+    ax.set_ylabel("m/s per standard deviation")
+    ax.set_title(f"u 60N 10 hPa, {P['n']} winters; filled: Holm p < 0.05 (surrogates)", loc="left")
+    ax.legend(frameon=False, fontsize=8.5, loc="lower left")
+    g = C["grid"]
+    ax = axs[1]
+    M, q = np.array(g["beta"], float), np.array(g["q"], float)
+    xm = np.arange(len(g["months"]))
+    lim = _lim(M, 10)
+    pc = ax.pcolormesh(xm, g["level"], M, cmap="RdBu_r", vmin=-lim, vmax=lim, shading="nearest")
+    house.stipple(ax, xm, np.array(g["level"], float), np.nan_to_num(q, nan=1) < FDR)
+    ax.set_xticks(xm, g["months"])
+    _logp(ax)
+    ax.set_title("F10.7 in u 60N, 1979/80 on; dots: FDR 5 %", loc="left")
+    fig.colorbar(pc, ax=ax, pad=0.02, label="m/s per sd of F10.7")
+    ax = axs[2]
+    for phase, colour in (("west", house.ACCENT), ("east", house.WARM)):
+        s = C["labitzke"][phase]
+        f, u = np.array(s["f107"]), np.array(s["u"])
+        ax.scatter(f, u, s=26, color=colour, label=f"QBO30 {phase}: r {s['r']:+.2f}, n {s['n']}", zorder=3)
+        c = np.polyfit(f, u, 1)
+        xx = np.array([f.min(), f.max()])
+        ax.plot(xx, np.polyval(c, xx), color=colour, lw=1.3)
+    ax.axhline(0, color=house.MUTED, lw=0.8)
+    ax.set_xlabel("F10.7, November–January (sfu)")
+    ax.set_ylabel("u 60N 10 hPa, January–February (m/s)")
+    ax.set_title("Labitzke–van Loon split (QBO at 30 hPa, Oct–Nov)", loc="left")
+    ax.legend(frameon=False, fontsize=8.5, loc="lower left")
+    fig.suptitle(
+        "The polar vortex, the solar cycle and geomagnetic activity beyond the QBO and ENSO, ERA5 1958/59–2025/26",
+        x=0.01,
+        ha="left",
+        fontweight="semibold",
+    )
+    house.source(
+        fig,
+        "ERA5 monthly means (Copernicus); F10.7 and Ap from GFZ; ONI from CPC; eruption winters (Agung, El Chichón, Pinatubo) left out",
+    )
+    house.clear(fig, 110)
+    fig.savefig(dest, dpi=110)
+    plt.close(fig)
+
+
+def clean(x):
+    """JSON-safe: NaN -> None, numpy scalars -> Python."""
+    if isinstance(x, dict):
+        return {str(k): clean(v) for k, v in x.items()}
+    if isinstance(x, list | tuple):
+        return [clean(v) for v in x]
+    if isinstance(x, np.generic):
+        x = x.item()
+    if isinstance(x, float) and not np.isfinite(x):
+        return None
+    return x
+
+
+def report(res: dict) -> str:
+    L = []
+    c = res["era5_check"]
+    L += [
+        "ERA5 u 60N 10 hPa vs MERRA-2 (monthly)",
+        f"  {c['months']} months: r {c['r']:.3f} (Nov-Mar {c['r_nov_mar']:.3f}); ERA5 - MERRA-2 {c['mean_diff']:+.2f} m/s "
+        f"(sd {c['sd_diff']:.2f}); 2000-2006 {c['mean_diff_2000_2006']:+.2f}, other years {c['mean_diff_other_years']:+.2f}",
+        f"QBO EOFs: variance {res['qbo_eof_variance'][0]:.2f}, {res['qbo_eof_variance'][1]:.2f}",
+        "",
+        f"A  ozone per 100 sfu (% of mean), 20S-20N, SWOOSH {res['A']['months']}",
+    ]
+    for r in res["A"]["tropics"]:
+        tag = f"Holm p {r['p_holm']:.3g}" if "p_holm" in r else ""
+        L.append(
+            f"  {r['level']:6.2f} hPa  {r['beta']:+6.2f} ± {1.96 * r['se']:.2f}  p {r['p']:.3g}  AR1 {r['rho']:.2f}  {tag}"
+        )
+    B = res["B"]
+    L += ["", f"B  polar ozone ({B['grid']}, {B['layer_hpa'][1]:g}-{B['layer_hpa'][0]:g} hPa layer), {B['unit']}"]
+    for hemi in ("south", "north"):
+        h = B[hemi]
+        L.append(f"  {hemi}: Ap {'-'.join(h['ap_window'])}; corr(Ap, F10.7) {h['corr_ap_f107']:+.2f}")
+        for r in h["primary"]:
+            L.append(
+                f"    {r['month']}: {r['beta']:+6.2f} ± {1.96 * r['se']:.2f} %  p {r['p']:.3g}  Holm {r['p_holm']:.3g}  "
+                f"n {r['n']}  r(Ap) {r['r_ap']:+.2f}  resid AR1 {r['rho_resid']:+.2f}"
+            )
+    C = res["C"]
+    L += ["", f"C  u 60N 10 hPa, {C['unit']}"]
+    for name in ("primary", "satellite_era", "all_winters"):
+        P = C[name]
+        L.append(f"  {name} ({P['n']} winters)")
+        for j, t in enumerate(C["targets"]):
+            terms = "  ".join(
+                f"{term} {P['beta'][k][j]:+5.2f} (t p {P['p_t'][k][j]:.3f}, sur p {P['p_sur'][k][j]:.3f}"
+                + (f", Holm {P['p_holm'][k][j]:.3f}" if "p_holm" in P else "")
+                + ")"
+                for k, term in enumerate(C["terms"])
+            )
+            m0 = "  ".join(
+                f"{n} {P['m0']['beta'][i][j]:+5.2f} (p {P['m0']['p'][i][j]:.3f})" for i, n in enumerate(P["m0_terms"])
+            )
+            L.append(f"    {t:4s} M0: {m0}")
+            L.append(
+                f"         {terms}\n         R² M0 {P['r2'][0][j]:.2f}, +M1 {P['dr2'][0][j]:+.3f} (p {P['p_dr2'][0][j]:.3f}), "
+                f"+M2 {P['dr2'][1][j]:+.3f} (p {P['p_dr2'][1][j]:.3f})"
+            )
+    for phase in ("west", "east"):
+        s = C["labitzke"][phase]
+        L.append(f"  Labitzke split, QBO30 {phase}: r(F10.7, u JF) {s['r']:+.2f}, n {s['n']}")
+    return "\n".join(L)
+
+
+def build() -> None:
+    warnings.filterwarnings("ignore", "Mean of empty slice", RuntimeWarning)  # cells and months without data
+    warnings.filterwarnings("ignore", "invalid value encountered", RuntimeWarning)
+    d = folder()
+    out = d / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    ix = gfz_monthly(d / "gfz_kp_ap_sn_f107.txt")
+    ix["oni"] = oni_monthly(d / "cpc_oni.txt")
+    e5 = Era5(d)
+    qbo, var = qbo_eofs(e5)
+    res = dict(
+        generated=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        sources=dict(swoosh=SWOOSH_URL, gfz=GFZ_URL, era5=ERA5_SET, oni="CPC oni.ascii.txt"),
+        era5_check=era5_check(e5),
+        qbo_eof_variance=var,
+        A=test_a(d, ix, qbo),
+        B=test_b(d, ix),
+        C=test_c(ix, e5),
+    )
+    res = clean(res)
+    text = report(res)
+    print(text)
+    paths = [out / "solar_strat.json", out / "solar_strat_report.txt"]
+    paths[0].write_text(json.dumps(res, separators=(",", ":")))
+    paths[1].write_text(text + "\n")
+    for name, fn, key in (("ozone", fig_a, "A"), ("particles", fig_b, "B"), ("vortex", fig_c, "C")):
+        p = out / f"solar_strat_{name}.png"
+        fn(res[key], p)
+        paths.append(p)
+    upload(*paths)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch")
+    f.add_argument("--budget-min", type=float, default=200)
+    f.add_argument("--refresh", action="store_true", help="fetch GFZ, the ONI and SWOOSH again")
+    sub.add_parser("build")
+    a = ap.parse_args()
+    if a.cmd == "fetch":
+        sys.exit(fetch(a.budget_min, a.refresh))
+    build()
+
+
+if __name__ == "__main__":
+    main()
