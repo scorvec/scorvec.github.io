@@ -260,7 +260,10 @@ def mls_probe() -> None:
         for k in grp.ncattrs():
             print(f"{pad}@{k} = {str(grp.getncattr(k))[:120]}")
         for name, v in grp.variables.items():
-            a = np.ma.filled(v[:].astype(float), np.nan).ravel() if v.dtype.kind in "fiu" and v.size < 5000 else None
+            numeric = getattr(v.dtype, "kind", "") in "fiu" and getattr(
+                v.dtype, "kind", ""
+            )  # a text variable has dtype str
+            a = np.ma.filled(v[:].astype(float), np.nan).ravel() if numeric and v.size < 5000 else None
             ends = f" [{a[0]:g} .. {a[-1]:g}]" if a is not None and a.size else ""
             attrs = ", ".join(
                 f"{k}={str(v.getncattr(k))[:40]}" for k in v.ncattrs() if k in ("units", "long_name", "_FillValue")
