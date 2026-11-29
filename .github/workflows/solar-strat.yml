@@ -75,6 +75,8 @@ jobs:
       SOLAR_DIR: ${{ github.workspace }}/solar
       SOLAR_TAG: solar-strat-v1
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}   # Aura MLS monthly ozone (NASA GES DISC)
+      EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,7 +95,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi
+          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.5"   # Prais-Winsten, BH-FDR, pinned to the tag
 
       - name: CDS credentials
@@ -109,12 +111,12 @@ jobs:
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Solar cycle, geomagnetic activity and the stratosphere (analysis)" \
-              --notes "Inputs and results of scripts/strat/solar_strat.py. ERA5 monthly means (contains modified Copernicus Climate Change Service information); MERRA-2 (NASA GMAO, doi:10.5067/QBZ6MG944HW0); SBUV Merged Ozone Data v8.7 (NASA GSFC; Frith et al. 2020, doi:10.5194/amt-13-2733-2020); SWOOSH v2.74 (NOAA CSL; Davis et al. 2016, doi:10.5194/essd-8-461-2016); Kp/Ap/F10.7 from GFZ Potsdam (Matzka et al. 2021, CC BY 4.0; F10.7 from Natural Resources Canada); ONI from NOAA CPC. Analysis only." \
+              --notes "Inputs and results of scripts/strat/solar_strat.py. ERA5 monthly means (contains modified Copernicus Climate Change Service information); MERRA-2 (NASA GMAO, doi:10.5067/QBZ6MG944HW0); SBUV Merged Ozone Data v8.7 (NASA GSFC; Frith et al. 2020, doi:10.5194/amt-13-2733-2020); Aura MLS Level 3 monthly ozone v5 (NASA, doi:10.5067/AURA/MLS/DATA/3546); SWOOSH v2.74 (NOAA CSL; Davis et al. 2016, doi:10.5194/essd-8-461-2016); Kp/Ap/F10.7 from GFZ Potsdam (Matzka et al. 2021, CC BY 4.0; F10.7 from Natural Resources Canada); ONI from NOAA CPC. Analysis only." \
               || echo "::warning::release create failed (may already exist)"
           fi
           mkdir -p "$SOLAR_DIR"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D "$SOLAR_DIR" --clobber \
-            -p 'era5_*.npz' -p 'merra2_zm.npz' -p 'sbuv_mod.npz' -p 'swoosh_o3.nc' -p 'gfz_kp_ap_sn_f107.txt' -p 'cpc_oni.txt' \
+            -p 'era5_*.npz' -p 'merra2_zm.npz' -p 'sbuv_mod.npz' -p 'mls_o3_*.npz' -p 'swoosh_o3.nc' -p 'gfz_kp_ap_sn_f107.txt' -p 'cpc_oni.txt' \
             || echo "::warning::no inputs from $TAG yet (first run, or the download failed)"
           ls -la "$SOLAR_DIR"
 

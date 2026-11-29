@@ -64,6 +64,12 @@ AMENDMENT 1 (2026-11-29; two of the eight ERA5 requests had come back, no test h
   MERRA-2's, held already, in place of ERA5's, so ERA5 is fetched for 1958-1987 only; the check of ERA5 against
   MERRA-2 at 60N, 10 hPa became the check of the 1980-1987 overlap. Tests, targets, predictors, winters and Holm
   families are unchanged.
+AMENDMENT 4 (2026-11-29; the SWOOSH results of B had been seen): test B is run again on Aura MLS's own monthly ozone
+  (ML3MBO3 v005, doi:10.5067/AURA/MLS/DATA/3546; NASA GES DISC, one file a year, 2004-08 on), the instrument SWOOSH's
+  polar-night record rests on. Same model, months, layer (the MLS levels from 1 to 3.2 hPa) and Holm families.
+  PRIMARY (B2): the zonal means on pressure (group "O3 PressureZM"), the 4° bins centred 68-80 (66-82, MLS reaches 82°),
+  area weighted: geographic latitude, the fallback B names, because MLS gives equivalent latitude on potential
+  temperature only.
 AMENDMENT 3 (2026-11-29; the SWOOSH results of A had been seen): test A is run again on a second, independent record,
   NASA's SBUV Merged Ozone Data v8.7 (MOD v2 release 3; Frith et al. 2020, Atmos. Meas. Tech. 13, 2733; Ziemke et al.
   2021, Atmos. Meas. Tech. 14, 6407): nadir backscatter instruments only, monthly 5° zonal-mean layer amounts, 1970-01
@@ -242,6 +248,50 @@ def mls_granules() -> list:
     return sorted(earthaccess.search_data(short_name="ML3MBO3", version="005"), key=lambda g: g.data_links()[0])
 
 
+def reduce_mls(raw: Path, dest: Path) -> None:
+    """One year's file -> the monthly zonal means on pressure, 100-0.1 hPa, in ppmv [month, level, lat]."""
+    import netCDF4
+
+    with netCDF4.Dataset(raw) as ds:
+        g = ds["O3 PressureZM"]
+        lev = np.asarray(g["lev"][:], float)
+        keep = (lev <= 100.5) & (lev >= 0.099)
+        v = g["value"]
+        if v.dimensions != ("time", "lev", "lat") or "vmr" not in v.units:
+            raise SystemExit(f"{raw.name}: O3 PressureZM value is {v.dimensions} in {v.units}")
+        o3 = np.ma.filled(v[:].astype(float), np.nan)[:, keep] * 1e6
+        o3[o3 < -900] = np.nan
+        days = pd.Timestamp("1950-01-01") + pd.to_timedelta(np.asarray(g["time"][:], float), unit="D")
+        ym = np.array([d.year * 100 + d.month for d in days])
+        np.savez_compressed(dest, ym=ym, level=lev[keep], lat=np.asarray(g["lat"][:], float), o3=o3.astype(np.float32))
+    print(f"  {dest.name}: {len(ym)} months {ym[0]}..{ym[-1]}, {int(np.isfinite(o3).sum())} values", flush=True)
+
+
+def fetch_mls(d: Path) -> list:
+    """Every year's file not yet reduced: fetched, reduced, uploaded, deleted. Returns the years still missing."""
+    if not (os.environ.get("EARTHDATA_USERNAME") and os.environ.get("EARTHDATA_PASSWORD")):
+        print("::warning::no Earthdata login: Aura MLS not fetched", flush=True)
+        return ["mls"]
+    import earthaccess
+
+    missing = []
+    for g in mls_granules():
+        name = g.data_links()[0].rsplit("/", 1)[1]
+        table = d / f"mls_o3_{name[-7:-3]}.npz"
+        if table.exists():
+            print(f"  {table.name}: held", flush=True)
+            continue
+        try:
+            raw = Path(earthaccess.download([g], str(d / "raw"))[0])
+            reduce_mls(raw, table)
+            upload(table)
+            raw.unlink()
+        except Exception as e:  # noqa: BLE001  one year's failure leaves the others
+            print(f"::warning::{name}: {e}", flush=True)
+            missing.append(table.stem)
+    return missing
+
+
 def mls_probe() -> None:
     """Fetch the newest year's file and print what it holds: every group, variable, shape and the ends of each
     coordinate. The reader is written against this."""
@@ -387,6 +437,7 @@ def fetch(budget_min: float, refresh: bool) -> int:
         download(SBUV_URL, raw)
         reduce_sbuv(raw, sb)
         upload(sb)
+    missing += fetch_mls(d)
     if not (d / "merra2_zm.npz").exists():
         print(
             "::warning::merra2_zm.npz is not in the release: `solar_strat.py merra2` where MERRA-2 is held", flush=True
@@ -695,21 +746,40 @@ def zs(v) -> np.ndarray:
 
 
 def test_b(d: Path, ix: pd.DataFrame) -> dict:
-    from quantmet.stats import fdr_adjust
-
     months, level, _, grids = swoosh(d)
     eq = next((v for v in grids if v.endswith("o3qeq")), None)
     o3, _, glat = grids[eq or "combinedo3q"]
-    layer = (level >= LAYER[0]) & (level <= LAYER[1])
+    cap = (65, 90) if eq else (67.5, 82.5)
+    grid = "equivalent latitude 65-90" if eq else "geographic bins centred 67.5-82.5"
+    return polar_fit(months, level, glat, o3, ix, cap, grid, eq or "combinedo3q")
+
+
+def test_b2(d: Path, ix: pd.DataFrame) -> dict:
+    """Test B on Aura MLS's own monthly zonal means: geographic 4° bins centred 68-80."""
+    parts = [np.load(f) for f in sorted(d.glob("mls_o3_????.npz"))]
+    months = _months(np.concatenate([p["ym"] for p in parts]))
+    full = pd.period_range(months[0], months[-1], freq="M")
+    o3 = np.full((len(full), *parts[0]["o3"].shape[1:]), np.nan)
+    o3[full.get_indexer(months)] = np.concatenate([p["o3"] for p in parts])
+    return polar_fit(
+        full, parts[0]["level"], parts[0]["lat"], o3, ix, (66, 82), "geographic 66-82", "ML3MBO3 O3 PressureZM"
+    )
+
+
+def polar_fit(months, level, glat, o3, ix, cap, grid_name: str, variable: str) -> dict:
+    """Test B on an ozone record [month, level, lat]: the cap between the latitudes `cap` of each hemisphere."""
+    from quantmet.stats import fdr_adjust
+
+    layer = (level >= LAYER[0] * 0.999) & (level <= LAYER[1])
     out = dict(
-        grid="equivalent latitude 65-90" if eq else "geographic bins centred 67.5-82.5",
-        variable=eq or "combinedo3q",
+        grid=grid_name,
+        variable=variable,
         layer_hpa=[float(level[layer].min()), float(level[layer].max())],
         unit="% of the month's mean per standard deviation of the winter-mean Ap",
     )
     for hemi, cfg in POLAR.items():
         lat = glat if hemi == "north" else -glat
-        band = (lat >= 65) if eq else (lat >= 67.5) & (lat <= 82.5)
+        band = (lat >= cap[0]) & (lat <= cap[1])
         w = np.cos(np.deg2rad(glat[band]))
         x = o3[:, :, band]
         ok = np.isfinite(x)
@@ -996,7 +1066,12 @@ def fig_a(
     plt.close(fig)
 
 
-def fig_b(Bres: dict, dest: Path) -> None:
+def fig_b(
+    Bres: dict,
+    dest: Path,
+    record: str = "SWOOSH",
+    credit: str = "SWOOSH v2.74 merged ozone from 2004-08 (Aura MLS era)",
+) -> None:
     plt, house = _plt()
     fig, axs = plt.subplots(1, 3, figsize=(15.5, 5.2), gridspec_kw=dict(width_ratios=(1, 1, 1.05)))
     maps = [np.array(Bres[h]["beta"], float) for h in ("south", "north")]
@@ -1026,14 +1101,14 @@ def fig_b(Bres: dict, dest: Path) -> None:
     lo, hi = Bres["layer_hpa"]
     ax.set_title(f"south, August, {hi:g}–{lo:g} hPa layer", loc="left")
     fig.suptitle(
-        f"Polar ozone and geomagnetic activity, SWOOSH {Bres['grid']} (dots: FDR 5 %)",
+        f"Polar ozone and geomagnetic activity, {record} {Bres['grid']} (dots: FDR 5 %)",
         x=0.01,
         ha="left",
         fontweight="semibold",
     )
     house.source(
         fig,
-        "SWOOSH v2.74 merged ozone from 2004-08 (Aura MLS era); Ap and F10.7 from GFZ; OLS with F10.7 and a linear trend",
+        f"{credit}; Ap and F10.7 from GFZ; OLS with F10.7 and a linear trend",
     )
     house.clear(fig, 110)
     fig.savefig(dest, dpi=110)
@@ -1149,16 +1224,17 @@ def report(res: dict) -> str:
             f"  {b:5.2f}-{t:5.2f} hPa  {r['beta']:+6.2f} ± {1.96 * r['se']:.2f}  p {r['p']:.3g}  AR1 {r['rho']:.2f}  "
             f"Holm p {r['p_holm']:.3g}  [{g['beta']:+.2f} ± {1.96 * g['se']:.2f}, p {g['p']:.3g}]"
         )
-    B = res["B"]
-    L += ["", f"B  polar ozone ({B['grid']}, {B['layer_hpa'][1]:g}-{B['layer_hpa'][0]:g} hPa layer), {B['unit']}"]
-    for hemi in ("south", "north"):
-        h = B[hemi]
-        L.append(f"  {hemi}: Ap {'-'.join(h['ap_window'])}; corr(Ap, F10.7) {h['corr_ap_f107']:+.2f}")
-        for r in h["primary"]:
-            L.append(
-                f"    {r['month']}: {r['beta']:+6.2f} ± {1.96 * r['se']:.2f} %  p {r['p']:.3g}  Holm {r['p_holm']:.3g}  "
-                f"n {r['n']}  r(Ap) {r['r_ap']:+.2f}  resid AR1 {r['rho_resid']:+.2f}"
-            )
+    for key, name in (("B", "B  polar ozone, SWOOSH"), ("B2", "B2 polar ozone, Aura MLS")):
+        B = res[key]
+        L += ["", f"{name} ({B['grid']}, {B['layer_hpa'][1]:g}-{B['layer_hpa'][0]:g} hPa layer), {B['unit']}"]
+        for hemi in ("south", "north"):
+            h = B[hemi]
+            L.append(f"  {hemi}: Ap {'-'.join(h['ap_window'])}; corr(Ap, F10.7) {h['corr_ap_f107']:+.2f}")
+            for r in h["primary"]:
+                L.append(
+                    f"    {r['month']}: {r['beta']:+6.2f} ± {1.96 * r['se']:.2f} %  p {r['p']:.3g}  Holm {r['p_holm']:.3g}  "
+                    f"n {r['n']}  r(Ap) {r['r_ap']:+.2f}  resid AR1 {r['rho_resid']:+.2f}"
+                )
     C = res["C"]
     gaps = ", ".join(C["surrogate_gaps"]) or "none"
     L += ["", f"C  u 60N 10 hPa, {C['unit']}", f"  surrogates over {C['surrogate_span']}; F10.7 or Ap missing: {gaps}"]
@@ -1201,6 +1277,7 @@ def build() -> None:
         sources=dict(
             swoosh=SWOOSH_URL,
             sbuv=SBUV_URL,
+            mls="ML3MBO3 v005, doi:10.5067/AURA/MLS/DATA/3546",
             gfz=GFZ_URL,
             era5=f"{ERA5_SET}, to {JOIN - 1}",
             merra2=f"M2I3NPASM daily zonal means (doi:10.5067/QBZ6MG944HW0), from {JOIN}",
@@ -1211,6 +1288,7 @@ def build() -> None:
         A=test_a(d, ix, qbo),
         A2=test_a2(d, ix, qbo),
         B=test_b(d, ix),
+        B2=test_b2(d, ix),
         C=test_c(ix, w),
     )
     res = clean(res)
@@ -1223,6 +1301,9 @@ def build() -> None:
         p = out / f"solar_strat_{name}.png"
         fn(res[key], p)
         paths.append(p)
+    p = out / "solar_strat_particles_mls.png"
+    fig_b(res["B2"], p, "Aura MLS", "Aura MLS v5 monthly zonal-mean ozone (NASA, doi:10.5067/AURA/MLS/DATA/3546)")
+    paths.append(p)
     p = out / "solar_strat_ozone_sbuv.png"
     fig_a(res["A2"], p, "SBUV MOD v8.7 layers", "SBUV Merged Ozone Data v8.7 (NASA GSFC)")
     paths.append(p)
