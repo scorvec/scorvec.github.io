@@ -286,6 +286,11 @@
       <div class="pad"><div class="plot" id="ch_check"></div></div>
     </section>
 
+    <section class="chart-card" id="card-water">
+      <div class="chart-card-header"><h2>Oceans and land water</h2><p data-k="water_line">&ndash;</p></div>
+      <div class="pad"><div class="plot" id="ch_water"></div></div>
+    </section>
+
     <section class="chart-card" id="card-meter">
       <div class="chart-card-header"><h2>Spin-up meter</h2><p data-k="meter_line">&ndash;</p></div>
       <div class="gauges" id="gauges"></div>
@@ -329,6 +334,7 @@
 <!-- each figure's sources, printed in its section of the guide (scripts/site/guides.py) -->
 <template id="about-lod"><p class="chart-sources">IERS Rapid Service/Prediction Centre finals2000A (Bulletin A UT1&minus;UTC, observed and predicted) &middot; zonal tides: IERS Conventions (2010) chapter 8 &middot; GFZ ESMGFZ effective atmospheric angular momentum functions (Dobslaw et al. 2010) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; updated twice daily</p></template>
 <template id="about-check"><p class="chart-sources">IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p></template>
+<template id="about-water"><p class="chart-sources">GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
 <template id="about-skill"><p class="chart-sources">Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p></template>
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
@@ -348,6 +354,7 @@
       { label: "Earth’s spin", ico: "\u{1F30D}", items: [
         ["lod", "Length of day", "measured, the atmosphere’s part, the forecast"],
         ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
+        ["water", "Oceans and land water", "what the water cycle adds"],
         ["meter", "Spin-up meter", "how fast the atmosphere gains momentum"],
         ["skill", "Forecast track record", "day-length forecasts against what happened"]] },
       { label: "The budget", ico: "⚖", items: [
@@ -369,6 +376,10 @@
         b: function (a) { return a === "changes" || a === "scatter" ? { label: "Over", def: "10", items: [["1", "1 day"], ["5", "5 days"], ["10", "10 days"], ["30", "30 days"]] } : null; },
         dom: function () { return "card-check"; }, about: "about-check",
         cap: function (a) { return { changes: "The rapid values (dotted) are not scored.", scatter: "The last two years of final values; dashed is 1:1.", lags: "Whiskers: 95% intervals; significant timescales only.", years: "Whiskers: 95% intervals; significant years only." }[a]; } },
+      water: { label: "Oceans and land water",
+        a: { label: "View", items: [["lags", "By timescale"], ["year", "Over the year"]] },
+        dom: function () { return "card-water"; }, about: "about-water",
+        cap: function (a) { return a === "year" ? "Dots: measured less the atmosphere, whiskers 95%; dashed: the parts." : "Whiskers: 95% intervals; a step is drawn only where it adds significantly."; } },
       meter: { label: "Spin-up meter", dom: function () { return "card-meter"; }, about: "about-meter",
         cap: function () { return "IFS-ENS, today’s change in total angular momentum."; } },
       skill: { label: "Forecast track record",
@@ -405,7 +416,7 @@
   "use strict";
   var C = { ink: "#1a1a1a", ink2: "#4a4744", muted: "#6f6b64", grid: "#ebe8e1", zero: "#a39e94", raw: "#bdb8ae",
             accent: "#8a4b2a", fan: "rgba(138,75,42,0.20)", mtn: "#b4541f", fric: "#2a6db0", gwd: "#7a8a1e",
-            atm: "#2a6db0", sd1: "rgba(120,112,98,0.16)", sd2: "rgba(120,112,98,0.08)" };
+            atm: "#2a6db0", ocn: "#1a9e6e", land: "#c98500", sd1: "rgba(120,112,98,0.16)", sd2: "rgba(120,112,98,0.08)" };
   var SANS = '"Source Sans 3", system-ui, sans-serif';
   var D = null, last = null, plP = null;
   var $ = function (id) { return document.getElementById(id); };
@@ -593,6 +604,53 @@
                              line(x, dA, "The atmosphere (GFZ)", C.atm, 2, { hovertemplate: "%{y:+.3f} ms" })],
                 layout({ xaxis: { range: [addDays(L.last_obs, -365), L.last_obs], gridcolor: C.grid },
                          yaxis: { title: { text: nday(n) + " change, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
+  }
+
+  // ── oceans and land water ─────────────────────────────────────────────────
+  function drawWater(a) {
+    var W = D.water;
+    if (!W || !W.lags) { setK("water_line", "The oceans and land water are not in this build."); return plot("ch_water", [], layout({})); }
+    var left = function (v) { return num(v) ? (1 - v) * 100 : null; }, pp = function (v, d) { return fmt(v, d === undefined ? 1 : d) + "%"; };
+    var span = W.first.slice(0, 4) + "\u2013" + W.last.slice(0, 4);
+    if (a === "year") {
+      var S = W.season;
+      if (!S || !S.significant) {
+        setK("water_line", S ? "Over the year (" + S.years.join("\u2013") + "), the oceans, land water and sea level do not account for a significant part of the seasonal cycle the atmosphere leaves." : "Too few complete years for the seasonal cycle.");
+        return plot("ch_water", [], layout({}));
+      }
+      var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      setK("water_line", "Over the year (" + S.years.join("\u2013") + "), the atmosphere leaves a seasonal swing of " + fmt(S.range_resid, 3) + " ms in the measured day length; the oceans, land water and sea level account for " +
+           share(S.ve) + " (95%: " + share(S.lo) + "\u2013" + share(S.hi) + ") of it.");
+      var tr = [{ type: "scatter", mode: "markers", x: mo, y: S.resid, name: "Measured less the atmosphere", marker: { color: C.ink, size: 9 },
+                  error_y: { type: "data", symmetric: false, array: S.resid_hi.map(function (v, i) { return v - S.resid[i]; }), arrayminus: S.resid_lo.map(function (v, i) { return S.resid[i] - v; }), color: C.ink2, thickness: 1.2, width: 3 },
+                  hovertemplate: "%{y:+.3f} ms<extra>measured less the atmosphere</extra>" },
+                line(mo, S.water, "Oceans, land water and sea level", C.ink2, 2.4, { hovertemplate: "%{y:+.3f} ms" }),
+                line(mo, S.ocn, "Oceans", C.ocn, 1.6, { line: { color: C.ocn, width: 1.6, dash: "dash" }, hovertemplate: "%{y:+.3f} ms" }),
+                line(mo, S.land, "Land water and sea level", C.land, 1.6, { line: { color: C.land, width: 1.6, dash: "dash" }, hovertemplate: "%{y:+.3f} ms" })];
+      return plot("ch_water", tr, layout({ xaxis: { type: "category", gridcolor: C.grid }, yaxis: { title: { text: "day length, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
+    }
+    var xs = W.lags.map(String), steps = [["atm", "The atmosphere", C.atm], ["ocn", "+ the oceans", C.ocn], ["all", "+ land water and sea level", C.land]];
+    var shown = function (k, i) { return k === "atm" ? num(W.atm.lo[i]) && W.atm.lo[i] > 0 : W[k].gain_sig[i]; };
+    var tr2 = steps.map(function (st) {
+      var R = W[st[0]];
+      return { type: "scatter", mode: "lines+markers", x: xs, y: R.ve.map(function (v, i) { return shown(st[0], i) ? left(v) : null; }), name: st[1],
+               line: { color: st[2], width: 2.2 }, marker: { size: 8, color: st[2] },
+               error_y: { type: "data", symmetric: false, array: R.lo.map(function (v, i) { return shown(st[0], i) ? left(v) - left(R.ve[i]) : null; }),
+                          arrayminus: R.hi.map(function (v, i) { return shown(st[0], i) ? left(R.ve[i]) - left(v) : null; }), color: st[2], thickness: 1.2, width: 3 },
+               customdata: R.slope.map(function (v) { return num(v) ? "slope " + v.toFixed(2) : ""; }),
+               hovertemplate: "%{y:.2f}% left (%{customdata})<extra>" + st[1] + "</extra>" };
+    });
+    var k = W.lags.indexOf(90), say = [];
+    if (k >= 0 && shown("atm", k)) {
+      say.push("Over 90 days (" + span + ") the atmosphere leaves " + pp(left(W.atm.ve[k]), 2) + " of the measured change unexplained");
+      if (W.ocn.gain_sig[k]) say.push("the oceans cut that to " + pp(left(W.ocn.ve[k]), 2));
+      if (W.all.gain_sig[k]) say.push("land water and sea level to " + pp(left(W.all.ve[k]), 2));
+      else say.push("land water and sea level add nothing significant");
+    }
+    setK("water_line", say.length ? say.join("; ") + "." : "No timescale with a significant agreement over " + span + ".");
+    return plot("ch_water", tr2, layout({ hovermode: "x unified", xaxis: { title: { text: "change over (days)" }, type: "category", gridcolor: C.grid },
+                                          yaxis: { title: { text: "measured change left unexplained" }, type: "log", gridcolor: C.grid,
+                                                   tickvals: [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100], ticktext: ["0.1%", "0.2%", "0.5%", "1%", "2%", "5%", "10%", "20%", "50%", "100%"] } }));
   }
 
   // ── spin-up meter ─────────────────────────────────────────────────────────
@@ -805,6 +863,7 @@
     try {
       if (s.p === "lod") drawLod(s.a, s.b);
       else if (s.p === "check") drawCheck(s.a, s.b);
+      else if (s.p === "water") drawWater(s.a);
       else if (s.p === "meter") drawMeter();
       else if (s.p === "skill") drawSkill(s.a);
       else if (s.p === "budget") drawBudget(s.a, s.b);

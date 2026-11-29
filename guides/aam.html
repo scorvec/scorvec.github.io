@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Methods: the angular momentum page · Shawn Corvec</title>
-<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
 <link rel="canonical" href="https://scorvec.com/guides/aam.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Methods: the angular momentum page">
-<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
 <meta property="og:url" content="https://scorvec.com/guides/aam.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -20,7 +20,7 @@
  "@context": "https://schema.org",
  "@type": "TechArticle",
  "headline": "Methods: the angular momentum page",
- "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
+ "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the oceans and land water add, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
  "url": "https://scorvec.com/guides/aam.html",
  "inLanguage": "en",
  "author": {
@@ -260,7 +260,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
   <h1>Methods: the angular momentum page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
@@ -354,6 +354,42 @@ year&rdquo; the 365 days to the newest final value; the year-by-year bars 10-day
 least 240 days. The changes view shows the last year; the scatter every day of the last two years of final values,
 the newest year in blue, against the 1:1 line.</p>
 <p class="src"><b>Sources.</b> IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p>
+</section>
+
+<section id="water">
+<h3>Oceans and land water</h3>
+<p class="open"><a href="/aam.html#water">Open this figure</a></p>
+<p><b>Why water moves the day.</b> The day length changes when momentum passes between the solid Earth and the fluids
+on it, and when mass moves nearer to the axis or farther from it, like a skater drawing in or spreading out their
+arms. Water does both: ocean currents carry momentum, and water stored on land (snow, soil moisture, groundwater,
+lakes and reservoirs) and then run off to the sea moves mass between latitudes. Most land water sits on the northern
+continents, so it swings with the seasons. Its part is small beside the winds&rsquo;, but not zero.</p>
+<p><b>The data.</b> GFZ&rsquo;s ESMGFZ v2 set models four pieces consistently, all forced by the same ECMWF
+operational analyses: the atmosphere (AAM), the ocean (OAM: the MPIOM model&rsquo;s currents and ocean-bottom
+pressure), land water (HAM: the LISFLOOD hydrological model) and the barystatic sea level (SLAM), which puts the
+water and air that leave the land into the ocean by solving the sea-level equation, so the total mass is kept. Each is
+a day length, matched to the measured day length&rsquo;s two days as above. Land water and sea level are published
+about a year behind, so the view ends with the last day GFZ has all four. Its atmosphere is the v2 set&rsquo;s own,
+not the daily series of the other views, so the steps differ only by the water.</p>
+<p><b>By timescale.</b> As in the test above, against the IERS final values: the share of the measured change over
+<i>n</i> days left unexplained by the atmosphere alone, then with the oceans added, then with land water and sea level
+as well. Each step&rsquo;s improvement on the one before is tested on the same bootstrap resamples (paired), and a
+step is drawn only where the 95% interval of its improvement is above zero. The slope is in the hover.</p>
+<p><b>Over the year.</b> What the atmosphere leaves (the measured day length less the atmosphere&rsquo;s), less its
+centred 365-day mean so that the slow changes from the core go, averaged by calendar month; beside it the same for the
+oceans, land water and sea level together (solid line) and for the oceans and for land water with sea level (dashed).
+The intervals come from resampling whole years. The share is 1&nbsp;&minus;&nbsp;var(left&nbsp;&minus;&nbsp;water)&nbsp;/&nbsp;var(left)
+over the twelve months, shown only when its 95% interval is above zero. The tide model takes out the annual and
+semiannual solar tides first, so they are not counted as water.</p>
+<p><b>Breaks.</b> A series that jumps by more than ten robust standard deviations in a day has a break, not a change
+(an operational series can step when a model or its forcing changes); every change and every 365-day window that spans
+one is left out.</p>
+<p><b>Not here.</b> Melting ice sheets and glaciers are not in the hydrological model. Over decades they move mass from
+the poles toward the equator and lengthen the day, by about 1.3&nbsp;ms a century since 2000 (Kiani Shahvandi et al.
+2024; Agnew 2024): a trend this view removes with the slow part.</p>
+<p>Dill, R. (2008), GFZ Scientific Technical Report STR08/09 &middot; Kiani Shahvandi, M. et al. (2024), <i>Proc. Natl.
+Acad. Sci.</i> 121, e2406930121 &middot; Agnew, D.&nbsp;C. (2024), <i>Nature</i> 628, 333&ndash;336.</p>
+<p class="src"><b>Sources.</b> GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p>
 </section>
 
 <section id="meter">

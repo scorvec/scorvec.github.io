@@ -89,6 +89,40 @@ least 240 days. The changes view shows the last year; the scatter every day of t
 the newest year in blue, against the 1:1 line.</p>
 </section>
 
+<section id="water">
+<h3>Oceans and land water</h3>
+<p><b>Why water moves the day.</b> The day length changes when momentum passes between the solid Earth and the fluids
+on it, and when mass moves nearer to the axis or farther from it, like a skater drawing in or spreading out their
+arms. Water does both: ocean currents carry momentum, and water stored on land (snow, soil moisture, groundwater,
+lakes and reservoirs) and then run off to the sea moves mass between latitudes. Most land water sits on the northern
+continents, so it swings with the seasons. Its part is small beside the winds&rsquo;, but not zero.</p>
+<p><b>The data.</b> GFZ&rsquo;s ESMGFZ v2 set models four pieces consistently, all forced by the same ECMWF
+operational analyses: the atmosphere (AAM), the ocean (OAM: the MPIOM model&rsquo;s currents and ocean-bottom
+pressure), land water (HAM: the LISFLOOD hydrological model) and the barystatic sea level (SLAM), which puts the
+water and air that leave the land into the ocean by solving the sea-level equation, so the total mass is kept. Each is
+a day length, matched to the measured day length&rsquo;s two days as above. Land water and sea level are published
+about a year behind, so the view ends with the last day GFZ has all four. Its atmosphere is the v2 set&rsquo;s own,
+not the daily series of the other views, so the steps differ only by the water.</p>
+<p><b>By timescale.</b> As in the test above, against the IERS final values: the share of the measured change over
+<i>n</i> days left unexplained by the atmosphere alone, then with the oceans added, then with land water and sea level
+as well. Each step&rsquo;s improvement on the one before is tested on the same bootstrap resamples (paired), and a
+step is drawn only where the 95% interval of its improvement is above zero. The slope is in the hover.</p>
+<p><b>Over the year.</b> What the atmosphere leaves (the measured day length less the atmosphere&rsquo;s), less its
+centred 365-day mean so that the slow changes from the core go, averaged by calendar month; beside it the same for the
+oceans, land water and sea level together (solid line) and for the oceans and for land water with sea level (dashed).
+The intervals come from resampling whole years. The share is 1&nbsp;&minus;&nbsp;var(left&nbsp;&minus;&nbsp;water)&nbsp;/&nbsp;var(left)
+over the twelve months, shown only when its 95% interval is above zero. The tide model takes out the annual and
+semiannual solar tides first, so they are not counted as water.</p>
+<p><b>Breaks.</b> A series that jumps by more than ten robust standard deviations in a day has a break, not a change
+(an operational series can step when a model or its forcing changes); every change and every 365-day window that spans
+one is left out.</p>
+<p><b>Not here.</b> Melting ice sheets and glaciers are not in the hydrological model. Over decades they move mass from
+the poles toward the equator and lengthen the day, by about 1.3&nbsp;ms a century since 2000 (Kiani Shahvandi et al.
+2024; Agnew 2024): a trend this view removes with the slow part.</p>
+<p>Dill, R. (2008), GFZ Scientific Technical Report STR08/09 &middot; Kiani Shahvandi, M. et al. (2024), <i>Proc. Natl.
+Acad. Sci.</i> 121, e2406930121 &middot; Agnew, D.&nbsp;C. (2024), <i>Nature</i> 628, 333&ndash;336.</p>
+</section>
+
 <section id="meter">
 <h3>Spin-up meter</h3>
 <p>How fast the atmosphere is gaining (or losing) angular momentum today: the change in each member&rsquo;s total,

@@ -39,6 +39,7 @@ HIST = REF / "torque_daily_era5.csv.gz"
 RECENT = REF / "torque_daily_recent.csv.gz"
 ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
 AAM_CLIM = REF / "aam_clim.nc"
+WATER_TAB = REF / "earth_rotation_water.csv.gz"
 
 DAY_S = 86400.0
 SCALE = 1e25  # 10^25 kg m^2 s^-1
@@ -71,6 +72,7 @@ MIN_BLOCKS = 8  # blocks a statistic needs before it is shown
 CHECK_LAGS = (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
 CHECK_N = 10  # the headline and year-by-year timescale, days
 CHECK_BLOCK = 30  # shortest bootstrap block, days (and at least twice the lag: overlapping changes share days)
+STEP_SIGMA = 10.0  # a one-day change this many robust standard deviations out is a break in a series, not a change
 RNG = np.random.default_rng(20261129)
 
 
@@ -430,6 +432,19 @@ def skill_vs(ob: pd.Series) -> dict:
 
 
 # ── the day length against the atmosphere ────────────────────────────────────
+def explained(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The share of the variance of `a` that `b` accounts for on the 1:1 line, along the last axis, NaN-aware."""
+    return 1 - np.nanvar(a - b, axis=-1) / np.nanvar(a, axis=-1)
+
+
+def block_picks(length: int, span: int, nb: int):
+    """BOOT moving-block resamples of a daily series: nb blocks of `span` days, as index arrays, 250 at a time (that
+    keeps the index array small)."""
+    for k in range(0, BOOT, 250):
+        starts = RNG.integers(0, length - span + 1, size=(min(250, BOOT - k), nb))
+        yield (starts[:, :, None] + np.arange(span)).reshape(len(starts), -1)
+
+
 def agreement(dx: np.ndarray, dy: np.ndarray, n: int) -> dict | None:
     """How well the atmosphere's n-day changes `dy` account for the measured ones `dx` (daily, one calendar, NaN where
     missing): the share of the measured variance they explain on the 1:1 line (no fitted slope), the correlation, the
@@ -441,19 +456,11 @@ def agreement(dx: np.ndarray, dy: np.ndarray, n: int) -> dict | None:
     if nb < MIN_BLOCKS or ok.sum() < nb * span // 2:
         return None
     x, y = np.where(ok, dx, np.nan), np.where(ok, dy, np.nan)
-
-    def ve(a, b):  # along the last axis, NaN-aware
-        return 1 - np.nanvar(a - b, axis=-1) / np.nanvar(a, axis=-1)
-
-    vals = []
-    for k in range(0, BOOT, 250):  # 250 resamples at a time keeps the index array small
-        starts = RNG.integers(0, len(dx) - span + 1, size=(min(250, BOOT - k), nb))
-        pick = (starts[:, :, None] + np.arange(span)).reshape(len(starts), -1)
-        vals.append(ve(x[pick], y[pick]))
+    vals = [explained(x[pick], y[pick]) for pick in block_picks(len(dx), span, nb)]
     lo, hi = np.percentile(np.concatenate(vals), [2.5, 97.5])
     a, b = x[ok], y[ok]
     return {
-        "ve": round(float(ve(a, b)), 3),
+        "ve": round(float(explained(a, b)), 3),
         "lo": round(float(lo), 3),
         "hi": round(float(hi), 3),
         "r": round(float(np.corrcoef(a, b)[0, 1]), 3),
@@ -502,6 +509,147 @@ def check(rot: pd.DataFrame) -> dict:
     return out
 
 
+# ── oceans and land water ────────────────────────────────────────────────────
+def matched(s: pd.Series) -> pd.Series:
+    """A daily series over the day length's two days: the mean of days d-1 and d."""
+    return (s + s.shift(1)) / 2
+
+
+def breaks(s: pd.Series) -> pd.DatetimeIndex:
+    """Days on which a daily series jumps: a one-day change beyond STEP_SIGMA robust standard deviations."""
+    d = s.diff()
+    sig = 1.4826 * np.nanmedian(np.abs(d - np.nanmedian(d)))
+    return s.index[(d.abs() > STEP_SIGMA * sig).to_numpy()] if sig > 0 else s.index[:0]
+
+
+def compare(dx: np.ndarray, dys: dict, n: int) -> dict | None:
+    """agreement() for several candidate series at once, in order, on the days all of them have, with the gain of each
+    over the one before it from the same bootstrap resamples (paired)."""
+    ok = np.isfinite(dx) & np.all([np.isfinite(v) for v in dys.values()], axis=0)
+    span = max(CHECK_BLOCK, 2 * n)
+    nb = len(dx) // span
+    if nb < MIN_BLOCKS or ok.sum() < nb * span // 2:
+        return None
+    x = np.where(ok, dx, np.nan)
+    ys = {k: np.where(ok, v, np.nan) for k, v in dys.items()}
+    boots = {k: [] for k in ys}
+    for pick in block_picks(len(dx), span, nb):
+        for k, y in ys.items():
+            boots[k].append(explained(x[pick], y[pick]))
+    boots = {k: np.concatenate(v) for k, v in boots.items()}
+    a = x[ok]
+    out = {"n": int(ok.sum()), "rms_lod": round(float(np.std(a)), 4)}
+    prev = None
+    for k, y in ys.items():
+        b = y[ok]
+        ve = float(explained(a, b))
+        lo, hi = np.percentile(boots[k], [2.5, 97.5])
+        out[k] = {
+            "ve": round(ve, 4),
+            "lo": round(float(lo), 4),
+            "hi": round(float(hi), 4),
+            "slope": round(float(np.cov(a, b)[0, 1] / np.var(b, ddof=1)), 3),
+            "rms_resid": round(float(np.std(a - b)), 4),
+        }
+        if prev is not None:
+            g = boots[k] - boots[prev]
+            glo, ghi = np.percentile(g, [2.5, 97.5])
+            out[k]["gain"] = round(ve - out[prev]["ve"], 4)
+            out[k]["gain_lo"], out[k]["gain_hi"] = round(float(glo), 4), round(float(ghi), 4)
+            out[k]["gain_sig"] = bool(glo > 0)
+        prev = k
+    return out
+
+
+def water(rot: pd.DataFrame) -> dict:
+    """What the oceans, land water and sea level add to the atmosphere in accounting for the measured day length
+    (Bulletin B), from GFZ's mass-conserving ESMGFZ v2 set, atmosphere included, so the steps differ only by the
+    water: by lag as in check(), and over the year as the seasonal cycle the atmosphere leaves (measured less the
+    atmosphere, less its centred 365-day mean, by calendar month) against the water's, with intervals from resampling
+    whole years. A change or a 365-day window across a break in any series is left out."""
+    if not WATER_TAB.exists():
+        return {}
+    w = pd.read_csv(WATER_TAB, parse_dates=["date"]).set_index("date").reindex(rot.index)
+
+    def part(*cols):
+        return sum(w.get(c, 0.0) for c in cols)
+
+    raw = {
+        "atm": part("atm_mass", "atm_motion"),
+        "ocn": part("ocn_mass", "ocn_motion"),
+        "hyd": part("hyd_mass", "hyd_motion"),
+        "slam": part("slam_mass"),
+    }
+    found = [(k, d) for k, v in raw.items() for d in breaks(v)]
+    brk = pd.Series(0.0, index=rot.index)
+    for _, d in found:  # a break on day d moves the two-day means of d and d+1
+        brk[brk.index.isin([d, d + pd.Timedelta(days=1)])] = 1.0
+    cum = brk.cumsum()
+    m = {k: matched(v) for k, v in raw.items()}
+    steps = {"atm": m["atm"], "ocn": m["atm"] + m["ocn"], "all": m["atm"] + m["ocn"] + m["hyd"] + m["slam"]}
+    x = rot.lod_b
+    have = x.notna() & steps["all"].notna()
+    if have.sum() < 3 * 365:
+        return {}
+    first, last = x.index[have][0], x.index[have][-1]
+    span = (rot.index >= first) & (rot.index <= last)
+    out = {"first": first.strftime("%Y-%m-%d"), "last": last.strftime("%Y-%m-%d"), "lags": list(CHECK_LAGS)}
+    out["breaks"] = [{"part": k, "date": d.strftime("%Y-%m-%d")} for k, d in found]
+    rows = {k: {f: [] for f in ("ve", "lo", "hi", "slope", "gain", "gain_lo", "gain_hi", "gain_sig")} for k in steps}
+    for n in CHECK_LAGS:
+        clean_n = (cum.diff(n) == 0).to_numpy() & span
+        dx = np.where(clean_n, x.diff(n).to_numpy(), np.nan)
+        g = compare(dx, {k: v.diff(n).to_numpy() for k, v in steps.items()}, n)
+        for k in steps:
+            for f in rows[k]:
+                v = g[k].get(f) if g else None
+                rows[k][f].append(v if v is not None else (False if f == "gain_sig" else None))
+    out.update(rows)
+
+    # over the year
+    half = 182
+    near = (cum.shift(-half) - cum.shift(half + 1)).fillna(1).to_numpy() > 0  # a break within half a year
+    yr = {
+        "resid": x - m["atm"],
+        "water": m["ocn"] + m["hyd"] + m["slam"],
+        "ocn": m["ocn"],
+        "land": m["hyd"] + m["slam"],
+    }
+    an = {k: (v - v.rolling(365, center=True, min_periods=330).mean()).where(~near & span) for k, v in yr.items()}
+    tab = pd.DataFrame(an)
+    tab["y"], tab["mo"] = tab.index.year, tab.index.month
+    cnt = tab.groupby(["y", "mo"]).count().min(axis=1).unstack()
+    mon = {k: tab.groupby(["y", "mo"])[k].mean().unstack() for k in yr}
+    good = (cnt >= 20).all(axis=1)  # years with every month at least 20 days of every series
+    years = good.index[good]
+    if len(years) < 8:
+        return out
+    arr = {k: mon[k].loc[years].to_numpy() for k in yr}  # (year, month)
+    picks = RNG.integers(0, len(years), size=(BOOT, len(years)))
+    bm = {k: arr[k][picks].mean(axis=1) for k in yr}  # (BOOT, month)
+
+    def share(r, wv):
+        return 1 - np.var(r - wv, axis=-1) / np.var(r, axis=-1)
+
+    clim = {k: arr[k].mean(axis=0) for k in yr}
+    ve_b = share(bm["resid"], bm["water"])
+    lo, hi = np.percentile(ve_b, [2.5, 97.5])
+    season = {"years": [int(years[0]), int(years[-1])], "n_years": len(years)}
+    for k in yr:
+        season[k] = r(clim[k], 4)
+        season[k + "_lo"], season[k + "_hi"] = (r(q, 4) for q in np.percentile(bm[k], [2.5, 97.5], axis=0))
+    season.update(
+        ve=round(float(share(clim["resid"], clim["water"])), 3),
+        lo=round(float(lo), 3),
+        hi=round(float(hi), 3),
+        significant=bool(lo > 0),
+        range_resid=round(float(np.ptp(clim["resid"])), 4),
+        range_water=round(float(np.ptp(clim["water"])), 4),
+    )
+    out["season"] = season
+    return out
+
+
 # ── the spin-up meter ────────────────────────────────────────────────────────
 def meter(bud: dict) -> dict | None:
     fc = bud.get("fc")
@@ -547,6 +695,7 @@ def main() -> int:
         "runs": run_to_run(),
         "skill": skill(rot),
         "check": check(rot),
+        "water": water(rot),
     }
     if ph:
         keep = slice(None, None, 2)  # every 3 degrees

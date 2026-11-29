@@ -8,6 +8,9 @@ Sources (fetched in Actions, never on a laptop):
       momentum until February 2010 (now only its predictions do), so the test against the atmosphere uses Bulletin B.
   GFZ ESMGFZ effective atmospheric angular momentum functions (ECMWF operational analysis, 3-hourly, one file a
       year, inverted barometer over the oceans, atmospheric tides removed): chi3 mass and motion terms
+  With --water, GFZ's mass-conserving ESMGFZ v2 set from its own server, refreshed on Mondays: atmosphere (AAM) and
+      ocean (OAM, 3-hourly), land water (HAM, LISFLOOD, daily) and the barystatic sea level that returns to the ocean
+      the water and air that leave the land (SLAM, daily, from the sea-level equation)
 
 Length of day (excess over 86 400 s) is minus the rate of UT1-UTC, from centred differences over two days after
 leap seconds are taken out. The zonal Earth tides are removed from UT1 first (IERS Conventions 2010, chapter 8,
@@ -18,6 +21,8 @@ Love-number factors (0.756 mass, 0.998 motion).
     python src/earth_rotation.py --out ../data/reference/earth_rotation.csv.gz
 -> date, flag (I/P), lod (ms, raw), lod_tf (ms, tide-free, Bulletin A), lod_b (ms, tide-free, Bulletin B),
    atm_mass, atm_motion (ms, GFZ daily means; anomalies on 2003-2014)
+    python src/earth_rotation.py --water --out ../data/reference/earth_rotation_water.csv.gz
+-> date, atm_mass, atm_motion, ocn_mass, ocn_motion, hyd_mass, hyd_motion, slam_mass (ms, ESMGFZ v2 daily means)
 """
 
 from __future__ import annotations
@@ -38,6 +43,14 @@ FINALS_URLS = (
 )
 GFZ_URL = "https://datacenter.iers.org/products/geofluids/atmosphere/eamf/GGFC2010/GFZ/ESMGFZ_AAM_v1.0_03h_{year}.asc"
 GFZ_FIRST = 1992  # the IERS series starts in 1992
+ESM_URL = "https://esmdata.gfz.de/files/GGFC/angular-momentum/{p}/ESMGFZv20/ESMGFZ_{p}_{v}_{step}_{year}.asc"
+# the ESMGFZ v2 set: column prefix -> (product, version, time step, values a day)
+WATER = {
+    "atm": ("AAM", "v2.0", "03h", 8),
+    "ocn": ("OAM", "v2.0", "03h", 8),
+    "hyd": ("HAM", "v2.3", "24h", 1),
+    "slam": ("SLAM", "v2.0", "24h", 1),
+}
 DAY_S = 86400.0
 MJD_J2000 = 51544.5
 
@@ -180,39 +193,51 @@ def day_length(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def parse_gfz(text: str) -> pd.DataFrame:
-    """Daily means of the ESMGFZ chi3 mass (z of the mass term) and motion terms, as day length in ms."""
+def parse_eam(text: str, prefix: str = "atm", per_day: int = 8) -> pd.DataFrame:
+    """Daily means of an ESMGFZ file's chi3 mass term (z of the mass term, field 8) and motion term (field 11, where the
+    file has one), as day length in ms, on days with all `per_day` values: columns <prefix>_mass[, <prefix>_motion]."""
     rows = []
     for ln in text.splitlines():
         c = ln.split()
-        if len(c) < 11 or not (c[0].isdigit() and len(c[0]) == 4):
+        if len(c) < 8 or not (c[0].isdigit() and len(c[0]) == 4):
             continue
         try:
-            rows.append((pd.Timestamp(int(c[0]), int(c[1]), int(c[2])), float(c[7]), float(c[10])))
+            rows.append(
+                (pd.Timestamp(int(c[0]), int(c[1]), int(c[2])), float(c[7]), float(c[10]) if len(c) >= 11 else np.nan)
+            )
         except ValueError:
             continue
-    df = pd.DataFrame(rows, columns=["date", "atm_mass", "atm_motion"])
-    d = df.groupby("date").agg(["mean", "size"])
-    full = d[("atm_mass", "size")] == 8  # all eight 3-hourly values
-    out = pd.DataFrame({k: d[(k, "mean")][full] * DAY_S * 1e3 for k in ("atm_mass", "atm_motion")})
-    return out
+    df = pd.DataFrame(rows, columns=["date", f"{prefix}_mass", f"{prefix}_motion"])
+    if df[f"{prefix}_motion"].isna().all():
+        df = df.drop(columns=f"{prefix}_motion")
+    g = df.groupby("date")
+    full = g.size() == per_day
+    return g.mean()[full] * DAY_S * 1e3
+
+
+def fetch_years(have: pd.DataFrame | None, today: pd.Timestamp, url: str, parse, recheck: set) -> pd.DataFrame | None:
+    """One product's days: the years missing from `have` (fewer than 365 days), less the complete ones, plus `recheck`."""
+    years = set(range(GFZ_FIRST, today.year + 1))
+    if have is not None and len(have):
+        done = {y for y, n in have.groupby(have.index.year).size().items() if n >= 365}
+        years -= done - recheck
+    parts = [] if have is None else [have]
+    name = url.rsplit("/", 1)[-1].replace("_{year}", "")
+    for y in sorted(years):
+        try:
+            parts.append(parse(get_text(url.format(year=y), timeout=120)))
+            print(f"  {name} {y}: {len(parts[-1])} days")
+        except Exception as e:  # noqa: BLE001
+            print(f"  {name} {y}: not fetched ({repr(e)[:80]})")
+    if not parts:
+        return None
+    out = pd.concat(parts)
+    return out[~out.index.duplicated(keep="last")].sort_index()
 
 
 def fetch_gfz(have: pd.DataFrame | None, today: pd.Timestamp) -> pd.DataFrame:
     """GFZ days: years missing from `have` once, the current year (and the last one in early January) every run."""
-    years = set(range(GFZ_FIRST, today.year + 1))
-    if have is not None and len(have):
-        done = {y for y, n in have.groupby(have.index.year).size().items() if n >= 365}
-        years -= done - {today.year, (today - pd.Timedelta(days=20)).year}
-    parts = [] if have is None else [have]
-    for y in sorted(years):
-        try:
-            parts.append(parse_gfz(get_text(GFZ_URL.format(year=y), timeout=90)))
-            print(f"  GFZ {y}: {len(parts[-1])} days")
-        except Exception as e:  # noqa: BLE001
-            print(f"  GFZ {y}: not fetched ({repr(e)[:80]})")
-    out = pd.concat(parts)
-    return out[~out.index.duplicated(keep="last")].sort_index()
+    return fetch_years(have, today, GFZ_URL, parse_eam, {today.year, (today - pd.Timedelta(days=20)).year})
 
 
 def update(out: Path) -> int:
@@ -262,10 +287,41 @@ def update(out: Path) -> int:
     return 0
 
 
+def update_water(out: Path) -> int:
+    """The ESMGFZ v2 table: every product's complete years once; on Mondays (and the first run) the incomplete ones,
+    as the current year grows and GFZ publishes land water and sea level for the last (about a year behind)."""
+    today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
+    old = pd.read_csv(out, parse_dates=["date"]).set_index("date") if out.exists() else None
+    if old is not None and today.dayofweek != 0:
+        print(f"{out.name}: refreshed on Mondays")
+        return 0
+    parts = []
+    for prefix, (prod, ver, step, per_day) in WATER.items():
+        cols = [c for c in (old.columns if old is not None else []) if c.startswith(prefix + "_")]
+        have = old[cols].dropna(how="all") if cols else None
+        url = ESM_URL.format(p=prod, v=ver, step=step, year="{year}")
+        got = fetch_years(have, today, url, lambda t, k=prefix, n=per_day: parse_eam(t, k, n), set())
+        if got is None:
+            print(f"::warning::ESMGFZ {prod} {ver}: nothing fetched; {out.name} keeps its last copy")
+            return 1
+        parts.append(got)
+    df = pd.concat(parts, axis=1).sort_index()
+    df = df[df.index >= pd.Timestamp(GFZ_FIRST, 1, 1)]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.reset_index().rename(columns={"index": "date"}).to_csv(
+        out, index=False, date_format="%Y-%m-%d", float_format="%.5f", compression={"method": "gzip", "mtime": 0}
+    )
+    last = {k: df[f"{k}_mass"].last_valid_index() for k in WATER}
+    print(f"wrote {out}: {len(df)} days; last day " + ", ".join(f"{k} {d:%Y-%m-%d}" for k, d in last.items()))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    return update(Path(ap.parse_args().out))
+    ap.add_argument("--water", action="store_true", help="the ESMGFZ v2 atmosphere, ocean, land water and sea level")
+    a = ap.parse_args()
+    return update_water(Path(a.out)) if a.water else update(Path(a.out))
 
 
 if __name__ == "__main__":
