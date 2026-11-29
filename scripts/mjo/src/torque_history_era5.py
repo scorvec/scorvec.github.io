@@ -411,11 +411,16 @@ def main() -> int:
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     if a.append:
         new = df[df.nh == len(hours)]  # a day missing a time is fetched again next run
+        held = None
         if Path(a.out).exists():
-            new = pd.concat([pd.read_csv(a.out), new]).drop_duplicates("date", keep="last").sort_values("date")
+            old = pd.read_csv(a.out)
+            held = old.date.max()
+            new = pd.concat([old, new]).drop_duplicates("date", keep="last").sort_values("date")
         new.to_csv(a.out, index=False, float_format="%.7g", compression={"method": "gzip", "mtime": 0})
         print(f"appended {int((df.nh == len(hours)).sum())} day(s) to {a.out} ({len(new)} days)", flush=True)
-        return 0 if len(bad) < 0.02 * len(times) else 1
+        # an older day the store still lacks is not this run's failure: only the days past the file's last one count
+        late = df if held is None else df[df.date > held]
+        return 0 if (late.nh < len(hours)).sum() * len(hours) < 0.02 * max(len(times), 1) else 1
     df.to_csv(a.out, index=False, float_format="%.9g")
     print(
         f"wrote {a.out}: {len(df)} days, {int((df.nh == len(hours)).sum())} complete, {len(bad)} bad times, "
