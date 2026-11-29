@@ -260,7 +260,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
   <h1>Methods: the angular momentum page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a><a href="#tqskill">Torque forecasts</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#closure">Does the budget close, and how good is the mountain torque?</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a><a href="#tqskill">Torque forecasts</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
@@ -540,6 +540,35 @@ momentum after about day 10, while the physics-based IFS ensemble stays consiste
 reforecasts, so any standing difference between today&rsquo;s IFS and the version behind ERA5 stays in the forecast
 anomalies.</p>
 <p class="src"><b>Sources.</b> ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="closure">
+<h3>Does the budget close, and how good is the mountain torque?</h3>
+<p class="open"><a href="/aam.html#closure">Open this figure</a></p>
+<p>The change in atmospheric angular momentum is measured from the winds and the surface pressure, without the torques,
+so the three torques should add up to it. That gives a check on each of them. ERA5, 1979&ndash;2025 (17,167 days), daily
+anomalies from the calendar-day mean, the torques averaged as a centred one-day change sees them:</p>
+<ul>
+<li><b>Day to day it closes.</b> The torques explain 94% of the variance of the daily change (correlation 0.97). What
+is left has a spread of 6&nbsp;Hadley, against 20 for the mountain torque, 10 for friction and 24 for the change itself;
+4.8&nbsp;Hadley since 2000, 6.3 before.</li>
+<li><b>The mountain torque has the right size.</b> Fitting the change to the three torques gives 1.008 on the mountain
+torque (95% interval 0.999&ndash;1.016, 30-day block bootstrap), and 1.03 on the 800 days when it is beyond two standard
+deviations. If all of the 6&nbsp;Hadley left over were its error, that would be 30% of its daily swing; the leftover
+is nearly uncorrelated with it (0.10), so its own error is smaller.</li>
+<li><b>Friction and gravity-wave drag are less exact.</b> Friction&rsquo;s coefficient is 0.94 (0.92&ndash;0.96): its
+anomalies run about 6% large. Gravity-wave drag&rsquo;s is 1.40 (1.28&ndash;1.52): the parametrized drag is too weak,
+on swings of only 1.7&nbsp;Hadley.</li>
+<li><b>The long-term mean does not close.</b> The torques average &minus;13&nbsp;Hadley while the momentum has no trend,
+a known shortfall of reanalyses that the daily data cannot assign to one torque. The mean mountain torque
+(+0.15&nbsp;Hadley) is therefore uncertain by more than its own size; the page shows anomalies for this reason.</li>
+<li><b>Slow changes close less well.</b> For 30-day means the correlation falls to 0.81: the leftover, about
+4&nbsp;Hadley and persistent, is then as large as the signal (5.5). Monthly torque anomalies deserve less trust than
+daily ones.</li>
+</ul>
+<p>The IFS-ENS forecast has no gravity-wave drag in the open data, so its budget is tested without it, and only
+globally (a hemisphere also exchanges momentum across the equator). It will be reported here once enough runs hold both
+the forecast momentum and the forecast torques.</p>
 </section>
 
 <section id="ranges">
