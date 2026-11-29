@@ -47,6 +47,7 @@
   .gauge .unit { font-size: 13px; fill: var(--muted); }
   .gauge .end { font-size: 12px; fill: var(--muted); }
   .gauge p { margin: 0.1rem 0 0; font-size: 1.05rem; font-weight: 500; color: var(--ink2); }
+  sup { font-size: 0.72em; line-height: 0; }  /* the site font has no superscript 4-9: exponents are markup */
   .gkey { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; padding: 0.3rem 1.4rem 0.4rem;
           font-size: 1rem; font-weight: 500; color: var(--ink2); }
   .gkey span { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -434,6 +435,8 @@
   function dmy(s) { var d = new Date(s.slice(0, 10) + "T12:00Z"); return d.getUTCDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]; }
   function addDays(s, n) { var d = new Date(s.slice(0, 10) + "T00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function setK(k, v) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.textContent = v; }); }
+  var AAM_U = "10<sup>25</sup> kg m<sup>2</sup>/s";   // the unit as markup: the site font has no superscript 4-9
+  function setH(k, html) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.innerHTML = html; }); }
   function narrow() { return window.matchMedia && window.matchMedia("(max-width: 600px)").matches; }
 
   function layout(o) {
@@ -692,7 +695,7 @@
     });
     $("gauges").innerHTML = html;
     var G = m.G;
-    setK("meter_line", "The atmosphere is " + (G.now > 0 ? "gaining" : "losing") + " westerly momentum at " + fmt(Math.abs(G.now), 0) + " Hadley (10¹⁸ N m), taking it " + (G.now > 0 ? "from" : "back to") + " the solid Earth, against a normal " + fmt(G.clim, 0, true) + " for the date.");
+    setK("meter_line", "The atmosphere is " + (G.now > 0 ? "gaining" : "losing") + " westerly momentum at " + fmt(Math.abs(G.now), 0) + " Hadley, taking it " + (G.now > 0 ? "from" : "back to") + " the solid Earth, against a normal " + fmt(G.clim, 0, true) + " for the date.");
     var f = D.budget.fc.G.dmdt, x = D.budget.fc.mid;
     var err = { type: "data", symmetric: false, array: f.p90.map(function (v, i) { return v - f.mean[i]; }), arrayminus: f.mean.map(function (v, i) { return v - f.p10[i]; }), color: C.accent, thickness: 1.2, width: 3 };
     var hi = f.clim.map(function (v, i) { return v + f.sd[i]; }), lo = f.clim.map(function (v, i) { return v - f.sd[i]; });
@@ -741,7 +744,7 @@
     reg = reg || "G"; var n = parseInt(days || "1", 10);
     var B = D.budget, O = B.obs[reg], F = B.fc ? B.fc[reg] : null, xo = B.obs.dates.map(function (d) { return d + "T12:00"; });
     var y2 = { domain: [0, 0.6], title: { text: "torque, Hadley" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 };
-    var y1 = { domain: [0.68, 1], title: { text: "AAM, 10²⁵ kg m²/s" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 };
+    var y1 = { domain: [0.68, 1], title: { text: "AAM, " + AAM_U }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 };
     var h = function (u) { return "%{y:+.1f} " + u; };
     var tr = [line(xo, roll(O.aam, n), "AAM (winds), ERA5", C.ink, 2.2, { yaxis: "y", hovertemplate: h("") }),
               line(xo, roll(O.aamm, n), "AAM (mass), ERA5", C.muted, 1.4, { yaxis: "y", line: { color: C.muted, width: 1.4, dash: "dash" }, hovertemplate: h("") })];
@@ -762,7 +765,7 @@
       tr.push(line(D.budget.fc.mid, F.dmdt.anom, "dM/dt, IFS-ENS", C.ink, 2.4, { yaxis: "y2", line: { color: C.ink, width: 2.4, dash: "dash" }, showlegend: false, hovertemplate: h("Hadley") }));
     }
     var i = O.dmdt.length - 1; while (i > 0 && !num(O.dmdt[i])) i--;
-    setK("budget_line", REGN[reg] + ", ERA5 to " + dmy(B.obs.dates[B.obs.dates.length - 1]) + ": AAM " + fmt(O.aam[O.aam.length - 1], 1, true) + " × 10²⁵ kg m²/s against normal, changing at " + fmt(O.dmdt[i], 0, true) + " Hadley" +
+    setH("budget_line", REGN[reg] + ", ERA5 to " + dmy(B.obs.dates[B.obs.dates.length - 1]) + ": AAM " + fmt(O.aam[O.aam.length - 1], 1, true) + " × " + AAM_U + " against normal, changing at " + fmt(O.dmdt[i], 0, true) + " Hadley" +
          (F ? "; IFS-ENS day 15: " + fmt(F.mr_anom.mean[F.mr_anom.mean.length - 1], 1, true) + "." : ".") + " Dashed: the forecast.");
     var V = vline(D.init ? D.init.slice(0, 16) : xo[xo.length - 1], "forecast →");
     plot("ch_budget", tr, layout({ yaxis: y1, yaxis2: y2, xaxis: { anchor: "y2", gridcolor: C.grid }, shapes: V.shapes, annotations: V.annotations }));
@@ -791,7 +794,7 @@
       plot("rg_" + c, tr, layout({ showlegend: false, margin: { l: 40, r: 8, t: 6, b: 28 }, font: { family: SANS, size: 12, color: C.ink2 },
                                    xaxis: { gridcolor: C.grid, tickformat: "%-d %b", nticks: 4 }, yaxis: { gridcolor: C.grid, zerolinecolor: C.zero }, hovermode: "x unified" }));
     });
-    setK("ranges_line", "Mountain torque anomaly by barrier, ERA5 for the last 60 days, then the IFS-ENS mean; the strongest forecast is " + R.names[top] + " at " + fmt(topz, 1, true) + "σ (Hadley, 10¹⁸ N m).");
+    setK("ranges_line", "Mountain torque anomaly by barrier, ERA5 for the last 60 days, then the IFS-ENS mean; the strongest forecast is " + R.names[top] + " at " + fmt(topz, 1, true) + "σ.");
   }
   function x2(a, b) { return a.concat(b); }
 
@@ -808,8 +811,8 @@
                    { showlegend: newest || i === 0, hovertemplate: "%{y:+.1f}<extra>" + r.init + "</extra>" }));
     });
     var a = R[n - 1][k], b = R[Math.max(0, n - 3)][k];
-    setK("runs_line", REGN[reg] + ": the newest run ends at " + fmt(a[a.length - 1], 1, true) + " × 10²⁵ kg m²/s against normal, the run a day earlier at " + fmt(b[b.length - 1], 1, true) + ".");
-    plot("ch_runs", tr, layout({ yaxis: { title: { text: "AAM anomaly, 10²⁵ kg m²/s" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 },
+    setH("runs_line", REGN[reg] + ": the newest run ends at " + fmt(a[a.length - 1], 1, true) + " × " + AAM_U + " against normal, the run a day earlier at " + fmt(b[b.length - 1], 1, true) + ".");
+    plot("ch_runs", tr, layout({ yaxis: { title: { text: "AAM anomaly, " + AAM_U }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 },
                                  xaxis: { range: [x0, R[n - 1].valid[R[n - 1].valid.length - 1]], gridcolor: C.grid }, hovermode: "closest" }));
   }
 
@@ -825,7 +828,7 @@
     var lim = Math.max(1, all[Math.floor(all.length * 0.99)] || 1);
     var tr = [{ type: "heatmap", x: x, y: Z.lat, z: z, zmin: -lim, zmax: lim, zmid: 0,
                 colorscale: [[0, "#1f5c99"], [0.25, "#7ea6cf"], [0.5, "#f3f1ec"], [0.75, "#e3a074"], [1, "#9c3d10"]],
-                colorbar: { title: { text: "10²³ kg m²/s", side: "right" }, thickness: 12, len: 0.9 },
+                colorbar: { title: { text: "10<sup>23</sup> kg m<sup>2</sup>/s", side: "right" }, thickness: 12, len: 0.9 },
                 hovertemplate: "%{y}°, %{x|%-d %b}: %{z:+.1f}<extra></extra>" }];
     var V = vline(D.init ? D.init.slice(0, 16) : Z.fc_t[0], "forecast →");
     setK("zonal_line", "Relative angular momentum anomaly in each 1.5° band, ERA5 then the IFS-ENS mean: red is more westerly momentum than normal.");
@@ -848,7 +851,7 @@
       var mx = Math.max.apply(null, o.m.map(Math.abs).concat([1])) * 1.15, my = Math.max.apply(null, o.dm.map(Math.abs).concat([0.1])) * 1.2;
       var q = function (x, y, t, xa, ya) { return { x: x, y: y, xref: "paper", yref: "paper", text: t, showarrow: false, xanchor: xa, yanchor: ya, font: { size: 12.5, color: C.muted } }; };
       plot(h[1], [obs, fc], layout({ hovermode: "closest", title: { text: h[2], x: 0.01, xanchor: "left", y: 0.985, yanchor: "top", font: { size: 15, color: C.ink } }, showlegend: h[0] === "nh",
-                                     xaxis: { title: { text: "anomaly, 10²⁵ kg m²/s" }, range: [-mx, mx], gridcolor: C.grid, zerolinecolor: C.zero },
+                                     xaxis: { title: { text: "anomaly, " + AAM_U }, range: [-mx, mx], gridcolor: C.grid, zerolinecolor: C.zero },
                                      yaxis: { title: { text: "tendency, per day" }, range: [-my, my], gridcolor: C.grid, zerolinecolor: C.zero },
                                      annotations: [q(1, 1, "high and rising", "right", "top"), q(0, 1, "low and rising", "left", "top"), q(1, 0, "high and falling", "right", "bottom"), q(0, 0, "low and falling", "left", "bottom")],
                                      margin: { l: narrow() ? 48 : 60, r: 12, t: 66, b: 46 } }));
