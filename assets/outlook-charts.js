@@ -69,7 +69,7 @@
     var d = digits == null ? 2 : digits;
     return "%{y:" + (signed === false ? "" : "+") + "." + d + "f}" + (units ? " " + units : "");
   }
-  // Plotly 2.35 ignores the "+" sign flag in "%{y:+.2f}" (the value then renders at full precision), so
+  // Plotly 2.35 ignores the "+" sign flag in "%{y:.2f}" (the value then renders at full precision), so
   // hover values are pre-formatted into customdata: signed, fixed decimals, units.
   function hoverSpec(y, o) {
     o = o || {};

@@ -57,7 +57,7 @@
       var q = function (z, k) { return mu.map(function (m, i) { var c = e.cal[i]; return c && c.q ? c.q[k] : sd[i] == null ? null : m + z * sd[i]; }); };
       tr = tr.concat(oc.fanTraces(x, { p10: q(-1.2816, 0), p90: q(1.2816, 3), p25: q(-0.6745, 1), p75: q(0.6745, 2) }));
       tr.push(oc.meanTrace(x, mu, issueLabel(T.issue) + " issue, calibrated to observations", hv));
-      tr.push({ x: x, y: e.mean, mode: "lines", line: { color: "#8a4b2a", width: 1.6, dash: "dot" }, name: "raw model mean", hovertemplate: "%{y:+.2f}<extra>raw model mean</extra>" });
+      tr.push({ x: x, y: e.mean, mode: "lines", line: { color: "#8a4b2a", width: 1.6, dash: "dot" }, name: "raw model mean", hovertemplate: "%{y:.2f}<extra>raw model mean</extra>" });
     } else {
       tr = tr.concat(oc.fanTraces(x, e));
       if (e.members) tr.push(oc.memberTrace(x, oc.memberRows(e.members, x.length)));
