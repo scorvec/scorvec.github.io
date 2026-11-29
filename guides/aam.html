@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Methods: the angular momentum page · Shawn Corvec</title>
-<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs, the torque forecasts against ERA5 and where the momentum sits.">
 <link rel="canonical" href="https://scorvec.com/guides/aam.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Methods: the angular momentum page">
-<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.">
+<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs, the torque forecasts against ERA5 and where the momentum sits.">
 <meta property="og:url" content="https://scorvec.com/guides/aam.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -20,7 +20,7 @@
  "@context": "https://schema.org",
  "@type": "TechArticle",
  "headline": "Methods: the angular momentum page",
- "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs and where the momentum sits.",
+ "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs, the torque forecasts against ERA5 and where the momentum sits.",
  "url": "https://scorvec.com/guides/aam.html",
  "inLanguage": "en",
  "author": {
@@ -260,7 +260,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
   <h1>Methods: the angular momentum page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#ranges">Mountain torques</a><a href="#runs">Run to run</a><a href="#tqskill">Torque forecasts</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
@@ -516,6 +516,30 @@ paler, the newest in black, with ERA5 in grey for what happened. Runs that agree
 observed line are the ones to trust; a drift from run to run is the model changing its mind, not a forecast of its
 own.</p>
 <p class="src"><b>Sources.</b> ECMWF IFS-ENS ensemble means, each run as it was issued &middot; ERA5 &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="tqskill">
+<h3>Torque forecasts</h3>
+<p class="open"><a href="/aam.html#tqskill">Open this figure</a></p>
+<p><b>What is tested.</b> The atmosphere&rsquo;s angular momentum changes only through the torques the surface puts on
+it, mostly the mountain torque (higher pressure on one side of a range than the other) and the friction torque (the
+drag of the surface on the winds). A forecast of the change is a forecast of these two, so each IFS-ENS run&rsquo;s are
+set against ERA5&rsquo;s. Each 00&nbsp;UTC run&rsquo;s ensemble-mean anomalies (as in the budget view: the members&rsquo;
+mean surface pressure on ERA5&rsquo;s terrain, and the model&rsquo;s own surface stress, against ERA5&rsquo;s 1991&ndash;2020
+climatology) are summed from the start over 1 to 15 days and turned into the day length they add (a torque that spins
+the atmosphere up slows the Earth: 1 Hadley held for a day is 1.43&nbsp;&micro;s). ERA5&rsquo;s daily anomalies over the
+same days, on its own 1991&ndash;2020 normals, are the truth. Forecast day <i>d</i> is the <i>d</i>-th calendar day of
+the run. Past runs were added from the open-data archive, every second day; new runs are kept as they come.</p>
+<p><b>Skill by day.</b> 1&nbsp;&minus;&nbsp;MSE&nbsp;/&nbsp;mean(ERA5&sup2;) for each length of sum: 100% is perfect, 0 is
+no better than forecasting the normal. The 95% intervals come from resampling 10-day blocks of runs (runs a few days
+apart share weather), and a day is drawn only when its interval is above zero.</p>
+<p><b>Errors.</b> The root-mean-square error of each sum, in microseconds of day length, with the same intervals. The
+two errors are compared on the same resamples: the text names the larger only when the gap in mean square leaves out
+zero. The torques together can miss by less than their parts when their errors partly cancel.</p>
+<p><b>Last verified run.</b> The newest run with all its days in ERA5, its sums day by day beside ERA5&rsquo;s.</p>
+<p><b>Not here.</b> The parameterised gravity-wave and blocking drag is not in open data, so it is left out on both
+sides; in ERA5 its daily anomalies are about a tenth of the mountain torque&rsquo;s.</p>
+<p class="src"><b>Sources.</b> ECMWF IFS-ENS, 50 members, 00&nbsp;UTC runs: surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 daily budget (ARCO-ERA5, Copernicus C3S) &middot; anomalies on ERA5 1991&ndash;2020 &middot; updated twice daily</p>
 </section>
 
 <h2>Where the momentum is</h2>

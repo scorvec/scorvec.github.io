@@ -139,7 +139,7 @@ GUIDES = [
         "normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the "
         "oceans and land water add, El Niño and the day length, the "
         "day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, "
-        "the runs and where the momentum sits.",
+        "the runs, the torque forecasts against ERA5 and where the momentum sits.",
     ),
     dict(
         slug="monthly-outlook",

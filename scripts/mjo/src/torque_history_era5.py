@@ -29,7 +29,7 @@ carry their own ~1-2 degree orography).
   AAM mass term   M_m = Omega a^4/g sum p_s cos^3(phi) dlam dphi     (`aamm_*`)
 
 Units: torques in Hadley (1e18 N m); AAM in 1e25 kg m^2 s^-1. `--append --start auto` extends a daily file to the
-latest ERA5T day (the angular-momentum page's observed budget, aam-ifs.yml). `--per-time` writes one row per sampled
+latest ERA5T day, filling any day an earlier run left out (the angular-momentum page's observed budget, aam-ifs.yml). `--per-time` writes one row per sampled
 time (hourly 2026 for the high-fidelity budget) instead of daily means. `--ranges5` reads surface pressure
 only and writes, per time, `mtn5_<R>` and the same 5-degree sum over the globe (`mtn5_glob`): sampled at 00 and
 12 UTC, the input of the live product's ERA5 reference (build_torque_range_sd.py).
@@ -289,12 +289,18 @@ def one_ranges5(t: pd.Timestamp, G: Grid, t0: pd.Timestamp):
     return t, out, None
 
 
-def last_day(*files) -> pd.Timestamp:
-    """The last date in the first of `files` that exists (daily csv, `date` column)."""
-    for f in files:
-        if f and Path(f).exists():
-            return pd.Timestamp(pd.read_csv(f, usecols=["date"]).date.max())
-    raise SystemExit("--start auto needs --out or --after to exist")
+def todo_days(out, after, end: pd.Timestamp) -> pd.DatetimeIndex:
+    """--start auto: the days from the one after the history `after` ends (else `out`'s first) to `end` that `out`
+    does not hold, so a day an earlier run could not complete is fetched again rather than left as a hole."""
+    have = pd.to_datetime(pd.read_csv(out, usecols=["date"]).date) if out and Path(out).exists() else None
+    if after and Path(after).exists():
+        first = pd.Timestamp(pd.read_csv(after, usecols=["date"]).date.max()) + pd.Timedelta(days=1)
+    elif have is not None:
+        first = have.min()
+    else:
+        raise SystemExit("--start auto needs --out or --after to exist")
+    days = pd.date_range(first, end, freq="D")
+    return days if have is None else days[~days.isin(have)]
 
 
 def main() -> int:
@@ -345,8 +351,13 @@ def main() -> int:
     assert np.array_equal(ds.longitude.values.astype(np.float64), G.lon), "ARCO grid changed"
     hours = [int(x) for x in a.hours.split(",")]
     end = min(pd.Timestamp(a.end), tl.normalize())
-    start = pd.Timestamp(a.start) if a.start != "auto" else last_day(a.out, a.after) + pd.Timedelta(days=1)
-    days = pd.date_range(max(start, tv0), end, freq="D")
+    if a.start == "auto":
+        days = todo_days(a.out, a.after, end)
+        start = days[0] if len(days) else end + pd.Timedelta(days=1)
+    else:
+        start = pd.Timestamp(a.start)
+        days = pd.date_range(start, end, freq="D")
+    days = days[days >= tv0]
     if a.max_days:
         days = days[: a.max_days]
     if not len(days):

@@ -19,6 +19,8 @@ window from day d-1 to day d:
             aliasing of the semidiurnal pressure tide cancels in the anomaly;
   d(AAM)/dt the window difference of the ensemble-mean AAM in aam.py's archive of the same runs.
 The parameterised gravity-wave and blocking drag stresses are not in open data, so their torque sits in the gap.
+Every run's global and hemispheric friction and mountain anomalies go to an archive (--archive), which aam_page.py
+verifies against ERA5; --record-only stops there (no msl, maps or figures), for past runs (torque-backfill.yml).
 
     python src/torque_map_anim.py --date 20260602 --time 00 \
         --anim-dir assets/sst/anim/torque --manifest assets/sst/anim/torque_manifest.json \
@@ -53,7 +55,7 @@ from cartopy.util import add_cyclic_point
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import store as ecmwf  # shared ECMWF download manager
-from aam import ARCHIVE_PATH as AAM_ARCHIVE, DAILY_STEPS, SP_STEPS, member_mean
+from aam import ARCHIVE_PATH as AAM_ARCHIVE, DAILY_STEPS, SP_STEPS, append_run, member_mean
 from build_torque_map_clim import evaluate as clim_at  # the map climatology's harmonic basis
 from doycal import noleap_doy  # common-year day of year (29 Feb = 59.5)
 
@@ -63,6 +65,7 @@ AAM_CLIM = REF / "aam_clim.nc"  # ERA5 AAM seasonal cycle -> climatological dM/d
 MAP_CLIM = REF / "torque_map_clim_coeffs.nc"
 RANGE_SD = REF / "torque_range_sd.nc"  # per-barrier 1-sigma, for scale context
 HEMI_SD = REF / "torque_hemi_sd.nc"  # net-torque anomaly 1-sigma, G/NH/SH, by day of year (build_torque_hemi_sd.py)
+TQ_ARCHIVE = REF / "torque_forecast_archive_ifs.nc"  # every run's daily friction and mountain anomalies, G/NH/SH
 DAYS = list(range(1, 16))  # forecast days: the windows ending 24, 48 ... 360 h
 COARSEN = 20  # ~5°
 
@@ -161,6 +164,8 @@ def main() -> int:
         default="assets/sst/data/torque_ranges.json",
         help="ensemble-mean torque anomaly by range per forecast day (read by pacjet.py)",
     )
+    ap.add_argument("--archive", default=str(TQ_ARCHIVE), help="the run archive the anomalies are added to ('' = none)")
+    ap.add_argument("--record-only", action="store_true", help="archive the run's anomalies and stop")
     args = ap.parse_args()
     init = pd.Timestamp(f"{args.date}T{args.time}:00")
     D, T = args.date, args.time
@@ -173,15 +178,11 @@ def main() -> int:
     def grid(da):
         return da.reindex(latitude=lat, longitude=lon, method="nearest")
 
-    # --- shared store: sp (12-hourly, aam.py's file), ewss (daily, accumulated) and msl (the shared IFS surface batch,
-    # days 1-15) of the 50 IFS-ENS members ---
+    # --- shared store: sp (12-hourly, aam.py's file) and ewss (daily, accumulated) of the 50 IFS-ENS members ---
     cyc = ecmwf.Cycle(D, T)
     sp = _open_ifs(ecmwf.ensure(cyc, ecmwf.Spec("ifs", "pf", "sp", "sfc", (), SP_STEPS)))
     ewss = _open_ifs(ecmwf.ensure(cyc, ecmwf.Spec("ifs", "pf", "ewss", "sfc", (), tuple(DAILY_STEPS))))
-    msl = _open_ifs(ecmwf.sfc_path(cyc, "ifs", "pf", "msl"), "msl")
-    print(
-        f"  IFS-ENS members: sp={sp.sizes['number']} ewss={ewss.sizes['number']} msl={msl.sizes['number']}", flush=True
-    )
+    print(f"  IFS-ENS members: sp={sp.sizes['number']} ewss={ewss.sizes['number']}", flush=True)
     days = DAYS
     end_h = [24 * d for d in days]  # each day's window ends here
 
@@ -191,7 +192,6 @@ def main() -> int:
 
     spm = mean(sp)
     ewm = mean(ewss)
-    mslm = mean(_at(msl, end_h))
 
     # friction: the model's own surface stress, the window mean from the accumulated ewss (N m^-2 s)
     cosn = np.cos(np.deg2rad(lat))[:, None]
@@ -217,12 +217,6 @@ def main() -> int:
         ],
         dim=xr.DataArray(days, dims="day", name="day"),
     )
-    # the contours: the day's end
-    mslD = mslm.assign_coords(day=("step", days)).swap_dims({"step": "day"})
-    spmD = _at(spm, end_h).assign_coords(day=("step", days)).swap_dims({"step": "day"})
-
-    obs = _aam_dmdt(D, T)
-
     # --- map frames (torque ANOMALY vs the ERA5 1991-2020 per-gridcell climatology,
     #     coarsened) — subtracting clim(day-of-year) leaves the TRUE departure from
     #     climatology (the standing El Niño signal + synoptic), not just the day-to-day
@@ -243,6 +237,36 @@ def main() -> int:
         fa = fricC - fricC.mean("day")
         ma = mtnC - mtnC.mean("day")
         base_lbl = "forecast-period mean"
+
+    # ERA5-referenced anomaly totals = the spatial integral of the anomaly maps (fa, ma), so the time series and the
+    # archive match the maps exactly (vs the ERA5 clim, not the forecast-period mean)
+    dlam5 = np.deg2rad(abs(clon[1] - clon[0]))
+    dphi5 = np.deg2rad(abs(clat[1] - clat[0]))
+    dA5 = (A**2) * np.cos(np.deg2rad(clat)) * dlam5 * dphi5
+    cmasks = {"G": np.ones_like(clat, bool), "NH": clat > 0, "SH": clat < 0}
+
+    def total5(dens, m):
+        return (dens.values * dA5[None, :, None])[:, m, :].sum((1, 2)) / HU
+
+    arows = {nm: {"fric": total5(fa, m), "mtn": total5(ma, m)} for nm, m in cmasks.items()}
+    if args.archive and MAP_CLIM.exists():
+        terms = ("mtn", "fric")
+        run = xr.Dataset(
+            {"anom": (("region", "term", "day"), np.array([[arows[nm][t] for t in terms] for nm in cmasks]))},
+            coords={"region": list(cmasks), "term": list(terms), "day": days, "init": init},
+            attrs={"units": "Hadley (1e18 N m), ensemble-mean anomaly vs ERA5 1991-2020, each forecast day's mean"},
+        )
+        print(f"  torque archive {args.archive}: {append_run(Path(args.archive), run)} runs", flush=True)
+    if args.record_only:
+        return 0
+    for nm in arows:
+        arows[nm]["sum"] = arows[nm]["fric"] + arows[nm]["mtn"]
+
+    # the contours: the day's end
+    msl = _open_ifs(ecmwf.sfc_path(cyc, "ifs", "pf", "msl"), "msl")
+    mslD = mean(_at(msl, end_h)).assign_coords(day=("step", days)).swap_dims({"step": "day"})
+    spmD = _at(spm, end_h).assign_coords(day=("step", days)).swap_dims({"step": "day"})
+    obs = _aam_dmdt(D, T)
     fl = float(np.nanpercentile(np.abs(fa.values), 99)) * 1.2
     # The mountain torque is zero wherever there is no terrain, which is most of the
     # planet, so a percentile over the whole field is set by ocean zeros and the
@@ -524,22 +548,8 @@ def main() -> int:
     if cdm is None:
         print("  WARN: aam_clim.nc missing - anomaly row will use the absolute tendency")
 
-    # ERA5-referenced anomaly totals = the spatial integral of the anomaly maps (fa, ma),
-    # so the anomaly time-series matches the maps exactly (vs the ERA5 clim, not the
-    # forecast-period mean). The observed tendency gets its OWN climatology subtracted on
-    # that row (_clim_dmdt): the old code assumed clim dM/dt ~ 0, but it is +-15 Hadley.
-    dlam5 = np.deg2rad(abs(clon[1] - clon[0]))
-    dphi5 = np.deg2rad(abs(clat[1] - clat[0]))
-    dA5 = (A**2) * np.cos(np.deg2rad(clat)) * dlam5 * dphi5
-    cmasks = {"G": np.ones_like(clat, bool), "NH": clat > 0, "SH": clat < 0}
-
-    def total5(dens, m):
-        return (dens.values * dA5[None, :, None])[:, m, :].sum((1, 2)) / HU
-
-    arows = {nm: {"fric": total5(fa, m), "mtn": total5(ma, m)} for nm, m in cmasks.items()}
-    for nm in arows:
-        arows[nm]["sum"] = arows[nm]["fric"] + arows[nm]["mtn"]
-
+    # The observed tendency gets its OWN climatology subtracted on the anomaly row (_clim_dmdt): the old code assumed
+    # clim dM/dt ~ 0, but it is +-15 Hadley.
     # ANOMALY ONLY (2026-08-29). The absolute row was dropped: the absolute budget
     # does not close and cannot be made to. ERA5's own three terms sum to -8.8
     # Hadley in the annual mean against a required ~0, the resolved mountain torque

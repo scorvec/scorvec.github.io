@@ -237,6 +237,28 @@ observed line are the ones to trust; a drift from run to run is the model changi
 own.</p>
 </section>
 
+<section id="tqskill">
+<h3>Torque forecasts</h3>
+<p><b>What is tested.</b> The atmosphere&rsquo;s angular momentum changes only through the torques the surface puts on
+it, mostly the mountain torque (higher pressure on one side of a range than the other) and the friction torque (the
+drag of the surface on the winds). A forecast of the change is a forecast of these two, so each IFS-ENS run&rsquo;s are
+set against ERA5&rsquo;s. Each 00&nbsp;UTC run&rsquo;s ensemble-mean anomalies (as in the budget view: the members&rsquo;
+mean surface pressure on ERA5&rsquo;s terrain, and the model&rsquo;s own surface stress, against ERA5&rsquo;s 1991&ndash;2020
+climatology) are summed from the start over 1 to 15 days and turned into the day length they add (a torque that spins
+the atmosphere up slows the Earth: 1 Hadley held for a day is 1.43&nbsp;&micro;s). ERA5&rsquo;s daily anomalies over the
+same days, on its own 1991&ndash;2020 normals, are the truth. Forecast day <i>d</i> is the <i>d</i>-th calendar day of
+the run. Past runs were added from the open-data archive, every second day; new runs are kept as they come.</p>
+<p><b>Skill by day.</b> 1&nbsp;&minus;&nbsp;MSE&nbsp;/&nbsp;mean(ERA5&sup2;) for each length of sum: 100% is perfect, 0 is
+no better than forecasting the normal. The 95% intervals come from resampling 10-day blocks of runs (runs a few days
+apart share weather), and a day is drawn only when its interval is above zero.</p>
+<p><b>Errors.</b> The root-mean-square error of each sum, in microseconds of day length, with the same intervals. The
+two errors are compared on the same resamples: the text names the larger only when the gap in mean square leaves out
+zero. The torques together can miss by less than their parts when their errors partly cancel.</p>
+<p><b>Last verified run.</b> The newest run with all its days in ERA5, its sums day by day beside ERA5&rsquo;s.</p>
+<p><b>Not here.</b> The parameterised gravity-wave and blocking drag is not in open data, so it is left out on both
+sides; in ERA5 its daily anomalies are about a tenth of the mountain torque&rsquo;s.</p>
+</section>
+
 <h2>Where the momentum is</h2>
 
 <section id="zonal">

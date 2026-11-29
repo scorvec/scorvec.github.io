@@ -5,7 +5,8 @@ name: AAM and torque budget (IFS-ENS)
 # surface stress, ewss) and its budget closes, where AIFS-ENS's does not (aifs-aam-budget.html). Beside the forecast,
 # the IERS length of day, GFZ's atmospheric angular momentum and (weekly) its oceans, land water and sea level
 # (earth_rotation.py), and ERA5's daily budget extended to the latest ERA5T day (torque_history_era5.py --append);
-# aam_page.py joins them into the page's data. u on 14 levels at daily steps (~8.4 GB), sp 12-hourly and ewss daily
+# aam_page.py joins them into the page's data, with the torque forecasts of every run so far verified against ERA5
+# (torque_map_anim.py archives each run's; torque-backfill.yml adds past runs). u on 14 levels at daily steps (~8.4 GB), sp 12-hourly and ewss daily
 # (~1.2 GB), msl from the shared IFS surface batch, all from the Google Cloud mirror. IFS-ENS day 15 reaches the mirror ~08:50Z / 20:55Z; the dispatcher fires this at 09:15 / 21:15
 # (scripts/lib/dispatch_workflows.sh) and the crons below are its backstop. Jets, the dynamic tropopause and the
 # tropical-cyclone products stay on AIFS-ENS in aam.yml.
@@ -131,7 +132,8 @@ jobs:
         run: |
           git fetch -q --filter=blob:none --depth 1 origin main
           for f in aam_forecast_archive_ifs.nc aam_history.nc aam_latband_history.nc earth_rotation.csv.gz \
-                   earth_rotation_water.csv.gz torque_daily_recent.csv.gz; do
+                   earth_rotation_water.csv.gz torque_daily_recent.csv.gz torque_forecast_archive_ifs.nc \
+                   torque_forecast_backfill_ifs.nc; do
             git checkout origin/main -- "scripts/mjo/data/reference/$f" 2>/dev/null || echo "  $f: not on main yet"
           done
 
@@ -149,8 +151,8 @@ jobs:
         run: |
           python src/earth_rotation.py --water --out data/reference/earth_rotation_water.csv.gz \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Oceans and land water"
-      # ERA5T lags real time by ~5 days; each run adds the complete days since the file's last (60 at most, ~10 s a
-      # day on a runner), continuing the 1959-2026 history in torque_daily_era5.csv.gz.
+      # ERA5T lags real time by ~5 days; each run adds the complete days the file lacks (60 at most, ~10 s a day on a
+      # runner; a day an earlier run left out included), continuing the 1959-2026 history in torque_daily_era5.csv.gz.
       - name: ERA5 daily budget to the latest day
         working-directory: scripts/mjo
         timeout-minutes: 30
@@ -209,7 +211,8 @@ jobs:
                assets/sst/data/aam_page.json \
                scripts/mjo/data/reference/aam_history.nc scripts/mjo/data/reference/aam_forecast_archive_ifs.nc \
                scripts/mjo/data/reference/aam_latband_history.nc scripts/mjo/data/reference/earth_rotation.csv.gz \
-               scripts/mjo/data/reference/earth_rotation_water.csv.gz scripts/mjo/data/reference/torque_daily_recent.csv.gz"
+               scripts/mjo/data/reference/earth_rotation_water.csv.gz scripts/mjo/data/reference/torque_daily_recent.csv.gz \
+               scripts/mjo/data/reference/torque_forecast_archive_ifs.nc"
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" --ignore-failed-read $OUT 2>/dev/null || true
           for i in 1 2 3 4 5; do

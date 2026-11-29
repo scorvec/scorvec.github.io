@@ -11,6 +11,7 @@ Inputs, nothing fetched here:
   --phase                      the by-latitude and orbit fragment (aam_phase.py --json-out)
   --torque                     the torque forecast (torque_map_anim.py: torque_ranges.json)
   aam_forecast_archive{,_ifs}.nc  every archived run's ensemble-mean AAM (AIFS-ENS to 2026-10-16, IFS-ENS since)
+  torque_forecast_{archive,backfill}_ifs.nc  IFS-ENS runs' daily mountain and friction torque anomalies
   earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
   nino_history.json            the ENSO pages' monthly Nino-3.4 and El Nino events (assets/sst/data)
 
@@ -41,6 +42,8 @@ ROT = REF / "earth_rotation.csv.gz"
 HIST = REF / "torque_daily_era5.csv.gz"
 RECENT = REF / "torque_daily_recent.csv.gz"
 ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
+# IFS-ENS runs' daily torque anomalies (torque_map_anim.py): the live runs, then the past ones torque-backfill.yml added
+TQ_ARCHIVES = (REF / "torque_forecast_archive_ifs.nc", REF / "torque_forecast_backfill_ifs.nc")
 AAM_CLIM = REF / "aam_clim.nc"
 WATER_TAB = REF / "earth_rotation_water.csv.gz"
 NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"  # the ENSO pages' table
@@ -437,6 +440,81 @@ def skill_vs(ob: pd.Series) -> dict:
     return out
 
 
+# ── the torque forecasts against ERA5 ────────────────────────────────────────
+def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
+    """The IFS-ENS forecasts of the surface torques against ERA5. Each archived 00 UTC run's ensemble-mean mountain
+    and friction torque anomalies, forecast day d being calendar day d-1 after the start, are summed over the first L
+    days into the day length they add (US_PER_HADLEY: a torque spins the atmosphere up and the Earth down), and set
+    against ERA5's anomalies (on its 1991-2020 normals, as the budget) summed over the same days. Per region and L:
+    the skill 1 - MSE / mean(ERA5^2) (0 = no better than the normal), the rms error in microseconds, both with 95%
+    intervals from resampling 10-day blocks of runs, and whether the mountain or the friction error is the larger
+    (their mean-square gap on the same resamples). Also the newest run with all its days in ERA5, day by day."""
+    parts = [xr.open_dataset(p)["anom"].load() for p in TQ_ARCHIVES if p.exists()]
+    if not parts:
+        return {}
+    a = xr.concat(parts, "init")
+    a = a.isel(init=~a.get_index("init").duplicated()).sortby("init")  # a live run wins over its backfilled copy
+    a = a.isel(init=pd.to_datetime(a.init.values).hour == 0).transpose("init", "region", "term", "day")
+    inits = pd.to_datetime(a.init.values)
+    nday = a.sizes["day"]
+    after = pd.to_timedelta(np.arange(nday), unit="D")
+
+    def summed(reg, t):  # forecast and ERA5, (init, L): the day length the first L days' torque adds, microseconds
+        ob = e[f"{t}_{reg}"] - harm_eval(aux[f"{t}_{reg}"], e.index)
+        o = np.stack([ob.reindex(it + after).to_numpy() for it in inits])
+        return np.cumsum(a.sel(region=reg, term=t).values, axis=1) * US_PER_HADLEY, np.cumsum(o, axis=1) * US_PER_HADLEY
+
+    blk = ((inits - inits.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
+    stat = ("ss", "lo", "hi", "rms", "rms_lo", "rms_hi")
+    out = {"model": "IFS-ENS", "leads": list(range(1, nday + 1))}
+    for reg in ("G", "NH", "SH"):
+        f, o = {}, {}
+        for t in ("mtn", "fric"):
+            f[t], o[t] = summed(reg, t)
+        f["both"], o["both"] = f["mtn"] + f["fric"], o["mtn"] + o["fric"]
+        res = {t: {k: [None] * nday for k in stat} for t in f}
+        res["gap"], res["n_runs"] = [None] * nday, [0] * nday
+        for j in range(nday):
+            ok = np.isfinite(o["both"][:, j]) & np.isfinite(f["both"][:, j])
+            res["n_runs"][j] = int(ok.sum())
+            ub, b = np.unique(blk[ok], return_inverse=True)
+            if len(ub) < MIN_BLOCKS:
+                continue
+            picks = RNG.integers(0, len(ub), size=(BOOT, len(ub)))
+            n = np.bincount(b, minlength=len(ub)).astype(float)
+            se = {}
+            for t in f:
+                se[t] = np.bincount(b, weights=(f[t][ok, j] - o[t][ok, j]) ** 2, minlength=len(ub))
+                so = np.bincount(b, weights=o[t][ok, j] ** 2, minlength=len(ub))
+                ss_b = 1 - se[t][picks].sum(1) / so[picks].sum(1)
+                rms_b = np.sqrt(se[t][picks].sum(1) / n[picks].sum(1))
+                vals = (1 - se[t].sum() / so.sum(), *np.percentile(ss_b, [2.5, 97.5]))
+                vals += (np.sqrt(se[t].sum() / n.sum()), *np.percentile(rms_b, [2.5, 97.5]))
+                for k, v in zip(stat, vals):
+                    res[t][k][j] = round(float(v), 3)
+            lo, hi = np.percentile((se["mtn"] - se["fric"])[picks].sum(1) / n[picks].sum(1), [2.5, 97.5])
+            res["gap"][j] = "mtn" if lo > 0 else "fric" if hi < 0 else None  # whose error is the larger
+        for t in f:
+            res[t]["significant"] = [x is not None and x > 0 for x in res[t]["lo"]]
+        out[reg] = res
+
+    ob = summed("G", "mtn")[1] + summed("G", "fric")[1]  # ERA5's days, the same for every region
+    seen = inits[np.isfinite(ob[:, 0])]
+    if len(seen):
+        out["first"], out["last_init"] = seen[0].strftime("%Y-%m-%d"), seen[-1].strftime("%Y-%m-%d")
+    done = np.flatnonzero(np.isfinite(ob[:, -1]))
+    if len(done):  # the newest run with every day in ERA5
+        i = done[-1]
+        last = {"init": inits[i].strftime("%Y-%m-%d"), "end": days(inits[i] + after + pd.Timedelta(days=1))}
+        for reg in ("G", "NH", "SH"):
+            last[reg] = {}
+            for t in ("mtn", "fric"):
+                fc_s, ob_s = summed(reg, t)
+                last[reg][f"fc_{t}"], last[reg][f"obs_{t}"] = r(fc_s[i], 1), r(ob_s[i], 1)
+        out["last"] = last
+    return out
+
+
 # ── the day length against the atmosphere ────────────────────────────────────
 def explained(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """The share of the variance of `a` that `b` accounts for on the 1:1 line, along the last axis, NaN-aware."""
@@ -793,7 +871,8 @@ def main() -> int:
     until = init + pd.Timedelta(days=16)
 
     lod, rot = length_of_day(init, until)
-    bud, _ = budget(era5(), fc, tq)
+    e = era5()
+    bud, aux = budget(e, fc, tq)
     doc = {
         "made": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC"),
         "init": fc["init"] if fc else None,
@@ -809,6 +888,7 @@ def main() -> int:
         "lod_fc": lod_forecast(fc, rot) if fc else {},
         "runs": run_to_run(),
         "skill": skill(rot),
+        "torque_skill": torque_skill(e, aux),
         "check": check(rot),
         "water": water(rot),
         "enso": enso(rot),

@@ -352,26 +352,35 @@ def plot(data, steps_h, init, hist, out: Path, gfz=None):
 ARCHIVE_PATH = Path(__file__).resolve().parent.parent / "data" / "reference" / "aam_forecast_archive_ifs.nc"
 
 
+def append_run(path: Path, run: xr.Dataset) -> int:
+    """Add one run (a dataset with a scalar `init` coordinate) to the archive at `path`, replacing that run if the
+    archive holds it already; returns the number of runs held."""
+    init = pd.Timestamp(run.init.values)
+    run = run.expand_dims("init")
+    if path.exists():
+        with xr.open_dataset(path) as ds:
+            old = ds.load()
+        if init in pd.to_datetime(old.init.values):
+            old = old.drop_sel(init=init)
+        run = xr.concat([old, run], dim="init").sortby("init")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.nc")
+    run.to_netcdf(tmp, encoding={"init": {"units": "hours since 2000-01-01"}})  # 00 and 12 UTC runs, exactly
+    os.replace(tmp, path)
+    return run.sizes["init"]
+
+
 def archive_forecast(init, data, steps_h):
     """Append this run's ensemble-mean AAM (per lead, per region) to the archive,
     so successive forecasts can be overlaid to show the run-to-run trend."""
     leads = (np.array(steps_h) / 24.0).round().astype(int)
     means = np.stack([data[k].mean(0) for k in ("global", "nh", "sh")])  # (region, lead)
-    new = xr.Dataset(
+    run = xr.Dataset(
         {"fc_mean": (("region", "lead"), means)},
         coords={"region": ["global", "nh", "sh"], "lead": leads, "init": pd.Timestamp(init)},
-    ).expand_dims("init")
-    if ARCHIVE_PATH.exists():
-        with xr.open_dataset(ARCHIVE_PATH) as ds:
-            old = ds.load()
-        if pd.Timestamp(init) in pd.to_datetime(old.init.values):
-            old = old.drop_sel(init=pd.Timestamp(init))
-        new = xr.concat([old, new], dim="init").sortby("init")
-    ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ARCHIVE_PATH.with_suffix(".tmp.nc")
-    new.to_netcdf(tmp)
-    os.replace(tmp, ARCHIVE_PATH)
-    print(f"  archived forecast {pd.Timestamp(init):%Y-%m-%d %HZ} ({new.sizes['init']} runs total)")
+    )
+    n = append_run(ARCHIVE_PATH, run)
+    print(f"  archived forecast {pd.Timestamp(init):%Y-%m-%d %HZ} ({n} runs total)")
 
 
 def write_members(init, data, mass, steps_h, out: Path):

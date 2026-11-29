@@ -325,6 +325,11 @@
       <div class="pad"><div class="plot" id="ch_runs"></div></div>
     </section>
 
+    <section class="chart-card" id="card-tqskill">
+      <div class="chart-card-header"><h2>Torque forecasts</h2><p data-k="tq_line">&ndash;</p></div>
+      <div class="pad"><div class="plot" id="ch_tqskill"></div></div>
+    </section>
+
     <section class="chart-card" id="card-zonal">
       <div class="chart-card-header"><h2>Angular momentum by latitude</h2><p data-k="zonal_line">&ndash;</p></div>
       <div class="pad"><div class="plot tall" id="ch_zonal"></div></div>
@@ -347,6 +352,7 @@
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-ranges"><p class="chart-sources">ERA5 and ECMWF IFS-ENS surface pressure on 0.25&deg; with ERA5 orography, summed on 5&deg; boxes &middot; spread ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-runs"><p class="chart-sources">ECMWF IFS-ENS ensemble means, each run as it was issued &middot; ERA5 &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
+<template id="about-tqskill"><p class="chart-sources">ECMWF IFS-ENS, 50 members, 00&nbsp;UTC runs: surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 daily budget (ARCO-ERA5, Copernicus C3S) &middot; anomalies on ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-zonal"><p class="chart-sources">ERA5 13-level u and surface pressure (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-phase"><p class="chart-sources">ERA5 &middot; ECMWF IFS-ENS analyses and ensemble mean &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 
@@ -368,7 +374,8 @@
       { label: "The budget", ico: "⚖", items: [
         ["budget", "Budget by hemisphere", "momentum, mountain and friction torques"],
         ["ranges", "Mountain torques", "range by range, and the maps"],
-        ["runs", "Run to run", "the last 14 forecasts"]] },
+        ["runs", "Run to run", "the last 14 forecasts"],
+        ["tqskill", "Torque forecasts", "mountain and friction against ERA5"]] },
       { label: "Where the momentum is", ico: "↕", items: [
         ["zonal", "By latitude", "latitude–time, and the cross-section loop"],
         ["phase", "Phase", "each hemisphere against its tendency"]] }
@@ -410,6 +417,11 @@
         cap: function (a) { return a === "maps" ? "IFS-ENS, days 1–15; red adds westerly momentum." : "ERA5, then IFS-ENS; shading ±1σ and ±2σ of single days."; } },
       runs: { label: "Run to run", a: REGION, dom: function () { return "card-runs"; }, about: "about-runs",
         cap: function () { return "IFS-ENS means, newest in black; ERA5 in grey."; } },
+      tqskill: { label: "Torque forecasts",
+        a: { label: "View", items: [["skill", "Skill by day"], ["errors", "Errors"], ["last", "Last verified run"]] },
+        b: REGION,
+        dom: function () { return "card-tqskill"; }, about: "about-tqskill",
+        cap: function (a) { return { skill: "IFS-ENS 00 UTC runs against ERA5; whiskers 95%, significant days only.", errors: "Root-mean-square, summed from day 1; whiskers 95%.", last: "Solid ERA5, dashed the IFS-ENS mean." }[a]; } },
       zonal: { label: "By latitude",
         a: { label: "View", items: [["chart", "Latitude–time"], ["loop", "Latitude–pressure (loop)"]] },
         dom: function (a) { return a === "loop" ? null : "card-zonal"; },
@@ -737,6 +749,57 @@
                                          yaxis: { title: { text: "day length from the atmosphere, ms" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
   }
 
+  // ── torque forecasts against ERA5 ─────────────────────────────────────────
+  function drawTq(a, reg) {
+    var Q = D.torque_skill, R = Q && Q[reg];
+    if (!R || !Q.first) { setK("tq_line", "No verified torque forecasts in this build."); return plot("ch_tqskill", [], layout({})); }
+    var L = Q.leads, T3 = [["both", "Mountain + friction", C.ink], ["mtn", "Mountain", C.mtn], ["fric", "Friction", C.fric]];
+    var yr = function (s) { return dmy(s) + " " + s.slice(0, 4); }, span = yr(Q.first) + " to " + yr(Q.last_init);
+    var keep = function (S, k, i) { return a === "skill" ? S.significant[i] : num(S[k][i]); };
+    var whisk = function (S, v, lo, hi) {
+      return { type: "data", symmetric: false, array: S[hi].map(function (x, i) { return keep(S, v, i) ? x - S[v][i] : null; }),
+               arrayminus: S[lo].map(function (x, i) { return keep(S, v, i) ? S[v][i] - x : null; }), thickness: 1.2, width: 3 };
+    };
+    if (a === "last") {
+      var Z = Q.last, G = Z && Z[reg];
+      if (!G) { setK("tq_line", "No run has all its days in ERA5 yet."); return plot("ch_tqskill", [], layout({})); }
+      var e = G.obs_mtn.length - 1;
+      setK("tq_line", REGN[reg] + ", the run of " + yr(Z.init) + " 00 UTC: over " + (e + 1) + " days ERA5’s mountain torque added " + fmt(G.obs_mtn[e], 0, true) + " µs to the day and its friction " +
+           fmt(G.obs_fric[e], 0, true) + " µs; the forecast " + fmt(G.fc_mtn[e], 0, true) + " and " + fmt(G.fc_fric[e], 0, true) + " µs.");
+      var dash = function (c) { return { color: c, width: 2, dash: "dash" }; };
+      return plot("ch_tqskill", [line(Z.end, G.obs_mtn, "Mountain, ERA5", C.mtn, 2.4, { hovertemplate: "%{y:+.0f} µs" }),
+                                 line(Z.end, G.fc_mtn, "Mountain, IFS-ENS", C.mtn, 2, { line: dash(C.mtn), hovertemplate: "%{y:+.0f} µs" }),
+                                 line(Z.end, G.obs_fric, "Friction, ERA5", C.fric, 2.4, { hovertemplate: "%{y:+.0f} µs" }),
+                                 line(Z.end, G.fc_fric, "Friction, IFS-ENS", C.fric, 2, { line: dash(C.fric), hovertemplate: "%{y:+.0f} µs" })],
+                  layout({ yaxis: { title: { text: "day length added, µs" }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.4 } }));
+    }
+    var v = a === "skill" ? "ss" : "rms", lo = a === "skill" ? "lo" : "rms_lo", hi = a === "skill" ? "hi" : "rms_hi";
+    var tr = T3.filter(function (t) { return R[t[0]][v].some(function (x, i) { return keep(R[t[0]], v, i); }); }).map(function (t) {
+      var S = R[t[0]], w = whisk(S, v, lo, hi);
+      w.color = t[2];
+      return { type: "scatter", mode: "lines+markers", x: L, y: S[v].map(function (x, i) { return keep(S, v, i) ? x : null; }), name: t[1],
+               line: { color: t[2], width: t[0] === "both" ? 2.6 : 2 }, marker: { size: 7, color: t[2] }, error_y: w,
+               customdata: S.rms.map(function (x, i) { return num(x) ? (a === "skill" ? "rms error " + fmt(x, 0) + " µs" : "skill " + share(S.ss[i])) : ""; }),
+               hovertemplate: (a === "skill" ? "%{y:.0%}" : "%{y:.0f} µs") + " (%{customdata})<extra>" + t[1] + "</extra>" };
+    });
+    if (!tr.length) { setK("tq_line", REGN[reg] + ": not yet enough verified runs (" + span + ")."); return plot("ch_tqskill", [], layout({})); }
+    if (a === "skill") {
+      var B = R.both, upto = 0;
+      while (upto < L.length && B.significant[upto]) upto++;
+      var at = function (k, i) { return R[k].significant[i] ? share(R[k].ss[i]) : "none"; };
+      setK("tq_line", REGN[reg] + ", IFS-ENS " + span + ": skill over 5 days " + at("both", 4) + " for the torques together, " + at("mtn", 4) + " for the mountain torque and " + at("fric", 4) +
+           " for friction" + (upto ? "; the two together beat the normal to day " + L[upto - 1] : "") + ".");
+      return plot("ch_tqskill", tr, layout({ hovermode: "x unified", xaxis: { title: { text: "days summed from the start" }, dtick: 1, gridcolor: C.grid },
+                                             yaxis: { title: { text: "skill against the normal" }, tickformat: ".0%", rangemode: "tozero", gridcolor: C.grid } }));
+    }
+    var j = Math.min(9, L.length - 1), gap = R.gap[j];
+    setK("tq_line", num(R.both.rms[j]) ? REGN[reg] + ", " + span + ": summed over " + L[j] + " days, the forecast torques miss ERA5’s by " + fmt(R.both.rms[j], 0) + " µs of day length (rms): the mountain torque " +
+         fmt(R.mtn.rms[j], 0) + ", friction " + fmt(R.fric.rms[j], 0) + (gap ? "; " + (gap === "mtn" ? "the mountain torque’s" : "friction’s") + " error is significantly the larger" : "") + "." :
+         REGN[reg] + ": not yet enough verified runs.");
+    return plot("ch_tqskill", tr, layout({ hovermode: "x unified", xaxis: { title: { text: "days summed from the start" }, dtick: 1, gridcolor: C.grid },
+                                           yaxis: { title: { text: "rms error, µs of day length" }, rangemode: "tozero", gridcolor: C.grid } }));
+  }
+
   // ── spin-up meter ─────────────────────────────────────────────────────────
   function arcPath(cx, cy, r0, r1, a0, a1) {   // an annulus sector between angles a0 > a1 (radians, 0 = right)
     var p = function (r, a) { return (cx + r * Math.cos(a)).toFixed(2) + " " + (cy - r * Math.sin(a)).toFixed(2); };
@@ -954,6 +1017,7 @@
       else if (s.p === "budget") drawBudget(s.a, s.b);
       else if (s.p === "ranges" && s.a !== "maps") drawRanges();
       else if (s.p === "runs") drawRuns(s.a);
+      else if (s.p === "tqskill") drawTq(s.a, s.b || "G");
       else if (s.p === "zonal" && s.a !== "loop") drawZonal();
       else if (s.p === "phase") drawPhase();
     } catch (e) { if (window.console) console.error(e); }
