@@ -129,6 +129,7 @@ REFS = {
     "camp07": ("Camp and Tung 2007", "Camp, C. D. and Tung, K. K. (2007). The influence of the solar cycle and QBO on the late-winter stratospheric polar vortex. <i>J. Atmos. Sci.</i>, 64(4), 1267&ndash;1283.", "10.1175/JAS3883.1"),
     "cpc": ("NOAA Climate Prediction Center", "NOAA Climate Prediction Center. Oceanic Ni&ntilde;o Index (ERSST, three-month running means).", "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"),
     "davis16": ("Davis et al. 2016", "Davis, S. M., Rosenlof, K. H., Hassler, B., Hurst, D. F., and 5 co-authors (2016). The Stratospheric Water and Ozone Satellite Homogenized (SWOOSH) database: a long-term database for climate studies. <i>Earth Syst. Sci. Data</i>, 8(2), 461&ndash;490.", "10.5194/essd-8-461-2016"),
+    "charlton07": ("Charlton and Polvani 2007", "Charlton, A. J. and Polvani, L. M. (2007). A new look at stratospheric sudden warmings. Part I: climatology and modeling benchmarks. <i>J. Climate</i>, 20(3), 449&ndash;469.", "10.1175/JCLI3996.1"),
     "damiani16": ("Damiani et al. 2016", "Damiani, A., Funke, B., L&oacute;pez Puertas, M., Santee, M. L., and 2 co-authors (2016). Energetic particle precipitation: a major driver of the ozone budget in the Antarctic upper stratosphere. <i>Geophys. Res. Lett.</i>, 43(7), 3554&ndash;3562.", "10.1002/2016GL068279"),
     "ebisuzaki97": ("Ebisuzaki 1997", "Ebisuzaki, W. (1997). A method to estimate the statistical significance of a correlation when the data are serially correlated. <i>J. Climate</i>, 10(9), 2147&ndash;2153.", "10.1175/1520-0442(1997)010<2147:AMTETS>2.0.CO;2"),
     "frith14": ("Frith et al. 2014", "Frith, S. M., Kramarova, N. A., Stolarski, R. S., McPeters, R. D., Bhartia, P. K. and Labow, G. J. (2014). Recent changes in total column ozone based on the SBUV Version 8.6 Merged Ozone Data Set. <i>J. Geophys. Res. Atmos.</i>, 119(16), 9735&ndash;9751.", "10.1002/2014JD021889"),
@@ -231,6 +232,12 @@ def cycle_swings(flux: list) -> list:
         if before or after:
             out.append(float(f[i] - f[before[-1] if before else after[0]]))
     return out
+
+
+def axis(reach: float) -> tuple:
+    """A symmetric axis that holds `reach`: (its limit, five ticks)."""
+    lim = next((v for v in (0.5, 1, 2, 4, 6, 8, 10, 12, 16, 20, 30, 40) if v >= reach), reach)
+    return lim, [-lim, -lim / 2, 0, lim / 2, lim]
 
 
 def fisher(r: float, n: int) -> tuple:
@@ -752,6 +759,213 @@ def main() -> int:
         "under an active Sun) and rise to the right with the QBO easterly.",
     )
 
+    # ── 5: the tests added after the review (each shown once its results are held) ───────────
+    Rw, Rj, Rs = R.get("E"), R.get("F"), R.get("G")
+    ssw_ref = cite("charlton07")
+    more, extra_cards = [], {}
+
+    def wide(beta: float, se: float, sd: float, scale: float = 1.0) -> tuple:
+        """(estimate, low, high) with the wider of the two error models, times `scale`."""
+        h = 1.96 * max(se, sd)
+        return beta * scale, (beta - h) * scale, (beta + h) * scale
+
+    if Rw:
+        f_sd = float(np.std(Rw["table"]["f107"]))
+        est = [wide(Rw["beta"][k], Rw["se"][k], Rw["sd_sur"][k], 100 / f_sd if k == 0 else 1.0) for k in range(3)]
+        w_any = any(q < ALPHA for q in Rw["p_holm"])
+        w_ax = axis(max(abs(v) for e in est for v in e[1:]))
+        cell = {(c["sun"], c["qbo"]): c for c in Rw["cells"]}
+        rate = max(c["warmings"] / max(c["winters"], 1) for c in Rw["cells"])
+        fig_w = figure(
+            [
+                F.bars(
+                    [
+                        (
+                            f"{sun} Sun",
+                            [
+                                (
+                                    f"QBO {'westerly' if q == 'west' else 'easterly'}",
+                                    F.BLUE if q == "west" else F.ORANGE,
+                                    cell[sun, q]["warmings"] / max(cell[sun, q]["winters"], 1),
+                                    f"{cell[sun, q]['warmings']} in {cell[sun, q]['winters']}",
+                                )
+                                for q in ("west", "east")
+                            ],
+                        )
+                        for sun in ("quiet", "active")
+                    ],
+                    max(1.0, np.ceil(rate * 5) / 5 + 0.2),
+                    [0, 0.5, 1],
+                    "major warmings a winter",
+                    "Major sudden warmings a winter by solar flux and QBO phase.",
+                    "Warmings by Sun and QBO",
+                ),
+                F.forest(
+                    ["Solar cycle|(per 100 units)", "Geomagnetic|activity", "Solar cycle|&times; QBO"],
+                    [("", F.ORANGE, [(e[0], (e[2] - e[0]) / 1.96) for e in est])],
+                    (-w_ax[0], w_ax[0]),
+                    w_ax[1],
+                    "change in warmings a winter",
+                    "The change in major warmings a winter with the solar cycle, geomagnetic activity and their interaction with the QBO, with 95% intervals.",
+                    left=140,
+                    row_h=62,
+                    d=2,
+                ),
+            ],
+            f"Left: major warmings a winter in the four combinations of solar flux (above or below its median, "
+            f"{Rw['f107_median']:.0f} units) and QBO phase; the labels give warmings in winters. Right: the change in warmings a "
+            "winter with each solar term, with 95% intervals.",
+        )
+        more.append(f"""
+  <h3 id="warmings">Sudden warmings</h3>
+  <p><b>The claim.</b> A sudden warming is the vortex breaking down in midwinter. The QBO claim began with them: with
+  the QBO westerly, major warmings were reported only near solar maximum ({cite("labitzke87")}).</p>
+  <p><b>The test.</b> The number of major warmings in each of {Rw["n"]} winters from 1980/81 ({Rw["warmings"]} warmings, dated in
+  MERRA-2 by the reversal of the wind at 60&deg;N and 10&nbsp;hPa; {ssw_ref}), against the same drivers as the vortex
+  wind. Added after the review, so exploratory.</p>
+  {fig_w}
+  <div class="result"><p><b>The result.</b> {"At least one term passes the correction." if w_any else f"No term is significant (smallest p {min(Rw['p_sur']):.2f} before correction)."}
+  Per 100 flux units the count changes by {num(est[0][0], 2)} warmings a winter (95% interval {span(est[0][1], est[0][2], 2)}), against an
+  average of {Rw["mean"]:.2f}; per standard deviation of geomagnetic activity by {num(est[1][0], 2)} ({span(est[1][1], est[1][2], 2)}). With the QBO westerly
+  there were {cell["active", "west"]["warmings"]} warmings in {cell["active", "west"]["winters"]} winters under an active Sun and {cell["quiet", "west"]["warmings"]} in {cell["quiet", "west"]["winters"]} under a quiet one.</p></div>
+""")
+        extra_cards["warmings"] = (
+            chip("yes", "Found")
+            if Rw["p_holm"][2] < ALPHA
+            else chip("no", "Not detected", f"95% interval {span(est[2][1], est[2][2], 2)} warmings a winter")
+        )
+    if Rj:
+        f_sd = float(np.std(Rj["table"]["f107"]))
+        fj = Rj["f107"]
+        est = [wide(fj["beta"][i], fj["se"][i], fj["sd_sur"][i], 100 / f_sd) for i in range(len(Rj["targets"]))]
+        j_sig = [full[t] for t, q in zip(Rj["targets"], fj["p_holm"]) if q < ALPHA]
+        G_ = Rj["grid"]
+        order = np.argsort(G_["lat"])  # the equator on the left
+        la = [G_["lat"][i] for i in order]
+        box = (
+            G_["level"].index(Rj["box"]["levels"][0]),
+            G_["level"].index(Rj["box"]["levels"][-1]) + 1,
+            la.index(Rj["box"]["lat"][0]),
+            la.index(Rj["box"]["lat"][1]) + 1,
+        )
+        g_dots = sum(q is not None and q < ALPHA for mth in G_["q"] for row in mth for q in row)
+        fig_j = figure(
+            [
+                F.heat(
+                    [[G_["beta"][m][lev][i] for i in order] for lev in range(len(G_["level"]))],
+                    [(la.index(v), s) for v, s in ((0, "Eq"), (30, "30°N"), (60, "60°N"), (90, "90°N"))],
+                    [(i, f"{p:g} hPa") for i, p in enumerate(G_["level"])],
+                    5,
+                    "&#8239;m/s",
+                    f"The solar cycle's effect on the zonal wind in {full[name]} by latitude and level.",
+                    full[name],
+                    dots=[
+                        [G_["q"][m][lev][i] is not None and G_["q"][m][lev][i] < ALPHA for i in order]
+                        for lev in range(len(G_["level"]))
+                    ],
+                    box=box if name in Rj["targets"] else None,
+                    left=84,
+                    gap=0.5,
+                )
+                for m, name in enumerate(G_["months"])
+            ],
+            "The solar cycle&rsquo;s effect on the westerly wind from the equator to the pole, month by month, per standard "
+            f"deviation of solar flux ({f_sd:.0f} units), in {G_['n']} winters of ERA5 from 1979/80 (box: the tested region; dots: cells that pass the "
+            f"false-discovery test{'' if g_dots else '; none does'}). The route predicts a faster jet in the box in early winter, moving "
+            "poleward and downward in the later panels.",
+        )
+        more.append(f"""
+  <h3 id="jet">The early-winter jet</h3>
+  <p><b>The claim.</b> The middle link of the ultraviolet route: the extra heating at solar maximum should speed up the
+  westerly jet near the subtropical stratopause in early winter ({cite("kodera02")}).</p>
+  <p><b>The test.</b> ERA5&rsquo;s wind at {Rj["box"]["lat"][0]}&ndash;{Rj["box"]["lat"][1]}&deg;N and {Rj["box"]["levels"][0]}&ndash;{Rj["box"]["levels"][-1]}&nbsp;hPa in {" and ".join(full[t] for t in Rj["targets"])}, in {Rj["n"]} winters
+  from 1979/80, against the same drivers as the vortex wind. Added after the review, so exploratory.</p>
+  {fig_j}
+  <div class="result"><p><b>The result.</b> {"The jet is faster at solar maximum in " + " and ".join(j_sig) + "." if j_sig else "Neither month passes the correction."}
+  Per 100 flux units the jet changes by {"; ".join(f"{num(e[0])}&nbsp;m/s in {full[t]} (95% interval {span(e[1], e[2])}, {pval(q)} after correction)" for e, t, q in zip(est, Rj["targets"], fj["p_holm"]))},
+  against a year-to-year spread of {min(Rj["sd"]):.0f} to {max(Rj["sd"]):.0f}&nbsp;m/s. ERA5&rsquo;s winds near 1&nbsp;hPa rest on satellite temperatures
+  whose instruments changed over the period, which this test does not remove.</p></div>
+""")
+        extra_cards["jet"] = (
+            chip("yes", "Found", "in " + " and ".join(j_sig))
+            if j_sig
+            else chip(
+                "no",
+                "Not detected",
+                f"95% interval {span(est[-1][1], est[-1][2])}&nbsp;m/s per 100 flux units in {full[Rj['targets'][-1]]}",
+            )
+        )
+    if Rs:
+        f_sd = float(np.std(Rs["table"]["f107"]))
+        s_any = any(q < ALPHA for row in Rs["p_holm"] for q in row)
+        est = [
+            [
+                wide(Rs["beta"][k][i], Rs["se"][k][i], Rs["sd_sur"][k][i], 100 / f_sd if k == 0 else 1.0)
+                for i in range(len(Rs["targets"]))
+            ]
+            for k in range(3)
+        ]
+        names = ["&ndash;".join(full[m] for m in t.split("-")) for t in Rs["targets"]]
+        short = [t.replace("-", "&ndash;") for t in Rs["targets"]]
+        s_ax = axis(max(abs(v) for row in est for e in row for v in e[1:]))
+        late = Rs["targets"][-1]
+        fig_s = figure(
+            [
+                F.forest(
+                    [f"{term}|{n}" for term in ("Solar cycle", "Geomagnetic", "Solar &times; QBO") for n in short],
+                    [("", F.ORANGE, [(e[0], (e[2] - e[0]) / 1.96) for row in est for e in row])],
+                    (-s_ax[0], s_ax[0]),
+                    s_ax[1],
+                    "change in the southern vortex wind (m/s)",
+                    "The change in the southern vortex wind with the solar cycle, geomagnetic activity and their interaction with the QBO, with 95% intervals.",
+                    left=132,
+                    row_h=50,
+                ),
+                F.scatter(
+                    Rs["table"]["f107"],
+                    Rs["table"][late],
+                    [str(y) for y in Rs["table"]["year"]],
+                    (50, 250),
+                    (0, 80),
+                    [50, 100, 150, 200, 250],
+                    [0, 20, 40, 60, 80],
+                    "solar flux, June&ndash;August",
+                    f"wind at 60&deg;S, 10 hPa, {names[-1]} (m/s)",
+                    "The late-winter southern vortex wind against solar flux, one dot a year.",
+                    "Against the solar cycle",
+                    note=f"r = {num(float(np.corrcoef(Rs['table']['f107'], Rs['table'][late])[0, 1]), 2)}",
+                ),
+            ],
+            "Left: the change in the southern vortex wind per 100 flux units (solar cycle) or per standard deviation (the "
+            "other two), with 95% intervals. Right: the wind of September&ndash;October against the solar flux of the same winter, "
+            "one dot a year.",
+        )
+        more.append(f"""
+  <h3 id="south">The southern vortex</h3>
+  <p><b>The test.</b> The same question in the other hemisphere: ERA5&rsquo;s wind at 60&deg;S and 10&nbsp;hPa in
+  {" and ".join(names)}, in {Rs["n"]} years from 1979, against the QBO, El&nbsp;Ni&ntilde;o, the solar flux and the geomagnetic activity
+  of the southern winter. Added after the review, so exploratory.</p>
+  {fig_s}
+  <div class="result"><p><b>The result.</b> {"At least one of the six tests passes the correction." if s_any else f"None of the six tests is significant (smallest p {min(p for row in Rs['p_sur'] for p in row):.2f} before correction)."}
+  Per 100 flux units the wind changes by {" and ".join(f"{num(e[0])}&nbsp;m/s in {n} (95% interval {span(e[1], e[2])})" for e, n in zip(est[0], names))},
+  against a year-to-year spread of {min(Rs["sd"]):.0f} to {max(Rs["sd"]):.0f}&nbsp;m/s.</p></div>
+""")
+    more_html = (
+        f"""
+  <h2 id="more"><span class="n">5</span>Three more places to look</h2>
+  <p>A review of this page named tests it lacked. These were written into the plan before they were run, but after
+  everything above had been seen.</p>
+{"".join(more)}"""
+        if more
+        else ""
+    )
+    untested = [
+        "" if Rj else "the wind near the subtropical stratopause in early winter",
+        "the temperature of the tropical stratosphere, a middle link of the ultraviolet route",
+        "the timing of sudden warmings" if Rw else "the number and timing of sudden warmings",
+        "" if Rs else "the Southern Hemisphere&rsquo;s vortex",
+    ]
+
     # ── the route cards ──────────────────────────────────────────────────────
     def vx(k: int) -> str:
         if any(p < ALPHA for p in P["p_holm"][k]):
@@ -805,7 +1019,15 @@ def main() -> int:
             1,
             "Ultraviolet",
             "More ultraviolet at solar maximum makes more ozone, which warms the tropical stratosphere and should change the winds around the pole.",
-            [("More ozone at solar maximum", "ozone", oz), ("A vortex that follows the solar cycle", "vortex", vx(0))],
+            [
+                ("More ozone at solar maximum", "ozone", oz),
+                *(
+                    [("A faster subtropical jet in early winter", "jet", extra_cards["jet"])]
+                    if "jet" in extra_cards
+                    else []
+                ),
+                ("A vortex that follows the solar cycle", "vortex", vx(0)),
+            ],
         )
         + route(
             2,
@@ -821,7 +1043,14 @@ def main() -> int:
             3,
             "The QBO",
             "The solar cycle acts on the vortex in opposite ways in the two phases of the quasi-biennial oscillation (QBO), so it hides in the average.",
-            [("A solar signal that flips with the QBO", "labitzke", vx(2))],
+            [
+                ("A solar signal that flips with the QBO", "labitzke", vx(2)),
+                *(
+                    [("Sudden warmings that depend on Sun and QBO", "warmings", extra_cards["warmings"])]
+                    if "warmings" in extra_cards
+                    else []
+                ),
+            ],
         )
     )
 
@@ -973,7 +1202,7 @@ def main() -> int:
   {fig_qbo}
   <div class="result"><p><b>Not reproduced in recent winters, with our index.</b> {qbo_note}</p>
   <p class="small">The correlation between solar flux and the January&ndash;February vortex wind, by QBO phase:</p>{qbo_table}</div>
-
+{more_html}
   <h2 id="method">How the tests were run</h2>
   <p><b>What was planned and what was added.</b> The questions and statistics were fixed in the analysis code before its
   first run, and every later change is recorded there as a numbered amendment. Three changes matter for reading this
@@ -1000,9 +1229,7 @@ def main() -> int:
   <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>.</p>
   <p><b>What this leaves open.</b> Sixty winters hold six solar cycles, and twenty hold two, so the tests can find
   only large effects. We followed one index of the vortex, the wind at 60&deg;N and 10&nbsp;hPa, in the same winter.
-  Not tested: the wind near the subtropical stratopause in early winter and the temperature of the tropical
-  stratosphere, the middle links of the ultraviolet route; the number and timing of sudden warmings; the Southern
-  Hemisphere&rsquo;s vortex; March and the waves that drive the vortex; the nitrogen oxides themselves, which satellites
+  Not tested: {"; ".join(u for u in untested if u)}; March and the waves that drive the vortex; the nitrogen oxides themselves, which satellites
   measure; a particle effect that depends on the QBO or the solar cycle; a response that reaches the weather
   below without passing through the vortex ({cite("simpson09")}) or through the tropical ocean ({cite("meehl09")}); and
   one delayed by years ({cite("gray13", "scaife13")}). The particle test does not allow for the water vapour that

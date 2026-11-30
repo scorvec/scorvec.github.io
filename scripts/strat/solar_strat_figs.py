@@ -631,6 +631,36 @@ def scatter(
     return svg(W, H, "".join(b), label)
 
 
+def bars(groups: list, ymax: float, yticks: list, ylabel: str, label: str, title: str = "") -> str:
+    """Bars in groups: [(group label, [(name, colour, value, note)])]; each bar carries its note above it and the
+    names make the legend."""
+    W, H, x0, x1, y0, y1 = 480, 380, 56, 464, 96, 300
+    b = [text(8, 22, title, HS, "start", INK, 600), text(8, 46, ylabel, LS, "start", MUTED)]
+    names = list(dict.fromkeys((n, c) for _, rows in groups for n, c, _, _ in rows))
+    b.append(_legend(names, 8, 74))
+    for v in yticks:
+        y = lin(v, 0, ymax, y1, y0)
+        b.append(
+            f'<line x1="{x0}" y1="{y:.1f}" x2="{x1}" y2="{y:.1f}" stroke="{INK if v == 0 else GRID}" stroke-width="{1.5 if v == 0 else 1}"/>'
+        )
+        b.append(text(x0 - 9, y + 6, f"{v:g}", TS, "end", MUTED))
+    gw = (x1 - x0) / len(groups)
+    for i, (glabel, rows) in enumerate(groups):
+        bw = min(70.0, (gw - 44) / len(rows))
+        left = x0 + i * gw + (gw - bw * len(rows) - 2 * (len(rows) - 1)) / 2
+        for k, (name, colour, value, note) in enumerate(rows):
+            x, y = left + k * (bw + 2), lin(value, 0, ymax, y1, y0)
+            b.append(
+                f'<path d="M{x:.1f} {y1} V{y + 4:.1f} Q{x:.1f} {y:.1f} {x + 4:.1f} {y:.1f} H{x + bw - 4:.1f} Q{x + bw:.1f} {y:.1f} '
+                f'{x + bw:.1f} {y + 4:.1f} V{y1} Z" fill="{colour}"><title>{esc(f"{glabel}, {name}: {value:.2f} ({note})")}</title></path>'
+                if y1 - y > 4
+                else f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{max(1.5, y1 - y):.1f}" fill="{colour}"/>'
+            )
+            b.append(text(x + bw / 2, y - 8, note, TS, "middle", INK, 600))
+        b.append(text(x0 + (i + 0.5) * gw, y1 + 26, glabel, LS, "middle", INK))
+    return svg(W, H, "".join(b), label)
+
+
 def timeline(years: list, wind: list, flux: list, used: set, label: str) -> str:
     """The vortex wind of every winter above the solar flux of the same winters; solar maxima shaded through both."""
     W, x0, x1 = 960, 56, 880

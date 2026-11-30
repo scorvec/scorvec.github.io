@@ -1238,9 +1238,9 @@ def test_f(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
     lats = [float(v) for v in e.lat if v >= 0]
     cols = [(m, lev, la) for m in F_GRID_MONTHS for lev in e.level for la in lats]
     series = {(lev, la): e.at(lev, la) for lev in e.level for la in lats}
-    g = vortex_fits(
-        sub, np.column_stack([[days_mean(series[lev, la], y, (m,)) for y in yrs] for m, lev, la in cols]), fs, aps
-    )
+    Yg = np.column_stack([[days_mean(series[lev, la], y, (m,)) for y in yrs] for m, lev, la in cols])
+    full = np.isfinite(Yg).all(1)  # the newest winter's January and February may not be held yet
+    g = vortex_fits(sub[full], Yg[full], fs[:, full], aps[:, full])
     shape = (len(F_GRID_MONTHS), len(e.level), len(lats))
     names = [calendar.month_abbr[period(2000, m).month] for m in F_MONTHS]
     return dict(
@@ -1257,6 +1257,7 @@ def test_f(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
             months=[calendar.month_abbr[period(2000, m).month] for m in F_GRID_MONTHS],
             level=list(e.level),
             lat=lats,
+            n=int(full.sum()),
             beta=g["beta"][0].reshape(shape).tolist(),
             p_sur=g["p_sur"][0].reshape(shape).tolist(),
             q=fdr_adjust(g["p_sur"][0]).reshape(shape).tolist(),
