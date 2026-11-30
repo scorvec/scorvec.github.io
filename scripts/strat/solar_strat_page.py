@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Write the static study page scorvec.com/solar-strat.html ("Solar cycle influence on stratospheric dynamics").
 
-Every number is read from studies/solar-strat/solar_strat.json, which solar-strat.yml commits with the figures after
-the tests (solar_strat.py site); none is typed by hand, and each sentence about significance is chosen by the result.
+Every number and chart is read from studies/solar-strat/solar_strat.json, which solar-strat.yml commits after the
+tests (solar_strat.py site); none is typed by hand, and each sentence about significance is chosen by the result.
+The cartoons and charts are inline SVG (solar_strat_figs.py).
 
     python scripts/strat/solar_strat_page.py --site .
 """
@@ -15,10 +16,12 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import solar_strat_figs as F
 
 URL = "https://scorvec.com/solar-strat.html"
-IMG = "/studies/solar-strat"
+CARD = "https://scorvec.com/studies/solar-strat/card.webp"  # the cartoon of the routes, for link previews
 TITLE = "Solar cycle influence on stratospheric dynamics"
 H1 = "The solar cycle’s influence on stratospheric dynamics, or lack thereof"
 DESC = (
@@ -27,6 +30,93 @@ DESC = (
     "and nothing detectable in the polar vortex."
 )
 ALPHA = 0.05
+MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+STYLE = """
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .study { font-size: clamp(1.08rem, 0.94rem + 0.36vw, 1.32rem); max-width: clamp(46rem, 30rem + 30vw, 66rem);
+           margin: 0 auto; padding: 2.2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* 19-21 px text; ~910 px column at 1440 px, 1056 px from 1920 */
+  .study p, .study li { line-height: 1.6; }
+  .study a { color: var(--accent); text-underline-offset: 0.2em; }
+  .study h1 { text-align: left; margin: 0 0 0.8rem; }
+  .study .dek { font-size: 1.18em; line-height: 1.5; color: var(--ink2); margin: 0 0 1.8rem; max-width: none; }
+  .study h2 { display: flex; gap: 0.7rem; align-items: baseline; text-align: left; margin: 3.4rem 0 1rem;
+              padding-top: 1.5rem; border-top: 1px solid var(--edge); font-size: 1.5em; }
+  .study h2 .n { flex: none; font-family: var(--f-sans); font-weight: 700; font-size: 0.62em; color: #fff; background: var(--accent);
+                 width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; transform: translateY(-0.12em); }
+  .study h3 { margin: 2rem 0 0.5rem; text-align: left; font-size: 1.08em; }
+  .study h2, .study h3 { scroll-margin-top: 5rem; }   /* clear of the site's fixed header */
+  figure { margin: 1.8rem 0 2rem; }
+  .study figcaption { color: var(--muted); font-size: 0.86em; line-height: 1.5; margin-top: 0.6rem; }
+  .study svg { display: block; width: 100%; height: auto; font-family: inherit; }
+  .scroll { overflow-x: auto; }
+  .scroll > svg { min-width: 40rem; }
+  .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.8rem 0.7rem 0.4rem; }
+  .panel.pic { padding: 0; border: none; background: none; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.8rem; align-items: center; margin: 1rem 0 1.4rem; }
+  .split > div > p:first-child { margin-top: 0; }
+  .split figure { margin: 0; }
+  .keys { list-style: none; padding: 0; margin: 0.9rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.6rem 1.4rem; }
+  .keys li { display: flex; gap: 0.6rem; align-items: baseline; margin: 0; line-height: 1.45; font-size: 0.92em; }
+  .keys b.n, .route .n { flex: none; font-weight: 700; font-size: 0.82em; color: #fff; background: var(--ink); width: 1.7em; height: 1.7em;
+                         border-radius: 50%; display: inline-grid; place-items: center; }
+  .routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin: 1.4rem 0; }
+  .route { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 1.1rem 1.2rem 0.6rem; }
+  .route h3 { display: flex; gap: 0.6rem; align-items: center; margin: 0 0 0.5rem; font-size: 1.1em; }
+  .route p { margin: 0 0 0.8rem; font-size: 0.94em; line-height: 1.5; color: var(--ink2); }
+  .route ul { list-style: none; padding: 0; margin: 0; }
+  .route li { margin: 0; padding: 0.7rem 0; border-top: 1px solid var(--rule); font-size: 0.94em; line-height: 1.4; }
+  .route li a { color: inherit; }
+  .chip { display: inline-flex; gap: 0.4em; align-items: center; margin-top: 0.35rem; padding: 0.16em 0.7em 0.16em 0.55em; border-radius: 99px;
+          font-size: 0.9em; font-weight: 600; border: 1.5px solid var(--edge); background: var(--bg); color: var(--ink); }
+  .chip svg { width: 0.95em; height: 0.95em; flex: none; }
+  .chip.yes { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.part { background: var(--accent-light); border-color: var(--accent); }
+  .chip + .lim { display: block; color: var(--muted); font-size: 0.92em; margin-top: 0.25rem; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin: 1.6rem 0; }
+  .stat { border-left: 4px solid var(--accent); padding: 0.1rem 0 0.1rem 1rem; }
+  .stat b { display: block; font-family: var(--f-serif); font-weight: 600; font-size: 2.1em; line-height: 1.1; }
+  .stat span { display: block; color: var(--ink2); font-size: 0.92em; line-height: 1.4; margin-top: 0.3rem; }
+  .result { background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0;
+            padding: 0.9rem 1.2rem; margin: 1.4rem 0; }
+  .result p { margin: 0; }
+  details.nums { margin: 1rem 0 0; }
+  details.nums summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.94em; width: max-content; }
+  .tw { overflow-x: auto; margin: 0.8rem 0 0; }
+  table.res { border-collapse: collapse; width: 100%; font-size: 0.86em; font-variant-numeric: tabular-nums; }
+  table.res th, table.res td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--rule); text-align: right; }
+  table.res td { white-space: nowrap; }
+  table.res th:first-child, table.res td:first-child { text-align: left; }
+  table.res thead th { border-bottom: 2px solid var(--ink); vertical-align: bottom; line-height: 1.3; }
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light);
+             border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .small { font-size: 0.92em; }
+  @media (max-width: 760px) {
+    .study { padding: 1.2rem 1rem 2.5rem; }
+    .split, .panels { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .panel { padding: 0.6rem 0.3rem 0.3rem; }
+    .study h2 { margin-top: 2.6rem; }
+  }
+"""
+
+TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+HALF = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>'
 
 
 def num(x: float, d: int = 1, sign: bool = True) -> str:
@@ -43,52 +133,48 @@ def limit(beta: float, se: float) -> float:
     return max(abs(beta - 1.96 * se), abs(beta + 1.96 * se))
 
 
+def chip(kind: str, s: str, lim: str = "") -> str:
+    icon = {"yes": TICK, "no": CROSS, "part": HALF}[kind]
+    return f'<span class="chip {kind}">{icon}{s}</span>' + (f'<span class="lim">{lim}</span>' if lim else "")
+
+
+def figure(panels: list, cap: str) -> str:
+    """A row of chart panels over one caption; a cartoon's panel carries no frame."""
+    cells = "".join(f'<div class="panel{" pic" if "cartoon" in p[:60] else ""}">{p}</div>' for p in panels)
+    return f'<figure><div class="panels">{cells}</div><figcaption>{cap}</figcaption></figure>'
+
+
+def table(head: list, rows: str) -> str:
+    return (
+        '<details class="nums"><summary>The numbers</summary><div class="tw"><table class="res"><thead><tr>'
+        + "".join(f"<th>{h}</th>" for h in head)
+        + f"</tr></thead><tbody>{rows}</tbody></table></div></details>"
+    )
+
+
+def nearest(levels: list, p: float) -> int:
+    return int(np.argmin(np.abs(np.log(np.array(levels, float)) - np.log(p))))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--site", default=".")
-    ap.add_argument("--data", help="folder of solar_strat.json and the figures (default: <site>/studies/solar-strat)")
+    ap.add_argument("--data", help="folder of solar_strat.json (default: <site>/studies/solar-strat)")
     ap.add_argument("--out", help="the page to write (default: <site>/solar-strat.html)")
     ap.add_argument("--no-chrome", action="store_true", help="leave the header, menus and footer unstamped")
     a = ap.parse_args()
     site = Path(a.site).resolve()
     data = Path(a.data) if a.data else site / "studies" / "solar-strat"
     R = json.loads((data / "solar_strat.json").read_text())
-    A2, B2, C, D, J = R["A2"], R["B2"], R["C"], R.get("D"), R["join"]
+    A2, B2, C, D, J = R["A2"], R["B2"], R["C"], R["D"], R["join"]
     day = R["generated"][:10]
-    months = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ]
-    published = f"{int(day[8:10])} {months[int(day[5:7]) - 1]} {day[:4]}"
+    published = f"{int(day[8:10])} {MONTHS[int(day[5:7]) - 1]} {day[:4]}"
+    full = {m[:3]: m for m in MONTHS}
 
-    def fig(name: str, alt: str, cap: str) -> str:
-        w, h = Image.open(data / f"{name}.webp").size
-        return (
-            f"<figure><a href='{IMG}/{name}.webp' class='zoom'><img src='{IMG}/{name}.webp' alt=\"{alt}\" "
-            f"width='{w}' height='{h}' loading='lazy'></a><figcaption>{cap}</figcaption></figure>"
-        )
-
-    # ── A2: ozone and the solar cycle (SBUV) ─────────────────────────────────
-    trop = A2["tropics"]
-    long = A2["from_1970"]["tropics"]
-    lay = A2["layers_hpa"]
+    # ── 1: ozone and the solar cycle (SBUV) ──────────────────────────────────
+    trop, long, lay = A2["tropics"], A2["from_1970"]["tropics"], A2["layers_hpa"]
     a_sig = [r for r in trop if r.get("p_holm", 1) < ALPHA]
     a_best = min(trop, key=lambda r: r["p"])
-    a_rows = "".join(
-        f"<tr><td>{b:.1f}&ndash;{t:.1f}</td><td>{num(r['beta'], 2)} &plusmn; {1.96 * r['se']:.2f}</td><td>{pval(r['p_holm'])}</td>"
-        f"<td>{num(g['beta'], 2)} &plusmn; {1.96 * g['se']:.2f}</td><td>{pval(g['p'])}</td></tr>"
-        for r, g, (b, t) in zip(trop, long, lay)
-    )
     a_range = f"{min(r['beta'] for r in trop):.1f} to {max(r['beta'] for r in trop):.1f}%"
     l_range = f"{min(g['beta'] for g in long):.1f} to {max(g['beta'] for g in long):.1f}%"
     a_same = all(r["beta"] > 0 for r in trop)
@@ -99,46 +185,184 @@ def main() -> int:
         f"has {pval(a_best['p_holm'])} after correction)"
     )
     long_clear = sum(g["p"] < 0.01 for g in long) >= 2
+    layer_names = [f"{b:.1f}&ndash;{t:.1f}" for b, t in lay]
+    a_rows = "".join(
+        f"<tr><td>{n}</td><td>{num(r['beta'], 2)} &plusmn; {1.96 * r['se']:.2f}</td><td>{pval(r['p_holm'])}</td>"
+        f"<td>{num(g['beta'], 2)} &plusmn; {1.96 * g['se']:.2f}</td><td>{pval(g['p'])}</td></tr>"
+        for r, g, n in zip(trop, long, layer_names)
+    )
+    up = range(len(lay) - 1, -1, -1)  # the layers from the top down
+    lat = A2["lat"]
+    fig_ozone = figure(
+        [
+            F.forest(
+                [layer_names[i] + " hPa" for i in up],
+                [
+                    ("since 1984", F.BLUE, [(trop[i]["beta"], trop[i]["se"]) for i in up]),
+                    ("since 1970", F.ORANGE, [(long[i]["beta"], long[i]["se"]) for i in up]),
+                ],
+                (-0.5, 2.0),
+                [-0.5, 0, 0.5, 1, 1.5, 2],
+                "ozone change per 100 units of solar flux (%)",
+                "Tropical ozone's response to the solar cycle in each layer, since 1984 and since 1970, with 95% intervals.",
+                unit="%",
+                d=2,
+            ),
+            F.heat(
+                [A2["beta"][i] for i in up],
+                [
+                    (lat.index(v), s)
+                    for v, s in ((-62.5, "60°S"), (-32.5, "30°S"), (-2.5, "Eq"), (27.5, "30°N"), (57.5, "60°N"))
+                ],
+                [(k, layer_names[i]) for k, i in enumerate(up)],
+                2,
+                "%",
+                "Ozone's response to the solar cycle by latitude and layer since 1984.",
+                "Since 1984, by latitude and layer (hPa)",
+                dots=[[q is not None and q < ALPHA for q in A2["q"][i]] for i in up],
+                box=(0, len(lay), lat.index(-17.5), lat.index(17.5) + 1),
+                left=78,
+            ),
+        ],
+        "Ozone&rsquo;s response to 100 units of solar flux in the SBUV record. Left: the tropics, layer by layer, with 95% "
+        "intervals. Right: every latitude since 1984 (box: the tropics; dots: significant at a 5% false-discovery rate; "
+        "white: no data in the polar night).",
+    )
 
-    # ── B2: particles and polar ozone (MLS) ──────────────────────────────────
-    def b_rows(h):
-        return "".join(
-            f"<tr><td>{r['month']}</td><td>{num(r['beta'])} &plusmn; {1.96 * r['se']:.1f}</td><td>{pval(r['p'])}</td>"
-            f"<td>{pval(r['p_holm'])}</td><td>{r['n']}</td></tr>"
-            for r in h["primary"]
-        )
-
+    # ── 2: particles and polar ozone (MLS) ───────────────────────────────────
     south, north = B2["south"], B2["north"]
-    full = {m[:3]: m for m in months}
     s_sig = [r for r in south["primary"] if r["p_holm"] < ALPHA]
     n_sig = [r for r in north["primary"] if r["p_holm"] < ALPHA]
     s_lim = max(limit(r["beta"], r["se"]) for r in south["primary"])
     b_south = (
         "The south shows a loss in " + ", ".join(full[r["month"]] for r in s_sig) + "."
         if s_sig
-        else f"The south, the cleaner test, shows nothing significant: the largest loss the intervals allow is {s_lim:.0f}% per "
-        "standard deviation of geomagnetic activity."
+        else f"The south, the cleaner test, shows nothing significant: the largest loss the record allows is {s_lim:.0f}% for a "
+        "typical swing in geomagnetic activity."
     )
     b_north = (
         "The north shows a loss in "
-        + " and ".join(
-            f"{full[r['month']]} ({num(r['beta'])}% per standard deviation, {pval(r['p_holm'])} after correction)"
-            for r in n_sig
-        )
+        + " and ".join(f"{full[r['month']]} ({num(r['beta'])}%, {pval(r['p_holm'])} after correction)" for r in n_sig)
         + ". The north is the weaker test: in winters when the stratopause re-forms high after a sudden warming, air rich "
         "in nitrogen oxides descends whatever the geomagnetic activity was, and this design cannot separate the two."
         if n_sig
         else "The north shows nothing significant either."
     )
-    # ── C: the polar vortex ──────────────────────────────────────────────────
-    P = C["primary"]
-    tg = C["targets"]
+
+    def b_rows(h, name):
+        return "".join(
+            f"<tr><td>{name}, {full[r['month']]}</td><td>{num(r['beta'])} &plusmn; {1.96 * r['se']:.1f}</td><td>{pval(r['p'])}</td>"
+            f"<td>{pval(r['p_holm'])}</td><td>{r['n']}</td></tr>"
+            for r in h["primary"]
+        )
+
+    def b_scatter(h, name, winter):
+        r = h["primary"][0]
+        ys = [np.nan if v is None else v for v in h["layer_series"][r["month"]]]
+        tips = [f"{y}/{(y + 1) % 100:02d}" if winter else str(y) for y in h["years"]]
+        return F.scatter(
+            h["ap"],
+            ys,
+            tips,
+            (0, 22),
+            (-20, 20),
+            [0, 5, 10, 15, 20],
+            [-20, -10, 0, 10, 20],
+            f"geomagnetic activity, {h['ap_window'][0]}&ndash;{h['ap_window'][-1]} (Ap)",
+            "ozone, % from the month's average",
+            f"{name} polar ozone in {full[r['month']]} against the winter's geomagnetic activity.",
+            f"{name}, {full[r['month']]}",
+            note=f"r = {num(r['r_ap'], 2)}",
+        )
+
+    def b_heat(h, name):
+        lev, prim = h["level"], [r["month"] for r in h["primary"]]
+        rows = range(len(lev) - 1, -1, -1)  # from the top down
+        lo, hi = B2["layer_hpa"]
+        inside = [k for k, i in enumerate(rows) if lo * 0.99 <= lev[i] <= hi * 1.01]
+        nm = range(len(h["months"]))
+        return F.heat(
+            [[h["beta"][m][i] for m in nm] for i in rows],
+            list(enumerate(h["months"])),
+            [(len(lev) - 1 - nearest(lev, p), f"{p:g} hPa") for p in (0.1, 1, 10, 100)],
+            8,
+            "%",
+            f"{name} polar ozone's response to geomagnetic activity by month and level.",
+            f"{name}: by month and level",
+            dots=[[h["q"][m][i] is not None and h["q"][m][i] < ALPHA for m in nm] for i in rows],
+            box=(inside[0], inside[-1] + 1, h["months"].index(prim[0]), h["months"].index(prim[-1]) + 1),
+            left=84,
+            gap=0.5,
+        )
+
+    fig_particles = figure(
+        [b_scatter(north, "North", True), b_scatter(south, "South", False)],
+        f"Each dot is one winter: polar ozone at {B2['layer_hpa'][1]:.1f}&ndash;{B2['layer_hpa'][0]:.0f}&nbsp;hPa in the first tested month "
+        "against the geomagnetic activity of the early winter before it. Dashed: the straight-line fit; the test also "
+        "allows for the solar cycle and a trend.",
+    )
+    fig_particles_map = figure(
+        [b_heat(north, "North"), b_heat(south, "South")],
+        "Polar ozone&rsquo;s response to a typical swing in winter geomagnetic activity, month by month and level by level "
+        "(box: the tested layer and months; dots: significant at a 5% false-discovery rate). A loss carried down by "
+        "sinking air would show as a blue streak descending through the winter.",
+    )
+
+    # ── 3: polar-cap temperature ─────────────────────────────────────────────
+    d_any = any(p < ALPHA for p in D["ap"]["p_holm"])
+    lims = [limit(b, s) for b, s in zip(D["ap"]["beta"], D["ap"]["se"])]
+    d_rows = "".join(
+        f"<tr><td>{t.replace('-', '&ndash;')}</td><td>{num(D['ap']['beta'][i])} &plusmn; {1.96 * D['ap']['se'][i]:.1f}</td><td>{pval(D['ap']['p_sur'][i])}</td>"
+        f"<td>{num(D['f107']['beta'][i])} &plusmn; {1.96 * D['f107']['se'][i]:.1f}</td><td>{pval(D['f107']['p_sur'][i])}</td><td>{D['sd'][i]:.1f}</td></tr>"
+        for i, t in enumerate(D["targets"])
+    )
+
+    def d_heat(key, name):
+        g = D["grid"][key]
+        return F.heat(
+            g["beta"],
+            list(enumerate(D["months"])),
+            [(i, f"{p:g} hPa") for i, p in enumerate(D["level"])],
+            3,
+            "&#8239;K",
+            f"The polar cap's temperature response to {name} by month and level.",
+            name[0].upper() + name[1:],
+            dots=[[q is not None and q < ALPHA for q in row] for row in g["q"]],
+            left=84,
+        )
+
+    fig_temp_forest = F.forest(
+        ["Upper|Dec&ndash;Jan", "Upper|Feb&ndash;Mar", "Lower|Dec&ndash;Jan", "Lower|Feb&ndash;Mar"],
+        [
+            ("geomagnetic", F.BLUE, list(zip(D["ap"]["beta"], D["ap"]["se"]))),
+            ("solar cycle", F.ORANGE, list(zip(D["f107"]["beta"], D["f107"]["se"]))),
+        ],
+        (-4, 4),
+        [-4, -2, 0, 2, 4],
+        "temperature change for a typical swing (K)",
+        "The polar cap's temperature response in the four tested layers and seasons, with 95% intervals.",
+        left=100,
+        row_h=62,
+        unit=" K",
+    )
+    fig_temp = figure(
+        [d_heat("ap", "geomagnetic activity"), d_heat("f107", "the solar cycle")],
+        "The same response at every level and month from November to March (dots would mark cells significant at a 5% "
+        "false-discovery rate; there are none).",
+    )
+
+    # ── 4: the polar vortex ──────────────────────────────────────────────────
+    P, tg, wt = C["primary"], C["targets"], C["winter_table"]
     j = tg.index("DJF")
-    wt = C["winter_table"]
-    sd_djf = float(np.std([v for y, v in zip(wt["year"], wt["DJF"]) if f"{y}/{(y + 1) % 100:02d}" in P["winters"]]))
+    used = {int(w[:4]) for w in P["winters"]}
+    keep = [y in used for y in wt["year"]]
+    djf, flux, apw = (np.array(wt[k], float)[keep] for k in ("DJF", "f107", "ap"))
+    sd_djf = float(np.std(djf))
     c_any = any(p < ALPHA for row in P["p_holm"] for p in row)
+    c_lim_f, c_lim_a = limit(P["beta"][0][j], P["se"][0][j]), limit(P["beta"][1][j], P["se"][1][j])
+    lab, sat = C["labitzke"], C["satellite_era"]
     c_rows = "".join(
-        f"<tr><td>{t}</td>"
+        f"<tr><td>{full.get(t, 'December&ndash;February')}</td>"
         + "".join(
             f"<td>{num(P['beta'][k][i])} &plusmn; {1.96 * P['se'][k][i]:.1f}</td><td>{pval(P['p_sur'][k][i])}</td>"
             for k in range(3)
@@ -146,149 +370,277 @@ def main() -> int:
         + "</tr>"
         for i, t in enumerate(tg)
     )
-    c_lim_f, c_lim_a = limit(P["beta"][0][j], P["se"][0][j]), limit(P["beta"][1][j], P["se"][1][j])
-    lab = C["labitzke"]
-    sat = C["satellite_era"]
     c_verdict = (
         "At least one of the twelve tests passes the correction."
         if c_any
         else "None of the twelve tests is close to significant: the smallest p after correction is "
         f"{min(p for row in P['p_holm'] for p in row):.2f}."
     )
+    tips = [f"{y}/{(y + 1) % 100:02d}" for y, k in zip(wt["year"], keep) if k]
 
-    # ── D: polar-cap temperature ─────────────────────────────────────────────
-    d_html = ""
-    if D:
-        d_any = any(p < ALPHA for p in D["ap"]["p_holm"])
-        d_rows = "".join(
-            f"<tr><td>{t}</td><td>{num(D['ap']['beta'][i])} &plusmn; {1.96 * D['ap']['se'][i]:.1f}</td><td>{pval(D['ap']['p_sur'][i])}</td>"
-            f"<td>{num(D['f107']['beta'][i])}</td><td>{pval(D['f107']['p_sur'][i])}</td><td>{D['sd'][i]:.1f}</td></tr>"
-            for i, t in enumerate(D["targets"])
+    def c_scatter(xs, xlim, xticks, xlabel, name):
+        r = float(np.corrcoef(xs, djf)[0, 1])
+        return F.scatter(
+            xs,
+            djf,
+            tips,
+            xlim,
+            (0, 60),
+            xticks,
+            [0, 20, 40, 60],
+            xlabel,
+            "vortex wind, December&ndash;February (m/s)",
+            f"The winter vortex wind against {name}, one dot a winter.",
+            f"Against {name}",
+            note=f"r = {num(r, 2)}",
         )
-        lims = [limit(b, s) for b, s in zip(D["ap"]["beta"], D["ap"]["se"])]
-        d_html = f"""
-  <h2 id="temperature">3. Do particles change the polar stratosphere&rsquo;s temperature?</h2>
-  <p><b>The claim.</b> Less ozone should mean less infrared cooling in the dark, so a slightly warmer upper stratosphere
-  in midwinter, and less solar heating once the sun returns, so a colder polar stratosphere and a stronger vortex in
-  late winter.</p>
-  <p><b>The test.</b> The temperature of the cap north of 65&deg;N in MERRA-2, {D["winters"]} ({D["n"]} winters), against
-  geomagnetic activity and the solar cycle: an upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in
-  December&ndash;January and in February&ndash;March.</p>
-  <div class="tw"><table class="res">
-   <thead><tr><th>Layer and months</th><th>Geomagnetic activity (K)</th><th>p</th><th>Solar cycle (K)</th><th>p</th><th>Year-to-year spread (K)</th></tr></thead>
-   <tbody>{d_rows}</tbody></table></div>
-  <p><b>The result.</b> {"A response is found." if d_any else "No response is found in any of the four, and the late-winter lower stratosphere, where the mechanism predicts cooling, shows " + num(D["ap"]["beta"][3]) + "&nbsp;K."}
-  The record rules out a change larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K for a typical swing in geomagnetic
-  activity, against a year-to-year spread of {min(D["sd"]):.0f} to {max(D["sd"]):.0f}&nbsp;K.</p>
-  {fig("temperature", "Two level-by-month maps of the polar-cap temperature response, to geomagnetic activity and to the solar cycle.", "The response of the 65&ndash;90&deg;N temperature at each level and month, per standard deviation of geomagnetic activity (left) and of the solar cycle (right). Dots would mark cells significant at a 5% false-discovery rate.")}
-"""
 
-    n_d = 3 if D else 2  # the vortex section's number is n_d + 1
-    oz = (
-        "Found: about one percent"
-        if a_sig
-        else "Found in the record from 1970, about one percent; not confirmed since 1984"
-        if long_clear
-        else "Not confirmed"
+    fig_timeline = (
+        '<figure><div class="panel"><div class="scroll">'
+        + F.timeline(
+            wt["year"],
+            wt["DJF"],
+            wt["f107"],
+            used,
+            "The winter polar vortex wind of every winter since 1958/59 above the solar flux of the same winters.",
+        )
+        + "</div></div><figcaption>Every winter since 1958/59. Shaded: winters near solar maximum (flux of 150 or more). "
+        "Open dots: the two winters after each large eruption, left out of the test. If the solar cycle steered the vortex, "
+        "the upper curve would sit higher or lower inside the shading than outside it.</figcaption></figure>"
     )
-    po = "; ".join(
-        f"{'found' if sig else 'not found'} in the {name}"
-        + (" (" + ", ".join(full[r["month"]] for r in sig) + ")" if sig else "")
-        for name, sig in (("south", s_sig), ("north", n_sig))
+    fig_scatter = figure(
+        [
+            c_scatter(flux, (50, 250), [50, 100, 150, 200, 250], "solar flux of the winter", "the solar cycle"),
+            c_scatter(apw, (0, 32), [0, 10, 20, 30], "geomagnetic activity of the winter (Ap)", "geomagnetic activity"),
+        ],
+        f"The same {P['n']} winters as dots: the December&ndash;February vortex wind against the winter&rsquo;s solar flux and its "
+        "geomagnetic activity. Dashed: the straight-line fit.",
     )
-    po = po[0].upper() + po[1:]
-    te = ("Found" if d_any else f"Not found: under {max(lims):.0f}&nbsp;K") if D else ""
+    m0, g = P["m0"], C["grid"]
+    fig_drivers = figure(
+        [
+            F.forest(
+                [
+                    "QBO, 30 hPa",
+                    "QBO, 50 hPa",
+                    "El Ni&ntilde;o",
+                    "Solar cycle",
+                    "Geomagnetic|activity",
+                    "Solar cycle|&times; QBO",
+                ],
+                [
+                    ("known drivers", F.BLUE, [(m0["beta"][k][j], m0["se"][k][j]) for k in range(3)] + [None] * 3),
+                    ("the Sun", F.ORANGE, [None] * 3 + [(P["beta"][k][j], P["se"][k][j]) for k in range(3)]),
+                ],
+                (-6, 6),
+                [-6, -3, 0, 3, 6],
+                "vortex wind change for a typical swing (m/s)",
+                "What moves the December to February vortex wind: the QBO and El Niño beside the three solar terms, with 95% intervals.",
+                left=132,
+                row_h=50,
+                unit=" m/s",
+            ),
+            F.heat(
+                g["beta"],
+                list(enumerate(g["months"])),
+                [(i, f"{p:g} hPa") for i, p in enumerate(g["level"])],
+                7,
+                "&#8239;m/s",
+                "The response of the wind at 60°N to the solar cycle by month and level.",
+                "Solar cycle, by month and level",
+                dots=[[q is not None and q < ALPHA for q in row] for row in g["q"]],
+                left=84,
+            ),
+        ],
+        f"Left: what a typical swing in each driver does to the December&ndash;February vortex wind, with 95% intervals "
+        f"(the wind varies by {sd_djf:.0f}&nbsp;m/s from winter to winter). Right: the solar cycle&rsquo;s effect on the wind at 60&deg;N "
+        "at every level and month from November to March, 1979/80 on (dots would mark significant cells; there are none).",
+    )
 
+    def l_scatter(phase, name, colour):
+        s = lab[phase]
+        return F.scatter(
+            s["f107"],
+            s["u"],
+            [f"{y}/{(y + 1) % 100:02d}" for y in s["years"]],
+            (50, 250),
+            (0, 60),
+            [50, 100, 150, 200, 250],
+            [0, 20, 40, 60],
+            "solar flux, November&ndash;January",
+            "vortex wind, January&ndash;February (m/s)",
+            f"The January to February vortex wind against solar flux in {name} winters.",
+            f"{name} ({s['n']} winters)",
+            colour,
+            f"r = {num(s['r'], 2)}",
+        )
+
+    fig_qbo = figure(
+        [l_scatter("west", "QBO westerly", F.BLUE), l_scatter("east", "QBO easterly", F.ORANGE)],
+        "What the winters show. If the claim held, the dots would fall to the right with the QBO westerly (a weaker "
+        "vortex under an active Sun) and rise to the right with the QBO easterly.",
+    )
+
+    # ── the route cards ──────────────────────────────────────────────────────
     def vx(k: int) -> str:
         if any(p < ALPHA for p in P["p_holm"][k]):
-            return "Found"
-        return f"Not found: under {limit(P['beta'][k][j], P['se'][k][j]):.0f}&nbsp;m/s"
+            return chip("yes", "Found")
+        return chip("no", "Not found", f"under {limit(P['beta'][k][j], P['se'][k][j]):.0f}&nbsp;m/s")
 
-    def step(what: str, sec: int, anchor: str, res: str) -> str:
-        return f"<td>{what} (<a href='#{anchor}'>section {sec}</a>)</td><td>{res}</td></tr>"
+    oz = (
+        chip("yes", "Found", "about 1%")
+        if a_sig
+        else chip("part", "Found from 1970", "about 1%; not confirmed since 1984")
+        if long_clear
+        else chip("no", "Not confirmed")
+    )
+    if s_sig and n_sig:
+        po = chip("yes", "Found", "in both hemispheres")
+    elif s_sig or n_sig:
+        hit, where, other = (s_sig, "south", "north") if s_sig else (n_sig, "north", "south")
+        po = chip("part", f"In the {where} only", ", ".join(full[r["month"]] for r in hit) + f"; not in the {other}")
+    else:
+        po = chip("no", "Not found")
+    te = chip("yes", "Found") if d_any else chip("no", "Not found", f"under {max(lims):.0f}&nbsp;K")
+
+    def route(n: int, name: str, what: str, steps: list) -> str:
+        items = "".join(f"<li><a href='#{anchor}'>{s}</a><br>{c}</li>" for s, anchor, c in steps)
+        return f'<div class="route"><h3><span class="n">{n}</span>{name}</h3><p>{what}</p><ul>{items}</ul></div>'
 
     routes = (
-        "<tr><th scope='row' rowspan='2'><b>Ultraviolet.</b> More ultraviolet at solar maximum makes more ozone, which "
-        "warms the tropical upper stratosphere and should strengthen the vortex.</th>"
-        + step("More ozone at solar maximum", 1, "ozone", oz)
-        + "<tr>"
-        + step("A vortex that follows the solar cycle", n_d + 1, "vortex", vx(0))
-        + f"<tr><th scope='row' rowspan='{n_d}'><b>Particles.</b> Particle storms make nitrogen oxides that sink into "
-        "the polar stratosphere in winter and destroy ozone, which should change its temperature and the vortex.</th>"
-        + step("Less polar ozone after active winters", 2, "particles", po)
-        + ("<tr>" + step("A changed polar temperature", 3, "temperature", te) if D else "")
-        + "<tr>"
-        + step("A vortex that follows geomagnetic activity", n_d + 1, "vortex", vx(1))
-        + "<tr><th scope='row'><b>The QBO.</b> The solar cycle acts on the vortex only in one phase of the "
-        "quasi-biennial oscillation (QBO), so it hides in the average.</th>"
-        + step("A solar signal that changes with the QBO", n_d + 1, "vortex", vx(2))
+        route(
+            1,
+            "Ultraviolet",
+            "More ultraviolet at solar maximum makes more ozone, which warms the tropical stratosphere and should change the winds around the pole.",
+            [("More ozone at solar maximum", "ozone", oz), ("A vortex that follows the solar cycle", "vortex", vx(0))],
+        )
+        + route(
+            2,
+            "Particles",
+            "Particle storms make nitrogen oxides that sink into the polar stratosphere through the winter and destroy ozone, which should change its temperature and the vortex.",
+            [
+                ("Less polar ozone after active winters", "particles", po),
+                ("A changed polar temperature", "temperature", te),
+                ("A vortex that follows geomagnetic activity", "vortex", vx(1)),
+            ],
+        )
+        + route(
+            3,
+            "The QBO",
+            "The solar cycle acts on the vortex in opposite ways in the two phases of the quasi-biennial oscillation (QBO), so it hides in the average.",
+            [("A solar signal that flips with the QBO", "labitzke", vx(2))],
+        )
     )
 
     body = f"""<article class="study">
   <p class="kicker">Study</p>
   <h1>{H1}</h1>
-  <p class="lede">The Sun&rsquo;s 11-year cycle and the particles it sends are often credited with weakening the polar
-  vortex and bringing cold winters. We tested each route that has been proposed. The solar cycle leaves a small mark on
-  ozone, and nothing we can detect in the winter circulation.</p>
+  <p class="dek">The Sun&rsquo;s 11-year cycle and the particles it sends are often credited with weakening the polar vortex
+  and bringing cold winters. We tested each route that has been proposed. The solar cycle leaves a small mark on ozone,
+  and nothing we can detect in the winter circulation.</p>
+
+  <figure><div class="scroll">{F.cartoon_routes()}</div>
+   <ul class="keys">
+    <li><b class="n">1</b><span><b>Ultraviolet.</b> More ultraviolet at solar maximum makes more ozone and warms the tropical stratosphere.</span></li>
+    <li><b class="n">2</b><span><b>Particles.</b> Particle storms make nitrogen oxides that sink over the dark pole and destroy ozone.</span></li>
+    <li><b class="n">3</b><span><b>The QBO.</b> The tropical winds that reverse every 14 months or so are said to flip the Sun&rsquo;s effect.</span></li>
+   </ul>
+   <figcaption>A slice of the winter atmosphere from the equator to the North Pole, with the three routes proposed from the Sun
+   to the polar vortex, the belt of westerly winds around the winter pole. Not to scale.</figcaption></figure>
 
   <h2 id="routes">Three routes, each tested</h2>
-  <p>Three routes have been proposed for the Sun to reach the winter stratosphere. Each is a chain, and every chain
-  ends in the polar vortex, so we tested the first link of each and the vortex itself.</p>
-  <div class="tw"><table class="routes">
-   <thead><tr><th>Proposed route</th><th>What it predicts</th><th>What the record shows</th></tr></thead>
-   <tbody>{routes}</tbody></table></div>
+  <p>Each route is a chain, and every chain ends in the polar vortex. We tested the first link of each and the vortex
+  itself.</p>
+  <div class="routes">{routes}</div>
+  <div class="stats">
+   <div class="stat"><b>about 1%</b><span>the swing in tropical upper-stratosphere ozone over a solar cycle</span></div>
+   <div class="stat"><b>{P["n"]} winters</b><span>of polar vortex winds, holding six solar cycles</span></div>
+   <div class="stat"><b>under {c_lim_f:.0f}&nbsp;m/s</b><span>the largest solar effect on the vortex the record allows; the wind varies by {sd_djf:.0f}&nbsp;m/s from winter to winter</span></div>
+  </div>
   <p>Any other route from the Sun to the winter circulation would also have to show in the vortex wind, where we find
-  nothing. &ldquo;Not found&rdquo; does not mean zero: the number beside it is the largest effect the record still allows
-  for a typical swing in solar or geomagnetic activity (one standard deviation). The vortex wind itself varies by
-  {sd_djf:.0f}&nbsp;m/s from one winter to the next.</p>
+  nothing. &ldquo;Not found&rdquo; does not mean zero: the number under it is the largest effect the record still allows
+  for a typical swing in solar or geomagnetic activity (one standard deviation).</p>
 
-  <h2 id="ozone">1. Does the solar cycle change stratospheric ozone?</h2>
-  <p><b>The claim.</b> Ultraviolet light makes ozone, and the Sun&rsquo;s ultraviolet output rises by several percent from
-  solar minimum to maximum, so the upper stratosphere should hold more ozone at solar maximum.</p>
-  <p><b>The test.</b> Monthly ozone in six layers between 16 and 1&nbsp;hPa over the tropics (20&deg;S&ndash;20&deg;N) in
-  NASA&rsquo;s merged SBUV satellite record, {A2["months"][:4]}&ndash;{A2["months"][-7:-3]}, against the 10.7&nbsp;cm solar flux.</p>
-  <div class="tw"><table class="res">
-   <thead><tr><th>Layer (hPa)</th><th>Since 1984 (% per 100 units)</th><th>Corrected p</th><th>Since 1970 (%)</th><th>p</th></tr></thead>
-   <tbody>{a_rows}</tbody></table></div>
-  <p><b>The result.</b> Since 1984 ozone is higher at solar maximum in {"every" if a_same else "most"} layer{"" if a_same else "s"}, by {a_range} per 100
+  <h2 id="ozone"><span class="n">1</span>Does the solar cycle change stratospheric ozone?</h2>
+  <div class="split">
+   <div>
+    <p><b>The claim.</b> Ultraviolet light makes ozone, and the Sun&rsquo;s ultraviolet output rises by several percent from
+    solar minimum to maximum, so the upper stratosphere should hold more ozone at solar maximum.</p>
+    <p><b>The test.</b> Monthly ozone in six layers between 16 and 1&nbsp;hPa over the tropics (20&deg;S&ndash;20&deg;N) in
+    NASA&rsquo;s merged SBUV satellite record, {A2["months"][:4]}&ndash;{A2["months"][-7:-3]}, against the 10.7&nbsp;cm solar flux.</p>
+   </div>
+   <figure>{F.cartoon_ozone()}<figcaption>How ultraviolet light makes ozone.</figcaption></figure>
+  </div>
+  {fig_ozone}
+  <div class="result"><p><b>The result.</b> Since 1984 ozone is higher at solar maximum in {"every" if a_same else "most"} layer{"" if a_same else "s"}, by {a_range} per 100
   units of flux, but {a_verdict}. Over the longer record from 1970, which holds five solar cycles and was not the
   planned test, the response is {l_range} and {"clear" if long_clear else "not clear"} between 4 and 1.6&nbsp;hPa. A solar cycle
-  spans about 100 units, so the whole swing in tropical ozone is about one percent.</p>
-  {fig("ozone_sbuv", "Left: latitude by pressure map of the ozone response to the solar cycle. Right: the tropical response in each layer with its 95% interval.", "The ozone response to 100 units of solar flux in SBUV, by latitude and layer (left; dots: significant at a 5% false-discovery rate) and for the tropics (right; filled: significant after correction).")}
+  spans about 100 units, so the whole swing in tropical ozone is about one percent.</p></div>
+  {table(["Layer (hPa)", "Since 1984 (% per 100 units)", "Corrected p", "Since 1970 (%)", "p"], a_rows)}
 
-  <h2 id="particles">2. Do particle storms destroy polar ozone?</h2>
-  <p><b>The claim.</b> Energetic particles make nitrogen oxides high above the stratosphere. In the polar night nothing
-  destroys them, the air inside the vortex sinks, and by late winter they reach the upper stratosphere and destroy
-  ozone there. Geomagnetic activity measures how many particles arrived.</p>
-  <p><b>The test.</b> Ozone at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa over each polar cap (66&ndash;82&deg;) in Aura MLS, the one
-  instrument that sees ozone through the polar night, from {south["years"][0]}: the three months after each hemisphere&rsquo;s
-  early winter against that winter&rsquo;s geomagnetic activity.</p>
-  <div class="tw"><table class="res">
-   <thead><tr><th>South</th><th>% per standard deviation</th><th>p</th><th>Corrected p</th><th>Winters</th></tr></thead>
-   <tbody>{b_rows(south)}</tbody>
-   <thead><tr><th>North</th><th>% per standard deviation</th><th>p</th><th>Corrected p</th><th>Winters</th></tr></thead>
-   <tbody>{b_rows(north)}</tbody></table></div>
-  <p><b>The result.</b> {b_south} {b_north} With about twenty winters this record can confirm a large loss but not a
-  loss of a few percent.</p>
-  {fig("particles_mls", "Month by level maps of the polar ozone response to geomagnetic activity in each hemisphere, and the layer series.", "The polar ozone response to winter geomagnetic activity in Aura MLS, by month and level, for each hemisphere (dots: significant at a 5% false-discovery rate).")}
-{d_html}
-  <h2 id="vortex">{n_d + 1}. Does the Sun change the winter polar vortex?</h2>
+  <h2 id="particles"><span class="n">2</span>Do particle storms destroy polar ozone?</h2>
+  <div class="split">
+   <div>
+    <p><b>The claim.</b> Energetic particles make nitrogen oxides high above the stratosphere. In the polar night nothing
+    destroys them, the air inside the vortex sinks, and by late winter they reach the upper stratosphere and destroy
+    ozone there. Geomagnetic activity measures how many particles arrived.</p>
+    <p><b>The test.</b> Ozone at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa over each polar cap (66&ndash;82&deg;) in Aura MLS, the one
+    instrument that sees ozone through the polar night, from {south["years"][0]}: the three months after each hemisphere&rsquo;s
+    early winter against that winter&rsquo;s geomagnetic activity.</p>
+   </div>
+   <figure>{F.cartoon_particles()}<figcaption>The particle route over the winter pole. Not to scale.</figcaption></figure>
+  </div>
+  {fig_particles}
+  <div class="result"><p><b>The result.</b> {b_south} {b_north} With about twenty winters this record can confirm a large loss but not a
+  loss of a few percent.</p></div>
+  {fig_particles_map}
+  {table(["Hemisphere and month", "Ozone (% per standard deviation)", "p", "Corrected p", "Winters"], b_rows(south, "South") + b_rows(north, "North"))}
+
+  <h2 id="temperature"><span class="n">3</span>Do particles change the polar stratosphere&rsquo;s temperature?</h2>
+  <div class="split">
+   <div>
+    <p><b>The claim.</b> Less ozone should mean less infrared cooling in the dark, so a slightly warmer upper stratosphere
+  in midwinter, and less solar heating once the sun returns, so a colder polar stratosphere and a stronger vortex in
+  late winter.</p>
+  <p><b>The test.</b> The temperature of the cap north of 65&deg;N in MERRA-2 over {D["n"]} winters from 1980/81, against
+  geomagnetic activity and the solar cycle: an upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in
+  December&ndash;January and in February&ndash;March.</p>
+   </div>
+   <figure><div class="panel">{fig_temp_forest}</div><figcaption>The cap&rsquo;s temperature for a typical swing in
+   geomagnetic activity and in the solar cycle, with 95% intervals. Every one spans zero.</figcaption></figure>
+  </div>
+  {fig_temp}
+  <div class="result"><p><b>The result.</b> {"A response is found." if d_any else "No response is found in any of the four, and the late-winter lower stratosphere, where the mechanism predicts cooling, shows " + num(D["ap"]["beta"][3]) + "&nbsp;K."}
+  The record rules out a change larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K for a typical swing in geomagnetic
+  activity, against a year-to-year spread of {min(D["sd"]):.0f} to {max(D["sd"]):.0f}&nbsp;K.</p></div>
+  {table(["Layer and months", "Geomagnetic activity (K)", "p", "Solar cycle (K)", "p", "Year-to-year spread (K)"], d_rows)}
+
+  <h2 id="vortex"><span class="n">4</span>Does the Sun change the winter polar vortex?</h2>
   <p><b>The claims.</b> That a quiet Sun weakens the vortex and brings cold winters; that particle storms strengthen it;
-  and, from Labitzke and van Loon, that the solar cycle shows in the vortex only in one phase of the QBO.</p>
+  and that the solar cycle shows in the vortex only once the winters are sorted by the QBO.</p>
   <p><b>The test.</b> The westerly wind at 60&deg;N and 10&nbsp;hPa in December, January, February and the three together,
   in {P["n"]} winters between {P["winters"][0]} and {P["winters"][-1]}. The QBO and El&nbsp;Ni&ntilde;o are accounted for first, then the
   solar cycle, geomagnetic activity and the solar cycle&rsquo;s interaction with the QBO.</p>
-  <div class="tw"><table class="res">
-   <thead><tr><th>Wind (m/s per standard deviation)</th><th>Solar cycle</th><th>p</th><th>Geomagnetic activity</th><th>p</th><th>Solar cycle &times; QBO</th><th>p</th></tr></thead>
-   <tbody>{c_rows}</tbody></table></div>
-  <p><b>The result.</b> {c_verdict} For the December&ndash;February wind the record rules out an effect larger than
+  {fig_timeline}
+  {fig_scatter}
+  <div class="result"><p><b>The result.</b> {c_verdict} For the December&ndash;February wind the record rules out an effect larger than
   {c_lim_f:.1f}&nbsp;m/s for a typical swing of the solar cycle and {c_lim_a:.1f}&nbsp;m/s for one of geomagnetic activity.
   The QBO and El&nbsp;Ni&ntilde;o together explain {P["r2"][0][j] * 100:.0f}% of the winter-to-winter changes; adding both solar terms
-  raises that by {P["dr2"][0][j] * 100:.1f} points. The satellite era alone ({sat["n"]} winters) gives the same answer.</p>
-  <p><b>Labitzke and van Loon.</b> Split by the QBO&rsquo;s phase, the correlation between the solar cycle and the
-  January&ndash;February wind is {num(lab["west"]["r"], 2)} in the {lab["west"]["n"]} westerly winters and {num(lab["east"]["r"], 2)} in the
-  {lab["east"]["n"]} easterly ones; the interaction term in the table tests the same idea and is {"significant" if any(p < ALPHA for p in P["p_holm"][2]) else "not significant"}.</p>
-  {fig("vortex", "Bars of the solar and geomagnetic coefficients on the vortex wind with their intervals, a level-by-month map, and the Labitzke-van Loon scatter.", "The vortex wind&rsquo;s response to the solar cycle, to geomagnetic activity and to their interaction with the QBO, and the January&ndash;February wind against solar flux by QBO phase.")}
+  raises that by {P["dr2"][0][j] * 100:.1f} points. The satellite era alone ({sat["n"]} winters) gives the same answer.</p></div>
+  {fig_drivers}
+  {table(["Wind (m/s per standard deviation)", "Solar cycle", "p", "Geomagnetic activity", "p", "Solar cycle &times; QBO", "p"], c_rows)}
+
+  <h3 id="labitzke">The QBO route</h3>
+  <div class="split">
+   <div>
+  <p>Labitzke and van Loon proposed in 1988 that the vortex answers the solar cycle in opposite ways in the two phases
+  of the QBO. Split that way, the correlation between the solar cycle and the January&ndash;February wind is
+  {num(lab["west"]["r"], 2)} in the {lab["west"]["n"]} westerly winters and {num(lab["east"]["r"], 2)} in the {lab["east"]["n"]} easterly ones. The
+  interaction term in the test asks the same question and is {"significant" if any(p < ALPHA for p in P["p_holm"][2]) else "not significant"}.</p>
+   </div>
+   <figure>{F.cartoon_qbo()}<figcaption>The claim: the vortex&rsquo;s answer to the Sun flips with the QBO.</figcaption></figure>
+  </div>
+  {fig_qbo}
 
   <h2 id="method">How the tests were run</h2>
   <p>The questions, data and statistics were fixed in the analysis code before its first run, and every later change is
@@ -307,7 +659,7 @@ def main() -> int:
   the Sun.</p>
 
   <h2 id="data">Data</h2>
-  <p>Ozone: SBUV Merged Ozone Data v8.7 (NASA Goddard; Frith et al. 2020, doi:10.5194/amt-13-2733-2020; Ziemke et al.
+  <p class="small">Ozone: SBUV Merged Ozone Data v8.7 (NASA Goddard; Frith et al. 2020, doi:10.5194/amt-13-2733-2020; Ziemke et al.
   2021, doi:10.5194/amt-14-6407-2021) and Aura MLS Level 3 monthly ozone v5 (NASA JPL, doi:10.5067/AURA/MLS/DATA/3546).
   Winds and temperature: ERA5 monthly means (contains modified Copernicus Climate Change Service information) and
   MERRA-2 (NASA GMAO, doi:10.5067/QBZ6MG944HW0). Solar flux and geomagnetic activity: GFZ Potsdam (Matzka et al. 2021,
@@ -328,19 +680,9 @@ def main() -> int:
         "datePublished": day,
         "dateModified": day,
         "author": {"@id": "https://scorvec.com/#person"},
-        "image": [f"https://scorvec.com{IMG}/vortex.webp"],
+        "image": [CARD],
         "keywords": "solar cycle, F10.7, geomagnetic activity, energetic particle precipitation, ozone, polar vortex, QBO, Labitzke, stratosphere",
     }
-    ref = (site / "aifs-aam-budget.html").read_text()  # the study pages' shared style and figure lightbox
-    style = ref.split("<style>", 1)[1].split("</style>", 1)[0]
-    style += (
-        "\n  table.routes { border-collapse: collapse; width: 100%; font-size: 0.92em; }"
-        "\n  table.routes th, table.routes td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule);"
-        " text-align: left; vertical-align: top; font-weight: 400; }"
-        "\n  table.routes thead th { font-weight: 700; border-bottom: 2px solid var(--ink); }"
-        "\n  table.routes th[scope=row] { width: 42%; }\n"
-    )
-    lb = ref.split("</main>", 1)[1].split("<!-- sf:start -->", 1)[0].strip()
     page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -355,7 +697,7 @@ def main() -> int:
 <meta property="og:title" content="{H1}">
 <meta property="og:description" content="{DESC}">
 <meta property="og:url" content="{URL}">
-<meta property="og:image" content="https://scorvec.com{IMG}/vortex.webp">
+<meta property="og:image" content="{CARD}">
 <meta property="og:site_name" content="Shawn Corvec">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
@@ -363,13 +705,12 @@ def main() -> int:
 </script>
 <link rel="stylesheet" href="/assets/site.css">
 <script src="/assets/site.js" defer></script>
-<style>{style}</style>
+<style>{STYLE}</style>
 </head>
 <body>
 <main>
 {body}
 </main>
-{lb}
 </body>
 </html>
 """
