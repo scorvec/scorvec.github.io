@@ -60,6 +60,14 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
      u at 60N at each level 1-100 hPa, November to March, 1979/80 on, FDR 5 %; the Labitzke-van Loon split
      (January-February u at 60N, 10 hPa, against F10.7, by the sign of QBO30).
 
+AMENDMENT 6 (2026-11-30; sensitivity checks asked for by a review of the finished results, none of them a test):
+  B  each primary coefficient with one winter left out in turn (the range, and the largest p); in the north the same
+     fit with the winter's January-February u at 60N, 10 hPa added, because a winter with a sudden warming changes
+     February's upper-stratospheric ozone whatever Ap was.
+  C  the standard deviation of each coefficient over the surrogates, beside its OLS standard error, so an interval can
+     rest on the same error model as the p; and the Labitzke-van Loon split on its authors' own QBO (the equatorial u
+     at 50 hPa in January-February) with the January-February and the February u at 60N, 10 hPa.
+  D  M1 with a linear trend added (the upper stratosphere cools and both solar series decline over 1980-2025).
 AMENDMENT 1 (2026-11-29; two of the eight ERA5 requests had come back, no test had been run): the winds from 1980 are
   MERRA-2's, held already, in place of ERA5's, so ERA5 is fetched for 1958-1987 only; the check of ERA5 against
   MERRA-2 at 60N, 10 hPa became the check of the 1980-1987 overlap. Tests, targets, predictors, winters and Holm
@@ -94,7 +102,7 @@ AMENDMENT 2 (2026-11-29; the first build stopped on a month GFZ's file lacks, be
     python solar_strat.py merra2                                  # the MERRA-2 monthly table from the held daily files
     python solar_strat.py fetch [--budget-min 200] [--refresh]   # Actions only: CDS + HTTP, each unit uploaded
     python solar_strat.py build                                   # the tests, solar_strat.json, figures, report
-    python solar_strat.py site --dest studies/solar-strat         # the results file and WebP figures the page uses
+    python solar_strat.py site --dest studies/solar-strat         # the results file the page is written from
 """
 
 from __future__ import annotations
@@ -746,13 +754,18 @@ def month_pct(S: pd.DataFrame, years, m: int) -> np.ndarray:
     return (Y / np.nanmean(Y, 0) - 1) * 100
 
 
-def fit_b(y, ap, f, years):
-    """OLS of y on standardised Ap and F10.7 and a linear trend: (Ap's beta, se, p, n, residual lag-1 r, r(y, Ap))."""
+def fit_b(y, ap, f, years, extra=None):
+    """OLS of y on standardised Ap and F10.7 and a linear trend (and `extra`, standardised, if given): (Ap's beta, se,
+    p, n, residual lag-1 r, r(y, Ap))."""
     ok = np.isfinite(y) & np.isfinite(ap) & np.isfinite(f)
+    if extra is not None:
+        ok &= np.isfinite(extra)
     if ok.sum() < 15:
         return (np.nan,) * 6
     yr = np.asarray(years, float)[ok]
     X = np.column_stack([np.ones(ok.sum()), zs(ap[ok]), zs(f[ok]), yr - yr.mean()])
+    if extra is not None:
+        X = np.column_stack([X, zs(extra[ok])])
     beta, se, _, p = ols(X, y[ok][:, None])
     res = y[ok] - X @ beta[:, 0]
     rho = float(np.corrcoef(res[1:], res[:-1])[0, 1])
@@ -771,6 +784,22 @@ def zs(v) -> np.ndarray:
     return (v - v.mean()) / v.std()
 
 
+def left_out(y, ap, f, years) -> dict:
+    """Ap's coefficient with each winter left out in turn: its range, and the largest p with the winter that gives it."""
+    idx = np.flatnonzero(np.isfinite(y) & np.isfinite(ap) & np.isfinite(f))
+    fits = []
+    for i in idx:
+        keep = np.ones(len(y), bool)
+        keep[i] = False
+        b, _, p, *_ = fit_b(y[keep], ap[keep], f[keep], np.asarray(years)[keep])
+        fits.append((b, p, int(years[i])))
+    fits = [x for x in fits if np.isfinite(x[0])]
+    if not fits:
+        return {}
+    worst = max(fits, key=lambda x: x[1])
+    return dict(beta_min=min(x[0] for x in fits), beta_max=max(x[0] for x in fits), p_max=worst[1], p_max_year=worst[2])
+
+
 def test_b(d: Path, ix: pd.DataFrame) -> dict:
     months, level, _, grids = swoosh(d)
     eq = next((v for v in grids if v.endswith("o3qeq")), None)
@@ -780,20 +809,22 @@ def test_b(d: Path, ix: pd.DataFrame) -> dict:
     return polar_fit(months, level, glat, o3, ix, cap, grid, eq or "combinedo3q")
 
 
-def test_b2(d: Path, ix: pd.DataFrame) -> dict:
-    """Test B on Aura MLS's own monthly zonal means: geographic 4° bins centred 68-80."""
+def test_b2(d: Path, ix: pd.DataFrame, wind: pd.Series | None = None) -> dict:
+    """Test B on Aura MLS's own monthly zonal means: geographic 4° bins centred 68-80. `wind`: the January-February
+    u at 60N, 10 hPa of each winter (December's year), the north's sensitivity covariate."""
     parts = [np.load(f) for f in sorted(d.glob("mls_o3_????.npz"))]
     months = _months(np.concatenate([p["ym"] for p in parts]))
     full = pd.period_range(months[0], months[-1], freq="M")
     o3 = np.full((len(full), *parts[0]["o3"].shape[1:]), np.nan)
     o3[full.get_indexer(months)] = np.concatenate([p["o3"] for p in parts])
     return polar_fit(
-        full, parts[0]["level"], parts[0]["lat"], o3, ix, (66, 82), "geographic 66-82", "ML3MBO3 O3 PressureZM"
+        full, parts[0]["level"], parts[0]["lat"], o3, ix, (66, 82), "geographic 66-82", "ML3MBO3 O3 PressureZM", wind
     )
 
 
-def polar_fit(months, level, glat, o3, ix, cap, grid_name: str, variable: str) -> dict:
-    """Test B on an ozone record [month, level, lat]: the cap between the latitudes `cap` of each hemisphere."""
+def polar_fit(months, level, glat, o3, ix, cap, grid_name: str, variable: str, wind: pd.Series | None = None) -> dict:
+    """Test B on an ozone record [month, level, lat]: the cap between the latitudes `cap` of each hemisphere. With
+    `wind` (by winter) the north's primary fits are repeated with it as a covariate."""
     from quantmet.stats import fdr_adjust
 
     layer = (level >= LAYER[0] * 0.999) & (level <= LAYER[1])
@@ -825,7 +856,14 @@ def polar_fit(months, level, glat, o3, ix, cap, grid_name: str, variable: str) -
                 yl = np.nanmean(Y[:, layer], 1)
                 b, s, p, n, rho, r = fit_b(yl, ap, f, years)
                 name = calendar.month_abbr[period(2000, m).month]
-                prim.append(dict(month=name, beta=b, se=s, p=p, n=n, rho_resid=rho, r_ap=r))
+                row = dict(
+                    month=name, beta=b, se=s, p=p, n=n, rho_resid=rho, r_ap=r, left_out=left_out(yl, ap, f, years)
+                )
+                if hemi == "north" and wind is not None:
+                    u = wind.reindex(years).to_numpy(float)
+                    bw, sw, pw, nw, *_ = fit_b(yl, ap, f, years, u)
+                    row["with_wind"] = dict(beta=bw, se=sw, p=pw, n=nw)
+                prim.append(row)
                 series_out[name] = yl.tolist()
         for r, h in zip(prim, holm([r["p"] for r in prim])):
             r["p_holm"] = float(h)
@@ -877,6 +915,7 @@ def winters(ix: pd.DataFrame, w: Winds) -> pd.DataFrame:
             Feb=days_mean(u10, y, (14,)),
             DJF=days_mean(u10, y, (12, 13, 14)),
             JF=days_mean(u10, y, (13, 14)),
+            qbo50_jf=winter_mean(q50, y, 13, 2),
         )
         for y in range(ERA5_SPANS[0][0], LAST_WINTER + 1)
     ]
@@ -953,6 +992,7 @@ def vortex_fits(W: pd.DataFrame, Y: np.ndarray, fs: np.ndarray, aps: np.ndarray)
         se=se,
         p_t=p_t,
         p_sur=p_sur,
+        sd_sur=null.std(0),
         r2=np.stack([r20, r21, r22]),
         dr2=d_obs,
         p_dr2=p_dr,
@@ -1014,6 +1054,10 @@ def test_c(ix: pd.DataFrame, w: Winds) -> dict:
             years=q.index.tolist(),
         )
     out["labitzke"] = split
+    out["labitzke_jf50"] = {  # sorted as Labitzke and van Loon sort: the 50 hPa wind of January-February
+        phase: dict(years=q.index.tolist(), f107=q.f107.tolist(), u=q.JF.tolist(), feb=q.Feb.tolist())
+        for phase, q in (("west", P[P.qbo50_jf > 0]), ("east", P[P.qbo50_jf <= 0]))
+    }
     out["winter_table"] = W.reset_index().to_dict("list")
     return out
 
@@ -1041,6 +1085,11 @@ def test_d(ix: pd.DataFrame, w: Winds) -> dict:
         ]
     )
     r = vortex_fits(sub, Y, fs, aps)
+    t = np.asarray(yrs, float)
+    Xt = np.column_stack(
+        [np.ones(len(sub)), zs(sub.qbo30), zs(sub.qbo50), zs(sub.oni), zs(sub.f107), zs(sub.ap), t - t.mean()]
+    )
+    bt, st, _, pt = ols(Xt, Y)  # M1 with a linear trend
     cols = [(lev, m) for lev in ERA5_LEVELS for m in GRID_MONTHS]
     g = vortex_fits(sub, np.column_stack([[days_mean(T[lev], y, (m,)) for y in yrs] for lev, m in cols]), fs, aps)
     shape = (len(ERA5_LEVELS), len(GRID_MONTHS))
@@ -1062,9 +1111,19 @@ def test_d(ix: pd.DataFrame, w: Winds) -> dict:
             se=r["se"][1].tolist(),
             p_t=r["p_t"][1].tolist(),
             p_sur=r["p_sur"][1].tolist(),
+            sd_sur=r["sd_sur"][1].tolist(),
             p_holm=holm(r["p_sur"][1]).tolist(),
         ),
-        f107=dict(beta=r["beta"][0].tolist(), se=r["se"][0].tolist(), p_sur=r["p_sur"][0].tolist()),
+        f107=dict(
+            beta=r["beta"][0].tolist(),
+            se=r["se"][0].tolist(),
+            p_sur=r["p_sur"][0].tolist(),
+            sd_sur=r["sd_sur"][0].tolist(),
+        ),
+        with_trend=dict(
+            ap=dict(beta=bt[5].tolist(), se=st[5].tolist(), p_t=pt[5].tolist()),
+            f107=dict(beta=bt[4].tolist(), se=st[4].tolist(), p_t=pt[4].tolist()),
+        ),
         sd=Y.std(0).tolist(),
         level=list(ERA5_LEVELS),
         months=[calendar.month_abbr[period(2000, m).month] for m in GRID_MONTHS],
@@ -1344,6 +1403,15 @@ def report(res: dict) -> str:
                     f"    {r['month']}: {r['beta']:+6.2f} ± {1.96 * r['se']:.2f} %  p {r['p']:.3g}  Holm {r['p_holm']:.3g}  "
                     f"n {r['n']}  r(Ap) {r['r_ap']:+.2f}  resid AR1 {r['rho_resid']:+.2f}"
                 )
+                if lo := r.get("left_out"):
+                    L.append(
+                        f"         one winter out: {lo['beta_min']:+.2f} to {lo['beta_max']:+.2f}, largest p "
+                        f"{lo['p_max']:.3g} (without {lo['p_max_year']})"
+                    )
+                if ww := r.get("with_wind"):
+                    L.append(
+                        f"         with u 60N 10 hPa JF: {ww['beta']:+.2f} ± {1.96 * ww['se']:.2f}  p {ww['p']:.3g}  n {ww['n']}"
+                    )
     C = res["C"]
     gaps = ", ".join(C["surrogate_gaps"]) or "none"
     L += ["", f"C  u 60N 10 hPa, {C['unit']}", f"  surrogates over {C['surrogate_span']}; F10.7 or Ap missing: {gaps}"]
@@ -1352,7 +1420,8 @@ def report(res: dict) -> str:
         L.append(f"  {name} ({P['n']} winters)")
         for j, t in enumerate(C["targets"]):
             terms = "  ".join(
-                f"{term} {P['beta'][k][j]:+5.2f} (t p {P['p_t'][k][j]:.3f}, sur p {P['p_sur'][k][j]:.3f}"
+                f"{term} {P['beta'][k][j]:+5.2f} (se {P['se'][k][j]:.2f}, surrogate sd {P['sd_sur'][k][j]:.2f}; "
+                f"t p {P['p_t'][k][j]:.3f}, sur p {P['p_sur'][k][j]:.3f}"
                 + (f", Holm {P['p_holm'][k][j]:.3f}" if "p_holm" in P else "")
                 + ")"
                 for k, term in enumerate(C["terms"])
@@ -1368,6 +1437,13 @@ def report(res: dict) -> str:
     for phase in ("west", "east"):
         s = C["labitzke"][phase]
         L.append(f"  Labitzke split, QBO30 {phase}: r(F10.7, u JF) {s['r']:+.2f}, n {s['n']}")
+    for phase in ("west", "east"):
+        s = C["labitzke_jf50"][phase]
+        L.append(
+            f"  the same on the 50 hPa wind of January-February, {phase}: r(F10.7, u JF) "
+            f"{np.corrcoef(s['f107'], s['u'])[0, 1]:+.2f}, r(F10.7, u Feb) {np.corrcoef(s['f107'], s['feb'])[0, 1]:+.2f}, "
+            f"n {len(s['years'])}"
+        )
     if D := res.get("D"):
         L += ["", f"D  polar-cap temperature 65-90N (exploratory), {D['unit']}; {D['winters']} ({D['n']} winters)"]
         for j, t in enumerate(D["targets"]):
@@ -1375,6 +1451,10 @@ def report(res: dict) -> str:
             L.append(
                 f"  {t:30s} Ap {a['beta'][j]:+5.2f} ± {1.96 * a['se'][j]:.2f} (sur p {a['p_sur'][j]:.3f}, Holm {a['p_holm'][j]:.3f})  "
                 f"F10.7 {f['beta'][j]:+5.2f} (sur p {f['p_sur'][j]:.3f})  sd of the target {D['sd'][j]:.1f} K"
+            )
+            tr = D["with_trend"]["ap"]
+            L.append(
+                f"  {'':30s} with a trend: Ap {tr['beta'][j]:+5.2f} ± {1.96 * tr['se'][j]:.2f} (t p {tr['p_t'][j]:.3f})"
             )
     return "\n".join(L)
 
@@ -1405,9 +1485,10 @@ def build() -> None:
         A=test_a(d, ix, qbo),
         A2=test_a2(d, ix, qbo),
         B=test_b(d, ix),
-        B2=test_b2(d, ix),
         C=test_c(ix, w),
     )
+    wt = res["C"]["winter_table"]
+    res["B2"] = test_b2(d, ix, pd.Series(wt["JF"], index=wt["year"]))
     if w.cap_t is not None:
         res["D"] = test_d(ix, w)
     res = clean(res)
