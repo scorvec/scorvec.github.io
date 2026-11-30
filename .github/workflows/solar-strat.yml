@@ -30,7 +30,7 @@ on:
         default: false
 
 permissions:
-  contents: write   # release assets only; nothing is committed
+  contents: write   # release assets, and the study page's results file and figures
 
 concurrency:
   group: seas5
@@ -83,6 +83,7 @@ jobs:
           sparse-checkout: |
             scripts/strat/solar_strat.py
             scripts/strat/reference/strat_history.nc
+            studies/solar-strat/
             scripts/sst/cds_seq.py
             scripts/sst/cpc_official_enso.py
             scripts/lib/
@@ -95,7 +96,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess
+          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess pillow
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.5"   # Prais-Winsten, BH-FDR, pinned to the tag
 
       - name: CDS credentials
@@ -135,6 +136,27 @@ jobs:
         run: |
           python scripts/strat/solar_strat.py build
           { echo '```'; cat "$SOLAR_DIR/out/solar_strat_report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # the study page (solar_strat_page.py) is written from these: the results file and the figures as WebP
+      - name: Results and figures for the study page
+        if: steps.fetch.outputs.rc == '0'
+        run: |
+          python scripts/strat/solar_strat.py site --dest /tmp/solar-site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            mkdir -p studies/solar-strat && cp /tmp/solar-site/* studies/solar-strat/
+            git add --sparse studies/solar-strat
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "data update: solar study results and figures"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
 
       - name: Artifact
         if: always()

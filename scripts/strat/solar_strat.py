@@ -94,6 +94,7 @@ AMENDMENT 2 (2026-11-29; the first build stopped on a month GFZ's file lacks, be
     python solar_strat.py merra2                                  # the MERRA-2 monthly table from the held daily files
     python solar_strat.py fetch [--budget-min 200] [--refresh]   # Actions only: CDS + HTTP, each unit uploaded
     python solar_strat.py build                                   # the tests, solar_strat.json, figures, report
+    python solar_strat.py site --dest studies/solar-strat         # the results file and WebP figures the page uses
 """
 
 from __future__ import annotations
@@ -1432,6 +1433,26 @@ def build() -> None:
     upload(*paths)
 
 
+def site(dest: Path) -> None:
+    """What the study page is written from: solar_strat.json and each figure as a WebP, into `dest`. The page rests on
+    the records that carry no notice-before-publication request, so SWOOSH's tests (A, B) and figures stay in the
+    release's report only."""
+    from PIL import Image
+
+    out = folder() / "out"
+    dest.mkdir(parents=True, exist_ok=True)
+    res = json.loads((out / "solar_strat.json").read_text())
+    for k in ("A", "B"):
+        res.pop(k, None)
+    res["sources"].pop("swoosh", None)
+    (dest / "solar_strat.json").write_text(json.dumps(res, separators=(",", ":")))
+    for png in sorted(out.glob("solar_strat_*.png")):
+        name = png.stem.removeprefix("solar_strat_")
+        if name not in ("ozone", "particles"):
+            Image.open(png).convert("RGB").save(dest / f"{name}.webp", "WEBP", quality=82)
+    print(f"  {dest}: {', '.join(sorted(f.name for f in dest.iterdir()))}", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1439,11 +1460,16 @@ def main() -> None:
     f.add_argument("--budget-min", type=float, default=200)
     f.add_argument("--refresh", action="store_true", help="fetch GFZ, the ONI and SWOOSH again")
     sub.add_parser("build")
+    st = sub.add_parser("site", help="the results file and the figures as WebP, for the study page")
+    st.add_argument("--dest", required=True)
     sub.add_parser("mls-probe", help="print the layout of one Aura MLS monthly ozone file (Actions, Earthdata login)")
     sub.add_parser("merra2", help="the MERRA-2 monthly table from the held daily zonal means (no download)")
     a = ap.parse_args()
     if a.cmd == "fetch":
         sys.exit(fetch(a.budget_min, a.refresh))
+    if a.cmd == "site":
+        site(Path(a.dest))
+        return
     if a.cmd == "mls-probe":
         mls_probe()
         return
