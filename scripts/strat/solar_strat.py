@@ -60,6 +60,23 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
      u at 60N at each level 1-100 hPa, November to March, 1979/80 on, FDR 5 %; the Labitzke-van Loon split
      (January-February u at 60N, 10 hPa, against F10.7, by the sign of QBO30).
 
+AMENDMENT 7 (2026-11-30; three tests a review named as missing, written down here before any of them was run; they
+  are additions to the plan, so each is reported as exploratory):
+  E  Sudden warmings. The number of major warmings in each winter 1980/81-2025/26 (Charlton and Polvani 2007 on
+     MERRA-2's daily u at 60N, 10 hPa; the catalogue of scripts/strat/build_strat_history.py, marginal events left
+     out), less the eruption winters, with C's predictors, models and surrogates. PRIMARY: F10.7 and Ap in M1 and the
+     F10.7 x QBO30 term in M2, one Holm family of 3, two-sided. DESCRIPTIVE: the warmings and winters in the four cells
+     of solar flux (above or below the median of the winters used) and QBO30 phase.
+  F  The ultraviolet route's middle link. ERA5's own zonal-mean u (monthly means, fetched for 1988-2025 as well), the
+     mean of 30-40N and 1-3 hPa, in November and in December of the winters 1979/80-2025/26 less the eruption winters,
+     with C's predictors, model M1 and surrogates. PRIMARY: F10.7's coefficient in the two months, one Holm family of
+     2, two-sided. DESCRIPTIVE: F10.7's coefficient in u at every latitude from the equator to the pole and level
+     1-100 hPa, November to February, FDR 5 %.
+  G  The southern vortex. ERA5's u at 60S, 10 hPa, the means of July-August and of September-October (weighted by
+     days), 1979-2025 less the two years after El Chichón and after Pinatubo. Predictors, standardised: the QBO at 30
+     and 50 hPa (May-June), the ONI of June-August, F10.7 (June-August) and Ap (May-July); models M0-M2 and
+     surrogates as C. PRIMARY: 2 targets x 3 coefficients, one Holm family of 6, two-sided.
+  The tropical stratosphere's temperature stays untested: no homogeneous record of it is held.
 AMENDMENT 6 (2026-11-30; sensitivity checks asked for by a review of the finished results, none of them a test):
   B  each primary coefficient with one winter left out in turn (the range, and the largest p); in the north the same
      fit with the winter's January-February u at 60N, 10 hPa added, because a winter with a sudden warming changes
@@ -139,6 +156,8 @@ GFZ_URL = "https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt"
 ERA5_SET = "reanalysis-era5-pressure-levels-monthly-means"
 ERA5_LEVELS = (1, 3, 5, 10, 20, 30, 50, 70, 100)
 ERA5_SPANS = ((1958, 1967), (1968, 1977), (1978, 1987))  # one CDS request each
+ERA5_LATE = ((1988, 1997), (1998, 2007), (2008, 2017), (2018, 2025))  # the rest of ERA5, for tests F and G only
+SSW_CATALOGUE = HERE / "reference" / "strat_history_events.json"  # build_strat_history.py: MERRA-2, 1980 on
 JOIN = 1980  # MERRA-2's first year: the winds are ERA5's before it, MERRA-2's from it
 M2_STRAT = REPO / "scripts" / "telecon" / "data" / "m2_strat"  # daily zonal means 40-90N, 42 levels (held)
 M2_ZMU = HERE / "data" / "m2_zmu"  # daily zonal-mean u 50S-50N, 100-10 hPa (held)
@@ -158,8 +177,8 @@ def folder() -> Path:
 
 
 # ── fetch (Actions only) ─────────────────────────────────────────────────────
-def era5_units() -> list[dict]:
-    """One CDS request per decade, 1958-1987."""
+def era5_units(spans=ERA5_SPANS) -> list[dict]:
+    """One CDS request per span of years."""
     return [
         dict(
             unit=f"era5_{a}_{b}",
@@ -174,7 +193,7 @@ def era5_units() -> list[dict]:
                 "data_format": "grib",
             },
         )
-        for a, b in ERA5_SPANS
+        for a, b in spans
     ]
 
 
@@ -474,7 +493,8 @@ def fetch(budget_min: float, refresh: bool) -> int:
             "::warning::merra2_zm.npz is not in the release: `solar_strat.py merra2` where MERRA-2 is held", flush=True
         )
         missing.append("merra2_zm")
-    for u in era5_units():
+    late = {u["unit"] for u in era5_units(ERA5_LATE)}  # tests F and G wait for these; the others do not
+    for u in era5_units() + era5_units(ERA5_LATE):
         table, raw = d / f"{u['unit']}.npz", d / "raw" / f"{u['unit']}.grib"
         if table.exists():
             print(f"  {table.name}: held", flush=True)
@@ -483,7 +503,8 @@ def fetch(budget_min: float, refresh: bool) -> int:
             ok = retrieve(ERA5_SET, u["req"], raw, u["unit"], start_by=t0 + budget_min * 60)
             if not ok:
                 print(f"::warning::{u['unit']}: no ERA5 file this run", flush=True)
-                missing.append(u["unit"])
+                if u["unit"] not in late:
+                    missing.append(u["unit"])
                 continue
             upload(raw)
         reduce_era5(raw, table)
@@ -582,6 +603,32 @@ class Winds:
             short = (n > 0) & (n < full)
             out[k] = dict(months_short=int(short.sum()), fewest=int(n[n > 0].min()))
         return out
+
+
+class Era5:
+    """ERA5's own monthly zonal-mean u from 1958, unjoined: for latitudes and levels MERRA-2 is not held at."""
+
+    def __init__(self, d: Path):
+        parts = [np.load(d / f"{u['unit']}.npz") for u in era5_units(ERA5_SPANS + ERA5_LATE)]
+        self.months = _months(np.concatenate([p["ym"] for p in parts]))
+        if not self.months.equals(pd.period_range(self.months[0], self.months[-1], freq="M")):
+            raise SystemExit("ERA5 months are not continuous over the requested spans")
+        self.lat, self.level = parts[0]["lat"], tuple(int(p) for p in parts[0]["level"])
+        self.u = np.concatenate([p["u"] for p in parts]).astype(float)
+
+    @staticmethod
+    def held(d: Path) -> bool:
+        return all((d / f"{u['unit']}.npz").exists() for u in era5_units(ERA5_SPANS + ERA5_LATE))
+
+    def at(self, lev: int, lat: float) -> pd.Series:
+        return pd.Series(self.u[:, self.level.index(lev), int(np.argmin(np.abs(self.lat - lat)))], index=self.months)
+
+    def box(self, levels, lo: float, hi: float) -> pd.Series:
+        """The mean over `levels` of the cos-weighted mean of the latitudes lo..hi."""
+        m = (self.lat >= lo) & (self.lat <= hi)
+        w = np.cos(np.deg2rad(self.lat[m]))
+        k = [self.level.index(p) for p in levels]
+        return pd.Series((self.u[:, k][:, :, m] @ w / w.sum()).mean(1), index=self.months)
 
 
 def deseason(s: pd.Series | pd.DataFrame):
@@ -1131,6 +1178,131 @@ def test_d(ix: pd.DataFrame, w: Winds) -> dict:
     )
 
 
+# ── tests E, F, G: what a review named as missing (exploratory) ──────────────
+F_LEVELS, F_LATS, F_MONTHS = (1, 3), (30, 40), (11, 12)  # the subtropical stratopause jet of early winter
+F_GRID_MONTHS = (11, 12, 13, 14)
+G_TARGETS = {"Jul-Aug": (7, 8), "Sep-Oct": (9, 10)}
+
+
+def _terms(r: dict, k: int) -> dict:
+    return {key: r[key][k].tolist() for key in ("beta", "se", "p_t", "p_sur", "sd_sur")}
+
+
+def test_e(ix: pd.DataFrame, w: Winds) -> dict:
+    """The number of major sudden warmings a winter against C's predictors."""
+    count = {r["y"]: r["n_ssw"] for r in json.loads(SSW_CATALOGUE.read_text())["winters"]}
+    W = winters(ix, w)
+    yrs = [y for y in W.index if y in count and y not in VOLCANIC]
+    sub = W.loc[yrs]
+    span, S = surrogates(ix)
+    n = np.array([count[y] for y in yrs], float)
+    r = vortex_fits(sub, n[:, None], window_means(span, S, yrs, 0, 11, 3), window_means(span, S, yrs, 1, 10, 3))
+    active, west = (sub.f107 > sub.f107.median()).to_numpy(), (sub.qbo30 > 0).to_numpy()
+    cells = [
+        dict(sun=sun, qbo=qbo, winters=int(m.sum()), warmings=int(n[m].sum()), with_one=int((n[m] > 0).sum()))
+        for sun, a in (("quiet", ~active), ("active", active))
+        for qbo, q in (("west", west), ("east", ~west))
+        for m in [a & q]
+    ]
+    return dict(
+        unit="major warmings a winter per standard deviation of the predictor",
+        winters=f"{yrs[0]}/{(yrs[0] + 1) % 100:02d}-{yrs[-1]}/{(yrs[-1] + 1) % 100:02d}, eruption winters out",
+        n=len(yrs),
+        warmings=int(n.sum()),
+        mean=float(n.mean()),
+        sd=float(n.std()),
+        terms=list(TERMS),
+        beta=r["beta"][:, 0].tolist(),
+        se=r["se"][:, 0].tolist(),
+        sd_sur=r["sd_sur"][:, 0].tolist(),
+        p_sur=r["p_sur"][:, 0].tolist(),
+        p_holm=holm(r["p_sur"][:, 0]).tolist(),
+        f107_median=float(sub.f107.median()),
+        cells=cells,
+        table=dict(year=yrs, n=n.tolist(), f107=sub.f107.tolist(), qbo30=sub.qbo30.tolist()),
+    )
+
+
+def test_f(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
+    """The subtropical stratopause jet of early winter in ERA5 against C's predictors (M1)."""
+    from quantmet.stats import fdr_adjust
+
+    W = winters(ix, w)
+    yrs = [y for y in W.index if y >= 1979 and y not in VOLCANIC]
+    sub = W.loc[yrs]
+    span, S = surrogates(ix)
+    fs, aps = window_means(span, S, yrs, 0, 11, 3), window_means(span, S, yrs, 1, 10, 3)
+    jet = e.box(F_LEVELS, *F_LATS)
+    Y = np.column_stack([[days_mean(jet, y, (m,)) for y in yrs] for m in F_MONTHS])
+    r = vortex_fits(sub, Y, fs, aps)
+    lats = [float(v) for v in e.lat if v >= 0]
+    cols = [(m, lev, la) for m in F_GRID_MONTHS for lev in e.level for la in lats]
+    series = {(lev, la): e.at(lev, la) for lev in e.level for la in lats}
+    g = vortex_fits(
+        sub, np.column_stack([[days_mean(series[lev, la], y, (m,)) for y in yrs] for m, lev, la in cols]), fs, aps
+    )
+    shape = (len(F_GRID_MONTHS), len(e.level), len(lats))
+    names = [calendar.month_abbr[period(2000, m).month] for m in F_MONTHS]
+    return dict(
+        unit="m/s per standard deviation of the predictor",
+        box=dict(levels=list(F_LEVELS), lat=list(F_LATS)),
+        winters=f"{yrs[0]}/{(yrs[0] + 1) % 100:02d}-{yrs[-1]}/{(yrs[-1] + 1) % 100:02d}, eruption winters out",
+        n=len(yrs),
+        targets=names,
+        f107=dict(_terms(r, 0), p_holm=holm(r["p_sur"][0]).tolist()),
+        ap=_terms(r, 1),
+        sd=Y.std(0).tolist(),
+        table=dict(year=yrs, f107=sub.f107.tolist(), **{nm: Y[:, i].tolist() for i, nm in enumerate(names)}),
+        grid=dict(
+            months=[calendar.month_abbr[period(2000, m).month] for m in F_GRID_MONTHS],
+            level=list(e.level),
+            lat=lats,
+            beta=g["beta"][0].reshape(shape).tolist(),
+            p_sur=g["p_sur"][0].reshape(shape).tolist(),
+            q=fdr_adjust(g["p_sur"][0]).reshape(shape).tolist(),
+        ),
+    )
+
+
+def test_g(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
+    """The southern vortex (ERA5's u at 60S, 10 hPa) against the QBO, ENSO, F10.7 and Ap of the southern winter."""
+    u = e.at(10, -60)
+    q30, q50 = w.band(30, -5, 5), w.band(50, -5, 5)
+    yrs = [y for y in range(1979, ERA5_LATE[-1][1] + 1) if y not in VOLCANIC]
+    W = pd.DataFrame(
+        [
+            dict(
+                year=y,
+                qbo30=winter_mean(q30, y, 5, 2),
+                qbo50=winter_mean(q50, y, 5, 2),
+                oni=float(ix["oni"].get(period(y, 7), np.nan)),
+                f107=winter_mean(ix["f107"], y, 6, 3),
+                ap=winter_mean(ix["ap"], y, 5, 3),
+                **{name: days_mean(u, y, months) for name, months in G_TARGETS.items()},
+            )
+            for y in yrs
+        ]
+    ).set_index("year")
+    if W.isna().any().any():
+        raise SystemExit(f"the southern table has gaps:\n{W[W.isna().any(axis=1)]}")
+    span, S = surrogates(ix)
+    Y = W[list(G_TARGETS)].to_numpy()
+    r = vortex_fits(W, Y, window_means(span, S, yrs, 0, 6, 3), window_means(span, S, yrs, 1, 5, 3))
+    res = {k: v.tolist() for k, v in r.items() if isinstance(v, np.ndarray)}
+    return dict(
+        unit="m/s per standard deviation of the predictor",
+        years=f"{yrs[0]}-{yrs[-1]}, the two years after El Chichón and after Pinatubo out",
+        n=len(yrs),
+        targets=list(G_TARGETS),
+        terms=list(TERMS),
+        **res,
+        p_holm=holm(r["p_sur"].ravel()).reshape(r["p_sur"].shape).tolist(),
+        m0={k: v.tolist() for k, v in r["m0"].items()},
+        sd=Y.std(0).tolist(),
+        table=W.reset_index().to_dict("list"),
+    )
+
+
 def fig_d(D: dict, dest: Path) -> None:
     plt, house = _plt()
     lev = np.array(D["level"], float)
@@ -1456,6 +1628,43 @@ def report(res: dict) -> str:
             L.append(
                 f"  {'':30s} with a trend: Ap {tr['beta'][j]:+5.2f} ± {1.96 * tr['se'][j]:.2f} (t p {tr['p_t'][j]:.3f})"
             )
+    if E := res.get("E"):
+        L += [
+            "",
+            f"E  major warmings a winter (exploratory), {E['unit']}; {E['winters']} ({E['n']} winters, {E['warmings']} warmings)",
+        ]
+        L.append(
+            "  "
+            + "  ".join(
+                f"{t} {E['beta'][k]:+.2f} ± {1.96 * max(E['se'][k], E['sd_sur'][k]):.2f} (sur p {E['p_sur'][k]:.3f}, Holm {E['p_holm'][k]:.3f})"
+                for k, t in enumerate(E["terms"])
+            )
+        )
+        L += [
+            f"  {c['sun']} Sun, QBO {c['qbo']}: {c['warmings']} warmings in {c['winters']} winters" for c in E["cells"]
+        ]
+    if F := res.get("F"):
+        L += [
+            "",
+            f"F  u {F['box']['lat'][0]}-{F['box']['lat'][1]}N, {F['box']['levels'][0]}-{F['box']['levels'][-1]} hPa, ERA5 (exploratory), {F['unit']}; {F['winters']} ({F['n']} winters)",
+        ]
+        for j, t in enumerate(F["targets"]):
+            f = F["f107"]
+            L.append(
+                f"  {t}: F10.7 {f['beta'][j]:+.2f} ± {1.96 * max(f['se'][j], f['sd_sur'][j]):.2f} (sur p {f['p_sur'][j]:.3f}, Holm {f['p_holm'][j]:.3f})  "
+                f"Ap {F['ap']['beta'][j]:+.2f} (sur p {F['ap']['p_sur'][j]:.3f})  sd of the target {F['sd'][j]:.1f} m/s"
+            )
+    if G := res.get("G"):
+        L += ["", f"G  u 60S 10 hPa, ERA5 (exploratory), {G['unit']}; {G['years']} ({G['n']} years)"]
+        for j, t in enumerate(G["targets"]):
+            L.append(
+                f"  {t}: "
+                + "  ".join(
+                    f"{term} {G['beta'][k][j]:+.2f} ± {1.96 * max(G['se'][k][j], G['sd_sur'][k][j]):.2f} (sur p {G['p_sur'][k][j]:.3f}, Holm {G['p_holm'][k][j]:.3f})"
+                    for k, term in enumerate(G["terms"])
+                )
+                + f"  sd of the target {G['sd'][j]:.1f} m/s"
+            )
     return "\n".join(L)
 
 
@@ -1491,6 +1700,12 @@ def build() -> None:
     res["B2"] = test_b2(d, ix, pd.Series(wt["JF"], index=wt["year"]))
     if w.cap_t is not None:
         res["D"] = test_d(ix, w)
+    res["E"] = test_e(ix, w)
+    if Era5.held(d):
+        e5 = Era5(d)
+        res["F"], res["G"] = test_f(ix, w, e5), test_g(ix, w, e5)
+    else:
+        print("ERA5 from 1988 is not all held yet: tests F and G wait for it", flush=True)
     res = clean(res)
     text = report(res)
     print(text)
