@@ -587,7 +587,9 @@ def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
     against ERA5's anomalies (on its 1991-2020 normals, as the budget) summed over the same days. Per region and L:
     the skill 1 - MSE / mean(ERA5^2) (0 = no better than the normal), the rms error in microseconds, both with 95%
     intervals from resampling 10-day blocks of runs, and whether the mountain or the friction error is the larger
-    (their mean-square gap on the same resamples). Also the newest run with all its days in ERA5, day by day."""
+    (their mean-square gap on the same resamples). Also the newest run with all its days in ERA5, day by day.
+    The forecasts carry a standing offset from ERA5 (`bias`, Hadley by forecast day): each run is scored with the
+    mean error of the runs outside its own block taken off."""
     parts = [xr.open_dataset(p)["anom"].load() for p in TQ_ARCHIVES if p.exists()]
     if not parts:
         return {}
@@ -600,12 +602,24 @@ def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
     nday = a.sizes["day"]
     after = pd.to_timedelta(np.arange(nday), unit="D")
 
+    blk = ((inits - inits.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
+    onehot = (blk[:, None] == np.unique(blk)[None]).astype(float)  # [init, block]
+    bias = {}
+
     def summed(reg, t):  # forecast and ERA5, (init, L): the day length the first L days' torque adds, microseconds
         ob = e[f"{t}_{reg}"] - harm_eval(aux[f"{t}_{reg}"], e.index)
         o = np.stack([ob.reindex(it + after).to_numpy() for it in inits])
-        return np.cumsum(a.sel(region=reg, term=t).values, axis=1) * US_PER_HADLEY, np.cumsum(o, axis=1) * US_PER_HADLEY
+        f = a.sel(region=reg, term=t).values
+        # the forecast's standing offset from ERA5 at each lead (its surface pressure is the model terrain's, the torque
+        # is taken on ERA5's): removed with the mean error of the runs outside the run's own 10-day block
+        d = np.where(np.isfinite(o), f - o, np.nan)
+        tot, cnt = np.nansum(d, axis=0), np.isfinite(d).sum(axis=0)
+        bsum, bcnt = onehot.T @ np.nan_to_num(d), onehot.T @ np.isfinite(d)  # [block, day]
+        out = (tot[None] - bsum) / np.maximum(cnt[None] - bcnt, 1)
+        bias[reg, t] = tot / np.maximum(cnt, 1)
+        f = f - onehot @ out
+        return np.cumsum(f, axis=1) * US_PER_HADLEY, np.cumsum(o, axis=1) * US_PER_HADLEY
 
-    blk = ((inits - inits.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
     stat = ("ss", "lo", "hi", "rms", "rms_lo", "rms_hi")
     out = {"model": "IFS-ENS", "leads": list(range(1, nday + 1))}
     for reg in ("G", "NH", "SH"):
@@ -637,6 +651,7 @@ def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
             res["gap"][j] = "mtn" if lo > 0 else "fric" if hi < 0 else None  # whose error is the larger
         for t in f:
             res[t]["significant"] = [x is not None and x > 0 for x in res[t]["lo"]]
+        res["bias"] = {t: r(bias[reg, t], 2) for t in ("mtn", "fric")}  # Hadley, forecast less ERA5, by forecast day
         out[reg] = res
 
     ob = summed("G", "mtn")[1] + summed("G", "fric")[1]  # ERA5's days, the same for every region
@@ -1014,6 +1029,14 @@ def main() -> int:
     lod, rot = length_of_day(init, until)
     e = era5()
     bud, aux = budget(e, fc, tq)
+    tqs = torque_skill(e, aux)
+    for reg in ("G", "NH", "SH"):  # the forecast torques drawn in the budget lose the same standing offset
+        for t in ("mtn", "fric"):
+            off = tqs.get(reg, {}).get("bias", {}).get(t)
+            cur = (bud.get("fc") or {}).get(reg, {}).get(t)
+            if off and cur and len(off) == len(cur):
+                bud["fc"][reg][t] = [None if v is None else round(v - b, 2) for v, b in zip(cur, off)]
+                bud["fc"]["offset_removed"] = True
     doc = {
         "made": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC"),
         "init": fc["init"] if fc else None,
@@ -1030,7 +1053,7 @@ def main() -> int:
         "runs": run_to_run(),
         "skill": skill(rot),
         "vs_bulletin_a": vs_bulletin_a(rot),  # not drawn yet: the page gets a view once leads are significant
-        "torque_skill": torque_skill(e, aux),
+        "torque_skill": tqs,
         "check": check(rot),
         "water": water(rot),
         "enso": enso(rot),

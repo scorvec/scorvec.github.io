@@ -945,6 +945,10 @@
     if (!R || !Q.first) { setK("tq_line", "No verified torque forecasts in this build."); return plot("ch_tqskill", [], layout({})); }
     var L = Q.leads, T3 = [["both", "Mountain + friction", C.ink], ["mtn", "Mountain", C.mtn], ["fric", "Friction", C.fric]];
     var yr = function (s) { return dmy(s) + " " + s.slice(0, 4); }, span = yr(Q.first) + " to " + yr(Q.last_init);
+    var avg = function (v) { return v.reduce(function (s, x) { return s + x; }, 0) / v.length; };
+    // the forecast torques' standing offset from ERA5, taken off before scoring
+    var offset = R.bias ? " Before scoring, the forecasts’ standing offset from ERA5 is taken off: mountain " + fmt(avg(R.bias.mtn), 0, true) + ", friction " + fmt(avg(R.bias.fric), 0, true) + " Hadley." : "";
+    var say = function (s) { setK("tq_line", s + offset); };
     var keep = function (S, k, i) { return a === "skill" ? S.significant[i] : num(S[k][i]); };
     var whisk = function (S, v, lo, hi) {
       return { type: "data", symmetric: false, array: S[hi].map(function (x, i) { return keep(S, v, i) ? x - S[v][i] : null; }),
@@ -977,13 +981,13 @@
       var B = R.both, upto = 0;
       while (upto < L.length && B.significant[upto]) upto++;
       var at = function (k, i) { return R[k].significant[i] ? share(R[k].ss[i]) : "none"; };
-      setK("tq_line", REGN[reg] + ", IFS-ENS " + span + ": skill over 5 days " + at("both", 4) + " for the torques together, " + at("mtn", 4) + " for the mountain torque and " + at("fric", 4) +
+      say(REGN[reg] + ", IFS-ENS " + span + ": skill over 5 days " + at("both", 4) + " for the torques together, " + at("mtn", 4) + " for the mountain torque and " + at("fric", 4) +
            " for friction" + (upto ? "; the two together beat the normal to day " + L[upto - 1] : "") + ".");
       return plot("ch_tqskill", tr, layout({ hovermode: "x unified", xaxis: { title: { text: "days summed from the start" }, dtick: 1, gridcolor: C.grid },
                                              yaxis: { title: { text: "skill against the normal" }, tickformat: ".0%", rangemode: "tozero", gridcolor: C.grid } }));
     }
     var j = Math.min(9, L.length - 1), gap = R.gap[j];
-    setK("tq_line", num(R.both.rms[j]) ? REGN[reg] + ", " + span + ": summed over " + L[j] + " days, the forecast torques miss ERA5’s by " + fmt(R.both.rms[j], 0) + " µs of day length (rms): the mountain torque " +
+    say(num(R.both.rms[j]) ? REGN[reg] + ", " + span + ": summed over " + L[j] + " days, the forecast torques miss ERA5’s by " + fmt(R.both.rms[j], 0) + " µs of day length (rms): the mountain torque " +
          fmt(R.mtn.rms[j], 0) + ", friction " + fmt(R.fric.rms[j], 0) + (gap ? "; " + (gap === "mtn" ? "the mountain torque’s" : "friction’s") + " error is significantly the larger" : "") + "." :
          REGN[reg] + ": not yet enough verified runs.");
     return plot("ch_tqskill", tr, layout({ hovermode: "x unified", xaxis: { title: { text: "days summed from the start" }, dtick: 1, gridcolor: C.grid },

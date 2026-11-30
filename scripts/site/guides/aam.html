@@ -382,6 +382,19 @@ apart share weather), and a day is drawn only when its interval is above zero.</
 <p><b>Errors.</b> The root-mean-square error of each sum, in microseconds of day length, with the same intervals. The
 two errors are compared on the same resamples: the text names the larger only when the gap in mean square leaves out
 zero. The torques together can miss by less than their parts when their errors partly cancel.</p>
+<p><b>The standing offset.</b> Day by day the forecast and ERA5 torques agree closely (correlation 0.98&ndash;0.99 on
+day 1 in every region), but the forecast&rsquo;s sit at a constant distance from ERA5&rsquo;s: the Northern Hemisphere
+mountain torque about 12&nbsp;Hadley lower, the Southern about 7.5 higher (4.6 lower globally), and friction 3 to 6
+higher, at every lead and in every season. The likely cause is that the forecast&rsquo;s surface pressure belongs to
+the model&rsquo;s own terrain while the torque is taken on ERA5&rsquo;s; that has not been tested. Left in, a constant
+offset grows with every day summed and hides the skill, so each run is scored with the mean error of the runs outside
+its own 10-day block taken off, and the budget view&rsquo;s forecast torques lose the same offset. The range-by-range
+torques are not corrected: no archive of them exists yet.</p>
+<p><b>Results</b> (178 runs, 1 December 2025 to 22 November 2026). With the offset off, the torques together explain
+97% of the day length they add over one day, 95% (93&ndash;97%) over five, 85% (78&ndash;89%) over ten and 77%
+(62&ndash;86%) over fifteen, globally; each hemisphere alone 92&ndash;94% over five days and 64&ndash;69% over fifteen.
+Every lead is significant in every region. The mountain torque&rsquo;s error is the larger of the two throughout: over
+ten days it misses by 60&nbsp;&micro;s of day length globally, friction by 37.</p>
 <p><b>Last verified run.</b> The newest run with all its days in ERA5, its sums day by day beside ERA5&rsquo;s.</p>
 <p><b>Not here.</b> The parameterised gravity-wave and blocking drag is not in open data, so it is left out on both
 sides; in ERA5 its daily anomalies are about a tenth of the mountain torque&rsquo;s.</p>
