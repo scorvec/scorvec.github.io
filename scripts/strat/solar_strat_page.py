@@ -3,7 +3,6 @@
 
 Every number is read from studies/solar-strat/solar_strat.json, which solar-strat.yml commits with the figures after
 the tests (solar_strat.py site); none is typed by hand, and each sentence about significance is chosen by the result.
-The page carries a noindex tag and is in no menu until it is reviewed.
 
     python scripts/strat/solar_strat_page.py --site .
 """
@@ -23,9 +22,9 @@ IMG = "/studies/solar-strat"
 TITLE = "Solar cycle influence on stratospheric dynamics"
 H1 = "The solar cycle’s influence on stratospheric dynamics, or lack thereof"
 DESC = (
-    "Four tests on observations: the solar cycle in tropical ozone, particle storms and polar ozone, the polar "
-    "stratosphere's temperature, and the polar vortex. What is confirmed, what is not, and how large an effect the "
-    "records still allow."
+    "The three routes proposed from the Sun to the winter stratosphere, each tested on observations: ultraviolet "
+    "and ozone, particle storms and polar ozone, and the solar cycle acting through the QBO. A small ozone signal, "
+    "and nothing detectable in the polar vortex."
 )
 ALPHA = 0.05
 
@@ -100,13 +99,6 @@ def main() -> int:
         f"has {pval(a_best['p_holm'])} after correction)"
     )
     long_clear = sum(g["p"] < 0.01 for g in long) >= 2
-    a_short = (
-        "Yes, by about one percent."
-        if a_sig
-        else "Yes, by about one percent, though only the longer record shows it clearly."
-        if long_clear
-        else "Probably, by under one percent; these records cannot confirm it."
-    )
 
     # ── B2: particles and polar ozone (MLS) ──────────────────────────────────
     def b_rows(h):
@@ -138,14 +130,6 @@ def main() -> int:
         if n_sig
         else "The north shows nothing significant either."
     )
-    b_short = (
-        "Not confirmed where the test is cleanest; a late-winter signal in the north that may have another explanation."
-        if n_sig and not s_sig
-        else "Yes, in both hemispheres."
-        if n_sig and s_sig
-        else "Not confirmed."
-    )
-
     # ── C: the polar vortex ──────────────────────────────────────────────────
     P = C["primary"]
     tg = C["targets"]
@@ -174,7 +158,6 @@ def main() -> int:
 
     # ── D: polar-cap temperature ─────────────────────────────────────────────
     d_html = ""
-    d_short = ""
     if D:
         d_any = any(p < ALPHA for p in D["ap"]["p_holm"])
         d_rows = "".join(
@@ -183,114 +166,144 @@ def main() -> int:
             for i, t in enumerate(D["targets"])
         )
         lims = [limit(b, s) for b, s in zip(D["ap"]["beta"], D["ap"]["se"])]
-        d_short = (
-            "Yes."
-            if d_any
-            else f"Not detectably: the record rules out changes larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K, depending on the layer and the months."
-        )
         d_html = f"""
   <h2 id="temperature">3. Do particles change the polar stratosphere&rsquo;s temperature?</h2>
   <p><b>The claim.</b> Less ozone should mean less infrared cooling in the dark, so a slightly warmer upper stratosphere
   in midwinter, and less solar heating once the sun returns, so a colder polar stratosphere and a stronger vortex in
-  late winter. Model studies suggest a change of the order of a kelvin.</p>
+  late winter.</p>
   <p><b>The test.</b> The temperature of the cap north of 65&deg;N in MERRA-2, {D["winters"]} ({D["n"]} winters), against
-  geomagnetic activity and the solar cycle together with the quasi-biennial oscillation (QBO) and El&nbsp;Ni&ntilde;o: an
-  upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in December&ndash;January and in
-  February&ndash;March. This test was added after the others had been seen, so it is exploratory.</p>
+  geomagnetic activity and the solar cycle: an upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in
+  December&ndash;January and in February&ndash;March.</p>
   <div class="tw"><table class="res">
    <thead><tr><th>Layer and months</th><th>Geomagnetic activity (K)</th><th>p</th><th>Solar cycle (K)</th><th>p</th><th>Year-to-year spread (K)</th></tr></thead>
    <tbody>{d_rows}</tbody></table></div>
   <p><b>The result.</b> {"A response is found." if d_any else "No response is found in any of the four, and the late-winter lower stratosphere, where the mechanism predicts cooling, shows " + num(D["ap"]["beta"][3]) + "&nbsp;K."}
-  The intervals rule out a change larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K per standard deviation of
-  geomagnetic activity, against a year-to-year spread of {min(D["sd"]):.0f} to {max(D["sd"]):.0f}&nbsp;K. An effect of about a
-  kelvin is therefore neither confirmed nor excluded.</p>
+  The record rules out a change larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K for a typical swing in geomagnetic
+  activity, against a year-to-year spread of {min(D["sd"]):.0f} to {max(D["sd"]):.0f}&nbsp;K.</p>
   {fig("temperature", "Two level-by-month maps of the polar-cap temperature response, to geomagnetic activity and to the solar cycle.", "The response of the 65&ndash;90&deg;N temperature at each level and month, per standard deviation of geomagnetic activity (left) and of the solar cycle (right). Dots would mark cells significant at a 5% false-discovery rate.")}
 """
+
+    n_d = 3 if D else 2  # the vortex section's number is n_d + 1
+    oz = (
+        "Found: about one percent"
+        if a_sig
+        else "Found in the record from 1970, about one percent; not confirmed since 1984"
+        if long_clear
+        else "Not confirmed"
+    )
+    po = "; ".join(
+        f"{'found' if sig else 'not found'} in the {name}"
+        + (" (" + ", ".join(full[r["month"]] for r in sig) + ")" if sig else "")
+        for name, sig in (("south", s_sig), ("north", n_sig))
+    )
+    po = po[0].upper() + po[1:]
+    te = ("Found" if d_any else f"Not found: under {max(lims):.0f}&nbsp;K") if D else ""
+
+    def vx(k: int) -> str:
+        if any(p < ALPHA for p in P["p_holm"][k]):
+            return "Found"
+        return f"Not found: under {limit(P['beta'][k][j], P['se'][k][j]):.0f}&nbsp;m/s"
+
+    def step(what: str, sec: int, anchor: str, res: str) -> str:
+        return f"<td>{what} (<a href='#{anchor}'>section {sec}</a>)</td><td>{res}</td></tr>"
+
+    routes = (
+        "<tr><th scope='row' rowspan='2'><b>Ultraviolet.</b> More ultraviolet at solar maximum makes more ozone, which "
+        "warms the tropical upper stratosphere and should strengthen the vortex.</th>"
+        + step("More ozone at solar maximum", 1, "ozone", oz)
+        + "<tr>"
+        + step("A vortex that follows the solar cycle", n_d + 1, "vortex", vx(0))
+        + f"<tr><th scope='row' rowspan='{n_d}'><b>Particles.</b> Particle storms make nitrogen oxides that sink into "
+        "the polar stratosphere in winter and destroy ozone, which should change its temperature and the vortex.</th>"
+        + step("Less polar ozone after active winters", 2, "particles", po)
+        + ("<tr>" + step("A changed polar temperature", 3, "temperature", te) if D else "")
+        + "<tr>"
+        + step("A vortex that follows geomagnetic activity", n_d + 1, "vortex", vx(1))
+        + "<tr><th scope='row'><b>The QBO.</b> The solar cycle acts on the vortex only in one phase of the "
+        "quasi-biennial oscillation (QBO), so it hides in the average.</th>"
+        + step("A solar signal that changes with the QBO", n_d + 1, "vortex", vx(2))
+    )
 
     body = f"""<article class="study">
   <p class="kicker">Study</p>
   <h1>{H1}</h1>
   <p class="lede">The Sun&rsquo;s 11-year cycle and the particles it sends are often credited with weakening the polar
-  vortex and bringing cold winters. Four tests on the observational record find a small solar-cycle signal in ozone and
-  nothing detectable in the winter circulation.</p>
+  vortex and bringing cold winters. We tested each route that has been proposed. The solar cycle leaves a small mark on
+  ozone, and nothing we can detect in the winter circulation.</p>
 
-  <h2 id="short">The short answers</h2>
-  <ul class="short">
-   <li><b>Does the solar cycle change stratospheric ozone?</b> {a_short} Tropical ozone at 16 to 1&nbsp;hPa is higher at
-   solar maximum in {"every" if a_same else "most"} layer{"" if a_same else "s"}, by {a_range} per 100 units of solar flux since 1984.</li>
-   <li><b>Do particle storms destroy polar ozone?</b> {b_short}</li>
-   {"<li><b>Do they change the polar stratosphere&rsquo;s temperature?</b> " + d_short + "</li>" if D else ""}
-   <li><b>Does a quiet or an active Sun change the winter polar vortex?</b> {"Yes." if c_any else f"Not detectably. In {P['n']} winters any effect of the solar cycle on the December&ndash;February wind is under {c_lim_f:.0f}&nbsp;m/s per typical swing, against a year-to-year spread of {sd_djf:.0f}&nbsp;m/s."}</li>
-  </ul>
-  <p>A result that is not significant does not show an effect is zero. Each section gives the largest effect the record
-  still allows, which is the useful number for judging a claim.</p>
+  <h2 id="routes">Three routes, each tested</h2>
+  <p>Three routes have been proposed for the Sun to reach the winter stratosphere. Each is a chain, and every chain
+  ends in the polar vortex, so we tested the first link of each and the vortex itself.</p>
+  <div class="tw"><table class="routes">
+   <thead><tr><th>Proposed route</th><th>What it predicts</th><th>What the record shows</th></tr></thead>
+   <tbody>{routes}</tbody></table></div>
+  <p>Any other route from the Sun to the winter circulation would also have to show in the vortex wind, where we find
+  nothing. &ldquo;Not found&rdquo; does not mean zero: the number beside it is the largest effect the record still allows
+  for a typical swing in solar or geomagnetic activity (one standard deviation). The vortex wind itself varies by
+  {sd_djf:.0f}&nbsp;m/s from one winter to the next.</p>
 
   <h2 id="ozone">1. Does the solar cycle change stratospheric ozone?</h2>
   <p><b>The claim.</b> Ultraviolet light makes ozone, and the Sun&rsquo;s ultraviolet output rises by several percent from
-  solar minimum to maximum, so the upper stratosphere should hold more ozone at solar maximum. This is the first link
-  of every proposed route from the Sun to the weather.</p>
-  <p><b>The test.</b> NASA&rsquo;s merged record from the SBUV nadir instruments, monthly ozone in six layers between 16
-  and 1&nbsp;hPa averaged over 20&deg;S&ndash;20&deg;N, {A2["months"][:4]}&ndash;{A2["months"][-7:-3]}: its anomalies against the 10.7&nbsp;cm solar
-  flux, with the QBO, El&nbsp;Ni&ntilde;o and a trend that turns in 1997, allowing for month-to-month memory; the months after
-  Pinatubo are left out. The six layers share one correction for multiple tests.</p>
+  solar minimum to maximum, so the upper stratosphere should hold more ozone at solar maximum.</p>
+  <p><b>The test.</b> Monthly ozone in six layers between 16 and 1&nbsp;hPa over the tropics (20&deg;S&ndash;20&deg;N) in
+  NASA&rsquo;s merged SBUV satellite record, {A2["months"][:4]}&ndash;{A2["months"][-7:-3]}, against the 10.7&nbsp;cm solar flux.</p>
   <div class="tw"><table class="res">
    <thead><tr><th>Layer (hPa)</th><th>Since 1984 (% per 100 units)</th><th>Corrected p</th><th>Since 1970 (%)</th><th>p</th></tr></thead>
    <tbody>{a_rows}</tbody></table></div>
   <p><b>The result.</b> Since 1984 ozone is higher at solar maximum in {"every" if a_same else "most"} layer{"" if a_same else "s"}, by {a_range} per 100
-  units, but {a_verdict}. Over the longer record from 1970, which holds five solar cycles and was not the planned test,
-  the response is {l_range} and {"clear" if long_clear else "not clear"} in the layers between 4 and 1.6&nbsp;hPa. A solar cycle
-  spans about 100 units, so the whole swing in tropical upper-stratospheric ozone is on the order of one percent.</p>
+  units of flux, but {a_verdict}. Over the longer record from 1970, which holds five solar cycles and was not the
+  planned test, the response is {l_range} and {"clear" if long_clear else "not clear"} between 4 and 1.6&nbsp;hPa. A solar cycle
+  spans about 100 units, so the whole swing in tropical ozone is about one percent.</p>
   {fig("ozone_sbuv", "Left: latitude by pressure map of the ozone response to the solar cycle. Right: the tropical response in each layer with its 95% interval.", "The ozone response to 100 units of solar flux in SBUV, by latitude and layer (left; dots: significant at a 5% false-discovery rate) and for the tropics (right; filled: significant after correction).")}
 
   <h2 id="particles">2. Do particle storms destroy polar ozone?</h2>
   <p><b>The claim.</b> Energetic particles make nitrogen oxides high above the stratosphere. In the polar night nothing
   destroys them, the air inside the vortex sinks, and by late winter they reach the upper stratosphere and destroy
   ozone there. Geomagnetic activity measures how many particles arrived.</p>
-  <p><b>The test.</b> Aura MLS, the one instrument that sees ozone through the polar night, from {south["years"][0]}: ozone at
-  {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa over the polar cap (66&ndash;82&deg;) in the three months after each hemisphere&rsquo;s
-  early winter, against that winter&rsquo;s geomagnetic activity, with the solar cycle and a trend. Each hemisphere&rsquo;s three
-  months share one correction.</p>
+  <p><b>The test.</b> Ozone at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa over each polar cap (66&ndash;82&deg;) in Aura MLS, the one
+  instrument that sees ozone through the polar night, from {south["years"][0]}: the three months after each hemisphere&rsquo;s
+  early winter against that winter&rsquo;s geomagnetic activity.</p>
   <div class="tw"><table class="res">
    <thead><tr><th>South</th><th>% per standard deviation</th><th>p</th><th>Corrected p</th><th>Winters</th></tr></thead>
    <tbody>{b_rows(south)}</tbody>
    <thead><tr><th>North</th><th>% per standard deviation</th><th>p</th><th>Corrected p</th><th>Winters</th></tr></thead>
    <tbody>{b_rows(north)}</tbody></table></div>
-  <p><b>The result.</b> {b_south} {b_north} With about twenty winters, and geomagnetic activity itself following the
-  solar cycle (correlation {south["corr_ap_f107"]:.2f} in the south&rsquo;s months), this record can confirm a large loss but
-  not a loss of a few percent.</p>
+  <p><b>The result.</b> {b_south} {b_north} With about twenty winters this record can confirm a large loss but not a
+  loss of a few percent.</p>
   {fig("particles_mls", "Month by level maps of the polar ozone response to geomagnetic activity in each hemisphere, and the layer series.", "The polar ozone response to winter geomagnetic activity in Aura MLS, by month and level, for each hemisphere (dots: significant at a 5% false-discovery rate).")}
 {d_html}
-  <h2 id="vortex">{4 if D else 3}. Does the Sun change the winter polar vortex?</h2>
+  <h2 id="vortex">{n_d + 1}. Does the Sun change the winter polar vortex?</h2>
   <p><b>The claims.</b> That a quiet Sun weakens the vortex and brings cold winters; that particle storms strengthen it;
-  and, from Labitzke and van Loon, that the solar cycle shows in the vortex only when the QBO is in one phase.</p>
+  and, from Labitzke and van Loon, that the solar cycle shows in the vortex only in one phase of the QBO.</p>
   <p><b>The test.</b> The westerly wind at 60&deg;N and 10&nbsp;hPa in December, January, February and the three together,
-  winters {P["winters"][0]} to {P["winters"][-1]} less the two after each large eruption ({P["n"]} winters; ERA5 to 1979, MERRA-2 after,
-  joined on their overlap). The QBO and El&nbsp;Ni&ntilde;o are fitted first, then the solar cycle and geomagnetic activity,
-  then the solar cycle&rsquo;s interaction with the QBO. Because six solar cycles are few, each p comes from 5,000
-  surrogate solar series with the real ones&rsquo; spectrum, and the twelve tests share one correction.</p>
+  in {P["n"]} winters between {P["winters"][0]} and {P["winters"][-1]}. The QBO and El&nbsp;Ni&ntilde;o are accounted for first, then the
+  solar cycle, geomagnetic activity and the solar cycle&rsquo;s interaction with the QBO.</p>
   <div class="tw"><table class="res">
    <thead><tr><th>Wind (m/s per standard deviation)</th><th>Solar cycle</th><th>p</th><th>Geomagnetic activity</th><th>p</th><th>Solar cycle &times; QBO</th><th>p</th></tr></thead>
    <tbody>{c_rows}</tbody></table></div>
-  <p><b>The result.</b> {c_verdict} For the December&ndash;February wind the intervals rule out an effect larger than
-  {c_lim_f:.1f}&nbsp;m/s per standard deviation of the solar cycle and {c_lim_a:.1f}&nbsp;m/s per standard deviation of geomagnetic
-  activity; the wind itself varies by {sd_djf:.0f}&nbsp;m/s from winter to winter, and the QBO and El&nbsp;Ni&ntilde;o together explain
-  {P["r2"][0][j] * 100:.0f}% of that. Adding both solar terms raises it by {P["dr2"][0][j] * 100:.1f} points. The satellite era alone
-  ({sat["n"]} winters) gives the same answer.</p>
+  <p><b>The result.</b> {c_verdict} For the December&ndash;February wind the record rules out an effect larger than
+  {c_lim_f:.1f}&nbsp;m/s for a typical swing of the solar cycle and {c_lim_a:.1f}&nbsp;m/s for one of geomagnetic activity.
+  The QBO and El&nbsp;Ni&ntilde;o together explain {P["r2"][0][j] * 100:.0f}% of the winter-to-winter changes; adding both solar terms
+  raises that by {P["dr2"][0][j] * 100:.1f} points. The satellite era alone ({sat["n"]} winters) gives the same answer.</p>
   <p><b>Labitzke and van Loon.</b> Split by the QBO&rsquo;s phase, the correlation between the solar cycle and the
   January&ndash;February wind is {num(lab["west"]["r"], 2)} in the {lab["west"]["n"]} westerly winters and {num(lab["east"]["r"], 2)} in the
   {lab["east"]["n"]} easterly ones; the interaction term in the table tests the same idea and is {"significant" if any(p < ALPHA for p in P["p_holm"][2]) else "not significant"}.</p>
   {fig("vortex", "Bars of the solar and geomagnetic coefficients on the vortex wind with their intervals, a level-by-month map, and the Labitzke-van Loon scatter.", "The vortex wind&rsquo;s response to the solar cycle, to geomagnetic activity and to their interaction with the QBO, and the January&ndash;February wind against solar flux by QBO phase.")}
 
   <h2 id="method">How the tests were run</h2>
-  <p>The questions, data, models and corrections were written into the analysis code before its first run, and every
-  later change is recorded there as a numbered amendment: the winds from 1980 taken from MERRA-2; the span of the
-  surrogate series shortened to {C["surrogate_span"][:7]}&ndash;{C["surrogate_span"][-7:]} because three months of the 1950s lack
-  data; the ozone and particle tests run on NASA&rsquo;s SBUV and Aura MLS records; and the temperature test, added last.
-  The two reanalyses agree over their eight shared years (correlation {J["u60_10"]["r"]:.3f} for the 10&nbsp;hPa wind at
-  60&deg;N). The code is <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>.</p>
-  <p><b>What this cannot show.</b> Sixty winters hold six solar cycles, and twenty hold two: effects of a few percent
-  or a few tenths of a metre per second would pass unseen. The temperature and particle tests cover geographic polar
-  caps, not the vortex itself. And these are tests of the average response; a single winter may still owe something to
+  <p>The questions, data and statistics were fixed in the analysis code before its first run, and every later change is
+  recorded there as a numbered amendment. Each ozone and wind series is fitted with the QBO, El&nbsp;Ni&ntilde;o and (for
+  ozone) a trend that turns in 1997 beside the solar terms; the months and winters after the large eruptions are left
+  out. Tests that ask one question share a correction for multiple testing: the six ozone layers, each hemisphere&rsquo;s
+  three months, the twelve vortex tests. Because six solar cycles are few, each vortex p comes from 5,000 surrogate
+  solar series with the real ones&rsquo; spectrum ({C["surrogate_span"][:7]}&ndash;{C["surrogate_span"][-7:]}). The winds are ERA5 to
+  1979 and MERRA-2 after, joined on their eight shared years (correlation {J["u60_10"]["r"]:.3f}). The temperature test
+  was added after the others had been seen, so it is exploratory. The code is
+  <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>.</p>
+  <p><b>What this leaves open.</b> Sixty winters hold six solar cycles, and twenty hold two, so effects of a few percent
+  or a metre per second would pass unseen. We tested the Northern Hemisphere&rsquo;s winter vortex in the same winter:
+  not the Southern Hemisphere&rsquo;s, not a response delayed by years through the ocean, not single solar storms, and
+  not the surface weather. And these are tests of the average response; a single winter may still owe something to
   the Sun.</p>
 
   <h2 id="data">Data</h2>
@@ -320,7 +333,13 @@ def main() -> int:
     }
     ref = (site / "aifs-aam-budget.html").read_text()  # the study pages' shared style and figure lightbox
     style = ref.split("<style>", 1)[1].split("</style>", 1)[0]
-    style += "\n  .study ul.short li { margin-bottom: 0.5em; }\n"
+    style += (
+        "\n  table.routes { border-collapse: collapse; width: 100%; font-size: 0.92em; }"
+        "\n  table.routes th, table.routes td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule);"
+        " text-align: left; vertical-align: top; font-weight: 400; }"
+        "\n  table.routes thead th { font-weight: 700; border-bottom: 2px solid var(--ink); }"
+        "\n  table.routes th[scope=row] { width: 42%; }\n"
+    )
     lb = ref.split("</main>", 1)[1].split("<!-- sf:start -->", 1)[0].strip()
     page = f"""<!DOCTYPE html>
 <html lang="en">
@@ -329,7 +348,6 @@ def main() -> int:
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{TITLE} · Shawn Corvec</title>
 <meta name="description" content="{DESC}">
-<meta name="robots" content="noindex">
 <link rel="canonical" href="{URL}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
