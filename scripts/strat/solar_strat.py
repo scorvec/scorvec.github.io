@@ -64,6 +64,16 @@ AMENDMENT 1 (2026-11-29; two of the eight ERA5 requests had come back, no test h
   MERRA-2's, held already, in place of ERA5's, so ERA5 is fetched for 1958-1987 only; the check of ERA5 against
   MERRA-2 at 60N, 10 hPa became the check of the 1980-1987 overlap. Tests, targets, predictors, winters and Holm
   families are unchanged.
+AMENDMENT 5 (2026-11-29; a test added after A, B, C and A2 had been seen, so it is exploratory by the study's own rule):
+  D  Does geomagnetic activity change the temperature of the winter polar stratosphere? The mechanism proposed for
+     particles is less ozone, so less infrared cooling in the dark (a warmer upper stratosphere in midwinter) and less
+     solar heating once the sun returns (a colder polar stratosphere and a stronger vortex in late winter).
+     Target: MERRA-2's 65-90N cap temperature (held daily zonal means; a month needs 20 days), winters 1980/81-2025/26
+     less the eruption winters, with C's predictors and model M1 (QBO30, QBO50, ONI, F10.7, Ap) and C's surrogates.
+     PRIMARY: Ap's coefficient on four targets, the upper layer (1, 3, 5 hPa) and the lower layer (30, 50, 70, 100 hPa),
+     each in December-January and in February-March (weighted by days): one Holm family of 4, two-sided.
+     DESCRIPTIVE: Ap's and F10.7's coefficients at each level 1-100 hPa, November to March, FDR 5 %.
+     The Northern Hemisphere only: the held MERRA-2 files stop at 40N.
 AMENDMENT 4 (2026-11-29; the SWOOSH results of B had been seen): test B is run again on Aura MLS's own monthly ozone
   (ML3MBO3 v005, doi:10.5067/AURA/MLS/DATA/3546; NASA GES DISC, one file a year, 2004-08 on), the instrument SWOOSH's
   polar-night record rests on. Same model, months, layer (the MLS levels from 1 to 3.2 hPa) and Holm families.
@@ -371,7 +381,7 @@ def reduce_merra2(dest: Path) -> None:
         n = g.size()
         return n.index, g.mean().to_numpy().reshape(len(n), *u.shape[1:]), n.to_numpy()
 
-    days, north = [], []
+    days, north, cap = [], [], []
     north_lat = lat[lat >= 40]
     for f in sorted(M2_STRAT.glob("m2_strat_*.nc")):
         with xr.open_dataset(f) as ds:
@@ -380,8 +390,11 @@ def reduce_merra2(dest: Path) -> None:
                 raise SystemExit(f"{f.name} lacks a level of {ERA5_LEVELS}")
             x, la = u.to_numpy(), u.lat.to_numpy()
             north.append(np.apply_along_axis(lambda v, la=la: np.interp(north_lat, la, v), 2, x))
+            cap.append(ds["cap_T"].sel(lev=list(ERA5_LEVELS), method="nearest").transpose("time", "lev").to_numpy())
             days.append(pd.DatetimeIndex(ds.time.values))
     mn, un, nn = monthly(days[0].append(days[1:]), np.concatenate(north))
+    _, tn, _ = monthly(days[0].append(days[1:]), np.concatenate(cap))
+    tn[nn < 20] = np.nan
     days, eq = [], []
     eq_lat = lat[(lat >= -50) & (lat < 40)]
     for f in sorted(M2_ZMU.glob("zmu_*.npz")):
@@ -402,8 +415,17 @@ def reduce_merra2(dest: Path) -> None:
         u[months.get_indexer(m)[:, None], :, np.flatnonzero(sel)[None]] = x.transpose(0, 2, 1)
         count[name] = pd.Series(n, m).reindex(months, fill_value=0).to_numpy()
     ym = np.array([p.year * 100 + p.month for p in months])
+    cap_t = np.full((len(months), len(ERA5_LEVELS)), np.nan, np.float32)  # the 65-90N cap temperature, K
+    cap_t[months.get_indexer(mn[mn <= months[-1]])] = tn[mn <= months[-1]]
     np.savez_compressed(
-        dest, ym=ym, level=np.array(ERA5_LEVELS), lat=lat, u=u, days_north=count["north"], days_eq=count["eq"]
+        dest,
+        ym=ym,
+        level=np.array(ERA5_LEVELS),
+        lat=lat,
+        u=u,
+        cap_t=cap_t,
+        days_north=count["north"],
+        days_eq=count["eq"],
     )
     print(f"  {dest.name}: {len(months)} months {ym[0]}..{ym[-1]}", flush=True)
 
@@ -513,6 +535,9 @@ class Winds:
         self.months = em[before].append(mm)
         self.u = np.concatenate([e[before] + shift[em[before].month - 1], m])
         self.days = {k: m2[k] for k in ("days_north", "days_eq")}
+        self.cap_t = (
+            pd.DataFrame(m2["cap_t"].astype(float), index=mm, columns=self.level) if "cap_t" in m2.files else None
+        )
 
     def _at(self, x: np.ndarray, lev: int, lat: float) -> np.ndarray:
         return x[:, self.level.index(lev), int(np.argmin(np.abs(self.lat - lat)))]
@@ -992,6 +1017,89 @@ def test_c(ix: pd.DataFrame, w: Winds) -> dict:
     return out
 
 
+# ── test D: the polar-cap temperature (exploratory) ─────────────────────────
+D_LAYERS = {"upper (1-5 hPa)": (1, 3, 5), "lower (30-100 hPa)": (30, 50, 70, 100)}
+D_SPANS = {"Dec-Jan": (12, 13), "Feb-Mar": (14, 15)}
+
+
+def test_d(ix: pd.DataFrame, w: Winds) -> dict:
+    from quantmet.stats import fdr_adjust
+
+    W = winters(ix, w)
+    T = w.cap_t
+    yrs = [y for y in W.index if y >= JOIN and y not in VOLCANIC and pd.notna(T[10].get(period(y, 15), np.nan))]
+    sub = W.loc[yrs]
+    span, S = surrogates(ix)
+    fs, aps = window_means(span, S, yrs, 0, 11, 3), window_means(span, S, yrs, 1, 10, 3)
+    names = [f"{layer}, {when}" for layer in D_LAYERS for when in D_SPANS]
+    Y = np.column_stack(
+        [
+            [days_mean(T[list(levs)].mean(axis=1), y, months) for y in yrs]
+            for levs in D_LAYERS.values()
+            for months in D_SPANS.values()
+        ]
+    )
+    r = vortex_fits(sub, Y, fs, aps)
+    cols = [(lev, m) for lev in ERA5_LEVELS for m in GRID_MONTHS]
+    g = vortex_fits(sub, np.column_stack([[days_mean(T[lev], y, (m,)) for y in yrs] for lev, m in cols]), fs, aps)
+    shape = (len(ERA5_LEVELS), len(GRID_MONTHS))
+    grid = {
+        name: dict(
+            beta=g["beta"][k].reshape(shape).tolist(),
+            p_sur=g["p_sur"][k].reshape(shape).tolist(),
+            q=fdr_adjust(g["p_sur"][k]).reshape(shape).tolist(),
+        )
+        for k, name in ((1, "ap"), (0, "f107"))
+    }
+    return dict(
+        unit="K per standard deviation of the predictor",
+        winters=f"{yrs[0]}/{(yrs[0] + 1) % 100:02d}-{yrs[-1]}/{(yrs[-1] + 1) % 100:02d}, eruption winters out",
+        n=len(yrs),
+        targets=names,
+        ap=dict(
+            beta=r["beta"][1].tolist(),
+            se=r["se"][1].tolist(),
+            p_t=r["p_t"][1].tolist(),
+            p_sur=r["p_sur"][1].tolist(),
+            p_holm=holm(r["p_sur"][1]).tolist(),
+        ),
+        f107=dict(beta=r["beta"][0].tolist(), se=r["se"][0].tolist(), p_sur=r["p_sur"][0].tolist()),
+        sd=Y.std(0).tolist(),
+        level=list(ERA5_LEVELS),
+        months=[calendar.month_abbr[period(2000, m).month] for m in GRID_MONTHS],
+        grid=grid,
+    )
+
+
+def fig_d(D: dict, dest: Path) -> None:
+    plt, house = _plt()
+    lev = np.array(D["level"], float)
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 5.2), sharey=True)
+    lim = _lim(np.array([D["grid"][k]["beta"] for k in ("ap", "f107")], float), 6)
+    for ax, key, name in zip(axes, ("ap", "f107"), ("geomagnetic activity (Ap)", "the solar cycle (F10.7)")):
+        G = D["grid"][key]
+        x = np.arange(len(D["months"]))
+        pc = ax.pcolormesh(x, lev, np.array(G["beta"], float), cmap="RdBu_r", vmin=-lim, vmax=lim, shading="nearest")
+        house.stipple(ax, x, lev, np.array(G["q"], float) < FDR)
+        ax.set_xticks(x, D["months"])
+        _logp(ax)
+        ax.set_title(name, loc="left")
+    fig.colorbar(pc, ax=axes, pad=0.015, label="K per standard deviation")
+    fig.suptitle(
+        f"Polar-cap temperature (65–90N) per standard deviation of each, {D['winters']} (dots: FDR 5 %)",
+        x=0.01,
+        ha="left",
+        fontweight="semibold",
+    )
+    house.source(
+        fig,
+        "MERRA-2 (NASA GMAO); Ap and F10.7 from GFZ; with the QBO at 30 and 50 hPa and ENSO; exploratory: added after the other tests",
+    )
+    house.clear(fig, 110)
+    fig.savefig(dest, dpi=110)
+    plt.close(fig)
+
+
 # ── figures and report ──────────────────────────────────────────────────────
 def _plt():
     import matplotlib
@@ -1259,6 +1367,14 @@ def report(res: dict) -> str:
     for phase in ("west", "east"):
         s = C["labitzke"][phase]
         L.append(f"  Labitzke split, QBO30 {phase}: r(F10.7, u JF) {s['r']:+.2f}, n {s['n']}")
+    if D := res.get("D"):
+        L += ["", f"D  polar-cap temperature 65-90N (exploratory), {D['unit']}; {D['winters']} ({D['n']} winters)"]
+        for j, t in enumerate(D["targets"]):
+            a, f = D["ap"], D["f107"]
+            L.append(
+                f"  {t:30s} Ap {a['beta'][j]:+5.2f} ± {1.96 * a['se'][j]:.2f} (sur p {a['p_sur'][j]:.3f}, Holm {a['p_holm'][j]:.3f})  "
+                f"F10.7 {f['beta'][j]:+5.2f} (sur p {f['p_sur'][j]:.3f})  sd of the target {D['sd'][j]:.1f} K"
+            )
     return "\n".join(L)
 
 
@@ -1291,6 +1407,8 @@ def build() -> None:
         B2=test_b2(d, ix),
         C=test_c(ix, w),
     )
+    if w.cap_t is not None:
+        res["D"] = test_d(ix, w)
     res = clean(res)
     text = report(res)
     print(text)
@@ -1300,6 +1418,10 @@ def build() -> None:
     for name, fn, key in (("ozone", fig_a, "A"), ("particles", fig_b, "B"), ("vortex", fig_c, "C")):
         p = out / f"solar_strat_{name}.png"
         fn(res[key], p)
+        paths.append(p)
+    if "D" in res:
+        p = out / "solar_strat_temperature.png"
+        fig_d(res["D"], p)
         paths.append(p)
     p = out / "solar_strat_particles_mls.png"
     fig_b(res["B2"], p, "Aura MLS", "Aura MLS v5 monthly zonal-mean ozone (NASA, doi:10.5067/AURA/MLS/DATA/3546)")
