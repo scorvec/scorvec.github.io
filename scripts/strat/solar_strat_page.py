@@ -107,6 +107,9 @@ STYLE = """
              border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
   .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
   .small { font-size: 0.92em; }
+  ol.refs { list-style: none; padding: 0; margin: 0; font-size: 0.9em; }
+  ol.refs li { margin: 0 0 0.7em; padding-left: 1.6em; text-indent: -1.6em; line-height: 1.5; overflow-wrap: anywhere; scroll-margin-top: 5rem; }
+  ol.refs li:target { background: var(--accent-light); }
   @media (max-width: 760px) {
     .study { padding: 1.2rem 1rem 2.5rem; }
     .split, .panels { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
@@ -114,6 +117,66 @@ STYLE = """
     .study h2 { margin-top: 2.6rem; }
   }
 """
+
+# The bibliography: key -> (the in-text label, the entry, its DOI or address). Each entry's details were checked
+# against its DOI record.
+REFS = {
+    "anstey14": ("Anstey and Shepherd 2014", "Anstey, J. A. and Shepherd, T. G. (2014). High-latitude influence of the quasi-biennial oscillation. <i>Q. J. R. Meteorol. Soc.</i>, 140(678), 1&ndash;21.", "10.1002/qj.2132"),
+    "baldwin01": ("Baldwin et al. 2001", "Baldwin, M. P., Gray, L. J., Dunkerton, T. J., and 12 co-authors (2001). The quasi-biennial oscillation. <i>Rev. Geophys.</i>, 39(2), 179&ndash;229.", "10.1029/1999RG000073"),
+    "bh95": ("Benjamini and Hochberg 1995", "Benjamini, Y. and Hochberg, Y. (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. <i>J. R. Stat. Soc. B</i>, 57(1), 289&ndash;300.", "10.1111/j.2517-6161.1995.tb02031.x"),
+    "butchart14": ("Butchart 2014", "Butchart, N. (2014). The Brewer-Dobson circulation. <i>Rev. Geophys.</i>, 52(2), 157&ndash;184.", "10.1002/2013RG000448"),
+    "camp07": ("Camp and Tung 2007", "Camp, C. D. and Tung, K. K. (2007). The influence of the solar cycle and QBO on the late-winter stratospheric polar vortex. <i>J. Atmos. Sci.</i>, 64(4), 1267&ndash;1283.", "10.1175/JAS3883.1"),
+    "cpc": ("NOAA Climate Prediction Center", "NOAA Climate Prediction Center. Oceanic Ni&ntilde;o Index (ERSST, three-month running means).", "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"),
+    "damiani16": ("Damiani et al. 2016", "Damiani, A., Funke, B., L&oacute;pez Puertas, M., Santee, M. L., and 2 co-authors (2016). Energetic particle precipitation: a major driver of the ozone budget in the Antarctic upper stratosphere. <i>Geophys. Res. Lett.</i>, 43(7), 3554&ndash;3562.", "10.1002/2016GL068279"),
+    "ebisuzaki97": ("Ebisuzaki 1997", "Ebisuzaki, W. (1997). A method to estimate the statistical significance of a correlation when the data are serially correlated. <i>J. Climate</i>, 10(9), 2147&ndash;2153.", "10.1175/1520-0442(1997)010<2147:AMTETS>2.0.CO;2"),
+    "frith14": ("Frith et al. 2014", "Frith, S. M., Kramarova, N. A., Stolarski, R. S., McPeters, R. D., Bhartia, P. K. and Labow, G. J. (2014). Recent changes in total column ozone based on the SBUV Version 8.6 Merged Ozone Data Set. <i>J. Geophys. Res. Atmos.</i>, 119(16), 9735&ndash;9751.", "10.1002/2014JD021889"),
+    "frith20": ("Frith et al. 2020", "Frith, S. M., Bhartia, P. K., Oman, L. D., Kramarova, N. A., and 2 co-authors (2020). Model-based climatology of diurnal variability in stratospheric ozone as a data analysis tool. <i>Atmos. Meas. Tech.</i>, 13(5), 2733&ndash;2749.", "10.5194/amt-13-2733-2020"),
+    "funke14": ("Funke et al. 2014", "Funke, B., L&oacute;pez-Puertas, M., Stiller, G. P. and von Clarmann, T. (2014). Mesospheric and stratospheric NO<sub>y</sub> produced by energetic particle precipitation during 2002&ndash;2012. <i>J. Geophys. Res. Atmos.</i>, 119(7), 4429&ndash;4446.", "10.1002/2013JD021404"),
+    "gelaro17": ("Gelaro et al. 2017", "Gelaro, R., McCarty, W., Su&aacute;rez, M. J., and 28 co-authors (2017). The Modern-Era Retrospective Analysis for Research and Applications, Version 2 (MERRA-2). <i>J. Climate</i>, 30(14), 5419&ndash;5454.", "10.1175/JCLI-D-16-0758.1"),
+    "gmao15": ("GMAO 2015", "Global Modeling and Assimilation Office (2015). MERRA-2 inst3_3d_asm_Np: 3d, 3-hourly, instantaneous, pressure-level, assimilated meteorological fields V5.12.4 [dataset]. NASA Goddard Earth Sciences Data and Information Services Center.", "10.5067/QBZ6MG944HW0"),
+    "gray10": ("Gray et al. 2010", "Gray, L. J., Beer, J., Geller, M., Haigh, J. D., and 11 co-authors (2010). Solar influences on climate. <i>Rev. Geophys.</i>, 48(4), RG4001.", "10.1029/2009RG000282"),
+    "haigh94": ("Haigh 1994", "Haigh, J. D. (1994). The role of stratospheric ozone in modulating the solar radiative forcing of climate. <i>Nature</i>, 370(6490), 544&ndash;546.", "10.1038/370544a0"),
+    "haigh96": ("Haigh 1996", "Haigh, J. D. (1996). The impact of solar variability on climate. <i>Science</i>, 272(5264), 981&ndash;984.", "10.1126/science.272.5264.981"),
+    "hersbach20": ("Hersbach et al. 2020", "Hersbach, H., Bell, B., Berrisford, P., and 40 co-authors (2020). The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146(730), 1999&ndash;2049.", "10.1002/qj.3803"),
+    "holm79": ("Holm 1979", "Holm, S. (1979). A simple sequentially rejective multiple test procedure. <i>Scand. J. Stat.</i>, 6(2), 65&ndash;70.", ""),
+    "holton80": ("Holton and Tan 1980", "Holton, J. R. and Tan, H.-C. (1980). The influence of the equatorial quasi-biennial oscillation on the global circulation at 50 mb. <i>J. Atmos. Sci.</i>, 37(10), 2200&ndash;2208.", "10.1175/1520-0469(1980)037<2200:TIOTEQ>2.0.CO;2"),
+    "kodera02": ("Kodera and Kuroda 2002", "Kodera, K. and Kuroda, Y. (2002). Dynamical response to the solar cycle. <i>J. Geophys. Res. Atmos.</i>, 107(D24), 4749.", "10.1029/2002JD002224"),
+    "labitzke87": ("Labitzke 1987", "Labitzke, K. (1987). Sunspots, the QBO, and the stratospheric temperature in the north polar region. <i>Geophys. Res. Lett.</i>, 14(5), 535&ndash;537.", "10.1029/GL014i005p00535"),
+    "labitzke88": ("Labitzke and van Loon 1988", "Labitzke, K. and van Loon, H. (1988). Associations between the 11-year solar cycle, the QBO and the atmosphere. Part I: the troposphere and stratosphere in the northern hemisphere in winter. <i>J. Atmos. Terr. Phys.</i>, 50(3), 197&ndash;206.", "10.1016/0021-9169(88)90068-2"),
+    "matzka21": ("Matzka et al. 2021", "Matzka, J., Stolle, C., Yamazaki, Y., Bronkalla, O. and Morschhauser, A. (2021). The geomagnetic Kp index and derived indices of geomagnetic activity. <i>Space Weather</i>, 19(5), e2020SW002641.", "10.1029/2020SW002641"),
+    "maycock16": ("Maycock et al. 2016", "Maycock, A. C., Matthes, K., Tegtmeier, S., Thi&eacute;blemont, R. and Hood, L. (2016). The representation of solar cycle signals in stratospheric ozone &ndash; Part 1: a comparison of recently updated satellite observations. <i>Atmos. Chem. Phys.</i>, 16(15), 10021&ndash;10043.", "10.5194/acp-16-10021-2016"),
+    "randall07": ("Randall et al. 2007", "Randall, C. E., Harvey, V. L., Singleton, C. S., Bailey, S. M., and 4 co-authors (2007). Energetic particle precipitation effects on the Southern Hemisphere stratosphere in 1992&ndash;2005. <i>J. Geophys. Res. Atmos.</i>, 112(D8).", "10.1029/2006JD007696"),
+    "randall09": ("Randall et al. 2009", "Randall, C. E., Harvey, V. L., Siskind, D. E., France, J., and 3 co-authors (2009). NO<sub>x</sub> descent in the Arctic middle atmosphere in early 2009. <i>Geophys. Res. Lett.</i>, 36(18).", "10.1029/2009GL039706"),
+    "schwartz21": ("Schwartz et al. 2021", "Schwartz, M., Froidevaux, L., Livesey, N., Read, W. and Fuller, R. (2021). MLS/Aura Level 3 monthly binned ozone (O<sub>3</sub>) mixing ratio on assorted grids V005 [dataset]. NASA Goddard Earth Sciences Data and Information Services Center.", "10.5067/AURA/MLS/DATA/3546"),
+    "seppala13": ("Sepp&auml;l&auml; et al. 2013", "Sepp&auml;l&auml;, A., Lu, H., Clilverd, M. A. and Rodger, C. J. (2013). Geomagnetic activity signatures in wintertime stratosphere wind, temperature, and wave response. <i>J. Geophys. Res. Atmos.</i>, 118(5), 2169&ndash;2183.", "10.1002/jgrd.50236"),
+    "tapping13": ("Tapping 2013", "Tapping, K. F. (2013). The 10.7 cm solar radio flux (F<sub>10.7</sub>). <i>Space Weather</i>, 11(7), 394&ndash;406.", "10.1002/swe.20064"),
+    "ziemke21": ("Ziemke et al. 2021", "Ziemke, J. R., Labow, G. J., Kramarova, N. A., McPeters, R. D., and 4 co-authors (2021). A global ozone profile climatology for satellite retrieval algorithms based on Aura MLS measurements and the MERRA-2 GMI simulation. <i>Atmos. Meas. Tech.</i>, 14(10), 6407&ndash;6418.", "10.5194/amt-14-6407-2021"),
+}  # fmt: skip
+CITED: set = set()
+
+
+def cite(*keys: str) -> str:
+    """The in-text citation of one or more references, each linked to its entry."""
+    CITED.update(keys)
+    return "; ".join(f'<a href="#ref-{k}">{REFS[k][0]}</a>' for k in keys)
+
+
+def bibliography() -> str:
+    """The entries cited on the page, in alphabetical order; fails on an entry nothing cites."""
+    if unused := set(REFS) - CITED:
+        raise SystemExit(f"references never cited: {sorted(unused)}")
+    out = []
+    for k in sorted(REFS, key=lambda k: REFS[k][1].lower()):
+        _, entry, where = REFS[k]
+        url = where if where.startswith("http") else "https://doi.org/" + where.replace("<", "%3C").replace(">", "%3E")
+        link = (
+            f' <a href="{url}">{"doi:" + where.replace("<", "&lt;").replace(">", "&gt;") if not where.startswith("http") else "cpc.ncep.noaa.gov"}</a>'
+            if where
+            else ""
+        )
+        out.append(f'<li id="ref-{k}">{entry}{link}</li>')
+    return '<ol class="refs">' + "".join(out) + "</ol>"
+
 
 TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
@@ -245,7 +308,8 @@ def main() -> int:
         "The north shows a loss in "
         + " and ".join(f"{full[r['month']]} ({num(r['beta'])}%, {pval(r['p_holm'])} after correction)" for r in n_sig)
         + ". The north is the weaker test: in winters when the stratopause re-forms high after a sudden warming, air rich "
-        "in nitrogen oxides descends whatever the geomagnetic activity was, and this design cannot separate the two."
+        f"in nitrogen oxides descends whatever the geomagnetic activity was ({cite('randall09')}), and this design cannot "
+        "separate the two."
         if n_sig
         else "The north shows nothing significant either."
     )
@@ -611,7 +675,9 @@ def main() -> int:
   <div class="split">
    <div>
     <p><b>The claim.</b> Ultraviolet light makes ozone, and the Sun&rsquo;s ultraviolet output rises by several percent from
-    solar minimum to maximum, so the upper stratosphere should hold more ozone at solar maximum.</p>
+    solar minimum to maximum, so the upper stratosphere should hold more ozone at solar maximum. That extra ozone and
+    the heating it brings are the first step of the ultraviolet route ({cite("haigh94", "haigh96")}; satellite records of
+    the ozone signal are compared in {cite("maycock16")}).</p>
     <p><b>The test.</b> Monthly ozone in six layers between 16 and 1&nbsp;hPa over the tropics (20&deg;S&ndash;20&deg;N) in
     NASA&rsquo;s merged SBUV satellite record, {A2["months"][:4]}&ndash;{A2["months"][-7:-3]}, against the 10.7&nbsp;cm solar flux.</p>
    </div>
@@ -631,7 +697,7 @@ def main() -> int:
     days, so the amount follows the ultraviolet arriving and changes little from year to year. That is where the solar
     cycle should show directly, and where even a one-percent change can be found in a long record.</p>
     <p><b>Over the winter pole</b> there is no sunlight, so none is made. The ozone there was carried in by the slow
-    overturning that moves air from the tropics toward the poles and downward, and it lasts for months. How much there is
+    overturning that moves air from the tropics toward the poles and downward ({cite("butchart14")}), and it lasts for months. How much there is
     depends on how the air sank and mixed that winter: at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa it swings by {sw[0]:.0f} to {sw[1]:.0f}%
     from one winter to the next. The Sun can reach it only through particles, which add nitrogen oxides to the sinking
     air, and a loss of a few percent is hard to see against swings that large.</p>
@@ -646,7 +712,7 @@ def main() -> int:
    <div>
     <p><b>The claim.</b> Energetic particles make nitrogen oxides high above the stratosphere. In the polar night nothing
     destroys them, the air inside the vortex sinks, and by late winter they reach the upper stratosphere and destroy
-    ozone there. Geomagnetic activity measures how many particles arrived.</p>
+    ozone there ({cite("randall07", "funke14", "damiani16")}). Geomagnetic activity measures how many particles arrived.</p>
     <p><b>The test.</b> Ozone at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa over each polar cap (66&ndash;82&deg;) in Aura MLS, the one
     instrument that sees ozone through the polar night, from {south["years"][0]}: the three months after each hemisphere&rsquo;s
     early winter against that winter&rsquo;s geomagnetic activity.</p>
@@ -664,7 +730,7 @@ def main() -> int:
    <div>
     <p><b>The claim.</b> Less ozone should mean less infrared cooling in the dark, so a slightly warmer upper stratosphere
   in midwinter, and less solar heating once the sun returns, so a colder polar stratosphere and a stronger vortex in
-  late winter.</p>
+  late winter. {cite("seppala13")} report signals of this kind in reanalyses.</p>
   <p><b>The test.</b> The temperature of the cap north of 65&deg;N in MERRA-2 over {D["n"]} winters from 1980/81, against
   geomagnetic activity and the solar cycle: an upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in
   December&ndash;January and in February&ndash;March.</p>
@@ -679,8 +745,10 @@ def main() -> int:
   {table(["Layer and months", "Geomagnetic activity (K)", "p", "Solar cycle (K)", "p", "Year-to-year spread (K)"], d_rows)}
 
   <h2 id="vortex"><span class="n">4</span>Does the Sun change the winter polar vortex?</h2>
-  <p><b>The claims.</b> That a quiet Sun weakens the vortex and brings cold winters; that particle storms strengthen it;
-  and that the solar cycle shows in the vortex only once the winters are sorted by the QBO.</p>
+  <p><b>The claims.</b> That the solar cycle changes the strength of the vortex ({cite("kodera02")}; reviewed in
+  {cite("gray10")}), with a quiet Sun often blamed for a weak vortex and cold winters; that particle storms strengthen
+  it ({cite("seppala13")}); and that the solar cycle shows in the vortex only once the winters are sorted by the QBO
+  ({cite("labitzke88")}).</p>
   <p><b>The test.</b> The westerly wind at 60&deg;N and 10&nbsp;hPa in December, January, February and the three together,
   in {P["n"]} winters between {P["winters"][0]} and {P["winters"][-1]}. The QBO and El&nbsp;Ni&ntilde;o are accounted for first, then the
   solar cycle, geomagnetic activity and the solar cycle&rsquo;s interaction with the QBO.</p>
@@ -696,8 +764,10 @@ def main() -> int:
   <h3 id="labitzke">The QBO route</h3>
   <div class="split">
    <div>
-  <p>Labitzke and van Loon proposed in 1988 that the vortex answers the solar cycle in opposite ways in the two phases
-  of the QBO. Over all {P["n"]} winters, the correlation between the solar cycle and the January&ndash;February wind is
+  <p>The QBO, the wind over the equator that reverses about every 14 months ({cite("baldwin01")}), is known to affect
+  the vortex by itself ({cite("holton80")}). {cite("labitzke87")} and {cite("labitzke88")} proposed that the vortex
+  answers the solar cycle in opposite ways in its two phases; later work with longer records is assessed in
+  {cite("camp07")} and {cite("anstey14")}. Over all {P["n"]} winters, the correlation between the solar cycle and the January&ndash;February wind is
   {num(lab["west"]["r"], 2)} in the {lab["west"]["n"]} westerly winters and {num(lab["east"]["r"], 2)} in the {lab["east"]["n"]} easterly ones. The
   interaction term in the test asks the same question and is {"significant" if any(p < ALPHA for p in P["p_holm"][2]) else "not significant"}.</p>
    </div>
@@ -710,9 +780,10 @@ def main() -> int:
   <p>The questions, data and statistics were fixed in the analysis code before its first run, and every later change is
   recorded there as a numbered amendment. Each ozone and wind series is fitted with the QBO, El&nbsp;Ni&ntilde;o and (for
   ozone) a trend that turns in 1997 beside the solar terms; the months and winters after the large eruptions are left
-  out. Tests that ask one question share a correction for multiple testing: the six ozone layers, each hemisphere&rsquo;s
-  three months, the twelve vortex tests. Because six solar cycles are few, each vortex p comes from 5,000 surrogate
-  solar series with the real ones&rsquo; spectrum ({C["surrogate_span"][:7]}&ndash;{C["surrogate_span"][-7:]}). The winds are ERA5 to
+  out. Tests that ask one question share a correction for multiple testing ({cite("holm79")}): the six ozone layers, each
+  hemisphere&rsquo;s three months, the twelve vortex tests; the dots on the maps use a 5% false-discovery rate
+  ({cite("bh95")}). Because six solar cycles are few, each vortex p comes from 5,000 surrogate solar series with the real
+  ones&rsquo; spectrum (phase randomisation, {cite("ebisuzaki97")}; {C["surrogate_span"][:7]}&ndash;{C["surrogate_span"][-7:]}). The winds are ERA5 to
   1979 and MERRA-2 after, joined on their eight shared years (correlation {J["u60_10"]["r"]:.3f}). The temperature test
   was added after the others had been seen, so it is exploratory. The code is
   <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>.</p>
@@ -723,12 +794,14 @@ def main() -> int:
   the Sun.</p>
 
   <h2 id="data">Data</h2>
-  <p class="small">Ozone: SBUV Merged Ozone Data v8.7 (NASA Goddard; Frith et al. 2020, doi:10.5194/amt-13-2733-2020; Ziemke et al.
-  2021, doi:10.5194/amt-14-6407-2021) and Aura MLS Level 3 monthly ozone v5 (NASA JPL, doi:10.5067/AURA/MLS/DATA/3546).
-  Winds and temperature: ERA5 monthly means (contains modified Copernicus Climate Change Service information) and
-  MERRA-2 (NASA GMAO, doi:10.5067/QBZ6MG944HW0). Solar flux and geomagnetic activity: GFZ Potsdam (Matzka et al. 2021,
-  CC&nbsp;BY&nbsp;4.0; 10.7&nbsp;cm flux from Natural Resources Canada). El&nbsp;Ni&ntilde;o: NOAA CPC. Labitzke, K. and van Loon, H.
-  (1988), <i>J. Atmos. Terr. Phys.</i> 50, 197&ndash;206.</p>
+  <p class="small">Ozone: NASA&rsquo;s SBUV Merged Ozone Data v8.7 ({cite("frith14", "frith20", "ziemke21")}) and Aura MLS
+  Level 3 monthly ozone v5 ({cite("schwartz21")}). Winds and temperature: ERA5 monthly means ({cite("hersbach20")}; contains
+  modified Copernicus Climate Change Service information) and MERRA-2 ({cite("gelaro17")}; {cite("gmao15")}). Geomagnetic
+  activity and solar flux: GFZ Potsdam ({cite("matzka21")}, CC&nbsp;BY&nbsp;4.0), with the 10.7&nbsp;cm flux from Natural
+  Resources Canada ({cite("tapping13")}). El&nbsp;Ni&ntilde;o: the Oceanic Ni&ntilde;o Index ({cite("cpc")}).</p>
+
+  <h2 id="refs">References</h2>
+  {bibliography()}
   <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published {published}. Not updated since.</p>
   <p class="ai-note"><b>Made with Claude Code.</b> This study was researched, coded and written by Claude, Anthropic's AI model, working in Claude Code. It has not been peer reviewed.</p>
 </article>
