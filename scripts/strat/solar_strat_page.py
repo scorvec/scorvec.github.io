@@ -137,7 +137,7 @@ REFS = {
     "funke14": ("Funke et al. 2014", "Funke, B., L&oacute;pez-Puertas, M., Stiller, G. P. and von Clarmann, T. (2014). Mesospheric and stratospheric NO<sub>y</sub> produced by energetic particle precipitation during 2002&ndash;2012. <i>J. Geophys. Res. Atmos.</i>, 119(7), 4429&ndash;4446.", "10.1002/2013JD021404"),
     "gelaro17": ("Gelaro et al. 2017", "Gelaro, R., McCarty, W., Su&aacute;rez, M. J., and 28 co-authors (2017). The Modern-Era Retrospective Analysis for Research and Applications, Version 2 (MERRA-2). <i>J. Climate</i>, 30(14), 5419&ndash;5454.", "10.1175/JCLI-D-16-0758.1"),
     "gmao15": ("GMAO 2015", "Global Modeling and Assimilation Office (2015). MERRA-2 inst3_3d_asm_Np: 3d, 3-hourly, instantaneous, pressure-level, assimilated meteorological fields V5.12.4 [dataset]. NASA Goddard Earth Sciences Data and Information Services Center.", "10.5067/QBZ6MG944HW0"),
-    "gray13": ("Gray et al. 2013", "Gray, L. J., Scaife, A. A., Mitchell, D. M., Osprey, S., and 6 co-authors (2013). A lagged response to the 11 year solar cycle in observed winter Atlantic/European weather patterns. <i>J. Geophys. Res. Atmos.</i>, 118(24).", "10.1002/2013JD020062"),
+    "gray13": ("Gray et al. 2013", "Gray, L. J., Scaife, A. A., Mitchell, D. M., Osprey, S., and 6 co-authors (2013). A lagged response to the 11 year solar cycle in observed winter Atlantic/European weather patterns. <i>J. Geophys. Res. Atmos.</i>, 118(24), 13,405&ndash;13,420.", "10.1002/2013JD020062"),
     "gray10": ("Gray et al. 2010", "Gray, L. J., Beer, J., Geller, M., Haigh, J. D., and 11 co-authors (2010). Solar influences on climate. <i>Rev. Geophys.</i>, 48(4), RG4001.", "10.1029/2009RG000282"),
     "haigh94": ("Haigh 1994", "Haigh, J. D. (1994). The role of stratospheric ozone in modulating the solar radiative forcing of climate. <i>Nature</i>, 370(6490), 544&ndash;546.", "10.1038/370544a0"),
     "haigh96": ("Haigh 1996", "Haigh, J. D. (1996). The impact of solar variability on climate. <i>Science</i>, 272(5264), 981&ndash;984.", "10.1126/science.272.5264.981"),
@@ -219,6 +219,20 @@ def holm(p: list) -> list:
     return out.tolist()
 
 
+def cycle_swings(flux: list) -> list:
+    """The rise of each solar cycle in a yearly flux series: every maximum (the highest value within four years either
+    side) less the minimum before it, or after it for a cycle that opens the record."""
+    f = np.asarray(flux, float)
+    peak = [i for i in range(len(f)) if f[i] == f[max(0, i - 4) : i + 5].max()]
+    low = [i for i in range(len(f)) if f[i] == f[max(0, i - 4) : i + 5].min()]
+    out = []
+    for i in peak:
+        before, after = [k for k in low if k < i], [k for k in low if k > i]
+        if before or after:
+            out.append(float(f[i] - f[before[-1] if before else after[0]]))
+    return out
+
+
 def fisher(r: float, n: int) -> tuple:
     """The 95% interval of a correlation r over n pairs."""
     lo, hi = np.tanh(np.arctanh(r) + np.array([-1.96, 1.96]) / np.sqrt(n - 3))
@@ -279,6 +293,12 @@ def main() -> int:
     long_holm = holm([g["p"] for g in long])  # the same correction on the descriptive record from 1970
     long_sig = sum(q < ALPHA for q in long_holm)
     long_clear = long_sig >= 2
+    lb = min(range(len(long)), key=lambda i: long[i]["p"])  # the layer with the clearest response since 1970
+    swings = cycle_swings(C["winter_table"]["f107"])
+    sw_lo, sw_hi = (
+        round(min(swings), -1),
+        round(max(swings), -1),
+    )  # the cycles' rise from minimum to maximum, flux units
     layer_names = [f"{b:.1f}&ndash;{t:.1f}" for b, t in lay]
     a_rows = "".join(
         f"<tr><td>{n}</td><td>{num(r['beta'], 2)} &plusmn; {1.96 * r['se']:.2f}</td><td>{pval(r['p_holm'])}</td>"
@@ -342,14 +362,19 @@ def main() -> int:
         ]
 
     s0 = south["primary"][0]
+    s_ci = (s0["beta"] - tq(s0["n"]) * s0["se"], s0["beta"] + tq(s0["n"]) * s0["se"])
+    z = np.sort((np.array(south["ap"]) - np.mean(south["ap"])) / np.std(south["ap"]))
+    thirds = float(z[-len(z) // 3 :].mean() - z[: len(z) // 3].mean())  # upper less lower third, in standard deviations
     loss_refs, warming_ref = cite("fytterer15", "damiani16"), cite("randall09")  # cited whichever way the results fall
     b_south = (
         "The south shows a loss in " + ", ".join(full[r["month"]] for r in s_sig) + "."
         if s_sig
         else f"The south, where the vortex is steadier, shows no significant loss, but the test is weak. The {full[s0['month']]} "
         f"estimate is {num(s0['beta'])}% for one standard deviation of geomagnetic activity (95% interval "
-        f"{span(s0['beta'] - tq(s0['n']) * s0['se'], s0['beta'] + tq(s0['n']) * s0['se'])}): consistent with zero, and also with the "
-        f"losses of roughly 5 to 15% between active and quiet winters that satellite studies report ({loss_refs}). "
+        f"{span(*s_ci)}). Between the most and the least active thirds of the winters that is about {num(s0['beta'] * thirds, 0)}% "
+        f"({span(s_ci[0] * thirds, s_ci[1] * thirds, 0)}): consistent with zero, and also with the losses of roughly 5 to 15% that "
+        f"satellite studies report for active against quiet conditions ({loss_refs}). Geomagnetic activity and the solar flux "
+        f"move together in these months (correlation {south['corr_ap_f107']:.2f}), which costs the test power. "
         f"{full[s0['month']]} also lies inside the {full[south['ap_window'][0]]}&ndash;{full[south['ap_window'][-1]]} window that measures the activity, and a fixed layer does not "
         "follow the loss as it sinks, so the later months test it less well."
     )
@@ -513,7 +538,12 @@ def main() -> int:
 
     f_est, f_ci, a_ci = P["beta"][0][j] * per100, ci(0, j, per100), ci(1, j)
     feb = tg.index("Feb")
-    mde = 2.8 * E[0][j] * per100  # found four times in five at the 5% level, uncorrected
+    # the effect found four times in five: at the 5% level uncorrected, at Holm's first step of twelve, in one month
+    mde = 2.8 * E[0][j] * per100
+    mde_holm = (stats.norm.ppf(1 - ALPHA / 24) + 0.84) * E[0][j] * per100
+    mde_month = [2.8 * E[0][i] * per100 for i in range(len(tg)) if i != j]
+    f_stat = (P["r2"][0][j] / 3) / ((1 - P["r2"][0][j]) / (P["n"] - 4))
+    m0_joint = float(stats.f.sf(f_stat, 3, P["n"] - 4))  # the QBO and El Niño together
     m0_p = [P["m0"]["p"][k][j] for k in range(3)]
     lab, sat = C["labitzke"], C["satellite_era"]
     sat_min = min(p for row in sat["p_sur"] for p in row)
@@ -586,17 +616,20 @@ def main() -> int:
         "geomagnetic activity of the months on each axis. Dashed: the straight-line fit.",
     )
     m0, g = P["m0"], C["grid"]
-    # the month-by-level picture: does it have the order the ultraviolet route predicts (stronger early, weaker late)?
-    g_jan = float(np.mean([g["beta"][g["level"].index(lv)][g["months"].index("Jan")] for lv in (3, 5, 10)]))
-    g_feb = g["beta"][g["level"].index(1)][g["months"].index("Feb")]
+    # the month-by-level picture in the upper stratosphere: a change of sign through the winter?
+    top = [g["level"].index(lv) for lv in (1, 3, 5)]
+    g_jan = [g["beta"][i][g["months"].index("Jan")] for i in top]
+    g_feb = [g["beta"][i][g["months"].index("Feb")] for i in top]
     pattern = (
-        f"Month by month and level by level the solar coefficient is positive in January ({num(g_jan)}&nbsp;m/s per standard "
-        f"deviation at 3&ndash;10&nbsp;hPa) and negative in February ({num(g_feb)}&nbsp;m/s at 1&nbsp;hPa), the order the ultraviolet "
-        f"route predicts, with stronger westerlies early and weaker ones late ({cite('kodera02')}). No cell passes the "
-        f"false-discovery test (smallest p {min(min(r) for r in g['p_sur']):.2f} before correction), and a December&ndash;February "
-        "mean would partly cancel such a pattern."
-        if g_jan > 0 > g_feb
-        else "Month by month and level by level no cell of the solar coefficient passes the false-discovery test."
+        f"Month by month and level by level, from 1979/80 on, the solar coefficient at 1&ndash;5&nbsp;hPa is positive in January "
+        f"({span(min(g_jan), max(g_jan))}&nbsp;m/s per standard deviation) and negative in February ({span(min(g_feb), max(g_feb))}). "
+        "The ultraviolet route proposes a wind anomaly that starts near the subtropical stratopause in early winter and moves "
+        f"poleward and downward ({cite('kodera02')}), so a change of sign at 60&deg;N through the winter is the kind of trace it "
+        "would leave, and a December&ndash;February mean would partly cancel it. But no cell passes the false-discovery test "
+        f"(smallest p {min(min(r) for r in g['p_sur']):.2f} before correction)."
+        if min(g_jan) > 0 > max(g_feb)
+        else "Month by month and level by level no cell of the solar coefficient passes the false-discovery test; a "
+        f"December&ndash;February mean could hide an effect that changes sign through the winter ({cite('kodera02')})."
     )
     fig_drivers = figure(
         [
@@ -642,28 +675,54 @@ def main() -> int:
     # the claim's own winters against the ones since: a split made after the result was seen
     last = f"{EARLY}/{(EARLY + 1) % 100:02d}"
 
-    def era(years, f107, u):
-        """(the mask of winters up to EARLY, then r and n before and since)."""
-        e, f107, u = np.array(years) <= EARLY, np.array(f107, float), np.array(u, float)
+    def era(years, f107, u, until=EARLY):
+        """(the mask of winters up to `until`, then r and n before and since)."""
+        e, f107, u = np.array(years) <= until, np.array(f107, float), np.array(u, float)
         return e, [(float(np.corrcoef(f107[m], u[m])[0, 1]), int(m.sum())) for m in (e, ~e)]
 
+    L5, LATER = C["labitzke_jf50"], 2005  # sorted close to how the authors sort; their own update ends with 2005/06
     eras = {ph: era(lab[ph]["years"], lab[ph]["f107"], lab[ph]["u"]) for ph in ("west", "east")}
-    (rw0, nw0), (rw1, nw1) = eras["west"][1]
-    (re0, ne0), (re1, ne1) = eras["east"][1]
-    own = {
-        ph: era(v["years"], v["f107"], v["u"])[1] for ph, v in C["labitzke_jf50"].items()
-    }  # sorted as the authors sort
+    (rw0, _), (rw1, nw1) = eras["west"][1]
+    (re0, _), (re1, ne1) = eras["east"][1]
+    own = {ph: era(v["years"], v["f107"], v["u"])[1] for ph, v in L5.items()}
+    upd = {ph: era(v["years"], v["f107"], v["u"], LATER)[1] for ph, v in L5.items()}
+    later = f"{LATER}/{(LATER + 1) % 100:02d}"
+
+    def q_row(name, when, k, d):
+        return (
+            f"<tr><td>{name}</td><td>{when}</td>"
+            + "".join(f"<td>{num(d[ph][k][0], 2)} ({d[ph][k][1]})</td>" for ph in ("west", "east"))
+            + "</tr>"
+        )
+
+    ours = {"west": eras["west"][1], "east": eras["east"][1]}
+    qbo_table = (
+        '<div class="tw"><table class="res"><thead><tr><th>Winters sorted by</th><th>Winters</th><th>QBO westerly: r (winters)</th>'
+        "<th>QBO easterly: r (winters)</th></tr></thead><tbody>"
+        + q_row("30&nbsp;hPa wind, October&ndash;November", f"to {last}", 0, ours)
+        + q_row("", "since", 1, ours)
+        + q_row("50&nbsp;hPa wind, January&ndash;February", f"to {last}", 0, own)
+        + q_row("", "since", 1, own)
+        + q_row("", f"to {later}", 0, upd)
+        + q_row("", "since", 1, upd)
+        + "</tbody></table></div>"
+    )
     qbo_note = (
-        f"Up to {last}, roughly the record the claim was built on, the correlation is {num(rw0, 2)} in the {nw0} westerly "
-        f"winters and {num(re0, 2)} in the {ne0} easterly ones"
-        + (", the signs the claim calls for" if rw0 < 0 < re0 else "")
-        + f". In the {nw1 + ne1} winters since it is {num(rw1, 2)} (95% interval {span(*fisher(rw1, nw1), 2)}) and {num(re1, 2)} "
-        f"({span(*fisher(re1, ne1), 2)}). Sorted as the authors sort, by the 50&nbsp;hPa wind of January&ndash;February, it is "
-        f"{num(own['west'][0][0], 2)} and {num(own['east'][0][0], 2)} before and {num(own['west'][1][0], 2)} and {num(own['east'][1][0], 2)} since. "
-        "Two cautions. Our index is not theirs: they follow the height of the 30&nbsp;hPa surface over the pole, we follow the "
-        f"vortex wind, and {cite('labitzke06')} report that the relation still held in their index when twenty more years "
-        "were added. And we split the winters by era after seeing the result. What these data support is narrower than a "
-        "refutation: the relation does not show in the vortex wind in the winters since the claim was made."
+        f"With either sorting the claimed pattern (falling in the westerly phase, rising in the easterly) "
+        f"{'is there' if rw0 < 0 < re0 and own['west'][0][0] < 0 < own['east'][0][0] else 'is not clear'} in the winters up to {last}, "
+        f"roughly the record the claim was built on, and absent after: with our sorting the later correlations are {num(rw1, 2)} "
+        f"(95% interval {span(*fisher(rw1, nw1), 2)}) and {num(re1, 2)} ({span(*fisher(re1, ne1), 2)})."
+        + (
+            f" In the westerly phase it lasted until about {LATER + 1} ({num(upd['west'][0][0], 2)} up to {later}) and has not shown "
+            f"since ({num(upd['west'][1][0], 2)})."
+            if upd["west"][0][0] < -0.3 and upd["west"][1][0] > 0
+            else ""
+        )
+        + " Two cautions. Our index is not the authors&rsquo;: they follow the height of the 30&nbsp;hPa surface over the pole and "
+        "sort by the mean of the 40 and 50&nbsp;hPa winds; we follow the vortex wind. "
+        f"{cite('labitzke06')} report that the relation was confirmed in their index with the record extended to 65 years. "
+        "And we chose the splits after seeing the data. What these data support is narrower than a refutation: the relation "
+        "has not shown in the vortex wind in recent winters."
     )
 
     def l_scatter(phase, name, colour):
@@ -708,7 +767,11 @@ def main() -> int:
         chip("yes", "Found", "about 1%")
         if a_sig
         else chip(
-            "part", "Found from 1970", "about 1%, in a record that was not the planned test; not confirmed since 1984"
+            "part",
+            "Found from 1970",
+            f"{num(long[lb]['beta'])}% per 100 flux units at {layer_names[lb]}&nbsp;hPa (95% interval "
+            f"{span(long[lb]['beta'] - 1.96 * long[lb]['se'], long[lb]['beta'] + 1.96 * long[lb]['se'])}), in a record that was "
+            "not the planned test; not confirmed since 1984",
         )
         if long_clear
         else chip("no", "Not confirmed")
@@ -719,10 +782,19 @@ def main() -> int:
         hit, where, other = (s_sig, "south", "north") if s_sig else (n_sig, "north", "south")
         po = chip("part", f"In the {where} only", ", ".join(full[r["month"]] for r in hit) + f"; not in the {other}")
     elif n_sig:
-        po = chip("no", "Not confirmed", f"a {full[n_sig[0]['month']]} signal in the north does not survive the checks")
+        po = chip(
+            "no",
+            "Not confirmed",
+            f"south, {full[s0['month']]}: 95% interval {span(*s_ci)}% per standard deviation; a {full[n_sig[0]['month']]} signal "
+            "in the north does not survive the checks",
+        )
     else:
         po = chip("no", "Not detected")
-    te = chip("yes", "Found") if d_any else chip("no", "Not detected", f"95% intervals reach {max(lims):.0f}&nbsp;K")
+    te = (
+        chip("yes", "Found")
+        if d_any
+        else chip("no", "Not detected", f"95% intervals reach {max(lims):.0f}&nbsp;K per standard deviation")
+    )
 
     def route(n: int, name: str, what: str, steps: list) -> str:
         items = "".join(f"<li><a href='#{anchor}'>{s}</a><br>{c}</li>" for s, anchor, c in steps)
@@ -774,15 +846,17 @@ def main() -> int:
   <p>Each route is a chain that ends in the polar vortex. We tested the first link of each and the vortex itself.</p>
   <div class="routes">{routes}</div>
   <div class="stats">
-   <div class="stat"><b>about 1%</b><span>the swing in tropical upper-stratosphere ozone over a solar cycle, in the record from 1970</span></div>
-   <div class="stat"><b>{P["n"]} winters</b><span>of polar vortex winds, holding six solar cycles</span></div>
-   <div class="stat"><b>{span(*f_ci, 0)}&nbsp;m/s</b><span>the change in the vortex wind across a solar cycle that the record allows; the wind varies by {sd_djf:.0f}&nbsp;m/s from winter to winter</span></div>
+   <div class="stat"><b>{num(long[lb]["beta"])}%</b><span>tropical upper-stratosphere ozone per 100 units of solar flux, in the record from 1970</span></div>
+   <div class="stat"><b>{P["n"]} winters</b><span>of polar vortex winds, holding six solar cycles that rose by {sw_lo:.0f} to {sw_hi:.0f} flux units</span></div>
+   <div class="stat"><b>{span(*f_ci, 0)}&nbsp;m/s</b><span>the change in the vortex wind per 100 flux units that the record allows; the wind varies by {sd_djf:.0f}&nbsp;m/s from winter to winter</span></div>
   </div>
-  <p>&ldquo;Not detected&rdquo; does not mean absent. Beside each verdict is the 95% interval, the range of effects the
-  record is consistent with. For the solar cycle it is given per 100 units of solar flux, about the swing from solar
-  minimum to maximum; for geomagnetic activity, per standard deviation of the winter&rsquo;s value (about {sd_a:.0f} Ap
-  units). With {P["n"]} winters, a solar effect on the December&ndash;February wind would have to reach about {mde:.0f}&nbsp;m/s
-  across a cycle to be found four times in five, so an effect of a few metres per second could be there unseen.</p>
+  <p>&ldquo;Not detected&rdquo; does not mean absent. Beside each verdict is a 95% interval, the range of effects the
+  record is consistent with. For the solar cycle it is given per 100 units of solar flux; for geomagnetic activity, per
+  standard deviation of the winter&rsquo;s value (about {sd_a:.0f} Ap units).</p>
+  <p>How large would a solar effect have to be for this record to find it four times in five? About {mde:.0f}&nbsp;m/s per
+  100 flux units for the December&ndash;February wind with no correction for the twelve tests, about {mde_holm:.0f} with the
+  correction used here, and {min(mde_month):.0f} to {max(mde_month):.0f} for a single month. A smaller effect would more often than not be
+  missed.</p>
 
   <h2 id="ozone"><span class="n">1</span>Does the solar cycle change stratospheric ozone?</h2>
   <div class="split">
@@ -801,8 +875,10 @@ def main() -> int:
   <div class="result"><p><b>The result.</b> Since 1984 ozone is higher at solar maximum in {"every" if a_same else "most"} layer{"" if a_same else "s"}, by {a_range} per 100
   units of flux, but {a_verdict}. Over the longer record from 1970, which holds five solar cycles and was a descriptive
   look and not the planned test, the response is {l_range}, and {long_sig} of the six layers pass{"es" if long_sig == 1 else ""} the same correction. A solar
-  cycle spans about 100 units, so the whole swing in tropical ozone is about one percent. Other satellite records give
-  from about 1% to about 4%, and this one is among the smallest ({cite("maycock16")}).</p></div>
+  cycle in this record rose by {sw_lo:.0f} to {sw_hi:.0f} units from minimum to maximum, so the swing in tropical ozone over a cycle is
+  about {long[lb]["beta"] * sw_lo / 100:.0f} to {long[lb]["beta"] * sw_hi / 100:.0f} percent where it is clearest. Other satellite records give from about 1% to about 4% per
+  cycle, and an earlier version of this one was among the smallest ({cite("maycock16")}). The record joins several
+  instruments, and an offset between them could pass for a solar signal.</p></div>
   {table(["Layer (hPa)", "Since 1984 (% per 100 units)", "Corrected p", "Since 1970 (%)", "Corrected p"], a_rows)}
 
   <h3 id="two-ozones">Tropical ozone and polar ozone are different problems</h3>
@@ -827,7 +903,7 @@ def main() -> int:
    <div>
     <p><b>The claim.</b> Energetic particles make nitrogen oxides high above the stratosphere. In the polar night nothing
     destroys them, the air inside the vortex sinks, and by late winter they reach the upper stratosphere, where they
-    destroy ozone once sunlight returns ({cite("randall07", "funke14", "damiani16")}). Geomagnetic activity measures how many particles arrived.</p>
+    destroy ozone once sunlight returns ({cite("randall07", "funke14", "damiani16")}). Geomagnetic activity is the usual proxy for how many particles arrived.</p>
     <p><b>The test.</b> Ozone at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa over each polar cap (66&ndash;82&deg;) in Aura MLS, which sees
     ozone through the polar night, from {south["years"][0]}: {full[north["primary"][0]["month"]]} to {full[north["primary"][-1]["month"]]} in the north against the
     geomagnetic activity of {full[north["ap_window"][0]]}&ndash;{full[north["ap_window"][-1]]}, and {full[south["primary"][0]["month"]]} to {full[south["primary"][-1]["month"]]} in the south against that of
@@ -846,7 +922,8 @@ def main() -> int:
    <div>
     <p><b>The claim.</b> Less ozone should mean less infrared cooling in the dark, so a slightly warmer upper stratosphere
   in midwinter, and less solar heating once the sun returns, so a colder polar stratosphere and a stronger vortex in
-  late winter. {cite("seppala13")} report signals of this kind in reanalyses.</p>
+  late winter. {cite("seppala13")} report a stronger late-winter vortex after geomagnetically active periods in reanalyses,
+  mainly under high solar activity or a westerly QBO; we test no such conditional effect.</p>
   <p><b>The test.</b> The temperature of the cap north of 65&deg;N in MERRA-2 over {D["n"]} winters from 1980/81, against
   geomagnetic activity and the solar cycle: an upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in
   December&ndash;January and in February&ndash;March.</p>
@@ -874,27 +951,28 @@ def main() -> int:
   {fig_scatter}
   <div class="result"><p><b>The result.</b> {c_verdict} For the December&ndash;February wind the estimate is {num(f_est)}&nbsp;m/s per 100
   units of solar flux (95% interval {span(*f_ci)}) and {num(P["beta"][1][j])}&nbsp;m/s per standard deviation of geomagnetic activity
-  ({span(*a_ci)}). The QBO and El&nbsp;Ni&ntilde;o together explain {P["r2"][0][j] * 100:.0f}% of the winter-to-winter changes{"" if any(q < ALPHA for q in m0_p) else ", though none of the three is significant by itself in this fit, which shows how little " + str(P["n"]) + " winters can resolve"}; adding both solar terms
+  ({span(*a_ci)}). The QBO and El&nbsp;Ni&ntilde;o together explain {P["r2"][0][j] * 100:.0f}% of the winter-to-winter changes{"" if any(q < ALPHA for q in m0_p) else f", though none of the three is significant by itself in this fit (together they are, {pval(m0_joint)})"}; adding both solar terms
   raises that by {P["dr2"][0][j] * 100:.1f} points. {sat_note}</p>
   <p>{pattern} We tested one index of the vortex; the routes it does not cover are listed
   <a href="#method">below</a>.</p></div>
   {fig_drivers}
-  {table(["Wind (m/s per standard deviation)", "Solar cycle", "p", "Geomagnetic activity", "p", "Solar cycle &times; QBO", "p"], c_rows)}
+  {table([f"Wind (m/s per standard deviation; multiply the solar column by {per100:.1f} for 100 flux units)", "Solar cycle", "p", "Geomagnetic activity", "p", "Solar cycle &times; QBO", "p"], c_rows)}
 
   <h3 id="labitzke">The QBO route</h3>
   <div class="split">
    <div>
   <p>The QBO, the wind over the equator that reverses about every 14 months ({cite("baldwin01")}), is known to affect
   the vortex by itself ({cite("holton80")}). {cite("labitzke87")} and {cite("labitzke88")} proposed that the vortex
-  answers the solar cycle in opposite ways in its two phases; later work with longer records is assessed in
-  {cite("camp07")} and {cite("anstey14")}. Over all {P["n"]} winters, the correlation between the solar cycle and the January&ndash;February wind is
+  answers the solar cycle in opposite ways in its two phases; later analyses include {cite("camp07")}, and the QBO&rsquo;s
+  influence on the vortex is reviewed in {cite("anstey14")}. Over all {P["n"]} winters, the correlation between the solar cycle and the January&ndash;February wind is
   {num(lab["west"]["r"], 2)} in the {lab["west"]["n"]} westerly winters and {num(lab["east"]["r"], 2)} in the {lab["east"]["n"]} easterly ones. The
   interaction term in the test asks the same question and is {"significant" if any(p < ALPHA for p in P["p_holm"][2]) else "not significant"}.</p>
    </div>
    <figure>{F.cartoon_qbo()}<figcaption>The claim: the vortex&rsquo;s answer to the Sun flips with the QBO.</figcaption></figure>
   </div>
   {fig_qbo}
-  <div class="result"><p><b>Not reproduced after {last}, with our index.</b> {qbo_note}</p></div>
+  <div class="result"><p><b>Not reproduced in recent winters, with our index.</b> {qbo_note}</p>
+  <p class="small">The correlation between solar flux and the January&ndash;February vortex wind, by QBO phase:</p>{qbo_table}</div>
 
   <h2 id="method">How the tests were run</h2>
   <p><b>What was planned and what was added.</b> The questions and statistics were fixed in the analysis code before its
@@ -924,10 +1002,12 @@ def main() -> int:
   only large effects. We followed one index of the vortex, the wind at 60&deg;N and 10&nbsp;hPa, in the same winter.
   Not tested: the wind near the subtropical stratopause in early winter and the temperature of the tropical
   stratosphere, the middle links of the ultraviolet route; the number and timing of sudden warmings; the Southern
-  Hemisphere&rsquo;s vortex; the nitrogen oxides themselves, which satellites measure; a response that reaches the weather
+  Hemisphere&rsquo;s vortex; March and the waves that drive the vortex; the nitrogen oxides themselves, which satellites
+  measure; a particle effect that depends on the QBO or the solar cycle; a response that reaches the weather
   below without passing through the vortex ({cite("simpson09")}) or through the tropical ocean ({cite("meehl09")}); and
-  one delayed by years ({cite("gray13", "scaife13")}). These are also tests of the average response; a single winter
-  may still owe something to the Sun.</p>
+  one delayed by years ({cite("gray13", "scaife13")}). The particle test does not allow for the water vapour that
+  the Hunga Tonga eruption put into the southern stratosphere in 2022. These are also tests of the average response; a
+  single winter may still owe something to the Sun.</p>
 
   <h2 id="data">Data</h2>
   <p class="small">Ozone: NASA&rsquo;s SBUV Merged Ozone Data v8.7 ({cite("frith14", "frith20", "ziemke21")}) and Aura MLS
