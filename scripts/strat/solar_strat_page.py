@@ -700,7 +700,7 @@ def main() -> int:
         what = (
             f"{span(*f_ci)}&nbsp;m/s per 100 flux units",
             f"{span(*a_ci)}&nbsp;m/s per standard deviation",
-            f"February: {span(*ci(2, feb))}&nbsp;m/s",
+            f"{span(*ci(2, feb))}&nbsp;m/s in February",
         )[k]
         return chip("no", "Not detected", "95% interval " + what)
 
