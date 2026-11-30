@@ -30,6 +30,7 @@ DESC = (
     "and nothing detectable in the polar vortex."
 )
 ALPHA = 0.05
+EARLY = 1986  # the QBO claim (1988) rests on winters up to 1986/87; the later ones test it
 MONTHS = [
     "January",
     "February",
@@ -457,28 +458,68 @@ def main() -> int:
         "at every level and month from November to March, 1979/80 on (dots would mark significant cells; there are none).",
     )
 
+    # the claim's own winters against the ones since: a split made after the result was seen
+    last = f"{EARLY}/{(EARLY + 1) % 100:02d}"
+
+    def era(years, f107, u):
+        """(the mask of winters up to EARLY, then r and n before and since)."""
+        e, f107, u = np.array(years) <= EARLY, np.array(f107, float), np.array(u, float)
+        return e, [(float(np.corrcoef(f107[m], u[m])[0, 1]), int(m.sum())) for m in (e, ~e)]
+
+    def spans0(r: float, n: int) -> bool:
+        lo, hi = np.tanh(np.arctanh(r) + np.array([-1.96, 1.96]) / np.sqrt(n - 3))
+        return bool(lo < 0 < hi)
+
+    eras = {ph: era(lab[ph]["years"], lab[ph]["f107"], lab[ph]["u"]) for ph in ("west", "east")}
+    (rw0, nw0), (rw1, nw1) = eras["west"][1]
+    (re0, ne0), (re1, ne1) = eras["east"][1]
+    yr, jf, fx, q50 = (np.array(wt[k], float)[keep] for k in ("year", "JF", "f107", "qbo50"))
+    w50, e50 = era(yr[q50 > 0], fx[q50 > 0], jf[q50 > 0])[1], era(yr[q50 <= 0], fx[q50 <= 0], jf[q50 <= 0])[1]
+    if rw0 < 0 < re0 and spans0(rw1, nw1) and spans0(re1, ne1):
+        why = (
+            f"The pattern is there in the winters the claim was built on. Up to {last}, roughly the record available in "
+            f"1988, the correlation is {num(rw0, 2)} in the {nw0} westerly winters and {num(re0, 2)} in the {ne0} easterly ones, "
+            f"the signs the claim calls for. In the {nw1 + ne1} winters since it is {num(rw1, 2)} and {num(re1, 2)}, and neither "
+            f"differs from zero. The original result came from sorting about {nw0 + ne0} winters, three solar cycles, into "
+            "two groups, and a pattern that strong can arise by chance in a sample that small. The winters since are the "
+            "fair test, because nobody had seen them when the claim was made, and they do not show it."
+        )
+    else:
+        why = (
+            f"Up to {last}, roughly the record available in 1988, the correlation is {num(rw0, 2)} in the {nw0} westerly "
+            f"winters and {num(re0, 2)} in the {ne0} easterly ones; in the {nw1 + ne1} winters since it is {num(rw1, 2)} and {num(re1, 2)}."
+        )
+    why += (
+        f" Sorting by the QBO at 50&nbsp;hPa instead of 30 gives {num(w50[0][0], 2)} and {num(e50[0][0], 2)} before, "
+        f"{num(w50[1][0], 2)} and {num(e50[1][0], 2)} since. We made this split by era after seeing the result; it was not "
+        "in the plan."
+    )
+
     def l_scatter(phase, name, colour):
         s = lab[phase]
+        early, ((r0, _), (r1, _)) = eras[phase]
         return F.scatter(
             s["f107"],
             s["u"],
             [f"{y}/{(y + 1) % 100:02d}" for y in s["years"]],
             (50, 250),
-            (0, 60),
+            (0, 70),
             [50, 100, 150, 200, 250],
             [0, 20, 40, 60],
             "solar flux, November&ndash;January",
             "vortex wind, January&ndash;February (m/s)",
-            f"The January to February vortex wind against solar flux in {name} winters.",
+            f"The January to February vortex wind against solar flux in {name} winters, up to {last} and since.",
             f"{name} ({s['n']} winters)",
             colour,
-            f"r = {num(s['r'], 2)}",
+            first=early,
+            notes=((True, f"to {last}: r = {num(r0, 2)}"), (False, f"since: r = {num(r1, 2)}")),
         )
 
     fig_qbo = figure(
         [l_scatter("west", "QBO westerly", F.BLUE), l_scatter("east", "QBO easterly", F.ORANGE)],
-        "What the winters show. If the claim held, the dots would fall to the right with the QBO westerly (a weaker "
-        "vortex under an active Sun) and rise to the right with the QBO easterly.",
+        f"What the winters show. Filled dots and the solid line: winters up to {last}. Open dots and the dashed line: the "
+        "winters since. If the claim held, both lines would fall to the right with the QBO westerly (a weaker vortex "
+        "under an active Sun) and rise to the right with the QBO easterly.",
     )
 
     # ── the route cards ──────────────────────────────────────────────────────
@@ -634,13 +675,14 @@ def main() -> int:
   <div class="split">
    <div>
   <p>Labitzke and van Loon proposed in 1988 that the vortex answers the solar cycle in opposite ways in the two phases
-  of the QBO. Split that way, the correlation between the solar cycle and the January&ndash;February wind is
+  of the QBO. Over all {P["n"]} winters, the correlation between the solar cycle and the January&ndash;February wind is
   {num(lab["west"]["r"], 2)} in the {lab["west"]["n"]} westerly winters and {num(lab["east"]["r"], 2)} in the {lab["east"]["n"]} easterly ones. The
   interaction term in the test asks the same question and is {"significant" if any(p < ALPHA for p in P["p_holm"][2]) else "not significant"}.</p>
    </div>
    <figure>{F.cartoon_qbo()}<figcaption>The claim: the vortex&rsquo;s answer to the Sun flips with the QBO.</figcaption></figure>
   </div>
   {fig_qbo}
+  <div class="result"><p><b>Why it does not hold.</b> {why}</p></div>
 
   <h2 id="method">How the tests were run</h2>
   <p>The questions, data and statistics were fixed in the analysis code before its first run, and every later change is

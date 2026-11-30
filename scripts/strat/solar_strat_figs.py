@@ -528,8 +528,12 @@ def scatter(
     title: str = "",
     colour: str = BLUE,
     note: str = "",
+    first=None,
+    notes: tuple = (),
 ) -> str:
-    """Points with their least-squares line; `note` is written in the top corner (the correlation)."""
+    """Points with their least-squares line; `note` is written in the top corner (the correlation). With `first` (a
+    mask of the points in the first of two groups) that group is drawn filled with a solid line and the rest open with
+    a dashed one, and `notes` holds a corner line for each."""
     W, H, x0, x1, y0, y1 = 480, 396, 56, 464, 66, 322
     xs, ys = np.array(xs, float), np.array(ys, float)
     b = [text(8, 22, title, HS, "start", INK, 600), text(8, 46, ylabel, LS, "start", MUTED)]
@@ -541,20 +545,39 @@ def scatter(
         )
         b.append(text(x0 - 9, y + 6, f"{v:g}".replace("-", "−"), TS, "end", MUTED))
     ok = np.isfinite(xs) & np.isfinite(ys)
-    c = np.polyfit(xs[ok], ys[ok], 1)
-    xa, xb = xs[ok].min(), xs[ok].max()
-    b.append(
-        f'<line x1="{lin(xa, *xlim, x0, x1):.1f}" y1="{lin(np.polyval(c, xa), *ylim, y1, y0):.1f}" x2="{lin(xb, *xlim, x0, x1):.1f}" '
-        f'y2="{lin(np.polyval(c, xb), *ylim, y1, y0):.1f}" stroke="{INK}" stroke-width="2" stroke-dasharray="7 5"/>'
-    )
-    for x, y, tip in zip(xs, ys, tips):
+    solid = np.ones(len(xs), bool) if first is None else np.array(first, bool)
+    for grp, dash in ((ok & solid, "7 5" if first is None else ""), (ok & ~solid, "7 5")):
+        if grp.sum() < 3:
+            continue
+        c = np.polyfit(xs[grp], ys[grp], 1)
+        xa, xb = xs[grp].min(), xs[grp].max()
+        b.append(
+            f'<line x1="{lin(xa, *xlim, x0, x1):.1f}" y1="{lin(np.polyval(c, xa), *ylim, y1, y0):.1f}" x2="{lin(xb, *xlim, x0, x1):.1f}" '
+            f'y2="{lin(np.polyval(c, xb), *ylim, y1, y0):.1f}" stroke="{INK}" stroke-width="2"'
+            + (f' stroke-dasharray="{dash}"' if dash else "")
+            + "/>"
+        )
+    for x, y, tip, full in zip(xs, ys, tips, solid):
         if np.isfinite(x) and np.isfinite(y):
+            look = (
+                f'fill="{colour}" fill-opacity="0.85" stroke="#fff" stroke-width="1.5"'
+                if full
+                else f'fill="#fff" stroke="{colour}" stroke-width="2"'
+            )
             b.append(
-                f'<circle cx="{lin(x, *xlim, x0, x1):.1f}" cy="{lin(y, *ylim, y1, y0):.1f}" r="5.5" fill="{colour}" fill-opacity="0.85" '
-                f'stroke="#fff" stroke-width="1.5"><title>{esc(tip)}</title></circle>'
+                f'<circle cx="{lin(x, *xlim, x0, x1):.1f}" cy="{lin(y, *ylim, y1, y0):.1f}" r="{5.5 if full else 4.8}" {look}>'
+                f"<title>{esc(tip)}</title></circle>"
             )
     if note:
         b.append(text(x1 - 4, y0 + 22, note, HS, "end", INK, 600))
+    for k, (full, s) in enumerate(notes):  # a dot in the group's style, then its line of text
+        y = y0 + 20 + 23 * k
+        cx = x1 - 4 - 0.47 * LS * max(len(html.unescape(t)) for _, t in notes) - 14  # the dots in one column
+        look = f'fill="{colour}"' if full else f'fill="#fff" stroke="{colour}" stroke-width="2"'
+        b.append(
+            f'<circle cx="{cx:.1f}" cy="{y - 6}" r="{5.5 if full else 4.8}" {look}/>'
+            + text(x1 - 4, y, s, LS, "end", INK, 600)
+        )
     return svg(W, H, "".join(b), label)
 
 
