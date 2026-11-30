@@ -260,6 +260,56 @@ def cartoon_ozone() -> str:
     )
 
 
+def cartoon_two_ozones() -> str:
+    """Where ozone is made and where it ends up: sunlight makes it in the tropical upper stratosphere, the slow
+    overturning carries it poleward and down, and nothing is made in the polar night."""
+    W, H, G = 480, 344, 302
+    b = [
+        "<defs>"
+        f'<linearGradient id="so-night" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{NIGHT}" stop-opacity="0"/>'
+        f'<stop offset="1" stop-color="{NIGHT}" stop-opacity="0.8"/></linearGradient>'
+        '<radialGradient id="so-warm"><stop offset="0" stop-color="#f08a3c" stop-opacity="0.7"/>'
+        '<stop offset="1" stop-color="#f08a3c" stop-opacity="0"/></radialGradient>'
+        f'<clipPath id="so-clip"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>'
+        f'<g clip-path="url(#so-clip)"><rect width="{W}" height="{H}" fill="{SKY}"/>'
+        f'<rect x="300" width="180" height="{G}" fill="url(#so-night)"/>'
+        f'<rect y="{G}" width="{W}" height="{H - G}" fill="#5f8fa8"/><rect x="392" y="{G}" width="88" height="{H - G}" fill="#f4f7fa"/>'
+        f'<path d="M0 232 C160 232 320 262 {W} 270" fill="none" stroke="{MUTED}" stroke-width="1.5" stroke-dasharray="3 7"/>'
+    ]
+    b.append(text(12, G + 28, "Equator", 16, "start", "#fff", 600) + text(W - 12, G + 28, "Pole", 16, "end", INK, 600))
+    b.append(text(84, 258, "bottom of the stratosphere", 14, "start", MUTED))
+    b.append('<path d="M436 22 a17 17 0 1 0 14 26 a13 13 0 1 1 -14 -26 Z" fill="#f4ecc8"/>')  # the moon
+    b.append(sun(30, 30, 20, 10))
+    for x1, y1 in ((96, 88), (136, 76)):
+        b.append(
+            f'<path d="{wave(54, 50, x1, y1, 4, 5)}" fill="none" stroke="{AMBER}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        b.append(head(x1 + 5, y1 + 4, 36, 11, AMBER))
+    b.append('<ellipse cx="124" cy="116" rx="76" ry="36" fill="url(#so-warm)"/>')
+    b.extend(molecule(mx, my, 3, 6.5) for mx, my in ((92, 112), (126, 124), (158, 110)))
+    for d, hx, hy in (  # the overturning: up in the tropics, poleward aloft, down over the pole
+        ("M34 250 C34 118 150 48 300 60 S440 120 442 196", 442, 208),
+        ("M54 250 C58 200 170 186 270 184 S350 196 352 212", 352, 224),
+    ):
+        b.append(
+            f'<path d="{d}" fill="none" stroke="{BLUE}" stroke-width="3.5" stroke-linecap="round"/>'
+            + head(hx, hy, 90, 13, BLUE)
+        )
+    b.extend(
+        molecule(mx, my, 3, 6.5) for mx, my in ((330, 248), (364, 254), (398, 244), (430, 254), (456, 240), (412, 228))
+    )
+    b.append(pill(124, 170, "made here", 16) + pill(286, 112, "carried poleward and down", 16))
+    b.append(pill(392, 291, "ends up here", 16) + pill(370, 152, "polar night", 16))
+    b.append("</g>")
+    return svg(
+        W,
+        H,
+        "".join(b),
+        "Cartoon: ozone is made by sunlight in the tropical upper stratosphere, carried poleward and downward by the slow overturning, and ends up in the lower stratosphere at high latitudes; none is made in the polar night.",
+        "cartoon",
+    )
+
+
 def cartoon_particles() -> str:
     """The winter pole: particles make nitrogen oxides high up, the vortex's air sinks, ozone is destroyed."""
     W, H, G = 480, 400, 356

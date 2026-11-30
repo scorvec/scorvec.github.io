@@ -296,6 +296,11 @@ def main() -> int:
             gap=0.5,
         )
 
+    def swing(h) -> float:
+        """The winter-to-winter spread (%) of the tested layer in the first tested month."""
+        return float(np.nanstd([np.nan if v is None else v for v in h["layer_series"][h["primary"][0]["month"]]]))
+
+    sw = sorted((swing(north), swing(south)))
     fig_particles = figure(
         [b_scatter(north, "North", True), b_scatter(south, "South", False)],
         f"Each dot is one winter: polar ozone at {B2['layer_hpa'][1]:.1f}&ndash;{B2['layer_hpa'][0]:.0f}&nbsp;hPa in the first tested month "
@@ -618,6 +623,23 @@ def main() -> int:
   planned test, the response is {l_range} and {"clear" if long_clear else "not clear"} between 4 and 1.6&nbsp;hPa. A solar cycle
   spans about 100 units, so the whole swing in tropical ozone is about one percent.</p></div>
   {table(["Layer (hPa)", "Since 1984 (% per 100 units)", "Corrected p", "Since 1970 (%)", "p"], a_rows)}
+
+  <h3 id="two-ozones">Tropical ozone and polar ozone are different problems</h3>
+  <div class="split">
+   <div>
+    <p><b>In the tropical upper stratosphere</b> ozone is made on the spot. Sunlight makes it and destroys it within
+    days, so the amount follows the ultraviolet arriving and changes little from year to year. That is where the solar
+    cycle should show directly, and where even a one-percent change can be found in a long record.</p>
+    <p><b>Over the winter pole</b> there is no sunlight, so none is made. The ozone there was carried in by the slow
+    overturning that moves air from the tropics toward the poles and downward, and it lasts for months. How much there is
+    depends on how the air sank and mixed that winter: at {B2["layer_hpa"][1]:.1f}&ndash;{B2["layer_hpa"][0]:.0f}&nbsp;hPa it swings by {sw[0]:.0f} to {sw[1]:.0f}%
+    from one winter to the next. The Sun can reach it only through particles, which add nitrogen oxides to the sinking
+    air, and a loss of a few percent is hard to see against swings that large.</p>
+    <p>So the two routes are tested in different places, and a signal in one says nothing about the other.</p>
+   </div>
+   <figure>{F.cartoon_two_ozones()}<figcaption>Where ozone is made and where it ends up. Most of the atmosphere&rsquo;s
+   ozone sits at high latitudes although it is made in the tropics. Not to scale.</figcaption></figure>
+  </div>
 
   <h2 id="particles"><span class="n">2</span>Do particle storms destroy polar ozone?</h2>
   <div class="split">
