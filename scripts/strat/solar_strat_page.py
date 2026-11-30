@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the static study page scorvec.com/solar-strat.html ("The Sun, particles and the winter stratosphere").
+"""Write the static study page scorvec.com/solar-strat.html ("Solar cycle influence on climate dynamics").
 
 Every number is read from studies/solar-strat/solar_strat.json, which solar-strat.yml commits with the figures after
 the tests (solar_strat.py site); none is typed by hand, and each sentence about significance is chosen by the result.
@@ -20,8 +20,8 @@ from PIL import Image
 
 URL = "https://scorvec.com/solar-strat.html"
 IMG = "/studies/solar-strat"
-TITLE = "The Sun, particles and the winter stratosphere"
-H1 = "Does the Sun steer the winter stratosphere?"
+TITLE = "Solar cycle influence on climate dynamics"
+H1 = "The solar cycle’s influence on climate dynamics, or lack thereof"
 DESC = (
     "Four tests on observations: the solar cycle in tropical ozone, particle storms and polar ozone, the polar "
     "stratosphere's temperature, and the polar vortex. What is confirmed, what is not, and how large an effect the "
