@@ -504,6 +504,7 @@ PAGES = [
     # snowbands.html: retired, now a noindex redirect stub to models.html#hrrr/sbing (no chrome)
     dict(path="aifs-aam-budget.html", mode="after-body"),  # static study, built offline
     dict(path="torque-enso.html", mode="after-body"),  # static study, scripts/mjo/src/torque_enso_page.py
+    dict(path="solar-strat.html", mode="after-body"),  # static study (solar_strat_page.py); in no menu yet
     dict(path="about.html", mode="after-body"),  # the person: bio, resume, publications, profiles
     dict(path="climate.html", mode="after-body"),
     dict(path="fci.html", mode="after-body"),
