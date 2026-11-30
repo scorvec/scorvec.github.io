@@ -64,6 +64,21 @@ def coarse_sum(x):
     return x[:720].reshape(72, K, 144, K).sum((1, 3)).astype(np.float64)
 
 
+def downstream(core, lat):
+    """`core` (0.25-degree mask, rows of latitude `lat`) extended 500 km to the east."""
+    out = core.copy()
+    for i, la in enumerate(lat):
+        if not core[i].any():
+            continue
+        nshift = int(np.ceil(500e3 / (A * np.deg2rad(0.25) * max(np.cos(np.deg2rad(la)), 0.05))))
+        row = core[i]
+        acc = row.copy()
+        for s in range(1, min(nshift, 1440) + 1):
+            acc |= np.roll(row, s)  # east = increasing longitude
+        out[i] = acc
+    return out
+
+
 def masks(ds, lat, lon):
     """Region masks on the 0.25-degree grid (lat ascending)."""
 
@@ -78,21 +93,8 @@ def masks(ds, lat, lon):
     h = xr.open_dataarray(REF / "era5_orography.nc").values.astype(np.float64)  # metres
     assert np.isfinite(lsm).all() and 0.2 < lsm.mean() < 0.45, "land-sea mask looks wrong"
 
-    def downstream(core):
-        out = core.copy()
-        for i, la in enumerate(lat):
-            if not core[i].any():
-                continue
-            nshift = int(np.ceil(500e3 / (A * np.deg2rad(0.25) * max(np.cos(np.deg2rad(la)), 0.05))))
-            row = core[i]
-            acc = row.copy()
-            for s in range(1, min(nshift, 1440) + 1):
-                acc |= np.roll(row, s)  # east = increasing longitude
-            out[i] = acc
-        return out
-
-    hgt = downstream(h > 1000.0)
-    sdo = downstream(sdor > 100.0)
+    hgt = downstream(h > 1000.0, lat)
+    sdo = downstream(sdor > 100.0, lat)
     oro = hgt | sdo
     ocean = lsm < 0.5
     ext = (np.abs(lat) >= 30) & (np.abs(lat) <= 65)

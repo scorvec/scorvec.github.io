@@ -1452,6 +1452,76 @@ def run_slp_maps(oni, out, res, seasons=("DJF", "MAM", "JJA", "SON")):
     return maps
 
 
+def run_review(df, out):
+    """Checks a review of the published page asked for, from data already held; written to review.json.
+
+    era_split      the six-month contributions (run_q2_era5's) on each half of the record, each detrended by itself
+    torque_sum     the mean of the three global torques by decade (complete years only)
+    z500           how alike the El Nino and neutral precursor composites are: their pattern correlation, and the
+                   difference map's amplitude as a share of the all-event composite's
+    terrain_mass   the share of the Earth's area, and of the air below 837.5 hPa (the top of the layers at and below
+                   850 hPa), over terrain above 1000 m, alone and with its 500 km downstream strip; the surface pressure
+                   is the standard atmosphere's at the terrain height (8 km scale height)
+    """
+    import xarray as xr
+    from torque_increments_maps import downstream
+
+    res = {}
+    era = {}
+    for span in ((1979, 2001), (2002, 2025)):
+        _an, mon, _tr, tend = era5_monthly(df, span)
+        n34 = load_n34().loc[f"{span[0]}" : f"{span[1]}"]
+        tt = np.arange(len(n34))
+        n34 = n34 - np.polyval(np.polyfit(tt, n34.values, 1), tt)
+        cols = [tend, "T_glob", "mtn_glob", "fric_glob", "gwd_glob", "R_glob", "mtn5_AND"]
+        c = joint_boot_contrib(mon, n34, cols)
+        era[f"{span[0]}-{span[1]}"] = {("tendency" if k == tend else k): v for k, v in c.items()}
+    res["era_split"] = era
+    tot = df["mtn_glob"] + df["fric_glob"] + df["gwd_glob"]
+    yr = tot.groupby(tot.index.year).agg(["mean", "count"])
+    yr = yr[yr["count"] >= 360]["mean"]
+    spans = [(y, y + 9) for y in range(1960, 2020, 10)] + [(2021, 2025)]
+    res["torque_sum"] = {
+        f"{a}-{b}": dict(
+            mean=float(yr.loc[a:b].mean()),
+            lo=float(yr.loc[a:b].min()),
+            hi=float(yr.loc[a:b].max()),
+            years=int(yr.loc[a:b].size),
+        )
+        for a, b in spans
+    }
+    z = np.load(out / "q3_z500_composites.npz")
+    zc = {}
+    for key in sorted({k.split("__")[0] for k in z.files}):
+        w = np.cos(np.deg2rad(z[f"{key}__lat"]))[:, None] * np.ones_like(z[f"{key}__all"])
+        en, neu, alle, diff = (z[f"{key}__{k}"] for k in ("en", "neu", "all", "diff"))
+        ok = np.isfinite(en) & np.isfinite(neu)
+
+        def wmean(x, ok=ok, w=w):
+            return float((x[ok] * w[ok]).sum() / w[ok].sum())
+
+        ea, na = en - wmean(en), neu - wmean(neu)
+        zc[key] = dict(
+            pattern_corr=wmean(ea * na) / np.sqrt(wmean(ea**2) * wmean(na**2)),
+            diff_rms_share=float(np.sqrt(wmean(diff**2) / wmean(alle**2))),
+            n_en=int(z[f"{key}__n_en"]),
+            n_neu=int(z[f"{key}__n_neu"]),
+        )
+    res["z500"] = zc
+    h = xr.open_dataarray(REF / "era5_orography.nc")
+    lat = h["latitude"].values[::-1]
+    hh = h.values[::-1].astype(float)  # rows south to north, as torque_increments_maps.masks
+    area = np.cos(np.deg2rad(lat))[:, None] * np.ones_like(hh)
+    low = np.clip(1013.25 * np.exp(-np.maximum(hh, 0) / 8000.0) - 837.5, 0, None) * area  # air below 837.5 hPa
+    high = hh > 1000.0
+    res["terrain_mass"] = {
+        name: dict(area=float(area[m].sum() / area.sum()), mass_below=float(low[m].sum() / low.sum()))
+        for name, m in (("above_1000m", high), ("HGT", downstream(high, lat)))
+    }
+    (out / "review.json").write_text(json.dumps(res, indent=1))
+    print("wrote", out / "review.json")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -1463,6 +1533,9 @@ def main() -> int:
     only = set(a.only.split(","))
     res = {}
     df = load_era5()
+    if only == {"review"}:  # its own file; the published results stay as they are
+        run_review(df, out)
+        return 0
     res["era5_rows"] = [
         str(df.index[0].date()),
         str(df.index[-1].date()),

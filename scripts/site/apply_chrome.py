@@ -332,7 +332,7 @@ PRODUCTS = [
                     (
                         "/torque-enso.html",
                         "El Niño and angular momentum",
-                        "Why the atmosphere spins up in El Niño: a standing shift in the Andes mountain torque supplies the extra angular momentum, and ERA5's model loses westerly momentum that its analysis puts back, mostly over the oceans. ERA5 1959–2026, 41 CMIP6 models, the 2026 budget hour by hour. Significant results only.",
+                        "Why the atmosphere spins up in El Niño: a standing shift in the Andes mountain torque adds angular momentum, friction takes most of it back, and ERA5's own budget closes only with help from its analysis increments. ERA5 1959–2026, 41 CMIP6 models, the 2026 budget hour by hour. Significant results only.",
                         "Static",
                         "Why the atmosphere spins up",
                     ),

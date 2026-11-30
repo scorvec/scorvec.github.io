@@ -666,44 +666,71 @@ def main() -> int:
     slp_all = comp[(comp.cmp == "ONI-slope") & (comp.metric == "lp_mean") & comp.sig]
     alpS = slp_all[(slp_all.range == "ALP") & (slp_all.season == "SON")]
 
+    # the checks made after a review of the published page (torque_enso_study.py --only review)
+    RV = json.loads((D / "review.json").read_text())
+    e1, e2 = RV["era_split"]["1979-2001"], RV["era_split"]["2002-2025"]
+    fr_share2 = abs(e2["fric_glob"]["est"] / e2["mtn_glob"]["est"])
+    dsum = RV["torque_sum"]
+    zp, tm = RV["z500"], RV["terrain_mass"]
+    inc_hadley = abs(per_day / S.HADLEY_DAY_TO_AAM)
+    inc_share = inc_hadley / abs(cl["1"]["mean_R"])  # of the hourly residual of the same period
+    fdr_cut = 0.10 * 2 / 24  # the second-smallest p of 24 cells must stay under this
+    mh = [hours[h]["mtn"] for h in ("00", "06", "12", "18")]
+    tide1 = float(np.hypot((mh[0] - mh[2]) / 2, (mh[1] - mh[3]) / 2))  # daily harmonic of the mountain torque
+    tide2 = abs(mh[0] - mh[1] + mh[2] - mh[3]) / 4  # twice-daily harmonic
+    t_dsum = (
+        "<div class='tw'><table class='res'><thead><tr><th>years</th>"
+        + "".join(f"<th>{k.replace('-', '–')}</th>" for k in dsum)
+        + "</tr></thead><tbody><tr><th scope='row'>mean of the three torques (Hadley)</th>"
+        + "".join(f"<td>{num(v['mean'], 1)}</td>" for v in dsum.values())
+        + "</tr><tr><th scope='row'>lowest and highest year</th>"
+        + "".join(f"<td>{num(v['lo'], 1)} to {num(v['hi'], 1)}</td>" for v in dsum.values())
+        + "</tr></tbody></table></div>"
+    )
+
     body = f"""
 <article class="study">
   <p class="crumbs"><a href="/">Home</a> › Studies › El Niño and angular momentum</p>
   <h1>{H1}</h1>
   <p class="dek">In El Niño the westerlies strengthen and the day lengthens by a fraction of a millisecond: the atmosphere takes
-  angular momentum from the solid Earth. This study traces how it gets in, mainly through a pressure difference across the Andes that
-  lasts for months, and why ERA5's budget closes only with its analysis increments. Data: ERA5 four times a day for 1959–2026,
-  {n_models} CMIP6 models and an hourly budget of 2026.</p>
+  angular momentum from the solid Earth. This study follows the torques while that happens. A months-long pressure difference across
+  the Andes adds momentum, friction over the weaker trades takes most of it back, and ERA5's own budget closes only with help from
+  its analysis increments. Data: ERA5 four times a day for 1959–2026, {n_models} CMIP6 models and an hourly budget of 2026.</p>
 
   <section class="lede">
   <h2>The short answer</h2>
   <ul>
-    <li><b>1. The Andes torque supplies it; friction brakes it.</b> As the eastern Pacific warms, the southeast Pacific high west of
-    the Andes weakens and pressure rises over eastern South America. Pressure stays higher on the east side of the range for months, so the
-    mountain torque stays positive. In December–February the Andes torque is {abs(lpA["diff"]):.1f} Hadley higher than in neutral
-    winters ({pval(lpA["p"])}; CMIP6 {num(cA["median"], 2)}, all {int(cA.n)} models with daily data agreeing in sign). It is
-    significantly positive {span_txt(span_AND)}. Over the six months leading Niño-3.4, mountain torque supplies
-    {num(mt["est"], 2)} {ci(mt["lo"], mt["hi"], 2)} ×10²⁵ kg m² s⁻¹ per kelvin of Niño-3.4 in ERA5 and {num(cmt["median"], 2)} in
-    CMIP6, with the Andes the largest source. The weaker trades hand the atmosphere less westerly momentum, so friction takes back
-    about {abs(cfr["median"] / cmt["median"]):.0%} of the mountain torque in the models and more than all of it in ERA5. The
-    individual east-side highs are no more frequent or stronger.</li>
-    <li><b>2. ERA5's model loses westerly momentum, and the analysis puts it back.</b> ERA5's torques fall
-    {abs(fsum):.1f} Hadley short of the annual budget. At its two daily 4D-Var window starts the analysis adds angular momentum, together the
-    equivalent of a steady torque of about {abs(per_day / S.HADLEY_DAY_TO_AAM):.0f} Hadley, in every month of 2025–26. The physics ensemble IFS-ENS loses angular
-    momentum in free forecasts through its own torques; the data-driven AIFS-ENS does not. Too much drag in ERA5's model (IFS cycle
-    41r2, before the orographic-drag revision ECMWF made operational in cycle 48r1 in June 2023) is the leading candidate, not the only one. About {100 * col_ext:.0f}% of the momentum
-    the analysis adds goes into mid-latitude westerlies, {100 * ext_free:.0f}% of that between 650 and 100 hPa; in the tropics the
-    gain below 875 hPa and the loss at 850–700 hPa nearly cancel.</li>
-    <li><b>3. Too much drag, but not over the mountains.</b> ECMWF's own record (Kanehama et al., 2022) shows the
-    IFS tuned toward more drag because it improved scores. Yet only {share("amL", "ALL", "ORO")} of the momentum the analysis adds below
-    850 hPa lands over or just downstream of rough terrain, which covers {100 * area["ORO"]:.0f}% of the globe;
-    {share("amL", "ALL", "OCO")} lands over the tropical and other oceans. In the tropics the whole trade-wind boundary layer is too fast: the
-    analysis slows the trades from the surface to about 875 hPa, more than it speeds them up at 850–700 hPa. In mid-latitudes the
-    boundary layer is too slow and the air just above it too fast, and the column balances. Neither pattern sits over mountains, and
-    only the mid-latitude one looks like too much drag.</li>
+    <li><b>1. A standing Andes torque adds momentum; friction takes most of it back.</b> As the eastern Pacific warms, the
+    southeast Pacific high west of the Andes weakens and pressure rises over eastern South America. Pressure stays higher on the east
+    side of the range for months, so the mountain torque stays positive: in December–February it rises by {num(slA["diff"])} Hadley
+    per unit of ONI {ci(slA["lo"], slA["hi"])} in ERA5, and it is positive in all {int(cA.n)} climate models with daily data. Friction
+    over the weaker trades offsets most of it, about {abs(cfr["median"] / cmt["median"]):.0%} in the models and about
+    {fr_share2:.0%} in ERA5 since 2002. What is left spins the atmosphere up. The two anomalies are each several times larger than
+    the change they leave, so this is a near-balance read from a budget, not proof of which term drives; before 2002 ERA5's own
+    torques do not add up to its rise at all (section 3). Over the Andes the individual east-side highs are no more frequent or
+    stronger.</li>
+    <li><b>2. ERA5's model loses westerly momentum, and the analysis puts part of it back.</b> ERA5's torques sum to a loss that its
+    angular momentum does not show: about {abs(dsum["1980-1989"]["mean"]):.0f} Hadley in the 1980s, {abs(dsum["2000-2009"]["mean"]):.0f} in
+    the 2000s and {abs(dsum["2021-2025"]["mean"]):.0f} since 2021, so the gap moves with the observing system. In 2025–26, the one
+    period measured here, the analysis adds angular momentum at its two daily 4D-Var window starts in every month, together the
+    equivalent of a steady torque of about {inc_hadley:.0f} Hadley. That is about {inc_share:.0%} of that period's gap; the rest
+    is a steady residual inside the windows whose cause is not known. The physics ensemble IFS-ENS loses angular momentum in free
+    forecasts through its own torques; the data-driven AIFS-ENS does not. About {100 * col_ext:.0f}% of the momentum the analysis adds
+    goes into mid-latitude westerlies, {100 * ext_free:.0f}% of that between 650 and 100 hPa; in the tropics the gain below 875 hPa
+    and the loss at 850–700 hPa nearly cancel.</li>
+    <li><b>3. The increments do not single out the mountains, but this test cannot settle orographic drag.</b> Over the whole column
+    {share("amC", "ALL", "ORO")} of the momentum the analysis adds lands over or just downstream of rough terrain, which covers
+    {100 * area["ORO"]:.0f}% of the globe, and {share("amC", "ALL", "OCX")} over the storm-track oceans. Below 850 hPa the terrain
+    share is only {share("amL", "ALL", "ORO")}, but high ground has little air below 850 hPa (terrain above 1,000 m is
+    {100 * tm["above_1000m"]["area"]:.1f}% of the area and holds {100 * tm["above_1000m"]["mass_below"]:.1f}% of that air), so a low share
+    there says little. An increment also lands where observations correct the flow, which need not be where the model's error arose.
+    ECMWF's own assessment of this model generation is that its orographic drag in northern mid-latitudes was, if anything, too small
+    (Kanehama et al., 2022). What the increments do show is that the model's net surface torque is too negative for the winds
+    observed, and that its surface winds over the oceans are too strong in both the trades and the westerlies.</li>
     <li><b>Which comes first.</b> Day to day, mountain torque leads the rise in global angular momentum, as the budget requires,
-    and the subtropical jet follows only weakly (r ≈ {max(jR.r, jA.r):.2f}). The 500 hPa pattern that sets up an east-side high (a ridge upstream, a trough downstream) is the same in El Niño and neutral
-    years.</li>
+    and the subtropical jet follows only weakly (r ≈ {max(jR.r, jA.r):.2f}). The 500 hPa pattern that sets up an east-side high (a
+    ridge upstream, a trough downstream) shows no detectable difference between El Niño and neutral years, in a test that could
+    have found only a large one.</li>
   </ul>
   </section>
 
@@ -720,11 +747,12 @@ def main() -> int:
   at {num(aam_peak, 2)} ×10²⁵ kg m² s⁻¹ per kelvin ({aam_peak * LODMS:.2f} ms of day length).</p>
   <p><b>From warm ocean to faster winds.</b> The thermal wind says where the westerlies strengthen, not where their momentum comes
   from. Without a torque, stronger jets would have to be paid for by easterlies elsewhere. The momentum comes from the solid Earth,
-  mostly across the Andes, in four steps. (1) The central and eastern Pacific warm. (2) The southeast Pacific high west of the Andes
-  weakens and pressure rises over eastern South America; in northern winter the deeper Aleutian low does the same west of the Rockies
-  (Figure {FN["slp"]}). (3) Pressure stays higher on the east side of both ranges for months. (4) Their mountain torque therefore
-  stays positive and moves westerly momentum into the atmosphere. Friction is the brake, because the weaker trades hand the
-  atmosphere less westerly momentum. The rise is what the mountain torque supplies minus what friction holds back (section 3).</p>
+  and the chain proposed here runs across the Andes in four steps. (1) The central and eastern Pacific warm. (2) The southeast
+  Pacific high west of the Andes weakens and pressure rises over eastern South America; in northern winter the deeper Aleutian low
+  does the same west of the Rockies (Figure {FN["slp"]}). (3) Pressure stays higher on the east side of both ranges for months.
+  (4) Their mountain torque therefore stays positive and moves westerly momentum into the atmosphere. Friction works the other way,
+  because the weaker trades hand the atmosphere less westerly momentum. The rise is the small difference between the two
+  (section 3); the budget shows that difference, not which term drives the other.</p>
   <p><b>What the record shows.</b> GFZ Potsdam's record of angular momentum, computed from ECMWF's analyses independently of this
   study's ERA5 calculation, shows the rise plainly (Figure {FN["gfz"]}). Since 1979 global angular momentum has been above normal in
   {100 * go["share_EN_above"]:.0f}% of El Niño seasons and below normal in {100 * go["share_LN_below"]:.0f}% of La Niña seasons. On
@@ -760,8 +788,9 @@ def main() -> int:
     turbulent and gravity-wave surface stresses and the vertical integral of eastward mass flux (an exact full-column wind term).
     Data are at 00, 06, 12 and 18 UTC from 1 January 1959 to 3 October 2026 (24,748 days, none missing); the last two to three months are ECMWF's preliminary ERA5T release. Four times a day rather than
     two, for the reason in section 8. The mass term
-    of $M$ comes from surface pressure. For 2026 the fields were also read hourly from 1 March. The analysis period is 1979–2025,
-    with 1959–2025 as a sensitivity test.</li>
+    of $M$ comes from surface pressure. For 2026 the fields were also read hourly from 1 March. The analysis period is 1979–2025.
+    The stresses are ERA5's short-forecast accumulations, which do not see the increment at the next window start; surface pressure
+    and the wind term are analyses.</li>
     <li><b>Torques</b> are the site's: friction $-a^3\\cos^2\\varphi\\,\\tau_\\lambda$, gravity-wave drag likewise from ERA5's own
     stress, and mountain torque $h\\,\\partial p_s/\\partial\\lambda$ on the 0.25° grid with ERA5's orography. They are summed over
     the site's six boxes (5° cells; table below), six latitude bands and the globe.</li>
@@ -812,7 +841,7 @@ def main() -> int:
   {ci(ce[tend]["lo"], ce[tend]["hi"], 2)} ×10²⁵ kg m² s⁻¹ per kelvin. The regression of angular momentum itself rises by
   {num(q2["aam_regression_change_lag0_minus_lagm6"], 2)} between those lags; the two differ because the tendencies are taken across
   month edges. The mass term is negligible (about +0.02 per kelvin).</p>
-  <p>Mountain torque is the source and friction the brake, and both act for months (Figure {FN["q2lag"]}). The Andes torque is
+  <p>A positive mountain anomaly and a negative friction anomaly both last for months (Figure {FN["q2lag"]}). The Andes torque is
   significantly positive at every lag from {span_lags(span_AND)}. The global mountain torque is significant from {span_lags(span_mtn)}
   and robust in CMIP6 from {span_lags(span_cmtn)}. Friction is significantly negative from {span_lags(span_fric)}, mostly in the
   tropics, where the trades weaken.</p>
@@ -821,28 +850,39 @@ def main() -> int:
   {t_q2}
   <p class="tcap">ERA5 cells show the estimate and 95% interval where significant after the FDR, otherwise "n.s.". CMIP6 cells
   show the median and the share of models of its sign where robust.</p>
-  <p>ERA5 and CMIP6 agree on the mountain torque and where it acts: Andes {num(ce["mtn5_AND"]["est"], 2)} in ERA5 and
-  {num(cAND["median"], 2)} in CMIP6 ({cAND.agree:.0%} of models), Rockies {num(ce["mtn5_ROC"]["est"], 2)} and
-  {num(cROC["median"], 2)}. They differ on friction. In the models friction takes back about
-  {abs(cfr["median"] / cmt["median"]):.0%} of the mountain torque, leaving {num(cT["median"], 2)}, about
-  {cT["median"] / cdm["median"]:.1f} times the models' tendency of {num(cdm["median"], 2)}. In ERA5 friction takes back more than
-  all of it ({num(fr["est"], 2)} against {num(mt["est"], 2)}). ERA5's torques therefore sum to nothing significant while angular
-  momentum rises significantly. The gap sits in the budget residual, which is itself not significant; whether ERA5's analysis
-  increments (section 7) vary with ENSO was not tested. The monthly budget
-  otherwise closes reasonably (correlation of tendency with summed torques {mc["corr"]:.2f}, slope {mc["slope"]:.2f}), but the
-  residual is slow (lag-one autocorrelation {mc["r_lag1_R"]:.2f}), as an interannual imbalance would be.</p>
+  <p>ERA5 and CMIP6 agree on the sign and place of the mountain torque, not on its size: Andes {num(ce["mtn5_AND"]["est"], 2)}
+  {ci(ce["mtn5_AND"]["lo"], ce["mtn5_AND"]["hi"], 2)} in ERA5 against a CMIP6 median of {num(cAND["median"], 2)} ({cAND.agree:.0%} of
+  models positive), Rockies {num(ce["mtn5_ROC"]["est"], 2)} and {num(cROC["median"], 2)}. They differ on friction. In the models
+  friction takes back about {abs(cfr["median"] / cmt["median"]):.0%} of the mountain torque, leaving {num(cT["median"], 2)}, about
+  {cT["median"] / cdm["median"]:.1f} times the models' tendency of {num(cdm["median"], 2)}: the models' monthly budgets do not close
+  exactly either, partly because the tendency is taken across month edges. In ERA5 over the whole period friction exceeds the
+  mountain torque ({num(fr["est"], 2)} against {num(mt["est"], 2)}), and the torques sum to nothing significant while angular
+  momentum rises.</p>
+  <p><b>The two halves of the record.</b> Splitting ERA5 at 2002 shows where that comes from (a check added after a review of
+  this page). In 1979–2001 the torques sum to {num(e1["T_glob"]["est"], 2)} against a rise of {num(e1["tendency"]["est"], 2)}, leaving
+  a significant residual of {num(e1["R_glob"]["est"], 2)} {ci(e1["R_glob"]["lo"], e1["R_glob"]["hi"], 2)}. In 2002–2025 they sum to
+  {num(e2["T_glob"]["est"], 2)} against {num(e2["tendency"]["est"], 2)}, the residual ({num(e2["R_glob"]["est"], 2)}) is not
+  significant, and friction ({num(e2["fric_glob"]["est"], 2)}) offsets {fr_share2:.0%} of the mountain torque
+  ({num(e2["mtn_glob"]["est"], 2)}). ERA5's El Niño budget closes in the better-observed half of the record and not before, so the
+  split between mountain and friction is best read from 2002–2025 and from the models. The Andes term is positive in both halves
+  ({num(e1["mtn5_AND"]["est"], 2)} and {num(e2["mtn5_AND"]["est"], 2)}). Whether ERA5's analysis increments (section 7) vary with ENSO
+  was not tested. Over the whole period the monthly budget otherwise closes reasonably (correlation of tendency with summed torques
+  {mc["corr"]:.2f}, slope {mc["slope"]:.2f}), but the residual is slow (lag-one autocorrelation {mc["r_lag1_R"]:.2f}), as an
+  interannual imbalance would be.</p>
   <p>In ERA5's composites of El Niño onsets (13 onsets against 14 neutral years, April–December) only gravity-wave drag differs
   significantly ({num(comp_en["gwd_glob"]["diff"], 2)} ×10²⁵ kg m² s⁻¹, {pval(comp_en["gwd_glob"]["p"])}); the sample is too small
   for the other terms. In CMIP6 the onset composites are robust: angular momentum {num(ccd["median"], 2)}, mountain torque {num(ccm["median"], 2)} and the Andes
   {num(cca["median"], 2)}. CMIP6 friction ({num(ccf["median"], 2)}, {ccf.agree:.0%} agreement) is not robust.</p>
 
   <h2>4. The Andes: a standing shift, not more events</h2>
-  <p>Range by range, the signal is the pressure difference of section 1: a slow shift that forms as the Pacific warms and lasts the
-  season. It is not more or stronger weather events.</p>
+  <p>Over the Andes and the Rockies the signal is the pressure difference of section 1: a slow shift that forms as the Pacific
+  warms and lasts the season. It is not more or stronger weather events there.</p>
   {fig("q1grid", "q1_shift_vs_events.webp", "Grid of six mountain ranges by four seasons showing the El Niño minus neutral difference in the standing torque, the number of positive torque events and their amplitude; only the Andes in DJF and the Himalaya in MAM are significant, and only in the standing part", "El Niño minus neutral seasons, ERA5 1979–2025, for each range and season. Top: the standing (30-day and longer) part of the torque. Middle and bottom: the number and the amplitude of positive synoptic events. Coloured cells are significant at a false discovery rate of 10% (permutation of season-years); grey cells, marked n.s., are not. A black frame marks a change that is robust in the CMIP6 models with daily data (significant across models and at least 80% of models of one sign).")}
   <p>The synoptic events do not change (Figure {FN["q1grid"]}, middle and bottom). Positive Andes events in DJF average
-  {npA["ma"]:.2f} a season in El Niño winters and {npA["mb"]:.2f} in neutral ones ({pval(npA["p"])}), and their amplitude does not
-  change ({pval(amA["p"])}). Across the 24 range–season cells, {n_ev_txt} of the 72 differences in event count, amplitude and
+  {npA["ma"]:.2f} a season in El Niño winters and {npA["mb"]:.2f} in neutral ones (difference {num(npA["diff"], 2)}
+  {ci(npA["lo"], npA["hi"], 2)}, {pval(npA["p"])}), and their amplitude does not change ({num(amA["diff"])} Hadley
+  {ci(amA["lo"], amA["hi"])}, {pval(amA["p"])}). Those intervals are narrow enough to rule out a change in events that could
+  explain the shift. Across the 24 range–season cells, {n_ev_txt} of the 72 differences in event count, amplitude and
   variance {"is" if n_ev <= 1 else "are"} significant. Against the ONI, {len(nslope)} of 24 cells show a significant change in
   event count, all small and of mixed sign
   ({"; ".join(f"{RSHORT[r_.range]} {r_.season} {num(r_['diff'], 2)} per unit ONI" for _, r_ in nslope.iterrows())}).</p>
@@ -851,12 +891,17 @@ def main() -> int:
   {ci(slAJ["lo"], slAJ["hi"])}), the Rockies in DJF ({num(slR["diff"])} {ci(slR["lo"], slR["hi"])}) and MAM ({num(slRM["diff"])}
   {ci(slRM["lo"], slRM["hi"])}), and the Himalaya/Tibet in MAM ({num(slH["diff"])} {ci(slH["lo"], slH["hi"])}) and SON ({num(slHS["diff"])}
   {ci(slHS["lo"], slHS["hi"])}){f"; the seventh is the Alps in SON ({num(alpS['diff'].iloc[0], 2)} {ci(alpS['lo'].iloc[0], alpS['hi'].iloc[0], 2)})" if len(alpS) else ""}.
-  Nearly all of the El Niño difference in the seasonal-mean torque is this standing part:</p>
+  The table splits the El Niño difference in the seasonal mean. The synoptic part is the series less its 30-day smooth, so its
+  seasonal mean is near zero by construction; the evidence that events do not change is the counts and amplitudes above, not that
+  column.</p>
   {t_dec}
   <p class="tcap">The CMIP6 column is the median over the {n_daily} models with daily surface pressure, with the share of models of
   the median's sign; Andes and Himalaya are robust, the Rockies in DJF ({cRD.agree:.0%}) is not. CMIP6 is also robust for the Rockies
   in MAM ({num(cRM["median"], 2)}) and JJA ({num(cRJ["median"], 2)}) and the Himalaya in SON ({num(cHS["median"], 2)}). The ERA5
-  Rockies DJF difference ({num(lpR["diff"])}, {pval(lpR["p"])}) does not survive the FDR.</p>
+  Rockies DJF difference ({num(lpR["diff"])}, {pval(lpR["p"])}) does not survive the FDR. The two El Niño-minus-neutral differences
+  that do, the Andes in DJF ({pval(lpA["p"])}) and the Himalaya in MAM ({pval(lpH["p"])}), sit just under its cut-off
+  (p&nbsp;=&nbsp;{fdr_cut:.4f}), and the Andes one fails it at 2.5° (section 10). The regression on the ONI above is the firmer
+  statement, since it needs no threshold for El Niño.</p>
   {fig("q1thr", "q1_threshold_events.webp", "Two grids of ranges by seasons: the El Niño minus neutral change in days-above-threshold torque events, and the part of that change not explained by a pure shift of the distribution", f"Top: events counted on the total anomaly, as a forecaster sees them. Bottom: the pure-shift test, the El Niño count minus the count obtained by shifting each neutral season by the El Niño–neutral difference in the standing part. Colours and frames as in Figure {FN['q1grid']}.")}
   <p><b>Why El Niño winters look eventful.</b> Counted on the total anomaly, Andes DJF has {nxA["ma"]:.2f} positive events a
   season in El Niño winters against {nxA["mb"]:.2f} in neutral ones ({pval(nxA["p"])}, just short of the FDR). Shifting each
@@ -876,15 +921,20 @@ def main() -> int:
   {dd(post_hi[int(np.argmax([p_.r for p_ in post_hi]))].lag)} later). The zonal-mean subtropical jet follows weakly, peaking {dd(jR.lag)} after
   Rockies torque (r = {num(jR.r, 2)}) and {dd(jA.lag)} after Andes torque (r = {num(jA.r, 2)}) in DJF, while the Himalayan torque in
   DJF shows almost nothing. Before Andes torque the jet is slightly weaker (r = {num(jbA.r, 2)}, {dd(jbA.lag, before=True)}). That the torque
-  leads angular momentum follows from the budget itself; the jet result says the torque is not a response to a jet that is
+  leads angular momentum follows from the budget itself, and so does the dip before it: a series close to the tendency of angular
+  momentum is bound to follow low values and come before high ones, which makes neither a precursor. The jet result says the torque is not a response to a jet that is
   already stronger, but the jet's response is small (about {100 * max(jR.r, jA.r) ** 2:.0f}% of its day-to-day variance).</p>
   {fig("q3z", "q3_z500_precursors.webp", "Maps of 500 hPa height one to three days before positive torque events over the Himalaya, Rockies and Andes in DJF, for all events and for El Niño minus neutral", "The precursor. 500 hPa height (&lt;30-day part) averaged 3 to 1 days before positive events, all events (left) and El Niño minus neutral (right), shaded only where significant (FDR 10% over the map; contours every 10 m show all values).")}
   <p>The precursor is the textbook one for a lee-side surge: a ridge upstream and poleward of the range and a trough downstream.
   It sits over the Urals and northern China for the Himalaya, Alaska and the central United States for the Rockies, and southern
   Chile and the southwest Atlantic for the Andes ({qc["HIM_DJF"]["frac_sig_all"]:.0%}, {qc["ROC_DJF"]["frac_sig_all"]:.0%} and
-  {qc["AND_DJF"]["frac_sig_all"]:.0%} of each map significant). El Niño does not change it: no cell of the El Niño minus neutral
-  difference is significant for any of the three ranges in DJF ({qc["AND_JJA"]["frac_sig_diff"]:.0%} of the map for the Andes in
-  JJA). El Niño seasons also have {"a significantly different" if pt_any else "no significantly different"} number of precursors,
+  {qc["AND_DJF"]["frac_sig_all"]:.0%} of each map significant). No difference between El Niño and neutral events is detectable:
+  no cell of the El Niño minus neutral difference is significant for any of the three ranges in DJF
+  ({qc["AND_JJA"]["frac_sig_diff"]:.0%} of the map for the Andes in JJA). The test is weak, though. The El Niño and neutral maps
+  correlate at {zp["AND_DJF"]["pattern_corr"]:.2f} for the Andes, {zp["HIM_DJF"]["pattern_corr"]:.2f} for the Himalaya and
+  {zp["ROC_DJF"]["pattern_corr"]:.2f} for the Rockies, and for the Andes the difference map has {zp["AND_DJF"]["diff_rms_share"]:.0%} of
+  the composite's own amplitude, so only a change about as large as the pattern itself could have been found.
+  El Niño seasons also have {"a significantly different" if pt_any else "no significantly different"} number of precursors,
   and no different share of them followed by an event within four days ({"some" if pt_any else "none"} of
   {len(pt[pt.metric != "n_events"])} tests significant after the FDR).</p>
 
@@ -903,8 +953,8 @@ def main() -> int:
   ({num(att["other ranges"]["v2026"])}) and tropical friction ({num(att["friction tropics"]["v2026"])}) worked against it. A
   residual of {num(vh["residual"])} is not unusual for ERA5: the same window leaves {num(hw["mean"])} ± {hw["sd"]:.1f} in
   1979–2025, so 2026 is {num(zr, 1)} standard deviations from the usual. ERA5 therefore cannot attribute the 2026 rise. The Andes
-  signal is real and among the largest on record, but the torques as a whole explain none of the rise, and the analysis increments
-  carry it (section 7).</p>
+  signal is real and among the largest on record, but the torques as a whole explain none of the rise. The analysis increments are
+  the likely carrier (section 7); that was not tested for this window.</p>
   {fig("b26att", "b2026_attribution.webp", "Horizontal bars of each torque term's 2026 integral against the interannual spread of the same window", "Each term's anomaly integrated over 15 April – 19 September 2026 (dark: as observed; pale: with ERA5's 1979–2025 trend removed), against ± one standard deviation of the same window in 1979–2025 (beige).")}
   {t_att}
   <p class="tcap">Anomalies against ERA5's 1991–2020 climatology at four times a day; 2026 daily means from hourly fields. Rank 48 is
@@ -949,7 +999,9 @@ def main() -> int:
   ({month_txt(gmin)}: {num(gfull[gmin]["mean"], 3)} ×10²⁵ a day) and largest in northern spring ({month_txt(gmax)}:
   {num(gfull[gmax]["mean"], 3)}), with the extratropical gain and tropical loss in every month (Figure {FN["incseason"]}).</p>
   {fig("incsection", "inc_section.webp", "Latitude by pressure sections of the wind-term angular momentum increment per layer at the two window starts, troposphere and stratosphere on separate scales", "The wind-term increment by latitude and layer at the two window starts: the angular momentum each 5° band and pressure layer gains, in units that sum to the column. Below: 1000–100 hPa on an axis linear in pressure (so in mass); above it, 100–1 hPa on its own scale. Hatched where not significant (10-day block bootstrap, FDR 10% over the cells with data).")}
-  <p><b>By height.</b> The largest share of the wind-term increment goes into the layers below 850 hPa:</p>
+  <p><b>By height.</b> Two things happen. In the tropics the analysis slows the trades near the surface and speeds them up just
+  above, and in momentum terms the two nearly cancel. The net gain goes into mid-latitude westerlies between 650 and 100 hPa. Layer
+  by layer:</p>
   {t_lay}
   <p>Between about 35°S and 35°N the analysis adds westerly momentum from the surface to about 900 hPa and removes it at
   850–700 hPa (Figure {FN["incsection"]}; {fsec.get("J10", 0):.0%} and {fsec.get("J22", 0):.0%} of the cells with data are
@@ -978,7 +1030,7 @@ def main() -> int:
   westerlies are slightly too strong, but the boundary layer as a whole is too slow and the layer above it too fast, and the column
   below 700 hPa balances: momentum is not mixed down into the boundary layer fast enough, or is taken out of it too fast.</p>
 
-  <h3>Where the low-level increment goes</h3>
+  <h3>Where the increment lands</h3>
   {fig("mapsu", "inc_maps_u.webp", "World maps of the mean zonal-wind increment at 925 and 850 hPa with terrain contours", "The mean increment of the zonal wind at 925 hPa (top) and 850 hPa (bottom), both window starts together, per day; shaded only where significant (t-test with an effective sample size from the lag-one autocorrelation, FDR 10% over the map). Contours: terrain at 500, 1500 and 3000 m.")}
   {fig("mapsseason", "inc_maps_amL_season.webp", "World maps of the angular momentum increment of the layers at and below 850 hPa in December to February and June to August", "The angular momentum increment of the layers at and below 850 hPa, per 2.5° cell and day, in DJF (top) and JJA (bottom); shaded only where significant (FDR 10%). Terrain contours as in the previous figure.")}
   <p>If ERA5's model lost momentum mainly to excess low-level orographic drag (blocking and turbulent orographic form drag), the
@@ -995,22 +1047,35 @@ def main() -> int:
   east (downstream); the four regions add up to the globe. With terrain above 1000 m alone the low-level share is
   {share("amL", "ALL", "HGT")} ({100 * area["HGT"]:.0f}% of the area); with the subgrid criterion alone {share("amL", "ALL", "SDO")}
   ({100 * area["SDO"]:.0f}%).</p>
-  <p>Rough terrain gets less than an even share of the low-level increment even in northern winter, when blocking drag matters
-  most, and a negative share in JJA. Over the whole column the storm-track oceans at 30–65° dominate.</p>
+  <p>By area, rough terrain gets less than an even share of the increment below 850 hPa. That comparison is unfair to the
+  mountains, because the layer is fixed in pressure and high ground has little air in it (a point raised in review). Terrain above
+  1,000 m covers {100 * tm["above_1000m"]["area"]:.1f}% of the Earth and holds {100 * tm["above_1000m"]["mass_below"]:.1f}% of the air below
+  about 840 hPa; with its 500 km downstream strip it is {100 * tm["HGT"]["area"]:.1f}% of the area and {100 * tm["HGT"]["mass_below"]:.1f}% of
+  that air, against {share("amL", "ALL", "HGT")} of the increment all year and {share("amL", "DJF", "HGT")} in northern winter, when
+  blocking drag matters most. Measured against the air that is there, the mountains get about an even share in winter. Low-level
+  orographic drag acts just above the local surface, which over mountains lies between 850 and 500 hPa, so the fair test follows the
+  terrain; it has not been run. Over the whole column, where no such bias arises, rough terrain gets {share("amC", "ALL", "ORO")}
+  and the storm-track oceans at 30–65° {share("amC", "ALL", "OCX")}. An increment also lands where observations correct the flow,
+  which need not be where the model's error arose.</p>
 
   <h3>Possible explanations</h3>
-  <p><b>Models are tuned toward more drag.</b> Surface-drag parameters "are poorly constrained and often tuned to obtain the
-  desired model behavior" (Sandu et al., 2016). ECMWF raised its turbulent orographic form drag "to
-  optimise forecast skill", notably in cycle 40r1, which left the IFS with much more form-drag stress than the Met Office model; by 2022 its
-  surface winds were also too weak over orography (Kanehama et al., 2022). ERA5's cycle 41r2 came between that change and the
-  cycle 48r1 revision (operational June 2023) that reduced form drag again. Budget studies of model drift had earlier pushed models toward less stratospheric and more
-  low-level drag (Klinker and Sardeshmukh, 1992, as summarised by Brown, 2004). No source measures what such tuning does to a model's angular
-  momentum budget, so the link to the lost westerly momentum is an inference, one that ERA5's increments are consistent with.</p>
-  <p><b>But not as low-level orographic drag.</b> The increments weaken the surface winds over the oceans, both the trades and the
-  westerlies, so the model's ocean surface winds are too strong, not too weak. Its northern mid-latitude 850 hPa westerlies are, if
-  anything, too strong as well. Scatterometer and buoy winds pulling the surface winds down would look
-  the same at 10 m and 1000 hPa, but would not by themselves speed up the mid-latitude wind at 950–900 hPa. Too-strong surface westerlies also mean too much friction torque, so boundary-layer
-  drag, rather than orographic drag, remains a candidate for the lost momentum.</p>
+  <p><b>What ECMWF's own record says.</b> Surface-drag parameters "are poorly constrained and often tuned to obtain the
+  desired model behavior" (Sandu et al., 2016). ECMWF raised its turbulent orographic form drag and its blocking coefficient "to
+  optimise forecast skill", notably in cycle 40r1, which left the IFS with much more form-drag stress and less blocking stress than
+  the Met Office model (Kanehama et al., 2022). ERA5's cycle 41r2 dates from that period. Kanehama et al. judged the circulation
+  biases of that model "consistent with too little surface drag", and the cycle 48r1 revision that followed (operational June 2023)
+  re-divided the drag between form drag and blocking and raised the total parametrized surface stress in northern mid-latitudes by
+  4–8%. ECMWF's own diagnosis of this model generation is therefore too little orographic drag over the northern continents, not
+  too much. Budget studies of model drift had earlier pushed models toward less stratospheric and more low-level drag (Klinker and
+  Sardeshmukh, 1992, as summarised by Brown, 2004). No source measures what such tuning does to a model's angular momentum
+  budget.</p>
+  <p><b>What the increments add.</b> The model's net surface torque is too negative for the winds observed. The increments weaken
+  the surface winds over the oceans, both the trades and the westerlies, so the model's ocean surface winds are too strong, not too
+  weak; its northern mid-latitude 850 hPa westerlies are, if anything, too strong as well. Scatterometer and buoy winds pulling the
+  surface winds down would look the same at 10 m and 1000 hPa, but would not by themselves speed up the mid-latitude wind at
+  950–900 hPa. Too-strong surface westerlies mean too much friction torque over the oceans, which makes the stress there a
+  candidate for the lost momentum. A stress that is too large is not the same as a drag coefficient that is too large: surface
+  winds that are too strong can come from too much momentum mixed down from above.</p>
   <p><b>Gravity-wave drag aloft.</b> COORDE (van Niekerk et al., 2020) found the IFS, like several other models, short of
   orographic gravity-wave drag in the lower stratosphere (as summarised by Kanehama et al., 2022), which would leave excess westerly
   momentum there for the analysis to remove. Over 25–50°N at 50–150 hPa the increments instead add westerly momentum,
@@ -1060,21 +1125,29 @@ def main() -> int:
   <p><b>The persistent residual, and the −4.5 Hadley figure.</b> Averaged over 1991–2020 at four times a day, ERA5's torques sum to
   {num(fsum, 1)} Hadley while angular momentum has no trend; hourly in 2026 the residual is {num(cl["1"]["mean_R"], 1)} Hadley. Until
   12 October 2026 the site's torque climatology and the
-  <a href="/topics/mountain-torque.html">mountain torque explainer</a> quoted −4.5 ± 0.7 Hadley, from 12 UTC samples alone. At 00 and
-  12 UTC the semidiurnal pressure tide has the same phase, so samples at those hours alias it: at 12 UTC it adds about +4 Hadley
-  to the mountain torque, and friction is far weaker than at 06 UTC, when the daytime boundary layer over Asia is strongest:</p>
+  <a href="/topics/mountain-torque.html">mountain torque explainer</a> quoted −4.5 ± 0.7 Hadley, from 12 UTC samples alone. The
+  mountain torque has a daily cycle of about {tide1:.1f} Hadley and a twice-daily one of about {tide2:.1f}, so a sample at one hour
+  aliases it: at 12 UTC it is {num(mh[2] - sum(mh) / 4, 1)} Hadley above the mean of the four hours, and friction is far weaker than at
+  06 UTC, when the daytime boundary layer over Asia is strongest:</p>
   {t_hours}
-  <p>Four times a day removes the tide, and hourly sampling the rest (the four-versus-24 offsets are below 0.2 Hadley).
-  ERA5's real imbalance is therefore about two and a half times the figure once quoted. It sits in the mean and cancels in
-  anomalies, so the anomaly products were never affected.</p>
+  <p>Four times a day removes most of the daily cycle, and hourly sampling the rest (the four-versus-24 offsets are below 0.2
+  Hadley). ERA5's imbalance over 1991–2020 is therefore about two and a half times the figure once quoted. Nor is it constant:</p>
+  {t_dsum}
+  <p class="tcap">ERA5's mountain, friction and gravity-wave-drag torques at four times a day, means of complete years.</p>
+  <p>The model is the same throughout, so these changes follow the observing system, and a straight-line trend (section 10)
+  removes them only in part. What is left in the anomalies is slow: over the 15 April – 19 September window the residual is
+  {num(hw["mean"])} ± {hw["sd"]:.1f} ×10²⁵ kg m² s⁻¹ from year to year (section 6), several times the El Niño signal per kelvin.
+  The increments measured in 2025–26, about {inc_hadley:.0f} Hadley, are the firm part of the model's deficit; the hourly residual
+  of the same period is {num(cl["1"]["mean_R"], 1)} Hadley, and the difference is the steady in-window residual of section 7.</p>
 
   <h2>9. How this fits with earlier work</h2>
-  <p><b>Mountain torque as the source.</b> This is the usual picture, drawn mostly from case studies of the largest events. The
+  <p><b>Mountain torque in El Niño.</b> A mountain-torque source is the usual picture, drawn mostly from case studies of the largest events. The
   sharp rise in early 1983 came mostly from mountain torque over the American and Eurasian ranges (Ponte and Rosen, 1999).
   Eastern-Pacific El Niños put low pressure west of the Andes, Rockies and Himalaya and lengthen the day more than twice as much as
   central-Pacific ones (de Viron and Dickey, 2014). In most El Niños after 1975 angular momentum rose by roughly 10²⁵ kg m² s⁻¹ per kelvin
   of Niño-3.4 (Huang et al., 2003). This study differs in three ways. It uses every El Niño since 1979 through regressions, not single
-  events. It splits each range's torque into a standing part and synoptic events, and finds that only the standing part changes.
+  events. It splits each range's torque into a standing part and synoptic events, and finds that over the Andes and the Rockies only
+  the standing part changes.
   And it checks the result in {n_models} CMIP6 models, which have no analysis increments.</p>
   <p><b>Friction as the brake.</b> Marcus et al. (2011) found the same pairing in the 1976–77 Pacific climate shift: mountain torque
   over the Andes, Rockies and Himalaya was largely offset by friction over the equatorial Pacific. More generally, mountain torque
@@ -1088,11 +1161,14 @@ def main() -> int:
   section 4). The likely reasons are the samples (every event here, the extremes there) and the mix of eastern- and
   central-Pacific events, which this study does not separate.</p>
   <p><b>Reanalysis budgets that do not close.</b> NCEP's torques fall about 10 Hadley short of its observed change (Huang et al.,
-  1999), and ERA-20C's total torque has a strong negative bias (Veerman and van Heerwaarden, 2019). ERA5's fall {abs(fsum):.1f}
-  Hadley short, the same sign and size. What is new is measuring the analysis increments directly from the jumps at ERA5's 4D-Var
-  window starts, together the equivalent of a steady {abs(per_day / S.HADLEY_DAY_TO_AAM):.0f} Hadley torque, and mapping where they fall. Veerman and van Heerwaarden (2019) inferred the
-  same correction indirectly in ERA-20C, whose forecasts lose about 9 Hadley that the analyses restore; a literature search found
-  no earlier direct estimate, which does not prove none exists.</p>
+  1999), and ERA-20C's total torque has a strong negative bias (Veerman and van Heerwaarden, 2019). Berrisford et al. (2011) found
+  the same in ECMWF's earlier reanalyses: a mean torque of about −6 Hadley in ERA-Interim and −14 in ERA-40, a loss of angular
+  momentum during the twelve-hour forecasts, and a residual roughly proportional to the analysis increment that shrank as the
+  observing system improved. ERA5's torques fall {abs(fsum):.1f} Hadley short over 1991–2020, the same sign and size, and its gap
+  also moves with the observing system (section 8). What this study adds is the increment measured from the jumps at ERA5's 4D-Var
+  window starts, together the equivalent of a steady {inc_hadley:.0f} Hadley torque, and maps of where it falls. Veerman and van
+  Heerwaarden (2019) inferred the same correction indirectly in ERA-20C, whose forecasts lose about 9 Hadley that the analyses
+  restore.</p>
   <p><b>Surface winds over the oceans.</b> Extra mixing in stable boundary layers, although known to be wrong for those layers, has
   long been used to tune operational models and partly stands in for orographic drag (Sandu et al., 2013). Against ASCAT
   scatterometer winds, ERA5's mean surface westerlies over the mid-latitude oceans are too strong (Belmonte Rivas and Stoffelen,
@@ -1110,9 +1186,10 @@ def main() -> int:
     includes turbulent form drag from small hills. Orographic gravity-wave drag is reported separately (<code>utendogw</code>, in
     {n_gwd} models). ERA5's turbulent stress likewise includes turbulent orographic form drag. Gravity-wave drag's part in the El Niño
     rise is not significant in either data set, so the answer does not depend on where it is booked.</li>
-    <li><b>ERA5's torques drift.</b> The global mountain and friction torques trend by +0.5 and +0.8 Hadley per decade over
-    1979–2025 with no matching trend in angular momentum, so they are detrended for the ENSO analysis. The 2026 attribution is shown
-    both ways.</li>
+    <li><b>ERA5's torques change with the observing system.</b> The global mountain and friction torques trend by +0.5 and +0.8
+    Hadley per decade over 1979–2025 with no matching trend in angular momentum, so they are detrended for the ENSO analysis. The
+    changes are closer to steps than to a trend (section 8), so the detrending removes them only in part. The 2026 attribution is
+    shown both ways.</li>
     <li><b>ENSO phase</b> is each season's ONI against fixed thresholds, not CPC's rule of five overlapping seasons. The CMIP6 models
     use ±0.5 K on their own index whatever the size of their ENSO.</li>
     <li><b>Model independence.</b> Several CMIP6 models share code (four CESM2 variants, NorESM2 and others built on CAM, three MPI
@@ -1150,11 +1227,13 @@ def main() -> int:
     <li>Abernathey, R. P., and co-authors, 2021: Cloud-native repositories for big scientific data. <i>Comput. Sci. Eng.</i>, 23(2), 26–35. <a href="https://doi.org/10.1109/MCSE.2021.3059437">doi:10.1109/MCSE.2021.3059437</a></li>
     <li>Belmonte Rivas, M., and A. Stoffelen, 2019: Characterizing ERA-Interim and ERA5 surface wind biases using ASCAT. <i>Ocean Sci.</i>, 15, 831–852. <a href="https://doi.org/10.5194/os-15-831-2019">doi:10.5194/os-15-831-2019</a></li>
     <li>Benjamini, Y., and Y. Hochberg, 1995: Controlling the false discovery rate: a practical and powerful approach to multiple testing. <i>J. R. Stat. Soc. B</i>, 57, 289–300. <a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x">doi:10.1111/j.2517-6161.1995.tb02031.x</a></li>
+    <li>Berrisford, P., P. Kållberg, S. Kobayashi, D. Dee, S. Uppala, A. J. Simmons, P. Poli and H. Sato, 2011: Atmospheric conservation properties in ERA-Interim. <i>Q. J. R. Meteorol. Soc.</i>, 137, 1381–1399. <a href="https://doi.org/10.1002/qj.864">doi:10.1002/qj.864</a></li>
     <li>Bretherton, C. S., M. Widmann, V. P. Dymnikov, J. M. Wallace and I. Bladé, 1999: The effective number of spatial degrees of freedom of a time-varying field. <i>J. Climate</i>, 12, 1990–2009. <a href="https://doi.org/10.1175/1520-0442(1999)012%3C1990:TENOSD%3E2.0.CO;2">doi:10.1175/1520-0442(1999)012&lt;1990:TENOSD&gt;2.0.CO;2</a></li>
     <li>Brown, A. R., 2004: Resolution dependence of orographic torques. <i>Q. J. R. Meteorol. Soc.</i>, 130, 3029–3046. <a href="https://doi.org/10.1256/qj.04.21">doi:10.1256/qj.04.21</a></li>
     <li>Carver, R. W., and A. Merose, 2023: ARCO-ERA5: An analysis-ready cloud-optimized reanalysis dataset. <i>22nd Conf. on Artificial Intelligence for Environmental Science</i>, Denver, CO, Amer. Meteor. Soc., 4A.1.</li>
     <li>Colle, B. A., and C. F. Mass, 1995: The structure and evolution of cold surges east of the Rocky Mountains. <i>Mon. Wea. Rev.</i>, 123, 2577–2610. <a href="https://doi.org/10.1175/1520-0493(1995)123%3C2577:TSAEOC%3E2.0.CO;2">doi:10.1175/1520-0493(1995)123&lt;2577:TSAEOC&gt;2.0.CO;2</a></li>
     <li>Dobslaw, H., R. Dill, A. Grötzsch, A. Brzeziński and M. Thomas, 2010: Seasonal polar motion excitation from numerical models of atmosphere, ocean, and continental hydrosphere. <i>J. Geophys. Res.</i>, 115, B10406. <a href="https://doi.org/10.1029/2009JB007127">doi:10.1029/2009JB007127</a></li>
+    <li>Dobslaw, H., and R. Dill, 2018: Predicting Earth orientation changes from global forecasts of atmosphere-hydrosphere dynamics. <i>Adv. Space Res.</i>, 61, 1047–1054. <a href="https://doi.org/10.1016/j.asr.2017.11.044">doi:10.1016/j.asr.2017.11.044</a></li>
     <li>Duchon, C. E., 1979: Lanczos filtering in one and two dimensions. <i>J. Appl. Meteor.</i>, 18, 1016–1022. <a href="https://doi.org/10.1175/1520-0450(1979)018%3C1016:LFIOAT%3E2.0.CO;2">doi:10.1175/1520-0450(1979)018&lt;1016:LFIOAT&gt;2.0.CO;2</a></li>
     <li>Egger, J., K. Weickmann and K.-P. Hoinka, 2007: Angular momentum in the global atmospheric circulation. <i>Rev. Geophys.</i>, 45, RG4007. <a href="https://doi.org/10.1029/2006RG000213">doi:10.1029/2006RG000213</a></li>
     <li>Eyring, V., and co-authors, 2016: Overview of the Coupled Model Intercomparison Project Phase 6 (CMIP6) experimental design and organization. <i>Geosci. Model Dev.</i>, 9, 1937–1958. <a href="https://doi.org/10.5194/gmd-9-1937-2016">doi:10.5194/gmd-9-1937-2016</a></li>
