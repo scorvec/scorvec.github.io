@@ -36,7 +36,7 @@ def num(x: float, d: int = 1, sign: bool = True) -> str:
 
 
 def pval(p: float) -> str:
-    return "p&nbsp;&lt;&nbsp;0.001" if p < 0.001 else f"p&nbsp;=&nbsp;{p:.3f}" if p < 0.01 else f"p&nbsp;=&nbsp;{p:.2f}"
+    return "p&nbsp;&lt;&nbsp;0.001" if p < 0.001 else f"p&nbsp;=&nbsp;{p:.3f}" if p < 0.1 else f"p&nbsp;=&nbsp;{p:.2f}"
 
 
 def limit(beta: float, se: float) -> float:
@@ -117,11 +117,12 @@ def main() -> int:
         )
 
     south, north = B2["south"], B2["north"]
+    full = {m[:3]: m for m in months}
     s_sig = [r for r in south["primary"] if r["p_holm"] < ALPHA]
     n_sig = [r for r in north["primary"] if r["p_holm"] < ALPHA]
     s_lim = max(limit(r["beta"], r["se"]) for r in south["primary"])
     b_south = (
-        "The south shows a loss in " + ", ".join(r["month"] for r in s_sig) + "."
+        "The south shows a loss in " + ", ".join(full[r["month"]] for r in s_sig) + "."
         if s_sig
         else f"The south, the cleaner test, shows nothing significant: the largest loss the intervals allow is {s_lim:.0f}% per "
         "standard deviation of geomagnetic activity."
@@ -129,7 +130,7 @@ def main() -> int:
     b_north = (
         "The north shows a loss in "
         + " and ".join(
-            f"{r['month']} ({num(r['beta'])}% per standard deviation, {pval(r['p_holm'])} after correction)"
+            f"{full[r['month']]} ({num(r['beta'])}% per standard deviation, {pval(r['p_holm'])} after correction)"
             for r in n_sig
         )
         + ". The north is the weaker test: in winters when the stratopause re-forms high after a sudden warming, air rich "
@@ -138,7 +139,7 @@ def main() -> int:
         else "The north shows nothing significant either."
     )
     b_short = (
-        "Not confirmed where the test is cleanest; a late-winter signal in the north that has another explanation."
+        "Not confirmed where the test is cleanest; a late-winter signal in the north that may have another explanation."
         if n_sig and not s_sig
         else "Yes, in both hemispheres."
         if n_sig and s_sig
@@ -167,8 +168,8 @@ def main() -> int:
     c_verdict = (
         "At least one of the twelve tests passes the correction."
         if c_any
-        else "None of the twelve tests is close to significant; after correction every p is "
-        f"{min(p for row in P['p_holm'] for p in row):.2f} or higher."
+        else "None of the twelve tests is close to significant: the smallest p after correction is "
+        f"{min(p for row in P['p_holm'] for p in row):.2f}."
     )
 
     # ── D: polar-cap temperature ─────────────────────────────────────────────
@@ -185,13 +186,13 @@ def main() -> int:
         d_short = (
             "Yes."
             if d_any
-            else f"Not detectably: anything larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K is ruled out."
+            else f"Not detectably: the record rules out changes larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K, depending on the layer and the months."
         )
         d_html = f"""
   <h2 id="temperature">3. Do particles change the polar stratosphere&rsquo;s temperature?</h2>
   <p><b>The claim.</b> Less ozone should mean less infrared cooling in the dark, so a slightly warmer upper stratosphere
   in midwinter, and less solar heating once the sun returns, so a colder polar stratosphere and a stronger vortex in
-  late winter. Models put the change at one to two kelvin.</p>
+  late winter. Model studies suggest a change of the order of a kelvin.</p>
   <p><b>The test.</b> The temperature of the cap north of 65&deg;N in MERRA-2, {D["winters"]} ({D["n"]} winters), against
   geomagnetic activity and the solar cycle together with the quasi-biennial oscillation (QBO) and El&nbsp;Ni&ntilde;o: an
   upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in December&ndash;January and in
@@ -201,8 +202,8 @@ def main() -> int:
    <tbody>{d_rows}</tbody></table></div>
   <p><b>The result.</b> {"A response is found." if d_any else "No response is found in any of the four, and the late-winter lower stratosphere, where the mechanism predicts cooling, shows " + num(D["ap"]["beta"][3]) + "&nbsp;K."}
   The intervals rule out a change larger than {min(lims):.1f} to {max(lims):.1f}&nbsp;K per standard deviation of
-  geomagnetic activity, against a year-to-year spread of {min(D["sd"]):.0f} to {max(D["sd"]):.0f}&nbsp;K. A one-kelvin effect of the
-  size models suggest is therefore neither confirmed nor excluded.</p>
+  geomagnetic activity, against a year-to-year spread of {min(D["sd"]):.0f} to {max(D["sd"]):.0f}&nbsp;K. An effect of about a
+  kelvin is therefore neither confirmed nor excluded.</p>
   {fig("temperature", "Two level-by-month maps of the polar-cap temperature response, to geomagnetic activity and to the solar cycle.", "The response of the 65&ndash;90&deg;N temperature at each level and month, per standard deviation of geomagnetic activity (left) and of the solar cycle (right). Dots would mark cells significant at a 5% false-discovery rate.")}
 """
 
