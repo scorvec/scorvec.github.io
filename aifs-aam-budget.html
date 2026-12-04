@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Do ECMWF's AI weather models obey the conservation laws? · Shawn Corvec</title>
+<meta name="description" content="Budget tests of ECMWF's AIFS-ENS against the physics-based IFS-ENS: angular momentum against its torques, dry mass, water and energy. Winter 2025–26, days 1–15.">
+<link rel="canonical" href="https://scorvec.com/aifs-aam-budget.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Do ECMWF's AI weather models conserve angular momentum, mass, water and energy?">
+<meta property="og:description" content="Budget tests of ECMWF's AIFS-ENS against the physics-based IFS-ENS: does each forecast's change in atmospheric angular momentum match its own torques, and does it keep the atmosphere's dry mass, water and energy? Winter 2025–26, 30 cycles, days 1–15.">
+<meta property="og:url" content="https://scorvec.com/aifs-aam-budget.html">
+<meta property="og:image" content="https://scorvec.com/studies/aifs-aam-budget/closure_global.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Do ECMWF's AI weather models conserve angular momentum, mass, water and energy?",
+ "name": "Do ECMWF's AI weather models conserve angular momentum, mass, water and energy?",
+ "description": "Budget tests of ECMWF's AIFS-ENS against the physics-based IFS-ENS: does each forecast's change in atmospheric angular momentum match its own torques, and does it keep the atmosphere's dry mass, water and energy? Winter 2025–26, 30 cycles, days 1–15.",
+ "url": "https://scorvec.com/aifs-aam-budget.html",
+ "inLanguage": "en",
+ "datePublished": "2026-10-01",
+ "dateModified": "2026-10-13",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "image": [
+  "https://scorvec.com/studies/aifs-aam-budget/closure_global.webp"
+ ],
+ "keywords": "AIFS, AIFS-ENS, IFS, angular momentum budget, mass conservation, water budget, energy conservation, mountain torque, friction torque, machine learning weather prediction"
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .study { font-size: clamp(1.12rem, 0.98rem + 0.36vw, 1.75rem); max-width: clamp(46rem, 22rem + 42vw, 100rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* text and column both grow with the window: 21 px on a 960 px column at 1440 px, 23 px on 1160 px at 1920, 25 px on 1430 px at 2560 */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .study figcaption, .study .tcap { font-size: 0.86em; }   /* beats site.css "html figcaption" (rem) so captions scale with the text */
+  .study .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .study .crumbs a { color: inherit; }
+  .study h1 { text-align: left; margin: 0 0 0.5rem; }
+  .study .dek { color: var(--muted); font-size: 1.05em; margin: 0 0 1.4rem; }
+  .study h2 { margin: 3rem 0 0.8rem; text-align: left; }
+  .study h3 { margin: 2.2rem 0 0.6rem; text-align: left; }
+  .study p, .study li { line-height: 1.75; }   /* open leading: these pages are long reads */
+  .study p { margin: 0 0 1.15em; }
+  .study ul { padding-left: 1.2rem; }
+  .study li { margin: 0.7rem 0; }
+  .study a { color: var(--accent); text-underline-offset: 0.2em; }
+  .study .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .lede { border: 1px solid var(--rule); border-left: 4px solid var(--accent); background: #fff;
+          padding: 0.2rem 1.2rem 0.4rem; margin: 0 0 1.6rem; }
+  .lede h2 { margin-top: 0.9rem; }
+  .study .lede { font-size: 1em; max-width: none; }   /* site.css sizes .lede in rem, larger than the text */
+  figure { margin: 1.6rem 0 2rem; }
+  .study svg.art { display: block; width: 100%; height: auto; font-family: inherit; }   /* the cartoons */
+  .art-narrow { display: none; }   /* a wide drawing's phone form: the same drawing in two halves, one above the other */
+  @media (max-width: 600px) {
+    .art-wide { display: none; }
+    .art-narrow { display: block; }
+    .art-narrow svg + svg { margin-top: 0.4rem; }
+    .study .katex-display { font-size: 0.85em; }   /* a display equation fits the column */
+  }
+  figure img { display: block; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* the file's own width (its width attribute), never upscaled */
+  figcaption, .tcap { color: #6f6b64; font-size: 0.92em; margin-top: 0.5rem; line-height: 1.5; }
+  .tw { overflow-x: auto; margin: 0.8rem 0 0; }
+  .study .tw, .study .katex-display { width: max-content; min-width: 100%; max-width: calc(100vw - 3rem); box-sizing: border-box;
+                                      position: relative; left: 50%; transform: translateX(-50%); }   /* wide tables and equations run past the text column, centred, before they scroll */
+  table.res { border-collapse: collapse; width: 100%; font-size: 0.92em; font-variant-numeric: tabular-nums; }
+  table.res th, table.res td { padding: 0.35rem 0.55rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  table.res th[scope=row], table.res thead th:first-child, table.res tr.grp th { text-align: left; }
+  table.res thead th { border-bottom: 2px solid #29321f; }
+  table.res tr.grp th { padding-top: 0.8rem; font-weight: 700; border-bottom: none; }
+  table.res tr.diff th, table.res tr.diff td { font-weight: 600; }
+  .ns { color: #6f6b64; font-style: italic; font-weight: 400 !important; }
+  .sig, .ci { color: #6f6b64; font-weight: 400; font-size: 0.92em; }
+  .refs { font-size: 0.95em; } .refs li { margin: 0.4rem 0; }
+  .credits { font-size: 0.92em; }
+  .byline { color: #6f6b64; font-size: 0.92em; margin-top: 2.2rem; }
+  #lb { position: fixed; inset: 0; background: rgba(20, 22, 18, 0.88); display: none; align-items: center; justify-content: center;
+        z-index: 1000; cursor: zoom-out; padding: 1rem; }
+  #lb.on { display: flex; }
+  #lb img { max-width: 100%; max-height: 100%; background: #fff; }
+  @media (max-width: 600px) { .study { padding: 1.2rem 1rem 2.5rem; } table.res { font-size: 0.85em; } }
+  @media (max-width: 600px) {   /* no sideways scrolling: each row is its label on one line and its three values under it */
+    .study .tw { width: auto; min-width: 0; max-width: 100%; left: auto; transform: none; overflow-x: visible; }
+    table.res, table.res thead, table.res tbody { display: block; }
+    table.res tr { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+    table.res thead tr { border-bottom: 2px solid #29321f; align-items: flex-end; }
+    table.res thead { position: sticky; top: 65px; z-index: 1; background: var(--bg); }   /* the column headings stay under the site header */
+    table.res tr.grp { border-bottom: none; }
+    table.res th, table.res td, table.res thead th { flex: 1 1 0; min-width: 0; white-space: normal; border-bottom: none; padding: 0.15rem 0.2rem 0.3rem; text-align: left; }
+    table.res th[scope=row], table.res tr.grp th, table.res thead th:first-child { flex: 0 0 100%; padding-bottom: 0; }
+    table.res th[scope=row] { padding-top: 0.4rem; }
+    table.res thead th:first-child:empty { display: none; }
+    table.res .sig, table.res .ci { display: block; font-size: 0.92em; }
+  }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Pacific pressure and satellite</span><span class="sh-d">Pressure, wind and simulated IR</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, to day 35</span><span class="sh-d">Canada's extended ensemble</span></a></li>
+                  <li><a href="/gefs.html"><span class="sh-t">GEFS, to day 35</span><span class="sh-d">NOAA's extended ensemble</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4" aria-current="page">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html" aria-current="page"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                  <li><a href="/fci.html"><span class="sh-t">US credit conditions</span><span class="sh-d">Financial conditions, weekly since 1990</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+
+<article class="study">
+  <p class="crumbs"><a href="/">Home</a> › Studies › AI models and conservation laws</p>
+  <h1>Do ECMWF's AI weather models conserve angular momentum, mass, water and energy?</h1>
+  <p class="dek">Budget tests of ECMWF's data-driven models (AIFS-ENS and AIFS single) against its physics-based ensemble (IFS-ENS), with
+  ERA5 as the reference: angular momentum first, then dry-air mass, water and energy. One winter (2025–26), 30 forecast cycles,
+  days 1–15. The versions that replaced both AI models in May 2026 are tested <a href="#versions">at the end</a>.</p>
+
+  <section class="lede">
+  <h2>The short answer</h2>
+  <ul>
+    <li><b>Through day 10, about as well as the reanalysis it learned from; after day 10, no.</b> The atmosphere's angular momentum
+    can change only through torques at the surface: pressure pushing on mountains and the drag of the ground on the wind. AIFS
+    computes no torques, so the test is whether its winds and surface pressure are consistent with the torques they imply. Once its
+    drifting mass is allowed for, AIFS-ENS's torques track the day-to-day changes as well as IFS-ENS's through day 10
+    (0.87 and 0.88 of the variance against 0.87 and 0.90) and a little less well after (0.83 against 0.91). What does not close
+    is the level: a steady unexplained gain of 5 to 8 Hadley through day 10, the same sign as ERA5's own (+10), and about 19
+    after.</li>
+    <li><b>Three things lie behind it.</b> AIFS does not conserve the total mass of the atmosphere, which is the largest source
+    of day-to-day scatter. It carries a steady excess on days 1–8 that is within the error of the friction and orography used
+    here, so its cause is open. And in week 2 its mountain torque over the Andes falls about 20 Hadley below ERA5's, while its
+    winds do not respond.</li>
+    <li><b>No cost to accuracy was detectable, beyond the mass term in the first days.</b> AIFS-ENS's total angular momentum is
+    closer to ERA5 than IFS-ENS's (0.52 against 0.79 ×10<sup>25</sup> kg m² s⁻¹ at day 10), and its 500 hPa height error cannot
+    be told apart from IFS-ENS's with this sample. The inconsistency matters for anything that reads the <i>mechanism</i>, such
+    as attributing a jet change to a mountain torque, and most past day 10.</li>
+    <li><b>Mass, water and energy.</b> By day 15 AIFS-ENS has gained 18 Pa of dry air and AIFS single has lost 14 (IFS-ENS: +1),
+    and AIFS-ENS's runs scatter by 24 Pa against 3. AIFS-ENS rains 0.26 mm a day (9%) less than IFS-ENS at every lead. All three
+    lose column energy against their own analyses. AIFS publishes no evaporation or net fluxes, so its water and energy budgets
+    cannot be closed. <a href="#conservation">Details below</a>.</li>
+    <li><b>Version 2 fixes one of the three causes.</b> Both AI models were replaced in May 2026. Run again on autumn 2026
+    against autumn 2025, the loss of mountain torque in week 2 is gone; the mass still drifts, a steady excess remains at every
+    lead, and the energy drift has changed sign. <a href="#versions">Details below</a>.</li>
+  </ul>
+  </section>
+  <figure id="cartoon-test"><div class="art-wide"><svg viewBox="0 0 960 350" class="art" role="img" aria-label="Two balances. In IFS-ENS the change in angular momentum and the mountain plus friction torques balance. In AIFS-ENS the change in angular momentum outweighs the torques: a steady gain that no torque explains."><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f5fa8" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f5fa8"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#c0392b" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#c0392b"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a steady gain no torque explains</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg></div><div class="art-narrow"><svg viewBox="0 0 480 350" class="art" role="img" aria-label="Two balances. In IFS-ENS the change in angular momentum and the mountain plus friction torques balance. In AIFS-ENS the change in angular momentum outweighs the torques: a steady gain that no torque explains."><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f5fa8" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f5fa8"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#c0392b" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#c0392b"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a steady gain no torque explains</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg><svg viewBox="480 0 480 350" class="art" aria-hidden="true"><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f5fa8" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f5fa8"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#c0392b" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#c0392b"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a steady gain no torque explains</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg></div><figcaption>The test. If a forecast is physically consistent, the change in its angular momentum equals the torques its own surface pressure and winds imply. IFS-ENS balances. AIFS-ENS tracks the day-to-day changes but carries a steady gain that no torque accounts for, small through day 10 and larger after. A sketch, not data.</figcaption></figure>
+
+  <h2>Why the question</h2>
+  <p>About the Earth's axis, the atmosphere's angular momentum $M$ (the winds plus the mass carried round by the rotating Earth) obeys</p>
+  <p>$$\frac{dM}{dt} = T_{\text{mountain}} + T_{\text{friction}} + T_{\text{gravity-wave drag}}$$</p>
+  <figure id="cartoon-torques"><div class="art-wide"><svg viewBox="0 0 960 470" class="art" role="img" aria-label="Two cartoons. Left: higher pressure east of the Andes than west of it pushes the range westward, and the range pushes the air eastward. Right: the surface drags easterly trade winds eastward, so the air gains angular momentum, and drags westerlies westward, so it loses it."><defs><linearGradient id="tq-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="tq-clip"><rect width="960" height="470" rx="14"/></clipPath></defs><g clip-path="url(#tq-clip)"><rect width="960" height="380" fill="url(#tq-sky)"/><rect y="380" width="150" height="90" fill="#5f8fa8"/><rect x="150" y="380" width="330" height="90" fill="#7fa86b"/><path d="M14 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M58 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M102 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M150 380 L258 140 L258 380 Z" fill="#a19a8e"/><path d="M258 140 L400 380 L258 380 Z" fill="#8b8478"/><path d="M232.8 196 L258 140 L258 204 L244 190 Z" fill="#fff"/><path d="M258 140 L293.5 200 L276 192 L258 204 Z" fill="#e6ecf2"/><text x="64.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">Pacific</text><text x="400.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">South America</text><text x="26.0" y="40.0" font-size="18" text-anchor="start" fill="#1c1c1a" font-weight="600">west</text><text x="454.0" y="40.0" font-size="18" text-anchor="end" fill="#1c1c1a" font-weight="600">east</text><circle cx="86" cy="206" r="30" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="86.0" y="216.8" font-size="31.5" text-anchor="middle" fill="#fff" font-weight="700">L</text><circle cx="424" cy="206" r="30" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="424.0" y="216.8" font-size="31.5" text-anchor="middle" fill="#fff" font-weight="700">H</text><rect x="24.5" y="133.0" width="143.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="96.0" y="156.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">lower pressure</text><rect x="322.2" y="133.0" width="151.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="398.0" y="156.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">higher pressure</text><line x1="392.18333333333334" y1="262" x2="344.18333333333334" y2="262" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="333.0,262.0 351.9,252.9 351.9,271.1" fill="#c8611f"/><line x1="159.1" y1="262" x2="189.1" y2="262" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="195.5,262.0 184.7,267.2 184.7,256.8" fill="#2f6fb0"/><line x1="421.76666666666665" y1="312" x2="373.76666666666665" y2="312" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="362.6,312.0 381.5,302.9 381.5,321.1" fill="#c8611f"/><line x1="136.6" y1="312" x2="166.6" y2="312" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="173.0,312.0 162.2,317.2 162.2,306.8" fill="#2f6fb0"/><rect x="145.7" y="339.0" width="272.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="282.0" y="362.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range west</text><line x1="192" y1="96" x2="318" y2="96" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="327.6,96.0 311.4,103.8 311.4,88.2" fill="#1c1c1a"/><rect x="125.7" y="43.0" width="272.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="262.0" y="66.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the range pushes the air east</text><circle cx="30" cy="86" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="30.0" y="91.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><rect x="480" y="380" width="480" height="90" fill="#5f8fa8"/><path d="M500 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M544 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M588 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M632 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M676 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M720 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M764 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M808 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M852 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M896 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><line x1="480" y1="0" x2="480" y2="470" stroke="#fff" stroke-width="6"/><text x="506.0" y="40.0" font-size="18" text-anchor="start" fill="#1c1c1a" font-weight="600">west</text><text x="934.0" y="40.0" font-size="18" text-anchor="end" fill="#1c1c1a" font-weight="600">east</text><line x1="900" y1="150" x2="560" y2="150" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/><polygon points="547.2,150.0 568.8,139.6 568.8,160.4" fill="#2f6fb0"/><rect x="628.3" y="103.0" width="203.4" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="730.0" y="126.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">trade winds blow west</text><line x1="660" y1="184" x2="800" y2="184" stroke="#c8611f" stroke-width="5" stroke-linecap="round"/><polygon points="808.0,184.0 794.5,190.5 794.5,177.5" fill="#c8611f"/><text x="730.0" y="216.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface drags them east: the air gains</text><line x1="560" y1="292" x2="900" y2="292" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/><polygon points="912.8,292.0 891.2,302.4 891.2,281.6" fill="#2f6fb0"/><rect x="632.6" y="245.0" width="194.8" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="730.0" y="268.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">westerlies blow east</text><line x1="800" y1="326" x2="660" y2="326" stroke="#c8611f" stroke-width="5" stroke-linecap="round"/><polygon points="652.0,326.0 665.5,319.5 665.5,332.5" fill="#c8611f"/><text x="730.0" y="358.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface drags them west: the air loses</text><text x="720.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">any ocean or land surface</text><circle cx="510" cy="86" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="510.0" y="91.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text></g></svg></div><div class="art-narrow"><svg viewBox="0 0 480 470" class="art" role="img" aria-label="Two cartoons. Left: higher pressure east of the Andes than west of it pushes the range westward, and the range pushes the air eastward. Right: the surface drags easterly trade winds eastward, so the air gains angular momentum, and drags westerlies westward, so it loses it."><defs><linearGradient id="tq-sky-n0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="tq-clip-n0"><rect width="960" height="470" rx="14"/></clipPath></defs><g clip-path="url(#tq-clip-n0)"><rect width="960" height="380" fill="url(#tq-sky-n0)"/><rect y="380" width="150" height="90" fill="#5f8fa8"/><rect x="150" y="380" width="330" height="90" fill="#7fa86b"/><path d="M14 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M58 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M102 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M150 380 L258 140 L258 380 Z" fill="#a19a8e"/><path d="M258 140 L400 380 L258 380 Z" fill="#8b8478"/><path d="M232.8 196 L258 140 L258 204 L244 190 Z" fill="#fff"/><path d="M258 140 L293.5 200 L276 192 L258 204 Z" fill="#e6ecf2"/><text x="64.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">Pacific</text><text x="400.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">South America</text><text x="26.0" y="40.0" font-size="18" text-anchor="start" fill="#1c1c1a" font-weight="600">west</text><text x="454.0" y="40.0" font-size="18" text-anchor="end" fill="#1c1c1a" font-weight="600">east</text><circle cx="86" cy="206" r="30" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="86.0" y="216.8" font-size="31.5" text-anchor="middle" fill="#fff" font-weight="700">L</text><circle cx="424" cy="206" r="30" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="424.0" y="216.8" font-size="31.5" text-anchor="middle" fill="#fff" font-weight="700">H</text><rect x="24.5" y="133.0" width="143.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="96.0" y="156.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">lower pressure</text><rect x="322.2" y="133.0" width="151.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="398.0" y="156.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">higher pressure</text><line x1="392.18333333333334" y1="262" x2="344.18333333333334" y2="262" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="333.0,262.0 351.9,252.9 351.9,271.1" fill="#c8611f"/><line x1="159.1" y1="262" x2="189.1" y2="262" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="195.5,262.0 184.7,267.2 184.7,256.8" fill="#2f6fb0"/><line x1="421.76666666666665" y1="312" x2="373.76666666666665" y2="312" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="362.6,312.0 381.5,302.9 381.5,321.1" fill="#c8611f"/><line x1="136.6" y1="312" x2="166.6" y2="312" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="173.0,312.0 162.2,317.2 162.2,306.8" fill="#2f6fb0"/><rect x="145.7" y="339.0" width="272.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="282.0" y="362.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range west</text><line x1="192" y1="96" x2="318" y2="96" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="327.6,96.0 311.4,103.8 311.4,88.2" fill="#1c1c1a"/><rect x="125.7" y="43.0" width="272.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="262.0" y="66.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the range pushes the air east</text><circle cx="30" cy="86" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="30.0" y="91.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><rect x="480" y="380" width="480" height="90" fill="#5f8fa8"/><path d="M500 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M544 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M588 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M632 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M676 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M720 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M764 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M808 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M852 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M896 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><line x1="480" y1="0" x2="480" y2="470" stroke="#fff" stroke-width="6"/><text x="506.0" y="40.0" font-size="18" text-anchor="start" fill="#1c1c1a" font-weight="600">west</text><text x="934.0" y="40.0" font-size="18" text-anchor="end" fill="#1c1c1a" font-weight="600">east</text><line x1="900" y1="150" x2="560" y2="150" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/><polygon points="547.2,150.0 568.8,139.6 568.8,160.4" fill="#2f6fb0"/><rect x="628.3" y="103.0" width="203.4" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="730.0" y="126.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">trade winds blow west</text><line x1="660" y1="184" x2="800" y2="184" stroke="#c8611f" stroke-width="5" stroke-linecap="round"/><polygon points="808.0,184.0 794.5,190.5 794.5,177.5" fill="#c8611f"/><text x="730.0" y="216.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface drags them east: the air gains</text><line x1="560" y1="292" x2="900" y2="292" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/><polygon points="912.8,292.0 891.2,302.4 891.2,281.6" fill="#2f6fb0"/><rect x="632.6" y="245.0" width="194.8" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="730.0" y="268.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">westerlies blow east</text><line x1="800" y1="326" x2="660" y2="326" stroke="#c8611f" stroke-width="5" stroke-linecap="round"/><polygon points="652.0,326.0 665.5,319.5 665.5,332.5" fill="#c8611f"/><text x="730.0" y="358.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface drags them west: the air loses</text><text x="720.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">any ocean or land surface</text><circle cx="510" cy="86" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="510.0" y="91.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text></g></svg><svg viewBox="480 0 480 470" class="art" aria-hidden="true"><defs><linearGradient id="tq-sky-n1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="tq-clip-n1"><rect width="960" height="470" rx="14"/></clipPath></defs><g clip-path="url(#tq-clip-n1)"><rect width="960" height="380" fill="url(#tq-sky-n1)"/><rect y="380" width="150" height="90" fill="#5f8fa8"/><rect x="150" y="380" width="330" height="90" fill="#7fa86b"/><path d="M14 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M58 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M102 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M150 380 L258 140 L258 380 Z" fill="#a19a8e"/><path d="M258 140 L400 380 L258 380 Z" fill="#8b8478"/><path d="M232.8 196 L258 140 L258 204 L244 190 Z" fill="#fff"/><path d="M258 140 L293.5 200 L276 192 L258 204 Z" fill="#e6ecf2"/><text x="64.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">Pacific</text><text x="400.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">South America</text><text x="26.0" y="40.0" font-size="18" text-anchor="start" fill="#1c1c1a" font-weight="600">west</text><text x="454.0" y="40.0" font-size="18" text-anchor="end" fill="#1c1c1a" font-weight="600">east</text><circle cx="86" cy="206" r="30" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="86.0" y="216.8" font-size="31.5" text-anchor="middle" fill="#fff" font-weight="700">L</text><circle cx="424" cy="206" r="30" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="424.0" y="216.8" font-size="31.5" text-anchor="middle" fill="#fff" font-weight="700">H</text><rect x="24.5" y="133.0" width="143.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="96.0" y="156.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">lower pressure</text><rect x="322.2" y="133.0" width="151.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="398.0" y="156.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">higher pressure</text><line x1="392.18333333333334" y1="262" x2="344.18333333333334" y2="262" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="333.0,262.0 351.9,252.9 351.9,271.1" fill="#c8611f"/><line x1="159.1" y1="262" x2="189.1" y2="262" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="195.5,262.0 184.7,267.2 184.7,256.8" fill="#2f6fb0"/><line x1="421.76666666666665" y1="312" x2="373.76666666666665" y2="312" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="362.6,312.0 381.5,302.9 381.5,321.1" fill="#c8611f"/><line x1="136.6" y1="312" x2="166.6" y2="312" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="173.0,312.0 162.2,317.2 162.2,306.8" fill="#2f6fb0"/><rect x="145.7" y="339.0" width="272.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="282.0" y="362.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range west</text><line x1="192" y1="96" x2="318" y2="96" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="327.6,96.0 311.4,103.8 311.4,88.2" fill="#1c1c1a"/><rect x="125.7" y="43.0" width="272.6" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="262.0" y="66.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the range pushes the air east</text><circle cx="30" cy="86" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="30.0" y="91.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><rect x="480" y="380" width="480" height="90" fill="#5f8fa8"/><path d="M500 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M544 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M588 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M632 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M676 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M720 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M764 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M808 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M852 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><path d="M896 394 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/><line x1="480" y1="0" x2="480" y2="470" stroke="#fff" stroke-width="6"/><text x="506.0" y="40.0" font-size="18" text-anchor="start" fill="#1c1c1a" font-weight="600">west</text><text x="934.0" y="40.0" font-size="18" text-anchor="end" fill="#1c1c1a" font-weight="600">east</text><line x1="900" y1="150" x2="560" y2="150" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/><polygon points="547.2,150.0 568.8,139.6 568.8,160.4" fill="#2f6fb0"/><rect x="628.3" y="103.0" width="203.4" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="730.0" y="126.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">trade winds blow west</text><line x1="660" y1="184" x2="800" y2="184" stroke="#c8611f" stroke-width="5" stroke-linecap="round"/><polygon points="808.0,184.0 794.5,190.5 794.5,177.5" fill="#c8611f"/><text x="730.0" y="216.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface drags them east: the air gains</text><line x1="560" y1="292" x2="900" y2="292" stroke="#2f6fb0" stroke-width="8" stroke-linecap="round"/><polygon points="912.8,292.0 891.2,302.4 891.2,281.6" fill="#2f6fb0"/><rect x="632.6" y="245.0" width="194.8" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="730.0" y="268.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">westerlies blow east</text><line x1="800" y1="326" x2="660" y2="326" stroke="#c8611f" stroke-width="5" stroke-linecap="round"/><polygon points="652.0,326.0 665.5,319.5 665.5,332.5" fill="#c8611f"/><text x="730.0" y="358.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface drags them west: the air loses</text><text x="720.0" y="432.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">any ocean or land surface</text><circle cx="510" cy="86" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="510.0" y="91.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text></g></svg></div><figcaption>The two torques that can change the atmosphere's angular momentum. (1) Mountain torque: a pressure difference across a range pushes on it, and the range pushes back on the air. (2) Friction torque: the surface drags easterly winds eastward and westerly winds westward. A physics model computes both; AIFS has neither, so they are worked out here from its surface pressure and winds. Not to scale.</figcaption></figure>
+  <p>(explainers: <a href="/topics/atmospheric-angular-momentum.html">angular momentum</a>,
+  <a href="/topics/mountain-torque.html">mountain torque</a>; Egger et al., 2007). In a physics model this budget is built in: the
+  dynamics conserve momentum up to numerical error (Toniazzo et al., 2020) and each surface stress is calculated. A data-driven
+  model such as AIFS has no conservation law (Bonavita, 2024). It learns to predict the next state from the last, and nothing ties
+  the change in its winds to the pressure it places against the mountains or to the drag its surface winds imply. A budget test
+  asks whether a forecast is consistent with itself, separately from whether it is accurate.</p>
+  <p>For AIFS, closing the budget means that the torques diagnosed from its own surface pressure, orography and winds match the
+  change in its angular momentum. A model trained to reproduce analyses can at best close as well as those analyses do under the
+  same diagnostic, so ERA5 on the same days is the benchmark. The AIFS single runs of this winter were version 1.1.0, whose
+  output bounding does not impose conservation of mass or energy (Moldovan et al., 2026).</p>
+
+  <h2>What was done</h2>
+  <ul>
+    <li><b>Forecasts</b>: ECMWF open data, 30 cycles at 00Z, every third day from 1 December 2025 to 26 February 2026,
+    days 1–15, none missing. Per cycle: four AIFS-ENS runs (member 0 and perturbed members 1–3), four IFS-ENS runs (the control
+    and members 1–3) and the deterministic AIFS single. Fields: surface pressure and 10 m wind every 6 hours, IFS's own
+    accumulated surface stress, and winds on the 13 published pressure levels (1000–50 hPa) every 24 hours. Each model's own
+    orography is used.</li>
+    <li><b>Reference</b>: ERA5 for 1 December 2025 to 16 March 2026, hourly surface fields with its turbulent and gravity-wave
+    surface stresses, and winds on all 37 levels.</li>
+    <li><b>Budget</b>: lead day $k$ is the 24-hour window ending at hour $24k$. The residual $R$ is the change in $M$ across the
+    window minus the mountain and friction torques averaged over it at 6-hourly steps, which cancels the daily and twice-daily
+    pressure tides to first order. The hemispheric budgets also subtract the angular momentum carried across the equator.</li>
+    <li><b>Measures</b>: the mean of $R$ is a steady offset. Tracking, 1 − var($R$)/var($dM/dt$), is the share of the day-to-day
+    change the torques account for. The explained fraction, 1 − mean($R^2$)/var($dM/dt$), mixes the two. "Mass drift removed"
+    takes out the angular momentum change caused by a change in the model's total mass (Cause 1).</li>
+    <li><b>Friction</b>: AIFS publishes no surface stress, so every model gets the same bulk estimate,
+    $\tau = C_d\,\rho\,|V_{10}|\,u_{10}$, with the site's per-cell drag coefficient, recalibrated over land and sea against ERA5's own
+    stress for this winter (cross-validated r = 0.94, RMSE 4.7 Hadley). Against IFS-ENS's own stress the estimate correlates at
+    0.76 to 0.85 and is biased by about 3 to 4 Hadley (Figure 8), so mean residuals below about 5 Hadley are within the method's
+    error. Gravity-wave drag is not published for any forecast and stays in the residual. 1 Hadley = 10<sup>18</sup> N m.</li>
+    <li><b>Statistics</b>: moving-block bootstrap over cycles (blocks of three, 2,000 resamples), with model differences paired on
+    the same cycles; brackets are 95% intervals. "Significant" means two-sided p &lt; 0.05 at that lead day, with no correction
+    for testing 15 lead days, so a count such as "4 of 5 days" shows how consistent a difference is, not that many
+    confirmations. Several hundred tests are made in all, and results near p = 0.05 would not survive a correction for that.</li>
+  </ul>
+
+  <h2>Results</h2>
+  <h3>The global budget</h3>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Tracking, mass drift removed: the share of the day-to-day change the torques account for</th></tr><tr><th scope='row'>AIFS-ENS</th><td>0.87 <span class='sig'>(0.84 to 0.91)</span></td><td>0.88 <span class='sig'>(0.84 to 0.89)</span></td><td>0.83 <span class='sig'>(0.79 to 0.86)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>0.87 <span class='sig'>(0.82 to 0.92)</span></td><td>0.90 <span class='sig'>(0.86 to 0.91)</span></td><td>0.91 <span class='sig'>(0.88 to 0.93)</span></td></tr><tr><th scope='row'>AIFS single</th><td>0.89 <span class='sig'>(0.83 to 0.93)</span></td><td>0.90 <span class='sig'>(0.85 to 0.93)</span></td><td>0.87 <span class='sig'>(0.82 to 0.91)</span></td></tr><tr><th scope='row'>ERA5, same days</th><td>0.90 <span class='sig'>(0.85 to 0.93)</span></td><td>0.91 <span class='sig'>(0.86 to 0.93)</span></td><td>0.90 <span class='sig'>(0.86 to 0.93)</span></td></tr><tr class='diff'><th scope='row'>AIFS-ENS minus IFS-ENS</th><td>+0.00 <span class='sig'>(−0.04 to +0.03)</span></td><td>−0.02 <span class='sig'>(−0.05 to +0.02)</span></td><td>−0.08 <span class='sig'>(−0.11 to −0.04)</span></td></tr><tr class='diff'><th scope='row'>AIFS single minus IFS-ENS</th><td>+0.02 <span class='sig'>(−0.03 to +0.06)</span></td><td>+0.00 <span class='sig'>(−0.03 to +0.04)</span></td><td>−0.04 <span class='sig'>(−0.09 to +0.00)</span></td></tr><tr class='grp'><th colspan='4'>Mean residual, mass drift removed (Hadley)</th></tr><tr><th scope='row'>AIFS-ENS</th><td>+4.9 <span class='sig'>(+3.0 to +7.7)</span></td><td>+8.0 <span class='sig'>(+5.4 to +10.9)</span></td><td>+19.5 <span class='sig'>(+16.2 to +22.1)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>−0.1 <span class='sig'>(−1.9 to +3.0)</span></td><td>+0.6 <span class='sig'>(−1.1 to +2.4)</span></td><td>+0.7 <span class='sig'>(−0.8 to +2.0)</span></td></tr><tr><th scope='row'>AIFS single</th><td>+9.6 <span class='sig'>(+7.0 to +12.2)</span></td><td>+7.6 <span class='sig'>(+5.8 to +8.8)</span></td><td>+3.5 <span class='sig'>(+0.8 to +6.0)</span></td></tr><tr><th scope='row'>ERA5, same days</th><td>+10.1</td><td>+10.1</td><td>+10.8</td></tr><tr class='grp'><th colspan='4'>Explained fraction, as diagnosed</th></tr><tr><th scope='row'>AIFS-ENS</th><td>0.73</td><td>0.72</td><td>0.11</td></tr><tr><th scope='row'>IFS-ENS</th><td>0.87</td><td>0.90</td><td>0.91</td></tr><tr><th scope='row'>AIFS single</th><td>0.43</td><td>0.50</td><td>0.45</td></tr><tr><th scope='row'>ERA5, same days</th><td>0.78</td><td>0.79</td><td>0.78</td></tr><tr class='diff'><th scope='row'>AIFS-ENS minus IFS-ENS</th><td>−0.19 <span class='sig'>(4 of 5 days)</span></td><td>−0.22 <span class='sig'>(5 of 5 days)</span></td><td>−0.87 <span class='sig'>(5 of 5 days)</span></td></tr></tbody></table></div>
+  <p class="tcap">Global residual over each band of lead days, with 95% intervals in brackets. ERA5 has no mass drift to remove.
+  In the explained fraction's "minus" row the count is the number of lead days in the band where the difference is significant.</p>
+  <ul>
+    <li><b>IFS-ENS closes its budget to within the method's error.</b> With the shared bulk friction its residual averages about
+    zero, partly by cancellation: the friction estimate is biased by a few Hadley and the missing gravity-wave drag has the
+    opposite sign. With IFS's own surface stress the residual is −3.0 Hadley in the mean on days 2–15 (spread 5.4), about the
+    size of the missing gravity-wave drag (ERA5: −5.2 ± 2.2), and the torques track 0.96 to 0.97 of the variance.</li>
+    <li><b>AIFS-ENS tracks as well as IFS-ENS through day 10 once its mass drift is removed.</b> As diagnosed, its tracking is
+    0.08 below IFS-ENS's on days 1–10 (0.79 and 0.82 against 0.87 and 0.90, both differences significant). With the mass drift
+    removed the difference is +0.00 and −0.02, neither significant. On days 11–15 it is 0.08 lower (significant), and the level
+    fails: a mean residual of +19.5 Hadley, against +4.9 and +8.0 in the first two bands.</li>
+    <li><b>AIFS single</b> tracks only 0.61, 0.62 and 0.45 of the variance as diagnosed, and nearly all of the shortfall is its
+    mass drift. With that removed it tracks 0.89, 0.90 and 0.87, no different from IFS-ENS, and what is left is a mean residual
+    of +9.6, +7.6 and +3.5 Hadley.</li>
+    <li><b>The explained fraction</b> falls to 0.11 for AIFS-ENS in week 2 (Figure 1, right). Nearly all of that fall is the
+    steady gain, not worse tracking.</li>
+  </ul>
+  <figure id="fig1"><a href="/studies/aifs-aam-budget/closure_global.webp" class="zoom"><img src="/studies/aifs-aam-budget/closure_global.webp" width="1500" height="524" alt="Spread, mean and explained fraction of the global angular momentum budget residual by lead day for AIFS-ENS, IFS-ENS, AIFS single and ERA5" loading="lazy"></a><figcaption><b>Figure 1.</b> The global budget by lead day. Residual R = the forecast's change in angular momentum minus its own mountain and friction torques. Left: day-to-day spread of R. Middle: its mean. Right: the explained fraction, 1 − mean(R²)/var(dM/dt), which includes the mean residual and so can fall below zero. Shading: 95% block-bootstrap intervals over cycles. AIFS-ENS and IFS-ENS are four members × 30 cycles each, and AIFS single is 30 runs.</figcaption></figure>
+
+  <h3>By hemisphere</h3>
+  <div class='tw'><table class='res'><thead><tr><th>AIFS-ENS minus IFS-ENS</th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr><th scope='row'>NH: explained fraction</th><td>−0.07 <span class='sig'>(1 of 5 days)</span></td><td>−0.05 <span class='sig'>(1 of 5 days)</span></td><td>−0.22 <span class='sig'>(4 of 5 days)</span></td></tr><tr><th scope='row'>NH: spread (Hadley)</th><td>+1.6 <span class='sig'>(2 of 5 days)</span></td><td>+1.7 <span class='sig'>(4 of 5 days)</span></td><td>+2.5 <span class='sig'>(2 of 5 days)</span></td></tr><tr><th scope='row'>SH: explained fraction</th><td>−0.38 <span class='sig'>(5 of 5 days)</span></td><td>−0.42 <span class='sig'>(5 of 5 days)</span></td><td>−1.55 <span class='sig'>(5 of 5 days)</span></td></tr><tr><th scope='row'>SH: spread (Hadley)</th><td>+2.3 <span class='sig'>(4 of 5 days)</span></td><td>+2.5 <span class='sig'>(5 of 5 days)</span></td><td>+2.7 <span class='sig'>(4 of 5 days)</span></td></tr></tbody></table></div>
+  <p class="tcap">After removing the transport across the equator. The lower explained fraction is mainly a Southern Hemisphere
+  one; the extra spread is similar in both.</p>
+  <figure id="fig2"><a href="/studies/aifs-aam-budget/closure_hemispheres.webp" class="zoom"><img src="/studies/aifs-aam-budget/closure_hemispheres.webp" width="1500" height="1065" alt="Hemispheric angular momentum budget residual spread and explained fraction by lead, AIFS-ENS, IFS-ENS, AIFS single and ERA5" loading="lazy"></a><figcaption><b>Figure 2.</b> Northern (top) and Southern (bottom) Hemisphere budgets, as Figure 1. Each hemisphere's budget also takes off the transport across the equator, the mass flux and the flux of relative angular momentum, computed from the same 13 levels once a day; that term is the least certain in the study.</figcaption></figure>
+
+  <h3>Cause 1: the total mass of the atmosphere drifts</h3>
+  <p>AIFS predicts surface pressure freely, and its global mean wanders: by day 10 the run-to-run spread of the global-mean
+  surface pressure is 0.24 hPa in AIFS-ENS and 0.31 hPa in AIFS single. IFS holds it fixed with a global mass fixer. Air that
+  appears or disappears changes the mass part of the angular momentum with no torque to account for it. Removing that effect
+  takes AIFS-ENS's tracking from 0.79, 0.82 and 0.75 to 0.87, 0.88 and 0.83 (Figure 4), and its extra residual spread over
+  IFS-ENS on days 2–9 from +2.5 Hadley (+1.7 to +3.6) to +0.7 (−0.0 to +1.7). Mass non-conservation is the main source of
+  the extra scatter.</p>
+  <figure id="fig3"><a href="/studies/aifs-aam-budget/mass_drift.webp" class="zoom"><img src="/studies/aifs-aam-budget/mass_drift.webp" width="1483" height="582" alt="Change of global-mean surface pressure since the start of the forecast, mean and spread, AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 3.</b> Change in global-mean surface pressure since the start of the forecast: mean (left) and spread across runs (right). IFS-ENS is flat at zero.</figcaption></figure>
+  <figure id="fig4"><a href="/studies/aifs-aam-budget/closure_tracking.webp" class="zoom"><img src="/studies/aifs-aam-budget/closure_tracking.webp" width="1500" height="523" alt="Mean budget residual by lead day, and the share of the tendency the torques track with the mean residual left out, as diagnosed and with the mass drift removed, for AIFS-ENS, IFS-ENS, AIFS single and ERA5" loading="lazy"></a><figcaption><b>Figure 4.</b> The mean residual (left) and the tracking by lead day, as diagnosed (middle) and with the mass drift removed (right), where the three forecast systems agree through day 10. Shading: 95% block-bootstrap intervals over cycles.</figcaption></figure>
+
+  <h3>Cause 2: a steady excess on days 1–8, cause open</h3>
+  <p>After the mass correction, AIFS-ENS's angular momentum still rises by 4 to 7 Hadley more than its torques allow,
+  significantly more than IFS-ENS's near-zero. An excess of that size is within what the friction estimate and the orography
+  can produce (see Caveats), so it cannot be told apart from an error of the diagnostic. ERA5, which AIFS was trained on before
+  fine-tuning on ECMWF's operational analyses (Lang et al., 2024a, b), shows a similar excess (+10 Hadley on the same days).
+  That is expected of a reanalysis, where assimilating observations adds momentum that no torque supplies; Veerman and
+  van Heerwaarden (2019) found the same in ERA-20C. One reading is that AIFS has learned the analysed evolution, observation
+  increments included, and not a closed budget.</p>
+  <p>A later study on this site measured those increments
+  (<a href="/torque-enso.html">Why the atmosphere spins up in El Niño</a>, section 7). At its twice-daily assimilation windows
+  ERA5 adds the equivalent of +9.6 Hadley, out of an imbalance of +15.7 with every term on all 37 levels. AIFS-ENS's excess
+  has the same sign, and AIFS single's on days 1–5 (+9.6) nearly the same size. But the pattern does not fit: 83% of ERA5's
+  increment goes into the Southern Hemisphere, while AIFS-ENS loses Southern Hemisphere angular momentum against the analysis
+  (significant at 8 of the 13 leads from day 3) and gains it in the north. That AIFS learned the increments is plausible, not
+  shown. Huang et al. (1999) read a similar reanalysis imbalance as model error, mainly in gravity-wave drag.</p>
+
+  <h3>Cause 3: the Andes in week 2</h3>
+  <p>On days 13–15 AIFS-ENS's global mountain torque is 19 Hadley below ERA5's on the same days (95% interval 11 to 27), 16 of
+  it in the Southern Hemisphere (11 to 22). For IFS-ENS (−3) and AIFS single (0) the difference is not significant. Split by
+  mountain range, nearly all of it (about −20 Hadley) sits over the central Andes, from about 15°S to 35°S (Figures 5 and 6).
+  A torque that negative implies too strong a high-to-the-west, low-to-the-east pressure contrast across the range, which
+  should brake the westerlies. The model's angular momentum does not fall to match, so the torque is not acting on its own
+  winds. AIFS-ENS's gain of mass also speeds up over days 11–15 (Figure 3), so causes 1 and 3 may not be independent. The
+  split by range and the map are descriptive; only the global and hemispheric values were tested. This winter was weak La Niña
+  to neutral, and the bias in an El Niño has not been tested.</p>
+  <figure id="fig5"><a href="/studies/aifs-aam-budget/mountain_ranges.webp" class="zoom"><img src="/studies/aifs-aam-budget/mountain_ranges.webp" width="1500" height="477" alt="Mountain torque minus ERA5 by mountain range for days 1 to 3 and 13 to 15, AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 5.</b> Mountain torque minus ERA5 at the same valid times, summed over each range: days 1–3 (left) and 13–15 (right). Means over runs, with no intervals. The "rest" bars of IFS-ENS (near −9 Hadley) and AIFS single (near −6) are standing offsets from day 1, not drifts.</figcaption></figure>
+  <figure id="fig6"><a href="/studies/aifs-aam-budget/andes_map.webp" class="zoom"><img src="/studies/aifs-aam-budget/andes_map.webp" width="1500" height="645" alt="Maps of South America showing mountain torque minus ERA5 on days 13 to 15 in 2-degree cells for AIFS-ENS, IFS-ENS and AIFS single; AIFS-ENS is negative along the central Andes" loading="lazy"></a><figcaption><b>Figure 6.</b> Mountain torque minus ERA5 on days 13–15, in 2° cells, means over all runs. Each title gives the sum over the Andes box. Neighbouring cells of opposite sign are the two flanks of the range; the sum is what the budget feels. No intervals.</figcaption></figure>
+
+
+  <h2>Does it matter for accuracy?</h2>
+  <ul>
+    <li><b>Angular momentum</b>: AIFS-ENS's total angular momentum, wind and mass terms together, is closer to ERA5 than
+    IFS-ENS's: 0.52 against 0.79 ×10<sup>25</sup> kg m² s⁻¹ at day 10 (difference −0.28, 95% interval −0.37 to −0.14) and 0.83
+    against 1.14 at day 15. The wind term alone is closer at every lead, significantly so at days 5 and 15. The mass term shows
+    the drift early: its error is 0.07 against 0.03 at day 1 and 0.16 against 0.11 at day 3 (both significant). ERA5 is the
+    truth here, and AIFS was trained toward it.</li>
+    <li><b>500 hPa height</b> (20–90°N, RMSE): 112 m for AIFS-ENS against 115 m for IFS-ENS at day 10. The difference is
+    <span class="ns">n.s.</span> at days 5, 10 and 15; these are four single members per ensemble, which gives little power to
+    see one.</li>
+    <li><b>Run by run</b>: within a cycle, the AIFS-ENS member with the larger unexplained change by day 10 has the larger
+    total angular momentum error (r = 0.35, 95% interval 0.18 to 0.50), so the unexplained change does go into error. No link
+    to the day-10 500 hPa error was detectable for any model, a null from 30 cycles and not evidence of no effect.</li>
+  </ul>
+  <figure id="fig7"><a href="/studies/aifs-aam-budget/terms_vs_era5.webp" class="zoom"><img src="/studies/aifs-aam-budget/terms_vs_era5.webp" width="1500" height="797" alt="Correlation and RMSE against ERA5 of the angular momentum tendency, mountain torque and friction torque by lead, three models" loading="lazy"></a><figcaption><b>Figure 7.</b> Each budget term against ERA5 at the same valid day: accuracy, not consistency. No intervals are drawn.</figcaption></figure>
+  <p>The inconsistency matters for products that read the mechanism, such as a torque budget (this site's
+  <a href="/aam.html">angular momentum page</a> takes its torques from IFS-ENS). Past about day 10 an AIFS-ENS torque is not a
+  cause of its angular momentum change in the way an IFS torque is. The largest contributor, the mass drift, is also the most
+  fixable: global mass constraints of the kind Sha et al. (2025) added to another AI model would remove it, though a hard
+  corrector can also hide a degrading raw model (Chapman et al., 2026).</p>
+
+  <h2>Caveats</h2>
+  <ul>
+    <li>Two models from one centre, one winter (December–February 2025–26), 30 cycles and four members per ensemble. The
+    Southern Hemisphere and Andes results depend on the model version and may depend on the season
+    (<a href="#versions">version 2, below</a>).</li>
+    <li>Only the 13 published pressure levels (1000–50 hPa) were available. They are AIFS's own levels. For IFS, which runs on
+    137, they are a subsample, and ERA5 measures what that costs: its daily change in angular momentum on these 13 levels
+    differs from the one on all 37 by 5.3 Hadley rms, against day-to-day swings of 30, with no mean difference (−0.4 Hadley,
+    95% interval −1.2 to +0.5). Fewer levels add scatter, not a bias, so they cannot account for AIFS-ENS's biased
+    residuals.</li>
+    <li>Friction is a calibrated bulk estimate for every model. It adds about 7–8 Hadley of noise to IFS-ENS's residual and
+    about 5 to ERA5's; for AIFS, which has no stress to check it against, the noise is unknown. It responds to each model's own
+    10 m wind, so it is not neutral between models (Figure 8).</li>
+    <li>The mean mountain torque depends on the resolution of the orography, and the three systems have different native grids,
+    all diagnosed here at 0.25°. With the friction estimate this puts a systematic uncertainty of at least 5 Hadley on every
+    mean residual, the size of Cause 2.</li>
+    <li>Gravity-wave drag is not available from any forecast and stays in the residual. ERA5 puts it at about −5 Hadley this
+    winter, too small and too steady to explain the difference between the models.</li>
+    <li>The mass correction assumes the spurious air is spread like the real air. It is a diagnostic split, not an exact one.</li>
+    <li>ERA5 is the reference for accuracy, and it is itself an analysis made with the IFS.</li>
+    <li>A literature search found no earlier angular momentum budget test of an AI weather model, which is not proof that none
+    exists. The test has long been used on physics-based models (Bell et al., 1991).</li>
+  </ul>
+  <figure id="fig8"><a href="/studies/aifs-aam-budget/friction_proxy.webp" class="zoom"><img src="/studies/aifs-aam-budget/friction_proxy.webp" width="1500" height="453" alt="Bulk friction torque against ERA5 turbulent stress torque, and against IFS's own surface stress torque by lead" loading="lazy"></a><figcaption><b>Figure 8.</b> The friction estimate: against ERA5's turbulent stress (left), and in IFS-ENS against the model's own stress by lead (middle, right).</figcaption></figure>
+
+  <h2>The reference: a reanalysis does not close either</h2>
+  <div class='tw'><table class='res'><thead><tr><th>ERA5, 105 days</th><th>mean</th><th>sd</th><th>explained</th></tr></thead><tbody><tr><th scope='row'>bulk friction, 13 levels (as for the forecasts)</th><td>+10.5</td><td>9.3</td><td>0.79</td></tr><tr><th scope='row'>ERA5's own turbulent stress, 13 levels</th><td>+10.5</td><td>8.1</td><td>0.81</td></tr><tr><th scope='row'>+ ERA5 gravity-wave drag</th><td>+15.6</td><td>7.4</td><td>0.68</td></tr><tr><th scope='row'>+ all 37 levels, hourly mountain torque</th><td>+15.7</td><td>5.3</td><td>0.69</td></tr></tbody></table></div>
+  <p class="tcap">ERA5's own budget over the same winter, in Hadley; the spread of its daily tendency is 31.</p>
+  <p>ERA5's torques track about 90% of its daily change, but it runs a steady excess of +10 to +16 Hadley; the "explained"
+  column falls when gravity-wave drag is added only because that offset grows. Huang, Sardeshmukh and Weickmann (1999) found
+  the same kind of imbalance in the NCEP reanalysis and put it down to model error, mainly in gravity-wave drag. Berrisford
+  et al. (2011) found it in ECMWF's earlier reanalyses, with a residual roughly proportional to the analysis increment.</p>
+
+  <h2 id="conservation">Beyond angular momentum: mass, water and energy</h2>
+  <p>The same runs were tested against three more conservation laws, with every relevant field the open data publish: surface
+  pressure and total column water every 24 hours, precipitation, downward surface radiation, and temperature, humidity and
+  geopotential on the 13 pressure levels. AIFS publishes no evaporation, no net or top-of-atmosphere radiation and no turbulent
+  heat fluxes, so its water and energy budgets cannot be closed from fluxes. What can be tested is how the stored quantities
+  drift.</p>
+
+  <h3>Mass: the dry air should never change</h3>
+  <p>Dry air has no sources, so its total should stay fixed; total pressure may change only by the weight of the water gained or
+  lost. IFS instead holds total pressure fixed (within 0.1 Pa; Malardel et al., 2019), so its dry air moves by the small amount
+  its column water does (+1.4 Pa by day 15). AIFS constrains neither.</p>
+  <ul>
+    <li><b>AIFS-ENS gains dry air</b>: +18.0 Pa by day 15 (95% interval +8.1 to +26.9), which is +16.6 (+6.3 to +25.9) more than
+    IFS-ENS on the same cycles. The difference is significant on days 1, 2 and 12–15. 16 Pa of global-mean pressure is about
+    8&nbsp;×&nbsp;10<sup>14</sup> kg of air, 0.016% of the atmosphere.</li>
+    <li><b>AIFS single loses dry air</b>: −13.5 Pa by day 15 (−26.8 to −0.8), significantly below IFS-ENS only on days 14 and
+    15. The two AIFS models drift in opposite directions, so the sign is not a property of AIFS.</li>
+    <li><b>The scatter is the larger problem.</b> By day 15 the run-to-run spread of the change is 24 Pa for AIFS-ENS and
+    30 Pa for AIFS single, against 3 Pa for IFS-ENS. This is the mass drift behind the extra scatter in the angular momentum
+    budget.</li>
+  </ul>
+  <figure id="fig9"><a href="/studies/aifs-aam-budget/cons_mass.webp" class="zoom"><img src="/studies/aifs-aam-budget/cons_mass.webp" width="1965" height="687" alt="Change of global-mean surface pressure and of dry-air pressure since the start of the forecast, and its run-to-run spread, for AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 9.</b> Change in total air (left) and dry air (middle, surface pressure minus the weight of the column water) since the start of each forecast, and the spread of the dry-air change across runs (right).</figcaption></figure>
+
+  <h3>Water: what falls must evaporate or come out of the column</h3>
+  <p>Globally, the change in column water equals evaporation minus precipitation. Without evaporation the budget cannot be
+  closed. What the data do show:</p>
+  <ul>
+    <li><b>AIFS-ENS rains less</b>: 2.75 mm a day globally at day 10 against IFS-ENS's 3.01, a difference of −0.26 (95% interval
+    −0.28 to −0.24), significant at every lead from day 1. AIFS single sits between them (2.92). ERA5's December–February mean
+    is 2.87 mm a day, so the two ensembles sit about equally far from it on opposite sides. This is a difference between
+    models, not a test of a budget.</li>
+    <li><b>Column water is steady.</b> After the first day every model's global column water changes by less than 0.05 mm a
+    day, so each run's implied evaporation nearly equals its rain. On day 1 AIFS-ENS loses 0.13 mm of column water, a spin-down
+    that IFS does not show.</li>
+    <li>Against each model's own analysis at day 15, column water is lower by 0.27 kg m<sup>−2</sup> (AIFS-ENS), 0.24 (IFS-ENS)
+    and 0.11 (AIFS single), about 1%.</li>
+  </ul>
+  <figure id="fig10"><a href="/studies/aifs-aam-budget/cons_water.webp" class="zoom"><img src="/studies/aifs-aam-budget/cons_water.webp" width="1965" height="702" alt="Global precipitation, change in column water and implied evaporation by lead day for AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 10.</b> The global water budget by lead day: precipitation (left), change in column water (middle) and the evaporation they imply (right).</figcaption></figure>
+
+  <h3>Energy: drift against the analysis</h3>
+  <p>The total energy of the column (internal, potential and latent; kinetic energy, about 0.05% of it, is left out) is
+  $\int (c_pT + Lq)\,dp/g$ plus a surface term $\Phi_s p_s/g$ whose change in these runs is below 0.01 W m<sup>−2</sup>. It
+  changes only through radiation and surface fluxes, which AIFS does not publish. The test that remains is drift: each control
+  run against its own model's analysis at the valid time, at days 3, 6, 9, 12 and 15. The analysis is not a conservation law,
+  so this measures how far each model wanders from the observed energy state, not a budget residual.</p>
+  <ul>
+    <li><b>All three lose energy.</b> Over 15 days the loss averages 2.0 W m<sup>−2</sup> for AIFS-ENS, 1.6 for IFS-ENS and
+    2.8 for AIFS single, mostly as cooling. The physics model drifts too, so it is no reference of perfection here.</li>
+    <li><b>At fixed mass both AIFS models lose more than IFS-ENS, in a step.</b> The column integral runs to each forecast's
+    own surface pressure, so air that AIFS gains or loses is counted as energy. At fixed mass (energy per unit mass, times the
+    analysis's mass) the day-15 losses are 2.2, 1.5 and 2.4 W m<sup>−2</sup>. AIFS-ENS's gap to IFS-ENS is −0.68 (−1.15 to
+    −0.35), significant at all five leads, and AIFS single's is −0.90 (−1.34 to −0.31). As energy, AIFS-ENS's gap is
+    0.51 MJ m<sup>−2</sup> by day 3 and still 0.46 to 0.49 at days 6 to 12: it loses that energy in its first three days and
+    then drifts at IFS-ENS's rate through day 12.</li>
+    <li>AIFS-ENS's downward solar radiation at the surface is lower than IFS-ENS's at every lead (2.2 W m<sup>−2</sup> at
+    day 1, growing to 3.6 at day 15; significant). Without net or top-of-atmosphere radiation this cannot be tied to the
+    energy drift.</li>
+  </ul>
+  <figure id="fig11"><a href="/studies/aifs-aam-budget/cons_energy.webp" class="zoom"><img src="/studies/aifs-aam-budget/cons_energy.webp" width="1965" height="813" alt="Column energy change against the verifying analysis at days 3 to 15, its components at day 15, and downward surface solar radiation by lead" loading="lazy"></a><figcaption><b>Figure 11.</b> Column energy against each model's own analysis (left), by component at day 15 (middle), and downward solar radiation at the surface (right).</figcaption></figure>
+  <p>Levels above 50 hPa are left out of the column energy, and the mass and water results use the published total column
+  water, which includes cloud water and ice.</p>
+
+  <!-- versions:start -->
+  <h2 id="versions">After the upgrade: version 2 of both AI models</h2>
+  <p>On 12 May 2026 ECMWF replaced all three systems: AIFS-ENS and AIFS single went to version 2 and IFS-ENS to cycle
+  50r1. To see which findings survive, the calculation was run again on the same dates a year apart, so that only the
+  version differs and not the season: 23 forecasts every third day from 1 September to 6 November 2025 (version 1,
+  cycle 49r1) and 23 on the same dates in 2026 (version 2, cycle 50r1), with the same members, fields, friction
+  estimate and bootstrap.</p>
+  <p>The two autumns are different weather, so a change between them is not paired; its interval combines the two years'
+  intervals. ERA5's own residual was about 5 Hadley larger in autumn 2026 than in autumn 2025
+  (+5.3 (+2.9 to +7.6) on days 1–5), so a level is read against ERA5 or IFS-ENS of the same year.
+  138 changes were tested, and only those that pass a false-discovery screen at 5% (Benjamini–Hochberg;
+  47 do) are given as changes.</p>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>autumn 2025, version 1</th><th>autumn 2026, version 2</th><th>change</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Angular momentum (Hadley; tracking is a share of variance)</th></tr><tr><th scope='row'>AIFS-ENS mountain torque minus ERA5's, days 13–15</th><td>−16.1 <span class='ci'>(−22.8 to −7.5)</span></td><td>+0.9 <span class='ci'>(−4.5 to +7.1)</span></td><td>+17.1 <span class='ci'>(+7.5 to +26.7)</span></td></tr><tr><th scope='row'>AIFS-ENS mean residual minus ERA5's, days 1–5</th><td>−1.1 <span class='ci'>(−3.4 to +0.7)</span></td><td>+4.8 <span class='ci'>(+2.4 to +7.0)</span></td><td>+5.9 <span class='ci'>(+2.9 to +9.0)</span></td></tr><tr><th scope='row'>the same, days 11–15</th><td>+9.7 <span class='ci'>(+7.0 to +12.7)</span></td><td>+3.5 <span class='ci'>(+1.3 to +5.4)</span></td><td>−6.2 <span class='ci'>(−9.7 to −2.6)</span></td></tr><tr><th scope='row'>IFS-ENS tracking, days 6–10</th><td>0.85 <span class='ci'>(0.77 to 0.89)</span></td><td>0.96 <span class='ci'>(0.92 to 0.97)</span></td><td>+0.10 <span class='ci'>(+0.04 to +0.17)</span></td></tr><tr><th scope='row'>AIFS-ENS tracking minus IFS-ENS's, days 6–10</th><td>+0.05 <span class='ci'>(+0.02 to +0.12)</span></td><td>−0.05 <span class='ci'>(−0.08 to −0.03)</span></td><td>−0.09 <span class='ci'>(−0.15 to −0.04)</span></td></tr><tr class='grp'><th colspan='4'>Mass (Pa of global-mean pressure)</th></tr><tr><th scope='row'>AIFS single, spread across forecasts of the change by day 10</th><td>24.6 <span class='ci'>(19.1 to 28.8)</span></td><td>16.1 <span class='ci'>(10.7 to 18.5)</span></td><td>−8.5 <span class='ci'>(−14.7 to −2.2)</span></td></tr><tr class='grp'><th colspan='4'>Energy (W m⁻²) and rain (mm a day)</th></tr><tr><th scope='row'>AIFS-ENS column energy against its own analysis, day 15</th><td>−1.80 <span class='ci'>(−2.30 to −1.34)</span></td><td>+1.65 <span class='ci'>(+1.47 to +1.87)</span></td><td>+3.45 <span class='ci'>(+2.93 to +3.97)</span></td></tr><tr><th scope='row'>AIFS single, the same</th><td>−1.56 <span class='ci'>(−1.87 to −1.33)</span></td><td>+1.33 <span class='ci'>(+0.73 to +1.87)</span></td><td>+2.89 <span class='ci'>(+2.26 to +3.52)</span></td></tr><tr><th scope='row'>AIFS-ENS rain minus IFS-ENS's, day 15</th><td>−0.26 <span class='ci'>(−0.29 to −0.23)</span></td><td>−0.18 <span class='ci'>(−0.20 to −0.15)</span></td><td>+0.09 <span class='ci'>(+0.05 to +0.13)</span></td></tr><tr><th scope='row'>AIFS single rain minus IFS-ENS's, day 10</th><td>−0.06 <span class='ci'>(−0.10 to −0.04)</span></td><td>+0.04 <span class='ci'>(+0.02 to +0.07)</span></td><td>+0.11 <span class='ci'>(+0.07 to +0.15)</span></td></tr></tbody></table></div>
+  <p class="tcap">Estimates with 95% intervals. "Minus" rows are differences paired on the same forecasts within a year;
+  tracking against IFS-ENS is with the mass drift removed.</p>
+  <figure id="fig12"><a href="/studies/aifs-aam-budget/versions.webp" class="zoom"><img src="/studies/aifs-aam-budget/versions.webp" width="1500" height="959" alt="Four panels by lead day comparing autumn 2025 with autumn 2026: AIFS-ENS mountain torque minus ERA5, the mean residual of both AIFS models minus that of IFS-ENS, the spread of the global-mean pressure change across forecasts, and column energy against each model's own analysis" loading="lazy"></a><figcaption><b>Figure 12.</b> Version 1 (autumn 2025, dashed) against version 2 (autumn 2026, solid) by lead day, with 95% bands. <b>a</b> AIFS-ENS's mountain torque minus ERA5's. <b>b</b> Each AIFS model's mean residual minus IFS-ENS's, mass drift removed. <b>c</b> How much the change in global-mean surface pressure differs between forecasts; IFS-ENS lies along zero. <b>d</b> Column energy at fixed mass against each model's own analysis.</figcaption></figure>
+  <ul>
+    <li><b>Fixed: the mountain torque no longer falls away in week 2</b> (Cause 3). AIFS-ENS's mountain torque minus
+    ERA5's on days 13–15 went from −16.1 (−22.8 to −7.5) Hadley to +0.9 (−4.5 to +7.1).</li>
+    <li><b>Changed, not removed: the steady excess</b> (Cause 2). Version 1's residual could not be told from ERA5's
+    through day 10 and was 9.7 Hadley above it after. Version 2's no longer grows with
+    lead but sits above ERA5's throughout, by 4.8, 3.0 and 3.5 Hadley in the three bands of lead days.
+    Against IFS-ENS the excess is 17.4, 16.0 and 15.7 Hadley for AIFS-ENS and 13.7, 12.8 and 13.2 for
+    AIFS single. Its cause is still open.</li>
+    <li><b>Not fixed: the mass</b> (Cause 1). The change in AIFS-ENS's global-mean pressure still differs between
+    forecasts by 9.9, 11.8 and 14.8 Pa at days 5, 10 and 15, against
+    0.06 Pa in IFS-ENS. AIFS single still loses mass, −14.7, −28.5 and −34.2 Pa
+    by the same days, though its scatter at day 10 fell from 24.6 to
+    16.1 Pa.</li>
+    <li><b>IFS-ENS improved, so AIFS-ENS now trails it on tracking.</b> With the mass drift removed, version 2's torques
+    track 0.90, 0.91 and 0.87 of the variance (AIFS-ENS) and
+    0.95, 0.95 and 0.93 (AIFS single). IFS-ENS's are 0.94, 0.96 and 0.95,
+    higher than a year before on days 6–15, which leaves AIFS-ENS lower in all three bands, by
+    0.04, 0.05 and 0.08.</li>
+    <li><b>Energy: the drift changed sign.</b> Version 1 of both AIFS models lost column energy against its own
+    analysis, as IFS-ENS does. Version 2 gains it: +1.30, +1.78 and +1.65 W m⁻² at days 3, 9 and 15 for
+    AIFS-ENS and +1.63, +1.31 and +1.33 for AIFS single, against −1.46, −1.82 and −1.56 for IFS-ENS. By
+    day 9 both the heat and the water vapour in the column are above the analysis.</li>
+    <li><b>Water.</b> AIFS-ENS still rains less than IFS-ENS, by 0.18 mm a day at day 15
+    where it was 0.26. AIFS single's smaller deficit is gone
+    (−0.06 to +0.04 mm a day at day 10). Less sunlight reaches the surface in
+    AIFS-ENS than in IFS-ENS, and that gap widened from 3.2 to
+    5.3 W m⁻² at day 15.</li>
+  </ul>
+  <p><b>Limits.</b> One autumn of each version, 23 forecasts and four AIFS-ENS runs per forecast, in two different
+  years. All three systems changed on the same day, so a difference from IFS-ENS mixes two upgrades; the comparisons
+  with ERA5 do not. ERA5 for autumn 2026 is the preliminary release, with two verifying days missing. The split of the
+  mountain torque by range and the accuracy tests were not repeated.</p>
+  <!-- versions:end -->
+
+  <h2>References</h2>
+  <ol class="refs">
+    <li>Huang, H.-P., P. D. Sardeshmukh and K. M. Weickmann, 1999: The balance of global angular momentum in a long-term atmospheric data set. <i>J. Geophys. Res.</i>, 104, 2031–2040. <a href="https://doi.org/10.1029/1998JD200068">doi:10.1029/1998JD200068</a></li>
+    <li>Veerman, M. A., and C. C. van Heerwaarden, 2019: Trends in and closure of the atmospheric angular momentum budget in the 20th century in ERA-20C. <i>Q. J. R. Meteorol. Soc.</i>, 145, 2990–3003. <a href="https://doi.org/10.1002/qj.3600">doi:10.1002/qj.3600</a></li>
+    <li>Hersbach, H., and co-authors, 2020: The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146, 1999–2049. <a href="https://doi.org/10.1002/qj.3803">doi:10.1002/qj.3803</a></li>
+    <li>Egger, J., K. Weickmann and K.-P. Hoinka, 2007: Angular momentum in the global atmospheric circulation. <i>Rev. Geophys.</i>, 45, RG4007. <a href="https://doi.org/10.1029/2006RG000213">doi:10.1029/2006RG000213</a></li>
+    <li>Bell, M. J., R. Hide and G. Sakellarides, 1991: Atmospheric angular momentum forecasts as novel tests of global numerical weather prediction models. <i>Phil. Trans. R. Soc. A</i>, 334, 55–92. <a href="https://doi.org/10.1098/rsta.1991.0003">doi:10.1098/rsta.1991.0003</a></li>
+    <li>Toniazzo, T., and co-authors, 2020: Enforcing conservation of axial angular momentum in the atmospheric general circulation model CAM6. <i>Geosci. Model Dev.</i>, 13, 685–705. <a href="https://doi.org/10.5194/gmd-13-685-2020">doi:10.5194/gmd-13-685-2020</a></li>
+    <li>Lang, S., and co-authors, 2024a: AIFS – ECMWF's data-driven forecasting system. <a href="https://arxiv.org/abs/2406.01465">arXiv:2406.01465</a></li>
+    <li>Lang, S., and co-authors, 2024b: AIFS-CRPS: Ensemble forecasting using a model trained with a loss function based on the Continuous Ranked Probability Score. <a href="https://arxiv.org/abs/2412.15832">arXiv:2412.15832</a></li>
+    <li>Bonavita, M., 2024: On some limitations of current machine learning weather prediction models. <i>Geophys. Res. Lett.</i>, 51, e2023GL107377. <a href="https://doi.org/10.1029/2023GL107377">doi:10.1029/2023GL107377</a></li>
+    <li>Sha, Y., J. S. Schreck, W. Chapman and D. J. Gagne, 2025: Improving AI weather prediction models using global mass and energy conservation schemes. <i>J. Adv. Model. Earth Syst.</i>, 17, e2025MS005138. <a href="https://doi.org/10.1029/2025MS005138">doi:10.1029/2025MS005138</a></li>
+    <li>Carver, R. W., and A. Merose, 2023: ARCO-ERA5: An analysis-ready cloud-optimized reanalysis dataset. <i>22nd Conf. on Artificial Intelligence for Environmental Science</i>, Denver, CO, Amer. Meteor. Soc., 4A.1.</li>
+    <li>Chapman, W. E., J. Schreck and Y. Sha, 2026: Hard conservation correctors can hide a degrading model when training autoregressive emulators. <a href="https://arxiv.org/abs/2607.18416">arXiv:2607.18416</a></li>
+      <li>Berrisford, P., P. Kållberg, S. Kobayashi, D. Dee, S. Uppala, A. J. Simmons, P. Poli and H. Sato, 2011: Atmospheric conservation properties in ERA-Interim. <i>Q. J. R. Meteorol. Soc.</i>, 137, 1381–1399. <a href="https://doi.org/10.1002/qj.864">doi:10.1002/qj.864</a></li>
+    <li>Malardel, S., M. Diamantakis, A. Agusti-Panareda and J. Flemming, 2019: Dry mass versus total mass conservation in the IFS. ECMWF Tech. Memo. 849. <a href="https://doi.org/10.21957/s3ho2aq29">doi:10.21957/s3ho2aq29</a></li>
+    <li>Moldovan, G., and co-authors, 2026: AIFS Single 1.1.0: an update to ECMWF's machine-learned weather forecast model AIFS. <i>Geosci. Model Dev.</i>, 19, 4703–4724. <a href="https://doi.org/10.5194/gmd-19-4703-2026">doi:10.5194/gmd-19-4703-2026</a></li>
+  </ol>
+
+  <h2>Data</h2>
+  <p class="credits">Forecasts: ECMWF open data (AIFS-ENS, AIFS single, IFS-ENS), fetched from ECMWF's Google Cloud mirror:
+  © 2025–2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, licensed under
+  <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; reduced and modified for this study; ECMWF does not accept any liability whatsoever
+  for any error or omission in the data, their availability, or for any loss or damage arising from their use. Reference:
+  ERA5 (Hersbach et al., 2020), Copernicus Climate Change Service (C3S) / ECMWF, CC BY 4.0, via the ARCO-ERA5 store on Google Cloud (Carver and Merose, 2023);
+  contains modified Copernicus Climate Change Service information 2026. Neither ECMWF nor the European Commission is
+  responsible for any use of this information. About 128 GB of forecast fields and 95 GB of ERA5 were read for the angular
+  momentum study, and a further 28 GB of forecast fields for the mass, water and energy extension.</p>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 1 October 2026; mass, water and energy added 2 October 2026; energy totals corrected 12 October 2026; the measured ERA5 increments added to Cause 2, Cause 3 and the caveats 13 October 2026; conclusions reworded after a review, and the comparison with version 2 of the AI models added, 30 November 2026.</p>
+  <p class="ai-note"><b>Made with Claude Code.</b> This study is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
+</article>
+</main>
+<div id="lb" role="dialog" aria-label="Enlarged figure"><img alt=""></div>
+<script>
+(function () {
+  var lb = document.getElementById("lb"), im = lb.querySelector("img");
+  document.querySelectorAll("a.zoom").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      if (innerWidth < 700) return;            // phones: open the image itself (pinch-zoom)
+      e.preventDefault(); im.src = a.href; im.alt = a.querySelector("img").alt; lb.classList.add("on");
+    });
+  });
+  lb.addEventListener("click", function () { lb.classList.remove("on"); });
+  addEventListener("keydown", function (e) { if (e.key === "Escape") lb.classList.remove("on"); });
+})();
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

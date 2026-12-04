@@ -1,0 +1,542 @@
+name: Global ensemble maps (data)
+
+# ens-anomalies.html: one ensemble's run (00, 06, 12 or 18Z; GEPS and IFS-ENS 00 and 12Z) - 2 m
+# temperature, 500 hPa height and sea-level pressure, each member's daily means to day 15 against the 1991-2020 normals
+# (dotted where the members agree on the sign) and the change from the runs 6, 12, 18, 24, 36 and 48 h earlier (dotted
+# where significant; the page picks the run to compare with) - as
+# lossless WebP on the model's own grid (scripts/ensmaps/ensmaps.py has the details). One model per run; the callers
+# ensmaps-ifs.yml, ensmaps-aifs.yml, ensmaps-gefs.yml and ensmaps-geps.yml fix it, so each lands as soon as its own run
+# does. The page keeps each model's four newest runs.
+#
+# Each run: read that model's CURRENT manifest from main, plan (the newest complete cycle not yet published), fetch +
+# compute + encode, publish the cycle directory to the FRAMES STORE ONLY (FRAMES_BRANCH=off: this product never touches
+# the git `frames` branch; cycles older than the four kept are pruned in the store), THEN commit the manifest to main -
+# never the other way round, or the page would point at data that is not there yet. The earlier runs' statistics (the
+# change tests) come from the release ensmaps-stats (scripts/ensmaps/stats_store.sh, <model>-<YYYYMMDDHH>.npz; those more
+# than 48 h older than this run are deleted: a run compares with the runs up to 48 h before it; a 00/12Z run's also feed
+# the super-ensemble, ensmaps-super.yml, which runs after each of these). The same run labels each member's weather regime from the 500 hPa
+# fields it holds (scripts/ensmaps/ensmaps_regimes.py, no download of its own) and commits the labels
+# (assets/regimes/data/ensmaps_members_<model>.json for the newest run and ensmaps_members_<model>_<cycle>.json for each
+# of the four, regime_core's members_record format) and, on a 00Z run, its drift archive (ensmaps_drift_<model>.json)
+# with the manifest.
+#
+# Then the four-ensemble clusters (scripts/ensmaps/ensmaps_clusters.py): each model job leaves its members' 2.5-deg
+# 500 hPa height and sea-level pressure anomalies in the Actions cache (ensmaps-<model>-fields-<cycle>, its clusters'
+# drift archive in ensmaps-<model>-cdrift-<cycle>; the two newest of each kept; only 00 and 12Z runs leave them, the
+# starts all four share), and the `clusters` job - one at a time across the four callers - clusters the four runs of
+# the newest start all four hold there, publishes the figures to the frames store and commits
+# assets/models/ensmaps_clusters.json. So the clusters update once the last of a start's four runs lands, with no
+# download.
+#
+# And the days 1-15 teleconnections of circulation.html#telecon15 (scripts/ensmaps/ensmaps_telecon.py) the same way: a
+# 00 or 12Z run leaves each member's 500 hPa height and sea-level pressure at the run's own hour of each day in the
+# Actions cache (ensmaps-<model>-telecon-<cycle>, the two newest kept), and the `telecon` job - one at a time - reads
+# the newest run of each model, the hindcast table and the reference (telecon15.yml), adds each new run to its model's
+# run record (assets/sst/data/runs/telecon15_<model>.json, the last ten days of runs, read from main as it stands),
+# draws the figures into the frames store and commits the records and assets/sst/data/telecon15.json. From the same
+# fields it writes the Siberian High and East Asian trough indices of the North Pacific jet's extension watch
+# (scripts/ensmaps/jet_upstream.py -> assets/sst/data/pacjet_upstream.json). Either job failing leaves the maps as
+# published.
+#
+# Sources per run (the steps of the full days, 6-hourly: 15 or 14, GEFS and GEPS to +384 h one more):
+#   ifs   ECMWF open data, Google Cloud mirror only: 2t of the 50 perturbed members from the 0.1-deg surface files,
+#         msl and gh 500 from the 0.25-deg files, byte ranges of the wanted messages
+#   aifs  the same mirror: 2t, msl and z 500 of the control and 50 perturbed members, 0.25 deg
+#   gefs  NOAA's AWS bucket noaa-gefs-pds only (never NOMADS): TMP 2 m, PRMSL and HGT 500 of 31 members through
+#         the .idx files, byte ranges
+#   geps  the MSC Datamart through scripts/geps/datamart.py (honest User-Agent, retries, ledger): three allmbrs files
+#         a step
+# The 2 m temperature normals come from release ensmaps-ref-v1 (ensmaps-ref.yml); without them a run publishes the
+# other fields' anomalies and every change map.
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        type: string
+        required: true
+      cycle:
+        type: string
+        default: ""
+      stage:
+        type: string
+        default: ""
+      follow:
+        type: boolean
+        default: false
+      clusters_only:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "ifs, aifs, gefs or geps"
+        required: true
+        default: ifs
+      cycle:
+        description: "Cycle YYYYMMDDHH (blank = plan the newest unpublished; skipped when it or a newer one is published)"
+        required: false
+        default: ""
+      force:
+        description: "Rebuild the given cycle even when it is already published"
+        type: boolean
+        default: false
+      stage:
+        description: "IFS-ENS: first = the first stage, 2 m from the 0.25-deg files (blank = the whole run, or the 0.1-deg 2 m when due)"
+        required: false
+        default: ""
+      follow:
+        description: "Follow the run as it lands (from its first day), publishing days 1-5 and 6-10 as they complete"
+        type: boolean
+        default: false
+      clusters_only:
+        description: "Only redraw the clusters of the newest start all four ensembles hold (model: any name not a model's, e.g. manual)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write   # delete superseded entries from the Actions cache
+
+concurrency:
+  group: ensmaps-${{ inputs.model }}
+  cancel-in-progress: false
+
+env:
+  # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py). The publish step sets FRAMES_BRANCH=off: the
+  # store is this product's only copy, and with the store unconfigured the publish fails rather than use the branch.
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  run:
+    if: ${{ !inputs.clusters_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.follow && 240 || 110 }}
+    outputs:
+      done: ${{ steps.run.outputs.done }}
+      fields: ${{ steps.run.outputs.fields }}
+      telecon: ${{ steps.run.outputs.telecon }}
+    env:
+      MODEL: ${{ inputs.model }}
+      GEPS_WORK: ${{ github.workspace }}/../datamart-work   # scripts/geps/datamart.py's request ledger, scratch
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ensmaps/
+            /scripts/ecmwf/
+            /scripts/lib/
+            /scripts/geps/datamart.py
+            /scripts/geps/paths.py
+            /scripts/models/publish_data.sh
+            /scripts/regimes/regime_core.py
+            /scripts/regimes/regimes_ecmwf.py
+            /scripts/regimes/data/
+            /scripts/constraints.txt
+            /assets/models/ensmaps_*.json
+            /assets/regimes/data/ensmaps_*.json
+            /assets/regimes/data/regimes_drift_*.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install --quiet numpy scipy pandas requests eccodes pillow 'pyproj>=3.7.2' \
+            "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.5"
+      - name: Plan
+        id: plan
+        env:
+          CYCLE: ${{ inputs.cycle }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+          FIRST: ${{ inputs.stage == 'first' && '1' || '' }}
+          FOLLOW: ${{ inputs.follow && '1' || '' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$MODEL" in ifs|aifs|gefs|geps) ;; *) echo "::error::unknown model $MODEL"; exit 1 ;; esac
+          mkdir -p assets/models
+          # main's CURRENT manifest, not the checkout's (a run queued behind another checks out an older commit)
+          if timeout 60 git fetch -q --filter=blob:none --depth 1 origin main && git show "FETCH_HEAD:assets/models/ensmaps_$MODEL.json" > "/tmp/ensmaps_$MODEL.json" 2>/dev/null; then
+            cp "/tmp/ensmaps_$MODEL.json" "assets/models/ensmaps_$MODEL.json"
+          else echo "no manifest on main yet for $MODEL"; rm -f "assets/models/ensmaps_$MODEL.json"; fi
+          # and its regime drift archive, which only the 00Z runs extend
+          D="assets/regimes/data/ensmaps_drift_$MODEL.json"
+          if git show "FETCH_HEAD:$D" > "/tmp/drift_$MODEL.json" 2>/dev/null; then mkdir -p "$(dirname "$D")"; cp "/tmp/drift_$MODEL.json" "$D"; fi
+          # a run dispatched as its last step lands is waited for (up to 25 min) when it is due
+          # the plan prints the cycle and, for an IFS-ENS stage, which: "first" (2 m from the 0.25-deg files), then "t2m"
+          python scripts/ensmaps/ensmaps.py plan --model "$MODEL" --manifests assets/models ${CYCLE:+--cycle "$CYCLE"} $FORCE \
+            ${FIRST:+--first} ${FOLLOW:+--started} --wait-min 25 > "$RUNNER_TEMP/plan.txt"
+          read -r cyc stage < "$RUNNER_TEMP/plan.txt" || true
+          if [ -z "$cyc" ]; then echo "nothing new for $MODEL"; echo "cycle=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # the earlier runs a change map can compare with (ensmaps.py CHANGES): 6, 12, 18, 24, 36 and 48 h before
+          echo "cycle=$cyc" >> "$GITHUB_OUTPUT"; echo "stage=${stage:-}" >> "$GITHUB_OUTPUT"
+          prev=""
+          for h in 6 12 18 24 36 48; do prev="$prev $(date -u -d "${cyc:0:8} ${cyc:8:2}:00 $h hours ago" +%Y%m%d%H)"; done
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"; echo "floor=${prev##* }" >> "$GITHUB_OUTPUT"
+          held=$(gh release view ensmaps-ref-v1 -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null || true)
+          normals=""
+          if echo "$held" | grep -qx ensmaps_t2m_normals.npz; then normals=ensmaps_t2m_normals.npz; fi
+          echo "normals=$normals" >> "$GITHUB_OUTPUT"
+          echo "$MODEL $cyc ${stage:-every field} (2 m normals: ${normals:-none})"
+      - name: The earlier runs' statistics (and, when IFS-ENS adds 2 m temperature, this run's first stage)
+        if: steps.plan.outputs.cycle != ''
+        env:
+          PREV: ${{ steps.plan.outputs.prev }}
+          OWN: ${{ steps.plan.outputs.stage == 't2m' && steps.plan.outputs.cycle || '' }}
+        run: scripts/ensmaps/stats_store.sh get ensmaps_stats "$MODEL" $PREV $OWN
+      - name: The clusters' drift archive of this model (the newest)
+        if: steps.plan.outputs.cycle != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: cdrift
+          key: ensmaps-${{ inputs.model }}-cdrift-${{ steps.plan.outputs.cycle }}
+          restore-keys: ensmaps-${{ inputs.model }}-cdrift-
+      - name: The 2 m temperature normals
+        if: steps.plan.outputs.cycle != '' && steps.plan.outputs.normals != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NORMALS: ${{ steps.plan.outputs.normals }}
+        run: gh release download ensmaps-ref-v1 -R "$GITHUB_REPOSITORY" -p "$NORMALS" -D ref --clobber
+      - name: Fetch, compute, publish
+        id: run
+        if: steps.plan.outputs.cycle != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRAMES_BRANCH: "off"
+          CYC: ${{ steps.plan.outputs.cycle }}
+          NORMALS: ${{ steps.plan.outputs.normals }}
+          STAGE: ${{ steps.plan.outputs.stage }}
+          FOLLOW: ${{ inputs.follow && '1' || '' }}
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/lists"
+          case "$STAGE" in   # IFS-ENS: the first stage, or the 0.1-deg 2 m temperature merged into the run on the page
+            first) S="--first" ;;
+            t2m) S="--fields t2m --merge" ;;
+            *) S="" ;;
+          esac
+          python scripts/ensmaps/ensmaps.py run --model "$MODEL" --cycle "$CYC" --site . --normals "ref/${NORMALS:-none}" \
+            $S ${FOLLOW:+--follow 200 --checkpoint scripts/ensmaps/checkpoint.sh} \
+            --stats-dir ensmaps_stats \
+            --save "ensmaps_stats/$CYC.npz" --lists "$L" \
+            --manifest-in "assets/models/ensmaps_$MODEL.json" --fields-out "clusterfields/$MODEL.npz" --cluster-drift "cdrift/$MODEL.npz" \
+            --telecon-out "telecon/$MODEL.npz" --centres-out "centres/$MODEL-$CYC.npz"
+          if [ "$MODEL" = geps ]; then python scripts/geps/datamart.py; fi    # the run's Datamart requests and bytes
+          if [ ! -s "$L/publish.txt" ]; then echo "::warning::$MODEL $CYC is older than the run on the page - not published"; exit 0; fi
+          SRC=. PRUNE="$(tr '\n' ' ' < "$L/prune.txt")" PRUNE_OLDER="$(cat "$L/floor.txt")" scripts/models/publish_data.sh $(cat "$L/publish.txt") > /dev/null
+          rm -rf "assets/models/data/ensmaps/$MODEL/$CYC"       # in the store now; keep the runner disk free
+          echo "done=1" >> "$GITHUB_OUTPUT"
+          if [ -s "clusterfields/$MODEL.npz" ]; then echo "fields=1" >> "$GITHUB_OUTPUT"; fi
+          if [ -s "telecon/$MODEL.npz" ]; then echo "telecon=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Keep this run's statistics for the next runs
+        if: steps.run.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CYC: ${{ steps.plan.outputs.cycle }}
+        run: if [ -f "ensmaps_stats/$CYC.npz" ]; then scripts/ensmaps/stats_store.sh put "ensmaps_stats/$CYC.npz" "$MODEL" "$CYC"; fi
+      - name: Keep the members' cyclone centres (checks of the tracking)
+        if: always() && hashFiles('centres/*.npz') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: cyclone-centres-${{ inputs.model }}-${{ steps.plan.outputs.cycle }}
+          path: centres
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Keep the members' fields for the clusters
+        if: steps.run.outputs.fields == '1'
+        uses: actions/cache/save@v6
+        with:
+          path: clusterfields
+          key: ensmaps-${{ inputs.model }}-fields-${{ steps.plan.outputs.cycle }}
+      - name: Keep the members' fields for the teleconnections
+        if: steps.run.outputs.telecon == '1'
+        uses: actions/cache/save@v6
+        with:
+          path: telecon
+          key: ensmaps-${{ inputs.model }}-telecon-${{ steps.plan.outputs.cycle }}
+      - name: Keep the clusters' drift archive
+        if: steps.run.outputs.fields == '1' && endsWith(steps.plan.outputs.cycle, '00')
+        uses: actions/cache/save@v6
+        with:
+          path: cdrift
+          key: ensmaps-${{ inputs.model }}-cdrift-${{ steps.plan.outputs.cycle }}
+      # the statistics of every run of the last 48 h (the runs up to 48 h later compare with them), the two newest of
+      # the cached kinds
+      - name: Delete superseded statistics and caches
+        if: steps.run.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FLOOR: ${{ steps.plan.outputs.floor }}
+        run: |
+          scripts/ensmaps/stats_store.sh prune "$MODEL" "$FLOOR"
+          for kind in fields cdrift telecon; do
+            gh cache list -R "$GITHUB_REPOSITORY" --key "ensmaps-$MODEL-$kind-" --limit 100 --json id,key -q '.[] | "\(.key) \(.id)"' \
+              | sort -r | tail -n +3 \
+              | while read -r k id; do
+                gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "deleted $k" || echo "::warning::could not delete $k"
+              done
+          done
+      - name: Commit & push the manifest and the regime labels
+        if: steps.run.outputs.done == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          R=assets/regimes/data
+          outs() { ls "assets/models/ensmaps_$MODEL.json" "$R/ensmaps_members_$MODEL.json" "$R/ensmaps_members_${MODEL}_"*.json "$R/ensmaps_drift_$MODEL.json" 2>/dev/null; }
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $(outs)
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            rm -f "$R/ensmaps_members_${MODEL}_"*.json   # the runs' records: the snapshot's four, the older ones deleted
+            tar xf "$SNAP/outs.tar"
+            for f in $(outs); do git add -f "$f"; done
+            git ls-files --deleted -- "$R/ensmaps_members_${MODEL}_*.json" | while read -r f; do git rm -q --cached "$f"; done
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "ensmaps: $MODEL ${{ steps.plan.outputs.cycle }}"
+            if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
+
+  clusters:
+    needs: run
+    if: ${{ !cancelled() && (inputs.clusters_only || needs.run.outputs.fields == '1') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: ensmaps-clusters
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ensmaps/
+            /scripts/lib/
+            /scripts/regimes/regime_core.py
+            /scripts/regimes/data/
+            /scripts/models/publish_data.sh
+            /scripts/constraints.txt
+            /assets/models/geo_polar_coarse.json
+            /assets/models/ensmaps_clusters.json
+      # the four runs pooled share one start: the newest 00 or 12Z cycle whose fields all four ensembles hold (a run
+      # leaves fields at 00 and 12Z only); nothing to do while the newest start is incomplete or already published
+      - name: The newest start all four ensembles hold
+        id: start
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ (inputs.force || inputs.clusters_only) && '1' || '' }}
+        run: |
+          set -euo pipefail
+          common="" first=1
+          for m in ifs aifs gefs geps; do
+            c=$(gh cache list -R "$GITHUB_REPOSITORY" --key "ensmaps-$m-fields-" --limit 20 --json key -q '.[].key' | sed -n 's/.*-\([0-9]\{10\}\)$/\1/p' | sort -u)
+            if [ "$first" = 1 ]; then common="$c" first=0; else common=$(comm -12 <(printf '%s\n' "$common") <(printf '%s\n' "$c")); fi
+          done
+          cycle=$(printf '%s\n' "$common" | grep -E '(00|12)$' | tail -n 1 || true)
+          if [ -z "$cycle" ]; then echo "::notice::no start that all four ensembles hold yet: the published clusters stay"; exit 0; fi
+          if [ -z "$FORCE" ] && timeout 60 git fetch -q --filter=blob:none --depth 1 origin main \
+             && git show FETCH_HEAD:assets/models/ensmaps_clusters.json 2>/dev/null \
+                | python3 -c 'import json, sys; r = json.load(sys.stdin)["runs"]; sys.exit(0 if len(r) == 4 and {v["cycle"] for v in r.values()} == {sys.argv[1]} else 1)' "$cycle"; then
+            echo "clusters of the $cycle runs already published"; exit 0
+          fi
+          echo "clusters of the $cycle runs"
+          echo "cycle=$cycle" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        if: steps.start.outputs.cycle
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        if: steps.start.outputs.cycle
+        run: |
+          pip install --quiet numpy scipy pandas pillow 'pyproj>=3.7.2' matplotlib==3.10.9 \
+            "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.5"
+      - name: The IFS-ENS fields
+        if: steps.start.outputs.cycle
+        uses: actions/cache/restore@v6
+        with:
+          path: clusterfields
+          key: ensmaps-ifs-fields-${{ steps.start.outputs.cycle }}
+      - name: The AIFS-ENS fields
+        if: steps.start.outputs.cycle
+        uses: actions/cache/restore@v6
+        with:
+          path: clusterfields
+          key: ensmaps-aifs-fields-${{ steps.start.outputs.cycle }}
+      - name: The GEFS fields
+        if: steps.start.outputs.cycle
+        uses: actions/cache/restore@v6
+        with:
+          path: clusterfields
+          key: ensmaps-gefs-fields-${{ steps.start.outputs.cycle }}
+      - name: The GEPS fields
+        if: steps.start.outputs.cycle
+        uses: actions/cache/restore@v6
+        with:
+          path: clusterfields
+          key: ensmaps-geps-fields-${{ steps.start.outputs.cycle }}
+      - name: Cluster, draw, publish
+        id: cl
+        if: steps.start.outputs.cycle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRAMES_BRANCH: "off"
+        run: |
+          set -euo pipefail
+          ls -la clusterfields 2>/dev/null || true
+          # main's current manifest: the published figures it names are pruned once the new ones are up
+          if timeout 60 git fetch -q --filter=blob:none --depth 1 origin main && git show FETCH_HEAD:assets/models/ensmaps_clusters.json > /tmp/clusters.json 2>/dev/null; then
+            cp /tmp/clusters.json assets/models/ensmaps_clusters.json
+          fi
+          L="$RUNNER_TEMP/lists"
+          python scripts/ensmaps/ensmaps_clusters.py run --fields clusterfields/*.npz --cycle "${{ steps.start.outputs.cycle }}" \
+            --site . --lists "$L" --manifest-in assets/models/ensmaps_clusters.json
+          if [ ! -s "$L/publish.txt" ]; then echo "nothing to publish"; exit 0; fi
+          SRC=. PRUNE="$(tr '\n' ' ' < "$L/prune.txt")" PRUNE_OLDER="$(cat "$L/floor.txt")" scripts/models/publish_data.sh $(cat "$L/publish.txt") > /dev/null
+          echo "done=1" >> "$GITHUB_OUTPUT"
+      - name: Commit & push the clusters' manifest
+        if: steps.cl.outputs.done == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT=assets/models/ensmaps_clusters.json
+          SNAP=$(mktemp -d)
+          cp "$OUT" "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            cp "$SNAP/$(basename "$OUT")" "$OUT"
+            git add -f "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "ensmaps: clusters after $MODEL"
+            if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
+        env:
+          MODEL: ${{ inputs.model }}
+
+  telecon:
+    needs: run
+    if: needs.run.outputs.telecon == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: ensmaps-telecon
+      cancel-in-progress: false
+    env:
+      MVERIFY: "mverify @ git+https://github.com/scorvec/nwp_verification@f81968d42a703f0e42eb75acd526fadd3ba567e9"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ensmaps/
+            /scripts/lib/
+            /scripts/verify/
+            /scripts/constraints.txt
+            /scripts/mjo/data/reference/pacjet_drivers.json
+            /assets/sst/data/telecon15.json
+            /assets/sst/data/runs/telecon15_*.json
+            /assets/sst/data/pacjet_upstream.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        # mverify for the verification figures' style (scripts/verify/verify_figs.py), verify-z500.yml's pin
+        run: |
+          pip install --quiet numpy scipy pandas pyarrow pillow matplotlib==3.10.9 "$MVERIFY" \
+            "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.5"
+      - name: The newest IFS-ENS fields
+        uses: actions/cache/restore@v6
+        with:
+          path: telecon
+          key: ensmaps-ifs-telecon-newest
+          restore-keys: ensmaps-ifs-telecon-
+      - name: The newest AIFS-ENS fields
+        uses: actions/cache/restore@v6
+        with:
+          path: telecon
+          key: ensmaps-aifs-telecon-newest
+          restore-keys: ensmaps-aifs-telecon-
+      - name: The newest GEFS fields
+        uses: actions/cache/restore@v6
+        with:
+          path: telecon
+          key: ensmaps-gefs-telecon-newest
+          restore-keys: ensmaps-gefs-telecon-
+      - name: The newest GEPS fields
+        uses: actions/cache/restore@v6
+        with:
+          path: telecon
+          key: ensmaps-geps-telecon-newest
+          restore-keys: ensmaps-geps-telecon-
+      - name: The hindcast table (telecon15.yml)
+        uses: actions/cache/restore@v6
+        with:
+          path: tbl
+          key: telecon15-hindcast-${{ hashFiles('scripts/ensmaps/telecon15.py') }}-newest
+          restore-keys: telecon15-hindcast-${{ hashFiles('scripts/ensmaps/telecon15.py') }}-
+      - name: Indices, calibration, figures
+        id: tc
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRAMES_BRANCH: "off"
+          TC_REF: telecon15-ref-v4   # telecon15.REF_TAG
+        run: |
+          set -euo pipefail
+          ls -la telecon tbl 2>/dev/null || true
+          # main's CURRENT run records, not the checkout's (an earlier job of this group may have added a run since)
+          mkdir -p assets/sst/data/runs
+          if timeout 60 git fetch -q --filter=blob:none --depth 1 origin main; then
+            for m in ifs aifs gefs geps; do
+              R=assets/sst/data/runs/telecon15_$m.json
+              if git show "FETCH_HEAD:$R" > "$R.main" 2>/dev/null; then mv "$R.main" "$R"; else rm -f "$R.main"; fi
+            done
+          fi
+          # the release's download URL, not the API (whose hourly limit a verification backfill can use up)
+          code=$(curl -sSL -o "$RUNNER_TEMP/telecon15_ref.npz" -w '%{http_code}' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TC_REF/telecon15_ref.npz")
+          if [ "$code" = 404 ]; then echo "::notice::no teleconnection reference $TC_REF yet (telecon15.yml): nothing drawn"; exit 0; fi
+          if [ "$code" != 200 ]; then echo "::error::$TC_REF: HTTP $code"; exit 1; fi
+          # the Siberian High and East Asian trough of the same fields, for the jet's extension watch (pacjet_watch.py)
+          python scripts/ensmaps/jet_upstream.py --fields telecon/*.npz \
+            --boxes scripts/mjo/data/reference/pacjet_drivers.json --out assets/sst/data/pacjet_upstream.json \
+            || echo "::warning::the jet's upstream indices were not written"
+          python scripts/ensmaps/ensmaps_telecon.py run --fields telecon/*.npz --ref "$RUNNER_TEMP/telecon15_ref.npz" \
+            --table tbl --site .
+          scripts/lib/publish_frames_ci.sh assets/telecon15/fig
+          echo "done=1" >> "$GITHUB_OUTPUT"
+      - name: Commit & push the summary and the run records
+        if: steps.tc.outputs.done == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          outs() { ls assets/sst/data/telecon15.json assets/sst/data/runs/telecon15_*.json assets/sst/data/pacjet_upstream.json 2>/dev/null; }
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $(outs)
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            for f in $(outs); do git add -f "$f"; done
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "ensmaps: teleconnections after $MODEL"
+            if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
+        env:
+          MODEL: ${{ inputs.model }}

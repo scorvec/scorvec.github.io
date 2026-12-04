@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seasonal Model Forecasts — C3S, SEAS5 and CanSIPS · Shawn Corvec</title>
+<meta name="description" content="Seasonal model forecasts: anomaly maps and tercile odds from seven C3S systems and their mean, member-level ECMWF SEAS5 outlooks, and ECCC's CanSIPS.">
+<meta name="keywords" content="seasonal forecast, seasonal model forecasts, C3S, ECMWF SEAS5, multi-model seasonal ensemble, tercile probabilities, CFSv2 successor, ENSO forecast, Nino 3.4">
+<link rel="canonical" href="https://scorvec.com/seasonal.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Seasonal model forecasts">
+<meta property="og:description" content="Seven C3S seasonal systems from six centres plus ECCC's CanSIPS: anomaly maps and tercile probabilities for every C3S model and their multi-model mean, the member-level ECMWF SEAS5 outlook and CanSIPS to twelve months.">
+<meta property="og:url" content="https://scorvec.com/seasonal.html">
+<meta property="og:image" content="https://scorvec.com/assets/sst/c3s/c3s_mmm_t2m_s1.webp">
+<meta property="og:site_name" content="Shawn Corvec &mdash; Weather &amp; Climate Monitors">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Seasonal model forecasts">
+<meta name="twitter:description" content="Seven C3S seasonal systems from six centres plus ECCC's CanSIPS: anomaly maps and tercile probabilities for every C3S model and their multi-model mean, the member-level ECMWF SEAS5 outlook and CanSIPS to twelve months.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebPage",
+ "name": "Seasonal model forecasts",
+ "url": "https://scorvec.com/seasonal.html",
+ "description": "Seasonal model forecasts: anomaly maps and tercile odds from seven C3S systems and their mean, member-level ECMWF SEAS5 outlooks, and ECCC's CanSIPS.",
+ "image": "https://scorvec.com/assets/sst/c3s/c3s_mmm_t2m_s1.webp",
+ "isPartOf": {
+  "@type": "WebSite",
+  "name": "Shawn Corvec",
+  "url": "https://scorvec.com/"
+ },
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="/assets/outlook.css?v=b84673c691">
+<link rel="stylesheet" href="/assets/stage.css?v=318a73db28">
+<script>
+// SEAS5 stratosphere cards moved to the stratosphere page (2026-10-08): forward old deep links before the stage reads the hash
+(function () { var m = {"stratCard": "s5vortex", "sswCard": "s5ssw", "polar-stratosphere": "s5cap", "stratLinkCard": "s5vortex"};
+  var id = location.hash.replace(/^#/, "").split("/")[0]; if (m[id]) location.replace("/stratosphere.html#" + m[id]); })();
+</script>
+<style>
+  .idx-note { font-size: 0.8rem; color: var(--ink2); margin: 0.2rem 0 0.6rem; min-height: 1.2em; }
+  .map-grid { display: grid; gap: 1rem; }
+  .map-grid figure { margin: 0; background: #fff; border: 1px solid var(--rule); padding: 0.5rem; }
+  .map-grid img { display: block; width: 100%; height: auto; }
+  .map-grid figcaption { font-size: 0.8rem; color: var(--ink2); padding: 0.5rem 0.3rem 0.2rem; line-height: 1.5; }
+  /* clickable cities over the threshold-day maps (positions are image fractions from the builder) */
+  .xd-map { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; }   /* hugs the image, so the city markers' percentages stay on the map when the stage caps its height */
+  .xd-city { position: absolute; transform: translate(-50%, -50%); width: 22px; height: 22px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .xd-city .dot { position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #111; border: 2px solid #fff; box-shadow: 0 0 0 1px #111; transition: transform .12s; }
+  .xd-city:hover .dot, .xd-city.on .dot { background: var(--accent); box-shadow: 0 0 0 2px var(--accent); transform: scale(1.25); }
+  .xd-city .nm { position: absolute; top: 50%; transform: translateY(-50%); font: 600 0.8rem var(--sans); color: var(--accent); white-space: nowrap; pointer-events: none;
+                 background: rgba(255,255,255,0.92); padding: 0.05rem 0.3rem; border-radius: 3px; display: none; }
+  /* mounted plume blocks (CanSIPS) */
+  .plume-block .plot { margin-bottom: 0.4rem; }
+  .plume-block .chips { margin: 0 0 0.8rem; }
+  .xd-city.r .nm { left: 100%; } .xd-city.l .nm { right: 100%; }
+  #xdCity { min-height: 0; }
+  @media (max-width: 700px) {
+    .xd-city { width: 16px; height: 16px; }
+    .xd-city .dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-width: 1.5px; }
+  }
+  #xdCityWrap { margin-top: 0.8rem; }
+  #xdCityWrap .lead { font-size: 0.86rem; color: var(--ink2); margin: 0 0 0.3rem; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.78rem; color: var(--ink2); margin: 0.3rem 0 0.8rem; }
+  .legend-row span::before { content: ""; display: inline-block; width: 22px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--sw); }
+  .legend-row span.band::before { height: 12px; opacity: 0.5; }
+  table.chg { border-collapse: collapse; width: 100%; max-width: 46rem; font-size: 0.9rem; margin: 0.4rem 0 0.6rem; }
+  table.chg th, table.chg td { text-align: right; padding: 0.42rem 0.7rem; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  table.chg th:first-child, table.chg td:first-child { text-align: left; }
+  table.chg th { font-weight: 600; color: var(--ink2); font-size: 0.78rem; letter-spacing: 0.02em; }
+  table.chg td.up { color: var(--warm); font-weight: 600; }
+  table.chg td.down { color: var(--cool); font-weight: 600; }
+  table.chg td.flat { color: var(--muted); }
+</style>
+
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Pacific pressure and satellite</span><span class="sh-d">Pressure, wind and simulated IR</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3" aria-current="page">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, to day 35</span><span class="sh-d">Canada's extended ensemble</span></a></li>
+                  <li><a href="/gefs.html"><span class="sh-t">GEFS, to day 35</span><span class="sh-d">NOAA's extended ensemble</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html" aria-current="page"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                  <li><a href="/fci.html"><span class="sh-t">US credit conditions</span><span class="sh-d">Financial conditions, weekly since 1990</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<script>
+// Plotly (the cartesian bundle) loads alongside the page instead of blocking it: the page opens on the C3S maps,
+// which need no chart library. The scripts that draw charts run through afterPlotly(), once it has loaded (or failed
+// to: their cards then hide or say so). Integrity as in scripts/site/apply_chrome.py SRI.
+window.plotlyP = new Promise(function (ok, no) {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/plotly.js-cartesian-dist-min@2.35.2/plotly-cartesian.min.js";
+  s.integrity = "sha384-gKF7EaMDoWW1zLWkouldmVWF5jqEKrAswAciW73iNzqlomabVVPO60XkJvL5q/Ie"; s.crossOrigin = "anonymous";
+  s.onload = ok; s.onerror = no;
+  document.head.appendChild(s);
+});
+window.afterPlotly = function (fn) {
+  return function () { var self = this, args = arguments, run = function () { fn.apply(self, args); }; window.plotlyP.then(run, run); };
+};
+</script>
+<script src="/assets/outlook-charts.js?v=a54f6e65db"></script>
+<script src="/assets/seas5-cards.js?v=6fb465d3be"></script>
+<main id="main">
+  <header>
+    <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC CanSIPS, <span id="issueLabel">latest issue</span></div>
+    <h1>Seasonal model forecasts</h1>
+    <p class="sub">Seven C3S systems and Canada&rsquo;s CanSIPS, each read against its own hindcast.</p>
+    <div class="chips" id="chips">
+      <div class="chip"><div class="l">Loading forecast feed&hellip;</div><div class="v neut">&mdash;</div></div>
+    </div>
+  </header>
+  <!-- One card at a time on the shared stage viewer (assets/stage.js). Every card keeps its own controls and its
+       id, so the old deep links (#c3sMapCard, #changeCard,
+       #ni-o-3-4-every-member ...) are the product ids unchanged. Cards whose data is missing hide themselves
+       (gated products) and drop out of the rail. -->
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+  <div class="dom-holder">
+  <div class="card" id="c3sMapCard" data-label="Anomaly maps" data-group="Every model">
+    <h2>Anomaly maps &mdash; one system at a time, or their mean</h2>
+    <div class="controls" id="c3sMapKind" style="margin-top:0.8rem"></div>
+    <div class="controls" id="c3sMapModel" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sMapField" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sMapPeriod" style="margin-top:0.4rem"></div>
+    <div class="map-grid" id="c3sMapImg"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="c3sMapUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="c3sTercCard" data-label="Tercile probabilities" data-group="Every model">
+    <h2>Tercile probabilities &mdash; how firmly, not just which way</h2>
+    <div class="controls" id="c3sTercModel" style="margin-top:0.8rem"></div>
+    <div class="controls" id="c3sTercField" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sTercPeriod" style="margin-top:0.4rem"></div>
+    <div class="map-grid" id="c3sTercImg"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="c3sTercUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="c3sIdxCard" data-label="Ocean indices" data-group="Every model">
+    <h2>Ocean indices &mdash; every system on one axis</h2>
+    <div class="controls" id="c3sIdxPick" style="margin-top:0.8rem"></div>
+    <p class="idx-note" id="c3sIdxNote"></p>
+    <div id="c3sIdxPlot" style="width:100%;min-height:380px"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="c3sIdxUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="c3sPopCard" data-label="Population-weighted, monthly" data-group="Every model">
+    <h2>Population-weighted temperature &mdash; monthly means, every system</h2>
+    <div class="controls" id="c3sPopRegion" style="margin-top:0.8rem"></div>
+    <div class="controls" id="c3sPopModel" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sPopKind" style="margin-top:0.4rem"></div>
+    <div id="c3sPopPlot" style="width:100%;min-height:380px"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="c3sPopUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="c3sDayCard" data-label="Population-weighted, daily" data-group="Every model">
+    <h2>Population-weighted temperature &mdash; the daily distribution, every system</h2>
+    <div class="controls" id="c3sDayRegion" style="margin-top:0.8rem"></div>
+    <div class="controls" id="c3sDayModel" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sDayKind" style="margin-top:0.4rem"></div>
+    <div id="c3sDayPlot" style="width:100%;min-height:380px"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="c3sDayUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="ni-o-3-4-every-member" data-label="Ni&ntilde;o-3.4, every member" data-group="Every model">
+    <h2>Ni&ntilde;o-3.4 &mdash; every member, system by system</h2>
+    <div class="map-grid"><img src="/assets/sst/c3s_nino34.webp" alt="Nino-3.4 plume, every member of every C3S system" loading="lazy"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="c3sPlumeUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="enso-indices" data-label="ENSO indices" data-group="SEAS5 &middot; ENSO &amp; oceans">
+    <h2>ENSO indices &mdash; this issue against the last three</h2>
+    <div class="controls" id="ensoPills"></div>
+    <div class="idx-note" id="ensoNote"></div>
+    <div class="controls">
+      <button class="pill" data-members="1" id="membersPill">Show all 51 members</button>
+      <button class="pill on" data-sm="0" id="smMonthly">Monthly</button>
+      <button class="pill" data-sm="1" id="sm3">3-month running mean</button>
+    </div>
+    <div id="ensoChart" class="plot" style="height:480px"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="ensoUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="pdo-amo-iod-atlantic-ni-o" data-label="PDO, AMO, IOD, Atlantic Niño" data-group="SEAS5 &middot; ENSO &amp; oceans">
+    <h2>PDO, AMO, Indian Ocean Dipole, Atlantic Ni&ntilde;o</h2>
+    <div class="controls" id="otherPills"></div>
+    <div class="idx-note" id="otherNote"></div>
+    <div id="otherChart" class="plot" style="height:460px"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="otherUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="changeCard" data-label="Maps and changes" data-group="SEAS5 &middot; Maps">
+    <h2>Maps: anomaly, and what changed since the <span class="prevName">previous</span> issue</h2>
+    <div class="idx-note" id="changeMonths"></div>
+    <div style="overflow-x:auto">
+      <table class="chg" id="changeTable"></table>
+    </div>
+    <div class="controls" id="mapVar" style="margin-top:0.8rem">
+      <button class="pill on" data-v="sst">SST</button>
+      <button class="pill" data-v="t2m">2 m temperature</button>
+      <button class="pill" data-v="tp">Precipitation</button>
+      <button class="pill" data-v="z500">500 hPa height</button>
+      <button class="pill" data-v="u850">850 hPa zonal wind</button>
+      <button class="pill" data-v="v850">850 hPa meridional wind</button>
+      <button class="pill" data-v="sf">Snowfall, % of normal (N. America)</button>
+      <button class="pill" data-v="sd">Snowpack SWE anomaly (N. America)</button>
+      <button class="pill" data-v="sdp">Snowpack, % of normal (N. America)</button>
+    </div>
+    <div class="controls" id="mapKind" style="margin-top:0.4rem">
+      <button class="pill on" data-k="anom">Anomaly</button>
+      <button class="pill" data-k="chg">Change since previous issue</button>
+    </div>
+    <div class="controls" id="mapPeriod" style="margin-top:0.4rem"></div>
+    <div class="controls" id="mapSeasons"></div>
+    <p class="idx-note" id="mapChgNote" hidden></p>
+    <div class="map-grid" id="mapSingle"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="changeUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="calibrated-terciles" data-label="Bias-corrected terciles" data-group="SEAS5 &middot; Maps">
+    <h2>Bias-corrected terciles</h2>
+    <div class="controls" id="tercVar"></div>
+    <div class="controls" id="tercSeason"></div>
+    <div class="map-grid" id="mapGrid"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="mapUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="teleCard" data-label="Teleconnection indices" data-group="SEAS5 &middot; Teleconnections &amp; regimes">
+    <h2>Teleconnection indices, member by member</h2>
+    <div class="map-grid" id="teleFigs" style="margin-bottom:1rem"></div>
+    <div class="controls" id="telePills"></div>
+    <div class="idx-note" id="teleNote"></div>
+    <div id="teleChart" class="plot" style="height:460px"></div>
+    <div style="overflow-x:auto"><table class="chg" id="teleTable"></table></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="teleUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="popCard" data-label="Population-weighted, daily" data-group="SEAS5 &middot; Impacts">
+    <h2>Population-weighted temperature: the forecast for each month, against normal and record</h2>
+    <div style="overflow-x:auto"><table class="chg" id="popTable"></table></div>
+    <div class="map-grid" id="popGrid" style="margin-top:1rem"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="popUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="xdaysCard" hidden data-label="Threshold days" data-group="SEAS5 &middot; Impacts">
+    <h2>Threshold days: cold and hot days over the United States and Brazil</h2>
+    <div class="controls" id="xdRegion"></div>
+    <div class="controls" id="xdSet"></div>
+    <div style="overflow-x:auto"><table class="chg" id="xdTable"></table></div>
+    <div class="controls" id="xdThr" style="margin-top:0.6rem"></div>
+    <div class="controls" id="xdMonth"></div>
+    <div class="map-grid" id="xdMap"></div>
+    <div id="xdCityWrap" hidden><p class="lead" id="xdCityLead"></p><div id="xdCity"></div></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="xdUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="runsCard" hidden data-label="Cold-snap risk" data-group="SEAS5 &middot; Impacts">
+    <h2>Cold-snap risk: runs of extreme days across the whole winter</h2>
+    <div class="controls" id="rnRegion"></div>
+    <div class="controls" id="rnSig"></div>
+    <div class="controls" id="rnProd"></div>
+    <div class="map-grid" id="rnMap"></div>
+    <div id="rnCityWrap" hidden><p class="lead" id="rnCityLead"></p><div id="rnCity"></div></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="rnUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="windCard" hidden data-label="Wind events" data-group="SEAS5 &middot; Impacts">
+    <h2>Wind events: southerly surges and windy days over the United States</h2>
+    <div class="controls" id="wdProd"></div>
+    <div class="controls" id="wdThr"></div>
+    <div class="controls" id="wdMonth"></div>
+    <div class="map-grid" id="wdMap"></div>
+    <div id="wdCityWrap" hidden><p class="lead" id="wdCityLead"></p><div id="wdCity"></div></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="wdUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="snowCard" hidden data-label="Snowfall" data-group="SEAS5 &middot; Impacts">
+    <h2>Snowfall: big days and monthly totals over North America</h2>
+    <div class="controls" id="snProd"></div>
+    <div class="controls" id="snThr"></div>
+    <div class="controls" id="snMonth"></div>
+    <div class="map-grid" id="snMap"></div>
+    <div id="snCityWrap" hidden><p class="lead" id="snCityLead"></p><div id="snCity"></div></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="snUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="normCard" data-label="Against observed normals" data-group="SEAS5 &middot; Maps">
+    <h2>Anomalies and terciles against observed normals, monthly and seasonal</h2>
+    <div class="controls" id="normVar"></div>
+    <div class="controls" id="normRef"></div>
+    <div class="controls" id="normKind"></div>
+    <div class="controls" id="normPeriod"></div>
+    <div class="map-grid" id="normGrid"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="normUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="regimeCard" hidden data-label="Weather regimes" data-group="SEAS5 &middot; Teleconnections &amp; regimes">
+    <h2>Weather regimes: how often each circulation pattern occurs, against SEAS5&rsquo;s own climate</h2>
+    <div class="controls" id="rgSector"></div>
+    <div class="map-grid" id="rgFig"></div>
+    <div class="idx-note" id="rgSummary"></div>
+    <div style="overflow-x:auto"><table class="chg" id="rgTable" style="max-width:none"></table></div>
+    <p class="note" style="margin-top:0.8rem"><b>El Ni&ntilde;o winters in the hindcast</b> (<span id="rgNinoYears"></span>):
+    the frequency shift SEAS5 predicted in those winters and the shift ERA5 observed, in percentage points, each against
+    random sets of the same number of hindcast years; a number is printed only where it passes the false-discovery test.</p>
+    <div style="overflow-x:auto"><table class="chg" id="rgNino" style="max-width:none"></table></div>
+    <p class="note" id="rgTests"></p>
+    <div class="chart-card-footer"><span class="chart-updated" id="rgUpdated">&mdash;</span></div>
+  </div>
+  <!-- CanSIPS straight from ECCC's MSC Datamart, 12 months (2026-10-07): one fetcher, scripts/sst/cansips_dd.py, for this
+       group and the ENSO forecasts page. The maps are loop.html frames (assets/cansips/anim) created only on stage; the plume
+       feed loads on the group's first visit (STAGE.onRender -> CSP.start). -->
+  <div id="dom-cs-plume" class="plume-block" hidden>
+    <div class="chips" id="csChips">
+      <div class="chip"><div class="l">CanSIPS (ECCC)</div><div class="v neut">&mdash;</div><div class="s">loading the feed&hellip;</div></div>
+    </div>
+    <p class="note">40 members (GEM5.2-NEMO + CanESM5), each model against its own 1993&ndash;2016 hindcast: fan = member 10&ndash;90% and 25&ndash;75%, sienna = ensemble mean, black = observed (CPC&rsquo;s monthly Ni&ntilde;o-3.4 re-based to 1993&ndash;2016, or its 3-month RONI; dashed = the site&rsquo;s OISST v2.1 estimate for months CPC has not published), blue dashes = the C3S multi-model mean when it is the same issue. <b>Months 7&ndash;12 (pink) are CanSIPS alone</b>, past the six months the C3S systems reach.</p>
+    <div class="controls">
+      <button class="pill on" data-idx="n34">Ni&ntilde;o-3.4 (&rarr; ONI)</button>
+      <button class="pill" data-idx="roni">RONI</button>
+      <span class="ctlsep">&middot;</span>
+      <button class="pill on" data-sm="0">Monthly</button>
+      <button class="pill" data-sm="1">3-month (ONI convention)</button>
+      <span class="ctlsep">&middot;</span>
+      <button class="pill" data-mem="1">Show all members</button>
+    </div>
+    <div id="csPlumeChart" class="plot" style="height:480px"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="csPlumeUpdated">&mdash;</span></div>
+  </div>
+  </div>
+<template id="about-regimeCard">
+<p class="chart-sources">ECMWF SEAS5 500 hPa height, 12-hourly, 51 members, 2.5&deg; &middot; model climate: the 1981&ndash;2016 hindcast (25 members) &middot; regimes: NCEP/NCAR R1 1991&ndash;2020 &middot; observed: ERA5</p>
+</template>
+<template id="about-normCard">
+<p class="chart-sources">ECMWF SEAS5 monthly means, 1&deg; &middot; ERA5 monthly means 1991&ndash;2025, 1&deg; &middot; bias correction per grid point and calendar month</p>
+</template>
+<template id="about-snowCard">
+<p class="chart-sources">ECMWF SEAS5 daily accumulated snowfall, 51 members &middot; SEAS5 1993&ndash;2016 monthly hindcast (normal)</p>
+</template>
+<template id="about-windCard">
+<p class="chart-sources">ECMWF SEAS5 6-hourly 10 m wind, 51 members &middot; SEAS5 1993&ndash;2016 hindcast (normal)</p>
+</template>
+<template id="about-runsCard">
+<p class="chart-sources">ECMWF SEAS5 6-hourly members &middot; SEAS5 1993&ndash;2016 hindcast (bias) &middot; NOAA CPC Global Unified daily Tmax/Tmin 1991&ndash;2020 (climatology and normal)</p>
+</template>
+<template id="about-xdaysCard">
+<p class="chart-sources">ECMWF SEAS5 6-hourly members &middot; SEAS5 1993&ndash;2016 hindcast (bias) &middot; NOAA CPC Global Unified daily Tmax/Tmin 1991&ndash;2020 (normal) &middot; geonames population</p>
+</template>
+<template id="about-popCard">
+<p class="chart-sources">ECMWF SEAS5 6-hourly 2 m temperature (seasonal-original-single-levels), 51 members, 1&deg; &middot; population: geonames cities15000, sections of cities excluded &middot; anomalies vs the 1993&ndash;2016 hindcast monthly mean</p>
+</template>
+<template id="about-teleCard">
+<p class="chart-sources">ECMWF SEAS5 500 hPa height and msl, 2&deg;, anomalies vs the 1993&ndash;2016 hindcast, interpolated to the 2.5&deg; NCEP grid of the patterns &middot; patterns: CPC-style regression maps (NCEP/NCAR R1, 1991&ndash;2020) &middot; skill: hindcast ensemble mean vs ERA5</p>
+</template>
+<template id="about-calibrated-terciles">
+<p class="chart-sources">ECMWF SEAS5 monthly means, 1&deg; grid &middot; temperature and precipitation over land, 500 hPa height and 850 hPa wind everywhere &middot; thresholds: 1993&ndash;2016 hindcast terciles</p>
+</template>
+<template id="about-changeCard">
+<p class="chart-sources">ECMWF SEAS5, consecutive monthly issues &middot; anomalies vs each issue&rsquo;s own 1993&ndash;2016 start-month hindcast &middot; 1&deg; grid</p>
+</template>
+<template id="about-pdo-amo-iod-atlantic-ni-o">
+<p class="chart-sources">ECMWF SEAS5 SST, 2&deg; grid &middot; PDO pattern: EOF1 of ERSSTv5 North Pacific SSTA (reference/pdo_pattern.nc) &middot; hindcast &plusmn;1&sigma; band from the 24 hindcast years</p>
+</template>
+<template id="about-enso-indices">
+<p class="chart-sources">ECMWF SEAS5 via the Copernicus CDS &middot; anomalies vs the 1993&ndash;2016 hindcast (25 members) at the same lead &middot; relative Ni&ntilde;o-3.4 scaled by the site&rsquo;s &sigma;(ONI)/&sigma;(relative) per calendar month &middot; observed: NOAA ERSSTv6 box means</p>
+</template>
+<template id="about-ni-o-3-4-every-member">
+<p class="chart-sources">C3S seasonal multi-system, <code>seasonal-monthly-single-levels</code>, every member &middot; observed: Ni&ntilde;o-3.4 the NOAA ERSSTv6 box mean computed here, RONI NOAA CPC (ERSSTv6), then the site&rsquo;s OISST v2.1 estimate</p>
+</template>
+<template id="about-c3sDayCard">
+<p class="chart-sources">C3S <code>seasonal-original-single-levels</code>, 6-hourly 2 m temperature members over the country box &middot; population: geonames cities15000 on the 1&deg; grid</p>
+</template>
+<template id="about-c3sPopCard">
+<p class="chart-sources">C3S <code>seasonal-monthly-single-levels</code>, 2 m temperature members and the 1993&ndash;2016 hindcast &middot; population: geonames cities15000 on the 1&deg; grid</p>
+</template>
+<template id="about-c3sIdxCard">
+<p class="chart-sources">C3S <code>seasonal-postprocessed-single-levels</code>, sea-surface temperature anomaly &middot; boxes and PDO calibration shared with the SEAS5 card</p>
+</template>
+<template id="about-c3sTercCard">
+<p class="chart-sources">C3S <code>seasonal-monthly-single-levels</code>: members and the 1993&ndash;2016 hindcast on the 1&deg; grid &middot; ECMWF from the copy held for the member-level products</p>
+</template>
+<template id="about-c3sMapCard">
+<p class="chart-sources">C3S <code>seasonal-postprocessed-single-levels</code>, members&rsquo; anomalies vs each model&rsquo;s own 1993&ndash;2016 hindcast &middot; hindcast spread and paired hindcast means: <code>seasonal-monthly-single-levels</code> &middot; shaded where significant (FDR 0.10)</p>
+</template>
+<template id="about-cansips"><p class="chart-sources">ECCC MSC Datamart (dd.weather.gc.ca), ECCC Data Servers End-use Licence &middot; Data Source: Environment and Climate Change Canada &middot; built by scripts/sst/cansips_dd.py, cansips_maps.py (cansips.yml) &middot; CanSIPS from the ECCC MSC Datamart (WaterTemp, 1&deg;, ocean cells only)
+      &middot; Ni&ntilde;o-3.4 (5&deg;S&ndash;5&deg;N, 170&ndash;120&deg;W) &middot; anomalies vs its own 1993&ndash;2016 hindcast per start month &amp; lead
+      &middot; Data Source: Environment and Climate Change Canada</p></template>
+
+  <div class="colophon">
+    <h3>Data and licences</h3>
+    <p>Seasonal forecasts and hindcasts: ECMWF SEAS5 and the other C3S seasonal systems, from the Copernicus Climate
+    Data Store; the daily copy of the SEAS5 hindcast on AWS (Planette, Copernicus licence). Observations: ERA5
+    (Copernicus C3S); NOAA ERSSTv6, OISST v2.1 and CPC&rsquo;s RONI; NOAA CPC Global Unified temperature and NCEP/NCAR
+    Reanalysis 1 (via NOAA PSL). Population weights: GeoNames (CC BY 4.0).</p>
+    <p>CanSIPS: Data Source: Environment and Climate Change Canada (ECCC Data Servers End-use Licence), from the MSC
+    Datamart.</p>
+    <p>Contains modified Copernicus Climate Change Service information 2026. Neither the European Commission nor ECMWF is responsible for any use of this information.</p>
+  </div>
+<script>
+window.STAGE = {
+  guide: "/guides/seasonal.html",
+  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps", ""], ["c3sTercCard", "Tercile probabilities", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Population-weighted, monthly", ""], ["c3sDayCard", "Population-weighted, daily", ""], ["ni-o-3-4-every-member", "Niño-3.4, every member", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "Population-weighted, daily", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS (Environment Canada, 12 months)", "items": [["cs-plume", "Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "Anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "Tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "Decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
+  products: {
+    "c3sMapCard": { about: "about-c3sMapCard", label: "Anomaly maps", gated: true, dom: function () { return "c3sMapCard"; } },
+    "c3sTercCard": { about: "about-c3sTercCard", label: "Tercile probabilities", gated: true, dom: function () { return "c3sTercCard"; } },
+    "c3sIdxCard": { about: "about-c3sIdxCard", label: "Ocean indices", gated: true, dom: function () { return "c3sIdxCard"; } },
+    "c3sPopCard": { about: "about-c3sPopCard", label: "Population-weighted, monthly", gated: true, dom: function () { return "c3sPopCard"; } },
+    "c3sDayCard": { about: "about-c3sDayCard", label: "Population-weighted, daily", gated: true, dom: function () { return "c3sDayCard"; } },
+    "ni-o-3-4-every-member": { about: "about-ni-o-3-4-every-member", label: "Niño-3.4, every member", gated: true, dom: function () { return "ni-o-3-4-every-member"; } },
+    "enso-indices": { about: "about-enso-indices", label: "ENSO indices", gated: true, dom: function () { return "enso-indices"; } },
+    "pdo-amo-iod-atlantic-ni-o": { about: "about-pdo-amo-iod-atlantic-ni-o", label: "PDO, AMO, IOD, Atlantic Niño", gated: true, dom: function () { return "pdo-amo-iod-atlantic-ni-o"; } },
+    "changeCard": { about: "about-changeCard", label: "Maps and changes", gated: true, dom: function () { return "changeCard"; } },
+    "calibrated-terciles": { about: "about-calibrated-terciles", label: "Bias-corrected terciles", gated: true, dom: function () { return "calibrated-terciles"; } },
+    "teleCard": { about: "about-teleCard", label: "Teleconnection indices", gated: true, dom: function () { return "teleCard"; } },
+    "popCard": { about: "about-popCard", label: "Population-weighted, daily", gated: true, dom: function () { return "popCard"; } },
+    "xdaysCard": { about: "about-xdaysCard", label: "Threshold days", gated: true, dom: function () { return "xdaysCard"; } },
+    "runsCard": { about: "about-runsCard", label: "Cold-snap risk", gated: true, dom: function () { return "runsCard"; } },
+    "windCard": { about: "about-windCard", label: "Wind events", gated: true, dom: function () { return "windCard"; } },
+    "snowCard": { about: "about-snowCard", label: "Snowfall", gated: true, dom: function () { return "snowCard"; } },
+    "normCard": { about: "about-normCard", label: "Against observed normals", gated: true, dom: function () { return "normCard"; } },
+    "regimeCard": { about: "about-regimeCard", label: "Weather regimes", gated: true, dom: function () { return "regimeCard"; } },
+    "cs-plume": { label: "CanSIPS Niño-3.4 — 40 members, 12 months", dom: function () { return "dom-cs-plume"; }, about: "about-cansips",
+                  cap: function () { return ""; } },
+    "cs-maps": { label: "CanSIPS anomaly maps",
+                 a: { label: "Field", items: [["sst", "SST"], ["t2m", "2 m temperature"], ["t850", "850 hPa temperature"], ["precip", "Precipitation"], ["mslp", "MSLP"], ["z500", "500 hPa height"], ["ssh", "Sea-surface height"], ["wind850", "850 hPa wind"], ["wind200", "200 hPa wind"]] },
+                 b: { label: "Average", items: [["m", "Monthly"], ["s", "3-month"]] },
+                 c: function (a) { return a === "t2m" || a === "precip" ? { label: "Show", items: [["anom", "Anomaly"], ["chg", "Change from last issue"]] } : null; },
+                 frame: function (a, b, c) { var r = "cs_" + a + (c === "chg" ? "_chg_" : "_") + b; return "loop.html?base=assets/cansips/anim&manifest=" + r + "_manifest.json&region=" + r + "&autoplay=0"; },
+                 ratio: function () { return "1440/860"; },
+                 cap: function (a, b, c) { return c === "chg" ? "CanSIPS, change in the 40-member mean anomaly since the previous issue; significant only." : "CanSIPS, 40-member mean, against its 1993–2016 hindcast; significant only."; },
+                 about: "about-cansips" },
+    "cs-terc": { label: "CanSIPS tercile probabilities (ECCC's own)",
+                 a: { label: "Field", items: [["t2m", "2 m temperature"], ["precip", "Precipitation"], ["swe", "Snow water equivalent"]] },
+                 b: { label: "Average", items: [["m", "Monthly"], ["s", "3-month"]] },
+                 frame: function (a, b) { return "loop.html?base=assets/cansips/anim&manifest=cs_terc_" + a + "_" + b + "_manifest.json&region=cs_terc_" + a + "_" + b + "&autoplay=0"; },
+                 ratio: function (a) { return a === "swe" ? "1440/560" : "1440/860"; },
+                 cap: function (a) { return "ECCC's own probabilities; colour where a category reaches 40%."; },
+                 about: "about-cansips" },
+    "cs-tails": { label: "CanSIPS decile tails (ECCC's own)",
+                  a: { label: "Tail", items: [["t2m_hot", "Warmest 10%"], ["t2m_cold", "Coldest 10%"], ["precip_wet", "Wettest 10%"], ["precip_dry", "Driest 10%"]] },
+                  b: { label: "Average", items: [["m", "Monthly"], ["s", "3-month"]] },
+                  frame: function (a, b) { return "loop.html?base=assets/cansips/anim&manifest=cs_tail_" + a + "_" + b + "_manifest.json&region=cs_tail_" + a + "_" + b + "&autoplay=0"; },
+                  ratio: function () { return "1440/860"; },
+                  cap: function () { return "ECCC's chance of the top or bottom 10%; normal 10%, white under 20%."; },
+                  about: "about-cansips" }
+  }
+};
+window.STAGE.aliases = { "aboutCard": "/guides/seasonal.html" };
+window.STAGE.onRender = function (sel) {
+  if (sel.p === "cs-plume" && window.CSP) window.CSP.start();
+};
+</script>
+</main>
+
+<script>
+/* The observed Nino lead-in of the plumes (nino_history.json, written by the ENSO monitor): the record's own values
+   where it has them, the site's OISST v2.1 estimate after, drawn dashed with open markers and named as such.
+   Monthly Nino-3.4 is the ERSSTv6 box mean (1991-2020 base) to regional_provisional_after; RONI is CPC's 3-month
+   ERSSTv6 index to provisional_after. base93: Nino-3.4 re-based onto the observed 1993-2016 mean, the base of a
+   forecast taken against a 1993-2016 hindcast (RONI, a difference of two anomalies, is drawn as published).
+   smooth3: the centred 3-month mean of the monthly index, the way the forecast's 3-month view is built. */
+window.NinoObs = {
+  get: function (H, rel, valid, opt) {
+    var o = opt || {}, s = H && H.series && H.series[rel ? "roni" : "nino34"];
+    if (!s) return null;
+    var OC = window.OutlookCharts, m = H.months, a = (s.anom || s).slice();
+    var fin = function (v) { return v != null && isFinite(v); };
+    if (o.base93 && !rel && s.abs) {
+      var clim = function (y0, y1) {
+        var sum = {}, n = {}, out = {};
+        m.forEach(function (ym, i) { var y = +ym.slice(0, 4), k = +ym.slice(5, 7); if (y >= y0 && y <= y1 && fin(s.abs[i])) { sum[k] = (sum[k] || 0) + s.abs[i]; n[k] = (n[k] || 0) + 1; } });
+        Object.keys(n).forEach(function (k) { out[k] = sum[k] / n[k]; });
+        return out;
+      };
+      var c91 = clim(1991, 2020), c93 = clim(1993, 2016);
+      a = a.map(function (v, i) { var k = +m[i].slice(5, 7); return fin(v) && c91[k] != null && c93[k] != null ? v + c91[k] - c93[k] : v; });
+    }
+    var shown = o.smooth3 && !rel ? a.map(function (_, i) {
+      var w = a.slice(Math.max(0, i - 1), i + 2).filter(fin);
+      return w.length ? w.reduce(function (p, q) { return p + q; }) / w.length : null;
+    }) : a;
+    var idx = OC.obsWindow(valid, m);
+    return {
+      x: idx.map(function (i) { return m[i]; }), y: idx.map(function (i) { return a[i]; }), shown: idx.map(function (i) { return shown[i]; }),
+      cut: rel ? H.provisional_after : H.regional_provisional_after,
+      label: rel ? "RONI, 3-month (CPC, ERSSTv6)" : "Niño-3.4" + (o.smooth3 ? ", 3-month" : "") + " (ERSSTv6" + (o.base93 ? ", on 1993–2016" : "") + ")"
+    };
+  },
+  // the record's part solid; the estimate dashed with open markers, joined to its last month
+  traces: function (ob, hv) {
+    var OC = window.OutlookCharts, xo = [], yo = [], xe = [], ye = [], tr = [];
+    ob.x.forEach(function (ym, i) { if (ob.cut && ym > ob.cut) { xe.push(ym); ye.push(ob.shown[i]); } else { xo.push(ym); yo.push(ob.shown[i]); } });
+    if (xo.length) { var t0 = OC.obsTrace(xo.map(OC.monthDate), yo, "observed " + ob.label, hv); if (xe.length) t0._endLabel = false; tr.push(t0); }
+    if (xe.length) {
+      var bx = xo.length ? [xo[xo.length - 1]] : [], by = xo.length ? [yo[yo.length - 1]] : [];
+      var t = OC.obsTrace(bx.concat(xe).map(OC.monthDate), by.concat(ye), "our OISST v2.1 estimate (not CPC, provisional)", hv);
+      t.line.dash = "dash";
+      t.marker = { size: 6, color: "#ffffff", line: { color: t.line.color, width: 1.6 } };
+      tr.push(t);
+    }
+    return tr;
+  }
+};
+</script>
+<script>
+afterPlotly(function () {
+  var J = null, OC = window.OutlookCharts;
+  var state = { enso: "nino34", other: "pdo", members: false, sm: 0, hemi: "nh", lev: "100" };
+  var OBS_KEY = { nino12: "nino12", nino3: "nino3", nino34: "nino34", nino4: "nino4", rnino34: "roni" };
+
+  function monthDate(ym) { return ym + "-15"; }
+  function mmm(ym) { var m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return m[parseInt(ym.slice(5), 10) - 1] + " " + ym.slice(0, 4); }
+  function issueLabel(ym) { return mmm(ym.slice(0, 4) + "-" + ym.slice(4)); }
+  function run3(a) { var o = []; for (var i = 0; i < a.length; i++) { if (i < 2) { o.push(null); continue; } o.push((a[i] + a[i-1] + a[i-2]) / 3); } return o; }
+  function fmt(v, d) { return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
+  function meta(key) { for (var i = 0; i < J.index_meta.length; i++) if (J.index_meta[i].key === key) return J.index_meta[i]; return {label: key, units: "", note: ""}; }
+
+  // Chart chrome lives in /assets/outlook-charts.js (shared with the CanSIPS group below): the x-range shows at
+  // most six months of observed history, the y-range fits the visible data, members are drawn at a
+  // legible weight, the legend sits above the plot and the current mean / last observation carry end labels.
+
+  // 3-month running mean: bridged with the last two observed months where an observed series exists
+  // (so the smoothed fan starts at the first forecast month), else the first two
+  // months are undefined.
+  function smoother(entry, key) {
+    if (!state.sm) return function (a) { return a; };
+    var obs = obsFor(key), tail = [];
+    if (obs) {
+      var f0 = entry.valid[0];
+      for (var i = 0; i < obs.months.length; i++) if (obs.months[i] < f0 && OC.isNum(obs.y[i])) tail.push([obs.months[i], obs.y[i]]);
+      tail = tail.slice(-2);
+      if (tail.length && OC.shiftMonths(tail[tail.length - 1][0], 1) !== f0) tail = [];     // only a contiguous tail bridges
+    }
+    var lead = tail.map(function (r) { return r[1]; });
+    return function (a) { return run3(lead.concat(a)).slice(lead.length); };
+  }
+  function seriesFor(entry, key) {
+    var e = entry[key]; if (!e) return null;
+    var f = smoother(entry, key), out = { x: entry.valid.map(monthDate), sd: e.clim_sd, members: e.members, f: f };
+    if (state.sm && e.members) {  // the fan of the 3-month means is the members' smoothed quantiles, not smoothed quantiles
+      var q = OC.quantiles(OC.memberRows(e.members, entry.valid.length).map(f), [10, 25, 75, 90]);
+      return Object.assign(out, { mean: q.mean, p10: q.p10, p25: q.p25, p75: q.p75, p90: q.p90 });
+    }
+    return Object.assign(out, { mean: f(e.mean), p10: f(e.p10), p25: f(e.p25), p75: f(e.p75), p90: f(e.p90) });
+  }
+
+  function obsFor(key) {
+    if (!J.observed || !J.observed.months || !J.observed[OBS_KEY[key]]) return null;
+    return { months: J.observed.months, y: J.observed[OBS_KEY[key]] };
+  }
+
+  function indexTraces(key, withObs, units) {
+    var cur = J.indices[J.issue], s = seriesFor(cur, key); if (!s) return [];
+    var tr = [], hv = { units: units, digits: 2 };
+    // hindcast ±1σ band, on the current issue's valid months (never sets the y-range)
+    tr = tr.concat(OC.climBand(s.x, s.sd, null, "hindcast ±1σ"));
+    // previous issues, oldest first: navy dotted → blue dashed → teal solid
+    var prev = J.issues.filter(function (i) { return i !== J.issue; }).sort(), plist = [];
+    prev.forEach(function (iss) {
+      var p = seriesFor(J.indices[iss], key); if (!p) return;
+      plist.push({ x: p.x, y: p.mean, name: issueLabel(iss) + " issue" });
+    });
+    tr = tr.concat(OC.prevTraces(plist, hv));
+    // this issue: fans, members, mean
+    tr = tr.concat(OC.fanTraces(s.x, s));
+    if (state.members && s.members) {
+      var rows = OC.memberRows(s.members, s.x.length).map(function (r) { return s.f(r); });
+      tr.push(OC.memberTrace(s.x, rows, { name: "members (" + rows.length + ")" }));
+    }
+    tr.push(OC.meanTrace(s.x, s.mean, issueLabel(J.issue) + " issue (this)", hv));
+    var obs = withObs ? obsFor(key) : null;
+    if (obs) {
+      // the record's months solid, the site's OISST estimate dashed (an older file without the boundaries says so in the name)
+      var rel = key === "rnino34", O = J.observed, cut = rel ? O.provisional_after : O.regional_provisional_after;
+      tr = tr.concat(window.NinoObs.traces({ x: obs.months, shown: obs.y, cut: cut,
+        label: (rel ? "RONI, 3-month (CPC, ERSSTv6" : "(ERSSTv6") + (cut ? ")" : "; latest months our OISST estimate)") }, hv));
+    }
+    return tr;
+  }
+
+  // x-range rule: ≤ 6 months of observed history before the issue month, then every forecast month;
+  // no observed series → start at the first forecast month
+  function xrange(key, withObs) {
+    var v = J.indices[J.issue].valid, obs = withObs ? obsFor(key) : null;
+    return OC.monthRange(v, obs ? obs.months : []);
+  }
+
+  function drawEnso() {
+    var m = meta(state.enso);
+    document.getElementById("ensoNote").textContent = m.note;
+    OC.react("ensoChart", indexTraces(state.enso, true, m.units), { title: m.label + " anomaly" + (state.sm ? ", 3-month running mean" : ""), yunits: m.units, xrange: xrange(state.enso, true) });
+  }
+  function drawOther() {
+    var m = meta(state.other);
+    document.getElementById("otherNote").textContent = m.note;
+    OC.react("otherChart", indexTraces(state.other, false, m.units), { title: m.label + (state.sm ? ", 3-month running mean" : ""), yunits: m.units, xrange: xrange(state.other, false) });
+  }
+
+  function pills(elId, keys, cur, onpick) {
+    var el = document.getElementById(elId); el.innerHTML = "";
+    keys.forEach(function (k) {
+      var b = document.createElement("button"); b.className = "pill" + (k.key === cur ? " on" : ""); b.textContent = k.label;
+      b.addEventListener("click", function () { onpick(k.key); Array.prototype.forEach.call(el.children, function (c) { c.classList.toggle("on", c === b); }); });
+      el.appendChild(b);
+    });
+  }
+
+  function seasonName(v, leads) { // e.g. DJF 2026–27 from the valid months of the leads
+    var M = "JFMAMJJASOND", lab = leads.map(function (L) { return M[parseInt(v[L - 1].slice(5), 10) - 1]; }).join("");
+    var y0 = v[leads[0] - 1].slice(0, 4), y1 = v[leads[leads.length - 1] - 1].slice(0, 4);
+    return lab + " " + (y0 === y1 ? y0 : y0 + "–" + y1.slice(2));
+  }
+  function seasonStats(e, leads, valid) { // each member's day-weighted mean over the leads; ensemble mean, P10, P90
+    var w = leads.map(function (L) { var ym = valid[L - 1]; return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate(); });
+    var W = w.reduce(function (a, b) { return a + b; }, 0);
+    var rows = OC.memberRows(e.members, valid.length).map(function (r) {
+      return [leads.reduce(function (s, L, i) { return s + w[i] * r[L - 1]; }, 0) / W];
+    });
+    var q = OC.quantiles(rows, [10, 90]), vals = rows.map(function (r) { return r[0]; }).filter(OC.isNum);
+    var sd = Math.sqrt(vals.reduce(function (s, x) { return s + (x - q.mean[0]) * (x - q.mean[0]); }, 0) / (vals.length - 1));
+    return { mean: q.mean[0], p10: q.p10[0], p90: q.p90[0], sd: sd, n: vals.length };
+  }
+  // Is a season's ensemble-mean anomaly significant? Welch t against the sampling variance of the means it is made of,
+  // as on the maps: the members', the hindcast mean's (one member's spread over 24 independent years) and, for a
+  // detrended field, the fitted 1993-2016 trend's error at this start (x0 = start year - the hindcast's mid-year).
+  function shiftSig(st, startYear, detrended) {
+    var a = st.sd * st.sd / st.n, b = st.sd * st.sd * (1 / 24 + (detrended ? Math.pow(startYear - 2004.5, 2) / 1150 : 0));
+    var nu = (a + b) * (a + b) / (a * a / (st.n - 1) + b * b / 23), z = 1.959964;
+    var tc = z + (z * z * z + z) / (4 * nu) + (5 * Math.pow(z, 5) + 16 * z * z * z + 3 * z) / (96 * nu * nu);  // t quantile, 97.5 %
+    return Math.abs(st.mean) / Math.sqrt(a + b) > tc;
+  }
+  function chips() {
+    var cur = J.indices[J.issue], v = cur.valid, out = [], late = [4, 5, 6], early = [2, 3, 4];
+    function chip(l, val, s, cls) { out.push('<div class="chip"><div class="l">' + l + '</div><div class="v ' + (cls || "neut") + '">' + val + '</div><div class="s">' + s + '</div></div>'); }
+    function tone(x, t) { return x <= -t ? "cool" : x >= t ? "warm" : "neut"; }
+    function rng(a, d) { return "P10 " + fmt(a.p10, d) + " · P90 " + fmt(a.p90, d); }
+    if (cur.nino34) { var a = seasonStats(cur.nino34, late, v); chip("Niño-3.4 · " + seasonName(v, late), fmt(a.mean) + " °C", rng(a), tone(a.mean, 0.5)); }
+    if (cur.rnino34) { var r = seasonStats(cur.rnino34, late, v); chip("Relative Niño-3.4 · " + seasonName(v, late), fmt(r.mean) + " °C", rng(r), tone(r.mean, 0.5)); }
+    if (cur.nino12) { var e = seasonStats(cur.nino12, early, v); chip("Niño-1+2 · " + seasonName(v, early), fmt(e.mean) + " °C", rng(e), tone(e.mean, 0.5)); }
+    if (cur.tni) { var t = seasonStats(cur.tni, late, v), ts = shiftSig(t, +J.issue.slice(0, 4), false);
+      chip("Trans-Niño · " + seasonName(v, late), fmt(t.mean, 1) + " σ", !ts || Math.abs(t.mean) < 0.3 ? "no significant zonal tilt" : t.mean > 0 ? "east-loaded event" : "west-loaded event", "neut"); }
+    if (cur.pdo) { var pd = seasonStats(cur.pdo, late, v); chip("PDO · " + seasonName(v, late), fmt(pd.mean), rng(pd), tone(pd.mean, 0.5)); }
+    if (J.polar && J.polar.nh_z100 && J.polar.nh_z100.members) { var z = J.polar.nh_z100, zv = z.valid || v, zs = seasonStats(z, late, zv);
+      var zsig = shiftSig(zs, +J.issue.slice(0, 4), !!z.detrended), zm = zs.mean;
+      chip("NH cap z100 · " + seasonName(zv, late), fmt(zm, 0) + " m", !zsig ? "no significant shift" : zm > 0 ? "weaker-vortex side" : "stronger-vortex side", !zsig ? "neut" : zm > 0 ? "warm" : "cool"); }
+    document.getElementById("chips").innerHTML = out.join("");
+  }
+
+  function xdaysView() {
+    function d1(v) { return v == null ? "–" : Number(v).toFixed(1); }
+    fetch("assets/sst/data/seas5_extremes.json?v=" + encodeURIComponent(J.generated)).then(function (r) { return r.ok ? r.json() : null; }).then(function (X) {
+      if (!X || !X.regions) return;
+      var card = document.getElementById("xdaysCard"); card.hidden = false;
+      var st = { r: X.regions.us ? "us" : Object.keys(X.regions)[0], s: null, t: null, m: null, c: null };
+      var rb = document.getElementById("xdRegion"), sb = document.getElementById("xdSet"), tb = document.getElementById("xdThr"), mb = document.getElementById("xdMonth");
+      rb.innerHTML = Object.keys(X.regions).map(function (k) { return '<button class="pill' + (k === st.r ? " on" : "") + '" data-r="' + k + '">' + X.regions[k].label + "</button>"; }).join("");
+      function sets() { return X.regions[st.r].sets || {}; }
+      function draw() {
+        var S = sets(), keys = Object.keys(S);
+        if (keys.indexOf(st.s) < 0) st.s = keys[0];
+        sb.innerHTML = keys.map(function (k) { return '<button class="pill' + (k === st.s ? " on" : "") + '" data-s="' + k + '">' + S[k].kind.replace(/,.*$/, "") + "</button>"; }).join("");
+        var R = S[st.s], months = Object.keys(R.months).sort(), thrs = R.thresholds.map(String), cold = R.stat === "tn";
+        if (thrs.indexOf(st.t) < 0) st.t = thrs[Math.min(1, thrs.length - 1)];
+        if (months.indexOf(st.m) < 0) st.m = months[0];
+        var rows = ['<tr><th>Month</th>' + thrs.map(function (t) { return "<th>" + t + " °C<br><span style=\"font-weight:400\">days · normal · %</span></th>"; }).join("") + "</tr>"];
+        months.forEach(function (mo) {
+          rows.push("<tr><td>" + mmm(mo) + "</td>" + thrs.map(function (t) {
+            var e = R.months[mo][t]; if (!e) return "<td>–</td>";
+            var rare = e.normal != null && e.normal < 0.1;                       // a % of a near-zero normal is noise
+            var cls = e.pct == null || rare ? "flat" : e.pct > 115 ? (cold ? "down" : "up") : e.pct < 85 ? (cold ? "up" : "down") : "flat";
+            return '<td class="' + cls + '" title="members p10–p90: ' + d1(e.p10) + "–" + d1(e.p90) + ' days"><b>' + d1(e.days) + "</b> · " + (e.normal == null ? "–" : d1(e.normal)) + " · " + (e.pct == null ? "–" : rare ? "rare" : Math.round(e.pct) + "%") + "</td>";
+          }).join("") + "</tr>");
+        });
+        document.getElementById("xdTable").innerHTML = rows.join("");
+        tb.innerHTML = '<span class="ctlsep">Map threshold</span>' + thrs.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " °C</button>"; }).join("");
+        mb.innerHTML = '<span class="ctlsep">Month</span>' + months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
+        var e = R.months[st.m][st.t], C = X.regions[st.r].cities || {}, names = Object.keys(C);
+        if (names.length && names.indexOf(st.c) < 0) st.c = null;
+        var src = e && e.map ? "assets/sst/" + e.map + "?v=" + encodeURIComponent(X.generated) : null;
+        document.getElementById("xdMap").innerHTML = src ? '<figure><div class="xd-map"><img src="' + src + '" alt="' + X.regions[st.r].label + " " + R.kind + " " + st.t + " °C, % of normal, " + mmm(st.m) + '" loading="lazy">' +
+          names.map(function (n) { var c = C[n]; return '<button type="button" class="xd-city ' + (c.side || "r") + (n === st.c ? " on" : "") + '" style="left:' + (100 * c.x).toFixed(2) + "%;top:" + (100 * c.y).toFixed(2) + '%" data-c="' + n.replace(/"/g, "&quot;") + '" title="' + n + '"><span class="dot"></span><span class="nm">' + n + "</span></button>"; }).join("") +
+          '</div><figcaption><b>' + R.kind + " " + st.t + " °C</b>, " + mmm(st.m) + ": population-weighted " + d1(e.days) + " days against a normal of " + (e.normal == null ? "–" : d1(e.normal)) + (e.pct == null || (e.normal != null && e.normal < 0.1) ? "" : " (" + Math.round(e.pct) + "% of normal)") + ". Members p10–p90 " + d1(e.p10) + "–" + d1(e.p90) + " days. " + (cold ? "Red: fewer cold days than normal; blue: more." : "Red: more hot days than normal; green: fewer.") + (names.length ? " <b>Click a city</b> for its member distribution by month." : "") + ' <a href="' + src + '" target="_blank" rel="noopener">Full-size map</a>.</figcaption></figure>' : '<p class="note">No map for this month yet.</p>';
+        _stamp(); drawCity();
+      }
+      function drawCity() {
+        var wrap = document.getElementById("xdCityWrap"), C = X.regions[st.r].cities || {}, c = st.c && C[st.c];
+        if (!c || !c.sets[st.s]) { wrap.hidden = true; return; }
+        var R = sets()[st.s], months = Object.keys(R.months).sort(), cold = R.stat === "tn", acc = OC.colors.accent;
+        var traces = [], ann = [], ymax = 1, nx = [], ny = [], txt = [];
+        months.forEach(function (mo, i) {
+          var d = (c.sets[st.s][mo] || {})[st.t]; if (!d) return;
+          var m = d.m.slice().sort(function (a, b) { return a - b; }), q = function (p) { return m[Math.min(m.length - 1, Math.max(0, Math.round(p * (m.length - 1))))]; };
+          var mean = m.reduce(function (a, b) { return a + b; }, 0) / m.length;
+          ymax = Math.max(ymax, q(0.9), d.n || 0);
+          traces.push({ type: "box", x: m.map(function () { return i; }), y: m, name: mmm(mo), boxpoints: false, whiskerwidth: 0.5, width: 0.55,
+                        marker: { color: acc }, line: { color: acc, width: 1.4 }, fillcolor: "rgba(138,75,42,0.18)", quartilemethod: "linear",
+                        hovertemplate: mmm(mo) + "<br>p10–p90 " + q(0.1) + "–" + q(0.9) + " d · median " + q(0.5) + " d · mean " + mean.toFixed(1) + " d<extra></extra>", showlegend: false });
+          if (d.n != null) { nx.push(i); ny.push(d.n); }
+          txt.push({ x: i, y: q(0.9), text: mean.toFixed(1) + " d" + (d.n != null && d.n >= 0.5 ? " · " + Math.round(100 * mean / d.n) + "%" : ""), showarrow: false, yshift: 14, font: { size: 11, color: OC.colors.ink2 } });
+        });
+        if (nx.length) traces.push({ type: "scatter", mode: "lines+markers", x: nx, y: ny, name: "normal (CPC 1991–2020)", line: { color: OC.colors.obs, width: 1.4, dash: "dot" }, marker: { symbol: "diamond", size: 9, color: OC.colors.obs },
+                                     hovertemplate: "normal %{y:.1f} d<extra></extra>" });
+        document.getElementById("xdCityLead").innerHTML = "<b>" + st.c + "</b> · " + R.kind + " " + st.t + " °C · members per month at the city's 1° cell (box p25–p75, whiskers p10–p90, label = mean and % of normal) against the CPC 1991–2020 normal.";
+        wrap.hidden = false;
+        OC.react("xdCity", traces, { xtype: "linear", yunits: "days a month", yrange: [0, ymax * 1.25 + 0.5], height: 330, endLabels: false, annotations: txt,
+          layout: function (L) { L.xaxis.tickmode = "array"; L.xaxis.tickvals = months.map(function (_, i) { return i; }); L.xaxis.ticktext = months.map(mmm); L.xaxis.range = [-0.6, months.length - 0.4]; L.xaxis.showspikes = false; L.legend = { orientation: "h", y: 1.12, x: 0 }; L.boxmode = "overlay"; } });
+      }
+      document.getElementById("xdMap").addEventListener("click", function (ev) { var b = ev.target.closest(".xd-city"); if (!b) return; st.c = st.c === b.dataset.c ? null : b.dataset.c; Array.prototype.forEach.call(document.querySelectorAll("#xdMap .xd-city"), function (x) { x.classList.toggle("on", x.dataset.c === st.c); }); drawCity(); });
+      function _stamp() {
+        document.getElementById("xdUpdated").textContent = "built " + X.generated + " · issue " + issueLabel(X.issue) + (X.regions[st.r].normal_years ? " · normal " + X.regions[st.r].normal_years[0] + "–" + X.regions[st.r].normal_years[1] : "");
+      }
+      rb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.r = b.dataset.r; st.s = null; Array.prototype.forEach.call(rb.children, function (c) { c.classList.toggle("on", c === b); }); draw(); });
+      sb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.s = b.dataset.s; st.t = null; draw(); });
+      tb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.t = b.dataset.t; draw(); });
+      mb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.m = b.dataset.m; draw(); });
+      draw();
+    }).catch(function () {});
+  }
+
+  function runsView() {
+    fetch("assets/sst/data/seas5_runs.json?v=" + encodeURIComponent(J.generated)).then(function (r) { return r.ok ? r.json() : null; }).then(function (X) {
+      if (!X || !X.regions || !Object.keys(X.regions).length) return;
+      document.getElementById("runsCard").hidden = false;
+      var PRODS = [["pct", "Chance, % of normal"], ["prob", "Chance of a run"], ["days", "Run-days, % of normal"]];
+      var st = { r: X.regions.us ? "us" : Object.keys(X.regions)[0], s: "2", p: "pct", c: null };
+      var rb = document.getElementById("rnRegion"), sb = document.getElementById("rnSig"), pb = document.getElementById("rnProd");
+      rb.innerHTML = Object.keys(X.regions).map(function (k) { var e = X.regions[k]; return '<button class="pill' + (k === st.r ? " on" : "") + '" data-r="' + k + '">' + e.label + " · " + e.kind + " · " + e.season + "</button>"; }).join("");
+      function draw() {
+        var E = X.regions[st.r], sigs = Object.keys(E.sigmas);
+        if (sigs.indexOf(st.s) < 0) st.s = sigs[Math.min(1, sigs.length - 1)];
+        sb.innerHTML = '<span class="ctlsep">Threshold</span>' + sigs.map(function (k) { return '<button class="pill' + (k === st.s ? " on" : "") + '" data-s="' + k + '">' + (E.kind === "cold" ? "−" : "+") + k + " σ</button>"; }).join("");
+        pb.innerHTML = PRODS.map(function (q) { return '<button class="pill' + (q[0] === st.p ? " on" : "") + '" data-p="' + q[0] + '">' + q[1] + "</button>"; }).join("");
+        var S = E.sigmas[st.s], f = S[st.p], C = E.cities || {}, names = Object.keys(C).filter(function (n) { return C[n].x != null; });
+        if (names.length && names.indexOf(st.c) < 0) st.c = null;
+        var src = "assets/sst/" + f + "?v=" + encodeURIComponent(X.generated), what = E.kind === "cold" ? "cold snap" : "heat wave";
+        var cap = st.p === "prob" ? "share of members with at least one run of " + X.run_days + "+ days beyond " + st.s + " σ in " + E.season :
+                  st.p === "pct" ? "that chance as % of the same chance across the CPC record's " + E.normal_seasons + " seasons (hatched: normal chance under 5%)" :
+                  "expected days inside such runs as % of the CPC record's mean (hatched: normal under half a day)";
+        document.getElementById("rnMap").innerHTML = '<figure><div class="xd-map"><img src="' + src + '" alt="SEAS5 ' + what + ' runs, ' + cap + '" loading="lazy">' +
+          names.map(function (n) { var c = C[n]; return '<button type="button" class="xd-city ' + (c.side || "r") + (n === st.c ? " on" : "") + '" style="left:' + (100 * c.x).toFixed(2) + "%;top:" + (100 * c.y).toFixed(2) + '%" data-c="' + n.replace(/"/g, "&quot;") + '" title="' + n + '"><span class="dot"></span></button>'; }).join("") +
+          "</div><figcaption>" + cap.charAt(0).toUpperCase() + cap.slice(1) + ". Field mean: " + Math.round(100 * S.p_mean) + "% of members vs " + Math.round(100 * S.po_mean) + "% of CPC seasons. <b>Click a city</b> for its members. <a href=\"" + src + "\" target=\"_blank\" rel=\"noopener\">Full-size map</a>.</figcaption></figure>";
+        document.getElementById("rnUpdated").textContent = "built " + X.generated + " · issue " + issueLabel(X.issue) + " · " + E.months.join(", ");
+        drawCity();
+      }
+      function drawCity() {
+        var wrap = document.getElementById("rnCityWrap"), E = X.regions[st.r], C = E.cities || {}, c = st.c && C[st.c];
+        if (!c || !c.sigmas[st.s]) { wrap.hidden = true; return; }
+        var d = c.sigmas[st.s], bins = [[0, 0, "none"], [3, 5, "3–5"], [6, 9, "6–9"], [10, 14, "10–14"], [15, 1e9, "15+"]];
+        function hist(a) { return bins.map(function (b) { return 100 * a.filter(function (v) { return v >= b[0] && v <= b[1]; }).length / a.length; }); }
+        var hf = hist(d.rundays), ho = hist(d.obs_rundays), pf = 100 * d.nruns.filter(function (v) { return v >= 1; }).length / d.nruns.length, po = 100 * d.obs_nruns.filter(function (v) { return v >= 1; }).length / d.obs_nruns.length;
+        var mf = d.rundays.reduce(function (a, b) { return a + b; }, 0) / d.rundays.length, mo = d.obs_rundays.reduce(function (a, b) { return a + b; }, 0) / d.obs_rundays.length;
+        var traces = [{ type: "bar", x: bins.map(function (b) { return b[2]; }), y: hf, name: "SEAS5 members, " + E.season + " " + X.issue.slice(0, 4), marker: { color: OC.colors.accent }, hovertemplate: "%{y:.0f}% of members<extra>%{x} run-days</extra>" },
+                      { type: "bar", x: bins.map(function (b) { return b[2]; }), y: ho, name: "CPC seasons 1991–2020", marker: { color: "rgba(60,60,60,0.45)" }, hovertemplate: "%{y:.0f}% of seasons<extra>%{x} run-days</extra>" }];
+        document.getElementById("rnCityLead").innerHTML = "<b>" + st.c + "</b> · days inside runs of " + X.run_days + "+ consecutive days beyond " + (E.kind === "cold" ? "−" : "+") + st.s + " σ over " + E.season + ": at least one run in <b>" + Math.round(pf) + "%</b> of members against <b>" + Math.round(po) + "%</b> of the CPC record's seasons; mean run-days " + mf.toFixed(1) + " vs " + mo.toFixed(1) + ".";
+        wrap.hidden = false;
+        OC.react("rnCity", traces, { xtype: "linear", yunits: "% of members / seasons", yrange: [0, Math.max.apply(null, hf.concat(ho)) * 1.2 + 2], height: 300, endLabels: false,
+          layout: function (L) { L.xaxis.type = "category"; L.xaxis.title = { text: "days inside qualifying runs", font: { size: 12 } }; L.xaxis.showspikes = false; L.barmode = "group"; L.legend = { orientation: "h", y: 1.14, x: 0 }; } });
+      }
+      rb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.r = b.dataset.r; st.c = null; Array.prototype.forEach.call(rb.children, function (x) { x.classList.toggle("on", x === b); }); draw(); });
+      sb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.s = b.dataset.s; draw(); });
+      pb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.p = b.dataset.p; draw(); });
+      document.getElementById("rnMap").addEventListener("click", function (ev) { var b = ev.target.closest(".xd-city"); if (!b) return; st.c = st.c === b.dataset.c ? null : b.dataset.c; Array.prototype.forEach.call(document.querySelectorAll("#rnMap .xd-city"), function (x) { x.classList.toggle("on", x.dataset.c === st.c); }); drawCity(); });
+      draw();
+    }).catch(function () {});
+  }
+
+  function windView() {
+    fetch("assets/sst/data/seas5_wind.json?v=" + encodeURIComponent(J.generated)).then(function (r) { return r.ok ? r.json() : null; }).then(function (X) {
+      if (!X || !X.months || !Object.keys(X.months).length) return;
+      document.getElementById("windCard").hidden = false;
+      var months = Object.keys(X.months).sort();
+      var hasR = months.some(function (mo) { var m = X.months[mo]; return m.south && Object.keys(m.south).some(function (t) { return m.south[t].pct; }); });
+      var PRODS = (hasR ? [["south_pct", "Southerly days, vs normal"], ["speed_pct", "Windy days, vs normal"], ["vanom", "Meridional wind anomaly"]] : [])
+                  .concat([["south_prob", "Southerly days, raw chance"], ["speed_prob", "Windy days, raw chance"]]);
+      var st = { p: PRODS[0][0], t: null, m: null, c: null };
+      var pb = document.getElementById("wdProd"), tb = document.getElementById("wdThr"), mb = document.getElementById("wdMonth");
+      function kind() { return st.p.split("_")[0]; }
+      function thrs() { return kind() === "south" ? X.thr_south.map(String) : kind() === "speed" ? X.thr_speed.map(String) : []; }
+      function draw() {
+        pb.innerHTML = PRODS.map(function (q) { return '<button class="pill' + (q[0] === st.p ? " on" : "") + '" data-p="' + q[0] + '">' + q[1] + "</button>"; }).join("");
+        var T = thrs(); if (T.length && T.indexOf(st.t) < 0) st.t = T[0];
+        tb.innerHTML = T.length ? '<span class="ctlsep">Threshold</span>' + T.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " m/s</button>"; }).join("") : "";
+        if (months.indexOf(st.m) < 0) st.m = months[Math.min(3, months.length - 1)];
+        mb.innerHTML = '<span class="ctlsep">Month</span>' + months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
+        var R = X.months[st.m], f = st.p === "vanom" ? R.vanom : ((R[kind()] || {})[st.t] || {})[st.p.split("_")[1]];
+        var C = X.cities || {}, names = Object.keys(C).filter(function (n) { return C[n].x != null; });
+        var src = f ? "assets/sst/" + f + "?v=" + encodeURIComponent(X.generated) : null;
+        var what = kind() === "south" ? "daily-mean southerly 10 m wind of " + st.t + " m/s or more" : "daily-maximum 10 m wind of " + st.t + " m/s or more";
+        var cap = st.p === "vanom" ? "monthly-mean 10 m meridional wind anomaly in " + mmm(st.m) + " against the hindcast (green southerly, purple northerly)" :
+                  /pct$/.test(st.p) ? "days with " + what + " in " + mmm(st.m) + ", ensemble-mean count as % of the hindcast's count (hatched: normal under half a day)" :
+                  "share of members with at least one day of " + what + " in " + mmm(st.m);
+        document.getElementById("wdMap").innerHTML = src ? '<figure><div class="xd-map"><img src="' + src + '" alt="SEAS5 wind events, ' + cap + '" loading="lazy">' +
+          names.map(function (n) { var c = C[n]; return '<button type="button" class="xd-city ' + (c.side || "r") + (n === st.c ? " on" : "") + '" style="left:' + (100 * c.x).toFixed(2) + "%;top:" + (100 * c.y).toFixed(2) + '%" data-c="' + n.replace(/"/g, "&quot;") + '" title="' + n + '"><span class="dot"></span></button>'; }).join("") +
+          "</div><figcaption>" + cap.charAt(0).toUpperCase() + cap.slice(1) + ". <b>Click a city</b> for its members by month. <a href=\"" + src + "\" target=\"_blank\" rel=\"noopener\">Full-size map</a>.</figcaption></figure>" : '<p class="note">No map for this selection.</p>';
+        document.getElementById("wdUpdated").textContent = "built " + X.generated + " · issue " + issueLabel(X.issue);
+        drawCity();
+      }
+      function drawCity() {
+        var wrap = document.getElementById("wdCityWrap"), C = X.cities || {}, c = st.c && C[st.c], k = kind() === "speed" ? "speed" : "south", T = thrs().length ? st.t : String((k === "south" ? X.thr_south : X.thr_speed)[1]);
+        if (!c) { wrap.hidden = true; return; }
+        var acc = OC.colors.accent, traces = [], txt = [], nx = [], ny = [], ymax = 1, narrow = document.getElementById("wdCity").getBoundingClientRect().width < 640;
+        months.forEach(function (mo, i) {
+          var d = ((c.months[mo] || {})[k] || {})[T]; if (!d) return;
+          var m = d.m.slice().sort(function (a, b) { return a - b; }), q = function (p) { return m[Math.min(m.length - 1, Math.max(0, Math.round(p * (m.length - 1))))]; };
+          var mean = m.reduce(function (a, b) { return a + b; }, 0) / m.length; ymax = Math.max(ymax, q(0.9), d.n || 0);
+          traces.push({ type: "box", x: m.map(function () { return i; }), y: m, name: mmm(mo), boxpoints: false, whiskerwidth: 0.5, width: 0.55, marker: { color: acc }, line: { color: acc, width: 1.4 }, fillcolor: "rgba(138,75,42,0.18)", quartilemethod: "linear",
+                        hovertemplate: mmm(mo) + "<br>p10–p90 " + q(0.1) + "–" + q(0.9) + " d · median " + q(0.5) + " · mean " + mean.toFixed(1) + " d<extra></extra>", showlegend: false });
+          if (d.n != null) { nx.push(i); ny.push(d.n); }
+          txt.push({ x: i, y: q(0.9), text: narrow ? mean.toFixed(0) : mean.toFixed(1) + " d" + (d.n != null && d.n >= 0.5 ? " · " + Math.round(100 * mean / d.n) + "%" : ""), showarrow: false, yshift: 14, font: { size: narrow ? 9.5 : 11, color: OC.colors.ink2 } });
+        });
+        if (nx.length) traces.push({ type: "scatter", mode: "lines+markers", x: nx, y: ny, name: "hindcast normal (SEAS5 1993–2016)", line: { color: OC.colors.obs, width: 1.4, dash: "dot" }, marker: { symbol: "diamond", size: 9, color: OC.colors.obs }, hovertemplate: "normal %{y:.1f} d<extra></extra>" });
+        document.getElementById("wdCityLead").innerHTML = "<b>" + st.c + "</b> · days with " + (k === "south" ? "daily-mean southerly 10 m wind ≥ " : "daily-max 10 m wind ≥ ") + T + " m/s at the city's 1° cell: members (box p25–p75, whiskers p10–p90, label = mean and % of normal) against the model's own hindcast mean" + (c.months[st.m] && c.months[st.m].vanom != null ? "; " + mmm(st.m) + " meridional-wind anomaly " + (c.months[st.m].vanom >= 0 ? "+" : "") + c.months[st.m].vanom.toFixed(1) + " m/s" : "") + ".";
+        wrap.hidden = false;
+        OC.react("wdCity", traces, { xtype: "linear", yunits: "days a month", yrange: [0, ymax * 1.25 + 0.5], height: 320, endLabels: false, annotations: txt,
+          layout: function (L) { L.xaxis.tickmode = "array"; L.xaxis.tickvals = months.map(function (_, i) { return i; }); L.xaxis.ticktext = months.map(mmm); L.xaxis.range = [-0.6, months.length - 0.4]; L.xaxis.showspikes = false; L.legend = { orientation: "h", y: 1.12, x: 0 }; L.boxmode = "overlay"; } });
+      }
+      pb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.p = b.dataset.p; st.t = null; draw(); });
+      tb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.t = b.dataset.t; draw(); });
+      mb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.m = b.dataset.m; draw(); });
+      document.getElementById("wdMap").addEventListener("click", function (ev) { var b = ev.target.closest(".xd-city"); if (!b) return; st.c = st.c === b.dataset.c ? null : b.dataset.c; Array.prototype.forEach.call(document.querySelectorAll("#wdMap .xd-city"), function (x) { x.classList.toggle("on", x.dataset.c === st.c); }); drawCity(); });
+      draw();
+    }).catch(function () {});
+  }
+
+  function snowView() {
+    fetch("assets/sst/data/seas5_snow.json?v=" + encodeURIComponent(J.generated)).then(function (r) { return r.ok ? r.json() : null; }).then(function (X) {
+      if (!X || !X.months || !Object.keys(X.months).length) return;
+      var card = document.getElementById("snowCard"); card.hidden = false;
+      var months = Object.keys(X.months).sort();
+      var hasR = months.some(function (mo) { return X.months[mo].snow1d_pct && Object.keys(X.months[mo].snow1d_pct).length; });
+      var PRODS = (hasR ? [["snow1d_pct", "Big day, vs normal chance"], ["snowtot_pct", "Monthly total, vs normal chance"]] : [])
+                  .concat([["snow1d", "Big day, raw chance"], ["mean", "Monthly total, mean"], ["snowtot", "Monthly total, raw chance"]]);   // % of normal total lives in the maps viewer
+      var st = { p: hasR ? "snow1d_pct" : "snow1d", t: null, m: null, c: null };
+      var pb = document.getElementById("snProd"), tb = document.getElementById("snThr"), mb = document.getElementById("snMonth");
+      function thrs() { return /^snow1d/.test(st.p) ? X.thr1d.map(String) : /^snowtot/.test(st.p) ? X.thrtot.map(String) : []; }
+      function draw() {
+        pb.innerHTML = PRODS.map(function (q) { return '<button class="pill' + (q[0] === st.p ? " on" : "") + '" data-p="' + q[0] + '">' + q[1] + "</button>"; }).join("");
+        var T = thrs(); if (T.length && T.indexOf(st.t) < 0) st.t = T[1] || T[0];
+        tb.innerHTML = T.length ? '<span class="ctlsep">Threshold</span>' + T.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " cm</button>"; }).join("") : "";
+        if (months.indexOf(st.m) < 0) st.m = months[Math.min(3, months.length - 1)];   // open on the first winter month
+        mb.innerHTML = '<span class="ctlsep">Month</span>' + months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
+        var R = X.months[st.m], f = st.p === "mean" ? R.mean_total : st.p === "pct" ? R.pct : (R[st.p] || {})[st.t];
+        var C = X.cities || {}, names = Object.keys(C).filter(function (n) { return C[n].x != null; });
+        var src = f ? "assets/sst/" + f + "?v=" + encodeURIComponent(X.generated) : null;
+        var cap = st.p === "snow1d" ? "share of members with at least one day of " + st.t + " cm or more in " + mmm(st.m) :
+                  st.p === "snow1d_pct" ? "chance of a day with " + st.t + " cm or more in " + mmm(st.m) + " as % of the same chance in the model's 1993–2016 hindcast (hatched: normal chance under 5%)" :
+                  st.p === "snowtot_pct" ? "chance the " + mmm(st.m) + " total reaches " + st.t + " cm as % of the same chance in the model's 1993–2016 hindcast (hatched: normal chance under 5%)" :
+                  st.p === "snowtot" ? "share of members whose " + mmm(st.m) + " total reaches " + st.t + " cm" :
+                  st.p === "mean" ? "ensemble-mean snowfall in " + mmm(st.m) + ", cm" : "ensemble-mean " + mmm(st.m) + " snowfall as % of the SEAS5 1993–2016 hindcast mean (hatched: normal under 1 cm)";
+        document.getElementById("snMap").innerHTML = src ? '<figure><div class="xd-map"><img src="' + src + '" alt="SEAS5 snowfall ' + cap + '" loading="lazy">' +
+          names.map(function (n) { var c = C[n]; return '<button type="button" class="xd-city ' + (c.side || "r") + (n === st.c ? " on" : "") + '" style="left:' + (100 * c.x).toFixed(2) + "%;top:" + (100 * c.y).toFixed(2) + '%" data-c="' + n.replace(/"/g, "&quot;") + '" title="' + n + '"><span class="dot"></span></button>'; }).join("") +
+          "</div><figcaption>" + cap.charAt(0).toUpperCase() + cap.slice(1) + ". Raw members, 10:1 ratio. <b>Click a city</b> for its members by month. <a href=\"" + src + "\" target=\"_blank\" rel=\"noopener\">Full-size map</a>.</figcaption></figure>" : '<p class="note">No map for this selection.</p>';
+        document.getElementById("snUpdated").textContent = "built " + X.generated + " · issue " + issueLabel(X.issue);
+        drawCity();
+      }
+      function drawCity() {
+        var wrap = document.getElementById("snCityWrap"), C = X.cities || {}, c = st.c && C[st.c];
+        if (!c) { wrap.hidden = true; return; }
+        var acc = OC.colors.accent, traces = [], txt = [], nx = [], ny = [], ymax = 1, T = /^snow1d/.test(st.p) ? +st.t : null;
+        var narrow = document.getElementById("snCity").getBoundingClientRect().width < 640;
+        months.forEach(function (mo, i) {
+          var d = c.months[mo]; if (!d) return;
+          var m = d.tot.slice().sort(function (a, b) { return a - b; }), q = function (p) { return m[Math.min(m.length - 1, Math.max(0, Math.round(p * (m.length - 1))))]; };
+          var mean = m.reduce(function (a, b) { return a + b; }, 0) / m.length, pbig = T != null ? Math.round(100 * d.max1d.filter(function (v) { return v >= T; }).length / d.max1d.length) : null;
+          var hbig = T != null && d.h1d && d.h1d[String(T)] != null ? Math.round(100 * d.h1d[String(T)]) : null;
+          ymax = Math.max(ymax, q(0.9), d.normal || 0);
+          traces.push({ type: "box", x: m.map(function () { return i; }), y: m, name: mmm(mo), boxpoints: false, whiskerwidth: 0.5, width: 0.55, marker: { color: acc }, line: { color: acc, width: 1.4 }, fillcolor: "rgba(138,75,42,0.18)", quartilemethod: "linear",
+                        hovertemplate: mmm(mo) + "<br>total p10–p90 " + q(0.1) + "–" + q(0.9) + " cm · median " + q(0.5) + " · mean " + mean.toFixed(1) + " cm<extra></extra>", showlegend: false });
+          if (d.normal != null) { nx.push(i); ny.push(d.normal); }
+          txt.push({ x: i, y: q(0.9), text: narrow ? mean.toFixed(0) + (pbig != null ? "<br>" + pbig + "%" + (hbig != null ? "/" + hbig : "") : "")
+                                              : mean.toFixed(1) + " cm" + (pbig != null ? " · P(day ≥ " + T + ") " + pbig + "%" + (hbig != null ? " (normal " + hbig + "%)" : "") : ""),
+                     showarrow: false, yshift: narrow ? 18 : 14, font: { size: narrow ? 9.5 : 11, color: OC.colors.ink2 } });
+        });
+        if (nx.length) traces.push({ type: "scatter", mode: "lines+markers", x: nx, y: ny, name: "SEAS5 1993–2016 hindcast mean", line: { color: OC.colors.obs, width: 1.4, dash: "dot" }, marker: { symbol: "diamond", size: 9, color: OC.colors.obs }, hovertemplate: "hindcast normal %{y:.1f} cm<extra></extra>" });
+        document.getElementById("snCityLead").innerHTML = "<b>" + st.c + "</b> · monthly snowfall at the city's 1° cell: members (box p25–p75, whiskers p10–p90), label = mean" + (T != null ? " and the share of members with a day of " + T + " cm or more" + (narrow ? " (forecast/normal %)" : ", with the hindcast's normal share in brackets") : "") + "; diamonds = the model's own 1993–2016 hindcast mean.";
+        wrap.hidden = false;
+        OC.react("snCity", traces, { xtype: "linear", yunits: "cm of snow", yrange: [0, ymax * 1.25 + 1], height: 330, endLabels: false, annotations: txt,
+          layout: function (L) { L.xaxis.tickmode = "array"; L.xaxis.tickvals = months.map(function (_, i) { return i; }); L.xaxis.ticktext = months.map(mmm); L.xaxis.range = [-0.6, months.length - 0.4]; L.xaxis.showspikes = false; L.legend = { orientation: "h", y: 1.12, x: 0 }; L.boxmode = "overlay"; } });
+      }
+      pb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.p = b.dataset.p; st.t = null; draw(); });
+      tb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.t = b.dataset.t; draw(); });
+      mb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.m = b.dataset.m; draw(); });
+      document.getElementById("snMap").addEventListener("click", function (ev) { var b = ev.target.closest(".xd-city"); if (!b) return; st.c = st.c === b.dataset.c ? null : b.dataset.c; Array.prototype.forEach.call(document.querySelectorAll("#snMap .xd-city"), function (x) { x.classList.toggle("on", x.dataset.c === st.c); }); drawCity(); });
+      draw();
+    }).catch(function () {});
+  }
+
+  function changeView() {
+    var prev = J.previous, cur = J.indices[J.issue], old = J.indices[prev];
+    var card = document.getElementById("changeCard");
+    if (!old) { card.hidden = true; return; }
+    Array.prototype.forEach.call(document.querySelectorAll(".prevName"), function (el) { el.textContent = issueLabel(prev); });
+    var shared = cur.valid.filter(function (m) { return old.valid.indexOf(m) >= 0; });
+    document.getElementById("changeMonths").textContent = "Averaged over " + shared.map(mmm).join(", ") + " (" + shared.length + " months both issues forecast).";
+    var rows = ['<tr><th>Index</th><th>' + issueLabel(prev) + '</th><th>' + issueLabel(J.issue) + '</th><th>Change</th><th>Last shared month</th></tr>'];
+    J.enso_keys.concat(J.other_keys).forEach(function (k) {
+      if (!cur[k] || !old[k]) return;
+      var m = meta(k), d = m.units === "σ" || k === "pdo" ? 1 : 2;
+      function avg(e, valid) { var v = shared.map(function (mo) { return e.mean[valid.indexOf(mo)]; }); return v.reduce(function (a, b) { return a + b; }, 0) / v.length; }
+      var a = avg(old[k], old.valid), b = avg(cur[k], cur.valid), dlt = b - a;
+      var last = shared[shared.length - 1], lb = cur[k].mean[cur.valid.indexOf(last)] - old[k].mean[old.valid.indexOf(last)];
+      var thr = Math.max(0.05, 0.15 * (cur[k].clim_sd[cur.valid.indexOf(last)] || 1));
+      var cls = dlt > thr ? "up" : dlt < -thr ? "down" : "flat";
+      rows.push('<tr><td>' + m.label + '</td><td>' + fmt(a, d) + '</td><td>' + fmt(b, d) + '</td><td class="' + cls + '">' + fmt(dlt, d) + ' ' + m.units + '</td><td>' + mmm(last) + ': ' + fmt(lb, d) + '</td></tr>');
+    });
+    document.getElementById("changeTable").innerHTML = rows.join("");
+    var M = J.maps || {}, V = M.vars || {}, P = M.periods || [];
+    var state = { v: V.sst ? "sst" : Object.keys(V)[0], k: "anom", p: null, playing: false, timer: null, delay: 900 };
+    var vb = document.getElementById("mapVar"), kb = document.getElementById("mapKind"), pb = document.getElementById("mapPeriod"), sb = document.getElementById("mapSeasons"), g = document.getElementById("mapSingle");
+    Array.prototype.forEach.call(vb.children, function (b) { b.hidden = !V[b.dataset.v]; b.classList.toggle("on", b.dataset.v === state.v); });
+    function entries() { return V[state.v] ? V[state.v][state.k] || {} : {}; }
+    function months() { var e = entries(); return P.filter(function (q) { return q.kind === "month" && e[q.key]; }); }
+    function seasons() { var e = entries(); return P.filter(function (q) { return q.kind === "season" && e[q.key]; }); }
+    function src(e) { return "assets/sst/" + e.file + "?v=" + encodeURIComponent(J.generated); }
+    function stop() { state.playing = false; if (state.timer) { clearInterval(state.timer); state.timer = null; } var b = document.getElementById("mapPlay"); if (b) b.textContent = "▶ Play"; }
+    function step(dir) { var ms = months(); if (!ms.length) return; var i = ms.map(function (q) { return q.key; }).indexOf(state.p); i = (i + dir + ms.length) % ms.length; state.p = ms[i].key; drawMap(); }
+    // The month frames are fetched when the reader presses Play (so playback does not stutter), not on page open or on
+    // every variable switch, so nothing loads in the background. The images on this page carry loading="lazy": a card
+    // that is not on the stage (display:none) fetches nothing.
+    function play() { var ms = months(); if (ms.length < 2) return; var e0 = entries(); ms.forEach(function (q) { var im = new Image(); im.src = src(e0[q.key]); }); state.playing = true; document.getElementById("mapPlay").textContent = "❚❚ Pause"; if (ms.map(function (q) { return q.key; }).indexOf(state.p) < 0) state.p = ms[0].key; state.timer = setInterval(function () { step(1); }, state.delay); }
+    function fillPeriods() {
+      stop();
+      var ms = months(), ss = seasons(), e = entries();
+      var all = ms.concat(ss);
+      if (!all.some(function (q) { return q.key === state.p; })) state.p = all.length ? all[0].key : null;
+      // month animator: play/pause, step, a slider over the months, speed
+      pb.innerHTML = ms.length ? '<span class="ctlsep">Months</span><button class="pill" id="mapPlay" type="button">▶ Play</button><button class="pill" id="mapPrev" type="button" title="previous month">‹</button>' +
+        '<input aria-label="Forecast month" type="range" id="mapSlider" min="0" max="' + (ms.length - 1) + '" step="1" value="0" style="width:min(320px,40vw);vertical-align:middle;accent-color:var(--accent)">' +
+        '<button class="pill" id="mapNext" type="button" title="next month">›</button><span id="mapFrame" style="font:600 0.8rem var(--sans);color:var(--ink);min-width:6rem"></span>' +
+        '<button class="pill" id="mapSpeed" type="button" title="frame time">' + (state.delay >= 900 ? "slow" : "fast") + '</button>' : "";
+      // lead month 7 (from the October 2026 issue): the previous issue ran six months, so the newest months and the
+      // season ending in them have no change map; say which, instead of leaving them out silently
+      var cn = document.getElementById("mapChgNote"), noPrev = P.filter(function (q) { return q.prev === null; });   // undefined = a JSON from before the field existed
+      var untested = state.k === "chg" && M.chg_untested && !all.length;   // the previous issue carries no spread to test a change with
+      if (cn) {
+        cn.hidden = !(untested || (state.k === "chg" && noPrev.length));
+        cn.textContent = cn.hidden ? "" : untested ? M.chg_untested : "No change map for " + noPrev.map(function (q) { return q.label; }).join(", ") + ": the " + issueLabel(prev) +
+          " issue's forecast ended in " + (M.previous_last ? mmm(M.previous_last) : "an earlier month") + ", so there is nothing to compare them with" +
+          (P.some(function (q) { return q.leads && q.leads.indexOf(7) >= 0 && q.prev === null; }) ? " (lead month 7 is new with this issue)." : ".");
+      }
+      sb.innerHTML = ss.length ? '<span class="ctlsep">Seasons</span>' + ss.map(function (q) { return '<button class="pill' + (q.key === state.p ? " on" : "") + '" data-p="' + q.key + '">' + q.label + "</button>"; }).join("") : "";
+      if (ms.length) {
+        document.getElementById("mapPlay").onclick = function () { state.playing ? stop() : play(); };
+        document.getElementById("mapPrev").onclick = function () { stop(); step(-1); };
+        document.getElementById("mapNext").onclick = function () { stop(); step(1); };
+        document.getElementById("mapSpeed").onclick = function () { state.delay = state.delay >= 900 ? 450 : 900; this.textContent = state.delay >= 900 ? "slow" : "fast"; if (state.playing) { stop(); play(); } };
+        document.getElementById("mapSlider").oninput = function () { stop(); state.p = ms[+this.value].key; drawMap(); };
+      }
+    }
+    function sigText(e) { return e.sig == null ? "" : " Shaded where significant: " + Math.round(100 * e.sig) + "\u00a0% of the map."; }
+    function drawMap() {
+      var e = entries()[state.p];
+      var ms = months(), mi = ms.map(function (q) { return q.key; }).indexOf(state.p);
+      var sl = document.getElementById("mapSlider"), fr = document.getElementById("mapFrame");
+      if (sl && mi >= 0) sl.value = mi;
+      Array.prototype.forEach.call(sb.querySelectorAll("button"), function (b) { b.classList.toggle("on", b.dataset.p === state.p); });
+      if (!e) { g.innerHTML = '<p class="note">No map for this selection.</p>'; if (fr) fr.textContent = ""; return; }
+      var q = P.filter(function (x) { return x.key === state.p; })[0] || {}, vv = V[state.v];
+      if (fr) fr.textContent = mi >= 0 ? q.label + " (" + (mi + 1) + "/" + ms.length + ")" : "";
+      var what = state.k === "anom" ? "anomaly vs the 1993–2016 hindcast" : issueLabel(J.issue) + " issue minus " + issueLabel(prev) + " issue";
+      var read = state.v === "tp" ? "Green wetter, brown drier." : state.v === "u850" ? "Orange westerly anomaly, purple easterly." : state.v === "v850" ? "Green southerly anomaly, purple northerly." : state.v === "sf" ? "Green more snow than the model\u2019s 1993\u20132016 normal, brown less, as % of that normal (10:1 snow-to-liquid ratio; blank where the normal is under 1 cm a month)." : state.v === "sd" ? "Green deeper snowpack than the model\u2019s 1993\u20132016 normal, brown shallower, in mm of water equivalent (monthly-mean snow depth)." : state.v === "sdp" ? "Green deeper snowpack, brown shallower, as % of the model\u2019s 1993\u20132016 normal (blank where the normal is under 10 mm of water equivalent)." : state.v === "z500" ? "Red higher heights (ridging), blue lower (troughing), in σ of the hindcast's year-to-year spread." : "Red warmer, blue cooler.";
+      var old = g.querySelector("img");
+      if (old && old.dataset.frame) { old.src = src(e); old.alt = "SEAS5 " + vv.label + " " + what + ", " + q.label; g.querySelector("a").href = src(e); g.querySelector("figcaption").innerHTML = "<b>" + vv.label + "</b> — " + what + ", " + q.label + ". Area mean " + (e.mean >= 0 ? "+" : "") + fmt(e.mean, 2) + " " + vv.units + ". " + read + sigText(e); return; }
+      g.innerHTML = '<figure><a href="' + src(e) + '" target="_blank" rel="noopener"><img loading="lazy" data-frame="1" src="' + src(e) + '" alt="SEAS5 ' + vv.label + ' ' + what + ', ' + q.label + '"></a>' +
+        '<figcaption><b>' + vv.label + '</b> — ' + what + ', ' + q.label + '. Area mean ' + (e.mean >= 0 ? "+" : "") + fmt(e.mean, 2) + " " + vv.units + ". " + read + sigText(e) + "</figcaption></figure>";
+    }
+    vb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; state.v = b.dataset.v; Array.prototype.forEach.call(vb.children, function (c) { c.classList.toggle("on", c === b); }); fillPeriods(); drawMap(); });
+    kb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; state.k = b.dataset.k; Array.prototype.forEach.call(kb.querySelectorAll("button"), function (c) { c.classList.toggle("on", c === b); }); fillPeriods(); drawMap(); });
+    sb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; stop(); state.p = b.dataset.p; drawMap(); });
+    fillPeriods(); drawMap();
+    document.getElementById("changeUpdated").textContent = "built " + J.generated;
+  }
+
+  // the member-index plume and its table live in /assets/seas5-cards.js since 2026-10-08 (shared with the stratosphere
+  // page, which hosts the SEAS5 stratosphere cards that used to be here)
+  function teleView(T) {
+    if (!T) { document.getElementById("teleCard").hidden = true; return; }
+    SEAS5Cards.teleFigs(T, "teleFigs");
+    SEAS5Cards.indexCard(T, "tele", "telePills", "teleNote", "teleChart", "teleTable", "teleUpdated", "pna");
+  }
+
+  function normView(N) {
+    var card = document.getElementById("normCard");
+    if (!N || !N.figures || !Object.keys(N.figures).length) { card.hidden = true; return; }
+    var st = {v: "t2m", r: "obs30", k: "anom", p: null};
+    var vars = Object.keys(N.vars).filter(function (v) { return Object.keys(N.figures).some(function (f) { return f.indexOf(v + "|") === 0; }); });
+    var refs = Object.keys(N.refs), P = N.periods || [];
+    function show() {
+      var kk = (st.v === "z500" && st.k === "anom") ? "std" : st.k;                 // heights: anomalies in σ
+      var f = N.figures[st.v + "|" + st.r + "|" + kk], g = document.getElementById("normGrid"), pb = document.getElementById("normPeriod");
+      if (!f) { g.innerHTML = "<p class='note'>Not built for this combination yet.</p>"; pb.innerHTML = ""; return; }
+      var file, per = "";
+      if (typeof f === "string") { file = f; pb.innerHTML = ""; }                       // pre-2026-09-07 multi-panel figure
+      else {
+        var keys = P.filter(function (q) { return f[q.key]; });
+        if (!keys.some(function (q) { return q.key === st.p; })) st.p = keys.length ? keys[0].key : null;
+        pb.innerHTML = '<span class="ctlsep">Period</span>' + keys.map(function (q) { return '<button class="pill' + (q.key === st.p ? " on" : "") + '" data-p="' + q.key + '">' + q.label + "</button>"; }).join("");
+        file = st.p ? f[st.p] : null; per = st.p ? ", " + keys.filter(function (q) { return q.key === st.p; })[0].label : "";
+      }
+      if (!file) { g.innerHTML = "<p class='note'>No map for this period.</p>"; return; }
+      var ext = N.extent && N.extent[st.v] === "global" ? " Global view, cut at 40°E." : " Americas view.";
+      g.innerHTML = '<figure><a href="assets/sst/' + file + '?v=' + encodeURIComponent(N.generated) + '" target="_blank" rel="noopener"><img loading="lazy" src="assets/sst/' + file + '?v=' + encodeURIComponent(N.generated) + '" alt="SEAS5 ' + N.vars[st.v].label + ' ' + ({anom: "anomaly", std: "standardised anomaly", terc: "most likely tercile"}[st.k]) + ' vs ' + N.refs[st.r] + per + '"></a>' +
+        '<figcaption><b>' + N.vars[st.v].label + '</b>' + per + ', ' + ({anom: "ensemble-mean anomaly", std: "standardised anomaly (σ of the reference's year-to-year spread)", terc: "most likely tercile"}[st.k]) + ' against <b>' + N.refs[st.r] + '</b>.' + ext + '</figcaption></figure>';
+    }
+    pills("normVar", vars.map(function (v) { return {key: v, label: N.vars[v].label}; }), st.v, function (k) { st.v = k; show(); });
+    pills("normRef", refs.map(function (r) { return {key: r, label: N.refs[r]}; }), st.r, function (k) { st.r = k; show(); });
+    pills("normKind", [{key: "anom", label: "Anomaly"}, {key: "std", label: "Standardised anomaly"}, {key: "terc", label: "Most likely tercile"}], st.k, function (k) { st.k = k; show(); });
+    document.getElementById("normPeriod").addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.p = b.dataset.p; show(); });
+    show();
+    document.getElementById("normUpdated").textContent = "built " + N.generated;
+  }
+
+  function popView(P) {
+    var card = document.getElementById("popCard");
+    if (!P || !P.regions) { card.hidden = true; return; }
+    var rows = ['<tr><th>Country</th><th>Month</th><th>1991–2020 normal</th><th>Forecast mean</th><th>vs normal</th><th>vs ' + issueLabel(P.previous) + ' issue</th><th>Members above normal</th></tr>'];
+    var html = "";
+    Object.keys(P.regions).forEach(function (rk) {
+      var r = P.regions[rk], unit = "°" + r.unit;
+      Object.keys(r.months).sort().forEach(function (mon) {
+        var m = r.months[mon], b = m["monthly_" + P.issue], a = m["monthly_" + P.previous], ref = m.reference;
+        if (!b) return;
+        var d = ref ? b.mean - ref.normal30 : null, cls = d == null ? "flat" : d > 0.5 ? "up" : d < -0.5 ? "down" : "flat";
+        rows.push('<tr><td>' + r.label + '</td><td>' + mmm(mon) + '</td><td>' + (ref ? ref.normal30.toFixed(1) + unit : "—") + '</td><td>' + b.mean.toFixed(1) + unit + '</td><td class="' + cls + '">' + (d == null ? "—" : fmt(d, 1)) + '</td><td>' + (a ? fmt(b.mean - a.mean, 1) : "—") + '</td><td>' + (ref && b.p_above_normal30 != null ? Math.round(b.p_above_normal30 * 100) + "%" : "—") + '</td></tr>');
+      });
+      html += '<figure><a href="assets/sst/' + r.file + '?v=' + encodeURIComponent(P.generated) + '" target="_blank" rel="noopener"><img src="assets/sst/' + r.file + '?v=' + encodeURIComponent(P.generated) + '" alt="SEAS5 forecast distributions of monthly population-weighted temperature, ' + r.label + '" loading="lazy"></a>' +
+              '<figcaption><b>' + r.label + '</b> — forecast distribution of the monthly mean population-weighted temperature, ' + issueLabel(P.issue) + ' issue (gold) against ' + issueLabel(P.previous) + ' (blue), with ERA5 normals and record months.</figcaption></figure>';
+    });
+    document.getElementById("popTable").innerHTML = rows.join("");
+    document.getElementById("popGrid").innerHTML = html;
+    document.getElementById("popUpdated").textContent = "built " + P.generated;
+  }
+
+  function maps() {
+    var g = document.getElementById("mapGrid"), vb = document.getElementById("tercVar"), sb = document.getElementById("tercSeason");
+    var names = {t2m: "2 m temperature", tp: "Precipitation", z500: "500 hPa height", u850: "850 hPa zonal wind", sst: "Sea surface temperature"};
+    var T = J.terciles || {}, keys = ["t2m", "tp", "z500", "u850", "sst"].filter(function (k) { return T[k]; });
+    if (!keys.length) { g.innerHTML = "<p class='note'>Tercile maps are not part of this issue.</p>"; return; }
+    var st = { v: keys[0], s: null };
+    function draw() {
+      var t = T[st.v], seasons = t.seasons || [];
+      vb.innerHTML = keys.map(function (k) { return '<button class="pill' + (k === st.v ? " on" : "") + '" data-v="' + k + '">' + (t && T[k].label || names[k]) + "</button>"; }).join("");
+      if (typeof t.file === "string") {                                           // pre-2026-09-07 multi-panel figure
+        sb.innerHTML = "";
+        g.innerHTML = '<figure><a href="assets/sst/' + t.file + '?v=' + encodeURIComponent(J.generated) + '" target="_blank" rel="noopener"><img loading="lazy" src="assets/sst/' + t.file + '?v=' + encodeURIComponent(J.generated) + '" alt="SEAS5 ' + names[st.v] + ' terciles"></a></figure>';
+        return;
+      }
+      if (!seasons.some(function (q) { return q.key === st.s; })) st.s = seasons.length ? seasons[0].key : null;
+      sb.innerHTML = '<span class="ctlsep">Season</span>' + seasons.map(function (q) { return '<button class="pill' + (q.key === st.s ? " on" : "") + '" data-s="' + q.key + '">' + q.label + "</button>"; }).join("");
+      var e = seasons.filter(function (q) { return q.key === st.s; })[0];
+      if (!e) { g.innerHTML = "<p class='note'>No map for this season.</p>"; return; }
+      var src = "assets/sst/" + e.file + "?v=" + encodeURIComponent(J.generated);
+      var read = st.v === "tp" ? "Green: above-normal precipitation most likely; brown: below." : st.v === "u850" ? "Warm colours: westerly anomaly most likely (weaker trades, a stronger subtropical jet); cool: easterly." : st.v === "z500" ? "Warm colours: heights above normal most likely; cool: below. With a 1993–2016 base the thickness rise alone tilts heights up, so read the pattern and the below-normal exceptions." : "Warm colours: above normal most likely; cool: below.";
+      g.innerHTML = '<figure><a href="' + src + '" target="_blank" rel="noopener"><img loading="lazy" src="' + src + '" alt="SEAS5 ' + (t.label || names[st.v]) + ' most likely tercile, ' + e.label + '"></a>' +
+        '<figcaption><b>' + (t.label || names[st.v]) + '</b>, ' + e.label + '. ' + Math.round(e.frac_above * 100) + '% of the map shows above normal at 40% or better with a significant split, ' + Math.round(e.frac_below * 100) + '% below. ' + read + (t.extent === "global" ? " Global view, cut at 40°E." : " Americas view.") + "</figcaption></figure>";
+    }
+    vb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.v = b.dataset.v; draw(); });
+    sb.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; st.s = b.dataset.s; draw(); });
+    draw();
+  }
+
+  var popP = fetch("assets/sst/data/seas5_popT.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  var teleP = fetch("assets/sst/data/seas5_tele.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  var normP = fetch("assets/sst/data/seas5_normals.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  fetch("assets/sst/data/seas5_outlook.json").then(function (r) { return r.json(); }).then(function (d) {
+    J = d;
+    popP.then(popView); teleP.then(teleView); normP.then(normView);
+    document.getElementById("issueLabel").textContent = issueLabel(J.issue) + " issue";
+    ["ensoUpdated", "otherUpdated", "mapUpdated"].forEach(function (id) { document.getElementById(id).textContent = "built " + J.generated; });
+    pills("ensoPills", J.enso_keys.map(function (k) { return {key: k, label: meta(k).label}; }), state.enso, function (k) { state.enso = k; drawEnso(); });
+    pills("otherPills", J.other_keys.map(function (k) { return {key: k, label: meta(k).label}; }), state.other, function (k) { state.other = k; drawOther(); });
+    document.getElementById("membersPill").addEventListener("click", function () { state.members = !state.members; this.classList.toggle("on", state.members); drawEnso(); });
+    document.getElementById("smMonthly").addEventListener("click", function () { state.sm = 0; this.classList.add("on"); document.getElementById("sm3").classList.remove("on"); drawEnso(); drawOther(); });
+    document.getElementById("sm3").addEventListener("click", function () { state.sm = 1; this.classList.add("on"); document.getElementById("smMonthly").classList.remove("on"); drawEnso(); drawOther(); });
+    chips(); drawEnso(); drawOther(); changeView(); xdaysView(); runsView(); windView(); snowView(); maps();
+  }).catch(function (e) {
+    document.getElementById("chips").innerHTML = '<div class="chip"><div class="l">Forecast feed</div><div class="v neut">unavailable</div><div class="s">' + String(e).slice(0, 80) + '</div></div>';
+  });
+})();
+</script>
+
+<script>
+/* The multi-model cards. One JSON (assets/sst/data/c3s_maps.json) names every model, field
+   and period the renderers produced, so the pickers are built from the data rather than
+   hard-coded: a system that failed to publish this month simply does not appear. */
+(function () {
+  var CJ = null;
+  function pills(host, items, cur, onPick) {
+    host.innerHTML = "";
+    items.forEach(function (it) {
+      var b = document.createElement("button");
+      b.className = "pill" + (it[0] === cur ? " on" : "");
+      b.textContent = it[1];
+      b.onclick = function () { onPick(it[0]); };
+      host.appendChild(b);
+    });
+  }
+  function wire(cardId, block, prefix, state) {
+    var host = document.getElementById(cardId);
+    if (!host) return;
+    if (!block || !block.models || !block.models.length) { host.hidden = true; return; }
+    var fields = block.fields, periods = block.periods;
+    var fieldItems = Object.keys(fields).map(function (k) {
+      return [k, typeof fields[k] === "string" ? fields[k] : fields[k].label];
+    });
+    var periodItems = Object.keys(periods).map(function (k) { return [k, periods[k]]; });
+    // the tercile maps are built in a later step than the anomaly maps, so a block carries its own issue; a file
+    // without one is dated by its first lead month, which is the issue month
+    var own = block.issue_label || periods.m1 || CJ.issue_label, stale = own !== CJ.issue_label;
+    if (stale) {
+      periodItems = periodItems.filter(function (it) { return it[0] !== "m1"; });  // its first lead month has passed
+      flagStale(cardId, own, CJ.issue_label);
+    }
+    // k: "" = the anomaly, "chg" = its change since the previous issue (the anomaly maps card only)
+    // open on the first season: the first lead month is the issue month itself, already under way when the issue arrives
+    var first = periodItems[0][0] === "m1" && periodItems[1] ? periodItems[1] : periodItems[0];
+    var sel = { m: block.models[0].id, f: fieldItems[0][0], p: first[0], k: "" };
+    function any(o) { return !!o && Object.keys(o).length > 0; }
+    // field -> periods a model has of the kind shown (sig: the anomaly maps, n: the terciles); null for a block
+    // that lists fields only
+    function has(mod, k) { return k ? mod.chg || {} : mod.sig || mod.n || null; }
+    var kinds = [];
+    if (state.kind) {
+      if (block.models.some(function (m) { return any(m.sig); })) kinds.push(["", "Anomaly"]);
+      if (block.models.some(function (m) { return any(m.chg); })) kinds.push(["chg", "Change since the " + CJ.previous_label + " issue"]);
+      if (kinds.length) sel.k = kinds[0][0];
+    }
+    function draw() {
+      var models = block.models.filter(function (m) { var h = has(m, sel.k); return !h || any(h); });
+      var mod = models.filter(function (x) { return x.id === sel.m; })[0] || models[0];
+      var img = document.getElementById(state.img);
+      if (!mod) { img.innerHTML = ""; return; }
+      sel.m = mod.id;
+      var h = has(mod, sel.k);
+      var fs = fieldItems.filter(function (it) { return h ? any(h[it[0]]) : !mod.fields || mod.fields.indexOf(it[0]) >= 0; });
+      if (!fs.some(function (it) { return it[0] === sel.f; })) sel.f = fs[0][0];
+      var ps = periodItems.filter(function (it) { return !h || it[0] in h[sel.f]; });
+      if (ps.length && !ps.some(function (it) { return it[0] === sel.p; })) sel.p = ps[0][0];
+      // the kind row only where there is a change to show: without one the card is the anomaly, as its heading says
+      if (kinds.some(function (it) { return it[0] === "chg"; })) pills(document.getElementById(state.kind), kinds, sel.k, function (v) { sel.k = v; draw(); });
+      pills(document.getElementById(state.model), models.map(function (m) { return [m.id, m.label]; }), sel.m, function (v) { sel.m = v; draw(); });
+      pills(document.getElementById(state.field), fs, sel.f, function (v) { sel.f = v; draw(); });
+      pills(document.getElementById(state.period), ps, sel.p, function (v) { sel.p = v; draw(); });
+      img.innerHTML = !ps.length ? "" : '<img loading="lazy" src="/assets/sst/c3s/' + prefix + sel.m + "_" + sel.f + "_" +
+        (sel.k ? sel.k + "_" : "") + sel.p + '.webp?v=' + (CJ.issue || "") + '" alt="' + mod.label +
+        (sel.k ? ", change since the previous issue" : "") + '">';
+      var u = document.getElementById(state.updated);
+      if (u) u.textContent = own + " issue" + (stale ? " (previous)" : "");
+    }
+    draw();
+  }
+  function flagStale(cardId, own, cur) {
+    var host = document.getElementById(cardId);
+    if (!host || host.querySelector(".stale-note")) return;
+    var p = document.createElement("p");
+    p.className = "note stale-note";
+    p.innerHTML = "<b>Previous issue.</b> This card still shows the " + own + " issue: the " + cur + " issue&rsquo;s " +
+      "version has not been built yet. Its lead months that have already passed are not forecasts any more.";
+    var h = host.querySelector("h2");
+    if (h) h.insertAdjacentElement("afterend", p); else host.insertBefore(p, host.firstChild);
+  }
+  var ready = fetch("/assets/sst/data/c3s_maps.json").then(function (r) { return r.json(); });
+  // the other C3S cards (own JSON, own issue) are flagged the same way when they lag the maps' issue
+  window.C3S_FLAG_STALE = function (cardId, issue, label) {
+    ready.then(function (j) { if (issue && j.issue && issue !== j.issue) flagStale(cardId, label || issue, j.issue_label || j.issue); }).catch(function () {});
+  };
+  ready.then(function (j) {
+    CJ = j;
+    wire("c3sMapCard", { models: j.models, fields: j.fields, periods: j.periods }, "c3s_",
+         { kind: "c3sMapKind", model: "c3sMapModel", field: "c3sMapField", period: "c3sMapPeriod", img: "c3sMapImg", updated: "c3sMapUpdated" });
+    wire("c3sTercCard", j.terciles, "c3s_terc_",
+         { model: "c3sTercModel", field: "c3sTercField", period: "c3sTercPeriod", img: "c3sTercImg", updated: "c3sTercUpdated" });
+    var pu = document.getElementById("c3sPlumeUpdated");
+    if (pu) pu.textContent = j.issue_label || j.issue || "";
+  }).catch(function () {
+    ["c3sMapCard", "c3sTercCard"].forEach(function (id) { var e = document.getElementById(id); if (e) e.hidden = true; });
+  });
+})();
+</script>
+
+
+<script>
+/* Shared by the three per-system Plotly cards below (2026-10-08 sweep): the CDS tables give both CanSIPS
+   components one colour (they are merged into one CanSIPS in the Niño-3.4 plume), but here they are separate
+   lines, so CanESM5 gets its own; and on narrow screens the nine-entry legend goes UNDER the plot (above it,
+   it wrapped to five rows and sat on the lines) with the figure made taller to keep the plot area. */
+window.C3S_LINE_COLOUR = function (m) { return ({ eccc_5: "#e377c2" })[m.id] || m.color || "#8a8378"; };
+window.C3S_LEGEND = function (host, size) {
+  // the cards are first drawn while parked (hidden, clientWidth 0), so the window decides, not the host
+  var w = Math.min((host && host.clientWidth) || innerWidth, innerWidth), narrow = w < 640;
+  // narrow: the legend sits at the very bottom of the figure, in a bottom margin sized for it plus the rotated ticks
+  return narrow ? { legend: { orientation: "h", x: 0, xref: "container", y: 0, yref: "container", yanchor: "bottom", font: { size: size } }, extra: 260, r: 28, b: 290 }
+                : { legend: { orientation: "h", y: 1.16, x: 0, font: { size: size } }, extra: 0, r: 12, b: 38 };
+};
+/* Ocean indices for every system (assets/sst/data/c3s_indices.json). One line per model,
+   the multi-model mean in black and thicker; the picker chooses the index. Drawn once
+   Plotly has loaded (afterPlotly). */
+afterPlotly(function () {
+  var PAL = ["#d62728", "#1f77b4", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b", "#c49b3b", "#17becf"];
+  fetch("/assets/sst/data/c3s_indices.json").then(function (r) { return r.json(); }).then(function (J) {
+    var pick = document.getElementById("c3sIdxPick"), plot = document.getElementById("c3sIdxPlot");
+    if (!pick || !plot || !window.Plotly) { var c = document.getElementById("c3sIdxCard"); if (c) c.hidden = true; return; }
+    var cur = "nino34";
+    function draw() {
+      var meta = J.indices.filter(function (x) { return x.key === cur; })[0] || J.indices[0];
+      pick.innerHTML = "";
+      J.indices.forEach(function (ix) {
+        var b = document.createElement("button");
+        b.className = "pill" + (ix.key === cur ? " on" : "");
+        b.textContent = ix.label;
+        b.onclick = function () { cur = ix.key; draw(); };
+        pick.appendChild(b);
+      });
+      document.getElementById("c3sIdxNote").textContent = meta.note;
+      var k = 0;
+      var traces = J.models.map(function (m) {
+        var y = (J.values[m.id] || {})[cur];
+        if (!y) return null;
+        var isMean = m.id === "mmm";
+        var col = isMean ? "#111111" : (m.color ? C3S_LINE_COLOUR(m) : PAL[k++ % PAL.length]);
+        return { x: J.months, y: y, name: m.label, type: "scatter", mode: "lines+markers",
+                 line: { color: col, width: isMean ? 3.4 : 1.6, dash: isMean ? "solid" : "solid" },
+                 marker: { size: isMean ? 7 : 4.5, color: col }, hovertemplate: "%{y:.2f}<extra>" + m.label + "</extra>" };
+      }).filter(Boolean);
+      var LG = C3S_LEGEND(plot, 11);
+      var lay = { margin: { l: 52, r: LG.r, t: 8, b: LG.b }, height: 400 + LG.extra,
+                  paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+                  hovermode: "x unified",
+                  legend: LG.legend,
+                  xaxis: { showgrid: false, tickfont: { size: 11 }, automargin: true },
+                  yaxis: { title: { text: meta.units, font: { size: 11 } }, zeroline: true,
+                           zerolinecolor: "#b9b4aa", gridcolor: "#ece9e2", tickfont: { size: 11 } } };
+      Plotly.react(plot, traces, lay, { displayModeBar: false, responsive: true });
+      var u = document.getElementById("c3sIdxUpdated");
+      if (u) u.textContent = J.issue_label + " issue";
+    }
+    draw();
+  }).catch(function () { var c = document.getElementById("c3sIdxCard"); if (c) c.hidden = true; });
+})();
+</script>
+
+
+<script>
+/* Population-weighted monthly temperature for every system (assets/sst/data/c3s_popt.json).
+   One system at a time as a fan, because eight overlapping fans read as nothing; the
+   multi-model pool is the default and the per-system means are drawn behind it as thin
+   lines so the disagreement is still visible. */
+afterPlotly(function () {
+  fetch("/assets/sst/data/c3s_popt.json").then(function (r) { return r.json(); }).then(function (J) {
+    var host = document.getElementById("c3sPopPlot");
+    if (!host || !window.Plotly || !J.regions) { var c = document.getElementById("c3sPopCard"); if (c) c.hidden = true; return; }
+    var regions = Object.keys(J.regions);
+    var sel = { r: regions[0], m: "mmm", k: "anom" };
+    function band(x, lo, hi, col, name) {
+      return { x: x.concat(x.slice().reverse()), y: hi.concat(lo.slice().reverse()), fill: "toself",
+               fillcolor: col, line: { width: 0 }, mode: "lines", hoverinfo: "skip", showlegend: false,
+               name: name, type: "scatter" };
+    }
+    function draw() {
+      var R = J.regions[sel.r], unit = R.unit;
+      // the multi-model row waits for four systems: until then the first system in is shown
+      if (!R.values[sel.m]) sel.m = R.values.mmm ? "mmm" : Object.keys(R.values)[0];
+      var V = R.values[sel.m];
+      var kind = sel.k, x = R.months;
+      var q = V[kind], mean = V[kind === "anom" ? "mean_anom" : "mean_raw"];
+      var traces = [band(x, q.p10, q.p90, "rgba(176,110,60,0.16)", "P10–P90"),
+                    band(x, q.p25, q.p75, "rgba(176,110,60,0.30)", "P25–P75"),
+                    { x: x, y: mean, type: "scatter", mode: "lines+markers", name: "mean",
+                      line: { color: "#a0522d", width: 3 }, marker: { size: 6, color: "#a0522d" },
+                      hovertemplate: "%{y:.2f} " + unit + "<extra>mean</extra>" }];
+      // Observed months: the monthly MEAN only. This card's width is the spread across
+      // members, and an observed month has one realisation — there is no band to draw.
+      var O = R.observed, cats = ((O && O.months) ? O.months : []).concat(x);
+      if (O && O.months && O.months.length) {
+        var oy = kind === "anom" ? O.anom_mean : O.mean;
+        traces.push({ x: O.months, y: oy, type: "scatter", mode: "lines+markers", name: "observed (CPC)",
+                      line: { color: "#111", width: 2.2 }, marker: { size: 5, color: "#111" },
+                      hovertemplate: "%{y:.2f} " + unit + "<extra>observed</extra>" });
+        traces.push({ x: [O.months[O.months.length - 1], x[0]], y: [oy[oy.length - 1], mean[0]],
+                      type: "scatter", mode: "lines", line: { color: "#111", width: 1, dash: "dot" },
+                      hoverinfo: "skip", showlegend: false });
+      }
+      if (sel.m === "mmm") {
+        J.models.filter(function (m) { return m.id !== "mmm" && R.values[m.id]; }).forEach(function (m) {
+          traces.push({ x: x, y: R.values[m.id][kind === "anom" ? "mean_anom" : "mean_raw"], type: "scatter",
+                        mode: "lines", name: m.label, line: { color: C3S_LINE_COLOUR(m), width: 1.1 },
+                        opacity: 0.75, hovertemplate: "%{y:.2f}<extra>" + m.label + "</extra>" });
+        });
+      }
+      var lab = kind === "anom" ? "anomaly (" + unit + ")" : unit;
+      var LG = C3S_LEGEND(host, 10.5);
+      Plotly.react(host, traces, {
+        margin: { l: 54, r: LG.r, t: 8, b: LG.b }, height: 400 + LG.extra,
+        paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", hovermode: "x unified",
+        legend: LG.legend,
+        xaxis: { showgrid: false, tickfont: { size: 11 }, type: "category", automargin: true,
+                 categoryorder: "array", categoryarray: cats },
+        yaxis: { title: { text: lab, font: { size: 11 } }, zeroline: kind === "anom",
+                 zerolinecolor: "#b9b4aa", gridcolor: "#ece9e2", tickfont: { size: 11 } }
+      }, { displayModeBar: false, responsive: true });
+      function pills(id, items, cur, set) {
+        var h = document.getElementById(id); h.innerHTML = "";
+        items.forEach(function (it) {
+          var b = document.createElement("button");
+          b.className = "pill" + (it[0] === cur ? " on" : "");
+          b.textContent = it[1];
+          b.onclick = function () { set(it[0]); draw(); };
+          h.appendChild(b);
+        });
+      }
+      pills("c3sPopRegion", regions.map(function (k) { return [k, J.regions[k].label]; }), sel.r, function (v) { sel.r = v; });
+      pills("c3sPopModel", J.models.filter(function (m) { return R.values[m.id]; })
+              .map(function (m) { return [m.id, m.label + (R.values[m.id].members ? " (" + R.values[m.id].members + ")" : "")]; }),
+            sel.m, function (v) { sel.m = v; });
+      pills("c3sPopKind", [["anom", "Anomaly vs own hindcast"], ["raw", "Raw temperature"]], sel.k, function (v) { sel.k = v; });
+      var u = document.getElementById("c3sPopUpdated");
+      if (u) u.textContent = J.issue_label + " issue";
+      if (window.C3S_FLAG_STALE) window.C3S_FLAG_STALE("c3sPopCard", J.issue, J.issue_label);
+    }
+    draw();
+  }).catch(function () { var c = document.getElementById("c3sPopCard"); if (c) c.hidden = true; });
+})();
+</script>
+
+<script>
+/* Plotly measures its container when it draws, and the stage parks every card but one
+   off-screen, so a chart built there comes back a few hundred pixels wide when its card is
+   mounted. The stage fires a resize after every mount (assets/stage.js): resize then, once
+   per new width. */
+(function () {
+  var ids = ["c3sIdxPlot", "c3sPopPlot", "c3sDayPlot"];
+  function fix() {
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.offsetParent !== null && el.clientWidth > 0 && window.Plotly && el.data) {
+        if (el.dataset.sized !== String(el.clientWidth)) {
+          el.dataset.sized = String(el.clientWidth);
+          Plotly.Plots.resize(el);
+        }
+      }
+    });
+  }
+  addEventListener("resize", fix);
+})();
+</script>
+
+<script>
+/* The daily distribution (assets/sst/data/c3s_popt_daily.json). Same controls as the
+   monthly card; three nested bands because the point of a daily pool is its tails. */
+afterPlotly(function () {
+  fetch("/assets/sst/data/c3s_popt_daily.json").then(function (r) { return r.json(); }).then(function (J) {
+    var host = document.getElementById("c3sDayPlot");
+    if (!host || !window.Plotly || !J.regions) { var c = document.getElementById("c3sDayCard"); if (c) c.hidden = true; return; }
+    var regions = Object.keys(J.regions);
+    var sel = { r: regions[0], m: "mmm", k: "anom" };
+    function band(x, lo, hi, col) {
+      return { x: x.concat(x.slice().reverse()), y: hi.concat(lo.slice().reverse()), fill: "toself",
+               fillcolor: col, line: { width: 0 }, mode: "lines", hoverinfo: "skip", showlegend: false,
+               type: "scatter" };
+    }
+    function pills(id, items, cur, set) {
+      var h = document.getElementById(id); h.innerHTML = "";
+      items.forEach(function (it) {
+        var b = document.createElement("button");
+        b.className = "pill" + (it[0] === cur ? " on" : "");
+        b.textContent = it[1];
+        b.onclick = function () { set(it[0]); draw(); };
+        h.appendChild(b);
+      });
+    }
+    function draw() {
+      var R = J.regions[sel.r], unit = R.unit;
+      // the multi-model row waits for four systems: until then the first system in is shown
+      if (!R.values[sel.m]) sel.m = R.values.mmm ? "mmm" : Object.keys(R.values)[0];
+      var V = R.values[sel.m];
+      var q = V[sel.k], x = R.months;
+      if (!q || !q.p50 || q.p50.every(function (v) { return v === null; })) { sel.k = "raw"; q = V.raw; }
+      var traces = [band(x, q.p1, q.p99, "rgba(176,110,60,0.10)"),
+                    band(x, q.p5, q.p95, "rgba(176,110,60,0.18)"),
+                    band(x, q.p25, q.p75, "rgba(176,110,60,0.32)"),
+                    { x: x, y: q.p50, type: "scatter", mode: "lines+markers", name: "median",
+                      line: { color: "#a0522d", width: 3 }, marker: { size: 6, color: "#a0522d" },
+                      hovertemplate: "%{y:.1f} " + unit + "<extra>median</extra>" }];
+      // observed months, pooled the same way: CPC daily Tmax/Tmin on the same population
+      // cells, anomalies on the same 1993–2016 base. The band is only drawn on the raw
+      // basis — the stored anomaly is the median's, not a full observed distribution.
+      var O = R.observed;
+      var cats = ((O && O.months) ? O.months : []).concat(x);
+      if (O && O.months && O.months.length) {
+        var oy = sel.k === "anom" ? O.anom_p50 : O.p50;
+        if (sel.k !== "anom") traces.unshift(band(O.months, O.p10, O.p90, "rgba(40,40,40,0.10)"));
+        traces.push({ x: O.months, y: oy, type: "scatter", mode: "lines+markers", name: "observed (CPC)",
+                      line: { color: "#111", width: 2.2 }, marker: { size: 5, color: "#111" },
+                      hovertemplate: "%{y:.1f} " + unit + "<extra>observed</extra>" });
+        traces.push({ x: [O.months[O.months.length - 1], x[0]], y: [oy[oy.length - 1], q.p50[0]],
+                      type: "scatter", mode: "lines", line: { color: "#111", width: 1, dash: "dot" },
+                      hoverinfo: "skip", showlegend: false });
+      }
+      if (sel.m === "mmm") {
+        J.models.filter(function (m) { return m.id !== "mmm" && R.values[m.id]; }).forEach(function (m) {
+          traces.push({ x: x, y: R.values[m.id][sel.k].p50, type: "scatter", mode: "lines", name: m.label,
+                        line: { color: C3S_LINE_COLOUR(m), width: 1.1 }, opacity: 0.75,
+                        hovertemplate: "%{y:.1f}<extra>" + m.label + " median</extra>" });
+        });
+      }
+      var LG = C3S_LEGEND(host, 10.5);
+      Plotly.react(host, traces, {
+        margin: { l: 54, r: LG.r, t: 8, b: LG.b }, height: 400 + LG.extra,
+        paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", hovermode: "x unified",
+        legend: LG.legend,
+        // the axis is categorical, and Plotly orders categories by first appearance — the
+        // forecast traces are built first, so without this the observed months landed AFTER
+        // February 2027 instead of before September 2026
+        xaxis: { showgrid: false, tickfont: { size: 11 }, type: "category", automargin: true,
+                 categoryorder: "array", categoryarray: cats },
+        yaxis: { title: { text: sel.k === "anom" ? "anomaly (" + unit + ")" : unit, font: { size: 11 } },
+                 zeroline: sel.k === "anom", zerolinecolor: "#b9b4aa", gridcolor: "#ece9e2", tickfont: { size: 11 } }
+      }, { displayModeBar: false, responsive: true });
+      pills("c3sDayRegion", regions.map(function (k) { return [k, J.regions[k].label]; }), sel.r, function (v) { sel.r = v; });
+      pills("c3sDayModel", J.models.filter(function (m) { return R.values[m.id]; })
+              .map(function (m) { var d = R.values[m.id].member_days; return [m.id, m.label + (d ? " (" + d[0].toLocaleString() + " member-days)" : "")]; }),
+            sel.m, function (v) { sel.m = v; });
+      pills("c3sDayKind", [["anom", "Anomaly vs own hindcast"], ["raw", "Raw temperature"]], sel.k, function (v) { sel.k = v; });
+      var u = document.getElementById("c3sDayUpdated");
+      if (u) u.textContent = J.issue_label + " issue";
+      if (window.C3S_FLAG_STALE) window.C3S_FLAG_STALE("c3sDayCard", J.issue, J.issue_label);
+    }
+    draw();
+  }).catch(function () { var c = document.getElementById("c3sDayCard"); if (c) c.hidden = true; });
+})();
+</script>
+
+<script>
+/* SEAS5 weather-regime frequencies vs SEAS5's own climate (scripts/sst/seas5_regimes.py, 2026-09-28). */
+(function () {
+  var sel = "na";
+  fetch("assets/sst/data/seas5_regimes.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (J) {
+    if (!J || !J.sectors) return;
+    var card = document.getElementById("regimeCard");
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+    function draw() {
+      var S = J.sectors[sel];
+      var host = document.getElementById("rgSector"); host.innerHTML = "";
+      ["na", "ea"].forEach(function (k) {
+        if (!J.sectors[k]) return;
+        var b = document.createElement("button"); b.className = "pill" + (k === sel ? " on" : "");
+        b.textContent = J.sectors[k].label; b.onclick = function () { sel = k; draw(); }; host.appendChild(b);
+      });
+      document.getElementById("rgSummary").innerHTML = (J.summary[sel] || []).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("");
+      document.getElementById("rgFig").innerHTML = '<figure><img loading="lazy" src="assets/sst/seas5_regimes_' + sel + '.webp?v=' +
+        encodeURIComponent(J.generated) + '" alt="SEAS5 ' + esc(J.issue_label) + ' start: weather-regime frequency against SEAS5 climate, ' + esc(S.label) + '"></figure>';
+      var tg = S.targets.filter(function (t) { return t.set === J.main_set; });
+      var names = S.names[J.main_set];
+      var h = "<tr><th>Regime</th>" + tg.map(function (t) { return "<th>" + esc(t.label) + "</th>"; }).join("") + "</tr>";
+      for (var k = 0; k < names.length; k++) {
+        h += "<tr><td>" + (k + 1) + ". " + esc(names[k]) + "</td>";
+        tg.forEach(function (t) {
+          var r = t.regimes[k], s = r.skill;
+          if (s.fdr) h += '<td title="p ' + s.p + '"><b>' + s.r.toFixed(2) + "</b> <span style=\"color:var(--muted)\">(" + s.r_lo.toFixed(2) + " to " + s.r_hi.toFixed(2) + ")" + (s.rpc != null ? " &middot; RPC " + s.rpc.toFixed(1) : "") + "</span></td>";
+          else h += '<td class="flat">n.s.</td>';
+        });
+        h += "</tr>";
+      }
+      document.getElementById("rgTable").innerHTML = h;
+      var seas = S.targets.filter(function (t) { return t.set === J.main_set && t.kind === "season"; });
+      var g = "<tr><th>Regime</th>" + seas.map(function (t) { return "<th>" + esc(t.label) + "</th>"; }).join("") + "</tr>";
+      for (var k2 = 0; k2 < names.length; k2++) {
+        g += "<tr><td>" + (k2 + 1) + ". " + esc(names[k2]) + "</td>";
+        seas.forEach(function (t) {
+          var c = (t.regimes[k2].enso_hindcast || {}).el_nino;
+          if (!c) { g += '<td class="flat">&mdash;</td>'; return; }
+          var pp = c.fdr_pred ? (c.pred > 0 ? "+" : "") + c.pred.toFixed(0) : "n.s.";
+          var oo = c.fdr_obs ? (c.obs > 0 ? "+" : "") + c.obs.toFixed(0) : "n.s.";
+          g += "<td>SEAS5 " + pp + " &middot; obs " + oo + "</td>";
+        });
+        g += "</tr>";
+      }
+      document.getElementById("rgNino").innerHTML = g;
+      document.getElementById("rgNinoYears").textContent = ((J.enso || {}).hindcast_years || {}).el_nino ? J.enso.hindcast_years.el_nino.join(", ") : "";
+      var T = J.tests || {};
+      document.getElementById("rgTests").textContent = T.skill ? ("Tests this issue, each family corrected for false discoveries at q = 0.10: " +
+        T.skill.n + " skill correlations (" + T.skill.fdr_significant + " significant), " + T.enso_hindcast.n + " El Niño / La Niña hindcast composites (" +
+        T.enso_hindcast.fdr_significant + "), " + T.observed_strong_el_nino.n + " observed strong-El Niño composites (" + T.observed_strong_el_nino.fdr_significant + ").") : "";
+      document.getElementById("rgUpdated").textContent = J.issue_label + " start \u00b7 built " + J.generated;
+    }
+    draw();
+    card.hidden = false;
+  }).catch(function () {});
+})();
+</script>
+
+<script>
+/* CanSIPS group (2026-10-07): the 12-month plume from cansips_dd.json (written monthly by cansips.yml). Loads on the
+   first visit to cs-plume and redraws on every mount, since the stage switches products without a hashchange. */
+(function () {
+  "use strict";
+  var OC = window.OutlookCharts, $ = function (id) { return document.getElementById(id); };
+  var PL = $("dom-cs-plume");
+  if (!OC || !PL) return;
+  var st = { idx: "n34", smooth: false, members: false, cd: null, c3s: null, hist: null }, NC3S = 6;
+  function fmt(v, d) { return v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
+  function mean(a) { var s = 0, n = 0; a.forEach(function (v) { if (isFinite(v)) { s += v; n++; } }); return n ? s / n : NaN; }
+  function roll3(arr) {
+    return arr.map(function (_, i) {
+      var w = arr.slice(Math.max(0, i - 1), Math.min(arr.length, i + 2)).filter(isFinite);
+      return w.length ? w.reduce(function (a, b) { return a + b; }) / w.length : NaN;
+    });
+  }
+  function draw() {
+    var E = st.cd.issues[st.cd.latest], valid = E.valid_months, useR = st.idx === "roni";
+    var byLead = useR ? E.rnino : E.n34, nM = byLead[0].length;
+    var members = []; for (var i = 0; i < nM; i++) members.push(byLead.map(function (r) { return r[i]; }));
+    // observed: monthly Nino-3.4 re-based to 1993-2016 (CanSIPS's hindcast base), or CPC's 3-month RONI
+    var ob = st.hist ? window.NinoObs.get(st.hist, useR, valid, { smooth3: st.smooth, base93: true }) : null;
+    var obsX = ob ? ob.x : [], obsY = ob ? ob.y : [];
+    function smooth(a) { if (!st.smooth) return a; return roll3(obsY.slice(-2).concat(a)).slice(Math.min(2, obsY.length)); }
+    var q = OC.quantiles(members, [10, 25, 75, 90]);
+    var fan = { p10: smooth(q.p10), p25: smooth(q.p25), p75: smooth(q.p75), p90: smooth(q.p90) }, mm = smooth(q.mean);
+    var fx = valid.map(OC.monthDate), hv = { units: "°C", digits: 2 };
+    var traces = OC.fanTraces(fx, fan, { outerName: "members 10–90%", innerName: "members 25–75%" });
+    if (st.members) traces.push(OC.memberTrace(fx, members.map(function (m) { return smooth(m.slice()); }), { name: "members (" + nM + ")" }));
+    if (st.c3s && st.c3s.issue === E.issue) {
+      var F = st.c3s, labs = Object.keys(F.models).filter(function (m) { return !/DWD/.test(m); }), k = useR ? "rnino" : "n34";
+      var cy = F.valid_months.map(function (_, L) { return mean(labs.map(function (m) { return mean(F.models[m][k][L]); })); });
+      traces.push(OC.refTrace(F.valid_months.map(OC.monthDate), st.smooth ? roll3(obsY.slice(-2).concat(cy)).slice(Math.min(2, obsY.length)) : cy,
+                              "C3S multi-model mean (" + labs.length + " systems, months 1–6)", { markers: true, units: "°C" }));
+    }
+    var mx = fx.slice(), my = mm.slice();
+    if (obsX.length && obsX[obsX.length - 1] < valid[0]) { mx.unshift(OC.monthDate(obsX[obsX.length - 1])); my.unshift(ob.shown[ob.shown.length - 1]); }
+    traces.push(OC.meanTrace(mx, my, "CanSIPS ensemble mean (" + nM + " members)", hv));
+    if (obsX.length) traces = traces.concat(window.NinoObs.traces(ob, hv));
+    var shapes = [];
+    [0.5, 1.0, 1.5, 2.0, -0.5, -1.0, -1.5, -2.0].forEach(function (y) { shapes.push(OC.hline(y, y > 0 ? "rgba(180,84,31,0.35)" : "rgba(63,111,143,0.35)", "dot", 1)); });
+    var last = valid[valid.length - 1];
+    shapes.push({ type: "rect", xref: "x", yref: "paper", x0: OC.monthStart(valid[NC3S]), x1: OC.shiftMonths(last, 1) + "-01", y0: 0, y1: 1,
+                  fillcolor: "rgba(227,119,194,0.10)", line: { width: 0 }, layer: "below" });
+    OC.react("csPlumeChart", traces, {
+      title: window.innerWidth < 640 ? (useR ? "Relative Niño-3.4" : "Niño-3.4") + " · CanSIPS " + E.issue
+           : (useR ? "Relative Niño-3.4" : "Niño-3.4") + " anomaly" + (st.smooth ? ", 3-month running mean" : "") + " — CanSIPS " + E.issue + " issue",
+      yunits: "anomaly (°C)", xrange: [OC.monthRange(valid, obsX)[0], OC.shiftMonths(last, 1) + "-01"], shapes: shapes,
+      annotations: [{ xref: "x", yref: "paper", x: OC.monthDate(valid[9]), y: 0.02, yanchor: "bottom", showarrow: false,
+                      text: "months 7–12: CanSIPS only", font: { color: "#8a2f6e", size: 12 } }]
+    });
+    $("csPlumeUpdated").textContent = "issue " + E.issue + " · built " + st.cd.generated;
+    var pk = { v: -99, i: 0 }; q.mean.forEach(function (v, i) { if (v > pk.v) pk = { v: v, i: i }; });
+    var pool = members.map(function (m) { return m[pk.i]; }).filter(isFinite).sort(function (a, b) { return a - b; });
+    var V = null; Object.keys(st.cd.issues).sort().reverse().some(function (k2) { V = st.cd.issues[k2].validation; return !!V; });
+    var chips = [
+      { l: "CanSIPS issue " + E.issue, v: nM + " members", s: "12 monthly leads · posted " + (E.posted_utc || "").slice(0, 10), cls: "neut" },
+      { l: "Peak " + (useR ? "RONI" : "Niño-3.4") + " · " + valid[pk.i] + (pk.i >= NC3S ? " (CanSIPS only)" : ""), v: fmt(pk.v) + " °C",
+        s: "members P10–P90: " + fmt(pool[Math.floor(0.1 * (pool.length - 1))], 1) + " … " + fmt(pool[Math.ceil(0.9 * (pool.length - 1))], 1), cls: pk.v >= 0.5 ? "warm" : "neut" },
+      { l: "Month 12 · " + last, v: fmt(q.mean[q.mean.length - 1]) + " °C", s: "CanSIPS alone; no other system reaches it", cls: "neut" },
+      { l: "Check vs C3S copy", v: V ? "≤ " + V[useR ? "rnino" : "n34"].max_abs_diff.toFixed(2) + " °C" : "—", s: V ? "ensemble means, months 1–6, " + V.c3s_issue + " issue" : "no common issue yet", cls: "neut" }
+    ];
+    $("csChips").innerHTML = chips.map(function (c) {
+      return '<div class="chip"><div class="l">' + c.l + '</div><div class="v ' + c.cls + '">' + c.v + '</div><div class="s">' + c.s + "</div></div>";
+    }).join("");
+  }
+  function wire(sel, fn) {
+    var bs = PL.querySelectorAll(sel);
+    Array.prototype.forEach.call(bs, function (b) { b.addEventListener("click", function () { fn(b, bs); if (st.cd) draw(); }); });
+  }
+  function only(b, bs) { Array.prototype.forEach.call(bs, function (o) { o.classList.toggle("on", o === b); }); }
+  wire(".pill[data-idx]", function (b, bs) { st.idx = b.dataset.idx; only(b, bs); });
+  wire(".pill[data-sm]", function (b, bs) { st.smooth = b.dataset.sm === "1"; only(b, bs); });
+  wire(".pill[data-mem]", function (b) { st.members = !st.members; b.classList.toggle("on", st.members); });
+  var started = false;
+  function start() {
+    if (started) { if (st.cd) setTimeout(draw, 0); return; }
+    started = true;
+    var h = Math.floor(Date.now() / 3.6e6);
+    Promise.all([
+      fetch("assets/sst/data/cansips_dd.json?h=" + h).then(function (r) { if (!r.ok) throw new Error("cansips_dd " + r.status); return r.json(); }),
+      fetch("assets/sst/data/enso_forecast.json?h=" + h).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch("assets/sst/data/nino_history.json?h=" + h).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    ]).then(function (res) { st.cd = res[0]; st.c3s = res[1]; st.hist = res[2]; draw(); })
+      .catch(function (e) {
+        if (window.console) console.warn("CanSIPS feed unavailable:", e);
+        $("csChips").innerHTML = '<div class="chip"><div class="l">CanSIPS feed</div><div class="v neut">unavailable</div><div class="s">check back after the monthly build (last day of the month)</div></div>';
+      });
+  }
+  window.CSP = { start: afterPlotly(start) };
+})();
+</script>
+
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+<script src="/assets/stage.js?v=15194d6404" defer></script>
+</body>
+</html>

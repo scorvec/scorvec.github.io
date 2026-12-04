@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atmospheric Rivers &mdash; IVT Maps and AR Probabilities &middot; Shawn Corvec</title>
+<meta name="description" content="Atmospheric river forecasts: IVT maps to day 7 from AIFS, IFS, GFS and GDPS, West Coast landfall and AR-scale ranks, ensemble AR odds to day 15, and weeks 3–5.">
+<link rel="canonical" href="https://scorvec.com/ar.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Atmospheric rivers — IVT maps, West Coast landfall and AR probabilities">
+<meta property="og:description" content="Deterministic IVT from four models to day 7, ensemble AR probabilities to day 15, and GEFS weeks 3–5 AR-frequency anomalies.">
+<meta property="og:url" content="https://scorvec.com/ar.html">
+<meta property="og:image" content="https://scorvec.com/assets/ar/det_coast_ifs.webp">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage",
+ "name":"Atmospheric rivers — IVT maps, West Coast landfall and AR probabilities",
+ "url":"https://scorvec.com/ar.html",
+ "description":"Integrated vapour transport from four deterministic models and four ensembles, AR-scale ranks and probabilities along the US West Coast, and a weeks 3–5 AR-frequency outlook.",
+ "author":{"@type":"Person","name":"Shawn Corvec","url":"https://scorvec.com/"}}
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
+  main { max-width: min(94vw, 2000px); margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
+  h1 { font-family: var(--serif); font-weight: 500; font-size: var(--t-h1); line-height: 1.15; margin: 0.4rem 0 0.6rem; }
+  .kicker { font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .ss-layout { margin-top: 1.2rem; }
+  .ss-main .chart-card-footer { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 0.7rem;
+    font-size: 0.8rem; color: var(--muted); padding: 0 1.2rem 0.9rem; }
+  .note-sm { font-size: 0.82rem; color: var(--muted); margin: 0.5rem 0 0; max-width: 110ch; }
+  .note-sm .old { color: #8a3b12; }
+  #plumeChart { width: 100%; height: 440px; }
+  /* the landfall board: a point per row, a day per column; in each cell the four models' AR rank (squares, days 1-7)
+     over the ensembles' chance of an AR that day */
+  table.bd { border-collapse: separate; border-spacing: 2px; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+  table.bd th { font: 600 0.78rem/1.2 var(--sans); color: var(--ink2); text-align: center; padding: 0.15rem 0 0.25rem; }
+  table.bd .pt { width: 8.4rem; text-align: left; font-size: 0.84rem; line-height: 1.2; }
+  table.bd .pt a { color: var(--ink); text-decoration: none; font-weight: 600; }
+  table.bd .pt a:hover { text-decoration: underline; }
+  table.bd .pt small { display: block; color: var(--muted); font-size: 0.78rem; }
+  table.bd td.c { background: #f4f3ef; border-radius: 4px; text-align: center; vertical-align: top; padding: 4px 1px 3px; height: 3.1rem; }
+  table.bd td.c b { display: block; font-size: 0.92rem; font-weight: 600; line-height: 1.25; }
+  table.bd td.c em { display: block; font-style: normal; font-size: 0.78rem; line-height: 1.1; white-space: nowrap; }
+  table.bd td.wk { color: #fff; }
+  .mods { display: flex; justify-content: center; gap: 2px; height: 9px; margin: 0 0 3px; }
+  .mods i { display: block; width: 9px; height: 9px; border-radius: 2px; background: #fff; box-shadow: inset 0 0 0 1px #cfccc4; }
+  .mods i.na { visibility: hidden; }
+  .mods i.r1, .rk.r1 { background: #fde68a; box-shadow: none; } .mods i.r2, .rk.r2 { background: #fbbf24; box-shadow: none; }
+  .mods i.r3, .rk.r3 { background: #ea580c; box-shadow: none; } .mods i.r4, .rk.r4 { background: #b91c1c; box-shadow: none; }
+  .mods i.r5, .rk.r5 { background: #6b21a8; box-shadow: none; }
+  .bd-key { font-size: 0.84rem; color: var(--ink2); margin: 0.7rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; }
+  .bd-key .mods { display: inline-flex; margin: 0; vertical-align: middle; }
+  .rk { display: inline-block; padding: 0 0.35rem; border-radius: 3px; font-size: 0.78rem; font-weight: 600; line-height: 1.45; }
+  .rk.r3, .rk.r4, .rk.r5 { color: #fff; }
+  .bd-pick { margin: 0 0 0.6rem; font-size: 0.9rem; }
+  .bd-pick select { font: inherit; padding: 0.3rem 0.4rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); max-width: 100%; }
+  table.bd.bd-n .day { width: 4.6rem; text-align: left; font-size: 0.84rem; }
+  /* the track record: a source per row, a lead per column; the Brier skill score over its 95 % interval */
+  table.tr { border-collapse: separate; border-spacing: 2px; width: 100%; max-width: 46rem; font-variant-numeric: tabular-nums; }
+  table.tr th { font: 600 0.84rem/1.2 var(--sans); color: var(--ink2); padding: 0.2rem 0.4rem; text-align: center; }
+  table.tr th[scope=row] { text-align: left; color: var(--ink); width: 34%; }
+  table.tr td { background: #f4f3ef; border-radius: 4px; text-align: center; padding: 0.35rem 0.2rem; }
+  table.tr td b { display: block; font-size: 0.95rem; font-weight: 600; }
+  table.tr td small { display: block; font-size: 0.78rem; color: var(--ink2); white-space: nowrap; }
+  table.tr td.up { background: #d4e4f2; }
+  table.tr td.dn { background: #f6ddd0; }
+  /* four models side by side: one time slider, the panels matched on valid time */
+  .cmp-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0 0 0.6rem; }
+  .cmp-bar button { font: 500 0.86rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+  .cmp-bar input[type=range] { flex: 1 1 12rem; min-width: 8rem; accent-color: var(--accent); }
+  .cmp-bar output { font: 600 0.9rem var(--sans); color: var(--ink); min-width: 13rem; }
+  .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 auto; }
+  .cmp-grid figure { margin: 0; min-width: 0; }
+  .cmp-grid figcaption { font: 600 0.86rem var(--sans); color: var(--ink); margin: 0 0 0.2rem; }
+  .cmp-grid figcaption span { font-weight: 400; color: var(--muted); }
+  .cmp-grid img { display: block; width: 100%; height: auto; background: #f4f3ef; }
+  .cmp-grid .gap { display: flex; align-items: center; justify-content: center; background: #f4f3ef; color: var(--muted); font-size: 0.86rem; }
+  @media (max-width: 720px) {
+    main { padding: 1rem 16px 2rem; }
+    .cmp-grid { grid-template-columns: 1fr; }
+    .cmp-bar output { min-width: 0; flex-basis: 100%; }
+    /* the maps and charts run to the card's edges; the blocks keep their own margins */
+    .ss-main .stage { padding-left: 0; padding-right: 0; }
+    .ss-main .stage .ar-block { padding: 0 12px; }
+    #plumeChart { height: 360px; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/stage.css?v=318a73db28">
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script src="/assets/frames_root.js?v=37e1429f1f"></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0" aria-current="page">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html" aria-current="page"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Pacific pressure and satellite</span><span class="sh-d">Pressure, wind and simulated IR</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, to day 35</span><span class="sh-d">Canada's extended ensemble</span></a></li>
+                  <li><a href="/gefs.html"><span class="sh-t">GEFS, to day 35</span><span class="sh-d">NOAA's extended ensemble</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                  <li><a href="/fci.html"><span class="sh-t">US credit conditions</span><span class="sh-d">Financial conditions, weekly since 1990</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+  <header>
+    <p class="kicker">Four models to day 7, four ensembles to day 15, GEFS weeks 3&ndash;5</p>
+    <h1>Atmospheric rivers</h1>
+  </header>
+
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+      <div class="chart-card-footer">
+        <span>ECMWF AIFS, IFS, AIFS-ENS and IFS-ENS open data (CC BY 4.0, Google Cloud mirror) &middot; NOAA GFS, GEFS and GEFSv12 reforecast (AWS Open Data) &middot; ECCC GDPS and GEPS (MSC Datamart; Data Source: Environment and Climate Change Canada, <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) &middot; ERA5 (Copernicus C3S, via WeatherBench2) for the precipitable-water climate: contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of this information &middot; coast from Natural Earth</span>
+        <span id="genLabel">&nbsp;</span>
+      </div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+
+  <div class="dom-holder">
+    <div id="dom-board" hidden>
+      <div class="ar-block">
+        <div id="board" aria-live="polite"><p class="note-sm">Loading the runs&hellip;</p></div>
+        <p class="bd-key"><span><span class="mods"><i class="r2"></i><i class="r1"></i><i></i><i class="r1"></i></span> AIFS, IFS, GFS, GDPS: the AR rank each run gives the day, days 1&ndash;7</span>
+          <span><span class="rk r1">AR1</span> <span class="rk r2">AR2</span> <span class="rk r3">AR3</span> <span class="rk r4">AR4</span> <span class="rk r5">AR5</span></span>
+          <span>Number: chance of an AR that day, % of ensemble members (blank: none); AR3+ shown from 10&nbsp;%</span></p>
+        <p class="note-sm" id="boardRuns"></p>
+      </div>
+    </div>
+    <div id="dom-track" hidden>
+      <div class="ar-block">
+        <div id="track"></div>
+        <p class="bd-key">Brier skill score of the chance of a river at the point that day, against ERA5&rsquo;s own frequency there that month; 95&nbsp;% interval below. Blank: not significant.</p>
+        <p class="note-sm" id="trackRuns"></p>
+      </div>
+    </div>
+    <div id="dom-compare" hidden>
+      <div class="ar-block">
+        <div class="cmp-bar"><button type="button" id="cmpPrev" aria-label="Previous time">&larr;</button><button type="button" id="cmpPlay">Play</button><button type="button" id="cmpNext" aria-label="Next time">&rarr;</button>
+          <input type="range" id="cmpT" min="0" max="0" value="0" aria-label="Valid time"><output id="cmpLab" for="cmpT"></output></div>
+        <div class="cmp-grid" id="cmpGrid"></div>
+      </div>
+    </div>
+    <div id="dom-plume" hidden>
+      <div id="plumeChart" role="img" aria-label="Ensemble IVT plume at the chosen coastal point"></div>
+      <p class="note-sm ar-block" id="plumeNote">Loading the members&hellip;</p>
+    </div>
+  </div>
+
+<script>
+(function () {
+  var MODELS = [["aifs", "AIFS"], ["ifs", "IFS"], ["gfs", "GFS"], ["gdps", "GDPS"]];
+  var SYS = [["mm", "All four"], ["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"], ["gefs", "GEFS"], ["geps", "GEPS"]];
+  var SYS1 = SYS.slice(1);
+  var PTS = [["0", "30°N Baja"], ["1", "32.5° San Diego"], ["2", "35° Pt Conception"], ["3", "37.5° SF Bay"], ["4", "40° Cape Mendocino"],
+             ["5", "42.5° S Oregon"], ["6", "45° Oregon"], ["7", "47.5° Olympic Pen."], ["8", "50° Vancouver Is."], ["9", "52.5° Haida Gwaii"], ["10", "55° SE Alaska"]];
+  var REG = { pac: "North Pacific", na: "North America", wc: "West Coast close-up" };
+  var SIZE = { pac: "1600/822", na: "1600/999", wc: "1600/1191" };
+  var LONG = { aifs: "ECMWF AIFS", ifs: "ECMWF IFS control", gfs: "NCEP GFS", gdps: "ECCC GDPS" };
+  var ENSC = { eaifs: "aifs", eifs: "ifs", gefs: "gefs", geps: "geps" };   // the coast chart's ensemble sources -> file names
+  function anim(manifest, region) { return "sst_anim.html?embed=1&base=assets/ar/anim&manifest=" + manifest + "&region=" + region + "&regions=" + region + "&start=0"; }
+  window.STAGE = {
+    guide: "/guides/ar.html",
+    groups: [
+      { label: "West Coast landfall", items: [["board", "Landfall board", "eleven points, days 1–15"],
+                                              ["coast", "Along the coast", "latitude against time"],
+                                              ["plume", "Member plumes", "IVT at each point"],
+                                              ["track", "Track record", "days 3, 5 and 7 against ERA5"]] },
+      { label: "Maps", items: [["maps", "IVT and the chance of an AR", "models to day 7, ensembles to day 15"],
+                               ["compare", "Four models side by side", "one time slider, days 1–7"]] },
+      { label: "Weeks 3–5", items: [["ext", "AR frequency against the model's climate", "GEFS extended, significant only"]] }
+    ],
+    // the views before 2026-12-03, so old links land on the same figure
+    aliases: { det: "maps/det", ens: "maps/ens", pwat: "maps/pwat", loops: "maps/ens", detcoast: "coast", enscoast: "coast",
+               detscale: "board", ensscale: "board", table: "board" },
+    products: {
+      board: { label: "Atmospheric rivers at the coast, days 1–15",
+               dom: function () { return "dom-board"; },
+               about: "about-board" },
+      maps: { label: "Integrated vapour transport and the chance of an AR",
+              a: { label: "Show", items: [["det", "Model IVT, days 1–7"], ["ens", "Ensemble chance, days 1–15"], ["pwat", "Precipitable water"]] },
+              b: function (a) { return a === "ens" ? { label: "Ensemble", items: SYS } : a === "pwat" ? { label: "Ensemble", items: [["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"]] } : { label: "Model", items: MODELS }; },
+              c: function (a) { return { label: "Region", items: (a === "det" || !a ? ["pac", "na", "wc"] : ["pac", "na"]).map(function (r) { return [r, REG[r]]; }) }; },
+              frame: function (a, b, c) { return a === "det" ? anim("ar_det_manifest.json", "det_" + b + "_" + c) : anim("ar_ens_manifest.json", (a === "ens" ? "ens_" : "pwat_") + b + "_" + c); },
+              ratio: function (a, b, c) { return SIZE[c] || SIZE.pac; },
+              about: function (a) { return "about-" + a; } },
+      track: { label: "Rivers called at the coast 3, 5 and 7 days ahead, against ERA5",
+               dom: function () { return "dom-track"; },
+               gated: true,
+               about: "about-track" },
+      compare: { label: "Four models' IVT at the same valid time",
+                 a: { label: "Region", items: [["pac", REG.pac], ["na", REG.na], ["wc", REG.wc]] },
+                 dom: function () { return "dom-compare"; },
+                 about: "about-compare" },
+      coast: { label: "IVT along the coast, Baja California to southeast Alaska", bust: "hourly",
+               a: { label: "Source", items: MODELS.concat([["eaifs", "AIFS-ENS"], ["eifs", "IFS-ENS"], ["gefs", "GEFS"], ["geps", "GEPS"]]) },
+               img: function (a) { return ENSC[a] ? "assets/ar/ens_coast_" + ENSC[a] + ".webp" : "assets/ar/det_coast_" + a + ".webp"; },
+               about: function (a) { return ENSC[a] ? "about-enscoast" : "about-detcoast"; } },
+      plume: { label: "Member IVT at a coastal point, days 1–15",
+               a: { label: "Point", items: PTS },
+               b: { label: "Ensemble", items: SYS1 },
+               dom: function () { return "dom-plume"; },
+               about: "about-plume" },
+      ext: { label: "AR frequency against GEFS's own climate, weeks 3–5", bust: "hourly",
+             a: { label: "Week", items: [["w3", "Week 3"], ["w4", "Week 4"], ["w5", "Week 5"], ["w34", "Weeks 3–4"]] },
+             b: { label: "Region", items: [["pac", REG.pac], ["na", REG.na]] },
+             img: function (a, b) { return "assets/ar/ext_" + a + "_" + b + ".webp"; },
+             cap: function (a) { return extCap(a); },
+             about: "about-ext" }
+    },
+    onRender: function (s) {
+      if (s.p === "board") board();
+      if (s.p === "compare") compare(s.a || "pac"); else cmpStop();
+      if (s.p === "plume") plume(+(s.a || 0), s.b || "aifs");
+    }
+  };
+
+  var DET = null, ENS = null, EXT = null, ENSM = null;
+  function j(u) { return fetch(u + "?v=" + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function hm(s) { return s ? s.replace("T", " ").replace(/:00Z$|Z$/, "Z") : "—"; }
+  function cur() { var h = location.hash.replace(/^#/, "").split("/"); return { p: h[0] || "board", a: h[1], b: h[2] }; }
+  function rerender() { var s = cur(); if (s.p === "board" || s.p === "plume" || s.p === "compare") window.STAGE.onRender({ p: s.p, a: s.a, b: s.b }); }
+  function extCap(a) {
+    if (!EXT || !EXT.weeks || !EXT.weeks[a]) return "";
+    var w = EXT.weeks[a];
+    return w.n_sig ? "" : "No cell differs significantly from the reforecast's climate this week, so nothing is shaded.";
+  }
+
+  Promise.all([j("assets/ar/anim/ar_det_manifest.json"), j("assets/ar/ar_ens.json"), j("assets/ar/ar_ext.json"), j("assets/ar/anim/ar_ens_manifest.json")]).then(function (r) {
+    DET = r[0]; ENS = r[1]; EXT = r[2]; ENSM = r[3];
+    if (ENS) document.getElementById("genLabel").textContent = "ensembles built " + ENS.generated + (DET ? " · models built " + DET.generated : "");
+    rerender();
+    if (cur().p === "ext" && window.STAGE.refresh) window.STAGE.refresh();   // its caption reads the week's count
+  });
+
+  // ── the track record: shown, and in the rail, only once ar_track.json holds a significant score ──
+  j("assets/ar/ar_track.json").then(function (T) {
+    if (!T || !T.sources || !T.sources.length) return;
+    function n(x) { return x.toFixed(2).replace("-", "\u2212"); }
+    function d(s) { return s ? s.slice(8, 10) + " " + new Date(s.slice(0, 10) + "T00:00Z").toUTCString().slice(8, 11) + " " + s.slice(11, 13) + "Z" : "—"; }
+    var h = '<table class="tr"><thead><tr><th scope="col"></th>' + T.leads.map(function (l) { return '<th scope="col">Day ' + l + "</th>"; }).join("") + "</tr></thead><tbody>";
+    T.sources.forEach(function (s) {
+      h += '<tr><th scope="row">' + esc(s.label) + "</th>" + T.leads.map(function (l) {
+        var c = s.cells[String(l)];
+        if (!c) return "<td></td>";
+        return '<td class="' + (c.bss > 0 ? "up" : "dn") + '" title="' + c.runs + ' runs"><b>' + n(c.bss) + "</b><small>" + n(c.lo) + " to " + n(c.hi) + "</small></td>";
+      }).join("") + "</tr>";
+    });
+    document.getElementById("track").innerHTML = h + "</tbody></table>";
+    document.getElementById("trackRuns").textContent = "Runs " + d(T.first_run) + " to " + d(T.last_run) + " (UTC), scored as far as ERA5 reaches (" + d(T.era5_to) + ").";
+    document.getElementById("dom-track").hidden = false;
+  });
+
+  // ── the landfall board ──
+  // shading of the chance of an AR: the maps' scale (arlib.PROB_LEV / PROB_COL), with 80-90 % a shade darker so white
+  // text on it reaches 4.5:1
+  var PLEV = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], PCOL = ["#eef4fa", "#d4e4f2", "#a9cbe6", "#7fb0d8", "#5793c4", "#3a76ad", "#f2c14e", "#ec8f2f", "#c94b25", "#a51c30"];
+  function pcol(p) { var c = null; PLEV.forEach(function (v, i) { if (p >= v) c = i; }); return c; }
+  function dayName(d, long) { var t = new Date(d + "T00:00Z"); return t.toUTCString().slice(0, 3) + " " + d.slice(8) + (long ? " " + t.toUTCString().slice(8, 11) : ""); }
+  function shortName(nm) { return nm.split(" (")[0].split(" / ")[0]; }
+  function boardData() {
+    var sc = ENS.scale, pts = sc.points.map(function (nm, i) { return { i: i, name: shortName(nm), full: nm, lat: 30 + 2.5 * i }; }).reverse();
+    var models = MODELS.filter(function (m) { return DET && DET.models[m[0]]; });
+    function cell(pt, k) {
+      var d = sc.days[k], ranks = models.map(function (m) { var p = DET.models[m[0]].points[pt.i]; var v = p && p.daily[d]; return v == null ? null : v; });
+      var p1 = sc.mm.ge1[pt.i][k], p3 = sc.mm.ge3[pt.i][k];
+      var by = SYS1.filter(function (s) { return sc.systems[s[0]]; }).map(function (s) { var v = sc.systems[s[0]].ge1[pt.i][k]; return s[1] + " " + (v == null ? "–" : Math.round(v * 100)); });
+      var tip = pt.full + ", " + dayName(d, true) + (ranks.some(function (r) { return r != null; }) ? " · " + models.map(function (m, x) { return m[1] + " " + (ranks[x] == null ? "–" : ranks[x] ? "AR" + ranks[x] : "none"); }).join(", ") : "") +
+        (p1 == null ? "" : " · chance of an AR " + Math.round(p1 * 100) + " % (" + by.join(", ") + "), AR3 or stronger " + Math.round(p3 * 100) + " %");
+      return { d: d, ranks: ranks, p1: p1, p3: p3, tip: tip };
+    }
+    return { sc: sc, pts: pts, models: models, cell: cell };
+  }
+  function cellHtml(c, tag) {
+    var sq = '<span class="mods" aria-hidden="true">' + c.ranks.map(function (r) { return "<i" + (r == null ? ' class="na"' : r ? ' class="r' + r + '"' : "") + "></i>"; }).join("") + "</span>";
+    var k = c.p1 == null ? null : pcol(c.p1), st = k == null ? "" : ' style="background:' + PCOL[k] + '"';
+    return "<" + tag + ' class="c' + (k === 5 || k >= 8 ? " wk" : "") + '"' + st + ' title="' + esc(c.tip) + '">' + sq +
+      "<b>" + (c.p1 == null || Math.round(c.p1 * 100) === 0 ? "" : Math.round(c.p1 * 100)) + "</b>" + (c.p3 != null && c.p3 >= 0.1 ? "<em>AR3+ " + Math.round(c.p3 * 100) + "</em>" : "") + "</" + tag + ">";
+  }
+  // the full table needs ~900 px (a point column and 16 days of four squares); narrower, one point at a time
+  var BPT = null, BNARROW = null;
+  function narrowBoard() { return document.getElementById("stage").clientWidth < 900; }
+  addEventListener("resize", function () { if (cur().p === "board" && BNARROW !== null && narrowBoard() !== BNARROW) board(); });
+  function board() {
+    var host = document.getElementById("board");
+    if (!ENS || !ENS.scale) { host.innerHTML = '<p class="note-sm">The ensemble runs could not be loaded.</p>'; return; }
+    var B = boardData(), h = "";
+    BNARROW = narrowBoard();
+    if (!BNARROW) {
+      h = '<table class="bd"><thead><tr><th class="pt" scope="col">Point</th>' + B.sc.days.map(function (d) { return '<th scope="col">' + dayName(d) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      B.pts.forEach(function (pt) {
+        h += '<tr><th class="pt" scope="row"><a href="#plume/' + pt.i + '">' + esc(pt.name) + "</a><small>" + pt.lat + "°N</small></th>" +
+          B.sc.days.map(function (d, k) { return cellHtml(B.cell(pt, k), "td"); }).join("") + "</tr>";
+      });
+      h += "</tbody></table>";
+    } else {
+      // phones: one point at a time, a day per row
+      if (BPT == null) {   // opens on the point with the highest chance of an AR on any day
+        var best = -1; B.pts.forEach(function (pt) { var m = Math.max.apply(null, B.sc.mm.ge1[pt.i].map(function (v) { return v || 0; })); if (m > best) { best = m; BPT = pt.i; } });
+      }
+      h = '<p class="bd-pick"><label>Point <select id="bdPt">' + B.pts.map(function (pt) { return '<option value="' + pt.i + '"' + (pt.i === BPT ? " selected" : "") + ">" + esc(pt.name) + " " + pt.lat + "°N</option>"; }).join("") + "</select></label> · " +
+        '<a href="#plume/' + BPT + '">member plume</a></p><table class="bd bd-n"><tbody>';
+      var pt = B.pts.filter(function (x) { return x.i === BPT; })[0];
+      B.sc.days.forEach(function (d, k) { h += '<tr><th class="day" scope="row">' + dayName(d) + "</th>" + cellHtml(B.cell(pt, k), "td") + "</tr>"; });
+      h += "</tbody></table>";
+    }
+    host.innerHTML = h;
+    var sel = document.getElementById("bdPt"); if (sel) sel.onchange = function () { BPT = +sel.value; board(); };
+    var runs = [];
+    if (DET) runs.push("models " + B.models.map(function (m) { var x = DET.models[m[0]]; return '<span class="' + (x.stale ? "old" : "") + '">' + m[1] + " " + hm(x.init).slice(8) + (x.stale ? " (previous run)" : "") + "</span>"; }).join(", "));
+    runs.push("ensembles " + SYS1.filter(function (s) { return ENS.systems[s[0]]; }).map(function (s) { return s[1] + " " + hm(ENS.systems[s[0]].init).slice(8); }).join(", "));
+    document.getElementById("boardRuns").innerHTML = "Runs (UTC): " + runs.join("; ") + ". Days in UTC.";
+  }
+  // ── four models side by side: the panels show the same valid time; a model whose run does not reach it says so ──
+  var CMP = { t: 0, times: [], timer: null, region: null };
+  function cmpStop() { if (CMP.timer) { clearInterval(CMP.timer); CMP.timer = null; } var b = document.getElementById("cmpPlay"); if (b) b.textContent = "Play"; }
+  function compare(region) {
+    var grid = document.getElementById("cmpGrid");
+    if (!DET) { grid.innerHTML = '<p class="note-sm">Loading the runs&hellip;</p>'; return; }
+    var models = MODELS.filter(function (m) { return DET.models[m[0]] && DET.regions["det_" + m[0] + "_" + region]; });
+    var H = 36e5, idx = {}, all = {};
+    models.forEach(function (m) {
+      var t0 = Date.parse(DET.models[m[0]].init.replace("Z", ":00Z")); idx[m[0]] = {};
+      DET.regions["det_" + m[0] + "_" + region].frames.forEach(function (f, k) { var t = t0 + DET.steps_h[k] * H; idx[m[0]][t] = f; all[t] = 1; });
+    });
+    var times = Object.keys(all).map(Number).sort(function (a, b) { return a - b; });
+    var keep = CMP.region === region && CMP.times.length ? CMP.times[CMP.t] : null;
+    CMP.times = times; CMP.region = region; CMP.t = Math.max(0, keep != null ? times.indexOf(keep) : 0);
+    var ratio = SIZE[region].split("/");
+    grid.innerHTML = models.map(function (m) {
+      var x = DET.models[m[0]];
+      return '<figure><figcaption>' + LONG[m[0]] + ' <span>run ' + hm(x.init).slice(8) + (x.stale ? ", the previous run" : "") + '</span></figcaption>' +
+        '<img id="cmp-' + m[0] + '" alt="' + LONG[m[0]] + ' IVT" width="' + ratio[0] + '" height="' + ratio[1] + '"><div class="gap" id="cmpgap-' + m[0] + '" hidden></div></figure>';
+    }).join("");
+    var sl = document.getElementById("cmpT"); sl.max = times.length - 1;
+    sl.oninput = function () { CMP.t = +sl.value; cmpShow(models, idx, region); };
+    document.getElementById("cmpPrev").onclick = function () { cmpStop(); CMP.t = Math.max(0, CMP.t - 1); cmpShow(models, idx, region); };
+    document.getElementById("cmpNext").onclick = function () { cmpStop(); CMP.t = Math.min(times.length - 1, CMP.t + 1); cmpShow(models, idx, region); };
+    document.getElementById("cmpPlay").onclick = function () {
+      if (CMP.timer) { cmpStop(); return; }
+      this.textContent = "Pause";
+      CMP.timer = setInterval(function () { CMP.t = (CMP.t + 1) % times.length; cmpShow(models, idx, region); }, 900);
+    };
+    cmpFit(region); cmpShow(models, idx, region);
+  }
+  function cmpSrc(m, region, f) { return "assets/ar/anim/det_" + m + "_" + region + "/" + f.file; }
+  function cmpLoad(im, m, region, f) {
+    var rel = cmpSrc(m, region, f), q = "?v=" + f.date + "." + DET.ver;
+    if (window.frameLoad) window.frameLoad(im, rel, q, rel, null, DET.frames_sha); else im.src = rel + q;
+  }
+  function cmpShow(models, idx, region) {
+    var t = CMP.times[CMP.t], d = new Date(t);
+    document.getElementById("cmpT").value = CMP.t;
+    document.getElementById("cmpLab").textContent = d.toUTCString().slice(0, 11) + " " + String(d.getUTCHours()).padStart(2, "0") + "Z";
+    models.forEach(function (m) {
+      var f = idx[m[0]][t], im = document.getElementById("cmp-" + m[0]), gap = document.getElementById("cmpgap-" + m[0]);
+      if (!im) return;
+      im.hidden = !f; gap.hidden = !!f;
+      if (f) cmpLoad(im, m[0], region, f);
+      else { gap.style.aspectRatio = SIZE[region]; gap.textContent = "This run does not reach this time"; }
+      var nx = idx[m[0]][CMP.times[(CMP.t + 1) % CMP.times.length]];   // the next frame, fetched ahead
+      if (nx) cmpLoad(new Image(), m[0], region, nx);
+    });
+  }
+  // the four panels and the bar fit the window's height (the maps are never taller than the screen)
+  function cmpFit(region) {
+    var grid = document.getElementById("cmpGrid"); if (!grid) return;
+    var r = SIZE[region].split("/"), two = getComputedStyle(grid).gridTemplateColumns.split(" ").length > 1;
+    var room = Math.max(320, window.innerHeight * 0.88 - 110), cap = Math.floor((two ? room / 2 : room) * r[0] / r[1]);
+    grid.style.maxWidth = two ? 2 * cap + 10 + "px" : "";
+  }
+  addEventListener("resize", function () { if (cur().p === "compare" && CMP.region) cmpFit(CMP.region); });
+  var PL = null, plotlyP = null;
+  function loadPlotly() {
+    if (window.Plotly) return Promise.resolve();
+    if (!plotlyP) plotlyP = new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/plotly.js-cartesian-dist-min@2.35.2/plotly-cartesian.min.js";
+      s.integrity = "sha384-gKF7EaMDoWW1zLWkouldmVWF5jqEKrAswAciW73iNzqlomabVVPO60XkJvL5q/Ie"; s.crossOrigin = "anonymous";   // apply_chrome.py SRI
+      s.onload = ok; s.onerror = no; document.head.appendChild(s);
+    });
+    return plotlyP;
+  }
+  function plume(ip, s) {
+    var note = document.getElementById("plumeNote");
+    var get = PL ? Promise.resolve(PL) : (ENSM ? Promise.resolve(ENSM) : j("assets/ar/anim/ar_ens_manifest.json")).then(function (m) {
+      ENSM = m; return window.frameFetch("assets/ar/anim/ens_data/plume.json", m && m.frames_sha, { local: "assets/ar/anim/ens_data/plume.json" }).then(function (r) { return r.json(); });
+    }).then(function (d) { PL = d; return d; });
+    Promise.all([get, loadPlotly()]).then(function (r) {
+      var d = r[0], S = d.systems[s];
+      if (!S) { note.textContent = "This ensemble is not in this run."; return; }
+      var t = S.valid.map(function (v) { return v.replace("Z", ":00Z"); });
+      var M = S.members[ip], n = M.length, tr = [];
+      M.forEach(function (row, k) { tr.push({ x: t, y: row, mode: "lines", line: { width: 0.7, color: "rgba(44,74,114,0.32)" }, hoverinfo: "skip", showlegend: k === 0, name: "members" }); });
+      var q = function (p) { return t.map(function (_, i) { var c = M.map(function (r) { return r[i]; }).sort(function (a, b) { return a - b; }); var x = p * (c.length - 1), lo = Math.floor(x); return c[lo] + (c[Math.min(lo + 1, c.length - 1)] - c[lo]) * (x - lo); }); };
+      tr.push({ x: t, y: q(0.9), mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false });
+      tr.push({ x: t, y: q(0.1), mode: "lines", line: { width: 0 }, fill: "tonexty", fillcolor: "rgba(217,84,43,0.16)", name: "10–90 %", hovertemplate: "%{y:.0f}<extra>10 %</extra>" });
+      tr.push({ x: t, y: q(0.5), mode: "lines", line: { width: 2.4, color: "#a51c30" }, name: "median", hovertemplate: "%{x|%a %d %HZ}: %{y:.0f}<extra>median</extra>" });
+      var top = Math.max.apply(null, M.map(function (r) { return Math.max.apply(null, r); }));
+      var shapes = [250, 500, 750, 1000].filter(function (v) { return v === 250 || v <= Math.max(400, top * 1.1); }).map(function (v) { return { type: "line", xref: "paper", x0: 0, x1: 1, y0: v, y1: v, line: { color: v === 250 ? "#333" : "#9a958c", width: v === 250 ? 1.2 : 0.8, dash: "dot" } }; });
+      var p = d.points[ip];
+      // narrow screens: the title on two lines and the key under the plot (on a phone the one-line title ran under the
+      // key and off the right edge)
+      var el = document.getElementById("plumeChart"), cw = el.clientWidth || 800, narrow = cw < 720, tiny = cw < 520;
+      var ttl = S.label + (narrow ? "<br>" : " · ") + p.name + (tiny ? "<br>" : " ") + "(" + p.lat + "°N, " + Math.abs(p.lon) + "°W) · run " + hm(S.init);
+      window.Plotly.react("plumeChart", tr, { margin: { l: 52, r: 12, t: tiny ? 70 : narrow ? 52 : 36, b: narrow ? 72 : 40 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff", shapes: shapes,
+        title: { text: ttl, font: { size: 13 }, x: 0.01, xanchor: "left" },
+        yaxis: { title: "IVT (kg m⁻¹ s⁻¹)", rangemode: "tozero", gridcolor: "#eee" }, xaxis: { gridcolor: "#eee" },
+        legend: narrow ? { orientation: "h", y: -0.14, x: 0, xanchor: "left", yanchor: "top", font: { size: 12 } }
+                       : { orientation: "h", y: 1.0, x: 1, xanchor: "right", yanchor: "bottom", font: { size: 11 } },
+        font: { family: "'Source Sans 3', sans-serif", color: "#1c1c1a" } },
+        { displayModeBar: false, responsive: true });
+      note.textContent = n + " members, 6-hourly. Dotted lines: AR-scale steps 250 / 500 / 750 / 1000.";
+    }).catch(function () { note.textContent = "The member data could not be loaded."; });
+  }
+})();
+</script>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+<script src="/assets/stage.js?v=15194d6404" defer></script>
+</body>
+</html>
