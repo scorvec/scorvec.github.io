@@ -854,7 +854,7 @@ def cyclones() -> None:
     zig_lon = -60.0 + 3.0 * np.arange(12)
     sla, slo = EY.smooth(zig_lat, zig_lon)
     check(
-        np.abs(sla[2:-2] - 50.0).max() < 0.2 and (sla[0], slo[-1]) == (zig_lat[0], zig_lon[-1]),
+        np.abs(sla[2:-2] - 50.0).max() < 0.2 and np.allclose([sla[0], slo[-1]], [zig_lat[0], zig_lon[-1]]),
         f"a 0.5 deg zigzag smoothed to within 0.2 deg of its path, ends kept: {np.abs(sla[2:-2] - 50).max():.2f}",
     )
     long_ = {"t": list(range(6, 126, 6)), "x": np.tile([50.0, -30.0, 980.0], (20, 1))}
