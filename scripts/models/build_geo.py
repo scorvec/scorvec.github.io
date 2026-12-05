@@ -42,6 +42,7 @@ USATLAS = "https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json"
 # corners), the RDPS's to France, so the box runs east from 136 E across the antimeridian to 8 E (lon0 > lon1): every
 # place it cuts land is off both grids, and its corners are at sea.
 BOX = (136.0, 8.0, 0.0, 84.0)
+AFRICA = (-18.5, 8.0, 0.0, 37.2)  # Africa inside BOX (and the Canaries, Madeira): off both grids, so left out whole
 SA_BOX = (-100.0, -25.0, -62.0, 18.0)  # samerica-models.html: its domain (60 S - 15 N, 95 - 30 W) and a margin
 # the countries whose provinces or states samerica-models.html draws (Natural Earth ADM0_A3)
 SA_ADMIN1 = ("ARG", "BOL", "BRA", "CHL", "COL", "ECU", "GUY", "PER", "PRY", "SUR", "URY", "VEN")
@@ -139,11 +140,14 @@ def undelta(ln):
     return pts
 
 
-def encode(lines, tol, box=BOX):
-    """[[x0, y0, dx1, dy1, ...], ...] in 1e-3 degree integers, consecutive duplicates dropped."""
+def encode(lines, tol, box=BOX, skip=None):
+    """[[x0, y0, dx1, dy1, ...], ...] in 1e-3 degree integers, consecutive duplicates dropped; the parts whose points in
+    the box all lie in the box `skip` are left out."""
     enc, npts = [], 0
     for ln in lines:
         for raw_part in clip(ln, box):
+            if skip and all(inside(lo, la, skip) or not inside(lo, la, box) for lo, la in raw_part):
+                continue
             part = simplify(raw_part, tol)
             q = []
             for lo, la in part:
@@ -445,7 +449,7 @@ def main():
             ("counties", [arcs[i] for i in sorted(co)], 0.003, 2.2),
         ]
     for name, lines, tol, kpp in spec:
-        enc, n = encode(lines, tol, box)
+        enc, n = encode(lines, tol, box, None if sa else AFRICA)
         if name == "coast" and not sa:
             enc = chain(enc, box)
         layers[name] = dict(q=Q, maxKmPerPx=kpp or None, lines=enc)
