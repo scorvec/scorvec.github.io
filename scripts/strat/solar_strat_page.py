@@ -20,7 +20,6 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import solar_strat_figs as F
-from svgdraw import phone
 
 URL = "https://scorvec.com/solar-strat.html"
 CARD = "https://scorvec.com/studies/solar-strat/card.webp"  # the cartoon of the routes, for link previews
@@ -1149,7 +1148,7 @@ def main() -> int:
   tropical ozone. In the winter vortex we detect no effect, though the record is too short to rule out one of a few
   metres per second.</p>
 
-  <figure>{phone(F.cartoon_routes(), ((0, 500), (412, 548)))}
+  <figure><div class="art-wide">{F.cartoon_routes()}</div><div class="art-narrow">{F.cartoon_routes(0)}{F.cartoon_routes(1)}</div>
    <ul class="keys">
     <li><b class="n">1</b><span><b>Ultraviolet.</b> More ultraviolet at solar maximum makes more ozone and warms the tropical stratosphere.</span></li>
     <li><b class="n">2</b><span><b>Particles.</b> Energetic particles make nitrogen oxides that sink over the dark pole and destroy ozone.</span></li>

@@ -8,6 +8,7 @@ from __future__ import annotations
 import html
 import itertools
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -122,22 +123,27 @@ def sun(x: float, y: float, r: float, rays: int = 12, spots: bool = False) -> st
 
 
 # ── cartoons ─────────────────────────────────────────────────────────────────
-def cartoon_routes() -> str:
-    """The three proposed routes on one slice of the winter atmosphere, equator to North Pole."""
+def cartoon_routes(part: int | None = None) -> str:
+    """The three proposed routes on one slice of the winter atmosphere, equator to North Pole. part 0 / 1 is the
+    phone form's tropical / polar half: a whole drawing of its own (its own corners, layer labels and gradients), with
+    route 1's arrow leaving the first half's right edge and entering the second's left one."""
     W, H, G = 960, 470, 400  # G: the ground's top
+    x0, w = {None: (0, W), 0: (0, 500), 1: (440, 520)}[part]
+    tro, pol = part in (None, 0), part in (None, 1)  # which routes' pieces this drawing carries
+    k = "sr" if part is None else f"sr{part}"  # gradient / clip ids, unique per drawing on the page
     b = [
         "<defs>"
-        f'<linearGradient id="sr-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{NIGHT}"/>'
+        f'<linearGradient id="{k}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{NIGHT}"/>'
         '<stop offset="0.36" stop-color="#3b5f8f"/><stop offset="0.68" stop-color="#a9c4de"/>'
         '<stop offset="1" stop-color="#eaf2f9"/></linearGradient>'
-        f'<linearGradient id="sr-night" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{NIGHT}" stop-opacity="0"/>'
+        f'<linearGradient id="{k}-night" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{NIGHT}" stop-opacity="0"/>'
         f'<stop offset="1" stop-color="{NIGHT}" stop-opacity="0.72"/></linearGradient>'
-        '<radialGradient id="sr-warm"><stop offset="0" stop-color="#f08a3c" stop-opacity="0.75"/>'
+        f'<radialGradient id="{k}-warm"><stop offset="0" stop-color="#f08a3c" stop-opacity="0.75"/>'
         '<stop offset="1" stop-color="#f08a3c" stop-opacity="0"/></radialGradient>'
-        + aurora_gradient("sr-aur")
-        + f'<clipPath id="sr-clip"><rect width="{W}" height="{H}" rx="14"/></clipPath></defs>'
-        f'<g clip-path="url(#sr-clip)"><rect width="{W}" height="{G}" fill="url(#sr-sky)"/>'
-        f'<rect x="560" width="{W - 560}" height="{G}" fill="url(#sr-night)"/>'
+        + aurora_gradient(f"{k}-aur")
+        + f'<clipPath id="{k}-clip"><rect x="{x0}" width="{w}" height="{H}" rx="14"/></clipPath></defs>'
+        f'<g clip-path="url(#{k}-clip)"><rect width="{W}" height="{G}" fill="url(#{k}-sky)"/>'
+        f'<rect x="560" width="{W - 560}" height="{G}" fill="url(#{k}-night)"/>'
     ]
     for sx, sy in ((700, 40), (760, 95), (612, 118), (790, 172), (948, 200), (742, 140), (944, 346), (808, 60)):
         b.append(f'<circle cx="{sx}" cy="{sy}" r="1.8" fill="#fff" fill-opacity="0.85"/>')
@@ -149,72 +155,87 @@ def cartoon_routes() -> str:
         f'<line x1="0" y1="{y}" x2="{W}" y2="{y}" stroke="#fff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="3 7"/>'
         for y in (150, 325)
     )
+    lx, la = (452, "start") if part == 1 else (496, "end")  # the polar half has them on its left edge
     for y, s, f in ((140, "mesosphere", "#fff"), (316, "stratosphere", INK), (391, "troposphere", INK)):
-        b.append(text(496, y, s, 15, "end", f, 600))  # whole in both halves of the phone form
+        b.append(text(lx, y, s, 15, la, f, 600))
     for x, s, a in (
         (16, "Equator", "start"),
         (330, "30°N", "middle"),
         (640, "60°N", "middle"),
         (944, "North Pole", "end"),
     ):
-        b.append(text(x, G + 45, s, 17, a, "#fff" if x < 770 else INK, 600))
+        if x0 <= x <= x0 + w:
+            b.append(text(x, G + 45, s, 17, a, "#fff" if x < 770 else INK, 600))
     b.extend(f'<line x1="{x}" y1="{G}" x2="{x}" y2="{G + 10}" stroke="#fff" stroke-width="2"/>' for x in (330, 640))
-    b.append(sun(66, 64, 40, 14))
-    # 1: ultraviolet into the tropical upper stratosphere, ozone, warmth, then the question for the vortex
-    for (x0, y0), (x1, y1) in (((105, 120), (248, 198)), ((122, 103), (296, 186)), ((132, 82), (356, 204))):
-        b.append(
-            f'<path d="{wave(x0, y0, x1, y1, 7, 6)}" fill="none" stroke="{AMBER}" stroke-width="3" stroke-linecap="round"/>'
-        )
-        b.append(head(x1 + 5, y1 + 3, math.degrees(math.atan2(y1 - y0, x1 - x0)), 12, AMBER))
-    b.append('<ellipse cx="310" cy="238" rx="120" ry="52" fill="url(#sr-warm)"/>')
-    for mx, my in ((258, 232), (312, 246), (366, 230)):
-        b.append(molecule(mx, my, 3, 7))
-    b.append(pill(310, 298, "more ozone, warmer air"))
+    # route 1 on its way to the vortex: across the whole drawing, or out of the tropical half / into the polar one
+    arrow = {
+        None: ("M440 232 C500 214 540 212 590 216", (600, 217, 4)),
+        0: ("M440 232 C454 227 466 223 476 221", (486, 219, -12)),
+        1: ("M452 228 C500 214 540 212 590 216", (600, 217, 4)),
+    }[part]
     b.append(
-        '<path d="M440 232 C500 214 540 212 590 216" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>'
-        + head(600, 217, 4, 14, "#fff")
+        f'<path d="{arrow[0]}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>'
+        + head(*arrow[1], 14, "#fff")
     )
-    b.append(badge(214, 222, 1))
-    # the vortex
-    b.append(f'<circle cx="672" cy="216" r="62" fill="{BLUE}" fill-opacity="0.35"/>' + swirl(672, 216, 50))
-    b.append(pill(672, 312, "polar vortex"))
-    # 2: particles to the pole, nitrogen oxides, descent
-    b.append(
+    b.append(  # the particles' path from the Sun to the aurora
         '<path d="M124 28 C400 2 760 2 866 36" fill="none" stroke="#ffe9a8" stroke-width="2.5" stroke-dasharray="1 10" stroke-linecap="round"/>'
     )
-    b.append(aurora(830, 930, 36, 90, "sr-aur"))
-    for nx, ny in ((858, 112), (880, 124), (902, 110)):
-        b.append(f'<circle cx="{nx}" cy="{ny}" r="7.5" fill="{NOX}" stroke="#fff" stroke-width="1.5"/>')
-    b.append(
-        '<line x1="880" y1="142" x2="880" y2="226" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'
-        + head(880, 238, 90, 14, "#fff")
-    )
-    b.append(
-        '<path d="M858 250 C820 252 780 240 748 228" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>'
-        + head(740, 224, 205, 14, "#fff")
-    )
-    b.append(pill(852, 290, "ozone destroyed"))
-    b.append(pill(832, 124, "nitrogen oxides", 17, "end"))
-    b.append(badge(932, 118, 2))
-    # 3: the QBO over the equator
-    b.append(
-        f'<line x1="60" y1="262" x2="150" y2="262" stroke="{BLUE}" stroke-width="6" stroke-linecap="round"/>'
-        + head(164, 262, 0, 16, BLUE)
-    )
-    b.append(
-        f'<line x1="74" y1="288" x2="164" y2="288" stroke="{ORANGE}" stroke-width="6" stroke-linecap="round"/>'
-        + head(60, 288, 180, 16, ORANGE)
-    )
-    b.append(pill(112, 234, "QBO winds"))
-    b.append(badge(30, 275, 3))
+    if tro:
+        b.append(sun(66, 64, 40, 14))
+        # 1: ultraviolet into the tropical upper stratosphere, ozone, warmth, then the question for the vortex
+        for (u0, v0), (u1, v1) in (((105, 120), (248, 198)), ((122, 103), (296, 186)), ((132, 82), (356, 204))):
+            b.append(
+                f'<path d="{wave(u0, v0, u1, v1, 7, 6)}" fill="none" stroke="{AMBER}" stroke-width="3" stroke-linecap="round"/>'
+            )
+            b.append(head(u1 + 5, v1 + 3, math.degrees(math.atan2(v1 - v0, u1 - u0)), 12, AMBER))
+        b.append(f'<ellipse cx="310" cy="238" rx="120" ry="52" fill="url(#{k}-warm)"/>')
+        for mx, my in ((258, 232), (312, 246), (366, 230)):
+            b.append(molecule(mx, my, 3, 7))
+        b.append(pill(310, 298, "more ozone, warmer air"))
+        b.append(badge(214, 222, 1))
+        # 3: the QBO over the equator
+        b.append(
+            f'<line x1="60" y1="262" x2="150" y2="262" stroke="{BLUE}" stroke-width="6" stroke-linecap="round"/>'
+            + head(164, 262, 0, 16, BLUE)
+        )
+        b.append(
+            f'<line x1="74" y1="288" x2="164" y2="288" stroke="{ORANGE}" stroke-width="6" stroke-linecap="round"/>'
+            + head(60, 288, 180, 16, ORANGE)
+        )
+        b.append(pill(112, 234, "QBO winds"))
+        b.append(badge(30, 275, 3))
+    if pol:
+        # the vortex
+        b.append(f'<circle cx="672" cy="216" r="62" fill="{BLUE}" fill-opacity="0.35"/>' + swirl(672, 216, 50))
+        b.append(pill(672, 312, "polar vortex"))
+        # 2: particles to the pole, nitrogen oxides, descent
+        b.append(aurora(830, 930, 36, 90, f"{k}-aur"))
+        for nx, ny in ((858, 112), (880, 124), (902, 110)):
+            b.append(f'<circle cx="{nx}" cy="{ny}" r="7.5" fill="{NOX}" stroke="#fff" stroke-width="1.5"/>')
+        b.append(
+            '<line x1="880" y1="142" x2="880" y2="226" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'
+            + head(880, 238, 90, 14, "#fff")
+        )
+        b.append(
+            '<path d="M858 250 C820 252 780 240 748 228" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>'
+            + head(740, 224, 205, 14, "#fff")
+        )
+        b.append(pill(852, 290, "ozone destroyed"))
+        b.append(pill(832, 124, "nitrogen oxides", 17, "end"))
+        b.append(badge(932, 118, 2))
     b.append("</g>")
-    return svg(
+    out = svg(
         W,
         H,
         "".join(b),
         "Cartoon: a slice of the winter atmosphere from the equator to the North Pole, with the three proposed routes from the Sun to the polar vortex.",
         "cartoon",
     )
+    if part is not None:
+        out = out.replace(f'viewBox="0 0 {W} {H}"', f'viewBox="{x0} 0 {w} {H}"', 1)
+    if part == 1:  # the first half carries the drawing's label for a screen reader
+        out = re.sub(r' role="img" aria-label="[^"]*"', ' aria-hidden="true"', out, count=1)
+    return out
 
 
 def cartoon_ozone() -> str:
