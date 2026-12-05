@@ -44,7 +44,7 @@ from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
 
 import numpy as np
-from quantmet.stats import benjamini_hochberg
+from quantmet.stats import benjamini_hochberg, welch_satterthwaite
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -143,21 +143,13 @@ def welch(today: dict, prev: dict, weights: dict):
     today, prev: {model: (member, NY, NX) week totals}; weights {model: w}. Welch's t for the linear combination of
     independent member means sum_m w_m (mean_today - mean_prev), with Satterthwaite's degrees of freedom; p is NaN where
     no member varies. -> change (NY, NX), p (NY, NX)."""
-    from scipy.stats import t as student
-
-    d = v = vv = 0.0
+    d, var, n = 0.0, [], []
     for m, w in weights.items():
         for X, sign in ((today[m], 1.0), (prev[m], -1.0)):
-            n = X.shape[0]
-            vi = w * w * X.var(axis=0, ddof=1) / n
             d = d + sign * w * X.mean(axis=0)
-            v = v + vi
-            vv = vv + vi * vi / (n - 1)
-    tested = np.isfinite(d) & (v > 0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        t = np.where(tested, d / np.sqrt(v), 0.0)
-        df = np.where(tested, v * v / vv, 1.0)
-    return d, np.where(tested, 2 * student.sf(np.abs(t), df), np.nan)
+            var.append(w * w * X.var(axis=0, ddof=1))
+            n.append(X.shape[0])
+    return d, welch_satterthwaite(d, var, n)[2]
 
 
 def change_test(today: dict, prev: dict, weights: dict, q: float = 0.10):

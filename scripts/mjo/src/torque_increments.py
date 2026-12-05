@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from quantmet.stats import block_bootstrap_indices
+from quantmet.stats import benjamini_hochberg, block_bootstrap_indices
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
@@ -131,7 +131,7 @@ def maps_analysis(od: Path):
             t = z[f"{k}_t"].values
             neff = z[f"{k}_neff"].values
             p = 2 * stats.t.sf(np.abs(t), np.maximum(neff - 1, 1))
-            s = S.bh_fdr(np.where(np.isfinite(p), p, np.nan).ravel()).reshape(p.shape)
+            s = benjamini_hochberg(np.where(np.isfinite(p), p, np.nan).ravel()).reshape(p.shape)
             sig[f"{k}_sig"] = (("lat", "lon"), s)
             out[f"frac_sig_{k}"] = float(np.nanmean(s[np.isfinite(t)]))
     xr.Dataset(sig, coords={"lat": z.lat, "lon": z.lon}).to_netcdf(od / "inc_maps_sig.nc")
@@ -343,7 +343,7 @@ def main() -> int:
             cols = [f"J{w}{part}_{k:02d}" if part else f"J{w}_{k:02d}" for k in range(36)]
             X = J[cols].values
             m, lo, hi, p = block_boot_mean(X)
-            sig = S.bh_fdr(p)
+            sig = benjamini_hochberg(p)
             prof[f"{w}{part}"] = dict(mean=m.tolist(), lo=lo.tolist(), hi=hi.tolist(), p=p.tolist(), sig=sig.tolist())
             g = X.sum(1)
             gm, glo, ghi, gp = block_boot_mean(g[:, None])
@@ -352,7 +352,7 @@ def main() -> int:
         X = sum(J[[f"J{w}{part}_{k:02d}" if part else f"J{w}_{k:02d}" for k in range(36)]].values for w in ("10", "22"))
         m, lo, hi, p = block_boot_mean(X)
         prof[f"both{part}"] = dict(
-            mean=m.tolist(), lo=lo.tolist(), hi=hi.tolist(), p=p.tolist(), sig=S.bh_fdr(p).tolist()
+            mean=m.tolist(), lo=lo.tolist(), hi=hi.tolist(), p=p.tolist(), sig=benjamini_hochberg(p).tolist()
         )
     res["profile"] = prof
     # hemispheric and belt sums of the total increment per window
@@ -370,7 +370,7 @@ def main() -> int:
             X = J[[f"J{w}_{k:02d}" for k in range(k0, k1)]].values.sum(1)
             m, lo, hi, p = block_boot_mean(X[:, None])
             bt[f"{w}_{nm}"] = dict(mean=float(m[0]), lo=float(lo[0]), hi=float(hi[0]), p=float(p[0]))
-    sigb = S.bh_fdr([v["p"] for v in bt.values()])
+    sigb = benjamini_hochberg([v["p"] for v in bt.values()])
     for (_k, v), s_ in zip(bt.items(), sigb):
         v["fdr"] = bool(s_)
     res["belts"] = bt
@@ -388,7 +388,7 @@ def main() -> int:
             P[i] = effn_ttest(g.values)
     nodata = ~np.isfinite(Mm.values) | (np.abs(Mm.values) < 1e-12)
     P[nodata] = np.nan  # no-data cells are not tested
-    SG = S.bh_fdr(P.ravel()).reshape(P.shape)
+    SG = benjamini_hochberg(P.ravel()).reshape(P.shape)
     pd.DataFrame(Mm.values, index=Mm.index.astype(str), columns=[f"{c:.1f}" for c in LATC]).to_csv(
         od / "inc_season_mean.csv"
     )
@@ -409,7 +409,7 @@ def main() -> int:
             m, lo, hi, p = block_boot_mean(X, block=10, n=4000)  # 10-day blocks respect the day-to-day memory
             nodata = np.all(np.abs(X) < 1e-12, axis=0)  # layers below the ground (no mass)
             p = np.where(nodata, np.nan, p)
-            sig = S.bh_fdr(p.ravel()).reshape(p.shape)
+            sig = benjamini_hochberg(p.ravel()).reshape(p.shape)
             sec[w] = dict(mean=m, sig=sig, nodata=nodata)
             res.setdefault("u37_frac_sig_with_data", {})[w] = float(sig[~nodata].mean())
             layers = {
@@ -496,7 +496,7 @@ def main() -> int:
             mean_torque=mean_t,
             share_of_mean_residual=float(beta[i] * mean_t),
         )
-    sig = S.bh_fdr([reg[n]["p"] for n in names[1:]])
+    sig = benjamini_hochberg([reg[n]["p"] for n in names[1:]])
     for n, s_ in zip(names[1:], sig):
         reg[n]["fdr"] = bool(s_)
     pred = Xv @ beta

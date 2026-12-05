@@ -931,6 +931,8 @@ def cmd_assess(a) -> int:
     residual sd s). Score: RPSS against the one-third climatology, per cell (month, week) and pooled; reliability of
     P(below) and P(above) in 10 bins. The hindcast has 4 members; the live mean has 31, so live skill is at least this.
     -> WORK/assess_{tag}.npz, printed summary."""
+    from quantmet.verify import rps as verify_rps  # only the scoring job installs quantmet
+
     work = Path(a.work)
     pdir = work if not a.partial else work / "partial"
     dates = [dt.date.fromisoformat(str(x)) for x in np.load(pdir / "pairs_starts.npy")]
@@ -984,8 +986,10 @@ def cmd_assess(a) -> int:
                     mu = med + slope * (fs - med)
                     gb, ga = ndtr((q33 - mu) / s), 1.0 - ndtr((q67 - mu) / s)
 
-                    def rps(b, a_, I1=I1, I3=I3):
-                        return (b - I1) ** 2 + ((1 - a_) - (1 - I3)) ** 2
+                    cat = 1 - I1 + I3  # 0 below, 1 near (or no observation), 2 above normal
+
+                    def rps(b, a_, cat=cat):
+                        return verify_rps(np.stack([b, 1 - b - a_, a_], -1), cat)
 
                     cols = np.where(okc)[0]
                     R_new, R_geps = rps(pb, pa), rps(gb, ga)

@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from quantmet.stats import block_bootstrap_indices
+from quantmet.stats import benjamini_hochberg, block_bootstrap_indices
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -59,25 +59,6 @@ NPERM = 20000
 
 
 # ----------------------------------------------------------------------------- stats helpers
-def bh_fdr(p, q=0.10):
-    """Benjamini-Hochberg: boolean 'significant' array for p-values (NaN = not tested)."""
-    p = np.asarray(p, float)
-    ok = np.isfinite(p)
-    out = np.zeros(p.shape, bool)
-    if ok.sum() == 0:
-        return out
-    pv = p[ok]
-    o = np.argsort(pv)
-    m = len(pv)
-    thr = q * (np.arange(1, m + 1) / m)
-    passed = pv[o] <= thr
-    k = np.max(np.where(passed)[0]) + 1 if passed.any() else 0
-    sig = np.zeros(m, bool)
-    sig[o[:k]] = True
-    out[ok] = sig
-    return out
-
-
 def perm_diff(a, b, n=NPERM, rng=RNG):
     """mean(a)-mean(b), two-sided permutation p over the pooled units, bootstrap 95% CI."""
     a = np.asarray(a, float)
@@ -483,7 +464,7 @@ def compare_table(tab, keys, metrics=METRICS, slopes=("n_pos", "n_neg", "amp_pos
     comp = pd.DataFrame(comps)
     comp["sig"] = False
     for (_cmp, _mt), g in comp.groupby(["cmp", "metric"]):
-        comp.loc[g.index, "sig"] = bh_fdr(g.p.values)
+        comp.loc[g.index, "sig"] = benjamini_hochberg(g.p.values)
     return comp
 
 
@@ -502,7 +483,7 @@ def lag_regress(mon: pd.DataFrame, n34: pd.Series, cols, lags=range(-6, 13), blo
     df = pd.DataFrame(out)
     df["sig"] = False
     for _c, g in df.groupby("series"):
-        df.loc[g.index, "sig"] = bh_fdr(g.p.values)
+        df.loc[g.index, "sig"] = benjamini_hochberg(g.p.values)
     return df
 
 
@@ -674,7 +655,7 @@ def across_models(per_model: pd.DataFrame, value="slope", group=("series",)):
         )
     df = pd.DataFrame(rows)
     if len(df):
-        df["fdr"] = bh_fdr(df.p.values)
+        df["fdr"] = benjamini_hochberg(df.p.values)
         df["robust"] = df.fdr & (df.agree >= 0.8)
     return df
 
@@ -732,7 +713,7 @@ def lagcorr(x, y, mask, lags=range(-15, 16)):
         p = float(2 * stats.t.sf(abs(tstat), max(neff - 2, 1)))
         out.append(dict(lag=L, r=r, p=p, neff=float(neff)))
     df = pd.DataFrame(out)
-    df["sig"] = bh_fdr(df.p.values)
+    df["sig"] = benjamini_hochberg(df.p.values)
     return df
 
 
@@ -893,7 +874,7 @@ def run_q1(df, oni, out, res, span=(1979, 2025)):
     tab.to_csv(out / "q1_season_table.csv", index=False)
     comp.to_csv(out / "q1_compare.csv", index=False)
     cells = [(r, se) for r in shifts for se in shifts[r]]
-    sig = bh_fdr([shifts[r][se]["p"] for r, se in cells])
+    sig = benjamini_hochberg([shifts[r][se]["p"] for r, se in cells])
     for (r, se), s_ in zip(cells, sig):
         shifts[r][se]["fdr"] = bool(s_)
     (out / "q1_shift_test.json").write_text(json.dumps(shifts, indent=1))
@@ -972,7 +953,7 @@ def run_q2_era5(df, out, res, span=(1979, 2025)):
         + [f"mtn5_{r}" for r in RANGES]
     )
     contrib = joint_boot_contrib(mon, n34, cc)
-    sig = bh_fdr([contrib[c]["p"] for c in cc])
+    sig = benjamini_hochberg([contrib[c]["p"] for c in cc])
     for c, s in zip(cc, sig):
         contrib[c]["fdr"] = bool(s)
     # closure diagnostics (anomalies) and absolute monthly means
@@ -1026,7 +1007,7 @@ def run_q2_era5(df, out, res, span=(1979, 2025)):
         + [f"{t}_{b}" for t in ("mtn", "fric") for b in BANDS[1:]]
     ):
         comp[c] = perm_diff(ce[c].values, cn[c].values) | dict(super_mean=float(cs[c].mean()) if len(cs) else np.nan)
-    sigc = bh_fdr([comp[c]["p"] for c in comp])
+    sigc = benjamini_hochberg([comp[c]["p"] for c in comp])
     for c, s in zip(comp, sigc):
         comp[c]["fdr"] = bool(s)
     res["q2_era5"] = dict(
@@ -1282,16 +1263,16 @@ def run_q3(df, an_r, hps, oni, out, res, span=(1979, 2025)):
             ph = np.array([phase_of(season_oni(oni, se, sy[i])) for i in pk])
             pre = np.stack([np.nanmean(Z[i - 3 : i], 0) for i in pk])  # lags -3..-1 mean
             mean_all, p_all = composite_test(pre, np.arange(len(pk)))
-            sig_all = bh_fdr(p_all.ravel()).reshape(p_all.shape)
+            sig_all = benjamini_hochberg(p_all.ravel()).reshape(p_all.shape)
             ie = np.where(ph == "EN")[0]
             inn = np.where(ph == "NEU")[0]
             il = np.where(ph == "LN")[0]
             m_en, p_en = composite_test(pre, ie)
             m_ne, p_ne = composite_test(pre, inn)
             d_en, p_d = composite_test(pre, ie, inn)
-            sd_en = bh_fdr(p_en.ravel()).reshape(p_en.shape)
-            sd_ne = bh_fdr(p_ne.ravel()).reshape(p_ne.shape)
-            sd_d = bh_fdr(p_d.ravel()).reshape(p_d.shape)
+            sd_en = benjamini_hochberg(p_en.ravel()).reshape(p_en.shape)
+            sd_ne = benjamini_hochberg(p_ne.ravel()).reshape(p_ne.shape)
+            sd_d = benjamini_hochberg(p_d.ravel()).reshape(p_d.shape)
             comp_out[f"{r}_{se}"] = dict(
                 lat=lat,
                 lon=z.longitude.values,
@@ -1355,7 +1336,7 @@ def run_q3(df, an_r, hps, oni, out, res, span=(1979, 2025)):
     ftests = pd.DataFrame(ftests)
     ftests["sig"] = False
     for _mt, g in ftests.groupby("metric"):
-        ftests.loc[g.index, "sig"] = bh_fdr(g.p.values)
+        ftests.loc[g.index, "sig"] = benjamini_hochberg(g.p.values)
     ftests.to_csv(out / "q3_precursor_tests.csv", index=False)
     np.savez_compressed(
         out / "q3_z500_composites.npz", **{f"{k}__{kk}": vv for k, v in comp_out.items() for kk, vv in v.items()}
@@ -1388,7 +1369,7 @@ def run_slp_maps(oni, out, res, seasons=("DJF", "MAM", "JJA", "SON")):
         ph = np.array([phase_of(season_oni(oni, se, y)) for y in yrs])
         o = np.array([season_oni(oni, se, y) for y in yrs])
         d, p = composite_test(F, np.where(ph == "EN")[0], np.where(ph == "NEU")[0])
-        sig = bh_fdr(p.ravel()).reshape(p.shape)
+        sig = benjamini_hochberg(p.ravel()).reshape(p.shape)
         # regression on the ONI over all season-years (more power than 11 vs 8 composites)
         from scipy import stats
 
@@ -1399,7 +1380,7 @@ def run_slp_maps(oni, out, res, seasons=("DJF", "MAM", "JJA", "SON")):
         n = len(o)
         tt = r * np.sqrt((n - 2) / np.clip(1 - r * r, 1e-9, None))
         pr = 2 * stats.t.sf(np.abs(tt), n - 2)
-        sr = bh_fdr(pr.ravel()).reshape(pr.shape)
+        sr = benjamini_hochberg(pr.ravel()).reshape(pr.shape)
         maps[se] = dict(
             diff=d,
             sig=sig,

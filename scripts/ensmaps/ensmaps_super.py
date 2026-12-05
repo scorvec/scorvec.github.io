@@ -165,15 +165,15 @@ def save_super(path: Path, init: pd.Timestamp, days: list, runs: dict) -> None:
 
 
 def welch_p(M1, V1, D1, M0, V0, D0) -> np.ndarray:
-    """Two-sided p of the difference of two weighted means (variances V, Satterthwaite denominators D)."""
-    from scipy.stats import t as student
+    """Two-sided p of the difference of two weighted means (variances V, Satterthwaite denominators D): Welch's test
+    with df = (V1 + V0)^2 / (D1 + D0), passed to quantmet as one term of that variance and sample size df + 1; NaN where
+    neither run's members vary."""
+    from quantmet.stats import welch_satterthwaite
 
-    v = V1 + V0
-    tested = np.isfinite(M1) & np.isfinite(M0) & (v > 0)
+    v = np.asarray(V1, np.float64) + V0
     with np.errstate(invalid="ignore", divide="ignore"):
-        t = np.where(tested, (M1 - M0) / np.sqrt(v), 0.0)
-        df = np.where(tested, v * v / (D1 + D0), 1.0)
-    return np.where(tested, 2 * student.sf(np.abs(t), df), np.nan)
+        n = v * v / (D1 + D0) + 1.0
+    return welch_satterthwaite(M1 - M0, (v * n,), (n,))[2]
 
 
 def agree_code(A: np.ndarray, T: np.ndarray, t: float) -> np.ndarray:

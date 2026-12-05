@@ -42,6 +42,7 @@ import house
 
 house.apply()
 import numpy as np
+from quantmet.verify import rps
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -71,9 +72,8 @@ def scores(f: np.ndarray, o: np.ndarray, w: np.ndarray) -> dict:
 
 def rpss(pb: np.ndarray, pa: np.ndarray, o: np.ndarray, lo: np.ndarray, hi: np.ndarray, w: np.ndarray) -> float:
     cat = np.greater_equal(o, lo).astype(int) + np.greater(o, hi)  # 0 below, 1 near, 2 above normal
-    rps = (pb - (cat == 0)) ** 2 + ((1 - pa) - (cat <= 1)) ** 2
-    ref = (1 / 3 - (cat == 0)) ** 2 + (2 / 3 - (cat <= 1)) ** 2
-    return round(float(1 - (w * rps).sum() / (w * ref).sum()), 3)
+    p = np.stack([pb, 1 - pb - pa, pa], -1)
+    return round(float(1 - (w * rps(p, cat)).sum() / (w * rps(np.full(p.shape, 1 / 3), cat)).sum()), 3)
 
 
 def month_anoms(A: M.Archive, v: str, m: int) -> np.ndarray:

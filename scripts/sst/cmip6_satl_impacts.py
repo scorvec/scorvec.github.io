@@ -36,6 +36,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+from quantmet.grid import box_mean
 from quantmet.stats import benjamini_hochberg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -143,13 +144,6 @@ def member(path: str):
     return str(d["source_id"]), r, d["lat"], d["lon"], series, years
 
 
-def region_mean(m: np.ndarray, lat, lon, box) -> float:
-    la0, la1, lo0, lo1 = box
-    sel = np.ix_((lat >= la0) & (lat <= la1), (lon >= lo0) & (lon <= lo1))
-    w = np.cos(np.deg2rad(lat))[:, None] * np.ones(len(lon))[None, :]
-    return float(np.nansum(m[sel] * w[sel]) / np.nansum(w[sel] * np.isfinite(m[sel])))
-
-
 def cmip6(paths: list[str]):
     from scipy import stats
 
@@ -180,7 +174,7 @@ def cmip6(paths: list[str]):
             for name, (box, fs) in REGIONS.items():
                 if f not in fs:
                     continue
-                per = np.array([region_mean(x, lat, lon, box) for x in mm])
+                per = np.array([box_mean(x, lat, lon, box[:2], box[2:]) for x in mm])
                 tr = stats.ttest_1samp(per, 0.0)
                 regs[name] = {
                     "mean": round(float(per.mean()), 3),
@@ -189,7 +183,8 @@ def cmip6(paths: list[str]):
                 }
                 if f in RELATIVE:
                     clim = [
-                        np.mean([region_mean(r["clim"][case][f], lat, lon, box) for r in by_model[m]]) for m in have
+                        np.mean([box_mean(r["clim"][case][f], lat, lon, box[:2], box[2:]) for r in by_model[m]])
+                        for m in have
                     ]
                     regs[name]["pct_of_mean"] = round(float(np.mean(100 * per / np.array(clim))), 2)
             out["cases"][case][f] = {
@@ -297,7 +292,7 @@ def causal_member(path: str) -> dict:
     for key, spec in series.items():
         x = spec[0] if spec[0] is not None else fields[spec[2]]
         box = spec[1]
-        reg = np.array([region_mean(m, lat, lon, box) for m in x])
+        reg = np.array([box_mean(m, lat, lon, box[:2], box[2:]) for m in x])
         if key.startswith("South Atlantic High"):
             sah = reg
         a = deseason_enso(reg, n34)
@@ -378,7 +373,7 @@ def observed(path: str) -> dict:
     _src, r, lat, lon, _series, _years = member(path)
     return {
         case: {
-            f: {n: round(region_mean(m, lat, lon, b), 3) for n, (b, fs) in REGIONS.items() if f in fs}
+            f: {n: round(float(box_mean(m, lat, lon, b[:2], b[2:])), 3) for n, (b, fs) in REGIONS.items() if f in fs}
             for f, m in fields.items()
         }
         for case, fields in r.items()

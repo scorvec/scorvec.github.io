@@ -54,6 +54,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from quantmet.stats import block_bootstrap_indices
+from quantmet.verify import rps as rps_categories
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -246,8 +247,10 @@ def fit(ens: list, obs: np.ndarray) -> tuple[float, float, float]:
 
 
 def rps(p: np.ndarray, o: np.ndarray) -> np.ndarray:
-    """Per-year RPS over the cumulative levels: Σ_t (P(peak ≥ t) − 1[observed ≥ t])²."""
-    return ((p - o) ** 2).sum(-1)
+    """Per-year RPS over the cumulative levels, Σ_t (P(peak ≥ t) − 1[observed ≥ t])²: quantmet's RPS of the categories
+    the levels bound (below the first, between two, above the last), the observed one = the levels reached."""
+    edge = np.ones_like(p[..., :1])
+    return rps_categories(-np.diff(np.concatenate([edge, p, np.zeros_like(edge)], -1), axis=-1), o.sum(-1))
 
 
 def _skill(num: np.ndarray, den: np.ndarray) -> float:

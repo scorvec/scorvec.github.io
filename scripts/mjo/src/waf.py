@@ -58,7 +58,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
-from scipy import stats
 import matplotlib
 
 matplotlib.use("Agg")
@@ -81,7 +80,7 @@ from doycal import noleap_doy  # common-year day of year (29 Feb = 59.5)
 # The flux and its T15 divergence come from quantmet 0.4.1. div_method="zero" (sets the masked cells' divergence to
 # zero before the truncation) has a smaller error than "as_computed" in quantmet's synthetic tests
 # (tests/test_waf_divergence.py, CHANGELOG 0.4.1, scorvec/quantmet-tools#1).
-from quantmet.stats import benjamini_hochberg
+from quantmet.stats import benjamini_hochberg, sign_test
 from quantmet.waf import tn01_flux
 
 A = 6.371e6
@@ -406,9 +405,7 @@ def main() -> int:
             warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN masked cells
             wx, wy, divw = np.nanmean(WX, 0), np.nanmean(WY, 0), np.nanmean(DV, 0)
         # two-sided sign test per cell on the members' ∇·W, BH-FDR over the map's cells
-        npos, nneg = (DV > 0).sum(0), (DV < 0).sum(0)
-        pv = np.minimum(1.0, 2.0 * stats.binom.sf(np.maximum(npos, nneg) - 1, npos + nneg, 0.5))
-        pv = np.where(np.isfinite(divw) & (npos + nneg > 0), pv, np.nan)
+        pv = np.where(np.isfinite(divw), sign_test(DV, axis=0).p, np.nan)
         agree = np.where(np.isfinite(divw), benjamini_hochberg(pv, FDR_Q).astype(float), np.nan)
         npf = len(members) - 1  # the perturbed members' mean and the control, each member weighted alike
         um = (npf * U.isel(step=i).mean("number") + ucf.isel(step=i)) / len(members)

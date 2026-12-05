@@ -466,21 +466,15 @@ def shift_signal(diff, terms, domain=None) -> np.ndarray:
     """True where `diff` ([lat, lon], a difference of means) is further from zero than sampling noise allows:
     t = diff / √Σv over the independent sampling variances of the means it is made of, `terms` = [(v, dof), ...] (v
     scalar or [lat, lon]; a NaN v makes the cell untestable, a zero one is an absent term), Welch–Satterthwaite degrees
-    of freedom (Σv)² / Σ v²/dof, a two-sided p, and a Benjamini–Hochberg discovery at SHIFT_FDR_Q among the finite cells
-    inside `domain` (the cells the map shows). Cells with no spread at all are never significant."""
-    from scipy import stats
-    from quantmet.stats import benjamini_hochberg
+    of freedom (Σv)² / Σ v²/dof (a dof below 1 counts as 1), a two-sided p (quantmet.stats.welch_satterthwaite, given
+    each term as variance v·n over n = dof + 1), and a Benjamini–Hochberg discovery at SHIFT_FDR_Q among the finite
+    cells inside `domain` (the cells the map shows). Cells with no spread at all are never significant."""
+    from quantmet.stats import benjamini_hochberg, welch_satterthwaite
 
     d = np.asarray(diff, dtype=np.float64)
-    vs = [np.broadcast_to(np.asarray(v, dtype=np.float64), d.shape) for v, _ in terms]
-    se2 = np.sum(vs, axis=0)
-    den = np.sum([v * v / np.maximum(np.asarray(k, dtype=np.float64), 1.0) for v, (_, k) in zip(vs, terms)], axis=0)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t = d / np.sqrt(se2)
-        df = se2 * se2 / den
-    ok = np.isfinite(t) & np.isfinite(df) & (se2 > 0)
-    p = np.full(d.shape, np.nan)
-    p[ok] = 2.0 * stats.t.sf(np.abs(t[ok]), df[ok])
+    n = [np.maximum(np.asarray(k, dtype=np.float64), 1.0) + 1.0 for _, k in terms]
+    var = [np.broadcast_to(np.asarray(v, dtype=np.float64) * m, d.shape) for (v, _), m in zip(terms, n)]
+    p = welch_satterthwaite(d, var, n)[2]
     if domain is not None:
         p = np.where(domain, p, np.nan)
     return benjamini_hochberg(p, SHIFT_FDR_Q)

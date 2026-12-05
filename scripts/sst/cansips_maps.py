@@ -49,7 +49,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from quantmet.stats import benjamini_hochberg
+from quantmet.stats import benjamini_hochberg, welch_satterthwaite
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -404,15 +404,9 @@ def member_anoms(X: np.ndarray, clim: dict, pi: int, ym: str) -> np.ndarray:
 
 def shift_sig(A: np.ndarray, terms: list, domain: np.ndarray) -> np.ndarray:
     """Welch t-test of A against zero, its variance the sum of `terms` (variance of a mean, degrees of freedom) with
-    Welch-Satterthwaite degrees of freedom; Benjamini-Hochberg over the domain."""
-    from scipy import stats
-
-    se2 = sum(v for v, _ in terms)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t = A / np.sqrt(se2)
-        df = se2**2 / sum(v**2 / dof for v, dof in terms)
-    p = 2 * stats.t.sf(np.abs(t), np.where(np.isfinite(df), df, 1.0))
-    p = np.where(se2 > 0, p, np.nan)
+    Welch-Satterthwaite degrees of freedom (quantmet, each term as variance v (dof + 1) over dof + 1 samples);
+    Benjamini-Hochberg over the domain."""
+    p = welch_satterthwaite(A, [v * (dof + 1) for v, dof in terms], [dof + 1 for _, dof in terms])[2]
     return bh_mask(p, domain)
 
 
