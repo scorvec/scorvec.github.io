@@ -4,12 +4,13 @@
 
 From the Google Cloud mirror of ECMWF's open data only: total precipitation (tp, accumulated from the start of the run)
 of the 00 or 12 UTC run at every 24 h to +360 h, the grid's rows from NORTH to SOUTH only (rangefetch.fetch_rows), cut
-to the AR maps' longitudes. A day is drawn when at least MIN_MEMBERS members have it. Two periods per day d:
+to the AR maps' longitudes. The ensemble files carry the 50 perturbed members only: the control is the deterministic
+stream's (oper) run, the IFS control. A day is drawn when the control and at least MIN_PERTURBED perturbed members have
+it. Two periods per day d:
     total   the precipitation from the start of the run to day d
     day     the 24 hours to day d (d - 1 must be there too)
-The control loop is the IFS control from the deterministic stream (oper): at 0.1 deg (interpolated from the model's ~9 km
-grid) when the run's 0.1-deg surface files are complete, else at 0.25 deg (--control-grid); the 51-member stamps carry
-the ensemble's own control at 0.25 deg.
+The control's own loop is at 0.1 deg (interpolated from the model's ~9 km grid) when the run's 0.1-deg surface files are
+complete, else at 0.25 deg (--control-grid); as a member, in the mean, the chances and the stamps, it is at 0.25 deg.
 
 The frames of the loops sst_anim.html plays, per period, region (arlib.DOMAINS) and day k (W<k-1>.webp):
     assets/ar/anim/qpf_<period>_mean_<region>/        the members' mean
@@ -34,6 +35,7 @@ import json
 import os
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -50,7 +52,7 @@ SOURCES = ["google"]  # the Google Cloud mirror only
 DAYS = tuple(range(1, 16))
 PERIODS = ("total", "day")
 THRESH_IN = {"total": (1, 2, 4, 8), "day": (0.5, 1, 2, 4)}
-MIN_MEMBERS = 46  # of 51
+MIN_PERTURBED = 45  # of 50
 INCH = 1000.0 / 25.4  # inches per metre
 NORTH, SOUTH, LON0, LON1 = 66.0, 14.0, 129.0, 301.0  # the cut: a degree beyond the maps (arlib.DOMAINS)
 STEP_DEG = {"0p25": 0.25, "0p1": 0.1}
@@ -111,8 +113,9 @@ def _cutter():
     return cut, grid
 
 
-def fetch_members(date, hh, wire):
-    """{day: (members' totals since the run started (member, lat, lon), inches; member labels)}, latitudes, longitudes."""
+def fetch_perturbed(date, hh, wire):
+    """{day: (the perturbed members' totals since the run started (member, lat, lon), inches; their numbers)}, latitudes,
+    longitudes."""
     import rangefetch as rf
 
     cut, grid = _cutter()
@@ -124,15 +127,13 @@ def fetch_members(date, hh, wire):
         except rf.IndexUnavailable as e:
             print(f"  members day {day}: step {step} not on the mirror ({e})", flush=True)
             continue
-        want = rf.select(idx, param="tp", type="cf") + sorted(
-            rf.select(idx, param="tp", type="pf"), key=lambda e: int(e["number"])
-        )
-        if len(want) < MIN_MEMBERS:
-            print(f"  members day {day}: {len(want)} members at step {step}; left out", flush=True)
+        want = sorted(rf.select(idx, param="tp", type="pf"), key=lambda e: int(e["number"]))
+        if len(want) < MIN_PERTURBED:
+            print(f"  members day {day}: {len(want)} perturbed members at step {step}; left out", flush=True)
             continue
         rel = rf.path_for(date, hh, "ifs", step, "ef") + ".grib2"
         tot = np.stack(rf.fetch_rows(rel, want, _rows("0p25"), sources=SOURCES, stats=wire, each=cut))
-        out[day] = (tot, ["control" if e.get("type") == "cf" else str(int(e["number"])) for e in want])
+        out[day] = (tot, [str(int(e["number"])) for e in want])
     return out, grid.get("lat"), grid.get("lon")
 
 
@@ -283,13 +284,15 @@ def main() -> int:
     init = pd.Timestamp(f"{a.date}T{a.time}:00")
     print(f"== IFS-ENS and the IFS control ({a.control_grid}) {a.date} {a.time}Z: precipitation, days 1-15", flush=True)
     wire: dict = {}
-    members, lat, lon = fetch_members(a.date, a.time, wire)
+    pert, lat, lon = fetch_perturbed(a.date, a.time, wire)
+    ctl25, _, _ = fetch_control(a.date, a.time, "0p25", wire)  # the same 0.25-deg grid as the perturbed members
+    members = {d: (np.concatenate([ctl25[d][None], f]), ["control", *n]) for d, (f, n) in pert.items() if d in ctl25}
     if not members:
-        raise SystemExit("no day had enough members: nothing drawn")
-    control, clat, clon = fetch_control(a.date, a.time, a.control_grid, wire)
+        raise SystemExit("no day had the control and enough perturbed members: nothing drawn")
+    control, clat, clon = (ctl25, lat, lon) if a.control_grid == "0p25" else fetch_control(a.date, a.time, "0p1", wire)
     t_fetch = time.time() - t0
-    names = next(iter(members.values()))[1]
-    mem = periods({d: v[0] for d, v in members.items() if v[1] == names})  # one member list in every frame
+    names = Counter(tuple(n) for _, n in members.values()).most_common(1)[0][0]
+    mem = periods({d: f for d, (f, n) in members.items() if tuple(n) == names})  # one member list in every frame
     ctl = periods(control)
     print(f"  members: {len(names)}, days {sorted(mem['total'])}; control: days {sorted(ctl['total'])}", flush=True)
     shows = {p: ["mean", *map(ge_key, THRESH_IN[p]), "stamps", "control"] for p in PERIODS}

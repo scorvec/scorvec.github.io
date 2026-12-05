@@ -323,6 +323,9 @@
              ["5", "42.5° S Oregon"], ["6", "45° Oregon"], ["7", "47.5° Olympic Pen."], ["8", "50° Vancouver Is."], ["9", "52.5° Haida Gwaii"], ["10", "55° SE Alaska"]];
   var REG = { pac: "North Pacific", na: "North America", wc: "West Coast close-up" };
   var SIZE = { pac: "1600/822", na: "1600/999", wc: "1600/1191" };
+  var STAMPS = { pac: "1600/906", na: "1600/1073", wc: "1600/1002" };   // the 51-member sprites (ar_qpf.py STAMP_COLS)
+  function qpfShow(t) { return [["mean", "Mean"]].concat(t.map(function (x) { return ["ge" + String(x).replace(".", "p"), "Chance \u2265 " + x + " in"]; }), [["stamps", "All 51 members"], ["control", "IFS control"]]); }
+  var QPF = { total: qpfShow([1, 2, 4, 8]), day: qpfShow([0.5, 1, 2, 4]) };   // ar_qpf.py THRESH_IN
   var LONG = { aifs: "ECMWF AIFS", ifs: "ECMWF IFS control", gfs: "NCEP GFS", gdps: "ECCC GDPS" };
   var ENSC = { eaifs: "aifs", eifs: "ifs", gefs: "gefs", geps: "geps" };   // the coast chart's ensemble sources -> file names
   function anim(manifest, region) { return "sst_anim.html?embed=1&base=assets/ar/anim&manifest=" + manifest + "&region=" + region + "&regions=" + region + "&start=0"; }
@@ -334,6 +337,7 @@
                                               ["plume", "Member plumes", "IVT at each point"],
                                               ["track", "Track record", "days 3, 5 and 7 against ERA5"]] },
       { label: "Maps", items: [["maps", "IVT and the chance of an AR", "models to day 7, ensembles to day 15"],
+                               ["qpf", "Precipitation", "IFS-ENS, all 51 members, days 1–15"],
                                ["compare", "Four models side by side", "one time slider, days 1–7"]] },
       { label: "Weeks 3–5", items: [["ext", "AR frequency against the model's climate", "GEFS extended, significant only"]] }
     ],
@@ -351,6 +355,13 @@
               frame: function (a, b, c) { return a === "det" ? anim("ar_det_manifest.json", "det_" + b + "_" + c) : anim("ar_ens_manifest.json", (a === "ens" ? "ens_" : "pwat_") + b + "_" + c); },
               ratio: function (a, b, c) { return SIZE[c] || SIZE.pac; },
               about: function (a) { return "about-" + a; } },
+      qpf: { label: "Precipitation, IFS-ENS and the IFS control, days 1–15",
+             a: { label: "Period", items: [["total", "Total since the run started"], ["day", "Each day's 24 hours"]] },
+             b: function (a) { return { label: "Show", items: QPF[a === "day" ? "day" : "total"] }; },
+             c: { label: "Region", items: [["wc", REG.wc], ["na", REG.na], ["pac", REG.pac]] },
+             frame: function (a, b, c) { return anim("ar_qpf_manifest.json", "qpf_" + a + "_" + b + "_" + c); },
+             ratio: function (a, b, c) { return (b === "stamps" ? STAMPS[c] : SIZE[c]) || SIZE.wc; },
+             about: "about-qpf" },
       track: { label: "Rivers called at the coast 3, 5 and 7 days ahead, against ERA5",
                dom: function () { return "dom-track"; },
                gated: true,

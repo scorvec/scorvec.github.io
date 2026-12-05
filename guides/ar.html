@@ -258,7 +258,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Atmospheric rivers page</p>
   <h1>Methods: the atmospheric rivers page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/ar.html">Open the atmospheric rivers page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>West Coast landfall</dt><dd><a href="#board">Landfall board</a><a href="#detcoast">Along the coast: the models</a><a href="#enscoast">Along the coast: the ensembles</a><a href="#plume">Member plumes</a><a href="#track">Track record</a></dd><dt>Maps</dt><dd><a href="#det">Model IVT, days 1&ndash;7</a><a href="#compare">Four models side by side</a><a href="#ens">Ensemble chance, days 1&ndash;15</a><a href="#pwat">Precipitable water</a></dd><dt>Weeks 3–5</dt><dd><a href="#ext">AR frequency against the model's climate</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>West Coast landfall</dt><dd><a href="#board">Landfall board</a><a href="#detcoast">Along the coast: the models</a><a href="#enscoast">Along the coast: the ensembles</a><a href="#plume">Member plumes</a><a href="#track">Track record</a></dd><dt>Maps</dt><dd><a href="#det">Model IVT, days 1&ndash;7</a><a href="#compare">Four models side by side</a><a href="#ens">Ensemble chance, days 1&ndash;15</a><a href="#pwat">Precipitable water</a><a href="#qpf">Precipitation</a></dd><dt>Weeks 3–5</dt><dd><a href="#ext">AR frequency against the model's climate</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>Integrated vapour transport (IVT), the moisture carried sideways through the column, is the variable atmospheric rivers are defined by. It is computed here for each model from its humidity and wind levels. The page runs from the four deterministic models to day 7, through four ensembles to day 15, to the GEFS extended run in weeks 3&ndash;5, where only differences from the model&rsquo;s own climate that pass a significance test are drawn.</p>
@@ -332,6 +332,14 @@
 <h3>Precipitable water</h3>
 <p class="open"><a href="/ar.html#maps/pwat">Open this figure</a></p>
 <p>The ensemble-mean (IFS-ENS: its 50 perturbed members; AIFS-ENS: all 51) anomaly of total column water (vapour plus cloud) against ERA5 1991&ndash;2020 for the same date (three annual harmonics on a 1.5&deg; grid, fitted at 00 and 12&nbsp;UTC; the 06 and 18&nbsp;UTC frames are read against 12 and 00&nbsp;UTC), 6-hourly to day 15, with the total contoured at 25 and 40&nbsp;mm. Precipitable water shows where the moisture is; IVT shows where it is moving. An ensemble mean blurs individual plumes in week 2. The anomaly is taken against ERA5, not the model&rsquo;s own climate, so it also carries each model&rsquo;s moist or dry bias, which can grow with lead.</p>
+</section>
+
+<section id="qpf" data-fig="qpf">
+<h3>Precipitation</h3>
+<p class="open"><a href="/ar.html#qpf">Open this figure</a></p>
+<p>IFS-ENS precipitation from all 51 members (the 50 perturbed members and the control, which the open data carry with the deterministic runs) on the 0.25&deg; grid, at every day of the 00 or 12&nbsp;UTC run to day 15: the total since the run started, or each day&rsquo;s 24&nbsp;hours. <b>Mean</b> is the members&rsquo; average; it flattens the heaviest totals, because the members put them in different places. <b>Chance</b> is the share of members with at least the amount (1, 2, 4 or 8&nbsp;inches for the totals, 0.5, 1, 2 or 4 for a day), the better guide to how heavy it can get. <b>All 51 members</b> maps each member, the control first, with its wettest point.</p>
+<p><b>IFS control</b> is the control run on the 0.1&deg; grid (interpolated from the model&rsquo;s ~9&nbsp;km grid), which follows the coastal ranges, the Cascades and the Sierra Nevada more closely than the 0.25&deg; files. Until ECMWF has published its 0.1&deg; run to day 15, about an hour after the ensemble, it is drawn at 0.25&deg;; the title names the grid. The North Pacific map shades it in 0.2&deg; blocks, since a 0.1&deg; cell is smaller than a pixel there.</p>
+<p><b>The colours.</b> Inches of liquid water (snow as its melted water), one scale for every view: greens below an inch, blues from 1 to 2, purples from 2 to 4, magentas from 4 to 10, oranges from 10 to 20 and dark brown beyond, darker within each band. Below 0.01&nbsp;in is blank. These are the model&rsquo;s own amounts, not calibrated against gauges, and a grid cell averages over ridges and valleys, so the peaks on windward slopes are smoothed. A day the open data lack for the control or for more than five perturbed members is left out of the loop, with the 24&nbsp;hours to the day after it.</p>
 </section>
 
 <h2>Weeks 3–5</h2>
