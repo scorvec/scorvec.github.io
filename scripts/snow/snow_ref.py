@@ -11,6 +11,8 @@ IMS and SNODAS normals: 2005-2024 (the 4 km IMS analysis starts in February 2004
   freq    the share of those days with the cell snow-covered (IMS: half its land; ERA5: depth >= 5 cm; SNODAS: half
           its 1 km cells with an inch), in %
   p10/p50/p90 (ERA5, SNODAS)  percentiles of the depth, cm
+  share normals (IMS, SNODAS)  the 10th percentile, mean and 90th percentile of the cell's snow-covered share (IMS:
+                      of its land's 4 km cells; SNODAS: of its 1 km cells with an inch), 0-100
   extent bands        the 10th, 50th and 90th percentiles of each region's snow-covered area, km2 (days within 3 of
                       the slot, every year)
 SNODAS's cells (data on LAND_MIN of the days) are the contiguous US of every dataset's "us" region.
@@ -88,6 +90,24 @@ def era5_years(y0: int, y1: int, out: str, workers: int = 16) -> None:
     print(f"wrote {out}: {(time.time() - t0) / 60:.1f} min")
 
 
+def share_normals(sh: np.ndarray, slots: np.ndarray) -> np.ndarray:
+    """(366, 3, cells) uint8: the 10th percentile (nearest rank), mean and 90th percentile of the cells' snow shares
+    (0..100) over the days within snowlib.WINDOW of each slot; days off a cell's land (NOT_LAND) are left out, and a
+    slot with none on the cell's land holds NOT_LAND."""
+    out = np.zeros((366, 3, sh.shape[1]), np.uint8)
+    for s in range(366):
+        x = np.ascontiguousarray(sh[S.window_mask(slots, s)].T)  # (cells, days)
+        valid = x != S.NOT_LAND
+        nv = valid.sum(axis=1)
+        xs = np.sort(x, axis=1, kind="stable")  # NOT_LAND (255) sorts last
+        top = np.maximum(nv - 1, 0)
+        for j, q in ((0, 0.1), (2, 0.9)):
+            out[s, j] = np.take_along_axis(xs, np.rint(q * top).astype(np.intp)[:, None], axis=1)[:, 0]
+        out[s, 1] = np.rint(np.where(valid, x, 0).sum(axis=1, dtype=np.uint32) / np.maximum(nv, 1))
+        out[s, :, nv == 0] = S.NOT_LAND
+    return out
+
+
 def build_ims(parts: list[str], us_valid: np.ndarray) -> tuple[dict, dict]:
     _, lat, lon, area = S.ims_grid()
     zs = sorted(parts)
@@ -103,13 +123,14 @@ def build_ims(parts: list[str], us_valid: np.ndarray) -> tuple[dict, dict]:
     a = area.ravel()[cells]
     count = np.zeros((366, cells.size), np.uint32)
     nsamp = np.zeros(366, np.uint32)
-    slots_all, ext = [], {r: [] for r in ("nh", "na", "us", "eu")}
+    slots_all, ext, shares = [], {r: [] for r in ("nh", "na", "us", "eu")}, []
     years = []
     for p in zs:
         z = np.load(p)
         ok = z["ok"]
         dates = pd.DatetimeIndex(z["dates"])[ok]
         sh = z["share"][ok].reshape(-1, S.IMS_M * S.IMS_M)[:, cells]
+        shares.append(sh)
         snow = (sh >= 50) & (sh != S.NOT_LAND)
         slots = S.doy366(dates)
         for s in range(366):
@@ -125,7 +146,8 @@ def build_ims(parts: list[str], us_valid: np.ndarray) -> tuple[dict, dict]:
     freq = np.rint(100.0 * count / nsamp[:, None]).astype(np.uint8)
     slots = np.concatenate(slots_all)
     bands = S.extent_bands({r: np.concatenate(v) for r, v in ext.items()}, slots, BAND_HALF)
-    arrays = {"ims_cells": cells.astype(np.int32), "ims_freq": freq}
+    fq = share_normals(np.concatenate(shares), slots)
+    arrays = {"ims_cells": cells.astype(np.int32), "ims_freq": freq, "ims_fq": fq}
     meta = {"years": [min(years), max(years)], "days": len(slots), "cells": int(cells.size), "bands": bands}
     return arrays, meta
 
@@ -170,12 +192,13 @@ def build_snodas(parts: list[str]) -> tuple[dict, dict, np.ndarray]:
         ndays += int(z["ok"].sum())
     cells = np.flatnonzero(have >= LAND_MIN * ndays)
     area = S.snodas_grid()[2].ravel()[cells]
-    D, snow, dates = [], [], []
+    D, snow, shares, dates = [], [], [], []
     for p in zs:
         z = np.load(p)
         ok = z["ok"]
         D.append(z["depth"][ok].reshape(-1, have.size)[:, cells])
         sh = z["share"][ok].reshape(-1, have.size)[:, cells]
+        shares.append(sh)
         snow.append((sh >= 50) & (sh != S.NOT_LAND))
         dates.append(pd.DatetimeIndex(z["dates"])[ok])
         print(f"SNODAS {dates[-1][0].year}: {ok.sum()} days", flush=True)
@@ -191,7 +214,8 @@ def build_snodas(parts: list[str]) -> tuple[dict, dict, np.ndarray]:
     us_valid = np.zeros(S.SNODAS_MY * S.SNODAS_MX, bool)
     us_valid[cells] = True
     ext = {"us": snow.astype(np.float32) @ area}
-    arrays = {"snodas_cells": cells.astype(np.int32), "snodas_q": q, "snodas_freq": freq}
+    fq = share_normals(np.concatenate(shares), slots)
+    arrays = {"snodas_cells": cells.astype(np.int32), "snodas_q": q, "snodas_freq": freq, "snodas_fq": fq}
     meta = {
         "years": [int(dates[0].year), int(dates[-1].year)],
         "days": len(dates),

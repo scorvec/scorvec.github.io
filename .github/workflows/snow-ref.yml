@@ -5,16 +5,19 @@ name: Snow monitor normals
 #   era5   ERA5 00 UTC snow depth, 1991-2020, from the ARCO-ERA5 store on Google Cloud (anonymous), five years a job
 #   snodas each year of NOHRSC's SNODAS snow depth over the contiguous US, 2005-2024, from NSIDC (G02158; only the
 #          depth file of each day's tar, by range requests), as 0.1-degree depth and snow shares
-#   build  the day-of-year snow frequencies, ERA5 and SNODAS depth percentiles and extent bands: snow_ref.npz +
-#          snow_ref.json
+#   build  the day-of-year snow frequencies, IMS and SNODAS snow-share normals, ERA5 and SNODAS depth percentiles and
+#          extent bands: snow_ref.npz + snow_ref.json
 #   cdr    prints the layout of NOAA's weekly snow cover record (AWS open data), for the page's long record
 # Dispatch only; snow.yml reads the release every day. `from_run` takes the ims/era5 artifacts of an earlier run
-# (kept 5 days) instead of fetching them again; snodas runs every time.
+# (kept 5 days) instead of fetching them again, `snodas_from` the snodas ones.
 on:
   workflow_dispatch:
     inputs:
       from_run:
         description: "Build from this run's ims/era5 artifacts (empty: fetch everything)"
+        default: ""
+      snodas_from:
+        description: "Build from this run's snodas artifacts (empty: fetch them)"
         default: ""
 
 permissions:
@@ -92,6 +95,7 @@ jobs:
           retention-days: 5
 
   snodas:
+    if: inputs.snodas_from == ''
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -123,7 +127,7 @@ jobs:
 
   build:
     needs: [ims, era5, snodas]
-    if: ${{ !cancelled() && needs.snodas.result == 'success' && ((needs.ims.result == 'success' && needs.era5.result == 'success') || inputs.from_run != '') }}
+    if: ${{ !cancelled() && (needs.snodas.result == 'success' || inputs.snodas_from != '') && ((needs.ims.result == 'success' && needs.era5.result == 'success') || inputs.from_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -150,6 +154,8 @@ jobs:
           path: parts
           pattern: snodas-*
           merge-multiple: true
+          run-id: ${{ inputs.snodas_from || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Normals into the release
         env:
           GH_TOKEN: ${{ github.token }}
