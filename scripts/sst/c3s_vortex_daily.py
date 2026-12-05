@@ -81,6 +81,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import auc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -732,15 +733,6 @@ PERM = np.array([RNG.permutation(N) for _ in range(NPERM)])
 BOOT = RNG.integers(0, N, size=(NBOOT, N))
 
 
-def auc(p: np.ndarray, o: np.ndarray) -> float:
-    from scipy.stats import rankdata
-
-    r = rankdata(p)
-    n1 = int(o.sum())
-    n0 = len(o) - n1
-    return float((r[o == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
-
-
 def auc_test(p: np.ndarray, o: np.ndarray) -> dict:
     from scipy.stats import rankdata
 
@@ -748,7 +740,7 @@ def auc_test(p: np.ndarray, o: np.ndarray) -> dict:
     n1 = int(o.sum())
     n0 = len(o) - n1
     r = rankdata(p)
-    a0 = (r[o == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
+    a0 = auc(p, o)
     op = o[PERM].astype(bool)
     ap = ((r[None, :] * op).sum(1) - n1 * (n1 + 1) / 2) / (n1 * n0)
     pval = float((np.sum(ap >= a0 - 1e-12) + 1) / (NPERM + 1))

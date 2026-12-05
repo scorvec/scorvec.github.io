@@ -46,6 +46,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from quantmet.verify import rps
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -384,12 +385,6 @@ def loo_check(x, o):
         hit[i] = lo <= o[i] <= hi
         mu_[i] = mu
     return P, cat, pit, hit, mu_
-
-
-def rps(P, cat):
-    O = np.zeros_like(P)
-    O[np.arange(len(cat)), cat] = 1
-    return ((np.cumsum(P, 1) - np.cumsum(O, 1)) ** 2).sum(1)
 
 
 def rpss(P, cat):

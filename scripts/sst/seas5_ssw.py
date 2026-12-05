@@ -360,6 +360,8 @@ def block_boot_idx(n: int, rng) -> np.ndarray:
 def verify(p: np.ndarray, o: np.ndarray, rng) -> dict:
     """Brier skill of yearly probabilities p against occurrences o (0/1): BSS vs the leave-one-out climatology, ROC area,
     reliability in three bins, block-bootstrap 90 % intervals."""
+    from quantmet.stats import auc as roc_area
+
     n = len(o)
 
     def stats(ii):
@@ -367,13 +369,7 @@ def verify(p: np.ndarray, o: np.ndarray, rng) -> dict:
         clim = (oo.sum() - oo) / (len(oo) - 1)  # leave-one-out base rate
         bs, bsc = np.mean((pp - oo) ** 2), np.mean((clim - oo) ** 2)
         bss = 1 - bs / bsc if bsc > 0 else np.nan
-        pos, neg = pp[oo == 1], pp[oo == 0]
-        auc = (
-            np.nan
-            if not len(pos) or not len(neg)
-            else (np.sum(pos[:, None] > neg[None]) + 0.5 * np.sum(pos[:, None] == neg[None])) / (len(pos) * len(neg))
-        )
-        return bss, auc, bs, bsc
+        return bss, roc_area(pp, oo), bs, bsc
 
     bss, auc, bs, bsc = stats(np.arange(n))
     boot = np.array([stats(block_boot_idx(n, rng)) for _ in range(NBOOT)])

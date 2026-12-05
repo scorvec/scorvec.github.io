@@ -44,6 +44,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.stats import auc
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lib"))
@@ -124,26 +125,18 @@ def bss(p: np.ndarray, o: np.ndarray, c: np.ndarray, win: np.ndarray, rng) -> di
 def roc_area(p: np.ndarray, o: np.ndarray, win: np.ndarray, rng) -> dict:
     """ROC area of p for o (ties count half), with its winter-block bootstrap; p = share of resamples at or below 0.5."""
 
-    def area(pp, oo):
-        pos, neg = pp[oo == 1], pp[oo == 0]
-        if not len(pos) or not len(neg):
-            return np.nan
-        return float(
-            ((pos[:, None] > neg[None]).sum() + 0.5 * (pos[:, None] == neg[None]).sum()) / (len(pos) * len(neg))
-        )
-
     ws = np.unique(win)
     rows = [np.flatnonzero(win == w) for w in ws]
     boot = np.array(
         [
-            area(p[i], o[i])
+            auc(p[i], o[i])
             for i in (np.concatenate([rows[k] for k in rng.integers(0, len(ws), len(ws))]) for _ in range(NBOOT))
         ]
     )
     boot = boot[np.isfinite(boot)]
     lo, hi = np.percentile(boot, [2.5, 97.5])
     return {
-        "auc": round(area(p, o), 3),
+        "auc": round(auc(p, o), 3),
         "ci95": [round(float(lo), 3), round(float(hi), 3)],
         "p": round(float((boot <= 0.5).mean()), 4),
     }

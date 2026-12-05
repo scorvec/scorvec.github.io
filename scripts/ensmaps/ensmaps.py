@@ -569,9 +569,9 @@ def model_orography(mod: Model, date: str, hh: str) -> np.ndarray:
 # ── statistics ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def sign_k(n: int) -> int:
     """The fewest of n members that must share a sign for a two-sided sign test against an even split to pass at 5 %."""
-    from scipy.stats import binomtest
+    from quantmet.stats import sign_test_k
 
-    return next(k for k in range(n // 2 + 1, n + 1) if binomtest(k, n).pvalue < 0.05)
+    return sign_test_k(n, 0.05)
 
 
 def agreeing(x: np.ndarray, mem: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -591,15 +591,9 @@ def agreeing(x: np.ndarray, mem: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 def welch_p(m1, s1, n1, m0, s0, n0) -> np.ndarray:
     """Two-sided p of Welch's t-test for the difference of two runs' member means (means m, standard deviations s,
     sizes n), Satterthwaite's degrees of freedom; NaN where neither run's members vary."""
-    from scipy.stats import t as student
+    from quantmet.stats import welch_satterthwaite
 
-    v1, v0 = s1.astype(np.float64) ** 2 / n1, s0.astype(np.float64) ** 2 / n0
-    v = v1 + v0
-    tested = np.isfinite(m1) & np.isfinite(m0) & (v > 0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        t = np.where(tested, (m1 - m0) / np.sqrt(v), 0.0)
-        df = np.where(tested, v * v / (v1 * v1 / (n1 - 1) + v0 * v0 / (n0 - 1)), 1.0)
-    return np.where(tested, 2 * student.sf(np.abs(t), df), np.nan)
+    return welch_satterthwaite(m1 - m0, (s1.astype(np.float64) ** 2, s0.astype(np.float64) ** 2), (n1, n0))[2]
 
 
 def significant(p: np.ndarray) -> np.ndarray:

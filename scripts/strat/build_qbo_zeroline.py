@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
-from quantmet.stats import benjamini_hochberg as fdr  # BH-FDR mask
+from quantmet.stats import auc, benjamini_hochberg as fdr  # ROC area; BH-FDR mask
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -184,15 +184,6 @@ def logit_fit(X, y, iters=50):
         b = b + np.linalg.solve(X.T @ (X * W[:, None]) + 1e-6 * np.eye(len(b)), X.T @ (y - p))
     p = np.clip(1 / (1 + np.exp(-X @ b)), 1e-9, 1 - 1e-9)
     return b, float((y * np.log(p) + (1 - y) * np.log(1 - p)).sum())
-
-
-def auc(x, y):
-    from scipy.stats import rankdata
-
-    r = rankdata(x)
-    n1 = y.sum()
-    n0 = len(y) - n1
-    return float((r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
 
 
 def ssw_test(x, y, covs, sign):

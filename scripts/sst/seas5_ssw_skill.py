@@ -124,16 +124,12 @@ def lrt(X1, X0, y):
 
 
 def bss_auc(p, o):
+    from quantmet.stats import auc
+
     clim = (o.sum() - o) / (len(o) - 1)
     bs, bsc = np.mean((p - o) ** 2), np.mean((clim - o) ** 2)
     bss = 1 - bs / bsc if bsc > 0 else np.nan
-    pos, neg = p[o == 1], p[o == 0]
-    auc = (
-        np.nan
-        if not len(pos) or not len(neg)
-        else (np.sum(pos[:, None] > neg[None]) + 0.5 * np.sum(pos[:, None] == neg[None])) / (len(pos) * len(neg))
-    )
-    return float(bss), float(auc)
+    return float(bss), auc(p, o)
 
 
 def boot(p, o, n=NBOOT):

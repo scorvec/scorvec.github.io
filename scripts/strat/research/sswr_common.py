@@ -269,16 +269,3 @@ def runs_of(mask, lags, minlen=1):
                 out.append((int(lags[start]), int(lags[end])))
             start = None
     return out
-
-
-def auc(y, p):
-    """ROC AUC by the rank-sum formula (ties averaged)."""
-    y = np.asarray(y).astype(bool)
-    p = np.asarray(p, float)
-    n1, n0 = y.sum(), (~y).sum()
-    if n1 == 0 or n0 == 0:
-        return np.nan
-    from scipy.stats import rankdata
-
-    r = rankdata(p)
-    return (r[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)

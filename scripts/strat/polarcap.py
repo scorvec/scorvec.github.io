@@ -344,9 +344,9 @@ def record(product: str, model: str, init: pd.Timestamp, series: dict, valid: pd
 def agreeing(n: int) -> int:
     """The fewest of n members that must share a sign for a two-sided sign test against an even split to pass at 5 %
     (16 of 21, 22 of 31, 33 of 50 or 51)."""
-    from scipy.stats import binom
+    from quantmet.stats import sign_test_k
 
-    return next(k for k in range(n // 2 + 1, n + 1) if 2 * binom.sf(k - 1, n, 0.5) < 0.05)
+    return sign_test_k(n, 0.05)
 
 
 def agreed(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

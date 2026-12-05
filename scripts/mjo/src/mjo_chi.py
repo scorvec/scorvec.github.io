@@ -58,8 +58,7 @@ import house
 
 house.apply()
 from matplotlib.colors import BoundaryNorm
-from quantmet.stats import benjamini_hochberg
-from scipy.stats import binom
+from quantmet.stats import benjamini_hochberg, sign_test
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -347,9 +346,9 @@ def drift_by_source(arc: xr.Dataset, a00: xr.DataArray, init: pd.Timestamp, hour
 def agreed(x: np.ndarray) -> np.ndarray:
     """x (time, member, lon) -> the cells where the members' signs differ from a coin toss: two-sided sign test, the
     false discovery rate held at FDR over the cells."""
-    n = x.shape[1]
-    neg = (x < 0).sum(1)
-    return benjamini_hochberg(np.minimum(1.0, 2.0 * binom.sf(np.maximum(neg, n - neg) - 1, n, 0.5)), FDR)
+    return benjamini_hochberg(
+        sign_test(-x, axis=1, zeros="negative").p, FDR
+    )  # a member at exactly 0 counts as positive
 
 
 def rmm_like(mjo: np.ndarray, lon: np.ndarray):
