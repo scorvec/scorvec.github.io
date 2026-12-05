@@ -1,7 +1,7 @@
 name: AR weeks 3-5 (GEFS extended vs its reforecast climatology)
 
 # ar.html, extended section: weekly AR-frequency anomalies from the 31-member GEFS 00Z extended run against the
-# GEFSv12 reforecast 2000-2019 (release ar-clim-v1, built by ar-clim.yml), shaded only where significant (Mann-Whitney
+# GEFSv12 reforecast 2000-2019 (release ar-clim-v2, built by ar-clim.yml), shaded only where significant (Mann-Whitney
 # U per cell, Benjamini-Hochberg FDR 10 %). GEFS days 17-35 publish the next day ~03-04 UTC; the job skips a cycle it
 # has already built. Fired by the dispatcher at 05:10 and 10:10.
 on:

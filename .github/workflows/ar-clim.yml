@@ -1,8 +1,9 @@
-name: AR reforecast climatology (GEFSv12 2000-2019 -> release ar-clim-v1)
+name: AR reforecast climatology (GEFSv12 2000-2019 -> release ar-clim-v2)
 
 # One-off builder for the weeks 3-5 AR outlook (ar-ext.yml): per Wednesday 00Z 35-day reforecast start, control + 4
-# members, the weekly count of 6-hourly times with IVT* = k * PWAT * |V850| >= 250 on 1-deg cells (scripts/ar/ar_ext.py
-# clim). Byte-ranged from noaa-gefs-retrospective (AWS S3). One job per year, then the files go to the release.
+# members, the weekly count of 6-hourly times inside a detected river (ardetect objects in IVT* = k * PWAT * V850) on
+# 1-deg cells (scripts/ar/ar_ext.py clim). Byte-ranged from noaa-gefs-retrospective (AWS S3). One job per year, then
+# the files go to the release.
 on:
   workflow_dispatch:
     inputs:
@@ -54,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la rel
-          gh release view ar-clim-v1 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create ar-clim-v1 -R "$GITHUB_REPOSITORY" --title "AR reforecast climatology v1" \
-              --notes "GEFSv12 reforecast 2000-2019 weekly AR-frequency counts for the weeks 3-5 AR outlook (scripts/ar/ar_ext.py)."
-          gh release upload ar-clim-v1 rel/*.npz -R "$GITHUB_REPOSITORY" --clobber
+          gh release view ar-clim-v2 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create ar-clim-v2 -R "$GITHUB_REPOSITORY" --title "AR reforecast climatology v2" \
+              --notes "GEFSv12 reforecast 2000-2019 weekly counts of times in a detected river for the weeks 3-5 AR outlook (scripts/ar/ar_ext.py)."
+          gh release upload ar-clim-v2 rel/*.npz -R "$GITHUB_REPOSITORY" --clobber

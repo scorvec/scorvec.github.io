@@ -2,15 +2,16 @@
 """Weeks 3-5 AR outlook from the GEFS extended run (00Z, 35 days), as anomalies of AR FREQUENCY against GEFS's own
 reforecast climatology, shown only where the forecast is distinguishable from that climatology.
 
-AR frequency = the fraction of 6-hourly times in the week with proxy IVT* = K_EXT · PWAT · |V850| ≥ 250 kg m-1 s-1.
+AR frequency = the fraction of 6-hourly times in the week a point lies inside an atmospheric river: an ardetect object
+(Guan and Waliser tests, 20N and north) in the proxy IVT* = K_EXT · PWAT · V850, the day 1-15 ensembles' rule.
 K_EXT is FIXED (not refitted per cycle as on the day 1-15 maps) so that the live run and the 2000-2019 reforecast use
 the identical definition; its value is the mean of the per-cycle GEFS fits on the control's exact IVT (ar_ens.py).
 Weeks: day d = UTC day init + (d-1); week 3 = days 15-21 (steps 336..498 h), week 4 = days 22-28, week 5 = days 29-35
 (28 six-hourly samples each), and weeks 3-4 together.
 
-Climatology (release ar-clim-v1, built by `ar_ext.py clim YEAR` in ar-clim.yml): GEFSv12 reforecast 2000-2019,
-Wednesday 00Z 35-day starts, control + 4 perturbed members (p01-p04), per start x member x week the count of exceeding
-samples on 1-deg cells (each the sum over its four 0.5-deg points, 0..112). For a forecast, every start within ±15
+Climatology (release ar-clim-v2, built by `ar_ext.py clim YEAR` in ar-clim.yml): GEFSv12 reforecast 2000-2019,
+Wednesday 00Z 35-day starts, control + 4 perturbed members (p01-p04), per start x member x week the count of samples in a
+river on 1-deg cells (each the sum over its four 0.5-deg points, 0..112). For a forecast, every start within ±15
 days of the init's day of year (any year) is used: ~85 starts x 5 members.
 
 Significance (site rule: nothing insignificant is shown): per cell, a two-sided Mann-Whitney U test of the 31 member
@@ -42,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import ardetect as ARD
 import arlib as A
 
 SITE = Path(os.environ.get("SST_SITE_ROOT", HERE.parents[1]))
@@ -58,7 +60,9 @@ LAT5 = np.arange(10.0, 70.0, 0.5)
 LON5 = np.arange(120.0, 330.0, 0.5)
 LAT1 = LAT5[::2] + 0.25
 LON1 = LON5[::2] + 0.25
-REL_TAG = "ar-clim-v1"
+REL_TAG = "ar-clim-v2"
+# what a count counts, stored in each year's file and checked on load (v1 counted every sample with IVT* >= 250)
+METHOD = "ardetect objects"
 REL_URL = "https://github.com/scorvec/scorvec.github.io/releases/download/" + REL_TAG + "/arclim_{y}.npz"
 YEARS = range(2000, 2020)
 
@@ -100,8 +104,12 @@ def decode_global(b):
 
 
 def counts(pwat, u, v):
-    """(84 steps, lat5, lon5) arrays -> uint8 (3 weeks, lat1, lon1) counts of IVT* >= 250."""
-    ex = (k_ext() * pwat * np.hypot(u, v)) >= 250
+    """(84 steps, lat5, lon5) arrays -> uint8 (3 weeks, lat1, lon1) counts of samples inside a detected river (the
+    domain is wider than the maps, so rivers are judged on more than the part shown)."""
+    kw = k_ext() * pwat
+    ex = np.stack(
+        [ARD.objects(kw[i] * np.hypot(u[i], v[i]), kw[i] * u[i], kw[i] * v[i], LAT5, LON5) for i in range(len(kw))]
+    )
     out = np.zeros((3, len(LAT1), len(LON1)), "uint8")
     for wi, w in enumerate(WEEKS):
         sel = [k for k, h in enumerate(STEPS) if week_of(h) == w]
@@ -173,6 +181,7 @@ def build_clim(year: int, out: Path, procs: int):
         lat=LAT1,
         lon=LON1,
         k=np.array(k_ext()),
+        method=np.array(METHOD),
         steps=np.array(STEPS),
     )
     print(
@@ -231,6 +240,8 @@ def load_clim(init: dt.date, cache: Path, window=15):
         z = np.load(p)
         if abs(float(z["k"]) - k_ext()) > 1e-6:
             raise SystemExit(f"climatology k {float(z['k'])} != live k {k_ext()}: rebuild ar-clim or fix AR_K_EXT")
+        if "method" not in z.files or str(z["method"]) != METHOD:
+            raise SystemExit(f"climatology {p.name} does not count {METHOD!r}: rebuild ar-clim")
         for i, s in enumerate(z["starts"]):
             dd = abs(int(doy366(str(s))) - doy0)
             if min(dd, 366 - dd) <= window:
@@ -300,7 +311,7 @@ def ext_figure(out, dom, title, anom, sig, clim_f, n_sig):
         H,
         pm,
         lev,
-        "AR-frequency anomaly (percentage points of the week's 6-hourly times), shaded where significant · "
+        "AR-frequency anomaly (percentage points of the week's 6-hourly times in a river), shaded where significant · "
         "contours: the reforecast's frequency",
         extend="both",
     )
@@ -345,8 +356,8 @@ def live(date, work: Path, procs: int):
         f = F[:, wk].mean(1)
         c = Cf[:, wk].mean(1)  # member / sample frequency over the window
         a, b = f.reshape(f.shape[0], -1), c.reshape(c.shape[0], -1)
-        # 20N and north only: in the deep tropics IVT >= 250 is the trade-wind moisture flux most of the time, not
-        # atmospheric rivers, and a frequency anomaly there says nothing about ARs
+        # 20N and north only: ardetect finds no rivers south of it (the trade-wind moisture flux reaches 250 there
+        # most of the time), so the cells there are all zero
         north = np.repeat((LAT1 >= 20.0)[:, None], len(LON1), axis=1).ravel()
         test = ((a.std(0) > 0) | (b.std(0) > 0)) & north
         p = np.full(a.shape[1], np.nan)
