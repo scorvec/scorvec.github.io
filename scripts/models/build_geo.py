@@ -3,15 +3,15 @@
 provinces and states (and US counties), as compact delta-encoded polylines in lon/lat (1e-3 degree units, ~100 m) so
 the page can project them into whatever map projection it draws and stroke them crisply at every zoom.
 
-Sources (read once; the output is static and only rebuilt when missing):
+Sources (read once; the output is static, rebuilt in Actions by geo.yml, which commits the files):
   Natural Earth 10m coastline, lakes, admin-0 boundary lines, admin-1 lines - public domain,
       raw.githubusercontent.com/nvkelso/natural-earth-vector (jsDelivr refuses files over 20 MB)
   us-atlas@3 counties-10m (US Census cartographic boundaries 1:10M) - states and counties, via jsDelivr npm
 
 Region "na" (models.html), three files: geo.json (the base map; admin-1 lines of Canada and Mexico, US states from
-us-atlas), geo_counties.json (drawn only zoomed in) and geo_coarse.json, the base map already simplified to the level
-the page draws at the national view (COARSE_KM), which the page paints first and replaces with geo.json once the
-first map frame is up. The coarse file is derived from geo.json alone (no download), with the page's own projection
+us-atlas; the coast pieces joined end to end so the page can fill the land inside them, see chain), geo_counties.json
+(drawn only zoomed in) and geo_coarse.json, the base map already simplified to the level the page draws at the
+national view (COARSE_KM), which the page paints first and replaces with geo.json once the first map frame is up. The coarse file is derived from geo.json alone (no download), with the page's own projection
 and Douglas-Peucker, so its lines are the points the page keeps from geo.json at that tolerance.
 Region "sa" (samerica-models.html): geo_sa.json (the admin-1 lines of the South American countries, no US layers) and
 geo_sa_coarse.json on that page's projection.
@@ -57,6 +57,12 @@ def get(url):
                 raise
             print(f"  retry {url}: {e}")
             time.sleep(10 * (k + 1))
+
+
+def scalerank(p):
+    """A Natural Earth feature's scalerank (0 = the largest features: the Great Lakes, Titicaca, Baikal); 9 if unset."""
+    r = p.get("scalerank", p.get("SCALERANK"))
+    return 9 if r is None else r
 
 
 def inside(lon, lat, box=BOX):
@@ -109,6 +115,25 @@ def simplify(pts, tol):
     return [p for p, k in zip(pts, keep) if k]
 
 
+def delta(pts):
+    """[(x, y)] integers -> [x0, y0, dx1, dy1, ...]."""
+    flat = [pts[0][0], pts[0][1]]
+    for (x0, y0), (x1, y1) in itertools.pairwise(pts):
+        flat += [x1 - x0, y1 - y0]
+    return flat
+
+
+def undelta(ln):
+    """[x0, y0, dx1, dy1, ...] -> [(x, y)] integers."""
+    x, y, pts = ln[0], ln[1], []
+    for k in range(len(ln) // 2):
+        if k:
+            x += ln[2 * k]
+            y += ln[2 * k + 1]
+        pts.append((x, y))
+    return pts
+
+
 def encode(lines, tol, box=BOX):
     """[[x0, y0, dx1, dy1, ...], ...] in 1e-3 degree integers, consecutive duplicates dropped."""
     enc, npts = [], 0
@@ -122,12 +147,46 @@ def encode(lines, tol, box=BOX):
                     q.append(p)
             if len(q) < 2:
                 continue
-            flat = [q[0][0], q[0][1]]
-            for (x0, y0), (x1, y1) in itertools.pairwise(q):
-                flat += [x1 - x0, y1 - y0]
-            enc.append(flat)
+            enc.append(delta(q))
             npts += len(q)
     return enc, npts
+
+
+def chain(enc, box=BOX):
+    """Join the encoded coastline pieces that meet end to end (Natural Earth cuts long coasts into pieces; the box cuts
+    more), so every line is a closed ring or runs from outside the box back out across the same side of it.
+    models.html fills land as the inside of these lines, each closed by a straight segment, with the lakes cut out."""
+    lines = [undelta(ln) for ln in enc]
+    pieces = [p for p in lines if p[0] != p[-1]]
+    at = {}
+    for i, p in enumerate(pieces):
+        for end in (p[0], p[-1]):
+            at.setdefault(end, []).append(i)
+    if any(len(v) > 2 for v in at.values()):
+        raise ValueError("three coastline pieces meet at one point")
+
+    def sides(pt):  # the sides of the box a point lies on or beyond
+        lon, lat = pt[0] / Q, pt[1] / Q
+        flags = (lon <= box[0], lon >= box[1], lat <= box[2], lat >= box[3])
+        return {s for s, out in zip("wesn", flags, strict=True) if out}
+
+    used, out = set(), [p for p in lines if p[0] == p[-1]]
+    # start from the ends no other piece reaches (out of the box); pieces that close a loop among themselves last
+    starts = [i for i, p in enumerate(pieces) if len(at[p[0]]) == 1 or len(at[p[-1]]) == 1] + list(range(len(pieces)))
+    for i in starts:
+        if i in used:
+            continue
+        used.add(i)
+        p = pieces[i]
+        cur = p[::-1] if len(at[p[0]]) == 2 and len(at[p[-1]]) == 1 else list(p)
+        while nxt := [j for j in at[cur[-1]] if j not in used]:
+            used.add(nxt[0])
+            q = pieces[nxt[0]]
+            cur += (q if q[0] == cur[-1] else q[::-1])[1:]
+        if cur[0] != cur[-1] and not sides(cur[0]) & sides(cur[-1]):
+            raise ValueError(f"the coastline {cur[0]} -> {cur[-1]} leaves the box across another side")
+        out.append(cur)
+    return [delta(p) for p in out]
 
 
 def geo_lines(fc, keep=lambda p: True):
@@ -277,21 +336,12 @@ def coarse_doc(doc, tol=COARSE_KM, region="na"):
     for name, L in doc["layers"].items():
         q, lines = L["q"], []
         for ln in L["lines"]:
-            x, y, pts = ln[0], ln[1], []
-            for k in range(len(ln) // 2):
-                if k:
-                    x += ln[2 * k]
-                    y += ln[2 * k + 1]
-                pts.append((x, y))
+            pts = undelta(ln)
             xy = project(pts, q)
             xs, ys = [p[0] for p in xy], [p[1] for p in xy]
             if max(xs) - min(xs) < tol and max(ys) - min(ys) < tol:  # smaller than the tolerance: the page skips it
                 continue
-            kept = [pts[k] for k in dp_keep(xy, tol)]
-            flat = [kept[0][0], kept[0][1]]
-            for (x0, y0), (x1, y1) in itertools.pairwise(kept):
-                flat += [x1 - x0, y1 - y0]
-            lines.append(flat)
+            lines.append(delta([pts[k] for k in dp_keep(xy, tol)]))
         layers[name] = dict(L, lines=lines)
     return dict(sources=doc.get("sources", ""), simplified_km=tol, layers=layers)
 
@@ -319,7 +369,7 @@ def write_polar(out):
         layers = {}
         for name, src, keep in (
             ("coast", "coastline", lambda p: True),
-            ("lakes", "lakes", lambda p: (p.get("scalerank", p.get("SCALERANK")) or 9) <= 3),
+            ("lakes", "lakes", lambda p: scalerank(p) <= 3),
             ("countries", "admin_0_boundary_lines_land", lambda p: True),
         ):
             enc, n = encode(geo_lines(get(NE.format(f"ne_{scale}_{src}")), keep=keep), tol, GLOBE)
@@ -352,7 +402,7 @@ def main():
     layers = {}
     print("Natural Earth ...")
     coast = geo_lines(get(NE.format("ne_10m_coastline")))
-    lakes = geo_lines(get(NE.format("ne_10m_lakes")), keep=lambda p: (p.get("scalerank", p.get("SCALERANK")) or 9) <= 5)
+    lakes = geo_lines(get(NE.format("ne_10m_lakes")), keep=lambda p: scalerank(p) <= 5)
     ctry = geo_lines(get(NE.format("ne_10m_admin_0_boundary_lines_land")))
     prov = geo_lines(
         get(NE.format("ne_10m_admin_1_states_provinces_lines")),
@@ -378,6 +428,8 @@ def main():
         ]
     for name, lines, tol, kpp in spec:
         enc, n = encode(lines, tol, box)
+        if name == "coast" and not sa:
+            enc = chain(enc, box)
         layers[name] = dict(q=Q, maxKmPerPx=kpp or None, lines=enc)
         print(f"  {name}: {len(enc)} lines, {n} points")
     out = Path(a.out)
