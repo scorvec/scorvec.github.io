@@ -41,6 +41,7 @@ import pandas as pd
 import xarray as xr
 
 from doycal import noleap_doy
+from quantmet.stats import benjamini_hochberg
 
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 ROT = REF / "earth_rotation.csv.gz"
@@ -92,6 +93,7 @@ ENSO_LAGS = tuple(range(-6, 13))  # months; positive: Nino-3.4 leads
 ENSO_BLOCK = 24  # bootstrap block, months (ENSO's memory)
 STEP_SIGMA = 10.0  # a one-day change this many robust standard deviations out is a break in a series, not a change
 RNG = np.random.default_rng(20261129)
+FDR_Q = 0.05  # every figure's tests held to one false discovery rate together (Benjamini-Hochberg)
 
 
 # ── small tools ──────────────────────────────────────────────────────────────
@@ -166,6 +168,19 @@ def clean(o):
     if isinstance(o, list):
         return [clean(v) for v in o]
     return o
+
+
+def boot_p(boots) -> float:
+    """Two-sided bootstrap p of a statistic against zero: twice its smaller tail share, never below 1/len(boots)."""
+    b = np.asarray(boots, float)
+    return float(min(1.0, max(2 * min((b <= 0).mean(), (b >= 0).mean()), 1 / b.size)))
+
+
+def fdr(p, sign=None) -> list[bool]:
+    """One figure's tests at false discovery rate FDR_Q (None: untested), and of the sign a test needs where given
+    (sign[i] True: the estimate points the way the figure claims)."""
+    ok = benjamini_hochberg(np.array([np.nan if x is None else x for x in p], float), FDR_Q)
+    return [bool(k) and (sign is None or bool(sign[i])) for i, k in enumerate(ok)]
 
 
 # ── length of day ────────────────────────────────────────────────────────────
@@ -421,7 +436,7 @@ def skill_vs(ob: pd.Series) -> dict:
             "last": d.init.max().strftime("%Y-%m-%d"),
         }
         blk = ((d.init - d.init.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
-        cols = {k: [] for k in ("ss", "lo", "hi", "r", "rmse", "rmse_persist", "n")}
+        cols = {k: [] for k in ("ss", "lo", "hi", "p", "r", "rmse", "rmse_persist", "n")}
         for lead in range(1, 16):
             m = (d.lead == lead).to_numpy()
             f, o, b = d.fc.to_numpy()[m], d.obs.to_numpy()[m], blk[m]
@@ -439,12 +454,13 @@ def skill_vs(ob: pd.Series) -> dict:
             cols["ss"].append(round(float(1 - np.mean((f - o) ** 2) / np.mean(o**2)), 3))
             cols["lo"].append(round(float(ql), 3))
             cols["hi"].append(round(float(qh), 3))
+            cols["p"].append(boot_p(boots))
             cols["r"].append(round(float(np.corrcoef(f, o)[0, 1]), 3))
             cols["rmse"].append(round(float(np.sqrt(np.mean((f - o) ** 2))), 4))
             cols["rmse_persist"].append(round(float(np.sqrt(np.mean(o**2))), 4))
             cols["n"].append(len(f))
         res.update(cols)
-        res["significant"] = [x is not None and x > 0 for x in cols["lo"]]
+        res["significant"] = fdr(cols["p"], [x is not None and x > 0 for x in cols["ss"]])
         out[name] = res
     return out
 
@@ -485,7 +501,7 @@ def vs_bulletin_a(rot: pd.DataFrame) -> dict:
     df = pd.DataFrame(rows, columns=["issue", "lead", "a", "ifs", "obs"])
     out.update(first=df.issue.min().strftime("%Y-%m-%d"), last=df.issue.max().strftime("%Y-%m-%d"))
     blk = ((df.issue - df.issue.min()) / pd.Timedelta(days=BLOCK_DAYS)).astype(int).to_numpy()
-    cols = {k: [] for k in ("rmse_a", "rmse_ifs", "gain", "lo", "hi", "n")}
+    cols = {k: [] for k in ("rmse_a", "rmse_ifs", "gain", "lo", "hi", "p", "n")}
     for L in out["leads"]:
         m = (df.lead == L).to_numpy()
         ea, ei, b = (df.a - df.obs).to_numpy()[m] ** 2, (df.ifs - df.obs).to_numpy()[m] ** 2, blk[m]
@@ -505,9 +521,10 @@ def vs_bulletin_a(rot: pd.DataFrame) -> dict:
         cols["gain"].append(round(float(1 - ei.mean() / ea.mean()), 3))
         cols["lo"].append(round(float(ql), 3))
         cols["hi"].append(round(float(qh), 3))
+        cols["p"].append(boot_p(boots))
         cols["n"].append(int(m.sum()))
     out.update(cols)
-    out["significant"] = [lo is not None and (lo > 0 or hi < 0) for lo, hi in zip(cols["lo"], cols["hi"])]
+    out["significant"] = fdr(cols["p"])
     return out
 
 
@@ -631,6 +648,8 @@ def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
         f["both"], o["both"] = f["mtn"] + f["fric"], o["mtn"] + o["fric"]
         res = {t: {k: [None] * nday for k in stat} for t in f}
         res["gap"], res["n_runs"] = [None] * nday, [0] * nday
+        ps = {t: [None] * nday for t in f}
+        gap = [(None, None)] * nday  # (p, the term with the larger error)
         for j in range(nday):
             ok = np.isfinite(o["both"][:, j]) & np.isfinite(f["both"][:, j])
             res["n_runs"][j] = int(ok.sum())
@@ -649,10 +668,18 @@ def torque_skill(e: pd.DataFrame, aux: dict) -> dict:
                 vals += (np.sqrt(se[t].sum() / n.sum()), *np.percentile(rms_b, [2.5, 97.5]))
                 for k, v in zip(stat, vals):
                     res[t][k][j] = round(float(v), 3)
-            lo, hi = np.percentile((se["mtn"] - se["fric"])[picks].sum(1) / n[picks].sum(1), [2.5, 97.5])
-            res["gap"][j] = "mtn" if lo > 0 else "fric" if hi < 0 else None  # whose error is the larger
-        for t in f:
-            res[t]["significant"] = [x is not None and x > 0 for x in res[t]["lo"]]
+                ps[t][j] = boot_p(ss_b)
+            gb = (se["mtn"] - se["fric"])[picks].sum(1) / n[picks].sum(1)
+            gap[j] = (boot_p(gb), "mtn" if np.median(gb) > 0 else "fric")
+        # the region's figure: every term and day held to one false discovery rate, and the gap row to another
+        terms = list(f)
+        flat = fdr(
+            [x for t in terms for x in ps[t]],
+            [x is not None and x > 0 for t in terms for x in res[t]["ss"]],
+        )
+        for i, t in enumerate(terms):
+            res[t]["significant"] = flat[i * nday : (i + 1) * nday]
+        res["gap"] = [w if k else None for k, (_, w) in zip(fdr([g[0] for g in gap]), gap)]  # whose error is larger
         res["bias"] = {t: r(bias[reg, t], 2) for t in ("mtn", "fric")}  # Hadley, forecast less ERA5, by forecast day
         out[reg] = res
 
@@ -710,7 +737,8 @@ def agreement(dx: np.ndarray, dy: np.ndarray, n: int) -> dict | None:
         "rms_lod": round(float(np.std(a)), 4),
         "rms_resid": round(float(np.std(a - b)), 4),
         "n": int(ok.sum()),
-        "significant": bool(lo > 0),
+        "p": boot_p(np.concatenate(vals)),
+        "significant": bool(lo > 0),  # this test alone; check() holds each figure's tests to FDR_Q
     }
 
 
@@ -729,24 +757,26 @@ def check(rot: pd.DataFrame) -> dict:
     out = {"truth": "IERS Bulletin B", "lags": list(CHECK_LAGS), "n_head": CHECK_N}
     for key, m in windows.items():
         res = {"first": rot.index[m & both][0].strftime("%Y-%m-%d"), "last": last.strftime("%Y-%m-%d")}
-        cols = {k: [] for k in ("ve", "lo", "hi", "r", "slope", "rms_lod", "rms_resid", "n", "significant")}
+        cols = {k: [] for k in ("ve", "lo", "hi", "r", "slope", "rms_lod", "rms_resid", "n", "p")}
         for n in CHECK_LAGS:
             g = agreement(x.diff(n)[m].to_numpy(), y.diff(n)[m].to_numpy(), n)
             for k in cols:
-                cols[k].append(g[k] if g else (False if k == "significant" else None))
+                cols[k].append(g[k] if g else None)
+        cols["significant"] = fdr(cols["p"], [v is not None and v > 0 for v in cols["ve"]])
         res.update(cols)
         out[key] = res
     i = CHECK_LAGS.index(CHECK_N)
     out["now"] = {k: out["year"][k][i] for k in ("ve", "lo", "hi", "r", "rms_resid", "significant")}
-    years = {k: [] for k in ("year", "ve", "lo", "hi", "r", "significant")}
+    years = {k: [] for k in ("year", "ve", "lo", "hi", "r", "p")}
     dx, dy = x.diff(CHECK_N), y.diff(CHECK_N)
     for yr in range(first.year, last.year + 1):
         m = keep & (rot.index.year == yr)
         g = agreement(dx[m].to_numpy(), dy[m].to_numpy(), CHECK_N) if m.sum() >= 240 else None
         if g:
             years["year"].append(yr)
-            for k in ("ve", "lo", "hi", "r", "significant"):
+            for k in ("ve", "lo", "hi", "r", "p"):
                 years[k].append(g[k])
+    years["significant"] = fdr(years["p"], [v > 0 for v in years["ve"]])
     out["years"] = years
     return out
 
@@ -798,7 +828,7 @@ def compare(dx: np.ndarray, dys: dict, n: int) -> dict | None:
             glo, ghi = np.percentile(g, [2.5, 97.5])
             out[k]["gain"] = round(ve - out[prev]["ve"], 4)
             out[k]["gain_lo"], out[k]["gain_hi"] = round(float(glo), 4), round(float(ghi), 4)
-            out[k]["gain_sig"] = bool(glo > 0)
+            out[k]["gain_p"] = boot_p(g)  # water() holds every lag's gain to FDR_Q
         prev = k
     return out
 
@@ -837,7 +867,7 @@ def water(rot: pd.DataFrame) -> dict:
     span = (rot.index >= first) & (rot.index <= last)
     out = {"first": first.strftime("%Y-%m-%d"), "last": last.strftime("%Y-%m-%d"), "lags": list(CHECK_LAGS)}
     out["breaks"] = [{"part": k, "date": d.strftime("%Y-%m-%d")} for k, d in found]
-    rows = {k: {f: [] for f in ("ve", "lo", "hi", "slope", "gain", "gain_lo", "gain_hi", "gain_sig")} for k in steps}
+    rows = {k: {f: [] for f in ("ve", "lo", "hi", "slope", "gain", "gain_lo", "gain_hi", "gain_p")} for k in steps}
     for n in CHECK_LAGS:
         clean_n = (cum.diff(n) == 0).to_numpy() & span
         dx = np.where(clean_n, x.diff(n).to_numpy(), np.nan)
@@ -845,7 +875,16 @@ def water(rot: pd.DataFrame) -> dict:
         for k in steps:
             for f in rows[k]:
                 v = g[k].get(f) if g else None
-                rows[k][f].append(v if v is not None else (False if f == "gain_sig" else None))
+                rows[k][f].append(v)
+    gains = [k for k in steps if any(v is not None for v in rows[k]["gain_p"])]  # every step after the first
+    flat = fdr(
+        [v for k in gains for v in rows[k]["gain_p"]],
+        [v is not None and v > 0 for k in gains for v in rows[k]["gain"]],
+    )
+    for k in steps:
+        rows[k]["gain_sig"] = [False] * len(CHECK_LAGS)
+    for i, k in enumerate(gains):
+        rows[k]["gain_sig"] = flat[i * len(CHECK_LAGS) : (i + 1) * len(CHECK_LAGS)]
     out.update(rows)
 
     # over the year
@@ -946,15 +985,17 @@ def enso(rot: pd.DataFrame) -> dict:
         "scatter": {"n34": r(x, 2), "atm": r(y), "t": [d.strftime("%Y-%m") for d in fit.index]},
     }
 
-    lag = {k: [] for k in ("r", "lo", "hi", "sig")}
+    lag = {k: [] for k in ("r", "lo", "hi", "p")}
     before = df[df.index < held]
     for k in ENSO_LAGS:  # positive k: Nino-3.4 leads
         pair = pd.DataFrame({"x": before.n34.shift(k), "y": before.atm}).dropna().to_numpy()
-        lo, hi = np.percentile(boot_fit(pair[:, 0], pair[:, 1], ENSO_BLOCK)[2], [2.5, 97.5])
+        rb = boot_fit(pair[:, 0], pair[:, 1], ENSO_BLOCK)[2]
+        lo, hi = np.percentile(rb, [2.5, 97.5])
         lag["r"].append(round(float(np.corrcoef(pair[:, 0], pair[:, 1])[0, 1]), 3))
         lag["lo"].append(round(float(lo), 3))
         lag["hi"].append(round(float(hi), 3))
-        lag["sig"].append(bool(lo > 0 or hi < 0))
+        lag["p"].append(boot_p(rb))
+    lag["sig"] = fdr(lag["p"])
     out["lags"] = {"k": list(ENSO_LAGS), **lag}
 
     resid = pd.Series(np.nan, index=fit.index)

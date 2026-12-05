@@ -134,8 +134,8 @@ what is left is mostly the measurement&rsquo;s own noise (the day length is good
 and the analyses&rsquo; error; over longer spans the oceans and land water take a larger part.</p>
 <p><b>Uncertainty.</b> Changes over <i>n</i> days overlap and both series are autocorrelated, so the 95% intervals
 come from a moving-block bootstrap: blocks of max(30,&nbsp;2<i>n</i>) days drawn with replacement, 2,000 times. A
-timescale or a year is shown only where the interval&rsquo;s lower end is above zero with at least eight blocks in
-the window. &ldquo;Since&rdquo; uses every final value from the start of GFZ&rsquo;s series; &ldquo;the last
+timescale or a year is shown only where its bootstrap test against zero passes with at least eight blocks in the
+window, the twelve timescales (and the years) held to a false discovery rate of 5% together (Benjamini&ndash;Hochberg). &ldquo;Since&rdquo; uses every final value from the start of GFZ&rsquo;s series; &ldquo;the last
 year&rdquo; the 365 days to the newest final value; the year-by-year bars 10-day changes in each calendar year with at
 least 240 days. The changes view shows the last year; the scatter every day of the last two years of final values,
 the newest year in blue, against the 1:1 line.</p>
@@ -158,7 +158,8 @@ not the daily series of the other views, so the steps differ only by the water.<
 <p><b>By timescale.</b> As in the test above, against the IERS final values: the share of the measured change over
 <i>n</i> days left unexplained by the atmosphere alone, then with the oceans added, then with land water and sea level
 as well. Each step&rsquo;s improvement on the one before is tested on the same bootstrap resamples (paired), and a
-step is drawn only where the 95% interval of its improvement is above zero. The slope is in the hover.</p>
+step is drawn only where its improvement is above zero and passes that test, every step and timescale held to one
+false discovery rate of 5%. The slope is in the hover.</p>
 <p><b>Over the year.</b> What the atmosphere leaves (the measured day length less the atmosphere&rsquo;s), less its
 centred 365-day mean so that the slow changes from the core go, averaged by calendar month; beside it the same for the
 oceans, land water and sea level together (solid line) and for the oceans and for land water with sea level (dashed).
@@ -196,7 +197,8 @@ line. Its 95% band and the intervals of the slope and correlation come from 2,00
 24-month blocks (an El Ni&ntilde;o and its aftermath stay in one block); the line is shown only when the
 correlation&rsquo;s interval is above zero.</p>
 <p><b>By lead.</b> The same correlation with Ni&ntilde;o-3.4 shifted by up to 12 months ahead or 6 behind, with the
-same bootstrap; a lead is drawn only where its 95% interval leaves out zero. Both series persist for months, so
+same bootstrap; a lead is drawn only where its bootstrap test against zero passes, the 19 leads held to a false
+discovery rate of 5% together. Both series persist for months, so
 neighbouring leads share most of their information, and the correlation does not by itself say which drives which.</p>
 <p>Rosen, R.&nbsp;D., D.&nbsp;A. Salstein, T.&nbsp;M. Eubanks, J.&nbsp;O. Dickey and J.&nbsp;A. Steppe (1984),
 <i>Science</i> 225, 411&ndash;414.</p>
@@ -244,8 +246,9 @@ into day length, each is scored against what happened over the same days, two wa
 tide-free day length (the real thing, with the oceans, land water and measurement noise in it) and the change in
 GFZ&rsquo;s atmospheric share (the atmosphere alone). The score is the mean-squared-error skill against no change
 (persistence), 1 for a perfect forecast and 0 for none. Runs twice a day share most of their days, so the 95%
-interval comes from a block bootstrap over start dates in 10-day blocks, and a lead is drawn only when the interval
-is above zero and has at least eight blocks behind it; the table gives the score, its interval, the correlation and
+interval comes from a block bootstrap over start dates in 10-day blocks, and a lead is drawn only when the score is
+above zero, its bootstrap test passes with the 15 leads held to a false discovery rate of 5% together, and it has at
+least eight blocks behind it; the table gives the score, its interval, the correlation and
 the root-mean-square error beside that of no change. A model with too few runs shows none.</p>
 </section>
 
@@ -421,10 +424,11 @@ same days, on its own 1991&ndash;2020 normals, are the truth. Forecast day <i>d<
 the run. Past runs were added from the open-data archive, every second day; new runs are kept as they come.</p>
 <p><b>Skill by day.</b> 1&nbsp;&minus;&nbsp;MSE&nbsp;/&nbsp;mean(ERA5&sup2;) for each length of sum: 100% is perfect, 0 is
 no better than forecasting the normal. The 95% intervals come from resampling 10-day blocks of runs (runs a few days
-apart share weather), and a day is drawn only when its interval is above zero.</p>
+apart share weather), and a day is drawn only when its score is above zero and its bootstrap test passes, every day
+and torque of the region held to a false discovery rate of 5% together.</p>
 <p><b>Errors.</b> The root-mean-square error of each sum, in microseconds of day length, with the same intervals. The
-two errors are compared on the same resamples: the text names the larger only when the gap in mean square leaves out
-zero. The torques together can miss by less than their parts when their errors partly cancel.</p>
+two errors are compared on the same resamples: the text names the larger only when the gap in mean square passes its
+bootstrap test against zero, the 15 days held to a false discovery rate of 5%. The torques together can miss by less than their parts when their errors partly cancel.</p>
 <p><b>The standing offset.</b> Day by day the forecast and ERA5 torques agree closely (correlation 0.98&ndash;0.99 on
 day 1 in every region), but the forecast&rsquo;s sit at a nearly constant distance from ERA5&rsquo;s. Until
 30&nbsp;November 2026 that distance was large for the mountain torque, about 12&nbsp;Hadley low in the Northern
