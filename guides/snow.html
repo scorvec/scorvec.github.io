@@ -259,7 +259,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Snow cover and depth page</p>
   <h1>Methods: the snow cover and depth page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/snow.html">Open the snow cover and depth page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#ims">IMS snow cover</a><a href="#era5">ERA5 snow cover and depth</a><a href="#snodas">SNODAS snow cover and depth</a><a href="#area">Snow-covered area</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#ims">IMS snow cover</a><a href="#era5">ERA5 snow cover and depth</a><a href="#snodas">SNODAS snow cover and depth</a><a href="#cmc">CMC snow depth and its 24-hour change</a><a href="#area">Snow-covered area</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>Snow on the ground today against what is normal for the date, from three ways of knowing it: NOAA&rsquo;s IMS analysis, drawn each day by analysts from satellite imagery; ERA5, ECMWF&rsquo;s reanalysis, a weather model run over the observations; and, over the contiguous US, SNODAS, the National Weather Service&rsquo;s snow model run at 1&nbsp;km with the observations folded in. Tick any of the five maps to set them side by side for one day; the slider steps through the last 90 days. IMS and SNODAS reach today (both are posted in the early afternoon UTC); ERA5 runs about six days behind, on its preliminary ERA5T stream, which ECMWF can still revise before the final ERA5 two to three months later.</p>
@@ -289,6 +289,13 @@
 <p>The Snow Data Assimilation System of NOAA&rsquo;s National Operational Hydrologic Remote Sensing Center: a snow model driven by weather analyses on a 1&nbsp;km grid over the contiguous US, nudged each day towards the snow observed by stations, aircraft and satellites. The page reads its snow depth for 06&nbsp;UTC of the date shown, from the archive at NSIDC, and averages it in blocks of 12&nbsp;&times;&nbsp;12 cells, 0.1&deg; on a side, leaving out glacier cells (deeper than 15&nbsp;m, where the model&rsquo;s snow builds up from year to year); blocks with data on fewer than 95&nbsp;% of the normal&rsquo;s days are left out.</p>
 <p><b>Snow cover.</b> A block counts as snow-covered when at least half of its 1&nbsp;km cells hold an inch (2.5&nbsp;cm) or more, the threshold of US snow-cover climatology. Rare snow and unusual bare ground are judged as for IMS, against 2005&ndash;2024 (the archive begins in October 2003): 300 days within a week of the date.</p>
 <p><b>Snow depth.</b> The block&rsquo;s mean depth against the median of the same 300 days, drawn as for ERA5: only outside the 10th&ndash;90th percentiles and at least 2&nbsp;cm from the median.</p>
+</section>
+
+<section id="cmc">
+<h3>CMC snow depth and its 24-hour change</h3>
+<p class="open"><a href="/snow.html#cmc">Open this figure</a></p>
+<p>Environment and Climate Change Canada&rsquo;s snow depth analysis from the Canadian Land Data Assimilation System (CaLDAS, run for the National Surface and River Prediction System): a land-surface model on a 2.5&nbsp;km grid over its North American domain, brought towards the observed snow each cycle. The page reads the 00&nbsp;UTC analysis of the date shown from ECCC&rsquo;s open data server and averages it in blocks of 4&nbsp;&times;&nbsp;4 cells, about 10&nbsp;km on a side; the dashed line on the maps is the edge of the analysis&rsquo; domain, and nothing is drawn outside it.</p>
+<p><b>No normal yet.</b> The analysis has no long record of its own, and a normal taken from another system would mix the two systems&rsquo; differences into the departures. So the map shows the depth itself (from 1&nbsp;cm), and its companion the change since the analysis a day earlier (only changes of 2&nbsp;cm or more). Every day&rsquo;s blocks are kept from the first day on, and a normal will be built from them once they span enough winters. Its snow-covered area is kept for the same reason but is not in the chart below, which shows departures from normal.</p>
 </section>
 
 <section id="area">

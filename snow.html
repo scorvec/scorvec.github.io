@@ -233,7 +233,7 @@
 <!-- sh:end -->
 <main id="main">
 <h1>Snow cover and depth</h1>
-<p class="lede">Snow on the ground against normal from NOAA&rsquo;s IMS analysis, ERA5 and, over the US, SNODAS; tick the datasets to compare them side by side.</p>
+<p class="lede">Snow on the ground against normal from NOAA&rsquo;s IMS analysis, ERA5 and, over the US, SNODAS, with Environment Canada&rsquo;s CMC analysis; tick the datasets to compare them side by side.</p>
 
 <div class="ctl">
   <fieldset id="sets"><legend>Datasets</legend>
@@ -242,6 +242,8 @@
     <label class="chip"><input type="checkbox" value="era5d"> ERA5 snow depth</label>
     <label class="chip"><input type="checkbox" value="snodasc"> SNODAS snow cover</label>
     <label class="chip"><input type="checkbox" value="snodasd"> SNODAS snow depth</label>
+    <label class="chip"><input type="checkbox" value="cmcd"> CMC snow depth</label>
+    <label class="chip"><input type="checkbox" value="cmcx"> CMC 24-hour change</label>
   </fieldset>
   <label>Region <select id="region">
     <option value="nh">Northern Hemisphere</option>
@@ -264,15 +266,16 @@
 <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
 <div class="key" id="chartkey"></div>
 <p class="fine"><a href="/guides/snow.html">How these maps and numbers are built</a></p>
-<p class="fine" id="sources">Sources: NOAA/NESDIS and U.S. National Ice Center, IMS Daily Northern Hemisphere Snow and Ice Analysis at 4&nbsp;km (NSIDC G02156, doi:10.7265/N52R3PMC); NOAA/NWS National Operational Hydrologic Remote Sensing Center, Snow Data Assimilation System (SNODAS) Data Products at NSIDC, Version 1 (G02158, doi:10.7265/N5TB14TC); ERA5 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026) via ARCO-ERA5 on Google Cloud. NOAA Climate Data Record of Northern Hemisphere Snow Cover Extent, v01r01 (Robinson et al., doi:10.7289/V5N014G9), via NOAA Open Data on AWS. <span id="updated"></span></p>
+<p class="fine" id="sources">Sources: NOAA/NESDIS and U.S. National Ice Center, IMS Daily Northern Hemisphere Snow and Ice Analysis at 4&nbsp;km (NSIDC G02156, doi:10.7265/N52R3PMC); NOAA/NWS National Operational Hydrologic Remote Sensing Center, Snow Data Assimilation System (SNODAS) Data Products at NSIDC, Version 1 (G02158, doi:10.7265/N5TB14TC); ERA5 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026) via ARCO-ERA5 on Google Cloud. NOAA Climate Data Record of Northern Hemisphere Snow Cover Extent, v01r01 (Robinson et al., doi:10.7289/V5N014G9), via NOAA Open Data on AWS. Environment and Climate Change Canada, Canadian Land Data Assimilation System (CaLDAS-NSRPS) snow depth analysis, MSC open data (ECCC Data Servers End-use Licence). <span id="updated"></span></p>
 </main>
 
 <script>
 (function () {
   "use strict";
   var NAME = { ims: "IMS snow cover", era5c: "ERA5 snow cover", era5d: "ERA5 snow depth",
-               snodasc: "SNODAS snow cover", snodasd: "SNODAS snow depth" };
-  var COVERS = { ims: "the Northern Hemisphere", snodasc: "the contiguous US", snodasd: "the contiguous US" };
+               snodasc: "SNODAS snow cover", snodasd: "SNODAS snow depth", cmcd: "CMC snow depth", cmcx: "CMC 24-hour change" };
+  var COVERS = { ims: "the Northern Hemisphere", snodasc: "the contiguous US", snodasd: "the contiguous US",
+                 cmcd: "North America", cmcx: "North America" };
   var LINE = { ims: { name: "IMS", colour: "#274b7a" }, era5: { name: "ERA5", colour: "#b4541f" },
                snodas: { name: "SNODAS", colour: "#2a8a74" }, cdr: { name: "NOAA weekly record", colour: "#4a4744" } };
   var MAN = null, SER = null, DATES = [], OFF = {};

@@ -10,6 +10,10 @@ ERA5 the reanalysis' snow depth (water equivalent) and snow density at 00 UTC fr
 SNODAS NOAA/NWS NOHRSC's Snow Data Assimilation System over the contiguous US, 1 km (30"), the daily 06 UTC
      analysis (NSIDC G02158, masked), as 0.1-degree blocks (12 x 12 cells) holding the mean depth and the share of
      their cells with snow. Only the snow-depth file is read out of each day's tar, by HTTP range requests.
+CMC  Environment and Climate Change Canada's Canadian Land Data Assimilation System (CaLDAS-NSRPS), the 00 UTC snow
+     depth analysis on its 2.5 km rotated latitude-longitude grid (MSC open data, from ECCC's HPFX server, which keeps
+     about 50 days), as 4 x 4 block means (about 10 km). It has no record yet to give a normal: it is shown as depth
+     and as the change since the day before, and the blocks are kept in a monthly archive from the first day on.
 
 A cell is snow-covered when at least half of it is: for IMS half of the block's land, for ERA5 a depth of 5 cm, where
 ERA5's own snow-cover fraction (depth / 10 cm, capped at 1) reaches one half, for SNODAS half of the block's 1 km
@@ -51,6 +55,15 @@ SNODAS_BLOCK = 12
 SNODAS_MX, SNODAS_MY = SNODAS_NX // SNODAS_BLOCK, SNODAS_NY // SNODAS_BLOCK  # 577 x 279 blocks of 0.1 degrees
 SNODAS_SNOW_MM = 25  # a 1 km cell has snow from an inch
 SNODAS_GLACIER_MM = 15000  # deeper cells are glaciers, where the model's snow builds up for years (to 32767): no data
+
+CMC_URL = (
+    "https://hpfx.collab.science.gc.ca/{d:%Y%m%d}/WXO-DD/model_nsrps-caldas/2.5km/00/"
+    "{d:%Y%m%d}T00Z_MSC_NSRPS-CaLDAS_SnowDepth_Sfc_RLatLon0.0225_PT0H.nc"
+)
+CMC_BLOCK = 4  # 4 x 4 cells of 2.5 km
+CMC_COVER_CM = 2.5  # snow-covered from an inch, as SNODAS
+CMC_UNITS = {"m": 100.0, "cm": 1.0, "mm": 0.1}
+CMC_MAX_CM = 3000.0  # deeper is a misread field (or a glacier the analysis carries)
 
 WINDOW = 7  # days either side of the date in the day-of-year climatologies
 REGIONS = ("nh", "na", "us", "eu", "sh")
@@ -362,3 +375,76 @@ def snodas_day(day) -> tuple[np.ndarray, np.ndarray] | None:
     snow = (ok & (b >= SNODAS_SNOW_MM)).sum(axis=(1, 3))
     share[good] = np.rint(100.0 * snow[good] / n[good]).astype(np.uint8)
     return depth, share
+
+
+# ── CMC (CaLDAS-NSRPS) ───────────────────────────────────────────────────────────────────────────────────────────
+
+
+def _blocks(a: np.ndarray, k: int) -> np.ndarray:
+    """(ny, nx) -> (ny // k, nx // k) means of k x k blocks, NaN where under half the block is finite."""
+    ny, nx = (a.shape[0] // k) * k, (a.shape[1] // k) * k
+    b = a[:ny, :nx].reshape(ny // k, k, nx // k, k)
+    ok = np.isfinite(b)
+    n = ok.sum(axis=(1, 3))
+    out = np.where(ok, b, 0.0).sum(axis=(1, 3)) / np.maximum(n, 1)
+    return np.where(n * 2 >= k * k, out, np.nan).astype(np.float32)
+
+
+def cmc_day(day, probe: bool = False) -> dict | None:
+    """The CaLDAS-NSRPS 00 UTC snow depth analysis of `day` as block means: {'depth' (cm, NaN off the analysed land),
+    'rlat', 'rlon' (block centres, rotated degrees, south to north and west to east), 'pole' (grid north pole latitude,
+    longitude and the north pole's grid longitude), 'area' (km2 per block)}; None when HPFX has no file for the day.
+    probe prints the file's structure."""
+    import tempfile
+
+    import pandas as pd
+    import xarray as xr
+
+    raw = fetch(CMC_URL.format(d=pd.Timestamp(day)), timeout=180)
+    if raw is None:
+        return None
+    with tempfile.NamedTemporaryFile(suffix=".nc") as f:
+        f.write(raw)
+        f.flush()
+        with xr.open_dataset(f.name, decode_times=False) as opened:
+            ds = opened.load()
+    if probe:
+        print(ds)
+        for v in ds.variables:
+            print(v, dict(ds[v].attrs))
+    fields = [v for v in ds.data_vars if ds[v].ndim >= 2]
+    if not fields:
+        raise ValueError(f"{day}: no 2-d field in the CaLDAS file: {list(ds.variables)}")
+    name = max(fields, key=lambda v: ("snow" in v.lower() or "sd" in v.lower(), ds[v].size))
+    da = ds[name].squeeze()
+    if da.ndim != 2:
+        raise ValueError(f"{day}: CaLDAS {name} has dims {da.dims}")
+    units = str(da.attrs.get("units", "")).strip()
+    if units not in CMC_UNITS:
+        raise ValueError(f"{day}: CaLDAS {name} in unknown units {units!r}")
+    gm = ds[da.attrs["grid_mapping"]].attrs if "grid_mapping" in da.attrs else {}
+    if "grid_north_pole_latitude" not in gm:
+        raise ValueError(f"{day}: CaLDAS {name} has no rotated-pole grid mapping: {da.attrs}")
+    ydim, xdim = da.dims
+    rlat, rlon = ds[ydim].values.astype(np.float64), ds[xdim].values.astype(np.float64)
+    depth = da.values.astype(np.float64) * CMC_UNITS[units]
+    if rlat[0] > rlat[-1]:
+        rlat, depth = rlat[::-1], depth[::-1]
+    if rlon[0] > rlon[-1]:
+        rlon, depth = rlon[::-1], depth[:, ::-1]
+    have = np.isfinite(depth)
+    lo, hi = np.nanmin(depth), np.nanmax(depth)
+    if have.mean() < 0.05 or hi > CMC_MAX_CM or lo < -1.0:
+        raise ValueError(f"{day}: CaLDAS depth looks misread: {have.mean():.1%} finite, {lo:.1f}..{hi:.1f} cm")
+    k = CMC_BLOCK
+    out = _blocks(np.clip(depth, 0.0, None), k)
+    clat = rlat[: (rlat.size // k) * k].reshape(-1, k).mean(axis=1)
+    clon = rlon[: (rlon.size // k) * k].reshape(-1, k).mean(axis=1)
+    d_lat, d_lon = np.deg2rad(np.diff(clat).mean()), np.deg2rad(np.diff(clon).mean())
+    area = (6371.0**2 * d_lat * d_lon * np.cos(np.deg2rad(clat)))[:, None] * np.ones(clon.size)
+    pole = (
+        float(gm["grid_north_pole_latitude"]),
+        float(gm["grid_north_pole_longitude"]),
+        float(gm.get("north_pole_grid_longitude", 0.0)),
+    )
+    return {"depth": out, "rlat": clat, "rlon": clon, "pole": pole, "area": area.astype(np.float32)}
