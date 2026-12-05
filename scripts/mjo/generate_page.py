@@ -93,6 +93,8 @@ def impacts_section():
             ("pr_sa", "Precipitation (mm/day) · South America"),
             ("prpct_na", "Precipitation (% of normal) · North America"),
             ("prpct_sa", "Precipitation (% of normal) · South America"),
+            ("prsn_na", "Snowfall (mm of water) · North America"),
+            ("prsnpct_na", "Snowfall (% of normal) · North America"),
             ("pr_band", "Precipitation (mm/day) · tropics"),
             ("prpct_band", "Precipitation (% of normal) · tropics"),
             ("u850_band", "850 hPa zonal wind · tropics"),
@@ -123,6 +125,11 @@ def impacts_section():
         )
     )
     lw = m.get("lag_windows", {"0": [-2, 2], "10": [8, 12]})
+    kw = m.get("kelvin", {}).get("bases", [])
+    opts_c = '<option value="mjo">MJO phases</option>' + (
+        '<option value="mjo3">MJO phases, three at a time</option>' if m.get("triples") else ""
+    )
+    opts_c += "".join(f'<option value="kw{b.lower()}">Kelvin waves crossing {b[:-1]}&deg;W</option>' for b in kw)
 
     def sg(v):
         return f"+{v}" if v > 0 else (f"&minus;{-v}" if v < 0 else "0")
@@ -132,11 +139,12 @@ def impacts_section():
   <h2>MJO impacts by phase and season</h2>
   <p class="lede">{n_mod} CMIP6 models ({n_mem} members, 1979&ndash;2014), the observed record for comparison. Shaded only where the models agree; blank means no significant signal.</p>
   <div class="mi-ctl">
+    <label>Composite <select id="mi-c">{opts_c}</select></label>
     <label>Field <select id="mi-f">{opts_f}</select></label>
     <label>Data <select id="mi-d"><option value="cmip6">CMIP6 ({n_mod} models)</option><option value="obs">Observed (for comparison)</option></select></label>
     <label>Season <select id="mi-m">{opts_m}</select></label>
     <label>Lag <select id="mi-l"><option value="10">Days {sg(lw["10"][0])} to {sg(lw["10"][1])} after the phase</option><option value="0">Same days ({sg(lw["0"][0])} to {sg(lw["0"][1])})</option></select></label>
-    <label>View <select id="mi-v"><option value="strip">All eight phases</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed (all phases)</option></select></label>
+    <label>View <select id="mi-v"><option value="strip">All eight panels</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed</option></select></label>
     {'<label>ENSO <select id="mi-e"><option value="all">All years</option><option value="nino">El Ni&ntilde;o</option><option value="neutral">Neutral</option><option value="nina">La Ni&ntilde;a</option></select></label>' if split else ""}
   </div>
   <iframe class="anim-embed mi-embed" id="mi-frame" title="MJO impact composites" loading="lazy"></iframe>
@@ -144,23 +152,25 @@ def impacts_section():
   <p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
   <template id="about-mi">
   <p class="chart-sources">CMIP6 historical daily fields (Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958;
-CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height
-(Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
+CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature, 500&nbsp;hPa height, sea-level pressure,
+winds, snowfall (ARCO-ERA5 on Google Cloud) and outgoing longwave radiation (Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
 modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &middot; GPCP 1DD v1.3 daily precipitation
 (Huffman et al. 2001, <i>J. Hydrometeor.</i> 2, 36&ndash;50; Adler et al. 2017, NOAA NCEI CDR,
 <a href="https://doi.org/10.7289/V5RX998Z">doi:10.7289/V5RX998Z</a>), 1997&ndash;2024 &middot; RMM index: Wheeler &amp; Hendon
 (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932), computed here from ERA5 &middot; FDR: Benjamini &amp; Hochberg
-1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; static product, redrawn only when the analysis changes.</p>
+1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; Kelvin-wave filter: Wheeler &amp; Kiladis (1999, <i>J. Atmos.
+Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analysis changes.</p>
   </template>
   </section>
   <script>
   (function () {{
-    // the ENSO menu is last, so a link from before it (#mi/f/d/m/l/v) still opens the same view
+    // the ENSO and Composite menus come last in the link, so one from before them (#mi/f/d/m/l/v) opens the same view
     var phone = matchMedia("(max-width: 640px)");
-    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v", "mi-e"].filter(function (k) {{ return document.getElementById(k); }}), el = {{}};
+    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v", "mi-e", "mi-c"].filter(function (k) {{ return document.getElementById(k); }}), el = {{}};
     ids.forEach(function (k) {{ el[k] = document.getElementById(k); }});
-    // default = #mi/tas_na/cmip6/djf/10/strip/all; a hash value that is not an option is ignored
-    var def = ["tas_na", "cmip6", "djf", "10", "strip", "all"];
+    // default = #mi/tas_na/cmip6/djf/10/strip/all/mjo; a hash value that is not an option is ignored
+    var defs = {{"mi-f": "tas_na", "mi-d": "cmip6", "mi-m": "djf", "mi-l": "10", "mi-v": "strip", "mi-e": "all", "mi-c": "mjo"}};
+    var def = ids.map(function (k) {{ return defs[k]; }});
     function apply(h) {{
       ids.forEach(function (k, i) {{
         var v = h[i], ok = v && [].some.call(el[k].options, function (o) {{ return o.value === v; }});
@@ -174,16 +184,23 @@ modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &m
         + rid + "&regions=" + rid + "&start=0";
     }}
     function go(push) {{
+      var c = el["mi-c"].value, kw = c.indexOf("kw") === 0;
+      // Kelvin waves: the seasons only, all years, the days from the passage in place of a lag
+      [].forEach.call(el["mi-m"].querySelectorAll("option"), function (o) {{ o.disabled = kw && /^m[0-9][0-9]$/.test(o.value); }});
+      if (kw && el["mi-m"].selectedOptions[0].disabled) el["mi-m"].value = "djf";
+      el["mi-l"].disabled = kw;
       var f = el["mi-f"].value, d = el["mi-d"].value, mo = el["mi-m"].value, l = ("0" + el["mi-l"].value).slice(-2);
-      // ENSO splits the seasons only, and shows all eight phases at once (no one-phase loop)
+      // ENSO splits the seasons only; a one-phase loop exists for single phases in all years only
       var e = el["mi-e"] ? el["mi-e"].value : "all", month = /^m[0-9][0-9]$/.test(mo);
       if (el["mi-e"]) {{
-        el["mi-e"].disabled = month;
-        if (month) e = el["mi-e"].value = "all";
-        el["mi-v"].querySelector("option[value=loop]").disabled = (e !== "all");
-        if (e !== "all" && el["mi-v"].value === "loop") el["mi-v"].value = "strip";
+        el["mi-e"].disabled = month || kw;
+        if (month || kw) e = el["mi-e"].value = "all";
       }}
-      var v = el["mi-v"].value, stem = "mi_" + f + "_", tail = "_" + mo + (e !== "all" ? "_" + e : "") + "_l" + l;
+      var noloop = (e !== "all") || c !== "mjo";
+      el["mi-v"].querySelector("option[value=loop]").disabled = noloop;
+      if (noloop && el["mi-v"].value === "loop") el["mi-v"].value = "strip";
+      var v = el["mi-v"].value, stem = "mi_" + f + "_";
+      var tail = kw ? "_" + mo + "_" + c : "_" + mo + (e !== "all" ? "_" + e : "") + "_l" + l + (c === "mjo3" ? "_t" : "");
       el["mi-d"].disabled = (v === "compare");
       var sx = phone.matches ? "_sp" : "_s";  // a phone gets the strip drawn for its width (fewer columns, larger type)
       if (v === "compare") {{
@@ -247,7 +264,10 @@ def main():
     groups = [{"label": "Forecast", "items": fc_items}]
     if impacts:
         groups.append(
-            {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites"]]}
+            {
+                "label": "Impacts",
+                "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]],
+            }
         )
     stage_spec = (
         "window.STAGE = { groups: " + json.dumps(groups) + ",\n"

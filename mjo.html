@@ -547,11 +547,12 @@
   <h2>MJO impacts by phase and season</h2>
   <p class="lede">11 CMIP6 models (63 members, 1979&ndash;2014), the observed record for comparison. Shaded only where the models agree; blank means no significant signal.</p>
   <div class="mi-ctl">
-    <label>Field <select id="mi-f"><option value="tas_na">2 m temperature · North America</option><option value="tas_sa">2 m temperature · South America</option><option value="pr_na">Precipitation (mm/day) · North America</option><option value="pr_sa">Precipitation (mm/day) · South America</option><option value="prpct_na">Precipitation (% of normal) · North America</option><option value="prpct_sa">Precipitation (% of normal) · South America</option><option value="pr_band">Precipitation (mm/day) · tropics</option><option value="prpct_band">Precipitation (% of normal) · tropics</option><option value="u850_band">850 hPa zonal wind · tropics</option><option value="chi_trop">200 hPa velocity potential · 45°S–45°N</option><option value="z500_nh">500 hPa height · Northern Hemisphere</option><option value="psl_nh">Sea-level pressure · Northern Hemisphere</option><option value="u250_nh">250 hPa zonal wind · Northern Hemisphere</option></select></label>
+    <label>Composite <select id="mi-c"><option value="mjo">MJO phases</option><option value="mjo3">MJO phases, three at a time</option><option value="kw90w">Kelvin waves crossing 90&deg;W</option><option value="kw60w">Kelvin waves crossing 60&deg;W</option></select></label>
+    <label>Field <select id="mi-f"><option value="tas_na">2 m temperature · North America</option><option value="tas_sa">2 m temperature · South America</option><option value="pr_na">Precipitation (mm/day) · North America</option><option value="pr_sa">Precipitation (mm/day) · South America</option><option value="prpct_na">Precipitation (% of normal) · North America</option><option value="prpct_sa">Precipitation (% of normal) · South America</option><option value="prsn_na">Snowfall (mm of water) · North America</option><option value="prsnpct_na">Snowfall (% of normal) · North America</option><option value="pr_band">Precipitation (mm/day) · tropics</option><option value="prpct_band">Precipitation (% of normal) · tropics</option><option value="u850_band">850 hPa zonal wind · tropics</option><option value="chi_trop">200 hPa velocity potential · 45°S–45°N</option><option value="z500_nh">500 hPa height · Northern Hemisphere</option><option value="psl_nh">Sea-level pressure · Northern Hemisphere</option><option value="u250_nh">250 hPa zonal wind · Northern Hemisphere</option></select></label>
     <label>Data <select id="mi-d"><option value="cmip6">CMIP6 (11 models)</option><option value="obs">Observed (for comparison)</option></select></label>
     <label>Season <select id="mi-m"><optgroup label="Seasons"><option value='djf'>DJF</option><option value='mam'>MAM</option><option value='jja'>JJA</option><option value='son'>SON</option><option value='ndjfm'>Nov&ndash;Mar (NDJFM)</option></optgroup><optgroup label="Single months (a third of the sample)"><option value='m01'>January</option><option value='m02'>February</option><option value='m03'>March</option><option value='m04'>April</option><option value='m05'>May</option><option value='m06'>June</option><option value='m07'>July</option><option value='m08'>August</option><option value='m09'>September</option><option value='m10'>October</option><option value='m11'>November</option><option value='m12'>December</option></optgroup></select></label>
     <label>Lag <select id="mi-l"><option value="10">Days +8 to +12 after the phase</option><option value="0">Same days (&minus;2 to +2)</option></select></label>
-    <label>View <select id="mi-v"><option value="strip">All eight phases</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed (all phases)</option></select></label>
+    <label>View <select id="mi-v"><option value="strip">All eight panels</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed</option></select></label>
     <label>ENSO <select id="mi-e"><option value="all">All years</option><option value="nino">El Ni&ntilde;o</option><option value="neutral">Neutral</option><option value="nina">La Ni&ntilde;a</option></select></label>
   </div>
   <iframe class="anim-embed mi-embed" id="mi-frame" title="MJO impact composites" loading="lazy"></iframe>
@@ -559,23 +560,25 @@
   <p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
   <template id="about-mi">
   <p class="chart-sources">CMIP6 historical daily fields (Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958;
-CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height
-(Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
+CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature, 500&nbsp;hPa height, sea-level pressure,
+winds, snowfall (ARCO-ERA5 on Google Cloud) and outgoing longwave radiation (Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
 modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &middot; GPCP 1DD v1.3 daily precipitation
 (Huffman et al. 2001, <i>J. Hydrometeor.</i> 2, 36&ndash;50; Adler et al. 2017, NOAA NCEI CDR,
 <a href="https://doi.org/10.7289/V5RX998Z">doi:10.7289/V5RX998Z</a>), 1997&ndash;2024 &middot; RMM index: Wheeler &amp; Hendon
 (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932), computed here from ERA5 &middot; FDR: Benjamini &amp; Hochberg
-1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; static product, redrawn only when the analysis changes.</p>
+1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; Kelvin-wave filter: Wheeler &amp; Kiladis (1999, <i>J. Atmos.
+Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analysis changes.</p>
   </template>
   </section>
   <script>
   (function () {
-    // the ENSO menu is last, so a link from before it (#mi/f/d/m/l/v) still opens the same view
+    // the ENSO and Composite menus come last in the link, so one from before them (#mi/f/d/m/l/v) opens the same view
     var phone = matchMedia("(max-width: 640px)");
-    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v", "mi-e"].filter(function (k) { return document.getElementById(k); }), el = {};
+    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v", "mi-e", "mi-c"].filter(function (k) { return document.getElementById(k); }), el = {};
     ids.forEach(function (k) { el[k] = document.getElementById(k); });
-    // default = #mi/tas_na/cmip6/djf/10/strip/all; a hash value that is not an option is ignored
-    var def = ["tas_na", "cmip6", "djf", "10", "strip", "all"];
+    // default = #mi/tas_na/cmip6/djf/10/strip/all/mjo; a hash value that is not an option is ignored
+    var defs = {"mi-f": "tas_na", "mi-d": "cmip6", "mi-m": "djf", "mi-l": "10", "mi-v": "strip", "mi-e": "all", "mi-c": "mjo"};
+    var def = ids.map(function (k) { return defs[k]; });
     function apply(h) {
       ids.forEach(function (k, i) {
         var v = h[i], ok = v && [].some.call(el[k].options, function (o) { return o.value === v; });
@@ -589,16 +592,23 @@ modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &m
         + rid + "&regions=" + rid + "&start=0";
     }
     function go(push) {
+      var c = el["mi-c"].value, kw = c.indexOf("kw") === 0;
+      // Kelvin waves: the seasons only, all years, the days from the passage in place of a lag
+      [].forEach.call(el["mi-m"].querySelectorAll("option"), function (o) { o.disabled = kw && /^m[0-9][0-9]$/.test(o.value); });
+      if (kw && el["mi-m"].selectedOptions[0].disabled) el["mi-m"].value = "djf";
+      el["mi-l"].disabled = kw;
       var f = el["mi-f"].value, d = el["mi-d"].value, mo = el["mi-m"].value, l = ("0" + el["mi-l"].value).slice(-2);
-      // ENSO splits the seasons only, and shows all eight phases at once (no one-phase loop)
+      // ENSO splits the seasons only; a one-phase loop exists for single phases in all years only
       var e = el["mi-e"] ? el["mi-e"].value : "all", month = /^m[0-9][0-9]$/.test(mo);
       if (el["mi-e"]) {
-        el["mi-e"].disabled = month;
-        if (month) e = el["mi-e"].value = "all";
-        el["mi-v"].querySelector("option[value=loop]").disabled = (e !== "all");
-        if (e !== "all" && el["mi-v"].value === "loop") el["mi-v"].value = "strip";
+        el["mi-e"].disabled = month || kw;
+        if (month || kw) e = el["mi-e"].value = "all";
       }
-      var v = el["mi-v"].value, stem = "mi_" + f + "_", tail = "_" + mo + (e !== "all" ? "_" + e : "") + "_l" + l;
+      var noloop = (e !== "all") || c !== "mjo";
+      el["mi-v"].querySelector("option[value=loop]").disabled = noloop;
+      if (noloop && el["mi-v"].value === "loop") el["mi-v"].value = "strip";
+      var v = el["mi-v"].value, stem = "mi_" + f + "_";
+      var tail = kw ? "_" + mo + "_" + c : "_" + mo + (e !== "all" ? "_" + e : "") + "_l" + l + (c === "mjo3" ? "_t" : "");
       el["mi-d"].disabled = (v === "compare");
       var sx = phone.matches ? "_sp" : "_s";  // a phone gets the strip drawn for its width (fewer columns, larger type)
       if (v === "compare") {
@@ -638,7 +648,7 @@ modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &m
   <p class="meta">Updated 2026-12-05 08:55Z</p>
 </main>
 <script>
-window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS on one diagram"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites"]]}],
+window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS on one diagram"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],
   guide: "/guides/mjo.html",
   aliases: { "mjo-clean": "models", "clean": "models", "mjo-models": "models", "mjo-impacts": "mi" },
   products: {
