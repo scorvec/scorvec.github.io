@@ -30,7 +30,10 @@ the newest run of each model there.
                predictive distributions mixed with equal weights (DelSole 2007 on why equal weights are hard to beat),
                a model's its calibrated Student t, or where it has too few archived runs for a fit its members' own
                mean and spread (blend, mixture)
-  observed     ERA5's index at 00Z of the last TAIL_DAYS days, from the same table (ERA5T, about a week behind)
+  observed     ERA5's index at 00Z of the last TAIL_DAYS days, from the same table (ERA5T, about a week behind), and
+               on the days after ERA5's last, to the newest run's start, the IFS analysis': the step-0 500 hPa height
+               and sea-level pressure of the IFS control's 00Z run of the day (ECMWF open data, Google Cloud mirror),
+               remapped and projected as the members' fields (analysis)
   record       each run's indices, kept as the runs arrive in one record per model (RECORD, the KEEP_DAYS newest days of
                runs; scripts/strat/run_record.py's layout: per index the members' mean and 10th/90th percentiles at each
                valid time, and every member of the newest run), so the run-to-run figure needs nothing but the record
@@ -71,6 +74,7 @@ FDR_Q = 0.10  # ... or one that fails Benjamini-Hochberg at this rate over every
 THR = 0.5  # +-0.5 seasonal sd: the positive and negative phases
 MIN_SHARE = 0.8  # the members complete at a lead for its ensemble mean
 TAIL_DAYS = 21
+ANALYSIS = "IFS analysis, 00Z"
 FIG = "assets/telecon15/fig"
 JSON_OUT = "assets/sst/data/telecon15.json"
 RECORD = "assets/sst/data/runs/telecon15_{}.json"  # each model's runs, beside the stratosphere products' records
@@ -173,6 +177,69 @@ def member_indices(ref: T.Ref, r: dict) -> tuple[pd.DatetimeIndex, np.ndarray, n
         mean[enough, k] = np.nansum(v[:, enough, k], 0) / ok.sum(0)[enough]
     mean[~np.isfinite(v).any(0)] = np.nan  # an index CPC does not define on the date
     return t, v, mean
+
+
+def _grib(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The one field of a GRIB file on its regular latitude-longitude grid: (values (lat, lon), lat, lon)."""
+    import eccodes as ec
+
+    with open(path, "rb") as fh:
+        h = ec.codes_grib_new_from_file(fh)
+        try:
+            ni, nj = ec.codes_get(h, "Ni"), ec.codes_get(h, "Nj")
+            lat0, lat1 = (
+                ec.codes_get(h, "latitudeOfFirstGridPointInDegrees"),
+                ec.codes_get(h, "latitudeOfLastGridPointInDegrees"),
+            )
+            lon0, dlon = (
+                ec.codes_get(h, "longitudeOfFirstGridPointInDegrees"),
+                ec.codes_get(h, "iDirectionIncrementInDegrees"),
+            )
+            v = ec.codes_get_values(h).reshape(nj, ni)
+        finally:
+            ec.codes_release(h)
+    return v, np.linspace(lat0, lat1, nj), lon0 + dlon * np.arange(ni)  # fmt: skip
+
+
+def analysis(ref: T.Ref, obs: pd.DataFrame | None, last: pd.Timestamp) -> pd.DataFrame:
+    """The indices of the IFS analysis at 00Z of each day after ERA5's last (TAIL_DAYS back without ERA5) to `last`,
+    as rows of the ERA5 table (valid and one column per index); a day the mirror lacks, or a field that fails its
+    plausibility check, is left out, and nothing at all is a warning, never a failure."""
+    first = (
+        obs["valid"].max() + pd.Timedelta(days=1)
+        if obs is not None and len(obs)
+        else last - pd.Timedelta(days=TAIL_DAYS)
+    )
+    days = pd.date_range(first.normalize(), last.normalize())
+    if not len(days):
+        return pd.DataFrame(columns=["valid", *ref.ids])
+    try:
+        sys.path.insert(0, str(HERE.parents[0] / "ecmwf"))
+        import store as E
+    except ImportError as e:
+        log(f"::warning::IFS analysis: {e}; the gap after ERA5 stays empty")
+        return pd.DataFrame(columns=["valid", *ref.ids])
+    specs = {"z500": (E.Spec("ifs", "fc", "gh", "pl", (500,), (0,)), 1.0, (4000, 6200)),
+             "msl": (E.Spec("ifs", "fc", "msl", "sfc", (), (0,)), 0.01, (900, 1090))}  # fmt: skip
+    rows = []
+    for day in days:
+        cyc = E.Cycle(f"{day:%Y%m%d}", "00")
+        try:
+            x = {}
+            for f, (spec, scale, (lo, hi)) in specs.items():
+                v, lat, lon = _grib(E.ensure(cyc, spec))
+                v = remap(v * scale, lat, lon, G25N)  # metres; Pa -> hPa
+                if not (np.isfinite(v).all() and lo <= v.min() and v.max() <= hi):
+                    raise ValueError(f"{f} out of range: {np.nanmin(v):.0f}..{np.nanmax(v):.0f}")
+                x[f] = v[None]
+        except Exception as e:  # noqa: BLE001  the figures never wait on the analysis
+            log(f"::warning::IFS analysis {day:%Y-%m-%d} 00Z: {type(e).__name__}: {e}")
+            continue
+        tt = pd.DatetimeIndex([day])
+        v = ref.index({f: ref.anomaly(a, tt, f) for f, a in x.items()}, tt)[0]
+        rows.append({"valid": day, **dict(zip(ref.ids, v, strict=True))})
+    log(f"IFS analysis: {len(rows)} of {len(days)} days after ERA5's last ({days[0]:%Y-%m-%d} to {days[-1]:%Y-%m-%d})")
+    return pd.DataFrame(rows, columns=["valid", *ref.ids])
 
 
 # ── calibration (the GEFS and GEPS pages' fit, on daily starts) ───────────────────────────────────────────────────────
@@ -421,9 +488,10 @@ def grid(n: int) -> tuple[int, int, float]:
     return (1, n, 0.36) if n <= 2 else (2, 2, 0.62) if n <= 4 else (2, 3, 0.55)
 
 
-def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, b: dict, name: str, path: Path):
-    """Every member's index (thin) and the ensemble mean, one panel per model, after ERA5's last weeks; the blend's
-    mean and 10-90 % range in a panel of its own; with MASK the leads without demonstrated skill hatched."""
+def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b: dict, name: str, path: Path):
+    """Every member's index (thin) and the ensemble mean, one panel per model, after ERA5's last weeks and the IFS
+    analysis' days since; the blend's mean and 10-90 % range in a panel of its own; with MASK the leads without
+    demonstrated skill hatched."""
     plt, VF = _plt()
     import house
     from matplotlib.patches import Patch
@@ -435,7 +503,19 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, b: dict
     if obs is not None:
         tail = obs[obs["valid"] >= t0 - pd.Timedelta(days=TAIL_DAYS)].set_index("valid")[sid].dropna()
         vals.append(tail.to_numpy())
-    t_first = t0 - pd.Timedelta(days=TAIL_DAYS) if len(tail) else t0
+    gap = anl.set_index("valid")[sid].dropna() if anl is not None and len(anl) else pd.Series(dtype=float)
+    vals.append(gap.to_numpy())
+    if len(tail) and len(gap):  # the analysis' line starts from ERA5's last day
+        gap = pd.concat([tail.iloc[-1:], gap])
+    t_first = t0 - pd.Timedelta(days=TAIL_DAYS) if len(tail) or len(gap) else t0
+
+    def observed(ax) -> None:
+        if len(tail):
+            ax.plot(tail.index, tail.to_numpy(), color=house.INK, lw=2.0, marker="o", ms=3.5, zorder=5)
+        if len(gap):
+            ax.plot(gap.index, gap.to_numpy(), color=house.INK, lw=1.6, ls=(0, (3, 2)), marker="o", ms=3.5,
+                    mfc="white", zorder=5, markevery=slice(1 if len(tail) else 0, None))  # fmt: skip
+
     with_blend = bool(b.get("init") is not None and np.isfinite(b["mean"]).any())
     if with_blend:
         vals += [b["lo"], b["hi"]]
@@ -455,8 +535,7 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, b: dict
             ax.axvspan(a0, a1, facecolor="none", edgecolor=house.EDGE, hatch="//", lw=0, zorder=0)
         ax.plot(t, v.T, color=col, lw=0.7, alpha=0.38, zorder=2)
         ax.plot(t, mean, color=col, lw=3.0, zorder=4)
-        if len(tail):
-            ax.plot(tail.index, tail.to_numpy(), color=house.INK, lw=2.0, marker="o", ms=3.5, zorder=5)
+        observed(ax)
         ax.axvline(r["init"], color=house.MUTED, lw=1.0, ls=":", zorder=3)
         ax.set_title(run_label(r), color=house.INK)
         ax.grid(True, color=house.GRID, lw=0.8)
@@ -467,8 +546,7 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, b: dict
         ax.axhline(0, color=house.EDGE, lw=1.0, zorder=1)
         ax.fill_between(b["valid"], b["lo"], b["hi"], color=BLEND_INK, alpha=0.14, lw=0, zorder=2)
         ax.plot(b["valid"], b["mean"], color=BLEND_INK, lw=3.0, zorder=4)
-        if len(tail):
-            ax.plot(tail.index, tail.to_numpy(), color=house.INK, lw=2.0, marker="o", ms=3.5, zorder=5)
+        observed(ax)
         ax.axvline(b["init"], color=house.MUTED, lw=1.0, ls=":", zorder=3)
         ax.set_title(blend_label(b), color=house.INK)
         ax.grid(True, color=house.GRID, lw=0.8)
@@ -480,11 +558,14 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, b: dict
         ax.set_ylabel("Seasonal sd")
     date_ticks(axes[0, 0], t_first, t_last, nc)
     axes[0, 0].set_xlim(t_first, t_last + pd.Timedelta(hours=12))
+    analysis_key = plt.Line2D([], [], color=house.INK, lw=1.6, ls=(0, (3, 2)), marker="o", ms=3.5, mfc="white",
+                              label=ANALYSIS)  # fmt: skip
     handles = [
         plt.Line2D([], [], color=house.INK2, lw=0.9, alpha=0.6, label="each member"),
         plt.Line2D([], [], color=house.INK2, lw=3.0, label="ensemble mean"),
         *[Patch(color=BLEND_INK, alpha=0.14, label="blend's 10–90 %")] * with_blend,
         *[plt.Line2D([], [], color=house.INK, lw=2.0, marker="o", ms=3.5, label="ERA5, 00Z")] * bool(len(tail)),
+        *[analysis_key] * bool(len(gap)),
         Patch(facecolor=NEUTRAL, alpha=0.55, label=f"neutral, within ±{THR:g} sd"),
         *[Patch(facecolor="white", edgecolor=house.EDGE, hatch="//", label="no demonstrated skill")] * MASK,
     ]
@@ -851,6 +932,7 @@ def cmd_run(a) -> int:
     out = a.site / FIG
     out.mkdir(parents=True, exist_ok=True)
     t0 = max(r["init"] for r in runs)
+    anl = analysis(ref, obs, t0)
     figs = []
     for k, s in enumerate(ref.ids):
         long = ref.meta["patterns"][s]["name"]
@@ -860,7 +942,7 @@ def cmd_run(a) -> int:
                 note(name, undefined(k, ref, runs), out / f"{s}_{v}.webp") for v in ("plume", "prob", "runs", "skill")
             ]
             continue
-        figs.append(plume(s, k, runs, ind, cal, obs, bl[s], name, out / f"{s}_plume.webp"))
+        figs.append(plume(s, k, runs, ind, cal, obs, anl, bl[s], name, out / f"{s}_plume.webp"))
         figs.append(prob(s, k, runs, ind, probs, cal, bl[s], name, out / f"{s}_prob.webp"))
         figs.append(evolution(s, runs, rec, cal, name, out / f"{s}_runs.webp"))
         figs.append(skill(s, runs, cal, name, t0, out / f"{s}_skill.webp"))

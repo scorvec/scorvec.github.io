@@ -454,6 +454,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/ensmaps/
+            /scripts/ecmwf/
             /scripts/lib/
             /scripts/verify/
             /scripts/constraints.txt
@@ -465,9 +466,10 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        # mverify for the verification figures' style (scripts/verify/verify_figs.py), verify-z500.yml's pin
+        # mverify for the verification figures' style (scripts/verify/verify_figs.py), verify-z500.yml's pin;
+        # ecmwf-opendata + eccodes for the IFS analysis after ERA5's last day (scripts/ecmwf/store.py, Google only)
         run: |
-          pip install --quiet numpy scipy pandas pyarrow pillow matplotlib==3.10.9 "$MVERIFY" \
+          pip install --quiet numpy scipy pandas pyarrow pillow matplotlib==3.10.9 "$MVERIFY" ecmwf-opendata eccodes requests \
             "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: The newest IFS-ENS fields
         uses: actions/cache/restore@v6
@@ -505,6 +507,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FRAMES_BRANCH: "off"
           TC_REF: telecon15-ref-v4   # telecon15.REF_TAG
+          ECMWF_SOURCES: google
+          ECMWF_MULTISOURCE: "0"
+          ECMWF_CACHE: ${{ runner.temp }}/ecmwf
         run: |
           set -euo pipefail
           ls -la telecon tbl 2>/dev/null || true
