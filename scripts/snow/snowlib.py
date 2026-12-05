@@ -83,6 +83,20 @@ def window_mask(slots: np.ndarray, s: int, half: int = WINDOW) -> np.ndarray:
     return np.minimum(d, 366 - d) <= half
 
 
+def extent_bands(ext: dict[str, np.ndarray], slots: np.ndarray, half: int, min_n: int = 10) -> dict:
+    """Per region, the 10th, 50th and 90th percentiles of the extent (km2) for each of the 366 slots, from the values
+    whose slots lie within `half` days of it; null where fewer than min_n."""
+    out = {}
+    for r, v in ext.items():
+        q = []
+        for s in range(366):
+            x = v[window_mask(slots, s, half)]
+            x = x[np.isfinite(x)]
+            q.append(np.round(np.percentile(x, [10, 50, 90])).astype(int).tolist() if x.size >= min_n else None)
+        out[r] = q
+    return out
+
+
 def fetch(url: str, tries: int = 5, timeout: int = 60) -> bytes | None:
     """The body at url, or None when the server says it is not there (404); other failures are retried."""
     for k in range(tries):

@@ -71,21 +71,6 @@ def era5_years(y0: int, y1: int, out: str, workers: int = 16) -> None:
     print(f"wrote {out}: {(time.time() - t0) / 60:.1f} min")
 
 
-def _bands(ext: dict[str, np.ndarray], slots: np.ndarray) -> dict:
-    """Per region, the 10/50/90th percentiles of the daily extent (km2) for each slot, from the days within
-    BAND_HALF of it."""
-    out = {}
-    for r, v in ext.items():
-        q = np.full((366, 3), np.nan)
-        for s in range(366):
-            x = v[S.window_mask(slots, s, BAND_HALF)]
-            x = x[np.isfinite(x)]
-            if x.size >= 10:
-                q[s] = np.percentile(x, [10, 50, 90])
-        out[r] = np.round(q).astype(int).tolist()
-    return out
-
-
 def build_ims(parts: list[str]) -> tuple[dict, dict]:
     _, lat, lon, area = S.ims_grid()
     zs = sorted(parts)
@@ -122,7 +107,7 @@ def build_ims(parts: list[str]) -> tuple[dict, dict]:
         print(f"IMS {dates[0].year}: {ok.sum()} days", flush=True)
     freq = np.rint(100.0 * count / nsamp[:, None]).astype(np.uint8)
     slots = np.concatenate(slots_all)
-    bands = _bands({r: np.concatenate(v) for r, v in ext.items()}, slots)
+    bands = S.extent_bands({r: np.concatenate(v) for r, v in ext.items()}, slots, BAND_HALF)
     arrays = {"ims_cells": cells.astype(np.int32), "ims_freq": freq}
     meta = {"years": [min(years), max(years)], "days": len(slots), "cells": int(cells.size), "bands": bands}
     return arrays, meta
@@ -152,7 +137,7 @@ def build_era5(parts: list[str]) -> tuple[dict, dict]:
         "years": [int(dates[0].year), int(dates[-1].year)],
         "days": len(dates),
         "cells": int(idx.size),
-        "bands": _bands(ext, slots),
+        "bands": S.extent_bands(ext, slots, BAND_HALF),
     }
     return arrays, meta
 

@@ -2,7 +2,7 @@ name: Snow monitor
 
 # snow.html: the new days of NOAA's IMS snow analysis (NSIDC posts each day's 4 km file in the early afternoon UTC) and
 # of ERA5T snow depth (ARCO-ERA5 on Google Cloud, about six days back), mapped against the normals in the release
-# snow-ref-v1 (snow-ref.yml), with the extent series (scripts/snow/snow_daily.py). Maps go to the frames branch;
+# snow-ref-v1 (snow-ref.yml), with the extent series and NOAA's weekly snow cover record (scripts/snow/snow_daily.py). Maps go to the frames branch;
 # the series and the manifest are committed. The later firings are backstops: they stop at the check unless a day
 # is waiting.
 on:
@@ -58,7 +58,7 @@ jobs:
           key: pip-snow-${{ runner.os }}-v1
       - name: Install Python dependencies
         if: steps.check.outputs.stale == 'true'
-        run: pip install --quiet numpy pandas xarray zarr gcsfs pyproj matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" Pillow
+        run: pip install --quiet numpy pandas xarray zarr gcsfs netcdf4 pyproj matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" Pillow
       - name: Normals and the frames already published
         if: steps.check.outputs.stale == 'true'
         env:

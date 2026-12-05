@@ -13,6 +13,9 @@ region and day, go to assets/snow/anim/maps (published to the frames branch; --k
   era5c  ERA5 snow cover (depth >= 5 cm) against its 1991-2020 frequency
   era5d  ERA5 snow depth against its 1991-2020 median, coloured only outside the 10th-90th percentiles
 
+The extent series also carry NOAA's weekly snow cover record (the Climate Data Record behind the Rutgers series,
+1966 on; AWS open data), read again whenever a new file is posted, with its 1991-2020 bands.
+
 A cell's snow is unusual when it was snow-covered on at most 10 % of the normal's days within a week of the date,
 its bare ground when it was snow-covered on at least 90 % of them.
 """
@@ -22,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -42,6 +46,9 @@ ANIM = OUT / "anim"
 MAPS = ANIM / "maps"
 MANIFEST = ANIM / "snow_manifest.json"
 SERIES_DAYS = 400
+CDR_BUCKET = "https://noaa-cdr-snow-cover-ext-north-pds.s3.amazonaws.com"
+CDR_NORMAL = (1991, 2020)
+CDR_HALF = 7  # days either side: about two weeks of every year in each band
 
 PRODUCTS = {"ims": ("nh", "na", "eu"), "era5c": S.REGIONS, "era5d": S.REGIONS}
 TITLE = {"ims": "IMS snow cover", "era5c": "ERA5 snow cover", "era5d": "ERA5 snow depth"}
@@ -173,6 +180,43 @@ def _append(series: dict, key: str, day, ext: dict) -> None:
         d[k] = [d[k][i] for i in order]
 
 
+def cdr_update(old: dict) -> dict | None:
+    """NOAA's weekly record as region extents (km2) for every week, or None when the posted file is the one read
+    last time."""
+    import tempfile
+
+    import xarray as xr
+
+    keys = re.findall(r"<Key>(data/[^<]+\.nc)</Key>", S.fetch(f"{CDR_BUCKET}/?list-type=2&prefix=data/").decode())
+    if not keys:
+        raise SystemExit("no weekly snow cover file in the bucket")
+    key = sorted(keys)[-1]
+    if old.get("key") == key:
+        return None
+    with tempfile.NamedTemporaryFile(suffix=".nc") as f:
+        f.write(S.fetch(f"{CDR_BUCKET}/{key}"))
+        f.flush()
+        with xr.open_dataset(f.name) as ds:
+            land = ds.land.values == 1
+            area = ds.area.values.astype(np.float64)
+            masks = S.region_masks(ds.latitude.values, ds.longitude.values)
+            sce = ds.snow_cover_extent.values == 1
+            dates = pd.DatetimeIndex(ds.time.values)
+    out = {"key": key, "dates": dates.strftime("%Y-%m-%d").tolist()}
+    for r in ("nh", "na", "eu"):
+        m = masks[r] & land
+        out[r] = np.rint(sce[:, m].astype(np.float32) @ area[m]).astype(int).tolist()
+    print(f"weekly record {key}: {len(dates)} weeks, {dates[0]:%Y-%m-%d} to {dates[-1]:%Y-%m-%d}")
+    return out
+
+
+def cdr_bands(cdr: dict) -> dict:
+    dates = pd.DatetimeIndex(cdr["dates"])
+    keep = (dates.year >= CDR_NORMAL[0]) & (dates.year <= CDR_NORMAL[1])
+    ext = {r: np.asarray(cdr[r], float)[keep] for r in ("nh", "na", "eu")}
+    return S.extent_bands(ext, S.doy366(dates[keep]), CDR_HALF)
+
+
 def run(refdir: str, days: int, keep: int) -> None:
     MAPS.mkdir(parents=True, exist_ok=True)
     ref = np.load(Path(refdir) / "snow_ref.npz")
@@ -236,6 +280,11 @@ def run(refdir: str, days: int, keep: int) -> None:
             jobs.append(("era5d", region, day, f"Against {e0}–{e1} for the date", (grid.reshape(360, 720), land)))
         print(f"ERA5 {day:%Y-%m-%d}: {snow.mean():.1%} of the kept land snow-covered")
 
+    cdr = cdr_update(series.get("cdr", {}))
+    if cdr is not None:
+        series["cdr"] = cdr
+        store.setdefault("bands", {})["cdr"] = cdr_bands(cdr)
+
     if jobs:
         import cartopy.feature as cfeature
 
@@ -267,8 +316,8 @@ def run(refdir: str, days: int, keep: int) -> None:
     MANIFEST.write_text(json.dumps(manifest, separators=(",", ":")))
     store = {
         "updated": manifest["updated"],
-        "years": {"ims": meta["ims"]["years"], "era5": meta["era5"]["years"]},
-        "bands": {"ims": meta["ims"]["bands"], "era5": meta["era5"]["bands"]},
+        "years": {"ims": meta["ims"]["years"], "era5": meta["era5"]["years"], "cdr": list(CDR_NORMAL)},
+        "bands": {"ims": meta["ims"]["bands"], "era5": meta["era5"]["bands"], "cdr": store.get("bands", {}).get("cdr")},
         "datasets": series,
     }
     SERIES.write_text(json.dumps(store, separators=(",", ":")))
