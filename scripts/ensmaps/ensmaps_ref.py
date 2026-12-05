@@ -123,9 +123,9 @@ class Normals:
 
 def doy366(times) -> np.ndarray:
     """Day of a 366-day year, 1..366: 29 Feb is day 60 and 1 Mar day 61 in every year."""
-    t = pd.DatetimeIndex(np.atleast_1d(pd.to_datetime(times)))
-    d = t.dayofyear.to_numpy()
-    return np.where(~t.is_leap_year & (d >= 60), d + 1, d)
+    from quantmet.degdays import doy366 as slot
+
+    return slot(pd.DatetimeIndex(np.atleast_1d(pd.to_datetime(times))), base=1)
 
 
 def basis366(d: np.ndarray, nh: int = HC.NHARM) -> np.ndarray:

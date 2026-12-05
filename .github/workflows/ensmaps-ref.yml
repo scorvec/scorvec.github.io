@@ -54,7 +54,7 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: |
-          pip install --quiet numpy scipy pandas eccodes cdsapi requests
+          pip install --quiet numpy scipy pandas eccodes cdsapi requests "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
 
       - name: CDS credentials
         if: ${{ !inputs.refit }}

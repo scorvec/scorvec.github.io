@@ -8,7 +8,6 @@ bulkRi, fogModelFeatures, fogModelProbs, doyOf.
 
 from __future__ import annotations
 
-import calendar
 import math
 from datetime import date
 
@@ -445,9 +444,9 @@ def bulk_ri(prof):
 
 def doy_of(ymd: str) -> int:
     """1..366 on a 366-slot calendar: 29 Feb = 60 and 1 March = 61 in every year (app.js doyOf)."""
-    d = date.fromisoformat(ymd[:10])
-    doy = (d - date(d.year, 1, 1)).days + 1
-    return doy + 1 if doy >= 60 and not calendar.isleap(d.year) else doy
+    from quantmet.degdays import doy366
+
+    return int(doy366(date.fromisoformat(ymd[:10]), base=1))
 
 
 def fog_model_features(prof, doy, hour):

@@ -388,10 +388,10 @@ HINDCAST_LABEL = {
 
 def doy(d: dt.date) -> int:
     """Day of the year on a 366-day calendar (1..366): 29 Feb is day 60 and 1 March day 61 in every year
-    (quantmet.degdays.doy366 + 1), so +-N-day windows line up across leap and common years."""
-    n = d.timetuple().tm_yday
-    leap = d.year % 4 == 0 and (d.year % 100 != 0 or d.year % 400 == 0)
-    return n + 1 if n >= 60 and not leap else n
+    (quantmet.degdays.doy366, base 1), so +-N-day windows line up across leap and common years."""
+    from quantmet.degdays import doy366
+
+    return int(doy366(d, base=1))
 
 
 def hindcast_skill(model: str, init, window: int = 45, n_boot: int = 1000, seed: int = 11, ndays: int = 35):
