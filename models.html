@@ -43,7 +43,7 @@
 <style>
   /* models.html: the page draws the data itself - scripts/models/models.py ships one 8-bit lossless WebP
      per field and hour on the model's native grid, and the WebGL code below colours, projects and reads it. */
-  :root {--map: #e9ebe6;}
+  :root {--water: #cdd7de; --land: #e9ebe6;}
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.5; }
   /* full width on any screen */
@@ -103,7 +103,7 @@
      --fit-below), never shorter than 420 px, and never flatter than about 5:3 (its width is the window's less the
      margins and the legend) where the window is tall enough for that: the page then scrolls, and scrolled to the
      time bar, the bar and the whole map share the screen (--fit-lead: the header and the time bar) */
-  .mv-map { position: relative; width: 100%; height: max(420px, calc(100vh - var(--fit-top, 260px) - var(--fit-below, 0px) - 14px), min(calc(100vh - var(--fit-lead, 150px) - 14px), calc((100vw - 200px) * 0.6))); background: var(--map); border: 1px solid var(--rule);
+  .mv-map { position: relative; width: 100%; height: max(420px, calc(100vh - var(--fit-top, 260px) - var(--fit-below, 0px) - 14px), min(calc(100vh - var(--fit-lead, 150px) - 14px), calc((100vw - 200px) * 0.6))); background: var(--water); border: 1px solid var(--rule);
             border-radius: 8px; overflow: hidden; touch-action: pan-x pan-y; cursor: grab;
             -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .mv-map.drag { cursor: grabbing; }
@@ -632,7 +632,7 @@
     <h2>How the page works</h2>
     <p><b>Data use.</b> <b>Heavy on data, especially on mobile.</b> Opening a map loads only the hour on screen (0.05&ndash;0.6&nbsp;MB). Once you play, step or drag the time slider, the viewer downloads every hour of that map so the loop never stalls: typically 5&ndash;30&nbsp;MB a map, twice that with <b>Minus</b>, and 100&nbsp;MB or more after a dozen maps. It holds back to the next few hours only on a slow connection, not on a good 4G or 5G signal. On a capped data plan, look at single hours or wait for Wi&#8209;Fi.</p>
     <p>Zoomable maps of the newest HRRR, RRFS and RDPS forecasts, out to two to three and a half days, for aviation, severe and winter weather (including snow-band diagnostics), and wind and solar power. Pick a map, scrub through the hours, and hover or tap anywhere for the model's value. <b>Click or tap an airport</b> for its forecast from all three models, <b>double-click</b> the HRRR map (on a phone, double-tap or press and hold) for a forecast sounding there, and compare the HRRR and RRFS with <b>Minus</b>.</p>
-    <p>Nothing on this page is a picture. Each field and hour is shipped as the model's own numbers, rounded to 256 levels (0.625&nbsp;K for infrared, 0.5&nbsp;&deg;F for temperature and dewpoint, 0.4&nbsp;m/s for wind, 0.25&nbsp;m/s for gusts, 0.5&nbsp;hPa for sea-level pressure, 0.5&nbsp;m/s for the 925&nbsp;hPa and 0.8&nbsp;m/s for the 250&nbsp;hPa wind, a few metres for heights, 0.6&nbsp;K for the dynamic tropopause, 5&nbsp;W&nbsp;m<sup>&minus;2</sup> for shortwave, 2&ndash;3&nbsp;% steps on logarithmic scales for ceiling, visibility and smoke, and a square-root scale for ECAPE and CAPE: within &plusmn;4&nbsp;J/kg at 100, &plusmn;11 at 1,000 and &plusmn;20 at 3,000) on the native model grid, and your browser colours, projects, contours and reads it: zooming shows the model's grid cells, and the hover value is the stored one, within those steps. Maps are drawn on the HRRR's Lambert conformal projection for all three models, so switching model keeps the view (from a model&rsquo;s opening view the map goes to the next model&rsquo;s: the lower 48 for the HRRR, North America for the RRFS and RDPS). Contours (every 10&nbsp;&deg;F with the freezing line in blue; dewpoint every 10&nbsp;&deg;F with 60 and 70 emphasised; 80&nbsp;m wind 10/15/20&nbsp;m/s; 10&nbsp;m wind 20/30/40&nbsp;kt; gusts 30/40/50&nbsp;kt; isobars every 2&nbsp;hPa, 4&nbsp;hPa zoomed out, on the radar, pressure, 10&nbsp;m wind and gust maps) are drawn by your graphics card in the same pass as the colours, from the same numbers after a light smoothing (to about 6&nbsp;km on the 3&nbsp;km grids), so they show the pattern, not every 3&nbsp;km wiggle, and move with the map; their labels and the highs and lows are placed once the map is at rest. Boundaries: Natural Earth; US states and counties: US Census via us-atlas.</p>
+    <p>Nothing on this page is a picture. Each field and hour is shipped as the model's own numbers, rounded to 256 levels (0.625&nbsp;K for infrared, 0.5&nbsp;&deg;F for temperature and dewpoint, 0.4&nbsp;m/s for wind, 0.25&nbsp;m/s for gusts, 0.5&nbsp;hPa for sea-level pressure, 0.5&nbsp;m/s for the 925&nbsp;hPa and 0.8&nbsp;m/s for the 250&nbsp;hPa wind, a few metres for heights, 0.6&nbsp;K for the dynamic tropopause, 5&nbsp;W&nbsp;m<sup>&minus;2</sup> for shortwave, 2&ndash;3&nbsp;% steps on logarithmic scales for ceiling, visibility and smoke, and a square-root scale for ECAPE and CAPE: within &plusmn;4&nbsp;J/kg at 100, &plusmn;11 at 1,000 and &plusmn;20 at 3,000) on the native model grid, and your browser colours, projects, contours and reads it: zooming shows the model's grid cells, and the hover value is the stored one, within those steps. Maps are drawn on the HRRR's Lambert conformal projection for all three models, so switching model keeps the view (from a model&rsquo;s opening view the map goes to the next model&rsquo;s: the lower 48 for the HRRR, North America for the RRFS and RDPS). Contours (every 10&nbsp;&deg;F with the freezing line in blue; dewpoint every 10&nbsp;&deg;F with 60 and 70 emphasised; 80&nbsp;m wind 10/15/20&nbsp;m/s; 10&nbsp;m wind 20/30/40&nbsp;kt; gusts 30/40/50&nbsp;kt; isobars every 2&nbsp;hPa, 4&nbsp;hPa zoomed out, on the radar, pressure, 10&nbsp;m wind and gust maps) are drawn by your graphics card in the same pass as the colours, from the same numbers after a light smoothing (to about 6&nbsp;km on the 3&nbsp;km grids), so they show the pattern, not every 3&nbsp;km wiggle, and move with the map; their labels and the highs and lows are placed once the map is at rest. Boundaries, land and lakes: Natural Earth; US states and counties: US Census via us-atlas.</p>
     <h2 id="snowbands">Snow bands: what the four maps are</h2>
     <p>A <b>mesoscale snow band</b> is a stripe of heavy snow, typically 20&ndash;100&nbsp;km wide and hundreds of kilometres long, that can drop 2&ndash;4&nbsp;inches an hour for several hours while places 50&nbsp;km away get a fraction of that. Most cold-season bands form on the poleward side of a cyclone where the middle troposphere is <b>frontogenetic</b> (the flow packs the temperature gradient together), the air above is <b>weakly stable to slantwise motion</b>, and the column is saturated through the <b>dendritic growth zone</b> (Nicosia and Grumm 1999; Waldstreicher 2001; Novak et al. 2004). The four maps under <b>Winter: snow bands</b> show those ingredients and their overlap; the model&rsquo;s own bands are on the <b>Radar + type</b> map (snow in blue).</p>
     <p><b>How they are computed.</b> Every field is smoothed with a Gaussian filter (&sigma;&nbsp;=&nbsp;18&nbsp;km) on the model&rsquo;s own grid before any derivative, and the diagnostics are evaluated on a 12&nbsp;km grid (10&nbsp;km for the RDPS, 13&nbsp;km for the RRFS): frontogenesis and EPV are second order in the wind and temperature, and on a raw 3&nbsp;km grid they are dominated by convective-scale noise. Derivatives use grid-relative winds and the true grid spacing; levels within 25&nbsp;hPa of the ground are masked. Frontogenesis: the rate of change of |&nabla;&theta;| following the flow, from the 2-D kinematic (Petterssen 1936) form, K per 100&nbsp;km per 3&nbsp;h. EPV*: saturated equivalent potential vorticity in pressure coordinates with the full wind and &theta;<sub>es</sub> from Bolton (1980), averaged over 750&ndash;500&nbsp;hPa where that layer&rsquo;s relative humidity (over ice below 0&nbsp;&deg;C) is 80&nbsp;% or more; hatched where &theta;<sub>es</sub> at 500&nbsp;hPa is lower than at 750&nbsp;hPa. DGZ lift: the column sampled every 5&nbsp;hPa, the strongest &minus;&omega; (10&nbsp;&micro;b/s &asymp; 10&nbsp;cm/s) where it is &minus;12 to &minus;18&nbsp;&deg;C and saturated over ice. Ingredients: frontogenesis &ge;&nbsp;4, EPV* &le;&nbsp;0.25&nbsp;PVU in saturated air, DGZ lift &ge;&nbsp;10&nbsp;&micro;b/s &mdash; round numbers in the range reported for northeast US banded storms, loose enough to keep the weakly stable cases a strict EPV*&nbsp;&lt;&nbsp;0 rule would miss (Schultz and Schumacher 1999). The axes of dilatation are drawn where the total deformation is in the top 15&nbsp;% of the map in view and at least 6&nbsp;&times;&nbsp;10<sup>&minus;5</sup>&nbsp;s<sup>&minus;1</sup>. The code is the same as the site&rsquo;s former snow-band page&rsquo;s (scripts/snowband/snowband.py), now run on the whole model domain. Checked against the former page&rsquo;s own output on the same HRRR hours (the Binghamton storm, 16 December 2020 18Z +3&nbsp;h, and the 27 September 2026 nor&rsquo;easter): every field agrees to r&nbsp;&ge;&nbsp;0.99 on the snowstorm (0.95&ndash;1.00 on the rain case, where frontogenesis was weak), the peaks within about 5&nbsp;%, and the ingredient count matches in 99&nbsp;% of cells; the small differences come from the 12&nbsp;km grid being offset by one 3&nbsp;km cell and from the stored precision.</p>
@@ -1636,9 +1636,14 @@
   }
 
   // ── WebGL ──────────────────────────────────────────────────────────────────────────────────────────────────────
-  var gl = glc.getContext("webgl2", { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false });
-  var prog, loc = {}, lutTex, lutKey = "";
+  var gl = glc.getContext("webgl2", { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false, stencil: true });
+  var prog, loc = {}, lutTex, lutKey = "", quadBuf;
   var VS = "#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  // Land under the field (see drawLand): ring vertices in km on the display projection, or (uQuad) the whole canvas
+  var VS_LAND = "#version 300 es\nin vec2 p;uniform vec2 uC;uniform float uS;uniform vec2 uWH;uniform int uQuad;" +
+    "void main(){gl_Position=uQuad==1?vec4(p,0.,1.):vec4((p-uC)*2000./(uS*uWH),0.,1.);}";
+  var FS_LAND = "#version 300 es\nprecision mediump float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}";
+  var landProg = null, landLoc = {}, LAND_RGBA = null;
   // Contour lines are drawn by the GPU in the same pass as the raster (lines traced in the worker after each frame
   // decodes would vanish and pop back on every hour step and trail the raster while playing). Per frame, two small
   // render passes turn the frame into the same smoothed field the worker contoured (block mean to ~6 km on the 3 km
@@ -1738,15 +1743,21 @@
     if (!gl) return false;
     function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
-    function link(fs) { var p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    function link(fs, vs) { var p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs || VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
       gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
     prog = link(FS);
     gl.useProgram(prog);
     ["uData", "uLut", "uC", "uS", "uWH", "uType", "uL", "uR1", "uR2", "uN", "uMode", "uW", "uP", "uHatch", "uHatchP"].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
     ["A", "B"].forEach(function (X) { C_UNI.forEach(function (n) { cLoc[X][n] = gl.getUniformLocation(prog, n + X + (n === "uClv" || n === "uCsp" || n === "uCspc" ? "[0]" : "")); }); });
-    var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    quadBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    try {
+      if (!gl.getContextAttributes().stencil) throw new Error("no stencil buffer");
+      landProg = link(FS_LAND, VS_LAND);
+      ["uC", "uS", "uWH", "uQuad", "uCol"].forEach(function (n) { landLoc[n] = gl.getUniformLocation(landProg, n); });
+      LAND_RGBA = rgba01(getComputedStyle(mapEl).getPropertyValue("--land").trim() || "#e9ebe6");
+    } catch (e) { console.warn("land fill unavailable", e); landProg = null; }
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     lutTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lutTex);
     [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (p) { gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST); });
@@ -1783,7 +1794,7 @@
   glc.addEventListener("webglcontextrestored", function () {
     var forget = function (x) { x.tex = null; x.cmap = null; };
     frames.forEach(forget); ACCF.forEach(forget); ECF.forEach(forget); DIFF.forEach(forget);
-    drawn = null; lutKey = ""; pre = null; GPUC = false;
+    drawn = null; lutKey = ""; pre = null; GPUC = false; landBufs = new Map(); landLod = null;
     try { glOk = initGL(); } catch (err) { console.error(err); glOk = false; }
     glLost = false;
     $("msg").textContent = glOk ? "" : "The map could not be drawn again after the graphics card reset; reload the page.";
@@ -1936,8 +1947,9 @@
     var job = workers.length ? workerCall({ op: "geo", url: abs, P: Pp, tols: tols }).then(function (r) { return r.layers; })
       : fetch(abs).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (d) { return geoProcess(d, Pp, tols); });
     return job.then(function (L) {
-      L.forEach(function (x) { if (geo[x.name] && geo[x.name].rank > rank) return; geo[x.name] = { lods: x.lods, maxKmPerPx: x.maxKmPerPx, rank: rank, src: url.replace(/^.*\//, "") }; });
-      drawOverlay();
+      L.forEach(function (x) { if (geo[x.name] && geo[x.name].rank > rank) return; geo[x.name] = { lods: x.lods, maxKmPerPx: x.maxKmPerPx, rank: rank, src: url.replace(/^.*\//, "") };
+        if (x.name === "coast") landReset(); });
+      render();
       // build the other levels' tiles in idle time, so the first redraw at a new zoom does not pay for it
       var todo = []; L.forEach(function (x) { geo[x.name].lods.forEach(function (o) { todo.push(o); }); });
       var idle = window.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 50); };
@@ -1973,6 +1985,64 @@
   function kmTransform(ctx) { var k = DPR * 1000 / view.s; ctx.setTransform(k, 0, 0, -k, DPR * W / 2 - k * view.cx / 1000, DPR * H / 2 + k * view.cy / 1000); }
   function strokeTiles(ctx, tiles, x0, x1, y0, y1) {
     for (var i = 0; i < tiles.length; i++) { var bb = tiles[i].bb; if (bb[1] < x0 || bb[0] > x1 || bb[3] < y0 || bb[2] > y1) continue; ctx.stroke(tiles[i].path); }
+  }
+
+  // ── land ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  // The land is filled on the map canvas under the field, so it moves with the map in every frame. build_geo.py joins the
+  // coast lines so each is a closed ring or runs from the edge of the boundary box back to it; filled even-odd with the
+  // lakes, each line closed by a straight segment, they give the land with the lakes (and their islands) cut out. The
+  // fill uses the stencil: a triangle fan from each ring's box centre flips the stencil bit (no triangulation, any shape),
+  // then the land colour goes where the bit is set. It uses the coast's level of detail, so its edge is the coast line's
+  // own points; while the map moves it keeps the level the lines were drawn at, as the lines do. Water = the box's
+  // background.
+  var landBufs = new Map(), landLod = null;
+  function landReset() {
+    if (gl) landBufs.forEach(function (b) { gl.deleteVertexArray(b.vao); gl.deleteBuffer(b.vb); gl.deleteBuffer(b.ib); });
+    landBufs = new Map(); landLod = null;
+  }
+  function landBuf(o) {                                  // coast level o (+ the lakes at the same level) -> {vao, vb, ib, n}
+    var b = landBufs.get(o); if (b) return b;
+    var lk = geo.lakes && geo.lakes.lods[geo.coast.lods.indexOf(o)], parts = lk ? [o, lk] : [o], nv = 0, ni = 0;
+    parts.forEach(function (L) { nv += L.xy.length / 2 + L.off.length; ni += 3 * L.xy.length / 2; });
+    var V = new Float32Array(2 * nv), I = new Uint32Array(ni), v = 0, n = 0;
+    parts.forEach(function (L) {
+      for (var li = 0; li + 1 < L.off.length; li++) {
+        var a = L.off[li], m = L.off[li + 1] - a, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, k;
+        if (m < 3) continue;
+        for (k = a; k < a + m; k++) { var X = L.xy[2 * k], Y = L.xy[2 * k + 1]; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; }
+        var c = v++; V[2 * c] = (x0 + x1) / 2; V[2 * c + 1] = (y0 + y1) / 2;
+        V.set(L.xy.subarray(2 * a, 2 * (a + m)), 2 * v);
+        for (k = 0; k < m; k++) { I[n++] = c; I[n++] = v + k; I[n++] = v + (k + 1) % m; }
+        v += m;
+      }
+    });
+    b = { vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), n: n };
+    gl.bindVertexArray(b.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.vb); gl.bufferData(gl.ARRAY_BUFFER, V.subarray(0, 2 * v), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I.subarray(0, n), gl.STATIC_DRAW);
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    landBufs.set(o, b);
+    return b;
+  }
+  function drawLand() {
+    if (!landProg || !view || !geo.coast) return;
+    if (!interacting || !landLod) landLod = geoLod(geo.coast);
+    var b = landBuf(landLod);
+    gl.useProgram(landProg);
+    gl.uniform2f(landLoc.uC, view.cx / 1000, view.cy / 1000); gl.uniform1f(landLoc.uS, view.s / DPR); gl.uniform2f(landLoc.uWH, glc.width, glc.height);
+    gl.enable(gl.STENCIL_TEST); gl.stencilMask(1);
+    gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
+    gl.uniform1i(landLoc.uQuad, 0); gl.bindVertexArray(b.vao); gl.drawElements(gl.TRIANGLES, b.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
+    gl.colorMask(true, true, true, true); gl.stencilFunc(gl.EQUAL, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.uniform1i(landLoc.uQuad, 1); gl.uniform4f(landLoc.uCol, LAND_RGBA[0], LAND_RGBA[1], LAND_RGBA[2], LAND_RGBA[3]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.STENCIL_TEST); gl.useProgram(prog);
+  }
+  // the map canvas cleared to the water (transparent) with the land on it, ready for the field
+  function glBase() {
+    gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    drawLand();
   }
 
   // ── view ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -2119,7 +2189,7 @@
     var e = drawn && drawn.e;
     if (!gl || glLost || !view || !e || !e.tex || drawn.msg) return false;
     var t0 = performance.now();
-    gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    glBase();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, e.tex);
     gl.uniform2f(loc.uC, view.cx, view.cy); gl.uniform1f(loc.uS, view.s / DPR); gl.uniform2f(loc.uWH, glc.width, glc.height);
     if (drawn.layers) { var zs = zoomSide(drawn.layers); if (zs !== drawn.zs) { setLayer("A", drawn.layers[0]); setLayer("B", drawn.layers[1]); drawn.zs = zs; } }
@@ -2138,7 +2208,7 @@
     if (interacting && fastFrame()) return;
     var cc = currentCycle(), c = cc.c, fd = FIELDS[st.field];
     updateBadge(cc);
-    if (!c || !view) { drawOverlay(); return; }
+    if (!c || !view) { if (gl && view) glBase(); drawOverlay(); return; }
     var fm = c.fields[st.field], acc = null, ec = null;
     var msg = "";
     var na = NA[st.model] && NA[st.model][st.field];
@@ -2153,15 +2223,15 @@
     else if (fm.hours.indexOf(cc.hour) < 0) msg = FIELDS[st.field].label + " is not available at +" + cc.hour + " h in this run" +
       (fm.hours.length ? " (it covers +" + fm.hours[0] + " to +" + fm.hours[fm.hours.length - 1] + " h)." : ".");
     if ($("msg").textContent !== msg) $("msg").textContent = msg;
-    if (msg) { if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } drawn = null; markShown(); drawOverlay(); schedule(); return; }
+    if (msg) { if (gl) glBase(); drawn = null; markShown(); drawOverlay(); schedule(); return; }
     var e = acc ? (acc.e || null) : ec ? (ec.e || null) : df ? (df.e || null) : plainFrame(st.model, c, st.field, cc.hour);
     if (!e && fileFields().some(function (f) { var lo = loOK(c, f), x = frames.get(fkey(st.model, c, f, cc.hour, lo)); return x && x.fail; })) {
       $("msg").textContent = "This map could not be downloaded. It may still be publishing, or the connection dropped; try another hour, or reload in a minute.";
-      if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } drawn = null; markShown(); drawOverlay(); schedule(); return;
+      if (gl) glBase(); drawn = null; markShown(); drawOverlay(); schedule(); return;
     }
     var hold = false;
     if (!e && drawn && drawn.field === st.field && drawn.model === st.model && (!ec || drawn.ecSub === st.ec) && !!drawn.diff === !!df) { e = drawn.e; hold = true; }      // hold the last frame while the next decodes
-    else if (!e) { drawn = null; if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } drawOverlay(); schedule(); return; }
+    else if (!e) { drawn = null; if (gl) glBase(); drawOverlay(); schedule(); return; }
     if (!e.dec) { drawOverlay(); schedule(); return; }
     var hidx = fm.hours.indexOf(cc.hour);
     var q = fm.q && !acc && !df ? (e.lo && fm.qlo ? fm.qlo : fm.q)[hidx] : ec ? (fm.k || 2.8) : null;
@@ -2175,7 +2245,7 @@
       var lay = hold && drawn && drawn.layers ? drawn.layers : gpuLayers(dd);   // the smoothing passes run here, once per frame
       dd.layers = lay;
       var ch = chOf(st.field), enc = encOf(st.field, fm);
-      gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      glBase();
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texOf(e, acc || ec || df ? 1 : ch));
       if (acc) { ch = 1; enc = "accd"; }
       if (df) { ch = 1; enc = "diff"; }
