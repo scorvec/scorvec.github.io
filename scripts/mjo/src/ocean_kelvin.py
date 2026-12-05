@@ -267,7 +267,10 @@ def update_u_history(date: str, hh: str, vals: np.ndarray | None = None) -> xr.D
     )
     if U_HIST.exists():
         old = xr.open_dataarray(U_HIST).load()
-        old = old.sel(time=~old.time.isin([t]))
+        # a rerun of a cycle replaces it (compared as datetime64: isin with a Timestamp never matches), and any repeated
+        # time already on file keeps one copy
+        old = old.sel(time=old.time != np.datetime64(t, "ns"))
+        old = old.isel(time=~old.indexes["time"].duplicated(keep="last"))
         cur = xr.concat([old, cur], "time").sortby("time")
     cur = cur.isel(time=slice(-400, None))
     tmp = U_HIST.with_suffix(".tmp.nc")
