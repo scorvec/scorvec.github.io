@@ -43,10 +43,6 @@ LAGS = list(range(-10, 21))
 BLOCK, NBOOT, ALPHA = 30, 1000, 0.10
 
 
-def bh(p, alpha=ALPHA):
-    return benjamini_hochberg(p, alpha)  # quantmet.stats (was a local copy; identical)
-
-
 def main() -> int:
     with xr.open_dataset(REF / "pacjet_ref.nc") as ds:
         ref = ds.load()
@@ -93,7 +89,7 @@ def main() -> int:
         lo, hi = np.percentile(boots, 5, 0), np.percentile(boots, 95, 0)
         # never exactly zero: a count of B resamples cannot say less than 1 / (B + 1)
         p = np.minimum(1.0, 2 * (np.minimum((boots <= 0).sum(0), (boots >= 0).sum(0)) + 1) / (len(boots) + 1))
-        sig = bh(p.ravel()).reshape(p.shape)
+        sig = benjamini_hochberg(p.ravel(), ALPHA).reshape(p.shape)
         r1x = np.corrcoef(x[:-1], x[1:])[0, 1]
         r1y = [np.corrcoef(pc[days[:-1], k], pc[days[:-1] + 1, k])[0, 1] for k in range(2)]
         neff = [len(days) * (1 - r1x * r) / (1 + r1x * r) for r in r1y]

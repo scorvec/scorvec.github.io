@@ -165,13 +165,6 @@ def onsets(phase: np.ndarray, t: pd.DatetimeIndex) -> list[tuple[int, int]]:
     ]
 
 
-def fdr(p: np.ndarray, alpha: float) -> np.ndarray:
-    ok = np.isfinite(p)
-    out = np.zeros(p.shape, bool)
-    out[ok] = benjamini_hochberg(p[ok], alpha)
-    return out
-
-
 def oni_daily(t: pd.DatetimeIndex) -> np.ndarray:
     h = json.loads(ONI.read_text())
     key = next(k for k in h["series"]["oni"] if k != "abs")
@@ -275,9 +268,9 @@ def main() -> int:
         for l0, l1 in WINDOWS:
             e = np.stack([a[i + l0 : i + l1 + 1].mean(0) for i in first])
             _, p = stats.ttest_1samp(e, 0.0, axis=0)
-            mean.append(np.where(fdr(p, ALPHA_MAP), e.mean(0), np.nan))
+            mean.append(np.where(benjamini_hochberg(p, ALPHA_MAP), e.mean(0), np.nan))
             _, p2 = stats.ttest_ind(e[nino], e[~nino], axis=0, equal_var=False)
-            share.append(round(float(fdr(p2, ALPHA_MAP).mean()), 3))
+            share.append(round(float(benjamini_hochberg(p2, ALPHA_MAP).mean()), 3))
         out[name] = np.stack(mean).astype("float32")
         split[name] = share
         print(
@@ -309,7 +302,7 @@ def main() -> int:
     onset = np.zeros(len(t), bool)
     onset[first] = True
     base, res = odds(state, onset, t)
-    sig = fdr(np.array([r["p"] for r in res.values()]), ALPHA).tolist()
+    sig = benjamini_hochberg(np.array([r["p"] for r in res.values()]), ALPHA).tolist()
     states = {
         k: {"days": r["days"][0], "ratio": [round(x, 2) for x in r["ratio"]], "sig": s}
         for (k, r), s in zip(res.items(), sig)

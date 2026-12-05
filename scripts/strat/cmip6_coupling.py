@@ -44,6 +44,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.stats import benjamini_hochberg
 from scipy import stats
 
 WINTER = (11, 12, 1, 2, 3)
@@ -242,18 +243,6 @@ def null_means(runs: list[pd.DataFrame], tables: list[dict], months: list[int]) 
     return out
 
 
-def fdr(p: np.ndarray, q: float = 0.10) -> np.ndarray:
-    p = np.asarray(p, float)
-    ok = np.isfinite(p)
-    out = np.zeros(p.shape, bool)
-    ps = np.sort(p[ok])
-    m = len(ps)
-    below = np.flatnonzero(ps <= q * np.arange(1, m + 1) / m)
-    if len(below):
-        out[ok] = p[ok] <= ps[below[-1]]
-    return out
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", required=True, help="directory of the extract npz files")
@@ -316,7 +305,7 @@ def main() -> int:
                 }
             )
             ps.append(t.pvalue)
-    keep = fdr(np.array(ps))
+    keep = benjamini_hochberg(np.array(ps), 0.10)
     for t, k in zip(tests, keep):
         t["robust"] = bool(k and t["agree"] >= 0.8)
     doc = {"model_years": years, "tests": tests, "per_model": effects}

@@ -107,10 +107,6 @@ def episodes(mask):
     return np.split(idx, np.flatnonzero(np.diff(idx) != 1) + 1)
 
 
-def fdr(p):
-    return benjamini_hochberg(p, ALPHA)  # quantmet.stats (was a local copy; identical)
-
-
 TAGS = (
     ("lag0", (0,), "on the days the jet is in the phase"),
     ("lag3_7", (3, 4, 5, 6, 7), "3–7 days after the jet is in the phase"),
@@ -152,7 +148,7 @@ def main() -> int:
                 E = np.stack(E)
                 mean = E.mean(0)
                 _, pv = stats.ttest_1samp(E, 0.0, axis=0)
-                ok = fdr(np.where(inside, pv, np.nan))
+                ok = benjamini_hochberg(np.where(inside, pv, np.nan), ALPHA)
                 out[f"{tag}_{name}_{var}"] = np.where(ok, mean, np.nan).astype("float32")
                 stats_out["phases"].setdefault(tag, {}).setdefault(name, {})[var] = {
                     "episodes": len(E),

@@ -36,6 +36,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import benjamini_hochberg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -142,18 +143,6 @@ def member(path: str):
     return str(d["source_id"]), r, d["lat"], d["lon"], series, years
 
 
-def bh(p: np.ndarray, q: float) -> np.ndarray:
-    """Benjamini-Hochberg: True where p passes at false discovery rate q."""
-    flat = np.where(np.isfinite(p), p, 1.0).ravel()
-    order = np.argsort(flat)
-    thresh = q * np.arange(1, flat.size + 1) / flat.size
-    passed = flat[order] <= thresh
-    k = passed.nonzero()[0].max() + 1 if passed.any() else 0
-    ok = np.zeros(flat.size, bool)
-    ok[order[:k]] = True
-    return ok.reshape(p.shape)
-
-
 def region_mean(m: np.ndarray, lat, lon, box) -> float:
     la0, la1, lo0, lo1 = box
     sel = np.ix_((lat >= la0) & (lat <= la1), (lon >= lo0) & (lon <= lo1))
@@ -184,7 +173,8 @@ def cmip6(paths: list[str]):
             mean = mm.mean(0)
             t = stats.ttest_1samp(mm, 0.0, axis=0)
             agree = np.mean(np.sign(mm) == np.sign(mean), 0)
-            robust = bh(t.pvalue, FDR_Q) & (agree >= AGREE)
+            # a cell without a p-value still counts among the map's tests, as one that fails
+            robust = benjamini_hochberg(np.where(np.isfinite(t.pvalue), t.pvalue, 1.0), FDR_Q) & (agree >= AGREE)
             maps[f"{case}|{f}|mean"], maps[f"{case}|{f}|robust"] = mean, robust
             regs = {}
             for name, (box, fs) in REGIONS.items():

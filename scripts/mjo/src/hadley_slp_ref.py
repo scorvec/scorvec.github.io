@@ -44,6 +44,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.stats import benjamini_hochberg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 
@@ -296,18 +297,6 @@ class Drift:
 
 
 # ── verification ────────────────────────────────────────────────────────────────────────────────────────────────────
-def bh(p, q=FDR_Q):
-    """Benjamini-Hochberg: which of the p-values are rejected at false discovery rate q."""
-    p = np.nan_to_num(np.asarray(p, float), nan=1.0)
-    order = np.argsort(p)
-    ranked = p[order] * p.size / np.arange(1, p.size + 1)
-    passed = np.zeros(p.size, bool)
-    below = np.flatnonzero(ranked <= q)
-    if below.size:
-        passed[order[: below.max() + 1]] = True
-    return passed
-
-
 def skill_test(fc, ref, block, nblock, counts):
     """Per-start squared-error sums (start, lead), NaN where not scored -> MSSS = 1 - sum fc / sum ref by lead, its 90 %
     interval and the one-sided p-value of MSSS <= 0, by bootstrap over blocks of starts."""
@@ -402,7 +391,9 @@ def verify(out_dir: Path, seed: int = 1) -> dict:
         if names.size < MIN_BLOCKS:
             tests[m]["sig"][3][:] = 1.0
     order = list(tests)
-    passed = bh(np.concatenate([tests[m]["sig"][3] for m in order])).reshape(len(order), len(LEADS))
+    passed = benjamini_hochberg(np.concatenate([tests[m]["sig"][3] for m in order]), FDR_Q).reshape(
+        len(order), len(LEADS)
+    )
     doc = {
         "members": REF_MEMBERS,
         "live_members": {m: MODELS[m]["members"] for m in MODELS},

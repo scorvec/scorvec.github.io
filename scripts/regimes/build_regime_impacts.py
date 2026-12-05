@@ -40,7 +40,7 @@ import pandas as pd
 import xarray as xr
 from scipy import stats
 from quantmet.degdays import doy366
-from quantmet.stats import benjamini_hochberg  # BH-FDR mask
+from quantmet.stats import benjamini_hochberg, bh_cut  # BH-FDR mask and its p threshold
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -120,21 +120,6 @@ def episodes(lab_ok):
         return []
     cut = np.flatnonzero(np.diff(idx) != 1) + 1
     return np.split(idx, cut)
-
-
-def fdr(p, alpha=ALPHA_FDR):
-    """Benjamini-Hochberg over the finite p-values -> boolean mask of discoveries (Wilks 2016)."""
-    return benjamini_hochberg(p, alpha)
-
-
-def fdr_threshold_pass(p, p_in):  # kept local: the TESTED domain's BH cut applied to untested frame points
-    """Grid points outside the tested domain (the map's frame corners) are coloured by the same p threshold."""
-    q = p_in[np.isfinite(p_in)]
-    if q.size == 0:
-        return np.zeros_like(p, dtype=bool)
-    s = np.sort(q)
-    k = np.flatnonzero(s <= ALPHA_FDR * np.arange(1, s.size + 1) / s.size)
-    return np.isfinite(p) & (p <= (s[k.max()] if k.size else -1.0))
 
 
 def _extent_xy(proj, ccrs, dom):
@@ -217,12 +202,14 @@ def main() -> int:
                         (lon >= dom["lon"][0]) & (lon <= dom["lon"][1])
                     )[None, :]
                     p_in = np.where(inside, p, np.nan)  # the test's family = the map domain
-                    ok = fdr(p_in) | (~inside & fdr_threshold_pass(p, p_in))
+                    # grid points outside the tested domain (the map's frame corners) take the domain's own BH cut
+                    sig = benjamini_hochberg(p_in, ALPHA_FDR)
+                    ok = sig | (~inside & (p <= bh_cut(p_in, ALPHA_FDR)))
                     stats_out.setdefault(f"{sk}_{season}", {}).setdefault(name, {})[var] = dict(
                         episodes=n_ep,
                         days=n_d,
-                        frac_significant=round(float(fdr(p_in)[inside].mean()), 3),
-                        max_abs_significant=round(float(np.abs(mean[fdr(p_in)]).max()), 2) if fdr(p_in).any() else None,
+                        frac_significant=round(float(sig[inside].mean()), 3),
+                        max_abs_significant=round(float(np.abs(mean[sig]).max()), 2) if sig.any() else None,
                     )
                     x0 = (left + c * (mw + gap)) / W
                     y0 = (bot + (1 - r) * (mh + 0.25)) / H
@@ -267,7 +254,7 @@ def main() -> int:
                             fontweight="bold",
                             color=RC.INK,
                         )
-                    if not fdr(p_in).any():
+                    if not sig.any():
                         ax.text(
                             0.5,
                             0.5,

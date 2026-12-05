@@ -81,24 +81,6 @@ def obs_rate(idx: dict, pr: np.ndarray, inits: list, a: int, b: int) -> np.ndarr
     return out
 
 
-def bh_fdr(p: np.ndarray, q: float) -> np.ndarray:
-    """Benjamini-Hochberg: boolean 'significant' for the finite p-values of one map."""
-    sig = np.zeros(p.shape, bool)
-    f = np.isfinite(p)
-    if not f.any():
-        return sig
-    ps = p[f]
-    o = np.argsort(ps)
-    m = len(ps)
-    thr = q * np.arange(1, m + 1) / m
-    passed = ps[o] <= thr
-    k = np.max(np.where(passed)[0]) + 1 if passed.any() else 0
-    s = np.zeros(m, bool)
-    s[o[:k]] = True
-    sig[f] = s
-    return sig
-
-
 SEASON_OF = {m: k for k, v in SEASONS.items() for m in v}
 
 RATIO_MIN_LATE, RATIO_CLIP = 0.1, (0.25, 4.0)

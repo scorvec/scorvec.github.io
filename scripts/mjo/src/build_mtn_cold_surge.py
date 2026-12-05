@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.stats import fdr_adjust
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "lib")]
@@ -116,11 +117,7 @@ def main() -> int:
                 res["p"].append(max(p, 1 / DRAWS))
                 rows.append((c, name, lag))
             doc["ranges"][c][name] = res
-    ps = np.array([doc["ranges"][c][s]["p"][lag] for c, s, lag in rows])
-    order = np.argsort(ps)
-    qv = np.minimum.accumulate((ps[order] * len(ps) / np.arange(1, len(ps) + 1))[::-1])[::-1]
-    qs = np.empty_like(ps)
-    qs[order] = np.minimum(qv, 1)
+    qs = fdr_adjust([doc["ranges"][c][s]["p"][lag] for c, s, lag in rows])
     for (c, s, _), qq in zip(rows, qs):
         doc["ranges"][c][s].setdefault("q", []).append(round(float(qq), 4))
     OUT.write_text(json.dumps(doc, separators=(",", ":")))

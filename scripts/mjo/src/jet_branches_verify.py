@@ -50,6 +50,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.stats import benjamini_hochberg
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -269,18 +270,6 @@ def block_sums(x, block, nblock):
     return out
 
 
-def bh(p, q=FDR_Q):
-    """Benjamini-Hochberg: which of the p-values are rejected at false discovery rate q."""
-    p = np.nan_to_num(np.asarray(p, float), nan=1.0)
-    order = np.argsort(p)
-    ranked = p[order] * p.size / np.arange(1, p.size + 1)
-    passed = np.zeros(p.size, bool)
-    below = np.flatnonzero(ranked <= q)
-    if below.size:
-        passed[order[: below.max() + 1]] = True
-    return passed
-
-
 def skill_test(fc, ref, block, nblock, counts):
     """Per-run Brier sums of a forecast and a reference, (run, ...) -> skill 1 - sum fc / sum ref, its 90 % interval
     and the one-sided p-value of skill <= 0, by block bootstrap."""
@@ -354,7 +343,7 @@ def verify(run_paths, scan_paths, clim_path, out_dir, json_path=None, members=10
     # 1. adopt the recalibration where it beats the raw forecast out of season
     imp_m = skill_test(bs_cal, bs_raw, block, nblock, counts)
     imp_e = skill_test(ev_cal, ev_raw, block, nblock, counts)
-    adopt_flat = bh(np.concatenate([imp_m[3].ravel(), imp_e[3].ravel()]))
+    adopt_flat = benjamini_hochberg(np.concatenate([imp_m[3].ravel(), imp_e[3].ravel()]), FDR_Q)
     adopt_m = adopt_flat[: imp_m[3].size].reshape(imp_m[3].shape) & (imp_m[0] > 0)
     adopt_e = adopt_flat[imp_m[3].size :].reshape(imp_e[3].shape) & (imp_e[0] > 0)
     # 2. skill of the adopted forecast against the normal
@@ -379,7 +368,7 @@ def verify(run_paths, scan_paths, clim_path, out_dir, json_path=None, members=10
     if nblock < MIN_BLOCKS:  # too few independent weeks to judge anything
         sk_m[3][:] = 1.0
         sk_e[3][:] = 1.0
-    pass_flat = bh(np.concatenate([sk_m[3].ravel(), sk_e[3].ravel()]))
+    pass_flat = benjamini_hochberg(np.concatenate([sk_m[3].ravel(), sk_e[3].ravel()]), FDR_Q)
     pass_m = pass_flat[: sk_m[3].size].reshape(sk_m[3].shape) & (sk_m[0] > max(min_bss, 0.0))
     pass_e = pass_flat[sk_m[3].size :].reshape(sk_e[3].shape) & (sk_e[0] > max(min_bss, 0.0))
     # 3. drift: the members' mean identified area against ERA5's, by lead day, branch and area

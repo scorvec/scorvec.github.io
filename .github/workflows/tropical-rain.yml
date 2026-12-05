@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        run: pip install --quiet numpy scipy requests pyproj eccodes matplotlib cartopy
+        run: pip install --quiet numpy scipy requests pyproj eccodes matplotlib cartopy "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: Reference inputs
         id: ref
         run: |

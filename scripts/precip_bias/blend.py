@@ -48,6 +48,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import benjamini_hochberg
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import grid as G
@@ -222,7 +223,7 @@ def dry_wet_check(X: dict, T: np.ndarray, runs: list, start: int, C, cells, area
             continue
         pw = sum(w[m] * (X[m][i][:, ok] > BB.WET_MM).mean(0) for m in ms)
         p = binom.sf(np.round(pw * n) - 1, n, BB.wet_p0(pwet[ok]))
-        fire = BB.bh_fdr(p, q=0.10) & (pw >= 1 / 3)
+        fire = benjamini_hochberg(p, 0.10) & (pw >= 1 / 3)
         af = area[ok][fire]
         R[i] = (
             af.sum(),

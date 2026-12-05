@@ -531,18 +531,9 @@ def summary(s: pd.Series, rng: np.random.Generator) -> dict:
     return {**out, "mean": float(s.mean()), "lo": float(lo), "hi": float(hi), "p": p}
 
 
-def bh(p: np.ndarray, q: float = FDR) -> np.ndarray:
-    """Benjamini-Hochberg: which of the p values pass at false-discovery rate q."""
-    o = np.argsort(p)
-    ok = p[o] <= q * np.arange(1, p.size + 1) / p.size
-    keep = np.zeros(p.size, bool)
-    if ok.any():
-        keep[o[: np.flatnonzero(ok)[-1] + 1]] = True
-    return keep
-
-
 def score(a) -> None:
     import gefs_drift as GD
+    from quantmet.stats import benjamini_hochberg
 
     truth = Truth(a.store, a.clim)
     W = regions(truth.land)
@@ -607,7 +598,7 @@ def score(a) -> None:
                     cell.setdefault(key, []).append(res)
                     if "p" in res:
                         tests.append(res)
-    for res, ok in zip(tests, bh(np.array([x["p"] for x in tests])) if tests else []):
+    for res, ok in zip(tests, benjamini_hochberg(np.array([x["p"] for x in tests]), FDR) if tests else []):
         p = res.pop("p")
         if ok:
             res.update({k: round(res[k], 3) for k in ("mean", "lo", "hi")}, p=float(f"{p:.2g}"))

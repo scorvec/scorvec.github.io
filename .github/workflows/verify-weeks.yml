@@ -149,7 +149,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-      - run: pip install --quiet numpy scipy pandas numcodecs eccodes pyproj
+      - run: pip install --quiet numpy scipy pandas numcodecs eccodes pyproj "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       # the store: the database's weekly files and the normal, and ERA5's days of the month in progress, which only
       # this cache holds (lost, they are read from ARCO again)
       - name: Restore the store

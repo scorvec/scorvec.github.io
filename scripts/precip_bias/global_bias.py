@@ -33,6 +33,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import benjamini_hochberg
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -135,7 +136,7 @@ def estimate(ini, F, T, se_adj, wk, target: date, lat, lon, rng, cyc: str) -> di
     with np.errstate(invalid="ignore", divide="ignore"):
         shrink = np.where(usable, np.clip(1 - (se / np.abs(lr)) ** 2, 0, 1), 0.0)
     z = np.where(usable, lr / se, np.nan)
-    sig = BB.bh_fdr(2 * stats.t.sf(np.abs(z), nb - 1), q=0.10)  # t on the blocks' degrees of freedom, not normal
+    sig = benjamini_hochberg(2 * stats.t.sf(np.abs(z), nb - 1), 0.10)  # t on the blocks' degrees of freedom, not normal
     applied = np.exp(np.clip(np.where(usable & sig, lr * shrink, 0.0), np.log(CLIP[0]), np.log(CLIP[1])))
     # tropical band, all boxes 30°S-30°N: weighted ratio of sums with a 90 % block-bootstrap interval
     band = (np.abs(lat) <= 30)[:, None] & np.ones((1, len(lon)), bool)

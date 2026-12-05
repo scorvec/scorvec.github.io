@@ -44,6 +44,7 @@ from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import benjamini_hochberg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -131,7 +132,7 @@ def tercile_test(X: np.ndarray, cl: dict, weights: np.ndarray, wet: bool = False
         p_w = binom.sf(np.round(pw * n) - 1, n, BB.wet_p0(np.where(dry, cl["pwet"], 0.0)))
         p = np.where(dry, p_w, p)
         pa, pb = np.where(dry, pw, pa), np.where(dry, 0.0, pb)
-    sig = BB.bh_fdr(p, q=0.10)
+    sig = benjamini_hochberg(p, 0.10)
     fav = np.where(sig & test, np.where(pa >= pb, 1, -1), 0)
     fav = np.where(sig & dry & (pa >= 1 / 3), 1, fav)
     return pb, pa, fav, test, dry
@@ -162,7 +163,7 @@ def welch(today: dict, prev: dict, weights: dict):
 def change_test(today: dict, prev: dict, weights: dict, q: float = 0.10):
     """welch() and where the change is significant: BH-FDR q over the tested cells. -> change, significant, tested."""
     d, p = welch(today, prev, weights)
-    return d, BB.bh_fdr(p, q=q), np.isfinite(p)
+    return d, benjamini_hochberg(p, q), np.isfinite(p)
 
 
 # ── drawing ───────────────────────────────────────────────────────────────────────────────────────────────────────────

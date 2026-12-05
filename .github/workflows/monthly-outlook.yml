@@ -113,7 +113,7 @@ jobs:
         with:
           python-version: "3.11"
       - if: steps.win.outputs.run == '1'
-        run: pip install --quiet numpy scipy pandas xarray zarr gcsfs h5netcdf h5py netCDF4 matplotlib cartopy pillow eccodes requests
+        run: pip install --quiet numpy scipy pandas xarray zarr gcsfs h5netcdf h5py netCDF4 matplotlib cartopy pillow eccodes requests "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: Extend the ERA5 archive
         if: steps.win.outputs.run == '1'
         run: python scripts/monthly/build_archive.py --tail --workers 8

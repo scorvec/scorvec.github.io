@@ -33,6 +33,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import benjamini_hochberg, bh_cut
 from scipy import stats
 
 HERE = Path(__file__).resolve().parent
@@ -233,10 +234,7 @@ def bh_union(ps: list, q: float) -> np.ndarray:
     """A point passes when any of its tests (one p map per forecast it may be issued from) is a Benjamini-Hochberg
     discovery over ALL the maps' tests together: a union of masks each held to q on its own is not held to q."""
     w = hemi_weights() > 0
-    flat = np.concatenate([p[w] for p in ps])
-    order = np.sort(flat)
-    passed = order <= q * np.arange(1, flat.size + 1) / flat.size
-    cut = order[np.where(passed)[0].max()] if passed.any() else -1.0
+    cut = bh_cut(np.nan_to_num(np.concatenate([p[w] for p in ps]), nan=1.0), q)  # a missing p: a failed test
     out = np.zeros_like(ps[0], bool)
     out[w] = np.any([p[w] <= cut for p in ps], axis=0)
     return out
@@ -270,17 +268,11 @@ def mixed_terciles(
 
 
 def bh_mask(p: np.ndarray, q: float) -> np.ndarray:
-    """Benjamini-Hochberg false-discovery-rate control at level q over the 20-90N points."""
+    """Benjamini-Hochberg false-discovery-rate control at level q over the 20-90N points (a missing p counts as a
+    failed test)."""
     w = hemi_weights() > 0
-    ps = p[w]
-    order = np.argsort(ps)
-    m = len(ps)
-    thr = q * np.arange(1, m + 1) / m
-    passed = ps[order] <= thr
-    kmax = np.where(passed)[0].max() + 1 if passed.any() else 0
-    cut = ps[order][kmax - 1] if kmax else -1.0
     out = np.zeros_like(p, bool)
-    out[w] = ps <= cut
+    out[w] = benjamini_hochberg(np.nan_to_num(p[w], nan=1.0), q)
     return out
 
 

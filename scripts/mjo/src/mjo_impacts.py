@@ -382,10 +382,6 @@ def load_eofs():
     return {k: e[k].values for k in ("eof_olr", "eof_u850", "eof_u200")}
 
 
-def bh(p, alpha=ALPHA):
-    return benjamini_hochberg(p, alpha)  # quantmet.stats
-
-
 # ------------------------------------------------------------------------------------------------ ENSO removal
 # The RMM removes only the previous 120-day mean, so a strong El Nino's standing OLR/wind pattern projects on it as a slow
 # "phase 6-8". A linear Nino-3.4 regression (the W&H route) was tried first and removed almost nothing (R^2 0.04), so BOTH
@@ -1051,7 +1047,7 @@ def _cmip6_test(S, Dd):
     agree = np.maximum(np.nansum(S > 0, 0), np.nansum(S < 0, 0)) / np.maximum(n, 1)
     fdr = np.zeros(p.shape, bool)
     for ix in np.ndindex(p.shape[:3]):
-        fdr[ix] = bh(p[ix])
+        fdr[ix] = benjamini_hochberg(p[ix], ALPHA)
     return mm, fdr & (agree >= AGREE - 1e-9), fdr, agree, n
 
 
@@ -1067,7 +1063,7 @@ def _obs_test(M, SE, NE):
     pp = np.where((NE >= MIN_EVENTS)[None, :, :, None], pp, np.nan)
     sig = np.zeros(pp.shape, bool)
     for ix in np.ndindex(pp.shape[:3]):
-        sig[ix] = bh(pp[ix])
+        sig[ix] = benjamini_hochberg(pp[ix], ALPHA)
     return sig
 
 
