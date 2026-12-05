@@ -5,9 +5,14 @@ name: Snow monitor normals
 #   era5   ERA5 00 UTC snow depth, 1991-2020, from the ARCO-ERA5 store on Google Cloud (anonymous), five years a job
 #   build  the day-of-year snow frequencies, ERA5 depth percentiles and extent bands: snow_ref.npz + snow_ref.json
 #   cdr    prints the layout of NOAA's weekly snow cover record (AWS open data), for the page's long record
-# Dispatch only; snow.yml reads the release every day.
+# Dispatch only; snow.yml reads the release every day. `from_run` rebuilds from an earlier run's ims/era5 artifacts
+# (kept 5 days) without fetching again.
 on:
   workflow_dispatch:
+    inputs:
+      from_run:
+        description: "Build from this run's ims/era5 artifacts (empty: fetch everything)"
+        default: ""
 
 permissions:
   contents: write
@@ -22,6 +27,7 @@ env:
 
 jobs:
   ims:
+    if: inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -52,6 +58,7 @@ jobs:
           retention-days: 5
 
   era5:
+    if: inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -83,6 +90,7 @@ jobs:
 
   build:
     needs: [ims, era5]
+    if: ${{ !cancelled() && ((needs.ims.result == 'success' && needs.era5.result == 'success') || inputs.from_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -101,6 +109,8 @@ jobs:
         with:
           path: parts
           merge-multiple: true
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Normals into the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -112,6 +122,7 @@ jobs:
           gh release upload "$REL" ref/snow_ref.npz ref/snow_ref.json --clobber --repo "$GITHUB_REPOSITORY"
 
   cdr:
+    if: inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

@@ -98,7 +98,7 @@ def build_ims(parts: list[str]) -> tuple[dict, dict]:
         for s in range(366):
             w = S.window_mask(slots, s)
             if w.any():
-                count[s] += snow[w].sum(axis=0)
+                count[s] += snow[w].sum(axis=0, dtype=np.uint32)
                 nsamp[s] += w.sum()
         for r in ext:
             ext[r].append(snow[:, masks[r]].astype(np.float32) @ a[masks[r]])
