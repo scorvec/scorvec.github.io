@@ -1,33 +1,33 @@
 {
  "updated": "2026-12-05",
- "total_30d": 4731,
+ "total_30d": 4793,
  "countries_30d": 66,
- "total_all": 7277,
+ "total_all": 7339,
  "countries_all": 75,
  "top_pages_30d": [
   {
    "path": "/stratosphere.html",
-   "count": 657
+   "count": 662
   },
   {
    "path": "/circulation.html",
-   "count": 454
+   "count": 461
   },
   {
    "path": "/",
-   "count": 398
+   "count": 403
   },
   {
    "path": "/enso.html",
-   "count": 395
+   "count": 400
   },
   {
    "path": "/mjo.html",
-   "count": 251
+   "count": 255
   },
   {
    "path": "/ens-anomalies.html",
-   "count": 226
+   "count": 233
   },
   {
    "path": "/midterms",
@@ -35,7 +35,7 @@
   },
   {
    "path": "/models.html",
-   "count": 172
+   "count": 175
   },
   {
    "path": "/ssw.html",
@@ -43,7 +43,7 @@
   },
   {
    "path": "/catalog.html",
-   "count": 157
+   "count": 158
   }
  ]
 }
