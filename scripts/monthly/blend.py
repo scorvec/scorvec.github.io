@@ -112,21 +112,27 @@ def base(res: dict, o: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]
 
 
 def stage(o: dict, years: np.ndarray, Xh: np.ndarray, Y: np.ndarray, live: list | None, names: list[str],
-          free: bool, scale0: float) -> dict:  # fmt: skip
+          free: bool, scale0: float, carry=None) -> dict:  # fmt: skip
     """Fit, cross-validate and (if it wins) issue one stage. Xh (n, k, P): [base hindcast, predictors...] on `years`,
-    live: the k live inputs (or None for a skill-only run). Switches o's issued forecast when the stage beats the
-    base; returns the stage's record."""
+    live: the k live inputs (or None for a skill-only run). carry (k,): the share of the years' observed mean anomaly
+    each column has added (a model's base moved onto 1991-2020); cross-validation takes that mean without the held-out
+    year, so the year never informs its own forecast. Switches o's issued forecast when the stage beats the base;
+    returns the stage's record."""
     K = M.sphere_kernel()
     w = F.hemi_weights()
     fit = M.consolidation_weights if free else anchored_weights
     n = len(years)
+    carry = np.zeros(Xh.shape[1]) if carry is None else np.asarray(carry, float)
+    d = (Y.mean(0) - Y) / (n - 1)  # each year's leave-one-out observed mean minus the all-years mean
     cv = np.zeros_like(Y)
     for j in range(n):
         keep = np.arange(n) != j
-        cv[j] = np.einsum("pk,kp->p", fit(Xh[keep], Y[keep], K), Xh[j])
+        Xj = Xh + carry[None, :, None] * d[j][None, None, :]
+        cv[j] = np.einsum("pk,kp->p", fit(Xj[keep], Y[keep], K), Xj[j])
     beta = fit(Xh, Y, K)
     clim, lo, hi = o["clim_anoms"], o["tlo"], o["thi"]
-    sc = {nm: scores(Xh[:, i], Y, clim, lo, hi, w) for i, nm in enumerate(names)}
+    Xloo = Xh + carry[None, :, None] * d[:, None, :]
+    sc = {nm: scores(Xloo[:, i], Y, clim, lo, hi, w) for i, nm in enumerate(names)}
     sc["blend"] = scores(cv, Y, clim, lo, hi, w)
     win = sc["blend"]["mse"] < sc[names[0]]["mse"]
     rec = {
@@ -193,7 +199,7 @@ def apply_c3s(res: dict, issue: str, month: int, span: int, realtime: bool = Tru
         if realtime and t.get("live") is not None:
             o["c3s_fc"] = (t["live"] + shift).astype(np.float32)
             live = [o["fc"], o["c3s_fc"]]
-        rec = stage(o, np.array(use), Xh, Y, live, ["stat", "c3s"], free=True, scale0=scale0)
+        rec = stage(o, np.array(use), Xh, Y, live, ["stat", "c3s"], free=True, scale0=scale0, carry=[0.0, 1.0])
         rec["systems"] = t["systems"]
         rec["issue"] = issue
         res["c3s"][v] = rec
@@ -243,7 +249,9 @@ def apply_models(res: dict, target_year: int, month: int, realtime: bool = True)
             if uses_lead:
                 o["lead_fc"] = mean_of({k: lives[k][f"{v}_lead"] for k in tabs}, shift).astype(np.float32)
                 live.append(o["lead_fc"].astype(np.float64))
-        rec = stage(o, np.array(use), np.stack(cols, 1), Y, live, names, free=False, scale0=scale0)
+        share = (PG.NAME in tabs) / len(tabs)  # GEPS's part of the models' mean carries the observed mean
+        carry = [0.0] + [share] * (len(cols) - 1)
+        rec = stage(o, np.array(use), np.stack(cols, 1), Y, live, names, free=False, scale0=scale0, carry=carry)
         rec["models"] = list(tabs)
         if live is not None:
             rec["runs"] = {k: {"init": lives[k]["init"], "days": [1, int(lives[k]["ndays"])]} for k in tabs}
