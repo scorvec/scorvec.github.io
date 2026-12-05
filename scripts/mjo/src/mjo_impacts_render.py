@@ -163,7 +163,8 @@ def _note(z, meta, name, data, li, p, m):
     )
 
 
-def _draw(ax, fig, lat, lon, F, spec, crs):
+def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
+    """One map; lw scales the coast, border and state lines (the small maps of the strip take thinner ones)."""
     import matplotlib.pyplot as plt
     import house
 
@@ -183,11 +184,11 @@ def _draw(ax, fig, lat, lon, F, spec, crs):
     lo = lo[order]
     F = F[:, order]
     m = ax.pcolormesh(lo, lat, np.ma.masked_invalid(F), cmap=cmap, norm=norm, transform=crs, shading="nearest")
-    ax.add_feature(cf.COASTLINE.with_scale("110m"), lw=0.6, edgecolor="#333")
+    ax.add_feature(cf.COASTLINE.with_scale("110m"), lw=0.6 * lw, edgecolor="#333")
     if spec["grid"] != "nh":
-        ax.add_feature(cf.BORDERS.with_scale("110m"), lw=0.35, edgecolor="#555")
+        ax.add_feature(cf.BORDERS.with_scale("110m"), lw=0.35 * lw, edgecolor="#555")
     if spec["grid"] == "na":
-        ax.add_feature(cf.STATES.with_scale("110m"), lw=0.2, edgecolor="#777")
+        ax.add_feature(cf.STATES.with_scale("110m"), lw=0.2 * lw, edgecolor="#777")
     return m
 
 
@@ -280,24 +281,28 @@ def render_one(job):
         frames.append(
             {"idx": p, "file": fp.name, "date": f"p{p + 1}", "label": f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"}
         )
-    # strip: all eight phases, grid shaped by the map aspect
+    # strip: all eight phases, grid shaped by the map aspect. Drawn at the size the page shows it (about 9 in across
+    # its ~860 px figure) and at 180 dpi for sharp screens, so its type reads at the page's own small sizes; drawn at
+    # 15 in and scaled down, its labels came out about 7 px tall.
     so = ANIM / rid(name, data, per, lag, strip=True)
     so.mkdir(parents=True, exist_ok=True)
     cols, rows = (2, 4) if g == "nh" else (4, 2)
-    pw = {"na": 3.6, "sa": 2.6, "nh": 5.6}[g]
+    pw = {"na": 2.25, "sa": 1.62, "nh": 3.5}[g]
     ph_ = pw / asp
-    gap = 0.32
-    SW = cols * pw + (cols - 1) * 0.1 + 0.2
-    SH = rows * (ph_ + gap) + 0.72 + 0.85
-    fig = plt.figure(figsize=(SW, SH), dpi=90)
+    gx, tit, head, foot = 0.07, 0.2, 0.5, 0.6  # inches: between maps, a map's title, the header, the colour bar
+    SW = cols * pw + (cols - 1) * gx + 0.16
+    SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
+    fig = plt.figure(figsize=(SW, SH), dpi=180)
     for p in range(8):
         r, c = divmod(p, cols)
-        x0 = 0.1 + c * (pw + 0.1)
-        y0 = SH - 0.72 - (r + 1) * (ph_ + gap) + 0.02
+        x0 = 0.08 + c * (pw + gx)
+        y0 = SH - head - (r + 1) * (ph_ + tit) - r * 0.06
         ax = fig.add_axes([x0 / SW, y0 / SH, pw / SW, ph_ / SH], projection=proj)
         ax.set_extent(spec["ext"] or [-180, 180, 0, 90], crs=crs)
+        ax.spines["geo"].set_edgecolor("#bdb9b0")
+        ax.spines["geo"].set_linewidth(0.5)
         F = A[p, m].reshape(len(lat), len(lon))
-        mesh = _draw(ax, fig, lat, lon, F, spec, crs)
+        mesh = _draw(ax, fig, lat, lon, F, spec, crs, lw=0.6)
         tested, _ = _note(z, meta, name, data, li, p, m)
         if not tested or not np.isfinite(F).any():
             ax.text(
@@ -307,30 +312,32 @@ def render_one(job):
                 transform=ax.transAxes,
                 ha="center",
                 va="center",
-                fontsize=8.5,
+                fontsize=7.5,
                 color=MUTED,
                 bbox=dict(fc="white", ec="none", alpha=0.85),
             )
-        ax.set_title(f"Phase {p + 1} · {PHASE_WHERE[p + 1]}", fontsize=9, pad=2)
+        ax.set_title(f"Phase {p + 1} · {PHASE_WHERE[p + 1]}", fontsize=8, fontweight="bold", loc="left", pad=2.5)
     _, note = _note(z, meta, name, data, li, 0, m)
     if data == "obs":
         note = note.split(" · ", 1)[0] + " · MJO events (ERA5 RMM, amplitude ≥ 1) · " + note.split(" · ")[-1]
     fig.text(
-        0.1 / SW,
-        1 - 0.08 / SH,
+        0.08 / SW,
+        1 - 0.07 / SH,
         f"{DATA[data]} · {plab} · {llab}: {spec['var']} anomaly by MJO phase",
-        fontsize=13,
+        fontsize=10.5,
         fontweight="bold",
         va="top",
     )
-    fig.text(0.1 / SW, 1 - 0.4 / SH, note, fontsize=8.2, color=MUTED, va="top")
-    cax = fig.add_axes([0.3, 0.42 / SH, 0.4, 0.13 / SH])
+    fig.text(0.08 / SW, 1 - 0.3 / SH, note, fontsize=6.5, color=MUTED, va="top", wrap=True)
+    cax = fig.add_axes([0.25, 0.34 / SH, 0.5, 0.1 / SH])
     cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=spec["lv"])
-    cb.set_label(cbar_label(spec), fontsize=8.5, labelpad=1)
-    cb.ax.tick_params(labelsize=7.5, pad=1)
+    cb.set_label(cbar_label(spec), fontsize=7, labelpad=1)
+    cb.ax.set_xticklabels([f"{v:g}".replace("-", "−") for v in spec["lv"]])
+    cb.ax.tick_params(labelsize=6.5, pad=1, length=2)
+    cb.outline.set_linewidth(0.5)
     for f in so.glob("F*.webp"):
         f.unlink()
-    fig.savefig(so / "F01.webp", dpi=90, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+    fig.savefig(so / "F01.webp", dpi=180, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
     plt.close(fig)
     return name, data, m, lag, frames
 

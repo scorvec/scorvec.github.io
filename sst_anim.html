@@ -461,6 +461,9 @@ async function init() {
 function setupRegion() {
   frames = (manifest.regions[region] || {}).frames || [];
   slider.max = Math.max(frames.length - 1, 0);
+  // a one-frame region (an all-phases strip) is a still: no player under it
+  document.querySelector(".controls").style.display = frames.length === 1 ? "none" : "";
+  postHeightSoon();                                   // the iframe shrinks to the still
   if (!frames.length) {                       // a loop listed before its first frame: say so (the picker stays)
     imgEl.style.visibility = "hidden";
     loadingEl.classList.remove("hidden");

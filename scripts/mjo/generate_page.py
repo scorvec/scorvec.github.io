@@ -77,57 +77,13 @@ def impacts_section():
     """'MJO impacts by phase and season': CMIP6 and observed composites drawn by
     scripts/mjo/src/mjo_impacts_render.py (mjo-impacts.yml) from the committed reference. Empty until it exists.
     The CMIP6 composites lead (a far larger sample); the observed record is the comparison, and the "compare" view
-    stacks the two all-phase strips of the same field / month / lag."""
+    stacks the two all-phase strips of the same field / month / lag. How it is built (the index, the field filter,
+    the model screen and the tests, with the reference's numbers) is in the page's guide, scripts/site/guides/mjo.html
+    #mi: rebuild the reference, update that section with it. The sources sit in <template id="about-mi">, which the
+    guide prints."""
     if not IMPACTS_REF.exists():
         return ""
     m = json.loads(IMPACTS_REF.read_text())
-    scr = m.get("screen", [])
-    passed = [r for r in scr if r.get("pass") and r["model"] in m.get("models", [])]
-    failed = [r for r in scr if not r.get("pass") and not r["model"].startswith("OBS")]
-    fam = [
-        r for r in scr if r.get("pass") and r["model"] not in m.get("models", []) and not r["model"].startswith("OBS")
-    ]
-    obs = next((r for r in scr if r["model"].startswith("OBS")), {})
-
-    def row(r):
-        return f"{r['model']} (E/W {r['ew']:.1f}, r {r['prop_r']:.2f})"
-
-    v = m.get("validation", {})
-    val = ""
-    if v:
-        e, u = v.get("machinery_vs_observed_rmm"), v.get("u250_for_u200", {})
-        val = (
-            (
-                f" Checks: the CMIP6 machinery (each record&rsquo;s own climatology and standard deviations) applied to "
-                f"ERA5 reproduces the observed RMM1/RMM2 at r&nbsp;{e['r_rmm1']:.2f}/{e['r_rmm2']:.2f} "
-                f"({e['years'].replace('-', '&ndash;')}); substituting"
-                if e
-                else " Check: substituting"
-            )
-            + f" 250 for 200&nbsp;hPa keeps the phase on {100 * u.get('same_phase', 0):.0f}&nbsp;% of active days "
-            f"(r&nbsp;{u.get('r_rmm1', 0):.2f}/{u.get('r_rmm2', 0):.2f})."
-        )
-    ens = ""
-    ec = m.get("ensocheck", {}).get("obs", {}).get("all", {})
-    if ec.get("strong El Nino") and ec.get("neutral"):
-        se, ne = ec["strong El Nino"], ec["neutral"]
-        pv = m.get("ensocheck", {}).get("obs_mwu_strong_vs_neutral_fixed_p")
-        s15 = m.get("ensocheck", {}).get("obs_by_season", {}).get("2015/16")
-        small = abs(se["active_fixed"] - se["active_raw"]) < 0.05 and (not s15 or abs(s15["fixed"] - s15["raw"]) < 0.05)
-        ens = (
-            f" Check: the filter changes the DJF share of active days{' little' if small else ''} (strong El "
-            f"Ni&ntilde;o winters {se['active_raw']:.2f} before, {se['active_fixed']:.2f} after, n&nbsp;{se['n']}"
-            + (f"; DJF 2015/16 {s15['raw']:.2f} before, {s15['fixed']:.2f} after" if s15 else "")
-            + ("), so here it is a safeguard rather than a large correction." if small else ").")
-            + " After it, strong El Ni&ntilde;o winters "
-            + (
-                "do not differ significantly from neutral ones"
-                if pv is not None and pv >= 0.05
-                else "compare with neutral ones"
-            )
-            + f" ({ne['active_fixed']:.2f}, n&nbsp;{ne['n']}"
-            + (f"; Mann&ndash;Whitney p&nbsp;{pv:.2f})." if pv is not None else ").")
-        )
     opts_f = "".join(
         f'<option value="{k}">{lab}</option>'
         for k, lab in [
@@ -163,33 +119,10 @@ def impacts_section():
     def sg(v):
         return f"+{v}" if v > 0 else (f"&minus;{-v}" if v < 0 else "0")
 
-    ag = m.get("tests", {}).get("agree", 0.8)
-    agree = "two-thirds" if abs(ag - 2 / 3) < 0.01 else f"{100 * ag:.0f}&nbsp;%"
-    ff = m.get("field_filter", {})
-    kn = ff.get("knots", {})
-    dchk = ""
-    dc = m.get("detrendcheck", {})
-    if dc:
-        v1 = [r["v1"]["var_frac_gt120d"] for r in dc.values()]
-        fin = [r["final"]["var_frac_gt120d"] for r in dc.values()]
-        z = [
-            abs(r["final"].get(f"{s_}_trend_per_decade", 0.0)) / max(r["final"].get(f"{s_}_trend_se", 1e-9), 1e-9)
-            for r in dc.values()
-            for s_ in ("DJF", "JJA")
-            if f"{s_}_trend_se" in r["final"]
-        ]
-        dchk = (
-            f" Check on {len(dc)} test series (central US and Alaska temperature, Colombia and south-east Brazil "
-            f"rain, Arctic 500&nbsp;hPa height; observed and three models): the share of variance at periods over "
-            f"120&nbsp;days falls from {100 * min(v1):.0f}&ndash;{100 * max(v1):.0f}&nbsp;% to at most "
-            f"{100 * max(fin):.1f}&nbsp;%, and the trends of the DJF and JJA seasonal means are within about two "
-            f"standard errors of zero ({sum(v > 2 for v in z)} of {len(z)} beyond two, largest {max(z):.1f}, as chance "
-            f"allows)."
-        )
     return f"""
   <section class="mi" id="mjo-impacts">
-  <h2>MJO impacts by phase and season: {n_mod} CMIP6 models ({n_mem} members, 1979&ndash;2014), with the observed record for comparison</h2>
-  <p class="lede">Coloured only where the models agree; blank means no significant signal.</p>
+  <h2>MJO impacts by phase and season</h2>
+  <p class="lede">{n_mod} CMIP6 models ({n_mem} members, 1979&ndash;2014), the observed record for comparison. Shaded only where the models agree; blank means no significant signal.</p>
   <div class="mi-ctl">
     <label>Field <select id="mi-f">{opts_f}</select></label>
     <label>Data <select id="mi-d"><option value="cmip6">CMIP6 ({n_mod} models)</option><option value="obs">Observed (for comparison)</option></select></label>
@@ -199,65 +132,17 @@ def impacts_section():
   </div>
   <iframe class="anim-embed mi-embed" id="mi-frame" title="MJO impact composites" loading="lazy"></iframe>
   <iframe class="anim-embed mi-embed" id="mi-frame2" title="MJO impact composites, observed" loading="lazy" hidden></iframe>
-  <details class="mi-about"><summary>How this is built</summary>
-  <p>What each MJO phase does to temperature, rainfall and the 500&nbsp;hPa flow, season by season, in {n_mod} CMIP6
-  models whose MJO passes a realism screen: a cell is coloured only where the models agree (significant across models
-  and at least {agree} on the same sign). The observed record (1979&ndash;2024) is there for comparison; &ldquo;CMIP6
-  above observed&rdquo; stacks the two for the same field, season and lag. ENSO and the forced trend are removed from
-  the index and from the fields.</p>
-  <p><b>MJO index.</b> CMIP6: the Wheeler &amp; Hendon (2004) RMM computed from each historical run&rsquo;s own daily
-  OLR and 850/250&nbsp;hPa zonal wind (the CMIP6 daily archive has no 200&nbsp;hPa), 15&deg;S&ndash;15&deg;N means, the
-  run&rsquo;s own seasonal cycle and previous 120-day mean removed, projected on the observed W&amp;H EOFs. Observed,
-  for comparison: the same index computed here from ERA5 OLR and 850/200&nbsp;hPa wind, 1979&ndash;2024. <b>Both
-  indices are then band-passed to 20&ndash;100&nbsp;days and renormalised</b>, so nothing slower than 100&nbsp;days
-  enters either one. The index removes only the previous 120-day mean, so a strong El Ni&ntilde;o&rsquo;s standing
-  pattern can project on it as slow &ldquo;phase 6&ndash;8&rdquo; days, in the CMIP6 runs as in the observations. A
-  linear Ni&ntilde;o-3.4 regression removed almost none of it, so the band-pass is used for both datasets alike.{ens}{val}</p>
-  <p><b>Impact fields</b> (2&nbsp;m temperature, precipitation, 500&nbsp;hPa height), per grid cell and per dataset, in
-  three steps. (1) A seasonal cycle that is allowed to change: the mean and three annual harmonics, each with a
-  coefficient that varies smoothly in time (a natural cubic spline with knots about every {ff.get("knot_years", 12)}
-  years: 4 over the 36 model years, {kn.get("tas_na", 5)} over ERA5 1979&ndash;2024, {kn.get("pr_na", 3)} over GPCP
-  1997&ndash;2024), so, for example, the Arctic&rsquo;s faster winter warming is not left in the anomalies. (2) The same
-  regression&rsquo;s time-varying mean is the forced trend, smooth and nonlinear rather than a straight line. A model
-  with several members is fitted on all of them together, that is on its ensemble mean, so the forced part is the
-  model&rsquo;s and not one member&rsquo;s decade of weather; the daily ensemble mean is not subtracted, because with few
-  members it holds much of each member&rsquo;s own MJO (half of it with two). (3) A high-pass at {ff.get("highpass_days", 120)}&nbsp;days: every Fourier
-  component with a longer period is removed from what is left, which takes out ENSO and the rest of the interannual
-  variability the same way the index filter does; the first and last {ff.get("edge_days_dropped", 60)} days of each
-  record are dropped. (A 121-day running mean was tried first and left too much: a running mean cuts off gradually and
-  still passes 78&nbsp;% of a 150-day and 17&nbsp;% of a one-year oscillation.){dchk}</p>
-  <p><b>Composites.</b> A day counts when the MJO amplitude is at least 1. For every such day in the chosen season (DJF,
-  MAM, JJA, SON, or November&ndash;March for a larger winter sample; single months have a third of the sample) the
-  anomaly is averaged over days {sg(lw["0"][0])} to {sg(lw["0"][1])} (&ldquo;same days&rdquo;) or {sg(lw["10"][0])}
-  to {sg(lw["10"][1])} after it, and the composite is the mean over those days.</p>
-  <p><b>Model screen</b> (metrics after Waliser et al. 2009, <i>J. Climate</i> 22, 3006&ndash;3030, and Ahn et al. 2017,
-  <i>Clim. Dyn.</i> 49, 4023&ndash;4045; thresholds chosen here and fixed before looking at any composite): east/west power ratio of 10&deg;S&ndash;10&deg;N rain
-  (wavenumbers 1&ndash;3, 30&ndash;96&nbsp;days, November&ndash;April) &ge;&nbsp;{m.get("thresholds", {}).get("ew", 2.0)}
-  and eastward propagation (lag-regression pattern against GPCP) r&nbsp;&ge;&nbsp;{m.get("thresholds", {}).get("prop_r", 0.8)};
-  GPCP itself gives E/W&nbsp;{obs.get("ew", float("nan")):.1f}. Used: {", ".join(row(r) for r in passed) or "none"}.
-  {("Passed but left out as a near-duplicate of a family member: " + ", ".join(r["model"] for r in fam) + ". ") if fam else ""}
-  Failed: {", ".join(row(r) for r in failed) or "none"}. {m.get("members_note", "")}</p>
-  <p><b>Tests.</b> CMIP6: each model&rsquo;s composite (members pooled, so a model counts once however many members it
-  has; at least 30 active days), across-model one-sample t-test with a Benjamini&ndash;Hochberg false-discovery rate
-  of 10&nbsp;% over the map, and at least
-  {agree} of the models agreeing on the sign. Observed: an MJO passage lasts days and daily anomalies are
-  correlated, so the unit is the event (a run of consecutive active days in one phase), resampled with the whole lag
-  window of every one of its days: an event-block bootstrap (2,000 resamples), the same 10&nbsp;% false-discovery rate,
-  and only phase-seasons with at least 8 events are tested.</p>
-  <p class="chart-sources">CMIP6 historical daily fields (Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958;
-  CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height
-  (Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
-  modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &middot; GPCP 1DD v1.3 daily precipitation
-  (Huffman et al. 2001, <i>J. Hydrometeor.</i> 2, 36&ndash;50; Adler et al. 2017, NOAA NCEI CDR,
-  <a href="https://doi.org/10.7289/V5RX998Z">doi:10.7289/V5RX998Z</a>), 1997&ndash;2024 &middot; RMM index: Wheeler &amp; Hendon
-  (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932), computed here from ERA5 &middot; FDR: Benjamini &amp; Hochberg
-  1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; static product, redrawn only when the analysis changes.</p>
-  <p class="chart-sources">We acknowledge the World Climate Research Programme, which, through its Working Group on Coupled
-  Modelling, coordinated and promoted CMIP6. We thank the climate modeling groups for producing and making available their
-  model output, the Earth System Grid Federation (ESGF) for archiving the data and providing access, and the multiple
-  funding agencies who support CMIP6 and ESGF.</p>
-  </details>
   <p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+  <template id="about-mi">
+  <p class="chart-sources">CMIP6 historical daily fields (Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958;
+CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height
+(Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
+modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &middot; GPCP 1DD v1.3 daily precipitation
+(Huffman et al. 2001, <i>J. Hydrometeor.</i> 2, 36&ndash;50; Adler et al. 2017, NOAA NCEI CDR,
+<a href="https://doi.org/10.7289/V5RX998Z">doi:10.7289/V5RX998Z</a>), 1997&ndash;2024 &middot; RMM index: Wheeler &amp; Hendon
+(2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932), computed here from ERA5 &middot; FDR: Benjamini &amp; Hochberg
+1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; static product, redrawn only when the analysis changes.</p>
+  </template>
   </section>
   <script>
   (function () {{
@@ -309,8 +194,8 @@ def main():
 
     # One figure at a time on the shared stage viewer (assets/stage.js): the successive-runs animator is a frame
     # product, the time-longitude chart an image; the multi-model diagram and the impacts sections mount whole, with
-    # their own controls and their own explanation (about: false; the impacts keep their #mi/f/d/m/l/v hash:
-    # ownHash). The other figures' explanations are in the page's guide (scripts/site/guides/mjo.html). The old
+    # their own controls (the impacts keep their #mi/f/d/m/l/v hash: ownHash); the diagram explains itself (about:
+    # false), every other figure's explanation is in the page's guide (scripts/site/guides/mjo.html). The old
     # anchors #mjo-clean / #mjo-impacts are kept as aliases.
     models, impacts = models_section(), impacts_section()
     # The standard RMM keeps a changing ENSO in it, so the successive-runs view opens with the ENSO-removed verdict.
@@ -362,7 +247,7 @@ def main():
         '           img: function () { return "assets/mjo/chi_hov.webp"; },\n'
         '           ratio: function () { return "1150/1050"; }, bust: "hourly" },\n'
         '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
-        '    mi: { label: "MJO impacts by phase and season", about: false, ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
+        '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
         "  }\n};"
     )
 
@@ -446,9 +331,6 @@ def main():
   .mi-embed + .mi-embed {{ margin-top: 0.8rem; }}
   .mi-embed[hidden] {{ display: none; }}
   .mi-ctl select:disabled {{ color: var(--muted); background: transparent; }}
-  .mi-about {{ margin-top: 1rem; color: var(--ink); max-width: 80ch; }}
-  .mi-about summary {{ cursor: pointer; color: var(--accent); }}
-  .mi-about p {{ margin: 0.6rem 0; font-size: 0.92rem; }}
   .chart-sources {{ color: var(--muted); font-size: 0.82rem; }}
   a {{ color: var(--accent); }}
   .page-header {{ margin-bottom: 1rem; }}
