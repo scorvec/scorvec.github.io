@@ -2,7 +2,7 @@
 """The warm conveyor belts' track record: how well IFS-ENS called each stage of a belt 1 to 7 days ahead, against
 ERA5 run through the same networks (elias, as wcb_fc reads a member).
 
-Every run is archived as it is made, in the verification database's releases verify-wcb-YYYY-MM
+Every run is archived as it is made, in the verification database's releases verify-track-YYYY-MM
 (scripts/verify/verifydb.sh), from START on (nothing earlier was kept):
     wcb-ens-ifs_<init>.npz   a run (`archive` here, from wcb_fc's npz): per lead (12-hourly) and stage, how many of the
                              members identified had the stage over each column
@@ -95,15 +95,32 @@ def archive(a) -> None:
 
 
 # ── ERA5 ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+def divergence(u, v, lat):
+    """The horizontal divergence (1/s) of a 0.25 degree wind (rows from 90N, columns from 0E): centred differences of u
+    in longitude (periodic) and of v cos(lat) in latitude; a pole row takes the mean of the ring next to it. ARCO has no
+    divergence; the open data's is spectral, and irrotational_wind's truncation at degree LMAX leaves the two alike."""
+    phi = np.deg2rad(lat)[:, None]
+    step = np.deg2rad(0.25)
+    du = (np.roll(u, -1, axis=1) - np.roll(u, 1, axis=1)) / (2.0 * step)
+    dv = np.gradient(v * np.cos(phi), -step, axis=0)  # the rows run south: latitude falls along them
+    with np.errstate(divide="ignore", invalid="ignore"):
+        d = (du + dv) / (E.R_EARTH * np.cos(phi))
+    d[0], d[-1] = d[1].mean(), d[-2].mean()
+    return d
+
+
 def _era5(ds, t, full):
     """ERA5 at time t as wcb_fc hands a member to the networks -> (fields, irrotational wind speed (1, LAT, LON) when
     full, else None); raises ValueError when the fields are incomplete or out of range."""
     lat, lon = ds["latitude"].values, ds["longitude"].values
     stack = np.empty((1, len(W.FIELDS), E.ROWS.size, E.LON.size), np.float32)
+    wind = {}
     for k, levels in E.LEVELS.items():
         a = ds[ARCO_NAME[k]].sel(time=t, level=list(levels)).values  # (level, 721, 1440), rows from 90N
         if not np.isfinite(a).all():
             raise ValueError(f"{ARCO_NAME[k]} has gaps")
+        if k in ("u", "v"):
+            wind[k] = a[list(levels).index(W.DIV[1])]
         for li, lev in enumerate(levels):
             v = a[li, : W.NORTH] / (E.G if k == "z" else 1.0)  # wcb_fc reads geopotential height
             stack[0, W.FIELDS.index((k, lev))] = W.box_mean(v, lat[: W.NORTH], lon)
@@ -113,10 +130,7 @@ def _era5(ds, t, full):
         raise ValueError(f"out of range: q850 max {qx:.4f}, |u300| max {ux:.0f}")
     if not full:
         return f, None
-    div = ds["divergence"].sel(time=t, level=300).values[:-1]  # without the south pole, as irrotational_wind takes it
-    if not np.isfinite(div).all():
-        raise ValueError("divergence has gaps")
-    chi = E.irrotational_wind(div)
+    chi = E.irrotational_wind(divergence(wind["u"], wind["v"], lat)[:-1])  # without the south pole, as it takes it
     return f, np.hypot(chi[0], chi[1])[None].astype(np.float32)
 
 

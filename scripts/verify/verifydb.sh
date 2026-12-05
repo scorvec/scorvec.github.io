@@ -12,8 +12,9 @@
 # anomalies (wk-gefs_, wk-geps_<init>.npz) and ERA5's samples (wk-era5_<YYYYMM>.npz) by scripts/verify/weeks_acc.py,
 # in yearly releases verify-weeks-YYYY; every atmospheric-river run's coast (ar-det-<m>_, ar-ens-<m>_<init>.npz) and
 # ERA5's (era5-ar_<day>.npz) by scripts/ar/ar_track.py, in releases verify-ar-YYYY-MM; every warm-conveyor-belt run's
-# counts (wcb-ens-ifs_<init>.npz) and ERA5's belts (era5-wcb_<day>.npz) by scripts/wcb/wcb_track.py, in releases
-# verify-wcb-YYYY-MM. A second copy is kept in the
+# counts (wcb-ens-ifs_<init>.npz) and ERA5's belts (era5-wcb_<day>.npz) by scripts/wcb/wcb_track.py, and every
+# ensemble run's strong cyclone tracks (storm-ens-<m>_<init>.npz) and ERA5's (era5-storm_<day>.npz) by
+# scripts/ensmaps/storm_track.py, in releases verify-track-YYYY-MM. A second copy is kept in the
 # site's object store, under verify-db/YYYY-MM/ (the month in the file's name). A file is never replaced or deleted in
 # either place.
 #
@@ -35,11 +36,11 @@ R=${GITHUB_REPOSITORY:?}
 # (16 MB) and GitHub's answer timed out (HTTP 504).
 assets() {
   gh_wait gh api --paginate "repos/$R/releases?per_page=10" \
-    -q '.[] | select(.tag_name | test("^verify-(db|z500|upper|weeks|ar|wcb)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest)"' |
+    -q '.[] | select(.tag_name | test("^verify-(db|z500|upper|weeks|ar|track)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest)"' |
     awk '{ d = substr($2, index($2, "_") + 1); f = ($2 ~ /^(z500-|ens-z500|era5-z500_|acc_|ens-msl-|era5-msl_)/) ? "verify-z500" : "verify-db"
            f = ($2 ~ /^(upa-|era5-upa_)/) ? "verify-upper" : f
            f = ($2 ~ /^(ar-|era5-ar_)/) ? "verify-ar" : f
-           f = ($2 ~ /^(wcb-|era5-wcb_)/) ? "verify-wcb" : f
+           f = ($2 ~ /^(wcb-|era5-wcb_|storm-|era5-storm_)/) ? "verify-track" : f
            f = ($2 ~ /^wk-/) ? "verify-weeks-" substr(d, 1, 4) : f "-" substr(d, 1, 4) "-" substr(d, 5, 2)
            if ($1 == f) print }'
 }
@@ -76,8 +77,8 @@ gh_wait() {
   return 1
 }
 # the release a file belongs in: the 500 hPa and sea-level pressure kinds in verify-z500-, the upper-air fields in
-# verify-upper-, the atmospheric rivers' in verify-ar-, the warm conveyor belts' in verify-wcb-, the rest in
-# verify-db-, by the month in its name;
+# verify-upper-, the atmospheric rivers' in verify-ar-, the warm conveyor belts' and the cyclones' in verify-track-,
+# the rest in verify-db-, by the month in its name;
 # the weekly kinds in verify-weeks-, by its year
 tag_of() {
   local d=${1#*_} p=verify-db
@@ -85,7 +86,7 @@ tag_of() {
   [[ $1 =~ ^(z500-|ens-z500|era5-z500_|acc_|ens-msl-|era5-msl_) ]] && p=verify-z500
   [[ $1 =~ ^(upa-|era5-upa_) ]] && p=verify-upper
   [[ $1 =~ ^(ar-|era5-ar_) ]] && p=verify-ar
-  [[ $1 =~ ^(wcb-|era5-wcb_) ]] && p=verify-wcb
+  [[ $1 =~ ^(wcb-|era5-wcb_|storm-|era5-storm_) ]] && p=verify-track
   echo "$p-${d:0:4}-${d:4:2}"
 }
 # NAME... as "TAG -p NAME -p NAME ...", one line per release
@@ -129,9 +130,9 @@ case "${1:-}" in
       elif [[ $tag == verify-ar-* ]]; then
         title="Atmospheric rivers database $month"
         notes="Every atmospheric-river run's coast (scripts/ar/ar_track.py): ar-det-<m>_<init>.npz (AIFS, IFS control, GFS, GDPS at 00Z and 12Z, 6-hourly to day 7) and ar-ens-<m>_<init>.npz (AIFS-ENS, IFS-ENS, GEFS, GEPS, every member, to day 15): IVT 1000-300 hPa at the 11 coastal points and along the coastal transect, and whether each is in a detected river (scripts/ar/ardetect.py, within a cell of its 0.5-degree grid); era5-ar_<day>.npz, ERA5 at 00, 06, 12 and 18Z the same way, with its IVT components and rivers on the detection grid. ar.html scores them."
-      elif [[ $tag == verify-wcb-* ]]; then
-        title="Warm conveyor belts database $month"
-        notes="Every warm-conveyor-belt run (scripts/wcb/wcb_track.py): wcb-ens-ifs_<init>.npz (IFS-ENS 00Z, 12-hourly to 168 h), per lead and stage (inflow, ascent, outflow) how many of the members identified had the stage over each 1 degree column, from the ELIAS 2.0 networks (scripts/wcb/elias.py); era5-wcb_<day>.npz, ERA5 at 00Z through the same networks, each stage's columns (bit-packed). circulation.html scores them."
+      elif [[ $tag == verify-track-* ]]; then
+        title="Warm conveyor belts and cyclones database $month"
+        notes="Every warm-conveyor-belt run (scripts/wcb/wcb_track.py): wcb-ens-ifs_<init>.npz (IFS-ENS 00Z, 12-hourly to 168 h), per lead and stage (inflow, ascent, outflow) how many of the members identified had the stage over each 1 degree column, from the ELIAS 2.0 networks (scripts/wcb/elias.py); era5-wcb_<day>.npz, ERA5 at 00Z through the same networks, each stage's columns (bit-packed); storm-ens-<m>_<init>.npz (IFS-ENS, AIFS-ENS, GEFS, GEPS at 00Z and 12Z), every member's strong cyclone tracks from scripts/ensmaps/ensmaps_cyclones.py, centre by centre (member, step, lat, lon, hPa); era5-storm_<day>.npz, ERA5's strong centres on the day through the same tracker and the points within 300 km of one (bit-packed, 0.5 degree). circulation.html and ens-anomalies.html score them."
       elif [[ $tag == verify-upper-* ]]; then
         title="Upper-air fields database $month"
         notes="Every single run's upper air (scripts/verify/upper_fields.py) on the WMO 1.5 degree grid: upa-<m>_<init>.npz (GFS, IFS control, AIFS, GDPS at 00Z; height, temperature and wind at 925-50 hPa, specific humidity at 925-300 hPa; the analysis and days 1, 3, 5, 7 and 10) and era5-upa_<day>.npz (ERA5 at 00Z), 16-bit integers at fixed steps (upper_fields.PACK). verification.html maps their errors."

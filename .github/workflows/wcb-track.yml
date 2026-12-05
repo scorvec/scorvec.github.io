@@ -1,7 +1,7 @@
 name: WCB track record (every run's belts against ERA5)
 
 # circulation.html, warm conveyor belts: wcb.yml files every published run's counts in the verification database's
-# releases verify-wcb-YYYY-MM (scripts/verify/verifydb.sh); this job adds ERA5's days as ARCO gets them (ERA5T, ~5 days
+# releases verify-track-YYYY-MM (scripts/verify/verifydb.sh); this job adds ERA5's days as ARCO gets them (ERA5T, ~5 days
 # behind) with the day after, run through the same ELIAS 2.0 networks, and scores days 1-7 (scripts/wcb/wcb_track.py)
 # into assets/sst/data/wcb_track.json. A score is kept only once it is significant. Daily; fired by the dispatcher at
 # 08:10.

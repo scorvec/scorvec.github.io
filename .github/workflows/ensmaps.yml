@@ -140,6 +140,7 @@ jobs:
             /scripts/regimes/regime_core.py
             /scripts/regimes/regimes_ecmwf.py
             /scripts/regimes/data/
+            /scripts/verify/verifydb.sh
             /scripts/constraints.txt
             /assets/models/ensmaps_*.json
             /assets/regimes/data/ensmaps_*.json
@@ -230,6 +231,11 @@ jobs:
             --manifest-in "assets/models/ensmaps_$MODEL.json" --fields-out "clusterfields/$MODEL.npz" --cluster-drift "cdrift/$MODEL.npz" \
             --telecon-out "telecon/$MODEL.npz" --centres-out "centres/$MODEL-$CYC.npz"
           if [ "$MODEL" = geps ]; then python scripts/geps/datamart.py; fi    # the run's Datamart requests and bytes
+          RUN="assets/models/data/ensmaps/$MODEL/$CYC/cyclones.json"    # the strong tracks, for the Storms track record
+          if [ -s "$RUN" ]; then
+            python scripts/ensmaps/storm_track.py archive --cyclones "$RUN" --model "$MODEL" --out storms ||
+              echo "::warning::the run's cyclone tracks were not archived"
+          fi
           if [ ! -s "$L/publish.txt" ]; then echo "::warning::$MODEL $CYC is older than the run on the page - not published"; exit 0; fi
           SRC=. PRUNE="$(tr '\n' ' ' < "$L/prune.txt")" PRUNE_OLDER="$(cat "$L/floor.txt")" scripts/models/publish_data.sh $(cat "$L/publish.txt") > /dev/null
           rm -rf "assets/models/data/ensmaps/$MODEL/$CYC"       # in the store now; keep the runner disk free
@@ -242,6 +248,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CYC: ${{ steps.plan.outputs.cycle }}
         run: if [ -f "ensmaps_stats/$CYC.npz" ]; then scripts/ensmaps/stats_store.sh put "ensmaps_stats/$CYC.npz" "$MODEL" "$CYC"; fi
+      - name: File the strong tracks in the verification database
+        if: always() && hashFiles('storms/*.npz') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/verify/verifydb.sh upload storms || echo "::warning::the run's cyclone tracks were not filed"
       - name: Keep the members' cyclone centres (checks of the tracking)
         if: always() && hashFiles('centres/*.npz') != ''
         uses: actions/upload-artifact@v7
