@@ -311,7 +311,9 @@ with the single runs' RMSE and the ensembles' CRPS. Each kind is
 shaded against its own best at that variable and day, never against the other: the single runs and the ensembles are
 scored on different runs and with different scores. The smallest error of its kind is outlined; a model whose error
 is significantly larger than the best's is shaded in one hue, in four steps by how much larger (up to 5%, 5&ndash;15%,
-15&ndash;30%, 30% or more); an unshaded cell cannot be told apart from the best. The tests
+15&ndash;30%, 30% or more). A dashed white cell is larger than the best but not significantly: the runs so far
+cannot tell it apart from the best, which is not the same as matching it (a large gap that swings from run to run
+can stay dashed while a small, steady one is shaded). The tests
 are the scorecards' paired tests, held to a 10% false-discovery rate over every test in the table. The ensembles have
 no 700&nbsp;hPa humidity score, so that block holds the single runs alone.</p>
 </section>
