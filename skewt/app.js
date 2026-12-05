@@ -20,7 +20,7 @@ const MISSING = -9999.0;
 // live files are at most ~6 min old (60 s + raw's own ~5 min) — the hourly
 // mirror's cadence is unaffected. skewt-archive (append-only day zips, never
 // rewritten) and skewt-climo (rebuilt by hand) take the zone's
-// year-long cache: purge /skewt-climo/* in Bunny after a climatology rebuild.
+// year-long cache; skewt-climo.yml clears /skewt-climo/* after a rebuild.
 // 404s are not cached at the edge (cache-control: no-cache), so a CDN 404 is the
 // origin's own "file absent".
 // Fallbacks, silent: raw.githubusercontent.com, then api.github.com (different

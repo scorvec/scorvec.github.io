@@ -4,8 +4,8 @@ name: Skew-T climatology rebuild
 # every IGRA v2 period-of-record file, reduced to day-of-year percentiles and records separately for 00Z and 12Z
 # (format 2), published as climo/{gid}.json on the skewt-climo branch that skewt/app.js reads. Dispatch only: it pulls
 # roughly 40 GB from NCEI across the shards, so it runs when the climatology's method changes, not on a schedule.
-# skewt/app.js reads the branch through the frames CDN, which caches it for a year: purge /skewt-climo/* in the Bunny
-# pull zone after a rebuild (the run summary says so).
+# skewt/app.js reads the branch through the frames CDN, which caches it for a year: the purge job clears /skewt-climo/*
+# in the Bunny pull zone after a publish (purge_only: that job alone).
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +13,10 @@ on:
         description: 'Space-separated IGRA station ids (empty = every station in skewt/stations.json)'
         required: false
         default: ''
+      purge_only:
+        description: 'Only clear the CDN copies of /skewt-climo/* (no rebuild)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,6 +30,7 @@ env:
 
 jobs:
   build:
+    if: ${{ !inputs.purge_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -85,7 +90,7 @@ jobs:
 
   publish:
     needs: build
-    if: always() && needs.build.result != 'cancelled'
+    if: always() && !inputs.purge_only && needs.build.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -130,5 +135,27 @@ jobs:
           {
             echo "### Skew-T climatology"
             echo "- $NEW station files rebuilt; the branch held $OLD."
-            echo "- **Purge \`/skewt-climo/*\` in the Bunny pull zone** so readers get the new tables (the CDN caches them for a year)."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The frames CDN (a Bunny pull zone over the branches) keeps /skewt-climo/* for a year, so readers would get the old
+  # tables: clear them. BUNNY_API_KEY is a scoped key, PullZone.Purge on that zone only.
+  purge:
+    needs: publish
+    if: always() && (inputs.purge_only || needs.publish.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Clear the CDN's copies of /skewt-climo/*
+        env:
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+        run: |
+          URL="https://frames.scorvec.com/skewt-climo/*"
+          code=$(curl -sS -o /tmp/purge.txt -w '%{http_code}' -X POST -G -H "AccessKey: $BUNNY_API_KEY" \
+            --data-urlencode "url=$URL" https://api.bunny.net/purge) || code=000
+          if [ "$code" = 200 ]; then
+            echo "- The CDN's copies of \`/skewt-climo/*\` cleared." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::the Bunny purge of $URL returned HTTP $code: $(head -c 300 /tmp/purge.txt)"
+            echo "- **The CDN purge failed (HTTP $code): purge \`/skewt-climo/*\` in the Bunny pull zone by hand.**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
