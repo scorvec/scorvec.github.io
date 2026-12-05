@@ -32,10 +32,13 @@ mverify score MYMODEL=forecasts/ GFS=gfs/ --out scores.json</pre>
 <p>The headline variables in one region: 500&nbsp;hPa height, 850&nbsp;hPa temperature, 250&nbsp;hPa vector wind and
 700&nbsp;hPa specific humidity against radiosondes, and 2&nbsp;m temperature, dew point, sea-level pressure and
 10&nbsp;m vector wind at surface stations. For each variable and day every pair of models goes through the scorecard's
-paired test, held to a 10% false-discovery rate over everything the table shows: a model drawn alone in its colour has a significantly smaller error than every other
-model, and faint stripes mark the models that cannot be told apart from the smallest. The head-to-head table counts,
-for each pair, the variable-days on which each model is significantly ahead, and the band at the top adds up each
-model's wins and losses over every pair.</p>
+paired test, held to a 10% false-discovery rate over everything the table shows: one large dot in a model's colour
+says its error is significantly smaller than every other model's, and several small dots mark the models that cannot
+be told apart from the smallest. The bars at the top give each model's share of those variable-days, solid where it is
+the smallest alone and faint where it is tied, with its wins and losses over every pair under the counts. The
+head-to-head table counts, for each pair, the variable-days on which each model is significantly ahead: teal where the
+row model leads, amber-brown where it trails. Those two colours mean smaller and larger error everywhere on the page,
+and neither is a model's own colour.</p>
 <p>A tie says the runs so far cannot separate the models, not that they are equal; the longer windows of the run
 switch separate more of them. The line under the head-to-head table gives the days it counts.</p>
 </section>

@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Model verification &middot; Shawn Corvec</title>
-<meta name="description" content="GFS, IFS, AIFS and Canada's GDPS scored against surface stations, radiosondes and Stage IV rain out to day 10, with the open-source mverify package.">
+<meta name="description" content="GFS, the IFS control, AIFS and Canada's GDPS to day 10, and the IFS, AIFS, GEFS and GEPS ensembles to day 15, scored against surface stations, radiosondes, Stage IV rain and ERA5 with the open-source mverify package.">
 <link rel="canonical" href="https://scorvec.com/verification.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Model verification">
-<meta property="og:description" content="GFS, ECMWF IFS, AIFS and Canada's GDPS scored against surface stations, radiosondes and the Stage IV precipitation analysis out to day 10.">
+<meta property="og:description" content="GFS, the IFS control, AIFS and Canada's GDPS to day 10, and the IFS, AIFS, GEFS and GEPS ensembles to day 15, scored against surface stations, radiosondes, Stage IV rain and ERA5 with the open-source mverify package.">
 <meta property="og:url" content="https://scorvec.com/verification.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,7 +19,7 @@
  "@type": "WebPage",
  "name": "Model verification",
  "url": "https://scorvec.com/verification.html",
- "description": "GFS, ECMWF IFS, AIFS and Canada's GDPS scored against surface stations, radiosondes and the Stage IV precipitation analysis out to day 10, with mverify, an open-source verification package.",
+ "description": "GFS, the IFS control, AIFS and Canada's GDPS to day 10, and the IFS, AIFS, GEFS and GEPS ensembles to day 15, scored against surface stations, radiosondes, Stage IV rain and ERA5 with the open-source mverify package.",
  "isPartOf": {
   "@type": "WebSite",
   "name": "Shawn Corvec",
@@ -33,9 +33,6 @@
 <link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
 <link rel="stylesheet" href="/assets/stage.css?v=318a73db28">
 <style>
-  :root {
-    --better: #2c6e9e; --worse: #b4321f;
-  }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
   main { max-width: min(94vw, 1500px); margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
@@ -87,16 +84,18 @@
   /* the map a region's box is drawn on (assets/verification/vbuild.js) */
   #rg-map { width: 100%; height: min(40vh, 320px); border-radius: 8px; border: 1px solid var(--rule); background: #e9e8e4; position: relative; z-index: 0; isolation: isolate; }
   #rg-map.drawing, #rg-map.drawing .leaflet-interactive { cursor: crosshair; }
-  /* the band: each model's record in the pairwise tests (the site's .chips, drawn here without outlook.css) */
-  .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); margin: 1rem 0 0.4rem;
-           background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
-  .chips[style*="--cols"] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
-  .chip { min-width: 0; padding: 0.65rem 1rem 0.7rem; box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule); }
-  .chip .l { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
-  .chip .l i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin-right: 0.4rem; vertical-align: -0.03rem; }
-  .chip .v { font-size: 1.7rem; font-weight: 600; line-height: 1.15; margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
-  .chip .v small { font-size: 0.9rem; font-weight: 500; color: var(--muted); margin-left: 0.3rem; white-space: nowrap; }
-  .chip .s { font-size: 0.86rem; color: var(--ink2); line-height: 1.35; margin-top: 0.15rem; }
+  /* the summary's leaderboard: a model a row, its bar the share of variable-days with the smallest error (solid: alone,
+     faint: tied), then the counts */
+  .lb { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 0.6rem 1rem; align-items: center;
+        margin: 1rem 0 1.5rem; font-variant-numeric: tabular-nums; }
+  .lb .n { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.95rem; }
+  .lb .bar { display: flex; height: 0.85rem; border-radius: 999px; background: #efede7; overflow: hidden; }
+  .lb .bar b { height: 100%; }
+  .lb .bar b + b { opacity: 0.38; }
+  .lb .c { font-size: 0.86rem; color: var(--ink2); line-height: 1.3; white-space: nowrap; }
+  .lb .c strong { color: var(--ink); font-size: 1rem; }
+  .lb .c small { display: block; color: var(--muted); font-size: 0.8rem; }
+  .dot { display: inline-block; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
   /* the run window: the newest 10 runs, or the newest 30, 90 or 365 of the verification database, or all of it */
   .vwin { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; margin: 0.9rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
   .vwin a { font: 500 0.84rem/1.3 var(--sans); color: var(--ink2); text-decoration: none; background: var(--panel); border: 1px solid var(--edge);
@@ -126,10 +125,14 @@
   table.gl { border-collapse: separate; border-spacing: 3px; font-size: 0.84rem; width: 100%; }
   table.gl th { font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 0 0.3rem; white-space: nowrap; }
   table.gl th.r { text-align: left; color: var(--ink2); font-size: 0.86rem; }
-  table.gl td { height: 2rem; min-width: 2.4rem; border-radius: 4px; background: #f1f0eb; padding: 0; text-align: center; font-weight: 700;
-                font-size: 0.8rem; letter-spacing: 0.02em; color: #fff; }
-  table.gl td .st { display: flex; height: 100%; border-radius: 4px; overflow: hidden; }
-  table.gl td .st i { flex: 1; opacity: 0.38; }
+  table.gl td { height: 1.9rem; min-width: 2.2rem; border-radius: 4px; background: #f5f4f0; padding: 0; text-align: center; vertical-align: middle; }
+  /* one dot: that model's error is significantly the smallest; several, smaller: tied */
+  table.gl td .d { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; max-width: 1.2rem; vertical-align: middle; }
+  table.gl td .d .dot { width: 0.5rem; height: 0.5rem; }
+  table.gl td .d.one { max-width: none; }
+  table.gl td .d.one .dot { width: 0.95rem; height: 0.95rem; }
+  .gl-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.84rem; color: var(--ink2); margin: 0.5rem 0 0; }
+  .gl-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ovgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 1.1rem 1.6rem; margin-top: 0.6rem; }
   .ovb h3 { font-size: 0.92rem; margin: 0 0 0.3rem; }
   .ovb h3 small { color: var(--muted); font-weight: 400; }
@@ -229,14 +232,15 @@
   @media (max-width: 640px) {
     main { max-width: 100%; padding: 1rem 0.75rem 2.5rem; }
     .card { padding: 0.95rem 0.9rem 0.9rem; margin: 1rem 0; }
-    .chip .v small { display: block; margin: 0; }
+    .lb { grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 0.8rem; }
+    .lb .c { grid-column: 2; margin-bottom: 0.4rem; }
     /* the summary: a variable's name on its own line, every day across the card under it */
     table.gl, table.gl tbody { display: block; }
     table.gl tr { display: grid; grid-template-columns: repeat(var(--days, 10), minmax(0, 1fr)); gap: 2px; margin-bottom: 2px; }
     table.gl tr:first-child th:first-child { display: none; }
     table.gl th { padding: 0; }
     table.gl th.r { grid-column: 1 / -1; padding: 0.4rem 0 0.05rem; }
-    table.gl td { min-width: 0; font-size: 0.74rem; letter-spacing: 0; line-height: 2rem; overflow: hidden; }
+    table.gl td { min-width: 0; height: 1.8rem; display: flex; align-items: center; justify-content: center; }
     table.av th.g { grid-column: 1 / -1; padding: 0.6rem 0 0; }
     table.av td { font-size: 0.78rem; }
     table.av td .u { display: none; }
@@ -269,7 +273,7 @@ window.plotly = function () {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script src="/assets/verification/vcharts.js?v=1d06576046"></script>
+<script src="/assets/verification/vcharts.js?v=af919d5ccb"></script>
 <script src="/assets/verification/vbuild.js?v=b6fce17093" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script src="/assets/site.js?v=de9fd94074" defer></script>
@@ -447,7 +451,7 @@ window.plotly = function () {
   <div class="vhead">
     <div class="vwin" id="vwin" hidden><span>Runs scored</span><span class="pills" role="group" aria-label="Runs scored">
       <a href="?runs=10" data-w="10">Latest 10</a><a href="?runs=30" data-w="30" hidden>30</a><a href="?runs=90" data-w="90" hidden>90</a><a href="?runs=365" data-w="365" hidden>365</a><a href="?runs=all" data-w="all" hidden>All</a></span></div>
-    <p class="src" id="asof">Loading the scores…</p>
+    <p class="src"><span id="asof">Loading the scores…</span><span id="asof-out"></span></p>
   </div>
 
   <!-- one view at a time on the shared stage viewer (assets/stage.js): each card below mounts whole, with its own
@@ -468,12 +472,12 @@ window.plotly = function () {
   <section class="card" id="glance">
     <h2>Which model has the smallest error</h2>
     <div class="controls"><label>Region<select id="g-region"></select></label></div>
-    <div class="chips vband" id="vband" aria-label="Each model's record in the pairwise tests"></div>
+    <div class="lb" id="gl-lb" aria-label="Each model's share of variable-days with the smallest error"></div>
     <div class="gl-grid">
       <div>
         <h3>The smallest error, day by day</h3>
         <div class="tblwrap" data-noswipe><table class="gl" id="gl-best"></table></div>
-        <div class="lgd" id="gl-key"></div>
+        <div class="gl-key" id="gl-key"></div>
       </div>
       <div>
         <h3>Head to head</h3>
@@ -705,6 +709,7 @@ window.plotly = function () {
       <label>Region<select id="wk-region"></select></label>
     </div>
     <div class="tblwrap" data-noswipe><table class="pg wk" id="wk-table"></table></div>
+    <p class="note" id="wk-wait" hidden></p>
     <p class="note" id="wk-note"></p>
   </section>
 
@@ -843,8 +848,10 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     }, extra || {});
   }
   const CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
-  // the scorecards' symbols: blue where the model's error is the smaller, red where larger, a triangle pointing the same way
-  const BETTER = [44, 110, 158], WORSE = [180, 50, 31];
+  // better and worse everywhere on the page (scorecards, head to head, every-model table, AIFS views): teal where the
+  // model's error is the smaller, amber-brown where larger; neither is a model's own colour (COLORS: GFS blue, IFS red).
+  // The scorecards add a triangle pointing the same way
+  const BETTER = [22, 118, 120], WORSE = [166, 97, 23];
   const tri = (cx, cy, up) => up ? `M${cx - 5},${cy + 4}L${cx + 5},${cy + 4}L${cx},${cy - 5}Z` : `M${cx - 5},${cy - 4}L${cx + 5},${cy - 4}L${cx},${cy + 5}Z`;
   const glyph = (base, up) => { const c = inkOn(base, 0.8);
     return `<svg class="kg" viewBox="0 0 22 19"><rect width="22" height="19" rx="3" fill="${c.bg}"/><path d="${tri(11, 9.5, up)}" fill="${c.ink}"/></svg>`; };
@@ -873,9 +880,10 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     const nruns = Math.max(...Object.values(card.inits).map(a => a.length));
     $("asof").textContent = (card.window ? "The newest runs of the verification database: " : "") + `${nruns} runs per model, ${inits[0].replace("T", " ")}Z to ${inits[inits.length - 1].replace("T", " ")}Z. ` +
       `Scored ${card.generated} with ${card.package}.`;
+    leftOut("single runs", card.window);
 
     // scorecard, drawn as the forecast centres draw theirs: a block per region, every variable by day, a triangle where
-    // the paired test finds a difference (blue: the model's error is the smaller), darker as the difference grows
+    // the paired test finds a difference (teal: the model's error is the smaller), darker as the difference grows
     const sm = $("s-model"), sr = $("s-ref"), sg = $("s-region"), sw = $("s-rows");
     fill(sm, models); fill(sr, models);
     sm.value = models.includes("AIFS") ? "AIFS" : models[0];
@@ -946,19 +954,21 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     scorecard();
 
     // ── the summary: the headline variables in one region. For each variable and day the models whose error is not
-    // significantly larger than the smallest (the scorecard's paired test, false-discovery rate 10 % over the variables, days and pairs of models shown): one model alone is drawn in its colour,
-    // several in faint stripes; the head-to-head counts each pair's significant wins over the same variables and days;
-    // the band gives each model's record over every pair, and a figure the error by lead (detFigs).
+    // significantly larger than the smallest (the scorecard's paired test, false-discovery rate 10 % over the variables,
+    // days and pairs of models shown): one model alone is one large dot in its colour, several are small dots; the
+    // head-to-head counts each pair's significant wins over the same variables and days; the leaderboard above both
+    // gives each model's share of variable-days with the smallest error, alone or tied, and its record over every pair.
     function summary() {
       const gr = $("g-region"), HEAD = ["z500", "t850", "wind250", "q700", "t2m", "td2m", "msl", "wind10"];
       const heads = HEAD.filter(v => vars.includes(v));
       fill(gr, [...new Set(surface.filter(r => heads.includes(r.var)).map(r => r.region))], null, true);
       if (!gr.dataset.set) { gr.value = wide; gr.dataset.set = "1"; }
       const region = gr.value, dayIx = days.map(h => leads.indexOf(h));
+      const dot = m => `<i class="dot" style="background:${color(m, models.indexOf(m))}"></i>`;
       const cut = bhCut(heads.flatMap(v => { const r = row(v, region); return r ? models.flatMap((a, x) => models.slice(x + 1).flatMap(b => dayIx.map(i => r.p?.[`${a}|${b}`]?.[i] ?? r.p?.[`${b}|${a}`]?.[i]))) : []; }));
       const better = (r, a, b, i) => { const pa = r.scores[a]?.rmse?.[i], pb = r.scores[b]?.rmse?.[i], p = r.p?.[`${a}|${b}`]?.[i];
                                         return pa != null && pb != null && p != null && p <= cut && pa < pb; };
-      const rec = Object.fromEntries(models.map(m => [m, { w: 0, l: 0, best: 0 }]));
+      const rec = Object.fromEntries(models.map(m => [m, { w: 0, l: 0, best: 0, tied: 0 }]));
       const h2h = {};
       let cells = 0, html = `<tr><th></th>${days.map(h => `<th>${h / 24}</th>`).join("")}</tr>`;
       for (const v of heads) {
@@ -976,27 +986,32 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
           const day = leads[i] / 24, tip = `${r.label}, day ${day}: ` + have.slice().sort((x, y) => r.scores[x].rmse[i] - r.scores[y].rmse[i])
             .map(m => `${m} ${r.scores[m].rmse[i].toFixed(2)}`).join(", ") + ` ${unit(r.unit)} RMSE; ` +
             (top.length === 1 ? `${lo} significantly smaller than every other model` : `${top.join(", ")} not significantly different`);
-          if (top.length === 1) { rec[lo].best++; return `<td style="background:${color(lo, models.indexOf(lo))}" title="${esc(tip)}">${esc(lo)}</td>`; }
-          return `<td title="${esc(tip)}"><span class="st">${top.map(m => `<i style="background:${color(m, models.indexOf(m))}"></i>`).join("")}</span></td>`;
+          if (top.length === 1) rec[lo].best++;
+          else top.forEach(m => rec[m].tied++);
+          return `<td title="${esc(tip)}"><span class="d${top.length === 1 ? " one" : ""}">${top.map(dot).join("")}</span></td>`;
         }).join("") + "</tr>";
       }
       $("gl-best").innerHTML = html;
       $("gl-best").style.setProperty("--days", days.length);
-      $("gl-key").innerHTML = `<span>Colour: significantly the smallest error. Stripes: tied for the smallest.</span>`;
+      $("gl-key").innerHTML = models.map(m => `<span>${dot(m)}${esc(m)}</span>`).join("") +
+        "<span>One large dot: significantly the smallest error; small dots: tied for the smallest.</span>";
       // head to head: the row model against the column model
       $("gl-h2h").innerHTML = `<tr><th></th>${models.map(m => `<th>${esc(m)}</th>`).join("")}</tr>` + models.map(a => `<tr><th>${esc(a)}</th>` + models.map(b => {
         if (a === b) return `<td class="self">·</td>`;
         const w = h2h[`${a}|${b}`]?.w || 0, l = h2h[`${b}|${a}`]?.w || 0, n = h2h[`${a}|${b}`]?.n || 0;
         if (!n) return "<td>–</td>";
-        const net = (w - l) / n, cell = net ? inkOn(net > 0 ? [44, 110, 158] : [180, 50, 31], 0.25 + 0.75 * Math.min(1, Math.abs(net) / 0.6)) : null;
+        const net = (w - l) / n, cell = net ? inkOn(net > 0 ? BETTER : WORSE, 0.15 + 0.6 * Math.min(1, Math.abs(net) / 0.6)) : null;
         return `<td${cell ? ` style="background:${cell.bg};color:${cell.ink}"` : ""} title="${esc(`${a} against ${b}: significantly smaller error in ${w}, larger in ${l}, no significant difference in ${n - w - l} of ${n} variable-days`)}">${w}–${l}<small>of ${n}</small></td>`;
       }).join("") + "</tr>").join("");
       $("h2h-note").textContent = `Row model's significant wins–losses against the column model, days ${days[0] / 24}–${days[days.length - 1] / 24}.`;
-      // the band: each model's record over every pair
-      const order = models.slice().sort((a, b) => (rec[b].w - rec[b].l) - (rec[a].w - rec[a].l));
-      $("vband").innerHTML = order.map(m => `<div class="chip"><div class="l"><i style="background:${color(m, models.indexOf(m))}"></i>${esc(m)}</div>` +
-        `<div class="v">${rec[m].w}–${rec[m].l}<small>wins–losses</small></div>` +
-        `<div class="s">smallest error outright on ${rec[m].best} of ${cells} variable-days · ${esc(region)}</div></div>`).join("");
+      // the leaderboard: most variable-days with the smallest error first (alone, then tied, then the pairwise record)
+      const order = models.slice().sort((a, b) => rec[b].best - rec[a].best || rec[b].tied - rec[a].tied || (rec[b].w - rec[b].l) - (rec[a].w - rec[a].l));
+      const pc = k => `${(100 * k / Math.max(cells, 1)).toFixed(1)}%`;
+      $("gl-lb").innerHTML = order.map(m => { const c = color(m, models.indexOf(m));
+        return `<div class="n">${dot(m)}${esc(m)}</div>` +
+          `<div class="bar" title="${esc(`${m}: smallest error alone on ${rec[m].best}, tied on ${rec[m].tied}, of ${cells} variable-days`)}">` +
+          `<b style="width:${pc(rec[m].best)};background:${c}"></b><b style="width:${pc(rec[m].tied)};background:${c}"></b></div>` +
+          `<div class="c"><strong>${rec[m].best}</strong> smallest, ${rec[m].tied} tied, of ${cells}<small>${rec[m].w}–${rec[m].l} in the pairwise tests</small></div>`; }).join("");
     }
     $("g-region").addEventListener("change", summary);
 
@@ -1014,9 +1029,12 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       "WMO Unified Data Policy).";
   }
 
-  // Station maps: sequential colours for RMSE, diverging (blue below zero, red above) for bias and differences.
+  // Station maps: sequential colours for RMSE, diverging blue below zero and red above for bias, and the page's
+  // better/worse pair for a difference between two models.
   const SEQ = ["#fcfbf6", "#f6e3a6", "#f2b45f", "#e0743d", "#b8412f", "#7d1d2f", "#3e0d2a"];
   const DIV = ["#24527f", "#5b8fbf", "#a9c8e2", "#f2f0ea", "#efb29a", "#cf5e47", "#8f1f24"];
+  // a difference in RMSE between two models: the page's better (teal) and worse (amber-brown) through the same neutral
+  const DIFF = ["#0c4f51", "#3f8f90", "#a6cfcd", "#f2f0ea", "#e5c08f", "#b97a2a", "#6e3d0c"];
   // The text colour for a cell filled with `base` at alpha `a` over the page: white where it reads at 4.5:1, the
   // page ink where that does, else the fill at full strength (every base colour carries white at 4.5:1).
   const PAGE = [250, 250, 248], INK = "#1c1c1a";
@@ -1535,7 +1553,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
           cpct: "CRPS against IFS-ENS (%)", spread: "Spread over the error of the mean" }[what];
         $("rb-note").textContent = `${said}${means && ["bias", "rmse", "pct"].includes(what) ? ", the ensemble means" : ""}: ${name}${named[bv.value]?.truth ? ` against ${named[bv.value].truth}` : ""}; ` +
           `the ${w.runs} runs from ${ymd(w.first)} to ${ymd(w.last)}.`;
-        return { label: `${bs.selectedOptions[0].text}, ${name}, by region`, panels, cols: Math.min(4, panels.length), minWidth: 250,
+        return { label: `${bs.selectedOptions[0].text}, ${name}, by region`, panels, cols: Math.min(4, panels.length), minWidth: 225,
           height: panels.length > 2 ? 250 : 330, legend: ordered(models).map(who), keys: STAT[what][3] ? [zeroKey()] : [] };
       });
     };
@@ -1761,7 +1779,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     orr.value = regions.includes("Global") ? "Global" : regions[0];
     const pOf = (r, a, b, i) => r.p?.[`${a}|${b}`]?.[i] ?? r.p?.[`${b}|${a}`]?.[i];
     // how far behind the best, in steps: the share above which each shade starts, and its strength
-    const HUE = [180, 84, 31], STEPS = [[0.3, 0.85], [0.15, 0.6], [0.05, 0.4], [0, 0.25]];
+    const HUE = WORSE, STEPS = [[0.3, 0.85], [0.15, 0.6], [0.05, 0.4], [0, 0.25]];
     const shade = behind => inkOn(HUE, STEPS.find(([lo]) => behind >= lo)[1]);
     const render = () => {
       const g = orr.value;
@@ -2019,7 +2037,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         lo = 0; hi = nice(q95(models.flatMap(m => l.scores[m].rmse[i])) || 1); stops = SEQ;
       } else {
         const src = s === "bias" ? models.flatMap(m => l.scores[m].bias[i]) : vals;
-        hi = nice(q95(src.filter(v => v != null).map(Math.abs)) || 1); lo = -hi; stops = DIV;
+        hi = nice(q95(src.filter(v => v != null).map(Math.abs)) || 1); lo = -hi; stops = s === "bias" ? DIV : DIFF;
       }
       dots.clearLayers();
       // the largest errors are drawn last, on top
@@ -2038,7 +2056,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => lo + f * (hi - lo));
       $("m-ticks").innerHTML = ticks.map((t, j) => `<span>${j === 4 && s === "rmse" ? "≥ " : ""}${+t.toFixed(Math.abs(hi) < 2 ? 2 : 1)}</span>`).join("");
       $("m-cap").textContent = s === "rmse" ? `${a} RMSE (${u})` : s === "bias" ? `${a} ${isWind ? "speed bias" : "bias"}, forecast − observed (${u})`
-        : `${a} RMSE minus ${b} RMSE (${u}); blue where ${a} is better`;
+        : `${a} RMSE minus ${b} RMSE (${u}); teal where ${a} is better`;
       $("map-note").innerHTML = `${esc(l.label)} against ${esc(l.truth)}, day ${+ml.value / 24}, ${runs}; ` +
         `${idx.length.toLocaleString()} stations.`;
     }
@@ -2186,7 +2204,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   }
 
   // weeks 1-5 of the GEFS and GEPS pages (weeks.json, scripts/verify/weeks_acc.py): a mean only where its test passed,
-  // "n.s." where it was tested and did not, and a row with no tested week says how many runs it has so far. A phone
+  // "n.s." where it was tested and did not; a row with no tested week is left out and one line under the table says
+  // how many runs it has so far. A phone
   // turns the table: the weeks down the side, the models across and their differences under a second heading
   function drawWeeks(wk) {
     const wf = $("wk-field"), wr = $("wk-region"), names = Object.fromEntries([...wk.fields, ...wk.regions]);
@@ -2205,22 +2224,29 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     function render() {
       const c = wk.cells[`${wf.value}/${wr.value}`] || {};
       const week = (d, i) => `Week ${i + 1}<small>days ${d}</small>`;
+      const waiting = [];
       const rows = ROWS.filter(([k]) => c[k]).map(([k, label, col]) => {
         const res = c[k], n = Math.max(...res.map(r => r.n)), w = Math.max(...res.map(r => r.w));
-        const have = n ? `${n} runs over ${w} weeks of starts` : "none scored so far";
-        return { k, res, signed: !col, name: (col ? `<i style="background:${col}"></i>` : "") + esc(label),
-                 few: res.every(r => r.few) ? `not enough runs yet: ${have} (a test needs ${wk.test.min_weeks} weeks)` : "" };
+        return { k, res, label, signed: !col, name: (col ? `<i style="background:${col}"></i>` : "") + esc(label),
+                 have: n ? `${n} runs over ${w} weeks of starts` : "none scored so far", few: res.every(r => r.few) };
+      }).filter(r => !r.few || (waiting.push(r), false));
+      $("wk-wait").hidden = !waiting.length;
+      const groups = {};
+      waiting.forEach(r => (groups[r.have] = groups[r.have] || []).push(r));
+      const byHave = Object.entries(groups).map(([have, rs]) => {
+        const names = rs.map(r => r.label), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+        return `${list}: left out until a test can run (${wk.test.min_weeks} weeks of starts); ${have} so far.`;
       });
+      $("wk-wait").textContent = byHave.join(" ");
       if (phone.matches) {
         $("wk-table").innerHTML = [rows.filter(r => !r.signed), rows.filter(r => r.signed)].filter(g => g.length).map((g, j) =>
           `<tbody><tr${j ? ' class="first"' : ""}><th></th>${g.map(r => `<th>${r.name}</th>`).join("")}</tr>` + wk.weeks.map((d, i) =>
-            `<tr><td>${week(d, i)}</td>` + g.map(r => !r.few ? cell(r.res[i], r.signed) : i ? "" :
-              `<td class="few" rowspan="${wk.weeks.length}">${r.few}</td>`).join("") + "</tr>").join("") + "</tbody>").join("");
+            `<tr><td>${week(d, i)}</td>` + g.map(r => cell(r.res[i], r.signed)).join("") + "</tr>").join("") + "</tbody>").join("");
         return;
       }
       const head = "<thead><tr><th></th>" + wk.weeks.map((d, i) => `<th>${week(d, i)}</th>`).join("") + "</tr></thead>";
-      const body = rows.map(r => `<tr${r.k === "GEFS-persistence" ? ' class="first"' : ""}><td>${r.name}</td>` +
-        (r.few ? `<td class="few" colspan="${r.res.length}">${r.few}</td>` : r.res.map(x => cell(x, r.signed)).join("")) + "</tr>").join("");
+      const body = rows.map((r, j) => `<tr${j && r.signed && !rows[j - 1].signed ? ' class="first"' : ""}><td>${r.name}</td>` +
+        r.res.map(x => cell(x, r.signed)).join("") + "</tr>").join("");
       $("wk-table").innerHTML = head + "<tbody>" + body + "</tbody>";
     }
     [wf, wr, phone].forEach(el => el.addEventListener("change", render));
@@ -2239,6 +2265,13 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // the page opens on the newest 30 runs (30 days of 00Z runs, every model); ?runs=10 gives the nightly ten
   const WINDOWS = ["30", "90", "365", "all"], asked = new URLSearchParams(location.search).get("runs");
   const W = WINDOWS.includes(asked) || asked === "10" ? asked : "30";
+  // a model with fewer runs than the window is left out of it (a newer feed: GDPS, GEPS); the line at the top says so
+  const outs = {};
+  function leftOut(kind, w) {
+    const o = Object.entries((w && w.left_out) || {});
+    if (o.length) outs[kind] = o.map(([m, n]) => ` ${m} has ${n} of the ${w.runs} runs so far and is left out.`);
+    $("asof-out").textContent = Object.values(outs).flat().join("");
+  }
   const suffix = W === "10" ? "" : `_${W}`, mapRuns = W === "10" || W === "30" ? W : "90";
   const probes = WINDOWS.map(w => fetch(`/assets/verification/scores_${w}.json`, { method: "HEAD" })
     .then(r => { if (r.ok) $("vwin").querySelector(`[data-w="${w}"]`).hidden = false; return r.ok; }).catch(() => false));
@@ -2284,6 +2317,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     if (!card) return;
     $("ens-card").hidden = false;
     drawEns(card);
+    leftOut("ensembles", card.window);
     figsP.then(f => { if (f) ensFigs(f, card); });
   }).catch(() => {});
   Promise.all([singleP.catch(() => null), ensP]).then(([single, ens]) => { if (single || ens) overview(single, ens); });

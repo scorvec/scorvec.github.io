@@ -279,7 +279,9 @@
     const W = Math.floor(host.clientWidth), gapPx = 22;
     if (!W || !spec) return;
     const min = spec.minWidth || 300;
-    const n = Math.max(1, Math.min(spec.cols || spec.panels.length, Math.floor((W + gapPx) / (min + gapPx))));
+    const fit = Math.max(1, Math.min(spec.cols || spec.panels.length, Math.floor((W + gapPx) / (min + gapPx))));
+    // as few columns as keep the same number of rows: four panels two by two, not three and one left alone
+    const n = Math.ceil(spec.panels.length / Math.ceil(spec.panels.length / fit));
     const pw = Math.floor((W - gapPx * (n - 1)) / n);
     const H = Math.round(Math.max(220, Math.min(spec.height || 320, window.innerHeight * 0.72, pw * 1.05)));
     host.textContent = "";

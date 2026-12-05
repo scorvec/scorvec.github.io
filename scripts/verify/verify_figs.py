@@ -926,7 +926,7 @@ LEAD_VARS = [*CARD_ROWS, "pr24"]
 CARD_REGIONS = ("NH 20-90N", "SH 20-90S", "Tropics 20S-20N", "Europe", "North America", "CONUS")
 DET_WINDOWS = (10, 30, 90, 365, None)  # the page's run switch (its nightly ten are the database's newest ten here)
 SURFACE = {"t2m", "td2m", "msl", "wind10", "pr24"}  # scored at the GHCNh stations, the rest against radiosondes
-BETTER, WORSE = (44, 110, 158), (180, 50, 31)  # verification.html's scorecard colours
+BETTER, WORSE = (22, 118, 120), (166, 97, 23)  # verification.html's better/worse colours
 QTY = {"z": "Geopotential height", "t": "Temperature", "wind": "Vector wind", "q": "Specific humidity"}
 PROFILE_DAYS = (1, 3, 5, 7, 10)
 UNITS = {"degC": "°C", "m s-1": "m/s", "g kg-1": "g/kg"}  # the scores' units as the page writes them
@@ -1062,7 +1062,7 @@ def card_figure(score: pd.DataFrame, per: pd.DataFrame, order: list[str], a: str
                 ax.plot(j + 0.5, y + 0.5, "o", ms=2.5, color=house.MUTED)
     ax.text(-1.7, -2.15, title, fontsize=17, weight="semibold",
             va="center", color=house.INK)  # fmt: skip
-    ax.text(-1.7, -1.45, f"blue: {a} smaller error · red: larger · dot: no significant difference · {span['runs']} runs",
+    ax.text(-1.7, -1.45, f"teal: {a} smaller error · brown: larger · dot: no significant difference · {span['runs']} runs",
             fontsize=15, va="center", color=house.INK2)  # fmt: skip
     return save(fig, path)
 

@@ -358,7 +358,7 @@ PRODUCTS = [
                     (
                         "/verification.html",
                         "Model verification",
-                        "GFS, ECMWF IFS, AIFS and Canada's GDPS to day 10 and four ensembles to day 15, scored on the same surface stations, radiosondes, Stage IV rain and ERA5, with the uncertainty of every score and a database of every run, and the AIFS single against member 0 of AIFS-ENS. Scored with mverify, an open-source verification package.",
+                        "GFS, the IFS control, AIFS and Canada's GDPS to day 10 and four ensembles to day 15, scored on the same surface stations, radiosondes, Stage IV rain and ERA5, with the uncertainty of every score and a database of every run, and the AIFS single against member 0 of AIFS-ENS. Scored with mverify, an open-source verification package.",
                         "Daily",
                         "Scorecards, maps and the database",
                     ),
