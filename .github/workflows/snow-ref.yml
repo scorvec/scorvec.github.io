@@ -3,10 +3,13 @@ name: Snow monitor normals
 # The normals behind snow.html (scripts/snow/snow_ref.py), into the release snow-ref-v1:
 #   ims    each year of NOAA's IMS 4 km snow analysis, 2005-2024, from NSIDC (G02156), as 24 km snow shares
 #   era5   ERA5 00 UTC snow depth, 1991-2020, from the ARCO-ERA5 store on Google Cloud (anonymous), five years a job
-#   build  the day-of-year snow frequencies, ERA5 depth percentiles and extent bands: snow_ref.npz + snow_ref.json
+#   snodas each year of NOHRSC's SNODAS snow depth over the contiguous US, 2005-2024, from NSIDC (G02158; only the
+#          depth file of each day's tar, by range requests), as 0.1-degree depth and snow shares
+#   build  the day-of-year snow frequencies, ERA5 and SNODAS depth percentiles and extent bands: snow_ref.npz +
+#          snow_ref.json
 #   cdr    prints the layout of NOAA's weekly snow cover record (AWS open data), for the page's long record
-# Dispatch only; snow.yml reads the release every day. `from_run` rebuilds from an earlier run's ims/era5 artifacts
-# (kept 5 days) without fetching again.
+# Dispatch only; snow.yml reads the release every day. `from_run` takes the ims/era5 artifacts of an earlier run
+# (kept 5 days) instead of fetching them again; snodas runs every time.
 on:
   workflow_dispatch:
     inputs:
@@ -88,9 +91,39 @@ jobs:
           path: out/*.npz
           retention-days: 5
 
+  snodas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4   # NSIDC's server, as for IMS
+      matrix:
+        year: [2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/snow/
+            scripts/mjo/src/doycal.py
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install numpy pandas
+      - name: SNODAS ${{ matrix.year }}
+        run: |
+          mkdir -p out
+          python scripts/snow/snow_ref.py snodas ${{ matrix.year }} out/snodas_${{ matrix.year }}.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snodas-${{ matrix.year }}
+          path: out/*.npz
+          retention-days: 5
+
   build:
-    needs: [ims, era5]
-    if: ${{ !cancelled() && ((needs.ims.result == 'success' && needs.era5.result == 'success') || inputs.from_run != '') }}
+    needs: [ims, era5, snodas]
+    if: ${{ !cancelled() && needs.snodas.result == 'success' && ((needs.ims.result == 'success' && needs.era5.result == 'success') || inputs.from_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -108,17 +141,23 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: parts
+          pattern: "{ims,era5}-*"
           merge-multiple: true
           run-id: ${{ inputs.from_run || github.run_id }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          path: parts
+          pattern: snodas-*
+          merge-multiple: true
       - name: Normals into the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python scripts/snow/snow_ref.py build ref parts/ims_*.npz parts/era5_*.npz
+          python scripts/snow/snow_ref.py build ref parts/ims_*.npz parts/era5_*.npz parts/snodas_*.npz
           gh release view "$REL" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$REL" --repo "$GITHUB_REPOSITORY" --title "Snow monitor normals" \
-                 --notes "IMS 2005-2024 and ERA5 1991-2020 snow normals for snow.html (scripts/snow/snow_ref.py)."
+                 --notes "IMS and SNODAS 2005-2024 and ERA5 1991-2020 snow normals for snow.html (scripts/snow/snow_ref.py)."
           gh release upload "$REL" ref/snow_ref.npz ref/snow_ref.json --clobber --repo "$GITHUB_REPOSITORY"
 
   cdr:

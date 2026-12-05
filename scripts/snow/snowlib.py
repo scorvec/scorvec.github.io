@@ -7,9 +7,13 @@ ERA5 the reanalysis' snow depth (water equivalent) and snow density at 00 UTC fr
      Cloud (anonymous; ERA5T for the latest months), as depth in cm on a 0.5-degree grid (2 x 2 blocks of the
      0.25-degree points). Land is the store's land-sea mask >= 0.5; glaciers (ERA5 holds their snow at a fixed 10 m
      of water) are left out.
+SNODAS NOAA/NWS NOHRSC's Snow Data Assimilation System over the contiguous US, 1 km (30"), the daily 06 UTC
+     analysis (NSIDC G02158, masked), as 0.1-degree blocks (12 x 12 cells) holding the mean depth and the share of
+     their cells with snow. Only the snow-depth file is read out of each day's tar, by HTTP range requests.
 
 A cell is snow-covered when at least half of it is: for IMS half of the block's land, for ERA5 a depth of 5 cm, where
-ERA5's own snow-cover fraction (depth / 10 cm, capped at 1) reaches one half.
+ERA5's own snow-cover fraction (depth / 10 cm, capped at 1) reaches one half, for SNODAS half of the block's 1 km
+cells with at least 2.5 cm (an inch, the US climatological snow-cover threshold).
 """
 
 from __future__ import annotations
@@ -40,9 +44,22 @@ ERA5_COVER_CM = 5.0  # depth at which ERA5's snow-cover fraction (depth / 10 cm)
 GLACIER_SWE = 9.0  # m of water: ERA5 glacier points hold 10 m
 ERA5_MIN_ABS_LAT = 20.0  # the tropics' few snowy summits are left out
 
+SNODAS_URL = "https://noaadata.apps.nsidc.org/NOAA/G02158/masked/{d:%Y}/{d:%m_%b}/SNODAS_{d:%Y%m%d}.tar"
+SNODAS_NX, SNODAS_NY = 6935, 3351  # the masked grid, 30" cells from 124.7333W, 52.875N
+SNODAS_X0, SNODAS_Y1, SNODAS_RES = -124.733333333333, 52.875, 1.0 / 120.0
+SNODAS_BLOCK = 12
+SNODAS_MX, SNODAS_MY = SNODAS_NX // SNODAS_BLOCK, SNODAS_NY // SNODAS_BLOCK  # 577 x 279 blocks of 0.1 degrees
+SNODAS_SNOW_MM = 25  # a 1 km cell has snow from an inch
+
 WINDOW = 7  # days either side of the date in the day-of-year climatologies
-REGIONS = ("nh", "na", "eu", "sh")
-REGION_NAME = {"nh": "Northern Hemisphere", "na": "North America", "eu": "Eurasia", "sh": "Southern Hemisphere"}
+REGIONS = ("nh", "na", "us", "eu", "sh")
+REGION_NAME = {
+    "nh": "Northern Hemisphere",
+    "na": "North America",
+    "us": "Contiguous US",
+    "eu": "Eurasia",
+    "sh": "Southern Hemisphere",
+}
 
 # Greenland, left out of every region: its ice sheet is snow-covered in every dataset and every day
 _GREENLAND = np.array(
@@ -64,8 +81,9 @@ _GREENLAND = np.array(
 )
 
 
-def region_masks(lat, lon) -> dict[str, np.ndarray]:
-    """Boolean masks of the regions for points at (lat, lon), lon in -180..180 or 0..360."""
+def region_masks(lat, lon, us_valid: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """Boolean masks of the regions for points at (lat, lon), lon in -180..180 or 0..360. The contiguous US is the
+    land SNODAS covers: points whose SNODAS block is in us_valid (a (SNODAS_MY, SNODAS_MX) mask), when given."""
     from matplotlib.path import Path as MPath
 
     lat = np.asarray(lat, float)
@@ -74,7 +92,16 @@ def region_masks(lat, lon) -> dict[str, np.ndarray]:
     nh = (lat >= ERA5_MIN_ABS_LAT) & ~green
     na = nh & (lon >= -170) & (lon <= -50)
     eu = nh & ((lon >= -25) | ((lon <= -168) & (lat >= 60)))
-    return {"nh": nh, "na": na, "eu": eu, "sh": (lat <= -ERA5_MIN_ABS_LAT) & (lat >= -60)}
+    out = {"nh": nh, "na": na, "eu": eu, "sh": (lat <= -ERA5_MIN_ABS_LAT) & (lat >= -60)}
+    if us_valid is not None:
+        step = SNODAS_BLOCK * SNODAS_RES
+        i = np.floor((SNODAS_Y1 - lat) / step).astype(int)
+        j = np.floor((lon - SNODAS_X0) / step).astype(int)
+        inside = (i >= 0) & (i < SNODAS_MY) & (j >= 0) & (j < SNODAS_MX)
+        us = np.zeros(lat.shape, bool)
+        us[inside] = us_valid[i[inside], j[inside]]
+        out["us"] = us
+    return out
 
 
 def window_mask(slots: np.ndarray, s: int, half: int = WINDOW) -> np.ndarray:
@@ -251,3 +278,83 @@ def era5_day(ds, idx: np.ndarray, day) -> np.ndarray:
         raise ValueError(f"{t}: missing values")
     depth = np.where(sd > 0, sd * 1000.0 / np.maximum(rho, 50.0), 0.0) * 100.0
     return _coarsen(depth).ravel()[idx].astype(np.float32)
+
+
+# ── SNODAS ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def snodas_grid():
+    """The 0.1-degree blocks' centre lat, lon and area (km2), (SNODAS_MY, SNODAS_MX)."""
+    step = SNODAS_BLOCK * SNODAS_RES
+    lat = SNODAS_Y1 - step * (np.arange(SNODAS_MY) + 0.5)
+    lon = SNODAS_X0 + step * (np.arange(SNODAS_MX) + 0.5)
+    lon, lat = np.meshgrid(lon, lat)
+    return lat, lon, (111.195 * step) ** 2 * np.cos(np.deg2rad(lat))
+
+
+def _ranged(url: str, a: int, b: int, tries: int = 5) -> bytes | None:
+    """Bytes a..b of url (a range request), or None when the file is not there."""
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={a}-{b}"})
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                if r.status != 206:
+                    raise ValueError(f"{url}: no range support (HTTP {r.status})")
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if k == tries - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if k == tries - 1:
+                raise
+        time.sleep(5 * (k + 1))
+    return None
+
+
+def snodas_depth_raw(day) -> np.ndarray | None:
+    """One day's 1 km snow depth (mm, int16, -9999 = no data), (SNODAS_NY, SNODAS_NX), or None when NSIDC has no
+    file. Walks the tar's member headers by range requests and reads only the depth product (code 1036)."""
+    import pandas as pd
+
+    url = SNODAS_URL.format(d=pd.Timestamp(day))
+    off = 0
+    while True:
+        h = _ranged(url, off, off + 511)
+        if h is None:
+            return None
+        if len(h) < 512 or not h.strip(b"\0"):
+            raise ValueError(f"{url}: no snow-depth file in the tar")
+        name = h[:100].rstrip(b"\0").decode()
+        size = int(h[124:136].strip(b"\0 ") or b"0", 8)
+        if "ssmv11036" in name and ".dat" in name:
+            raw = _ranged(url, off + 512, off + 511 + size)
+            raw = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+            if len(raw) != SNODAS_NX * SNODAS_NY * 2:
+                raise ValueError(f"{url}: {len(raw)} bytes of depth, expected the {SNODAS_NX} x {SNODAS_NY} grid")
+            return np.frombuffer(raw, ">i2").reshape(SNODAS_NY, SNODAS_NX)
+        off += 512 + -(-size // 512) * 512
+
+
+def snodas_day(day) -> tuple[np.ndarray, np.ndarray] | None:
+    """One day's blocks: mean depth (cm, NaN where under half the block has data) and the share (0..100, NOT_LAND
+    there) of the block's cells with snow; None when NSIDC has no file for the day."""
+    raw = snodas_depth_raw(day)
+    if raw is None:
+        return None
+    b = raw[: SNODAS_MY * SNODAS_BLOCK, : SNODAS_MX * SNODAS_BLOCK].reshape(
+        SNODAS_MY, SNODAS_BLOCK, SNODAS_MX, SNODAS_BLOCK
+    )
+    ok = b != -9999
+    n = ok.sum(axis=(1, 3))
+    good = n * 2 >= SNODAS_BLOCK * SNODAS_BLOCK
+    mm = np.where(ok, b, 0).astype(np.float64)
+    if mm.max() > 20000:  # mm: 20 m, beyond any snowpack
+        raise ValueError(f"{day}: implausible SNODAS depth {mm.max():.0f} mm")
+    depth = np.full((SNODAS_MY, SNODAS_MX), np.nan, np.float32)
+    depth[good] = (mm.sum(axis=(1, 3))[good] / n[good] / 10.0).astype(np.float32)
+    share = np.full((SNODAS_MY, SNODAS_MX), NOT_LAND, np.uint8)
+    snow = (ok & (b >= SNODAS_SNOW_MM)).sum(axis=(1, 3))
+    share[good] = np.rint(100.0 * snow[good] / n[good]).astype(np.uint8)
+    return depth, share

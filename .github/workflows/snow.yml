@@ -1,10 +1,11 @@
 name: Snow monitor
 
-# snow.html: the new days of NOAA's IMS snow analysis (NSIDC posts each day's 4 km file in the early afternoon UTC) and
-# of ERA5T snow depth (ARCO-ERA5 on Google Cloud, about six days back), mapped against the normals in the release
-# snow-ref-v1 (snow-ref.yml), with the extent series and NOAA's weekly snow cover record (scripts/snow/snow_daily.py). Maps go to the frames branch;
-# the series and the manifest are committed. The later firings are backstops: they stop at the check unless a day
-# is waiting.
+# snow.html: the new days of NOAA's IMS snow analysis and NOHRSC's SNODAS (NSIDC posts both in the early afternoon
+# UTC) and of ERA5T snow depth (ARCO-ERA5 on Google Cloud, about six days back), mapped against the normals in the
+# release snow-ref-v1 (snow-ref.yml), with the extent series and NOAA's weekly snow cover record
+# (scripts/snow/snow_daily.py). Maps go to the frames branch; the series and the manifest are committed. The later
+# firings are backstops: they stop at the check unless a day is waiting. `card` also redraws the homepage card's
+# picture (assets/site/cards/snow.webp), committed with the series.
 on:
   schedule:
   - cron: '35 14 * * *'
@@ -15,6 +16,10 @@ on:
       days:
         description: "How far back a first run goes (days)"
         default: "45"
+      card:
+        description: "Also redraw the homepage card picture"
+        type: boolean
+        default: false
 
 env:
   # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py). Unset secrets leave these empty and frames go
@@ -37,7 +42,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90   # a first run maps 45 days; a daily run one IMS and one ERA5 day
+    timeout-minutes: 120   # a first run maps up to 90 days; a daily run one day of each dataset
     env:
       MPLBACKEND: Agg
     steps:
@@ -68,7 +73,7 @@ jobs:
           scripts/lib/fetch_frames_ci.sh assets/snow/anim/maps
       - name: New days
         if: steps.check.outputs.stale == 'true'
-        run: python scripts/snow/snow_daily.py --ref ref --days "${{ inputs.days || '45' }}"
+        run: python scripts/snow/snow_daily.py --ref ref --days "${{ inputs.days || '45' }}" ${{ inputs.card && '--card' || '' }}
       - name: Publish frames to the orphan branch
         if: steps.check.outputs.stale == 'true'
         env:
@@ -82,6 +87,7 @@ jobs:
           # Snapshot the outputs, then commit on a clean sync of origin/main each attempt (the mjo.yml pattern), never
           # a rebase: a collided rebase can drop the build.
           OUT="assets/snow/snow_series.json assets/snow/anim/snow_manifest.json"
+          if [ -f assets/site/cards/snow.webp ]; then OUT="$OUT assets/site/cards/snow.webp"; fi
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" --ignore-failed-read $OUT 2>/dev/null || true
           for i in 1 2 3 4 5; do
