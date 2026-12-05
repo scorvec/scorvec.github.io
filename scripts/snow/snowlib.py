@@ -293,7 +293,7 @@ def snodas_grid():
     return lat, lon, (111.195 * step) ** 2 * np.cos(np.deg2rad(lat))
 
 
-def _ranged(url: str, a: int, b: int, tries: int = 5) -> bytes | None:
+def _ranged(url: str, a: int, b: int, tries: int = 8) -> bytes | None:
     """Bytes a..b of url (a range request), or None when the file is not there."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={a}-{b}"})
     for k in range(tries):
@@ -310,7 +310,7 @@ def _ranged(url: str, a: int, b: int, tries: int = 5) -> bytes | None:
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             if k == tries - 1:
                 raise
-        time.sleep(5 * (k + 1))
+        time.sleep(min(60, 10 * (k + 1)))  # NSIDC drops connections for minutes at a time
     return None
 
 
