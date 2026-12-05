@@ -442,7 +442,8 @@ function teleTable(show) {
   var ids = Object.keys(TELE.indices).filter(function (id) {
     return nao ? id === "nao" || TELE.indices[id].set === "nao" : TELE.indices[id].set !== "nao";
   });
-  var wk = TELE.indices[ids[0]].weeks;
+  // the columns are the run's weeks; an index CPC does not define in some of them (EP/NP outside its months) leaves those cells empty
+  var wk = ids.map(function (id) { return TELE.indices[id].weeks; }).reduce(function (a, b) { return b.length > a.length ? b : a; });
   var h = '<table class="tele"><thead><tr><th>index</th>';
   wk.forEach(function (w) {
     h += "<th>week " + w.week + "<span>" + w.d0.slice(5).replace("-", "/") + " \u2013 " + w.d1.slice(5).replace("-", "/") + (w.ndays < 7 ? " (" + w.ndays + " d)" : "") + "</span></th>";
@@ -451,7 +452,9 @@ function teleTable(show) {
   ids.forEach(function (id) {
     var x = TELE.indices[id];
     h += "<tr><th>" + (TELE_SHORT[id] || id.toUpperCase()) + "<span>" + x.name + "</span></th>";
-    x.weeks.forEach(function (w) {
+    wk.forEach(function (col) {
+      var w = x.weeks.find(function (v) { return v.week === col.week; });
+      if (!w) { h += '<td class="wk"><span>not defined</span></td>'; return; }
       var tilt = w.p_pos - w.p_neg;
       var bg = tilt > 0 ? "rgba(180,69,60," + (0.08 + 0.55 * tilt) + ")"
                         : "rgba(44,95,168," + (0.08 - 0.55 * tilt) + ")";

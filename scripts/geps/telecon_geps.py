@@ -700,6 +700,11 @@ def forecast(pat, cycle):
     return out
 
 
+def _finite(v):
+    """Rounded list with None where a day has no value (a pattern CPC does not define in that month): JSON has no NaN."""
+    return [round(float(x), 2) if np.isfinite(x) else None for x in v]
+
+
 def weekly_stats(t, M, base, prev=None, cal=None):
     rows = []
     for k, (w0, w1) in enumerate(WEEKS):
@@ -1360,9 +1365,9 @@ def main() -> int:
             "weeks": weeks[sid],
             "daily": {
                 "t": [x.strftime("%Y-%m-%d") for x in t],
-                "mean": np.round(np.nanmean(M, 1), 2).tolist(),
-                "p10": np.round(np.nanpercentile(M, 10, 1), 2).tolist(),
-                "p90": np.round(np.nanpercentile(M, 90, 1), 2).tolist(),
+                "mean": _finite(np.nanmean(M, 1)),
+                "p10": _finite(np.nanpercentile(M, 10, 1)),
+                "p90": _finite(np.nanpercentile(M, 90, 1)),
             },
         }
         if sid in obs and len(obs[sid]):
@@ -1371,7 +1376,7 @@ def main() -> int:
         js["indices"][sid] = rec
     for d in (TC, SITE):
         d.mkdir(parents=True, exist_ok=True)
-        (d / "telecon.json").write_text(json.dumps(js))
+        (d / "telecon.json").write_text(json.dumps(js, allow_nan=False))
     print("  telecon.json")
     return 0
 
