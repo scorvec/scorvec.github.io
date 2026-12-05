@@ -32,8 +32,9 @@ the newest run of each model there.
                mean and spread (blend, mixture)
   observed     ERA5's index at 00Z of the last TAIL_DAYS days, from the same table (ERA5T, about a week behind), and
                on the days after ERA5's last, to the newest run's start, the IFS analysis': the step-0 500 hPa height
-               and sea-level pressure of the IFS control's 00Z run of the day (ECMWF open data, Google Cloud mirror),
-               remapped and projected as the members' fields (analysis)
+               and sea-level pressure of the IFS control's 00Z run of the day, and of its run at the newest start
+               when that is 12Z (ECMWF open data, Google Cloud mirror), remapped and projected as the members' fields
+               (analysis); each run's members and mean are drawn from the analysis at its start
   record       each run's indices, kept as the runs arrive in one record per model (RECORD, the KEEP_DAYS newest days of
                runs; scripts/strat/run_record.py's layout: per index the members' mean and 10th/90th percentiles at each
                valid time, and every member of the newest run), so the run-to-run figure needs nothing but the record
@@ -74,7 +75,7 @@ FDR_Q = 0.10  # ... or one that fails Benjamini-Hochberg at this rate over every
 THR = 0.5  # +-0.5 seasonal sd: the positive and negative phases
 MIN_SHARE = 0.8  # the members complete at a lead for its ensemble mean
 TAIL_DAYS = 21
-ANALYSIS = "IFS analysis, 00Z"
+ANALYSIS = "IFS analysis"
 FIG = "assets/telecon15/fig"
 JSON_OUT = "assets/sst/data/telecon15.json"
 RECORD = "assets/sst/data/runs/telecon15_{}.json"  # each model's runs, beside the stratosphere products' records
@@ -203,14 +204,17 @@ def _grib(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 def analysis(ref: T.Ref, obs: pd.DataFrame | None, last: pd.Timestamp) -> pd.DataFrame:
     """The indices of the IFS analysis at 00Z of each day after ERA5's last (TAIL_DAYS back without ERA5) to `last`,
-    as rows of the ERA5 table (valid and one column per index); a day the mirror lacks, or a field that fails its
-    plausibility check, is left out, and nothing at all is a warning, never a failure."""
+    and at `last` itself when it is 12Z, as rows of the ERA5 table (valid and one column per index); a time the
+    mirror lacks, or a field that fails its plausibility check, is left out, and nothing at all is a warning, never a
+    failure."""
     first = (
         obs["valid"].max() + pd.Timedelta(days=1)
         if obs is not None and len(obs)
         else last - pd.Timedelta(days=TAIL_DAYS)
     )
     days = pd.date_range(first.normalize(), last.normalize())
+    if last.hour == 12:
+        days = days.append(pd.DatetimeIndex([last]))
     if not len(days):
         return pd.DataFrame(columns=["valid", *ref.ids])
     try:
@@ -223,7 +227,7 @@ def analysis(ref: T.Ref, obs: pd.DataFrame | None, last: pd.Timestamp) -> pd.Dat
              "msl": (E.Spec("ifs", "fc", "msl", "sfc", (), (0,)), 0.01, (900, 1090))}  # fmt: skip
     rows = []
     for day in days:
-        cyc = E.Cycle(f"{day:%Y%m%d}", "00")
+        cyc = E.Cycle(f"{day:%Y%m%d}", f"{day:%H}")
         try:
             x = {}
             for f, (spec, scale, (lo, hi)) in specs.items():
@@ -233,12 +237,14 @@ def analysis(ref: T.Ref, obs: pd.DataFrame | None, last: pd.Timestamp) -> pd.Dat
                     raise ValueError(f"{f} out of range: {np.nanmin(v):.0f}..{np.nanmax(v):.0f}")
                 x[f] = v[None]
         except Exception as e:  # noqa: BLE001  the figures never wait on the analysis
-            log(f"::warning::IFS analysis {day:%Y-%m-%d} 00Z: {type(e).__name__}: {e}")
+            log(f"::warning::IFS analysis {day:%Y-%m-%d %H}Z: {type(e).__name__}: {e}")
             continue
         tt = pd.DatetimeIndex([day])
         v = ref.index({f: ref.anomaly(a, tt, f) for f, a in x.items()}, tt)[0]
         rows.append({"valid": day, **dict(zip(ref.ids, v, strict=True))})
-    log(f"IFS analysis: {len(rows)} of {len(days)} days after ERA5's last ({days[0]:%Y-%m-%d} to {days[-1]:%Y-%m-%d})")
+    log(
+        f"IFS analysis: {len(rows)} of {len(days)} times after ERA5's last ({days[0]:%Y-%m-%d} to {days[-1]:%Y-%m-%d %H}Z)"
+    )
     return pd.DataFrame(rows, columns=["valid", *ref.ids])
 
 
@@ -509,6 +515,13 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b:
         gap = pd.concat([tail.iloc[-1:], gap])
     t_first = t0 - pd.Timedelta(days=TAIL_DAYS) if len(tail) or len(gap) else t0
 
+    def start(t0: pd.Timestamp, t, *ys):
+        """The lines from the analysis at the run's start t0, when there is one."""
+        if t0 not in gap.index:
+            return (t, *ys)
+        a = gap[t0]
+        return (t.insert(0, t0), *(np.insert(y, 0, a, axis=-1) for y in ys))
+
     def observed(ax) -> None:
         if len(tail):
             ax.plot(tail.index, tail.to_numpy(), color=house.INK, lw=2.0, marker="o", ms=3.5, zorder=5)
@@ -533,8 +546,9 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b:
         bad = np.array([masked(cal[r["key"]][sid, int(h)]) for h in r["lead_h"]])
         for a0, a1 in spans(t, bad):
             ax.axvspan(a0, a1, facecolor="none", edgecolor=house.EDGE, hatch="//", lw=0, zorder=0)
-        ax.plot(t, v.T, color=col, lw=0.7, alpha=0.38, zorder=2)
-        ax.plot(t, mean, color=col, lw=3.0, zorder=4)
+        tl, vl, ml = start(r["init"], t, v, mean)
+        ax.plot(tl, vl.T, color=col, lw=0.7, alpha=0.38, zorder=2)
+        ax.plot(tl, ml, color=col, lw=3.0, zorder=4)
         observed(ax)
         ax.axvline(r["init"], color=house.MUTED, lw=1.0, ls=":", zorder=3)
         ax.set_title(run_label(r), color=house.INK)
@@ -545,7 +559,8 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b:
         ax.axhspan(-THR, THR, color=NEUTRAL, alpha=0.55, lw=0, zorder=0)
         ax.axhline(0, color=house.EDGE, lw=1.0, zorder=1)
         ax.fill_between(b["valid"], b["lo"], b["hi"], color=BLEND_INK, alpha=0.14, lw=0, zorder=2)
-        ax.plot(b["valid"], b["mean"], color=BLEND_INK, lw=3.0, zorder=4)
+        ax.plot(*start(b["init"], pd.DatetimeIndex(b["valid"]), np.asarray(b["mean"])), color=BLEND_INK, lw=3.0,
+                zorder=4)  # fmt: skip
         observed(ax)
         ax.axvline(b["init"], color=house.MUTED, lw=1.0, ls=":", zorder=3)
         ax.set_title(blend_label(b), color=house.INK)
