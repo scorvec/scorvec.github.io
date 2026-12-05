@@ -385,6 +385,22 @@ jobs:
           par "Rain-forced circulation (Gill)" "the previous figure stays" gill
           par_wait
 
+      # Kelvin wave triggers (tropical-waves.html, shown May-September): every member's 200 hPa v projected on the
+      # South Pacific wave train that comes before Kelvin passages at 90W. Reads the v@200 files the MJO chart just
+      # fetched (same store paths), so it runs after that step, not beside it; runs year-round for its record
+      - name: Kelvin wave triggers
+        if: ${{ inputs.rmm_only != 'true' }}
+        timeout-minutes: 10
+        env:
+          ECMWF_SOURCES: google
+          ECMWF_MULTISOURCE: "0"
+          D: ${{ needs.check.outputs.date }}
+          T: ${{ needs.check.outputs.time }}
+        run: |
+          cd scripts/mjo
+          python src/kelvin_trigger.py --date "$D" --time "$T" \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Kelvin wave triggers" "the previous figure stays"
+
       # Cache-bust the static <img>s this run rebuilt (enso.html / circulation.html
       # only re-stamp their own ?v= on the SST build otherwise).
       - name: Cache-bust the rebuilt figures
@@ -394,6 +410,7 @@ jobs:
           perl -0pi -e "s/((?:eq_wind_hovmoller_det|eq_wind_hovmoller|soi_forecast|eqsoi_forecast|soi_history)\.webp)\?v=\w+/\${1}?v=$CB/g" enso.html circulation.html
           perl -0pi -e "s/(gill_rain\.webp)\?v=\w+/\${1}?v=$CB/g" circulation.html
           perl -0pi -e "s/((?:kelvin_hov|ocean_kelvin)\.webp)\?v=\w+/\${1}?v=$CB/g" enso.html
+          perl -0pi -e "s/((?:kelvin_hov|ocean_kelvin|kelvin_trigger)\.webp)\?v=\w+/\${1}?v=$CB/g" tropical-waves.html
 
       # The loop frames are gitignored on main; without this they never leave
       # the runner.
@@ -432,6 +449,7 @@ jobs:
                assets/sst/anim/waf assets/sst/anim/waf_manifest.json assets/sst/waf.webp \
                assets/sst/anim/mslp_wind_manifest.json \
                assets/sst/anim/kelvin_manifest.json assets/sst/kelvin_hov.webp assets/sst/data/kelvin_tracker.json \
+               assets/sst/kelvin_trigger.webp assets/sst/data/kelvin_trigger.json \
                assets/sst/anim/okelvin_manifest.json assets/sst/ocean_kelvin.webp assets/sst/data/ocean_kelvin.json \
                assets/sst/gill_rain.webp assets/sst/data/gill_rain.json assets/sst/wave_tracker.webp \
                scripts/mjo/data/reference/eq_u10_analysis_history.nc"
@@ -444,7 +462,8 @@ jobs:
             perl -0pi -e "s/((?:eq_wind_hovmoller_det|eq_wind_hovmoller|soi_forecast|eqsoi_forecast|soi_history)\.webp)\?v=\w+/\${1}?v=$CB/g" enso.html circulation.html
             perl -0pi -e "s/(gill_rain\.webp)\?v=\w+/\${1}?v=$CB/g" circulation.html
             perl -0pi -e "s/((?:kelvin_hov|ocean_kelvin)\.webp)\?v=\w+/\${1}?v=$CB/g" enso.html
-            git add enso.html circulation.html
+            perl -0pi -e "s/((?:kelvin_hov|ocean_kelvin|kelvin_trigger)\.webp)\?v=\w+/\${1}?v=$CB/g" tropical-waves.html
+            git add enso.html circulation.html tropical-waves.html
             ls assets/mjo/rmm_*z.webp assets/mjo/rmm_*z.png 2>/dev/null | sort -r | tail -n +61 | xargs -r rm   # re-apply pruning
             scripts/lib/mjo_page_at_tip.sh "$GITHUB_SHA"   # never restore a page built from a stale generator
             for f in $OUT; do [ -e "$f" ] && git add "$f"; done

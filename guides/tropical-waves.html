@@ -259,7 +259,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Tropical waves page</p>
   <h1>Methods: the tropical waves page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/tropical-waves.html">Open the tropical waves page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Along the equator</dt><dd><a href="#waves">Wave decomposition</a><a href="#trackers">Kelvin and Rossby trackers</a><a href="#kelvin">Kelvin wave tracker, AIFS-ENS</a><a href="#olr">OLR Hovmöller</a></dd><dt>Ocean</dt><dd><a href="#okelvin">Ocean Kelvin waves</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Along the equator</dt><dd><a href="#waves">Wave decomposition</a><a href="#trackers">Kelvin and Rossby trackers</a><a href="#kelvin">Kelvin wave tracker, AIFS-ENS</a><a href="#ktrig">Kelvin wave triggers</a><a href="#olr">OLR Hovmöller</a></dd><dt>Ocean</dt><dd><a href="#okelvin">Ocean Kelvin waves</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The waves that organise tropical rain: Kelvin waves, equatorial Rossby waves
@@ -316,6 +316,15 @@ of the record is padded with a ramp to zero; the last forecast days therefore re
 Poleward of 15&deg; the filtered field is faded out: Kelvin waves are trapped near the equator and what the filter
 finds there is not one. The OLR-based trackers alongside it show the same waves in observed cloudiness, with the same Kelvin wedge (wavenumbers 1&ndash;14, periods 2.5&ndash;20 days, equivalent depths 8&ndash;90 m).</p>
 <p class="src"><b>Sources.</b> ECMWF AIFS-ENS open data (CC&nbsp;BY&nbsp;4.0): 0-h analyses (00 and 12&nbsp;UTC, averaged per day) and the ensemble-mean u, v at 200&nbsp;hPa to day 15 &middot; velocity potential by spherical harmonics (lmax&nbsp;42) &middot; anomalies against ERA5 1991&ndash;2020 with its trend &middot; Kelvin band: eastward wavenumbers 1&ndash;14, periods 2.5&ndash;20 days, equivalent depths 8&ndash;90&nbsp;m (after Wheeler &amp; Kiladis 1999, <i>J. Atmos. Sci.</i> 56, 374&ndash;399, whose Kelvin band ends at 17 days) &middot; updated each 00/12Z cycle</p>
+</section>
+
+<section id="ktrig">
+<h3>Kelvin wave triggers</h3>
+<p class="open"><a href="/tropical-waves.html#ktrig">Open this figure</a></p>
+<p>Some Kelvin waves are set off from outside the tropics. In May&ndash;September, a train of Rossby waves running east along 20&ndash;35&deg;S across the South Pacific, whose northern end reaches the equator near 110&ndash;100&deg;W, comes three to four days before the Kelvin waves that cross 90&deg;W (Straub &amp; Kiladis 2003). Northern winter shows nothing of the kind: no synoptic wave train comes before the passages there, in the North or the South Pacific. This view, shown only from May to September, follows that South Pacific wave train in every AIFS-ENS member.</p>
+<p><b>The pattern.</b> Kelvin passages at 90&deg;W were found in NOAA&rsquo;s interpolated OLR (15&deg;S&ndash;15&deg;N) by the same filter as the tracker&rsquo;s (wavenumbers 1&ndash;14, periods 2.5&ndash;20 days, equivalent depths 8&ndash;90&nbsp;m), 1991&ndash;2020. The pattern is ERA5&rsquo;s 200&nbsp;hPa meridional wind over 40&deg;S&ndash;10&deg;N, 180&ndash;40&deg;W, against its day-of-year normal, averaged over the third and fourth days before the May&ndash;September passages on days the MJO was quiet (RMM amplitude under 1). In the wind at periods under 31 days, the wave train before those passages is significant against random days of the same months (false discovery rate 5&nbsp;%) over 6&ndash;7&nbsp;% of 40&deg;S&ndash;40&deg;N, 150&deg;E&ndash;30&deg;W on MJO-quiet days and about 15&nbsp;% with every day counted.</p>
+<p><b>The index.</b> A day&rsquo;s wind projected on the pattern (weighted by the cosine of latitude), in standard deviations of the May&ndash;September days. The dashed line is the top fifth of those days. Each member&rsquo;s index is drawn to day 10 with the member median, the analysis record before it, and below, the share of members above the line each day.</p>
+<p><b>What a day above the line means.</b> Over 1991&ndash;2020, with the pattern built from one half of the years and tested on the other, a Kelvin wave crossed 90&deg;W within 2&ndash;5 days on 45&nbsp;% of the May&ndash;September days above the line, against 32&nbsp;% on the other days: 1.4 times as often (95&nbsp;% interval 1.26&ndash;1.56, resampling the years). On MJO-quiet days the figures are 51&nbsp;% and 34&nbsp;%. The odds do not rise for the next day or two, nor six to nine days on: the wave train acts on a two- to five-day lag. The forecasts themselves are not yet verified; the record kept with each run will verify them from the first season on.</p>
 </section>
 
 <section id="olr">

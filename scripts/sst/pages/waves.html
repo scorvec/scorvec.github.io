@@ -30,6 +30,11 @@
 <template id="about-kelvin">
 <p class="chart-sources">ECMWF AIFS-ENS open data (CC&nbsp;BY&nbsp;4.0): 0-h analyses (00 and 12&nbsp;UTC, averaged per day) and the ensemble-mean u, v at 200&nbsp;hPa to day 15 &middot; velocity potential by spherical harmonics (lmax&nbsp;42) &middot; anomalies against ERA5 1991&ndash;2020 with its trend &middot; Kelvin band: eastward wavenumbers 1&ndash;14, periods 2.5&ndash;20 days, equivalent depths 8&ndash;90&nbsp;m (after Wheeler &amp; Kiladis 1999, <i>J. Atmos. Sci.</i> 56, 374&ndash;399, whose Kelvin band ends at 17 days) &middot; updated each 00/12Z cycle</p>
 </template>
+<!-- season:kwtrig -->
+<template id="about-ktrig">
+<p class="chart-sources">ECMWF AIFS-ENS open data (CC&nbsp;BY&nbsp;4.0): the control and 50 members&rsquo; 200&nbsp;hPa meridional wind to day 10, as 1.5&deg; means &middot; pattern, threshold and odds from ERA5 1991&ndash;2020 and NOAA interpolated OLR (Liebmann &amp; Smith 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 1275&ndash;1277) &middot; after Straub &amp; Kiladis (2003, <i>J. Atmos. Sci.</i> 60, 526&ndash;543) &middot; updated each 00/12Z cycle</p>
+</template>
+<!-- /season:kwtrig -->
 <template id="about-okelvin">
 <p class="chart-sources">Sea level: NOAA CoastWatch blended altimetry (Sentinel-3A/B, CryoSat-2, Jason-3, SARAL), daily, sampled at 0.5&deg;, anomaly against its own 2017&ndash;2025 mean, trend and seasonal cycle (the blended product is continuous only from February 2017) &middot; wind: NCEI Blended Sea Winds v2, then AIFS-ENS 0-h analyses, then the AIFS-ENS 50-member mean forecast (ECMWF open data, CC&nbsp;BY&nbsp;4.0); anomalies against ERA5 1991&ndash;2020 &middot; updated each 00/12Z cycle; altimetry runs one to two days behind</p>
 </template>
@@ -53,7 +58,7 @@
 window.STAGE = {
   guide: "/guides/tropical-waves.html",
   groups: [
-  {label: "Along the equator", ico: "\u{1F30A}", items: [["waves","Wave decomposition","Kelvin, Rossby, MJO bands"],["trackers","Kelvin and Rossby trackers","with the forecast"],["kelvin","Kelvin wave tracker, AIFS-ENS","map + 15-day forecast"],["olr","OLR Hovm\u00f6ller","satellite proxy, equatorial"]]},
+  {label: "Along the equator", ico: "\u{1F30A}", items: [["waves","Wave decomposition","Kelvin, Rossby, MJO bands"],["trackers","Kelvin and Rossby trackers","with the forecast"],["kelvin","Kelvin wave tracker, AIFS-ENS","map + 15-day forecast"],/* season:kwtrig */["ktrig","Kelvin wave triggers","South Pacific wave trains, days 1\u201310"],/* /season:kwtrig */["olr","OLR Hovm\u00f6ller","satellite proxy, equatorial"]]},
   {label: "Ocean", ico: "\u{1F30A}", items: [["okelvin","Ocean Kelvin waves","sea level, arrival dates"]]}
 ],
   products: {
@@ -68,6 +73,11 @@ window.STAGE = {
           img: function () { return "assets/sst/kelvin_hov.webp?v=__CACHE__"; }, ratio: function () { return "1652/560"; },
           about: "about-kelvin", fit: false,
           cap: function (a) { return a === "hov" ? "Last 45 days of analyses, then AIFS-ENS to day 15." : "Ten days of analyses, then AIFS-ENS to day 15; K marks a crest."; }},
+  /* season:kwtrig */
+  ktrig: {label: "Kelvin wave triggers (AIFS-ENS)", img: function () { return "assets/sst/kelvin_trigger.webp?v=__CACHE__"; },
+          ratio: function () { return "1650/616"; }, about: "about-ktrig", fit: false,
+          cap: function () { return "Each member to day 10; a Kelvin wave tends to cross 90°W 2–5 days after a day above the line."; }},
+  /* /season:kwtrig */
   okelvin: {label: "Ocean Kelvin waves", a: {label: "View", items: [["hov","Along the equator, with arrivals"],["map","Map, since March"]]},
           frame: function (a) { return a === "map" ? "sst_anim.html?embed=1&manifest=okelvin_manifest.json&region=okelvin" : null; },
           img: function () { return "assets/sst/ocean_kelvin.webp?v=__CACHE__"; }, ratio: function () { return "1652/560"; },
