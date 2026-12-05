@@ -382,6 +382,13 @@ PRODUCTS = [
                         "22 major US airports, live",
                     ),
                     (
+                        "/snow.html",
+                        "Snow cover and depth",
+                        "Today's snow against normal from NOAA's IMS analysis and ERA5, side by side: where snow lies that rarely does and where ground is bare that is usually white, ERA5's depth beyond its usual range, and each hemisphere's and continent's snow-covered area against its normal.",
+                        "Daily",
+                        "IMS and ERA5 compared, against normal",
+                    ),
+                    (
                         "/climate.html",
                         "US climate trends",
                         "Every US county and calendar month since 1895: temperature, precipitation and degree-day trends per decade with significance, the 1991–2020 normal and what normal is now.",
@@ -504,6 +511,7 @@ PAGES = [
         path="recon.html", mode="after-body"
     ),  # Atlantic recon plotter (scripts/recon, recon.yml -> recon-data branch)
     dict(path="ar.html", mode="after-body"),
+    dict(path="snow.html", mode="after-body"),  # snow monitor (scripts/snow, snow.yml)
     dict(path="models.html", mode="after-body"),  # short-range model viewer (scripts/models), WebGL
     dict(path="samerica-models.html", mode="after-body"),  # South America viewer (scripts/models/samerica.py), WebGL
     dict(path="strat-models.html", mode="after-body"),  # stratosphere viewer (scripts/models/strat_maps.py), WebGL

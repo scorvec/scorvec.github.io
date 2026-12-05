@@ -1,0 +1,26 @@
+<section id="about">
+<h2>The page</h2>
+<p>Snow on the ground today against what is normal for the date, from two independent ways of knowing it: NOAA&rsquo;s IMS analysis, drawn each day by analysts from satellite imagery, and ERA5, ECMWF&rsquo;s reanalysis, a weather model run over the observations. Tick any of the three maps to set them side by side for one day; the slider steps through the last 90 days. IMS reaches today (its analysis is posted in the early afternoon UTC); ERA5 runs about six days behind, on its preliminary ERA5T stream, which ECMWF can still revise before the final ERA5 two to three months later.</p>
+<p>The two are not fully independent: ERA5&rsquo;s snow analysis takes in station snow depths and the IMS snow cover itself. Where they disagree it is mostly over thin or patchy snow, in mountains and along the snow line, where the 5&nbsp;cm threshold below, the grids&rsquo; sizes and the analysts&rsquo; judgement all matter.</p>
+</section>
+
+<h2>The figures</h2>
+
+<section id="ims">
+<h3>IMS snow cover</h3>
+<p>The IMS (Interactive Multisensor Snow and Ice Mapping System) 4&nbsp;km Northern Hemisphere analysis of the U.S. National Ice Center, valid at 00&nbsp;UTC of the date shown and archived at NSIDC. Each 6&nbsp;&times;&nbsp;6 block of its cells becomes one 24&nbsp;km cell, snow-covered when at least half of the block&rsquo;s land is; a block that is less than half land is left out.</p>
+<p><b>Against normal.</b> For each cell and calendar day, the normal is how often it was snow-covered on the days within a week of that date in 2005&ndash;2024 (the 4&nbsp;km analysis begins in February 2004), 300 days in all. Snow is marked <i>rare</i> where the cell had snow on at most 10&nbsp;% of them, and bare ground <i>unusual</i> where it had snow on at least 90&nbsp;%. Everywhere else the map shows plain snow or bare ground.</p>
+</section>
+
+<section id="era5">
+<h3>ERA5 snow cover and depth</h3>
+<p>ERA5&rsquo;s snow water equivalent and snow density at 00&nbsp;UTC, from the ARCO-ERA5 copy on Google Cloud, give the depth of snow (water equivalent &divide; density). The 0.25&deg; points are averaged in 2&nbsp;&times;&nbsp;2 blocks onto a 0.5&deg; grid, over land (ERA5&rsquo;s land&ndash;sea mask at least one half) poleward of 20&deg;; glaciers, where ERA5 holds the snow at a fixed 10&nbsp;m of water, Antarctica and Greenland are left out.</p>
+<p><b>Snow cover.</b> A cell counts as snow-covered at a depth of 5&nbsp;cm, where ERA5&rsquo;s own snow-cover fraction (depth over 10&nbsp;cm, capped at one) reaches one half, the same &ldquo;at least half covered&rdquo; rule as IMS. Rare snow and unusual bare ground are judged as for IMS, against 1991&ndash;2020: 450 days within a week of the date.</p>
+<p><b>Snow depth.</b> The departure from the median depth of the same 450 days, drawn only where today&rsquo;s depth lies below their 10th or above their 90th percentile and differs from the median by at least 2&nbsp;cm.</p>
+</section>
+
+<section id="area">
+<h3>Snow-covered area</h3>
+<p>The area of each region&rsquo;s snow-covered cells (each cell&rsquo;s true area: on the IMS polar-stereographic grid it varies with latitude), against the dataset&rsquo;s own median for the date, from every year of its normal and the days within three of the date. The shading is the 10th to 90th percentiles of those days; a dot marks a day outside them. North America runs from 170&deg;W to 50&deg;W, Eurasia from 25&deg;W eastward (with Chukotka and North Africa), both north of 20&deg;N and without Greenland, whose ice sheet is snow-covered every day in every dataset. The Southern Hemisphere (20&deg;S to 60&deg;S) is ERA5&rsquo;s alone, IMS covering only the north.</p>
+<p><b>NOAA&rsquo;s weekly record.</b> The Climate Data Record of Northern Hemisphere snow cover extent, the series behind Rutgers University&rsquo;s Global Snow Lab: a weekly snow map on an 88&nbsp;&times;&nbsp;88 grid (cells of about 190&nbsp;km) since October 1966, drawn from satellite imagery by NOAA analysts and, since 1999, from the IMS analysis. Its line is drawn against its own 1991&ndash;2020 weeks within a week of the date, and the tooltip gives the week&rsquo;s rank among all the years in the record, each year represented by its week nearest the same date. Its coarse cells make its areas larger than the others&rsquo;; the departures from each dataset&rsquo;s own normal are what compare.</p>
+</section>

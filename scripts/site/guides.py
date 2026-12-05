@@ -156,6 +156,13 @@ GUIDES = [
         "false-discovery control, the state-by-month table, one county's series and the trend-adjusted degree days.",
     ),
     dict(
+        slug="snow",
+        page="/snow.html",
+        name="snow cover and depth page",
+        desc="How the snow maps are made: NOAA's IMS analysis and ERA5, what counts as snow-covered in each, the "
+        "normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.",
+    ),
+    dict(
         slug="asos5",
         page="/asos5.html",
         name="five-minute airport observations",

@@ -196,7 +196,7 @@
   </url>
   <url>
     <loc>https://scorvec.com/guides/</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
@@ -272,6 +272,11 @@
   <url>
     <loc>https://scorvec.com/guides/ens-anomalies.html</loc>
     <lastmod>2026-12-02</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://scorvec.com/guides/snow.html</loc>
+    <lastmod>2026-12-05</lastmod>
     <priority>0.6</priority>
   </url>
 </urlset>
