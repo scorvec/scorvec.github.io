@@ -86,9 +86,9 @@ SRC = {
 
 
 @functools.cache
-def catalog():
+def catalog(table="day"):
     c = pd.read_csv(CAT)
-    return c[(c.table_id == "day") & (c.experiment_id == "historical")]
+    return c[(c.table_id == table) & (c.experiment_id == "historical")]
 
 
 def candidates():
@@ -114,9 +114,9 @@ def members(model, need):
     return m
 
 
-def zstore(model, member, var):
-    """The catalogue's latest store of (model, member, variable), or None."""
-    d = catalog()
+def zstore(model, member, var, table="day"):
+    """The catalogue's latest store of (model, member, variable) in `table` (day, or Amon for ts), or None."""
+    d = catalog(table)
     s = d[(d.source_id == model) & (d.member_id == member) & (d.variable_id == var)]
     if not len(s):
         return None
@@ -132,6 +132,7 @@ def write_members(models):
             "member": mem,
             **{v: zstore(m, mem, v) for v in NEED},
             **{v: zstore(m, mem, v) or "" for v in OPTIONAL},
+            "ts": zstore(m, mem, "ts", "Amon") or "",
         }
         for m in models
         for mem in members(m, NEED)
@@ -294,6 +295,8 @@ def extract(model, member, var, z):
     skipped. var "uv250" (z = the ua and va stores) is the 250 hPa velocity potential and zonal wind (extract_uv)."""
     if var == "uv250":
         return extract_uv(model, member, *z)
+    if var == "n34":
+        return n34(model, member, z)
     dest = OUT / f"{model}_{member}_{var}.npz"
     if dest.exists():
         return f"{dest.name} exists"
@@ -411,6 +414,36 @@ def _safe(model, member, var, z):
     return err
 
 
+def n34(model, member, z):
+    """Monthly Nino-3.4 box mean (5S-5N, 170-120W) of the run's own Amon ts (store z), 1979-2014 ->
+    <model>_<member>_n34.npz: the run's ENSO state, which splits its composites by El Nino / neutral / La Nina
+    (mjo_impacts.enso_class)."""
+    import xarray as xr
+
+    dest = OUT / f"{model}_{member}_n34.npz"
+    if dest.exists():
+        return f"{dest.name} exists"
+    if not z:
+        return f"{model} {member} n34: no Amon ts"
+    ds = xr.open_zarr(
+        z, storage_options={"token": "anon"}, consolidated=True, decode_times=xr.coders.CFDatetimeCoder(use_cftime=True)
+    )
+    da = ds["ts"]
+    latn = "lat" if "lat" in da.dims else "latitude"
+    lonn = "lon" if "lon" in da.dims else "longitude"
+    lat = da[latn].values
+    lon = da[lonn].values % 360
+    box = da.isel({latn: np.flatnonzero((lat >= -5) & (lat <= 5)), lonn: np.flatnonzero((lon >= 190) & (lon <= 240))})
+    w = np.cos(np.deg2rad(box[latn].values))
+    v = box.values  # (t, lat, lon)
+    ts_ = (v * w[None, :, None]).sum(1).mean(1) / w.sum()
+    months = np.array([f"{t.year:04d}-{t.month:02d}" for t in da.time.values])
+    keep = (months >= f"{Y0}-01") & (months <= f"{Y1}-12")
+    OUT.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(dest, months=months[keep], n34=ts_[keep].astype(np.float32))
+    return f"{model} {member} n34: {keep.sum()} months"
+
+
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
     workers = int(os.environ.get("W", "2"))
@@ -440,6 +473,8 @@ def main() -> int:
             for v in ("ua", "rlut", "pr", "tas", "psl", "z500")
             if r[SRC[v][0]] and (not only or v in only)
         ]
+        if r["ts"] and (not only or "n34" in only):  # the run's monthly Nino-3.4 (a few MB)
+            jobs.insert(0, (model, member, "n34", r["ts"]))
         if r["va"] and (not only or "uv250" in only):  # another plev8 pair (ua and va), last
             jobs.append((model, member, "uv250", (r["ua"], r["va"])))
         run(jobs, workers=workers)
@@ -467,39 +502,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
-def n34(model, member):
-    """Monthly Nino-3.4 box mean (5S-5N, 170-120W) of the run's own Amon ts, 1979-2014 -> <model>_<member>_n34.npz.
-    Used to remove the linear ENSO signal from the run's RMM, as Wheeler & Hendon (2004) did with an SST index."""
-    import xarray as xr
-
-    dest = OUT / f"{model}_{member}_n34.npz"
-    if dest.exists():
-        return f"{dest.name} exists"
-    c = pd.read_csv(CAT)
-    s = c[
-        (c.table_id == "Amon")
-        & (c.experiment_id == "historical")
-        & (c.variable_id == "ts")
-        & (c.source_id == model)
-        & (c.member_id == member)
-    ]
-    if not len(s):
-        return f"{model} {member}: no Amon ts"
-    ds = xr.open_zarr(
-        s.sort_values("version").zstore.iloc[-1], storage_options={"token": "anon"}, consolidated=True, use_cftime=True
-    )
-    da = ds["ts"]
-    latn = "lat" if "lat" in da.dims else "latitude"
-    lonn = "lon" if "lon" in da.dims else "longitude"
-    lat = da[latn].values
-    lon = da[lonn].values % 360
-    box = da.isel({latn: np.flatnonzero((lat >= -5) & (lat <= 5)), lonn: np.flatnonzero((lon >= 190) & (lon <= 240))})
-    w = np.cos(np.deg2rad(box[latn].values))
-    v = box.values  # (t, lat, lon)
-    ts_ = (v * w[None, :, None]).sum(1).mean(1) / w.sum()
-    months = np.array([f"{t.year:04d}-{t.month:02d}" for t in da.time.values])
-    keep = (months >= f"{Y0}-01") & (months <= f"{Y1}-12")
-    np.savez_compressed(dest, months=months[keep], n34=ts_[keep].astype(np.float32))
-    return f"{model} {member} n34: {keep.sum()} months"

@@ -30,7 +30,8 @@ Impact fields (v2), per grid cell:
        variance beyond 120 days on the test cells (detrendcheck_runmean.json). detrendcheck() verifies all of it on test
        cells.
 Periods (PERIODS): the seasons DJF, MAM, JJA, SON and the extended winter NDJFM, plus single calendar months (a third of
-a season's sample). Composites: over the active days t in phase p whose calendar month is in the period, the mean anomaly
+a season's sample), and each season split by ENSO state (enso_class: El Nino / neutral / La Nina from each run's own
+Nino-3.4, and from ONI for the observed record). Composites: over the active days t in phase p whose calendar month is in the period, the mean anomaly
 over a LAG WINDOW: days t-2..t+2 for "same day" (lag 0) and t+8..t+12 for "10 days later" (lag 10) (LAGWIN).
 v1 (single-day lags, centred three-month windows, mean + 3 fixed harmonics + a linear trend, no high-pass, 80 %
 agreement) is kept in the archive's cmip6_mjo/comp_v1; its January/April/July/October windows are exactly DJF/MAM/JJA/SON.
@@ -140,7 +141,17 @@ PERIODS = [
     ("son", "SON", [9, 10, 11]),
     ("ndjfm", "NDJFM", [11, 12, 1, 2, 3]),
 ] + [(f"m{k:02d}", MONTH_NAMES[k - 1], [k]) for k in range(1, 13)]
+# each season split by ENSO state: key season_class -> class (+1 El Nino, 0 neutral, -1 La Nina)
+ENSO_SPLIT = (("nino", "El Niño", 1), ("neutral", "neutral", 0), ("nina", "La Niña", -1))
+PERIOD_ENSO = {}
+for _k, _lab, _mons in PERIODS[:5]:
+    for _c, _cl, _v in ENSO_SPLIT:
+        PERIODS.append((f"{_k}_{_c}", f"{_lab} · {_cl}", _mons))
+        PERIOD_ENSO[f"{_k}_{_c}"] = _v
 NP = len(PERIODS)
+# a month is El Nino / La Nina when its 3-month mean Nino-3.4 anomaly (detrended) is at least ENSO_Z standard deviations
+# from zero: 0.6 sd is 0.5 C on the observed ONI (sd ~0.85 C, 1979-2024), so each run is classed in its own ENSO's units
+ENSO_Z = 0.6
 KNOT_YEARS = 12  # spline knot spacing of the time-varying seasonal cycle and trend (a ~25-30-year low-pass)
 
 
@@ -374,6 +385,30 @@ def _prev120(x):
     return out
 
 
+def enso_class(months, vals, dates, oni=False):
+    """Each day's ENSO class (+1 El Nino, 0 neutral, -1 La Nina, -9 unknown) from a monthly Nino-3.4 series (months
+    "YYYY-MM") over the months the days cover: anomalies from its own calendar-month means, a quadratic trend removed
+    (the forced warming) and a centred 3-month mean (oni: the series is CPC's ONI, which is all of that already), then
+    in its own standard deviations, +/- ENSO_Z. Calendar-agnostic: a day takes its month's class."""
+    m = pd.Series(months)
+    keep = ((m >= dates[0][:7]) & (m <= dates[-1][:7])).values
+    m = m[keep].reset_index(drop=True)
+    v = pd.to_numeric(pd.Series(vals)[keep], errors="coerce").values.astype(float)
+    if not oni:
+        mon = m.str.slice(5, 7).astype(int).values
+        for k in range(1, 13):
+            v[mon == k] -= np.nanmean(v[mon == k])
+        tt = np.arange(len(v), dtype=float)
+        ok = np.isfinite(v)
+        v[ok] -= np.polyval(np.polyfit(tt[ok], v[ok], 2), tt[ok])
+        v = pd.Series(v).rolling(3, center=True, min_periods=3).mean().values
+    z = v / np.nanstd(v)
+    cls = np.where(z >= ENSO_Z, 1, np.where(z <= -ENSO_Z, -1, 0))
+    cls[~np.isfinite(z)] = -9
+    lut = dict(zip(m, cls))
+    return np.array([lut.get(d[:7], -9) for d in dates])
+
+
 def daily_n34(months, vals, dates):
     """Monthly Nino-3.4 -> anomalies (own calendar-month mean and quadratic trend removed) -> daily by linear interpolation
     between mid-months -> predictors [N34, N34 - previous 120-day mean]."""
@@ -454,10 +489,11 @@ def inner(n):
     return (t >= HP_HALF - min(a for a, _ in LAGWIN.values())) & (t < n - HP_HALF - max(b for _, b in LAGWIN.values()))
 
 
-def composite(anom, ph, active, months, lags=LAGS, ev=None, boot=0, rng=None):
+def composite(anom, ph, active, months, lags=LAGS, ev=None, boot=0, rng=None, enso=None):
     """anom (n, cells) -> mean[lag, phase, month, cells], days[phase, month]; with ev and boot: SE from an event bootstrap.
     Each active day t contributes the mean of anom over its lag window t+a..t+b (LAGWIN), so an event is resampled with
-    the whole window of every one of its days."""
+    the whole window of every one of its days. enso: each day's ENSO class (enso_class), for the split periods; without
+    it they get no days."""
     _n, nc = anom.shape
     M = np.full((len(lags), 8, NP, nc), np.nan, np.float32)
     D = np.zeros((8, NP), int)
@@ -465,8 +501,11 @@ def composite(anom, ph, active, months, lags=LAGS, ev=None, boot=0, rng=None):
     SE = np.full_like(M, np.nan) if boot else None
     Wl = [_runmean(anom, *LAGWIN[L]) if nc > 1 or np.any(anom) else anom for L in lags]
     for p in range(1, 9):
-        for mo, (_, _, mons) in enumerate(PERIODS, start=1):
-            idx = np.flatnonzero(active & (ph == p) & np.isin(months, mons))
+        for mo, (key, _, mons) in enumerate(PERIODS, start=1):
+            sel = active & (ph == p) & np.isin(months, mons)
+            if key in PERIOD_ENSO:
+                sel &= (enso == PERIOD_ENSO[key]) if enso is not None else False
+            idx = np.flatnonzero(sel)
             D[p - 1, mo - 1] = len(idx)
             if ev is not None:
                 NE[p - 1, mo - 1] = len(np.unique(ev[idx]))
@@ -725,7 +764,9 @@ def compose(models):
         for mem in mems:
             dates, _cal, months, frac, _t, ph, amp, _r1, _r2, _ens_r2 = _member_rmm(model, mem, eofs)
             active = np.isfinite(amp) & (amp >= 1) & inner(len(amp))
-            run[mem] = (dates, months, frac, ph, active)
+            fn = RED / f"{model}_{mem}_n34.npz"  # the run's own ENSO (a member without Amon ts sits out the split)
+            enso = enso_class(np.load(fn)["months"], np.load(fn)["n34"], dates) if fn.exists() else None
+            run[mem] = (dates, months, frac, ph, active, enso)
             # propagation sanity: mean phase step on consecutive active days (eastward = +)
             st = ((ph[1:] - ph[:-1] + 4) % 8 - 4)[active[1:] & active[:-1]]
             stats.append(
@@ -736,7 +777,7 @@ def compose(models):
                     "west_steps": round(float(np.mean(st < 0)), 3),
                 }
             )
-            days += composite(np.zeros((len(ph), 1)), ph, active, months, lags=(0,))[1]
+            days += composite(np.zeros((len(ph), 1)), ph, active, months, lags=(0,), enso=enso)[1]
             print(
                 f"  {model} {mem}: active {stats[-1]['active_frac']:.2f}, eastward steps {stats[-1]['east_steps']:.2f}",
                 flush=True,
@@ -767,9 +808,9 @@ def compose(models):
             K = n_knots(len(Ys[0]))
             B = smooth_fit(Ys, [run[mem][2] for mem in used], K)
             for mem, Y in zip(used, Ys):
-                _, months, frac, ph, active = run[mem]
+                _, months, frac, ph, active, enso = run[mem]
                 A, C = smooth_apply(Y, frac, K, B)
-                M, D, _, _ = composite(highpass(A), ph, active, months)
+                M, D, _, _ = composite(highpass(A), ph, active, months, enso=enso)
                 acc.setdefault(fld, [np.zeros_like(np.nan_to_num(M)), np.zeros((*M.shape[:3], 1))])
                 acc[fld][0] += np.nan_to_num(M) * D[None, :, :, None]
                 acc[fld][1] += D[None, :, :, None]
@@ -799,6 +840,8 @@ def obs():
     rng = np.random.default_rng(20260927)
     od, oph, oamp, _, _, _ = obs_rmm()
     idx = pd.DataFrame({"phase": oph, "amp": oamp}, index=od)
+    n = json.loads((HERE.parents[2] / "assets" / "sst" / "data" / "nino_history.json").read_text())
+    oni = (n["months"], n["series"]["oni"]["anom"])  # CPC ONI: already a 3-month mean of relative anomalies
     out = {}
     meta = {}
     for fld, (f, key) in {
@@ -830,7 +873,8 @@ def obs():
         (A,), (C,) = smooth_anomalies([Y.reshape(len(Y), -1)], [frac], K)
         A = highpass(A)
         ev = events(ph, active)
-        M, D, NE, SE = composite(A, ph, active, months, lags=SITE_LAGS, ev=ev, boot=2000, rng=rng)
+        enso = enso_class(*oni, dates, oni=True)
+        M, D, NE, SE = composite(A, ph, active, months, lags=SITE_LAGS, ev=ev, boot=2000, rng=rng, enso=enso)
         out[fld] = M
         out[f"{fld}_se"] = SE
         out[f"{fld}_days"] = D

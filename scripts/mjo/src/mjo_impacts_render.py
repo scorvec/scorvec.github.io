@@ -166,8 +166,7 @@ def rid(name, data, per, lag, strip=False):
 
 
 def period_label(meta, m):
-    k, lab = meta["periods"][m]
-    return {"ndjfm": "Nov–Mar"}.get(k, lab)
+    return meta["periods"][m][1].replace("NDJFM", "Nov–Mar")
 
 
 def lag_label(meta, lag):
@@ -263,10 +262,12 @@ def render_one(job):
     per = meta["periods"][m][0]
     plab = period_label(meta, m)
     llab = lag_label(meta, lag)
+    split = "_" in per  # a season in one ENSO state: the strip only, no one-phase loop
     out = ANIM / rid(name, data, per, lag)
-    out.mkdir(parents=True, exist_ok=True)
-    for f in out.glob("F*.webp"):
-        f.unlink()
+    if not split:
+        out.mkdir(parents=True, exist_ok=True)
+        for f in out.glob("F*.webp"):
+            f.unlink()
     frames = []
     asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0, "trop": 4.0, "band": 12.0}[g]  # map width / height (plate carree)
     W = {"na": 9.0, "sa": 6.4, "nh": 11.0, "trop": 11.0, "band": 11.0}[g]
@@ -274,7 +275,7 @@ def render_one(job):
     mh = mw / asp
     top, bot = 0.95, 0.72  # inches: header, colour bar
     H = mh + top + bot
-    for p in range(8):
+    for p in range(0 if split else 8):
         F = A[p, m].reshape(len(lat), len(lon))
         tested, note = _note(z, meta, name, data, li, p, m)
         fig = plt.figure(figsize=(W, H), dpi=100)
@@ -437,7 +438,8 @@ def main() -> int:
                 f"{lag_label(meta, lag)}"
             )
             per = meta["periods"][m][0]
-            regions[rid(name, data, per, lag)] = {"label": lab, "n_frames": 8, "frames": frames}
+            if frames:  # the ENSO-split seasons have the strip only
+                regions[rid(name, data, per, lag)] = {"label": lab, "n_frames": 8, "frames": frames}
             regions[rid(name, data, per, lag, True)] = {
                 "label": lab + " · all phases",
                 "n_frames": 1,

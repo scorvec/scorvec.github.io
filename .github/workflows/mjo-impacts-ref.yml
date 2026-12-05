@@ -27,7 +27,7 @@ on:
         type: boolean
         default: true
       variables:
-        description: "With extract: only these, comma-separated (e.g. psl,uv250; empty: every variable)"
+        description: "With extract: only these, comma-separated (e.g. psl,uv250,n34; empty: every variable)"
         default: ""
       models:
         description: "Models, comma-separated (empty: all 11; a subset never commits)"
@@ -187,7 +187,7 @@ jobs:
           model, red = os.environ["MODEL"], pathlib.Path(os.environ["RED"])
           with open(os.environ["MEMBERS"]) as fh:
               rows = [r for r in csv.DictReader(fh) if r["model"] == model]
-          want = {f"{model}_{r['member']}_{v}.npz" for r in rows for v in ("rlut", "pr", "tas", "ua") + (("z500",) if r["zg"] else ()) + (("psl",) if r["psl"] else ()) + (("chi", "u250") if r["va"] else ())}
+          want = {f"{model}_{r['member']}_{v}.npz" for r in rows for v in ("rlut", "pr", "tas", "ua") + (("z500",) if r["zg"] else ()) + (("psl",) if r["psl"] else ()) + (("chi", "u250") if r["va"] else ()) + (("n34",) if r["ts"] else ())}
           missing = sorted(want - {p.name for p in red.glob("*.npz")})
           if missing:
               raise SystemExit(f"missing from the release: {missing}")
