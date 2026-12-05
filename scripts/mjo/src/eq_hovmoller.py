@@ -5,7 +5,8 @@ AIFS-ENS (AI) and ECMWF IFS-ENS (physics) ensembles, for the El Niño monitor.
 
 For each model: download daily-step 10u for all members (AIFS = cf+pf, IFS = the
 50 pf members), ensemble-mean, 5°S–5°N cosine-weighted average, anomalize vs the
-ERA5 climatology (build_eq_wind_clim.py), and contour longitude × forecast day.
+ERA5 climatology at the field's UTC hour (the daily-mean normal plus that hour's
+offset from the day mean, build_eq_wind_clim.py), and contour longitude × forecast day.
 
     python src/eq_hovmoller.py --date 20260531 --time 12 --out plots/eq_hov.webp
 """
@@ -36,7 +37,7 @@ import cartopy.feature as cfeature
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import store as ecmwf  # shared ECMWF download manager
-from build_eq_wind_clim import eval_clim
+from build_eq_wind_clim import eval_clim, eval_hour_offset
 from doycal import noleap_doy
 
 DAILY_STEPS = list(range(24, 361, 24))  # forecast days 1..15
@@ -45,6 +46,7 @@ LON_VIEW = (40.0, 290.0)  # Indian Ocean → eastern Pacific
 LAT_BAND = 5.0
 BAND_TEXT = f"{LAT_BAND:g}°S–{LAT_BAND:g}°N, {LON_VIEW[0]:g}°E–{360 - LON_VIEW[1]:g}°W"
 CLIM_PATH = Path(__file__).resolve().parent.parent / "data" / "reference" / "eq_u10_clim.nc"
+HOUR_PATH = CLIM_PATH.with_name("eq_u10_hour_offset.nc")
 
 MODELS = {
     "aifs": dict(model="aifs-ens", types=["cf", "pf"], label="AIFS-ENS (AI)"),
@@ -240,7 +242,8 @@ def anomalize(ens: xr.DataArray, init: pd.Timestamp) -> tuple[np.ndarray, np.nda
     coeffs = xr.open_dataarray(CLIM_PATH).values  # (5, nlon)
     steps_h = (ens.step / np.timedelta64(1, "h")).values.astype(int)
     valid = [init + pd.Timedelta(hours=int(h)) for h in steps_h]
-    clim = eval_clim(coeffs, noleap_doy(valid))  # (nstep, nlon)
+    clim = eval_clim(coeffs, noleap_doy(valid))  # (nstep, nlon), a daily-mean normal
+    clim = clim + eval_hour_offset(xr.open_dataarray(HOUR_PATH), valid)  # the fields are 00 or 12 UTC fields
     anom = ens.values - clim  # (nstep, nlon)
     return anom, np.array(valid)
 

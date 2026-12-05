@@ -13,7 +13,8 @@ surges launch the cold, UPWELLING mirror image.
   wind        10 m zonal wind anomaly, 5S-5N, against the ERA5 1991-2020 climatology the equatorial wind
               Hovmoller uses: NCEI Blended Sea Winds (observed, ~2-3 weeks behind), then the AIFS-ENS
               0-h analyses (kept daily in eq_u10_analysis_history.nc), then the AIFS-ENS ensemble-mean
-              forecast to day 15
+              forecast to day 15; the analyses and forecasts are 00/12 UTC fields, each moved onto its
+              day's mean by ERA5's offset for that hour (eq_u10_hour_offset.nc)
   filter      eastward waves with phase speeds 1.5-3.5 m/s and periods 15-150 days, over the Pacific
               interior (the basin is not periodic: tapered and zero-padded in longitude)
   tracking    every current crest (|filtered| > 1.5 cm, about one standard deviation of the band) is followed back day by day; its speed is the fit
@@ -58,6 +59,7 @@ from build_sla_clim import fetch as fetch_sla, evaluate as sla_clim_eval
 
 SLA_CLIM = REF / "sla_clim.nc"
 U_CLIM = REF / "eq_u10_clim.nc"
+U_HOUR = REF / "eq_u10_hour_offset.nc"
 U_HIST = REF / "eq_u10_analysis_history.nc"
 NBS = "https://coastwatch.noaa.gov/erddap/griddap/noaacwBlendedWindsDaily.nc"
 M_PER_DEG, DAY = 111320.0, 86400.0
@@ -602,6 +604,9 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         print(f"  NBS winds unavailable ({type(e).__name__}: {str(e)[:60]})", flush=True)
         nb_days, nb_anom = pd.DatetimeIndex([]), np.zeros((0, 360))
+    from build_eq_wind_clim import eval_hour_offset
+
+    hist = hist - eval_hour_offset(xr.open_dataarray(U_HOUR), hist.time.values)  # each 00/12 UTC field onto its day
     hd = hist.groupby(hist.time.dt.floor("D")).mean("time").rename({"floor": "time"})
     hdays = pd.DatetimeIndex(hd.time.values)
     keep = hdays > (nb_days[-1] if len(nb_days) else full[0] - pd.Timedelta(days=1))
