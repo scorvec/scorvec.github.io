@@ -345,10 +345,8 @@ def drift_by_source(arc: xr.Dataset, a00: xr.DataArray, init: pd.Timestamp, hour
 # ---- the members' agreement ------------------------------------------------------------------ #
 def agreed(x: np.ndarray) -> np.ndarray:
     """x (time, member, lon) -> the cells where the members' signs differ from a coin toss: two-sided sign test, the
-    false discovery rate held at FDR over the cells."""
-    return benjamini_hochberg(
-        sign_test(-x, axis=1, zeros="negative").p, FDR
-    )  # a member at exactly 0 counts as positive
+    false discovery rate held at FDR over the cells. A member at exactly 0 counts as positive."""
+    return benjamini_hochberg(sign_test(-x, axis=1, zeros="negative").p, FDR)
 
 
 def rmm_like(mjo: np.ndarray, lon: np.ndarray):
