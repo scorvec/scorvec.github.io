@@ -15,7 +15,7 @@ Data (fetched by fetch_nccs_daily.py into $SSW_STUDY_DIR/data):
     no analysis-increment tendency, so its residual holds the assimilation's push.
   GEOS FP assimilation around the 2018-2026 events: 00Z state + the mean of four tavg3 windows of DUDTGWD and DUDTANA
     (the analysis increment, its own term); GEOS FP publishes no orographic split.
-Events: the site's MERRA-2 catalogue (strat_history_events.json; confirmed events only) plus 29 Feb 1980 (NCEP R1);
+Events: the site's MERRA-2 catalogue (strat_history_events.json; confirmed events only, 29 Feb 1980 included);
   "strong" = the top third by depth (the catalogue's 100-150 hPa polar-cap measure, days 1-30).
 Tests: composite against season-matched random dates (same calendar day +-10 days, another winter, 2,000 draws) drawn from
   the days on file, with event-window days thinned to the other days' coverage; window means over days -40..-21, -20..-1,
@@ -252,7 +252,7 @@ def main():
     sys.argv = argv
     ev_js = json.loads((HERE / "reference" / "strat_history_events.json").read_text())
     conf = {e["date"]: e for e in ev_js["ssw"] if not e["marginal"]}
-    gmi_ev = [pd.Timestamp(d) for d in fnd.M2_EVENTS if d in conf or d == "1980-02-29"]
+    gmi_ev = [pd.Timestamp(d) for d in fnd.M2_EVENTS if d in conf]
     gmi_ev = [d for d in gmi_ev if d <= pd.Timestamp("2019-11-01")]
     print("GMI events:", len(gmi_ev))
     S = snapshots(study / "data" / "gmi_daily")

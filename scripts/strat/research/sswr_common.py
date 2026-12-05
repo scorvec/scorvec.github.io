@@ -49,11 +49,15 @@ WIN_MONTHS = (11, 12, 1, 2, 3)
 
 # ------------------------------------------------------------------------------------------------ catalogue
 def events() -> pd.DataFrame:
-    """The site's 28 confirmed MERRA-2 major SSWs (CP07 on u(60N,10hPa); 2002-02-17 and 2025-11-28 are marginal and
-    excluded, as on the site)."""
+    """The site's confirmed MERRA-2 major SSWs with the 90 days before them on record: 28 (CP07 on u(60N,10hPa);
+    2002-02-17 and 2025-11-28 are marginal and excluded, as on the site; 29 Feb 1980 is out because the record starts
+    on 1 January 1980 and every composite here measures an event from its own days -90..-61)."""
     j = json.loads((SD / "reference" / "strat_history_events.json").read_text())
+    first = pd.Timestamp(j["period"].split("..")[0]) + pd.Timedelta(days=90)
     rows = [
-        {"date": pd.Timestamp(e["date"]), "type": e["type"], "depth": e["depth"]} for e in j["ssw"] if not e["marginal"]
+        {"date": pd.Timestamp(e["date"]), "type": e["type"], "depth": e["depth"]}
+        for e in j["ssw"]
+        if not e["marginal"] and pd.Timestamp(e["date"]) >= first
     ]
     E = pd.DataFrame(rows).sort_values("date").reset_index(drop=True)
     E["winter"] = [winter_of(d) for d in E.date]

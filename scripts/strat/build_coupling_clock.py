@@ -5,7 +5,7 @@
     python build_coupling_clock.py      # -> reference/u100_std.json, reference/coupling_clock.json
 
 INPUTS. MERRA-2 daily zonal means (build_strat_history.load_m2: the raw archive, its QC and gap filling): u at 60N,
-100 hPa and the 65-90N cap height at 1000 hPa; the SSW surface-imprint index since 1959 and the 28 MERRA-2 sudden
+100 hPa and the 65-90N cap height at 1000 hPa; the SSW surface-imprint index since 1959 and the confirmed MERRA-2 sudden
 warmings it was tested on (reference/ssw_imprint.nc); the dripping paint's standardisation (reference/drip_std.json).
 
 DEFINITIONS
