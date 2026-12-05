@@ -204,7 +204,7 @@ def downward_control(lat, p_hpa, ubar, tbar, vT, uv, uw, X):
     th = tbar * (P0 / p_hpa)[:, None] ** K
     vth = vT * (P0 / p_hpa)[:, None] ** K
     th_p = th / p[:, None] * np.gradient(np.log(th), np.log(p), axis=0)  # through ln theta: theta curves sharply in p
-    th_p = np.where(np.abs(th_p) < 1e-7, -1e-7, th_p)
+    th_p = np.where(th_p > -1e-7, -1e-7, th_p)  # stable floor: an unstable mean must not flip v*, w*
     u_p = np.gradient(ubar, p, axis=0)
     f = 2 * OM * np.sin(phi)
     fhat = f[None, :] - np.gradient(ubar * c[None, :], phi, axis=1) / (A_E * cc[None, :])

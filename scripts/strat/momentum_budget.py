@@ -118,7 +118,7 @@ def tem_terms(lat, r, levs=None):
     pk = (P0 / levs)[:, None] ** K
     th = r["tbar"] * pk
     th_p = th / p[:, None] * np.gradient(np.log(th), np.log(p), axis=0)  # through ln theta: theta curves sharply in p
-    th_p = np.where(np.abs(th_p) < 1e-7, -1e-7, th_p)
+    th_p = np.where(th_p > -1e-7, -1e-7, th_p)  # stable floor: an unstable mean must not flip v*, w*
     u = r["ubar"]
     u_p = np.gradient(u, p, axis=0)
     f = 2 * OM * np.sin(phi)
