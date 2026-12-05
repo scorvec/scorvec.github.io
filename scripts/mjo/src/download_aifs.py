@@ -24,18 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import store as ecmwf  # shared ECMWF download manager
 
 
-DATA_DIR = Path(__file__).parent.parent / "data" / "aifs"
-
-# Steps to day 15. Default DAILY (24-hourly): the RMM only needs daily values
-# (it builds daily means via step//24 groupby, so one sample/day is enough), and
-# daily steps cut the ~1 MB/s-bandwidth-bound download ~4x (≈4 GB → ≈1 GB).
-# AIFS_STEP_HOURS=6 gives 4 samples/day.
-# Step 0 (the analysis) is included so lead_day 0 exists — the zero-lag "truth"
-# point archived to obs_history (daily steps otherwise start at lead_day 1).
-_STEP_HOURS = int(os.environ.get("AIFS_STEP_HOURS", "24"))
-STEPS = [0, *list(range(_STEP_HOURS, 361, _STEP_HOURS))]
-
-
 def rmm_steps(init_time) -> list:
     """Lead steps that land on 00Z VALID times for any init hour, so the RMM samples one
     consistent 00Z point per day across BOTH 00Z and 12Z runs (run-to-run comparable —

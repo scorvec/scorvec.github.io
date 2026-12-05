@@ -271,10 +271,6 @@ def ns(h):
     return "N" if h == "nh" else "S"
 
 
-def fmt_off(v, unit):
-    return "n/a" if v is None else f"{v:+.1f} {unit}"
-
-
 # ------------------------------------------------------------------------------------------------ time series ---
 def render_ts(M, tail, clim, offs, which, hemi, path):
     models = ORDER if which == "all" else [which]

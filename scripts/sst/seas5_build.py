@@ -25,7 +25,6 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 from seas5_outlook import (
     ASSETS,
-    MAXLEAD,
     MONTHLY_LEADS,
     PDO_PATTERN,
     SIGMA_PATH,
@@ -509,36 +508,6 @@ TERC_PALETTES = {
     "sunny": ["#fff4cc", "#ffe59a", "#ffd166", "#fbb53a", "#e59318", "#b86f00"],
     "dull": ["#e3e9ef", "#c4d0dc", "#a1b4c5", "#7d97ad", "#5c7a93", "#405c74"],
 }
-# Americas extent 170W–30W × 60S–75N is ~1.04 wide:tall on PlateCarree; a figure that
-# ignores that leaves dead bands above and below the maps. Size the figure from the panels.
-MAP_ASPECT = 135.0 / 140.0  # height / width of one panel
-
-
-def map_layout(
-    width: float,
-    ncols: int,
-    nrows: int,
-    top_in: float,
-    bottom_in: float,
-    wspace: float = 0.05,
-    hspace: float = 0.10,
-    side: float = 0.02,
-):
-    """Figure height and subplot fractions so that nrows × ncols Americas panels fill the
-    figure exactly, with `top_in` inches reserved above the panels (title, subtitle, panel
-    titles) and `bottom_in` below (legend / colour bar). Fixed inches, so the text bands
-    are the same size whatever the figure height and never overlap the maps."""
-    panel_w = width * (1 - 2 * side) / (ncols + (ncols - 1) * wspace)
-    panel_h = panel_w * MAP_ASPECT
-    rows_h = nrows * panel_h + (nrows - 1) * hspace * panel_h
-    h = rows_h + top_in + bottom_in
-    return h, dict(left=side, right=1 - side, top=1 - top_in / h, bottom=bottom_in / h, wspace=wspace, hspace=hspace)
-
-
-def head_text(fig, h, title, sub, title_size=15, sub_size=9.5):
-    """Title at the very top, subtitle just under it, both measured in inches from the top."""
-    fig.suptitle(title, x=0.02, y=1 - 0.10 / h, ha="left", va="top", fontsize=title_size)
-    fig.text(0.02, 1 - 0.42 / h, sub, fontsize=sub_size, color="#444", va="top", linespacing=1.35)
 
 
 def render_terciles(ym: str, fields: dict, out_dir: Path) -> dict:
@@ -808,9 +777,6 @@ DETRENDED_TERC = ("t2m", "z500")
 # the three seasons (a month-later start reaches the same calendar months one lead later)
 def leadsets_for(n: int) -> list:
     return [(L,) for L in range(1, n + 1)] + [tuple(x) for x in seasons_for(n)]
-
-
-LEADSETS = leadsets_for(MAXLEAD)
 
 
 def _ls_key(leads) -> str:

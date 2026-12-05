@@ -86,7 +86,6 @@ CENTRES = [
 ]
 NEW_HC = ("cmcc_4", "jma_4")
 MMM = "Multi-model mean"
-MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
 def hc_table(key: str) -> list[Path]:

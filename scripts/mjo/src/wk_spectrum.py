@@ -78,10 +78,6 @@ def _band(f: Path):
     return la, lo[p], v[:, p]
 
 
-def _month_file(d) -> Path:
-    return ARCHIVE / f"olr_band_{pd.Timestamp(d):%Y%m}.npz"
-
-
 def archive_read() -> tuple[dict, dict]:
     """{date: olr band}, {date: production id} from every monthly file."""
     olr, prod = {}, {}

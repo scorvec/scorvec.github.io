@@ -61,7 +61,7 @@ for live profiles). Missing values are written as "nan".
     python scripts/skewt/mirror_soundings.py OUTDIR [PREVDIR]
 Env (testing / budgets): SKEWT_MAX_IEM_REQ, SKEWT_IEM_DELAY, SKEWT_WIS2_MAX_GET,
 SKEWT_WIS2_MAX_LIST, SKEWT_WIS2_MAX_S, SKEWT_WIS2=0 (skip WIS2), SKEWT_ECCC_MAX_LIST,
-SKEWT_ECCC_MAX_GET, SKEWT_ECCC_MAX_S, SKEWT_ECCC=0 (skip ECCC), SKEWT_TAC_MAX_GET, SKEWT_TAC_MAX_LIST,
+SKEWT_ECCC_MAX_GET, SKEWT_ECCC_MAX_S, SKEWT_ECCC=0 (skip ECCC), SKEWT_TAC_MAX_GET,
 SKEWT_TAC_MAX_S, SKEWT_TAC=0 (skip TAC).
 """
 
@@ -712,7 +712,6 @@ WIS2_SEEN_H = 80  # forget seen keys this long after their LastModified
 WIS2_DISCOVER_PER_RUN = 3  # unknown centres probed for a temp/ topic per run (each daily)
 WIS2_MIN_LEVELS = 10  # the client's parseCSV floor
 HDR_RE = re.compile(r"(?:^|_)(IU[A-Z]{2}\d{2})([A-Z]{4})(\d{6})([A-Z]{3})?(?=[_.]|$)")
-WIGOS_NAME_RE = re.compile(r"WIGOS_(\d+)-(\d+)-(\d+)-([0-9A-Za-z]+)_(\d{8})T(\d{6})")
 SFC_BIT = 131072  # 008042 bit 1: surface level
 
 
@@ -1725,10 +1724,8 @@ def run_eccc(outdir: Path, state: dict, by_wmo: dict, meta: dict) -> dict:
 # Not decoded: PPBB/PILOT (no sample carried any in that survey; every TTBB had its 21212 winds).
 TAC_GATEWAY = "de-dwd-gts-to-wis2"
 TAC_TREES = ("S", "K", "L", "E")
-TAC_PART = {"S": "A", "K": "B", "L": "C", "E": "D"}
 TAC_HDR_RE = re.compile(r"(?:^|_)(U[SKLE][A-Z]{2}\d{2})([A-Z]{4})(\d{6})([A-Z]{3})?(?=[_.]|$)")
 TAC_MAX_GET = int(os.environ.get("SKEWT_TAC_MAX_GET", "600"))
-TAC_MAX_LIST = int(os.environ.get("SKEWT_TAC_MAX_LIST", "16"))
 TAC_MAX_S = float(os.environ.get("SKEWT_TAC_MAX_S", "200"))
 TAC_MIN_SIZE = 50  # smaller files are "TTAA 5506/ 61024 NIL=" placeholders
 STD_Z = {

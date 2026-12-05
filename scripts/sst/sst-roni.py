@@ -62,8 +62,6 @@ HERE = Path(__file__).resolve().parent  # wherever this script lives
 # git-ignored). The template lives next to the script either way.
 SITE_ROOT = Path(os.environ["SST_SITE_ROOT"]).resolve() if os.environ.get("SST_SITE_ROOT") else HERE
 ASSETS = SITE_ROOT / "assets" / "sst"
-DATA = HERE / "data"
-HTML_OUT = SITE_ROOT / "sst.html"
 
 PC = ccrs.PlateCarree()
 
@@ -114,21 +112,7 @@ GLOBAL_EXTENT = (-180, 180, -65, 65)  # near-global; in PC(clon=180) frame
 TROPICAL_CENTRAL_LON = 180.0
 # Tropical Pacific basin: 120E to 70W (i.e. 120..290 degE), 30S-30N.
 TROPICAL_EXTENT = (120, 290, -30, 30)
-# Whole tropical belt, all longitudes. Used by the tropical-mean-removed product:
-# the mean is taken over 20S-20N globally, so cropping to the Pacific would hide
-# the basins the signal is being measured against.
-TROPICS_BELT_EXTENT = (-180, 180, -30, 30)
 TROP_MEAN_LAT = (-20.0, 20.0)  # RONI's tropical-mean belt
-
-# Region definitions reused by the static maps AND the animation viewer.
-REGIONS = {
-    "global": dict(label="Global", extent=GLOBAL_EXTENT, central_lon=GLOBAL_CENTRAL_LON, figsize=(14, 7)),
-    "tropical": dict(
-        label="Tropical Pacific", extent=TROPICAL_EXTENT, central_lon=TROPICAL_CENTRAL_LON, figsize=(14, 5.5)
-    ),
-}
-# Which regions get an animation (the others still get a static map).
-ANIM_REGIONS = ["tropical"]
 ANIM_DAYS = 90
 # Animation frames are independent cartopy renders → render them in a process pool.
 RENDER_WORKERS = int(os.environ.get("SST_RENDER_WORKERS", str(min(os.cpu_count() or 4, 8))))
@@ -161,14 +145,6 @@ def _lon_name(ds) -> str:
         if c in ds.coords or c in ds.dims:
             return c
     raise RuntimeError("No longitude coordinate found")
-
-
-# ----------------------------------------------------------------------
-# Colormap: diverging blue-white-red for SST anomaly
-# ----------------------------------------------------------------------
-def sst_anom_cmap():
-    """The shared SST anomaly palette (mapstyle.sst_anom_style), +-7 °C."""
-    return MS.sst_anom_style(7.0)["cmap"]
 
 
 # ----------------------------------------------------------------------

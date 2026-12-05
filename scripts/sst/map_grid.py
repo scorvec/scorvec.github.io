@@ -19,13 +19,6 @@ def lat_ticks(la0: float, la1: float, step: float) -> list:
     return [float(round(x, 2)) for x in t]
 
 
-def lon_ticks(lo0: float, lo1: float, step: float) -> list:
-    """Multiples of `step` inside [lo0, lo1] (0–360 input), as −180..180 values
-    for cartopy's gridliner."""
-    t = np.arange(np.ceil(lo0 / step) * step, lo1 + 1e-6, step)
-    return [float(round(((x + 180) % 360) - 180, 2)) for x in t]
-
-
 def add_ref_lines(ax, extent, color="0.35", lw=0.7) -> None:
     """Dashed equator / dateline / Greenwich lines where they cross the map.
     `extent` = (lon0, lon1, lat0, lat1) with longitudes in 0–360."""

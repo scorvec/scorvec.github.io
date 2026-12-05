@@ -57,7 +57,6 @@ CACHE = Path(os.environ.get("ECMWF_CACHE", str(Path(__file__).resolve().parent /
 # published to the cache) and the next run retries. Retrying GOOGLE itself - the throttle back-off,
 # the cooldown re-probes, the whole-spec resume passes below - is fine.
 ALLOWED_SOURCES = ("google",)
-_BASE_MIRRORS = list(ALLOWED_SOURCES)
 
 
 def google_only(raw) -> list:
@@ -995,15 +994,6 @@ def open_ds(cycle: Cycle, spec: Spec, **backend_kwargs):
     bk = {"indexpath": ""}
     bk.update(backend_kwargs)
     return xr.open_dataset(ensure(cycle, spec), engine="cfgrib", backend_kwargs=bk)
-
-
-def open_members(cycle: Cycle, spec: Spec):
-    """Member-aware open (handles cf+pf split): returns the DataArray with a 'number' dim."""
-    import cfgrib
-
-    dss = cfgrib.open_datasets(ensure(cycle, spec), backend_kwargs={"indexpath": ""})
-    cand = [d for d in dss if "number" in d.dims] or dss
-    return cand[0][next(iter(cand[0].data_vars))]
 
 
 # ── surface-field batches ─────────────────────────────────────────────────────

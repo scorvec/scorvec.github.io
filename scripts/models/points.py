@@ -259,21 +259,6 @@ def quantise(name, x):
     return out
 
 
-def dequantise(name, q):
-    """The inverse, as the page does it (for tests)."""
-    _unit, scale, _, delta = SPEC[name]
-    out, prev = [], None
-    for qv in q:
-        if qv is None:
-            out.append(np.nan)
-            prev = None
-            continue
-        v = prev + qv if delta and prev is not None else qv
-        prev = v
-        out.append(v * scale)
-    return np.array(out)
-
-
 def _compact(q):
     """A series that is all null is stored as null, one that is all zero as 0 (dry hours, no echo, no smoke)."""
     if all(v is None for v in q):

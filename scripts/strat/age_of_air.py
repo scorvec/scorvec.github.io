@@ -52,37 +52,9 @@ SEAS_LABEL = {
     "SON": "September–November",
     "ANN": "annual mean",
 }
-# sequential (age) and diverging (anomaly) palettes; the diverging one is the site's BDC section palette
-SEQ = [
-    "#f7f4ea",
-    "#efe6c9",
-    "#e2d3a3",
-    "#cfbd82",
-    "#b3a56b",
-    "#8f8c5e",
-    "#6b7556",
-    "#4c5f53",
-    "#34494d",
-    "#223543",
-    "#172636",
-    "#0e1a28",
-]
 # diverging classes with no white class: every shaded (= significant) cell gets a colour
 DIV10 = ["#3b4f8f", "#5a78b4", "#8ea8d2", "#b3c5e3", "#d6e0f0", "#f7dcc6", "#f3c9a8", "#e59c6c", "#cc6a3a", "#9c3f1c"]
 UNDER, OVER = "#26345f", "#6e2710"
-DIV = [
-    "#26345f",
-    "#3b4f8f",
-    "#5a78b4",
-    "#8ea8d2",
-    "#c3d1e8",
-    "#ffffff",
-    "#f3c9a8",
-    "#e59c6c",
-    "#cc6a3a",
-    "#9c3f1c",
-    "#6e2710",
-]
 
 
 def header(fig, title, sub, x=0.055):

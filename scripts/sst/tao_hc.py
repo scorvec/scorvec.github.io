@@ -161,10 +161,6 @@ def profile_reason(temp: np.ndarray, depths: np.ndarray) -> str:
     return "ok" if np.diff(d).max(initial=0) <= PROFILE_MAX_GAP else "gap"
 
 
-def profile_ok(temp: np.ndarray, depths: np.ndarray) -> bool:
-    return profile_reason(temp, depths) == "ok"
-
-
 def mooring_anomaly(ds: xr.Dataset, strict: bool = True, detrend: bool = False, qset=QSET):
     """Per-mooring daily 0-300 m mean anomaly.
 

@@ -153,18 +153,6 @@ SPEED = {
 CMAP = "YlGnBu"
 
 
-def open_field(path, short: str, lev: int):
-    """The whole forecast for one shortName/level, step dimension intact.
-
-    Opened once per (var, level) rather than once per step: the loop walks 31
-    steps and re-opening would decode the same grib 31 times.
-    """
-    ds = xr.open_dataset(
-        path, engine="cfgrib", backend_kwargs=dict(filter_by_keys={"shortName": short, "level": lev}, indexpath="")
-    )
-    return ds[short] if short in ds else ds[next(iter(ds.data_vars))]
-
-
 def at_step(da, step_h: int):
     if "step" not in da.dims:
         return da

@@ -79,7 +79,6 @@ TABLE = {**D2, **LIVE_EXTRA}
 # the weekly climatology (gefs_reforecast.Weekly) reads the same messages as D2 in the one fetch of rf_member
 assert all(D2[t][:4] == R.FIELDS[t] for t in R.FIELDS), "gefs_reforecast.FIELDS must be messages of D2"
 MAPS = ("t2m", "pr", "mslp", "zg500", "olr", "u850", "u200", "v850", "v200")  # the fields with per-member weeks
-VORTEX = ("zg10", "zg100", "t10", "t100", "u10", "u100")  # the vortex loop's fields
 MEMBER25 = ("zg500", "mslp", "zg100")  # per-member, 2.5 deg
 BANDF = ("olr", "u200", "u850")  # MJO band, as v1
 # int16 storage: q = round((value - offset) * factor)

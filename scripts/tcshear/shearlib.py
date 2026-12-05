@@ -32,7 +32,6 @@ import math
 import numpy as np
 
 A_EARTH = 6.371e6
-OMEGA = 7.292e-5
 KT = 1.0 / 0.514444  # m/s -> kt
 
 RADIUS_KM = 1000.0  # half-width of the storm-centred plane

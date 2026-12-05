@@ -124,13 +124,6 @@ def load_soi_daily() -> pd.Series:
     return pd.Series(dict(rows)).sort_index()
 
 
-def _deseason_daily(s: pd.Series) -> pd.Series:
-    """Daily anomaly vs the monthly climatology over CLIM (broadcast by calendar month)."""
-    m = s[(s.index.year >= CLIM[0]) & (s.index.year <= CLIM[1])]
-    clim = m.groupby(m.index.month).mean()
-    return s - s.index.month.map(clim).to_numpy()
-
-
 def load_u850_box(daily: bool) -> pd.Series:
     """Eq. 850-hPa zonal-wind anomaly box (band already 5S-5N). Monthly clim from the
     historical band series; apply year(s) appended from each year's ARCO tail."""

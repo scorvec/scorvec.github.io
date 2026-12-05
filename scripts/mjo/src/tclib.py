@@ -352,23 +352,6 @@ def within(lat, lon, clat, clon, r_km) -> np.ndarray:
     return cosd >= np.cos(r_km / (A_EARTH / 1000))
 
 
-# 12 colours: a busy chart can carry 9 or more storms, and a shorter cycle would give two of them the same colour
-COLS = [
-    "#c0392b",
-    "#1f5fa8",
-    "#23874f",
-    "#8e44ad",
-    "#d35400",
-    "#16a085",
-    "#7f8c8d",
-    "#b7950b",
-    "#e84393",
-    "#2c3e50",
-    "#7cb342",
-    "#6d4c41",
-]
-
-
 def date_lab(init, d, fmt="two"):
     """Valid-time label for forecast day d.
     two: 'Tue 6 Oct\nday 2'; one: 'Tue 6 Oct (day 2)'; short: '6 Oct'. The hour is shown when the run is not a 00Z one."""

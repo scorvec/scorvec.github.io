@@ -60,7 +60,6 @@ BOXES = {
     "tna": ((5, 25), (305, 345)),
 }
 PREDICTORS = ["n34", "n34_lag3", "dmi", "iob", "atl3", "tna"]
-GROUPS = {"enso": ["n34", "n34_lag3"], "indian": ["dmi", "iob"], "atlantic": ["atl3", "tna"]}
 BASIN_LON = {"indian": (30, 110), "pacific": (110, 285), "atlantic": (285, 380)}  # atlantic wraps to 20°E
 CONV_SST = 27.0
 

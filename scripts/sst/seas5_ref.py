@@ -18,7 +18,14 @@ what is new. So every product reads compact derived tables instead of the raw GR
                          previous issue's forecast GRIBs are never fetched twice.
   obs_{name}.npz         static observed references (ERA5 normals per calendar month, CPC daily
                          quantiles, teleconnection projectors). Built once, offline, from the
-                         observed stores; never fetched in Actions.
+                         observed stores; never fetched in Actions. The ERA5 monthly means came
+                         from one CDS pull each of 1991-2025 (reanalysis-era5-{single,pressure}-
+                         levels-monthly-means, monthly_averaged_reanalysis, GRIB) into
+                         data/seas5/era5/era5_{key}_1991-2025.grib: am_sfc (2 m temperature,
+                         precipitation, 10 m wind speed, surface solar radiation) and am_e
+                         (evaporation) over 75N-60S 170W-30W at 1 deg; gl_t (2 m temperature,
+                         precipitation) and gl_z (500 hPa geopotential) global at 1 deg; gl_pl
+                         (u at 10/30/50 hPa) global at 2 deg.
 
 All three live flat in one directory (REF, default scripts/sst/data/seas5/ref, override with
 SEAS5_REF_DIR) so they map one-to-one onto the assets of the GitHub release `seas5-ref-v1`

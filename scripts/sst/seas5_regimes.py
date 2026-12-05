@@ -96,7 +96,6 @@ BOX_LAT = np.arange(80.0, 19.99, -2.5)  # 25
 BOX_LON = np.arange(-170.0, 30.01, 2.5)  # 81
 ERA5_Y0 = 1959
 TREND_YEARS = (1979, 2025)
-STRONG = [1965, 1972, 1982, 1986, 1991, 1997, 2009, 2015]  # RONI >= 1.5 in NDJ or DJF (cpc_official.json)
 VOLCANIC = {1982: "El Chichón", 1991: "Pinatubo"}
 Q_FDR = 0.10
 NBOOT = 5000

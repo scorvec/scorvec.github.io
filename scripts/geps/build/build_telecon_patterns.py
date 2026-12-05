@@ -301,19 +301,6 @@ def svd_safe(Z):
     return U[:, keep], s[keep], Vt
 
 
-def rpca(Z, nmodes):
-    """Z: (time, space), already standardized/weighted, no NaN.
-    Returns rotated loadings R (space, k) and the least-squares projector
-    P = R (R'R)^-1 so that the mode time series are Z @ P."""
-    n = Z.shape[0]
-    Zc = Z - Z.mean(0)
-    _u, s, vt = svd_safe(Zc)
-    A = vt[:nmodes].T * (s[:nmodes] / np.sqrt(n - 1))  # loadings, sqrt-eigval scaled
-    R = varimax(A)
-    P = R @ np.linalg.inv(R.T @ R)
-    return R, P, (s**2 / (s**2).sum())[:nmodes]
-
-
 # ── main ────────────────────────────────────────────────────────────────────
 def main() -> int:
     TC = local_store("telecon")

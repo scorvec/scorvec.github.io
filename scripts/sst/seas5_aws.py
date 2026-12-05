@@ -136,8 +136,6 @@ def mean_match(kind: str, key: str, month: str, v: np.ndarray, lat, lon) -> tupl
 # NOT extended (stay at 6 leads): the `energy` kind — the monthly 10 m wind speed is not reproducible from the
 # sub-daily u/v (seas5_lead7 docstring)
 SUBSET = {"sfc": ("gl", ("t2m", "tprate"))}
-# variables that keep 6 leads: neither the AWS copy nor an affordable CDS request has them (none at present)
-UNAVAILABLE: dict = {}
 
 
 def keys_of(kind: str) -> list[str]:

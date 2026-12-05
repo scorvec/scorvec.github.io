@@ -114,8 +114,6 @@ STRONG = ((1.5, "strong"), (2.0, "very strong"))
 
 
 # --------------------------------------------------------------------------------------------------- the inputs
-def months_range(a: str, b: str) -> list[str]:
-    return [str(p) for p in pd.period_range(a, b, freq="M")]
 
 
 def roni_scale() -> np.ndarray:

@@ -124,7 +124,6 @@ from doycal import sel_doy  # climatology.nc's leap-aware day-of-year lookup
 import plot
 
 
-HERE = Path(__file__).resolve().parent
 LIVE = paths.LIVE
 FIGS = paths.FIGS
 REF = _MJO / "data" / "reference"
@@ -148,17 +147,6 @@ STRONG_NINO = 1.5  # deg C: from this Nino-3.4 the hindcast's one strong El Nino
 NINO_AUTUMN = (2015, (9, 10, 11))  # Sep-Nov 2015, ONI +2.4: the strongest El Nino of the 2001-2020 hindcast
 
 LAT_MIN, LAT_MAX = -15.0, 15.0
-PHASE_LABEL = [
-    "",
-    "Western\nhemisphere,\nAfrica",
-    "Indian\nOcean",
-    "Indian\nOcean",
-    "Maritime\ncontinent",
-    "Maritime\ncontinent",
-    "Western\nPacific",
-    "Western\nPacific",
-    "Western\nhemisphere,\nAfrica",
-]
 
 
 def band_mean(a: xr.DataArray, lon_target: np.ndarray) -> np.ndarray:
@@ -292,11 +280,6 @@ def _project(folr, f850, f200, eofs):
         (folr @ o1 + comb @ e1) / float(eofs["pc_std"].sel(mode=1)),
         (folr @ o2 + comb @ e2) / float(eofs["pc_std"].sel(mode=2)),
     )
-
-
-ANL = (
-    datamart.BASE + "/{d}/WXO-DD/ensemble/geps/grib2/raw/00/000/CMC_geps-raw_{v}_latlon0p5x0p5_{d}00_P000_allmbrs.grib2"
-)
 
 
 def geps_analysis_winds(base: pd.Timestamp, days: int, lon):

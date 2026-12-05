@@ -61,7 +61,6 @@ LONU = np.round(np.arange(-1800, 1800, 15) / 10.0, 1)  # 240
 YEARS = (1991, 2020)
 HOURS = ("00:00", "06:00", "12:00", "18:00")
 DECADES = ((1991, 2000), (2001, 2010), (2011, 2020))  # one CDS request each: 480 fields
-T2M_OUT = "ensmaps_t2m_normals.npz"  # release ensmaps-ref-v1
 UPPER_OUT = HERE / "reference" / "ensmaps_upper_normals.npz"
 SPREAD_OUT = HERE / "reference" / "ensmaps_upper_sd.npz"
 SPREAD_DAYS = (1, 3, 4, 5)  # the averaging periods standardized: a day, and the 3, 4 and 5-day means

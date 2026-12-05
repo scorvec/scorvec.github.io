@@ -16,7 +16,6 @@ import numpy as np
 
 C_WAVE, BETA, A_EARTH = 30.0, 2.28e-11, 6.371e6
 L_GILL = np.sqrt(C_WAVE / BETA)
-T_GILL = 1.0 / np.sqrt(C_WAVE * BETA)
 EPS = 0.1
 LON2 = np.arange(0.0, 360.0, 2.0)
 LAT2 = np.arange(-30.0, 30.1, 2.0)

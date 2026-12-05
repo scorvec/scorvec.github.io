@@ -609,20 +609,6 @@ def station_clim_at(sc, var, slot):
     return sc[var][:, k].astype(float)
 
 
-def clim_at_points(clim, var, doy, lats, lons):
-    from scipy.interpolate import RegularGridInterpolator
-
-    c = clim.get(var)
-    if c is None:
-        return None
-    lat, lon = grid_1p5()
-    field = c[min(doy, 366) - 1]
-    ff = np.concatenate([field, field[:, :1]], axis=1)
-    lon2 = np.concatenate([lon, [lon[0] + 360.0]])
-    f = RegularGridInterpolator((lat[::-1], lon2), ff[::-1], bounds_error=False, fill_value=np.nan)
-    return f(np.column_stack([np.clip(lats, lat.min(), lat.max()), np.mod(lons, 360.0)]))
-
-
 def _scores(f, o, fa=None, oa=None, w=None):
     m = np.isfinite(f) & np.isfinite(o)
     if fa is not None:

@@ -115,7 +115,6 @@ FIELDS = {
 # Only the DIFFERENCE of the two ERA5 normals is ever used, so the reference ships it precomputed
 # (make_reference.py -> era5_shift.nc: 1 deg lat/lon for the surface fields, 1.5 deg lat_u/lon_u for the rest).
 ERA5_SHIFT = "era5_shift.nc"
-SFC_TAGS = ("t2m", "mslp", "pr", "olr")
 BASE_FROM, BASE_TO = (2001, 2020), (1991, 2020)
 # the animator loops these, per domain, in this order
 ANIM_ORDER = ["t2m", "pr", "mslp", "zg500", "olr", "u850", "u200", "v850", "v200"]

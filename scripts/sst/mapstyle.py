@@ -389,9 +389,3 @@ def save_webp_palette(fig, out, dpi: int, n: int = 256, facecolor: str = "white"
         a = pal[lut[inv]].reshape(a.shape).astype(np.uint8)
         im = Image.fromarray(a, "RGB")
     im.save(out, "WEBP", lossless=True, quality=100, method=4)  # method 6 is 20x slower for <1 % fewer bytes
-
-
-def webp_kwargs(lossless: bool = False, quality: int = 86) -> dict:
-    """pil_kwargs for fig.savefig(... .webp): lossless suits flat-class maps (crisp text and class edges, and usually
-    smaller than a lossy encode of the same picture); lossy at `quality` otherwise."""
-    return {"lossless": True, "quality": 100, "method": 6} if lossless else {"quality": quality, "method": 6}

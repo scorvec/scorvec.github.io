@@ -297,13 +297,6 @@ def ocean_mask() -> np.ndarray:
     return m
 
 
-def _box_weights(lat_rng, lon_rng=None) -> np.ndarray:
-    la = (LAT > lat_rng[0]) & (LAT < lat_rng[1])  # noqa: SIM300  coordinate array LAT, not a constant
-    lo = np.ones(LON.size, bool) if lon_rng is None else (LON > lon_rng[0]) & (LON < lon_rng[1])  # noqa: SIM300  coordinate array LON, not a constant
-    w = np.cos(np.deg2rad(LAT))[:, None] * (la[:, None] & lo[None, :]) * ocean_mask()
-    return w / w.sum()
-
-
 def _point_weights(lats, lons, need_ocean: bool) -> np.ndarray:
     """(180, 360) weights that reproduce sampling at integer-degree POINTS, as the CDS request does: each point is
     bilinearly interpolated from the cell-centred grid, i.e. the mean of its four neighbouring cells, and points are

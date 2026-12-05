@@ -267,28 +267,6 @@ def runs_of(mask, lags, minlen=1):
     return out
 
 
-def logit_fit(X, y, ridge=1e-6, iters=60):
-    _n, k = X.shape
-    b = np.zeros(k)
-    P = ridge * np.eye(k)
-    P[0, 0] = 0
-    for _ in range(iters):
-        eta = np.clip(X @ b, -30, 30)
-        p = 1 / (1 + np.exp(-eta))
-        W = p * (1 - p) + 1e-9
-        g = X.T @ (y - p) - P @ b
-        H = (X.T * W) @ X + P
-        step = np.linalg.solve(H, g)
-        b = b + step
-        if np.max(np.abs(step)) < 1e-9:
-            break
-    return b
-
-
-def logit_pred(X, b):
-    return 1 / (1 + np.exp(-np.clip(X @ b, -30, 30)))
-
-
 def auc(y, p):
     """ROC AUC by the rank-sum formula (ties averaged)."""
     y = np.asarray(y).astype(bool)

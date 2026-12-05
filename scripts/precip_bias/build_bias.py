@@ -99,12 +99,6 @@ def bh_fdr(p: np.ndarray, q: float) -> np.ndarray:
     return sig
 
 
-def pvals(z):
-    from math import erfc, sqrt
-
-    return np.vectorize(lambda v: erfc(abs(v) / sqrt(2)) if np.isfinite(v) else np.nan)(z)
-
-
 SEASON_OF = {m: k for k, v in SEASONS.items() for m in v}
 
 RATIO_MIN_LATE, RATIO_CLIP = 0.1, (0.25, 4.0)

@@ -73,7 +73,6 @@ GROUPS = {
     "strat_u": [(PRESSURE, ["u_component_of_wind"], ["10", "30", "50"], 12)],
     "water": [(SINGLE, ["evaporation"], None, "acc")],
 }
-SUBSET_OF = {"sfc": "gl"}
 # The CDS queue charges per request, not per byte (one pressure-level request can wait 230 min), so the
 # pressure-level kinds that share a grid are fetched together and cut per kind: the polar caps and the NH heights are
 # all on the 2° grid (one global z request, 5 levels), the 850 hPa winds both on the global 1° grid (u and v in one).

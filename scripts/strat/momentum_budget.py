@@ -870,12 +870,6 @@ def seam_at(R, key, doys):
     return np.tensordot(xb, R[f"seam_{key}_coef"], axes=1), R[f"seam_{key}_s2"] * float(xb @ R["seam_XtXi"] @ xb)
 
 
-def seam_note(R, key, lo, hi, L):
-    k = B.lev_index(L)
-    d, se = band(R[f"seam_{key}"][k], R["lat"], lo, hi) * DAY, band(R[f"seam_{key}_se"][k], R["lat"], lo, hi) * DAY
-    return float(d), float(se)
-
-
 def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     plt = _plt()
 

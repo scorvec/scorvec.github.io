@@ -62,10 +62,6 @@ HORIZON_H = 24 * TE.N_DAYS
 BOOT = 2000
 MIN_STORMS, MIN_EVENTS = 10, 5
 BINS = (0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0001)
-IBTRACS = (
-    "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/"
-    "access/csv/ibtracs.last3years.list.v04r01.csv"
-)
 NOT_TROPICAL = ("ET", "DS")
 
 

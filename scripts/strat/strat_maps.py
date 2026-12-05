@@ -83,7 +83,6 @@ GEPS_MSL = GEPS.replace("{v}_ISBL_{lev:04d}", "{v}_MSL_0")  # a mean-sea-level f
 # shares an init with everything beside it instead of drifting off on the daily
 # run, and reaches day 35 rather than day 16.
 LEADS = [0, 240, 480, 840]
-FRAME_LEADS = list(range(0, 841, 24))
 # Rows. "anom" panels are departures on a diverging scale; the wind row is the
 # TOTAL wind speed on an absolute sequential scale with geopotential height
 # contoured over it — the classic vortex view, where the contours show the shape

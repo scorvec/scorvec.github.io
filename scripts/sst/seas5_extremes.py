@@ -38,7 +38,6 @@ import cds_seq
 from seas5_outlook import DATA, CENTRE, SYSTEM, CLIM_YEARS, _client, nleads
 from seas5_popT import REGIONS, SIXH, MONTHS, fetch_hc_months, month_hours, years_hours
 
-ERA5D = DATA / "era5" / "daily"
 YEARS = list(range(1991, 2021))
 # threshold sets per region: (set key, daily statistic, label, thresholds °C, operator); both tails per region
 THRESH = {

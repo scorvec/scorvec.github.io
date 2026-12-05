@@ -49,7 +49,6 @@ SOI_URL = (
 )
 TAHITI = dict(latitude=-17.5, longitude=210.4)  # 149.6°W
 DARWIN = dict(latitude=-12.4, longitude=130.9)
-DAILY_STEPS = list(range(24, 361, 24))  # forecast days 1..15
 MODELS = [
     dict(model="aifs-ens", types=["cf", "pf"], label="AIFS-ENS"),
     dict(model="ifs", types=["pf"], label="IFS-ENS"),

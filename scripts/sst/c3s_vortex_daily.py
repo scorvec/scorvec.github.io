@@ -91,7 +91,6 @@ SITE = Path(os.environ.get("SST_SITE_ROOT", REPO))
 DIR = Path(os.environ.get("C3SVD_DIR", HERE / "data" / "c3s_vortex_daily"))
 RAW = DIR / "raw"
 TAG = os.environ.get("C3SVD_TAG", "")  # release to upload each table to
-RELEASE = "c3s-daily-u10-v1"
 YEARS = list(range(1993, 2017))
 N = len(YEARS)
 LATS = np.arange(90.0, 29.0, -2.0)  # 90 … 30 °N, as seas5_ssw's section
@@ -443,7 +442,6 @@ def detect(u: np.ndarray, dates) -> dict:
 # ── the issue's forecast units (Actions) ─────────────────────────────────────
 SEAS5_REF = Path(os.environ.get("SEAS5_REF_DIR", DIR / "seas5"))  # seas5-ref-v1: hc_ssw_10.npz
 SEAS5_SSW = HERE / "data" / "seas5" / "ssw"  # seas5.yml's cached fc_u10_{issue}.grib
-U10_DIR = Path(os.environ.get("C3SU10_DIR", HERE / "data" / "c3s_u10"))  # the monthly tables (QC)
 ASSETS = SITE / "assets" / "sst"
 OUT_JSON = ASSETS / "data" / "c3s_vortex_daily.json"
 NPERM, NBOOT = 20000, 10000

@@ -62,7 +62,6 @@ HIST = ASSETS / "anim" / "walker" / wc.HIST_NAME
 NWEEKS = 4
 STAT_LAT = 15.0
 INK, MUTED, NAVY, RED, GREEN, ORANGE = "#1a1a1a", "#6f6b64", "#1b365d", "#b4453c", "#2b7a3d", "#d0801a"
-GROUPS = {"enso": ["n34", "n34_lag3"], "indian": ["dmi", "iob"], "atlantic": ["atl3", "tna"]}
 
 
 def harmonic_day(t) -> np.ndarray:

@@ -69,10 +69,6 @@ import polarcap as PC
 
 DATA = HERE / "data" / "strat_ens"
 MODELS = {"gefs": "GEFS", "geps": "GEPS"}
-CREDIT = {
-    "gefs": "NOAA GEFS (AWS Open Data, public domain), control + 30 members, 0.5°",
-    "geps": "ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence), control + 20 members, 0.5°",
-}
 # the drip's levels: GEFS 1000 ... 1 hPa (16; above 10 hPa from its pgrb2b files), GEPS 1000 ... 10 hPa (11)
 LEV_DRIP = {"gefs": tuple(int(x) for x in FP.LEVELS), "geps": tuple(int(x) for x in FP.LEVELS if x >= 10)}
 LEV_WAVE = (500, 100, 10)  # wave_maps.LEVELS

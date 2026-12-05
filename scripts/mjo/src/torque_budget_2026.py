@@ -108,13 +108,6 @@ def load_gfz():
     return g
 
 
-def daily_clims(span=(1991, 2020)):
-    """4x-daily climatologies (harmonic, 1991-2020) of the history columns, keyed by column, evaluated
-    as functions of the date, plus the 12Z-only climatologies of the global per-hour columns."""
-    d = S.load_era5()
-    return d
-
-
 def clim_on(dhist: pd.DataFrame, col: str, idx: pd.DatetimeIndex):
     _, fit = S.harmonic_anom(dhist[col])
     # evaluate the fitted harmonic climatology on arbitrary dates via the common-year day (1 March = 60 in every year,

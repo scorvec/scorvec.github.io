@@ -131,26 +131,6 @@ def parse_igra_record(lines: list[str], elev: float):
     return out, info
 
 
-def iem_profile(levels: list[dict]):
-    """iemProfile(): IEM RAOB levels with keys pres (hPa), hght, tmpc, dwpc, drct, sknt."""
-    o = {k: [] for k in "PHTDUV"}
-    for L in levels:
-        if L.get("pres") is None or L.get("tmpc") is None or L["pres"] < 20:
-            continue
-        o["P"].append(L["pres"] * 100)
-        o["H"].append(NAN if L.get("hght") is None else L["hght"])
-        o["T"].append(L["tmpc"] + 273.15)
-        o["D"].append(NAN if L.get("dwpc") is None else L["dwpc"] + 273.15)
-        if L.get("sknt") is not None and L.get("drct") is not None:
-            ws, wd = L["sknt"] / KT, L["drct"]
-            o["U"].append(-ws * math.sin(wd * math.pi / 180))
-            o["V"].append(-ws * math.cos(wd * math.pi / 180))
-        else:
-            o["U"].append(NAN)
-            o["V"].append(NAN)
-    return o
-
-
 # ------------------------------------------------------- profile prep ---
 def thin(prof, target=350):
     N = len(prof["P"])

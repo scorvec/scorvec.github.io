@@ -46,7 +46,6 @@ NVAR = len(VARS)
 LEVEL_TAG = "hybrid level"
 # HRRR publishes 50 hybrid levels; index 1 is nearest the ground and 50 is the
 # model top (~17 hPa).
-NLEV_MODEL = 50
 # We keep only the lowest 42 (up to ~70 hPa). Nothing above a parcel's
 # equilibrium level contributes to CAPE or to ECAPE, and the saving is real:
 # 16% off the download and 16% off the kernel, which scales with level count.

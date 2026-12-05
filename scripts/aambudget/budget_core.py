@@ -26,7 +26,6 @@ G = 9.80665
 OMEGA = 7.292115e-5
 RD = 287.05
 TREF = 288.0
-HU = 1e18
 LEVELS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]
 HERE = Path(__file__).resolve().parent
 REF = HERE / "reference"

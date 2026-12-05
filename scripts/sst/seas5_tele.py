@@ -26,7 +26,7 @@ Also, from the same fields and the stratospheric wind pull:
            height along 60°N, the planetary-wave forcing.
 
 Skill: every index is also computed from the 24 hindcast years (ensemble mean per
-year) and, where ERA5 monthly fields are cached (seas5_era5.py), from ERA5 with
+year) and, where ERA5 monthly fields are cached (seas5_ref.py lists the pulls), from ERA5 with
 the same projector against its 1993–2016 mean; the correlation across the 24
 years at each lead is stored as `skill`, so the page can say how much a tilt is
 worth for that month and lead.

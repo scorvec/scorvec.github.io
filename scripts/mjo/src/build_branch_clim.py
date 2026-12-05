@@ -53,10 +53,6 @@ def _design(t: pd.DatetimeIndex) -> np.ndarray:
     return np.column_stack([np.ones(len(t)), np.cos(w), np.sin(w), np.cos(2 * w), np.sin(2 * w), _year(t) - T_REF])
 
 
-def traj_keys() -> list[str]:
-    return [f"{q}_{s}_{int(p)}" for s in HB.SUBS for p in T.RELEASE_P for q in ("share", "transit")]
-
-
 def traj_row(h: np.ndarray) -> dict:
     """The trajectory numbers of a window's summed (sector, level, bin) histograms."""
     share, med = T.stats(h)

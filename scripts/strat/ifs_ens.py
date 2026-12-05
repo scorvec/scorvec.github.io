@@ -76,9 +76,7 @@ STEPS_MID = tuple(s for s in STEPS_12H if s not in STEPS)  # 12, 36, ..., 348 h
 LEV_GH = (1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10)  # the drip's levels to 10 hPa (forecast_drip.LEVELS_10)
 LEV_WIND = (10, 100)  # the vortex-wind levels: u, v and gh at both every 12 h (the other products take the daily steps)
 LABEL = "IFS-ENS"
-CREDIT = "ECMWF IFS-ENS open data (CC BY 4.0), 50 perturbed members, 0.25°, Google Cloud mirror"
 CTRL_LABEL = "IFS control"
-CTRL_CREDIT = "ECMWF open data (CC BY 4.0), IFS control run, 0.25°, Google Cloud mirror"
 CONTROL = (C.Need("ifs", "fc", "oper", every=C.IFS_STEPS),)  # the control's -oper-fc files, 0..360 h
 
 

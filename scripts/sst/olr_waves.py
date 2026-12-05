@@ -65,13 +65,6 @@ WAVES = {
 # ----------------------------------------------------------------------
 # dispersion helpers (frequency in cycles/day, s = planetary wavenumber)
 # ----------------------------------------------------------------------
-def kelvin_he(s: float, f: float) -> float:
-    """Equivalent depth implied by a Kelvin wave at (s>0, f>0): ω = (s/a)·√(g·he)."""
-    if s <= 0 or f <= 0:
-        return np.nan
-    omega = 2 * np.pi * f / DAY
-    c = omega / (s / A_EARTH)
-    return c * c / G
 
 
 def er_freq(s: int, he: float, n: int = 1) -> float:
@@ -92,30 +85,6 @@ _ER_BOUNDS = {}
 for _s in range(-20, 0):
     _f = sorted(er_freq(_s, h) for h in (8.0, 90.0))
     _ER_BOUNDS[_s] = (_f[0], _f[1])
-
-
-def in_band(s: float, f: float, w: dict) -> bool:
-    """Is the positive-frequency physical wave (s, f>0) inside band w?"""
-    if f <= 0:
-        return False
-    kmin, kmax = w["k"]
-    pmin, pmax = w["p"]
-    if not (kmin <= s <= kmax):
-        return False
-    period = 1.0 / f
-    if not (pmin <= period <= pmax):
-        return False
-    if w["h"] is not None:
-        hmin, hmax = w["h"]
-        if w["n"] is None:  # Kelvin: depth from (s,f)
-            he = kelvin_he(s, f)
-            return hmin <= he <= hmax
-        si = int(np.rint(s))  # ER: frequency band per wavenumber
-        if si not in _ER_BOUNDS:
-            return False
-        flo, fhi = _ER_BOUNDS[si]
-        return flo <= f <= fhi
-    return True
 
 
 # ----------------------------------------------------------------------

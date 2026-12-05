@@ -203,10 +203,6 @@ KINDS = {
 # kinds no product reads any more (the Americas z500 was the terciles' fallback before the global kinds;
 # u200 never got a product): not fetched, so nothing is downloaded that nothing uses
 UNUSED_KINDS = {"z500", "u200"}
-# the immediately previous issue is pulled in full (change maps, polar-cap
-# comparison); older issues only need SST (the plume-evolution lines)
-PREVIOUS_KINDS = ["sst"]
-PREVIOUS_FULL = list(KINDS)
 
 
 CDS_BUSY = False  # set when the CDS rejected a request as throttled (queue limit), see _retrieve

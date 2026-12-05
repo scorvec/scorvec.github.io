@@ -71,7 +71,7 @@ Z_TERC = 0.4307  # ±0.4307 σ bounds the middle third of a normal
 VARS = {
     # key: (label, seas5 kind, seas5 var, era5 file, era5 shortName, factor to display units, units, multiplicative)
     # t2m / tp / z500 draw on the global 1° kinds (gl, gl_z500) when present, the Americas kinds otherwise;
-    # their ERA5 references come from the global monthly files era5_gl_t / era5_gl_z (seas5_era5.py) or,
+    # their ERA5 references come from the global monthly files era5_gl_t / era5_gl_z (seas5_ref.py lists the pulls) or,
     # where those are missing, the ERA5 daily store.
     "t2m": ("2 m temperature", "gl", "t2m", "gl_t", "t2m", 1.0, "°C", False),
     "tp": ("Precipitation", "gl", "tprate", "gl_t", "tp", 1.0, "mm/day", True),

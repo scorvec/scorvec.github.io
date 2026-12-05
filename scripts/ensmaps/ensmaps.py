@@ -150,7 +150,6 @@ ECMWF_PT = {"ifs": {"pt:tp": ("tp", None), "pt:sf": ("sf", None), "pt:ptype": ("
             "aifs": {"pt:tp": ("tp", None), "pt:sf": ("sf", None)}}  # fmt: skip
 GEFS_PT = {f"pt:{v.lower()}": (v, "surface") for v in ("APCP", "CSNOW", "CFRZR", "CICEP", "CRAIN")}
 GEPS_PT = {f"pt:{v.lower()}": f"{v}_SFC_0" for v in ("ASNOW", "AFRAIN", "AICEP", "ARAIN")}
-ECMWF_PARAM = {"ifs": {"t2m": "2t", "z500": "gh", "msl": "msl"}, "aifs": {"t2m": "2t", "z500": "z", "msl": "msl"}}
 
 
 def log(*a):

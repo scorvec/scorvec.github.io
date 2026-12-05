@@ -6,20 +6,18 @@ ensemble Hovmöller. Averages 5°S–5°N and fits a smooth day-of-year harmonic
 (coeffs: coef × longitude), committed; the daily workflow only reads this.
 
 Modes:
-  --mode daily   (default) true ERA5 daily means, 1991-2020, fetched per-year
-                 (standard hourly single-levels, 4×/day, averaged to daily).
-                 Resumable: per-year files cached; safe to run overnight.
-  --mode monthly ERA5 monthly means (one small request) — fast fallback; the
+  --mode daily   (default) true ERA5 daily means, 1991-2020, streamed per year
+                 from ARCO-ERA5 (00/06/12/18 UTC averaged to daily; no CDS).
+  --mode monthly ERA5 monthly means (one small CDS request) — fast fallback; the
                  seasonal cycle is ~identical after the harmonic fit.
 
-    python src/build_eq_wind_clim.py            # daily (overnight)
+    python src/build_eq_wind_clim.py            # daily
     python src/build_eq_wind_clim.py --mode monthly
 """
 
 from __future__ import annotations
 
 import argparse
-import time
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +27,6 @@ import xarray as xr
 from doycal import doy366, noleap_doy
 
 REF = Path("data/reference")
-DAILY_DIR = REF / "era5_u10_daily"
 MONTHLY_RAW = REF / "era5_u10_monthly.nc"
 OUT = REF / "eq_u10_clim.nc"
 LON_GRID = np.arange(0.0, 360.0, 1.0)
@@ -37,27 +34,6 @@ LAT_BAND = 5.0
 YEARS = range(1991, 2021)
 AREA = [6, -180, -6, 179.75]
 GRID = [1.0, 1.0]
-
-
-# ── CDS helpers ───────────────────────────────────────────────────────────────
-def _is_throttle(msg: str) -> bool:
-    m = msg.lower()
-    return "rejected" in m or "temporarily" in m or "429" in m or "too many" in m or "queue" in m
-
-
-def _retrieve(c, dataset, req, target, attempts=40, wait=120):
-    for i in range(1, attempts + 1):
-        try:
-            c.retrieve(dataset, req, target)
-            return True
-        except Exception as e:
-            if _is_throttle(str(e)) and i < attempts:
-                print(f"    throttled (try {i}); waiting {wait}s …", flush=True)
-                time.sleep(wait)
-                continue
-            print(f"    retrieve failed: {str(e)[:120]}", flush=True)
-            return False
-    return False
 
 
 ARCO_URL = "gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
@@ -112,20 +88,6 @@ def _fit_harmonics(clim_by_doy: np.ndarray, doys: np.ndarray) -> np.ndarray:
     w = 2 * np.pi * doys / 365.25
     X = np.column_stack([np.ones_like(w), np.cos(w), np.sin(w), np.cos(2 * w), np.sin(2 * w)])
     return np.linalg.lstsq(X, clim_by_doy, rcond=None)[0]  # (5, nlon)
-
-
-def build_daily():
-    files = sorted(DAILY_DIR.glob("u10_*.nc"))
-    print(f"building daily climatology from {len(files)} years …", flush=True)
-    ds = xr.open_mfdataset(files, combine="by_coords")
-    uname = "u10" if "u10" in ds else next(iter(ds.data_vars))
-    band = _band_series(ds[uname])
-    tname = "valid_time" if "valid_time" in band.coords else "time"
-    daily = band.resample({tname: "1D"}).mean().compute()  # daily means
-    t = pd.to_datetime(daily[tname].values)
-    clim = daily.groupby(xr.DataArray(noleap_doy(t), dims=tname, name="doy")).mean()
-    coeffs = _fit_harmonics(clim.transpose("doy", "longitude").values, clim["doy"].values)
-    _save(coeffs, "ERA5 1991-2020 daily means")
 
 
 def build_monthly():

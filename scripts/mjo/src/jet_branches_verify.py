@@ -64,7 +64,6 @@ BOOT = 2000
 FDR_Q = 0.10
 MIN_EVENTS = 10  # an event lead group is tested only with at least this many DISTINCT ERA5 analyses with an event
 MIN_BLOCKS = 10  # weeks of start dates the bootstrap needs before anything can pass
-SKILL = FC.REF / "jet_branches_skill.json"
 
 
 def season_of(ts) -> int:

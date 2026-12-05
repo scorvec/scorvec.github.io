@@ -40,7 +40,6 @@ MUTED = "#6f6b64"
 # ENSO_IMPACTS_PDO=1 draws them again.
 PDO_VIEWS = os.environ.get("ENSO_IMPACTS_PDO") == "1"
 SEASONS = ("DJF", "MAM", "JJA", "SON")
-SNAME = {"DJF": "December–February", "MAM": "March–May", "JJA": "June–August", "SON": "September–November"}
 VNAME = {"tas": "temperature", "pr": "precipitation"}
 OBSNAME = {"tas": "ERA5", "pr": "GPCP v2.3"}
 CLASS = {"en": "El Niño", "sen": "Strong El Niño", "super": "Super El Niño", "ln": "La Niña", "sln": "Strong La Niña"}

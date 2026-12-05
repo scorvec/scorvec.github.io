@@ -50,15 +50,6 @@ RNAME = {
     "ALP": "Alps/Europe",
 }
 BANDS = ["glob", "b9060s", "b6030s", "b3000s", "b0030n", "b3060n", "b6090n"]
-BNAME = {
-    "glob": "global",
-    "b9060s": "90-60S",
-    "b6030s": "60-30S",
-    "b3000s": "30S-0",
-    "b0030n": "0-30N",
-    "b3060n": "30-60N",
-    "b6090n": "60-90N",
-}
 SEASONS = {"DJF": (12, 1, 2), "MAM": (3, 4, 5), "JJA": (6, 7, 8), "SON": (9, 10, 11)}
 SKEY = {"DJF": "01", "MAM": "04", "JJA": "07", "SON": "10"}  # ONI centred month of each season
 HADLEY_DAY_TO_AAM = 86400 * 1e18 / 1e25  # Hadley x 1 day -> 1e25 kg m2 s-1
@@ -498,17 +489,6 @@ def compare_table(tab, keys, metrics=METRICS, slopes=("n_pos", "n_neg", "amp_pos
 
 
 # ----------------------------------------------------------------------------- Q2 (ERA5 monthly)
-def monthly_from_daily(an: pd.DataFrame, cols):
-    """Monthly means of daily anomalies + dM/dt (Hadley) of each AAM column from the month-edge values."""
-    mon = an[cols].resample("MS").mean()
-    for b in [c for c in an.columns if c.startswith("aam_")]:
-        Mb = an[b]
-        edge = 0.5 * (Mb + Mb.shift(-1))  # AAM at the end of each day
-        ends = edge.resample("MS").last()
-        starts = edge.shift(1).resample("MS").first()
-        nd = Mb.resample("MS").count()
-        mon["dmdt_" + b[4:]] = (ends - starts) / (nd * HADLEY_DAY_TO_AAM)
-    return mon
 
 
 def lag_regress(mon: pd.DataFrame, n34: pd.Series, cols, lags=range(-6, 13), block=24, n=2000):
