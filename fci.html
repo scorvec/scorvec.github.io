@@ -286,7 +286,7 @@ window.plotlyP = new Promise(function (ok, no) {
 <main id="main">
   <div class="kicker">US credit conditions · weekly, public Federal Reserve data</div>
   <h1>How tight is US credit?</h1>
-  <p class="lede">One weekly number for how hard it is to borrow in the US: zero is the average since 2001, +1 one standard deviation tighter.</p>
+  <p class="lede">One weekly number for how hard it is to borrow in the US: zero is the average since December 2001, +1 one standard deviation tighter.</p>
 
   <div class="tiles" id="tiles"></div>
   <p class="src" id="asof"></p>
@@ -308,7 +308,7 @@ window.plotlyP = new Promise(function (ok, no) {
 
   <section class="card">
     <h2>Where the tightness is</h2>
-    <p class="note">Each sub-index is the plain average of its inputs' tightness scores (standard deviations from the 2001–present
+    <p class="note">Each sub-index is the plain average of its inputs' tightness scores (standard deviations from the December 2001–present
       average, oriented so higher = tighter). They can disagree: companies can borrow cheaply while mortgages are expensive.</p>
     <div class="seg" id="s-range" role="group" aria-label="Period"></div>
     <div class="chart" id="c-subs"></div>
@@ -358,7 +358,7 @@ window.plotlyP = new Promise(function (ok, no) {
     <p class="note">Bank reserves at the Fed and money funds' cash in the Fed's overnight reverse repo facility, both as a share
       of commercial banks' total assets; and SOFR, the overnight Treasury repo rate, minus the interest the Fed pays on
       reserves. Smaller cushions and repo trading above the Fed's floor read as tighter (September 2019 is the spike). These
-      histories start in 2009, 2013 and 2018, too late for the headline's 2001 weights, so they form their own sub-index,
+      histories start in 2009, 2013 and 2018, too late for the headline's weights (fitted from December 2001), so they form their own sub-index,
       standardised over their own history.</p>
     <div class="pc-grid">
       <div><h3>Share of commercial banks' assets, %</h3><div class="chart" id="c-liq"></div></div>
@@ -419,7 +419,7 @@ window.plotlyP = new Promise(function (ok, no) {
 
   <section class="card">
     <h2>The inputs this week</h2>
-    <p class="note">Tightness score = standard deviations from the 2001–present average, oriented so a positive score is tighter
+    <p class="note">Tightness score = standard deviations from the December 2001–present average, oriented so a positive score is tighter
       (blue: looser than average, red: tighter). Weight = the input's loading in the headline index.</p>
     <div class="tblwrap"><table class="inp" id="t-inp"></table></div>
   </section>
@@ -474,20 +474,20 @@ window.plotlyP = new Promise(function (ok, no) {
         end: all mortgages to early 2007, prime mortgages to 2014, GSE-eligible mortgages since 2015); cash-out refinance
         volume, annualised, as a share of home mortgage debt (FHFA National Mortgage Database from 1998 and the Fed's Z.1);
         and the lock-in gap (from 2013). Slower growth, more banks tightening, weaker demand, less cash-out refinancing and a
-        wider gap count as tighter. Each input is standardised over its own history since 2001; the sub-index averages
-        whichever exist (at least four). The inputs with history from before 2001 also went through a second round of the
+        wider gap count as tighter. Each input is standardised over its own history since December 2001; the sub-index averages
+        whichever exist (at least four). The inputs with history from before December 2001 also went through a second round of the
         admission test, added to the current headline (table above).</li>
       <li><b>Admission rule</b> for a new input: added to the current inputs and the weights refitted, it must not lower the
         index's correlation with the NFCI credit subindex by more than 0.005, nor the average episode-peak percentile by more
         than 0.5 points, nor any single episode's by more than 2 points, and it must carry real weight (a loading of at least
         0.05 in the refitted index: an input the index barely uses is not admitted however neutral it is); candidates enter
-        one at a time, best first, while one passes. Only inputs that exist from 2001 can compete: a later start would shorten the window the weights are fitted on.</li>
+        one at a time, best first, while one passes. Only inputs that exist from December 2001 can compete: a later start would shorten the window the weights are fitted on.</li>
       <li><b>Orientation</b>: every input is signed so that a higher value means tighter credit (slower loan and debt growth,
         weaker loan demand and a flatter curve count as tighter).</li>
       <li><b>Real rates</b>: the fed funds and mortgage rates fell for forty years; in nominal terms that decline would dominate
         any statistical combination, so both enter net of core inflation.</li>
-      <li><b>Weights</b>: the headline is the first principal component of the standardised inputs over 2001–present (when every
-        input exists), signed so wider corporate spreads count as tighter and scaled to one standard deviation. It captures the
+      <li><b>Weights</b>: the headline is the first principal component of the standardised inputs from December 2001 to the present (the weeks every
+        input exists; commercial paper outstanding enters as a year-on-year change, so the window starts then), signed so wider corporate spreads count as tighter and scaled to one standard deviation. It captures the
         common credit cycle: loan-officer standards, corporate spreads, the stock-market drawdown and volatility and commercial
         paper carry most of the weight, while the real fed funds rate, loan growth and corporate debt growth barely load and
         the yield curve loads with the opposite sign (curves steepen in recessions as spreads widen). That is why the
@@ -499,7 +499,7 @@ window.plotlyP = new Promise(function (ok, no) {
         originations 275 days and outstanding rates 95 days after the quarter ends, the New York Fed household debt data 50
         days after the quarter ends, Shiller's prices a month
         and his earnings six months after the month, delinquency rates 150 days after the quarter starts), and is carried
-        forward to the next release. Daily series are weekly averages. Before 2001 the index uses the inputs that existed,
+        forward to the next release. Daily series are weekly averages. Before December 2001 the index uses the inputs that existed,
         re-weighted (credit-card standards start in 1996). The GZ spread, the term premium and Shiller's earnings are revised
         after the fact and have no archived vintages, so their history is the latest estimate; so are the National Mortgage
         Database aggregates (late-reported loans fill in) and the New York Fed household debt series.</li>
@@ -779,7 +779,7 @@ window.plotlyP = new Promise(function (ok, no) {
         document.getElementById("adm2").hidden = false;
         var B2 = A2.before, F2 = A2.after, ci2 = A2.dr_ci, sig2 = ci2 && (ci2[0] > 0 || ci2[1] < 0);
         document.getElementById("adm2-note").innerHTML = "The household housing-finance inputs, tested the same way but each added to the current " + Object.keys(B2.loadings).length +
-          "-input headline. Only inputs with data from before 2001 can compete (" + A2.ineligible.map(function (k) { return A2.labels[k].toLowerCase(); }).join("; ") + " start too late). " +
+          "-input headline. Only inputs with data from before December 2001 can compete (" + A2.ineligible.map(function (k) { return A2.labels[k].toLowerCase(); }).join("; ") + " start too late). " +
           "Admitted: <b>" + (A2.admitted.length ? A2.admitted.map(function (k) { return A2.labels[k]; }).join("</b>, then <b>") : "none") + "</b>. " +
           (A2.admitted.length ? "Correlation with NFCI credit " + B2.r_credit.toFixed(3) + " → " + F2.r_credit.toFixed(3) + "; average episode-peak percentile " + (100 * B2.mean_peak).toFixed(1) + " → " + (100 * F2.mean_peak).toFixed(1) +
             "; the new and old index correlate " + A2.r_old_new.toFixed(3) + ". " + (ci2 ? "The correlation change is " + (sig2 ? "statistically significant" : "<b>not statistically significant</b>") + " (95% block-bootstrap interval " + fmt(ci2[0], 3) + " to " + fmt(ci2[1], 3) + "). " : "") : "") +

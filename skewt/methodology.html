@@ -369,8 +369,9 @@
   ≤ 3,000 ft) trained on 87,568 sounding–METAR pairs from 14 co-located stations (most in the US, plus Buenos Aires) over 2006–2025,
   using features from the lowest 3 km (peak low-level RH is the dominant one). When it was fitted, its cross-validated
   AUC was about 0.9, year-blocked and station-held-out, which is why it is run at every station; that fit is not
-  reproduced by the explorer's own verification, which scores the 50&nbsp;% fog call with POD, FAR and CSI on other
-  stations and years. AUC measures how well the model ranks fog against no fog, not whether the probabilities are
+  reproduced by the explorer's own verification, which scores the 50&nbsp;% fog call with POD, FAR and CSI on
+  2020&ndash;2025: years inside the model's training period, at stations that include a training one (Buenos Aires),
+  so those scores are in-sample and flatter it. AUC measures how well the model ranks fog against no fog, not whether the probabilities are
   calibrated, and their reliability has not been checked; in climates unlike the training stations&rsquo; (the deep
   tropics, for example) the probabilities are an extrapolation. The probabilities
   describe conditions <em>at sounding time</em> — they are not a forecast. The panel also reports

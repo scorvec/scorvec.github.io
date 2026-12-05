@@ -5,7 +5,7 @@ funds and corporate borrowing - weighted by the FIRST PRINCIPAL COMPONENT, from 
 
 Weekly (Friday) index from FRED (fredgraph.csv, no key). Every input is oriented so that HIGHER = TIGHTER, standardised
 over the fit window, and the index is the first principal component of the standardised inputs, signed so the Baa spread
-loads positively and scaled to unit standard deviation (0 = average conditions 2001-present, +1 = one sd tighter).
+loads positively and scaled to unit standard deviation (0 = average conditions over the fit window, December 2001 to the present, +1 = one sd tighter).
 
 Real-time discipline: each input enters a week only once it would have been published (RELEASE_LAG_D); a quarterly or
 monthly value is carried forward until the next release. Daily series are averaged over the week.
@@ -44,7 +44,8 @@ FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
 EBP_URL = "https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv"
 SHILLER_PAGE = "https://shillerdata.com/"
 UA = "scorvec.com credit conditions index (+https://scorvec.com/fci.html)"
-FIT_START = "2001-01-05"  # every headline input exists from here (CP outstanding starts 2001-01)
+FIT_START = "2001-01-05"  # the earliest the fit may start (CP outstanding begins 2001-01); fit_first() gives where it
+# does: CP outstanding enters as a year-on-year change, so the first week with every headline input is 2001-12-28
 SHOW_START = "1990-01-05"  # the index is shown from here, on the inputs available each week
 
 # input key -> (label, group, description); all oriented HIGHER = TIGHTER
@@ -198,7 +199,7 @@ CONTEXT = ["sloos_cre", "sloos_cc", "del_ci", "del_cc", "del_cre"]  # shown as c
 # The build re-checks this every run and warns when the evidence moves.
 ADMIT: list[str] = ["sloos_cc", "eq_dd"]
 # liquidity: histories start 2009 (ample reserves), 2013 (ON RRP facility) and 2018 (SOFR) - far too short for the
-# 2001 weights, so a separate sub-index standardised over its own history, like private credit; not a headline candidate
+# headline's weights (fitted from December 2001), so a separate sub-index standardised over its own history, like private credit; not a headline candidate
 LIQ = {
     "liq_res": (
         "Bank reserves (smaller share = tighter)",
@@ -227,7 +228,7 @@ PRIVATE = {
 # Report, covers Freddie Mac loans from 2020 only), ICE/Black Knight outstanding-rate data (proprietary). HMDA refinance counts
 # are annual and duplicate NMDB, so they are not used.
 # Stage 2 of the admission test: each of these is added to the CURRENT headline (BASE + ADMIT); only those with data from
-# before the 2001 fit start can compete, the rest form the housing sub-index only (like the liquidity block).
+# before the fit window's start can compete, the rest form the housing sub-index only (like the liquidity block).
 HCAND = {
     "heloc_g": (
         "Bank home-equity lines (slower growth = tighter)",
@@ -405,7 +406,7 @@ SERIES = [
     "HHMSDODNS",
 ]
 # private credit (a sub-index and a panel): bank loans to nonbank financial
-# institutions as the funding read; the H.8 history (2015 on) is too short for the 2001 weights, so it is a separate sub-index
+# institutions as the funding read; the H.8 history (2015 on) is too short for the headline's weights, so it is a separate sub-index
 # standardised over its own history and stays out of the headline. The Call Report breakdown by borrower type
 # (callreport.py) is charted beside it - quarterly from Dec 2024 only, so descriptive.
 # sub-indices (beside the PCA headline): transparent equal-weight averages of the oriented z-scores
@@ -785,6 +786,12 @@ def liquidity(raw, grid):
     return dict(I=I, Z=Z, sub=sub)
 
 
+def fit_first(X) -> pd.Timestamp:
+    """The fit window's first week: from FIT_START, the first week every column of X has a value (fit_pca drops the
+    weeks that lack one)."""
+    return X[X.index >= pd.Timestamp(FIT_START)].dropna().index[0]
+
+
 def fit_pca(X, start=FIT_START):
     """Standardise over the fit window, first principal component of the correlation matrix; returns
     (mu, sd, loadings, explained share, scale) with the sign set so the Baa spread loads positively."""
@@ -805,7 +812,8 @@ def fit_pca(X, start=FIT_START):
 
 def index_from(X, mu, sd, w, scale):
     """Index each week from the inputs available that week: the missing loadings' share is removed and the score
-    rescaled by the loadings present (so a week with fewer inputs is not pulled toward zero)."""
+    rescaled by the norm of the loadings present. That keeps a week's scale exactly only for uncorrelated inputs; with
+    these correlated ones a week with fewer inputs still reads somewhat smaller than a full week would."""
     Z = (X - mu) / sd
     avail = Z.notna()
     num = (Z.fillna(0.0) * w).sum(axis=1)
@@ -866,7 +874,8 @@ def admission(X, bench, base=None, cands=None):
     none passes with a non-negative gain. In-sample evidence (the weights are fitted on the same weeks)."""
     base = list(BASE if base is None else base)
     cands = CAND if cands is None else cands
-    eligible = [c for c in cands if len(X[c].dropna()) and X[c].dropna().index.min() <= pd.Timestamp(FIT_START)]
+    first = fit_first(X[base])
+    eligible = [c for c in cands if len(X[c].dropna()) and X[c].dropna().index.min() <= first]
     m0 = evaluate(X, base, bench)
     single = {}
     for c in cands:
@@ -1127,8 +1136,8 @@ def main():
     Zh = Zh[keep]
     X = X[keep]
     last = idx.dropna().index[-1]
-    # every non-headline input's tightness score over its own 2001-present values
-    Fw = X[X.index >= pd.Timestamp(FIT_START)]
+    # every non-headline input's tightness score over its own values since the fit window's start
+    Fw = X[X.index >= fit_first(Xh)]
     Zall = (X - Fw.mean()) / Fw.std(ddof=0)
     for k in head:
         Zall[k] = Zh[k]
@@ -1307,7 +1316,7 @@ def main():
         chg_13w=round(float(idx[last] - idx.dropna().iloc[-14]), 3),
         chg_52w=round(float(idx[last] - idx.dropna().iloc[-53]), 3),
         fit=dict(
-            start=FIT_START,
+            start=str(fit_first(Xh).date()),
             weeks=int(nfit),
             pc1_share=round(float(share[0]), 3),
             pc2_share=round(float(share[1]), 3),

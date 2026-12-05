@@ -1,5 +1,7 @@
 """Scoring for verify_fog.py: contingency scores with station-block bootstrap CIs, parameter sweeps
-(fit 2010-2019, evaluate 2020-2025), hybrids with the fog-model probability, ceiling categories."""
+(fit 2010-2019, evaluate 2020-2025), hybrids with the fog-model probability, ceiling categories. The fog model itself
+was fitted on 2006-2025 pairs with Buenos Aires among its stations, so its rows and the hybrids are in-sample in time:
+only the rules' thresholds are fitted on 2010-2019 and scored out of sample."""
 
 from __future__ import annotations
 
@@ -161,7 +163,7 @@ def score(out: Path) -> None:
     obs = F.fog_obs.values
     shipped = F[f"fog_{SHIP[0]}_{SHIP[1]}"].values
     pf = F.pfog.values
-    fc = {"old rule": F.old_obsc.values, "new rule (97/30)": shipped, "fog model p>=0.5": pf >= 0.5}
+    fc = {"old rule": F.old_obsc.values, "new rule (97/30)": shipped, "fog model p>=0.5 (in-sample years)": pf >= 0.5}
 
     def table(title, preds, mask_sets, obsv=obs):
         R.append(f"### {title}\n")
@@ -229,7 +231,7 @@ def score(out: Path) -> None:
     R.append("Best on train (max CSI): " + ", ".join(f"{k}: SAT {v[0]} / DEPTH {v[1]}" for k, v in best.items()) + "\n")
 
     # held-out comparison with paired differences
-    R.append("### Held-out 2020-2025: shipped vs old vs tuned (train-selected) vs fog model\n")
+    R.append("### Held-out 2020-2025: shipped vs old vs tuned (train-selected) vs fog model (in-sample years)\n")
     preds_te = {"old rule": F.old_obsc.values, "new rule (97/30)": shipped}
     for sn, (sat, dep) in best.items():
         preds_te[f"tuned on {sn} ({sat}/{dep})"] = F[f"fog_{sat}_{dep}"].values
