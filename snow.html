@@ -36,7 +36,12 @@
   .bar input[type=range] { flex: 1 1 12rem; min-width: 8rem; accent-color: var(--accent); }
   .bar output { font: 600 0.92rem var(--sans); color: var(--ink); min-width: 9rem; }
   .grid { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 12px; }
-  .grid figure { margin: 0; min-width: 0; }
+  .grid figure { margin: 0; min-width: 0; position: relative; }
+  .grid figure img { transition: opacity 0.15s; }
+  .grid figure.loading img { opacity: 0.7; }
+  .grid figure.missing img { opacity: 0.15; }
+  .grid .over { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 1rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+  .grid figure.missing .over { display: flex; }
   .grid img { display: block; width: 100%; height: auto; max-height: calc(100vh - 220px); object-fit: contain; background: #fff; }
   .grid .gap { display: flex; align-items: center; justify-content: center; min-height: 14rem; background: #f4f3ef; color: var(--muted); font-size: 0.9rem; padding: 1rem; text-align: center; }
   .chart { position: relative; }
@@ -291,29 +296,88 @@
     history.replaceState(null, "", "#" + chosen().join(",") + "/" + region.value + (d && +slider.value !== DATES.length - 1 ? "/" + d : ""));
   }
 
-  function drawMaps() {
-    var d = DATES[+slider.value], ch = chosen();
-    out.textContent = d ? fmt(d) : "";
-    document.getElementById("prev").disabled = +slider.value <= 0;
-    document.getElementById("next").disabled = +slider.value >= DATES.length - 1;
-    maps.style.setProperty("--n", Math.max(1, Math.min(ch.length, region.value === "nh" || region.value === "sh" ? 3 : 2)));
+  // One figure per ticked dataset, kept while the date changes: each new day's map loads off-screen and replaces
+  // the shown one only once it has arrived, so scrubbing never empties the grid; a day a dataset lacks dims its
+  // last map under a note. The figures are rebuilt only when the datasets or the region change.
+  var SLOTS = {}, SLOTKEY = "", WARM = {};
+  var RATIO = { nh: "836 / 880", sh: "836 / 880", na: "990 / 748", us: "990 / 660", eu: "1100 / 682" };
+  function frameRel(p, d) { return "assets/snow/anim/maps/" + p + "_" + region.value + "_" + d + ".webp"; }
+  function loadFrame(im, p, d, onFail) {
+    var rel = frameRel(p, d);
+    if (window.frameLoad) window.frameLoad(im, rel, "", rel, onFail || null, MAN.frames_sha); else im.src = "/" + rel;
+  }
+  function warm(p, d) {
+    var k = p + "/" + region.value + "/" + d;
+    if (WARM[k]) return;
+    var im = new Image();
+    im.decoding = "async";
+    loadFrame(im, p, d);
+    WARM[k] = im;
+  }
+  function buildSlots(ch) {
     maps.innerHTML = "";
+    SLOTS = {};
     if (!ch.length) { maps.innerHTML = '<div class="gap">Tick a dataset to see its map.</div>'; return; }
     ch.forEach(function (p) {
       var fig = document.createElement("figure"), pm = MAN.products[p] || { regions: [], dates: [] };
       if (pm.regions.indexOf(region.value) < 0) {
         fig.innerHTML = '<div class="gap">' + NAME[p] + " covers " + COVERS[p] + " only.</div>";
-      } else if (pm.dates.indexOf(d) < 0) {
-        var last = pm.dates.length ? pm.dates[pm.dates.length - 1] : null;
-        fig.innerHTML = '<div class="gap">' + NAME[p] + (last && last < d ? " reaches " + fmt(last) + " so far." : " has no map for this day.") + "</div>";
       } else {
-        var im = new Image(), rel = "assets/snow/anim/maps/" + p + "_" + region.value + "_" + d + ".webp";
-        im.alt = NAME[p] + ", " + region.options[region.selectedIndex].text + ", " + fmt(d);
+        var im = new Image(), over = document.createElement("div");
         im.decoding = "async";
-        if (window.frameLoad) window.frameLoad(im, rel, "", rel, null, MAN.frames_sha); else im.src = "/" + rel;
+        im.style.aspectRatio = RATIO[region.value];   // holds the space until the first map arrives
+        over.className = "over";
         fig.appendChild(im);
+        fig.appendChild(over);
+        SLOTS[p] = { fig: fig, img: im, over: over, dates: pm.dates, want: null };
       }
       maps.appendChild(fig);
+    });
+  }
+  function showDay(p, d) {
+    var s = SLOTS[p], last = s.dates.length ? s.dates[s.dates.length - 1] : null;
+    s.want = d;
+    if (s.dates.indexOf(d) < 0) {   // dimmed under a note: the dataset's latest map when it has not reached the day
+      s.over.textContent = NAME[p] + (last && last < d ? " reaches " + fmt(last) + " so far." : " has no map for this day.");
+      s.fig.className = "missing";
+      if (last && last < d) swap(s, p, last, d, "missing");
+      return;
+    }
+    s.fig.className = s.img.getAttribute("src") ? "loading" : "";
+    swap(s, p, d, d, "");
+  }
+  // load the map of day `dd` off-screen and show it once it arrives, if day `want` is still the one asked for
+  function swap(s, p, dd, want, cls) {
+    var nx = new Image();
+    nx.decoding = "async";
+    nx.addEventListener("load", function () {
+      if (s.want !== want) return;   // a later day was asked for meanwhile
+      s.img.src = nx.src;
+      s.img.style.aspectRatio = "";
+      s.img.alt = NAME[p] + ", " + region.options[region.selectedIndex].text + ", " + fmt(dd);
+      s.fig.className = cls;
+    });
+    loadFrame(nx, p, dd, function () {
+      if (s.want !== want || cls) return;
+      s.over.textContent = NAME[p] + ": the map for " + fmt(dd) + " did not load.";
+      s.fig.className = "missing";
+    });
+  }
+
+  function drawMaps() {
+    var i = +slider.value, d = DATES[i], ch = chosen();
+    out.textContent = d ? fmt(d) : "";
+    document.getElementById("prev").disabled = i <= 0;
+    document.getElementById("next").disabled = i >= DATES.length - 1;
+    maps.style.setProperty("--n", Math.max(1, Math.min(ch.length, region.value === "nh" || region.value === "sh" ? 3 : 2)));
+    var key = ch.join(",") + "/" + region.value;
+    if (key !== SLOTKEY) { SLOTKEY = key; buildSlots(ch); }
+    Object.keys(SLOTS).forEach(function (p) {
+      showDay(p, d);
+      [-2, -1, 1, 2].forEach(function (k) {   // the neighbouring days, so stepping and scrubbing land on cached maps
+        var dd = DATES[i + k];
+        if (dd && SLOTS[p].dates.indexOf(dd) >= 0) warm(p, dd);
+      });
     });
   }
 
