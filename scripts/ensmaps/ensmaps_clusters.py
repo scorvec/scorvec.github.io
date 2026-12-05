@@ -42,8 +42,9 @@ runs of the start given (--cycle: the workflow passes the newest start all four 
             test alone finding any offset among 150 members, and the period is one scenario; polar stereographic Northern Hemisphere maps per cluster, turned to face the
             domain (FACING), 500 hPa height and sea-level pressure, the anomaly (or the standardized anomaly:
             ensmaps_ref.Spread of the window's length) shaded where at least sign_k(n) of its n members agree on its
-            sign, dots where its mean differs from the grand ensemble's (N_PERM random member sets of its size,
-            Benjamini-Hochberg at FDR_Q)
+            sign; where the ensembles disagree, dots where an ensemble's mean differs from the grand ensemble's
+            (N_PERM random member sets of its size, Benjamini-Hochberg at FDR_Q). Clusters get no dots: they were
+            chosen to differ, so that test would be circular
   cost      the periods are fitted in parallel processes, then the figures drawn the same way; the synthetic nulls and
             the bootstrap use N_START_FAST k-means starts against N_START for the fit itself
   store     each update's figures in DATA/<the newest run's cycle>/<update time> (content-hashed names); the store keeps
@@ -499,6 +500,9 @@ def solve(job: dict) -> dict:
             if models["gap"] < GAP_MIN:  # grouped by model, but the models are not far apart: one scenario
                 close, models, k, lab, pat = models | {"min": GAP_MIN}, None, 1, np.zeros_like(lab), None
         groups = [mi == i for i in range(nm)] if models else [lab == j for j in range(k)]
+        # dots only for groups fixed before looking at the fields (the ensembles): clusters and the two sides of the
+        # main pattern were chosen to differ, so a test of their means against random member sets would always pass
+        test = bool(models) and len(groups) > 1
         cl = []
         for sel in groups:
             cz = (w[sel, None, None] * z[sel]).sum(0) / w[sel].sum()
@@ -514,8 +518,8 @@ def solve(job: dict) -> dict:
                 "cm": cm,
                 "agz": (np.sign(z[sel]) == np.sign(cz)[None]).sum(0) >= kk,
                 "agm": (np.sign(m[sel]) == np.sign(cm)[None]).sum(0) >= kk,
-                "sig_z": differs(z.reshape(len(w), -1), w, sel, rng).reshape(cz.shape) if len(groups) > 1 else np.zeros(cz.shape, bool),
-                "sig_m": differs(m.reshape(len(w), -1), w, sel, rng).reshape(cm.shape) if len(groups) > 1 else np.zeros(cm.shape, bool),
+                "sig_z": differs(z.reshape(len(w), -1), w, sel, rng).reshape(cz.shape) if test else np.zeros(cz.shape, bool),
+                "sig_m": differs(m.reshape(len(w), -1), w, sel, rng).reshape(cm.shape) if test else np.zeros(cm.shape, bool),
             })  # fmt: skip
         if models:
             k, lab = 1, np.zeros_like(lab)

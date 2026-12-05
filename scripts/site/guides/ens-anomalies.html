@@ -357,8 +357,9 @@ tests run on the corrected fields.</p>
 (&ldquo;no regime&rdquo; below 0.25).</li>
 <li><b>Shading:</b> the anomaly, where the scenario's members agree on its sign. Lines are its mean height (every
 6&nbsp;dam) and pressure (every 4&nbsp;hPa).</li>
-<li><b>Dots:</b> where the scenario's mean differs from the four-ensemble mean (500 random sets of as many members,
-false discovery rate 10&nbsp;%).</li>
+<li><b>Dots:</b> where the ensembles disagree, where one ensemble's mean differs from the four-ensemble mean (500
+random sets of as many members, false discovery rate 10&nbsp;%). Scenarios carry no dots: the clustering picks groups
+that differ, so the same test would pass almost everywhere; whether the split is real is the job of the tests above.</li>
 <li><b>Letters:</b> a scenario keeps its letter while more than half of its members stay together from one day to the
 next; a new letter appears only when a scenario splits off. Windows are lettered among themselves, so a window's A and
 a day's A need not be the same scenario.</li>
