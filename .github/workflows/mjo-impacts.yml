@@ -1,12 +1,15 @@
 name: MJO impacts by phase and season (static CMIP6 reference)
 
-# The "MJO impacts by phase and season" section of mjo.html: CMIP6 composites for RMM phases 1-8 x season (DJF, MAM,
-# JJA, SON, NDJFM, single months), days -2..+2 and +8..+12, with the observed record (the site's ERA5 RMM with ERA5
-# t2m / z500 and GPCP rain) for comparison. STATIC product: the model screen and the observed fields were prepared once
-# offline (scripts/mjo/src/mjo_obs_prepare.py, mjo_impacts.py screen); mjo-impacts-ref.yml streams every member of the
-# screened models from the Pangeo CMIP6 daily stores, builds the composites and tests (the observed ones too, on
-# request), commits one small reference and dispatches this job, which only draws it. Frames (8 phases per selection + all-phase strips, desktop and phone) go to the frames
-# branch, the manifest to main. Runs when the renderer or the reference changes, or on dispatch - never on a schedule.
+# The "MJO impacts by phase and season" section of mjo.html: CMIP6 composites for RMM phases 1-8 (one at a time and
+# three at a time) x season (DJF, MAM, JJA, SON, NDJFM, single months, ENSO-split seasons), days -2..+2 and +8..+12
+# (snowfall: a week), and around convectively coupled Kelvin waves crossing 90W and 60W, with the observed record (the
+# site's ERA5 RMM and OLR with ERA5 fields and GPCP rain) for comparison. STATIC product: the model screen and most
+# observed fields were prepared once offline (scripts/mjo/src/mjo_obs_prepare.py, mjo_impacts.py screen);
+# mjo-impacts-ref.yml streams every member of the screened models from the Pangeo CMIP6 daily stores, builds the
+# composites and tests (the observed ones too, on request), commits one small reference and dispatches this job, which
+# only draws it: ~16,000 images in four shards on parallel runners, then one job publishes the frames to the frames
+# branch and commits the manifest to main. Runs when the renderer or the reference changes, or on dispatch - never on
+# a schedule.
 on:
   workflow_dispatch:
   push:
@@ -40,7 +43,11 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 150   # ~10,000 images: 13 fields, ENSO-split seasons, desktop + phone strips
+    timeout-minutes: 120   # ~4,000 images a shard
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -54,8 +61,32 @@ jobs:
             pip-sst-${{ runner.os }}-
       - name: Install
         run: pip install -r scripts/sst/requirements-sst.txt
-      - name: Render the MJO impact frames
-        run: python scripts/mjo/src/mjo_impacts_render.py --procs 4
+      - name: Render shard ${{ matrix.shard }} of the MJO impact frames
+        run: python scripts/mjo/src/mjo_impacts_render.py --procs 4 --shard ${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mjo-impacts-frames-${{ matrix.shard }}
+          path: |
+            assets/mjo/impacts/anim/
+            mjo_impacts_regions_${{ matrix.shard }}.json
+          retention-days: 2
+
+  publish:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install numpy
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mjo-impacts-frames-*
+          merge-multiple: true
+      - name: The manifest from the shards' regions
+        run: python scripts/mjo/src/mjo_impacts_render.py --merge mjo_impacts_regions_*.json
 
       - name: Publish the frames
         env:
@@ -84,6 +115,4 @@ jobs:
           exit 1
       - name: Deploy the site
         if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"

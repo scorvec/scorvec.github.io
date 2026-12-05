@@ -2,14 +2,17 @@ name: MJO impacts by phase and season (CMIP6 reference build)
 
 # Builds the reference that mjo-impacts.yml draws (scripts/mjo/data/reference/mjo_impacts_site.{npz,json}) from every
 # historical member of the 11 screened CMIP6 models (1979-2014; scripts/mjo/data/reference/cmip6_mjo_members.csv):
-#   extract    one job per member streams its daily rlut, pr, tas and ua (and zg / psl / va where it has them) from the Pangeo
+#   extract    one job per member streams its daily rlut, pr, tas and ua (and zg / psl / va / prsn where it has them) from the Pangeo
 #              CMIP6 archive on Google Cloud (anonymous; ~11-19 GB read a member, the plev8 ua/zg chunks being read
 #              whole) and keeps only the reductions (scripts/mjo/src/cmip6_mjo_extract.py member); they go to the
 #              release below. A member of the first build is checked against its fingerprint (a warning if it differs).
-#   compose    one job per model: its reductions from the release -> its composites (mjo_impacts.py compose; members
-#              pooled, so a model counts once in the test however many members it has)
+#   compose    one job per model: its reductions from the release -> its composites by MJO phase, by three phases and by
+#              Kelvin-wave passage (mjo_impacts.py compose; members pooled, so a model counts once in the test however many
+#              members it has)
+#   snowfall   (input `snowfall`) the observed snowfall: ERA5 hourly snowfall from the ARCO-ERA5 store on Google Cloud
+#              (anonymous), a few years a job (scripts/mjo/src/era5_snowfall.py), joined into era5_snow.npz in the release
 #   observed   (input `observed`) the observed composites and the checks on the observed index, recomputed from the
-#              observed fields the release keeps (era5_*.npz, gpcp.npz: mjo_obs_prepare.py), the
+#              observed fields the release keeps (era5_*.npz, gpcp.npz: mjo_obs_prepare.py; era5_snow.npz), the
 #              observed RMM (scripts/mjo/data/reference/rmm_era5.nc) and its band means (release rmm-era5-v1); they
 #              replace OBS.npz/.json, validate.json and ensocheck.json in the release (ensocheck's CMIP6 part is kept)
 #   reference  the across-model tests and masks, with the observed composites and the offline checks kept in the same
@@ -27,7 +30,7 @@ on:
         type: boolean
         default: true
       variables:
-        description: "With extract: only these, comma-separated (e.g. psl,uv250,n34; empty: every variable)"
+        description: "With extract: only these, comma-separated (e.g. psl,uv250,n34,prsn; empty: every variable)"
         default: ""
       models:
         description: "Models, comma-separated (empty: all 11; a subset never commits)"
@@ -37,7 +40,11 @@ on:
         type: boolean
         default: true
       observed:
-        description: "Recompute the observed composites and checks first (after a new observed RMM)"
+        description: "Recompute the observed composites and checks first (after a new observed RMM or field)"
+        type: boolean
+        default: false
+      snowfall:
+        description: "Stream the observed ERA5 snowfall first (ARCO-ERA5; with observed)"
         type: boolean
         default: false
 
@@ -134,7 +141,11 @@ jobs:
       - name: Into the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$REL" "${{ runner.temp }}"/archive/cmip6_mjo/red/*.npz --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          shopt -s nullglob
+          f=("${{ runner.temp }}"/archive/cmip6_mjo/red/*.npz)
+          if [ ${#f[@]} -eq 0 ]; then echo "nothing to upload: the member has none of the variables asked for"; exit 0; fi
+          gh release upload "$REL" "${f[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
   compose:
     needs: [plan, extract]
@@ -187,7 +198,7 @@ jobs:
           model, red = os.environ["MODEL"], pathlib.Path(os.environ["RED"])
           with open(os.environ["MEMBERS"]) as fh:
               rows = [r for r in csv.DictReader(fh) if r["model"] == model]
-          want = {f"{model}_{r['member']}_{v}.npz" for r in rows for v in ("rlut", "pr", "tas", "ua") + (("z500",) if r["zg"] else ()) + (("psl",) if r["psl"] else ()) + (("chi", "u250") if r["va"] else ()) + (("n34",) if r["ts"] else ())}
+          want = {f"{model}_{r['member']}_{v}.npz" for r in rows for v in ("rlut", "pr", "tas", "ua") + (("z500",) if r["zg"] else ()) + (("psl",) if r["psl"] else ()) + (("chi", "u250") if r["va"] else ()) + (("prsn",) if r["prsn"] else ()) + (("n34",) if r["ts"] else ())}
           missing = sorted(want - {p.name for p in red.glob("*.npz")})
           if missing:
               raise SystemExit(f"missing from the release: {missing}")
@@ -204,11 +215,75 @@ jobs:
           path: ${{ runner.temp }}/archive/cmip6_mjo/comp/${{ matrix.model }}.*
           retention-days: 7
 
-  observed:
+  snowfall:
     needs: plan
-    if: inputs.observed
+    if: inputs.snowfall
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        years: [[1979, 1984], [1985, 1990], [1991, 1996], [1997, 2002], [2003, 2008], [2009, 2014], [2015, 2020], [2021, 2024]]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/lib/
+            scripts/mjo/src/
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: pip install numpy pandas xarray zarr gcsfs
+      - name: ERA5 snowfall ${{ matrix.years[0] }}-${{ matrix.years[1] }}
+        env:
+          DATA_ARCHIVE: ${{ runner.temp }}/archive
+        run: |
+          mkdir -p out
+          python scripts/mjo/src/era5_snowfall.py fetch ${{ matrix.years[0] }} ${{ matrix.years[1] }} out/snow_${{ matrix.years[0] }}.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snow-${{ matrix.years[0] }}
+          path: out/*.npz
+          retention-days: 5
+
+  snowfall-join:
+    needs: snowfall
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/lib/
+            scripts/mjo/src/
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install numpy pandas
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: snow-*
+          path: parts
+          merge-multiple: true
+      - name: Join and into the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_ARCHIVE: ${{ runner.temp }}/archive
+        run: |
+          python scripts/mjo/src/era5_snowfall.py join parts/snow_*.npz era5_snow.npz
+          gh release upload "$REL" era5_snow.npz --clobber --repo "$GITHUB_REPOSITORY"
+
+  observed:
+    needs: [plan, snowfall-join]
+    if: ${{ !cancelled() && inputs.observed && needs.plan.result == 'success' && (needs.snowfall-join.result == 'success' || needs.snowfall-join.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180   # 11 fields x (16 phase groups x 32 periods x 2 lags + Kelvin waves), 2,000 resamples each
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -225,7 +300,7 @@ jobs:
           A="$DATA_ARCHIVE/cmip6_mjo"
           mkdir -p "$A/obs" "$A/comp"
           gh release download "$REL" --repo "$GITHUB_REPOSITORY" -p era5_t2m.npz -p era5_z500.npz -p era5_slp.npz \
-            -p era5_u250.npz -p era5_u850.npz -p era5_chi.npz -p gpcp.npz -D "$A/obs"
+            -p era5_u250.npz -p era5_u850.npz -p era5_chi.npz -p era5_snow.npz -p gpcp.npz -D "$A/obs"
           gh release download rmm-era5-v1 --repo "$GITHUB_REPOSITORY" -p era5_rmm_bands.npz -D "$A/obs"
           gh release download "$REL" --repo "$GITHUB_REPOSITORY" -p ensocheck.json -D "$A"
           ls -la "$A/obs"

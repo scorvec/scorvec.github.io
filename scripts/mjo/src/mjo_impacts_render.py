@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Draw the MJO impact composites (mjo.html, "MJO impacts by phase and season") from the committed reference
 scripts/mjo/data/reference/mjo_impacts_site.npz (built by mjo_impacts.py in mjo-impacts-ref.yml). Runs in Actions
-(.github/workflows/mjo-impacts.yml); frames go to the frames branch, the manifest to main.
+(.github/workflows/mjo-impacts.yml), in shards on parallel runners; frames go to the frames branch, the manifest to main.
 
-One animator region per (field, data, period, lag): 8 frames = RMM phases 1-8; plus a one-frame "all eight phases"
-strip for the same selection. Periods = the seasons DJF/MAM/JJA/SON, the extended winter NDJFM and single months (the
-reference's "periods"); lags are windows (days -2..+2, +8..+12). Only significant cells are shaded (the reference
-carries NaN elsewhere).
+Per (field, data, period, lag): an animator region of 8 frames = RMM phases 1-8 (not for the ENSO-split seasons), a
+one-frame strip of all eight phases, and a strip of the phases three at a time (8-1-2, 1-2-3, ...). Per (field, data,
+season, base longitude): a strip of the composite around a Kelvin wave's passage, two days a panel. Periods = the
+seasons DJF/MAM/JJA/SON, the extended winter NDJFM, single months and the ENSO-split seasons (the reference's
+"periods"; Kelvin waves: the seasons and NDJFM); lags are windows (days -2..+2, +8..+12; snowfall a week, -3..+3 and
++7..+13). Only significant cells are shaded (the reference carries NaN elsewhere).
 
-    python scripts/mjo/src/mjo_impacts_render.py [--procs 4] [--only tas_na]
+    python scripts/mjo/src/mjo_impacts_render.py [--procs 4] [--only tas_na] [--shard 0/4]
+    python scripts/mjo/src/mjo_impacts_render.py --merge mjo_impacts_regions_*.json   # -> the manifest
 """
 
 from __future__ import annotations
@@ -87,6 +90,24 @@ FIELD = {
         lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=[-90, -30, -57, 15],
     ),
+    "prsn_na": dict(
+        var="snowfall",
+        unit="mm of water a week",
+        grid="na",
+        cmap="PuOr",
+        lv=[-6, -4, -3, -2, -1, -0.5, -0.2, 0.2, 0.5, 1, 2, 3, 4, 6],
+        ext=[-170, -50, 15, 75],
+        kw_unit="mm of water a day",  # by Kelvin wave: two-day windows, drawn per day
+        kw_lv=[-1, -0.6, -0.4, -0.2, -0.1, -0.05, -0.02, 0.02, 0.05, 0.1, 0.2, 0.4, 0.6, 1],
+    ),
+    "prsnpct_na": dict(
+        var="snowfall, % of normal",
+        unit="%",
+        grid="na",
+        cmap="PuOr",
+        lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
+        ext=[-170, -50, 15, 75],
+    ),
     "pr_band": dict(
         var="precipitation",
         unit="mm/day",
@@ -161,21 +182,39 @@ def _ref():
     return z, meta
 
 
-def rid(name, data, per, lag, strip=False):
-    return f"mi_{name}_{data}_{per}_l{lag:02d}" + ("_s" if strip else "")
+KW = {0: "90w", 1: "60w"}  # Kelvin-wave base longitudes (the reference's kelvin.bases), as in the region ids
+KW_NAME = {0: "90°W", 1: "60°W"}
+
+
+def rid(name, data, per, lag, strip=False, mode="phase", base=0):
+    """Region id: by MJO phase (8 frames, or the strip), by three phases at a time (strip), or by Kelvin-wave passage
+    at a base longitude (strip; the windows are its panels)."""
+    if mode == "kw":
+        return f"mi_{name}_{data}_{per}_kw{KW[base]}_s"
+    return f"mi_{name}_{data}_{per}_l{lag:02d}" + ("_t" if mode == "three" else "") + ("_s" if strip else "")
 
 
 def period_label(meta, m):
     return meta["periods"][m][1].replace("NDJFM", "Nov–Mar")
 
 
-def lag_label(meta, lag):
-    a, b = meta.get("lag_windows", {}).get(str(lag), (lag, lag))
-
+def _days(a, b):
     def f(v):
         return f"+{v}" if v > 0 else ("−" + str(-v) if v < 0 else "0")
 
     return f"days {f(a)} to {f(b)}" if a != b else f"day {f(a)}"
+
+
+def lag_label(meta, lag, name=""):
+    win = meta.get("field_windows", {}).get(name.split("_")[0].replace("pct", ""), meta.get("lag_windows", {}))
+    return _days(*win.get(str(lag), (lag, lag)))
+
+
+def spec_for(spec, mode):
+    """The field's settings, with its Kelvin-wave units and levels where it has them."""
+    if mode != "kw":
+        return spec
+    return {**spec, "unit": spec.get("kw_unit", spec["unit"]), "lv": spec.get("kw_lv", spec["lv"])}
 
 
 def cbar_label(spec):
@@ -191,26 +230,44 @@ def _agree_text(meta):
     return "2/3" if abs(a - 2 / 3) < 0.01 else f"{100 * a:.0f} %"
 
 
-def _note(z, meta, name, data, li, p, m):
+def _note(z, meta, name, data, li, p, m, mode="phase"):
+    """(tested, note) for one panel: p = phase (0-7), three-phase group (0-7) or Kelvin window; li = lag or base."""
+    kind = "Kelvin-wave passages (ERA5 OLR, 15°S–15°N)" if mode == "kw" else "MJO events (ERA5 RMM, amplitude ≥ 1)"
     if data == "obs":
-        ev = int(z[f"obs_{name}_events"][p, m])
-        per = meta.get("obs_periods", {}).get(name.replace("prpct_", "pr_"))
-        yrs = f"{per[:4]}–{per[12:16]}" if per else ("1997–2024" if name.startswith("pr") else "1979–2024")
-        src = (
-            ("GPCP 1DD" if name.startswith("pr") else "ERA5" + (" 200 hPa" if name == "chi_trop" else "")) + ", " + yrs
-        )
-        tested = ev >= 8
-        return tested, (
-            f"{src} · {ev} MJO events (ERA5 RMM, amplitude ≥ 1) · shaded only where significant: "
+        if mode == "kw":
+            ev = int(z[f"obskw_{name}_events"][li, m])
+        else:
+            ev = int(z[f"obs_{name}_events"][p + (8 if mode == "three" else 0), m])
+        base = name.replace("pct_", "_")
+        per = meta.get("obs_periods", {}).get(base)
+        gpcp = base.split("_")[0] == "pr"
+        yrs = f"{per[:4]}–{per[12:16]}" if per else ("1997–2024" if gpcp else "1979–2024")
+        src = ("GPCP 1DD" if gpcp else "ERA5" + (" 200 hPa" if name == "chi_trop" else "")) + ", " + yrs
+        return ev >= 8, (
+            f"{src} · {ev} {kind} · shaded only where significant: "
             f"event-block bootstrap, false-discovery rate 10 % over the map"
         )
-    nm = int(z[f"cmip6_{name}_nmod"][li, p, m])
-    tested = nm >= 5
-    return tested, (
+    if mode == "kw":
+        nm = int(z[f"cmip6kw_{name}_nmod"][li, p, m])
+    else:
+        nm = int(z[f"cmip6_{name}_nmod"][li, p + (8 if mode == "three" else 0), m])
+    return nm >= 5, (
         f"mean of {nm} CMIP6 models{' (250 hPa)' if name == 'chi_trop' else ''}, 1979–2014 · shaded only where robust: "
         "across-model t-test, "
         f"false-discovery rate 10 % over the map, and ≥ {_agree_text(meta)} of the models agree on the sign"
     )
+
+
+def panel_title(meta, mode, p, short):
+    """A strip panel's title, and its label in the margin of one-column strips."""
+    if mode == "kw":
+        a, b = meta["kelvin"]["windows"][p]
+        t = _days(a, b)
+        return t[0].upper() + t[1:], t.split(" ", 1)[1].replace(" to ", ", ")
+    if mode == "three":
+        a, b, c = meta["triples"][p]
+        return (f"Phases {a}–{b}–{c}" + ("" if short else f" · {PHASE_WHERE[b]}")), f"{a}–{b}–{c}"
+    return (f"Phase {p + 1}" if short else f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"), f"{p + 1}"
 
 
 def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
@@ -244,38 +301,42 @@ def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
 
 
 def render_one(job):
-    """One selection: 8 phase frames + the strip."""
+    """One selection: by MJO phase the 8 phase frames + the strip; by three phases or Kelvin wave the strip only."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import cartopy.crs as ccrs
+    import house
 
-    name, data, m, li, lag = job
+    house.apply()  # before the first axes: a title takes the font its axes was made with
+    name, data, m, li, lag, mode = job
     z, meta = _ref()
-    spec = FIELD[name]
+    spec = spec_for(FIELD[name], mode)
     g = spec["grid"]
     lat, lon = z[f"lat_{g}"], z[f"lon_{g}"]
-    A = z[f"{data}_{name}"][li].astype(np.float32)  # (phase, month, cells)
+    A = z[f"{data}{'kw' if mode == 'kw' else ''}_{name}"][li].astype(np.float32)  # (panel, period, cells)
+    if mode == "three":
+        A = A[8:]
     proj = ccrs.PlateCarree(central_longitude=0 if g in ("na", "sa") else 180)
     crs = ccrs.PlateCarree()
     per = meta["periods"][m][0]
     plab = period_label(meta, m)
-    llab = lag_label(meta, lag)
-    split = "_" in per  # a season in one ENSO state: the strip only, no one-phase loop
-    out = ANIM / rid(name, data, per, lag)
-    if not split:
+    llab = f"Kelvin waves crossing {KW_NAME[li]}" if mode == "kw" else lag_label(meta, lag, name)
+    loop = mode == "phase" and "_" not in per  # an ENSO-split season, three phases, Kelvin waves: the strip only
+    frames = []
+    asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0, "trop": 4.0, "band": 12.0}[g]  # map width / height (plate carree)
+    if loop:
+        out = ANIM / rid(name, data, per, lag)
         out.mkdir(parents=True, exist_ok=True)
         for f in out.glob("F*.webp"):
             f.unlink()
-    frames = []
-    asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0, "trop": 4.0, "band": 12.0}[g]  # map width / height (plate carree)
-    W = {"na": 9.0, "sa": 6.4, "nh": 11.0, "trop": 11.0, "band": 11.0}[g]
-    mw = W - 0.3
-    mh = mw / asp
-    top, bot = 0.95, 0.72  # inches: header, colour bar
-    H = mh + top + bot
-    for p in range(0 if split else 8):
+        W = {"na": 9.0, "sa": 6.4, "nh": 11.0, "trop": 11.0, "band": 11.0}[g]
+        mw = W - 0.3
+        mh = mw / asp
+        top, bot = 0.95, 0.72  # inches: header, colour bar
+        H = mh + top + bot
+    for p in range(8 if loop else 0):
         F = A[p, m].reshape(len(lat), len(lon))
         tested, note = _note(z, meta, name, data, li, p, m)
         fig = plt.figure(figsize=(W, H), dpi=100)
@@ -335,12 +396,20 @@ def render_one(job):
         frames.append(
             {"idx": p, "file": fp.name, "date": f"p{p + 1}", "label": f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"}
         )
-    _, note = _note(z, meta, name, data, li, 0, m)
-    if data == "obs":
+    _, note = _note(z, meta, name, data, li, 0, m, mode)
+    if data == "obs" and mode != "kw":  # the events differ by phase: the note names the kind, not one phase's count
         note = note.split(" · ", 1)[0] + " · MJO events (ERA5 RMM, amplitude ≥ 1) · " + note.split(" · ")[-1]
     head_txt = f"{DATA[data]} · {plab} · {llab}"
-    var_txt = f"{spec['var']} anomaly by MJO phase" + (", 15°S–15°N" if g == "band" else "")
-    # strip: all eight phases, grid shaped by the map aspect, drawn at the size the page shows it and at 180 dpi for
+    var_txt = (
+        f"{spec['var']} anomaly "
+        + {
+            "phase": "by MJO phase",
+            "three": "by MJO phase, three at a time",
+            "kw": "from the wave's passage",
+        }[mode]
+    )
+    var_txt += ", 15°S–15°N" if g == "band" else ""
+    # strip: all eight panels, grid shaped by the map aspect, drawn at the size the page shows it and at 180 dpi for
     # sharp screens, so its type reads at the page's own sizes (drawn at 15 in and scaled down, its labels came out
     # about 7 px tall). Desktop: about 9 in across the ~860 px figure. Phone (_sp): about 3.9 in across ~360 px,
     # the maps in fewer columns and the type larger; the wide maps (hemisphere, tropics) one to a row.
@@ -351,9 +420,10 @@ def render_one(job):
         else:
             cols, rows = {"nh": (2, 4), "trop": (2, 4), "band": (1, 8)}.get(g, (4, 2))
             fs = {"title": 10.5, "note": 6.5, "phase": 8, "num": 11, "cb": 6.5, "cbl": 7, "flag": 7.5}
-        num = cols == 1  # one column: each phase's number in the margin on its left (no title row)
-        short = phone and g == "sa"  # 4 narrow maps a row: "Phase n" only
-        left = 0.36 if num else 0.08  # inches: the left margin
+        num = cols == 1  # one column: each panel's label in the margin on its left (no title row)
+        # narrow maps (4 a row on a phone; the regional maps' "Phases a-b-c"): no region in the title
+        short = (phone and g == "sa") or (mode == "three" and g in ("na", "sa"))
+        left = (0.36 if mode == "phase" else 0.3) if num else 0.08  # inches: the left margin
         gx = 0.07  # inches: between maps
         if phone:
             pw = (3.9 - left - 0.08 - (cols - 1) * gx) / cols
@@ -365,7 +435,7 @@ def render_one(job):
         foot = 0.66 if phone else 0.6  # inches: the colour bar
         SW = cols * pw + (cols - 1) * gx + left + 0.08
         SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
-        so = ANIM / (rid(name, data, per, lag, strip=True) + ("p" if phone else ""))
+        so = ANIM / (rid(name, data, per, lag, strip=True, mode=mode, base=li) + ("p" if phone else ""))
         so.mkdir(parents=True, exist_ok=True)
         fig = plt.figure(figsize=(SW, SH), dpi=180)
         for p in range(8):
@@ -378,7 +448,7 @@ def render_one(job):
             ax.spines["geo"].set_linewidth(0.5)
             F = A[p, m].reshape(len(lat), len(lon))
             mesh = _draw(ax, fig, lat, lon, F, spec, crs, lw=0.5 if phone else 0.6)
-            tested, _ = _note(z, meta, name, data, li, p, m)
+            tested, _ = _note(z, meta, name, data, li, p, m, mode)
             if not tested or not np.isfinite(F).any():
                 ax.text(
                     0.5,
@@ -391,20 +461,32 @@ def render_one(job):
                     color=MUTED,
                     bbox=dict(fc="white", ec="none", alpha=0.85),
                 )
-            if num:
+            title, margin = panel_title(meta, mode, p, short)
+            if num and mode == "phase":
                 ax.text(
                     -0.012,
                     0.5,
-                    f"{p + 1}",
+                    margin,
                     transform=ax.transAxes,
                     ha="right",
                     va="center",
                     fontsize=fs["num"],
                     fontweight="bold",
                 )
+            elif num:  # "8–1–2" or "+2, +3" read sideways in the margin
+                ax.text(
+                    -0.012,
+                    0.5,
+                    margin,
+                    transform=ax.transAxes,
+                    ha="right",
+                    va="center",
+                    rotation=90,
+                    fontsize=fs["num"] - 3,
+                    fontweight="bold",
+                )
             else:
-                t = f"Phase {p + 1}" if short else f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"
-                ax.set_title(t, fontsize=fs["phase"], fontweight="bold", loc="left", pad=2.5)
+                ax.set_title(title, fontsize=fs["phase"], fontweight="bold", loc="left", pad=2.5)
         if phone:  # two title lines, then the note wrapped to the strip's width
             fig.text(0.08 / SW, 1 - 0.06 / SH, head_txt, fontsize=fs["title"], fontweight="bold", va="top")
             fig.text(0.08 / SW, 1 - 0.3 / SH, var_txt, fontsize=fs["title"] - 1.5, va="top")
@@ -429,27 +511,70 @@ def render_one(job):
             f.unlink()
         fig.savefig(so / "F01.webp", dpi=180, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
         plt.close(fig)
-    return name, data, m, lag, frames
+    return job, frames
+
+
+def jobs_for(z, meta, only=()):
+    """Every selection: (field, data, period, lag or base index, lag, mode)."""
+    names = [n for n in FIELD if f"obs_{n}" in z.files or f"cmip6_{n}" in z.files]
+    if only:
+        names = [n for n in names if n in only]
+    out = []
+    for n in names:
+        for d in DATA:
+            if f"{d}_{n}" not in z.files:
+                continue
+            for m in range(len(meta["periods"])):
+                for li, lag in enumerate(meta["lags"]):
+                    out += [(n, d, m, li, lag, "phase"), (n, d, m, li, lag, "three")]
+            if f"{d}kw_{n}" in z.files:
+                out += [(n, d, m, b, 0, "kw") for m in range(z[f"{d}kw_{n}"].shape[2]) for b in KW]
+    return out
+
+
+def region_entries(meta, job, frames):
+    name, data, m, li, lag, mode = job
+    per = meta["periods"][m][0]
+    reg = REGION[FIELD[name]["grid"]]
+    when = f"Kelvin waves crossing {KW_NAME[li]}" if mode == "kw" else lag_label(meta, lag, name)
+    lab = f"{DATA[data]} · {FIELD[name]['var']} ({reg}) · {period_label(meta, m)} · {when}"
+    out = {}
+    if frames:  # by MJO phase, outside the ENSO-split seasons: the one-phase loop
+        out[rid(name, data, per, lag)] = {"label": lab, "n_frames": 8, "frames": frames}
+    what = {"phase": "all phases", "three": "three phases at a time", "kw": "days from the passage"}[mode]
+    for sfx in ("", "p"):  # the strip, and its phone layout
+        out[rid(name, data, per, lag, True, mode, li) + sfx] = {
+            "label": f"{lab} · {what}",
+            "n_frames": 1,
+            "frames": [{"idx": 0, "file": "F01.webp", "date": "strip", "label": what.capitalize()}],
+        }
+    return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--only", default="")
+    ap.add_argument("--shard", default="0/1", help="i/n: draw every n-th selection from the i-th (parallel jobs)")
+    ap.add_argument("--merge", nargs="*", help="join the shards' manifests into the page's manifest and stop")
     a = ap.parse_args()
+    ANIM.mkdir(parents=True, exist_ok=True)
     z, meta = _ref()
-    lags = meta["lags"]
-    names = [n for n in FIELD if f"obs_{n}" in z.files or f"cmip6_{n}" in z.files]
-    if a.only:
-        names = [n for n in names if n in a.only.split(",")]
-    jobs = [
-        (n, d, m, li, lag)
-        for n in names
-        for d in DATA
-        if f"{d}_{n}" in z.files
-        for m in range(len(meta["periods"]))
-        for li, lag in enumerate(lags)
-    ]
+    if a.merge is not None:
+        regions = {}
+        for f in a.merge:
+            regions.update(json.loads(Path(f).read_text()))
+        man = {
+            "ver": int(time.time()),
+            "selectorLabel": "Selection",
+            "regions": regions,
+            "default": rid("tas_na", "cmip6", "djf", meta["lags"][-1], True),
+        }
+        (ANIM / "mjo_impacts_manifest.json").write_text(json.dumps(man))
+        print(f"{len(regions)} regions from {len(a.merge)} shard(s)")
+        return 0
+    i, n = (int(x) for x in a.shard.split("/"))
+    jobs = jobs_for(z, meta, [x for x in a.only.split(",") if x])[i::n]
     t0 = time.time()
     # Natural Earth is downloaded on first use: fetch it HERE, once, before the pool, or the workers race to write
     # the same shapefiles and read each other's half-written copies (struct.error on the first Actions run).
@@ -459,29 +584,10 @@ def main() -> int:
         list(feat.with_scale("110m").geometries())
     regions = {}
     with ProcessPoolExecutor(a.procs) as ex:
-        for name, data, m, lag, frames in ex.map(render_one, jobs, chunksize=4):
-            lab = (
-                f"{DATA[data]} · {FIELD[name]['var']} ({REGION[FIELD[name]['grid']]}) · {period_label(meta, m)} · "
-                f"{lag_label(meta, lag)}"
-            )
-            per = meta["periods"][m][0]
-            if frames:  # the ENSO-split seasons have the strip only
-                regions[rid(name, data, per, lag)] = {"label": lab, "n_frames": 8, "frames": frames}
-            for sfx in ("", "p"):  # the strip, and its phone layout
-                regions[rid(name, data, per, lag, True) + sfx] = {
-                    "label": lab + " · all phases",
-                    "n_frames": 1,
-                    "frames": [{"idx": 0, "file": "F01.webp", "date": "strip", "label": "All eight phases"}],
-                }
-    ANIM.mkdir(parents=True, exist_ok=True)
-    man = {
-        "ver": int(time.time()),
-        "selectorLabel": "Selection",
-        "regions": regions,
-        "default": rid("tas_na", "cmip6", "djf", lags[-1], True),
-    }
-    (ANIM / "mjo_impacts_manifest.json").write_text(json.dumps(man))
-    print(f"{len(jobs)} selections, {len(regions)} regions in {time.time() - t0:.0f} s")
+        for job, frames in ex.map(render_one, jobs, chunksize=4):
+            regions.update(region_entries(meta, job, frames))
+    Path(f"mjo_impacts_regions_{i}.json").write_text(json.dumps(regions))  # beside the frames, not among them
+    print(f"shard {i}/{n}: {len(jobs)} selections, {len(regions)} regions in {time.time() - t0:.0f} s")
     return 0
 
 

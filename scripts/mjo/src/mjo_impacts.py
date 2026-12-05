@@ -16,6 +16,7 @@ RMM for a CMIP6 run (Wheeler & Hendon 2004, projected onto the observed W&H EOFs
   = amplitude >= 1.
 Observed RMM: the site's ERA5 RMM (rmm_era5.py, three-field, 1979 onwards), band-passed the same way.
 Impact fields (v2), per grid cell:
+  0.   (fields: tas, pr, prsn = snowfall, z500, psl, u850, u250, chi; observed snowfall from ERA5, era5_snowfall.py)
   1+2. a TIME-VARYING seasonal cycle and a SMOOTH NONLINEAR trend in one regression: the mean and 3 annual harmonics, each
        multiplied by a natural cubic spline in time with knots every ~12 years (smooth_anomalies(); 36-year CMIP6 runs get
        4 knots, ERA5 1979-2024 5, GPCP 1997-2024 3), so a seasonal cycle that changes (Arctic DJF warming) and a forced
@@ -32,10 +33,16 @@ Impact fields (v2), per grid cell:
 Periods (PERIODS): the seasons DJF, MAM, JJA, SON and the extended winter NDJFM, plus single calendar months (a third of
 a season's sample), and each season split by ENSO state (enso_class: El Nino / neutral / La Nina from each run's own
 Nino-3.4, and from ONI for the observed record). Composites: over the active days t in phase p whose calendar month is in the period, the mean anomaly
-over a LAG WINDOW: days t-2..t+2 for "same day" (lag 0) and t+8..t+12 for "10 days later" (lag 10) (LAGWIN).
+over a LAG WINDOW: days t-2..t+2 for "same day" (lag 0) and t+8..t+12 for "10 days later" (lag 10) (LAGWIN); snowfall
+over a week, t-3..t+3 and t+7..t+13, drawn as the week's total (FIELD_WIN). The same over three phases at a time
+(TRIPLES: 8-1-2, 1-2-3, ...), an event then being a run of consecutive days in any of the three.
+Kelvin waves: each record's 15S-15N OLR filtered to the convectively coupled Kelvin band (kelvin_filter; Wheeler &
+Kiladis 1999), the passage over 90W and over 60W = the filtered OLR's minimum there, at least 1 standard deviation
+below zero (kelvin_days); composites over two-day windows from 4 days before to 11 days after it (KW_WINS), seasons and
+NDJFM only, each passage one event. The waves are not separated from the MJO they often travel inside.
 v1 (single-day lags, centred three-month windows, mean + 3 fixed harmonics + a linear trend, no high-pass, 80 %
 agreement) is kept in the archive's cmip6_mjo/comp_v1; its January/April/July/October windows are exactly DJF/MAM/JJA/SON.
-Precipitation also as % of the period's normal (cells with a normal under 0.5 mm/day are not scored).
+Precipitation and snowfall also as % of the period's normal (cells with a normal under 0.5 / 0.1 mm/day not scored).
 
 Tests (the site rule: only significant cells are drawn):
   CMIP6  each model's composite (members pooled and day-weighted, so a model counts once whatever its number of
@@ -60,6 +67,7 @@ from __future__ import annotations
 
 import json
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -73,13 +81,35 @@ from localdirs import env_dir
 
 ARC = env_dir("DATA_ARCHIVE", "cmip6_mjo")
 RED, OBS, COMP = ARC / "red", ARC / "obs", ARC / "comp"
-LAGS = (0, 10)
 SITE_LAGS = (0, 10)
 LAGWIN = {0: (-2, 2), 10: (8, 12)}  # days averaged for each site lag (v2; v1 used the single day t+lag)
+FIELD_WIN = {"prsn": {0: (-3, 3), 10: (7, 13)}}  # snowfall: a week centred on each lag, drawn as the week's total
+PCT_MIN = {"pr": 0.5, "prsn": 0.1}  # mm/day: cells with a smaller normal get no % of normal
+# three phases at a time: 8-1-2, 1-2-3, ..., 7-8-1 (groups 8-15 after the eight single phases)
+TRIPLES = tuple(((p - 2) % 8 + 1, p, p % 8 + 1) for p in range(1, 9))
+# convectively coupled Kelvin waves (Wheeler & Kiladis 1999 band) passing a base longitude over the Americas: the day of
+# the filtered OLR's minimum there, at least KW_Z standard deviations below zero, each passage at least KW_SEP days from
+# the next stronger one; composites over two-day windows from 4 days before to 11 days after, seasons and NDJFM only
+KW_BASES = (270.0, 300.0)  # 90W (Central America, the eastern Pacific), 60W (South America)
+KW_WINS = tuple((a, a + 1) for a in range(-4, 12, 2))
+KW_Z, KW_SEP, KW_NP = 1.0, 4, 5
+KW_BAND = {"k": (1, 14), "period": (2.5, 20.0), "h": (8.0, 90.0)}  # eastward wavenumbers, days, equivalent depth (m)
 HP_CUT = 120  # fields: every Fourier component with a period over HP_CUT days removed
 HP_HALF = 60  # ... and the first / last HP_HALF days of each record dropped (filter edges)
 # band: the tropics (15S-15N), trop: 45S-45N, both all the way round
-FIELDS = ("tas_na", "tas_sa", "pr_na", "pr_sa", "pr_band", "u850_band", "chi_trop", "z500_nh", "psl_nh", "u250_nh")
+FIELDS = (
+    "tas_na",
+    "tas_sa",
+    "pr_na",
+    "pr_sa",
+    "prsn_na",
+    "pr_band",
+    "u850_band",
+    "chi_trop",
+    "z500_nh",
+    "psl_nh",
+    "u250_nh",
+)
 SRCFILE = {"u850": "ua"}  # a field stored in another variable's reduction file (<model>_<member>_ua.npz)
 MIN_DAYS, MIN_EVENTS, AGREE, ALPHA = 30, 8, 0.6, 0.10
 AGREE_ALT = 2 / 3  # a stricter sign-agreement rule, whose robust area the reference reports alongside (robust_area)
@@ -263,24 +293,19 @@ def smooth_anomalies(Ys, fracs, K):
     return [a for a, _ in out], [c for _, c in out]
 
 
-def _runmean(A, a, b, min_frac=0.5):
-    """NaN-aware mean of A[t+a .. t+b] for every t (A (n, cells)); NaN where the window leaves the record or fewer than
-    min_frac of its days are finite."""
+def _window_mean(A, rows, a, b, min_frac=0.5):
+    """NaN-aware mean of A[t+a .. t+b] for each t in rows (A (n, cells)); NaN where the window leaves the record or
+    fewer than min_frac of its days are finite."""
     n = A.shape[0]
-    X = np.asarray(A, np.float64)
-    ok = np.isfinite(X)
-    cs = np.zeros((n + 1, *X.shape[1:]))
-    cs[1:] = np.cumsum(np.where(ok, X, 0.0), axis=0)
-    cn = np.zeros((n + 1, *X.shape[1:]))
-    cn[1:] = np.cumsum(ok, axis=0)
-    t = np.arange(n)
-    lo, hi = t + a, t + b + 1
-    inside = (lo >= 0) & (hi <= n)
-    lo_c, hi_c = np.clip(lo, 0, n), np.clip(hi, 0, n)
-    S = cs[hi_c] - cs[lo_c]
-    C = cn[hi_c] - cn[lo_c]
+    S = np.zeros((len(rows), A.shape[1]))
+    C = np.zeros((len(rows), A.shape[1]))
+    for k in range(a, b + 1):
+        X = A[np.clip(rows + k, 0, n - 1)]
+        ok = np.isfinite(X)
+        S += np.where(ok, X, 0.0)
+        C += ok
     out = np.where(C >= min_frac * (b - a + 1), S / np.maximum(C, 1), np.nan)  # noqa: SIM300  variable C (maths notation), not a constant
-    out[~inside] = np.nan
+    out[(rows + a < 0) | (rows + b >= n)] = np.nan
     return out.astype(np.float32)
 
 
@@ -355,18 +380,6 @@ def load_eofs():
 
     e = xr.open_dataset(REF / "eofs.nc")
     return {k: e[k].values for k in ("eof_olr", "eof_u850", "eof_u200")}
-
-
-def events(ph, active):
-    """Event id per day: a run of consecutive active days in one phase; -1 when inactive."""
-    ev = np.full(len(ph), -1)
-    k = -1
-    for i in range(len(ph)):
-        if active[i]:
-            if i == 0 or not active[i - 1] or ph[i] != ph[i - 1]:
-                k += 1
-            ev[i] = k
-    return ev
 
 
 def bh(p, alpha=ALPHA):
@@ -484,53 +497,145 @@ def obs_rmm():
 
 # ------------------------------------------------------------------------------------------------------- composites
 def inner(n):
-    """Days whose field filter and every lag window stay inside the record (the same event set for every lag)."""
+    """Days whose field filter and every window (MJO lags, snowfall weeks, Kelvin-wave days) stay inside the record (the
+    same event set for every window and field)."""
+    wins = [*LAGWIN.values(), *KW_WINS, *(w for f in FIELD_WIN.values() for w in f.values())]
     t = np.arange(n)
-    return (t >= HP_HALF - min(a for a, _ in LAGWIN.values())) & (t < n - HP_HALF - max(b for _, b in LAGWIN.values()))
+    return (t >= HP_HALF - min(a for a, _ in wins)) & (t < n - HP_HALF - max(b for _, b in wins))
 
 
-def composite(anom, ph, active, months, lags=LAGS, ev=None, boot=0, rng=None, enso=None):
-    """anom (n, cells) -> mean[lag, phase, month, cells], days[phase, month]; with ev and boot: SE from an event bootstrap.
-    Each active day t contributes the mean of anom over its lag window t+a..t+b (LAGWIN), so an event is resampled with
-    the whole window of every one of its days. enso: each day's ENSO class (enso_class), for the split periods; without
-    it they get no days."""
-    _n, nc = anom.shape
-    M = np.full((len(lags), 8, NP, nc), np.nan, np.float32)
-    D = np.zeros((8, NP), int)
-    NE = np.zeros((8, NP), int)
-    SE = np.full_like(M, np.nan) if boot else None
-    Wl = [_runmean(anom, *LAGWIN[L]) if nc > 1 or np.any(anom) else anom for L in lags]
-    for p in range(1, 9):
-        for mo, (key, _, mons) in enumerate(PERIODS, start=1):
-            sel = active & (ph == p) & np.isin(months, mons)
+def windows(var):
+    """The day windows (a, b) of the site lags for a field variable."""
+    return [FIELD_WIN.get(var, LAGWIN)[L] for L in SITE_LAGS]
+
+
+def mjo_groups(ph, active):
+    """(16, n) bool: the active days in each RMM phase 1-8, then in each three-phase group of TRIPLES."""
+    one = [active & (ph == p) for p in range(1, 9)]
+    return np.array(one + [one[a - 1] | one[b - 1] | one[c - 1] for a, b, c in TRIPLES])
+
+
+def kelvin_filter(olr):
+    """(t, lon) daily band-mean OLR -> its convectively coupled Kelvin wave part: a space-time FFT keeping eastward
+    wavenumbers, periods and equivalent depths in KW_BAND (Wheeler & Kiladis 1999). The band mean over 15S-15N is the
+    symmetric component's. Gaps are zero-filled."""
+    x = np.asarray(olr, float)
+    x = x - np.nanmean(x, axis=0)
+    x[~np.isfinite(x)] = 0.0
+    nt, nl = x.shape
+    f = np.fft.fftfreq(nt)[:, None]  # cycles per day
+    s = np.fft.fftfreq(nl, 1.0 / nl)[None, :]  # zonal wavenumber
+    fa, sa = np.abs(f), np.abs(s)
+    k0, k1 = KW_BAND["k"]
+    p0, p1 = KW_BAND["period"]
+
+    def fk(h):  # the Kelvin wave's frequency (cycles per day) at equivalent depth h: omega = k sqrt(g h)
+        return np.sqrt(9.81 * h) * sa / (2 * np.pi * 6.371e6) * 86400.0
+
+    keep = (np.sign(f) == -np.sign(s)) & (sa >= k0) & (sa <= k1) & (fa >= 1 / p1) & (fa <= 1 / p0)
+    keep &= (fa >= fk(KW_BAND["h"][0])) & (fa <= fk(KW_BAND["h"][1]))
+    return np.fft.ifft2(np.where(keep, np.fft.fft2(x), 0.0)).real
+
+
+def kelvin_days(kw, lon, ok):
+    """(len(KW_BASES), n) bool: the day each Kelvin wave's convection crosses each base longitude (kw: kelvin_filter
+    output): a minimum over +/- 2 days at least KW_Z standard deviations (of the days in `ok`) below zero, the
+    strongest first, each at least KW_SEP days from one already kept."""
+    out = np.zeros((len(KW_BASES), len(kw)), bool)
+    for i, b in enumerate(KW_BASES):
+        s = kw[:, int(np.argmin(np.abs((lon - b + 180) % 360 - 180)))]
+        loc = ok.copy()
+        for d in (1, 2):
+            loc[d:] &= s[d:] <= s[:-d]
+            loc[:-d] &= s[:-d] <= s[d:]
+        cand = np.flatnonzero(loc & (s <= -KW_Z * np.std(s[ok])))
+        taken = np.zeros(len(s), bool)
+        for t in cand[np.argsort(s[cand])]:
+            if not taken[max(0, t - KW_SEP + 1) : t + KW_SEP].any():
+                out[i, t] = True
+                taken[t] = True
+    return out
+
+
+def kelvin_stats(kw, lon, days, years):
+    """Per base: passages a year, the filtered OLR's standard deviation (W m-2), and the lag (days) of the largest
+    correlation from 90W to 60W (the waves' speed across South America)."""
+    i = [int(np.argmin(np.abs((lon - b + 180) % 360 - 180))) for b in KW_BASES]
+    a, b = kw[:, i[0]], kw[:, i[-1]]
+    cc = [np.corrcoef(a[: len(a) - L], b[L:])[0, 1] for L in range(6)]
+    return {
+        "per_year": [round(float(d.sum() / years), 1) for d in days],
+        "sd": [round(float(np.std(kw[:, j])), 2) for j in i],
+        "lag_90w_60w": int(np.argmax(cc)),
+    }
+
+
+def runs(mask):
+    """Event id per day of one group: a run of consecutive days in the group is one event; -1 outside it."""
+    start = mask & ~np.r_[False, mask[:-1]]
+    return np.where(mask, np.cumsum(start) - 1, -1)
+
+
+def group_days(groups, months, enso=None, nper=NP):
+    """{(group, period): day indices} for the first nper PERIODS; a split period needs each day's ENSO class (enso_class),
+    and has no days without it."""
+    sels = {}
+    for g, mask in enumerate(groups):
+        for mo, (key, _, mons) in enumerate(PERIODS[:nper]):
+            sel = mask & np.isin(months, mons)
             if key in PERIOD_ENSO:
-                sel &= (enso == PERIOD_ENSO[key]) if enso is not None else False
-            idx = np.flatnonzero(sel)
-            D[p - 1, mo - 1] = len(idx)
-            if ev is not None:
-                NE[p - 1, mo - 1] = len(np.unique(ev[idx]))
+                sel = sel & (enso == PERIOD_ENSO[key]) if enso is not None else np.zeros_like(sel)
+            sels[g, mo] = np.flatnonzero(sel)
+    return sels
+
+
+def count_days(groups, months, enso=None, nper=NP):
+    D = np.zeros((len(groups), nper), int)
+    for (g, mo), idx in group_days(groups, months, enso, nper).items():
+        D[g, mo] = len(idx)
+    return D
+
+
+def composite(anom, groups, months, wins, boot=0, rng=None, enso=None, nper=NP):
+    """anom (n, cells), groups (G, n) bool (mjo_groups, kelvin_days) -> mean[window, group, period, cells],
+    days[group, period], events[group, period]; with boot: SE from an event bootstrap. Each day t of a group
+    contributes the mean of anom over each window t+a..t+b, so an event (a run of consecutive days in the group: runs)
+    is resampled with the whole window of every one of its days."""
+    nc = anom.shape[1]
+    sels = group_days(groups, months, enso, nper)
+    evs = [runs(m) for m in groups]
+    M = np.full((len(wins), len(groups), nper, nc), np.nan, np.float32)
+    D = np.zeros((len(groups), nper), int)
+    NE = np.zeros((len(groups), nper), int)
+    for (g, mo), idx in sels.items():
+        D[g, mo] = len(idx)
+        NE[g, mo] = len(np.unique(evs[g][idx]))
+    SE = np.full_like(M, np.nan) if boot else None
+    rows = np.unique(np.concatenate([*sels.values(), np.zeros(0, int)]))
+    for wi, (a, b) in enumerate(wins):
+        W = _window_mean(anom, rows, a, b)  # only the days some group uses (a Kelvin wave's are ~2 % of the record)
+        for (g, mo), idx in sels.items():
             if len(idx) == 0:
                 continue
-            for li, _L in enumerate(lags):
-                X = Wl[li][idx]
-                if not np.isfinite(X).any():
-                    continue
-                M[li, p - 1, mo - 1] = np.nanmean(X, axis=0)
-                if boot and ev is not None:
-                    e = ev[idx]
-                    ue, inv = np.unique(e, return_inverse=True)
-                    if len(ue) < 2:
-                        continue
-                    ok = np.isfinite(X)
-                    S = np.zeros((len(ue), nc))
-                    C = np.zeros((len(ue), nc))
-                    np.add.at(S, inv, np.where(ok, X, 0.0))
-                    np.add.at(C, inv, ok.astype(float))
-                    R = rng.integers(0, len(ue), size=(boot, len(ue)))
-                    W = np.zeros((boot, len(ue)))
-                    np.add.at(W, (np.repeat(np.arange(boot), len(ue)), R.ravel()), 1.0)
-                    bm = (W @ S) / np.where((W @ C) > 0, W @ C, np.nan)
-                    SE[li, p - 1, mo - 1] = np.nanstd(bm, axis=0)
+            X = W[np.searchsorted(rows, idx)]
+            if not np.isfinite(X).any():
+                continue
+            M[wi, g, mo] = np.nanmean(X, axis=0)
+            if not boot:
+                continue
+            ue, inv = np.unique(evs[g][idx], return_inverse=True)
+            if len(ue) < 2:
+                continue
+            ok = np.isfinite(X)
+            S = np.zeros((len(ue), nc))
+            C = np.zeros((len(ue), nc))
+            np.add.at(S, inv, np.where(ok, X, 0.0))
+            np.add.at(C, inv, ok.astype(float))
+            R = rng.integers(0, len(ue), size=(boot, len(ue)))
+            Wt = np.zeros((boot, len(ue)))
+            np.add.at(Wt, (np.repeat(np.arange(boot), len(ue)), R.ravel()), 1.0)
+            bm = (Wt @ S) / np.where((Wt @ C) > 0, Wt @ C, np.nan)
+            SE[wi, g, mo] = np.nanstd(bm, axis=0)
     return M, D, NE, SE
 
 
@@ -542,6 +647,11 @@ def area_share(mask, lat):
     return {
         str(L): {k: round(float(s[i, j]), 3) for j, (k, _, _) in enumerate(PERIODS)} for i, L in enumerate(SITE_LAGS)
     }
+
+
+def pct_of_normal(X, Nm, lo):
+    """X as % of the normal Nm (broadcast); NaN where the normal is under lo."""
+    return 100.0 * X / np.where(Nm >= lo, Nm, np.nan)
 
 
 def month_normal(clim, months):
@@ -744,13 +854,13 @@ def _member_rmm(model, member, eofs):
     u2 = band_mean(u["u250_band"].astype(np.float32), lat)
     r1, r2 = rmm_from_band(olr, u8, u2, frac, t, eofs)
     r1, r2 = bandpass(r1), bandpass(r2)  # ENSO-free, as the observed index
-    r2s = [np.nan, np.nan]
     ph, amp = phase_amp(r1, r2)
-    return dates, cal, months, frac, t, ph, amp, r1, r2, r2s
+    return dates, cal, months, frac, t, ph, amp, olr, r["lon_band"]
 
 
 def compose(models):
-    """Per-model composites (members pooled, day-weighted), saved to comp/<model>.npz."""
+    """Per-model composites (members pooled, day-weighted), saved to comp/<model>.npz: by MJO phase group (mjo_groups)
+    and, as kw_<field>, by Kelvin-wave passage (kelvin_days)."""
     import glob
 
     eofs = load_eofs()
@@ -758,15 +868,19 @@ def compose(models):
     for model in models:
         mems = sorted({Path(f).name[len(model) + 1 : -7] for f in glob.glob(str(RED / f"{model}_*_ua.npz"))})
         acc = {}
-        days = np.zeros((8, NP))
+        days = np.zeros((2 * 8, NP))
+        kdays = np.zeros((len(KW_BASES), KW_NP))
         stats = []
         run = {}
         for mem in mems:
-            dates, _cal, months, frac, _t, ph, amp, _r1, _r2, _ens_r2 = _member_rmm(model, mem, eofs)
-            active = np.isfinite(amp) & (amp >= 1) & inner(len(amp))
+            dates, _cal, months, frac, _t, ph, amp, olr, lon = _member_rmm(model, mem, eofs)
+            ok = inner(len(amp))
+            active = np.isfinite(amp) & (amp >= 1) & ok
             fn = RED / f"{model}_{mem}_n34.npz"  # the run's own ENSO (a member without Amon ts sits out the split)
             enso = enso_class(np.load(fn)["months"], np.load(fn)["n34"], dates) if fn.exists() else None
-            run[mem] = (dates, months, frac, ph, active, enso)
+            kw = kelvin_filter(olr)
+            kd = kelvin_days(kw, lon, ok & np.isfinite(olr).all(axis=1))
+            run[mem] = (dates, months, frac, mjo_groups(ph, active), kd, enso)
             # propagation sanity: mean phase step on consecutive active days (eastward = +)
             st = ((ph[1:] - ph[:-1] + 4) % 8 - 4)[active[1:] & active[:-1]]
             stats.append(
@@ -775,11 +889,14 @@ def compose(models):
                     "active_frac": round(float(active.mean()), 3),
                     "east_steps": round(float(np.mean(st > 0)), 3),
                     "west_steps": round(float(np.mean(st < 0)), 3),
+                    "kelvin": kelvin_stats(kw, lon, kd, len(dates) / 365.25),
                 }
             )
-            days += composite(np.zeros((len(ph), 1)), ph, active, months, lags=(0,), enso=enso)[1]
+            days += count_days(run[mem][3], months, enso)
+            kdays += count_days(kd, months, nper=KW_NP)
             print(
-                f"  {model} {mem}: active {stats[-1]['active_frac']:.2f}, eastward steps {stats[-1]['east_steps']:.2f}",
+                f"  {model} {mem}: active {stats[-1]['active_frac']:.2f}, eastward steps {stats[-1]['east_steps']:.2f}, "
+                f"Kelvin waves {stats[-1]['kelvin']}",
                 flush=True,
             )
         fields = {}
@@ -808,19 +925,23 @@ def compose(models):
             K = n_knots(len(Ys[0]))
             B = smooth_fit(Ys, [run[mem][2] for mem in used], K)
             for mem, Y in zip(used, Ys):
-                _, months, frac, ph, active, enso = run[mem]
+                _, months, frac, groups, kd, enso = run[mem]
                 A, C = smooth_apply(Y, frac, K, B)
-                M, D, _, _ = composite(highpass(A), ph, active, months, enso=enso)
-                acc.setdefault(fld, [np.zeros_like(np.nan_to_num(M)), np.zeros((*M.shape[:3], 1))])
-                acc[fld][0] += np.nan_to_num(M) * D[None, :, :, None]
-                acc[fld][1] += D[None, :, :, None]
-                if var == "pr":
+                A = highpass(A)
+                for key, (M, D, _, _) in (
+                    (fld, composite(A, groups, months, windows(var), enso=enso)),
+                    (f"kw_{fld}", composite(A, kd, months, KW_WINS, nper=KW_NP)),
+                ):
+                    acc.setdefault(key, [np.zeros_like(np.nan_to_num(M)), np.zeros((*M.shape[:3], 1))])
+                    acc[key][0] += np.nan_to_num(M) * D[None, :, :, None]
+                    acc[key][1] += D[None, :, :, None]
+                if var in PCT_MIN:
                     Nm = month_normal(C, months)
                     acc.setdefault(f"{fld}_normal", [np.zeros_like(Nm), 0])
                     acc[f"{fld}_normal"][0] += Nm
                     acc[f"{fld}_normal"][1] += 1
             print(f"  {model} {fld}: {len(used)} member(s) fitted together, {K} knots", flush=True)
-        out = {"days": days}
+        out = {"days": days, "kw_days": kdays}
         for k, (s, n) in acc.items():
             out[k] = (
                 (s / np.maximum(n, 1)).astype(np.float32)
@@ -837,11 +958,19 @@ def compose(models):
 
 
 def obs():
+    """Observed composites by MJO phase group and by Kelvin-wave passage, with their event-bootstrap standard errors."""
+    import rmm_era5
+
     rng = np.random.default_rng(20260927)
     od, oph, oamp, _, _, _ = obs_rmm()
     idx = pd.DataFrame({"phase": oph, "amp": oamp}, index=od)
     n = json.loads((HERE.parents[2] / "assets" / "sst" / "data" / "nino_history.json").read_text())
     oni = (n["months"], n["series"]["oni"]["anom"])  # CPC ONI: already a 3-month mean of relative anomalies
+    # Kelvin waves from ERA5's RMM-band OLR (15S-15N), filtered over its whole record
+    zb = np.load(OBS / rmm_era5.BANDS)
+    bd = pd.DatetimeIndex(zb["time"].astype("datetime64[ns]"))
+    assert (np.diff(bd.values).astype("timedelta64[D]").astype(int) == 1).all(), "band means not daily"
+    kwo = pd.DataFrame(kelvin_filter(zb["olr"]), index=bd.strftime("%Y-%m-%d"))
     out = {}
     meta = {}
     for fld, (f, key) in {
@@ -854,6 +983,7 @@ def obs():
         "chi_trop": ("era5_chi.npz", "chi_trop"),
         "pr_na": ("gpcp.npz", "pr_na"),
         "pr_sa": ("gpcp.npz", "pr_sa"),
+        "prsn_na": ("era5_snow.npz", "prsn_na"),
         "pr_band": ("gpcp.npz", "pr_band"),
     }.items():
         d = np.load(OBS / f)
@@ -868,31 +998,85 @@ def obs():
         assert (pd.to_datetime(dates).to_series().diff().dropna() == pd.Timedelta(days=1)).all(), (
             f"{fld}: dates not daily"
         )
-        active = np.isfinite(amp) & (amp >= 1) & inner(len(dates))
+        ok = inner(len(dates))
+        active = np.isfinite(amp) & (amp >= 1) & ok
         K = n_knots(len(dates))
         (A,), (C,) = smooth_anomalies([Y.reshape(len(Y), -1)], [frac], K)
         A = highpass(A)
-        ev = events(ph, active)
         enso = enso_class(*oni, dates, oni=True)
-        M, D, NE, SE = composite(A, ph, active, months, lags=SITE_LAGS, ev=ev, boot=2000, rng=rng, enso=enso)
-        out[fld] = M
-        out[f"{fld}_se"] = SE
-        out[f"{fld}_days"] = D
-        out[f"{fld}_events"] = NE
-        if fld.startswith("pr"):
+        kw = kwo.reindex(dates).values
+        kd = kelvin_days(kw, zb["lon"], ok & np.isfinite(kw).all(axis=1))
+        for pre, groups, wins, nper, en in (
+            ("", mjo_groups(ph, active), windows(fld.split("_")[0]), NP, enso),
+            ("kw_", kd, KW_WINS, KW_NP, None),
+        ):
+            M, D, NE, SE = composite(A, groups, months, wins, boot=2000, rng=rng, enso=en, nper=nper)
+            out[f"{pre}{fld}"] = M
+            out[f"{pre}{fld}_se"] = SE
+            out[f"{pre}{fld}_days"] = D
+            out[f"{pre}{fld}_events"] = NE
+        if fld.split("_")[0] in PCT_MIN:
             out[f"{fld}_normal"] = month_normal(C, months)
-        meta[fld] = {"period": f"{dates[0]}..{dates[-1]}", "days": len(dates), "knots": K}
-        print(f"obs {fld}: {meta[fld]}, median events per phase-month {int(np.median(NE))}", flush=True)
+        meta[fld] = {
+            "period": f"{dates[0]}..{dates[-1]}",
+            "days": len(dates),
+            "knots": K,
+            "kelvin": kelvin_stats(np.nan_to_num(kw), zb["lon"], kd, len(dates) / 365.25),
+        }
+        print(
+            f"obs {fld}: {meta[fld]}, median events per phase-period {int(np.median(out[f'{fld}_events'][:8]))}, "
+            f"per three-phase group {int(np.median(out[f'{fld}_events'][8:]))}, Kelvin passages per season "
+            f"{int(np.median(out[f'kw_{fld}_events']))}",
+            flush=True,
+        )
     np.savez_compressed(COMP / "OBS.npz", **out)
     (COMP / "OBS.json").write_text(json.dumps(meta))
 
 
-def reference(models):
-    """Multi-model means + robust masks, observed composites + FDR masks, for SITE_LAGS -> the committed reference."""
-    from cmip6_mjo_extract import GRIDS
+def _cmip6_test(S, Dd):
+    """S (model, window, group, period, cells) composites, Dd (model, group, period) days -> the multi-model mean, the
+    robust mask (FDR over the map AND >= AGREE of the models agreeing on the sign), the FDR mask, the agreement and the
+    number of models."""
     from scipy import stats as st
 
-    li = [LAGS.index(L) for L in SITE_LAGS]
+    S = np.where((Dd >= MIN_DAYS)[:, None, :, :, None], S, np.nan)
+    n = np.sum(np.isfinite(S), axis=0)
+    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # cells no model tests: all-NaN slices
+        mm = np.nanmean(S, axis=0)
+        # one-sample t-test across the models, written out (scipy's NaN-omitting path loops over every cell)
+        t = mm / (np.nanstd(S, axis=0, ddof=1) / np.sqrt(n))
+        p = 2 * st.t.sf(np.abs(t), np.maximum(n - 1, 1))
+    p[n < 5] = np.nan
+    agree = np.maximum(np.nansum(S > 0, 0), np.nansum(S < 0, 0)) / np.maximum(n, 1)
+    fdr = np.zeros(p.shape, bool)
+    for ix in np.ndindex(p.shape[:3]):
+        fdr[ix] = bh(p[ix])
+    return mm, fdr & (agree >= AGREE - 1e-9), fdr, agree, n
+
+
+def _obs_test(M, SE, NE):
+    """Observed composites M (window, group, period, cells), their bootstrap SE and events NE (group, period) -> the
+    FDR mask. The event bootstrap's standard error over n events is low by sqrt((n - 1) / n) and the ratio follows
+    Student's t with n - 1 degrees of freedom, not a normal: with 8 events a normal test passes 13 % of null cells at a
+    nominal 5 %."""
+    from scipy import stats as st
+
+    ne = np.maximum(NE, 2)[None, :, :, None].astype(float)
+    pp = 2 * st.t.sf(np.abs(M / (SE * np.sqrt(ne / (ne - 1)))), ne - 1)
+    pp = np.where((NE >= MIN_EVENTS)[None, :, :, None], pp, np.nan)
+    sig = np.zeros(pp.shape, bool)
+    for ix in np.ndindex(pp.shape[:3]):
+        sig[ix] = bh(pp[ix])
+    return sig
+
+
+def reference(models):
+    """Multi-model means + robust masks, observed composites + FDR masks -> the committed reference: by MJO phase
+    group (window = site lag, group = phases 1-8 then TRIPLES) under <data>_<field>, and by Kelvin-wave passage under
+    <data>kw_<field> as (base, window, period, cells)."""
+    from cmip6_mjo_extract import GRIDS
+
     O = np.load(COMP / "OBS.npz")
     R = {}
     summ = {
@@ -903,12 +1087,19 @@ def reference(models):
         "obs_sig_frac": {},
         "robust_frac_seasons": {},
         "robust_area": {},
+        "robust_area_three": {},
         "obs_sig_frac_seasons": {},
+        "obs_sig_frac_seasons_three": {},
+        "kelvin_robust_area": {},
+        "kelvin_obs_sig_frac": {},
         "periods": [[k, lab] for k, lab, _ in PERIODS],
+        "triples": [list(t) for t in TRIPLES],
     }
     SEAS = [i for i, (k, _, _) in enumerate(PERIODS) if k in ("djf", "mam", "jja", "son")]
     for fld in FIELDS:
-        Ms, Ds, used = [], [], []
+        var, grid = fld.split("_")
+        lat = GRIDS[grid][0]
+        Ms, Ks, Ds, KDs, Nms, used = [], [], [], [], [], []
         for m in models:
             f = COMP / f"{m}.npz"
             if not f.exists():
@@ -916,65 +1107,63 @@ def reference(models):
             z = np.load(f)
             if fld not in z.files:
                 continue
-            Ms.append(z[fld][li])
+            Ms.append(z[fld])
+            Ks.append(z[f"kw_{fld}"])
             Ds.append(z["days"])
+            KDs.append(z["kw_days"])
+            Nms.append(z[f"{fld}_normal"] if var in PCT_MIN else None)
             used.append(m)
-        variants = [(fld, None)] + ([(f"{fld.replace('pr_', 'prpct_')}", "pct")] if fld.startswith("pr") else [])
+        variants = [(fld, None)] + ([(f"{var}pct_{grid}", "pct")] if var in PCT_MIN else [])
         for name, kind in variants:
-            if Ms:
-                S = np.stack(Ms)  # (model, lag, phase, month, cells)
-                Dd = np.stack(Ds)  # (model, phase, month)
+            for kw in (False, True):
+                pre, cut = ("kw_", KW_NP) if kw else ("", NP)  # Kelvin waves: the seasons and NDJFM
+                # snowfall by MJO phase: the week's total (its windows are FIELD_WIN's weeks); by Kelvin wave: per day
+                scale = 7.0 if var == "prsn" and kind is None and not kw else 1.0
+
+                if Ms:
+                    S = np.stack(Ks if kw else Ms) * scale  # (model, window, group, period, cells)
+                    if kind == "pct":
+                        S = pct_of_normal(S, np.stack(Nms)[:, None, None, :cut], PCT_MIN[var])
+                    mm, sig, fdr, agree, n = _cmip6_test(S, np.stack(KDs if kw else Ds))
+                    nmod = n.max(axis=-1).astype(np.int16)
+                    summ.setdefault("models_used", {})[name] = used
+                    if kw:
+                        # (base, window, period, cells): a base reads like an MJO lag, a window like a phase
+                        R[f"cmip6kw_{name}"] = np.where(sig, mm, np.nan).astype(np.float16).transpose(1, 0, 2, 3)
+                        R[f"cmip6kw_{name}_nmod"] = nmod.transpose(1, 0, 2)
+                        w = np.repeat(np.cos(np.deg2rad(lat)), sig.shape[-1] // len(lat))
+                        shr = (sig * w).sum(-1).mean(0) / w.sum()  # (base, period), mean over the windows
+                        summ["kelvin_robust_area"][name] = {
+                            f"{360 - b:.0f}W": {PERIODS[j][0]: round(float(shr[i, j]), 3) for j in range(KW_NP)}
+                            for i, b in enumerate(KW_BASES)
+                        }
+                    else:
+                        summ["robust_area"][name] = {
+                            f"{a:.3g}": area_share((fdr & (agree >= a - 1e-9))[:, :8], lat) for a in (AGREE, AGREE_ALT)
+                        }
+                        summ["robust_area_three"][name] = area_share(sig[:, 8:], lat)
+                        summ["robust_frac_seasons"][name] = round(float(np.mean(sig[:, :8][:, :, SEAS])), 3)
+                        summ["robust_frac"][name] = round(float(np.mean(sig[:, :8])), 3)
+                        R[f"cmip6_{name}"] = np.where(sig, mm, np.nan).astype(np.float16)
+                        R[f"cmip6_{name}_raw"] = mm.astype(np.float16)
+                        R[f"cmip6_{name}_nmod"] = nmod
+                # observed
+                M, SE, NE = O[f"{pre}{fld}"] * scale, O[f"{pre}{fld}_se"] * scale, O[f"{pre}{fld}_events"]
                 if kind == "pct":
-                    Nm = np.stack([np.load(COMP / f"{m}.npz")[f"{fld}_normal"] for m in used])  # (model, 12, cells)
-                    S = 100.0 * S / np.where(Nm[:, None, None] >= 0.5, Nm[:, None, None], np.nan)
-                S = np.where((Dd >= MIN_DAYS)[:, None, :, :, None], S, np.nan)
-                n = np.sum(np.isfinite(S), axis=0)
-                mm = np.nanmean(S, axis=0)
-                _tt, p = st.ttest_1samp(S, 0.0, axis=0, nan_policy="omit")
-                p = np.asarray(p, float)
-                p[n < 5] = np.nan
-                agree = np.maximum(np.nansum(S > 0, 0), np.nansum(S < 0, 0)) / np.maximum(n, 1)
-                fdr = np.zeros(p.shape, bool)
-                for a in range(p.shape[0]):
-                    for b in range(p.shape[1]):
-                        for c in range(p.shape[2]):
-                            fdr[a, b, c] = bh(p[a, b, c])
-                sig = fdr & (agree >= AGREE - 1e-9)
-                lat = GRIDS[name.split("_")[-1]][0]
-                summ["robust_area"][name] = {
-                    f"{a:.3g}": area_share(fdr & (agree >= a - 1e-9), lat) for a in (AGREE, AGREE_ALT)
-                }
-                summ["robust_frac_seasons"][name] = round(float(np.mean(sig[:, :, SEAS])), 3)
-                R[f"cmip6_{name}"] = np.where(sig, mm, np.nan).astype(np.float16)
-                R[f"cmip6_{name}_raw"] = mm.astype(np.float16)
-                R[f"cmip6_{name}_nmod"] = n.max(axis=-1).astype(np.int16)
-                summ["robust_frac"][name] = round(float(np.mean(sig)), 3)
-                summ.setdefault("models_used", {})[name] = used
-            # observed
-            M = O[fld]
-            SE = O[f"{fld}_se"]
-            if kind == "pct":
-                Nm = O[f"{fld}_normal"]
-                M = 100.0 * M / np.where(Nm[None, None] >= 0.5, Nm[None, None], np.nan)
-                SE = 100.0 * SE / np.where(Nm[None, None] >= 0.5, Nm[None, None], np.nan)
-            # the event bootstrap's standard error over n events is low by sqrt((n - 1) / n) and the ratio follows
-            # Student's t with n - 1 degrees of freedom, not a normal: with 8 events a normal test passes 13 % of
-            # null cells at a nominal 5 %
-            NE = O[f"{fld}_events"]
-            ne = np.maximum(NE, 2)[None, :, :, None].astype(float)
-            zz = M / (SE * np.sqrt(ne / (ne - 1)))
-            pp = 2 * st.t.sf(np.abs(zz), ne - 1)
-            pp = np.where((NE >= MIN_EVENTS)[None, :, :, None], pp, np.nan)
-            sig = np.zeros(pp.shape, bool)
-            for a in range(pp.shape[0]):
-                for b in range(pp.shape[1]):
-                    for c in range(pp.shape[2]):
-                        sig[a, b, c] = bh(pp[a, b, c])
-            R[f"obs_{name}"] = np.where(sig, M, np.nan).astype(np.float16)
-            R[f"obs_{name}_raw"] = M.astype(np.float16)
-            R[f"obs_{name}_events"] = NE.astype(np.int16)
-            summ["obs_sig_frac"][name] = round(float(np.mean(sig)), 3)
-            summ["obs_sig_frac_seasons"][name] = round(float(np.mean(sig[:, :, SEAS])), 3)
+                    Nm = O[f"{fld}_normal"][None, None, :cut]
+                    M, SE = pct_of_normal(M, Nm, PCT_MIN[var]), pct_of_normal(SE, Nm, PCT_MIN[var])
+                sig = _obs_test(M, SE, NE)
+                if kw:
+                    R[f"obskw_{name}"] = np.where(sig, M, np.nan).astype(np.float16).transpose(1, 0, 2, 3)
+                    R[f"obskw_{name}_events"] = NE.astype(np.int16)  # (base, period)
+                    summ["kelvin_obs_sig_frac"][name] = round(float(np.mean(sig)), 3)
+                else:
+                    R[f"obs_{name}"] = np.where(sig, M, np.nan).astype(np.float16)
+                    R[f"obs_{name}_raw"] = M.astype(np.float16)
+                    R[f"obs_{name}_events"] = NE.astype(np.int16)
+                    summ["obs_sig_frac"][name] = round(float(np.mean(sig[:, :8])), 3)
+                    summ["obs_sig_frac_seasons"][name] = round(float(np.mean(sig[:, :8][:, :, SEAS])), 3)
+                    summ["obs_sig_frac_seasons_three"][name] = round(float(np.mean(sig[:, 8:][:, :, SEAS])), 3)
 
     # teleconnection realism and CMIP6-vs-observed agreement (raw composites, lag +10 d)
     def wpat(a, b, lat):
@@ -996,7 +1185,7 @@ def reference(models):
         f = COMP / f"{m}.npz"
         if not f.exists() or "z500_nh" not in np.load(f).files:
             continue
-        mz = np.load(f)["z500_nh"][LAGS.index(10)].astype(np.float64)
+        mz = np.load(f)["z500_nh"][L10].astype(np.float64)
         rs = [wpat(mz[q, 0][nh20], oz[q, 0][nh20], latn[latn >= 20]) for q in range(8)]  # period 0 = DJF
         amp = np.nanmean([np.nanstd(mz[q, 0][nh20]) / np.nanstd(oz[q, 0][nh20]) for q in range(8)])
         tele[m] = {"djf_lag10_pattern_r": round(float(np.nanmean(rs)), 3), "amp_ratio": round(float(amp), 2)}
@@ -1032,9 +1221,11 @@ def reference(models):
     summ["members"] = {m: j["members"] for m, j in cj.items()}
     nm = [len(j["members"]) for j in cj.values()]
     nz = [len(j["fields"].get("z500_nh", [])) for j in cj.values()]
+    ns = [len(j["fields"].get("prsn_na", [])) for j in cj.values()]
     summ["members_note"] = (
         f"{sum(nm)} historical members in all ({min(nm)} to {max(nm)} per model), 1979&ndash;2014; the 500&nbsp;hPa "
-        f"composites use the {sum(nz)} members of {sum(n > 0 for n in nz)} models with daily 500&nbsp;hPa height."
+        f"composites use the {sum(nz)} members of {sum(n > 0 for n in nz)} models with daily 500&nbsp;hPa height, "
+        f"the snowfall composites the {sum(ns)} members of {sum(n > 0 for n in ns)} models with daily snowfall."
     )
     summ["period_note"] = "seasons DJF/MAM/JJA/SON, extended winter NDJFM, and single calendar months"
     summ["index_note"] = (
@@ -1053,6 +1244,24 @@ def reference(models):
         json.loads((ARC / "detrendcheck.json").read_text()) if (ARC / "detrendcheck.json").exists() else {}
     )
     summ["lag_windows"] = {str(k): list(v) for k, v in LAGWIN.items()}
+    summ["field_windows"] = {f: {str(k): list(v) for k, v in w.items()} for f, w in FIELD_WIN.items()}
+    # the Kelvin waves: the band, the passage rule, and each record's passages a year, filtered-OLR standard deviation
+    # (W m-2) and 90W -> 60W lag (days); CMIP6 as each model's median over its members
+    summ["kelvin"] = {
+        "bases": [f"{360 - b:.0f}W" for b in KW_BASES],
+        "windows": [list(w) for w in KW_WINS],
+        "band": KW_BAND,
+        "z": KW_Z,
+        "sep_days": KW_SEP,
+        "obs": json.loads((COMP / "OBS.json").read_text())["tas_na"]["kelvin"],
+        "cmip6": {
+            m: {
+                k: np.median([s_["kelvin"][k] for s_ in j["stats"]], axis=0).round(2).tolist()
+                for k in ("per_year", "sd", "lag_90w_60w")
+            }
+            for m, j in cj.items()
+        },
+    }
     summ["tests"] = {
         "agree": round(AGREE, 4),
         "alpha": ALPHA,
