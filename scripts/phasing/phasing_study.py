@@ -362,7 +362,7 @@ def events(found, times, apart):
 
 def rates(mergers, control, B, times, radius, outcome, region=None, ndraw=2000, seed=20261205):
     winter = (times.year + (times.month >= 11)).values
-    sel = (lambda e: region_of(e["lat"], e["lon"]) == region) if region else (lambda e: region_of(e["lat"], e["lon"]))
+    sel = (lambda e: region_of(e["lat"], e["lon"]) == region) if region else (lambda e: 25 <= e["lat"] <= 70)
 
     def table(evs):
         rows = [(winter[e["i"]], followed(e, B, radius, outcome)) for e in evs if sel(e)]
