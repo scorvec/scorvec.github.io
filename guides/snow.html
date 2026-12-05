@@ -259,7 +259,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Snow cover and depth page</p>
   <h1>Methods: the snow cover and depth page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/snow.html">Open the snow cover and depth page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#ims">IMS snow cover</a><a href="#era5">ERA5 snow cover and depth</a><a href="#snodas">SNODAS snow cover and depth</a><a href="#cmc">CMC snow depth and its 24-hour change</a><a href="#area">Snow-covered area</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#ims">IMS snow cover</a><a href="#era5">ERA5 snow cover and depth</a><a href="#snodas">SNODAS snow cover and depth</a><a href="#fraction">Snow fraction</a><a href="#area">Snow-covered area</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>Snow on the ground today against what is normal for the date, from three ways of knowing it: NOAA&rsquo;s IMS analysis, drawn each day by analysts from satellite imagery; ERA5, ECMWF&rsquo;s reanalysis, a weather model run over the observations; and, over the contiguous US, SNODAS, the National Weather Service&rsquo;s snow model run at 1&nbsp;km with the observations folded in. Tick any of the five maps to set them side by side for one day; the slider steps through the last 90 days. IMS and SNODAS reach today (both are posted in the early afternoon UTC); ERA5 runs about six days behind, on its preliminary ERA5T stream, which ECMWF can still revise before the final ERA5 two to three months later.</p>
@@ -291,11 +291,11 @@
 <p><b>Snow depth.</b> The block&rsquo;s mean depth against the median of the same 300 days, drawn as for ERA5: only outside the 10th&ndash;90th percentiles and at least 2&nbsp;cm from the median.</p>
 </section>
 
-<section id="cmc">
-<h3>CMC snow depth and its 24-hour change</h3>
-<p class="open"><a href="/snow.html#cmc">Open this figure</a></p>
-<p>Environment and Climate Change Canada&rsquo;s snow depth analysis from the Canadian Land Data Assimilation System (CaLDAS, run for the National Surface and River Prediction System): a land-surface model on a 2.5&nbsp;km grid over Canada and the northern half of the contiguous US, brought towards the observed snow each cycle. The page reads the 00&nbsp;UTC analysis of the date shown from ECCC&rsquo;s open data server and averages it in blocks of 4&nbsp;&times;&nbsp;4 cells, about 10&nbsp;km on a side; the dashed line on the maps is the edge of the analysis&rsquo; domain, and nothing is drawn outside it.</p>
-<p><b>No normal yet.</b> The analysis has no long record of its own, and a normal taken from another system would mix the two systems&rsquo; differences into the departures. So the map shows the depth itself (from 1&nbsp;cm), and its companion the change since the analysis a day earlier (only changes of 2&nbsp;cm or more). Every day&rsquo;s blocks are kept from the first day on, and a normal will be built from them once they span enough winters. Its snow-covered area is kept for the same reason but is not in the chart below, which shows departures from normal.</p>
+<section id="fraction">
+<h3>Snow fraction</h3>
+<p class="open"><a href="/snow.html#fraction">Open this figure</a></p>
+<p>Each IMS 4&nbsp;km cell is either snow-covered or not, but a 24&nbsp;km cell of the maps holds 36 of them, and the share of its land with snow runs from 0 to 100&nbsp;%; a SNODAS 0.1&deg; block likewise holds the share of its 144 1&nbsp;km cells with an inch or more. The snow-cover maps reduce that share to snow or bare at one half; the snow-fraction maps keep it, so a snow line that has crept a few kilometres, or snow thinning to patches, shows before a cell crosses one half.</p>
+<p>The map shows the day&rsquo;s share less its 2005&ndash;2024 mean over the 300 days within a week of the date, in percentage points, and colours a cell only where the share is outside the 10th&ndash;90th percentiles of those days and at least 10 points from the mean: inside that range lie four in five of the normal&rsquo;s days. Where the share is nearly always 0 or 100 (deserts, the Arctic in midwinter) any change is outside the range, and the 10-point floor (about four of a 24&nbsp;km cell&rsquo;s 4&nbsp;km cells) keeps a stray cell or two from being drawn.</p>
 </section>
 
 <section id="area">

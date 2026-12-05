@@ -1,28 +1,24 @@
 #!/usr/bin/env python3
-"""The snow monitor's daily update (snow.yml): the new IMS, ERA5, SNODAS and CMC days, their maps and the extent
-series.
+"""The snow monitor's daily update (snow.yml): the new IMS, ERA5 and SNODAS days, their maps and the extent series.
 
-    python snow_daily.py --ref REFDIR [--days 45] [--keep 90] [--card] [--cmc-archive DIR]
+    python snow_daily.py --ref REFDIR [--days 45] [--keep 90] [--card]
     python snow_daily.py --check        # stale=true when a run would add a day (the backstop runs skip otherwise)
-    python snow_daily.py --probe-cmc    # print today's CaLDAS file and what the reader makes of it (nothing written)
 
 REFDIR holds snow_ref.npz and snow_ref.json (snow_ref.py, release snow-ref-v1). Each run adds the days not yet in
-assets/snow/snow_series.json: IMS and SNODAS through today (NSIDC posts both in the early afternoon UTC), CMC
-through today (its 00 UTC analysis is posted by about 04 UTC), ERA5 through the store's last ERA5T day (about six
-days back), at most --days back on a first run; a dataset whose series
-lacks a region (one added since) starts again from --days back. Maps, one per product, region and day, go to
+assets/snow/snow_series.json: IMS and SNODAS through today (NSIDC posts both in the early afternoon UTC), ERA5
+through the store's last ERA5T day (about six days back), at most --days back on a first run; a dataset whose series
+lacks a region (one added since) starts again from --days back, and an IMS or SNODAS day since --days back that
+lacks one of its products' maps (a product added since) is drawn again. Maps, one per product, region and day, go to
 assets/snow/anim/maps (published to the frames branch; --keep days kept):
 
   ims      IMS snow cover against its 2005-2024 frequency for the date
+  imsf     IMS snow fraction (the share of the 24 km cell's land with snow) against its 2005-2024 mean, coloured only
+           outside the 10th-90th percentiles
   era5c    ERA5 snow cover (depth >= 5 cm) against its 1991-2020 frequency
   era5d    ERA5 snow depth against its 1991-2020 median, coloured only outside the 10th-90th percentiles
   snodasc  SNODAS snow cover (half the 0.1-degree block's 1 km cells with an inch) against its 2005-2024 frequency
   snodasd  SNODAS snow depth against its 2005-2024 median, as for ERA5
-  cmcd     CMC (CaLDAS) snow depth itself: it has no record for a normal yet
-  cmcx     CMC (CaLDAS) snow depth change since the day before's analysis
-
-Each CMC day's blocks are also added to the monthly archive in --cmc-archive (cmc_YYYYMM.npz, kept by snow.yml in
-the release snow-cmc-archive): the record a CMC normal will be made from.
+  snodasf  SNODAS snow fraction (the share of the block's 1 km cells with an inch) against its 2005-2024 mean, as imsf
 
 The contiguous US region ("us") is SNODAS's footprint, for every dataset. --card also draws the homepage card's
 picture (assets/site/cards/snow.webp) from the run's latest ERA5 depth map of North America.
@@ -67,28 +63,28 @@ CDR_HALF = 7  # days either side: about two weeks of every year in each band
 CARD = Path("assets/site/cards/snow.webp")
 PRODUCTS = {
     "ims": ("nh", "na", "us", "eu"),
+    "imsf": ("nh", "na", "us", "eu"),
     "era5c": S.REGIONS,
     "era5d": S.REGIONS,
     "snodasc": ("us",),
     "snodasd": ("us",),
-    "cmcd": ("na", "us"),
-    "cmcx": ("na", "us"),
+    "snodasf": ("us",),
 }
 TITLE = {
     "ims": "IMS snow cover",
+    "imsf": "IMS snow fraction",
     "era5c": "ERA5 snow cover",
     "era5d": "ERA5 snow depth",
     "snodasc": "SNODAS snow cover",
     "snodasd": "SNODAS snow depth",
-    "cmcd": "CMC snow depth",
-    "cmcx": "CMC snow depth change",
+    "snodasf": "SNODAS snow fraction",
 }
-SERIES_REGIONS = {"ims": ("nh", "na", "us", "eu"), "era5": S.REGIONS, "snodas": ("us",), "cmc": ("domain",)}
+SERIES_REGIONS = {"ims": ("nh", "na", "us", "eu"), "era5": S.REGIONS, "snodas": ("us",)}
 UNUSUAL_LO, UNUSUAL_HI = 10, 90  # % of the normal's days snow-covered
 DEPTH_MIN_CM = 2.0  # smaller departures from the median are not drawn
 DEPTH_LV = [-100, -50, -20, -10, -5, -2, 2, 5, 10, 20, 50, 100]
-CMC_LV = [1, 5, 10, 20, 30, 50, 75, 100, 150, 200]  # cm of depth; under 1 cm is bare
-CHANGE_LV = [-30, -20, -10, -5, -2, 2, 5, 10, 20, 30]  # cm in a day; smaller changes are not drawn
+SHARE_MIN = 10  # percentage points: smaller departures of the snow share from its mean are not drawn
+SHARE_LV = [-80, -60, -40, -20, -10, 10, 20, 40, 60, 80]
 # categories: 0 no data, 1 bare, 2 snow, 3 unusual snow, 4 unusual bare ground
 CAT_COLOURS = ["#ffffff", "#efece5", "#c7d3e3", "#2c5d9b", "#b4541f"]
 CAT_LABELS = ["", "Bare ground", "Snow", "Snow where it is rare", "Bare where snow is usual"]
@@ -126,6 +122,7 @@ EXTENT = {
     "sh": [-180, 180, -90, -22],
 }
 SIZE = {"nh": (7.6, 8.0), "na": (9.0, 6.8), "us": (9.0, 6.0), "eu": (10.0, 6.2), "sh": (7.6, 8.0)}
+BAR_PX = (48, 14, 72)  # colour-bar maps: the bar's bottom and height and the map's bottom, px at 110 dpi
 CARD_CENTRE, CARD_HALF = (-98.0, 52.0), 2.0e6  # the card: a square 4000 km across over Canada and the northern US
 
 
@@ -136,16 +133,6 @@ def _edges(product: str):
         step = S.SNODAS_BLOCK * S.SNODAS_RES
         return S.SNODAS_Y1 - step * np.arange(S.SNODAS_MY + 1), S.SNODAS_X0 + step * np.arange(S.SNODAS_MX + 1)
     return np.clip(90.125 - 0.5 * np.arange(361), -90, 90), 0.5 * np.arange(721) - 0.125
-
-
-def _cmc_edges(g):
-    """Block edges (rotated degrees) of the CMC blocks, from their centres."""
-
-    def edges(c):
-        h = np.diff(c) / 2
-        return np.r_[c[0] - h[0], c[:-1] + h, c[-1] + h[-1]]
-
-    return edges(g["rlat"]), edges(g["rlon"])
 
 
 def render(job) -> str:
@@ -172,7 +159,9 @@ def render(job) -> str:
         ax.set_extent([cx - CARD_HALF, cx + CARD_HALF, cy - CARD_HALF, cy + CARD_HALF], crs=proj)
     else:
         fig = plt.figure(figsize=SIZE[region], dpi=110)
-        ax = fig.add_axes([0.01, 0.1, 0.98, 0.82], projection=_crs(region))
+        hpx = SIZE[region][1] * 110
+        y0 = BAR_PX[2] / hpx if product.endswith(("d", "f")) else 0.1  # room for the colour bar's label
+        ax = fig.add_axes([0.01, y0, 0.98, 0.92 - y0], projection=_crs(region))
         ax.set_extent(EXTENT[region], ccrs.PlateCarree())
     ax.set_facecolor("#ffffff")
     if product == "ims":
@@ -184,26 +173,16 @@ def render(job) -> str:
             cat, extent=[-h, h, -h, h], transform=ims_crs, origin="upper", cmap=cmap, vmin=-0.5, vmax=4.5,
             interpolation="nearest", **({} if region == "nh" else {"regrid_shape": 1400}),
         )  # fmt: skip
-    elif product.startswith("cmc"):
-        field, dom, g = payload
-        rp = ccrs.RotatedPole(pole_longitude=g["pole"][1], pole_latitude=g["pole"][0],
-                              central_rotated_longitude=g["pole"][2])  # fmt: skip
-        ry, rx = _cmc_edges(g)
-        ax.pcolormesh(rx, ry, np.ma.masked_where(~dom, np.zeros_like(field)), cmap=ListedColormap([CAT_COLOURS[1]]),
-                      transform=rp, rasterized=True, zorder=1)  # fmt: skip
-        ax.add_feature(cfeature.OCEAN.with_scale("50m"), facecolor="#ffffff", edgecolor="none", zorder=2)
-        if product == "cmcd":
-            cmap = ListedColormap(plt.get_cmap("Blues")(np.linspace(0.2, 1.0, len(CMC_LV))))  # 1-5 cm still visible
-            norm = BoundaryNorm([*CMC_LV, 1e4], cmap.N)
-            shown = np.ma.masked_where(~dom | (field < CMC_LV[0]), field)
-        else:
-            cmap = plt.get_cmap("BrBG", len(CHANGE_LV) + 1)
-            norm = BoundaryNorm([-1e4, *CHANGE_LV, 1e4], cmap.N)
-            shown = np.ma.masked_where(~dom | (np.abs(field) < CHANGE_LV[5]) | ~np.isfinite(field), field)
-        pm = ax.pcolormesh(rx, ry, shown, cmap=cmap, norm=norm, transform=rp, rasterized=True, zorder=3)
-        bx = np.r_[rx, np.full(ry.size, rx[-1]), rx[::-1], np.full(ry.size, rx[0])]
-        by = np.r_[np.full(rx.size, ry[0]), ry, np.full(rx.size, ry[-1]), ry[::-1]]
-        ax.plot(bx, by, transform=rp, color="#6f6b64", lw=0.6, ls=(0, (4, 2)), zorder=5)  # the analysis' domain
+    elif product == "imsf":
+        anom, land = payload
+        h = S.IMS_HALF
+        ims_crs = ccrs.Stereographic(90, -80, true_scale_latitude=60, globe=ccrs.Globe(ellipse="WGS84"))
+        kw = {"extent": [-h, h, -h, h], "transform": ims_crs, "origin": "upper", "interpolation": "nearest"}
+        kw |= {} if region == "nh" else {"regrid_shape": 1400}
+        ax.imshow(np.ma.masked_where(~land, np.zeros_like(anom)), cmap=ListedColormap([CAT_COLOURS[1]]), **kw)
+        cmap = plt.get_cmap("BrBG", len(SHARE_LV) + 1)
+        norm = BoundaryNorm([-1e4, *SHARE_LV, 1e4], cmap.N)
+        pm = ax.imshow(np.ma.masked_invalid(anom), cmap=cmap, norm=norm, **kw)
     else:
         lat_e, lon_e = _edges(product)
         if product.endswith("c"):
@@ -213,15 +192,16 @@ def render(job) -> str:
             anom, land = payload
             ax.pcolormesh(lon_e, lat_e, np.ma.masked_where(~land, np.zeros_like(anom)),
                           cmap=ListedColormap([CAT_COLOURS[1]]), transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
-            cmap = plt.get_cmap("BrBG", len(DEPTH_LV) + 1)
-            norm = BoundaryNorm([-1e4, *DEPTH_LV, 1e4], cmap.N)
+            lv = SHARE_LV if product.endswith("f") else DEPTH_LV
+            cmap = plt.get_cmap("BrBG", len(lv) + 1)
+            norm = BoundaryNorm([-1e4, *lv, 1e4], cmap.N)
             pm = ax.pcolormesh(lon_e, lat_e, np.ma.masked_invalid(anom), cmap=cmap, norm=norm,
                                transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.4, edgecolor="#6f6b64", zorder=4)
+    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.4, edgecolor="#6f6b64")
     if region in ("na", "us", "eu"):
-        ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#9a958c", zorder=4)
+        ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#9a958c")
     if region == "us":
-        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#b5b0a6", zorder=4)
+        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#b5b0a6")
     if card:
         ax.spines["geo"].set_visible(False)
         png = Path(card[0]).with_suffix(".png")
@@ -235,20 +215,17 @@ def render(job) -> str:
     fig.text(0.015, 0.985, title, fontsize=12.5, fontweight=600, color=house.INK, ha="left", va="top")
     fig.text(0.015, 0.95, normal, fontsize=9.5, color=house.MUTED, ha="left", va="top")
     bar = {
-        "cmcd": (CMC_LV, [f"{v:d}" for v in CMC_LV], "Snow depth, cm"),
-        "cmcx": (CHANGE_LV, [f"{v:+d}" for v in CHANGE_LV], "Change in depth since the day before, cm"),
-    }.get(product)
-    if bar is None and product.endswith("d"):
-        bar = (
-            DEPTH_LV,
-            [f"{v:+d}" for v in DEPTH_LV],
-            "Departure from the median, cm (only beyond the 10th–90th percentiles)",
-        )
+        "f": (
+            SHARE_LV,
+            "Snow-covered share against its mean, percentage points (only beyond the 10th–90th percentiles)",
+        ),
+        "d": (DEPTH_LV, "Departure from the median, cm (only beyond the 10th–90th percentiles)"),
+    }.get(product[-1])  # the cover maps (ims, era5c, snodasc) take a legend
     if bar is not None:
-        cax = fig.add_axes([0.12, 0.06, 0.76, 0.022])
+        cax = fig.add_axes([0.12, BAR_PX[0] / hpx, 0.76, BAR_PX[1] / hpx])
         cb = fig.colorbar(pm, cax=cax, orientation="horizontal", ticks=bar[0], extend="neither")
-        cb.ax.set_xticklabels(bar[1])
-        cb.set_label(bar[2], fontsize=9.5)
+        cb.ax.set_xticklabels([f"{v:+d}" for v in bar[0]])
+        cb.set_label(bar[1], fontsize=9.5)
         house.spaced(cb.ax.xaxis)
     else:
         handles = [
@@ -337,44 +314,42 @@ def _depth_grid(depth, q, cells, size):
     return grid
 
 
-def _cmc_path(arc_dir: Path, day) -> Path:
-    return arc_dir / f"cmc_{pd.Timestamp(day):%Y%m}.npz"
+def _share_grid(sh, fq, cells, size):
+    """A day's snow share departure from the normal's mean (percentage points) on the full grid, NaN unless the share
+    is outside the normal's 10th-90th percentiles and SHARE_MIN or more from the mean."""
+    p10, mean, p90 = fq.astype(np.float32)
+    x = sh.astype(np.float32)
+    anom = x - mean
+    ok = (sh != S.NOT_LAND) & (fq[0] != S.NOT_LAND)
+    show = ok & ((x < p10) | (x > p90)) & (np.abs(anom) >= SHARE_MIN)
+    grid = np.full(size, np.nan, np.float32)
+    grid[cells[show]] = anom[show]
+    return grid
 
 
-def _cmc_archived(arc_dir: Path, day) -> np.ndarray | None:
-    """A day's CMC blocks from the archive, or None."""
-    p = _cmc_path(arc_dir, day)
-    if not p.exists():
-        return None
-    with np.load(p) as z:
-        dates = list(z["dates"])
-        key = f"{pd.Timestamp(day):%Y-%m-%d}"
-        return z["depth"][dates.index(key)].astype(np.float32) if key in dates else None
+def _days(done: list, first, last, products) -> pd.DatetimeIndex:
+    """The days a dataset's loop reads: those after its series' last day (from `first` on a first run), and those
+    since `first` lacking a map of one of `products` (a product added since)."""
+    new = pd.Timestamp(done[-1]) + pd.Timedelta(days=1) if done else first
+    have = {f.stem for f in MAPS.glob("*.webp")}
+    return pd.DatetimeIndex(
+        [
+            d
+            for d in pd.date_range(first, last)
+            if d >= new or any(f"{p}_{r}_{d:%Y%m%d}" not in have for p in products for r in PRODUCTS[p])
+        ]
+    )
 
 
-def _cmc_archive(arc_dir: Path, day, g: dict) -> None:
-    """Add (or replace) a day's CMC blocks in its month's archive file, dates in order."""
-    p, key = _cmc_path(arc_dir, day), f"{pd.Timestamp(day):%Y-%m-%d}"
-    days = {}
-    if p.exists():
-        with np.load(p) as z:
-            if z["depth"].shape[1:] == g["depth"].shape:
-                days = {d: z["depth"][i] for i, d in enumerate(z["dates"])}
-            else:
-                print(f"CMC archive {p.name}: the grid changed, the month starts again")
-    days[key] = g["depth"].astype(np.float16)
-    keys = sorted(days)
-    stack = np.stack([days[k] for k in keys])
-    np.savez_compressed(p, dates=np.array(keys), depth=stack, rlat=g["rlat"], rlon=g["rlon"], pole=np.array(g["pole"]),
-                        units="cm", block=S.CMC_BLOCK)  # fmt: skip
-
-
-def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str = "cmcarc") -> None:
+def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
     MAPS.mkdir(parents=True, exist_ok=True)
     ref = np.load(Path(refdir) / "snow_ref.npz")
     meta = json.loads((Path(refdir) / "snow_ref.json").read_text())
     store = _load(SERIES, {})
     series = store.get("datasets", {})
+    for k in set(series) - set(SERIES_REGIONS) - {"cdr"}:  # a dataset retired since
+        print(f"{k}: no longer kept, its series dropped")
+        del series[k]
     for k, regions in SERIES_REGIONS.items():  # a region added since: that dataset's series starts again
         if k in series and set(regions) - set(series[k]):
             print(f"{k}: the series lacks {sorted(set(regions) - set(series[k]))}, starting it again")
@@ -392,9 +367,10 @@ def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str 
     masks = S.region_masks(lat.ravel()[cells], lon.ravel()[cells], us_valid)
     a = area.ravel()[cells]
     y0, y1 = meta["ims"]["years"]
-    done = series.get("ims", {}).get("dates", [])
-    start = max(first, pd.Timestamp(done[-1]) + pd.Timedelta(days=1)) if done else first
-    for day in pd.date_range(start, today):
+    ims_fq = ref["ims_fq"]
+    ims_land = np.zeros(S.IMS_M * S.IMS_M, bool)
+    ims_land[cells] = True
+    for day in _days(series.get("ims", {}).get("dates", []), first, today, ("ims", "imsf")):
         share = S.ims_day(day)
         if share is None:
             print(f"IMS {day:%Y-%m-%d}: no file yet")
@@ -407,6 +383,10 @@ def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str 
         _append(series, "ims", day, {r: a[m & snow].sum() for r, m in masks.items() if r != "sh"})
         note = f"Against how often each cell had snow in {y0}–{y1}"
         jobs += [("ims", region, day, note, cat.reshape(S.IMS_M, S.IMS_M)) for region in PRODUCTS["ims"]]
+        grid = _share_grid(sh, ims_fq[S.doy366([day])[0]], cells, S.IMS_M * S.IMS_M)
+        note = f"Share of each 24 km cell's land with snow, against its {y0}–{y1} mean for the date"
+        payload = (grid.reshape(S.IMS_M, S.IMS_M), ims_land.reshape(S.IMS_M, S.IMS_M))
+        jobs += [("imsf", region, day, note, payload) for region in PRODUCTS["imsf"]]
         print(f"IMS {day:%Y-%m-%d}: {snow.mean():.1%} of the land snow-covered")
 
     # ERA5
@@ -441,10 +421,9 @@ def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str 
     scells = ref["snodas_cells"]
     sarea = S.snodas_grid()[2].ravel()[scells]
     n0, n1 = meta["snodas"]["years"]
-    done = series.get("snodas", {}).get("dates", [])
-    start = max(first, pd.Timestamp(done[-1]) + pd.Timedelta(days=1)) if done else first
+    snodas_fq = ref["snodas_fq"]
     nsize = S.SNODAS_MY * S.SNODAS_MX
-    for day in pd.date_range(start, today):
+    for day in _days(series.get("snodas", {}).get("dates", []), first, today, ("snodasc", "snodasd", "snodasf")):
         got = S.snodas_day(day)
         if got is None:
             print(f"SNODAS {day:%Y-%m-%d}: no file yet")
@@ -461,37 +440,10 @@ def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str 
         shape = (S.SNODAS_MY, S.SNODAS_MX)
         jobs.append(("snodasc", "us", day, f"An inch or more, against how often in {n0}–{n1}", cat.reshape(shape)))
         jobs.append(("snodasd", "us", day, f"Against {n0}–{n1} for the date", (grid.reshape(shape), us_valid)))
+        fgrid = _share_grid(sh, snodas_fq[s], scells, nsize)
+        note = f"Share of each 0.1° block's 1 km cells with an inch, against its {n0}–{n1} mean for the date"
+        jobs.append(("snodasf", "us", day, note, (fgrid.reshape(shape), us_valid)))
         print(f"SNODAS {day:%Y-%m-%d}: {snow.mean():.1%} of the contiguous US snow-covered")
-    # CMC (CaLDAS): depth and its change; every day's blocks into the monthly archive
-    arc_dir = Path(cmc_archive)
-    arc_dir.mkdir(parents=True, exist_ok=True)
-    done = series.get("cmc", {}).get("dates", [])
-    start = max(first, pd.Timestamp(done[-1]) + pd.Timedelta(days=1)) if done else first
-    prev = _cmc_archived(arc_dir, start - pd.Timedelta(days=1))
-    for day in pd.date_range(start, today):
-        g = S.cmc_day(day)
-        if g is None:
-            print(f"CMC {day:%Y-%m-%d}: no file")
-            prev = None
-            continue
-        _cmc_archive(arc_dir, day, g)
-        depth = g["depth"]
-        dom = np.isfinite(depth)
-        if prev is None and day == start:  # the day before, for the first change map
-            prev = S.cmc_day(day - pd.Timedelta(days=1))
-            prev = prev["depth"] if prev is not None and prev["depth"].shape == depth.shape else None
-        change = depth - prev if prev is not None and prev.shape == depth.shape else np.full_like(depth, np.nan)
-        _append(series, "cmc", day, {"domain": float(g["area"][dom & (depth >= S.CMC_COVER_CM)].sum())})
-        for region in PRODUCTS["cmcd"]:
-            jobs.append(
-                ("cmcd", region, day, "The 00 UTC analysis itself: no record for a normal yet", (depth, dom, g))
-            )
-            if prev is not None:
-                jobs.append(("cmcx", region, day, "Since the 00 UTC analysis a day earlier", (change, dom, g)))
-        prev = depth
-        print(
-            f"CMC {day:%Y-%m-%d}: {dom.mean():.1%} of its grid analysed, {(depth[dom] >= S.CMC_COVER_CM).mean():.1%} of that snow-covered"
-        )
     if card:
         if card_job is None:
             raise SystemExit("--card: no new ERA5 day in this run to draw it from")
@@ -520,7 +472,7 @@ def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str 
     have = {}
     for f in sorted(MAPS.glob("*.webp")):
         product, region, d = f.stem.split("_")
-        if d < cut:
+        if d < cut or product not in PRODUCTS:  # too old, or a product retired since
             f.unlink()
             continue
         have.setdefault(product, {}).setdefault(region, []).append(d)
@@ -542,13 +494,12 @@ def run(refdir: str, days: int, keep: int, card: bool = False, cmc_archive: str 
         "datasets": series,
     }
     SERIES.write_text(json.dumps(store, separators=(",", ":")))
-    last = {k: series.get(k, {}).get("dates", ["-"])[-1] for k in ("ims", "era5", "snodas", "cmc")}
-    print(f"{len(jobs)} maps; series through IMS {last['ims']}, ERA5 {last['era5']}, SNODAS {last['snodas']}, "
-          f"CMC {last['cmc']}")  # fmt: skip
+    last = {k: series.get(k, {}).get("dates", ["-"])[-1] for k in ("ims", "era5", "snodas")}
+    print(f"{len(jobs)} maps; series through IMS {last['ims']}, ERA5 {last['era5']}, SNODAS {last['snodas']}")
 
 
 def stale() -> bool:
-    """Whether a run would add anything: today's IMS, SNODAS or CMC file is posted but not in the series, or the store's
+    """Whether a run would add anything: today's IMS or SNODAS file is posted but not in the series, or the store's
     ERA5T runs past the series' last ERA5 day. Reads only the series, two or three headers and the store's
     attributes."""
     series = _load(SERIES, {}).get("datasets", {})
@@ -567,7 +518,6 @@ def stale() -> bool:
     for k, urls in (
         ("ims", [S.IMS_URL.format(y=today.year, doy=today.dayofyear, v=v) for v in S.IMS_VERSIONS]),
         ("snodas", [S.SNODAS_URL.format(d=today)]),
-        ("cmc", [S.CMC_URL.format(d=today)]),
     ):
         have = series.get(k, {}).get("dates", [])
         if (not have or pd.Timestamp(have[-1]) < today) and posted(urls):
@@ -585,25 +535,13 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=45)
     ap.add_argument("--keep", type=int, default=90)
     ap.add_argument("--card", action="store_true", help=f"also draw the homepage card picture ({CARD})")
-    ap.add_argument("--cmc-archive", default="cmcarc", help="folder of the monthly CMC archive files")
-    ap.add_argument("--probe-cmc", action="store_true", help="print today's CaLDAS file as read (nothing written)")
     a = ap.parse_args()
-    if a.probe_cmc:
-        today = pd.Timestamp(datetime.now(UTC).date())
-        g = S.cmc_day(today, probe=True) or S.cmc_day(today - pd.Timedelta(days=1), probe=True)
-        if g is None:
-            raise SystemExit("no CaLDAS file today or yesterday")
-        d = g["depth"]
-        print(f"blocks {d.shape}, pole {g['pole']}, rlat {g['rlat'][0]:.2f}..{g['rlat'][-1]:.2f}, "
-              f"rlon {g['rlon'][0]:.2f}..{g['rlon'][-1]:.2f}, {np.isfinite(d).mean():.1%} finite, "
-              f"depth {np.nanmin(d):.1f}..{np.nanmax(d):.1f} cm, median of snowy {np.nanmedian(d[d >= 1]):.1f} cm")  # fmt: skip
-        return 0
     if a.check:
         print(f"stale={'true' if stale() else 'false'}")
         return 0
     if not a.ref:
         ap.error("--ref is required")
-    run(a.ref, a.days, a.keep, a.card, a.cmc_archive)
+    run(a.ref, a.days, a.keep, a.card)
     return 0
 
 

@@ -3,11 +3,9 @@ name: Snow monitor
 # snow.html: the new days of NOAA's IMS snow analysis and NOHRSC's SNODAS (NSIDC posts both in the early afternoon
 # UTC) and of ERA5T snow depth (ARCO-ERA5 on Google Cloud, about six days back), mapped against the normals in the
 # release snow-ref-v1 (snow-ref.yml), with the extent series and NOAA's weekly snow cover record
-# (scripts/snow/snow_daily.py), and ECCC's CaLDAS snow depth analysis (HPFX, kept there ~50 days), mapped as depth and
-# its daily change with each day's blocks added to the monthly archive files of the release snow-cmc-archive. Maps go
-# to the frames branch; the series and the manifest are committed. The later firings are backstops: they stop at the
-# check unless a day is waiting. `card` also redraws the homepage card's picture (assets/site/cards/snow.webp),
-# committed with the series. `probe_cmc` only prints today's CaLDAS file as the reader sees it.
+# (scripts/snow/snow_daily.py). Maps go to the frames branch; the series and the manifest are committed. The later
+# firings are backstops: they stop at the check unless a day is waiting. `card` also redraws the homepage card's
+# picture (assets/site/cards/snow.webp), committed with the series.
 on:
   schedule:
   - cron: '35 14 * * *'
@@ -20,10 +18,6 @@ on:
         default: "45"
       card:
         description: "Also redraw the homepage card picture"
-        type: boolean
-        default: false
-      probe_cmc:
-        description: "Only print today's CaLDAS file as read (nothing written)"
         type: boolean
         default: false
 
@@ -60,14 +54,8 @@ jobs:
         id: check
         run: |
           pip install --quiet numpy pandas
-          if [ "${{ inputs.probe_cmc }}" = "true" ]; then echo "stale=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python scripts/snow/snow_daily.py --check | tee -a "$GITHUB_OUTPUT"
-      - name: CaLDAS probe
-        if: inputs.probe_cmc
-        run: |
-          pip install --quiet xarray netcdf4
-          python scripts/snow/snow_daily.py --probe-cmc
       - uses: actions/cache@v6
         if: steps.check.outputs.stale == 'true'
         with:
@@ -83,26 +71,9 @@ jobs:
         run: |
           gh release download snow-ref-v1 --pattern 'snow_ref.*' --dir ref --repo "$GITHUB_REPOSITORY"
           scripts/lib/fetch_frames_ci.sh assets/snow/anim/maps
-          # the CMC archive's last three months (a run adds days to at most the last two)
-          gh release view snow-cmc-archive --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create snow-cmc-archive --repo "$GITHUB_REPOSITORY" --title "Snow monitor: CMC snow depth archive" \
-              --notes "ECCC CaLDAS-NSRPS 00 UTC snow depth analyses as 4 x 4 block means (cm), one file a month (scripts/snow/snow_daily.py). MSC open data."
-          mkdir -p cmcarc
-          for k in 0 1 2; do
-            m=$(date -u -d "$(date -u +%Y-%m-15) -$k month" +%Y%m)
-            gh release download snow-cmc-archive --pattern "cmc_$m.npz" --dir cmcarc --repo "$GITHUB_REPOSITORY" 2>/dev/null || echo "no cmc_$m.npz yet"
-          done
-          touch cmcarc/.start
       - name: New days
         if: steps.check.outputs.stale == 'true'
-        run: python scripts/snow/snow_daily.py --ref ref --cmc-archive cmcarc --days "${{ inputs.days || '45' }}" ${{ inputs.card && '--card' || '' }}
-      - name: Keep the CMC archive months this run changed
-        if: steps.check.outputs.stale == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          changed=$(find cmcarc -name 'cmc_*.npz' -newer cmcarc/.start)
-          if [ -n "$changed" ]; then gh release upload snow-cmc-archive $changed --clobber --repo "$GITHUB_REPOSITORY"; else echo "no CMC day added"; fi
+        run: python scripts/snow/snow_daily.py --ref ref --days "${{ inputs.days || '45' }}" ${{ inputs.card && '--card' || '' }}
       - name: Publish frames to the orphan branch
         if: steps.check.outputs.stale == 'true'
         env:
