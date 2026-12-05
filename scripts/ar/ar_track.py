@@ -39,8 +39,10 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "lib"))
 import ardetect as ARD
 import arlib as A
+from blockboot import skill_boot
 
 START = pd.Timestamp("2026-12-03")  # the archive's first run (GDPS 12Z; the others from 4 Dec 00Z)
 LEADS = (3, 5, 7)
@@ -217,23 +219,6 @@ def _cases(obs, runs, lead):
     return out
 
 
-def _boot(days, bs, ref, rng):
-    """BSS and its moving-block bootstrap replicates over run days (days: the cases' run days as integers)."""
-    d0 = days.min()
-    nd = days.max() - d0 + 1
-    B = np.bincount(days - d0, weights=bs, minlength=nd)
-    R = np.bincount(days - d0, weights=ref, minlength=nd)
-    cb, cr = np.concatenate([[0], np.cumsum(B)]), np.concatenate([[0], np.cumsum(R)])
-    L = min(BLOCK, nd)
-    nb = int(np.ceil(nd / L))
-    s = rng.integers(0, nd - L + 1, size=(NBOOT, nb))
-    bsum = (cb[s + L] - cb[s]).sum(1)
-    rsum = (cr[s + L] - cr[s]).sum(1)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        rep = 1.0 - bsum / rsum
-    return 1.0 - B.sum() / R.sum(), rep[np.isfinite(rep)]
-
-
 def score(a) -> None:
     from quantmet.stats import benjamini_hochberg as bh
 
@@ -251,7 +236,7 @@ def score(a) -> None:
             nday, nev = len({i.normalize() for i in inits}), int(o.sum())
             if nday < MIN_DAYS or nev < MIN_EVENTS:
                 continue
-            bss, rep = _boot(days, (f - o) ** 2, (ref_p - o) ** 2, rng)
+            bss, rep = skill_boot(days, (f - o) ** 2, (ref_p - o) ** 2, rng, BLOCK, NBOOT)
             p = min(1.0, 2 * min((rep <= 0).mean(), (rep >= 0).mean()))
             lo, hi = np.percentile(rep, [2.5, 97.5])
             cells.append(dict(src=src, lead=lead, bss=bss, lo=lo, hi=hi, p=p, days=nday, runs=len(inits), events=nev))

@@ -11,7 +11,8 @@ name: Warm conveyor belts (IFS-ENS)
 # (last_step - 24) / 24) under assets/sst/anim/wcb_ifs, those of the outflow's advection of 300 hPa potential
 # vorticity with the tropopause under assets/sst/anim/wcb_ifs_pv, their manifest and assets/sst/data/wcb_ifs.json,
 # the numbers behind them and what the fetch cost. With publish=true the frames are published and the rest committed, otherwise
-# all of it is an artifact. Waits up to 45 min for the run on the mirror.
+# all of it is an artifact. Waits up to 45 min for the run on the mirror. A published run's counts also join the
+# verification database for the track record (scripts/wcb/wcb_track.py, wcb-track.yml).
 on:
   workflow_dispatch:
     inputs:
@@ -139,3 +140,10 @@ jobs:
           done
           echo "ERROR: could not push after 5 attempts." >&2
           exit 1
+      - name: File the run in the verification database
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/wcb/wcb_track.py archive --fc /tmp/wcb_fc.npz --out "$RUNNER_TEMP/track" &&
+            scripts/verify/verifydb.sh upload "$RUNNER_TEMP/track" || echo "::warning::the run was not filed in the verification database"
