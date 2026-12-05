@@ -72,6 +72,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.mjo import rmm_project
 from quantmet.stats import benjamini_hochberg
 
 HERE = Path(__file__).resolve().parent
@@ -346,10 +347,10 @@ def band_mean(a, lat):
 
 
 def rmm_from_band(olr, u850, uup, frac, t, eofs, olr_sign=1.0):
-    """Daily (t, lon) band means -> RMM1, RMM2 (unit variance); olr None gives the wind-only index (u850 + upper u)."""
-    tags = ("u850", "u200") if olr is None else ("olr", "u850", "u200")
+    """Daily (t, lon) band means -> RMM1, RMM2 (unit variance), projected by quantmet.mjo.rmm_project; a zero OLR with
+    zero OLR EOFs gives the wind-only index (u850 + upper u)."""
     comps = []
-    for x in (u850, uup) if olr is None else (olr * olr_sign, u850, uup):
+    for x in (olr * olr_sign, u850, uup):
         a, _ = anomalies(x, frac, t, trend=False)
         a = a.astype(np.float64)
         c = np.cumsum(np.nan_to_num(a), axis=0)
@@ -359,11 +360,8 @@ def rmm_from_band(olr, u850, uup, frac, t, eofs, olr_sign=1.0):
         sd = np.nanstd(a)
         a = a / sd if sd > 0 else np.zeros_like(a)
         comps.append(a)
-    V = np.concatenate(comps, axis=1)
-    e1 = np.concatenate([eofs[f"eof_{k}"][0] for k in tags])
-    e2 = np.concatenate([eofs[f"eof_{k}"][1] for k in tags])
-    r1 = V @ e1
-    r2 = V @ e2
+    e = np.concatenate([eofs[f"eof_{k}"][:2] for k in ("olr", "u850", "u200")], axis=1)
+    r1, r2 = rmm_project(*comps, e, (1.0, 1.0, 1.0))
     r1 = r1 / np.nanstd(r1)
     r2 = r2 / np.nanstd(r2)
     return r1, r2

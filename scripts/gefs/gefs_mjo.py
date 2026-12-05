@@ -95,6 +95,7 @@ from pathlib import Path
 
 import pyproj  # noqa: F401  (load pyproj's libproj before eccodes: gefs_live, read later, uses it)
 import numpy as np
+from quantmet.mjo import rmm_project
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -193,12 +194,10 @@ def dkey(d: dt.date) -> float:
 
 
 def project(fo, f850, f200, ref):
-    """Three-field WH04 projection -> (rmm1, rmm2), unit-variance normalised (mjo_geps._project)."""
-    e1 = np.concatenate([ref["eof_u850"][0], ref["eof_u200"][0]])
-    e2 = np.concatenate([ref["eof_u850"][1], ref["eof_u200"][1]])
-    o1, o2 = ref["eof_olr"][0], ref["eof_olr"][1]
-    comb = np.concatenate([f850, f200], axis=-1)
-    return ((fo @ o1 + comb @ e1) / float(ref["pc_std"][0]), (fo @ o2 + comb @ e2) / float(ref["pc_std"][1]))
+    """Three-field WH04 projection of normalised channels -> (rmm1, rmm2), unit-variance normalised
+    (quantmet.mjo.rmm_project, as mjo_geps._project)."""
+    eofs = np.concatenate([ref["eof_olr"][:2], ref["eof_u850"][:2], ref["eof_u200"][:2]], axis=1)
+    return rmm_project(fo, f850, f200, eofs, (1.0, 1.0, 1.0), pc_norm=ref["pc_std"][:2])
 
 
 def channels_rmm(ch: np.ndarray, ref: dict):

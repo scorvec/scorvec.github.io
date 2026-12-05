@@ -1,7 +1,8 @@
 """Angular-momentum budget arithmetic shared by the forecasts and ERA5 (one code path for every source), for the
 study of whether ECMWF's data-driven models conserve angular momentum (aifs-aam-budget.html).
 
-Torque ON the atmosphere, positive = adds westerly angular momentum; 1 Hadley = 1e18 N m.
+Torque ON the atmosphere, positive = adds westerly angular momentum; 1 Hadley = 1e18 N m. The four integrals come
+from quantmet.conservation (relative_aam, mass_aam, mountain_torque, friction_torque):
   relative AAM   M_r = (a^3/g) sum u cos^2(phi) dlam dphi dp     (13 pressure levels, layers clipped at p_s)
   mass AAM       M_O = (Omega a^4/g) sum p_s cos^3(phi) dlam dphi
   mountain       T_m = a^2 sum h dp_s/dlam cos(phi) dlam dphi     (== -sum p_s dh/dlam dA, periodic in lambda)
@@ -20,10 +21,10 @@ from pathlib import Path
 
 import numpy as np
 import xarray as xr
+from quantmet import conservation as qc
 
 A = 6.371e6
 G = 9.80665
-OMEGA = 7.292115e-5
 RD = 287.05
 TREF = 288.0
 LEVELS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]
@@ -43,43 +44,36 @@ def vert_weights(p_pa: np.ndarray, sp: np.ndarray, top0: bool = True) -> np.ndar
     return np.clip(hi - lo, 0.0, None)
 
 
+def _gns(r: dict) -> tuple[float, float, float]:
+    """(global, NH, SH) of a quantmet.conservation integral with hemispheres=True."""
+    return r["global"], r["nh"], r["sh"]
+
+
 class Grid:
-    """Integration weights for a regular global latitude-longitude grid (any orientation)."""
+    """The budget's integrals on a regular global latitude-longitude grid (any orientation)."""
 
     def __init__(self, lat: np.ndarray, lon: np.ndarray):
         self.lat = np.asarray(lat, float)
         self.lon = np.asarray(lon, float)
         self.dlam = np.deg2rad(abs(self.lon[1] - self.lon[0]))
-        self.dphi = np.deg2rad(abs(self.lat[1] - self.lat[0]))
-        self.cos = np.cos(np.deg2rad(self.lat))
-        eq = np.isclose(self.lat, 0.0)
-        self.wN = (self.lat > 0).astype(float) + 0.5 * eq  # row weights per hemisphere
-        self.wS = (self.lat < 0).astype(float) + 0.5 * eq
         self.ieq = int(np.argmin(np.abs(self.lat)))
         assert abs(self.lat[self.ieq]) < 1e-6, "grid has no equator row"
 
-    def hemi(self, rowsum: np.ndarray) -> tuple[float, float, float]:
-        """rowsum (lat,), all weights included -> (global, NH, SH)."""
-        return float(rowsum.sum()), float((rowsum * self.wN).sum()), float((rowsum * self.wS).sum())
-
     def rel_aam(self, u: np.ndarray, p_pa: np.ndarray, sp: np.ndarray):
-        col = np.einsum("klj,klj->lj", u, vert_weights(p_pa, sp))
-        return self.hemi((A**3 / G) * col.sum(1) * self.cos**2 * self.dlam * self.dphi)
+        return _gns(qc.relative_aam(u, p_pa, sp, self.lat, self.lon, hemispheres=True))
 
     def mass_aam(self, sp: np.ndarray):
-        return self.hemi((OMEGA * A**4 / G) * sp.sum(1) * self.cos**3 * self.dlam * self.dphi)
+        return _gns(qc.mass_aam(sp, self.lat, self.lon, hemispheres=True))
 
     def mass(self, sp: np.ndarray):
-        return self.hemi((A**2 / G) * sp.sum(1) * self.cos * self.dlam * self.dphi)
+        return tuple(A**2 / G * m for m in _gns(qc.global_integral(sp, self.lat, self.lon, hemispheres=True)))
 
     def mountain(self, sp: np.ndarray, h: np.ndarray):
         """Centred, periodic difference along longitude, signed by the direction the array's longitudes run."""
-        dpd = (np.roll(sp, -1, axis=1) - np.roll(sp, 1, axis=1)) / (2 * self.dlam)
-        dpd *= np.sign(self.lon[1] - self.lon[0])
-        return self.hemi((A**2) * (h * dpd).sum(1) * self.cos * self.dlam * self.dphi)
+        return _gns(qc.mountain_torque(sp, h, self.lat, self.lon, hemispheres=True))
 
     def friction_from_stress(self, tau: np.ndarray):
-        return self.hemi(-(A**3) * tau.sum(1) * self.cos**2 * self.dlam * self.dphi)
+        return _gns(qc.friction_torque(tau, self.lat, self.lon, hemispheres=True))
 
     def bulk_stress(self, u10: np.ndarray, v10: np.ndarray, sp: np.ndarray, cd: np.ndarray) -> np.ndarray:
         return cd * (sp / (RD * TREF)) * np.hypot(u10, v10) * u10

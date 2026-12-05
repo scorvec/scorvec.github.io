@@ -84,7 +84,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Dependencies
-        run: pip install --quiet numpy xarray netCDF4 h5netcdf eccodes requests
+        run: pip install --quiet numpy xarray netCDF4 h5netcdf eccodes requests "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: The cycles
         env:
           DAYS: ${{ matrix.days }}
@@ -119,7 +119,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Dependencies
-        run: pip install --quiet numpy pandas xarray "zarr>=3" gcsfs netCDF4 h5netcdf
+        run: pip install --quiet numpy pandas xarray "zarr>=3" gcsfs netCDF4 h5netcdf "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: ERA5's budget
         run: |
           python scripts/aambudget/era5_budget.py --start "${{ needs.plan.outputs.first }}" \

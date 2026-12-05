@@ -95,6 +95,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.mjo import rmm_project
 import matplotlib
 
 matplotlib.use("Agg")
@@ -271,15 +272,10 @@ def member_bands(cycle, base, lon, workers=8):
 
 
 def _project(folr, f850, f200, eofs):
-    """Three-field WH04 projection -> (rmm1, rmm2), unit-variance normalised."""
-    e1 = np.concatenate([eofs["eof_u850"].sel(mode=1).values, eofs["eof_u200"].sel(mode=1).values])
-    e2 = np.concatenate([eofs["eof_u850"].sel(mode=2).values, eofs["eof_u200"].sel(mode=2).values])
-    o1, o2 = eofs["eof_olr"].sel(mode=1).values, eofs["eof_olr"].sel(mode=2).values
-    comb = np.concatenate([f850, f200], axis=1)
-    return (
-        (folr @ o1 + comb @ e1) / float(eofs["pc_std"].sel(mode=1)),
-        (folr @ o2 + comb @ e2) / float(eofs["pc_std"].sel(mode=2)),
-    )
+    """Three-field WH04 projection of normalised channels -> (rmm1, rmm2), unit-variance normalised
+    (quantmet.mjo.rmm_project)."""
+    e = np.concatenate([eofs[f"eof_{k}"].sel(mode=[1, 2]).values for k in ("olr", "u850", "u200")], axis=1)
+    return rmm_project(folr, f850, f200, e, (1.0, 1.0, 1.0), pc_norm=eofs["pc_std"].sel(mode=[1, 2]).values)
 
 
 def geps_analysis_winds(base: pd.Timestamp, days: int, lon):

@@ -46,6 +46,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.mjo import rmm_project
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -107,13 +108,14 @@ def filtered(t: pd.DatetimeIndex, a: np.ndarray) -> np.ndarray:
 
 
 def project(f: dict[str, np.ndarray], clim, eofs) -> dict[str, np.ndarray]:
-    """Filtered anomalies -> the three-field and the wind-only RMM1/RMM2 (time,)."""
-    z = {tag: f[tag] / clim.attrs[f"std_{tag}"] for tag in TAGS}
+    """Filtered anomalies -> the three-field (quantmet.mjo.rmm_project) and the wind-only RMM1/RMM2 (time,)."""
+    std = {tag: clim.attrs[f"std_{tag}"] for tag in TAGS}
+    e = np.concatenate([eofs[f"eof_{tag}"].sel(mode=[1, 2]).values for tag in TAGS], axis=1)
+    rmm = rmm_project(*(f[tag] for tag in TAGS), e, list(std.values()), pc_norm=eofs["pc_std"].sel(mode=[1, 2]).values)
     out = {}
     for m in (1, 2):
-        wind = sum(z[tag] @ eofs[f"eof_{tag}"].sel(mode=m).values for tag in ("u850", "u200"))
-        olr = z["olr"] @ eofs["eof_olr"].sel(mode=m).values
-        out[f"rmm{m}"] = (olr + wind) / float(eofs["pc_std"].sel(mode=m))
+        wind = sum((f[tag] / std[tag]) @ eofs[f"eof_{tag}"].sel(mode=m).values for tag in ("u850", "u200"))
+        out[f"rmm{m}"] = rmm[m - 1]
         out[f"rmm{m}_wind"] = wind / float(eofs["pc_wind_std"].sel(mode=m))
     return out
 

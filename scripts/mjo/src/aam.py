@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.conservation import mass_aam
 import matplotlib
 
 matplotlib.use("Agg")
@@ -55,7 +56,6 @@ DAILY_STEPS = [0, *range(24, 361, 24)]  # analysis + days 1..15
 SP_STEPS = tuple(range(0, 361, 12))
 A = 6.371e6
 G = 9.80665
-OMEGA = 7.292115e-5
 SCALE = 1e25  # plot units: 10²⁵ kg m² s⁻¹
 
 
@@ -106,12 +106,11 @@ def aam_of(u, p_pa, sp, lat, dlon, dlat):
     return (dens.sum(), dens[lat > 0].sum() + eq_half, dens[lat < 0].sum() + eq_half)
 
 
-def mass_of(sp, lat, dlon, dlat):
-    """(global, NH, SH) mass-term AAM, Omega a^4/g sum p_s cos^3(phi) dlam dphi, for one (lat,lon) surface pressure;
-    the equator row split as in aam_of."""
-    dens = OMEGA * A**4 / G * sp * (np.cos(np.deg2rad(lat)) ** 3)[:, None] * dlon * dlat
-    eq_half = 0.5 * dens[np.isclose(lat, 0.0)].sum()
-    return (dens.sum(), dens[lat > 0].sum() + eq_half, dens[lat < 0].sum() + eq_half)
+def mass_of(sp, lat, lon):
+    """(global, NH, SH) mass-term AAM, Omega a^4/g sum p_s cos^3(phi) dlam dphi, for one (lat,lon) surface pressure
+    (quantmet.conservation.mass_aam); the equator row split as in aam_of."""
+    r = mass_aam(sp, lat, lon, hemispheres=True)
+    return r["global"], r["nh"], r["sh"]
 
 
 def compute(u, sp):
@@ -127,7 +126,7 @@ def compute(u, sp):
         um = u.sel(number=m).values  # (step,lev,lat,lon)
         spm = sp.sel(number=m).values  # (step,lat,lon)
         rel = [aam_of(um[k], p_pa, spm[k], lat, dlon, dlat) for k in range(um.shape[0])]
-        mas = [mass_of(spm[k], lat, dlon, dlat) for k in range(um.shape[0])]
+        mas = [mass_of(spm[k], lat, u.longitude.values) for k in range(um.shape[0])]
         for out, vals in ((rows, rel), (mass, mas)):
             for j, key in enumerate(("global", "nh", "sh")):
                 out[key].append([v[j] for v in vals])

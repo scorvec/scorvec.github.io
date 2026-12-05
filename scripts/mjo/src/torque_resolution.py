@@ -31,12 +31,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from quantmet.conservation import friction_torque, mountain_torque
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rangefetch as rf
 import store as ecmwf
-from aam import A, DAILY_STEPS, LEVELS, SCALE, aam_of, decode, mass_of, model_orography, tidy
+from aam import DAILY_STEPS, LEVELS, SCALE, aam_of, decode, mass_of, model_orography, tidy
 
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 HU = 1e18  # N m in a Hadley
@@ -77,15 +78,15 @@ def member(date: str, hh: str, step: int, params, resol: str) -> tuple[xr.DataAr
     return decode(blob).isel(step=0, drop=True), bits(blob), want[0]["param"]
 
 
-def torque(h: np.ndarray, sp: np.ndarray, lat: np.ndarray, dlam: float) -> np.ndarray:
+def regions(r: dict) -> np.ndarray:
+    """[global, NH, SH] of a quantmet.conservation integral (the equator row split between the hemispheres), Hadley."""
+    return np.array([r["global"], r["nh"], r["sh"]]) / HU
+
+
+def torque(h: np.ndarray, sp: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     """[region] mountain torque (Hadley) of h and surface pressure (lat, lon): the sum of h dp_s/dlambda a^2 cos(phi)
-    dlambda dphi with centred, periodic differences; the equator row is split between the hemispheres."""
-    dphi = np.deg2rad(abs(float(lat[1] - lat[0])))
-    sp = sp.astype(np.float64)
-    dens = (h * (np.roll(sp, -1, 1) - np.roll(sp, 1, 1)) / (2 * dlam)).sum(1)  # per latitude and unit dlambda
-    row = dens * A**2 * np.cos(np.deg2rad(lat)) * dlam * dphi / HU
-    eq = 0.5 * row[np.isclose(lat, 0.0)].sum()
-    return np.array([row.sum(), row[lat > 0].sum() + eq, row[lat < 0].sum() + eq])
+    dlambda dphi with centred, periodic differences (quantmet.conservation.mountain_torque)."""
+    return regions(mountain_torque(sp, h, lat, lon, hemispheres=True))
 
 
 def day_means(t: np.ndarray, hours: np.ndarray, every: int) -> np.ndarray:
@@ -113,18 +114,16 @@ def run(date: str, hh: str) -> dict:
     sp25 = store_field(cyc, "sp", "sfc", (), h12).load()
     ew = store_field(cyc, "ewss", "sfc", (), tuple(DAILY_STEPS)).load()
     lat, lon = sp25.latitude.values, sp25.longitude.values
-    dlam, dphi = np.deg2rad(abs(lon[1] - lon[0])), np.deg2rad(abs(lat[1] - lat[0]))
+    dlam, dphi = np.deg2rad(abs(lon[1] - lon[0])), np.deg2rad(abs(lat[1] - lat[0]))  # aam_of's spacing
     hrs = (sp25.step / np.timedelta64(1, "h")).values.astype(int)
     p_pa = u.isobaricInhPa.values * 100.0
     M = []
     for k, st in enumerate(DAILY_STEPS):
         s = sp25.values[int(np.flatnonzero(hrs == st)[0])]
-        M.append(np.add(aam_of(u.isel(step=k).values, p_pa, s, lat, dlam, dphi), mass_of(s, lat, dlam, dphi)) / SCALE)
+        M.append(np.add(aam_of(u.isel(step=k).values, p_pa, s, lat, dlam, dphi), mass_of(s, lat, lon)) / SCALE)
     dmdt = np.diff(np.array(M), axis=0) / HADLEY_DAY  # (day, region), Hadley
     tau = np.diff(ew.values, axis=0) / 86400.0  # the day's mean stress from the accumulation
-    frow = -(tau.sum(2) * (A**3 * np.cos(np.deg2rad(lat)) ** 2 * dlam * dphi)[None]) / HU
-    eq = 0.5 * frow[:, np.isclose(lat, 0.0)].sum(1)
-    fric = np.stack([frow.sum(1), frow[:, lat > 0].sum(1) + eq, frow[:, lat < 0].sum(1) + eq], 1)
+    fric = np.stack([regions(friction_torque(t, lat, lon, hemispheres=True)) for t in tau])
 
     era5 = tidy(xr.open_dataarray(REF / "era5_orography.nc")).reindex(latitude=lat, longitude=lon, method="nearest")
     own25, src25 = model_orography(date, hh, "0p25")
@@ -132,17 +131,16 @@ def run(date: str, hh: str) -> dict:
     own10, src10 = model_orography(date, hh, "0p1")
     _, width25, _ = member(date, hh, 0, ("sp",), "0p25")
     lat10, lon10 = own10.latitude.values, own10.longitude.values
-    dlam10 = np.deg2rad(abs(lon10[1] - lon10[0]))
     t10, width10 = [], 0
     for step in h6:  # one 0.1-degree field at a time: 6.5 million points each
         s, width10, _ = member(date, hh, step, ("sp",), "0p1")
         t10.append(
-            torque(own10.values, s.reindex(latitude=lat10, longitude=lon10, method="nearest").values, lat10, dlam10)
+            torque(own10.values, s.reindex(latitude=lat10, longitude=lon10, method="nearest").values, lat10, lon10)
         )
     t10 = np.array(t10)
     mtn = dict(
-        era5=day_means(np.array([torque(era5.values, s, lat, dlam) for s in sp25.values]), hrs, 12),
-        own25=day_means(np.array([torque(own25.values, s, lat, dlam) for s in sp25.values]), hrs, 12),
+        era5=day_means(np.array([torque(era5.values, s, lat, lon) for s in sp25.values]), hrs, 12),
+        own25=day_means(np.array([torque(own25.values, s, lat, lon) for s in sp25.values]), hrs, 12),
         own10=day_means(t10[::2], np.array(h12), 12),
         own10_6h=day_means(t10, np.array(h6), 6),
     )
