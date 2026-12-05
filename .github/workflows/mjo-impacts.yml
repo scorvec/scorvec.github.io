@@ -5,7 +5,7 @@ name: MJO impacts by phase and season (static CMIP6 reference)
 # t2m / z500 and GPCP rain) for comparison. STATIC product: the model screen and the observed fields were prepared once
 # offline (scripts/mjo/src/mjo_obs_prepare.py, mjo_impacts.py screen); mjo-impacts-ref.yml streams every member of the
 # screened models from the Pangeo CMIP6 daily stores, builds the composites and tests (the observed ones too, on
-# request), commits one small reference and dispatches this job, which only draws it. Frames (8 phases per selection + an all-phase strip) go to the frames
+# request), commits one small reference and dispatches this job, which only draws it. Frames (8 phases per selection + all-phase strips, desktop and phone) go to the frames
 # branch, the manifest to main. Runs when the renderer or the reference changes, or on dispatch - never on a schedule.
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150   # ~10,000 images: 13 fields, ENSO-split seasons, desktop + phone strips
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
