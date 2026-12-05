@@ -16,7 +16,8 @@ pooled, kept for readers that want an all-hours baseline; ranking and records
 use "hr". Launches more than HOUR_TOL hours from 00Z or 12Z (mostly event-driven
 specials) and launches with no hour are left out of every table.
 
-Indices: pwat 850t 700t 500t h500 thick fzl kidx tott (exact from levels) plus
+Indices: pwat 850t 700t 500t h500 thick fzl wbz kidx tott (exact from levels; heights
+  the level lists omit are filled hypsometrically, as the page fills them) plus
   ecape ship (via the native SHARPlib helper CLIMO_CAPE_BIN, identical physics
   to the app's WASM).
 
@@ -29,6 +30,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import functools
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -74,6 +76,7 @@ KEYS = [
     "h500",
     "thick",
     "fzl",
+    "wbz",
     "kidx",
     "tott",
     "ecape",
@@ -134,6 +137,23 @@ def launch_hour(header: str) -> float:
     return hh + (mm / 60.0 if 0 <= mm <= 59 else 0.0)
 
 
+def wetbulb_c(tc: np.ndarray, tdc: np.ndarray, p_pa: np.ndarray) -> np.ndarray:
+    """Psychrometric wet bulb (degC) at the levels' pressures, bisected as the page's wetbulbC:
+    e = es(Tw) - 6.6e-4 (1 + 0.00115 Tw) p (T - Tw), e from the dewpoint (capped at T)."""
+
+    def es(x):
+        return 6.112 * np.exp(17.67 * x / (x + 243.5))
+
+    td = np.minimum(tdc, tc)
+    e, p = es(td), p_pa / 100.0
+    lo, hi = td.copy(), tc.copy()
+    for _ in range(40):
+        tw = 0.5 * (lo + hi)
+        up = es(tw) - 6.6e-4 * (1 + 0.00115 * tw) * p * (tc - tw) > e
+        hi, lo = np.where(up, tw, hi), np.where(up, lo, tw)
+    return 0.5 * (lo + hi)
+
+
 def sounding_indices(block: list[str], elev: float = 0.0) -> dict | None:
     """block = the level lines of one sounding. Returns index dict or None."""
     P, T, D, H, W = [], [], [], [], []
@@ -169,21 +189,34 @@ def sounding_indices(block: list[str], elev: float = 0.0) -> dict | None:
     P, T, D, H, W = map(np.asarray, (P, T, D, H, W))
     o = np.argsort(-P)  # sfc -> top
     P, T, D, H, W = P[o], T[o], D[o], H[o], W[o]
+    H = H.copy()
     if not np.isfinite(H[0]):  # IGRA often omits sfc height
-        H = H.copy()
         H[0] = elev
+    # IGRA's significant levels usually carry no height, and its wind levels no temperature. Heights are filled
+    # hypsometrically from the layer's mean temperature (interpolated in ln p across the wind levels), re-anchored at
+    # every reported height, as the page's parseIGRA fills its temperature levels.
+    lnp = np.log(P)
+    ok_t = np.isfinite(T)
+    tf = np.interp(-lnp, -lnp[ok_t], T[ok_t], left=np.nan, right=np.nan) if ok_t.sum() >= 2 else T
+    for i in range(1, len(P)):
+        if not np.isfinite(H[i]):
+            H[i] = H[i - 1] + RD * 0.5 * (tf[i] + tf[i - 1]) / G * (lnp[i - 1] - lnp[i])
 
     def at(field, plevel):
+        """field at plevel (hPa): a level reporting it as it is, else in ln p between the nearest levels that carry it
+        (the page's profile holds its temperature levels only, so it interpolates across the wind levels the same way)."""
         pv = plevel * 100.0
         if pv >= P[0]:  # under the ground: the surface value within 20 hPa, as the page does
             return field[0] if pv - P[0] < 2000 else np.nan
-        for i in range(1, len(P)):
-            if P[i] <= pv:
-                if not (np.isfinite(field[i]) and np.isfinite(field[i - 1])):
-                    return np.nan
-                f = np.log(P[i - 1] / pv) / np.log(P[i - 1] / P[i])
-                return field[i - 1] + f * (field[i] - field[i - 1])
-        return np.nan
+        k = np.flatnonzero(np.isfinite(field))
+        below, above = k[P[k] >= pv], k[P[k] < pv]
+        if not len(below) or not len(above):
+            return np.nan
+        lo, hi = below[-1], above[0]
+        if P[lo] == pv:
+            return field[lo]
+        f = np.log(P[lo] / pv) / np.log(P[lo] / P[hi])
+        return field[lo] + f * (field[hi] - field[lo])
 
     # PWAT: (1/g) ∫ w dp  (mm). Many stations report dewpoint on only a fraction
     # of levels; integrating a shallow/sparse moisture profile yields absurd
@@ -210,12 +243,24 @@ def sounding_indices(block: list[str], elev: float = 0.0) -> dict | None:
     if P[0] < 100000:  # 1000 hPa under a surface within 20 hPa: hypsometric, from the surface virtual temperature
         e0 = 611.2 * np.exp(17.67 * (D[0] - 273.15) / (D[0] - 29.65)) if np.isfinite(D[0]) else 0.0
         h1000 = H[0] - RD * (T[0] / (1 - 0.378 * e0 / P[0])) / G * np.log(100000 / P[0]) if P[0] > 98000 else np.nan
-    fzl = np.nan
-    for i in range(1, len(P)):
-        if np.isfinite(T[i]) and np.isfinite(T[i - 1]) and T[i - 1] >= 273.15 > T[i]:
-            f = (273.15 - T[i - 1]) / (T[i] - T[i - 1])
-            fzl = float(H[i - 1] + f * (H[i] - H[i - 1]) - H[0])
+    fzl = np.nan  # the lowest 0 degC crossing over the levels with a temperature, as the page's freezingLvlAgl
+    k = np.flatnonzero(np.isfinite(T) & np.isfinite(H))
+    for a, b in itertools.pairwise(k):
+        if T[a] >= 273.15 > T[b]:
+            f = (273.15 - T[a]) / (T[b] - T[a])
+            fzl = float(H[a] + f * (H[b] - H[a]) - H[0])
             break
+    # wet-bulb zero: the lowest 0 degC crossing of the psychrometric wet bulb over the levels with a dewpoint, as the
+    # page's wbzAgl; only with the moisture coverage the other humidity indices need
+    wbz = np.nan
+    if moist_ok:
+        k = np.flatnonzero(np.isfinite(T) & np.isfinite(D) & np.isfinite(H))
+        tw = wetbulb_c(T[k] - 273.15, D[k] - 273.15, P[k])
+        for j in range(1, len(k)):
+            if tw[j - 1] >= 0 > tw[j]:
+                f = tw[j - 1] / (tw[j - 1] - tw[j])
+                wbz = float(H[k[j - 1]] + f * (H[k[j]] - H[k[j - 1]]) - H[0])
+                break
 
     def c(k):
         return np.nan if np.isnan(k) else k - 273.15
@@ -231,6 +276,7 @@ def sounding_indices(block: list[str], elev: float = 0.0) -> dict | None:
         # a 1000 hPa level at or within 20 hPa under the surface: higher stations give no thickness
         "thick": (h500 - h1000) if (np.isfinite(h500) and np.isfinite(h1000)) else np.nan,
         "fzl": fzl,
+        "wbz": wbz,
         "kidx": ((c(t850) - c(t500)) + c(d850) - (c(t700) - c(d700))) if moist_ok else np.nan,
         "tott": (c(t850) + c(d850) - 2 * c(t500)) if moist_ok else np.nan,
         "850spd": at(W, 850),
