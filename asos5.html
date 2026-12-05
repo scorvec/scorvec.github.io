@@ -50,11 +50,11 @@
     border-radius: 6px; font-size: 0.95rem; color: #6e5218; }
 
   .ao-bar { display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; align-items: center; justify-content: center; margin: 1rem 0 1rem; }
-  .ao-seg { display: inline-flex; border: 1px solid #c9cec6; border-radius: 9px; overflow: hidden; background: var(--panel); max-width: 100%; overflow-x: auto; }
+  .ao-seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; background: var(--panel); max-width: 100%; overflow-x: auto; }
   .ao-seg[hidden] { display: none; }
   .ao-seg button { border: 0; background: transparent; padding: 0.62rem 1.05rem; min-height: 44px; font: 600 1.02rem var(--f-sans, sans-serif);
-    color: #3d4540; cursor: pointer; white-space: nowrap; }
-  .ao-seg button + button { border-left: 1px solid #e3e6e0; }
+    color: var(--ink2); cursor: pointer; white-space: nowrap; }
+  .ao-seg button + button { border-left: 1px solid var(--rule); }
   .ao-seg button.on { background: var(--accent); color: #fff; }
   .ao-seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--panel); }
   .ao-all { font: 600 0.9rem var(--f-sans, sans-serif); color: var(--accent); background: var(--panel); border: 1px solid var(--accent);
@@ -67,12 +67,13 @@
   .ao-card:hover { border-color: var(--accent); }
   .ao-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
   .ao-card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-  .ao-card .r1 { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; }
+  .ao-card.hov { border-color: var(--dot); }
+  .ao-card .r1 { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; min-width: 0; }
+  .ao-card .bds { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ao-card .sid { font-weight: 700; font-size: 1.02rem; display: inline-flex; align-items: center; gap: 0.4em; }
   .ao-card .sid i { width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--dot); display: inline-block; }
-  .ao-card .bd { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0.05rem 0.3rem; white-space: nowrap; }
-  .ao-card .bd.hr { color: #8a4d17; border-color: #e5c9a8; background: #fdf6ec; }
-  .ao-card .bd.sp { color: #8a4d17; border-color: #f0c9a3; background: #fdf0e3; }
+  .ao-card .bd { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  .ao-card .bd.hr, .ao-card .bd.sp { color: #8a4d17; border: 1px solid #e5c9a8; background: #fdf6ec; border-radius: 4px; padding: 0.05rem 0.3rem; }
   .ao-card .nm { font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.05rem; }
   .ao-card .now { font-family: var(--f-serif, serif); font-size: 1.6rem; line-height: 1.15; margin: 0.3rem 0 0.1rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
   .ao-card .now small { font-family: var(--f-sans, sans-serif); font-size: 0.78rem; color: var(--muted); }
@@ -102,7 +103,7 @@
   .ao-panel[hidden] { display: none; }
   .ao-panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .ao-ov { cursor: crosshair; }
-  .ao-tip { position: absolute; z-index: 5; pointer-events: none; background: rgba(255,255,255,0.97); border: 1px solid #c9cec6; border-radius: 7px;
+  .ao-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 7px;
     padding: 0.4rem 0.6rem; font-size: 0.9rem; line-height: 1.4; box-shadow: 0 2px 10px rgba(0,0,0,0.08); max-width: 340px; }
   .ao-tip[hidden] { display: none; }
   .ao-tip code { font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; }
@@ -121,7 +122,11 @@
     #varSeg button { border-top: 1px solid #e3e6e0; }
     #varSeg button:nth-child(-n+3) { border-top: 0; }
     #varSeg button:not(:nth-child(3n+1)) { border-left: 1px solid #e3e6e0; }
-    .ao-card .now { font-size: 1.35rem; }
+    #unitSeg button, #spanSeg button { padding: 0.55rem 0.5rem; }   /* units and span share one row */
+    .ao-cards { gap: 0.45rem; }
+    .ao-card { padding: 0.5rem 0.55rem 0.45rem; }
+    .ao-card .now { font-size: 1.3rem; margin: 0.15rem 0 0.05rem; }
+    .ao-card .ln { font-size: 0.82rem; line-height: 1.4; }
     .ao-panel { height: 52vh; }
   }
 </style>
@@ -357,7 +362,7 @@
   // (visBelow: the visibility was a "less than" report, M1/4SM)
   var E = 0, T = 1, D = 2, DIR = 3, SPD = 4, VIS = 5, CIG = 6, WX = 7, GST = 8, REP = 9, VLO = 10, VHI = 11, VRB = 12, VLT = 13;
   var WINDOW_MAX_H = 36;
-  var state = { unit: "F", vr: "t", wu: "kt", iso: null, spanH: 36, zoom: null, live: {}, branch: null, src: {}, data: null, failed: 0, cached: false };
+  var state = { hl: null, unit: "F", vr: "t", wu: "kt", iso: null, spanH: 36, zoom: null, live: {}, branch: null, src: {}, data: null, failed: 0, cached: false };
 
   // ---------------------------------------------------------------- time (cheap)
   var fmtCache = {}, offCache = {};
@@ -713,6 +718,8 @@
       b.setAttribute("aria-pressed", "false");
       b.innerHTML = '<div class="r1"><span class="sid"><i></i>' + s.id + '</span><span class="bds"></span></div><div class="nm">' + s.name +
         '</div><div class="now">–</div><div class="mm"></div>';
+      b.addEventListener("pointerenter", function (ev) { if (ev.pointerType === "mouse" && state.iso === null) { state.hl = s.i; renderChart(); } });
+      b.addEventListener("pointerleave", function () { if (state.hl === s.i) { state.hl = null; renderChart(); } });
       b.addEventListener("click", function () {
         setIso(state.iso === s.i ? null : s.i);
         // on a phone the chart sits below 11 rows of cards: bring it up
@@ -783,15 +790,18 @@
       var seen = []; st.obs.forEach(function (q) { if (q[E] >= st.m0 && q[WX]) q[WX].split(/\s+/).forEach(function (c) { if (seen.indexOf(c) < 0) seen.push(c); }); });
       mm = '<div class="ln one"><span class="mu">today: ' + (seen.length ? seen.slice(0, 6).join(" ") : "none") + "</span></div>";
     }
-    var lr = st.reports[st.reports.length - 1];
-    var bd = '<span class="bd' + (st.cad > 5 ? " hr" : "") + '">' + (st.cad > 5 ? "hourly" : "5-min") + "</span>" +
-      (lr ? ' <span class="bd' + (lr.type === "SPECI" ? " sp" : "") + '" title="' + lr.raw.replace(/"/g, "&quot;") + '">' + lr.type.toLowerCase() + " " + hShort(lx(lr.e, tz)) + "</span>" : "");
+    // one item: a SPECI in the last hour, else "hourly" for a station without 5-minute rows, else the latest report's
+    // time; its raw text on hover
+    var lr = st.reports[st.reports.length - 1], raw = lr ? ' title="' + lr.raw.replace(/"/g, "&quot;") + '"' : "";
+    var bd = lr && lr.type === "SPECI" && nowS() - lr.e < 3600 ? '<span class="bd sp"' + raw + ">speci " + hShort(lx(lr.e, tz)) + "</span>"
+      : st.cad > 5 ? '<span class="bd hr"' + raw + ">hourly</span>"
+      : lr ? '<span class="bd"' + raw + ">metar " + hShort(lx(lr.e, tz)) + "</span>" : "";
     return { bd: bd, now: now, mm: mm };
   }
   function renderCards() {
     STATIONS.forEach(function (s, i) {
       var el = cardEls[i], st = state.data[i];
-      el.className = "ao-card" + (state.iso === i ? " sel" : "");
+      el.classList.toggle("sel", state.iso === i);
       el.setAttribute("aria-pressed", state.iso === i ? "true" : "false");
       if (!st) { el.querySelector(".now").innerHTML = '<small>loading…</small>'; return; }
       var h = cardHTML(st);
@@ -848,6 +858,7 @@
           if (!pen) { c.moveTo(X, Y); pen = true; } else if (S.mode === "step") { c.lineTo(X, py); c.lineTo(X, Y); } else c.lineTo(X, Y);
           px = X; py = Y;
         }
+        if (S.halo) { c.save(); c.globalAlpha = 0.9; c.strokeStyle = PANEL; c.lineWidth = S.width + 3; c.stroke(); c.restore(); }
         c.stroke();
       }
       var ms = S.marker || 0;
@@ -890,7 +901,7 @@
     for (var k = lo; k < p.length && p[k][0] <= px + 28; k++) { var dx = p[k][0] - px, dy = p[k][1] - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p[k]; } }
     return best;
   };
-  var P1, P2;
+  var P1, P2, PANEL = getComputedStyle(document.documentElement).getPropertyValue("--panel").trim() || "#fff";
 
   function seriesFor(st, kind) {           // -> {x:[local secs], y:[...], extra}
     var tz = st.s.tz, xs = [], ys = [], ex = [];
@@ -918,16 +929,17 @@
     var isoSt = state.iso != null && state.iso >= 0 ? state.data[state.iso] : null;
     var series = [], ymin = Infinity, ymax = -Infinity, over = [];
     var kinds = vr === "k" ? ["spd"] : [vr];
-    var shown = isoSt ? [isoSt] : data;              // an isolated station is drawn on its own
+    var hlSt = !isoSt && state.hl != null ? state.data[state.hl] : null;   // the trace of the card under the pointer
+    var shown = isoSt ? [isoSt] : hlSt ? data.filter(function (x) { return x !== hlSt; }).concat([hlSt]) : data;   // an isolated station on its own
     shown.forEach(function (st) {
-      var me = st === isoSt;
+      var me = st === isoSt || st === hlSt;
       kinds.forEach(function (kd) {
         var S = seriesFor(st, kd);
-        S.color = st.s.color; S.width = me ? 2.6 : 1.5; S.st = st; S.kind = kd;
+        S.color = st.s.color; S.width = me ? 2.6 : 1.5; S.halo = st === hlSt; S.st = st; S.kind = kd;
         S.label = st.s.id; S.gap = kd === "v" || kd === "c" ? 3 * 3600 : 2.2 * 3600;
         if (vr === "v" || vr === "c") S.mode = "step";
         if (vr === "w") { S.mode = "points"; S.marker = me ? 6 : 4.5; }
-        else S.marker = me ? 2.6 : 0;
+        else S.marker = st === isoSt ? 2.6 : 0;
         series.push(S);
         S.y.forEach(function (y, k) { if (y == null || S.x[k] < xr[0] || S.x[k] > xr[1]) return; if (y < ymin) ymin = y; if (y > ymax) ymax = y; });
       });
@@ -957,7 +969,7 @@
       P2.el.hidden = false;
       var ds = [];
       shown.forEach(function (st) {
-        var S = seriesFor(st, "dir"); S.mode = "points"; S.marker = st === isoSt ? 3.6 : 2.4; S.color = st.s.color; S.alpha = 0.9;
+        var S = seriesFor(st, "dir"); S.mode = "points"; S.marker = st === isoSt || st === hlSt ? 3.6 : 2.4; S.color = st.s.color; S.alpha = 0.9;
         S.st = st; S.kind = "dir"; ds.push(S);
       });
       var dunder = [];
@@ -1038,6 +1050,8 @@
     var extra = [wind, o[VIS] != null ? "vis " + fV(o[VIS], o[VLT]) : "", o[CIG] != null ? "ceiling " + fG(o[CIG]) : "", o[WX] || ""].filter(Boolean).join(" · ");
     return head + (t + d ? t + d + "<br>" : "") + extra;
   }
+  var hovI = null;
+  function hovCard(i) { if (i === hovI) return; if (hovI != null) cardEls[hovI].classList.remove("hov"); if (i != null) cardEls[i].classList.add("hov"); hovI = i; }
   function attach(P) {
     var drag = null;
     function rel(ev) { var r = P.ov.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
@@ -1050,6 +1064,7 @@
       [P1, P2].forEach(function (Q) { if (!Q.spec || Q.el.hidden) return; var x = p[0], qo = Q.octx; qo.strokeStyle = "#b8bcb4"; qo.setLineDash([3, 3]);
         qo.beginPath(); qo.moveTo(x + 0.5, Q.box[1]); qo.lineTo(x + 0.5, Q.box[1] + Q.box[3]); qo.stroke(); qo.setLineDash([]); });
       var hit = P.nearest(p[0], p[1]);
+      hovCard(hit && hit[2].st && !hit[2].rep ? hit[2].st.s.i : null);
       if (!hit) { tip.hidden = true; return; }
       o.beginPath(); o.arc(hit[0], hit[1], 5, 0, 6.283); o.strokeStyle = "#1d211b"; o.lineWidth = 1.5; o.stroke();
       tip.innerHTML = tipFor(hit); tip.hidden = false;
@@ -1059,7 +1074,7 @@
       tip.style.left = Math.max(4, tx) + "px"; tip.style.top = ty + "px";
     }
     P.ov.addEventListener("pointermove", hoverAt);
-    P.ov.addEventListener("pointerleave", function () { tip.hidden = true; P.clearOverlay(); drag = null; });
+    P.ov.addEventListener("pointerleave", function () { tip.hidden = true; P.clearOverlay(); drag = null; hovCard(null); });
     P.ov.addEventListener("pointerdown", function (ev) { if (ev.pointerType === "mouse" && ev.button === 0) drag = rel(ev)[0]; else hoverAt(ev); });
     P.ov.addEventListener("pointerup", function (ev) {
       if (drag == null) return; var x2 = rel(ev)[0], a = Math.min(drag, x2), b = Math.max(drag, x2); drag = null;
