@@ -2,20 +2,21 @@ name: MJO impacts by phase and season (CMIP6 reference build)
 
 # Builds the reference that mjo-impacts.yml draws (scripts/mjo/data/reference/mjo_impacts_site.{npz,json}) from every
 # historical member of the 11 screened CMIP6 models (1979-2014; scripts/mjo/data/reference/cmip6_mjo_members.csv):
-#   extract    one job per member streams its daily rlut, pr, tas and ua (and zg where it has one) from the Pangeo
+#   extract    one job per member streams its daily rlut, pr, tas and ua (and zg / psl where it has them) from the Pangeo
 #              CMIP6 archive on Google Cloud (anonymous; ~11-19 GB read a member, the plev8 ua/zg chunks being read
 #              whole) and keeps only the reductions (scripts/mjo/src/cmip6_mjo_extract.py member); they go to the
 #              release below. A member of the first build is checked against its fingerprint (a warning if it differs).
 #   compose    one job per model: its reductions from the release -> its composites (mjo_impacts.py compose; members
 #              pooled, so a model counts once in the test however many members it has)
 #   observed   (input `observed`) the observed composites and the checks on the observed index, recomputed from the
-#              observed fields the release keeps (era5_t2m.npz, era5_z500.npz, gpcp.npz: mjo_obs_prepare.py), the
+#              observed fields the release keeps (era5_t2m.npz, era5_z500.npz, era5_slp.npz, gpcp.npz: mjo_obs_prepare.py), the
 #              observed RMM (scripts/mjo/data/reference/rmm_era5.nc) and its band means (release rmm-era5-v1); they
 #              replace OBS.npz/.json, validate.json and ensocheck.json in the release (ensocheck's CMIP6 part is kept)
 #   reference  the across-model tests and masks, with the observed composites and the offline checks kept in the same
 #              release (OBS.npz/.json, selected.json, validate.json, detrendcheck.json, ensocheck.json), commits the
 #              reference and dispatches mjo-impacts.yml to draw it.
-# `extract: false` recomposes from the release's reductions without streaming CMIP6 again. A `models` subset is a trial:
+# `extract: false` recomposes from the release's reductions without streaming CMIP6 again; `variables` streams only those
+# (a variable added later) and keeps the release's other reductions. A `models` subset is a trial:
 # it extracts and composes only those models and keeps the reference as an artifact (a commit needs every model).
 # Compose and reference run only when every earlier job succeeded: re-run the failed jobs to finish. Dispatch only.
 on:
@@ -25,6 +26,9 @@ on:
         description: "Stream CMIP6 (false: compose from the release's reductions)"
         type: boolean
         default: true
+      variables:
+        description: "With extract: only these, comma-separated (e.g. psl; empty: every variable)"
+        default: ""
       models:
         description: "Models, comma-separated (empty: all 11; a subset never commits)"
         default: ""
@@ -124,6 +128,7 @@ jobs:
         env:
           DATA_ARCHIVE: ${{ runner.temp }}/archive
           W: "2"   # two variables at a time; the block cap keeps each near 1.5 GB of decoded chunks
+          VARS: ${{ inputs.variables }}
         run: python scripts/mjo/src/cmip6_mjo_extract.py member "${{ matrix.model }}" "${{ matrix.member }}"
       - name: Into the release
         env:
@@ -181,7 +186,7 @@ jobs:
           model, red = os.environ["MODEL"], pathlib.Path(os.environ["RED"])
           with open(os.environ["MEMBERS"]) as fh:
               rows = [r for r in csv.DictReader(fh) if r["model"] == model]
-          want = {f"{model}_{r['member']}_{v}.npz" for r in rows for v in ("rlut", "pr", "tas", "ua") + (("z500",) if r["zg"] else ())}
+          want = {f"{model}_{r['member']}_{v}.npz" for r in rows for v in ("rlut", "pr", "tas", "ua") + (("z500",) if r["zg"] else ()) + (("psl",) if r["psl"] else ())}
           missing = sorted(want - {p.name for p in red.glob("*.npz")})
           if missing:
               raise SystemExit(f"missing from the release: {missing}")
@@ -218,7 +223,7 @@ jobs:
         run: |
           A="$DATA_ARCHIVE/cmip6_mjo"
           mkdir -p "$A/obs" "$A/comp"
-          gh release download "$REL" --repo "$GITHUB_REPOSITORY" -p era5_t2m.npz -p era5_z500.npz -p gpcp.npz -D "$A/obs"
+          gh release download "$REL" --repo "$GITHUB_REPOSITORY" -p era5_t2m.npz -p era5_z500.npz -p era5_slp.npz -p gpcp.npz -D "$A/obs"
           gh release download rmm-era5-v1 --repo "$GITHUB_REPOSITORY" -p era5_rmm_bands.npz -D "$A/obs"
           gh release download "$REL" --repo "$GITHUB_REPOSITORY" -p ensocheck.json -D "$A"
           ls -la "$A/obs"

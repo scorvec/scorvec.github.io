@@ -5,10 +5,11 @@ is the observed RMM (rmm_era5.py, data/reference/rmm_era5.nc), read by mjo_impac
 t2m    ERA5 2 m temperature, wb2_1p5_daily_global (1959-2026; dimension order differs by year, so
        transposed by name), 1979-2024 -> na / sa grids                                      -> obs/era5_t2m.npz
 z500   ERA5 500 hPa height, wb2_1p5_daily (NH, metres), 1979-2024 -> nh grid                  -> obs/era5_z500.npz
+slp    ERA5 mean sea-level pressure, wb2_1p5_daily (NH, hPa), 1979-2024 -> nh grid            -> obs/era5_slp.npz
 gpcp   GPCP 1DD v1.3 daily precipitation (NOAA NCEI CDR, 1 deg), 1997-2024 -> band / na / sa  -> obs/gpcp.npz
        (from NCEI, which serves GPCP one file per day.)
 
-  python mjo_obs_prepare.py t2m z500 gpcp
+  python mjo_obs_prepare.py t2m z500 slp gpcp
 """
 
 from __future__ import annotations
@@ -73,6 +74,14 @@ def z500():
     print(f"ERA5 z500: {len(d)} days, NH mean {m:.0f} m")
 
 
+def slp():
+    d, o = _era5("slp", "wb2_1p5_daily", ["nh"])
+    m = float(np.nanmean(o["nh"][:365].astype(float)))
+    assert 950 < m < 1050, f"slp units? mean {m} (expected hPa)"
+    np.savez_compressed(OBS / "era5_slp.npz", dates=d, psl_nh=o["nh"])
+    print(f"ERA5 slp: {len(d)} days, NH mean {m:.1f} hPa")
+
+
 def gpcp(y0=1997, y1=2024):
     base = "https://www.ncei.noaa.gov/data/global-precipitation-climatology-project-gpcp-daily/access"
     cache = OBS / "gpcp_raw"
@@ -121,7 +130,7 @@ def gpcp(y0=1997, y1=2024):
 def main() -> int:
     OBS.mkdir(parents=True, exist_ok=True)
     for c in sys.argv[1:]:
-        {"t2m": t2m, "z500": z500, "gpcp": gpcp}[c]()
+        {"t2m": t2m, "z500": z500, "slp": slp, "gpcp": gpcp}[c]()
     return 0
 
 

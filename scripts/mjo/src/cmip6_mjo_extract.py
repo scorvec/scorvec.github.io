@@ -8,21 +8,23 @@ Per (model, member, variable), 1979-2014 of the historical run, regridded biline
   band   15S-15N x 144 at 2.5 deg      rlut, pr, u850, u250  (the W&H RMM grid; spectra and propagation)
   na     15-75N, 190-310E at 2 deg     tas, pr               (North America)
   sa     57S-15N, 270-330E at 2 deg    tas, pr               (South America)
-  nh     0-90N x 144 at 2.5 deg        z500                  (flat NH map)
+  nh     0-90N x 144 at 2.5 deg        z500, psl             (flat NH map)
 stored as float16 in cmip6_mjo/red/<model>_<member>_<var>.npz with the model's own dates (cftime
-calendars kept: 360-day and noleap models carry their own month/day). Units: pr mm/day, tas K, rlut W m-2, ua m/s, zg m.
+calendars kept: 360-day and noleap models carry their own month/day). Units: pr mm/day, tas K, rlut W m-2, ua m/s, zg m, psl hPa.
 
 The daily `day` table carries ua and zg on plev8 (1000, 850, 700, 500, 250, 100, 50, 10 hPa) in chunks that hold all 8
 levels, so one level costs the full 3-D read (~11-19 GB a member for 1979-2014); 250 hPa stands in for RMM's 200 hPa.
 
-Members: every historical member of the screened models that has daily rlut, pr, tas and ua (z500 too where it has zg),
+Members: every historical member of the screened models that has daily rlut, pr, tas and ua (z500 and psl too where it
+has zg / psl),
 with its store, in data/reference/cmip6_mjo_members.csv (written from the Pangeo catalogue). The reductions of the
 first build (up to two members a model) are fingerprinted in data/reference/cmip6_mjo_red_digest.json, and a member
 extracted again is checked against it.
 
     python cmip6_mjo_extract.py screen             # one member per candidate model: rlut + pr (Pangeo catalogue)
     python cmip6_mjo_extract.py members M1 M2 ...  # every member of the screened models -> cmip6_mjo_members.csv
-    python cmip6_mjo_extract.py member MODEL MEM   # one listed member: rlut, pr, tas, ua (+ z500), checked on its digest
+    python cmip6_mjo_extract.py member MODEL MEM   # one listed member: rlut, pr, tas, ua (+ z500, psl), checked on its
+                                                   # digest; VARS=psl,... extracts only those
     python cmip6_mjo_extract.py digest             # fingerprint the listed members' reductions in red/ -> the digest
     python cmip6_mjo_extract.py list
 """
@@ -50,7 +52,8 @@ MEMBERS = Path(__file__).resolve().parents[1] / "data" / "reference" / "cmip6_mj
 # catalogue members whose stores do not cover Y0-Y1 (found by the extraction), left out of MEMBERS
 SHORT = {("CESM2", "r9i1p1f1"): "its ua store ends in 1889"}
 DIGEST = MEMBERS.with_name("cmip6_mjo_red_digest.json")
-NEED = ["rlut", "pr", "ua", "tas"]  # daily variables a member must have to be used (zg is optional: z500 only)
+NEED = ["rlut", "pr", "ua", "tas"]  # daily variables a member must have to be used (zg and psl are optional)
+OPTIONAL = ["zg", "psl"]
 Y0, Y1 = 1979, 2014
 GRIDS = {
     "band": (np.arange(-15.0, 15.01, 2.5), np.arange(0.0, 360.0, 2.5)),
@@ -59,7 +62,14 @@ GRIDS = {
     "nh": (np.arange(0.0, 90.01, 2.5), np.arange(0.0, 360.0, 2.5)),
 }
 # which grids each stored variable goes to
-PLAN = {"rlut": ["band"], "pr": ["band", "na", "sa"], "tas": ["na", "sa"], "ua": ["band"], "z500": ["nh"]}
+PLAN = {
+    "rlut": ["band"],
+    "pr": ["band", "na", "sa"],
+    "tas": ["na", "sa"],
+    "ua": ["band"],
+    "z500": ["nh"],
+    "psl": ["nh"],
+}
 # job variable -> (store variable, {output name: pressure level or None}); ua is read ONCE for both levels
 SRC = {
     "rlut": ("rlut", {"rlut": None}),
@@ -67,6 +77,7 @@ SRC = {
     "tas": ("tas", {"tas": None}),
     "ua": ("ua", {"u850": 85000.0, "u250": 25000.0}),
     "z500": ("zg", {"z500": 50000.0}),
+    "psl": ("psl", {"psl": None}),
 }
 
 
@@ -109,9 +120,15 @@ def zstore(model, member, var):
 
 
 def write_members(models):
-    """Every member of `models` with all of NEED, and its stores (zg empty where the member has none) -> MEMBERS."""
+    """Every member of `models` with all of NEED, and its stores (an OPTIONAL one empty where the member has none)
+    -> MEMBERS."""
     rows = [
-        {"model": m, "member": mem, **{v: zstore(m, mem, v) for v in NEED}, "zg": zstore(m, mem, "zg") or ""}
+        {
+            "model": m,
+            "member": mem,
+            **{v: zstore(m, mem, v) for v in NEED},
+            **{v: zstore(m, mem, v) or "" for v in OPTIONAL},
+        }
         for m in models
         for mem in members(m, NEED)
         if (m, mem) not in SHORT
@@ -237,7 +254,7 @@ def extract(model, member, var, z):
     lon = lon[so]
     times = da.time.values
     dates = np.array([f"{t.year:04d}-{t.month:02d}-{t.day:02d}" for t in times])
-    scale = 86400.0 if var == "pr" else 1.0
+    scale = {"pr": 86400.0, "psl": 0.01}.get(var, 1.0)  # kg m-2 s-1 -> mm/day, Pa -> hPa
     outs = {(n, g): [] for n in outv for g in PLAN[var]}
     nt = len(times)
     # Blocks ALIGNED to the zarr time chunks (a 180-day block over a 1,135-day chunk re-read the chunk six times),
@@ -327,7 +344,12 @@ def main() -> int:
         model, member = sys.argv[2:]
         r = listed(model, member)
         # the two plev8 reads (ua, z500) at the ends of the queue, so they overlap as little as possible
-        jobs = [(model, member, v, r[SRC[v][0]]) for v in ("ua", "rlut", "pr", "tas", "z500") if r[SRC[v][0]]]
+        only = [v for v in os.environ.get("VARS", "").split(",") if v]
+        jobs = [
+            (model, member, v, r[SRC[v][0]])
+            for v in ("ua", "rlut", "pr", "tas", "psl", "z500")
+            if r[SRC[v][0]] and (not only or v in only)
+        ]
         run(jobs, workers=workers)
         names = [f"{model}_{member}_{j[2]}.npz" for j in jobs]
         missing = [n for n in names if not (OUT / n).exists()]

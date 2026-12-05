@@ -77,7 +77,15 @@ SITE_LAGS = (0, 10)
 LAGWIN = {0: (-2, 2), 10: (8, 12)}  # days averaged for each site lag (v2; v1 used the single day t+lag)
 HP_CUT = 120  # fields: every Fourier component with a period over HP_CUT days removed
 HP_HALF = 60  # ... and the first / last HP_HALF days of each record dropped (filter edges)
-FIELDS = ("tas_na", "tas_sa", "pr_na", "pr_sa", "pr_band", "z500_nh")  # band: the tropics, 15S-15N all the way round
+FIELDS = (
+    "tas_na",
+    "tas_sa",
+    "pr_na",
+    "pr_sa",
+    "pr_band",
+    "z500_nh",
+    "psl_nh",
+)  # band: the tropics, 15S-15N all the way round
 MIN_DAYS, MIN_EVENTS, AGREE, ALPHA = 30, 8, 0.6, 0.10
 AGREE_ALT = 2 / 3  # a stricter sign-agreement rule, whose robust area the reference reports alongside (robust_area)
 # Model screen, FIXED before any composite is looked at (Ahn et al. 2020, Le et al. 2021 find good-MJO CMIP6 models at an
@@ -803,6 +811,7 @@ def obs():
         "tas_na": ("era5_t2m.npz", "tas_na"),
         "tas_sa": ("era5_t2m.npz", "tas_sa"),
         "z500_nh": ("era5_z500.npz", "z500_nh"),
+        "psl_nh": ("era5_slp.npz", "psl_nh"),
         "pr_na": ("gpcp.npz", "pr_na"),
         "pr_sa": ("gpcp.npz", "pr_sa"),
         "pr_band": ("gpcp.npz", "pr_band"),

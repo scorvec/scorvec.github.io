@@ -103,6 +103,14 @@ FIELD = {
         lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=[-180, 180, -15, 15],
     ),
+    "psl_nh": dict(
+        var="sea-level pressure",
+        unit="hPa",
+        grid="nh",
+        cmap="RdBu_r",
+        lv=[-8, -6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6, 8],
+        ext=None,
+    ),
     "z500_nh": dict(
         var="500 hPa height",
         unit="gpm",
