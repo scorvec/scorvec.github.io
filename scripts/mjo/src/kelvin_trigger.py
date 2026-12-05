@@ -10,8 +10,8 @@ member's 200 hPa meridional wind on that pattern:
   forecast   the control and the 50 perturbed members' v at 200 hPa at each 00 UTC valid time to day 10 (the files the
              MJO chart's run already fetched), as 1.5-degree means (7 x 7 points of 0.25 degrees), less the ERA5
              normal, projected on the pattern and standardised as in the reference
-  record     the control's first 00 UTC field of each run (the analysis of a 00 UTC run), one value a day, for the
-             watch's own track record
+  record     the control's 0-h field of each 00 UTC run (its analysis), one value a day, for the watch's own track
+             record; a 12 UTC run adds nothing to it
 
 Outputs
   assets/sst/kelvin_trigger.webp       the members' index by day with the threshold, and the share of members above it
@@ -63,7 +63,8 @@ def coarse(da: xr.DataArray, lat: np.ndarray, lon: np.ndarray) -> xr.DataArray:
 
 
 def member_index(date: str, hh: str, ref: xr.Dataset):
-    """(valid days, z (day, member)) to DAYS, the control first, and the record's (day, value)."""
+    """(valid days, z (day, member)) to DAYS, the control first, and the record's (day, value) (None from a 12 UTC
+    run)."""
     import download_aifs
     import store as ecmwf
 
@@ -99,7 +100,7 @@ def member_index(date: str, hh: str, ref: xr.Dataset):
             raise SystemExit(f"kelvin_trigger: the members' v at +{h} h does not cover 40S-10N, 180-40W")
         normal = (harmonics(pd.DatetimeIndex([valid])) @ coef).reshape(lat.size, lon.size)
         z = (((fields - normal) * pat).sum(axis=(1, 2)) - ref.attrs["mean"]) / ref.attrs["std"]
-        if first is None:
+        if int(h) == 0:  # a 00 UTC run's analysis; a 12 UTC run's first 00 UTC field is a forecast
             first = (valid.normalize(), float(z[0]))
         if lead >= 1:
             days.append(valid.normalize())
@@ -168,9 +169,11 @@ def main() -> int:
         rec = pd.Series(old["record"]["z"], index=pd.DatetimeIndex(old["record"]["dates"]))
     except (FileNotFoundError, json.JSONDecodeError, KeyError):
         rec = pd.Series(dtype=float)
-    rec[first[0]] = first[1]  # a later run's analysis replaces an earlier one for the same day
+    if first is not None:
+        rec[first[0]] = first[1]
     rec = rec.sort_index()
-    rec = rec[rec.index > rec.index[-1] - pd.Timedelta(days=RECORD)]
+    if len(rec):
+        rec = rec[rec.index > rec.index[-1] - pd.Timedelta(days=RECORD)]
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     render(init, days, zm, rec, thr, out)
