@@ -45,8 +45,8 @@ def open_snowfall():
         raise SystemExit(f"{VAR} is not in the store; snow variables: {[v for v in ds.data_vars if 'snow' in v]}")
     a = ds[VAR]
     units = a.attrs.get("units", "")
-    if units and units != "m":
-        raise SystemExit(f"{VAR} units {units!r}, expected m (of water equivalent)")
+    if units and units.split()[0] != "m":  # ARCO: "m of water equivalent"
+        raise SystemExit(f"{VAR} units {units!r}, expected metres of water equivalent")
     glat, glon = GRIDS["na"]
     return a.sel(
         latitude=slice(glat.max() + HALF, glat.min() - HALF), longitude=slice(glon.min() - HALF, glon.max() + HALF)
