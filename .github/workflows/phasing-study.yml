@@ -15,6 +15,10 @@ on:
       days:
         description: 'Only the first N days of each season (empty = all of November-March)'
         default: ''
+      only_superposition:
+        description: 'Skip the trough-merger analysis (the superposition test alone)'
+        type: boolean
+        default: false
       recombine_run:
         description: 'Analyse the part artifacts of this earlier run instead of reading ERA5 (blank = run the parts)'
         default: ''
@@ -80,9 +84,13 @@ jobs:
       - name: Analyse
         run: |
           set -o pipefail
-          python scripts/phasing/phasing_study.py analyse parts/phasing_*.npz --out phasing_study.json
+          if [ "${{ inputs.only_superposition }}" != true ]; then
+            python scripts/phasing/phasing_study.py analyse parts/phasing_*.npz --out phasing_study.json
+          fi
+          python scripts/phasing/phasing_study.py superposition parts/phasing_*.npz \
+            --events scripts/mjo/data/reference/jet_branches_events.csv --out phasing_superposition.json
       - uses: actions/upload-artifact@v7
         with:
           name: phasing-study-results
-          path: phasing_study.json
+          path: phasing_*.json
           retention-days: 30

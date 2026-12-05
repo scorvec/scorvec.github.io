@@ -27,6 +27,11 @@ product's ERA5 reference (WeatherBench 2, 0.25 deg, 13 levels), then 2 x 2 block
 
     python phasing_study.py fetch --winter 2016 --out p_2016.npz
     python phasing_study.py analyse parts/p_*.npz --out phasing_study.json
+    python phasing_study.py superposition parts/p_*.npz --events ../mjo/data/reference/jet_branches_events.csv --out s.json
+
+  superposition  the jet product's superposition events (published thresholds) against the same cyclones: bomb and
+                 deep-low rates after each onset near its centre, against the same place and calendar time in the
+                 other winters
 """
 
 from __future__ import annotations
@@ -466,6 +471,62 @@ def analyse(paths, out):
     print(f"wrote {out}")
 
 
+def superposition(paths, events_csv, out, ndraw=2000, seed=20261205):
+    """The jet product's ERA5 superposition events (published thresholds, scripts/mjo/data/reference) against the same
+    cyclone tracks: the bomb and deep-low rates after each event's onset, near its centre, against the same place and
+    calendar time (day of season, hour) in every other winter; by region, with a 95 % interval from resampling the
+    winters."""
+    parts = [np.load(p) for p in sorted(paths)]
+    times = pd.DatetimeIndex(np.concatenate([p["times"] for p in parts]))
+    msl = np.concatenate([p["msl"] for p in parts])
+    B = as_arrays(bombs(cyclones(msl, parts[0]["orog"], times)))
+    del msl
+    winter = (times.year + (times.month >= 11)).values
+    ws = np.unique(winter)
+    slot = JB.season_slot(times)
+    key = {(winter[i], slot[i], times[i].hour): i for i in range(len(times))}
+    at = {t: i for i, t in enumerate(times)}
+    ev = pd.read_csv(events_csv, parse_dates=["onset"])
+    rows = []
+    for e in ev.itertuples():
+        i = at.get(e.onset)
+        if i is None:
+            continue
+        rec = {"region": e.region, "w": winter[i]}
+        for outcome in ("bomb", "deep"):
+            hit = followed({"i": i, "lat": e.lat, "lon": e.lon % 360}, B, RADIUS_KM, outcome)
+            null = [
+                followed({"i": j, "lat": e.lat, "lon": e.lon % 360}, B, RADIUS_KM, outcome)
+                for w2 in ws
+                if w2 != winter[i] and (j := key.get((w2, slot[i], times[i].hour))) is not None
+            ]
+            rec[outcome], rec[outcome + "_chance"] = float(hit), float(np.mean(null))
+        rows.append(rec)
+    df = pd.DataFrame(rows)
+    rng = np.random.default_rng(seed)
+    res = {"events": len(df), "events_in_file": len(ev), "radius_km": RADIUS_KM}
+    for region, d in [("all", df), *df.groupby("region")]:
+        r = {"events": len(d)}
+        for outcome in ("bomb", "deep"):
+            g = d.groupby("w")[[outcome, outcome + "_chance"]].sum()
+            obs, exp = g[outcome].sum(), g[outcome + "_chance"].sum()
+            boot = []
+            for _ in range(ndraw):
+                s_ = g.loc[rng.choice(g.index, g.index.size)].sum()
+                if s_[outcome + "_chance"] > 0:
+                    boot.append(s_[outcome] / s_[outcome + "_chance"])
+            if exp == 0 or not boot:
+                r[outcome] = {"after_event": round(obs / len(d), 3), "chance": 0.0}
+                continue
+            lo, hi = np.percentile(boot, [2.5, 97.5])
+            r[outcome] = {"after_event": round(obs / len(d), 3), "chance": round(exp / len(d), 3),
+                          "ratio": round(float(obs / exp), 2), "ci95": [round(float(lo), 2), round(float(hi), 2)]}  # fmt: skip
+        res[region] = r
+        print(region, json.dumps(r), flush=True)
+    Path(out).write_text(json.dumps(res, indent=1, default=str))
+    print(f"wrote {out}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -476,9 +537,15 @@ def main() -> int:
     a = sub.add_parser("analyse")
     a.add_argument("parts", nargs="+")
     a.add_argument("--out", required=True)
+    j = sub.add_parser("superposition")
+    j.add_argument("parts", nargs="+")
+    j.add_argument("--events", required=True)
+    j.add_argument("--out", required=True)
     x = ap.parse_args()
     if x.cmd == "fetch":
         fetch(x.winter, x.out, x.days)
+    elif x.cmd == "superposition":
+        superposition(x.parts, x.events, x.out)
     else:
         analyse(x.parts, x.out)
     return 0
