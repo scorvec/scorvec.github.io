@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""The snow monitor's daily update (snow.yml): the new IMS and ERA5 days, their maps and the extent series.
+
+    python snow_daily.py --ref REFDIR [--days 45] [--keep 90]
+    python snow_daily.py --check        # stale=true when a run would add a day (the backstop runs skip otherwise)
+
+REFDIR holds snow_ref.npz and snow_ref.json (snow_ref.py, release snow-ref-v1). Each run adds the days not yet in
+assets/snow/snow_series.json: IMS through today (NSIDC posts the day's analysis in the early afternoon UTC), ERA5
+through the store's last ERA5T day (about six days back), at most --days back on a first run. Maps, one per product,
+region and day, go to assets/snow/anim/maps (published to the frames branch; --keep days kept):
+
+  ims    IMS snow cover against its 2005-2024 frequency for the date
+  era5c  ERA5 snow cover (depth >= 5 cm) against its 1991-2020 frequency
+  era5d  ERA5 snow depth against its 1991-2020 median, coloured only outside the 10th-90th percentiles
+
+A cell's snow is unusual when it was snow-covered on at most 10 % of the normal's days within a week of the date,
+its bare ground when it was snow-covered on at least 90 % of them.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from concurrent.futures import ProcessPoolExecutor
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import snowlib as S
+
+OUT = Path("assets/snow")
+SERIES = OUT / "snow_series.json"
+ANIM = OUT / "anim"
+MAPS = ANIM / "maps"
+MANIFEST = ANIM / "snow_manifest.json"
+SERIES_DAYS = 400
+
+PRODUCTS = {"ims": ("nh", "na", "eu"), "era5c": S.REGIONS, "era5d": S.REGIONS}
+TITLE = {"ims": "IMS snow cover", "era5c": "ERA5 snow cover", "era5d": "ERA5 snow depth"}
+UNUSUAL_LO, UNUSUAL_HI = 10, 90  # % of the normal's days snow-covered
+DEPTH_MIN_CM = 2.0  # smaller departures from the median are not drawn
+DEPTH_LV = [-100, -50, -20, -10, -5, -2, 2, 5, 10, 20, 50, 100]
+# categories: 0 no data, 1 bare, 2 snow, 3 unusual snow, 4 unusual bare ground
+CAT_COLOURS = ["#ffffff", "#efece5", "#c7d3e3", "#2c5d9b", "#b4541f"]
+CAT_LABELS = ["", "Bare ground", "Snow", "Snow where it is rare", "Bare where snow is usual"]
+
+
+def categories(snow: np.ndarray, freq: np.ndarray) -> np.ndarray:
+    c = np.where(snow, 2, 1).astype(np.uint8)
+    c[snow & (freq <= UNUSUAL_LO)] = 3
+    c[~snow & (freq >= UNUSUAL_HI)] = 4
+    return c
+
+
+# ── maps ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def _crs(region: str):
+    import cartopy.crs as ccrs
+
+    if region == "nh":
+        return ccrs.Stereographic(90, -80, true_scale_latitude=60, globe=ccrs.Globe(ellipse="WGS84"))
+    if region == "na":
+        return ccrs.LambertConformal(-100, 45, standard_parallels=(35, 60))
+    if region == "eu":
+        return ccrs.LambertConformal(75, 50, standard_parallels=(40, 65))
+    return ccrs.SouthPolarStereo(-60)
+
+
+EXTENT = {"nh": [-180, 180, 22, 90], "na": [-160, -52, 22, 74], "eu": [-12, 162, 28, 76], "sh": [-180, 180, -90, -22]}
+SIZE = {"nh": (7.6, 8.0), "na": (9.0, 6.8), "eu": (10.0, 6.2), "sh": (7.6, 8.0)}
+
+
+def render(job) -> str:
+    """One map: job = (product, region, date, kind, payload) -> the webp written."""
+    import cartopy.crs as ccrs
+    import cartopy.feature as cfeature
+    import house
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+    from matplotlib.patches import Patch
+    from PIL import Image
+
+    product, region, day, normal, payload = job
+    house.apply()
+    fig = plt.figure(figsize=SIZE[region], dpi=110)
+    ax = fig.add_axes([0.01, 0.1, 0.98, 0.82], projection=_crs(region))
+    ax.set_extent(EXTENT[region], ccrs.PlateCarree())
+    ax.set_facecolor("#ffffff")
+    if product == "ims":
+        cat = payload
+        cmap = ListedColormap(CAT_COLOURS)
+        h = S.IMS_HALF
+        ims_crs = ccrs.Stereographic(90, -80, true_scale_latitude=60, globe=ccrs.Globe(ellipse="WGS84"))
+        ax.imshow(
+            cat, extent=[-h, h, -h, h], transform=ims_crs, origin="upper", cmap=cmap, vmin=-0.5, vmax=4.5,
+            interpolation="nearest", **({} if region == "nh" else {"regrid_shape": 1400}),
+        )  # fmt: skip
+    else:
+        lat_e = np.clip(90.125 - 0.5 * np.arange(361), -90, 90)  # the 0.5-degree cells: 2 x 2 blocks of 0.25 points
+        lon_e = 0.5 * np.arange(721) - 0.125
+        if product == "era5c":
+            ax.pcolormesh(lon_e, lat_e, np.ma.masked_equal(payload, 0), cmap=ListedColormap(CAT_COLOURS),
+                          vmin=-0.5, vmax=4.5, transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
+        else:
+            anom, land = payload
+            ax.pcolormesh(lon_e, lat_e, np.ma.masked_where(~land, np.zeros_like(anom)),
+                          cmap=ListedColormap([CAT_COLOURS[1]]), transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
+            cmap = plt.get_cmap("BrBG", len(DEPTH_LV) + 1)
+            norm = BoundaryNorm([-1e4, *DEPTH_LV, 1e4], cmap.N)
+            pm = ax.pcolormesh(lon_e, lat_e, np.ma.masked_invalid(anom), cmap=cmap, norm=norm,
+                               transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
+    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.4, edgecolor="#6f6b64")
+    if region in ("na", "eu"):
+        ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#9a958c")
+    ax.spines["geo"].set_edgecolor("#c9c5bb")
+    title = f"{TITLE[product]} · {S.REGION_NAME[region]} · {pd.Timestamp(day):%-d %b %Y}"
+    fig.text(0.015, 0.985, title, fontsize=12.5, fontweight=600, color=house.INK, ha="left", va="top")
+    fig.text(0.015, 0.95, normal, fontsize=9.5, color=house.MUTED, ha="left", va="top")
+    if product == "era5d":
+        cax = fig.add_axes([0.12, 0.06, 0.76, 0.022])
+        cb = fig.colorbar(pm, cax=cax, orientation="horizontal", ticks=DEPTH_LV, extend="neither")
+        cb.ax.set_xticklabels([f"{v:+d}" for v in DEPTH_LV])
+        cb.set_label("Departure from the median, cm (only beyond the 10th–90th percentiles)", fontsize=9.5)
+        house.spaced(cb.ax.xaxis)
+    else:
+        handles = [
+            Patch(facecolor=CAT_COLOURS[k], edgecolor="#9a958c", lw=0.5, label=CAT_LABELS[k]) for k in (1, 2, 3, 4)
+        ]
+        fig.legend(handles=handles, loc="lower center", ncol=4 if region in ("na", "eu") else 2, frameon=False,
+                   fontsize=9.5, bbox_to_anchor=(0.5, 0.005))  # fmt: skip
+    house.clear(fig, 110)
+    out = MAPS / f"{product}_{region}_{pd.Timestamp(day):%Y%m%d}.webp"
+    png = out.with_suffix(".png")
+    fig.savefig(png, dpi=110)
+    plt.close(fig)
+    Image.open(png).convert("RGB").save(out, "WEBP", quality=82, method=6)
+    png.unlink()
+    return out.name
+
+
+# ── the days ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def _load(path: Path, default):
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def _append(series: dict, key: str, day, ext: dict) -> None:
+    d = series.setdefault(key, {"dates": []})
+    ds = pd.Timestamp(day).strftime("%Y-%m-%d")
+    if ds in d["dates"]:
+        return
+    d["dates"].append(ds)
+    for r, v in ext.items():
+        d.setdefault(r, []).append(round(float(v)))
+    order = np.argsort(d["dates"])[-SERIES_DAYS:]
+    for k in list(d):
+        d[k] = [d[k][i] for i in order]
+
+
+def run(refdir: str, days: int, keep: int) -> None:
+    MAPS.mkdir(parents=True, exist_ok=True)
+    ref = np.load(Path(refdir) / "snow_ref.npz")
+    meta = json.loads((Path(refdir) / "snow_ref.json").read_text())
+    store = _load(SERIES, {})
+    series = store.get("datasets", {})
+    today = pd.Timestamp(datetime.now(UTC).date())
+    first = today - pd.Timedelta(days=days)
+    jobs = []
+
+    # IMS
+    _, lat, lon, area = S.ims_grid()
+    cells = ref["ims_cells"]
+    masks = S.region_masks(lat.ravel()[cells], lon.ravel()[cells])
+    a = area.ravel()[cells]
+    y0, y1 = meta["ims"]["years"]
+    done = series.get("ims", {}).get("dates", [])
+    start = max(first, pd.Timestamp(done[-1]) + pd.Timedelta(days=1)) if done else first
+    for day in pd.date_range(start, today):
+        share = S.ims_day(day)
+        if share is None:
+            print(f"IMS {day:%Y-%m-%d}: no file yet")
+            continue
+        sh = share.ravel()[cells]
+        snow = (sh >= 50) & (sh != S.NOT_LAND)
+        cat = np.zeros(S.IMS_M * S.IMS_M, np.uint8)
+        cat[cells] = categories(snow, ref["ims_freq"][S.doy366([day])[0]])
+        cat[cells[sh == S.NOT_LAND]] = 0
+        _append(series, "ims", day, {r: a[m & snow].sum() for r, m in masks.items() if r != "sh"})
+        note = f"Against how often each cell had snow in {y0}–{y1}"
+        jobs += [("ims", region, day, note, cat.reshape(S.IMS_M, S.IMS_M)) for region in PRODUCTS["ims"]]
+        print(f"IMS {day:%Y-%m-%d}: {snow.mean():.1%} of the land snow-covered")
+
+    # ERA5
+    ds = S.era5_open()
+    stop = pd.Timestamp(ds.attrs.get("valid_time_stop_era5t") or ds.attrs["valid_time_stop"])
+    idx, elat, elon, earea = (ref[k] for k in ("era5_idx", "era5_lat", "era5_lon", "era5_area"))
+    emasks = S.region_masks(elat, elon)
+    e0, e1 = meta["era5"]["years"]
+    done = series.get("era5", {}).get("dates", [])
+    start = max(first, pd.Timestamp(done[-1]) + pd.Timedelta(days=1)) if done else first
+    land = np.zeros(360 * 720, bool)
+    land[idx] = True
+    land = land.reshape(360, 720)
+    for day in pd.date_range(start, stop):
+        depth = S.era5_day(ds, idx, day)
+        s = S.doy366([day])[0]
+        p10, p50, p90 = ref["era5_q"][s].astype(np.float32)
+        snow = depth >= S.ERA5_COVER_CM
+        _append(series, "era5", day, {r: earea[m & snow].sum() for r, m in emasks.items()})
+        cat = np.zeros(360 * 720, np.uint8)
+        cat[idx] = categories(snow, ref["era5_freq"][s])
+        anom = depth - p50
+        show = ((depth < p10) | (depth > p90)) & (np.abs(anom) >= DEPTH_MIN_CM)
+        grid = np.full(360 * 720, np.nan, np.float32)
+        grid[idx[show]] = anom[show]
+        for region in PRODUCTS["era5c"]:
+            jobs.append(
+                ("era5c", region, day, f"Depth of 5 cm or more, against how often in {e0}–{e1}", cat.reshape(360, 720))
+            )
+            jobs.append(("era5d", region, day, f"Against {e0}–{e1} for the date", (grid.reshape(360, 720), land)))
+        print(f"ERA5 {day:%Y-%m-%d}: {snow.mean():.1%} of the kept land snow-covered")
+
+    if jobs:
+        import cartopy.feature as cfeature
+
+        for f in (cfeature.COASTLINE, cfeature.BORDERS):  # fetch Natural Earth once, before the workers race for it
+            list(f.with_scale("50m").geometries())
+        with ProcessPoolExecutor(os.cpu_count()) as ex:
+            for name in ex.map(render, jobs, chunksize=2):
+                print("  ", name)
+
+    # keep the last `keep` days of maps; the manifest lists what is there
+    cut = (today - pd.Timedelta(days=keep)).strftime("%Y%m%d")
+    have = {}
+    for f in sorted(MAPS.glob("*.webp")):
+        product, region, d = f.stem.split("_")
+        if d < cut:
+            f.unlink()
+            continue
+        have.setdefault(product, {}).setdefault(region, []).append(d)
+    manifest = {
+        "dir": "maps",
+        "updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ"),
+        "products": {
+            p: {"regions": list(PRODUCTS[p]), "dates": sorted(set().union(*have.get(p, {}).values()))} for p in PRODUCTS
+        },
+    }
+    old = _load(MANIFEST, {})
+    if "frames_sha" in old:
+        manifest["frames_sha"] = old["frames_sha"]
+    MANIFEST.write_text(json.dumps(manifest, separators=(",", ":")))
+    store = {
+        "updated": manifest["updated"],
+        "years": {"ims": meta["ims"]["years"], "era5": meta["era5"]["years"]},
+        "bands": {"ims": meta["ims"]["bands"], "era5": meta["era5"]["bands"]},
+        "datasets": series,
+    }
+    SERIES.write_text(json.dumps(store, separators=(",", ":")))
+    print(
+        f"{len(jobs)} maps; series through IMS {series.get('ims', {}).get('dates', ['-'])[-1]}, ERA5 {series.get('era5', {}).get('dates', ['-'])[-1]}"
+    )
+
+
+def stale() -> bool:
+    """Whether a run would add anything: today's IMS file is posted but not in the series, or the store's ERA5T runs
+    past the series' last ERA5 day. Reads only the series, one header and the store's attributes."""
+    series = _load(SERIES, {}).get("datasets", {})
+    today = pd.Timestamp(datetime.now(UTC).date())
+    ims = series.get("ims", {}).get("dates", [])
+    if not ims or pd.Timestamp(ims[-1]) < today:
+        for v in S.IMS_VERSIONS:
+            url = S.IMS_URL.format(y=today.year, doy=today.dayofyear, v=v)
+            try:
+                req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": S.UA})
+                with urllib.request.urlopen(req, timeout=30):
+                    return True
+            except urllib.error.URLError:
+                continue
+    attrs = json.loads(S.fetch(S.ARCO.replace("gs://", "https://storage.googleapis.com/") + "/.zattrs"))
+    era5 = series.get("era5", {}).get("dates", [])
+    stop = pd.Timestamp(attrs.get("valid_time_stop_era5t") or attrs["valid_time_stop"])
+    return not era5 or pd.Timestamp(era5[-1]) < stop
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="print stale=true|false (nothing is written)")
+    ap.add_argument("--ref")
+    ap.add_argument("--days", type=int, default=45)
+    ap.add_argument("--keep", type=int, default=90)
+    a = ap.parse_args()
+    if a.check:
+        print(f"stale={'true' if stale() else 'false'}")
+        return 0
+    if not a.ref:
+        ap.error("--ref is required")
+    run(a.ref, a.days, a.keep)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
