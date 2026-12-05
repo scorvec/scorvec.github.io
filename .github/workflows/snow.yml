@@ -58,7 +58,7 @@ jobs:
           key: pip-snow-${{ runner.os }}-v1
       - name: Install Python dependencies
         if: steps.check.outputs.stale == 'true'
-        run: pip install --quiet numpy pandas xarray zarr gcsfs netcdf4 pyproj matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" Pillow
+        run: pip install --quiet numpy pandas xarray zarr gcsfs netcdf4 scipy pyproj matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" Pillow  # scipy: cartopy warps the IMS grid
       - name: Normals and the frames already published
         if: steps.check.outputs.stale == 'true'
         env:
