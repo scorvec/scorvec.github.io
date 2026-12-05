@@ -93,7 +93,13 @@ def impacts_section():
             ("pr_sa", "Precipitation (mm/day) · South America"),
             ("prpct_na", "Precipitation (% of normal) · North America"),
             ("prpct_sa", "Precipitation (% of normal) · South America"),
+            ("pr_band", "Precipitation (mm/day) · tropics"),
+            ("prpct_band", "Precipitation (% of normal) · tropics"),
+            ("u850_band", "850 hPa zonal wind · tropics"),
+            ("chi_trop", "200 hPa velocity potential · 45°S–45°N"),
             ("z500_nh", "500 hPa height · Northern Hemisphere"),
+            ("psl_nh", "Sea-level pressure · Northern Hemisphere"),
+            ("u250_nh", "250 hPa zonal wind · Northern Hemisphere"),
         ]
     )
     n_mod = len(m.get("models", []))
@@ -103,7 +109,9 @@ def impacts_section():
     def ismon(k):
         return k[:1] == "m" and k[1:].isdigit()
 
-    seas = [(k, "Nov&ndash;Mar (NDJFM)" if k == "ndjfm" else lab) for k, lab in per if not ismon(k)]
+    # the ENSO-split seasons (key season_class) are reached through the ENSO menu, not listed as seasons
+    seas = [(k, "Nov&ndash;Mar (NDJFM)" if k == "ndjfm" else lab) for k, lab in per if not ismon(k) and "_" not in k]
+    split = any("_" in k for k, _ in per)
     mons = [(k, lab) for k, lab in per if ismon(k)]
     opts_m = (
         f'<optgroup label="Seasons">{"".join(f"<option value={k!r}>{lab}</option>" for k, lab in seas)}</optgroup>'
@@ -129,6 +137,7 @@ def impacts_section():
     <label>Season <select id="mi-m">{opts_m}</select></label>
     <label>Lag <select id="mi-l"><option value="10">Days {sg(lw["10"][0])} to {sg(lw["10"][1])} after the phase</option><option value="0">Same days ({sg(lw["0"][0])} to {sg(lw["0"][1])})</option></select></label>
     <label>View <select id="mi-v"><option value="strip">All eight phases</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed (all phases)</option></select></label>
+    {'<label>ENSO <select id="mi-e"><option value="all">All years</option><option value="nino">El Ni&ntilde;o</option><option value="neutral">Neutral</option><option value="nina">La Ni&ntilde;a</option></select></label>' if split else ""}
   </div>
   <iframe class="anim-embed mi-embed" id="mi-frame" title="MJO impact composites" loading="lazy"></iframe>
   <iframe class="anim-embed mi-embed" id="mi-frame2" title="MJO impact composites, observed" loading="lazy" hidden></iframe>
@@ -146,10 +155,12 @@ modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &m
   </section>
   <script>
   (function () {{
-    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v"], el = {{}};
+    // the ENSO menu is last, so a link from before it (#mi/f/d/m/l/v) still opens the same view
+    var phone = matchMedia("(max-width: 640px)");
+    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v", "mi-e"].filter(function (k) {{ return document.getElementById(k); }}), el = {{}};
     ids.forEach(function (k) {{ el[k] = document.getElementById(k); }});
-    // default = #mi/tas_na/cmip6/djf/10/strip; a hash value that is not an option is ignored
-    var def = ["tas_na", "cmip6", "djf", "10", "strip"];
+    // default = #mi/tas_na/cmip6/djf/10/strip/all; a hash value that is not an option is ignored
+    var def = ["tas_na", "cmip6", "djf", "10", "strip", "all"];
     function apply(h) {{
       ids.forEach(function (k, i) {{
         var v = h[i], ok = v && [].some.call(el[k].options, function (o) {{ return o.value === v; }});
@@ -164,22 +175,32 @@ modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &m
     }}
     function go(push) {{
       var f = el["mi-f"].value, d = el["mi-d"].value, mo = el["mi-m"].value, l = ("0" + el["mi-l"].value).slice(-2);
-      var v = el["mi-v"].value, stem = "mi_" + f + "_", tail = "_" + mo + "_l" + l;
+      // ENSO splits the seasons only, and shows all eight phases at once (no one-phase loop)
+      var e = el["mi-e"] ? el["mi-e"].value : "all", month = /^m[0-9][0-9]$/.test(mo);
+      if (el["mi-e"]) {{
+        el["mi-e"].disabled = month;
+        if (month) e = el["mi-e"].value = "all";
+        el["mi-v"].querySelector("option[value=loop]").disabled = (e !== "all");
+        if (e !== "all" && el["mi-v"].value === "loop") el["mi-v"].value = "strip";
+      }}
+      var v = el["mi-v"].value, stem = "mi_" + f + "_", tail = "_" + mo + (e !== "all" ? "_" + e : "") + "_l" + l;
       el["mi-d"].disabled = (v === "compare");
+      var sx = phone.matches ? "_sp" : "_s";  // a phone gets the strip drawn for its width (fewer columns, larger type)
       if (v === "compare") {{
-        fr1.src = src(stem + "cmip6" + tail + "_s"); fr2.src = src(stem + "obs" + tail + "_s"); fr2.hidden = false;
+        fr1.src = src(stem + "cmip6" + tail + sx); fr2.src = src(stem + "obs" + tail + sx); fr2.hidden = false;
       }} else {{
-        fr1.src = src(stem + d + tail + (v === "strip" ? "_s" : ""));
+        fr1.src = src(stem + d + tail + (v === "strip" ? sx : ""));
         if (!fr2.hidden) {{ fr2.hidden = true; fr2.removeAttribute("src"); }}
       }}
       if (push) history.replaceState(null, "", "#mi/" + ids.map(function (k) {{ return el[k].value; }}).join("/"));
     }}
     ids.forEach(function (k) {{ el[k].addEventListener("change", function () {{ go(true); }}); }});
+    phone.addEventListener("change", function () {{ go(false); }});
     go(false);
     // a link to another view of this page (the site finder, a pasted #mi/... link) arrives as a hashchange
     addEventListener("hashchange", function () {{
       var h2 = (location.hash.indexOf("#mi/") === 0) ? location.hash.slice(4).split("/") : null;
-      if (!h2 || h2.length !== 5) return;
+      if (!h2 || h2.length < 5) return;
       apply(h2);                                 // same validation as on load: stale values fall back to the defaults
       go(false);
       var st = document.getElementById("stage"); if (st) st.scrollIntoView({{ block: "start" }});

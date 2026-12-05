@@ -206,6 +206,12 @@ details.built > summary { font-size: 0.95rem; }
   html.ss-lock { overflow: hidden; }
 }
 @keyframes ss-up { from { transform: translateY(24px); opacity: 0.4; } }
+/* phones: the site's 16 px gutter instead of each page's desktop padding (2rem + a 94vw cap left a 390 px screen's
+   figures about 280 px wide), and a slimmer stage edge */
+@media (max-width: 640px) {
+  .ss-host { max-width: none; padding-left: 1rem; padding-right: 1rem; }
+  .stage { padding-left: 0.45rem; padding-right: 0.45rem; }
+}
 @media (prefers-reduced-motion: reduce) { .ss-sheet-box { animation: none; } }
 /* the option buttons themselves are site.css's segmented control */
 .opts .opt-menu { font: 600 0.9rem var(--sans); color: var(--accent); background: var(--surface); border: 1.5px solid var(--accent);
