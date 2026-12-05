@@ -87,7 +87,7 @@ def fetch(y0, y1, out, workers=16):
     S = np.stack(got)
     if S.max() > 500:  # mm of water a day: far beyond any observed snowfall
         raise SystemExit(f"implausible daily snowfall {S.max():.0f} mm")
-    np.savez_compressed(out, dates=np.array(days.strftime("%Y-%m-%d")), prsn_na=S.astype(np.float16))
+    np.savez_compressed(out, dates=days.strftime("%Y-%m-%d").to_numpy(dtype="U10"), prsn_na=S.astype(np.float16))
     print(f"wrote {out}: {len(days)} days, mean {S.mean():.3f} mm/day, in {(time.time() - t0) / 60:.1f} min")
 
 
