@@ -207,11 +207,10 @@ def era5_grid(ds):
     with their lat, lon and area in km2."""
     lat = _coarsen(np.repeat(ds.latitude.values[:, None], 1440, 1))
     lon = _coarsen(np.repeat(ds.longitude.values[None, :], 721, 0))
+    t = "2000-08-01T00"  # the store's time axis starts in 1900, its fields in 1940
     lsm = ds.land_sea_mask
-    if "time" in lsm.dims:
-        lsm = lsm.isel(time=0)
-    land = _coarsen(lsm.values.astype(float)) >= 0.5
-    sd = ds.snow_depth.sel(time="2000-08-01T00").values
+    land = _coarsen((lsm.sel(time=t) if "time" in lsm.dims else lsm).values.astype(float)) >= 0.5
+    sd = ds.snow_depth.sel(time=t).values
     glacier = _coarsen((sd >= GLACIER_SWE).astype(float)) > 0
     m = region_masks(lat, lon)
     keep = land & ~glacier & (m["nh"] | m["sh"])

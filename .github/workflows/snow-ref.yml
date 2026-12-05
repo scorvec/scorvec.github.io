@@ -114,6 +114,8 @@ jobs:
   cdr:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PIP_CONSTRAINT: ""   # no checkout here
     steps:
       - uses: actions/setup-python@v7
         with:
