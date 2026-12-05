@@ -2280,6 +2280,14 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     $("vwin").hidden = false;
     $("vwin").querySelectorAll("a").forEach(a => a.setAttribute("aria-current", String(a.dataset.w === W)));
   });
+  // the switch keeps the view: stage.js changes the hash without a hashchange, so each link takes the page's query and
+  // hash as they are when it is pointed at, focused or pressed (a new tab gets them too)
+  const keepView = () => $("vwin").querySelectorAll("a[data-w]").forEach(a => {
+    const q = new URLSearchParams(location.search);
+    q.set("runs", a.dataset.w);
+    a.href = `${location.pathname}?${q}${location.hash}`;
+  });
+  ["pointerover", "focusin", "pointerdown", "click"].forEach(ev => $("vwin").addEventListener(ev, keepView));
   // Leaflet loads deferred, so it is ready once the document is parsed.
   const parsed = new Promise(ok => document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", ok) : ok());
   const get = u => fetch(u).then(r => r.ok ? r.json() : null);
