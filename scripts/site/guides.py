@@ -159,7 +159,7 @@ GUIDES = [
         slug="snow",
         page="/snow.html",
         name="snow cover and depth page",
-        desc="How the snow maps are made: NOAA's IMS analysis and ERA5, what counts as snow-covered in each, the "
+        desc="How the snow maps are made: NOAA's IMS analysis, ERA5 and SNODAS, what counts as snow-covered in each, the "
         "normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.",
     ),
     dict(

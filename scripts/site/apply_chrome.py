@@ -384,9 +384,9 @@ PRODUCTS = [
                     (
                         "/snow.html",
                         "Snow cover and depth",
-                        "Today's snow against normal from NOAA's IMS analysis and ERA5, side by side: where snow lies that rarely does and where ground is bare that is usually white, ERA5's depth beyond its usual range, and each hemisphere's and continent's snow-covered area against its normal.",
+                        "Today's snow against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side: where snow lies that rarely does and where ground is bare that is usually white, depth beyond its usual range, and each hemisphere's and continent's snow-covered area against its normal.",
                         "Daily",
-                        "IMS and ERA5 compared, against normal",
+                        "IMS, ERA5 and SNODAS, against normal",
                     ),
                     (
                         "/climate.html",

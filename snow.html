@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Snow Cover and Depth &middot; Shawn Corvec</title>
-<meta name="description" content="Today's snow cover and depth against normal from NOAA's IMS analysis and ERA5, side by side, with the snow-covered area of each hemisphere and continent.">
+<meta name="description" content="Today's snow cover and depth against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side, with the snow-covered area of each hemisphere and continent.">
 <link rel="canonical" href="https://scorvec.com/snow.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Snow cover and depth against normal">
-<meta property="og:description" content="NOAA IMS snow cover and ERA5 snow cover and depth against their normals, compared side by side.">
+<meta property="og:description" content="NOAA IMS, ERA5 and SNODAS snow cover and depth against their normals, compared side by side.">
 <meta property="og:url" content="https://scorvec.com/snow.html">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -199,7 +199,7 @@
                 <ul>
                   <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
                   <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
-                  <li><a href="/snow.html" aria-current="page"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS and ERA5 compared, against normal</span></a></li>
+                  <li><a href="/snow.html" aria-current="page"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
                   <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
                   <li><a href="/fci.html"><span class="sh-t">US credit conditions</span><span class="sh-d">Financial conditions, weekly since 1990</span></a></li>
                 </ul>
@@ -228,17 +228,20 @@
 <!-- sh:end -->
 <main id="main">
 <h1>Snow cover and depth</h1>
-<p class="lede">Snow on the ground against normal from NOAA&rsquo;s IMS analysis and ERA5; tick the datasets to compare them side by side.</p>
+<p class="lede">Snow on the ground against normal from NOAA&rsquo;s IMS analysis, ERA5 and, over the US, SNODAS; tick the datasets to compare them side by side.</p>
 
 <div class="ctl">
   <fieldset id="sets"><legend>Datasets</legend>
     <label class="chip"><input type="checkbox" value="ims" checked> IMS snow cover</label>
     <label class="chip"><input type="checkbox" value="era5c" checked> ERA5 snow cover</label>
     <label class="chip"><input type="checkbox" value="era5d"> ERA5 snow depth</label>
+    <label class="chip"><input type="checkbox" value="snodasc"> SNODAS snow cover</label>
+    <label class="chip"><input type="checkbox" value="snodasd"> SNODAS snow depth</label>
   </fieldset>
   <label>Region <select id="region">
     <option value="nh">Northern Hemisphere</option>
     <option value="na">North America</option>
+    <option value="us">Contiguous US</option>
     <option value="eu">Eurasia</option>
     <option value="sh">Southern Hemisphere</option>
   </select></label>
@@ -256,15 +259,17 @@
 <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
 <div class="key" id="chartkey"></div>
 <p class="fine"><a href="/guides/snow.html">How these maps and numbers are built</a></p>
-<p class="fine" id="sources">Sources: NOAA/NESDIS and U.S. National Ice Center, IMS Daily Northern Hemisphere Snow and Ice Analysis at 4&nbsp;km (NSIDC G02156, doi:10.7265/N52R3PMC); ERA5 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026) via ARCO-ERA5 on Google Cloud. NOAA Climate Data Record of Northern Hemisphere Snow Cover Extent, v01r01 (Robinson et al., doi:10.7289/V5N014G9), via NOAA Open Data on AWS. <span id="updated"></span></p>
+<p class="fine" id="sources">Sources: NOAA/NESDIS and U.S. National Ice Center, IMS Daily Northern Hemisphere Snow and Ice Analysis at 4&nbsp;km (NSIDC G02156, doi:10.7265/N52R3PMC); NOAA/NWS National Operational Hydrologic Remote Sensing Center, Snow Data Assimilation System (SNODAS) Data Products at NSIDC, Version 1 (G02158, doi:10.7265/N5TB14TC); ERA5 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026) via ARCO-ERA5 on Google Cloud. NOAA Climate Data Record of Northern Hemisphere Snow Cover Extent, v01r01 (Robinson et al., doi:10.7289/V5N014G9), via NOAA Open Data on AWS. <span id="updated"></span></p>
 </main>
 
 <script>
 (function () {
   "use strict";
-  var NAME = { ims: "IMS snow cover", era5c: "ERA5 snow cover", era5d: "ERA5 snow depth" };
+  var NAME = { ims: "IMS snow cover", era5c: "ERA5 snow cover", era5d: "ERA5 snow depth",
+               snodasc: "SNODAS snow cover", snodasd: "SNODAS snow depth" };
+  var COVERS = { ims: "the Northern Hemisphere", snodasc: "the contiguous US", snodasd: "the contiguous US" };
   var LINE = { ims: { name: "IMS", colour: "#274b7a" }, era5: { name: "ERA5", colour: "#b4541f" },
-               cdr: { name: "NOAA weekly record", colour: "#4a4744" } };
+               snodas: { name: "SNODAS", colour: "#2a8a74" }, cdr: { name: "NOAA weekly record", colour: "#4a4744" } };
   var MAN = null, SER = null, DATES = [], OFF = {};
   var sets = document.getElementById("sets"), region = document.getElementById("region");
   var slider = document.getElementById("day"), out = document.getElementById("dayout");
@@ -297,7 +302,7 @@
     ch.forEach(function (p) {
       var fig = document.createElement("figure"), pm = MAN.products[p] || { regions: [], dates: [] };
       if (pm.regions.indexOf(region.value) < 0) {
-        fig.innerHTML = '<div class="gap">' + NAME[p] + " covers the Northern Hemisphere only.</div>";
+        fig.innerHTML = '<div class="gap">' + NAME[p] + " covers " + COVERS[p] + " only.</div>";
       } else if (pm.dates.indexOf(d) < 0) {
         var last = pm.dates.length ? pm.dates[pm.dates.length - 1] : null;
         fig.innerHTML = '<div class="gap">' + NAME[p] + (last && last < d ? " reaches " + fmt(last) + " so far." : " has no map for this day.") + "</div>";
@@ -322,7 +327,7 @@
   function drawChart() {
     var box = document.getElementById("chart"), tip = document.getElementById("tip"), key = document.getElementById("chartkey");
     [].slice.call(box.querySelectorAll("svg")).forEach(function (s) { s.remove(); });
-    var avail = ["ims", "era5", "cdr"].filter(function (k) { return SER.datasets[k] && SER.datasets[k][region.value] && SER.bands[k]; });
+    var avail = ["ims", "era5", "snodas", "cdr"].filter(function (k) { return SER.datasets[k] && SER.datasets[k][region.value] && SER.bands[k]; });
     var keys = avail.filter(function (k) { return !OFF[k]; });
     tip.style.display = "none";
     key.innerHTML = "";
