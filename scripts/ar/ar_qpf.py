@@ -75,7 +75,7 @@ QPF_COL = [
     "#6e2a06",  # over 20
 ]
 QPF_TICKS = ["0.01", "0.1", "0.25", "0.5", "0.75", "1", "1.5", "2", "3", "4", "6", "8", "10", "15", "20"]
-STAMP_COLS = {"pac": 6, "na": 8, "wc": 9}
+STAMP_COLS = {"pac": 8, "na": 8, "wc": 9}  # 7, 7 and 6 rows: each sprite about as tall as its map
 
 
 def ge_key(t) -> str:
