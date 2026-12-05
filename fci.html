@@ -582,7 +582,7 @@ window.plotlyP = new Promise(function (ok, no) {
       el.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); apply(+b.dataset.y); }; });
     apply(def);
   }
-  function startFor(d, years) { if (!years) return null; var t = new Date(d.asof); t.setFullYear(t.getFullYear() - years); return t.toISOString().slice(0, 10); }
+  function startFor(d, years) { if (!years) return null; var t = new Date(d.asof); t.setUTCFullYear(t.getUTCFullYear() - years); return t.toISOString().slice(0, 10); }
 
   Promise.all([fetch("assets/fci/fci.json" + bust).then(function (r) { return r.json(); }), window.plotlyP]).then(function (got) {
     var d = got[0];
@@ -649,7 +649,7 @@ window.plotlyP = new Promise(function (ok, no) {
         (dy.chg_5d !== null ? " (" + (dy.chg_5d >= 0 ? "tighter" : "looser") + " by " + Math.abs(dy.chg_5d).toFixed(2) + " over 5 business days, " +
          (dy.chg_21d >= 0 ? "tighter" : "looser") + " by " + Math.abs(dy.chg_21d).toFixed(2) + " over a month). " : ". "));
       ranges("d-range", [[1, "1 month"], [3, "3 months"], [6, "6 months"], [12, "1 year"]], 3, function (m) {
-        var t0 = new Date(dy.asof); t0.setMonth(t0.getMonth() - m); t0 = t0.toISOString().slice(0, 10);
+        var t0 = new Date(dy.asof); t0.setUTCMonth(t0.getUTCMonth() - m); t0 = t0.toISOString().slice(0, 10);
         var tr = Object.keys(dy.contrib).map(function (g) { var a = dy.contrib[g].filter(function (r) { return r[0] >= t0; });
           return { type: "bar", x: a.map(function (r) { return r[0]; }), y: a.map(function (r) { return r[1]; }), name: g, marker: { color: GCd[g] || "#999" },
                    hovertemplate: "%{y:.2f}<extra>" + g + "</extra>" }; });

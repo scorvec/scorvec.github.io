@@ -33,7 +33,7 @@ HEADs, and the JSON listing of the same bucket). Never AWS, Azure or data.ecmwf.
     python cycles.py --profile aifs-ens --github-output      # date=/time= for a workflow step
     python cycles.py --profile aifs-ens --out /tmp/cyc       # "YYYYMMDD HH" to a file
     python cycles.py --profile aifs-ens --every 6 --out /tmp/cyc   # 00/06/12/18Z
-    python cycles.py --profile ifs-ens --date 20260928 --time 12 --check   # exit 0 iff ready
+    python cycles.py --profile ifs-ens --date 20260928 --time 12 --check   # exit 0 iff ready, 2 if the check failed
 """
 
 from __future__ import annotations
@@ -330,7 +330,9 @@ def main() -> int:
     ap.add_argument("--time", default="")
     ap.add_argument("--back", type=int, default=BACK)
     ap.add_argument("--every", type=int, choices=(6, 12), default=12, help="hours between the cycles tried")
-    ap.add_argument("--check", action="store_true", help="only report whether --date/--time is ready (exit 0/1)")
+    ap.add_argument(
+        "--check", action="store_true", help="report whether --date/--time is ready (exit 0/1; 2: the check failed)"
+    )
     ap.add_argument("--out", help="write 'YYYYMMDD HH' to this file")
     ap.add_argument("--github-output", action="store_true", help="append date=/time= to $GITHUB_OUTPUT")
     a = ap.parse_args()
@@ -338,7 +340,11 @@ def main() -> int:
     if a.check:
         if not (a.date and a.time):
             ap.error("--check needs --date and --time")
-        ok, why = is_ready(a.date, a.time, needs)
+        try:
+            ok, why = is_ready(a.date, a.time, needs)
+        except Exception as e:  # a failed probe is not "not ready": callers that fall back on 1 can tell
+            _log(f"ERROR: {a.date} {a.time}Z {a.profile}: the readiness check failed - {e!r}")
+            return 2
         _log(f"{a.date} {a.time}Z {a.profile}: {'ready' if ok else 'not ready'} - {why}")
         return 0 if ok else 1
     try:

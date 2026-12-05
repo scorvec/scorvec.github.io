@@ -67,7 +67,9 @@ jobs:
             python scripts/ecmwf/cycles.py --profile ifs-ens --out /tmp/cyc
             D=$(awk '{print $1}' /tmp/cyc); T=$(awk '{print $2}' /tmp/cyc)   # no newline: read would fail
           fi
-          if python scripts/ecmwf/cycles.py --profile ifs-0p1-sfc --date "$D" --time "$T" --check; then R=0p1; else R=0p25; fi
+          rc=0; python scripts/ecmwf/cycles.py --profile ifs-0p1-sfc --date "$D" --time "$T" --check || rc=$?
+          R=0p1; [ "$rc" -eq 0 ] || R=0p25   # 1: the 0.1° files are not all up yet
+          [ "$rc" -le 1 ] || echo "::warning::the 0.1° readiness check failed (exit $rc): drawing at 0.25°"
           # main's CURRENT manifest, not the checkout's (a queued run checks out an older commit)
           M=assets/ar/anim/ar_qpf_manifest.json
           { timeout 60 git fetch -q --filter=blob:none --depth 1 origin main && git show "FETCH_HEAD:$M"; } > /tmp/man.json 2>/dev/null \

@@ -90,7 +90,9 @@ jobs:
           fi
           echo "date=$D" >> "$GITHUB_OUTPUT"; echo "time=$T" >> "$GITHUB_OUTPUT"; echo "cycle $D ${T}Z"
           # the IFS control's grid: its 0.1-degree run once that is complete on the Google mirror
-          if python scripts/ecmwf/cycles.py --profile ifs-0p1 --date "$D" --time "$T" --check; then R=0p1; else R=0p25; fi
+          rc=0; python scripts/ecmwf/cycles.py --profile ifs-0p1 --date "$D" --time "$T" --check || rc=$?
+          R=0p1; [ "$rc" -eq 0 ] || R=0p25   # 1: the 0.1° files are not all up yet
+          [ "$rc" -le 1 ] || echo "::warning::the 0.1° readiness check failed (exit $rc): drawing at 0.25°"
           echo "resol=$R" >> "$GITHUB_OUTPUT"
           # main's CURRENT manifest: a model whose run of this cycle, or a newer one, is already on the page is not run
           # again, except the IFS control drawn at 0.25 deg once its 0.1-degree run is out
