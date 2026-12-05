@@ -335,73 +335,100 @@ def render_one(job):
         frames.append(
             {"idx": p, "file": fp.name, "date": f"p{p + 1}", "label": f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"}
         )
-    # strip: all eight phases, grid shaped by the map aspect. Drawn at the size the page shows it (about 9 in across
-    # its ~860 px figure) and at 180 dpi for sharp screens, so its type reads at the page's own small sizes; drawn at
-    # 15 in and scaled down, its labels came out about 7 px tall.
-    so = ANIM / rid(name, data, per, lag, strip=True)
-    so.mkdir(parents=True, exist_ok=True)
-    # the tropics are one column of thin maps, each phase's number in the margin on its left (no title row)
-    cols, rows = {"nh": (2, 4), "trop": (2, 4), "band": (1, 8)}.get(g, (4, 2))
-    pw = {"na": 2.25, "sa": 1.62, "nh": 3.5, "trop": 3.5, "band": 8.6}[g]
-    ph_ = pw / asp
-    tit = 0.0 if g == "band" else 0.2  # inches: a map's title row
-    left = 0.42 if g == "band" else 0.08  # inches: the left margin
-    gx, head, foot = 0.07, 0.5, 0.6  # inches: between maps, the header, the colour bar
-    SW = cols * pw + (cols - 1) * gx + left + 0.08
-    SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
-    fig = plt.figure(figsize=(SW, SH), dpi=180)
-    for p in range(8):
-        r, c = divmod(p, cols)
-        x0 = left + c * (pw + gx)
-        y0 = SH - head - (r + 1) * (ph_ + tit) - r * 0.06
-        ax = fig.add_axes([x0 / SW, y0 / SH, pw / SW, ph_ / SH], projection=proj)
-        ax.set_extent(spec["ext"] or [-180, 180, 0, 90], crs=crs)
-        ax.spines["geo"].set_edgecolor("#bdb9b0")
-        ax.spines["geo"].set_linewidth(0.5)
-        F = A[p, m].reshape(len(lat), len(lon))
-        mesh = _draw(ax, fig, lat, lon, F, spec, crs, lw=0.6)
-        tested, _ = _note(z, meta, name, data, li, p, m)
-        if not tested or not np.isfinite(F).any():
-            ax.text(
-                0.5,
-                0.5,
-                "not tested" if not tested else "no significant signal",
-                transform=ax.transAxes,
-                ha="center",
-                va="center",
-                fontsize=7.5,
-                color=MUTED,
-                bbox=dict(fc="white", ec="none", alpha=0.85),
-            )
-        if g == "band":
-            ax.text(
-                -0.012, 0.5, f"{p + 1}", transform=ax.transAxes, ha="right", va="center", fontsize=11, fontweight="bold"
-            )
-        else:
-            ax.set_title(f"Phase {p + 1} · {PHASE_WHERE[p + 1]}", fontsize=8, fontweight="bold", loc="left", pad=2.5)
     _, note = _note(z, meta, name, data, li, 0, m)
     if data == "obs":
         note = note.split(" · ", 1)[0] + " · MJO events (ERA5 RMM, amplitude ≥ 1) · " + note.split(" · ")[-1]
-    fig.text(
-        0.08 / SW,
-        1 - 0.07 / SH,
-        f"{DATA[data]} · {plab} · {llab}: {spec['var']} anomaly by MJO phase" + (", 15°S–15°N" if g == "band" else ""),
-        fontsize=10.5,
-        fontweight="bold",
-        va="top",
-    )
-    fig.text(0.08 / SW, 1 - 0.3 / SH, note, fontsize=6.5, color=MUTED, va="top", wrap=True)
-    cw = min(5.4, 0.85 * SW) / SW  # 14 ticks need ~5.4 in, whatever the strip's width
-    cax = fig.add_axes([(1 - cw) / 2, 0.34 / SH, cw, 0.1 / SH])
-    cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=spec["lv"])
-    cb.set_label(cbar_label(spec), fontsize=7, labelpad=1)
-    cb.ax.set_xticklabels([f"{v:g}".replace("-", "−") for v in spec["lv"]])
-    cb.ax.tick_params(labelsize=6.5, pad=1, length=2)
-    cb.outline.set_linewidth(0.5)
-    for f in so.glob("F*.webp"):
-        f.unlink()
-    fig.savefig(so / "F01.webp", dpi=180, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
-    plt.close(fig)
+    head_txt = f"{DATA[data]} · {plab} · {llab}"
+    var_txt = f"{spec['var']} anomaly by MJO phase" + (", 15°S–15°N" if g == "band" else "")
+    # strip: all eight phases, grid shaped by the map aspect, drawn at the size the page shows it and at 180 dpi for
+    # sharp screens, so its type reads at the page's own sizes (drawn at 15 in and scaled down, its labels came out
+    # about 7 px tall). Desktop: about 9 in across the ~860 px figure. Phone (_sp): about 3.9 in across ~360 px,
+    # the maps in fewer columns and the type larger; the wide maps (hemisphere, tropics) one to a row.
+    for phone in (False, True):
+        if phone:
+            cols, rows = {"na": (2, 4)}.get(g, (4, 2) if g == "sa" else (1, 8))
+            fs = {"title": 11.5, "note": 7.5, "phase": 9, "num": 12, "cb": 8, "cbl": 8, "flag": 8}
+        else:
+            cols, rows = {"nh": (2, 4), "trop": (2, 4), "band": (1, 8)}.get(g, (4, 2))
+            fs = {"title": 10.5, "note": 6.5, "phase": 8, "num": 11, "cb": 6.5, "cbl": 7, "flag": 7.5}
+        num = cols == 1  # one column: each phase's number in the margin on its left (no title row)
+        short = phone and g == "sa"  # 4 narrow maps a row: "Phase n" only
+        left = 0.36 if num else 0.08  # inches: the left margin
+        gx = 0.07  # inches: between maps
+        if phone:
+            pw = (3.9 - left - 0.08 - (cols - 1) * gx) / cols
+        else:
+            pw = {"na": 2.25, "sa": 1.62, "nh": 3.5, "trop": 3.5, "band": 8.6}[g]
+        ph_ = pw / asp
+        tit = 0.0 if num else (0.24 if phone else 0.2)  # inches: a map's title row
+        head = 0.9 if phone else 0.5  # inches: the header (two title lines and the note on a phone)
+        foot = 0.66 if phone else 0.6  # inches: the colour bar
+        SW = cols * pw + (cols - 1) * gx + left + 0.08
+        SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
+        so = ANIM / (rid(name, data, per, lag, strip=True) + ("p" if phone else ""))
+        so.mkdir(parents=True, exist_ok=True)
+        fig = plt.figure(figsize=(SW, SH), dpi=180)
+        for p in range(8):
+            r, c = divmod(p, cols)
+            x0 = left + c * (pw + gx)
+            y0 = SH - head - (r + 1) * (ph_ + tit) - r * 0.06
+            ax = fig.add_axes([x0 / SW, y0 / SH, pw / SW, ph_ / SH], projection=proj)
+            ax.set_extent(spec["ext"] or [-180, 180, 0, 90], crs=crs)
+            ax.spines["geo"].set_edgecolor("#bdb9b0")
+            ax.spines["geo"].set_linewidth(0.5)
+            F = A[p, m].reshape(len(lat), len(lon))
+            mesh = _draw(ax, fig, lat, lon, F, spec, crs, lw=0.5 if phone else 0.6)
+            tested, _ = _note(z, meta, name, data, li, p, m)
+            if not tested or not np.isfinite(F).any():
+                ax.text(
+                    0.5,
+                    0.5,
+                    "not tested" if not tested else "no significant signal",
+                    transform=ax.transAxes,
+                    ha="center",
+                    va="center",
+                    fontsize=fs["flag"],
+                    color=MUTED,
+                    bbox=dict(fc="white", ec="none", alpha=0.85),
+                )
+            if num:
+                ax.text(
+                    -0.012,
+                    0.5,
+                    f"{p + 1}",
+                    transform=ax.transAxes,
+                    ha="right",
+                    va="center",
+                    fontsize=fs["num"],
+                    fontweight="bold",
+                )
+            else:
+                t = f"Phase {p + 1}" if short else f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"
+                ax.set_title(t, fontsize=fs["phase"], fontweight="bold", loc="left", pad=2.5)
+        if phone:  # two title lines, then the note wrapped to the strip's width
+            fig.text(0.08 / SW, 1 - 0.06 / SH, head_txt, fontsize=fs["title"], fontweight="bold", va="top")
+            fig.text(0.08 / SW, 1 - 0.3 / SH, var_txt, fontsize=fs["title"] - 1.5, va="top")
+            fig.text(0.08 / SW, 1 - 0.52 / SH, note, fontsize=fs["note"], color=MUTED, va="top", wrap=True)
+        else:
+            fig.text(
+                0.08 / SW, 1 - 0.07 / SH, f"{head_txt}: {var_txt}", fontsize=fs["title"], fontweight="bold", va="top"
+            )
+            fig.text(0.08 / SW, 1 - 0.3 / SH, note, fontsize=fs["note"], color=MUTED, va="top", wrap=True)
+        cw = min(5.4, 0.92 * SW) / SW  # 14 ticks need ~5.4 in; a phone labels every other one
+        cax = fig.add_axes([(1 - cw) / 2, 0.36 / SH, cw, 0.1 / SH])
+        cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=spec["lv"])
+        cb.set_label(cbar_label(spec), fontsize=fs["cbl"], labelpad=1)
+        lab = [f"{v:g}".replace("-", "−") for v in spec["lv"]]
+        if phone:  # every other label, outward from the first colour step either side of zero
+            mid = len(lab) // 2
+            lab = [t if (i - mid if i >= mid else mid - 1 - i) % 2 == 0 else "" for i, t in enumerate(lab)]
+        cb.ax.set_xticklabels(lab)
+        cb.ax.tick_params(labelsize=fs["cb"], pad=1, length=2)
+        cb.outline.set_linewidth(0.5)
+        for f in so.glob("F*.webp"):
+            f.unlink()
+        fig.savefig(so / "F01.webp", dpi=180, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+        plt.close(fig)
     return name, data, m, lag, frames
 
 
@@ -440,11 +467,12 @@ def main() -> int:
             per = meta["periods"][m][0]
             if frames:  # the ENSO-split seasons have the strip only
                 regions[rid(name, data, per, lag)] = {"label": lab, "n_frames": 8, "frames": frames}
-            regions[rid(name, data, per, lag, True)] = {
-                "label": lab + " · all phases",
-                "n_frames": 1,
-                "frames": [{"idx": 0, "file": "F01.webp", "date": "strip", "label": "All eight phases"}],
-            }
+            for sfx in ("", "p"):  # the strip, and its phone layout
+                regions[rid(name, data, per, lag, True) + sfx] = {
+                    "label": lab + " · all phases",
+                    "n_frames": 1,
+                    "frames": [{"idx": 0, "file": "F01.webp", "date": "strip", "label": "All eight phases"}],
+                }
     ANIM.mkdir(parents=True, exist_ok=True)
     man = {
         "ver": int(time.time()),
