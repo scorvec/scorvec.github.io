@@ -37,7 +37,11 @@ from pathlib import Path
 
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
 USATLAS = "https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json"
-BOX = (-179.9, -40.0, 10.0, 84.0)  # lon0, lon1, lat0, lat1: everything any of the three models covers
+# lon0, lon1, lat0, lat1: everything any of the three models covers. The RRFS 13 km grid reaches from 136 E (its blank
+# north-west corner, off Japan) across the Arctic to Ireland and Portugal and down to the equator (2 S in its blank
+# corners), the RDPS's to France, so the box runs east from 136 E across the antimeridian to 8 E (lon0 > lon1): every
+# place it cuts land is off both grids, and its corners are at sea.
+BOX = (136.0, 8.0, 0.0, 84.0)
 SA_BOX = (-100.0, -25.0, -62.0, 18.0)  # samerica-models.html: its domain (60 S - 15 N, 95 - 30 W) and a margin
 # the countries whose provinces or states samerica-models.html draws (Natural Earth ADM0_A3)
 SA_ADMIN1 = ("ARG", "BOL", "BRA", "CHL", "COL", "ECU", "GUY", "PER", "PRY", "SUR", "URY", "VEN")
@@ -66,7 +70,8 @@ def scalerank(p):
 
 
 def inside(lon, lat, box=BOX):
-    return box[0] <= lon <= box[1] and box[2] <= lat <= box[3]
+    in_lon = box[0] <= lon <= box[1] if box[0] <= box[1] else lon >= box[0] or lon <= box[1]
+    return in_lon and box[2] <= lat <= box[3]
 
 
 def clip(line, box=BOX):
@@ -143,6 +148,8 @@ def encode(lines, tol, box=BOX):
             q = []
             for lo, la in part:
                 p = (round(lo * Q), round(la * Q))
+                if p[0] == 180 * Q:  # one longitude for the antimeridian, so the pieces cut there join up
+                    p = (-180 * Q, p[1])
                 if not q or q[-1] != p:
                     q.append(p)
             if len(q) < 2:
@@ -157,6 +164,12 @@ def chain(enc, box=BOX):
     more), so every line is a closed ring or runs from outside the box back out across the same side of it.
     models.html fills land as the inside of these lines, each closed by a straight segment, with the lakes cut out."""
     lines = [undelta(ln) for ln in enc]
+    # Natural Earth's two halves of a coast cut at the antimeridian can end a few 1e-3 degrees apart: one point there
+    snap, rep = {}, None
+    for e in sorted({p[k] for p in lines for k in (0, -1) if p[k][0] == -180 * Q}, key=lambda e: e[1]):
+        rep = rep if rep and e[1] - rep[1] <= 5 else e
+        snap[e] = rep
+    lines = [[snap.get(p[0], p[0]), *p[1:-1], snap.get(p[-1], p[-1])] for p in lines]
     pieces = [p for p in lines if p[0] != p[-1]]
     at = {}
     for i, p in enumerate(pieces):
@@ -167,7 +180,12 @@ def chain(enc, box=BOX):
 
     def sides(pt):  # the sides of the box a point lies on or beyond
         lon, lat = pt[0] / Q, pt[1] / Q
-        flags = (lon <= box[0], lon >= box[1], lat <= box[2], lat >= box[3])
+        if box[0] <= box[1]:
+            west, east = lon <= box[0], lon >= box[1]
+        else:  # across the antimeridian: a point in the gap between the sides is off the nearer one
+            mid = (box[0] + box[1]) / 2
+            west, east = mid <= lon <= box[0], box[1] <= lon < mid
+        flags = (west, east, lat <= box[2], lat >= box[3])
         return {s for s, out in zip("wesn", flags, strict=True) if out}
 
     used, out = set(), [p for p in lines if p[0] == p[-1]]
