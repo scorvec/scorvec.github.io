@@ -49,7 +49,7 @@
   .ao-stale { max-width: 82ch; margin: 0 auto 0.8rem; padding: 0.5rem 0.9rem; background: #fdf3e4; border: 1px solid #ecd9b0;
     border-radius: 6px; font-size: 0.95rem; color: #6e5218; }
 
-  .ao-bar { display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; align-items: center; justify-content: center; margin: 1rem 0 0.4rem; }
+  .ao-bar { display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; align-items: center; justify-content: center; margin: 1rem 0 1rem; }
   .ao-seg { display: inline-flex; border: 1px solid #c9cec6; border-radius: 9px; overflow: hidden; background: var(--panel); max-width: 100%; overflow-x: auto; }
   .ao-seg[hidden] { display: none; }
   .ao-seg button { border: 0; background: transparent; padding: 0.62rem 1.05rem; min-height: 44px; font: 600 1.02rem var(--f-sans, sans-serif);
@@ -57,7 +57,9 @@
   .ao-seg button + button { border-left: 1px solid #e3e6e0; }
   .ao-seg button.on { background: var(--accent); color: #fff; }
   .ao-seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--panel); }
-  .ao-hint { font-size: 0.92rem; color: var(--muted); margin: 0.3rem 0 1rem; }
+  .ao-all { font: 600 0.9rem var(--f-sans, sans-serif); color: var(--accent); background: var(--panel); border: 1px solid var(--accent);
+    border-radius: 7px; padding: 0.3rem 0.7rem; min-height: 36px; cursor: pointer; margin-left: 0.3rem; }
+  .ao-all:hover { background: var(--accent); color: #fff; }
 
   .ao-cards { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
   .ao-card { text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
@@ -65,10 +67,6 @@
   .ao-card:hover { border-color: var(--accent); }
   .ao-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
   .ao-card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-  /* dimmed (another station isolated): the card recedes by its fill and graphics; its text keeps 4.5:1 */
-  .ao-card.dim { background: var(--bg); border-color: var(--rule); }
-  .ao-card.dim .now { color: var(--muted); }
-  .ao-card.dim svg, .ao-card.dim .sid i { opacity: 0.45; }
   .ao-card .r1 { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; }
   .ao-card .sid { font-weight: 700; font-size: 1.02rem; display: inline-flex; align-items: center; gap: 0.4em; }
   .ao-card .sid i { width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--dot); display: inline-block; }
@@ -96,7 +94,7 @@
   .ao-detail h2 { font-family: var(--f-serif, serif); font-weight: 500; font-size: 1.2rem; margin: 0 0 0.3rem; }
   .ao-detail ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 
-  .ao-chart { position: relative; margin-top: 1rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.7rem 0.6rem 0.4rem; }
+  .ao-chart { scroll-margin-top: 76px; position: relative; margin-top: 1rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.7rem 0.6rem 0.4rem; }
   .ao-ctitle { font-family: var(--f-serif, serif); font-weight: 500; font-size: 1.2rem; margin: 0 0 0.1rem 0.4rem; }
   .ao-ckey { font-size: 0.9rem; color: var(--muted); margin: 0 0 0.4rem 0.4rem; }
   .ao-panel { position: relative; height: min(58vh, 560px); min-height: 300px; touch-action: pan-y; }
@@ -111,10 +109,8 @@
   /* the station's series colour as a dot, as on the cards: most of the 22 colours are below 4.5:1 as text */
   .ao-tip b i { width: 0.62em; height: 0.62em; border-radius: 50%; display: inline-block; margin-right: 0.3em; }
 
-  .ao-note { max-width: 96ch; margin: 1.4rem auto 0; font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
-  .ao-note p + p { margin-top: 0.6rem; }
-  .ao-note a { color: var(--accent); }
-  .ao-note b { color: var(--ink); font-weight: 600; }
+  .ao-src { font-size: 0.9rem; color: var(--muted); margin: 0.4rem 0 0.2rem 0.4rem; }
+  .ao-src a { color: var(--accent); }
   @media (max-width: 640px) {
     main.ao { padding: 1rem 0.6rem 2rem; }
     .ao-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -317,7 +313,6 @@
       <button data-h="36" class="on">36 h</button><button data-h="24">24 h</button><button data-h="12">12 h</button><button data-h="6">6 h</button><button data-h="3">3 h</button>
     </div>
   </div>
-  <p class="ao-hint">Tap a card to isolate a station (Esc or tap again to clear) &middot; drag across the chart to zoom, double-click to reset &middot; times are each station&rsquo;s local clock</p>
 
   <div class="ao-cards" id="cards"></div>
 
@@ -329,35 +324,9 @@
     <div class="ao-panel" id="p1"><canvas class="ao-cv" role="img" aria-label="Chart of the chosen variable at every station, each trace labelled with its station; the cards above give each station's latest value and today's extremes"></canvas><canvas class="ao-ov" aria-hidden="true"></canvas></div>
     <div class="ao-panel ao-panel--dir" id="p2" hidden><canvas class="ao-cv" role="img" aria-label="Wind direction at every station, one dot per observation"></canvas><canvas class="ao-ov" aria-hidden="true"></canvas></div>
     <div class="ao-tip" id="tip" hidden></div>
+    <p class="ao-src">Iowa State IEM, fetched in your browser; NWS API; NOAA/NWS MADIS. <a href="/guides/asos5.html">Methods</a></p>
   </section>
 
-  <footer class="ao-note">
-    <p><b>What it shows.</b> Live five-minute ASOS observations from 22 major US airports, plotted on each station&rsquo;s
-    local clock so today lines up against yesterday. The cards give the latest reading, today&rsquo;s extremes and, for
-    wind, the direction and how it has turned.</p>
-    <p><b>Sources.</b> Live: Iowa State&rsquo;s <a href="https://mesonet.agron.iastate.edu/api/1/docs">IEM</a>
-    observation history, fetched in your browser (each station again 5 minutes after its last read, hourly stations 10) &mdash; every 5-minute ASOS row the station transmitted
-    plus every METAR and SPECI. The 5-minute rows carry temperature and dewpoint in <b>whole degrees Celsius</b> (hence the
-    1.8&nbsp;&deg;F steps in the &deg;F traces); the hourly METARs and SPECIs carry tenths, and the cards use them whenever one
-    is as recent as the latest 5-minute row. The
-    <a href="https://api.weather.gov/">NWS API</a> is the fallback when IEM cannot serve a station, and the
-    <a href="https://madis-data.ncep.noaa.gov/">NOAA/NWS MADIS</a> 5-minute feed is layered in where the background mirror has
-    it. The 5-minute feed reaches the public networks about 10&ndash;15 minutes after the observation; nothing public is faster.
-    Yesterday&rsquo;s data are kept in your browser, so a return visit only fetches today.</p>
-    <p><b>Max/min.</b> Today&rsquo;s are the extremes since local midnight: the samples merged with the official METAR
-    6-hour groups (<code>1sTTT</code>/<code>2sTTT</code>) where those are more extreme. Yesterday&rsquo;s row is the
-    official 24-hour climate day (<code>4snTxTxTxsnTnTnTn</code>), which runs midnight to midnight local <i>standard</i>
-    time (1&nbsp;a.m. to 1&nbsp;a.m. during daylight time), so in summer today&rsquo;s extremes can differ from the next
-    day&rsquo;s official row.</p>
-    <p><b>Wind.</b> Direction is where the wind blows <i>from</i>, in degrees true. Arrows on the cards point the way the air
-    is moving; barbs follow the usual convention (pennant 50&nbsp;kt, full barb 10, half barb 5, always in knots).
-    <i>Veering</i> = turning clockwise (e.g. south to west), <i>backing</i> = counter-clockwise; the change is measured
-    between the 30-minute vector mean now and 1 and 3 hours earlier, and only when the wind is at least 5&nbsp;kt at both times.
-    &ldquo;Peak wind&rdquo; is the official METAR remark (<code>PK WND dddff/hhmm</code>, the highest instantaneous wind
-    since the previous hourly report, at least 26&nbsp;kt); &ldquo;wind shift&rdquo; is the <code>WSHFT</code> remark (a
-    change of 45&deg; or more in under 15 minutes with sustained wind of 10&nbsp;kt or more; <code>FROPA</code> = a front
-    passed). <code>dddVddd</code> variable-direction ranges are drawn as bars on the direction panel.</p>
-  </footer>
 </main>
 
 <script>
@@ -744,9 +713,23 @@
       b.setAttribute("aria-pressed", "false");
       b.innerHTML = '<div class="r1"><span class="sid"><i></i>' + s.id + '</span><span class="bds"></span></div><div class="nm">' + s.name +
         '</div><div class="now">–</div><div class="mm"></div>';
-      b.addEventListener("click", function () { state.iso = state.iso === s.i ? null : s.i; state.zoom = null; render(); });
+      b.addEventListener("click", function () {
+        setIso(state.iso === s.i ? null : s.i);
+        // on a phone the chart sits below 11 rows of cards: bring it up
+        if (state.iso !== null && matchMedia("(max-width: 640px)").matches) document.querySelector(".ao-chart").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       host.appendChild(b); cardEls.push(b);
     });
+  }
+  function setIso(i) {                        // the station shown on its own (null = all), kept in the address as #KBOS
+    state.iso = i; state.zoom = null;
+    history.replaceState(null, "", i === null ? location.pathname + location.search : "#" + STATIONS[i].id);
+    render();
+  }
+  function isoFromHash() {
+    var id = decodeURIComponent(location.hash.slice(1)).toUpperCase();
+    var s = STATIONS.filter(function (x) { return x.id === id || x.id === "K" + id; })[0];
+    return s ? s.i : null;
   }
   // newest record with a value; a transmitted report (0.1 °C) wins over a 5-minute sample (whole °C) within 6 minutes of it
   function lastWith(obs, idx) {
@@ -763,7 +746,7 @@
   function cardHTML(st) {
     var tz = st.s.tz, vr = state.vr, now = "–", mm = "";
     if (vr === "t" || vr === "d") {
-      var idx = vr === "t" ? T : D, o = lastWith(st.obs, idx, true);
+      var idx = vr === "t" ? T : D, o = lastWith(st.obs, idx);
       if (o) now = fT(o[idx]) + state.unit + "<small>" + hm(lx(o[E], tz)) + "</small>";
       var hi, lo;
       if (vr === "t") { hi = st.abs.hi; lo = st.abs.lo; }
@@ -808,7 +791,7 @@
   function renderCards() {
     STATIONS.forEach(function (s, i) {
       var el = cardEls[i], st = state.data[i];
-      el.className = "ao-card" + (state.iso === i ? " sel" : (state.iso !== null ? " dim" : ""));
+      el.className = "ao-card" + (state.iso === i ? " sel" : "");
       el.setAttribute("aria-pressed", state.iso === i ? "true" : "false");
       if (!st) { el.querySelector(".now").innerHTML = '<small>loading…</small>'; return; }
       var h = cardHTML(st);
@@ -833,7 +816,7 @@
     this.spec = spec; this.size();
     var c = this.ctx, W = this.w, H = this.h, dpr = this.dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    var L = spec.left || 54, R = spec.labels ? 48 : 12, Tp = 10, B = spec.bottom == null ? 34 : spec.bottom, pw = W - L - R, ph = H - Tp - B;
+    var L = spec.left || 54, R = spec.labels || spec.labelRoom ? 48 : 12, Tp = 10, B = spec.bottom == null ? 34 : spec.bottom, pw = W - L - R, ph = H - Tp - B;
     var x0 = spec.xr[0], x1 = spec.xr[1], y0 = spec.yr[0], y1 = spec.yr[1];
     var sx = function (x) { return L + (x - x0) / (x1 - x0) * pw; }, sy = function (y) { return Tp + (1 - (y - y0) / (y1 - y0)) * ph; };
     this.sx = sx; this.sy = sy; this.box = [L, Tp, pw, ph]; this.ix = function (px) { return x0 + (px - L) / pw * (x1 - x0); };
@@ -872,7 +855,7 @@
         if (S.glyph === "plus") { c.beginPath(); c.moveTo(X2 - ms, Y2); c.lineTo(X2 + ms, Y2); c.moveTo(X2, Y2 - ms); c.lineTo(X2, Y2 + ms); c.stroke(); }
         else { c.beginPath(); c.arc(X2, Y2, ms, 0, 6.283); c.fill(); } }
       c.globalAlpha = 1;
-      if (S.hover !== false) for (var q = 0; q < n; q++) { var v2 = ys[q]; if (v2 == null || isNaN(v2)) continue; pts.push([sx(xs[q]), sy(v2), S, q]); }
+      for (var q = 0; q < n; q++) { var v2 = ys[q]; if (v2 == null || isNaN(v2)) continue; pts.push([sx(xs[q]), sy(v2), S, q]); }
     });
     (spec.over || []).forEach(function (f) { f(c, sx, sy, pts); });
     c.restore();
@@ -880,7 +863,7 @@
     if (spec.labels) {                     // station ids in the right margin, nudged 13 px apart, a leader to each trace end
       var labs = [];
       spec.series.forEach(function (S) {
-        if (!S.label || S.mode === "points" || S.hover === false) return;
+        if (!S.label || S.mode === "points") return;
         for (var k = S.x.length - 1; k >= 0; k--) { var yl = S.y[k];
           if (yl == null || isNaN(yl) || S.x[k] < x0 || S.x[k] > x1) continue;
           labs.push({ t: S.label, col: S.color, x: Math.min(sx(S.x[k]), L + pw), y: Math.max(Tp, Math.min(Tp + ph, sy(yl))) }); break; }
@@ -935,19 +918,20 @@
     var isoSt = state.iso != null && state.iso >= 0 ? state.data[state.iso] : null;
     var series = [], ymin = Infinity, ymax = -Infinity, over = [];
     var kinds = vr === "k" ? ["spd"] : [vr];
-    data.forEach(function (st) {
-      var faint = isoSt && st !== isoSt, me = isoSt && st === isoSt;
+    var shown = isoSt ? [isoSt] : data;              // an isolated station is drawn on its own
+    shown.forEach(function (st) {
+      var me = st === isoSt;
       kinds.forEach(function (kd) {
         var S = seriesFor(st, kd);
-        S.color = faint ? "#9aa19c" : st.s.color; S.alpha = faint ? 0.28 : 1; S.width = me ? 2.6 : (faint ? 1 : 1.5); S.st = st; S.kind = kd;
-        S.hover = !faint; S.label = st.s.id; S.gap = kd === "v" || kd === "c" ? 3 * 3600 : 2.2 * 3600;
+        S.color = st.s.color; S.width = me ? 2.6 : 1.5; S.st = st; S.kind = kd;
+        S.label = st.s.id; S.gap = kd === "v" || kd === "c" ? 3 * 3600 : 2.2 * 3600;
         if (vr === "v" || vr === "c") S.mode = "step";
         if (vr === "w") { S.mode = "points"; S.marker = me ? 6 : 4.5; }
         else S.marker = me ? 2.6 : 0;
         series.push(S);
-        if (!faint || !isoSt) S.y.forEach(function (y, k) { if (y == null || S.x[k] < xr[0] || S.x[k] > xr[1]) return; if (y < ymin) ymin = y; if (y > ymax) ymax = y; });
+        S.y.forEach(function (y, k) { if (y == null || S.x[k] < xr[0] || S.x[k] > xr[1]) return; if (y < ymin) ymin = y; if (y > ymax) ymax = y; });
       });
-      if (vr === "k" && !faint) {
+      if (vr === "k") {
         var G = seriesFor(st, "gst"); G.mode = "points"; G.glyph = "plus"; G.marker = me ? 4 : 3; G.color = st.s.color; G.width = 1.2; G.st = st; G.kind = "gst";
         series.push(G); G.y.forEach(function (y, k) { if (G.x[k] >= xr[0] && G.x[k] <= xr[1] && y > ymax) ymax = y; });
       }
@@ -957,25 +941,24 @@
     if (vr === "w") { yr = [-0.6, 7.6]; yticks = LANES.map(function (l, k) { return [k, l]; }); left = 96; ylabel = ""; }
     else {
       if (vr === "k" || vr === "v" || vr === "c") ymin = 0;
-      if (isoSt && vr === "t" && isoSt.day) { /* keep refs in range */ }
       var pad = (ymax - ymin) * 0.06 || 1; yr = [ymin - (ymin === 0 ? 0 : pad), ymax + pad];
+      if (isoSt && vr === "k") yr[1] = ymax + (ymax - ymin) * 0.22 + 2;
       var st_ = niceStep(yr[1] - yr[0], 6); for (var t = Math.ceil(yr[0] / st_) * st_; t <= yr[1]; t += st_) yticks.push([t, (Math.abs(t) >= 1000 ? Math.round(t).toLocaleString() : +t.toFixed(2)) + ""]);
       ylabel = { t: "Temperature °" + state.unit, d: "Dewpoint °" + state.unit, k: "Wind " + WUL[state.wu] + " (line sustained, + gusts)",
         v: "Visibility " + (state.unit === "F" ? "mi" : "km"), c: "Ceiling " + (state.unit === "F" ? "ft" : "m") + " AGL (gaps = none)" }[vr];
     }
     if (isoSt) over = overlays(isoSt, vr);
     P1.draw({ xr: xr, yr: yr, yticks: yticks, ylabel: ylabel, left: left, series: series, over: over, labels: vr !== "w" });
-    var lbl = document.getElementById("ctitle").textContent + ": " + data.length + (data.length === 1 ? " station" : " stations, one line each") + (isoSt ? ", " + isoSt.s.id + " highlighted" : "") +
+    var lbl = document.getElementById("ctitle").textContent + ": " + (isoSt ? isoSt.s.id + " on its own" : data.length + (data.length === 1 ? " station" : " stations, one line each")) +
       ". The cards above give each station's latest reading and today's extremes.";
     if (P1.cv.getAttribute("aria-label") !== lbl) P1.cv.setAttribute("aria-label", lbl);
     // direction panel
     if (vr === "k") {
       P2.el.hidden = false;
       var ds = [];
-      data.forEach(function (st) {
-        var faint = isoSt && st !== isoSt, me = isoSt && st === isoSt;
-        var S = seriesFor(st, "dir"); S.mode = "points"; S.marker = me ? 3.6 : (faint ? 1.6 : 2.4); S.color = faint ? "#9aa19c" : st.s.color; S.alpha = faint ? 0.3 : 0.9;
-        S.hover = !faint; S.st = st; S.kind = "dir"; ds.push(S);
+      shown.forEach(function (st) {
+        var S = seriesFor(st, "dir"); S.mode = "points"; S.marker = st === isoSt ? 3.6 : 2.4; S.color = st.s.color; S.alpha = 0.9;
+        S.st = st; S.kind = "dir"; ds.push(S);
       });
       var dunder = [];
       if (isoSt) dunder.push(function (c, sx, sy) {          // dddVddd variable ranges as bars
@@ -985,7 +968,7 @@
           if (b >= a) seg(a, b); else { seg(a, 360); seg(0, b); } });
         c.globalAlpha = 1;
       });
-      P2.draw({ xr: xr, yr: [-8, 368], left: left, bottom: 26, ylabel: "Direction (from)", under: dunder,
+      P2.draw({ xr: xr, yr: [-8, 368], left: left, bottom: 26, labelRoom: true, ylabel: "Direction (from)", under: dunder,
         yticks: [[0, "N 0°"], [90, "E 90°"], [180, "S 180°"], [270, "W 270°"], [360, "N 360°"]], series: ds });
     } else P2.el.hidden = true;
   }
@@ -1025,7 +1008,7 @@
     if (vr === "k") out.push(function (c, sx, sy) {
       // wind barbs along the top, every ~44 px
       var lastX = -1e9; c.strokeStyle = "#273036"; c.fillStyle = "#273036"; c.lineWidth = 1.3;
-      st.obs.forEach(function (o) { if (o[SPD] == null) return; var X = sx(lx(o[E], tz)); if (X - lastX < 44) return; lastX = X; drawBarb(c, X, 30, o[DIR], o[SPD]); });
+      st.obs.forEach(function (o) { if (o[SPD] == null) return; var X = sx(lx(o[E], tz)); if (X - lastX < 44) return; lastX = X; drawBarb(c, X, 36, o[DIR], o[SPD]); });   // the staff (22 px) inside the plot
     });
     return out;
   }
@@ -1097,15 +1080,15 @@
     var calm = 0, tot = 0; st.obs.forEach(function (o) { if (o[E] < e1 - 86400 || o[SPD] == null) return; tot++; if (o[SPD] < 3) calm++; });
     var li = [];
     if (m24) li.push("Last 24 h: prevailing (vector mean) <b>" + Math.round(m24.dir) + "° " + dirName(m24.dir) + "</b>, mean speed " + fW(m24.spd) +
-      ", steadiness " + Math.round(m24.steady * 100) + "% <span class=\"mu\">(100% = always the same direction)</span>");
+      ", steadiness " + Math.round(m24.steady * 100) + "%");
     if (mT) li.push("Since midnight: " + Math.round(mT.dir) + "° " + dirName(mT.dir) + ", " + fW(mT.spd));
     li.push("Change: last hour " + (s1 ? s1.txt : "–") + ", last 3 hours " + (s3 ? s3.txt : "–"));
     if (tot) li.push("Calm or under 3 kt " + Math.round(calm / tot * 100) + "% of the last 24 h");
     if (pk) li.push("Peak wind today (METAR remark): <b>" + pk.dir + "° " + dirName(pk.dir) + " " + fW(pk.kt) + "</b> at " + hm(lx(pk.e, tz)));
     if (ws.length) li.push("Wind shift reported at " + ws.map(function (x) { return hm(lx(x.e, tz)) + (x.fropa ? " (frontal passage)" : ""); }).join(", "));
     box.innerHTML = '<canvas width="220" height="220" style="width:220px;height:220px" role="img" aria-label="Wind rose, last 24 hours (summarised in the list beside it)"></canvas><div class="tx"><h2>' + st.s.id +
-      " wind, last 24 hours</h2><ul><li>" + li.join("</li><li>") + "</li></ul><p class=\"mu\" style=\"margin-top:.4rem;font-size:.88rem\">Rose: share of observations by the direction the wind came from (16 sectors), " +
-      "shaded by speed (light under 10 kt, mid 10–20, dark over 20).</p></div>";
+      " wind, last 24 hours</h2><ul><li>" + li.join("</li><li>") + "</li></ul><p class=\"mu\" style=\"margin-top:.4rem;font-size:.88rem\">Rose: direction from, " +
+      "light under 10 kt, mid 10–20, dark over 20.</p></div>";
     drawRose(box.querySelector("canvas"), st, e1 - 86400, e1);
   }
   function drawRose(cv, st, e0, e1) {
@@ -1139,12 +1122,15 @@
     if (state.failed >= 6) { stale.hidden = false; stale.textContent = state.failed + " stations could not be reached just now; they are tried again within a few minutes."; }
     else stale.hidden = true;
     var vr = state.vr, iso = state.iso != null && state.iso >= 0;
-    document.getElementById("ctitle").textContent = { t: "Temperature", d: "Dewpoint", k: "Wind speed, gusts and direction", v: "Visibility", c: "Cloud ceiling", w: "Present weather" }[vr] +
+    document.getElementById("ctitle").textContent = (iso ? STATIONS[state.iso].id + " " + STATIONS[state.iso].name + ": " : "") + { t: "Temperature", d: "Dewpoint", k: "Wind speed, gusts and direction", v: "Visibility", c: "Cloud ceiling", w: "Present weather" }[vr] +
       " — last " + (state.zoom ? "(zoomed)" : state.spanH + " hours");
     document.getElementById("ckey").innerHTML = (vr === "k" ? "Top: sustained wind (line) and gusts (+); bottom: the direction the wind blows <i>from</i>, one dot per observation. " : "") +
       (vr === "w" ? "Each dot is an observation with weather, on the lane of its most significant type. " : "") +
       (iso ? (vr === "t" ? "▲▼ today’s high and low (open = from the official 6-hour group); dashed = yesterday’s official 24-hour max/min. " : "") +
-        (vr === "k" ? "Barbs along the top; bars on the direction panel = reported variable range. " : "") + "◇ official reports (orange = SPECI)." : "Tap a card to isolate a station for its reports, extremes" + (vr === "k" ? ", wind barbs and a wind rose." : "."));
+        (vr === "k" ? "Barbs along the top; bars on the direction panel = reported variable range. " : "") + "◇ official reports (orange = SPECI). " +
+        '<button type="button" class="ao-all">All stations</button>'
+      : "Tap a card to see that station on its own, with its reports" + (vr === "t" ? " and extremes" : vr === "k" ? ", wind barbs and a wind rose" : "") +
+        ". Drag across the chart to zoom, double-click to reset. Times are each station’s local clock.");
   }
 
   // ---------------------------------------------------------------- render loop
@@ -1166,16 +1152,19 @@
   seg("unitSeg", "u", function (u) { state.unit = u; render(); });
   seg("wuSeg", "w", function (w) { state.wu = w; render(); });
   seg("spanSeg", "h", function (h) { state.spanH = +h; state.zoom = null; renderText(); renderChart(); });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && state.iso !== null) { state.iso = null; render(); } });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && state.iso !== null) setIso(null); });
+  document.getElementById("ckey").addEventListener("click", function (ev) { if (ev.target.closest(".ao-all")) setIso(null); });
+  window.addEventListener("hashchange", function () { var i = isoFromHash(); if (i !== state.iso) { state.iso = i; state.zoom = null; render(); } });
   var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { renderChart(); }, 120); });
 
   window.__asos5 = state;                       // console inspection
+  state.iso = isoFromHash();
   P1 = new Panel("p1"); P2 = new Panel("p2"); attach(P1); attach(P2); initCards();
   // instant first paint from the last visit, then the live refresh
   STATIONS.forEach(function (s) {
     var n = nowS(), today = ymd(lx(n, s.tz)), yday = ymd(lx(n - 86400, s.tz)), t = lsGet("today." + s.id), y = lsGet(s.id + "." + yday);
     var mem = dayPacks[s.id] = {}; if (y) mem[yday] = y;
-    var tp = t && t.d === today ? t.p : (t && t.d === yday ? null : null);
+    var tp = t && t.d === today ? t.p : null;
     if (y || tp) { var p = combine(y, tp); p.src = "cache"; p.cad = p.nAuto >= 6 ? 5 : 60; state.live[s.id] = p; state.cached = true; }
   });
   if (state.cached) render(); else { state.data = STATIONS.map(function () { return null; }); renderText(); renderCards(); }

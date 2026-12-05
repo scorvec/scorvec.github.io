@@ -155,6 +155,14 @@ GUIDES = [
         desc="How the US climate trends are made: nClimDiv county series since 1895, Theil-Sen trends and their "
         "false-discovery control, the state-by-month table, one county's series and the trend-adjusted degree days.",
     ),
+    dict(
+        slug="asos5",
+        page="/asos5.html",
+        name="five-minute airport observations",
+        desc="How the five-minute airport observations are read and shown: the IEM, NWS and MADIS feeds and their "
+        "delay, whole-degree 5-minute temperatures, the quality check, today's and yesterday's highs and lows, and the "
+        "wind measures.",
+    ),
 ]
 
 STYLE = """<style>
