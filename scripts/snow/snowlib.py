@@ -50,6 +50,7 @@ SNODAS_X0, SNODAS_Y1, SNODAS_RES = -124.733333333333, 52.875, 1.0 / 120.0
 SNODAS_BLOCK = 12
 SNODAS_MX, SNODAS_MY = SNODAS_NX // SNODAS_BLOCK, SNODAS_NY // SNODAS_BLOCK  # 577 x 279 blocks of 0.1 degrees
 SNODAS_SNOW_MM = 25  # a 1 km cell has snow from an inch
+SNODAS_GLACIER_MM = 15000  # deeper cells are glaciers, where the model's snow builds up for years (to 32767): no data
 
 WINDOW = 7  # days either side of the date in the day-of-year climatologies
 REGIONS = ("nh", "na", "us", "eu", "sh")
@@ -339,19 +340,22 @@ def snodas_depth_raw(day) -> np.ndarray | None:
 
 def snodas_day(day) -> tuple[np.ndarray, np.ndarray] | None:
     """One day's blocks: mean depth (cm, NaN where under half the block has data) and the share (0..100, NOT_LAND
-    there) of the block's cells with snow; None when NSIDC has no file for the day."""
+    there) of the block's cells with snow; None when NSIDC has no file for the day. Glacier cells (over
+    SNODAS_GLACIER_MM) count as no data."""
     raw = snodas_depth_raw(day)
     if raw is None:
         return None
     b = raw[: SNODAS_MY * SNODAS_BLOCK, : SNODAS_MX * SNODAS_BLOCK].reshape(
         SNODAS_MY, SNODAS_BLOCK, SNODAS_MX, SNODAS_BLOCK
     )
-    ok = b != -9999
+    have = b != -9999
+    deep = have & (b > SNODAS_GLACIER_MM)
+    if deep.sum() > 1e-4 * have.sum():  # a misread grid puts most cells there
+        raise ValueError(f"{day}: {deep.sum()} SNODAS cells deeper than 15 m, the grid looks misread")
+    ok = have & ~deep
     n = ok.sum(axis=(1, 3))
     good = n * 2 >= SNODAS_BLOCK * SNODAS_BLOCK
     mm = np.where(ok, b, 0).astype(np.float64)
-    if mm.max() > 20000:  # mm: 20 m, beyond any snowpack
-        raise ValueError(f"{day}: implausible SNODAS depth {mm.max():.0f} mm")
     depth = np.full((SNODAS_MY, SNODAS_MX), np.nan, np.float32)
     depth[good] = (mm.sum(axis=(1, 3))[good] / n[good] / 10.0).astype(np.float32)
     share = np.full((SNODAS_MY, SNODAS_MX), NOT_LAND, np.uint8)
