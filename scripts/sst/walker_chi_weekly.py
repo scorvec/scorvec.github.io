@@ -100,8 +100,9 @@ def ssta_window(wref: xr.Dataset, start: pd.Timestamp, end: pd.Timestamp):
 
 
 def box_mean(field, lat, lon, box):
+    """Area mean over a box with both edges closed, as the reference fit's boxes (build_walker_basins_clim.box_mean)."""
     (la0, la1), (lo0, lo1) = box
-    msk = ((lat >= la0) & (lat <= la1))[:, None] & basin_mask(lon, lo0, lo1)[None]
+    msk = ((lat >= la0) & (lat <= la1))[:, None] & ((lon % 360 >= lo0) & (lon % 360 <= lo1))[None]
     w = np.cos(np.deg2rad(lat))[:, None] * np.ones((1, lon.size)) * msk * np.isfinite(field)
     return float((np.nan_to_num(field) * w).sum() / w.sum())
 
