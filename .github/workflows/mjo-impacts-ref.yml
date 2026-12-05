@@ -123,7 +123,8 @@ jobs:
           restore-keys: |
             pip-cmip6-zarr-${{ runner.os }}-
       - name: Install
-        run: pip install numpy pandas xarray dask zarr cftime "gcsfs==2026.5.0"   # the Pangeo zarr stores on Google Cloud
+        # the Pangeo zarr stores on Google Cloud; pyshtools: the velocity potential's spherical harmonics (prebuilt wheels)
+        run: pip install numpy pandas xarray dask zarr cftime "gcsfs==2026.5.0" "pyshtools>=4.13"
       - name: Extract ${{ matrix.model }} ${{ matrix.member }}
         env:
           DATA_ARCHIVE: ${{ runner.temp }}/archive
