@@ -44,66 +44,76 @@ FIELD = {
         unit="K",
         grid="na",
         cmap="RdBu_r",
-        lv=[-3, -2, -1.5, -1, -0.5, -0.25, 0.25, 0.5, 1, 1.5, 2, 3],
+        lv=[-3, -2, -1.5, -1, -0.5, -0.25, -0.1, 0.1, 0.25, 0.5, 1, 1.5, 2, 3],
         ext=[-170, -50, 15, 75],
-        cl=180 - 360,
     ),
     "tas_sa": dict(
         var="2 m temperature",
         unit="K",
         grid="sa",
         cmap="RdBu_r",
-        lv=[-2, -1.5, -1, -0.5, -0.25, -0.1, 0.1, 0.25, 0.5, 1, 1.5, 2],
+        lv=[-2, -1.5, -1, -0.5, -0.25, -0.1, -0.05, 0.05, 0.1, 0.25, 0.5, 1, 1.5, 2],
         ext=[-90, -30, -57, 15],
-        cl=0,
     ),
     "pr_na": dict(
         var="precipitation",
         unit="mm/day",
         grid="na",
         cmap="BrBG",
-        lv=[-4, -3, -2, -1, -0.5, -0.25, 0.25, 0.5, 1, 2, 3, 4],
+        lv=[-4, -3, -2, -1, -0.5, -0.25, -0.1, 0.1, 0.25, 0.5, 1, 2, 3, 4],
         ext=[-170, -50, 15, 75],
-        cl=180 - 360,
     ),
     "pr_sa": dict(
         var="precipitation",
         unit="mm/day",
         grid="sa",
         cmap="BrBG",
-        lv=[-6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6],
+        lv=[-6, -4, -3, -2, -1, -0.5, -0.25, 0.25, 0.5, 1, 2, 3, 4, 6],
         ext=[-90, -30, -57, 15],
-        cl=0,
     ),
     "prpct_na": dict(
         var="precipitation, % of normal",
         unit="%",
         grid="na",
         cmap="BrBG",
-        lv=[-60, -40, -30, -20, -10, -5, 5, 10, 20, 30, 40, 60],
+        lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=[-170, -50, 15, 75],
-        cl=180 - 360,
     ),
     "prpct_sa": dict(
         var="precipitation, % of normal",
         unit="%",
         grid="sa",
         cmap="BrBG",
-        lv=[-60, -40, -30, -20, -10, -5, 5, 10, 20, 30, 40, 60],
+        lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=[-90, -30, -57, 15],
-        cl=0,
+    ),
+    "pr_band": dict(
+        var="precipitation",
+        unit="mm/day",
+        grid="band",
+        cmap="BrBG",
+        lv=[-6, -4, -3, -2, -1, -0.5, -0.25, 0.25, 0.5, 1, 2, 3, 4, 6],
+        ext=[-180, 180, -15, 15],
+    ),
+    "prpct_band": dict(
+        var="precipitation, % of normal",
+        unit="%",
+        grid="band",
+        cmap="BrBG",
+        lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
+        ext=[-180, 180, -15, 15],
     ),
     "z500_nh": dict(
         var="500 hPa height",
         unit="gpm",
         grid="nh",
         cmap="RdBu_r",
-        lv=[-80, -60, -40, -30, -20, -10, 10, 20, 30, 40, 60, 80],
+        lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=None,
-        cl=180,
     ),
 }
 DATA = {"obs": "Observed", "cmip6": "CMIP6"}
+REGION = {"na": "North America", "sa": "South America", "band": "tropics", "nh": "Northern Hemisphere"}
 MUTED = "#6f6b64"
 
 
@@ -179,13 +189,15 @@ def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
     cols[len(lv) // 2] = (1.0, 1.0, 1.0, 1.0)  # the bin around zero is white, not a tint
     cmap = ListedColormap(cols)
     norm = BoundaryNorm([-1000000000.0, *lv, 1000000000.0], cmap.N)
-    lo = np.where(lon > 180, lon - 360, lon) if spec["grid"] != "nh" else lon
+    lo = (
+        np.where(lon > 180, lon - 360, lon) if spec["grid"] in ("na", "sa") else lon
+    )  # nh, band: 0-360, Pacific-centred
     order = np.argsort(lo)
     lo = lo[order]
     F = F[:, order]
     m = ax.pcolormesh(lo, lat, np.ma.masked_invalid(F), cmap=cmap, norm=norm, transform=crs, shading="nearest")
     ax.add_feature(cf.COASTLINE.with_scale("110m"), lw=0.6 * lw, edgecolor="#333")
-    if spec["grid"] != "nh":
+    if spec["grid"] in ("na", "sa"):
         ax.add_feature(cf.BORDERS.with_scale("110m"), lw=0.35 * lw, edgecolor="#555")
     if spec["grid"] == "na":
         ax.add_feature(cf.STATES.with_scale("110m"), lw=0.2 * lw, edgecolor="#777")
@@ -206,7 +218,7 @@ def render_one(job):
     g = spec["grid"]
     lat, lon = z[f"lat_{g}"], z[f"lon_{g}"]
     A = z[f"{data}_{name}"][li].astype(np.float32)  # (phase, month, cells)
-    proj = ccrs.PlateCarree(central_longitude=180 if g == "nh" else 0)
+    proj = ccrs.PlateCarree(central_longitude=180 if g in ("nh", "band") else 0)
     crs = ccrs.PlateCarree()
     per = meta["periods"][m][0]
     plab = period_label(meta, m)
@@ -216,8 +228,8 @@ def render_one(job):
     for f in out.glob("F*.webp"):
         f.unlink()
     frames = []
-    asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0}[g]  # map width / height (plate carree)
-    W = {"na": 9.0, "sa": 6.4, "nh": 11.0}[g]
+    asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0, "band": 12.0}[g]  # map width / height (plate carree)
+    W = {"na": 9.0, "sa": 6.4, "nh": 11.0, "band": 11.0}[g]
     mw = W - 0.3
     mh = mw / asp
     top, bot = 0.95, 0.72  # inches: header, colour bar
@@ -270,7 +282,8 @@ def render_one(job):
             va="top",
             wrap=True,
         )
-        cax = fig.add_axes([0.2, 0.3 / H, 0.6, 0.14 / H])
+        cw = min(5.6, 0.85 * W) / W  # colour bar: 14 ticks need ~5.5 in, whatever the figure's width
+        cax = fig.add_axes([(1 - cw) / 2, 0.3 / H, cw, 0.14 / H])
         cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=spec["lv"])
         cb.set_label(cbar_label(spec), fontsize=8.5, labelpad=1)
         cb.ax.tick_params(labelsize=7.5, pad=1)
@@ -286,16 +299,19 @@ def render_one(job):
     # 15 in and scaled down, its labels came out about 7 px tall.
     so = ANIM / rid(name, data, per, lag, strip=True)
     so.mkdir(parents=True, exist_ok=True)
-    cols, rows = (2, 4) if g == "nh" else (4, 2)
-    pw = {"na": 2.25, "sa": 1.62, "nh": 3.5}[g]
+    # the tropics are one column of thin maps, each phase's number in the margin on its left (no title row)
+    cols, rows = {"nh": (2, 4), "band": (1, 8)}.get(g, (4, 2))
+    pw = {"na": 2.25, "sa": 1.62, "nh": 3.5, "band": 8.6}[g]
     ph_ = pw / asp
-    gx, tit, head, foot = 0.07, 0.2, 0.5, 0.6  # inches: between maps, a map's title, the header, the colour bar
-    SW = cols * pw + (cols - 1) * gx + 0.16
+    tit = 0.0 if g == "band" else 0.2  # inches: a map's title row
+    left = 0.42 if g == "band" else 0.08  # inches: the left margin
+    gx, head, foot = 0.07, 0.5, 0.6  # inches: between maps, the header, the colour bar
+    SW = cols * pw + (cols - 1) * gx + left + 0.08
     SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
     fig = plt.figure(figsize=(SW, SH), dpi=180)
     for p in range(8):
         r, c = divmod(p, cols)
-        x0 = 0.08 + c * (pw + gx)
+        x0 = left + c * (pw + gx)
         y0 = SH - head - (r + 1) * (ph_ + tit) - r * 0.06
         ax = fig.add_axes([x0 / SW, y0 / SH, pw / SW, ph_ / SH], projection=proj)
         ax.set_extent(spec["ext"] or [-180, 180, 0, 90], crs=crs)
@@ -316,20 +332,26 @@ def render_one(job):
                 color=MUTED,
                 bbox=dict(fc="white", ec="none", alpha=0.85),
             )
-        ax.set_title(f"Phase {p + 1} · {PHASE_WHERE[p + 1]}", fontsize=8, fontweight="bold", loc="left", pad=2.5)
+        if g == "band":
+            ax.text(
+                -0.012, 0.5, f"{p + 1}", transform=ax.transAxes, ha="right", va="center", fontsize=11, fontweight="bold"
+            )
+        else:
+            ax.set_title(f"Phase {p + 1} · {PHASE_WHERE[p + 1]}", fontsize=8, fontweight="bold", loc="left", pad=2.5)
     _, note = _note(z, meta, name, data, li, 0, m)
     if data == "obs":
         note = note.split(" · ", 1)[0] + " · MJO events (ERA5 RMM, amplitude ≥ 1) · " + note.split(" · ")[-1]
     fig.text(
         0.08 / SW,
         1 - 0.07 / SH,
-        f"{DATA[data]} · {plab} · {llab}: {spec['var']} anomaly by MJO phase",
+        f"{DATA[data]} · {plab} · {llab}: {spec['var']} anomaly by MJO phase" + (", 15°S–15°N" if g == "band" else ""),
         fontsize=10.5,
         fontweight="bold",
         va="top",
     )
     fig.text(0.08 / SW, 1 - 0.3 / SH, note, fontsize=6.5, color=MUTED, va="top", wrap=True)
-    cax = fig.add_axes([0.25, 0.34 / SH, 0.5, 0.1 / SH])
+    cw = min(5.4, 0.85 * SW) / SW  # 14 ticks need ~5.4 in, whatever the strip's width
+    cax = fig.add_axes([(1 - cw) / 2, 0.34 / SH, cw, 0.1 / SH])
     cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=spec["lv"])
     cb.set_label(cbar_label(spec), fontsize=7, labelpad=1)
     cb.ax.set_xticklabels([f"{v:g}".replace("-", "−") for v in spec["lv"]])
@@ -371,7 +393,7 @@ def main() -> int:
     with ProcessPoolExecutor(a.procs) as ex:
         for name, data, m, lag, frames in ex.map(render_one, jobs, chunksize=4):
             lab = (
-                f"{DATA[data]} · {FIELD[name]['var']} ({FIELD[name]['grid'].upper()}) · {period_label(meta, m)} · "
+                f"{DATA[data]} · {FIELD[name]['var']} ({REGION[FIELD[name]['grid']]}) · {period_label(meta, m)} · "
                 f"{lag_label(meta, lag)}"
             )
             per = meta["periods"][m][0]
