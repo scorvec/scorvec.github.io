@@ -122,6 +122,11 @@ IFS_CONTROL_0P1 = tuple(
 # ensmaps-ifs.yml). The 0.1-deg ensemble files carry the 50 perturbed members only and reach the mirror ~4.5 h after the
 # 0.25-deg run (00Z ~13:20Z, 12Z ~01:20Z).
 IFS_ENS_0P1 = (Need("ifs", "ef", step=360, every=tuple(range(6, 361, 6)), resol="0p1", levtype="sfc"),)
+# The IFS control's 0.1-deg surface file at every 24 h to day 15: the AR page's precipitation (ar-qpf.yml) draws the
+# control at 0.1 deg once these are complete, else at 0.25 deg.
+IFS_CONTROL_0P1_SFC = (
+    Need("ifs", "fc", "oper", step=360, every=tuple(range(24, 361, 24)), resol="0p1", levtype="sfc"),
+)
 PROFILES = {
     "aifs-ens": AIFS_ENS,  # strat, mjo, aam, ar
     "ifs-ens": IFS_ENS,
@@ -133,6 +138,7 @@ PROFILES = {
     "tc": TC_BOARD,  # tc.yml
     "ifs-0p1": IFS_CONTROL_0P1,  # tc.yml, ar-det.yml: whether the IFS control's maps can be drawn at 0.1 deg
     "ifs-ens-0p1": IFS_ENS_0P1,  # ensmaps-ifs.yml
+    "ifs-0p1-sfc": IFS_CONTROL_0P1_SFC,  # ar-qpf.yml
 }
 
 
