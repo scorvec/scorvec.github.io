@@ -103,6 +103,14 @@ FIELD = {
         lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=[-180, 180, -15, 15],
     ),
+    "u250_nh": dict(
+        var="250 hPa zonal wind",
+        unit="m/s",
+        grid="nh",
+        cmap="PuOr",
+        lv=[-8, -6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6, 8],
+        ext=None,
+    ),
     "psl_nh": dict(
         var="sea-level pressure",
         unit="hPa",
@@ -110,6 +118,22 @@ FIELD = {
         cmap="RdBu_r",
         lv=[-8, -6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6, 8],
         ext=None,
+    ),
+    "u850_band": dict(
+        var="850 hPa zonal wind",
+        unit="m/s",
+        grid="band",
+        cmap="PuOr",
+        lv=[-6, -4, -3, -2, -1, -0.5, -0.25, 0.25, 0.5, 1, 2, 3, 4, 6],
+        ext=[-180, 180, -15, 15],
+    ),
+    "chi_trop": dict(
+        var="upper-level velocity potential",
+        unit="10⁶ m²/s",
+        grid="trop",
+        cmap="BrBG_r",  # green: divergence aloft (convection), brown: convergence aloft
+        lv=[-6, -4, -3, -2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2, 3, 4, 6],
+        ext=[-180, 180, -45, 45],
     ),
     "z500_nh": dict(
         var="500 hPa height",
@@ -121,7 +145,13 @@ FIELD = {
     ),
 }
 DATA = {"obs": "Observed", "cmip6": "CMIP6"}
-REGION = {"na": "North America", "sa": "South America", "band": "tropics", "nh": "Northern Hemisphere"}
+REGION = {
+    "na": "North America",
+    "sa": "South America",
+    "band": "tropics",
+    "trop": "45°S–45°N",
+    "nh": "Northern Hemisphere",
+}
 MUTED = "#6f6b64"
 
 
@@ -165,8 +195,10 @@ def _agree_text(meta):
 def _note(z, meta, name, data, li, p, m):
     if data == "obs":
         ev = int(z[f"obs_{name}_events"][p, m])
-        src = ("ERA5" if not name.startswith("pr") else "GPCP 1DD") + (
-            ", 1979–2024" if not name.startswith("pr") else ", 1997–2024"
+        per = meta.get("obs_periods", {}).get(name.replace("prpct_", "pr_"))
+        yrs = f"{per[:4]}–{per[12:16]}" if per else ("1997–2024" if name.startswith("pr") else "1979–2024")
+        src = (
+            ("GPCP 1DD" if name.startswith("pr") else "ERA5" + (" 200 hPa" if name == "chi_trop" else "")) + ", " + yrs
         )
         tested = ev >= 8
         return tested, (
@@ -176,7 +208,8 @@ def _note(z, meta, name, data, li, p, m):
     nm = int(z[f"cmip6_{name}_nmod"][li, p, m])
     tested = nm >= 5
     return tested, (
-        f"mean of {nm} CMIP6 models, 1979–2014 · shaded only where robust: across-model t-test, "
+        f"mean of {nm} CMIP6 models{' (250 hPa)' if name == 'chi_trop' else ''}, 1979–2014 · shaded only where robust: "
+        "across-model t-test, "
         f"false-discovery rate 10 % over the map, and ≥ {_agree_text(meta)} of the models agree on the sign"
     )
 
@@ -197,9 +230,8 @@ def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
     cols[len(lv) // 2] = (1.0, 1.0, 1.0, 1.0)  # the bin around zero is white, not a tint
     cmap = ListedColormap(cols)
     norm = BoundaryNorm([-1000000000.0, *lv, 1000000000.0], cmap.N)
-    lo = (
-        np.where(lon > 180, lon - 360, lon) if spec["grid"] in ("na", "sa") else lon
-    )  # nh, band: 0-360, Pacific-centred
+    # the regional maps in -180..180, the rest 0..360 (Pacific-centred)
+    lo = np.where(lon > 180, lon - 360, lon) if spec["grid"] in ("na", "sa") else lon
     order = np.argsort(lo)
     lo = lo[order]
     F = F[:, order]
@@ -226,7 +258,7 @@ def render_one(job):
     g = spec["grid"]
     lat, lon = z[f"lat_{g}"], z[f"lon_{g}"]
     A = z[f"{data}_{name}"][li].astype(np.float32)  # (phase, month, cells)
-    proj = ccrs.PlateCarree(central_longitude=180 if g in ("nh", "band") else 0)
+    proj = ccrs.PlateCarree(central_longitude=0 if g in ("na", "sa") else 180)
     crs = ccrs.PlateCarree()
     per = meta["periods"][m][0]
     plab = period_label(meta, m)
@@ -236,8 +268,8 @@ def render_one(job):
     for f in out.glob("F*.webp"):
         f.unlink()
     frames = []
-    asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0, "band": 12.0}[g]  # map width / height (plate carree)
-    W = {"na": 9.0, "sa": 6.4, "nh": 11.0, "band": 11.0}[g]
+    asp = {"na": 2.0, "sa": 60 / 72, "nh": 4.0, "trop": 4.0, "band": 12.0}[g]  # map width / height (plate carree)
+    W = {"na": 9.0, "sa": 6.4, "nh": 11.0, "trop": 11.0, "band": 11.0}[g]
     mw = W - 0.3
     mh = mw / asp
     top, bot = 0.95, 0.72  # inches: header, colour bar
@@ -308,8 +340,8 @@ def render_one(job):
     so = ANIM / rid(name, data, per, lag, strip=True)
     so.mkdir(parents=True, exist_ok=True)
     # the tropics are one column of thin maps, each phase's number in the margin on its left (no title row)
-    cols, rows = {"nh": (2, 4), "band": (1, 8)}.get(g, (4, 2))
-    pw = {"na": 2.25, "sa": 1.62, "nh": 3.5, "band": 8.6}[g]
+    cols, rows = {"nh": (2, 4), "trop": (2, 4), "band": (1, 8)}.get(g, (4, 2))
+    pw = {"na": 2.25, "sa": 1.62, "nh": 3.5, "trop": 3.5, "band": 8.6}[g]
     ph_ = pw / asp
     tit = 0.0 if g == "band" else 0.2  # inches: a map's title row
     left = 0.42 if g == "band" else 0.08  # inches: the left margin

@@ -77,15 +77,9 @@ SITE_LAGS = (0, 10)
 LAGWIN = {0: (-2, 2), 10: (8, 12)}  # days averaged for each site lag (v2; v1 used the single day t+lag)
 HP_CUT = 120  # fields: every Fourier component with a period over HP_CUT days removed
 HP_HALF = 60  # ... and the first / last HP_HALF days of each record dropped (filter edges)
-FIELDS = (
-    "tas_na",
-    "tas_sa",
-    "pr_na",
-    "pr_sa",
-    "pr_band",
-    "z500_nh",
-    "psl_nh",
-)  # band: the tropics, 15S-15N all the way round
+# band: the tropics (15S-15N), trop: 45S-45N, both all the way round
+FIELDS = ("tas_na", "tas_sa", "pr_na", "pr_sa", "pr_band", "u850_band", "chi_trop", "z500_nh", "psl_nh", "u250_nh")
+SRCFILE = {"u850": "ua"}  # a field stored in another variable's reduction file (<model>_<member>_ua.npz)
 MIN_DAYS, MIN_EVENTS, AGREE, ALPHA = 30, 8, 0.6, 0.10
 AGREE_ALT = 2 / 3  # a stricter sign-agreement rule, whose robust area the reference reports alongside (robust_area)
 # Model screen, FIXED before any composite is looked at (Ahn et al. 2020, Le et al. 2021 find good-MJO CMIP6 models at an
@@ -752,7 +746,7 @@ def compose(models):
             var, grid = fld.split("_")
             Ys, used = [], []
             for mem in mems:
-                f = RED / f"{model}_{mem}_{var}.npz"
+                f = RED / f"{model}_{mem}_{SRCFILE.get(var, var)}.npz"
                 if not f.exists():
                     continue
                 d = np.load(f)
@@ -812,6 +806,9 @@ def obs():
         "tas_sa": ("era5_t2m.npz", "tas_sa"),
         "z500_nh": ("era5_z500.npz", "z500_nh"),
         "psl_nh": ("era5_slp.npz", "psl_nh"),
+        "u250_nh": ("era5_u250.npz", "u250_nh"),
+        "u850_band": ("era5_u850.npz", "u850_band"),
+        "chi_trop": ("era5_chi.npz", "chi_trop"),
         "pr_na": ("gpcp.npz", "pr_na"),
         "pr_sa": ("gpcp.npz", "pr_sa"),
         "pr_band": ("gpcp.npz", "pr_band"),
@@ -980,7 +977,7 @@ def reference(models):
             ),
         }
     summ["cmip6_vs_obs"] = agree
-    for g in ("na", "sa", "band", "nh"):
+    for g in ("na", "sa", "band", "trop", "nh"):
         R[f"lat_{g}"] = GRIDS[g][0]
         R[f"lon_{g}"] = GRIDS[g][1]
     selj = json.loads((ARC / "selected.json").read_text()) if (ARC / "selected.json").exists() else {}
@@ -1006,6 +1003,8 @@ def reference(models):
         "harmonics": 3,
         "knots": {k: v.get("knots") for k, v in json.loads((COMP / "OBS.json").read_text()).items()},
     }
+    # each observed field's record (ERA5 fields differ: the local store holds some years only)
+    summ["obs_periods"] = {k: v["period"] for k, v in json.loads((COMP / "OBS.json").read_text()).items()}
     summ["detrendcheck"] = (
         json.loads((ARC / "detrendcheck.json").read_text()) if (ARC / "detrendcheck.json").exists() else {}
     )
