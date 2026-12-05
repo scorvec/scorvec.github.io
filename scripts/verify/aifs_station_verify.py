@@ -57,6 +57,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from quantmet.degdays import doy366
+from quantmet.stats import block_bootstrap_indices
 from scipy import stats
 
 HERE = Path(__file__).resolve().parent
@@ -699,9 +700,7 @@ def mean_test(d, rng, B=2000):
     n = d.size
     m = float(d.mean())
     block = block_length(d)
-    starts = rng.integers(0, n, size=(B, int(np.ceil(n / block))))
-    idx = (starts[:, :, None] + np.arange(block)[None, None, :]) % n
-    se_boot = float(d[idx.reshape(B, -1)[:, :n]].mean(axis=1).std(ddof=1))
+    se_boot = float(d[block_bootstrap_indices(n, block, B, rng)].mean(axis=1).std(ddof=1))
     x = d - m
     ss = float(np.dot(x, x))
     r1 = float(np.dot(x[:-1], x[1:]) / ss) if ss > 0 else 0.0

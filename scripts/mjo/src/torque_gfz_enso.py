@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.stats import block_bootstrap_indices
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -121,11 +122,8 @@ def stats_of(aam3: pd.Series, idx: pd.Series) -> dict:
 
     est = summ(x, y)
     rng = np.random.default_rng(SEED)
-    nb = int(np.ceil(n / BLOCK))
     bs = np.empty((NB, est.size))
-    for i in range(NB):
-        st = rng.integers(0, n - BLOCK + 1, nb)
-        ii = (st[:, None] + np.arange(BLOCK)).ravel()[:n]
+    for i, ii in enumerate(block_bootstrap_indices(n, BLOCK, NB, rng, circular=False)):
         bs[i] = summ(x[ii], y[ii])
     lo, hi = np.percentile(bs, [2.5, 97.5], axis=0)
     pboot = [float(min(1.0, 2 * min((bs[:, k] <= 0).mean(), (bs[:, k] >= 0).mean()) + 1 / NB)) for k in range(est.size)]

@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.stats import block_bootstrap_indices
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
@@ -67,10 +68,7 @@ def block_boot_mean(X, block=10, n=4000, rng=RNG):
     X = np.asarray(X, float)
     N = X.shape[0]
     m = np.nanmean(X, 0)
-    nb = int(np.ceil(N / block))
-    st = rng.integers(0, N - block + 1, (n, nb))
-    idx = (st[:, :, None] + np.arange(block)[None, None, :]).reshape(n, -1)[:, :N]
-    bm = np.stack([np.nanmean(X[i], 0) for i in idx])
+    bm = np.stack([np.nanmean(X[i], 0) for i in block_bootstrap_indices(N, block, n, rng, circular=False)])
     lo, hi = np.percentile(bm, [2.5, 97.5], axis=0)
     c = bm - bm.mean(0)  # null: centred bootstrap distribution
     p = (np.sum(np.abs(c) >= np.abs(m)[None], 0) + 1) / (n + 1)
@@ -150,10 +148,7 @@ def maps_analysis(od: Path):
         ):
             N = int(sel.sum())
             g = X["GLB"][sel]
-            blk = 3  # 3 sampled days = 9 calendar days
-            nb = int(np.ceil(N / blk))
-            st = RNG.integers(0, max(N - blk + 1, 1), (4000, nb))
-            idx = (st[:, :, None] + np.arange(blk)[None, None, :]).reshape(4000, -1)[:, :N]
+            idx = block_bootstrap_indices(N, 3, 4000, RNG, circular=False)  # blocks of 3 sampled days = 9 calendar days
             for r in regs:
                 x = X[r][sel]
                 share = x.mean() / g.mean()

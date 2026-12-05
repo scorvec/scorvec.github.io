@@ -31,6 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from quantmet.stats import block_bootstrap_indices
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -173,14 +174,7 @@ SMOOTH = (
 
 def block_boot_ci(stat_fn, n, block=BLOCK, nboot=1000, seed=0):
     """Moving-block bootstrap over the time-ordered cases -> (lo, hi) 90% interval of stat_fn(idx)."""
-    rng = np.random.default_rng(seed)
-    nb = int(np.ceil(n / block))
-    vals = []
-    for _ in range(nboot):
-        st = rng.integers(0, max(n - block + 1, 1), nb)
-        idx = (st[:, None] + np.arange(block)[None]).ravel()[:n]
-        vals.append(stat_fn(idx))
-    vals = np.array(vals, float)
+    vals = np.array([stat_fn(idx) for idx in block_bootstrap_indices(n, block, nboot, seed, circular=False)], float)
     return float(np.nanpercentile(vals, 5)), float(np.nanpercentile(vals, 95))
 
 

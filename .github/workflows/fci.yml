@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install
-        run: pip install --quiet numpy pandas xlrd openpyxl
+        run: pip install --quiet numpy pandas xlrd openpyxl "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: Build the index
         run: python scripts/fci/fci_build.py --out assets/fci --cache "$RUNNER_TEMP/fred"
       - name: Keep the build

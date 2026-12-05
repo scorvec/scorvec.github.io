@@ -29,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.stats import block_bootstrap_indices
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -119,9 +120,7 @@ def block_boot_slope(x, y, block=3, n=2000, rng=RNG):
     xc = x - x.mean()
     s0 = float((xc * (y - y.mean())).sum() / (xc**2).sum())
     r0 = float(np.corrcoef(x, y)[0, 1])
-    nb = int(np.ceil(N / block))
-    starts = rng.integers(0, N - block + 1, (n, nb))
-    idx = (starts[:, :, None] + np.arange(block)[None, None, :]).reshape(n, -1)[:, :N]
+    idx = block_bootstrap_indices(N, block, n, rng, circular=False)
     X = x[idx]
     Y = y[idx]
     Xc = X - X.mean(1, keepdims=True)
@@ -843,11 +842,8 @@ def joint_boot_contrib(mon, n34, cols, lags=range(-6, 0), block=24, n=2000, rng=
 
     N = len(x)
     base = est(np.arange(N))
-    nb = int(np.ceil(N / block))
     boots = {c: [] for c in cols}
-    for _ in range(n):
-        st = rng.integers(0, N - block + 1, nb)
-        ix = (st[:, None] + np.arange(block)[None, :]).ravel()[:N]
+    for ix in block_bootstrap_indices(N, block, n, rng, circular=False):
         e = est(ix)
         for c in cols:
             boots[c].append(e[c])

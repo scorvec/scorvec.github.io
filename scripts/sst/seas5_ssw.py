@@ -352,9 +352,10 @@ def hindcast_month_means(h: np.ndarray, years, month: str, j: int) -> np.ndarray
 
 # ── statistics ───────────────────────────────────────────────────────────────
 def block_boot_idx(n: int, rng) -> np.ndarray:
-    k = int(np.ceil(n / BLOCK))
-    starts = rng.integers(0, n, size=k)
-    return np.concatenate([(np.arange(s, s + BLOCK) % n) for s in starts])[:n]
+    """One circular block-bootstrap resample of n years (blocks of BLOCK)."""
+    from quantmet.stats import block_bootstrap_indices
+
+    return block_bootstrap_indices(n, BLOCK, 1, rng)[0]
 
 
 def verify(p: np.ndarray, o: np.ndarray, rng) -> dict:

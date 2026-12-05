@@ -53,6 +53,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from quantmet.stats import block_bootstrap_indices
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -253,13 +254,6 @@ def _skill(num: np.ndarray, den: np.ndarray) -> float:
     return float(1.0 - num.sum() / den.sum())
 
 
-def _blocks(n: int, rng) -> np.ndarray:
-    """Moving-block (circular) bootstrap indices, blocks of BLOCK years."""
-    starts = rng.integers(0, n, size=(N_BOOT, -(-n // BLOCK)))
-    idx = (starts[:, :, None] + np.arange(BLOCK)[None, None]) % n
-    return idx.reshape(N_BOOT, -1)[:, :n]
-
-
 def reliability(p: np.ndarray, o: np.ndarray) -> list[dict]:
     """Pooled over years and levels: per forecast-probability bin, the count, mean forecast and observed share."""
     p, o = p.ravel(), o.ravel()
@@ -307,7 +301,7 @@ def test_index(models: dict, years: list[int], obs: list[float], k: str) -> dict
         p_clim[i] = o[tr].mean(0)
     r_raw, r_cal, r_clim = rps(p_raw, o), rps(p_cal, o), rps(p_clim, o)
     rng = np.random.default_rng(SEED)
-    bi = _blocks(n, rng)
+    bi = block_bootstrap_indices(n, BLOCK, N_BOOT, rng)  # circular blocks of BLOCK years
     boot = 1.0 - r_cal[bi].sum(1) / r_raw[bi].sum(1)
     boot_raw = 1.0 - r_raw[bi].sum(1) / r_clim[bi].sum(1)
     boot_cal = 1.0 - r_cal[bi].sum(1) / r_clim[bi].sum(1)

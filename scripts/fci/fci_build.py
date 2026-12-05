@@ -854,14 +854,11 @@ def _gate(m, ref):
 
 def block_boot_dr(a, b, y, block=52, reps=2000, seed=7):
     """95 % moving-block bootstrap interval for corr(a, y) - corr(b, y) on aligned weekly series (52-week blocks)."""
+    from quantmet.stats import block_bootstrap_indices
+
     j = pd.concat([a, b, y], axis=1, sort=True).dropna().values
-    n = len(j)
-    rng = np.random.default_rng(seed)
-    nb = int(np.ceil(n / block))
     out = []
-    for _ in range(reps):
-        st = rng.integers(0, n - block + 1, nb)
-        ix = (st[:, None] + np.arange(block)[None, :]).ravel()[:n]
+    for ix in block_bootstrap_indices(len(j), block, reps, seed, circular=False):
         s = j[ix]
         out.append(np.corrcoef(s[:, 0], s[:, 2])[0, 1] - np.corrcoef(s[:, 1], s[:, 2])[0, 1])
     return [round(float(np.percentile(out, 2.5)), 3), round(float(np.percentile(out, 97.5)), 3)]
