@@ -102,7 +102,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess
-          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.5"   # Prais-Winsten, BH-FDR, pinned to the tag
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # Prais-Winsten, BH-FDR, pinned to the tag
 
       - name: CDS credentials
         env:
