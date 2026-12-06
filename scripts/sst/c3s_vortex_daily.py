@@ -82,6 +82,7 @@ from pathlib import Path
 
 import numpy as np
 from quantmet.stats import auc
+from quantmet.strat import ssw_cp07
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -380,50 +381,21 @@ def fetch(only: str | None, years=None) -> int:
 # CP07 detection as seas5_ssw.detect (importing seas5_ssw pulls the SEAS5 outlook stack), plus the rule for a record
 # that ends before the westerly-return test can finish (members that stop in March)
 def detect(u: np.ndarray, dates) -> dict:
+    """CP07 (quantmet.strat.ssw_cp07) on one daily u60N10 series → {"ssw": [dates], "fw": date or None}. NaN days count
+    as missing: a westerly or easterly run is broken by them, so a series with gaps is judged on what it has. A record
+    that ends (last finite day) before 30 April cannot complete the 10-day westerly-return test: a reversal dated before
+    1 March whose test is cut off that way counts (a late-February reversal in a member that stops in March would
+    otherwise be dropped), a later one does not (truncated="keep", then that cut); the same rule for every system and
+    for MERRA-2."""
     import pandas as pd
 
-    """CP07 on one daily u60N10 series → {"ssw": [dates], "fw": date or None}. NaN days count as missing:
-    a westerly or easterly run is broken by them, so a series with gaps is judged on what it has. A record that ends
-    (last finite day) before 30 April cannot complete the 10-day westerly-return test: a reversal dated before
-    1 March whose test is cut off that way counts (a late-February reversal in a member that stops in March would
-    otherwise be dropped), a later one does not; the same rule for every system and for MERRA-2."""
     u = np.asarray(u, float)
     west = u >= 0
     n = len(u)
     fin = np.flatnonzero(np.isfinite(u))
     end = int(fin[-1]) + 1 if fin.size else 0  # the record's end: trailing missing days are not days of record
-    events = []
-    last = None
-    for i in range(1, n):
-        d = dates[i]
-        if not (np.isfinite(u[i]) and np.isfinite(u[i - 1])) or not (west[i - 1] and not west[i]):
-            continue
-        if not ((d.month >= 11) or (d.month <= 3)):
-            continue
-        if last is not None:
-            run = 0
-            j = i - 1
-            while j > last and west[j] and np.isfinite(u[j]):
-                run += 1
-                j -= 1
-            if run < 20:
-                continue
-        # final-warming exclusion: 10 consecutive westerly days before 30 April
-        apr30 = pd.Timestamp(year=d.year if d.month <= 4 else d.year + 1, month=4, day=30)
-        run, ok, judged = 0, False, False
-        for j in range(i + 1, end):
-            if dates[j] > apr30:
-                judged = True
-                break
-            run = run + 1 if (np.isfinite(u[j]) and west[j]) else 0
-            if run >= 10:
-                ok = True
-                break
-        if not (ok or judged) and d < pd.Timestamp(year=apr30.year, month=3, day=1):
-            ok = True  # the record ended before the return test could finish
-        if ok:
-            events.append(d)
-            last = i
+    r = ssw_cp07(u[:end], pd.DatetimeIndex(dates[:end]).values, truncated="keep")
+    events = [pd.Timestamp(d) for d, cut in zip(r.onsets, r.truncated) if not cut or pd.Timestamp(d).month != 3]
     # final warming: the last westerly→easterly transition with no 10-day westerly return afterwards
     fw = None
     for i in range(n - 1, 0, -1):

@@ -13,11 +13,12 @@ Rerun only if a definition below changes. The MERRA-2 archive ends 2026-06-26 (G
 service, the fetcher now gets 410 Gone) - the history needs nothing later.
 
 DEFINITIONS
-  SSW          Charlton & Polvani (2007) on MERRA-2 daily-mean u at 60N, 10 hPa: central date = first easterly day,
-               Nov-Mar; a new event needs 20 consecutive westerly days after the last; final warmings excluded (the
-               wind must return westerly for 10 consecutive days before 30 April). The record starts inside the
-               1979/80 winter: its January-March counts once the wind has run westerly for 20 days (29 Feb 1980), but
-               the winter table and its odds use full winters only (1980/81 on).
+  SSW          Charlton & Polvani (2007, quantmet.strat.ssw_cp07) on MERRA-2 daily-mean u at 60N, 10 hPa: central
+               date = first easterly day after a westerly one, Nov-Mar; a new event needs 20 consecutive westerly
+               days after the last; final warmings excluded (the wind must return westerly for 10 consecutive days
+               before 30 April). The record starts inside the 1979/80 winter: its January-March counts once the
+               wind has run westerly for 20 days (29 Feb 1980), but the winter table and its odds use full winters
+               only (1980/81 on).
   strong vortex  Baldwin & Dunkerton (2001) style: 10 hPa annular index (minus the standardised polar-cap height
                anomaly) first crossing +1.5, Nov-Mar, events at least 60 days apart.
   polar cap    65-90N, cos-weighted (the fetcher's definition); anomalies against a 4-harmonic seasonal cycle and a
@@ -213,30 +214,15 @@ def _westerly_run(u: pd.Series, start: pd.Timestamp, n: int = 20) -> pd.Timestam
 
 
 def cp07(u: pd.Series) -> list[pd.Timestamp]:
-    # The record starts inside a winter (1 January 1980): its January-March counts once the wind has run westerly for
-    # 20 consecutive days, since an unseen event before the record could otherwise still bar a new one.
-    ev, next_ok = [], _westerly_run(u, u.index[0])
-    for y in range(u.index[0].year - 1, u.index[-1].year):
-        w = u[f"{y}-11-01" : f"{y + 1}-03-31"]
-        spring = u[f"{y}-11-01" : f"{y + 1}-04-30"]
-        if not len(w) or w.index[-1] < pd.Timestamp(y + 1, 3, 31):
-            continue  # a winter the record ends inside
-        for day, val in w.items():
-            if val >= 0 or (next_ok is not None and day < next_ok):
-                continue
-            after = spring[day:]
-            west = (after > 0).astype(int).values
-            run, ok = 0, False
-            for x in west:  # 10 consecutive westerly days completed by 30 April
-                run = run + 1 if x else 0
-                if run >= 10:
-                    ok = True
-                    break
-            if not ok:
-                break  # a final warming: nothing later this winter can qualify either
-            ev.append(day)
-            next_ok = _westerly_run(u, day)  # the next event needs 20 consecutive westerly days after this one
-    return ev
+    """Charlton & Polvani (2007) central dates (quantmet.strat.ssw_cp07) in the winters the record covers to 31 March.
+    The record starts inside a winter (1 January 1980): its January-March counts once the wind has run westerly for
+    20 consecutive days, since an unseen event before the record could otherwise still bar a new one."""
+    from quantmet.strat import ssw_cp07
+
+    r = ssw_cp07(u.values, u.index.values)
+    first = _westerly_run(u, u.index[0])
+    days = (pd.Timestamp(d) for d in r.onsets)
+    return [d for d, k in zip(days, r.season) if d >= first and pd.Timestamp(int(k), 3, 31) <= u.index[-1]]
 
 
 def strong_vortex(nam10: pd.Series) -> list[pd.Timestamp]:

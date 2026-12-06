@@ -72,40 +72,15 @@ BUILD_STARTS = (10, 11, 12)  # start months the outlook is built for (see build)
 
 
 def detect(u: np.ndarray, dates: pd.DatetimeIndex) -> dict:
-    """CP07 on one daily u60N10 series → {"ssw": [dates], "fw": date or None}. NaN days count as missing:
-    a westerly or easterly run is broken by them, so a series with gaps is judged on what it has."""
+    """CP07 (quantmet.strat.ssw_cp07) on one daily u60N10 series → {"ssw": [dates], "fw": date or None}. NaN days count
+    as missing: a westerly or easterly run is broken by them, so a series with gaps is judged on what it has; a reversal
+    whose 10-day westerly return the end of the record cuts off is not counted (truncated="drop")."""
+    from quantmet.strat import ssw_cp07
+
     u = np.asarray(u, float)
     west = u >= 0
     n = len(u)
-    events = []
-    last = None
-    for i in range(1, n):
-        d = dates[i]
-        if not (np.isfinite(u[i]) and np.isfinite(u[i - 1])) or not (west[i - 1] and not west[i]):
-            continue
-        if not ((d.month >= 11) or (d.month <= 3)):
-            continue
-        if last is not None:
-            run = 0
-            j = i - 1
-            while j > last and west[j] and np.isfinite(u[j]):
-                run += 1
-                j -= 1
-            if run < 20:
-                continue
-        # final-warming exclusion: 10 consecutive westerly days before 30 April
-        apr30 = pd.Timestamp(year=d.year if d.month <= 4 else d.year + 1, month=4, day=30)
-        run, ok = 0, False
-        for j in range(i + 1, n):
-            if dates[j] > apr30:
-                break
-            run = run + 1 if (np.isfinite(u[j]) and west[j]) else 0
-            if run >= 10:
-                ok = True
-                break
-        if ok:
-            events.append(d)
-            last = i
+    events = [pd.Timestamp(d) for d in ssw_cp07(u, pd.DatetimeIndex(dates).values).onsets]
     # final warming: the last westerly→easterly transition with no 10-day westerly return afterwards
     fw = None
     for i in range(n - 1, 0, -1):

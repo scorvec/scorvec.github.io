@@ -13,8 +13,8 @@ a linear trend for the mean; for the standardised series a three-harmonic fit to
 
 EVENTS (onsets; November-March unless said); the flux events only in runs with the EP flux, the regional ones only in
 runs with gridded v and T, the shear ones only where u reaches 2 hPa:
-  ssw          u(60N, 10 hPa) easterly (Charlton & Polvani 2007: a return to 10 westerly days before 30 April, 20
-               westerly days between events), split two ways:
+  ssw          u(60N, 10 hPa) turning easterly (Charlton & Polvani 2007: a return to 10 westerly days before 30 April,
+               20 westerly days between events), split two ways:
                  ssw_absorbing / ssw_reflecting   the 100 hPa EP flux Fz over days +5..+15 above / below the model's
                  median (Kodera et al. 2016's recovery-phase wave driving)
                  ssw_reflect_fz   Fz at 50 hPa (5-day mean) negative on some day +1..+20: waves coming back down
@@ -45,6 +45,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from quantmet.stats import benjamini_hochberg
+from quantmet.strat import ssw_cp07
 from scipy import stats
 
 WINTER = (11, 12, 1, 2, 3)
@@ -129,27 +130,28 @@ def load_run(path: Path) -> pd.DataFrame:
 
 # ------------------------------------------------------------------------------------------------------ events ---
 def ssw_onsets(f: pd.DataFrame) -> list[int]:
-    """Charlton & Polvani (2007) on positions: easterly u(60N, 10 hPa) November-March, a return to 10 consecutive
-    westerly days by 30 April (else a final warming, and nothing later that winter counts), 20 westerly days between."""
-    u, mo, yr = f.u10.values, f.month.values, f.year.values
+    """Charlton & Polvani (2007) onsets as positions (quantmet.strat.ssw_cp07): easterly u(60N, 10 hPa) after a
+    westerly day, November-March, a return to 10 consecutive westerly days by 30 April (else a final warming), 20
+    westerly days between the events of a winter; winters with >= 100 November-March days. On the run's own calendar:
+    each winter (July-June) is laid on consecutive dates from its first November day, in a common or a leap year as
+    its February has 28 or 29 days (a 360-day year's 30-day months then meet the real ones on 1 March), the deadline
+    is its own 30 April (29 April in the 360-day case) and only onsets in its own November-March count."""
+    u, mo, yr, dy = f.u10.values, f.month.values, f.year.values, f.day.values
     winter_of = np.where(mo >= 7, yr, yr - 1)
-    out, next_ok = [], 0
+    out = []
     for w in np.unique(winter_of):
-        idx = np.flatnonzero((winter_of == w) & np.isin(mo, WINTER))
-        spring = np.flatnonzero((winter_of == w) & np.isin(mo, (*WINTER, 4)))
-        if len(idx) < 100:
+        pos = np.flatnonzero(winter_of == w)
+        nov = pos[mo[pos] == 11]
+        if np.isin(mo[pos], WINTER).sum() < 100 or not nov.size:
             continue
-        for i in idx:
-            if u[i] >= 0 or i < next_ok:
-                continue
-            after = u[i : spring[-1] + 1] > 0
-            run = np.convolve(after.astype(int), np.ones(10, int), "valid")
-            if not (run == 10).any():
-                break
-            out.append(int(i))
-            tail = u[i:] > 0
-            r20 = np.flatnonzero(np.convolve(tail.astype(int), np.ones(20, int), "valid") == 20)
-            next_ok = i + int(r20[0]) + 20 if len(r20) else len(u)
+        year = 2003 if (mo[pos] == 2).sum() == 29 else 2001  # the next February: 2004 a leap year, 2002 not
+        dates = np.datetime64(f"{year}-11-{dy[nov[0]]:02d}") + (pos - nov[0]).astype("timedelta64[D]")
+        apr30 = pd.DatetimeIndex(dates[(mo[pos] == 4) & (dy[pos] == 30)])
+        rb = (apr30[0].month, apr30[0].day) if len(apr30) else (4, 30)
+        for d in ssw_cp07(u[pos], dates, return_by=rb).onsets:
+            i = int(pos[0] + (d - dates[0]).astype(int))
+            if mo[i] in WINTER:
+                out.append(i)
     return out
 
 

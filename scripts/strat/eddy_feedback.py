@@ -194,7 +194,7 @@ def tau(z: np.ndarray, r: dict) -> float:
 
 # --------------------------------------------------------------------------------------------------- SSW coupling ---
 def onsets(u10: np.ndarray, r: dict) -> list[int]:
-    return CC.ssw_onsets(pd.DataFrame({"u10": u10, "month": r["month"], "year": r["year"]}))
+    return CC.ssw_onsets(pd.DataFrame({"u10": u10, "month": r["month"], "year": r["year"], "day": r["day"]}))
 
 
 def merra2_onsets(path: Path, r: dict) -> list[int]:
@@ -204,7 +204,7 @@ def merra2_onsets(path: Path, r: dict) -> list[int]:
     with xr.open_dataset(path) as f:
         u10 = f.u10.load()
     t = pd.DatetimeIndex(u10.time.values)
-    f = pd.DataFrame({"u10": u10.values.astype(float), "month": t.month, "year": t.year})
+    f = pd.DataFrame({"u10": u10.values.astype(float), "month": t.month, "year": t.year, "day": t.day})
     key = {(y, m, d): i for i, (y, m, d) in enumerate(zip(r["year"], r["month"], r["day"]))}
     out = []
     for i in CC.ssw_onsets(f):
