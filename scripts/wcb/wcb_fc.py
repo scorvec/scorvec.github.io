@@ -80,7 +80,11 @@ PV_LEVS = (400, 300, 250)  # potential vorticity at the middle level, its vertic
 PV_FIELDS = [(k, lev) for k in ("u", "v", "t") for lev in PV_LEVS]
 FULL_FIELDS = FIELDS + [x for x in PV_FIELDS if x not in FIELDS]
 TROPOPAUSE = 2.0  # PVU
-PV_MAPS = ("strat", "adv", "neg")  # outflow_pv's maps, kept per lead
+PV_MAPS = ("strat", "adv", "neg", "chi_u", "chi_v", "chi_p")  # outflow_pv's maps, kept per lead
+CHI_MIN = 3.0  # m/s: the weakest agreed outflow wind drawn as an arrow
+CHI_EVERY = 5  # degrees between the arrows
+CHI_SCALE, CHI_KEY = 25.0, 10.0  # m/s per inch of arrow; the key's arrow
+ARROW = "#2f2a26"
 METRE = E.R_EARTH * np.pi / 180.0  # per degree
 COS = np.cos(np.deg2rad(E.LAT))[:, None]
 STAGE = list(E.STAGES)
@@ -190,17 +194,38 @@ def potential_vorticity(f):
     return -1.0e6 * E.G * (vort * th_p - ddp(v)[inner] * _ddx(th[1][inner]) + ddp(u)[inner] * ddy(th[1]))
 
 
+def mean_wind(chi):
+    """The members' winds (member, [eastward, northward], LAT, LON) -> their mean ([eastward, northward], LAT, LON)
+    and Hotelling's T-squared test of both components together: the chance of a mean at least that far from rest if
+    the members' winds were centred on rest (1 where the members do not spread)."""
+    from scipy.stats import f as fisher
+
+    n, m = chi.shape[0], chi.mean(axis=0)
+    d = chi - m
+    uu, vv, uv = (d[:, 0] ** 2).sum(axis=0), (d[:, 1] ** 2).sum(axis=0), (d[:, 0] * d[:, 1]).sum(axis=0)
+    det = uu * vv - uv**2  # of the sums of squares: the covariance times n - 1
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t2 = n * (n - 1) * (vv * m[0] ** 2 - 2.0 * uv * m[0] * m[1] + uu * m[1] ** 2) / det
+        p = fisher.sf(t2 * (n - 2) / (2.0 * (n - 1)), 2, n - 2)
+    return m, np.where(det > 0.0, p, 1.0)
+
+
 def outflow_pv(f, chi):
     """One step's members -> the tropopause maps (PV_MAPS) on E.LAT x E.LON: `strat`, how many members have
     stratospheric air (at least TROPOPAUSE) at the level; `adv`, the members' mean rate (PVU per day) at which their
     own irrotational wind `chi` (member, [eastward, northward], LAT, LON) advects the potential vorticity; `neg`, how
-    many members have that rate negative."""
+    many members have that rate negative; `chi_u` and `chi_v`, the members' mean irrotational wind (m/s), and
+    `chi_p`, its test against rest (mean_wind)."""
     pv = potential_vorticity(f)
     adv = -86400.0 * (chi[:, 0] * _ddx(pv) + chi[:, 1] * np.gradient(pv, axis=-2) / METRE)
+    wind, p = mean_wind(chi)
     return dict(
         strat=(pv >= TROPOPAUSE).sum(axis=0).astype(np.uint8),
         adv=adv.mean(axis=0).astype(np.float32),
         neg=(adv < 0.0).sum(axis=0).astype(np.uint8),
+        chi_u=wind[0].astype(np.float32),
+        chi_v=wind[1].astype(np.float32),
+        chi_p=p.astype(np.float32),
     )
 
 
@@ -397,20 +422,26 @@ def risk(foot, normal):
     return k / foot.shape[0], benjamini_hochberg(p, FDR)
 
 
+def fdr(p, where):
+    """The cells of `where` whose p passes at the false discovery rate FDR over those cells (Benjamini-Hochberg)."""
+    from quantmet.stats import benjamini_hochberg
+
+    return benjamini_hochberg(np.where(where, p, np.nan), FDR)
+
+
 def agreed(neg, n, where):
     """Where the members share a sign: a two-sided sign test of `neg` negative among n, kept at the false discovery
     rate FDR over the cells of `where`."""
-    from quantmet.stats import benjamini_hochberg
     from scipy.stats import binom
 
-    p = np.minimum(1.0, 2.0 * binom.sf(np.maximum(neg, n - neg) - 1.0, n, 0.5))
-    return benjamini_hochberg(np.where(where, p, np.nan), FDR)
+    return fdr(np.minimum(1.0, 2.0 * binom.sf(np.maximum(neg, n - neg) - 1.0, n, 0.5)), where)
 
 
 def products(run, root):
     """Per lead and stage: the share of members, where it is drawn and the climatological frequency. Per lead: the
     share of members with stratospheric air at the tropopause maps' level (trop), the mean advection of potential
-    vorticity by the irrotational wind (adv) and where the members agree on its sign (sure)."""
+    vorticity by the irrotational wind (adv) and where the members agree on its sign (sure), the members' mean
+    irrotational wind (chi: lead, [eastward, northward], LAT, LON) and where it passes its test (chi_sure)."""
     init, steps, foot, have, n = (run[k] for k in ("init", "steps", "foot", "have", "pv_members"))
     lat = E.LAT[:, None]
     band = np.broadcast_to((lat >= MAP_LAT[0]) & (lat <= MAP_LAT[1]), (E.LAT.size, E.LON.size))
@@ -428,6 +459,8 @@ def products(run, root):
         trop=run["strat"] / n[:, None, None],
         adv=run["adv"],
         sure=np.array([agreed(run["neg"][i].astype(float), int(n[i]), band) for i in range(len(steps))]),
+        chi=np.stack([run["chi_u"], run["chi_v"]], axis=1),
+        chi_sure=np.array([fdr(p, band) for p in run["chi_p"]]),
         band=band,
     )
 
@@ -530,14 +563,30 @@ def belt_ridging(pr):
     return np.array([max(-a[m].min(), 0.0) if m.any() else np.nan for a, m in zip(pr["adv"], inside)])
 
 
+def arrows(pr, i):
+    """Lead i's arrows: the members' mean irrotational wind every CHI_EVERY degrees over MAP_LAT, where it passes its
+    test and is at least CHI_MIN -> longitude (0-360E), latitude, eastward and northward wind."""
+    u, lon = cyclic(pr["chi"][i, 0])
+    v, _ = cyclic(pr["chi"][i, 1])
+    on, _ = cyclic(pr["chi_sure"][i])
+    lat = E.LAT
+    rows = np.flatnonzero((lat % CHI_EVERY == 0) & (lat >= MAP_LAT[0]) & (lat <= MAP_LAT[1]))
+    cols = np.flatnonzero((lon % CHI_EVERY == 0) & (lon < 360.0))
+    at = np.ix_(rows, cols)
+    keep = on[at] & (np.hypot(u[at], v[at]) >= CHI_MIN)
+    y, x = np.meshgrid(lat[rows], lon[cols], indexing="ij")
+    return x[keep], y[keep], u[at][keep], v[at][keep]
+
+
 def frame_pv(pr, i, out, dpi=90):
     """One lead: the rate at which the irrotational wind advects the potential vorticity at the middle of PV_LEVS,
-    where the members agree on its sign, with the median member's tropopause there and the outflow's share."""
+    where the members agree on its sign, with that wind as arrows where they agree on it, the median member's
+    tropopause there and the outflow's share."""
     import cartopy.crs as ccrs
     from matplotlib.colors import from_levels_and_colors
 
     plt = mpl()
-    map_w, left, right, top, gap, bot = 11.4, 0.55, 1.05, 1.35, 0.5, 0.62
+    map_w, left, right, top, gap, bot = 11.4, 0.55, 1.05, 1.55, 0.5, 0.62
     mh = map_w * (MAP_LAT[1] - MAP_LAT[0]) / 180.0
     W, H = left + map_w + right, top + 2 * mh + gap + bot
     fig = plt.figure(figsize=(W, H))
@@ -548,6 +597,7 @@ def frame_pv(pr, i, out, dpi=90):
     adv, lon = cyclic(np.where(pr["sure"][i], pr["adv"][i], 0.0))
     trop, _ = cyclic(100 * pr["trop"][i])
     belt, _ = cyclic(100 * np.where(pr["shown"][i, k], pr["share"][i, k], 0.0))
+    qx, qy, qu, qv = arrows(pr, i)
     for j, (title, centre) in enumerate(SECTORS):
         rect = [left / W, (bot + (1 - j) * (mh + gap)) / H, map_w / W, mh / H]
         ax = nh_map(fig, rect, title, centre, 90.0)
@@ -555,6 +605,32 @@ def frame_pv(pr, i, out, dpi=90):
         cf = ax.contourf(lon, E.LAT, adv, levels=ADV_LEV, cmap=cmap, norm=norm, extend="both", **data)
         ax.contour(lon, E.LAT, belt, levels=BELT_LEV, colors=BELT, linewidths=(0.8, 1.3, 1.8), zorder=5, **data)
         ax.contour(lon, E.LAT, trop, levels=[50], colors=INK, linewidths=1.8, zorder=6, **data)
+        q = ax.quiver(
+            qx,
+            qy,
+            qu,
+            qv,
+            color=ARROW,
+            units="inches",
+            width=0.011,
+            headwidth=4.0,
+            headlength=4.5,
+            scale_units="inches",
+            scale=CHI_SCALE,
+            zorder=7,
+            **data,
+        )
+        ax.quiverkey(
+            q,
+            1.0,
+            1.035,
+            CHI_KEY,
+            f"{CHI_KEY:g} m/s",
+            labelpos="W",
+            coordinates="axes",
+            color=ARROW,
+            fontproperties={"size": 8.5},
+        )
         cax = fig.add_axes([rect[0] + rect[2] + 0.12 / W, rect[1] + 0.05 * rect[3], 0.16 / W, 0.9 * rect[3]])
         cb = fig.colorbar(cf, cax=cax, ticks=ADV_LEV)
         cb.set_label("PVU per day", fontsize=9)
@@ -572,7 +648,9 @@ def frame_pv(pr, i, out, dpi=90):
     sub = (
         f"Shading: change of the {lev} hPa potential vorticity by the outflow (irrotational) wind, the members’ "
         f"mean where they agree on its sign (sign test, false discovery rate {100 * FDR:g} %); orange lowers it, "
-        f"which builds the ridge. Black line: the tropopause ({TROPOPAUSE:g} PVU) at {lev} hPa in the median member. "
+        f"which builds the ridge. Arrows: that wind at {DIV[1]} hPa, the members’ mean where it is at least "
+        f"{CHI_MIN:g} m/s and they agree on it (Hotelling’s test, the same rate). "
+        f"Black line: the tropopause ({TROPOPAUSE:g} PVU) at {lev} hPa in the median member. "
         f"Green contours: {', '.join(map(str, BELT_LEV[:-1]))} and {BELT_LEV[-1]} % of members with a belt’s "
         "outflow, where that is above the usual frequency."
     )

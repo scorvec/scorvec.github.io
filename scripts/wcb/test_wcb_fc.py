@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline checks of wcb_fc.py: the reduction of the open data's 0.25 degree rows to the networks' 1 degree grid
 against fields with known box means, the leads a fetch serves, the risk map's test on synthetic footprints, and the
-potential vorticity, its advection, the members' sign test and the outflow's ridge building against known answers.
+potential vorticity, its advection, the members' sign test, the test of their mean outflow wind and the outflow's ridge
+building against known answers.
 
     python scripts/wcb/test_wcb_fc.py
 """
@@ -137,6 +138,28 @@ def test_outflow_pv():
     chi[:, 1] = 0.0
     chi[:, 0] = wind
     check(np.abs(W.outflow_pv(atmosphere(n), chi)["adv"]).max() < 1e-9, "no change along a PV contour")
+
+
+def test_mean_wind():
+    from scipy.stats import f as fisher
+
+    rng = np.random.default_rng(3)
+    n, shape = 50, (E.LAT.size, E.LON.size)
+    chi = rng.normal(0.0, 1.0, (n, 2, *shape))
+    chi[:, 0, 40:44, 100:110] += 5.0  # an outflow every member carries
+    chi[:, 1, 10, 20] = 0.8 * chi[:, 0, 10, 20] + 0.6 * chi[:, 1, 10, 20]  # the components correlated
+    m, p = W.mean_wind(chi)
+    check(np.allclose(m, chi.mean(axis=0)), "the members' mean")
+    for r, c in ((10, 20), (41, 105), (70, 300)):  # against the matrix form of Hotelling's T-squared
+        x = chi[:, :, r, c]
+        t2 = n * x.mean(axis=0) @ np.linalg.inv(np.cov(x.T)) @ x.mean(axis=0)
+        want = fisher.sf(t2 * (n - 2) / (2.0 * (n - 1)), 2, n - 2)
+        check(np.isclose(p[r, c], want, rtol=1e-6), f"Hotelling's test at {r}, {c}: {p[r, c]:.3g} vs {want:.3g}")
+    check((p[40:44, 100:110] < 1e-12).all(), "a wind every member carries is far from rest")
+    check(abs((p < 0.05).mean() - 0.05) < 0.01, f"5 % of the rest pass at 5 %: {(p < 0.05).mean():.3f}")
+    same = np.zeros((7, 2, *shape))
+    same[:, 1] = 5.0
+    check((W.mean_wind(same)[1] == 1.0).all(), "1 where the members do not spread")
 
 
 def test_agreed():
