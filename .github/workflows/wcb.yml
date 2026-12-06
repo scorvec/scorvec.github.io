@@ -12,7 +12,8 @@ name: Warm conveyor belts (IFS-ENS)
 # vorticity with the tropopause under assets/sst/anim/wcb_ifs_pv, their manifest and assets/sst/data/wcb_ifs.json,
 # the numbers behind them and what the fetch cost. With publish=true the frames are published and the rest committed, otherwise
 # all of it is an artifact. Waits up to 45 min for the run on the mirror. A published run's counts also join the
-# verification database for the track record (scripts/wcb/wcb_track.py, wcb-track.yml).
+# verification database for the track record (scripts/wcb/wcb_track.py, wcb-track.yml). downstream=true also runs the
+# downstream-flow prototype (scripts/wcb/wcb_downstream.py) on the same run: an artifact only, never published.
 on:
   workflow_dispatch:
     inputs:
@@ -27,6 +28,10 @@ on:
         default: '50'
       publish:
         description: 'Publish the frames and commit the outputs (false = artifacts only)'
+        type: boolean
+        default: false
+      downstream:
+        description: 'Also run the downstream-flow prototype (wcb_downstream.py); artifact only, never published'
         type: boolean
         default: false
 
@@ -74,6 +79,7 @@ jobs:
         run: |
           python scripts/wcb/test_elias.py
           python scripts/wcb/test_wcb_fc.py
+          python scripts/wcb/test_wcb_downstream.py
       - uses: actions/cache@v6
         id: archive
         with:
@@ -102,6 +108,19 @@ jobs:
           python scripts/wcb/wcb_fc.py forecast --date "$D" --last-step "$LAST" --members "$N" --wait-min 45 \
             --archive "$root" --out-dir assets/sst --out /tmp/wcb_fc.npz
           echo "  wall time $(( $(date +%s) - start )) s"
+      - name: Downstream-flow prototype
+        if: inputs.downstream
+        run: |
+          set -euo pipefail
+          root=$(dirname "$(find archive -name calc_wcbmetric_v2.py | head -1)")
+          python scripts/wcb/wcb_downstream.py --fc /tmp/wcb_fc.npz --archive "$root" --out-dir "$RUNNER_TEMP/downstream"
+      - uses: actions/upload-artifact@v7
+        if: inputs.downstream
+        with:
+          name: wcb-downstream
+          path: ${{ runner.temp }}/downstream
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -83,6 +83,7 @@ TROPOPAUSE = 2.0  # PVU
 PV_MAPS = ("strat", "adv", "neg", "chi_u", "chi_v", "chi_p")  # outflow_pv's maps, kept per lead
 CHI_MIN = 3.0  # m/s: the weakest agreed outflow wind drawn as an arrow
 CHI_EVERY = 5  # degrees between the arrows
+Z_LAT, Z_LON = np.arange(20.0, 81.0, 2.0), np.arange(-180.0, 180.0, 2.0)  # every member's 500 hPa height kept on these
 CHI_SCALE, CHI_KEY = 25.0, 10.0  # m/s per inch of arrow; the key's arrow
 ARROW = "#2f2a26"
 METRE = E.R_EARTH * np.pi / 180.0  # per degree
@@ -325,13 +326,18 @@ def second_pass(job):
     """One lead from the scratch files: the ascent's footprint, and the inflow and the outflow of the members that
     also have the ascent LAG_H later and earlier. -> {step, foot (stage, n, packed columns), have (stage, n): the
     members identified, the step's tropopause maps (PV_MAPS) and how many members they hold (pv_members),
-    identify_s}; member m is row m - 1."""
+    z500 (n, Z_LAT, Z_LON: each member's 500 hPa height, m; nan for a member missing), identify_s}; member m is row
+    m - 1."""
     date, step, n, root, scratch = job
     t0 = time.time()
     valid = _valid(date, step)
     with np.load(_scratch(scratch, step)) as z:
         members, ascent, speed, f = z["members"], z["ascent"], z["speed"], _fields(z["stack"], FIELDS)
         pv = {k: z[k] for k in PV_MAPS}
+        z500 = np.full((n, Z_LAT.size, Z_LON.size), np.nan, np.float32)
+        z500[members - 1] = z["stack"][:, FIELDS.index(("z", 500))][:, np.isin(E.ROWS, Z_LAT)][
+            :, :, np.isin(E.LON, Z_LON)
+        ]
     foot, have = np.zeros((len(STAGE), n, CELLS), bool), np.zeros((len(STAGE), n), bool)
 
     def put(stage, who, prob):
@@ -349,12 +355,14 @@ def second_pass(job):
         put(stage, who, _net(root, stage)(image))
     took = round(time.time() - t0, 1)
     print(f"  step {step:3d}: inflow and outflow of {have.sum(axis=1).min()} members in {took:.0f} s", flush=True)
-    return dict(step=step, foot=np.packbits(foot, axis=-1), have=have, pv_members=members.size, identify_s=took, **pv)
+    return dict(
+        step=step, foot=np.packbits(foot, axis=-1), have=have, pv_members=members.size, z500=z500, identify_s=took, **pv
+    )
 
 
 def run(date, last_step, root, out, workers=3, wait_min=0.0, members=MEMBERS):
     """Fetch and identify the run for perturbed members 1..members -> npz (per-lead member footprints, tropopause
-    maps and the fetch's cost). Waits up to wait_min for the run to be on the Google mirror to last_step."""
+    maps, each member's 500 hPa height and the fetch's cost). Waits up to wait_min for the run to be on the Google mirror to last_step."""
     shown = shown_steps(last_step)
     if not shown:
         raise SystemExit(f"no lead has the ascent {E.LAG_H} h either side within {last_step} h")
@@ -394,6 +402,7 @@ def run(date, last_step, root, out, workers=3, wait_min=0.0, members=MEMBERS):
         foot=np.stack([r["foot"] for r in keep]),
         have=np.stack([r["have"] for r in keep]),
         pv_members=np.array([r["pv_members"] for r in keep]),
+        z500=np.stack([r["z500"] for r in keep]),
         cost=json.dumps(cost),
         **{k: np.stack([r[k] for r in keep]) for k in PV_MAPS},
     )
@@ -402,9 +411,10 @@ def run(date, last_step, root, out, workers=3, wait_min=0.0, members=MEMBERS):
 
 def load_run(path):
     """npz from `run` -> its arrays: init, steps, foot (lead, stage, n, LAT, LON), have (lead, stage, n), the
-    tropopause maps (PV_MAPS: lead, LAT, LON) with pv_members (lead), cost."""
+    tropopause maps (PV_MAPS: lead, LAT, LON) with pv_members (lead), z500 (lead, n, Z_LAT, Z_LON) where the run
+    kept it, cost."""
     with np.load(path) as f:
-        got = {k: f[k] for k in ("steps", "have", "pv_members", *PV_MAPS)}
+        got = {k: f[k] for k in ("steps", "have", "pv_members", *PV_MAPS, "z500") if k in f}
         got.update(init=pd.Timestamp(f["init"][()]), cost=json.loads(str(f["cost"])))
         foot = np.unpackbits(f["foot"], axis=-1, count=CELLS).astype(bool)
     return dict(got, foot=foot.reshape(*foot.shape[:-1], E.LAT.size, E.LON.size))

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Offline checks of wcb_downstream.py (the prototype): the regression's slope and test against numpy's fit and a
+known answer, holding the earlier flow fixed removes a response that only the earlier flow carries, and the strongest
+belt in a sector, across the date line too.
+
+    python scripts/wcb/test_wcb_downstream.py
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import elias as E
+import wcb_downstream as D
+
+
+def check(cond, msg):
+    if not cond:
+        raise AssertionError(msg)
+
+
+def test_regress():
+    rng = np.random.default_rng(5)
+    n = 50
+    x = rng.gamma(2.0, 3.0e5, n)  # outflow areas, km2
+    y = np.column_stack([7.0e-5 * x + rng.normal(0, 5.0, n), rng.normal(0, 5.0, n)])
+    slope, p = D.regress(y, x)
+    want = np.polyfit(x, y[:, 0], 1)[0] * x.std(ddof=1)
+    check(np.isclose(slope[0], want), f"the slope per standard deviation: {slope[0]:.3f} vs {want:.3f}")
+    check(p[0] < 1e-6 and p[1] > 0.01, f"a real response passes, noise does not: {p}")
+
+
+def test_controls():
+    rng = np.random.default_rng(6)
+    n = 50
+    flow = rng.normal(0, 1, n)  # the earlier pattern
+    x = 1.0e5 * (2.0 + flow + 0.5 * rng.normal(0, 1, n))  # the outflow follows the flow
+    y = (20.0 * flow + rng.normal(0, 4.0, n))[:, None]  # and only the flow moves the height later
+    _, p_alone = D.regress(y, x)
+    _, p_held = D.regress(y, x, flow[:, None])
+    check(p_alone[0] < 1e-6, f"alone, the outflow looks like a cause: p {p_alone[0]:.2g}")
+    check(p_held[0] > 0.05, f"with the flow held fixed it is not: p {p_held[0]:.2g}")
+    y2 = y + (15.0 * (x - x.mean()) / x.std())[:, None]  # now the outflow adds its own part
+    s_held, p_held = D.regress(y2, x, flow[:, None])
+    check(p_held[0] < 1e-6 and s_held[0] > 5.0, f"its own part survives: {s_held[0]:.1f} m, p {p_held[0]:.2g}")
+
+
+def test_strongest_belt():
+    share = np.zeros((E.LAT.size, E.LON.size))
+    shown = np.ones(share.shape, bool)
+    lat, lon = np.meshgrid(E.LAT, E.LON, indexing="ij")
+    share[(np.abs(lat - 45) <= 4) & (np.abs(lon + 40) <= 6)] = 0.5  # the Atlantic: a strong belt
+    share[(np.abs(lat - 60) <= 2) & (np.abs(lon + 10) <= 2)] = 0.9  # and a small one
+    share[(np.abs(lat - 40) <= 4) & ((lon >= 172) | (lon <= -172))] = 0.6  # the Pacific: across the date line
+    belt, grown = D.strongest_belt(share, shown, -10.0)
+    check(belt[E.LAT == 45, E.LON == -40].all() and not belt[E.LAT == 60, E.LON == -10].any(), "the larger belt wins")
+    check(grown.sum() > belt.sum() and (grown | ~belt).all(), "widened around itself")
+    belt, _ = D.strongest_belt(share, shown, 210.0)
+    check(belt[E.LAT == 40, E.LON == 175].all() and belt[E.LAT == 40, E.LON == -175].all(), "one belt across 180")
+    check(D.strongest_belt(np.zeros(share.shape), shown, 210.0) is None, "None without one")
+
+
+def test_leading_pcs():
+    rng = np.random.default_rng(7)
+    n, ny, nx = 50, D.W.Z_LAT.size, 40
+    pattern = rng.normal(0, 1, (ny, nx))
+    amp = rng.normal(0, 30, n)
+    z = 5500.0 + amp[:, None, None] * pattern + rng.normal(0, 1, (n, ny, nx))
+    pcs = D.leading_pcs(z)
+    check(pcs.shape == (n, D.CONTROL), f"one score per member and pattern: {pcs.shape}")
+    check(abs(np.corrcoef(pcs[:, 0], amp)[0, 1]) > 0.99, "the first pattern is the one the members differ by")
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            print(f"{name}: ok")
