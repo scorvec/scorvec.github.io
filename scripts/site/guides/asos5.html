@@ -1,0 +1,28 @@
+<section id="about">
+<h2>The page</h2>
+<p>Live five-minute ASOS observations from 22 major US airports, plotted on each station&rsquo;s local clock so today lines up against yesterday. Your browser reads each station&rsquo;s observation history from Iowa State&rsquo;s <a href="https://mesonet.agron.iastate.edu/api/1/docs">IEM</a>: every 5-minute ASOS row the station transmitted, plus every METAR and SPECI. A station is read again 5 minutes after its last good read (10 for a station that only reports hourly), and a failure is retried after 2, 4 and 8 minutes, up to 15. The <a href="https://api.weather.gov/">NWS API</a> stands in when IEM cannot serve a station, and the <a href="https://madis-data.ncep.noaa.gov/">NOAA/NWS MADIS</a> 5-minute feed, mirrored by the site every half hour, fills minutes IEM does not have.</p>
+<p>The 5-minute feed reaches the public networks about 10&ndash;15 minutes after the observation; nothing public is faster. Yesterday&rsquo;s data are kept in your browser, so a return visit only fetches today.</p>
+<p>The 5-minute rows carry temperature and dewpoint in <b>whole degrees Celsius</b>, hence the 1.8&nbsp;&deg;F steps in the &deg;F traces. The hourly METARs and SPECIs carry tenths, and the cards use them whenever one is within 6 minutes of the latest 5-minute row. A temperature or dewpoint is dropped when it is outside the US surface record range, or when it jumps more than 8&nbsp;&deg;C away from both neighbours (each within the hour) while they agree within 4&nbsp;&deg;C: a one-sample spike no real air mass makes.</p>
+</section>
+
+<h2>The figures</h2>
+
+<section id="cards">
+<h3>Station cards</h3>
+<p>The latest reading of the chosen variable, its time on the station&rsquo;s clock, and today&rsquo;s extremes. A badge says whether the station sends 5-minute rows or only hourly reports, and a second gives its latest transmitted report (orange for a SPECI, the unscheduled report sent when the weather changes); hover it for the raw text.</p>
+<p><b>Highs and lows.</b> Today&rsquo;s are the extremes since local midnight: the samples, merged with the official METAR 6-hour groups (<code>1sTTT</code>/<code>2sTTT</code>) where those are more extreme. Yesterday&rsquo;s row is the official 24-hour climate day (<code>4snTxTxTxsnTnTnTn</code>), which runs midnight to midnight local <i>standard</i> time (1&nbsp;a.m. to 1&nbsp;a.m. during daylight time), so in summer today&rsquo;s extremes can differ from the next day&rsquo;s official row.</p>
+<p>For visibility and ceiling the card gives the lowest value today; for weather, every type reported today.</p>
+</section>
+
+<section id="chart">
+<h3>The chart</h3>
+<p>One line per station over the last 36 hours (or a shorter span), labelled at its end, on each station&rsquo;s local clock. Tapping a card shows that station on its own; the address then carries its identifier (<code>asos5.html#KBOS</code>), so the view can be linked. On its own a station also shows its transmitted reports as diamonds (orange = SPECI), today&rsquo;s high and low as triangles (open when the value comes from an official 6-hour group, placed at the end of its window), and yesterday&rsquo;s official maximum and minimum as dashed lines.</p>
+<p>Visibility and ceiling are drawn as steps; a gap in the ceiling means no ceiling (no broken or overcast layer). Weather puts each observation that has any on the lane of its most significant type, thunder first.</p>
+</section>
+
+<section id="wind">
+<h3>Wind</h3>
+<p>Direction is where the wind blows <i>from</i>, in degrees true. Arrows on the cards point the way the air is moving; barbs follow the usual convention (pennant 50&nbsp;kt, full barb 10, half barb 5, always in knots). <i>Veering</i> is turning clockwise (south to west, say), <i>backing</i> counter-clockwise; the change is measured between the 30-minute vector mean now and 1 and 3 hours earlier, and only when the wind is at least 5&nbsp;kt at both times.</p>
+<p>&ldquo;Peak wind&rdquo; is the official METAR remark (<code>PK WND dddff/hhmm</code>: the highest instantaneous wind since the previous hourly report, at least 26&nbsp;kt); &ldquo;wind shift&rdquo; is the <code>WSHFT</code> remark (a change of 45&deg; or more in under 15 minutes with sustained wind of 10&nbsp;kt or more; <code>FROPA</code> = a front passed). <code>dddVddd</code> variable-direction ranges are drawn as bars on the direction panel.</p>
+<p>A station on its own gets a summary of its last 24 hours: the prevailing (vector-mean) direction and mean speed, the steadiness (the vector mean&rsquo;s length over the mean speed: 100&nbsp;% when the wind never changes direction), the share of calm or under 3&nbsp;kt, and a wind rose of the share of observations from each of 16 directions, shaded by speed.</p>
+</section>

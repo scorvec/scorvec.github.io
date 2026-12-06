@@ -1,0 +1,385 @@
+<section id="about">
+<h2>The page</h2>
+<p>Four global ensembles side by side, to day 15: 2&nbsp;m temperature, 500&nbsp;hPa height and sea-level pressure,
+each as the ensemble's mean anomaly, its members' spread and how the run moved from an earlier one. Three further
+views follow the strong cyclones in every member, give the chance of each precipitation type, and sort the members
+into weather regimes and into clusters.</p>
+<p><b>Reading a map.</b> Colour is the ensemble-mean anomaly. Dots mark where enough members agree on its sign to pass
+a test; colour without dots means the members are split, so read it as a hint and not a forecast. Hovering gives the
+number of members that agree.</p>
+<div class="tbl"><table>
+<tr><th>Ensemble</th><th>Members</th><th>Grid</th><th>Runs</th></tr>
+<tr><td><b>IFS-ENS</b>, ECMWF's physics ensemble</td><td>50 perturbed members</td><td>2&nbsp;m temperature 0.1&deg;, the rest 0.25&deg;</td><td>00 and 12&nbsp;UTC to day&nbsp;15</td></tr>
+<tr><td><b>AIFS-ENS</b>, ECMWF's machine-learned ensemble</td><td>control and 50 perturbed</td><td>0.25&deg;</td><td>00, 06, 12 and 18&nbsp;UTC</td></tr>
+<tr><td><b>GEFS</b>, NOAA</td><td>control and 30 perturbed</td><td>0.5&deg;</td><td>00, 06, 12 and 18&nbsp;UTC</td></tr>
+<tr><td><b>GEPS</b>, Environment and Climate Change Canada</td><td>control and 20 perturbed</td><td>0.5&deg;</td><td>00 and 12&nbsp;UTC</td></tr>
+<tr><td><b>Super-ensemble</b>, the four combined</td><td>153 members, a quarter of the weight per ensemble</td><td>0.5&deg; cells</td><td>00 and 12&nbsp;UTC</td></tr>
+</table></div>
+<p><b>When a run appears.</b> About 5&frac12;&nbsp;hours after its start for GEPS, 6&frac12; for GEFS, 8 for AIFS-ENS
+and 8&frac12; for IFS-ENS. A run is shown as it arrives: days 1&ndash;5 first, then days 6&ndash;10, then the rest with
+the change maps, regimes and clusters. IFS-ENS's 2&nbsp;m temperature comes first from its 0.25&deg; files and is
+replaced by the 0.1&deg; one about 13&frac12;&nbsp;hours after the start (11 for a 06 or 18&nbsp;UTC run). The page
+keeps each ensemble's four newest runs; the buttons beside &ldquo;Run&rdquo; pick one.</p>
+<p><b>Grids.</b> Each ensemble is shown on its own published grid: finer grids are not smoothed and coarser ones are
+not interpolated before colouring. The 0.1&deg; files carry no control member, which is why IFS-ENS has 50 members
+here. GEPS's 0.5&deg; is the finest its source publishes.</p>
+</section>
+
+<h2>The maps</h2>
+
+<section id="days">
+<h3>Days and periods</h3>
+<ul>
+<li>A day is a calendar day in UTC: the mean of the 06, 12, 18 and 24&nbsp;UTC fields.</li>
+<li>A 00&nbsp;UTC run has 15 full days, and day&nbsp;1 is the day it starts. A 06, 12 or 18&nbsp;UTC run has 14: day&nbsp;1
+is the next day, and its part-days at each end are left out. GEFS and GEPS run to 16 days and have one more. An
+IFS-ENS run from 06 or 18&nbsp;UTC has 5.</li>
+<li>The periods are days 1&ndash;5, 6&ndash;10 and 11&ndash;15 (11&ndash;14 for a 06, 12 or 18&nbsp;UTC run), each the mean of
+its days.</li>
+<li>A member missing any field in a period is left out of it. A period with fewer than 80&nbsp;% of the members is not
+drawn.</li>
+</ul>
+</section>
+
+<section id="anomaly">
+<h3>Anomaly and the dots</h3>
+<p>Each member's mean less the 1991&ndash;2020 normal for the same days; the map is the mean of those anomalies.</p>
+<p>The dots mark where at least <i>k</i> of the <i>n</i> members give the anomaly the same sign as their mean, with
+<i>k</i> the smallest number that passes a two-sided sign test against an even split at 5&nbsp;%: 33 of 50 or 51, 22 of
+31, 16 of 21.</p>
+<p>The anomalies are the models' raw output against the reanalysis. They include the warming since 1991&ndash;2020 (in
+500&nbsp;hPa height, a positive anomaly across the tropics) and each model's own biases; no drift correction is applied
+to the maps.</p>
+</section>
+
+<section id="normals">
+<h3>The normals</h3>
+<ul>
+<li><b>2&nbsp;m temperature:</b> ERA5-Land over land and ERA5 over the sea, monthly means at 00, 06, 12 and 18&nbsp;UTC
+so the normal samples the daily cycle as the forecast does, on the IFS's 0.1&deg; grid. ERA5 is interpolated from its
+sea points only, so a coastal mountain does not chill the water beside it.</li>
+<li><b>On the coarser grids</b> that normal is averaged over each cell and moved by 6.5&nbsp;&deg;C per kilometre from the
+IFS's height to the model's own, so a valley or mountain cell is compared with a normal at its own height.</li>
+<li><b>500&nbsp;hPa height and sea-level pressure:</b> ERA5 at 1.5&deg;, daily means of the four synoptic hours,
+interpolated to each grid.</li>
+<li><b>Through the year</b> each normal is a smooth curve (the mean and three annual harmonics, fitted so its month
+averages match the twelve monthly normals), read at each day.</li>
+<li><b>High ground:</b> the sea-level pressure anomaly is not drawn where the model's ground is above 1,500&nbsp;m.
+Pressure &ldquo;at sea level&rdquo; there is an extrapolation that each model and the reanalysis make differently.</li>
+</ul>
+</section>
+
+<section id="sigma">
+<h3>Standardized anomalies (&sigma;)</h3>
+<p>For 500&nbsp;hPa height and sea-level pressure the anomaly can be shown in standard deviations: the ensemble-mean
+anomaly divided by how much an anomaly over the <i>same averaging period</i> normally varies. A 5-day mean varies less
+than a single day, so a period is divided by the spread of 5-day means, not of days.</p>
+<ul>
+<li>The standard deviations come from ERA5 at 1.5&deg;, 1991&ndash;2020: each cell's anomalies from the normal curve,
+a linear trend removed, averaged over the period's length, their variance fitted as a smooth curve through the year.</li>
+<li>Colours run to &plusmn;3&sigma;. The dots use the same members-agree test as the anomaly.</li>
+<li>Across the tropics 500&nbsp;hPa height reads several standard deviations high: its day-to-day spread is small
+there and the warming since 1991&ndash;2020 is not.</li>
+<li>The change maps stay in metres and hectopascals.</li>
+</ul>
+</section>
+
+<section id="change">
+<h3>Change from an earlier run</h3>
+<p>This run's ensemble mean less that of the same ensemble's run 12&nbsp;hours earlier, or of the run picked with the
+&ldquo;vs &hellip; h earlier&rdquo; buttons (6 to 48&nbsp;hours earlier, whichever the ensemble ran; GEPS runs twice a day, so 12, 24, 36 and 48 only), over the same
+calendar days, on common 0.5&deg; cells.</p>
+<ul>
+<li><b>Dots</b> mark a significant change: Welch's <i>t</i>-test on the two runs' members at every point, with the
+false discovery rate held at 10&nbsp;% over the map, so at most a tenth of the dotted points are expected to be chance.</li>
+<li><b>Shading without dots</b> is a change within what the two runs' members could give by chance.</li>
+<li>In the first days, where the ensembles are confident, even a small change can be significant: read the size from
+the colours.</li>
+<li>The last period of a 00&nbsp;UTC run is compared over days 11&ndash;14, the days the earlier run holds.</li>
+</ul>
+</section>
+
+<section id="spread">
+<h3>Spread</h3>
+<p>How far the members disagree: their standard deviation for each day or period, on the same 0.5&deg; cells as the
+change maps. On the finer grids it is therefore the spread of 0.5&deg; cell means. The super-ensemble has no spread
+maps.</p>
+</section>
+
+<section id="super">
+<h3>The super-ensemble</h3>
+<p>The IFS-ENS, AIFS-ENS, GEFS and GEPS runs from the same start, pooled with equal weight per ensemble and not per
+member. Each ensemble counts a quarter, so AIFS-ENS's 51 members count as much as GEPS's 21; by member, the two ECMWF
+ensembles would carry two thirds of the vote.</p>
+<ul>
+<li><b>Where:</b> on 0.5&deg; cells, on the days all four runs hold (15 from 00&nbsp;UTC, 14 from 12&nbsp;UTC), and only
+where every ensemble has enough complete members.</li>
+<li><b>Anomaly:</b> the mean of the four ensemble-mean anomalies, each against its own normal.</li>
+<li><b>Dots:</b> where the weighted share of members agreeing on the sign passes a two-sided sign test at 5&nbsp;% on
+the weighted count (about 59&nbsp;% with all 153 members).</li>
+<li><b>Change:</b> from the super-ensemble run 12, 24, 36 or 48&nbsp;hours earlier, Welch's test on the weighted means,
+dotted at the same 10&nbsp;% false discovery rate.</li>
+<li><b>Runs:</b> 00 and 12&nbsp;UTC only, because GEPS has no 06 or 18&nbsp;UTC run and IFS-ENS's reach day&nbsp;5. It
+is made again when one of its four runs is.</li>
+</ul>
+</section>
+
+<h2>Storms</h2>
+
+<section id="storms">
+<h3>What the storms view shows</h3>
+<p>The strong low-pressure systems of the middle and high latitudes, followed separately in every member of one
+ensemble. The red lines are the chance that a strong cyclone centre passes within 300&nbsp;km during the day or period
+shown, the share of the members that have one there: dashed at 20&nbsp;%, then 50 and 80&nbsp;%, bolder as it rises. Each storm listed for the period has its own colour, which its card below shares (storms near each other
+differ). Its thin lines are its members' tracks, wider where its low is deeper (above 1000, 992 to
+1000, 984 to 992 and below 984&nbsp;hPa): over a five-day period each drawn over its whole life; on a single day only
+the part in that day, with the 24&nbsp;hours before it faint, so stepping through the days moves the storms along. A thick line is the mean track of a storm that at least a quarter of the
+members share and that is strong during the period, solid inside the period and dashed outside it, an arrowhead at its end
+for the way it moves (on a day, at the day's end), and the storm's letter at its deepest point (on a day, where it is that
+day).</p>
+<p>Click a storm's letter or mean track, or its card, to see that storm alone: its members' whole tracks and its mean
+track, with a dot every 12&nbsp;hours labelled with the members' median central pressure (hPa) and the time. A click on
+the map also opens the storm's card beside it, with its pressure graph. Click a member's track (tap it on a phone) to
+open that member's own weather beside it: a map about 2,200&nbsp;km north to south by 3,600&nbsp;km east to west
+(true to shape at any latitude) that follows the member's centre, with its sea-level pressure every 4&nbsp;hPa, its centre (L) and track, and its precipitation over the
+12&nbsp;hours to that time coloured by the type that brought the most of it (snow, freezing rain, ice pellets or rain),
+light to dark from 0.1 to 40&nbsp;mm or more. The arrows and slider below it (or the left and right keys) step it
+along the track, 00 and 12&nbsp;UTC; the arrows beside the member (or the up and down keys) show the storm's other
+members at the nearest time, so its scenarios can be compared; drag its heading to move it off the track. The run's
+first time has no 12-hour total yet, so its map shows pressure only. The &times; or Escape go back to the storm alone,
+and Escape again, or a click on the open map, to all the storms. Hover over a track to see that member's (or the mean's) central pressure through
+its life, the point under the pointer marked. Below the map, each storm's card gives:</p>
+<ul>
+<li>the share of the members that carry it;</li>
+<li>where and when its mean track is deepest;</li>
+<li>the lowest pressure each member's track reaches: the median, the 10th to 90th percentiles and the deepest member;</li>
+<li>a plume of every member's central pressure against time (thin), the members' median (thick) and the period
+shaded.</li>
+</ul>
+<p>&ldquo;Strong&rdquo; means a central pressure of 990&nbsp;hPa or lower. Tracking covers 20&ndash;85&deg;N; the rest
+of the map is washed out. The shading is the ensemble's mean sea-level pressure (blue low, sand high,
+near white at 1014&nbsp;hPa) and the thin grey lines the same every 4&nbsp;hPa.</p>
+</section>
+
+<section id="tracking">
+<h3>How the storms are tracked</h3>
+<p>Each member's sea-level pressure is taken every 6&nbsp;hours on the common 0.5&deg; grid that every ensemble shares
+(finer grids are averaged onto it), so the four ensembles are tracked alike. No extra data is fetched: these are the
+fields the maps are made from.</p>
+<ol>
+<li><b>Centres.</b> A centre is a point lower than everything within 2&deg; of it, at 1010&nbsp;hPa or lower. Centres
+over ground above 1,500&nbsp;m are dropped, because sea-level pressure there is extrapolated rather than real. A centre must be a closed low: in each of 16 directions the pressure has to rise at least 2&nbsp;hPa above it within
+750&nbsp;km, so a slight dip along a trough is not a centre. A direction that reaches high ground first is not held
+against it. Of two closed centres closer than 750&nbsp;km, only the deeper one is kept: a double centre is one storm. The position is refined between grid points
+by fitting a parabola through the neighbouring values.</li>
+<li><b>Tracks.</b> The centres are linked from one time to the next. Each track's last move is continued to predict where
+it is heading. It takes the nearest centre within 650&nbsp;km of that prediction and within 1,100&nbsp;km of its last
+position (about 50&nbsp;m/s for 6&nbsp;hours). When centres compete, the pairing with the least total distance wins.
+A track may skip one missing time. A track that ends is then joined to one of the same member's that starts up
+to 18&nbsp;hours later within 900&nbsp;km of where it was heading and 15&nbsp;hPa of its pressure, or that starts
+just before it ends: a low that fills for a while, or whose lowest point jumps as a new minimum takes over, stays one
+storm instead of breaking in two. The positions are then smoothed along the track (two passes of a 1-2-1 filter
+over the 6-hourly points, the first and last kept): a centre is the lowest grid point, which wanders inside a broad low
+by about 180&nbsp;km from one time to the next, and the smoothing takes that out while moving a point by less than the
+grid's spacing. Central pressures are not smoothed. The mean track is smoothed the same way.</li>
+<li><b>Strong tracks.</b> A track counts when it lasts at least 24&nbsp;hours and its centre reaches 990&nbsp;hPa or
+lower north of 30&deg;N. The latitude limit keeps tropical cyclones out unless they become strong further north.</li>
+<li><b>Storms.</b> Two members' strong tracks are the same storm when the times both hold are at least three and at
+least half of each track's times, and their centres at those times lie on average within 400&nbsp;km plus 50&nbsp;km
+per day of lead time (at most 1,200&nbsp;km). The overlap rule stops a long-lived low in one member from being matched
+with every storm that passes it in the others. The allowance
+widens with lead time because the members drift apart. The track with the most matching tracks in other members starts
+the first storm, which takes the closest matching track of each member; the next storm starts from what is left, and so
+on. A storm is listed when at least 25&nbsp;% of the members, and at least two, carry it. Two listed storms are then
+made one when they are one low that the members place differently, as happens more and more as the members spread: their
+mean tracks lie on average within one and a half times that allowance over at least three times, and at most a third of
+the smaller storm's members carry both at once. Members that carry both have two lows, as in a double system, so those
+stay two storms. A member in both keeps its track nearer the larger storm's mean track. Storms are lettered in the
+order of their deepest time. A day or period shows the storms that are strong in it (the members' median central
+pressure at 990&nbsp;hPa or lower at some time in it), the most widely shared first.</li>
+<li><b>Chance.</b> For each day (its 06, 12, 18 and 24&nbsp;UTC fields, as for the daily maps) and each 5-day period:
+the share of the members, among those complete over it, that have a strong centre within 300&nbsp;km at any of those
+times. A member counts once however many times its storms pass. The mean track is the average position of the members'
+centres at each time that at least half of the storm's members hold.</li>
+<li><b>A member's weather.</b> At each 00 and 12&nbsp;UTC point of a listed storm's member track, the member's own
+sea-level pressure and precipitation from the same 0.5&deg; grid, in a box centred on the track's position
+then: 41 rows 0.5&deg; apart by 65 columns 0.5&deg;/cos(latitude) apart (at most 120&deg; of longitude in all), pressure
+interpolated between grid points and precipitation from the nearest. The precipitation is the sum of the two 6-hour amounts before that time, split by type as for the
+precipitation-type maps (AIFS-ENS snow and rain only); each point shows the type with the largest share. Pressure is
+stored to 0.75&nbsp;hPa. Nothing more is downloaded: these are the fields the maps are made from.</li>
+</ol>
+<p><b>Limits.</b> This is the members' own pressure on a 0.5&deg; grid. Small, intense lows are shallower here than in
+the full-resolution model, so a forecast storm's depth can read a few hectopascals high. The rules are fixed thresholds,
+not a test against climatology: the chance is a share of the members, not a significance. The super-ensemble has no
+storms view. The tracks are not yet verified against analyses.</p>
+</section>
+
+<h2>Precipitation type</h2>
+
+<section id="ptype">
+<h3>What the precipitation-type view shows</h3>
+<p>The chance of at least 1, 5 or 10&nbsp;mm of snow, ice pellets or rain in the day or 5-day period shown, and of at
+least 0.1, 1 or 5&nbsp;mm of freezing rain, which does harm in much smaller amounts: the share of the members that get
+that much (pick <b>Precip type</b> under Variable). The black lines mark 20&nbsp;% (dashed), 50&nbsp;% and
+80&nbsp;% (thick) of the members. Amounts are liquid equivalent, so for snow 1&nbsp;mm is roughly
+1&nbsp;cm on the ground (more in cold, dry snow, less in wet snow). The blue line is the ensemble's mean 0&nbsp;&deg;C
+at 2&nbsp;m over the same day or period. Hovering gives all three thresholds.</p>
+<p>Each member's precipitation is split by type for every 6-hour interval and summed over the day (the intervals ending
+at 06, 12, 18 and 24&nbsp;UTC, as for the daily maps) or the period. Each ensemble publishes the type differently:</p>
+<ul>
+<li><b>IFS-ENS</b> gives its snowfall and, at each time, a type. Snow is the snowfall. The rest is freezing rain where
+the type at the end of the interval is freezing rain or freezing drizzle, and rain otherwise. Where the type is ice
+pellets, all of the interval's precipitation counts as ice pellets. If nothing is falling at the end of the interval,
+the type at its start is used.</li>
+<li><b>AIFS-ENS</b> gives only its snowfall, so it has snow and rain (the rest) and no freezing rain or ice pellets.</li>
+<li><b>GEFS</b> flags each type over the interval. The interval's precipitation is split between the types flagged;
+precipitation with no type flagged is left out.</li>
+<li><b>GEPS</b> gives its own amount of each type.</li>
+</ul>
+<p><b>Limits.</b> IFS-ENS reads its type once every 6&nbsp;hours, so an interval that changes type near its end is
+counted as the new type. The chance is a share of the members, not a test against climatology, and the type is the
+model's own, uncorrected: freezing rain and ice pellets depend on shallow layers that these grids resolve poorly. The
+super-ensemble has no precipitation-type view. The maps are not yet verified against observations.</p>
+</section>
+
+<h2>Every member</h2>
+
+<section id="stamps">
+<h3>What the every-member view shows</h3>
+<p>A small map for each member of the ensemble (the control first where there is one), all at the same time, every
+6&nbsp;hours through the run: its sea-level pressure every 4&nbsp;hPa and its precipitation over the 6&nbsp;hours to
+that time, coloured by the type that brought the most of it (snow, freezing rain, ice pellets or rain), light to dark
+from 0.1 to 40&nbsp;mm or more, liquid equivalent. L and H mark the member's lows and highs: the lowest (highest)
+point within 6&deg; that sits at least 1&nbsp;hPa under (over) everything 6&deg; away, so the isobars close around it;
+none is marked near a map's edge, where the centre may lie outside it. The number at the top right of each map is that
+member's lowest pressure in the region. Pick the region above the maps; the slider, the arrows or play step through the times. Click a map to see it large, with each isobar
+numbered and each low's and high's pressure under its letter. Under it, step the member or pick one from the menu, and
+step or play the times as above; the arrow keys step the time (left, right) and the member (up, down). The
+run's first time has no 6-hour total yet, so its maps show pressure only.</p>
+<p>The maps are on a 1&deg; grid north of 10&deg;N: each member's pressure at every other point of the 0.5&deg; grid
+and its precipitation averaged over the 0.5&deg; cells around each point, so small, intense features are smoothed. The
+types are split as in the precipitation-type view (AIFS-ENS has snow and rain only). Each map is drawn with the
+east-west distances of the region's middle latitude, so shapes are close to true there. Nothing is downloaded for these
+maps beyond what the other views already use.</p>
+</section>
+
+<h2>Weather regimes</h2>
+
+<section id="regimes">
+<h3>How a member gets its regime</h3>
+<p>Every member's 500&nbsp;hPa height on every day is sorted into one of four recurring patterns, or into none, in two
+sectors: the Euro-Atlantic (20&ndash;80&deg;N, 90&deg;W&ndash;30&deg;E) and North America and the Pacific
+(20&ndash;80&deg;N, 170&ndash;30&deg;W). They are the regimes of the <a href="/subseasonal.html">extended-range
+page</a>, classified the same way.</p>
+<ul>
+<li><b>The patterns:</b> four per sector and season from NCEP/NCAR reanalysis 1991&ndash;2020 (k-means on 5-day mean
+height anomalies), one set for October&ndash;March and one for April&ndash;September.</li>
+<li><b>The label:</b> a member's 5-day running mean anomaly goes to the nearest pattern, or to &ldquo;no regime&rdquo;
+when its pattern correlation with it is below 0.25.</li>
+<li><b>Drift:</b> none of these models has a reforecast, so each ensemble's drift is learned from its own past runs
+(the ensemble-mean anomaly at each lead less what the run started on that valid day showed on its first day) and
+removed once ten runs verify a lead, shrunk towards zero by <i>n</i>&nbsp;/&nbsp;(<i>n</i>&nbsp;+&nbsp;10).</li>
+</ul>
+</section>
+
+<section id="timeline">
+<h3>The timeline</h3>
+<p>The percentage of members in each regime on each valid date: first the four ensembles' mean, then each ensemble's
+most frequent regime with its share. A click on an ensemble's name gives all of its shares.</p>
+<ul>
+<li><b>Pale or coloured:</b> a share is pale unless it differs from that regime's 1991&ndash;2020 frequency within 15
+days of the date, by a 95&nbsp;% interval from resampling the members and the reanalysis years 1,000 times.</li>
+<li><b>The four-ensemble rows</b> average the ensembles' shares with equal weight per ensemble, and are pale unless the
+mean differs from the normal by more than 1.96 standard errors.</li>
+<li>Every ensemble is on the same dates; each row names its run. An ensemble whose newest run is still arriving keeps
+the run before.</li>
+</ul>
+</section>
+
+<section id="scenarios">
+<h3>Scenarios and changes</h3>
+<ul>
+<li><b>Scenarios</b> are the regimes that hold at least six members of the chosen ensemble on the day, or on a period's
+middle day. Each shows that regime's share in every ensemble, the normal as a tick, and the mean anomaly of just its
+members, dotted where enough of them agree on its sign (fewer than six members can never pass the test).</li>
+<li><b>Since the previous run:</b> each regime's share against the same ensemble's run 12&nbsp;hours earlier, coloured
+where Fisher's exact test on the two runs' member counts is significant with the false discovery rate held at
+10&nbsp;%. Only the regimes that moved are drawn.</li>
+</ul>
+</section>
+
+<h2>Clusters</h2>
+
+<section id="clusters">
+<h3>How the groups are made</h3>
+<p>The members of the four ensembles' runs from the same start (the newest 00 or 12&nbsp;UTC run all four have
+published) are pooled and grouped into the scenarios their spread supports.</p>
+<ul>
+<li><b>When:</b> days 3&ndash;5, 6&ndash;10 and 11&ndash;15, and each day on its own.</li>
+<li><b>Where:</b> the Euro-Atlantic, North America and the Pacific (the regimes' boxes, outlined on the maps), and the
+hemisphere north of 20&deg;N.</li>
+<li><b>What is compared:</b> each member's 500&nbsp;hPa height and sea-level pressure anomalies on a 2.5&deg; grid,
+each divided by its typical 1991&ndash;2020 spread for the time of year. Each ensemble carries a quarter of the
+weight.</li>
+<li><b>Grouping:</b> the leading patterns of the members' differences from the four-ensemble mean (enough to explain
+80&nbsp;%) are grouped by weighted k-means (100 starts) into 1 to 5 clusters.</li>
+</ul>
+</section>
+
+<section id="cluster-tests">
+<h3>When more than one scenario is shown</h3>
+<p>A split is shown only when it passes all of these:</p>
+<ul>
+<li>it cuts the spread by more than it does in 95&nbsp;% of 100 synthetic ensembles with the same spread and no
+clusters;</li>
+<li>every cluster holds at least 5&nbsp;% of the weight;</li>
+<li>resampling the members gives the same number of clusters at least 60&nbsp;% of the time;</li>
+<li>the split is not just the models differing from each other: a permutation test of ensemble against cluster
+(2,000 permutations) must pass at 5&nbsp;%. Where it fails and two ensembles' means are at least 0.4
+climatological standard deviation apart over the region (the root-mean-square of their difference, both fields), the
+page says the ensembles differ and shows each ensemble's own mean (&ldquo;Disagree&rdquo; in the strip of periods).
+With 150 members the test alone finds offsets too small to matter, so where the means are closer than that the period
+is one scenario.</li>
+</ul>
+<p><b>Two ways.</b> Most often the members form one spread and no split passes. The page then shows that spread's main
+difference when one pattern clearly leads it: the mean of the members on each side of the four-ensemble mean along
+their leading pattern, when its lead over the second pattern is larger than in 90&nbsp;% of 1,000 synthetic ensembles.
+Where neither passes, the page shows one scenario, the four-ensemble mean.</p>
+<p>Once a model's drift with lead is known (from ten verified 00&nbsp;UTC runs per lead), the clustering and these
+tests run on the corrected fields.</p>
+</section>
+
+<section id="cluster-maps">
+<h3>Reading a scenario</h3>
+<ul>
+<li><b>Probability:</b> the scenario's share of the weight, with each ensemble's own share beside it.</li>
+<li><b>Nearest regime:</b> the regime whose pattern correlates best with the scenario's mean 500&nbsp;hPa anomaly
+(&ldquo;no regime&rdquo; below 0.25).</li>
+<li><b>Shading:</b> the anomaly, where the scenario's members agree on its sign. Lines are its mean height (every
+6&nbsp;dam) and pressure (every 4&nbsp;hPa).</li>
+<li><b>Dots:</b> where the ensembles disagree, where one ensemble's mean differs from the four-ensemble mean (500
+random sets of as many members, false discovery rate 10&nbsp;%). Scenarios carry no dots: the clustering picks groups
+that differ, so the same test would pass almost everywhere; whether the split is real is the job of the tests above.</li>
+<li><b>Letters:</b> a scenario keeps its letter while more than half of its members stay together from one day to the
+next; a new letter appears only when a scenario splits off. Windows are lettered among themselves, so a window's A and
+a day's A need not be the same scenario.</li>
+<li><b>&ldquo;Why this answer&rdquo;</b> shows how the members moved from the earlier period's groups, with the tests
+behind the answer and the runs pooled.</li>
+</ul>
+</section>
+
+<h2>Under the hood</h2>
+
+<section id="how">
+<h3>How the page works</h3>
+<p>Nothing on the page is a picture. Each model, field and period is shipped as the ensemble's own numbers (the mean
+anomaly to 0.25&nbsp;&deg;C, 4&nbsp;m or 0.4&nbsp;hPa, the number of members agreeing, and the ensemble mean) as a
+lossless image, and your browser colours, dots, contours and reads it. The 0.1&deg; maps come in 36 tiles loaded as
+you zoom in; the world view draws every fifth point.</p>
+<p class="src"><b>Sources.</b> ECMWF open data (IFS-ENS, AIFS-ENS; &copy; ECMWF, CC&nbsp;BY&nbsp;4.0, Google Cloud
+mirror); NOAA GEFS through the NOAA Open Data Dissemination program (AWS); ECCC GEPS (Data Source: Environment and
+Climate Change Canada (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC
+Data Servers End-use Licence</a>). Normals: ERA5-Land and ERA5 from the Copernicus Climate Data Store and ERA5 through
+WeatherBench&nbsp;2; contains modified Copernicus Climate Change Service information. Model output as published,
+uncorrected. Boundaries: Natural Earth.</p>
+</section>

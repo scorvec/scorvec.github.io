@@ -1,0 +1,101 @@
+# Frame directories on the `frames` branch that are RETIRED and may be deleted
+# by scripts/lib/gc_frames.py --prune.
+#
+# Nothing is pruned unless it is listed here AND unreferenced by every manifest
+# on main. Being unreferenced is not enough on its own: several products are
+# private, their manifests are deliberately not tracked, and from a runner they
+# look identical to an orphan. Add a path here only when you know the product is
+# gone for good.
+#
+# One path per line.
+
+# Retired 2026-10-25: GEOS FP's PV is on strat-models.html (scripts/models/strat_maps.py --model geos).
+assets/sst/anim/geos_pv_nh
+assets/sst/anim/geos_pv_sh
+
+# Replaced 2026-08-30 by per-hemisphere loops (wave1_nh / wave1_sh).
+assets/sst/anim/wave1_maps
+# Replaced 2026-08-30 by per-level loops (vortex_10 / vortex_100).
+assets/sst/anim/vortex_winds
+
+# Superseded 2026-08-30 when the wave-1 loop was transposed: the selector now
+# switches HEMISPHERE (wave1_nh / wave1_sh) with both levels in one frame, so
+# the per-LEVEL directories have nothing pointing at them.
+assets/sst/anim/wave1_100
+assets/sst/anim/wave1_500
+
+# Retired 2026-09-30 for a model with more stratospheric levels: the AIFS-ENS and IFS-ENS
+# E-P flux loops, replaced by the GEFS loop (assets/sst/anim/epflux_gefs). strat.yml also prunes them directly.
+assets/sst/anim/epflux
+assets/sst/anim/epflux_ifs
+
+# The first Hadley/Walker forecast run (2026-10-16) nested its regions (mmsf_fc/blend ...); the viewer reads
+# <anim>/<region id>/, so the loops moved to flat mmsf_fc_<region> / walker_fc_<region> directories.
+assets/sst/anim/mmsf_fc
+assets/sst/anim/walker_fc
+# Retired 2026-10-16: the GDPS single-run MSLP + 10 m wind loop drawn in mjo.yml. The page's GDPS choice is now
+# gdps-charts.yml's own loop (assets/sst/anim/gdps_wind), posted hours earlier, as soon as the run is out.
+assets/sst/anim/mslp_wind_gdps
+
+# The rolling 60-day analysis loop (mjo.yml, mmsf.py) gave way on 2026-10-16 to the growing archive of analysed weeks
+# (overturn.yml: mmsf_hist); the Walker loop dir stays, it carries the chi history.
+assets/sst/anim/mmsf
+
+# 2026-10-16: the vortex-wind loops show one hemisphere per frame (vortex[_ifs]_<level>_<nh|sh>), with barbs.
+assets/sst/anim/vortex_10
+assets/sst/anim/vortex_100
+assets/sst/anim/vortex_ifs_10
+assets/sst/anim/vortex_ifs_100
+
+# 2026-10-24: GEFS's polar-cap descent maps (its VVEL is not omega; its cap descent is kinematic, without maps).
+assets/sst/anim/descent_gefs
+# 2026-10-24: the AIFS-ENS descent maps (its learned omega fails against IFS-ENS from the same analysis).
+assets/sst/anim/descent_aifs
+assets/sst/anim/descent_aifsc
+
+# Retired 2026-10-25: the North America 2 m temperature maps, replaced by the world viewer ens-anomalies.html
+# (scripts/ensmaps/, its data in the frames store under assets/models/data/ensmaps).
+assets/sst/anim/natemp_anom
+assets/sst/anim/natemp_change
+assets/sst/anim/natemp_geps_anom
+assets/sst/anim/natemp_geps_change
+
+# Retired 2026-11-14: the plot catalogue's thumbnails (catalog.html and its index are gone).
+assets/site/thumbs
+
+# Retired 2026-11-26: NOAA SFS (the model is not ready; its pages and code are gone).
+assets/sfs/anim/sfs_chi200
+assets/sfs/anim/sfs_mslp
+assets/sfs/anim/sfs_precip
+assets/sfs/anim/sfs_sst
+assets/sfs/anim/sfs_t2m
+assets/sfs/anim/sfs_wind200
+assets/sfs/anim/sfs_wind850
+assets/sfs/anim/sfs_z500
+assets/sfs/anim/sub/glb_mslp
+assets/sfs/anim/sub/glb_olr
+assets/sfs/anim/sub/glb_pr
+assets/sfs/anim/sub/glb_t2m
+assets/sfs/anim/sub/glb_u200
+assets/sfs/anim/sub/glb_u850
+assets/sfs/anim/sub/glb_v200
+assets/sfs/anim/sub/glb_v850
+assets/sfs/anim/sub/glb_zg500
+assets/sfs/anim/sub/na_mslp
+assets/sfs/anim/sub/na_olr
+assets/sfs/anim/sub/na_pr
+assets/sfs/anim/sub/na_t2m
+assets/sfs/anim/sub/na_u200
+assets/sfs/anim/sub/na_u850
+assets/sfs/anim/sub/na_v200
+assets/sfs/anim/sub/na_v850
+assets/sfs/anim/sub/na_zg500
+assets/sfs/anim/sub/sa_mslp
+assets/sfs/anim/sub/sa_olr
+assets/sfs/anim/sub/sa_pr
+assets/sfs/anim/sub/sa_t2m
+assets/sfs/anim/sub/sa_u200
+assets/sfs/anim/sub/sa_u850
+assets/sfs/anim/sub/sa_v200
+assets/sfs/anim/sub/sa_v850
+assets/sfs/anim/sub/sa_zg500

@@ -1,0 +1,147 @@
+<section id="about">
+<h2>The page</h2>
+<p>The Madden&ndash;Julian Oscillation in the global ensembles: every model's forecast on one phase diagram (AIFS-ENS,
+IFS-ENS, GEFS and GEPS, standard or ENSO-removed index), a time&ndash;longitude chart of the MJO with the El&nbsp;Ni&ntilde;o
+pattern taken out, the ECMWF runs one after another, and what each phase has meant for temperature, rain and the flow.
+The phase diagram explains itself on the page, under its own figure. The waves around the MJO
+are on the <a href="/tropical-waves.html">tropical waves page</a>.</p>
+</section>
+
+<h2>Forecast</h2>
+
+<section id="chi">
+<h3>Time&ndash;longitude chart</h3>
+<p>Time runs down the chart and longitude across it, so anything that moves east slopes down to the right: an MJO at
+about 5&nbsp;m&nbsp;s<sup>&minus;1</sup>, a Kelvin wave three times as fast. The field is the 200&nbsp;hPa velocity
+potential averaged 15&deg;S&ndash;15&deg;N. <span style="color:#2e7d32">Green is upper-level divergence</span>, the air
+spreading out above deep convection; <span style="color:#b4541f">brown is convergence</span>, above sinking and dry air.
+The last 110 days are analyses (the AIFS-ENS control at 0&nbsp;h, the 00 and 12&nbsp;UTC runs averaged); below the
+line is the AIFS-ENS forecast to day 15, the mean of the control and the 50 members.</p>
+
+<p><b>What was taken out.</b> A strong El&nbsp;Ni&ntilde;o holds rising air over the central and eastern Pacific and
+sinking air over the Maritime Continent for months. Indices that remove only a running mean, as the RMM does with the
+previous 120 days, leave part of a growing El&nbsp;Ni&ntilde;o in and read it as an MJO stalled in phases 6 to 8; a
+shorter running mean would take the slow MJO out with it. Here the standing pattern is removed by regression instead.
+From each day's field come out, in turn: the ERA5 1991&ndash;2020 normal for the day and its trend; the pattern that
+goes with Ni&ntilde;o-3.4 and with Ni&ntilde;o-3.4 three months earlier in ERA5, scaled by today's values (NOAA OISST,
+detrended, 31-day mean); and the mean of what is left over the record at each longitude, the standing part the
+regression misses. The strip above the chart shows what was removed: the black line is the whole standing pattern,
+the blue line its El&nbsp;Ni&ntilde;o part, drawn where that regression is significant. The regression is taken out at
+every longitude all the same, because a field cut at the edge of the significant region would carry that edge into the
+filtered contours. At +3.4&nbsp;&deg;C the regression is stretched beyond most of the El&nbsp;Ni&ntilde;os it was fitted on, which
+is one reason the record's own mean is removed after it.</p>
+
+<p><b>The contours.</b> What remains is filtered in wavenumber and frequency. The black contours are the MJO's band,
+eastward wavenumbers 1 to 5 and periods of 30 to 96 days, every 1.5 &times; 10<sup>6</sup>&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>:
+solid where the upper air diverges (active), dashed where it converges (suppressed). The purple contours are the
+active phase of Kelvin waves (eastward wavenumbers 1 to 14, periods of 2.5 to 20 days). A band-pass filter needs the
+future as well as the past, so each member's own forecast stands in for it: the filter is run once per member on the
+analyses joined to that member, and the contours are the mean.</p>
+
+<p><b>The forecast.</b> Each member has the model's drift removed first: the mean error of the last 60 days of runs
+against the analyses, by longitude and lead time. It is not small, about 3 &times; 10<sup>6</sup>&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>
+by day 15, as large as the signal itself. Below the line, shading and contours are drawn only where the members agree on
+the sign (a two-sided sign test with the false discovery rate held at 5&nbsp;%); blank areas are where they do not. The
+filtered contours of the last 30 analysis days are tested the same way, because the forecast still shapes them.</p>
+
+<p><b>The phase.</b> The numerals 1 to 8 above the chart mark the longitude where each RMM phase has its active
+centre, from the 1991&ndash;2020 record: 25&deg;E, 61&deg;E, 86&deg;E, 107&deg;E, 136&deg;E, 170&deg;E, 107&deg;W and
+23&deg;W. A solid black contour under a numeral is an active MJO in that phase's position. The column on the right
+does the same reading with numbers. The MJO band is fitted, by longitude, with the two patterns that go with the
+observed RMM1 and RMM2 in ERA5, each scaled as the RMM is, so an amplitude of 1 means what it means there. The bar is
+the amplitude, with the dashed line at 1, and a phase is printed only where the amplitude is 1 or more and at least
+three members in four point within 45&deg; of the mean. Below 1 there is no MJO and no phase is given.</p>
+
+<p><b>How good the phase is.</b> Tested on ERA5 1991&ndash;2020 with the patterns fitted on other years: on days when
+both this index and the observed RMM are active, the phase is the same on half of them and within one phase on
+94&nbsp;%. Run as the chart runs, on 130 days of record and a 15-day future, the agreement holds on the latest
+analysis day (51&nbsp;% and 94&nbsp;%) and at day 15 (51&nbsp;% and 93&nbsp;%), but the filter has less to work with
+at the end of a record: the amplitude reads about 10&nbsp;% low on the latest analysis day and about 30&nbsp;% low at
+day 15.</p>
+
+<p><b>Why it can differ from the phase diagram.</b> The RMM is mostly wind and is not filtered in time, so a fast
+Kelvin pulse, a burst of westerlies or a pattern only a few days old can push it past 1. This index answers only to a
+planetary-scale signal that has moved east for weeks: it is active on about two-thirds of the days the RMM is. When
+the diagram shows an MJO and this chart says there is none, look at the shading: a single fast streak is a Kelvin
+wave, and two or three green bands around the equator at once are too short a wave for the RMM's patterns.</p>
+
+<p><b>Reading it with care.</b> Velocity potential is a smooth field made mostly of the largest scales, so it shows a
+weak MJO's circulation more readily than its rain: a contour here is not a promise of rain under it.</p>
+</section>
+
+<section id="rmm">
+<h3>ECMWF successive runs</h3>
+<p>The Real-time Multivariate MJO (RMM) phase diagram of Wheeler and Hendon (2004) for the ECMWF <b>AIFS-ENS</b>
+ensemble, 51 members to day 15, one run after another. The projection uses three fields: the 850 and 200&nbsp;hPa zonal
+winds and a stand-in for outgoing longwave radiation built from the standardised tropical precipitation with its sign
+reversed (rain and OLR are closely anticorrelated); a run whose precipitation has not arrived is projected on the
+winds alone. The physics-based <b>IFS-ENS</b> (50 members) from the same start is drawn in blue by the same method
+once its data has landed, an hour or two later, so the two can be compared directly.</p>
+<p>Amplitude is the distance from the centre (rings at 1, 2 and 3). The ellipses, every five days, span one standard
+deviation of the members either side of the mean in RMM1 and RMM2. At the same valid time the AIFS-ENS 12&nbsp;UTC runs
+sit off the 00&nbsp;UTC runs by an amount that grows with lead, so each 12&nbsp;UTC run has the mean difference of the
+last seven pairs removed, lead by lead. The observed track is ERA5 up to mid-July 2026 and, since then, the AIFS-ENS
+control at step 0 of each run (winds only; from 30 May to 12 October 2026 its phase sat within a median 5&deg; of the
+ERA5 RMM's on active days).</p>
+<p>This index keeps a changing El&nbsp;Ni&ntilde;o in it, so the caption under the figure opens with what the same
+forecast shows once ENSO is removed.</p>
+</section>
+
+<h2>Impacts</h2>
+
+<section id="mi">
+<h3>Impacts by phase and season</h3>
+<p>What each MJO phase does to temperature, rain, snow and the large-scale flow, season by season, and what a passing convectively coupled Kelvin wave does, in 11 CMIP6
+models whose MJO passes a realism screen: a cell is coloured only where the models agree (significant across models
+and at least 60&nbsp;% on the same sign). The observed record (1979&ndash;2024) is there for comparison; &ldquo;CMIP6
+above observed&rdquo; stacks the two for the same field, season and lag. ENSO and the forced trend are removed from
+the index and from the fields.</p>
+<p><b>MJO index.</b> CMIP6: the Wheeler &amp; Hendon (2004) RMM computed from each historical run&rsquo;s own daily
+OLR and 850/250&nbsp;hPa zonal wind (the CMIP6 daily archive has no 200&nbsp;hPa), 15&deg;S&ndash;15&deg;N means, the
+run&rsquo;s own seasonal cycle and previous 120-day mean removed, projected on the observed W&amp;H EOFs. Observed,
+for comparison: the same index computed here from ERA5 OLR and 850/200&nbsp;hPa wind, 1979&ndash;2024. <b>Both
+indices are then band-passed to 20&ndash;100&nbsp;days and renormalised</b>, so nothing slower than 100&nbsp;days
+enters either one. The index removes only the previous 120-day mean, so a strong El Ni&ntilde;o&rsquo;s standing
+pattern can project on it as slow &ldquo;phase 6&ndash;8&rdquo; days, in the CMIP6 runs as in the observations. A
+linear Ni&ntilde;o-3.4 regression removed almost none of it, so the band-pass is used for both datasets alike. Check: the filter changes the DJF share of active days little (strong El Ni&ntilde;o winters 0.77 before, 0.81 after, n&nbsp;5; DJF 2015/16 0.87 before, 0.87 after), so here it is a safeguard rather than a large correction. After it, strong El Ni&ntilde;o winters do not differ significantly from neutral ones (0.66, n&nbsp;15; Mann&ndash;Whitney p&nbsp;0.10). Checks: the CMIP6 machinery (each record&rsquo;s own climatology and standard deviations) applied to ERA5 reproduces the observed RMM1/RMM2 at r&nbsp;0.99/0.99 (1979&ndash;2024); substituting 250 for 200&nbsp;hPa keeps the phase on 90&nbsp;% of active days (r&nbsp;0.99/0.99).</p>
+<p><b>Impact fields</b> (2&nbsp;m temperature and precipitation over the Americas; precipitation and 850&nbsp;hPa zonal wind over the whole tropics, 15&deg;S&ndash;15&deg;N, where the composite shows the MJO itself moving east; upper-level velocity potential, 45&deg;S&ndash;45&deg;N; 500&nbsp;hPa height, sea-level pressure and 250&nbsp;hPa zonal wind over the Northern Hemisphere), per grid cell and per dataset, in
+three steps. (1) A seasonal cycle that is allowed to change: the mean and three annual harmonics, each with a
+coefficient that varies smoothly in time (a natural cubic spline with knots about every 12
+years: 4 over the 36 model years, 5 over ERA5 1979&ndash;2024, 3 over GPCP
+1997&ndash;2024), so, for example, the Arctic&rsquo;s faster winter warming is not left in the anomalies. (2) The same
+regression&rsquo;s time-varying mean is the forced trend, smooth and nonlinear rather than a straight line. A model
+with several members is fitted on all of them together, that is on its ensemble mean, so the forced part is the
+model&rsquo;s and not one member&rsquo;s decade of weather; the daily ensemble mean is not subtracted, because with few
+members it holds much of each member&rsquo;s own MJO (half of it with two). (3) A high-pass at 120&nbsp;days: every Fourier
+component with a longer period is removed from what is left, which takes out ENSO and the rest of the interannual
+variability the same way the index filter does; the first and last 60 days of each
+record are dropped. (A 121-day running mean was tried first and left too much: a running mean cuts off gradually and
+still passes 78&nbsp;% of a 150-day and 17&nbsp;% of a one-year oscillation.) Check on 20 test series (central US and Alaska temperature, Colombia and south-east Brazil rain, Arctic 500&nbsp;hPa height; observed and three models): the share of variance at periods over 120&nbsp;days falls from 2&ndash;23&nbsp;% to at most 0.1&nbsp;%, and the trends of the DJF and JJA seasonal means are within about two standard errors of zero (2 of 40 beyond two, largest 2.4, as chance allows).</p>
+<p><b>Velocity potential.</b> &chi; with &nabla;&sup2;&chi; equal to the divergence of the daily wind, inverted with spherical harmonics (truncated at degree 47) on a Gauss&ndash;Legendre grid, so the poles never enter; green (&chi;&nbsp;&lt;&nbsp;0) is divergence aloft over convection. CMIP6 at 250&nbsp;hPa (its daily archive has no 200&nbsp;hPa), ERA5 at 200&nbsp;hPa. The observed 200&nbsp;hPa velocity potential and 850&nbsp;hPa wind cover 1991&ndash;2020 and the 250&nbsp;hPa wind 1979 to January 2023, the years the site&rsquo;s ERA5 store holds.</p>
+<p><b>Composites.</b> A day counts when the MJO amplitude is at least 1. For every such day in the chosen season (DJF,
+MAM, JJA, SON, or November&ndash;March for a larger winter sample; single months have a third of the sample) the
+anomaly is averaged over days &minus;2 to +2 (&ldquo;same days&rdquo;) or +8
+to +12 after it, and the composite is the mean over those days.</p>
+<p><b>Snowfall</b> (North America). CMIP6 daily snowfall (water equivalent) from the 9 models that archive it (49 members); observed, ERA5 hourly snowfall summed by UTC day, 1979&ndash;2024, averaged over each 2&deg; cell. By MJO phase a composite is the total over a week centred on the chosen lag (days &minus;3 to +3, or +7 to +13), in mm of water, about a centimetre of fresh snow per mm at the usual 10:1 ratio; by Kelvin wave it is per day. As % of normal, cells whose normal is under 0.1&nbsp;mm a day (about 3&nbsp;cm of snow a month) are left blank. Snowfall is noisy and little of it passes the tests: in the CMIP6 DJF composites under 1&nbsp;% of the map for single phases, and at most about 9&nbsp;% as % of normal for three phases at +8 to +12 days; the observed record passes almost nothing.</p>
+<p><b>Three phases at a time.</b> The phases pooled in overlapping groups, 8&ndash;1&ndash;2, 1&ndash;2&ndash;3, &hellip; 7&ndash;8&ndash;1, each named after its middle phase&rsquo;s region. A group has three times a phase&rsquo;s days (an observed event is then a run of consecutive days in any of the three), so more cells pass the same tests, above all in the observed record and in single months and ENSO splits; the price is that neighbouring phases are blurred together. In the CMIP6 DJF composites the robust share of the North American temperature map rises from 40&ndash;45&nbsp;% for single phases to 50&ndash;54&nbsp;%, and of its rain map from 23&ndash;26&nbsp;% to about 40&nbsp;%; in the observed record (the four seasons) the significant share of the temperature map goes from 4 to 6.5&nbsp;%.</p>
+<p><b>Kelvin waves.</b> Convectively coupled Kelvin waves are eastward-moving bands of tropical convection, smaller and faster than the MJO (about 15&nbsp;m/s, a few days to cross South America). Each record&rsquo;s 15&deg;S&ndash;15&deg;N OLR (ERA5 observed, each CMIP6 run&rsquo;s own) is filtered in wavenumber and frequency to the Kelvin band of Wheeler &amp; Kiladis (1999): eastward zonal wavenumbers 1&ndash;14, periods 2.5&ndash;20 days, equivalent depths 8&ndash;90&nbsp;m. A wave crosses 90&deg;W (the eastern Pacific and Central America) or 60&deg;W (South America) on the day the filtered OLR there reaches a minimum at least one standard deviation below zero; of two such days less than 4 days apart the stronger is kept. ERA5 has about 30 passages a year at 90&deg;W and 33 at 60&deg;W (1979&ndash;2024), the models 26&ndash;30, and in both the filtered OLR takes 2&ndash;3 days from 90&deg;W to 60&deg;W. The composite is the mean anomaly over two-day windows from 4 days before to 11 days after the passage, for the four seasons and November&ndash;March. Each passage is one event in the observed test, and the CMIP6 test is the same as for the MJO. The waves are not separated from the MJO: they often travel inside its active envelope, so part of what a Kelvin map shows can be the MJO&rsquo;s. Robust CMIP6 signals (share of the map, averaged over the eight windows) are largest in the tropics: velocity potential 45&ndash;59&nbsp;%, 850&nbsp;hPa wind 23&ndash;43&nbsp;%, South American rain 16&ndash;35&nbsp;% (most in JJA) and temperature 26&ndash;49&nbsp;%. Over North America they come mostly in DJF and November&ndash;March (500&nbsp;hPa height 19&ndash;31&nbsp;%, temperature 17&ndash;28&nbsp;%, rain 10&ndash;15&nbsp;%), and snowfall shows almost nothing. The observed record passes far less (South American temperature 10&nbsp;%, rain 5&nbsp;%, North America under 1&nbsp;%).</p>
+<p><b>ENSO split.</b> Each season can also be composited over El Ni&ntilde;o, neutral or La Ni&ntilde;a months only, so the maps show how ENSO changes what an MJO phase does rather than ENSO&rsquo;s own pattern (which the filters remove either way). A CMIP6 run is classed by its own Ni&ntilde;o-3.4 (5&deg;S&ndash;5&deg;N, 170&ndash;120&deg;W): anomalies from its calendar-month means, a quadratic trend removed, a centred three-month mean, and El Ni&ntilde;o or La Ni&ntilde;a at 0.6 of its own standard deviation or more from zero (0.6 is 0.5&nbsp;&deg;C on the observed ONI), so each model is judged against its own ENSO. The observed record uses CPC&rsquo;s ONI in the same standard-deviation units (26&nbsp;% of days El Ni&ntilde;o, 49&nbsp;% neutral, 25&nbsp;% La Ni&ntilde;a, 1979&ndash;2024). The tests are unchanged, so with a third of the days far fewer cells pass, above all in the observed record, where a split season often shows little or nothing. A split shows all eight phases at once.</p>
+<p><b>Model screen</b> (metrics after Waliser et al. 2009, <i>J. Climate</i> 22, 3006&ndash;3030, and Ahn et al. 2017,
+<i>Clim. Dyn.</i> 49, 4023&ndash;4045; thresholds chosen here and fixed before looking at any composite): east/west power ratio of 10&deg;S&ndash;10&deg;N rain
+(wavenumbers 1&ndash;3, 30&ndash;96&nbsp;days, November&ndash;April) &ge;&nbsp;2.0
+and eastward propagation (lag-regression pattern against GPCP) r&nbsp;&ge;&nbsp;0.8;
+GPCP itself gives E/W&nbsp;2.5. Used: CNRM-ESM2-1 (E/W 3.2, r 0.85), CNRM-CM6-1 (E/W 3.2, r 0.85), CAMS-CSM1-0 (E/W 2.7, r 0.91), CESM2 (E/W 2.5, r 0.91), MPI-ESM1-2-HR (E/W 2.8, r 0.81), GFDL-CM4 (E/W 2.3, r 0.95), EC-Earth3-CC (E/W 2.3, r 0.95), CESM2-FV2 (E/W 2.2, r 0.93), EC-Earth3 (E/W 2.1, r 0.95), IITM-ESM (E/W 2.3, r 0.84), BCC-ESM1 (E/W 2.2, r 0.82).
+Passed but left out as a near-duplicate of a family member: CNRM-CM6-1-HR, EC-Earth3-Veg, EC-Earth3-Veg-LR, CESM2-WACCM.
+Failed: EC-Earth3-AerChem (E/W 1.9, r 0.94), MPI-ESM1-2-LR (E/W 2.3, r 0.75), MPI-ESM-1-2-HAM (E/W 2.3, r 0.69), TaiESM1 (E/W 1.7, r 0.90), KACE-1-0-G (E/W 1.6, r 0.85), CMCC-ESM2 (E/W 1.5, r 0.90), AWI-ESM-1-1-LR (E/W 1.8, r 0.78), HadGEM3-GC31-MM (E/W 1.6, r 0.87), IPSL-CM5A2-INCA (E/W 1.7, r 0.76), ACCESS-ESM1-5 (E/W 1.4, r 0.84), CMCC-CM2-HR4 (E/W 1.4, r 0.87), CMCC-CM2-SR5 (E/W 1.4, r 0.89), IPSL-CM6A-LR (E/W 1.4, r 0.85), ACCESS-CM2 (E/W 1.3, r 0.86), BCC-CSM2-MR (E/W 1.5, r 0.74), HadGEM3-GC31-LL (E/W 1.2, r 0.88), UKESM1-0-LL (E/W 1.1, r 0.85), CanESM5 (E/W 0.9, r 0.76), INM-CM5-0 (E/W 1.0, r 0.67), INM-CM4-8 (E/W 0.8, r 0.68). 63 historical members in all (1 to 28 per model), 1979&ndash;2014; the 500&nbsp;hPa composites use the 51 members of 9 models with daily 500&nbsp;hPa height, the snowfall composites the 49 members of 9 models with daily snowfall.</p>
+<p><b>Tests.</b> CMIP6: each model&rsquo;s composite (members pooled, so a model counts once however many members it
+has; at least 30 active days), across-model one-sample t-test with a Benjamini&ndash;Hochberg false-discovery rate
+of 10&nbsp;% over the map, and at least
+60&nbsp;% of the models agreeing on the sign. Observed: an MJO passage lasts days and daily anomalies are
+correlated, so the unit is the event (a run of consecutive active days in one phase), resampled with the whole lag
+window of every one of its days: an event-block bootstrap (2,000 resamples), the same 10&nbsp;% false-discovery rate,
+and only phase-seasons with at least 8 events are tested (for three phases, groups; for Kelvin waves, seasons with at least 8 passages).</p>
+<p>We acknowledge the World Climate Research Programme, which, through its Working Group on Coupled
+Modelling, coordinated and promoted CMIP6. We thank the climate modeling groups for producing and making available their
+model output, the Earth System Grid Federation (ESGF) for archiving the data and providing access, and the multiple
+funding agencies who support CMIP6 and ESGF.</p>
+</section>

@@ -1,0 +1,98 @@
+name: wind-shift
+# The central Pacific 850 hPa wind by latitude, ERA5 monthly means from 1979: the table behind the wind-shift view of
+# the El Niño wind-down clock (sst.yml draws the figure from it every day). One small Climate Data Store request a
+# run; the newest month is out by about the 6th.
+#
+# One CDS key, never two requests at once: the fetch job holds the `seas5` concurrency group like every other CDS
+# workflow. A group keeps a single pending run and cancels the one it replaces, so this small job must never wait
+# inside the group (it would be cancelled by, or cancel, a seasonal build). The `turn` job waits outside it until no
+# workflow of the group is running or waiting, and gives up quietly after five hours; the next firing tries again.
+on:
+  schedule:
+  - cron: "40 15 8,11,18,22 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  turn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    outputs:
+      free: ${{ steps.wait.outputs.free }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/workflows
+      - name: Wait for the CDS queue to be empty
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mine=$(grep -l "seas5" .github/workflows/*.yml | grep -v wind-shift.yml)
+          for i in $(seq 1 30); do
+            busy=""
+            for s in in_progress queued pending waiting; do
+              busy="$busy $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$s&per_page=100" -q '.workflow_runs[].path')"
+            done
+            hit=$(for p in $busy; do echo "$mine" | grep -qx "$p" && echo "$p"; done | sort -u | tr '\n' ' ')
+            if [ -z "$hit" ]; then echo "free=1" >> "$GITHUB_OUTPUT"; echo "queue empty"; exit 0; fi
+            echo "busy: $hit"
+            sleep 600
+          done
+          echo "::warning::the CDS queue stayed busy for five hours; left to the next firing"
+
+  fetch:
+    needs: turn
+    if: needs.turn.outputs.free == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300  # the fetch step's own limit plus room to commit
+    concurrency:
+      group: seas5
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -q numpy pandas xarray netCDF4 cdsapi
+
+      - name: CDS credentials
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: |
+          if [ -z "$CDSAPI_KEY" ]; then echo "::error::secret CDSAPI_KEY is not set"; exit 1; fi
+          umask 077
+          printf 'url: %s\nkey: %s\n' "${CDSAPI_URL:-https://cds.climate.copernicus.eu/api}" "$CDSAPI_KEY" > ~/.cdsapirc
+
+      # The table is written after each CDS request, so a request left in the queue past the limit still lets the
+      # commit keep what arrived (on 2 Dec 2026 the 1979-2025 request came back and the 2026 one queued for 5 h).
+      - name: Fetch the wind table
+        timeout-minutes: 240
+        continue-on-error: true
+        run: python scripts/sst/wind_shift_fetch.py
+
+      - name: Commit if changed
+        run: |
+          git config user.name "wind-shift-bot"
+          git config user.email "actions@github.com"
+          # Snapshot the output, then commit on a clean sync of origin/main each attempt, never a rebase
+          OUT="scripts/sst/reference/u850_cpac_profile.csv"
+          if [ ! -f "$OUT" ]; then echo "::warning::no table came back this run"; exit 0; fi
+          SNAP=$(mktemp -d)
+          cp "$OUT" "$SNAP/"
+          for i in 1 2 3; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP/$(basename "$OUT")" "$OUT"
+            git add "$OUT"
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -m "wind-shift table: ERA5 monthly update"
+            if timeout 180 git push origin main; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

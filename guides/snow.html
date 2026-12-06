@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Methods: the snow cover and depth page · Shawn Corvec</title>
+<meta name="description" content="How the snow maps are made: NOAA&#x27;s IMS analysis, ERA5 and SNODAS, what counts as snow-covered in each, the normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.">
+<link rel="canonical" href="https://scorvec.com/guides/snow.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Methods: the snow cover and depth page">
+<meta property="og:description" content="How the snow maps are made: NOAA&#x27;s IMS analysis, ERA5 and SNODAS, what counts as snow-covered in each, the normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.">
+<meta property="og:url" content="https://scorvec.com/guides/snow.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "Methods: the snow cover and depth page",
+ "description": "How the snow maps are made: NOAA's IMS analysis, ERA5 and SNODAS, what counts as snow-covered in each, the normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.",
+ "url": "https://scorvec.com/guides/snow.html",
+ "inLanguage": "en",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "publisher": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "isPartOf": "https://scorvec.com/snow.html"
+}
+</script>
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style><style>
+  .guide .lede { margin: 0 0 1.4rem; }
+  .guide .toc { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.95em; }
+  .guide .toc dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.3rem; margin: 0; }
+  .guide .toc dt { font-weight: 600; }
+  .guide .toc dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .guide .toc dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    .guide .toc dd { margin-bottom: 0.7rem; }
+  }
+  .guide section { scroll-margin-top: 1rem; }
+  .guide section:target { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin-left: calc(-0.9rem - 3px); }   /* the figure the reader came from */
+  .guide h3 { margin: 1.9rem 0 0.15rem; text-align: left; }
+  .guide pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide .open { font-size: 0.92em; margin: 0 0 0.6rem; }
+  .guide .src { font-size: 0.92em; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS and GEFS, to day 35</span><span class="sh-d">Two extended ensembles, one switch</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic guide">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Snow cover and depth page</p>
+  <h1>Methods: the snow cover and depth page</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/snow.html">Open the snow cover and depth page</a></p>
+<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#ims">IMS snow cover</a><a href="#era5">ERA5 snow cover and depth</a><a href="#snodas">SNODAS snow cover and depth</a><a href="#fraction">Snow fraction</a><a href="#area">Snow-covered area</a></dd></dl></nav>
+<section id="about">
+<h2>The page</h2>
+<p>Snow on the ground today against what is normal for the date, from three ways of knowing it: NOAA&rsquo;s IMS analysis, drawn each day by analysts from satellite imagery; ERA5, ECMWF&rsquo;s reanalysis, a weather model run over the observations; and, over the contiguous US, SNODAS, the National Weather Service&rsquo;s snow model run at 1&nbsp;km with the observations folded in. Tick any of the five maps to set them side by side for one day; the slider steps through the last 90 days. IMS and SNODAS reach today (both are posted in the early afternoon UTC); ERA5 runs about six days behind, on its preliminary ERA5T stream, which ECMWF can still revise before the final ERA5 two to three months later.</p>
+<p>They are not fully independent: ERA5&rsquo;s snow analysis takes in station snow depths and the IMS snow cover itself, and SNODAS is nudged towards station, airborne and satellite snow observations. Where they disagree it is mostly over thin or patchy snow, in mountains and along the snow line, where the 5&nbsp;cm threshold below, the grids&rsquo; sizes and the analysts&rsquo; judgement all matter.</p>
+</section>
+
+<h2>The figures</h2>
+
+<section id="ims">
+<h3>IMS snow cover</h3>
+<p class="open"><a href="/snow.html#ims">Open this figure</a></p>
+<p>The IMS (Interactive Multisensor Snow and Ice Mapping System) 4&nbsp;km Northern Hemisphere analysis of the U.S. National Ice Center, valid at 00&nbsp;UTC of the date shown and archived at NSIDC. Each 6&nbsp;&times;&nbsp;6 block of its cells becomes one 24&nbsp;km cell, snow-covered when at least half of the block&rsquo;s land is; a block that is less than half land is left out.</p>
+<p><b>Against normal.</b> For each cell and calendar day, the normal is how often it was snow-covered on the days within a week of that date in 2005&ndash;2024 (the 4&nbsp;km analysis begins in February 2004), 300 days in all. Snow is marked <i>rare</i> where the cell had snow on at most 10&nbsp;% of them, and bare ground <i>unusual</i> where it had snow on at least 90&nbsp;%. Everywhere else the map shows plain snow or bare ground.</p>
+</section>
+
+<section id="era5">
+<h3>ERA5 snow cover and depth</h3>
+<p class="open"><a href="/snow.html#era5">Open this figure</a></p>
+<p>ERA5&rsquo;s snow water equivalent and snow density at 00&nbsp;UTC, from the ARCO-ERA5 copy on Google Cloud, give the depth of snow (water equivalent &divide; density). The 0.25&deg; points are averaged in 2&nbsp;&times;&nbsp;2 blocks onto a 0.5&deg; grid, over land (ERA5&rsquo;s land&ndash;sea mask at least one half) poleward of 20&deg;; glaciers, where ERA5 holds the snow at a fixed 10&nbsp;m of water, Antarctica and Greenland are left out.</p>
+<p><b>Snow cover.</b> A cell counts as snow-covered at a depth of 5&nbsp;cm, where ERA5&rsquo;s own snow-cover fraction (depth over 10&nbsp;cm, capped at one) reaches one half, the same &ldquo;at least half covered&rdquo; rule as IMS. Rare snow and unusual bare ground are judged as for IMS, against 1991&ndash;2020: 450 days within a week of the date.</p>
+<p><b>Snow depth.</b> The departure from the median depth of the same 450 days, drawn only where today&rsquo;s depth lies below their 10th or above their 90th percentile and differs from the median by at least 2&nbsp;cm.</p>
+</section>
+
+<section id="snodas">
+<h3>SNODAS snow cover and depth</h3>
+<p class="open"><a href="/snow.html#snodas">Open this figure</a></p>
+<p>The Snow Data Assimilation System of NOAA&rsquo;s National Operational Hydrologic Remote Sensing Center: a snow model driven by weather analyses on a 1&nbsp;km grid over the contiguous US, nudged each day towards the snow observed by stations, aircraft and satellites. The page reads its snow depth for 06&nbsp;UTC of the date shown, from the archive at NSIDC, and averages it in blocks of 12&nbsp;&times;&nbsp;12 cells, 0.1&deg; on a side, leaving out glacier cells (deeper than 15&nbsp;m, where the model&rsquo;s snow builds up from year to year); blocks with data on fewer than 95&nbsp;% of the normal&rsquo;s days are left out.</p>
+<p><b>Snow cover.</b> A block counts as snow-covered when at least half of its 1&nbsp;km cells hold an inch (2.5&nbsp;cm) or more, the threshold of US snow-cover climatology. Rare snow and unusual bare ground are judged as for IMS, against 2005&ndash;2024 (the archive begins in October 2003): 300 days within a week of the date.</p>
+<p><b>Snow depth.</b> The block&rsquo;s mean depth against the median of the same 300 days, drawn as for ERA5: only outside the 10th&ndash;90th percentiles and at least 2&nbsp;cm from the median.</p>
+</section>
+
+<section id="fraction">
+<h3>Snow fraction</h3>
+<p class="open"><a href="/snow.html#fraction">Open this figure</a></p>
+<p>Each IMS 4&nbsp;km cell is either snow-covered or not, but a 24&nbsp;km cell of the maps holds 36 of them, and the share of its land with snow runs from 0 to 100&nbsp;%; a SNODAS 0.1&deg; block likewise holds the share of its 144 1&nbsp;km cells with an inch or more. The snow-cover maps reduce that share to snow or bare at one half; the snow-fraction maps keep it, so a snow line that has crept a few kilometres, or snow thinning to patches, shows before a cell crosses one half.</p>
+<p>The map shows the day&rsquo;s share less its 2005&ndash;2024 mean over the 300 days within a week of the date, in percentage points, and colours a cell only where the share is outside the 10th&ndash;90th percentiles of those days and at least 10 points from the mean: inside that range lie four in five of the normal&rsquo;s days. Where the share is nearly always 0 or 100 (deserts, the Arctic in midwinter) any change is outside the range, and the 10-point floor (about four of a 24&nbsp;km cell&rsquo;s 4&nbsp;km cells) keeps a stray cell or two from being drawn.</p>
+</section>
+
+<section id="area">
+<h3>Snow-covered area</h3>
+<p class="open"><a href="/snow.html#area">Open this figure</a></p>
+<p>The area of each region&rsquo;s snow-covered cells (each cell&rsquo;s true area: on the IMS polar-stereographic grid it varies with latitude), against the dataset&rsquo;s own median for the date, from every year of its normal and the days within three of the date. The shading is the 10th to 90th percentiles of those days; a dot marks a day outside them. North America runs from 170&deg;W to 50&deg;W, Eurasia from 25&deg;W eastward (with Chukotka and North Africa), both north of 20&deg;N and without Greenland, whose ice sheet is snow-covered every day in every dataset. The contiguous US is SNODAS&rsquo;s footprint for all three datasets, so IMS, ERA5 and SNODAS compare over the same ground there. The Southern Hemisphere (20&deg;S to 60&deg;S) is ERA5&rsquo;s alone, IMS covering only the north.</p>
+<p><b>NOAA&rsquo;s weekly record.</b> The Climate Data Record of Northern Hemisphere snow cover extent, the series behind Rutgers University&rsquo;s Global Snow Lab: a weekly snow map on an 88&nbsp;&times;&nbsp;88 grid (cells of about 190&nbsp;km) since October 1966, drawn from satellite imagery by NOAA analysts and, since 1999, from the IMS analysis. Its line is drawn against its own 1991&ndash;2020 weeks within a week of the date, and the tooltip gives the week&rsquo;s rank among all the years in the record, each year represented by its week nearest the same date. Its coarse cells make its areas larger than the others&rsquo;; the departures from each dataset&rsquo;s own normal are what compare.</p>
+</section>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
+</article>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

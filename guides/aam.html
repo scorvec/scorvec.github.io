@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Methods: the angular momentum page · Shawn Corvec</title>
+<meta name="description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs, the torque forecasts against ERA5 and where the momentum sits.">
+<link rel="canonical" href="https://scorvec.com/guides/aam.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Methods: the angular momentum page">
+<meta property="og:description" content="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere&#x27;s share, the test of the measured day length against GFZ&#x27;s atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs, the torque forecasts against ERA5 and where the momentum sits.">
+<meta property="og:url" content="https://scorvec.com/guides/aam.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "Methods: the angular momentum page",
+ "description": "How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its normal and the atmosphere's share, the test of the measured day length against GFZ's atmosphere and what the oceans and land water add, El Niño and the day length, the day-length forecast and its track record, the spin-up meter, the budget by hemisphere, the mountain ranges, the runs, the torque forecasts against ERA5 and where the momentum sits.",
+ "url": "https://scorvec.com/guides/aam.html",
+ "inLanguage": "en",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "publisher": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "isPartOf": "https://scorvec.com/aam.html"
+}
+</script>
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style><style>
+  .guide .lede { margin: 0 0 1.4rem; }
+  .guide .toc { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.95em; }
+  .guide .toc dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.3rem; margin: 0; }
+  .guide .toc dt { font-weight: 600; }
+  .guide .toc dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .guide .toc dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    .guide .toc dd { margin-bottom: 0.7rem; }
+  }
+  .guide section { scroll-margin-top: 1rem; }
+  .guide section:target { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin-left: calc(-0.9rem - 3px); }   /* the figure the reader came from */
+  .guide h3 { margin: 1.9rem 0 0.15rem; text-align: left; }
+  .guide pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide .open { font-size: 0.92em; margin: 0 0 0.6rem; }
+  .guide .src { font-size: 0.92em; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS and GEFS, to day 35</span><span class="sh-d">Two extended ensembles, one switch</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic guide">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Angular momentum page</p>
+  <h1>Methods: the angular momentum page</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aam.html">Open the angular momentum page</a></p>
+<nav class="toc" aria-label="Figures"><dl><dt>Earth&rsquo;s spin</dt><dd><a href="#lod">Length of day</a><a href="#check">Day length against the atmosphere</a><a href="#water">Oceans and land water</a><a href="#enso">El Ni&ntilde;o</a><a href="#outlook">The months ahead</a><a href="#meter">Spin-up meter</a><a href="#skill">Forecast track record</a></dd><dt>The budget</dt><dd><a href="#budget">Budget by hemisphere</a><a href="#closure">Does the budget close, and how good is the mountain torque?</a><a href="#terrain">Whose terrain? The forecast&rsquo;s mountain torque</a><a href="#ranges">Mountain torques</a><a href="#surge">Mountain torques and cold surges</a><a href="#runs">Run to run</a><a href="#tqskill">Torque forecasts</a></dd><dt>Where the momentum is</dt><dd><a href="#zonal">By latitude</a><a href="#phase">Phase</a></dd></dl></nav>
+<section id="about">
+<h2>The page</h2>
+<p>The atmosphere and the solid Earth trade angular momentum. When the westerlies strengthen, the atmosphere holds
+more momentum about the Earth&rsquo;s axis and, because the total is conserved, the Earth beneath turns a little
+more slowly: the day gets longer. The page follows that exchange from three directions: the <b>length of day</b>
+measured by the International Earth Rotation and Reference Systems Service (IERS), the <b>atmosphere&rsquo;s
+angular momentum</b> that accounts for most of its changes from week to week, and the <b>torques</b> at the ground
+(mountains and friction) through which the momentum passes. The forecast is ECMWF&rsquo;s physics ensemble,
+IFS-ENS (50 members), from each 00 and 12&nbsp;UTC run; observed atmospheric angular momentum and torques come from ERA5,
+which is published about five days behind real time, and from GFZ&rsquo;s analysis series, which is a day behind.
+Anomalies are against 1991&ndash;2020 unless a section says otherwise. Explainers:
+<a href="/topics/atmospheric-angular-momentum.html">atmospheric angular momentum</a> and
+<a href="/topics/mountain-torque.html">mountain torque</a>.</p>
+<p>Units. Angular momentum is in 10<sup>25</sup>&nbsp;kg&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>; torques in
+Hadley (1&nbsp;Hadley = 10<sup>18</sup>&nbsp;N&nbsp;m). Day length is the excess over 86,400&nbsp;s, in
+milliseconds. 10<sup>25</sup> of wind angular momentum is 0.166&nbsp;ms of day length; a torque of 1&nbsp;Hadley held
+for a day changes the day length by 1.43&nbsp;&micro;s; 1&nbsp;ms of day length is a rotation rate 11.6 parts per
+billion slower.</p>
+<p>Barnes, R.&nbsp;T.&nbsp;H. et al. (1983), <i>Proc. R. Soc. Lond. A</i> 387, 31&ndash;73 &middot; Dobslaw, H. et al.
+(2010), <i>J. Geophys. Res.</i> 115, B10406 &middot; Eubanks, T.&nbsp;M. (1993), Variations in the orientation of the Earth, in <i>Contributions of Space Geodesy to Geodynamics: Earth Dynamics</i>, AGU Geodynamics Series 24, 1&ndash;54 &middot; Petit, G. and Luzum, B. (eds., 2010), <i>IERS Conventions
+(2010)</i>, IERS Technical Note 36 &middot; Weickmann, K.&nbsp;M. and Berry, E. (2009), <i>Mon. Wea. Rev.</i> 137,
+1601&ndash;1614.</p>
+</section>
+
+<section id="how">
+<h2>How the budget works</h2>
+<p><b>One conserved total.</b> The solid Earth and the air above it spin about the same axis, and over days to seasons
+almost nothing outside the pair pushes on that spin. So what one gains the other loses:</p>
+<p style="text-align:center;font-size:0.95rem">$$C_m\,\Omega+M=\text{constant}$$</p>
+<p>C<sub>m</sub> is the moment of inertia of the crust and mantle (7.12&nbsp;&times;&nbsp;10<sup>37</sup>&nbsp;kg&nbsp;m<sup>2</sup>),
+&Omega; the Earth&rsquo;s rotation rate and M the atmosphere&rsquo;s angular momentum about the axis.</p>
+<p><b>Two ways the air holds momentum.</b> Air moving east faster than the ground carries the <b>wind term</b>; air that
+sits nearer the equator, farther from the axis, carries more of the <b>mass term</b> simply by turning with the planet:</p>
+<p style="text-align:center;font-size:0.95rem">$$M=\underbrace{\frac{a^3}{g}\iiint u\,\cos^2\!\phi\;d\lambda\,d\phi\,dp}_{\text{winds}}\;+\;\underbrace{\frac{\Omega a^4}{g}\iint p_s\,\cos^3\!\phi\;d\lambda\,d\phi}_{\text{mass}}$$</p>
+<p>u is the eastward wind, p<sub>s</sub> the surface pressure, &phi; latitude, &lambda; longitude, a the Earth&rsquo;s
+radius and g gravity. The wind term does most of the changing: stronger westerlies anywhere, the jet streams above
+all, raise it.</p>
+<p><b>Three torques change it.</b> The atmosphere can only gain or lose M where it touches the ground:</p>
+<p style="text-align:center;font-size:0.95rem">$$\frac{dM}{dt}=T_{\text{fric}}+T_{\text{mtn}}+T_{\text{gw}}$$</p>
+<p style="text-align:center;font-size:0.95rem">$$T_{\text{fric}}=a^3\!\iint\tau_\lambda\,\cos^2\!\phi\;d\lambda\,d\phi,\qquad T_{\text{mtn}}=a^2\!\iint h_s\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<ul>
+<li><b>Friction</b> (&tau;<sub>&lambda;</sub>, the eastward drag of the surface on the air). Where the surface wind
+blows from the east, as in the trade winds, the ground drags the air eastward and the atmosphere gains momentum;
+under the mid-latitude westerlies it gives momentum back.</li>
+<li><b>Mountains</b> (h<sub>s</sub>, the height of the terrain). When pressure is higher on the western side of a
+range than on the eastern, the air pushes the mountains, and the Earth with them, eastward: the Earth speeds up and
+the air loses momentum. Higher pressure on the eastern side does the reverse. One strong high beside the Rockies,
+the Andes or the Himalaya can outweigh friction over the whole globe for a few days.</li>
+<li><b>Gravity-wave drag</b>, the same push from terrain too small for the model&rsquo;s grid, which models estimate
+rather than resolve.</li>
+</ul>
+<p>A positive total means the atmosphere is spinning up and the Earth is slowing. Over a year the torques nearly
+cancel; day to day they do not, and those leftovers are what move the day length.</p>
+<p><b>From momentum to the length of the day.</b> A change in M changes the rotation rate, and with it the day:</p>
+<p style="text-align:center;font-size:0.95rem">$$\Delta\text{LOD}=\frac{86{,}400\ \text{s}}{C_m\,\Omega}\,\bigl(0.998\,\Delta M_{\text{winds}}+0.756\,\Delta M_{\text{mass}}\bigr)$$</p>
+<p>The factors allow for the Earth not being rigid: it yields a little under the shifting weight of the air, which
+cancels about a quarter of the mass term (the method is Barnes et al. 1983; these values are Eubanks 1993). In round numbers, 10<sup>25</sup>&nbsp;kg&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>
+more wind momentum makes the day 0.166&nbsp;ms longer, and a torque of 1&nbsp;Hadley held for a day lengthens it by
+1.43&nbsp;&micro;s.</p>
+<p><b>What a slower rotation means.</b></p>
+<ul>
+<li><b>How small it is.</b> A day 1&nbsp;ms longer is a rotation 11.6 parts per billion slower: a point on the equator,
+moving at 465&nbsp;m&nbsp;s<sup>&minus;1</sup>, falls about 46&nbsp;cm short of where it would have been after one day.
+Nothing about it can be felt, and it does not cause any weather.</li>
+<li><b>It adds up on the clock.</b> If every day runs 1&nbsp;ms long, the Earth&rsquo;s own time (UT1) falls 0.37&nbsp;s
+behind atomic clocks in a year. Leap seconds exist to absorb that drift.</li>
+<li><b>It measures the winds.</b> A longer day from the atmosphere means more westerly momentum in the air: stronger
+subtropical jets, as in an El Ni&ntilde;o, or the stronger winds of northern winter. The atmosphere&rsquo;s part of
+the day length swings by about a millisecond through the year and is smallest in July and August.</li>
+<li><b>Not all of it is weather.</b> The Moon&rsquo;s tides lengthen the day by about 2&nbsp;ms a century, the solid
+and ocean tides move it by up to a millisecond within a month, and the Earth&rsquo;s liquid core shifts it by
+milliseconds over decades. That is why the page compares the day with a slowly moving normal and removes the tides
+before asking what the atmosphere did.</li>
+</ul>
+<p class="src"><b>Sources.</b> Latest values: ERA5 daily budget (ARCO-ERA5, Copernicus C3S), anomalies on 1991&ndash;2020 &middot; day length: IERS Bulletin A, tides removed &middot; Barnes et al. (1983), Eubanks (1993)</p>
+</section>
+
+<h2>Earth&rsquo;s spin</h2>
+
+<section id="lod">
+<h3>Length of day</h3>
+<p class="open"><a href="/aam.html#lod">Open this figure</a></p>
+<p><b>The measurement.</b> The IERS Rapid Service publishes UT1&minus;UTC every day: how far the Earth&rsquo;s
+rotation angle has drifted from atomic time. Its rate of change is the length of day; here it is minus the centred
+difference of UT1&minus;UTC over two days (leap seconds taken out), as milliseconds over 86,400&nbsp;s. The same
+file carries the IERS&rsquo;s own prediction (dotted), about a year ahead. <b>Tides removed</b>: the Moon and Sun
+raise zonal tides in the solid Earth and oceans that change its moment of inertia, swinging the day by up to about
+a millisecond over 5 days to 18.6 years; the 62 terms of the IERS Conventions (2010) model (chapter&nbsp;8,
+RG_ZONT2) are taken out of UT1 first. The grey line is the day length with the tides still in.</p>
+<p><b>What the atmosphere explains.</b> GFZ Potsdam computes the atmosphere&rsquo;s effective angular momentum from
+ECMWF&rsquo;s operational analyses every three hours (ESMGFZ: inverted barometer over the oceans, atmospheric tides
+removed). Its axial term, wind and mass parts together, is a day length: 86,400&nbsp;s times the effective function,
+which carries the Earth&rsquo;s response (0.998 for the winds, 0.756 for the mass term; Eubanks 1993). A day
+length dated <i>d</i> is the rotation from 00&nbsp;UTC on <i>d</i>&minus;1 to 00&nbsp;UTC on <i>d</i>+1, so the
+atmosphere&rsquo;s value for <i>d</i> is the mean of GFZ&rsquo;s daily means for <i>d</i>&minus;1 and <i>d</i>, the
+same two days. The blue line adds it to the slow part below, so it lies on the black line wherever the atmosphere is
+the whole story.</p>
+<p><b>Normal.</b> What is left when the atmosphere&rsquo;s share is taken from the tide-free day length is slow: the
+Earth&rsquo;s core and mantle exchanging momentum over years to decades, plus the oceans and land water. That
+remainder is smoothed with a local linear fit (Gaussian weights, &sigma;&nbsp;=&nbsp;120&nbsp;days), which at the
+newest days extends the recent trend rather than bending back. The normal day length is that slow part plus the
+average seasonal cycle of the rest, three harmonics fitted over 1993&ndash;2020. The year-to-year rise and fall of
+the slow part is why a day in 1992 ran 2&nbsp;ms long and one in 2022 ran short; the &ldquo;Since 1992&rdquo; span
+shows it as monthly means.</p>
+<p><b>Against normal.</b> The tide-free day length less the normal; the rotation rate in the header is the same
+number in parts per billion (a longer day is a slower spin). <b>The atmosphere&rsquo;s share</b> is GFZ&rsquo;s
+atmospheric day length less its own 1993&ndash;2020 seasonal cycle: when the two lines move together the departure
+is the atmosphere&rsquo;s.</p>
+<p><b>The forecast.</b> Each IFS-ENS member&rsquo;s change in angular momentum from the start of the run, winds and
+mass term, turned into milliseconds the same way, is added to the IERS day length on the start date (its prediction
+when the start date is not measured yet). The model&rsquo;s mass term is used as a change only: its terrain is not
+GFZ&rsquo;s, so its level is not comparable. The shading is the members&rsquo; 10&ndash;90% range, the raw spread,
+not a calibrated interval. Over two weeks the oceans and land water move the day length by only a few hundredths of
+a millisecond, which is why the atmosphere alone makes a usable forecast.</p>
+<p class="src"><b>Sources.</b> IERS Rapid Service/Prediction Centre finals2000A (Bulletin A UT1&minus;UTC, observed and predicted) &middot; zonal tides: IERS Conventions (2010) chapter 8 &middot; GFZ ESMGFZ effective atmospheric angular momentum functions (Dobslaw et al. 2010) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; updated twice daily</p>
+</section>
+
+<section id="check">
+<h3>Day length against the atmosphere</h3>
+<p class="open"><a href="/aam.html#check">Open this figure</a></p>
+<p><b>The test.</b> The two series measure the same exchange from opposite ends and share nothing: the day length
+comes from space geodesy (radio telescopes timing quasars, with satellite navigation data between), and GFZ&rsquo;s
+angular momentum comes from ECMWF&rsquo;s weather analyses. From days to a few months the oceans, land water and
+core move the day length much less than the atmosphere does, so if both are right, a change in one is matched by
+the same change in the other. The view compares <b>changes over <i>n</i> days</b> (the value on a date less the
+value <i>n</i> days before) rather than levels, so no normal or seasonal cycle is fitted on either side.</p>
+<p><b>The measured day length</b> is the IERS final values (Bulletin B, carried in the same finals2000A file), tide-free
+as above, about a month behind real time. The Rapid Service&rsquo;s daily values (Bulletin A) took atmospheric
+angular momentum into their combination of UT1 until February 2010 and still use it in the predictions, so they are
+not independent of the atmosphere: the month since the last final value is drawn dotted and left out of every
+number. The atmosphere is GFZ&rsquo;s, winds and mass term, over the same two days as the day length (above).</p>
+<p><b>The numbers.</b> The share of the measured change the atmosphere accounts for is
+1&nbsp;&minus;&nbsp;var(measured&nbsp;&minus;&nbsp;atmosphere)&nbsp;/&nbsp;var(measured), with the atmosphere&rsquo;s
+change taken as it is, no slope fitted: 100% means the two agree day for day, and it can fall below zero. The slope
+of the measured change on the atmosphere&rsquo;s checks the scale (1 when GFZ&rsquo;s amplitudes are right); the
+correlation and the root-mean-square of the measured change and of what is left are in the hover. Over a day or two
+what is left is mostly the measurement&rsquo;s own noise (the day length is good to about 10&ndash;20&nbsp;&micro;s)
+and the analyses&rsquo; error; over longer spans the oceans and land water take a larger part.</p>
+<p><b>Uncertainty.</b> Changes over <i>n</i> days overlap and both series are autocorrelated, so the 95% intervals
+come from a moving-block bootstrap: blocks of max(30,&nbsp;2<i>n</i>) days drawn with replacement, 2,000 times. A
+timescale or a year is shown only where its bootstrap test against zero passes with at least eight blocks in the
+window, the twelve timescales (and the years) held to a false discovery rate of 5% together (Benjamini&ndash;Hochberg). &ldquo;Since&rdquo; uses every final value from the start of GFZ&rsquo;s series; &ldquo;the last
+year&rdquo; the 365 days to the newest final value; the year-by-year bars 10-day changes in each calendar year with at
+least 240 days. The changes view shows the last year; the scatter every day of the last two years of final values,
+the newest year in blue, against the 1:1 line.</p>
+<p class="src"><b>Sources.</b> IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p>
+</section>
+
+<section id="water">
+<h3>Oceans and land water</h3>
+<p class="open"><a href="/aam.html#water">Open this figure</a></p>
+<p><b>Why water moves the day.</b> The day length changes when momentum passes between the solid Earth and the fluids
+on it, and when mass moves nearer to the axis or farther from it, like a skater drawing in or spreading out their
+arms. Water does both: ocean currents carry momentum, and water stored on land (snow, soil moisture, groundwater,
+lakes and reservoirs) and then run off to the sea moves mass between latitudes. Most land water sits on the northern
+continents, so it swings with the seasons. Its part is small beside the winds&rsquo;, but not zero.</p>
+<p><b>The data.</b> GFZ&rsquo;s ESMGFZ v2 set models four pieces consistently, all forced by the same ECMWF
+operational analyses: the atmosphere (AAM), the ocean (OAM: the MPIOM model&rsquo;s currents and ocean-bottom
+pressure), land water (HAM: the LISFLOOD hydrological model) and the barystatic sea level (SLAM), which puts the
+water and air that leave the land into the ocean by solving the sea-level equation, so the total mass is kept. Each is
+a day length, matched to the measured day length&rsquo;s two days as above. Land water and sea level are published
+about a year behind, so the view ends with the last day GFZ has all four. Its atmosphere is the v2 set&rsquo;s own,
+not the daily series of the other views, so the steps differ only by the water.</p>
+<p><b>By timescale.</b> As in the test above, against the IERS final values: the share of the measured change over
+<i>n</i> days left unexplained by the atmosphere alone, then with the oceans added, then with land water and sea level
+as well. Each step&rsquo;s improvement on the one before is tested on the same bootstrap resamples (paired), and a
+step is drawn only where its improvement is above zero and passes that test, every step and timescale held to one
+false discovery rate of 5%. The slope is in the hover.</p>
+<p><b>Over the year.</b> What the atmosphere leaves (the measured day length less the atmosphere&rsquo;s), less its
+centred 365-day mean so that the slow changes from the core go, averaged by calendar month; beside it the same for the
+oceans, land water and sea level together (solid line) and for the oceans and for land water with sea level (dashed).
+The intervals come from resampling whole years. The share is 1&nbsp;&minus;&nbsp;var(left&nbsp;&minus;&nbsp;water)&nbsp;/&nbsp;var(left)
+over the twelve months, shown only when its 95% interval is above zero. The tide model takes out the annual and
+semiannual solar tides first, so they are not counted as water.</p>
+<p><b>Breaks.</b> A series that jumps by more than ten robust standard deviations in a day has a break, not a change
+(an operational series can step when a model or its forcing changes); every change and every 365-day window that spans
+one is left out.</p>
+<p><b>Not here.</b> Melting ice sheets and glaciers are not in the hydrological model. Over decades they move mass from
+the poles toward the equator and lengthen the day, by about 1.3&nbsp;ms a century since 2000 (Kiani Shahvandi et al.
+2024; Agnew 2024): a trend this view removes with the slow part.</p>
+<p>Dill, R. (2008), GFZ Scientific Technical Report STR08/09 &middot; Kiani Shahvandi, M. et al. (2024), <i>Proc. Natl.
+Acad. Sci.</i> 121, e2406930121 &middot; Agnew, D.&nbsp;C. (2024), <i>Nature</i> 628, 333&ndash;336.</p>
+<p class="src"><b>Sources.</b> GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p>
+</section>
+
+<section id="enso">
+<h3>El Ni&ntilde;o</h3>
+<p class="open"><a href="/aam.html#enso">Open this figure</a></p>
+<p><b>Why El Ni&ntilde;o lengthens the day.</b> A warm tropical Pacific strengthens the Hadley circulation and the
+subtropical westerly jets, so the atmosphere holds more westerly angular momentum. The total is conserved, so the solid
+Earth turns a little slower and the day lengthens, by a few tenths of a millisecond in a big event (Rosen et al. 1984).</p>
+<p><b>The data.</b> The atmosphere&rsquo;s push is GFZ&rsquo;s daily day length from the atmosphere less its seasonal
+cycle (as in the day-length view), averaged by calendar month (months with at least 20 days). Ni&ntilde;o-3.4 is the
+monthly anomaly of the ENSO pages: the NOAA ERSSTv6 box mean on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest
+months. The link is fitted on the years before the current El Ni&ntilde;o, so that event is held out of its own test.</p>
+<p><b>The big El Ni&ntilde;os.</b> The ENSO pages&rsquo; main events since 1992 and the current one, month by month for
+18 months from January of the year each began. The shading is what Ni&ntilde;o-3.4 alone predicts for the current
+event: the fit below plus the 95% range of the fit&rsquo;s held-out misses (each year&rsquo;s months from a fit without
+that year). From the month El Ni&ntilde;o set in (the first at +0.5&nbsp;&deg;C or more) to the latest month with both
+series, the event&rsquo;s mean miss is ranked among every span of that length in the fit years; the text states it
+only when fewer than 5% of those spans were as far above (p is that share, counting the event itself), and names the
+years they came in. The record is the mean push against every span of that length in the fit years.</p>
+<p><b>Scatter.</b> Each month&rsquo;s push against the same month&rsquo;s Ni&ntilde;o-3.4, with the least-squares
+line. Its 95% band and the intervals of the slope and correlation come from 2,000 moving-block bootstrap resamples with
+24-month blocks (an El Ni&ntilde;o and its aftermath stay in one block); the line is shown only when the
+correlation&rsquo;s interval is above zero.</p>
+<p><b>By lead.</b> The same correlation with Ni&ntilde;o-3.4 shifted by up to 12 months ahead or 6 behind, with the
+same bootstrap; a lead is drawn only where its bootstrap test against zero passes, the 19 leads held to a false
+discovery rate of 5% together. Both series persist for months, so
+neighbouring leads share most of their information, and the correlation does not by itself say which drives which.</p>
+<p>Rosen, R.&nbsp;D., D.&nbsp;A. Salstein, T.&nbsp;M. Eubanks, J.&nbsp;O. Dickey and J.&nbsp;A. Steppe (1984),
+<i>Science</i> 225, 411&ndash;414.</p>
+<p class="src"><b>Sources.</b> GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p>
+</section>
+
+<section id="outlook">
+<h3>The months ahead</h3>
+<p class="open"><a href="/aam.html#outlook">Open this figure</a></p>
+<p>El Ni&ntilde;o is the one part of the day length that can be forecast months ahead, because the seasonal models
+forecast Ni&ntilde;o-3.4 well. The outlook puts the multi-model mean Ni&ntilde;o-3.4 forecast of the month&rsquo;s issue
+(the five Copernicus systems of the ENSO forecasts page, each as an anomaly from its own 1993&ndash;2016 hindcasts)
+through the same-month fit of the El&nbsp;Ni&ntilde;o view, fitted on every complete month since 1992. It forecasts
+the atmosphere&rsquo;s share only, and only the part of it that follows Ni&ntilde;o-3.4.</p>
+<p><b>Tested before it is shown.</b> The models&rsquo; hindcasts give 264 past forecasts for each lead (11 start months,
+24 years). Each is put through a fit made without its verifying year and scored against the atmosphere&rsquo;s measured
+monthly mean, as the share of the variance explained against forecasting the normal; the 95% interval comes from
+resampling the years. On 29 November 2026 the issue month scored 36% (18&ndash;48%), the next month 30% (8&ndash;46%)
+and the one after 29% (0.4&ndash;46%); months four to six, at about 30%, had intervals reaching just below zero and
+are left out. Holding last month&rsquo;s value instead scores 28%, 11% and &minus;11%. A perfect Ni&ntilde;o-3.4
+forecast would reach 35&ndash;38%: nearly two thirds of the monthly variance is not El&nbsp;Ni&ntilde;o&rsquo;s.</p>
+<p><b>The range</b> on each month is the middle 95% of that lead&rsquo;s hindcast errors. <b>Extrapolation</b>: when the
+forecast Ni&ntilde;o-3.4 is outside every month of the fit, the page says so; the straight line may not hold there.
+The third month sits at the edge of significance and can drop out as the record grows.</p>
+<p>Method note: a year&rsquo;s forecasts are resampled together, so the strong events of 1997&ndash;98 and
+2015&ndash;16, which carry much of the skill, count as two years of 24.</p>
+<p class="src"><b>Sources.</b> Ni&ntilde;o-3.4 forecasts: Copernicus C3S seasonal systems (ECMWF, Met Office, M&eacute;t&eacute;o-France, NCEP, ECCC), this month&rsquo;s issue and their 1993&ndash;2016 hindcasts &middot; atmosphere&rsquo;s share of the day length: GFZ ESMGFZ &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 and OISST v2.1</p>
+</section>
+
+<section id="meter">
+<h3>Spin-up meter</h3>
+<p class="open"><a href="/aam.html#meter">Open this figure</a></p>
+<p>How fast the atmosphere is gaining (or losing) angular momentum today: the change in each member&rsquo;s total,
+winds plus mass term, over the first forecast day, in Hadley. A positive value is momentum taken from the solid Earth,
+so the day is lengthening; the line under the global gauge turns it into microseconds of day length per day. The
+needle is the members&rsquo; mean, the brown arc their 10&ndash;90% range, the tick the normal rate for the date, and
+the grey arcs &plusmn;1 and &plusmn;2 standard deviations of a single day&rsquo;s rate about that normal. The normal
+and spread come from ERA5 1991&ndash;2020: the daily total at 00, 06, 12 and 18&nbsp;UTC, its centred one-day change,
+a four-harmonic seasonal cycle and a two-harmonic fit to the squared departures. The hemispheres can move against
+each other: momentum crossing the equator changes each hemisphere and not the globe. Below, the global rate through
+the 15 days (bars: the members&rsquo; mean, whiskers their 10&ndash;90% range; grey: the normal &plusmn;1&sigma;).</p>
+<p class="src"><b>Sources.</b> ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p>
+</section>
+
+<section id="skill">
+<h3>Forecast track record</h3>
+<p class="open"><a href="/aam.html#skill">Open this figure</a></p>
+<p>Every run&rsquo;s ensemble-mean change in global angular momentum from day 0 to each lead is kept, AIFS-ENS from
+June to 16 October 2026 and IFS-ENS since; the archive holds the winds only, so the mass term is left out. Turned
+into day length, each is scored against what happened over the same days, two ways: the change in the IERS
+tide-free day length (the real thing, with the oceans, land water and measurement noise in it) and the change in
+GFZ&rsquo;s atmospheric share (the atmosphere alone). The score is the mean-squared-error skill against no change
+(persistence), 1 for a perfect forecast and 0 for none. Runs twice a day share most of their days, so the 95%
+interval comes from a block bootstrap over start dates in 10-day blocks, and a lead is drawn only when the score is
+above zero, its bootstrap test passes with the 15 leads held to a false discovery rate of 5% together, and it has at
+least eight blocks behind it; the table gives the score, its interval, the correlation and
+the root-mean-square error beside that of no change. A model with too few runs shows none.</p>
+<p class="src"><b>Sources.</b> Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p>
+</section>
+
+<h2>The budget</h2>
+
+<section id="budget">
+<h3>Budget by hemisphere</h3>
+<p class="open"><a href="/aam.html#budget">Open this figure</a></p>
+<p>Atmospheric angular momentum changes only through torques the Earth exerts on it. Three act: <b>friction</b>, the
+surface wind stress; <b>mountain</b> torque, pressure pushing on the terrain; and <b>gravity-wave drag</b>, the
+models&rsquo; stand-in for terrain too small to resolve. For a hemisphere a fourth term enters, momentum carried
+across the equator, which cancels in the global sum.</p>
+<p style="text-align:center;font-size:0.95rem">$$\frac{dM}{dt}=T_{\text{fric}}+T_{\text{mtn}}+T_{\text{gw}},\qquad T_{\text{mtn}}=a^2\!\iint h_s\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<p><b>Observed</b>: ERA5 at 00, 06, 12 and 18&nbsp;UTC each day (four hours, so the daily and half-daily pressure
+tides cancel in the mean): the wind term from the vertical integral of eastward mass flux, the mass term
+&Omega;a<sup>4</sup>/g&nbsp;&int;&int;p<sub>s</sub>cos<sup>3</sup>&phi;, mountain torque from 0.25&deg; surface
+pressure on ERA5&rsquo;s terrain, friction and gravity-wave drag from ERA5&rsquo;s own surface stresses; 1959 to
+the latest ERA5 day. The change in atmospheric angular momentum (black) is the centred one-day change of wind plus mass terms.
+<b>Forecast</b> (dashed): the IFS-ENS members&rsquo; wind term on 14 levels and its mean change in the total;
+friction from the model&rsquo;s own eastward turbulent stress and mountain torque from its ensemble-mean surface
+pressure at 00 and 12&nbsp;UTC (the open data carry no gravity-wave stress). The top panel shows the wind term&rsquo;s
+anomaly (the forecast&rsquo;s against the same 14-level ERA5 normal) and ERA5&rsquo;s mass term.</p>
+<p><b>Everything is an anomaly</b> against the same quantity&rsquo;s 1991&ndash;2020 seasonal cycle in ERA5 (four
+harmonics), and that is deliberate. The <i>absolute</i> budget cannot be made to close: ERA5&rsquo;s own three terms
+sum to &minus;13.1&nbsp;Hadley in the 1979&ndash;2025 mean against a required zero (the
+<a href="/torque-enso.html">El Ni&ntilde;o and mountain torque study</a>): the reanalysis adds westerly angular
+momentum at every assimilation cycle, and the resolved mountain torque&rsquo;s mean depends on the grid it is
+computed on. Every one of those errors sits in the mean and cancels in an anomaly. The grey band is &plusmn;1 standard
+deviation of a single day&rsquo;s net (friction plus mountain) anomaly at that time of year.</p>
+<p><b>How much is this worth?</b> In ERA5&rsquo;s monthly means, 1979&ndash;2025, the net surface torque anomaly
+correlates 0.87 with the month&rsquo;s change in angular momentum (p&nbsp;&lt;&nbsp;0.001 even counting one
+independent value per year), with a slope of 0.74: the torques account for most of the month-to-month swing. Read
+them as a driver of week-to-month swings, never as something to accumulate. <b>Why IFS-ENS</b>: inside the
+forecasts themselves (winter 2025&ndash;26), AIFS-ENS&rsquo;s own torques stop accounting for its change in angular
+momentum after about day 10, while the physics-based IFS ensemble stays consistent at every lead:
+<a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a> Open data carry no IFS-ENS
+reforecasts, so any standing difference between today&rsquo;s IFS and the version behind ERA5 stays in the forecast
+anomalies.</p>
+<p class="src"><b>Sources.</b> ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="closure">
+<h3>Does the budget close, and how good is the mountain torque?</h3>
+<p class="open"><a href="/aam.html#closure">Open this figure</a></p>
+<p>The change in atmospheric angular momentum is measured from the winds and the surface pressure, without the torques,
+so the three torques should add up to it. That gives a check on each of them. ERA5, 1979&ndash;2025 (17,167 days), daily
+anomalies from the calendar-day mean, the torques averaged as a centred one-day change sees them:</p>
+<ul>
+<li><b>Day to day it closes.</b> The torques explain 94% of the variance of the daily change (correlation 0.97). What
+is left has a spread of 6&nbsp;Hadley, against 20 for the mountain torque, 10 for friction and 24 for the change itself;
+4.8&nbsp;Hadley since 2000, 6.3 before.</li>
+<li><b>The mountain torque has the right size.</b> Fitting the change to the three torques gives 1.008 on the mountain
+torque (95% interval 0.999&ndash;1.016, 30-day block bootstrap), and 1.03 on the 800 days when it is beyond two standard
+deviations. If all of the 6&nbsp;Hadley left over were its error, that would be 30% of its daily swing; the leftover
+is nearly uncorrelated with it (0.10), so its own error is smaller.</li>
+<li><b>Friction and gravity-wave drag are less exact.</b> Friction&rsquo;s coefficient is 0.94 (0.92&ndash;0.96): its
+anomalies run about 6% large. Gravity-wave drag&rsquo;s is 1.40 (1.28&ndash;1.52): which fits a parametrized drag that is too weak, on
+swings of only 1.7&nbsp;Hadley, though the coefficient also takes up anything else that varies with the drag.</li>
+<li><b>The long-term mean does not close.</b> The torques average &minus;13&nbsp;Hadley while the momentum has no trend,
+a known shortfall of reanalyses that the daily data cannot assign to one torque. The mean mountain torque
+(+0.15&nbsp;Hadley) is therefore uncertain by more than its own size; the page shows anomalies for this reason.</li>
+<li><b>Slow changes close less well.</b> For 30-day means the correlation falls to 0.81: the leftover, about
+4&nbsp;Hadley and persistent, is then as large as the signal (5.5). Monthly torque anomalies deserve less trust than
+daily ones.</li>
+</ul>
+<p>The forecast&rsquo;s own budget was tested in the <a href="/aifs-aam-budget.html">AIFS-ENS budget study</a>: the
+mountain and friction torques of IFS-ENS explain 89% of its day-to-day change in atmospheric angular momentum at every
+lead, without the gravity-wave drag the open data lack; those of AIFS-ENS explain 72% on days 1&ndash;10 and 11% on
+days 11&ndash;15, which is why the torque views use IFS-ENS. Only the global budget can be tested this way: a hemisphere
+also exchanges momentum across the equator.</p>
+</section>
+
+<section id="terrain">
+<h3>Whose terrain? The forecast&rsquo;s mountain torque</h3>
+<p class="open"><a href="/aam.html#terrain">Open this figure</a></p>
+<p>The mountain torque is terrain height times the east&ndash;west slope of surface pressure, summed over the globe.
+Surface pressure is mostly the weight of the air above the ground, so it is low over high ground: every pressure field
+carries a copy of the terrain it sits on. Multiplied by that same terrain the copy sums to nothing round a latitude
+circle. Multiplied by a different terrain it does not, and what is left is a torque that never changes and has nothing
+to do with the weather.</p>
+<p>Until 30&nbsp;November 2026 the page took the forecast&rsquo;s mountain torque from IFS-ENS surface pressure on
+ERA5&rsquo;s terrain, the terrain of the normals. The two models&rsquo; terrains differ: ERA5&rsquo;s grid is about
+31&nbsp;km and the IFS&rsquo;s about 9&nbsp;km, and at the same 0.25&deg; points their heights differ by 50&nbsp;m
+(root mean square), with highest points of 5,859 and 6,008&nbsp;m.</p>
+<p><b>The test.</b> Eight 00&nbsp;UTC runs, 7 to 28&nbsp;November 2026, every third day; one member of each, days 1
+to 15 (120 forecast days). The mountain torque was computed three ways: on ERA5&rsquo;s terrain at 0.25&deg;, on the
+model&rsquo;s own terrain at 0.25&deg; (the height field of the control forecast, which shares the ensemble&rsquo;s
+grid), and on the model&rsquo;s own terrain at 0.1&deg; with 0.1&deg; surface pressure. The judge is the model&rsquo;s
+own budget: the change of that member&rsquo;s angular momentum (winds on 14 levels plus the mass term), less its own
+friction torque, less the mountain torque. What is left should be the drag the open data does not carry, gravity-wave
+and blocking drag: a few Hadley, negative, and steady (ERA5&rsquo;s averages about &minus;3). Intervals come from
+resampling the eight runs.</p>
+<ul>
+<li><b>ERA5&rsquo;s terrain, 0.25&deg;</b>: mean mountain torque +0.2&nbsp;Hadley globally (+0.2 north, 0.0 south).
+Left over: +3.2 (95% interval +1.3 to +4.9), the wrong sign for a drag; spread 5.7.</li>
+<li><b>The model&rsquo;s terrain, 0.25&deg;</b>: +7.6 globally (+11.6 north, &minus;4.0 south). Left over: &minus;4.3
+(&minus;6.1 to &minus;2.7); spread 5.5.</li>
+<li><b>The model&rsquo;s terrain, 0.1&deg;</b>: +9.4 globally (+11.8 north, &minus;2.4 south). Left over: &minus;6.1
+(&minus;7.6 to &minus;4.8); spread 5.1.</li>
+</ul>
+<p><b>What it shows.</b> Swapping the terrain moves the torque by a constant: +11.4&nbsp;Hadley in the Northern
+Hemisphere (11.3 to 11.7 across the eight runs), &minus;4.0 in the Southern and +7.4 globally, while from day to day
+the two versions differ by only 0.3 to 0.5&nbsp;Hadley. That constant is the standing offset the verification had
+found between the forecasts and ERA5 (about 12 lower in the north). On the model&rsquo;s own terrain the budget is left
+with a small negative remainder, as a missing drag should give; on ERA5&rsquo;s it is left with a push that no drag
+can supply.</p>
+<p><b>The finer grid.</b> At 0.1&deg; the leftover&rsquo;s spread falls from 5.5 to 5.1&nbsp;Hadley (a change of
+&minus;0.37, 95% interval &minus;0.57 to &minus;0.16): real, and about 7%. Each hemisphere taken alone shows no gain.
+The 0.1&deg; fields are about 5&nbsp;GB a run for 50 members and are issued some five hours after the 0.25&deg; ones,
+so the page uses the model&rsquo;s own terrain at 0.25&deg;.</p>
+<p><b>Sampling.</b> The mean torque also depends on the hours sampled, because the daily pressure tide pushes on the
+mountains: with surface pressure every 6 hours instead of every 12 the global mean is 3.7&nbsp;Hadley lower. The page
+samples the forecasts and ERA5&rsquo;s normals at the same hours, 00 and 12&nbsp;UTC, so this cancels in the anomalies
+it shows.</p>
+</section>
+
+<section id="ranges">
+<h3>Mountain torques</h3>
+<p class="open"><a href="/aam.html#ranges">Open this figure</a></p>
+<p>The mountain torque anomaly over each barrier, summed on 5&deg; boxes: Himalaya and Tibet (70&ndash;105&deg;E,
+25&ndash;45&deg;N), the Rockies and western North America (130&ndash;100&deg;W, 30&ndash;60&deg;N), the Andes
+(80&ndash;65&deg;W, 55&deg;S&ndash;10&deg;N), Greenland (60&ndash;15&deg;W, 60&ndash;85&deg;N), Antarctica (south
+of 65&deg;S) and the Alps and Europe (0&ndash;45&deg;E, 35&ndash;50&deg;N). High pressure on a range&rsquo;s west
+side and low on its east pushes the atmosphere westward and takes momentum from it (negative); the reverse adds
+momentum. Black is ERA5 over the last 60 days, brown the IFS-ENS mean; the bands are &plusmn;1 and &plusmn;2 standard
+deviations of a single day&rsquo;s anomaly over that barrier in ERA5 1991&ndash;2020, so a 2&sigma; Andes event
+reads as one beside a quiet Antarctica. The panels are ordered by the forecast&rsquo;s largest departure in those
+units. <b>Maps (loop)</b>: friction (top) and mountain (bottom) torque-density anomaly, days 1&ndash;15, each the
+mean of its 24&nbsp;hours; red adds westerly momentum, blue removes it, and the grey contours are the standardised
+surface-pressure anomaly the mountain torque acts on. <b>Study</b>: <a href="/torque-enso.html">why the atmosphere
+spins up in El Ni&ntilde;o</a>, through mountain torque, mostly a standing shift in the pressure difference across
+the Andes.</p>
+<p class="src"><b>Sources.</b> ERA5 and ECMWF IFS-ENS surface pressure on 0.25&deg;, each on its own model&rsquo;s orography, summed on 5&deg; boxes &middot; spread ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="surge">
+<h3>Mountain torques and cold surges</h3>
+<p class="open"><a href="/aam.html#surge">Open this figure</a></p>
+<p>A strong mountain torque over the Rockies or the Himalaya is the pressure pattern of a cold surge seen from the
+budget&rsquo;s side: high pressure banked against the eastern flank of the range is what pushes on it, and it is also
+the cold air arriving. When the IFS-ENS forecast has a December&ndash;February day beyond two standard deviations for
+either range, the view adds a note with what the temperatures downwind have done on such days.</p>
+<p><b>The reference.</b> ERA5, winters 1959&ndash;2026: days whose torque anomaly is beyond two standard deviations of
+a single day, the strongest first and at least 10 days apart, against the 2&nbsp;m temperature of a box downwind (the
+central United States, 30&ndash;45&deg;N 105&ndash;85&deg;W; eastern China, 25&ndash;40&deg;N 105&ndash;122&deg;E) as an
+anomaly from the same calendar day in the 21 years around it. Each mean is tested against 2,000 draws of as many random
+winter days, and the 28 tests (two ranges, two signs, the day and the six after) share one false-discovery rate of 5%.</p>
+<ul>
+<li><b>Rockies, positive</b> (178 events): the central United States runs 3.6&nbsp;K colder than normal that day and
+3.0&nbsp;K the next; nothing significant after.</li>
+<li><b>Rockies, negative</b> (198): warm for two days (+2.6, +1.7&nbsp;K), then cold on days 2&ndash;4 (about
+&minus;1&nbsp;K): a low forms east of the mountains and the cold air follows it.</li>
+<li><b>Himalaya, positive</b> (151): eastern China is cold for four days (&minus;2.1, &minus;2.5, &minus;1.6,
+&minus;0.5&nbsp;K).</li>
+<li><b>Himalaya, negative</b> (159): warm for three days, then about 1&nbsp;K cold on days 4&ndash;6.</li>
+</ul>
+<p>The torque mostly marks the surge on the day itself: it is a different view of the same event, not an early warning
+of it. The lead comes from the forecast of the torque, and from the reversal a few days after a negative event.
+Lott, F., Robertson, A.&nbsp;W. and Ghil, M. (2004), <i>J. Atmos. Sci.</i> 61, 1259&ndash;1283.</p>
+</section>
+
+<section id="runs">
+<h3>Run to run</h3>
+<p class="open"><a href="/aam.html#runs">Open this figure</a></p>
+<p>The ensemble-mean anomaly of the wind term from each of the last 14 IFS-ENS runs as it was issued, older runs
+paler, the newest in black, with ERA5 in grey for what happened. Runs that agree with each other and with the
+observed line are the ones to trust; a drift from run to run is the model changing its mind, not a forecast of its
+own.</p>
+<p class="src"><b>Sources.</b> ECMWF IFS-ENS ensemble means, each run as it was issued &middot; ERA5 &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="tqskill">
+<h3>Torque forecasts</h3>
+<p class="open"><a href="/aam.html#tqskill">Open this figure</a></p>
+<p><b>What is tested.</b> The atmosphere&rsquo;s angular momentum changes only through the torques the surface puts on
+it, mostly the mountain torque (higher pressure on one side of a range than the other) and the friction torque (the
+drag of the surface on the winds). A forecast of the change is a forecast of these two, so each IFS-ENS run&rsquo;s are
+set against ERA5&rsquo;s. Each 00&nbsp;UTC run&rsquo;s ensemble-mean anomalies (as in the budget view: the members&rsquo;
+mean surface pressure on the model&rsquo;s own terrain (<a href="#terrain">why</a>), and the model&rsquo;s own surface
+stress, against ERA5&rsquo;s 1991&ndash;2020 climatology) are summed from the start over 1 to 15 days and turned into the day length they add (a torque that spins
+the atmosphere up slows the Earth: 1 Hadley held for a day is 1.43&nbsp;&micro;s). ERA5&rsquo;s daily anomalies over the
+same days, on its own 1991&ndash;2020 normals, are the truth. Forecast day <i>d</i> is the <i>d</i>-th calendar day of
+the run. Past runs were added from the open-data archive, every second day; new runs are kept as they come.</p>
+<p><b>Skill by day.</b> 1&nbsp;&minus;&nbsp;MSE&nbsp;/&nbsp;mean(ERA5&sup2;) for each length of sum: 100% is perfect, 0 is
+no better than forecasting the normal. The 95% intervals come from resampling 10-day blocks of runs (runs a few days
+apart share weather), and a day is drawn only when its score is above zero and its bootstrap test passes, every day
+and torque of the region held to a false discovery rate of 5% together.</p>
+<p><b>Errors.</b> The root-mean-square error of each sum, in microseconds of day length, with the same intervals. The
+two errors are compared on the same resamples: the text names the larger only when the gap in mean square passes its
+bootstrap test against zero, the 15 days held to a false discovery rate of 5%. The torques together can miss by less than their parts when their errors partly cancel.</p>
+<p><b>The standing offset.</b> Day by day the forecast and ERA5 torques agree closely (correlation 0.98&ndash;0.99 on
+day 1 in every region), but the forecast&rsquo;s sit at a nearly constant distance from ERA5&rsquo;s. Until
+30&nbsp;November 2026 that distance was large for the mountain torque, about 12&nbsp;Hadley low in the Northern
+Hemisphere and 7.5 high in the Southern, because the forecast&rsquo;s torque was taken on ERA5&rsquo;s terrain
+(<a href="#terrain">Whose terrain?</a>). On the model&rsquo;s own terrain, with every past run recomputed, it is
+1&nbsp;Hadley high in the north, 3 in the south and 4 globally; friction is 3.5 high in the north, 4 in the south
+and 7.5 globally. What is left belongs to two different models: their terrains, their surface drag and the hours they
+are sampled at. Left in, a constant offset grows with every day summed and hides the skill, so each run is scored with
+the mean error of the runs outside its own 10-day block taken off, and the budget view&rsquo;s forecast torques lose
+the same offset. The range-by-range torques are not corrected: no archive of them exists yet.</p>
+<p><b>Results</b> (178 runs, 1 December 2025 to 22 November 2026). With the offset off, the torques together explain
+97% of the day length they add over one day, 95% (93&ndash;97%) over five, 85% (79&ndash;89%) over ten and 77%
+(62&ndash;86%) over fifteen, globally; each hemisphere alone 93&ndash;94% over five days and 65&ndash;69% over fifteen.
+Every lead is significant in every region. The mountain torque&rsquo;s error is the larger of the two: over ten days it
+misses by 60&nbsp;&micro;s of day length globally, friction by 37.</p>
+<p><b>Last verified run.</b> The newest run with all its days in ERA5, its sums day by day beside ERA5&rsquo;s.</p>
+<p><b>Not here.</b> The parameterised gravity-wave and blocking drag is not in open data, so it is left out on both
+sides; in ERA5 its daily anomalies are about a tenth of the mountain torque&rsquo;s.</p>
+<p class="src"><b>Sources.</b> ECMWF IFS-ENS, 50 members, 00&nbsp;UTC runs: surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 daily budget (ARCO-ERA5, Copernicus C3S) &middot; anomalies on ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<h2>Where the momentum is</h2>
+
+<section id="zonal">
+<h3>By latitude</h3>
+<p class="open"><a href="/aam.html#zonal">Open this figure</a></p>
+<p><b>Latitude&ndash;time</b>: the relative angular momentum in each 1.5&deg; band (13 levels, 50&ndash;1000&nbsp;hPa)
+less its ERA5 1991&ndash;2020 normal for the date, shown every 3&deg;: ERA5 over the last four months, then the IFS-ENS
+mean. Momentum anomalies that start in the tropics and drift poleward show as slanted streaks, the pattern behind the
+global wind oscillation. <b>Latitude&ndash;pressure (loop)</b>: where the momentum sits and where the forecast moves
+it. The top panel is the absolute density, dominated by the subtropical jets; the bottom is the change from the
+0-hour analysis, red adding and blue removing momentum, with the change in each latitude band along the top strip.
+Black contours are the zonal-mean zonal wind (bold = zero). IFS-ENS mean over its 50 members, days 0&ndash;15.</p>
+<p class="src"><b>Sources.</b> ERA5 13-level u and surface pressure (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+
+<section id="phase">
+<h3>Phase</h3>
+<p class="open"><a href="/aam.html#phase">Open this figure</a></p>
+<p>Each hemisphere&rsquo;s trajectory through (angular momentum anomaly, tendency), the hemispheric analogue of the
+Weickmann&ndash;Berry orbit: grey is the last 75 days (ERA5, then the IFS-ENS analyses of the runs since ERA5 ends),
+darker toward today; brown is the newest forecast mean to day 15 (star). Anomalies are of the wind term on 14 levels,
+smoothed over three points and differentiated once on the true time axis, so the observed trail and the forecast
+join without a step.</p>
+<p class="src"><b>Sources.</b> ERA5 &middot; ECMWF IFS-ENS analyses and ensemble mean &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p>
+</section>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
+</article>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

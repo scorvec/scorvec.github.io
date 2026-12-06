@@ -1,0 +1,536 @@
+/* Site chrome shared by every page: header, section tabs, footer, buttons.
+   Stamped into the pages by scripts/site/apply_chrome.py; edit the markup
+   there, the look here. Every rule is scoped under .sh / .st / .sf / .button
+   and reads the site tokens below (a dark page's own theme selector overrides
+   them; the dark skins carry their own). */
+
+.sh, .st, .sf {
+  --c-bg: var(--bg, #fafaf8);
+  --c-panel: var(--panel, #ffffff);
+  --c-ink: var(--ink, #1c1c1a);
+  --c-muted: var(--muted, #6f6b64);
+  --c-rule: var(--rule, #e4e2dc);
+  --c-accent: var(--accent, #274b7a);
+  --c-accent-soft: var(--accent-soft, rgba(39, 75, 122, 0.09));
+  --f-sans: 'Source Sans 3', 'Helvetica Neue', Arial, sans-serif;
+  --f-serif: 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-family: var(--f-sans);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--c-ink);
+  -webkit-font-smoothing: antialiased;
+}
+.sh--dark, .st--dark, .sf--dark {
+  --c-bg: #11111c;
+  --c-panel: #171724;
+  --c-ink: #e8e8f0;
+  --c-muted: #8b8ba3;
+  --c-rule: #23233a;
+  --c-accent: #64d2ff;
+  --c-accent-soft: rgba(100, 210, 255, 0.12);
+}
+.sh *, .st *, .sf * { box-sizing: border-box; }
+
+/* ── Skip link: the first tab stop on every page, out of sight until focused ── */
+.skip-link {
+  position: fixed; left: 0.75rem; top: 0.6rem; z-index: 3100; transform: translateY(-200%);
+  padding: 0.6rem 1rem; border-radius: 6px;
+  font-family: 'Source Sans 3', 'Helvetica Neue', Arial, sans-serif; font-size: 1rem; font-weight: 600; line-height: 1.2;
+  background: #274b7a; color: #fff; text-decoration: none;
+}
+.skip-link:focus { transform: none; outline: 2px solid #274b7a; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+#main { scroll-margin-top: 5rem; }   /* the sticky header must not cover where the skip link lands */
+#main:focus { outline: none; }        /* focused by the skip link (site.js); the region itself needs no ring */
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto !important; } }
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+.sh {
+  position: sticky; top: 0; z-index: 1000;
+  background: color-mix(in srgb, var(--c-bg) 88%, transparent);
+  backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px);
+  border-bottom: 1px solid var(--c-rule);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 6px 22px -18px rgba(20, 30, 45, 0.5);
+}
+/* a thin accent thread along the top edge: the one flourish the header carries */
+.sh::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--c-accent) 0%, color-mix(in srgb, var(--c-accent) 55%, #7fb2a3) 45%, transparent 100%);
+}
+.sh-in {
+  max-width: min(94vw, 2000px); margin: 0 auto;
+  padding: 0 clamp(1rem, 3vw, 2.5rem);
+  min-height: 64px;
+  display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+}
+.sh-brand {
+  font-family: var(--f-serif); font-size: 1.6rem; font-weight: 500;
+  color: var(--c-ink); text-decoration: none; letter-spacing: 0.01em;
+  white-space: nowrap; display: inline-flex; align-items: baseline; gap: 0.55rem;
+  font-variation-settings: 'opsz' 36;
+}
+.sh-brand::after {
+  content: 'weather & climate diagnostics'; font-family: var(--f-sans); font-size: calc(0.9 * var(--sh-u)); font-weight: 400;
+  letter-spacing: 0.04em; color: var(--c-muted); white-space: nowrap;
+}
+.sh-brand:hover { color: var(--c-accent); }
+@media (max-width: 1180px) { .sh-brand::after { display: none; } }
+
+/* the page's own `nav { position: fixed … }` rules must not reach this nav */
+.sh nav.sh-nav {
+  position: static; display: block; top: auto; left: auto; right: auto;
+  width: auto; max-width: none; height: auto; min-height: 0;
+  margin: 0; padding: 0; border: 0; background: transparent;
+  box-shadow: none; backdrop-filter: none; z-index: auto; flex: none;
+}
+.sh-list { display: flex; align-items: center; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
+.sh-item { position: relative; margin: 0; padding: 0; }
+.sh-link {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.7rem 1rem; border-radius: 6px;
+  font: inherit; font-size: 1.05rem; color: var(--c-ink); text-decoration: none;
+  background: none; border: 0; cursor: pointer; white-space: nowrap;
+}
+.sh-link { position: relative; }
+.sh-link::before {
+  content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 0.42rem; height: 1.5px;
+  background: var(--c-accent); transform: scaleX(0); transform-origin: left; transition: transform 0.18s ease;
+}
+.sh-link:hover { background: var(--c-accent-soft); }
+.sh-item:hover > .sh-link::before, .sh-link[aria-current="page"]::before { transform: scaleX(1); }
+.sh-has-menu > .sh-menubtn::before { right: 1.9rem; }
+.sh-link:focus-visible, .sh-toggle:focus-visible, .sh-menu a:focus-visible, .st a:focus-visible, .sf a:focus-visible, .button:focus-visible {
+  outline: 2px solid var(--c-accent, #274b7a); outline-offset: 2px;   /* a .button outside .sh/.st/.sf has no --c-accent */
+}
+.sh-link[aria-current="page"] { font-weight: 500; color: var(--c-accent); }
+.sh-menubtn::after {
+  content: ''; width: 0.42em; height: 0.42em; margin-top: -0.2em;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg); transition: transform 0.15s;
+}
+.sh-has-menu.is-open > .sh-menubtn { background: var(--c-accent-soft); }
+.sh-has-menu.is-open > .sh-menubtn::after { transform: rotate(225deg); margin-top: 0.2em; }
+
+/* The header's own unit: its panels and tagline are sized in it, not in rem, so they are the same on every page
+   whatever the page's root font, and grow with the widest screens the way the top row does. */
+.sh { --sh-u: 16px; font-weight: 400; }   /* a page's light body weight stops at the header */
+@media (min-width: 1400px) { .sh { --sh-u: clamp(16px, 0.42vw + 10px, 20.5px); } }
+
+/* Products dropdown: a panel of two columns, each a small-caps heading over its links; a link is its name over a
+   one-line note, the whole row the target, tinted with an accent bar on hover. The 10 px transparent top border
+   bridges the gap under the button, so the pointer keeps the menu open on its way down. */
+.sh-menu {
+  position: absolute; top: 100%; left: 0; border-top: 10px solid transparent; background-clip: padding-box;
+  display: none; grid-template-columns: repeat(2, minmax(calc(15 * var(--sh-u)), calc(19 * var(--sh-u)))); gap: 0 calc(0.8 * var(--sh-u));
+  width: max-content; max-width: calc(100vw - calc(2 * var(--sh-u)));
+  padding: calc(0.75 * var(--sh-u)) calc(0.6 * var(--sh-u)) calc(0.7 * var(--sh-u));
+  background: var(--c-panel); color: var(--c-ink);
+  border: 1px solid var(--c-rule); border-radius: 14px;
+  box-shadow: 0 20px 44px -14px rgba(20, 30, 45, 0.3), 0 2px 6px rgba(20, 30, 45, 0.06);
+  text-align: left;
+}
+.sh-menu { border-left-color: var(--c-rule); border-right-color: var(--c-rule); border-bottom-color: var(--c-rule); }
+.sh-has-menu.is-open > .sh-menu { display: grid; animation: sh-drop 0.14s ease-out; }
+@keyframes sh-drop { from { opacity: 0; translate: 0 -4px; } }   /* translate, not transform: site.js shifts the panel with transform */
+.sh-item:nth-last-child(-n + 3) > .sh-menu { left: auto; right: 0; }   /* the last menus open leftwards */
+.sh-col { display: grid; align-content: start; gap: calc(0.5 * var(--sh-u)); }
+.sh-menu h3 {
+  font: 600 calc(0.98 * var(--sh-u))/1.2 var(--f-sans); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--c-muted); margin: calc(0.35 * var(--sh-u)) 0 calc(0.25 * var(--sh-u)); padding: 0 calc(0.75 * var(--sh-u));
+}
+.sh-menu ul { list-style: none; margin: 0; padding: 0; }
+.sh-menu li { margin: 0; padding: 0; }
+.sh-menu a {
+  display: grid; gap: calc(0.1 * var(--sh-u)); padding: calc(0.45 * var(--sh-u)) calc(0.75 * var(--sh-u)); border-radius: 9px;
+  color: var(--c-ink); text-decoration: none; transition: background-color 0.12s, box-shadow 0.12s;
+}
+.sh-menu .sh-t { font-size: calc(1.04 * var(--sh-u)); font-weight: 500; line-height: 1.25; }
+.sh-menu .sh-d { font-size: calc(0.85 * var(--sh-u)); line-height: 1.3; color: var(--c-muted); }
+.sh-menu a:hover, .sh-menu a:focus-visible { background: var(--c-accent-soft); box-shadow: inset 3px 0 0 var(--c-accent); }
+.sh-menu a:hover .sh-t, .sh-menu a[aria-current="page"] .sh-t { color: var(--c-accent); }
+.sh-menu a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--c-accent); }
+/* the About menu: one short list of plain links */
+.sh-menu--list { grid-template-columns: 1fr; min-width: calc(13 * var(--sh-u)); padding: calc(0.45 * var(--sh-u)); }
+.sh-menu--list a { padding: calc(0.4 * var(--sh-u)) calc(0.75 * var(--sh-u)); font-size: calc(1 * var(--sh-u)); white-space: nowrap; }
+
+/* mobile toggle */
+.sh-toggle {
+  display: none; align-items: center; gap: 0.5rem;
+  font: inherit; font-size: 1.05rem; color: var(--c-ink); background: none; border: 1px solid var(--c-rule);
+  border-radius: 6px; padding: 0.55rem 0.95rem; cursor: pointer;
+}
+.sh-toggle::before {
+  content: ''; width: 16px; height: 12px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0 / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 5px / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 10px / 100% 2px no-repeat;
+}
+.sh.is-open .sh-toggle::before {
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+  width: 12px; transform: rotate(45deg);
+}
+
+@media (max-width: 860px) {
+  .sh-toggle { display: inline-flex; }
+  .sh nav.sh-nav {
+    display: none; position: absolute; left: 0; right: 0; top: 100%;
+    background: var(--c-bg); border-bottom: 1px solid var(--c-rule);
+    padding: 0.4rem clamp(1rem, 3vw, 2.5rem) 1rem;
+    max-height: calc(100vh - 64px); overflow: auto;
+    box-shadow: 0 14px 30px rgba(20, 30, 45, 0.12);
+  }
+  .sh.is-open nav.sh-nav { display: block; }
+  .sh-list { flex-direction: column; align-items: stretch; gap: 0; }
+  .sh-link { width: 100%; padding: 0.95rem 0.25rem; border-radius: 0; border-bottom: 1px solid var(--c-rule); justify-content: space-between; font-size: 1.1rem; }
+  .sh-link:hover { background: none; color: var(--c-accent); }
+  .sh-menu {
+    position: static; width: auto; grid-template-columns: 1fr; gap: 0.9rem;
+    padding: 0.5rem 0.25rem 0.9rem; background: none; border: 0; border-radius: 0; box-shadow: none; animation: none;
+  }
+  /* phones: every group is shown open, so a page is one tap away — the group buttons are headings here, and a link
+     is its name alone (the notes would double the list) */
+  .sh-menu--list, .sh-menu--cols { display: grid; min-width: 0; width: auto; max-width: none; padding: 0.15rem 0 0.7rem 0.9rem; grid-template-columns: 1fr; gap: 0.5rem; }
+  .sh-menu h3 { margin: 0.4rem 0 0.15rem; padding: 0; }
+  .sh-menu a { padding: 0.35rem 0; border-radius: 0; white-space: normal; font-size: 1.02rem; }
+  .sh-menu a:hover, .sh-menu a:focus-visible, .sh-menu a[aria-current="page"] { background: none; box-shadow: none; }
+  .sh-menu .sh-d { display: none; }
+  .sh-has-menu > .sh-menubtn { pointer-events: none; color: var(--c-muted); font-size: 0.95rem; text-transform: none; padding-top: 1rem; padding-bottom: 0.3rem; border-bottom: 0; }
+  .sh-has-menu > .sh-menubtn::after, .sh-has-menu > .sh-menubtn::before { display: none; }
+}
+
+/* Compact header: the same collapsed menu as phones, switched on by site.js whenever the full menu does not fit on
+   one line. A fixed breakpoint cannot know: the header is sized in rem, so pages with a larger base font (the El Nino
+   monitor, the sounding explorer) would overflow the right edge anywhere from ~900 to ~1360 px wide. */
+.sh.sh--compact .sh-toggle { display: inline-flex; }
+.sh.sh--compact .sh-brand::after { display: none; }
+.sh.sh--compact nav.sh-nav {
+  display: none; position: absolute; left: 0; right: 0; top: 100%;
+  background: var(--c-bg); border-bottom: 1px solid var(--c-rule);
+  padding: 0.4rem clamp(1rem, 3vw, 2.5rem) 1rem;
+  max-height: calc(100vh - 64px); overflow: auto;
+  box-shadow: 0 14px 30px rgba(20, 30, 45, 0.12);
+}
+.sh.sh--compact.is-open nav.sh-nav { display: block; }
+.sh--compact .sh-list { flex-direction: column; align-items: stretch; gap: 0; }
+.sh--compact .sh-link { width: 100%; padding: 0.95rem 0.25rem; border-radius: 0; border-bottom: 1px solid var(--c-rule); justify-content: space-between; font-size: 1.1rem; }
+.sh--compact .sh-link:hover { background: none; color: var(--c-accent); }
+.sh--compact .sh-menu { position: static; width: auto; grid-template-columns: 1fr; gap: 0.9rem; padding: 0.5rem 0.25rem 0.9rem; background: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+.sh--compact .sh-menu--list, .sh--compact .sh-menu--cols { display: grid; min-width: 0; width: auto; max-width: none; padding: 0.15rem 0 0.7rem 0.9rem; grid-template-columns: 1fr; gap: 0.5rem; }
+.sh--compact .sh-menu h3 { margin: 0.4rem 0 0.15rem; padding: 0; }
+.sh--compact .sh-menu a { padding: 0.35rem 0; border-radius: 0; white-space: normal; font-size: 1.02rem; }
+.sh--compact .sh-menu a:hover, .sh--compact .sh-menu a:focus-visible, .sh--compact .sh-menu a[aria-current="page"] { background: none; box-shadow: none; }
+.sh--compact .sh-menu .sh-d { display: none; }
+.sh--compact .sh-has-menu > .sh-menubtn { pointer-events: none; color: var(--c-muted); font-size: 0.95rem; padding-top: 1rem; padding-bottom: 0.3rem; border-bottom: 0; }
+.sh--compact .sh-has-menu > .sh-menubtn::after, .sh--compact .sh-has-menu > .sh-menubtn::before { display: none; }
+
+/* Overlay skin: the homepage hero. Transparent, white type, sits on the photograph. */
+.sh--overlay {
+  position: absolute; top: 0; left: 0; right: 0;
+  background: transparent; border-bottom: 0;
+  --c-ink: #ffffff; --c-accent: #ffffff; --c-accent-soft: rgba(255, 255, 255, 0.14);
+  text-shadow: 0 1px 2px rgba(20, 30, 45, 0.55), 0 2px 14px rgba(20, 30, 45, 0.45);
+  background: linear-gradient(to bottom, rgba(18, 26, 14, 0.42), rgba(18, 26, 14, 0));
+}
+.sh--overlay .sh-in { min-height: 84px; justify-content: flex-end; }
+/* the same header once the hero has scrolled away (site.js): the ordinary skin, held at the top of the window */
+.sh--pinned { position: fixed; top: 0; left: 0; right: 0; }
+.sh--overlay .sh-brand { display: none; }   /* the hero carries the name; the header would repeat it */
+.sh--overlay .sh-brand { font-size: 1.7rem; }
+.sh--overlay .sh-link { font-size: 1.06rem; padding: 0.75rem 0.85rem; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.sh--overlay { backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+.sh--overlay .sh-link::before { background: #fff; }
+.sh--overlay .sh-link:hover, .sh--overlay .sh-has-menu.is-open > .sh-menubtn { background: rgba(255, 255, 255, 0.18); }
+.sh--overlay .sh-toggle { font-size: 1.1rem; padding: 0.65rem 1.1rem; }
+.sh--overlay .sh-menu { --c-ink: #29321f; --c-accent: #274b7a; --c-accent-soft: rgba(39, 75, 122, 0.08); --c-muted: #5c6b73; --c-rule: #dfe3dc; text-shadow: none; }
+.sh--overlay .sh-toggle { border-color: rgba(255, 255, 255, 0.55); }
+/* the stacked menu over the hero: opaque (at 0.94 the hero's title reads through the links), and the same dark sheet
+   when a mid-width window collapses the row (a light sheet would leave the white group titles unreadable) */
+@media (max-width: 860px) {
+  .sh--overlay nav.sh-nav { background: #121a0e; border-bottom: 0; --c-rule: rgba(255, 255, 255, 0.16); --c-muted: rgba(255, 255, 255, 0.72); }
+  .sh--overlay .sh-menu { --c-ink: #ffffff; --c-accent: #ffffff; --c-muted: rgba(255,255,255,0.7); --c-rule: rgba(255,255,255,0.16); }
+}
+.sh--overlay.sh--compact nav.sh-nav { background: #121a0e; border-bottom: 0; --c-rule: rgba(255, 255, 255, 0.16); --c-muted: rgba(255, 255, 255, 0.72); }
+.sh--overlay.sh--compact .sh-menu { --c-ink: #ffffff; --c-accent: #ffffff; --c-muted: rgba(255,255,255,0.7); --c-rule: rgba(255,255,255,0.16); }
+
+/* ── Section tabs (a product family's pages) ─────────────────────────── */
+.st {
+  background: var(--c-bg);
+  border-bottom: 1px solid var(--c-rule);
+}
+.st-in {
+  max-width: min(94vw, 2000px); margin: 0 auto;
+  padding: 0 clamp(1rem, 3vw, 2.5rem);
+  display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none;
+}
+.st-in::-webkit-scrollbar { display: none; }
+.st a {
+  display: inline-block; padding: 0.7rem 0.75rem 0.6rem;
+  color: var(--c-muted); text-decoration: none; white-space: nowrap;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.st a:hover { color: var(--c-ink); }
+.st a[aria-current="page"] { color: var(--c-accent); border-bottom-color: var(--c-accent); font-weight: 500; }
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+.sf {
+  /* undo a page's own bare `footer { … }` rules (flex-centred, a max-width, padding), which would squeeze the site
+     footer into a narrow centred column */
+  display: block; max-width: none; width: auto; padding: 0; text-align: left; white-space: normal;
+  margin: 3rem 0 0;
+  border-top: 1px solid var(--c-rule);
+  background: var(--c-bg);
+  color: var(--c-muted);
+  font-size: 0.9rem;
+}
+.sf-in {
+  max-width: min(94vw, 2000px); margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 2rem;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.8rem 2rem;
+}
+.sf ul { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; list-style: none; margin: 0; padding: 0; }
+.sf li { margin: 0; padding: 0; }
+.sf a { color: var(--c-ink); text-decoration: none; }
+.sf a:hover { color: var(--c-accent); text-decoration: underline; text-underline-offset: 0.16em; }
+.sf p { margin: 0; }
+
+/* ── Buttons, for pages that want a standard one ─────────────────────── */
+.button {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.6rem 1.1rem; border-radius: 6px;
+  font-family: var(--f-sans, 'Source Sans 3', 'Helvetica Neue', Arial, sans-serif); font-size: 0.95rem; font-weight: 500; line-height: 1.2;
+  background: #274b7a; color: #fff; border: 1px solid #274b7a;
+  text-decoration: none; cursor: pointer;
+}
+.button:hover { background: #1e3c62; border-color: #1e3c62; }
+.button--secondary { background: transparent; color: #274b7a; }
+.button--secondary:hover { background: rgba(39, 75, 122, 0.09); color: #1e3c62; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-menubtn::after { transition: none; }
+}
+
+
+/* ═══ Site type system ════════════════════════════════════════════════════════════
+   One serif for titles (Source Serif 4) and one sans for text and controls (Source Sans 3),
+   loaded by the font link scripts/site/apply_chrome.py stamps into every page's head. The rules are
+   html-prefixed so they outrank each page's own :root / body / h1 declarations without
+   editing every page; a page can still override with a class. Data-dense pages opt into a
+   smaller base with <body class="dense">. Nothing on the site should render below 0.9rem. */
+html:root {
+  --f-serif: 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --f-sans: 'Source Sans 3', 'Helvetica Neue', Arial, sans-serif;
+  --serif: var(--f-serif);
+  --sans: var(--f-sans);
+}
+
+/* ═══ Site tokens ═════════════════════════════════════════════════════════════════
+   The one palette and type scale every page draws on. Defined on html:root so they outrank a page's own :root;
+   scripts/site/style_check.py fails a page that redefines one outside a dark theme selector. A theme stylesheet
+   (outlook.css) overrides the accent for its family; a tinted panel sets --muted to --muted-tint. */
+html:root {
+  --bg: #fafaf8;            /* the page */
+  --panel: #ffffff;         /* cards, tables, the stage */
+  --surface: var(--panel);
+  --ink: #1c1c1a;
+  --ink2: #4a4744;          /* body copy inside cards */
+  --muted: #6f6b64;         /* 5.0:1 on --bg, 5.3:1 on --panel */
+  --muted-tint: #625e58;    /* muted text on tinted panels, where --muted falls under 4.5:1 */
+  --rule: #e4e2dc;          /* hairlines */
+  --edge: #c9c5bb;          /* card outlines, darker than --rule */
+  --accent: #274b7a;        /* links, active controls */
+  --accent-hi: #35609a;
+  --accent-light: #e8eef5;  /* the accent at ~8 %: hover fills, selected rows */
+  --accent-soft: rgba(39, 75, 122, 0.09);
+  --warm: #b4541f;          /* a positive anomaly in text (5.6:1 on white) */
+  --cool: #3f6f8f;          /* a negative one (5.1:1) */
+  /* type scale: titles in the serif, everything else in the sans */
+  --t-hero: clamp(2.6rem, 6.2vw, 4.6rem);   /* the homepage title over the photograph */
+  --t-h1: clamp(2rem, 1.4rem + 1.6vw, 2.7rem);
+  --t-h1-compact: 1.6rem;   /* a title in a viewer's control bar, beside the kicker */
+  --t-h2: clamp(1.4rem, 1.15rem + 0.6vw, 1.75rem);
+  --t-h3: 1.12rem;
+  --t-lede: 1.15rem;
+  --t-small: 0.9rem;        /* notes, captions, sources: nothing on the site renders smaller */
+}
+@media (max-width: 700px) {
+  html:root { --t-h1: 1.55rem; --t-h2: 1.25rem; }
+}
+html body {
+  font-family: var(--f-sans);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'kern' 1, 'liga' 1;
+}
+html body.dense { font-size: 15.5px; line-height: 1.45; }
+/* Desktop screens read at the browser's own text size: the root stays at 100 % (rem = 16 px) and body text is a step
+   smaller than on phones, which are held closer. A ~10 % desktop boost (and the homepage's 122-130 % on wide windows)
+   made text crowd the figures on a large monitor. */
+@media (min-width: 1000px) {
+  html body { font-size: 16px; }
+  html body.dense { font-size: 15px; }
+}
+html h1, html h2 {
+  font-family: var(--f-serif);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'opsz' 40;
+}
+html h1 { font-size: var(--t-h1); margin-bottom: 0.35em; }
+html h2 { font-size: var(--t-h2); font-weight: 500; }
+html h3 { font-family: var(--f-sans); font-size: var(--t-h3); font-weight: 600; line-height: 1.3; }
+html .lede, html .intro { font-size: var(--t-lede); line-height: 1.55; max-width: 100ch; }
+html .note, html .hint, html .sub, html .cap, html .when, html .meta,
+html .chart-sources, html .chart-updated, html small, html figcaption { font-size: var(--t-small); line-height: 1.5; }
+html table, html th, html td, html select, html input, html button { font-family: var(--f-sans); }
+html td, html th { font-variant-numeric: tabular-nums; }
+
+/* ── Page title blocks: on the content's left edge, where the list of plots, the number band and the cards below
+   start too; plain, no coloured accent word, no tracked all-caps eyebrow. Matches the pages' three title structures:
+   children of <main> or .wrap, a .page-header box, or a top-level <header> (the ENSO decks). The site header (.sh)
+   and the homepage hero are excluded. */
+html h1 em, html h1 i, html h1 span.accent { font-style: normal; color: inherit; }
+html .kicker, html .eyebrow { font-size: 0.92rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+html main > :is(h1, .kicker, .eyebrow, .lede, .sub),
+html .wrap > :is(h1, .kicker, .eyebrow, .lede),
+html .page-header,
+html body > header:not(.sh) > :is(h1, .kicker, .eyebrow, .lede, .sub),
+html main > header:not(.sh) { text-align: left; }
+html main > :is(.lede, .sub, .kicker, .eyebrow), html .wrap > :is(.lede, .kicker, .eyebrow), html .page-header > p,
+html body > header:not(.sh) > :is(.lede, .sub), html main > header:not(.sh) > :is(.lede, .sub, p) { margin-left: 0; margin-right: 0; }
+html :is(main, .wrap, .page-header, main > header) > :is(.kicker, .eyebrow) { margin-bottom: 0.1rem; }
+
+.sf .sf-disclaimer { font-size: 0.9rem; color: var(--c-muted); max-width: 80ch; margin-top: 0.7rem; }
+/* two groups: the site, and the person */
+.sf-group { flex: 1 1 24rem; min-width: 0; }
+.sf-group--me { flex: 0 1 22rem; }
+.sf .sf-h { margin: 0 0 0.45rem; font-size: 0.9rem; font-weight: 600; color: var(--c-ink); }
+
+/* The lede (the one line under a page title): a plain subtitle under the title. A page opens on its numbers and
+   figures; anything longer belongs in the explainer section at the bottom (.page-about). */
+html main > .lede, html .wrap > .lede, html body > header:not(.sh) > .lede, html main > header:not(.sh) > .lede {
+  text-align: left;
+  max-width: 110ch;
+  margin: 0.3rem 0 1.2rem;
+  font-size: var(--t-lede);
+  line-height: 1.5;
+  color: var(--ink2);
+}
+
+/* explainer blocks (.howto) at body size */
+html .howto { font-size: 1.02rem; line-height: 1.55; padding: 0.8rem 1.3rem; }
+
+
+/* Every figure fits the viewport it is shown on: images, loops and
+   embedded plots never exceed their container; wide tables scroll inside their wrapper. */
+html img, html video { max-width: 100%; height: auto; }
+html canvas { max-width: 100%; }                                   /* no height:auto — canvases are sized by script */
+html iframe { max-width: 100%; }
+/* Leaflet sizes its tiles, markers and canvas layers itself; the fit rule must not touch them
+   (it would blank the sounding explorer's station markers on phones). */
+html .leaflet-container img, html .leaflet-container canvas, html .leaflet-container svg { max-width: none; height: auto; }
+html .leaflet-container canvas { height: initial; }
+@media (max-width: 700px) {
+  html h1 { line-height: 1.2; overflow-wrap: anywhere; }
+}
+html .img-wrap, html .table-wrap { max-width: 100%; overflow-x: auto; }
+/* a file name or an expression in running text breaks rather than pushing a phone page sideways */
+html :is(p, li, dd, figcaption) code { overflow-wrap: anywhere; }
+
+/* the first step down when the menus do not fit (site.js fitMenu): the tagline goes */
+.sh--tight .sh-brand::after { display: none; }
+@media (max-width: 860px) {
+  .sh-in { gap: 0.75rem; }
+  .sh-brand { min-width: 0; font-size: min(1.6rem, 25px); }
+}
+/* phones: the row in px, the name scaled with the width, so it fits beside Menu from 320 px on every page (in rem the
+   button grows with the ENSO, GEPS and sounding pages' larger root font) */
+@media (max-width: 420px) {
+  .sh-in { max-width: none; padding: 0 16px; gap: 8px; }
+  .sh-brand { font-size: min(25px, 6.4vw); }
+  .sh-toggle { font-size: 16px; gap: 8px; padding: 9px 12px; }
+}
+
+/* The person's menu (personal pages and the résumé, kept apart from the products): after a
+   divider at the far right, quieter than the product menus, and its profiles set apart inside it */
+.sh-item--me { margin-left: 0.5rem; padding-left: 0.75rem; }
+.sh-item--me::before { content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 1px; background: var(--c-rule); }
+.sh .sh-me { color: var(--c-muted); font-size: 0.98rem; }
+.sh .sh-me:hover, .sh-item--me.is-open > .sh-me { color: var(--c-ink); }
+.sh-link.sh-me[aria-current="page"] { color: var(--c-accent); }
+.sh-menu--me { left: auto; right: 0; }
+.sh-menu--me .sh-me-ext { margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--c-rule); }
+.sh--overlay .sh-item--me::before { background: rgba(255, 255, 255, 0.45); }
+.sh--overlay .sh .sh-me, .sh--overlay .sh-me { color: rgba(255, 255, 255, 0.92); }
+@media (max-width: 860px) {
+  .sh-item--me { margin: 0.6rem 0 0; padding: 0.3rem 0 0; border-top: 1px solid var(--c-rule); }
+  .sh-item--me::before { display: none; }
+}
+.sh--compact .sh-item--me { margin: 0.6rem 0 0; padding: 0.3rem 0 0; border-top: 1px solid var(--c-rule); }
+.sh--compact .sh-item--me::before { display: none; }
+
+/* The top row in px. Sized in rem it would grow with each page's own root font (16 px on most pages,
+   17.5 on the ENSO and GEPS/GEFS pages, 18.4 on the sounding explorer), so the same menu would fit on one page and
+   collapse to "Menu" on the next at the same window width. On wide screens the row grows with the window, the same
+   on every page; the header still measures itself and steps down to the tighter or compact row when it does not fit. */
+@media (min-width: 861px) {
+  .sh:not(.sh--compact) .sh-in { gap: 20px; }
+  .sh:not(.sh--compact) .sh-brand { font-size: 23px; }
+  .sh:not(.sh--compact) .sh-list { gap: 2px; }
+  .sh:not(.sh--compact) .sh-link { font-size: 17px; padding: 10px 12px; }
+  /* the product menus sit centred in the space after the name; the person's menu stays at the right */
+  .sh:not(.sh--compact) nav.sh-nav { flex: 1 1 auto; min-width: 0; }
+  .sh:not(.sh--compact) .sh-list > li:first-child { margin-left: auto; }
+  .sh:not(.sh--compact) .sh-link::before { left: 11px; right: 11px; bottom: 6px; }
+  .sh:not(.sh--compact) .sh-has-menu > .sh-menubtn::before { right: 26px; }
+  .sh:not(.sh--compact) .sh-me { font-size: 15.5px; }
+  .sh:not(.sh--compact) .sh-item--me { margin-left: auto; padding-left: 8px; }
+  .sh.sh--tighter .sh-in { padding: 0 20px; gap: 12px; }
+  .sh.sh--tighter .sh-link { padding: 10px 6px; }
+  .sh.sh--tighter .sh-link::before { left: 6px; right: 6px; }
+  .sh.sh--tighter .sh-has-menu > .sh-menubtn::before { right: 22px; }
+}
+@media (min-width: 1400px) {
+  .sh:not(.sh--compact) .sh-link { font-size: clamp(17px, 0.42vw + 11px, 21px); }
+  .sh:not(.sh--compact) .sh-me { font-size: clamp(15.5px, 0.38vw + 10px, 19px); }
+}
+/* only on genuinely narrow windows does the one-line row step down from 19 px, so 1280-px screens keep the full row */
+@media (min-width: 861px) and (max-width: 1340px) { .sh.sh--tighter .sh-link { font-size: 16px; padding: 10px 5px; } }
+
+/* The explanation section at the bottom of a page: a page opens on its numbers and figures, and its methods, caveats
+   and definitions go here, below them. */
+.page-about{max-width:75rem;margin:2.5rem auto 0;padding:1.2rem 0 0;border-top:1px solid var(--rule)}
+.page-about h2{font-family:var(--f-serif);font-weight:500;font-size:1.15rem;margin:0 0 .6rem;text-align:left}
+.page-about p,.page-about li{font-size:.95rem;line-height:1.65;color:var(--ink);margin:0 0 .7rem;max-width:75rem}
+/* A word naming a line or a shading in the figure: the text in ink after a swatch of that colour (yellows, oranges and
+   light greens set as text fall under 4.5:1). <b class="key" style="--key:#e8c04d">Indian Ocean Dipole</b> */
+.key::before{content:'';display:inline-block;width:.72em;height:.72em;margin-right:.3em;border-radius:2px;background:var(--key);vertical-align:-.02em}
+
+/* ── Option buttons: one look on every page ──────────────────────────────────────────────────────────────────────────
+   A row of choices is a segmented control, as on the map viewers: the buttons joined in one outline, the chosen one
+   filled with the accent. A row of .pill buttons, a .fig-toggle, a .pills or an .mm-seg group all draw this way; a
+   label (.seg-label) or a separator (.ctlsep) between pills starts a new group, and a pill on its own (a toggle such as
+   "Show all members") is a rounded button. */
+:is(button.pill, .fig-toggle > button, .pills > button, .mm-seg > button) {
+  font: 500 0.84rem/1.3 var(--f-sans); letter-spacing: 0; color: var(--ink2); white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 0; margin: 0 0 0 -1px;
+  padding: 0.3rem 0.75rem; cursor: pointer; box-shadow: none; transition: background-color 0.12s, color 0.12s;
+}
+:is(button.pill:first-child, :not(.pill) + button.pill, .fig-toggle > button:first-child, .pills > button:first-child,
+    .mm-seg > button:first-child) { margin-left: 0; border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+:is(button.pill:last-child, button.pill:has(+ :not(.pill)), .fig-toggle > button:last-child, .pills > button:last-child,
+    .mm-seg > button:last-child) { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
+:is(button.pill, .fig-toggle > button, .pills > button, .mm-seg > button):hover { background: var(--accent-light); color: var(--accent); }
+:is(button.pill, .fig-toggle > button, .pills > button, .mm-seg > button):is(.on, [aria-pressed="true"]) {
+  position: relative; z-index: 1; color: #fff; background: var(--accent); border-color: var(--accent);
+}
+:is(button.pill, .fig-toggle > button, .pills > button, .mm-seg > button):focus-visible {
+  position: relative; z-index: 2; outline: 2px solid var(--accent); outline-offset: 2px;
+}
+:is(button.pill, .fig-toggle > button, .pills > button, .mm-seg > button):disabled { color: var(--muted); background: var(--bg); cursor: default; }
+.fig-toggle, .pills, .mm-seg { display: inline-flex; flex-wrap: wrap; row-gap: 0.3rem; }
+.ctlsep { display: inline-block; width: 0.75rem; overflow: hidden; color: transparent; }   /* a gap between two groups */

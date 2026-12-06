@@ -1,0 +1,87 @@
+name: Stratosphere, every model's newest run (polar vortex figures, SSW summary)
+
+# The products that hold every model: the polar-vortex figures, wind and height and the 10 hPa temperature
+# (scripts/strat/nh_vortex.py --from-records), its run-to-run figure (run_record.py combined vortex), the days 1-15
+# sudden-warming summary that ssw.html reads (ssw_summary.py), the polar cap at sea level and 500 hPa, the AO and NAO and the NAO's definitions (polarcap.py --combined,
+# run_record.py combined polarcap / telecon / nao), the vortex's shape at 10 hPa (vortex_shape.py --combined, run_record.py combined
+# vshape), the descent watch (descent_watch.py --combined: does a member's stratosphere explain its Arctic surface;
+# run_record.py combined reach / ring), and how the recent runs verified (strat_verify.py). Each model's job records its own run as it lands (strat.yml AIFS-ENS; strat-ifs.yml the IFS-ENS, IFS
+# control, GDPS, GEOS FP, and GEFS and GEPS - the fast lane too; strat-aifs1.yml AIFS single); after every such run this draws them from each
+# model's newest record and main's published JSON. Nothing is downloaded, and this is the only writer of these files,
+# so runs that finish close together cannot overwrite each other's models: a later run of this cancels an earlier one
+# still going and draws the newer state.
+on:
+  workflow_run:
+    workflows:
+      - "Stratosphere (vortex, waves 1 and 2, E-P flux from GEFS)"
+      - "Stratosphere, IFS-ENS, IFS control, GEFS and GEPS (vortex, heat flux, waves 1 and 2, winds, drip, zero line, jet)"
+      - "Stratosphere, AIFS single (vortex winds, waves 1 and 2, drip, polar cap, vortex record)"
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: strat-combine
+  cancel-in-progress: true
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  MPLBACKEND: Agg
+
+jobs:
+  combine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main   # a workflow_run event checks out the default branch as it is now; the dispatch says so too
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Python dependencies
+        run: |
+          pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Draw from every model's newest record
+        run: |
+          OUT="assets/sst/nh_vortex.webp assets/sst/nh_vortex_temp.webp assets/sst/nh_vortex_runs.webp assets/sst/data/ssw_summary.json
+               assets/sst/polarcap_models.webp assets/sst/runs/polarcap_all.webp
+               assets/sst/telecon_models.webp assets/sst/runs/telecon_all.webp assets/sst/nao_models.webp assets/sst/runs/nao_all.webp
+               assets/sst/vshape_models.webp assets/sst/runs/vshape_all.webp assets/sst/runs/verify_strat.webp
+               assets/sst/runs/descent_all.webp
+               assets/sst/dwatch_link.webp assets/sst/data/dwatch.json assets/sst/runs/reach_all.webp assets/sst/runs/ring_all.webp"
+          draw() {
+            python scripts/strat/nh_vortex.py --from-records || echo "::warning::the vortex figure did not draw; keeping the previous one"
+            python scripts/strat/run_record.py combined vortex --out assets/sst/nh_vortex_runs.webp \
+              || echo "::warning::the vortex run-to-run figure did not draw; keeping the previous one"
+            python scripts/strat/polarcap.py --combined || echo "::warning::the polar-cap / AO-NAO figures did not draw; keeping the previous ones"
+            python scripts/strat/vortex_shape.py --combined || echo "::warning::the vortex-shape figure did not draw; keeping the previous one"
+            python scripts/strat/strat_verify.py || echo "::warning::the verification figure did not draw; keeping the previous one"
+            python scripts/strat/descent_watch.py --combined || echo "::warning::the descent-watch link figure did not draw; keeping the previous one"
+            python scripts/strat/ssw_summary.py || echo "::warning::the SSW summary did not build; keeping the previous one"
+            for p in polarcap telecon nao vshape descent reach ring; do
+              python scripts/strat/run_record.py combined "$p" \
+                || echo "::warning::the $p run-to-run figure did not draw; keeping the previous one"
+            done
+          }
+          draw
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # never rebase: on a push race, reset to the fresh main and draw again from its records
+          for i in 1 2 3 4 5; do
+            for f in $OUT; do if [ -e "$f" ]; then git add "$f"; fi; done   # a figure with no record yet is not drawn
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "stratosphere: every model's newest run $(date -u +%Y-%m-%dT%H%MZ)"
+            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            echo "push $i rejected; resyncing"; sleep 5
+            timeout 120 git fetch --filter=blob:none origin main && git reset -q --hard origin/main && draw
+          done
+          echo "push failed after retries"; exit 1

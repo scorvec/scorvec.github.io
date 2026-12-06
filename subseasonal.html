@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subseasonal Outlook &mdash; GEPS and GEFS Weeks 1&ndash;5 &middot; Shawn Corvec</title>
+<meta name="description" content="Days 1–35 forecasts for the Americas and the globe from Canada's GEPS and NOAA's GEFS extended ensembles, one switch between them: weekly anomalies against the 1991–2020 normal with each model's drift removed, terciles, teleconnections, regimes, scenarios and the MJO.">
+<link rel="canonical" href="https://scorvec.com/subseasonal.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Subseasonal Outlook &mdash; GEPS and GEFS, Weeks 1&ndash;5">
+<meta property="og:description" content="Days 1-35 anomalies for the Americas and the globe from the GEPS and GEFS extended ensembles, against the 1991-2020 normal, with each model's drift removed using its own hindcast.">
+<meta property="og:url" content="https://scorvec.com/subseasonal.html">
+<meta property="og:image" content="https://scorvec.com/assets/geps/geps_na_t2m_weekly.webp">
+<meta property="og:site_name" content="Shawn Corvec &mdash; Weather &amp; Climate Monitors">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Subseasonal Outlook &mdash; GEPS and GEFS, Weeks 1&ndash;5">
+<meta name="twitter:description" content="Days 1-35 anomalies for the Americas and the globe from the GEPS and GEFS extended ensembles, against the 1991-2020 normal, with each model's drift removed using its own hindcast.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebPage",
+ "name": "Subseasonal outlook: GEPS and GEFS, weeks 1–5",
+ "url": "https://scorvec.com/subseasonal.html",
+ "description": "Days 1–35 forecasts for the Americas and the globe from Canada's GEPS and NOAA's GEFS extended ensembles, one switch between them: weekly anomalies against the 1991–2020 normal with each model's drift removed, terciles, teleconnections, regimes, scenarios and the MJO.",
+ "image": "https://scorvec.com/assets/geps/geps_na_t2m_weekly.webp",
+ "isPartOf": {
+  "@type": "WebSite",
+  "name": "Shawn Corvec",
+  "url": "https://scorvec.com/"
+ },
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="/assets/outlook.css?v=b84673c691">
+<link rel="stylesheet" href="/assets/stage.css?v=5ce0ee92b0">
+<style>
+  /* subseasonal.html — page-specific rules on top of /assets/outlook.css (shared with seas5 and sfs). */
+  /* the model switch: on the title's line on wide screens, under the title on narrow ones (stage.css .ss-host) */
+  .model-pick { display: inline-flex; margin: 0.2rem 0 0.6rem; }
+  .model-pick .pill { font-size: 0.95rem; padding: 0.35rem 1.1rem; }
+  @media (min-width: 1001px) { .ss-host > .page-header > .model-pick { order: -1; flex: 0 0 auto; margin: 0; } }
+  @media (max-width: 1000px) { .ss-host > .page-header > .model-pick { order: 1; align-self: flex-start; } }
+  table.tele { width: 100%; border-collapse: collapse; margin: 0.9rem 0 0.3rem; font-size: 0.78rem; }
+  table.tele th, table.tele td { padding: 0.35rem 0.4rem; text-align: center; border-bottom: 1px solid var(--rule); }
+  table.tele thead th { font-weight: 600; color: var(--ink); }
+  table.tele tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+  table.tele th span, table.tele td span { display: block; font-weight: 400; font-size: 0.7rem; color: var(--muted); }
+  table.tele td i { font-style: normal; color: #4a4640; }
+  table.tele td.r { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+  table.tele td.noskill { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.55) 0 4px, rgba(140,136,128,0.35) 4px 6px) !important; color: var(--muted); }
+  table.tele td.noskill b { color: var(--muted); }
+  @media (max-width: 640px) {   /* phones: short cell lines that do not wrap, the index names pinned while the weeks scroll */
+    table.tele td.wk { white-space: nowrap; }
+    #tele-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--surface); white-space: normal; }
+  }
+  .method-note { margin-top: 2rem; border-top: 1px solid var(--rule); padding-top: 1.2rem; }
+  .method-note h2 { font-family: var(--serif); font-weight: 500; font-size: 1rem; color: var(--ink); margin-bottom: 0.5rem; }
+  .method-note p { font-size: 0.82rem; color: var(--ink2); line-height: 1.7; max-width: 62rem; }
+  .method-note b { color: var(--ink); font-weight: 500; }
+  .method-note a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-light); white-space: nowrap; }
+  .method-note a:hover { border-bottom-color: var(--accent); }
+  /* the weeks 1-5 track record against ERA5 (verification.html#weeks), above the method */
+  .track { margin: 2rem 0 0; font-size: 0.9rem; color: var(--ink2); max-width: 62rem; }
+  .track a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-light); white-space: nowrap; }
+  /* the viewer is /assets/stage.css; the number tables sit under the caption */
+  #tele-table, #mjo-table { padding: 0 1.2rem; overflow-x: auto; }   /* phones: the five-week table scrolls inside the card (it was clipped) */
+  @media (max-width: 640px) { #tele-table, #mjo-table { padding: 0 0.5rem; } }
+</style>
+<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script>
+// The polar-vortex products live on the stratosphere page: forward old deep links (#vortex/nh, #vloop, #drip) to the
+// model picked (?model=gefs, else GEPS)
+(function () { var g = new URLSearchParams(location.search).get("model") === "gefs" ? "gefs" : "geps";
+  var m = {vortex: "vortex35/" + g, vloop: "vloop35/" + g, drip: "fdrip/" + g};
+  var h = location.hash.replace(/^#/, "").split("/"); if (!m[h[0]]) return;
+  var rest = h[0] === "vortex" ? h.slice(1, 2) : [];
+  location.replace("/stratosphere.html#" + [m[h[0]]].concat(rest).join("/")); })();
+</script>
+<style>.strat-links { margin: 0.6rem 0 0.2rem 1.1rem; line-height: 1.9; font-size: 0.95rem; }</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The next two weeks</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#vortex35"><span class="sh-t">Weeks 3–5 and the season</span><span class="sh-d">GEPS, GEFS, C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/stratosphere.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">QBO, momentum and the Brewer–Dobson</span></a></li>
+                  <li><a href="/stratosphere.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3" aria-current="page">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html" aria-current="page"><span class="sh-t">GEPS and GEFS, to day 35</span><span class="sh-d">Two extended ensembles, one switch</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems and CanSIPS</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+
+<main id="main">
+  <div class="page-header">
+    <p class="eyebrow" id="m-eyebrow">Days 1 to 35, from the ECCC GEPS extended ensemble, twice a week</p>
+    <h1>Subseasonal outlook</h1>
+    <div class="model-pick" role="group" aria-label="Model">
+      <button type="button" class="pill on" data-model="geps" aria-pressed="true" title="Environment and Climate Change Canada">GEPS</button><button type="button" class="pill" data-model="gefs" aria-pressed="false" title="NOAA">GEFS</button>
+    </div>
+    <p class="sub">Each run against the <b>1991&ndash;2020 normal</b>, with the model&rsquo;s own drift removed first.</p>
+    <div class="chips">
+      <div class="chip"><div class="l">cycle</div><div class="v" data-cycle>&ndash;</div><div class="s">extended run</div></div>
+      <div class="chip"><div class="l">valid</div><div class="v"><b data-valid>&ndash;</b></div><div class="s">days 1&ndash;35</div></div>
+      <div class="chip"><div class="l">members</div><div class="v" data-members>21</div><div class="s" data-ens>GEPS extended</div></div>
+      <div class="chip"><div class="l">anomaly base</div><div class="v">1991&ndash;2020</div><div class="s" data-base>via the 2001&ndash;2020 GEPS8 hindcast</div></div>
+    </div>
+  </div>
+
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Products"></aside>
+    <section class="ss-main">
+      <div class="crumb">
+        <div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div>
+      </div>
+      <div class="opts">
+        <div class="controls" id="opts-a"></div>
+        <div class="controls" id="opts-b"></div>
+        <div class="controls" id="opts-c"></div>
+      </div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="tele-table" hidden></div>
+      <div id="mjo-table" hidden></div>
+      <div id="about"></div>
+      <div class="chart-card-footer">
+        <span class="chart-sources" data-model="geps">Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a> &middot; GEPS8 hindcast 2001&ndash;2020 (ECCC, via the IRI Data Library) &middot; ECMWF AIFS-ENS and IFS-ENS open data (multi-model regimes): &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use &middot; ERA5: Copernicus Climate Change Service (C3S) / ECMWF, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of this information &middot; NCEP/NCAR Reanalysis 1, CPC teleconnection indices and CPC unified gauge precipitation (NOAA); EPO/WPO from ERA5 against the WeatherBench&nbsp;2 ERA5 climatology (Google Research); Long Paddock (Queensland Government) daily SOI &middot; NOAA GMGSI satellite OLR proxy</span>
+        <span class="chart-sources" data-model="gefs" hidden>NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; ECMWF AIFS-ENS and IFS-ENS open data (multi-model regimes): &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use &middot; ERA5: Copernicus Climate Change Service (C3S) / ECMWF, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of this information &middot; NCEP/NCAR Reanalysis 1 and CPC indices and gauge precipitation (NOAA) &middot; EPO/WPO from ERA5 against the WeatherBench&nbsp;2 ERA5 climatology (Google Research)</span>
+        <span class="chart-updated" data-init>&ndash;</span>
+      </div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+  <div class="dom-holder">
+    <div id="dom-stratlink" class="card" hidden></div>
+    <div id="dom-drift" class="card" hidden>
+      <div class="img-wrap"><img id="drift-img" alt="Operational GEFS minus its reforecast, zonal mean by lead" loading="lazy"></div>
+    </div>
+  </div>
+
+  <p class="track" id="wk-track" hidden></p>
+</main>
+
+<footer><span class="counter">GEPS and GEFS, days 1&ndash;35</span></footer>
+
+<script>
+// A menu rail picks the product; the option rows pick that product's settings. Only one
+// figure is ever in the DOM. The selection lives in the URL hash (#product/a/b/c) so any
+// view can be linked; arrow keys step through options and products. The model is the
+// page's switch above them, kept in the query (?model=gefs; GEPS without one).
+var FIELDS = [["t2m","2 m temp"],["t850","850 hPa temp"],["pr","Precip"],["mslp","MSLP"],["zg500","500 hPa Z"],
+              ["olr","OLR"],["u850","850 u"],["u200","200 u"],["v850","850 v"],
+              ["v200","200 v"]];
+var DOMAINS = {label:"Domain", items:[["na","North America"],["sa","South America"],["glb","Global (Mercator)"]]};
+// each model's files, numbers and words; the products read the one picked (M). A third model is one more entry
+// here and one more button in .model-pick.
+var MODELS = {
+  geps: {
+    name: "GEPS", dir: "assets/geps/", members: 21, globe: "1191/700", guide: "/guides/subseasonal.html",
+    fields: FIELDS.filter(function (f) { return f[0] !== "t850"; }),
+    meta: "assets/geps/cycle.json", tele: "assets/geps/telecon.json", mjo: "assets/geps/mjo_skill.json",
+    eyebrow: "Days 1 to 35, from the ECCC GEPS extended ensemble, twice a week",
+    base: "via the 2001–2020 GEPS8 hindcast", past: "hindcast", reliability: true,
+    cap: {
+      phase: "GEPS, 21 members, ENSO removed; last 30 days observed.",
+      skill: "GEPS8 hindcasts 2001–2020 against ERA5; red, ECMWF's published values.",
+      weekly: "Against the lead-matched GEPS hindcast",
+      cal: "Calibrated on the 2001–2020 hindcasts",
+      change: "This run minus the previous one, 3–4 days earlier; week 5 partial.",
+      daily: "Ensemble mean, 24-hour means."
+    },
+    teleCap: function (T) {
+      return "“cal” is the calibrated probability: the observed weekly index regressed on the hindcast ensemble-mean index over 2001–2020 starts within ±45 days of this date, applied to today’s ensemble mean, with the regression’s residual spread widened for the uncertainty of its own fit; skill r is the anomaly correlation of the hindcast ensemble mean, out of sample (each hindcast start is de-drifted against a climatology, and re-based with an ERA5 normal, that leave out its own year), so a cal near 31% / 31% with r near 0 is climatology. † marks a calibration the cross-validated check finds significantly biased or over- or under-confident (the Calibration check view). Hatched cells have skill r below " + T.skill_min + " or not significant (one-sided 5%, effective sample size, and a false discovery rate of 10% over every index and week); NAM 100 hPa has no hindcast (the GEPS8 archive has no 100 hPa height) and is uncalibrated. ";
+    },
+    mjoCap: function (J) {
+      return "GEPS8 hindcast, 2001–2020, four-member ensemble mean, verified against the observed RMM (ERA5, the same arithmetic) on the valid date, ENSO removed from both. “now” is the starts within ±45 days of day-of-year " + J.doy_now + ". The operational 21-member mean should reach each threshold two to three days later than these hindcast numbers.";
+    }
+  },
+  gefs: {
+    name: "GEFS", dir: "assets/gefs/", members: 31, globe: "760/557", guide: "/guides/gefs.html",
+    fields: FIELDS,
+    meta: "assets/gefs/data/gefs.json", tele: "assets/gefs/data/gefs_telecon.json", mjo: "assets/gefs/data/gefs_mjo_skill.json",
+    eyebrow: "Days 1 to 35, from the NOAA GEFS extended ensemble, every day",
+    base: "via the 2000–2019 GEFSv12 reforecast", past: "reforecast", reliability: false,
+    cap: {
+      phase: "GEFS members and mean, ENSO removed; observed from its own control analysis.",
+      skill: "GEFSv12 reforecasts 2000–2019 against ERA5; red, ECMWF's published values.",
+      weekly: "Against 1991–2020 through the GEFSv12 reforecast",
+      cal: "Calibrated on the 2000–2019 reforecasts",
+      change: "This run minus the previous run; week 5 partial.",
+      daily: "Ensemble mean of each day, against 1991–2020."
+    },
+    teleCap: function (T) {
+      return "“cal” is the calibrated probability: the observed weekly index regressed on the hindcast ensemble-mean index over 2000–2019 GEFS reforecast Wednesday starts (4 members) within ±45 days of this date, applied to today’s ensemble mean, with the regression’s residual spread widened for the uncertainty of its own fit; skill r is the anomaly correlation of the hindcast ensemble mean, out of sample (each reforecast start is de-drifted against a climatology, and re-based with an ERA5 normal, that leave out its own season), so a cal near 31% / 31% with r near 0 is climatology. Hatched cells have skill r below " + T.skill_min + " or not significant at 5% (one-sided t-test on an effective sample size corrected for the overlap of weekly starts, and a false discovery rate of 10% over every index and week); NAM 100 hPa is calibrated like the rest, on the reforecast’s 100 hPa height. ";
+    },
+    mjoCap: function (J) {
+      return "GEFSv12 reforecast, 2000–2019 weekly starts, four-member ensemble mean, verified against the observed RMM (ERA5, the same arithmetic) on the valid date, ENSO removed from both. “now” is the starts within ±45 days of day-of-year " + J.doy_now + ". The dotted 31-member estimate in the figure (and cor_31_members_estimate in the data) is what the operational ensemble mean should reach.";
+    }
+  }
+};
+var MODEL = new URLSearchParams(location.search).get("model");
+if (!MODELS[MODEL]) MODEL = "geps";
+var M = MODELS[MODEL];
+function D() { return M.dir + MODEL + "_"; }   // a figure's path up to its own name, e.g. assets/gefs/gefs_
+var P = {
+  mjo: {label: "MJO", a: {label:"View", items:[["phase","Phase diagram"],["hov","Propagation"],["skill","Hindcast skill"]]},
+        img: function (a) { return D() + "mjo_" + (a==="skill" ? "skill" : a==="phase" ? "phase" : "hovmoller") + ".webp"; },
+        cap: function (a) { return a==="phase" ? M.cap.phase : a==="hov" ? "OLR and 850 hPa wind, 15°S–15°N." : M.cap.skill; }},
+  weekly: {label: "Weekly means, weeks 1–5", fit: false, a: DOMAINS,
+        b: function () { return {label:"Field", items: M.fields}; },
+        c: function (a,b) { return MASKABLE.indexOf(b) >= 0 ? {label:"Skill dots", items:[["off","Off"],["on","On"]]} : null; },
+        img: function (a,b,c) { return D() + a + "_" + b + "_weekly" + (c==="on" ? "_masked" : "") + ".webp"; },
+        cap: function (a,b,c) { return M.cap.weekly + (c==="on" ? "; dots where it has skill." : "."); }},
+  probs: {label: "Weekly terciles — temperature & precipitation", fit: false, a: DOMAINS,
+        b: {label:"Field", items:[["t2m","2 m temp"],["pr","Precip"]]},
+        c: {label:"Probability", items:[["raw","Raw members"],["cal","Hindcast-calibrated"]]},
+        img: function (a,b,c) { return D() + a + "_" + b + "_prob_" + c + ".webp"; },
+        cap: function (a,b,c) { return (c==="raw" ? "Share of the " + M.members + " members in each 2016–2025 tercile" : M.cap.cal) + "; dots where it has skill." + (b==="pr" ? " Hatched: no gauge truth." : ""); }},
+  change: {label: "Change vs previous run, weeks 1–5", fit: false, a: DOMAINS,
+        // a field's first run has no previous run to compare with (a model whose metadata lists its figures)
+        b: function (a) { var F = META[MODEL] && META[MODEL].figures;
+          return {label:"Field", items: M.fields.filter(function (f) { return !F || F.indexOf(MODEL + "_" + a + "_" + f[0] + "_change.webp") >= 0; })}; },
+        img: function (a,b) { return D() + a + "_" + b + "_change.webp"; },
+        cap: function () { return M.cap.change; }},
+  telecon: {label: "Teleconnections — AO, NAO, PNA, EPO, WPO, NAM …", fit: false,
+        a: function () { return {label:"View", items: [["series","Index plumes"],["probs","Weekly probabilities"]]
+          .concat(M.reliability ? [["reliability","Calibration check"]] : [], [["patterns","Loading patterns"]])}; },
+        b: function (a) { return a === "series" ? {label:"Index", items: teleIds()}
+          : (a === "probs" && naoFlavours() ? {label:"Indices", items:[["main","All indices"],["nao","NAO flavours"]]} : null); },
+        c: function (a,b) { var f = a === "series" && b === "nao" && naoFlavours(); return f ? {label:"Flavour", items: f} : null; },
+        // the loading patterns are the reanalysis's, the same for every model
+        img: function (a,b,c) { return a === "patterns" ? "assets/geps/geps_telecon_patterns.webp"
+          : a === "series" && b && b !== "board" ? D() + "telecon_plume_" + (b === "nao" && c ? c : b) + ".webp"
+          : D() + "telecon_" + a + (a === "probs" && b === "nao" ? "_nao" : "") + ".webp"; },
+        cap: function (a) { return a==="series" ? "Every member; " + M.name + " analyses, then the forecast; previous run dashed." : a==="probs" ? "Members (upper bar), calibrated (lower); hatched, no skill." : a==="reliability" ? "Cross-validated on the hindcast years." : "NCEP/NCAR R1 1991–2020, regressed on each index."; }},
+  regimes: {label: "Weather regimes — Euro-Atlantic & North America", fit: false,
+        a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
+        b: function () { return {label:"View", items:[["multi","Multi-model forecast"],["fc", M.name + " forecast"],["centroids","Regime patterns"],["impacts","What each regime brings"]]}; },
+        c: function (a,b) { return b==="impacts" ? {label:"Season", items:[["cold","Oct–Mar set"],["warm","Apr–Sep set"]]} : null; },
+        img: function (a,b,c) { return b==="multi" ? "assets/regimes/regimes_" + a + "_combined.webp"
+                                   : (b==="fc" ? D() + "regimes_" + a + "_fc.webp"
+                                   : (b==="impacts" ? "assets/geps/regimes_impacts_" + a + "_" + (c || "cold") + ".webp"
+                                                    : "assets/geps/geps_regimes_" + a + ".webp")); },
+        cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; hatched weeks lack " + M.past + " skill." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
+  clusters: {label: "500 hPa scenarios — ensemble clusters by week", fit: false,
+        a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
+        img: function (a) { return D() + "clusters_" + a + ".webp"; },
+        cap: function () { return "Scenarios only where they beat a random-rotation test; otherwise faded."; }},
+  daily: {label: "Daily animation", a: DOMAINS,
+        frame: function (a) { return "sst_anim.html?base=" + M.dir + "anim&manifest=" + MODEL + "_" + a + "_manifest.json&embed=1"; },
+        ratio: function (a) { return a==="na" ? "760/640" : (a==="sa" ? "760/1041" : M.globe); },
+        cap: function () { return M.cap.daily; }},
+  // GEFS only: the card is shown while GEFS is picked (gated, so it leaves the rail for the others)
+  drift: {label: "Drift correction — operational GEFS vs its reforecast", dom: function () { return "dom-drift"; }, gated: true,
+        cap: function () { return "Operational GEFS minus its reforecast, from the 45 latest verified runs."; }},
+  stratlink: {label: "Stratosphere: on the stratosphere page", dom: function () { return "dom-stratlink"; }}
+};
+var MASKABLE = ["t2m","pr","zg500","mslp"];   // fields with a hindcast skill file
+var TELE_IDS = [["board","All indices (board)"],["ao","AO — Arctic Oscillation"],["nao","NAO — North Atlantic Oscillation"],
+  ["pna","PNA — Pacific / North American"],["epo","EPO — Eastern Pacific Oscillation"],["wpo","WPO — Western Pacific Oscillation"],
+  ["soi","SOI — Southern Oscillation Index"],["eqsoi","EQSOI — Equatorial SOI"],
+  ["ea","EA — East Atlantic"],["wp","WP — West Pacific"],["epnp","EP/NP — East Pacific / North Pacific"],
+  ["eawr","EA/WR — East Atlantic / West Russia"],["sca","SCA — Scandinavia"],["tnh","TNH — Tropical / N. Hemisphere (Dec–Feb)"],
+  ["pol","POL — Polar / Eurasia"],["nam100","NAM 100 hPa — Northern Annular Mode"],["aao","AAO — Antarctic Oscillation (SAM)"]];
+// Only the indices this run drew: telecon.json lists them (the run leaves out a pattern CPC does not define in the
+// valid months, e.g. TNH outside December-February), so no option points at a plume that is not there.
+function teleIds() { var T = TELE[MODEL]; return T ? TELE_IDS.filter(function (t) { return t[0] === "board" || T.indices[t[0]]; }) : TELE_IDS; }
+// The NAO's other definitions and the Greenland Blocking Index, behind the NAO's own picker: all of them until the run's
+// json arrives (so a link to one opens it), then the ones the run drew.
+var NAO_FLAVOURS = [["nao","CPC"],["nao_hurrell","Hurrell stations"],["nao_pc","Hurrell PC"],["nao_jones","Jones"],["gbi","Greenland blocking"]];
+var TELE_SHORT = {nao_hurrell: "NAO-H", nao_pc: "NAO-PC", nao_jones: "NAO-J"};
+function naoFlavours() {
+  var T = TELE[MODEL]; if (!T) return NAO_FLAVOURS;
+  return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
+}
+var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
+              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"]]],
+              ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
+              ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
+// One viewer for the site (assets/stage.js): the selection lives in the #product/a/b/c hash, also followed on
+// hashchange (the finder's same-page jumps); the tables follow the selection.
+var sel = { p: null, a: null, b: null, c: null };
+var $ = function (id) { return document.getElementById(id); };
+// each model's run, from its own metadata: its cycle is the cache key of every still
+var META = {};
+window.STAGE = {
+  version: function () { return META[MODEL] ? META[MODEL].cycle : null; },
+  groups: GROUPS.map(function (g) { return { label: g[0], ico: g[1], items: g[2] }; }),
+  guide: M.guide,
+  products: P,
+  onRender: function (s) { sel = s; teleTable(s.p === "telecon"); mjoTable(s.p === "mjo" && s.a === "skill"); }
+};
+
+// The numbers behind the teleconnection figures: one row per index, one cell
+// per week with P(<= -0.5) / P(>= +0.5), the weekly mean and its change since
+// the previous run. Rendered from the model's telecon json so it never drifts from the plots.
+var TELE = {};   // per model: undefined before the fetch, false while it runs or after it failed
+function teleTable(show) {
+  var host = $("tele-table"), m = MODEL;
+  host.hidden = !show;
+  if (!show) return;
+  if (TELE[m] === undefined) {
+    TELE[m] = false;
+    fetch(M.tele).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        if (!j || !j.indices || !Object.keys(j.indices).length) throw new Error("no indices");   // stays false
+        TELE[m] = j;
+        if (m !== MODEL) return;
+        // the index list may have shrunk (teleIds) and the NAO flavours appear with the data: redraw the options,
+        // which redraws this table too
+        if (sel.p === "telecon" && (sel.a === "series" || sel.a === "probs") && window.STAGE.refresh) window.STAGE.refresh();
+        else teleTable(sel.p === "telecon");
+      })
+      .catch(function () { if (m === MODEL) host.innerHTML = ""; });
+    host.innerHTML = "";
+    return;
+  }
+  var T = TELE[m];
+  if (!T) { host.innerHTML = ""; return; }
+  // the NAO's flavours replace the other indices while the NAO's picker is open
+  var nao = sel.b === "nao";
+  var ids = Object.keys(T.indices).filter(function (id) {
+    return nao ? id === "nao" || T.indices[id].set === "nao" : T.indices[id].set !== "nao";
+  });
+  // the columns are the run's weeks; an index CPC does not define in some of them (EP/NP outside its months) leaves those cells empty
+  var wk = ids.map(function (id) { return T.indices[id].weeks; }).reduce(function (a, b) { return b.length > a.length ? b : a; });
+  var h = '<table class="tele"><thead><tr><th>index</th>';
+  wk.forEach(function (w) {
+    h += "<th>week " + w.week + "<span>" + w.d0.slice(5).replace("-", "/") + " – " + w.d1.slice(5).replace("-", "/") + (w.ndays < 7 ? " (" + w.ndays + " d)" : "") + "</span></th>";
+  });
+  h += (nao ? "<th>vs published<span>index</span></th>" : "<th>vs CPC<span>out of sample</span></th>") + "</tr></thead><tbody>";
+  ids.forEach(function (id) {
+    var x = T.indices[id];
+    h += "<tr><th>" + (TELE_SHORT[id] || id.toUpperCase()) + "<span>" + x.name + "</span></th>";
+    wk.forEach(function (col) {
+      var w = x.weeks.find(function (v) { return v.week === col.week; });
+      if (!w) { h += '<td class="wk"><span>not defined</span></td>'; return; }
+      var tilt = w.p_pos - w.p_neg;
+      var bg = tilt > 0 ? "rgba(180,69,60," + (0.08 + 0.55 * tilt) + ")"
+                        : "rgba(44,95,168," + (0.08 - 0.55 * tilt) + ")";
+      var d = ("prev_mean" in w) ? " <i>Δ" + (w.mean - w.prev_mean >= 0 ? "+" : "") + (w.mean - w.prev_mean).toFixed(1) + "</i>" : "";
+      var off = w.cal_cv && (w.cal_cv.miscal_bias || w.cal_cv.miscal_spread) ? " †" : "";
+      var cal = ("skill_r" in w) ? "<span>cal " + Math.round(w.cal_p_neg * 100) + "% / " + Math.round(w.cal_p_pos * 100) + "%" + off + "</span><span>skill r " + w.skill_r.toFixed(2) + "</span>"
+                                 : (x.has_hindcast ? "" : "<span><i>no hindcast</i></span>");
+      var cls = w.no_skill ? ' class="wk noskill"' : ' class="wk"';
+      h += '<td' + cls + ' style="background:' + bg + '"><b>' + Math.round(w.p_neg * 100) + "% / " + Math.round(w.p_pos * 100) + "%</b><span>mean " + (w.mean >= 0 ? "+" : "") + w.mean.toFixed(1) + d + "</span>" + cal + "</td>";
+    });
+    var src = x.reference && x.reference !== "CPC" ? ", " + x.reference : "";
+    var r = x.r_daily != null ? "r " + x.r_daily.toFixed(2) + " daily" + src : (x.r_monthly != null ? "r " + x.r_monthly.toFixed(2) + " monthly" + src : "—");
+    h += "<td class=\"r\">" + r + "</td></tr>";
+  });
+  h += "</tbody></table><p class=\"cap\">P(weekly mean ≤ −" + T.threshold + " seasonal sd) / P(≥ +" + T.threshold + " seasonal sd) over " + T.n_members + " members; cells tilt red toward the positive phase, blue toward the negative. " +
+       (T.prev_cycle ? "Δ is the change in the weekly mean since the " + T.prev_cycle.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") + " run. " : "") + M.teleCap(T) +
+       "r is the correlation of this index reproduction with CPC’s published index, scored out of sample (patterns fitted 1991–2005, scored 2006–2020; AO/AAO are EOFs with no fit to CPC)." +
+       (nao ? " The NAO’s other definitions are checked against the series they reproduce over 1991–2020, nothing fitted: Hurrell’s at NCAR, Jones’s at CRU, the Greenland Blocking Index at PSL." : "") + "</p>";
+  host.innerHTML = h;
+}
+
+// MJO hindcast skill numbers, from the model's mjo skill json: the forecast day at which
+// the bivariate correlation falls through 0.6 and 0.5, and the correlation at
+// fixed leads, per subset of starts.
+var MJOS = {};   // per model, as TELE
+function mjoTable(show) {
+  var host = $("mjo-table"), m = MODEL;
+  host.hidden = !show;
+  if (!show) return;
+  if (MJOS[m] === undefined) {
+    MJOS[m] = false;
+    fetch(M.mjo).then(function (r) { return r.json(); })
+      .then(function (j) { MJOS[m] = j; if (m === MODEL) mjoTable(sel.p === "mjo" && sel.a === "skill"); })
+      .catch(function () { if (m === MODEL) host.innerHTML = ""; });
+    host.innerHTML = "";
+    return;
+  }
+  var J = MJOS[m];
+  if (!J) { host.innerHTML = ""; return; }
+  var days = [5, 10, 15, 20, 25, 30];
+  var h = '<table class="tele"><thead><tr><th>starts</th><th>n</th><th>day COR = 0.6</th><th>day COR = 0.5</th>';
+  days.forEach(function (d) { h += "<th>COR day " + d + "</th>"; });
+  h += "</tr></thead><tbody>";
+  Object.keys(J.subsets).forEach(function (k) {
+    var x = J.subsets[k];
+    h += "<tr><th>" + k + "</th><td>" + x.n_starts + "</td><td><b>" + (x["day_cor_0.6"] == null ? "—" : x["day_cor_0.6"].toFixed(1)) + "</b></td><td><b>" + (x["day_cor_0.5"] == null ? "—" : x["day_cor_0.5"].toFixed(1)) + "</b></td>";
+    days.forEach(function (d) { h += "<td>" + x.cor[d - 1].toFixed(2) + "</td>"; });
+    h += "</tr>";
+  });
+  var e = J.ecmwf_reference;
+  h += '<tr><th>ECMWF extended range, published</th><td>—</td><td><b>' + e["COR 0.6"][0] + "–" + e["COR 0.6"][1] + '</b></td><td><b>' + e["COR 0.5"][0] + "–" + e["COR 0.5"][1] + "</b></td><td colspan=\"6\"><span>Vitart (2017, QJRMS) and ECMWF verification memoranda; 11-member reforecast mean, own analysis as truth — a reference, not a like-for-like score</span></td></tr>";
+  h += "</tbody></table><p class=\"cap\">" + M.mjoCap(J) + "</p>";
+  host.innerHTML = h;
+}
+
+// The model's words and numbers around the viewer: the opening line, the chips, the footer date, the sources, the
+// stratosphere card, the drift card and the track record. The workflows (geps.yml, gefs.yml) write each model's
+// metadata json and never commit this page (a run that started before a page edit would commit its stale copy and
+// revert the edit); the text in the markup is only the no-JS fallback.
+var WEEKS = null;   // the weeks 1-5 track record (verification.html#weeks, scripts/verify/weeks_acc.py)
+function dress() {
+  var Mt = META[MODEL] || {};
+  $("m-eyebrow").textContent = M.eyebrow;
+  document.querySelectorAll("[data-cycle]").forEach(function (e) { e.textContent = Mt.init || "–"; });
+  document.querySelectorAll("[data-init]").forEach(function (e) { e.textContent = Mt.init ? "init " + Mt.init : "–"; });
+  document.querySelectorAll("[data-valid]").forEach(function (e) { e.textContent = Mt.valid || "–"; });
+  document.querySelectorAll("[data-members]").forEach(function (e) { e.textContent = Mt.members || M.members; });
+  document.querySelectorAll("[data-ens]").forEach(function (e) { e.textContent = M.name + " extended"; });
+  document.querySelectorAll("[data-base]").forEach(function (e) { e.textContent = M.base; });
+  document.querySelectorAll(".chart-sources[data-model]").forEach(function (e) { e.hidden = e.dataset.model !== MODEL; });
+  document.querySelectorAll(".model-pick .pill").forEach(function (b) {
+    var on = b.dataset.model === MODEL; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  var v = "/stratosphere.html#", m = MODEL;
+  $("dom-stratlink").innerHTML = "<h2>" + M.name + " stratosphere: on the stratosphere page</h2>" +
+    '<p class="note">The polar-vortex products of this model are on the <a href="' + v + "vortex35/" + m + '">stratosphere page</a>, under ' +
+    "&ldquo;Weeks 3&ndash;5&rdquo;, side by side with the other models there and with every model&rsquo;s vortex forecast from the next " +
+    "two weeks out to the season. The figures are the same files, updated by the same " + M.name + " run.</p>" +
+    '<ul class="strat-links"><li><a href="' + v + "vortex35/" + m + '">Polar vortex diagnostics, days 1&ndash;35 &rarr;</a></li>' +
+    '<li><a href="' + v + "vloop35/" + m + '">Polar vortex loop, 10 and 100&nbsp;hPa &rarr;</a></li>' +
+    '<li><a href="' + v + "fdrip/" + m + '">Dripping paint, ground to 10&nbsp;hPa &rarr;</a></li>' +
+    '<li><a href="' + v + "heatflux35/nh/" + m + '">100&nbsp;hPa eddy heat flux &rarr;</a></li></ul>';
+  // the drift card is GEFS's; hiding it takes it out of the rail (and off the stage if it was there)
+  if (MODEL === "gefs") $("drift-img").src = "assets/gefs/gefs_drift.webp" + (Mt.cycle ? "?v=" + Mt.cycle : "");
+  $("dom-drift").hidden = MODEL !== "gefs";
+  track();
+}
+function track() {
+  var c = WEEKS && WEEKS.cells["zg500/nh"], el = $("wk-track"), K = M.name;
+  if (!c || !c[K]) { el.hidden = true; return; }
+  var show = function (rs) { return rs.map(function (r) { return r.ns ? "n.s." : r.few ? "not yet" : r.mean.toFixed(2); }).join(", "); };
+  var link = '<a href="/verification.html#weeks">Weeks 1–5 on the verification page &rarr;</a>';
+  var ns = c[K].concat(c.persistence).some(function (r) { return r.ns; }) ? " (n.s.: not significant)" : "";
+  el.innerHTML = c[K].every(function (r) { return r.few; })
+    ? K + " track record against ERA5: not enough runs yet (" + (WEEKS.runs[K].n || "none") + " scored so far; a week is tested from " + WEEKS.test.min_weeks + " weeks of starts). " + link
+    : K + " track record against ERA5, 500&nbsp;hPa height over 20–90°N, weeks 1 to 5: anomaly correlation " + show(c[K]) + " over " +
+      WEEKS.runs[K].n + " runs; persistence " + show(c.persistence) + ns + ". " + link;
+  el.hidden = false;
+}
+function pick(m) {
+  if (m === MODEL || !MODELS[m]) return;
+  MODEL = m; M = MODELS[m]; window.STAGE.guide = M.guide;
+  history.replaceState(null, "", location.pathname + (m === "geps" ? "" : "?model=" + m) + location.hash);
+  dress();
+  if (window.STAGE.refresh) window.STAGE.refresh();
+}
+document.querySelectorAll(".model-pick .pill").forEach(function (b) { b.addEventListener("click", function () { pick(b.dataset.model); }); });
+(function () {
+  var MO = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function md(iso) { var d = new Date(iso + "T00:00:00Z"); return MO[d.getUTCMonth()] + " " + d.getUTCDate(); }
+  // each model's metadata in its own shape, read into one: cycle, init, valid, members (and GEFS's figure list)
+  var READ = {
+    geps: function (j) {
+      if (!j || !/^\d{4}-\d{2}-\d{2}$/.test(j.init_date || "")) return null;
+      return { cycle: j.cycle, init: j.init_date + " " + (j.init_hour || "00") + "Z", members: 21,
+               valid: j.valid_from && j.valid_to ? md(j.valid_from) + " – " + md(j.valid_to) : null };
+    },
+    gefs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures } : null; }
+  };
+  dress();
+  Object.keys(MODELS).forEach(function (m) {
+    fetch(MODELS[m].meta, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+      .then(function (j) {
+        var x = READ[m](j); if (!x) return;
+        META[m] = x;
+        if (m !== MODEL) return;
+        dress();
+        if (window.STAGE.refresh) window.STAGE.refresh();
+      }).catch(function () {});
+  });
+  fetch("/assets/verification/weeks.json").then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (wk) { WEEKS = wk; track(); }).catch(function () {});
+})();
+
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+<script src="/assets/stage.js?v=faaf620d37" defer></script>
+</body>
+</html>
