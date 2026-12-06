@@ -57,7 +57,7 @@
     "nao_var": 15.8546,
     "down": -0.1887,
     "down_sd": -0.2689,
-    "gain": -0.6772
+    "gain": -0.6891
    },
    "tau": 17.97,
    "members_values": {
@@ -80,14 +80,14 @@
      -0.2689
     ],
     "gain": [
-     -0.6772
+     -0.6891
     ]
    },
    "percentile_of_era5": {
     "efp": 30.3,
     "g_na": 0.0,
     "b": 0.0,
-    "gain": 89.5,
+    "gain": 91.8,
     "down": 0.9,
     "nao_var": 99.6,
     "down_sd": 10.6
@@ -96,7 +96,7 @@
     "efp": 0.6973,
     "g_na": 0.001,
     "b": 1.0,
-    "gain": 0.8951,
+    "gain": 0.9181,
     "down": 0.01,
     "nao_var": 0.005,
     "down_sd": 0.1069
@@ -106,8 +106,8 @@
   "ACCESS-ESM1-5": {
    "members": 5,
    "winters": 320,
-   "ssw_events": 54,
-   "ssw_per_decade": 1.69,
+   "ssw_events": 53,
+   "ssw_per_decade": 1.66,
    "mean": {
     "efp": 0.2741,
     "g_na": -60.3172,
@@ -165,7 +165,7 @@
      -0.653,
      -0.4904,
      -0.451,
-     -0.5069,
+     -0.5068,
      -0.5592
     ]
    },
@@ -173,7 +173,7 @@
     "efp": 94.7,
     "g_na": 0.0,
     "b": 1.3,
-    "gain": 52.8,
+    "gain": 51.2,
     "down": 0.0,
     "nao_var": 100.0,
     "down_sd": 0.0
@@ -182,7 +182,7 @@
     "efp": 0.0539,
     "g_na": 0.001,
     "b": 0.987,
-    "gain": 0.5285,
+    "gain": 0.5125,
     "down": 0.001,
     "nao_var": 0.001,
     "down_sd": 0.001
@@ -471,8 +471,8 @@
   "CESM2-FV2": {
    "members": 3,
    "winters": 192,
-   "ssw_events": 90,
-   "ssw_per_decade": 4.69,
+   "ssw_events": 89,
+   "ssw_per_decade": 4.64,
    "mean": {
     "efp": 0.3574,
     "g_na": -72.1296,
@@ -480,7 +480,7 @@
     "nao_var": 20.2706,
     "down": -0.3452,
     "down_sd": -0.4165,
-    "gain": -0.8481
+    "gain": -0.8329
    },
    "tau": 24.76,
    "members_values": {
@@ -517,14 +517,14 @@
     "gain": [
      -0.6546,
      -1.1075,
-     -0.7822
+     -0.7364
     ]
    },
    "percentile_of_era5": {
     "efp": 30.9,
     "g_na": 0.7,
     "b": 0.0,
-    "gain": 98.4,
+    "gain": 98.2,
     "down": 99.5,
     "nao_var": 68.5,
     "down_sd": 97.2
@@ -533,7 +533,7 @@
     "efp": 0.6913,
     "g_na": 0.008,
     "b": 1.0,
-    "gain": 0.984,
+    "gain": 0.982,
     "down": 0.995,
     "nao_var": 0.3157,
     "down_sd": 0.972
@@ -1099,8 +1099,8 @@
   "EC-Earth3": {
    "members": 5,
    "winters": 313,
-   "ssw_events": 162,
-   "ssw_per_decade": 5.18,
+   "ssw_events": 159,
+   "ssw_per_decade": 5.08,
    "mean": {
     "efp": 0.3015,
     "g_na": -84.7138,
@@ -1108,7 +1108,7 @@
     "nao_var": 15.7964,
     "down": -0.1815,
     "down_sd": -0.2143,
-    "gain": -0.6588
+    "gain": -0.6851
    },
    "tau": 14.4,
    "members_values": {
@@ -1157,7 +1157,7 @@
     "gain": [
      -0.8168,
      -0.8239,
-     -0.5798,
+     -0.7112,
      -0.5498,
      -0.5237
     ]
@@ -1166,7 +1166,7 @@
     "efp": 82.2,
     "g_na": 93.9,
     "b": 0.8,
-    "gain": 77.9,
+    "gain": 87.8,
     "down": 2.7,
     "nao_var": 97.2,
     "down_sd": 0.0
@@ -1175,7 +1175,7 @@
     "efp": 0.1788,
     "g_na": 0.9391,
     "b": 0.992,
-    "gain": 0.7792,
+    "gain": 0.8781,
     "down": 0.028,
     "nao_var": 0.029,
     "down_sd": 0.001
@@ -1508,8 +1508,8 @@
   "HadGEM3-GC31-LL": {
    "members": 4,
    "winters": 256,
-   "ssw_events": 191,
-   "ssw_per_decade": 7.46,
+   "ssw_events": 185,
+   "ssw_per_decade": 7.23,
    "mean": {
     "efp": 0.3482,
     "g_na": -75.0898,
@@ -1517,7 +1517,7 @@
     "nao_var": 13.8275,
     "down": -0.2052,
     "down_sd": -0.2887,
-    "gain": -0.6084
+    "gain": -0.6096
    },
    "tau": 15.92,
    "members_values": {
@@ -1558,17 +1558,17 @@
      -0.3302
     ],
     "gain": [
-     -0.6254,
+     -0.6186,
      -0.6598,
-     -0.4342,
-     -0.7143
+     -0.4374,
+     -0.7225
     ]
    },
    "percentile_of_era5": {
     "efp": 42.2,
     "g_na": 5.9,
     "b": 1.8,
-    "gain": 79.1,
+    "gain": 80.4,
     "down": 6.0,
     "nao_var": 100.0,
     "down_sd": 14.0
@@ -1577,7 +1577,7 @@
     "efp": 0.5784,
     "g_na": 0.0599,
     "b": 0.982,
-    "gain": 0.7912,
+    "gain": 0.8042,
     "down": 0.0609,
     "nao_var": 0.001,
     "down_sd": 0.1409
@@ -1587,8 +1587,8 @@
   "HadGEM3-GC31-MM": {
    "members": 4,
    "winters": 256,
-   "ssw_events": 169,
-   "ssw_per_decade": 6.6,
+   "ssw_events": 167,
+   "ssw_per_decade": 6.52,
    "mean": {
     "efp": 0.374,
     "g_na": -71.1074,
@@ -1596,7 +1596,7 @@
     "nao_var": 16.75,
     "down": -0.218,
     "down_sd": -0.3024,
-    "gain": -0.6761
+    "gain": -0.6874
    },
    "tau": 16.05,
    "members_values": {
@@ -1637,9 +1637,9 @@
      -0.317
     ],
     "gain": [
-     -0.7551,
+     -0.7947,
      -0.6447,
-     -0.6704,
+     -0.6763,
      -0.634
     ]
    },
@@ -1647,7 +1647,7 @@
     "efp": 16.3,
     "g_na": 0.0,
     "b": 0.3,
-    "gain": 84.8,
+    "gain": 85.6,
     "down": 13.7,
     "nao_var": 96.2,
     "down_sd": 22.4
@@ -1656,7 +1656,7 @@
     "efp": 0.8372,
     "g_na": 0.001,
     "b": 0.997,
-    "gain": 0.8482,
+    "gain": 0.8561,
     "down": 0.1379,
     "nao_var": 0.039,
     "down_sd": 0.2248
@@ -1926,8 +1926,8 @@
   "IPSL-CM6A-LR": {
    "members": 5,
    "winters": 320,
-   "ssw_events": 306,
-   "ssw_per_decade": 9.56,
+   "ssw_events": 304,
+   "ssw_per_decade": 9.5,
    "mean": {
     "efp": 0.3289,
     "g_na": -54.9219,
@@ -1935,7 +1935,7 @@
     "nao_var": 21.7139,
     "down": -0.2043,
     "down_sd": -0.2301,
-    "gain": -0.8611
+    "gain": -0.8592
    },
    "tau": 13.88,
    "members_values": {
@@ -1982,10 +1982,10 @@
      -0.2339
     ],
     "gain": [
-     -0.8121,
+     -0.8127,
      -0.85,
      -0.7462,
-     -0.957,
+     -0.947,
      -0.94
     ]
    },
@@ -2012,8 +2012,8 @@
   "KACE-1-0-G": {
    "members": 3,
    "winters": 192,
-   "ssw_events": 110,
-   "ssw_per_decade": 5.73,
+   "ssw_events": 109,
+   "ssw_per_decade": 5.68,
    "mean": {
     "efp": 0.3312,
     "g_na": -73.6891,
@@ -2021,7 +2021,7 @@
     "nao_var": 14.4316,
     "down": -0.2187,
     "down_sd": -0.305,
-    "gain": -0.5458
+    "gain": -0.5445
    },
    "tau": 14.54,
    "members_values": {
@@ -2057,7 +2057,7 @@
     ],
     "gain": [
      -0.489,
-     -0.5548,
+     -0.5509,
      -0.5936
     ]
    },
@@ -2065,7 +2065,7 @@
     "efp": 53.2,
     "g_na": 1.2,
     "b": 0.0,
-    "gain": 64.4,
+    "gain": 63.3,
     "down": 18.1,
     "nao_var": 99.4,
     "down_sd": 29.0
@@ -2074,7 +2074,7 @@
     "efp": 0.4685,
     "g_na": 0.0138,
     "b": 1.0,
-    "gain": 0.6444,
+    "gain": 0.6334,
     "down": 0.1818,
     "nao_var": 0.007,
     "down_sd": 0.2907
@@ -2226,8 +2226,8 @@
   "MPI-ESM-1-2-HAM": {
    "members": 2,
    "winters": 128,
-   "ssw_events": 96,
-   "ssw_per_decade": 7.5,
+   "ssw_events": 95,
+   "ssw_per_decade": 7.42,
    "mean": {
     "efp": 0.293,
     "g_na": -75.5166,
@@ -2235,7 +2235,7 @@
     "nao_var": 16.1978,
     "down": -0.2662,
     "down_sd": -0.3284,
-    "gain": -0.739
+    "gain": -0.732
    },
    "tau": 11.39,
    "members_values": {
@@ -2265,14 +2265,14 @@
     ],
     "gain": [
      -0.8691,
-     -0.6088
+     -0.5949
     ]
    },
    "percentile_of_era5": {
     "efp": 83.6,
     "g_na": 8.8,
     "b": 4.4,
-    "gain": 92.4,
+    "gain": 92.1,
     "down": 63.9,
     "nao_var": 99.8,
     "down_sd": 43.4
@@ -2281,7 +2281,7 @@
     "efp": 0.1648,
     "g_na": 0.0889,
     "b": 0.956,
-    "gain": 0.9241,
+    "gain": 0.9211,
     "down": 0.6394,
     "nao_var": 0.003,
     "down_sd": 0.4346
@@ -2291,8 +2291,8 @@
   "MPI-ESM1-2-HR": {
    "members": 5,
    "winters": 320,
-   "ssw_events": 330,
-   "ssw_per_decade": 10.31,
+   "ssw_events": 329,
+   "ssw_per_decade": 10.28,
    "mean": {
     "efp": 0.3319,
     "g_na": -86.2223,
@@ -2300,7 +2300,7 @@
     "nao_var": 17.9503,
     "down": -0.239,
     "down_sd": -0.2938,
-    "gain": -0.7811
+    "gain": -0.7839
    },
    "tau": 13.28,
    "members_values": {
@@ -2348,17 +2348,17 @@
     ],
     "gain": [
      -0.7035,
-     -0.8699,
+     -0.8767,
      -0.6451,
-     -1.0481,
-     -0.6389
+     -1.0475,
+     -0.6465
     ]
    },
    "percentile_of_era5": {
     "efp": 50.5,
     "g_na": 97.9,
     "b": 0.1,
-    "gain": 93.2,
+    "gain": 92.3,
     "down": 35.6,
     "nao_var": 90.0,
     "down_sd": 16.0
@@ -2367,7 +2367,7 @@
     "efp": 0.4955,
     "g_na": 0.979,
     "b": 0.999,
-    "gain": 0.9321,
+    "gain": 0.9231,
     "down": 0.3566,
     "nao_var": 0.1009,
     "down_sd": 0.1608
@@ -2377,8 +2377,8 @@
   "MPI-ESM1-2-LR": {
    "members": 5,
    "winters": 320,
-   "ssw_events": 296,
-   "ssw_per_decade": 9.25,
+   "ssw_events": 288,
+   "ssw_per_decade": 9.0,
    "mean": {
     "efp": 0.3453,
     "g_na": -88.8185,
@@ -2386,7 +2386,7 @@
     "nao_var": 17.6909,
     "down": -0.2188,
     "down_sd": -0.259,
-    "gain": -0.7827
+    "gain": -0.8117
    },
    "tau": 13.59,
    "members_values": {
@@ -2434,17 +2434,17 @@
     ],
     "gain": [
      -0.7545,
-     -0.7475,
-     -0.754,
-     -0.9181,
-     -0.7392
+     -0.788,
+     -0.7702,
+     -0.9134,
+     -0.8325
     ]
    },
    "percentile_of_era5": {
     "efp": 40.9,
     "g_na": 100.0,
     "b": 0.0,
-    "gain": 93.6,
+    "gain": 95.7,
     "down": 21.4,
     "nao_var": 92.3,
     "down_sd": 6.0
@@ -2453,7 +2453,7 @@
     "efp": 0.5914,
     "g_na": 1.0,
     "b": 1.0,
-    "gain": 0.9361,
+    "gain": 0.957,
     "down": 0.2148,
     "nao_var": 0.0779,
     "down_sd": 0.0609
@@ -2463,8 +2463,8 @@
   "MRI-ESM2-0": {
    "members": 5,
    "winters": 320,
-   "ssw_events": 211,
-   "ssw_per_decade": 6.59,
+   "ssw_events": 209,
+   "ssw_per_decade": 6.53,
    "mean": {
     "efp": 0.2714,
     "g_na": -85.5185,
@@ -2472,7 +2472,7 @@
     "nao_var": 16.2577,
     "down": -0.2576,
     "down_sd": -0.3071,
-    "gain": -0.6993
+    "gain": -0.6965
    },
    "tau": 10.45,
    "members_values": {
@@ -2522,15 +2522,15 @@
      -0.7101,
      -0.7385,
      -0.758,
-     -0.4716,
-     -0.8185
+     -0.4685,
+     -0.8074
     ]
    },
    "percentile_of_era5": {
     "efp": 94.3,
     "g_na": 97.4,
     "b": 6.9,
-    "gain": 87.7,
+    "gain": 87.3,
     "down": 65.6,
     "nao_var": 98.5,
     "down_sd": 34.4
@@ -2539,7 +2539,7 @@
     "efp": 0.0579,
     "g_na": 0.974,
     "b": 0.9311,
-    "gain": 0.8771,
+    "gain": 0.8731,
     "down": 0.6563,
     "nao_var": 0.016,
     "down_sd": 0.3447
@@ -2549,8 +2549,8 @@
   "NorESM2-LM": {
    "members": 3,
    "winters": 192,
-   "ssw_events": 149,
-   "ssw_per_decade": 7.76,
+   "ssw_events": 148,
+   "ssw_per_decade": 7.71,
    "mean": {
     "efp": 0.3415,
     "g_na": -72.6001,
@@ -2558,7 +2558,7 @@
     "nao_var": 20.9319,
     "down": -0.2925,
     "down_sd": -0.299,
-    "gain": -0.9444
+    "gain": -0.9445
    },
    "tau": 14.83,
    "members_values": {
@@ -2595,14 +2595,14 @@
     "gain": [
      -0.9645,
      -0.9316,
-     -0.9372
+     -0.9374
     ]
    },
    "percentile_of_era5": {
     "efp": 40.6,
     "g_na": 0.7,
     "b": 0.0,
-    "gain": 98.4,
+    "gain": 98.0,
     "down": 86.2,
     "nao_var": 60.4,
     "down_sd": 22.3
@@ -2611,7 +2611,7 @@
     "efp": 0.5944,
     "g_na": 0.008,
     "b": 1.0,
-    "gain": 0.984,
+    "gain": 0.98,
     "down": 0.8621,
     "nao_var": 0.3966,
     "down_sd": 0.2238
@@ -2798,8 +2798,8 @@
   "UKESM1-0-LL": {
    "members": 5,
    "winters": 320,
-   "ssw_events": 209,
-   "ssw_per_decade": 6.53,
+   "ssw_events": 204,
+   "ssw_per_decade": 6.38,
    "mean": {
     "efp": 0.3406,
     "g_na": -70.2675,
@@ -2807,7 +2807,7 @@
     "nao_var": 12.9165,
     "down": -0.1959,
     "down_sd": -0.2846,
-    "gain": -0.6579
+    "gain": -0.6756
    },
    "tau": 16.87,
    "members_values": {
@@ -2854,9 +2854,9 @@
      -0.2779
     ],
     "gain": [
-     -0.7314,
-     -0.8345,
-     -0.6007,
+     -0.747,
+     -0.8675,
+     -0.6403,
      -0.7078,
      -0.4151
     ]
@@ -2865,7 +2865,7 @@
     "efp": 47.1,
     "g_na": 0.0,
     "b": 0.7,
-    "gain": 81.0,
+    "gain": 83.7,
     "down": 4.2,
     "nao_var": 100.0,
     "down_sd": 13.7
@@ -2874,7 +2874,7 @@
     "efp": 0.5295,
     "g_na": 0.001,
     "b": 0.993,
-    "gain": 0.8102,
+    "gain": 0.8372,
     "down": 0.043,
     "nao_var": 0.001,
     "down_sd": 0.1379
@@ -2935,7 +2935,7 @@
   "gain": {
    "models": 32,
    "era5_stronger_fdr10": [],
-   "median_percentile": 92.4
+   "median_percentile": 92.2
   },
   "down": {
    "models": 40,
@@ -3014,10 +3014,10 @@
    "feedback": "efp",
    "coupling": "gain",
    "models": 26,
-   "r": -0.022,
-   "p": 0.9181,
+   "r": -0.031,
+   "p": 0.8878,
    "expected_sign": -1,
-   "era5_predicted": -0.7639,
+   "era5_predicted": -0.7669,
    "era5_actual": -0.4983,
    "fdr10": false
   },
@@ -3036,10 +3036,10 @@
    "feedback": "g_na",
    "coupling": "gain",
    "models": 26,
-   "r": 0.095,
-   "p": 0.6426,
+   "r": 0.113,
+   "p": 0.5862,
    "expected_sign": 1,
-   "era5_predicted": -0.7696,
+   "era5_predicted": -0.7731,
    "era5_actual": -0.4983,
    "fdr10": false
   },
@@ -3058,10 +3058,10 @@
    "feedback": "b",
    "coupling": "gain",
    "models": 26,
-   "r": -0.131,
-   "p": 0.52,
+   "r": -0.137,
+   "p": 0.5019,
    "expected_sign": -1,
-   "era5_predicted": -0.7137,
+   "era5_predicted": -0.7143,
    "era5_actual": -0.4983,
    "fdr10": false
   },
@@ -3082,10 +3082,10 @@
    "feedback": "efp",
    "coupling": "gain",
    "models": 39,
-   "r": 0.081,
-   "p": 0.6195,
+   "r": 0.078,
+   "p": 0.6343,
    "expected_sign": -1,
-   "era5_predicted": -0.7598,
+   "era5_predicted": -0.7621,
    "era5_actual": -0.4983,
    "fdr10": false
   },
@@ -3115,10 +3115,10 @@
    "feedback": "g_na",
    "coupling": "gain",
    "models": 39,
-   "r": -0.179,
-   "p": 0.2771,
+   "r": -0.172,
+   "p": 0.2975,
    "expected_sign": 1,
-   "era5_predicted": -0.7348,
+   "era5_predicted": -0.7381,
    "era5_actual": -0.4983,
    "fdr10": false
   },
@@ -3148,10 +3148,10 @@
    "feedback": "b",
    "coupling": "gain",
    "models": 39,
-   "r": 0.025,
-   "p": 0.888,
+   "r": 0.021,
+   "p": 0.9077,
    "expected_sign": -1,
-   "era5_predicted": -0.7787,
+   "era5_predicted": -0.7789,
    "era5_actual": -0.4983,
    "fdr10": false
   },
@@ -3183,8 +3183,8 @@
    "feedback": "efp",
    "coupling": "gain",
    "members": 102,
-   "r": -0.055,
-   "p": 0.5766
+   "r": -0.072,
+   "p": 0.468
   },
   {
    "feedback": "efp",
@@ -3204,8 +3204,8 @@
    "feedback": "g_na",
    "coupling": "gain",
    "members": 99,
-   "r": -0.059,
-   "p": 0.5621
+   "r": -0.08,
+   "p": 0.4286
   },
   {
    "feedback": "g_na",
@@ -3225,8 +3225,8 @@
    "feedback": "b",
    "coupling": "gain",
    "members": 102,
-   "r": -0.103,
-   "p": 0.3013
+   "r": -0.093,
+   "p": 0.3511
   },
   {
    "feedback": "b",
@@ -3273,8 +3273,8 @@
   {
    "measure": "gain",
    "models": 40,
-   "r_log_resolution": 0.022,
-   "p": 0.8939,
+   "r_log_resolution": 0.023,
+   "p": 0.8876,
    "fdr10": false
   },
   {
