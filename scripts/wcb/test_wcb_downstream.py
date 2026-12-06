@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline checks of wcb_downstream.py (the prototype): the regression's slope and test against numpy's fit and a
 known answer, holding the earlier flow fixed removes a response that only the earlier flow carries, the strongest
-belts in order with one across the date line kept whole, and a belt's window downstream of it.
+belts in order with one across the date line kept whole, a belt's window downstream of it, and the map's own test
+(a real response passes, noise about one map in twenty at most, a response the earlier flow alone carries not).
 
     python scripts/wcb/test_wcb_downstream.py
 """
@@ -47,6 +48,30 @@ def test_controls():
     y2 = y + (15.0 * (x - x.mean()) / x.std())[:, None]  # now the outflow adds its own part
     s_held, p_held = D.regress(y2, x, flow[:, None])
     check(p_held[0] < 1e-6 and s_held[0] > 5.0, f"its own part survives: {s_held[0]:.1f} m, p {p_held[0]:.2g}")
+
+
+def smooth_noise(rng, n, cells, scale=6.0):
+    """Member x cell noise correlated over neighbouring cells, as a height field's."""
+    k = np.exp(-0.5 * (np.arange(-15, 16) / scale) ** 2)
+    raw = rng.normal(0, 1, (n, cells + k.size - 1))
+    return np.stack([np.convolve(r, k / np.sqrt((k**2).sum()), "valid") for r in raw])
+
+
+def test_map_p():
+    rng = np.random.default_rng(8)
+    n, cells = 50, 300
+    x = rng.gamma(2.0, 3.0e5, n)
+    bump = np.exp(-0.5 * ((np.arange(cells) - 150) / 12.0) ** 2)
+    y = 10.0 * smooth_noise(rng, n, cells) + 12.0 * ((x - x.mean()) / x.std())[:, None] * bump
+    share, p = D.map_p(y, x, perm=199, rng=rng)
+    check(share > 0.05 and p <= 0.01, f"a real response passes: {share:.2f} of cells, p {p:.3f}")
+    hits = sum(D.map_p(10.0 * smooth_noise(rng, n, cells), x, perm=99, rng=rng)[1] <= 0.05 for _ in range(200))
+    check(hits <= 18, f"noise passes about one map in twenty at most: {hits} of 200")
+    flow = rng.normal(0, 1, n)
+    xf = 1.0e5 * (2.0 + flow + 0.5 * rng.normal(0, 1, n))
+    yf = 10.0 * smooth_noise(rng, n, cells) + 25.0 * flow[:, None] * bump
+    check(D.map_p(yf, xf, perm=99, rng=rng)[1] <= 0.01, "alone, the outflow seems to carry the flow's response")
+    check(D.map_p(yf, xf, flow[:, None], perm=99, rng=rng)[1] > 0.05, "with the flow held fixed it does not")
 
 
 def test_belts():

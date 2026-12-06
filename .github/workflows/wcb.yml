@@ -12,8 +12,9 @@ name: Warm conveyor belts (IFS-ENS)
 # vorticity with the tropopause under assets/sst/anim/wcb_ifs_pv, their manifest and assets/sst/data/wcb_ifs.json,
 # the numbers behind them and what the fetch cost. With publish=true the frames are published and the rest committed, otherwise
 # all of it is an artifact. Waits up to 45 min for the run on the mirror. A published run's counts also join the
-# verification database for the track record (scripts/wcb/wcb_track.py, wcb-track.yml). downstream=true also runs the
-# downstream-flow prototype (scripts/wcb/wcb_downstream.py) on the same run: an artifact only, never published.
+# verification database for the track record (scripts/wcb/wcb_track.py, wcb-track.yml). downstream (default true) also
+# runs the downstream-flow prototype (scripts/wcb/wcb_downstream.py) on the same run, last and allowed to fail: an
+# artifact only, never published.
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +34,7 @@ on:
       downstream:
         description: 'Also run the downstream-flow prototype (wcb_downstream.py); artifact only, never published'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -108,19 +109,6 @@ jobs:
           python scripts/wcb/wcb_fc.py forecast --date "$D" --last-step "$LAST" --members "$N" --wait-min 45 \
             --archive "$root" --out-dir assets/sst --out /tmp/wcb_fc.npz
           echo "  wall time $(( $(date +%s) - start )) s"
-      - name: Downstream-flow prototype
-        if: inputs.downstream
-        run: |
-          set -euo pipefail
-          root=$(dirname "$(find archive -name calc_wcbmetric_v2.py | head -1)")
-          python scripts/wcb/wcb_downstream.py --fc /tmp/wcb_fc.npz --archive "$root" --out-dir "$RUNNER_TEMP/downstream"
-      - uses: actions/upload-artifact@v7
-        if: inputs.downstream
-        with:
-          name: wcb-downstream
-          path: ${{ runner.temp }}/downstream
-          if-no-files-found: warn
-          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -166,3 +154,19 @@ jobs:
         run: |
           python scripts/wcb/wcb_track.py archive --fc /tmp/wcb_fc.npz --out "$RUNNER_TEMP/track" &&
             scripts/verify/verifydb.sh upload "$RUNNER_TEMP/track" || echo "::warning::the run was not filed in the verification database"
+      # Last and never failing the job: the prototype rides on the run it is given and cannot hold up its publishing.
+      - name: Downstream-flow prototype
+        if: inputs.downstream
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          root=$(dirname "$(find archive -name calc_wcbmetric_v2.py | head -1)")
+          python scripts/wcb/wcb_downstream.py --fc /tmp/wcb_fc.npz --archive "$root" --out-dir "$RUNNER_TEMP/downstream"
+      - uses: actions/upload-artifact@v7
+        if: inputs.downstream
+        continue-on-error: true
+        with:
+          name: wcb-downstream
+          path: ${{ runner.temp }}/downstream
+          if-no-files-found: warn
+          retention-days: 14
