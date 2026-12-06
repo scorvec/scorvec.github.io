@@ -320,10 +320,11 @@
     <p class="sub" id="lede">&ndash;</p>
     <div class="chips">
       <div class="chip"><div class="l">sudden warming, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
+      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
       <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
       <div class="chip"><div class="l">reflection</div><div class="v" data-k="c_ref">&ndash;</div><div class="s" data-k="c_ref_s">upper stratosphere</div></div>
-      <div class="chip"><div class="l">surface, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">imprint outlook</div></div>
+      <div class="chip"><div class="l" data-k="c_sfc_l">surface, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance of an Arctic high</div></div>
     </div>
   </div>
 
@@ -354,7 +355,9 @@
     </section>
 
     <section class="chart-card" id="card-vortex">
-      <div class="chart-card-header"><h2>The vortex, every model</h2></div>
+      <div class="chart-card-header"><h2>The vortex, every model</h2>
+        <p data-k="vx_line" hidden></p></div>
+      <div class="tblwrap"><table class="rec" id="t_vx"></table></div>
       <div class="img-wrap"><a href="/stratosphere.html#vortex"><img src="/assets/sst/nh_vortex.webp" alt="u at 60N at 10 and 100 hPa and the polar-cap height, every model, days 1-15" loading="lazy"></a></div>
       <div class="img-wrap"><a href="/stratosphere.html#vortex/temp"><img src="/assets/sst/nh_vortex_temp.webp" alt="10 hPa polar-cap temperature anomaly and the pole-minus-60N temperature gradient, every model, days 1-15" loading="lazy"></a></div>
     </section>
@@ -414,6 +417,7 @@
   "use strict";
   var M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function md(iso) { if (!iso) return "–"; var d = new Date(iso.slice(0, 10) + "T00:00:00Z"); return d.getUTCDate() + " " + M[d.getUTCMonth()]; }
+  function span(a, b) { var x = md(a), y = md(b); return x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + "–" + y : x + "–" + y; }
   function pct(x) { return x == null ? "–" : Math.round(100 * x) + "\u00A0%"; }
   function sg(x, n) { return x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(n == null ? 1 : n); }
   function set(k, t) { document.querySelectorAll('[data-k="' + k + '"]').forEach(function (e) { e.textContent = t; }); }
@@ -613,7 +617,7 @@
       : share < 0.6 ? "A sudden warming is possible" : "A sudden warming is likely";
     set("c_ssw", pct(share)); set("c_ssw_s", "of members, four ensembles" + (j.ssw_season ? "" : "; outside Nov–Mar"));
     var shown = ens.filter(function (m) { return S.models[m]; });
-    set("ssw_line", sswWord + " in " + md(j.window[0]) + "–" + md(j.window[1]) + ": the wind at 60°N, 10\u00A0hPa turns easterly in "
+    set("ssw_line", sswWord + " in " + span(j.window[0], j.window[1]) + ": the wind at 60°N, 10\u00A0hPa turns easterly in "
       + pct(share) + " of members on average"
       + (S.wmo_mean == null ? "" : ", with the pole warmer than 60°N the same day as well (the full WMO definition) in " + pct(S.wmo_mean)
          + (S.wmo_models < shown.length ? " (" + S.wmo_models + " of the " + shown.length + " ensembles so far)" : ""))
@@ -634,6 +638,31 @@
     }
     table("t_runs", ["run"].concat(have.map(function (m) { return N[m]; })),
       last.map(function (t) { return [md(t) + " " + t.slice(11) + "Z"].concat(have.map(function (m) { return runCell(m, t); })); }));
+
+    // the vortex over days 11-15: every member's mean wind against the same days in the MERRA-2 winters
+    var V = j.strength, vm = V ? ens.filter(function (m) { return V.models[m]; }) : [], vdays = null;
+    var VW = V ? { stronger: "Stronger than normal", weaker: "Weaker than normal", normal: "Near normal" }[V.verdict] : null;
+    if (vm.length) {
+      var v0 = V.models[vm[0]], means = vm.map(function (m) { return V.models[m].mean; });
+      var sig = vm.filter(function (m) { return V.models[m].p < 0.05 && (V.models[m].anom > 0) === (V.verdict !== "weaker"); });
+      vdays = span(v0.days[0], v0.days[1]);
+      document.getElementById("c_vx").hidden = false;
+      set("c_vx_l", "vortex, " + vdays);
+      set("c_vx", { stronger: "Stronger", weaker: "Weaker", normal: "Near normal" }[V.verdict]);
+      set("c_vx_s", (V.verdict === "normal" ? "" : "than normal: ") + sg(V.anom_mean, 0) + "\u00A0m/s at 60°N, 10\u00A0hPa");
+      document.querySelector('[data-k="vx_line"]').hidden = false;
+      set("vx_line", VW + " over " + vdays + ": the members average " + Math.min.apply(0, means).toFixed(0) + "–" + Math.max.apply(0, means).toFixed(0)
+        + "\u00A0m/s at 60°N, 10\u00A0hPa against a normal of " + v0.normal.toFixed(0) + " (the median of " + v0.winters + " MERRA-2 winters)"
+        + (V.verdict === "normal" ? ", not significantly " + (V.anom_mean >= 0 ? "above" : "below") + " it in most ensembles."
+          : ", significantly " + (V.verdict === "stronger" ? "above" : "below") + " it in " + sig.length + " of " + vm.length + " ensembles (sign test, 5\u00A0%)."));
+      table("t_vx", ["model", "members’ mean (m/s)", "normal (m/s)", "members above normal", "in MERRA-2’s strongest tenth", "in its weakest tenth"],
+        vm.map(function (m) {
+          var v = V.models[m];
+          return [who(N[m], v.init), v.mean.toFixed(1), v.normal.toFixed(1),
+            v.p < 0.05 ? pct(v.above) + "<small>sign test p " + (v.p < 0.001 ? "< 0.001" : v.p.toFixed(3)) + "</small>" : "n.s.",
+            pct(v.top10), pct(v.bottom10)];
+        }));
+    }
 
     // weeks 3-5 (GEFS, GEPS to day 35): each member's week, the 100 hPa heat flux and the 10 hPa wind, as dots; the table
     // has the lean (GEFS, where its reforecast has skill), the members past each line and GEFS's calibrated chances
@@ -744,11 +773,15 @@
     set("c_wave", kind === "wave-2" ? "Wave-2" : kind === "wave-1" ? "Wave-1" : kind === "mixed" ? "Mixed" : "–");
     set("c_wave_s", w2 == null ? "100\u00A0hPa heat flux" : pct(w2) + " wave-2 of waves 1–2");
     var cross = ens.map(function (m) { return D.models[m] && D.models[m].cross100; }).filter(Boolean).sort();
-    set("c_dir", dk === "bottom-up" ? "Bottom-up" : dk === "top-down" ? "Top-down" : "No weakening");
-    set("c_dir_s", cross.length ? "100\u00A0hPa at +1\u00A0sd " + md(cross[0]) + (cross.length > 1 && cross[cross.length - 1] !== cross[0] ? "–" + md(cross[cross.length - 1]) : "") : "100\u00A0hPa cap below +1\u00A0sd");
+    var dates = cross.length ? md(cross[0]) + (cross.length > 1 && cross[cross.length - 1] !== cross[0] ? "–" + md(cross[cross.length - 1]) : "") : null;
+    var dnow = dk !== "none" && D.now !== false;   // a crossing before the forecast is the last weakening, not this one
+    set("c_dir", !dnow ? "No weakening" : dk === "bottom-up" ? "Bottom-up" : "Top-down");
+    set("c_dir_s", dnow ? "100\u00A0hPa at +1\u00A0sd " + dates : dates ? "the last, " + dk + ", reached 100\u00A0hPa " + dates : "100\u00A0hPa cap below +1\u00A0sd");
     set("kind_line", (kind === "mixed" ? "Mixed wave-1 and wave-2 driving" : (kind || "–").replace("w", "W") + " driving")
       + " (" + pct(w2) + " of the wave-1 + wave-2 flux is wave-2), "
-      + (dk === "none" ? "and no polar-cap weakening reaches +1\u00A0sd at 100\u00A0hPa." : dk + ": " + (dk === "bottom-up" ? "the lower stratosphere weakens first, without a 10\u00A0hPa weakening before it." : "the 10\u00A0hPa weakening came first and is descending.")));
+      + (dk === "none" ? "and no polar-cap weakening reaches +1\u00A0sd at 100\u00A0hPa."
+        : !dnow ? "and no weakening is under way: the last reached +1\u00A0sd at 100\u00A0hPa on " + dates + " and was " + dk + "."
+        : dk + ": " + (dk === "bottom-up" ? "the lower stratosphere weakens first, without a 10\u00A0hPa weakening before it." : "the 10\u00A0hPa weakening came first and is descending.")));
     table("t_wave", ["model", "wave-2 share", "peak flux (sd)", "peak day", "lowest flux (K\u00A0m/s)", "regional index, members with an event"],
       ens.filter(function (m) { return W.models[m]; }).map(function (m) {
         var v = W.models[m]; return [who(N[m], v.init), pct(v.wave2_share), sg(v.z_peak), "day " + v.z_peak_day, sg(v.flux_min), pct(v.ri_event_share)];
@@ -772,12 +805,15 @@
       }));
 
     // surface
-    var pp = F.p_positive_mean, sk = F.skill[F.regime];
-    set("c_sfc", pct(pp)); set("c_sfc_s", "chance of the warming pattern; normal 50\u00A0%");
-    var lean = pp == null ? "–" : pp >= 0.65 ? "A clear lean toward" : pp >= 0.55 ? "A slight lean toward" : pp > 0.45 ? "No lean toward or away from" : "A lean away from";
-    set("sfc_line", lean + " the surface pattern that follows sudden warmings over " + md(F.models.gefs ? F.models.gefs.window[0] : null) + "–" + md(F.models.gefs ? F.models.gefs.window[1] : null)
-      + ": " + pct(pp) + " against the 50\u00A0% base rate, with the 100\u00A0hPa cap at " + sg(F.cap100_day15_mean) + "\u00A0sd on day 15 (skill when the cap is "
-      + (F.regime === "cap_1sd" ? "beyond" : "within") + " 1\u00A0sd: " + sk.bss.toFixed(2) + ").");
+    var pp = F.p_positive_mean, sk = F.skill[F.regime], fw = (F.models[ens.filter(function (m) { return F.models[m]; })[0]] || {}).window;
+    var fdays = fw ? span(fw[0], fw[1]) : "after day 15";
+    set("c_sfc_l", "surface, " + fdays); set("c_sfc", pct(pp)); set("c_sfc_s", "chance of an Arctic high (negative AO); normal 50\u00A0%");
+    var likely = pp == null ? null : pp >= 0.65 ? "much more likely than normal" : pp >= 0.55 ? "more likely than normal" : pp > 0.45 ? "about as likely as normal"
+      : pp > 0.35 ? "less likely than normal" : "much less likely than normal";
+    set("sfc_line", "High pressure over the Arctic (a negative Arctic Oscillation, the pattern that follows sudden warmings) is " + likely + " over " + fdays
+      + ": a " + pct(pp) + " chance against the usual 50\u00A0%" + (V && vdays && V.verdict !== "normal" ? ", with the vortex " + V.verdict + " than normal over " + vdays : "")
+      + ". The 100\u00A0hPa polar cap is at " + sg(F.cap100_day15_mean) + "\u00A0sd on day 15; the outlook’s skill when the cap is "
+      + (F.regime === "cap_1sd" ? "beyond" : "within") + " 1\u00A0sd: " + sk.bss.toFixed(2) + " (Brier skill score).");
     table("t_sfc", ["model", "chance positive", "100\u00A0hPa cap, day 15 (sd)", "members with the cap at +1\u00A0sd"],
       ens.filter(function (m) { return F.models[m]; }).map(function (m) {
         var v = F.models[m]; return [who(N[m], v.init), pct(v.p_positive), sg(v.cap100_day15), pct(v.frac100_day15)];
@@ -845,9 +881,10 @@
       drawClock(C, N);
     }
 
-    document.getElementById("lede").textContent = sswWord + " in the next 15 days. "
-      + (dk === "none" ? "No polar-cap weakening reaches the lower stratosphere" : "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : ""))
-      + "; " + lean.toLowerCase() + " the post-warming surface pattern after day 15.";
+    document.getElementById("lede").textContent = sswWord + " in the next 15 days"
+      + (V && vdays && V.verdict !== "normal" ? ", and the vortex is " + V.verdict + " than normal over " + vdays : "") + ". "
+      + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : "") + ". " : "")
+      + (likely ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%)." : "");
     set("stamp", "newest run " + j.newest_init + " · built " + j.built);
 
   }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });

@@ -23,6 +23,12 @@ in the same 15 calendar days. Each ensemble is its newest run, taken as soon as 
 of a cycle the models stand on different starts. <b>Run by run</b> lists each ensemble&rsquo;s share in its last
 six runs (and its WMO share): a swing between runs is the models&rsquo; view changing, not a forecast of its
 own.</p>
+<p><b>Vortex strength.</b> Every member&rsquo;s mean wind at 60&deg;N, 10&nbsp;hPa over days 11&ndash;15 of the
+same runs, against the mean of the same five calendar days in each MERRA-2 winter since 1980 that has all five
+(no trend removed: the wind&rsquo;s is under 0.3&nbsp;m/s a decade). The normal is their median. The share of
+members above it is tested with a two-sided sign test, and the card says stronger or weaker than normal when most
+of the four ensembles pass it at 5&nbsp;% the same way, near normal otherwise. The strongest and weakest tenth
+are MERRA-2&rsquo;s 90th and 10th percentiles of the same window; those shares are counts, not tested.</p>
 </section>
 
 <section id="weeks35">
@@ -112,7 +118,9 @@ MERRA-2&rsquo;s splits from its displacements (<span data-r="split">&ndash;</spa
 model&rsquo;s dripping paint in standard deviations of its day-of-year normal, analyses then forecast: the day
 the 100&nbsp;hPa cap first reaches +1&nbsp;sd is <b>top-down</b> when the 10&nbsp;hPa cap was at +1&nbsp;sd
 3&ndash;20 days before, <b>bottom-up</b> when it was not. The headline is the kind most of the four ensembles
-show; a tie goes to no weakening, then to bottom-up. In <span data-r="cm_n">&ndash;</span> both kinds
+show; a tie goes to no weakening, then to bottom-up. A weakening counts as under way while most ensembles&rsquo;
+forecast cap is still at +1&nbsp;sd at 100&nbsp;hPa on some day 1&ndash;15; a crossing before that is shown as
+the last weakening, not this one. In <span data-r="cm_n">&ndash;</span> both kinds
 were followed by the surface pattern of a sudden warming: <span data-r="cm_dir">&ndash;</span>.</p>
 </section>
 
@@ -136,7 +144,8 @@ Oscillation turned negative (<span data-r="mx_epo">&ndash;</span>) and North Ame
 <section id="surface">
 <h3>Will it reach the troposphere?</h3>
 <p><b>Surface.</b> The SSW surface imprint index projects daily sea-level pressure on the pattern that follows
-sudden warmings in nine CMIP6 models (positive = the negative-Arctic-Oscillation side). Its outlook is the
+sudden warmings in nine CMIP6 models. Its positive side, which the card calls an Arctic high, is pressure high over
+the Arctic and low across the mid-latitude Atlantic: a negative Arctic Oscillation. Its outlook is the
 chance the index is positive over the 30 days after day 15, from each model&rsquo;s day-15 100&nbsp;hPa cap and
 the index itself, fitted on ERA5 November&ndash;April days since 1959. Skill (Brier skill score, cross-validated
 by winter): <span data-r="bss">&ndash;</span>. After the MERRA-2 sudden warmings the index averaged

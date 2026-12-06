@@ -13,6 +13,11 @@ checklist, the coupling clock and the warming under way:
            the same day as well (the full WMO definition, McInturff 1978; null for a run recorded without the
            temperature); and how often a MERRA-2 sudden warming began in the same 15 calendar days.
            Charlton and Polvani (2007) count November-March onsets only.
+  STRENGTH every member's mean u(60N, 10 hPa) over days 11-15 of the same runs against that calendar window's mean in
+           each MERRA-2 winter since 1980 (reference/m2_strat_daily.nc; no trend removed, the wind's is under
+           0.3 m/s a decade): the members' mean less the normal (the MERRA-2 median), the share above the normal with
+           a two-sided sign test, and the shares past MERRA-2's 90th and 10th percentiles. Stronger or weaker than
+           normal when most ensembles' tests pass the same way.
   WAVES    the wave-1 and wave-2 shares of the ensemble-mean 100 hPa [v'T'] (45-75N) over days 1-15 and the peak of
            the total against its ERA5 day-of-year sd. A description of the forcing, not a split or displacement
            forecast: in ERA5 the wave-2 share over the 10 days before an onset does not separate MERRA-2's splits from
@@ -21,7 +26,8 @@ checklist, the coupling clock and the warming under way:
            dripping paint (forecast_drip.py, ensemble mean, sd of the day-of-year normal): the first day the 100 hPa
            cap reaches +1 sd, in the analysis tail or the forecast, is top-down when 10 hPa was at +1 sd 3-20 days
            before, bottom-up when not. The headline is the kind most ensembles show; a tie goes to no weakening,
-           then to bottom-up.
+           then to bottom-up. The weakening is under way (now) while most ensembles' forecast cap is still at +1 sd
+           at 100 hPa on some day 1-15; a crossing before that is the last weakening, not this one.
   REFLECT  a reflecting configuration is u(60N) weaker at 1 hPa than at 10 hPa (Perlwitz and Harnik 2003; GEFS, the
            one ensemble here with winds to 1 hPa, refractive_gefs.json) with waves coming back down: the zonal-mean
            100 hPa flux below zero, or the Canadian box of the regional reflection index (Messori et al. 2022) below
@@ -95,6 +101,7 @@ from build_drip_ref import Ref
 
 DATA = REPO / "assets" / "sst" / "data"
 REF = HERE / "reference"
+M2 = REF / "m2_strat_daily.nc"  # MERRA-2 daily u(60N, 10 hPa) since 1980 (build_m2_reference.py)
 OUT = DATA / "ssw_summary.json"
 NAMES = {
     "aifs": "AIFS-ENS",
@@ -109,6 +116,7 @@ ENSEMBLES = ("aifs", "ifs", "gefs", "geps")
 HEATFLUX = {"aifs": "heatflux100.json", "ifs": "ifs_heatflux100.json", "gefs": "gefs_heatflux100.json",
             "geps": "geps_heatflux100.json"}  # fmt: skip
 WINDOW = 15
+STRENGTH_DAYS = (11, 15)  # the forecast days the vortex strength is averaged over
 ONE_SD = 1.0
 LAG = (3, 20)  # days before the 100 hPa crossing that a 10 hPa crossing makes the event top-down (cmip6_coupling.py)
 DESCENT_KINDS = ("none", "bottom-up", "top-down")  # the headline is the commonest; a tie goes to the earlier one
@@ -169,6 +177,53 @@ def ssw_part() -> dict:
             "runs": [[r["init"], _r(r.get("ssw")), _r(r.get("wmo"))] for r in rs],
         }
     return out
+
+
+def strength_part() -> dict:
+    """How strong the vortex is over days 11-15 of each ensemble's newest recorded run, against MERRA-2 (see STRENGTH):
+    {models: {model: {init, members, days, mean, normal, anom, above, p, top10, bottom10, winters}}, verdict}."""
+    from scipy import stats
+
+    a, b = STRENGTH_DAYS
+    with xr.open_dataset(M2) as f:
+        m2 = pd.Series(f["u10"].values.astype(float), pd.DatetimeIndex(f["time"].values))
+    out = {}
+    for m in ENSEMBLES:
+        rs = RR.runs("vortex", m)
+        if not rs or len(rs[-1].get("u10_members", [[]])[0]) <= b:
+            continue
+        d = rs[-1]
+        x = np.nanmean(np.array(d["u10_members"], float)[:, a : b + 1], 1)
+        x = x[np.isfinite(x)]
+        days = pd.DatetimeIndex([t[:10] for t in d["valid"][a : b + 1]])
+        past = []
+        for y in range(m2.index[0].year, days[0].year):  # the same calendar days in every earlier winter
+            back = pd.DateOffset(years=days[0].year - y)
+            v = m2.reindex([t - back for t in days])
+            if v.notna().all():
+                past.append(float(v.mean()))
+        if not len(x) or not past:
+            continue
+        normal = float(np.median(past))
+        lo, hi = int((x < normal).sum()), int((x > normal).sum())
+        out[m] = {
+            "init": d["init"].replace("T", " ") + "Z",
+            "members": len(x),
+            "days": [f"{days[0]:%Y-%m-%d}", f"{days[-1]:%Y-%m-%d}"],
+            "mean": _r(float(x.mean()), 1),
+            "normal": _r(normal, 1),
+            "anom": _r(float(x.mean()) - normal, 1),
+            "above": _r(hi / len(x)),
+            "p": float(f"{stats.binomtest(hi, lo + hi, 0.5).pvalue:.3g}") if lo + hi else 1.0,
+            "top10": _r(float((x >= np.percentile(past, 90)).mean())),
+            "bottom10": _r(float((x <= np.percentile(past, 10)).mean())),
+            "winters": len(past),
+        }
+    passed = [v["anom"] for v in out.values() if v["p"] < CK.ALPHA]
+    up, down = sum(x > 0 for x in passed), sum(x < 0 for x in passed)
+    verdict = "stronger" if up > len(out) / 2 else "weaker" if down > len(out) / 2 else "normal"
+    anoms = [v["anom"] for v in out.values()]
+    return {"models": out, "verdict": verdict, "anom_mean": _r(np.mean(anoms), 1) if anoms else None}
 
 
 def base_rate(init: pd.Timestamp, first: int = 1, last: int = WINDOW) -> dict:
@@ -352,7 +407,8 @@ def drip_series(d: dict, level: float) -> pd.Series:
 
 
 def descent_part() -> dict:
-    """Per model (ensemble-mean dripping paint): the first +1 sd crossing at 100 hPa and whether 10 hPa led it."""
+    """Per model (ensemble-mean dripping paint): the first +1 sd crossing at 100 hPa and whether 10 hPa led it, and
+    whether the 100 hPa cap is still at +1 sd on some forecast day (now: the weakening is under way, not past)."""
     out = {}
     for m in NAMES:
         d = _read(f"{m}_drip.json")
@@ -360,9 +416,11 @@ def descent_part() -> dict:
             continue
         s100, s10 = drip_series(d, 100.0), drip_series(d, 10.0)
         up = s100[(s100 >= ONE_SD) & (s100.shift(1) < ONE_SD)]
+        fc100 = np.array(d["forecast_mean_sd"], float)[:, d["levels"].index(100.0)]
         row = {
             "init": d["init"],
             "members": d["members"],
+            "now": bool((fc100 >= ONE_SD).any()),
             "cap100_day15": _r(s100.iloc[-1], 1),
             "cap10_day15": _r(s10.iloc[-1], 1),
             "frac100_day15": _r(d["frac100_ge1"][-1]) if d.get("frac100_ge1") else None,
@@ -735,6 +793,7 @@ def main() -> int:
     w2 = [w["wave2_share"] for w in waves.values() if w["wave2_share"] is not None]
     w2m = float(np.mean(w2)) if w2 else None
     kinds = [v["kind"] for m, v in descent.items() if m in ENSEMBLES]
+    now = [v["now"] for m, v in descent.items() if m in ENSEMBLES]
     doc = {
         "built": pd.Timestamp.now("UTC").strftime("%Y-%m-%d %H:%MZ"),
         "newest_init": f"{newest:%Y-%m-%d %HZ}",
@@ -748,6 +807,7 @@ def main() -> int:
             "wmo_models": len(wmo),
             "base_rate": base_rate(newest),
         },
+        "strength": strength_part(),
         "extended": extended_part(clim, newest),
         "waves": {
             "models": waves,
@@ -760,7 +820,11 @@ def main() -> int:
             if w2m <= 1 - WAVE_SHARE
             else "mixed",
         },
-        "descent": {"models": descent, "kind": max(DESCENT_KINDS, key=kinds.count) if kinds else None},
+        "descent": {
+            "models": descent,
+            "kind": max(DESCENT_KINDS, key=kinds.count) if kinds else None,
+            "now": sum(now) > len(now) / 2,  # most ensembles still have the 100 hPa cap at +1 sd in the forecast
+        },
         "reflect": reflect,
         "surface": surface,
         "clock": clock,
@@ -778,7 +842,8 @@ def main() -> int:
     }
     OUT.write_text(json.dumps(doc, indent=1, default=str))
     print(
-        f"wrote {OUT.relative_to(REPO)}: SSW share {doc['ssw']['share_mean']}, {doc['waves']['kind']}, "
+        f"wrote {OUT.relative_to(REPO)}: SSW share {doc['ssw']['share_mean']}, vortex {doc['strength']['verdict']} "
+        f"({doc['strength']['anom_mean']} m/s), {doc['waves']['kind']}, "
         f"{doc['descent']['kind']}, {reflect['verdict']}, P(imprint > 0) {surface['p_positive_mean']}"
     )
     return 0
