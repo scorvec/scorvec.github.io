@@ -320,11 +320,11 @@
     <p class="sub" id="lede">&ndash;</p>
     <div class="chips">
       <div class="chip"><div class="l">sudden warming, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
-      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
+      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex vs normal, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
       <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
       <div class="chip"><div class="l">reflection</div><div class="v" data-k="c_ref">&ndash;</div><div class="s" data-k="c_ref_s">upper stratosphere</div></div>
-      <div class="chip"><div class="l" data-k="c_sfc_l">surface, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance of an Arctic high</div></div>
+      <div class="chip"><div class="l" data-k="c_sfc_l">Arctic high, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance (a negative AO)</div></div>
     </div>
   </div>
 
@@ -647,9 +647,9 @@
       var sig = vm.filter(function (m) { return V.models[m].p < 0.05 && (V.models[m].anom > 0) === (V.verdict !== "weaker"); });
       vdays = span(v0.days[0], v0.days[1]);
       document.getElementById("c_vx").hidden = false;
-      set("c_vx_l", "vortex, " + vdays);
+      set("c_vx_l", "vortex vs normal, " + vdays);
       set("c_vx", { stronger: "Stronger", weaker: "Weaker", normal: "Near normal" }[V.verdict]);
-      set("c_vx_s", (V.verdict === "normal" ? "" : "than normal: ") + sg(V.anom_mean, 0) + "\u00A0m/s at 60°N, 10\u00A0hPa");
+      set("c_vx_s", sg(V.anom_mean, 0) + "\u00A0m/s at 60°N, 10\u00A0hPa, all ensembles’ mean");
       document.querySelector('[data-k="vx_line"]').hidden = false;
       set("vx_line", VW + " over " + vdays + ": the members average " + Math.min.apply(0, means).toFixed(0) + "–" + Math.max.apply(0, means).toFixed(0)
         + "\u00A0m/s at 60°N, 10\u00A0hPa against a normal of " + v0.normal.toFixed(0) + " (the median of " + v0.winters + " MERRA-2 winters)"
@@ -807,7 +807,7 @@
     // surface
     var pp = F.p_positive_mean, sk = F.skill[F.regime], fw = (F.models[ens.filter(function (m) { return F.models[m]; })[0]] || {}).window;
     var fdays = fw ? span(fw[0], fw[1]) : "after day 15";
-    set("c_sfc_l", "surface, " + fdays); set("c_sfc", pct(pp)); set("c_sfc_s", "chance of an Arctic high (negative AO); normal 50\u00A0%");
+    set("c_sfc_l", "Arctic high, " + fdays); set("c_sfc", pct(pp)); set("c_sfc_s", "chance (a negative AO); normal 50\u00A0%");
     var likely = pp == null ? null : pp >= 0.65 ? "much more likely than normal" : pp >= 0.55 ? "more likely than normal" : pp > 0.45 ? "about as likely as normal"
       : pp > 0.35 ? "less likely than normal" : "much less likely than normal";
     set("sfc_line", "High pressure over the Arctic (a negative Arctic Oscillation, the pattern that follows sudden warmings) is " + likely + " over " + fdays
