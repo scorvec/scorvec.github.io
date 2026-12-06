@@ -67,6 +67,12 @@ MIN_EVENTS = 10  # an event lead group is tested only with at least this many DI
 MIN_BLOCKS = 10  # weeks of start dates the bootstrap needs before anything can pass
 
 
+def bh(p, q=FDR_Q):
+    """Benjamini-Hochberg at false discovery rate q, a missing p counting as a failed test (shared with the
+    Hadley-branch, overturning and jet scripts)."""
+    return benjamini_hochberg(np.nan_to_num(np.asarray(p, float), nan=1.0), q)
+
+
 def season_of(ts) -> int:
     ts = pd.Timestamp(ts)
     return ts.year + 1 if ts.month >= 11 else ts.year

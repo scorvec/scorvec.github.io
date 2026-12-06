@@ -73,6 +73,11 @@ def year_fraction(y, m, d, calendar: str):
     return (doy - 1) / n, n
 
 
+def fdr(p, q: float = 0.10) -> np.ndarray:
+    """Benjamini-Hochberg at false discovery rate q over the finite p (shared with the eddy-feedback scripts)."""
+    return benjamini_hochberg(p, q)
+
+
 def design(frac, years, nh: int, trend: bool):
     x = 2 * np.pi * frac
     cols = [np.ones(len(frac))] + [f(k * x) for k in range(1, nh + 1) for f in (np.cos, np.sin)]

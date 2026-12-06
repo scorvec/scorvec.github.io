@@ -78,6 +78,12 @@ MIN_STARTS = 30  # archived starts a model needs before its drift is fitted and 
 P_OFF, P_SCALE = 1010.0, 100.0  # int16 storage: hundredths of a hPa about 1010 hPa
 
 
+def bh(p, q=FDR_Q):
+    """Benjamini-Hochberg at false discovery rate q, a missing p counting as a failed test (shared with the
+    Hadley-branch, overturning and jet scripts)."""
+    return benjamini_hochberg(np.nan_to_num(np.asarray(p, float), nan=1.0), q)
+
+
 def steps_of(lead: int) -> tuple:
     return tuple(24 * lead + h for h in HOURS)
 
