@@ -324,7 +324,7 @@
       <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
       <div class="chip"><div class="l">reflection</div><div class="v" data-k="c_ref">&ndash;</div><div class="s" data-k="c_ref_s">upper stratosphere</div></div>
-      <div class="chip"><div class="l" data-k="c_sfc_l">Arctic high, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance (a negative AO)</div></div>
+      <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic high, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance (a negative AO)</div></div>
     </div>
   </div>
 
@@ -810,9 +810,14 @@
     set("c_sfc_l", "Arctic high, " + fdays); set("c_sfc", pct(pp)); set("c_sfc_s", "chance (a negative AO); normal 50\u00A0%");
     var likely = pp == null ? null : pp >= 0.65 ? "much more likely than normal" : pp >= 0.55 ? "more likely than normal" : pp > 0.45 ? "about as likely as normal"
       : pp > 0.35 ? "less likely than normal" : "much less likely than normal";
-    set("sfc_line", "High pressure over the Arctic (a negative Arctic Oscillation, the pattern that follows sudden warmings) is " + likely + " over " + fdays
+    // the cards and the headline give the Arctic high only when the lower stratosphere is weak too: most ensembles' 100 hPa
+    // cap at +1 sd on some day 1-15, or their mean cap there on day 15
+    var low = D.now === true || F.cap100_day15_mean >= 1;
+    document.getElementById("c_sfcw").hidden = !low;
+    var capSay = "The 100\u00A0hPa polar cap is at " + sg(F.cap100_day15_mean) + "\u00A0sd on day 15" + (low ? "" : ", short of the +1\u00A0sd of a weak lower stratosphere");
+    set("sfc_line", (low ? "" : capSay + ". ") + "High pressure over the Arctic (a negative Arctic Oscillation, the pattern that follows sudden warmings) is " + likely + " over " + fdays
       + ": a " + pct(pp) + " chance against the usual 50\u00A0%" + (V && vdays && V.verdict !== "normal" ? ", with the vortex " + V.verdict + " than normal over " + vdays : "")
-      + ". The 100\u00A0hPa polar cap is at " + sg(F.cap100_day15_mean) + "\u00A0sd on day 15; the outlook’s skill when the cap is "
+      + ". " + (low ? capSay + "; the" : "The") + " outlook’s skill when the cap is "
       + (F.regime === "cap_1sd" ? "beyond" : "within") + " 1\u00A0sd: " + sk.bss.toFixed(2) + " (Brier skill score).");
     table("t_sfc", ["model", "chance positive", "100\u00A0hPa cap, day 15 (sd)", "members with the cap at +1\u00A0sd"],
       ens.filter(function (m) { return F.models[m]; }).map(function (m) {
@@ -884,7 +889,7 @@
     document.getElementById("lede").textContent = sswWord + " in the next 15 days"
       + (V && vdays && V.verdict !== "normal" ? ", and the vortex is " + V.verdict + " than normal over " + vdays : "") + ". "
       + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : "") + ". " : "")
-      + (likely ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%)." : "");
+      + (likely && low ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%)." : "");
     set("stamp", "newest run " + j.newest_init + " · built " + j.built);
 
   }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });
