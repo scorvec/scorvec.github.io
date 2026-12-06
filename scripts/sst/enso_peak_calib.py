@@ -416,7 +416,7 @@ def _sgn(v: float, d: int = 2) -> str:
     return f"{v:+.{d}f}".replace("-", "−")  # a true minus sign, as on the page
 
 
-def _skill(t: dict, key: str, first: bool = True, p: bool = False) -> str:
+def _skill_text(t: dict, key: str, first: bool = True, p: bool = False) -> str:
     """'+0.03 (95% interval −0.62 to +0.44, p = 0.46)': a skill score, its interval and (p) the permutation p."""
     lo, hi = t[f"{key}_ci"]
     s = f"{_sgn(t[key])} ({'95% interval ' if first else ''}{_sgn(lo)} to {_sgn(hi)}"
@@ -424,7 +424,7 @@ def _skill(t: dict, key: str, first: bool = True, p: bool = False) -> str:
 
 
 def _vs_clim(t: dict, name: str, first: bool) -> str:
-    s = f"{_skill(t, 'rpss_raw_vs_clim', first)} on {name}"
+    s = f"{_skill_text(t, 'rpss_raw_vs_clim', first)} on {name}"
     return s if t["rpss_raw_vs_clim_ci"][0] > 0 else s + ", no better than climatology at 95%"
 
 
@@ -441,7 +441,9 @@ def _brief_text(ref: dict, idx: dict, mname: str, fc: dict) -> str:
     held = [k for k in INDICES if idx[k]["passed"] and not idx[k]["applied"]]
     failed = [k for k in INDICES if not idx[k]["passed"]]
     where = f"the {mname} hindcasts, {ref['years'][0]}–{ref['years'][-1]}"
-    beat = " and ".join(f"{_skill(t[k], 'rpss_cal_vs_raw', i == 0, p=True)} on {ON[k]}" for i, k in enumerate(failed))
+    beat = " and ".join(
+        f"{_skill_text(t[k], 'rpss_cal_vs_raw', i == 0, p=True)} on {ON[k]}" for i, k in enumerate(failed)
+    )
     if not used and not held:
         out = [
             f"These are the raw shares of members. A calibration fitted on {where} (a shift and scale of every "
@@ -451,7 +453,7 @@ def _brief_text(ref: dict, idx: dict, mname: str, fc: dict) -> str:
     else:
         out = [
             f"The {INDICES[k]} column is calibrated on {where}: out of sample it beats the raw shares, with a ranked "
-            f"probability skill of {_skill(t[k], 'rpss_cal_vs_raw', p=True)}, significant allowing for 24 such tests."
+            f"probability skill of {_skill_text(t[k], 'rpss_cal_vs_raw', p=True)}, significant allowing for 24 such tests."
             for k in used
         ]
         out += [
@@ -499,8 +501,8 @@ def _method_text(ref: dict, mname: str) -> str:
     return (
         f"For {mname} starts ({n} hindcast years, {ref['years'][0]}–{ref['years'][-1]}; {', '.join(ref['models'])}), "
         f"the skill of the calibrated odds against the raw ones, out of sample, is "
-        f"{_skill(t['oni'], 'rpss_cal_vs_raw', p=True)} on the ONI and "
-        f"{_skill(t['roni'], 'rpss_cal_vs_raw', False, p=True)} on RONI; the raw odds score "
+        f"{_skill_text(t['oni'], 'rpss_cal_vs_raw', p=True)} on the ONI and "
+        f"{_skill_text(t['roni'], 'rpss_cal_vs_raw', False, p=True)} on RONI; the raw odds score "
         f"{_vs_clim(t['oni'], 'the ONI', True)} and {_vs_clim(t['roni'], 'RONI', False)} against climatology. "
         f"How often the raw odds came true, pooled over the five levels and {n} years (forecasts in brackets): ONI odds "
         f"{rel('oni')}; RONI odds {rel('roni')}. Start months tested so far: {names(tested)}; the calibration passed in "
