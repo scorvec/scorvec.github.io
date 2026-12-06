@@ -21,6 +21,23 @@
 .rail-group button.on { background: var(--accent-light); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
 .rail-group button .ico { width: 1.1rem; text-align: center; font-size: 0.9rem; opacity: 0.85; }
 .rail-group button small { display: block; font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+/* the find box and "Start here" (STAGE.find, STAGE.start): a search shows every group with a match, open, and hides
+   the shortcuts; Enter opens the first match */
+.rail-find input, .ss-sheet-find input { box-sizing: border-box; width: 100%; font: 400 0.88rem var(--sans); color: var(--ink); background: var(--bg);
+  border: 1px solid var(--edge); border-radius: 6px; padding: 0.4rem 0.6rem; }
+.rail-find input:focus-visible, .ss-sheet-find input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.rail-find { margin: 0 0.1rem 0.6rem; }
+.ss-none { margin: 0.2rem 0.6rem 0.6rem; font: 400 0.84rem var(--sans); color: var(--muted); }
+.rail-start { margin: 0 0 0.7rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--rule); }
+.rail-start-h { font: 600 0.82rem var(--sans); color: var(--ink2); padding: 0.2rem 0.5rem 0.3rem; }
+.rail-start button, .rail-start a { display: block; width: 100%; box-sizing: border-box; text-align: left; font: 500 0.86rem var(--sans); color: var(--ink2);
+  background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0 3px 3px 0; padding: 0.28rem 0.55rem 0.28rem 1.3rem; cursor: pointer; text-decoration: none; }
+.rail-start button:hover, .rail-start a:hover { background: var(--accent-light); color: var(--accent); }
+.rail-start button.on { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+.ss-go::after { content: "\2192"; margin-left: 0.3em; }
+.ss-rail.finding .rail-start, .ss-sheet-list.finding .ss-start, .rail-group.none, .ss-sheet-g.none, .ss-rail .rail-group button.miss, .ss-sheet-list button.miss { display: none; }
+.rail-group.found button[data-p]:not(.miss) { display: flex; }
+.rail-group.found .rail-title .car::before { content: "\25BE"; }
 .ss-main { background: var(--surface); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; overflow: clip; min-width: 0; }   /* clip, not hidden: hidden makes a scroll container and breaks position:sticky inside (the TC shear time bar, 2026-10-08) */
 .crumb { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--rule); background: #fbfaf7; }
 .crumb .path { font-family: var(--serif); font-size: 1.1rem; color: var(--ink); }
@@ -118,6 +135,9 @@ details.built > summary { font-size: 0.95rem; }
   .rail-group button[data-p] { font-size: 1.3rem; gap: 0.7rem; padding: 0.45rem 0.7rem 0.45rem 1.7rem; }
   .rail-group button .ico { width: 1.5rem; font-size: 1.25rem; }
   .rail-group button small { font-size: 1.15rem; line-height: 1.4; }
+  .rail-find input { font-size: 1.2rem; padding: 0.5rem 0.7rem; }
+  .rail-start-h { font-size: 1.25rem; }
+  .rail-start button, .rail-start a { font-size: 1.3rem; padding: 0.4rem 0.7rem 0.4rem 1.7rem; }
 }
 /* ── Phones and narrow windows: one compact bar replaces the rail's pills (previous / "Choose a plot: <current>" /
    next), sticky under the site header; the list opens in a sheet (stage.js openSheet). The crumb and the keyboard
@@ -133,7 +153,7 @@ details.built > summary { font-size: 0.95rem; }
   .ss-widen { display: none; }
   .ss-rail { position: sticky; top: 64px; z-index: 30; max-height: none; overflow: visible; padding: 6px;
              background: color-mix(in srgb, var(--surface, #fff) 94%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  .ss-rail .rail-group { display: none; }
+  .ss-rail .rail-group, .ss-rail .rail-find, .ss-rail .rail-start, .ss-rail > .ss-none { display: none; }
   .ss-pick { display: flex; align-items: stretch; gap: 6px; }
   .ss-pick-step { flex: none; width: 44px; min-height: 48px; font: 400 1.6rem/1 var(--sans, sans-serif); color: var(--accent);
                   background: var(--accent-light); border: 1.5px solid var(--accent); border-radius: 8px; cursor: pointer; }
@@ -201,6 +221,12 @@ details.built > summary { font-size: 0.95rem; }
   .ss-sheet-list button { display: block; width: 100%; min-height: 48px; text-align: left; padding: 0.55rem 1.1rem 0.55rem 1.3rem; cursor: pointer;
                           font: 500 1rem/1.3 var(--sans, sans-serif); color: var(--ink); background: none; border: 0; border-left: 3px solid transparent; }
   .ss-sheet-list button small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+  .ss-sheet-find { padding: 0.55rem 1.1rem 0.5rem; border-bottom: 1px solid var(--rule); }
+  .ss-sheet-find input { min-height: 44px; font-size: max(16px, 1rem); }   /* 16 px or more: iOS zooms into a smaller field */
+  .ss-sheet-list .ss-start { border-bottom: 1px solid var(--rule); padding-bottom: 0.3rem; }
+  .ss-sheet-list .ss-start a { display: flex; align-items: center; min-height: 48px; box-sizing: border-box; padding: 0.55rem 1.1rem 0.55rem 1.3rem;
+                               font: 500 1rem/1.3 var(--sans, sans-serif); color: var(--accent); text-decoration: none; border-left: 3px solid transparent; }
+  .ss-sheet-list .ss-none { margin: 0.8rem 1.1rem; font-size: 0.95rem; }
   .ss-sheet-list button[aria-current="true"] { background: var(--accent-light); border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
   .ss-sheet-list button:focus-visible, .ss-sheet-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   html.ss-lock { overflow: hidden; }

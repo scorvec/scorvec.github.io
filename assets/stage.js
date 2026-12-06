@@ -21,6 +21,9 @@
    the id (#oldid/x/y) follows it (#product/a/x/y). An alias to a URL ("/page.html#view") sends the old link to the
    page the product moved to. STAGE.onRender(sel) runs after each render. An optional #stage-stamp element shows the
    stamp the figure on stage reports for itself.
+   For readers new to a long page, two options: STAGE.start = [[product id or "/page.html", label], ...] lists a few
+   shortcuts under "Start here" above the groups (not steps in prev/next), and STAGE.find = true adds a box that
+   filters the list of plots by each item's label, note, group and an optional fourth element of search words.
    Selection lives in the hash (#product/a/b/c); with the focus in the viewer ← → step the deepest option row and,
    in the list of plots, ↑ ↓ the product. */
 (function () {
@@ -37,8 +40,51 @@
     deferHash = null;
   });
 
+  // "Start here" and the find box (STAGE.start, STAGE.find). A search matches every word typed, anywhere in an item's
+  // label, note, search words, group or product label, from the start of a word, ignoring case, accents and dashes.
+  var START = S.start || [], HAY = {};
+  function norm(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2010-\u2015\-\u2032\u2019'.,:;()[\]/]+/g, " "); }
+  GROUPS.forEach(function (g) {
+    g.items.forEach(function (p) { HAY[p[0]] = " " + norm([p[1], p[2] || "", p[3] || "", g.label, (P[p[0]] || {}).label || ""].join(" ")); });
+  });
+  function hits(id, terms) { return terms.every(function (t) { return HAY[id].indexOf(" " + t) >= 0; }); }
+  function startItem(p) {
+    return p[0].charAt(0) === "/" ? '<a class="ss-go" href="' + p[0] + '">' + p[1] + '</a>' : '<button type="button" data-s="' + p[0] + '">' + p[1] + '</button>';
+  }
+  function findBox(cls) {
+    return '<div class="' + cls + '"><input type="search" placeholder="Find a plot" aria-label="Find a plot" autocomplete="off" spellcheck="false"></div>';
+  }
+  // filter one list: hide the items that miss and the groups left empty; the count of what is left goes to a live region
+  function filterList(root, q, groupSel) {
+    var terms = norm(q).split(/\s+/).filter(Boolean), n = 0;
+    root.classList.toggle("finding", terms.length > 0);
+    Array.prototype.forEach.call(root.querySelectorAll(groupSel), function (d) {
+      var k = 0;
+      Array.prototype.forEach.call(d.querySelectorAll("button[data-p]"), function (b) {
+        var hit = !terms.length || hits(b.dataset.p, terms); b.classList.toggle("miss", !hit); if (hit && !b.hidden) k++;
+      });
+      d.classList.toggle("found", terms.length > 0 && k > 0); d.classList.toggle("none", terms.length > 0 && !k); n += k;
+    });
+    var msg = root.querySelector(".ss-none"); if (msg) msg.hidden = !terms.length || n > 0;
+    if (live) live.textContent = terms.length ? n + (n === 1 ? " plot" : " plots") + " found" : "";
+    return root.querySelector(groupSel + ".found button[data-p]:not(.miss):not([hidden])");
+  }
+  function wireFind(input, root, groupSel, onPick) {
+    input.addEventListener("input", function () { root.scrollTop = 0; filterList(root, input.value, groupSel); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ""; filterList(root, "", groupSel); }
+      else if (e.key === "Enter") { var b = filterList(root, input.value, groupSel); if (b) { e.preventDefault(); onPick(b.dataset.p); } }
+      else if (e.key === "ArrowDown") { var f = root.querySelector(groupSel + ":not(.none) button[data-p]:not(.miss):not([hidden])"); if (f && input.value) { e.preventDefault(); f.focus(); } }
+    });
+  }
   function buildRail() {
     var host = $("rail"); host.innerHTML = "";
+    if (S.find) {
+      host.insertAdjacentHTML("beforeend", findBox("rail-find") + '<p class="ss-none" hidden>No plot matches; try fewer words.</p>');
+      wireFind(host.querySelector(".rail-find input"), host, ".rail-group", choose);
+    }
+    if (START.length) host.insertAdjacentHTML("beforeend", '<div class="rail-start"><div class="rail-start-h">Start here</div>' + START.map(startItem).join("") + "</div>");
+    Array.prototype.forEach.call(host.querySelectorAll(".rail-start [data-s]"), function (b) { b.onclick = function () { choose(b.dataset.s); }; });
     // accordion: only the group holding the selected figure is expanded, the others show their
     // title and count, so the rail fits without scrolling
     GROUPS.forEach(function (g) {
@@ -94,16 +140,17 @@
     sheet.innerHTML = '<div class="ss-sheet-scrim" data-close></div>' +
       '<div class="ss-sheet-box" role="dialog" aria-modal="true" aria-labelledby="ss-sheet-h">' +
       '<div class="ss-sheet-top"><h2 id="ss-sheet-h">Choose a plot</h2><button type="button" class="ss-sheet-x" data-close>Close</button></div>' +
-      '<div class="ss-sheet-list"></div></div>';
+      (S.find ? findBox("ss-sheet-find") : "") + '<div class="ss-sheet-list"></div></div>';
     document.body.appendChild(sheet);
+    if (S.find) wireFind(sheet.querySelector(".ss-sheet-find input"), sheet.querySelector(".ss-sheet-list"), ".ss-sheet-g", function (id) { closeSheet(); choose(id); });
     sheet.addEventListener("click", function (e) {
       if (e.target.closest("[data-close]")) { closeSheet(); return; }
-      var b = e.target.closest("button[data-p]"); if (b) { closeSheet(); choose(b.dataset.p); }
+      var b = e.target.closest("button[data-p], button[data-s]"); if (b) { closeSheet(); choose(b.dataset.p || b.dataset.s); }
     });
     sheet.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { e.preventDefault(); closeSheet(); return; }
       if (e.key === "Tab") {                                   // keep focus inside the sheet
-        var f = Array.prototype.slice.call(sheet.querySelectorAll("button:not([hidden])"));
+        var f = Array.prototype.slice.call(sheet.querySelectorAll("button, a[href], input")).filter(function (x) { return x.offsetParent; });
         var i = f.indexOf(document.activeElement); e.preventDefault();
         f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
       }
@@ -157,21 +204,25 @@
   }
   function openSheet() {
     if (!sheet) buildSheet();
-    var list = sheet.querySelector(".ss-sheet-list"), html = "";
+    var list = sheet.querySelector(".ss-sheet-list"), html = "", find = sheet.querySelector(".ss-sheet-find input");
+    if (START.length) html += '<div class="ss-start"><h3>Start here</h3>' + START.map(startItem).join("") + "</div>";
     GROUPS.forEach(function (g) {
       var its = g.items.filter(function (p) { return available(p[0]); }); if (!its.length) return;
-      html += '<h3>' + (g.ico ? '<span aria-hidden="true">' + g.ico + '</span> ' : "") + g.label + '</h3>';
+      html += '<div class="ss-sheet-g"><h3>' + (g.ico ? '<span aria-hidden="true">' + g.ico + '</span> ' : "") + g.label + '</h3>';
       its.forEach(function (p) {
         html += '<button type="button" data-p="' + p[0] + '"' + (p[0] === sel.p ? ' aria-current="true"' : "") + '>' +
           '<span>' + p[1] + '</span>' + (p[2] ? '<small>' + p[2] + '</small>' : "") + '</button>';
       });
+      html += "</div>";
     });
-    list.innerHTML = html;
+    list.innerHTML = html + (S.find ? '<p class="ss-none" hidden>No plot matches; try fewer words.</p>' : "");
+    if (find) find.value = "";
     sheetReturn = pick.querySelector(".ss-pick-btn");   // focus goes back to the picker (iOS does not focus a tapped button)
     sheet.hidden = false; document.documentElement.classList.add("ss-lock");
     pick.querySelector(".ss-pick-btn").setAttribute("aria-expanded", "true");
     var cur = list.querySelector('[aria-current="true"]') || list.querySelector("button");
-    if (cur) { cur.scrollIntoView({ block: "center" }); cur.focus({ preventScroll: true }); }
+    list.scrollTop = 0;   // from the top ("Start here") unless the current plot is further down
+    if (cur) { if (cur.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom) cur.scrollIntoView({ block: "center" }); cur.focus({ preventScroll: true }); }
   }
   function closeSheet() {
     if (!sheet || sheet.hidden) return;
@@ -349,6 +400,7 @@
       var on = b.dataset.p === sel.p; b.classList.toggle("on", on);
       if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     });
+    Array.prototype.forEach.call(document.querySelectorAll("#rail [data-s]"), function (b) { b.classList.toggle("on", b.dataset.s === sel.p); });
     Array.prototype.forEach.call(document.querySelectorAll("#rail .rail-group"), function (d) {
       var mine = !!d.querySelector('button[data-p="' + sel.p + '"]'); d.classList.toggle("has", mine); if (mine) d.classList.add("open"); else d.classList.remove("open");
       var t = d.querySelector(".rail-title"); if (t) t.setAttribute("aria-expanded", mine ? "true" : "false");
