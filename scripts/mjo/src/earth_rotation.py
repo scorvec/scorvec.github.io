@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Length of day from the IERS and the atmosphere's share of it from GFZ, as one small daily table.
 
-Sources (fetched in Actions, never on a laptop):
+Sources (fetched in Actions):
   IERS Rapid Service / Prediction Centre finals2000A.data (1992 onward + a year of predictions): UT1-UTC per day
       from Bulletin A, flagged I (observed) or P (predicted), and from Bulletin B, the IERS final values (the
       space-geodetic combination, about a month behind). Bulletin A's combination took in atmospheric angular

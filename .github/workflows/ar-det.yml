@@ -8,7 +8,7 @@ name: AR deterministic IVT (AIFS, IFS, GFS, GDPS, days 1-7)
 # the IFS control's 0.1-degree run, 09:50/21:50.
 #
 # GDPS FIRST. The GDPS reaches +168 h on the Datamart ~4 h 30 min after its start (00Z: 04:30 UTC, 12Z: 16:31-17:06,
-# 10-16 Oct 2026), hours before the others, so the laptop's readiness dispatcher runs it alone (models=gdps) the moment
+# 10-16 Oct 2026), hours before the others, so the readiness dispatcher runs it alone (models=gdps) the moment
 # it is out: the page shows the new GDPS run beside the other models' previous one, flagged. The full run then skips
 # every model whose run of the cycle is already on the page (which also makes GitHub's late cron firings, repeating a
 # cycle the dispatcher ran, cost a minute instead of four model jobs).

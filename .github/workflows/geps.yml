@@ -11,7 +11,7 @@ name: GEPS days 1-35 (subseasonal)
 # products use, each file once (the ledger in the step summary says exactly what) - plus small incremental refreshes
 # (ARCO ERA5 band means, CPC/PSL index files, the first-day OLR of each day's 00Z run for the MJO filter map).
 #
-# SCHEDULE. The day-35 step lands ~06:40-06:51 UTC on Mondays and Thursdays (5-15 Oct 2026). The laptop's readiness
+# SCHEDULE. The day-35 step lands ~06:40-06:51 UTC on Mondays and Thursdays (5-15 Oct 2026). The readiness
 # dispatcher sends `cycle` as soon as the last five days' steps are all up. 07:20 (the script waits up to 2 h for a
 # late cycle), 10:20 and the next day's 07:20 are the backstops; once the cycle is built they exit in about a minute
 # (state/last_cycle.json on the frames branch). The main dispatcher fires the same slots.

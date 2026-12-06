@@ -6,7 +6,7 @@ cell-centre grid, Northern Hemisphere, float16.
 Why: the daily-mean climatology (clim_1p5.npz: t2m) made every 12Z anomaly
 read cold and every 00Z anomaly warm — the diurnal cycle, not weather. The
 loop hid it behind a 24-h mean; this removes it properly: 18Z temperatures
-against an 18Z normal (user question, 2026-09-03).
+against an 18Z normal.
 
 Output: scripts/verify/data/clim/clim_1p5_t2m6h.npz with keys
     t2m_h00, t2m_h06, t2m_h12, t2m_h18   (366, 60, 240) float16, KELVIN

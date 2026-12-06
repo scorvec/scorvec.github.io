@@ -797,8 +797,7 @@ HOME_ACCENT = {
 # One large card per theme, shown first in its section.
 # the card each theme starts with
 HOME_FIRST = {"/ens-anomalies.html", "/enso.html", "/ssw.html", "/monthly-outlook.html", "/verification.html"}
-# menu groups shown on the homepage as ONE card listing their pages (USER 2026-11-26: "studies don't need
-# individual cards"), with the first page's picture
+# menu groups shown on the homepage as ONE card listing their pages, with the first page's picture
 HOME_GROUPS = {"Studies"}
 # Behind each card a faded still of its page's figure: assets/site/cards/<home_card(href)>.webp, a static picture
 # refreshed by hand (a card without one shows the text alone).
@@ -829,7 +828,7 @@ def _group_card(sub: str, col: list) -> str:
 def homepage_rows() -> str:
     """The homepage theme sections (index.html, between <!-- hp:start --> and <!-- hp:end -->), from PRODUCTS: per
     menu its title and blurb, then a card per item, the HOME_FIRST card first and a HOME_GROUPS group as one card
-    after it. Every card is the same small square (USER 2026-11-26), as many columns as fit."""
+    after it. Every card is the same small square, as many columns as fit."""
 
     out = ["<!-- hp:start -->"]
     for title, blurb, columns in PRODUCTS:

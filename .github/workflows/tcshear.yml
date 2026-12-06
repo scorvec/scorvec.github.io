@@ -7,7 +7,7 @@ name: TC shear and environment
 # maps), every AIFS-ENS perturbed member's own track, AIFS single, GFS and HRRR.
 #
 # Cadence: every 00/06/12/18Z cycle, built once the IFS control is on the Google mirror next to AIFS-ENS: 06/18Z at
-# ~T+6.4 h (the dispatcher's :40 slots), 00/12Z at ~T+7.5 h (07:50/19:50); scripts/lib/dispatch_workflows.sh, the cron
+# ~T+6.4 h (the dispatcher's :40 slots), 00/12Z at ~T+7.5 h (07:50/19:50); the cron
 # below is the backstop. A first stdlib-only step asks NHC and JTWC whether any storm is active and ends the run in
 # seconds when none is; a cycle already published, or not ready yet, also exits early.
 # The maps in two stages: drawn from the IFS control's 0.25-degree run with the cycle, then redrawn alone from its

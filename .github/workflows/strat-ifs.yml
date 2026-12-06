@@ -55,7 +55,7 @@ name: Stratosphere, IFS-ENS, IFS control, GEFS and GEPS (vortex, heat flux, wave
 # model.
 #
 # GEPS FAST LANE. GEPS day 16 is on the Datamart ~5 h after the start (05:05Z / 17:15Z on 2026-10-21), hours before
-# these slots, so the Canadian fast lane (scripts/lib/canada_fastlane.sh) dispatches this workflow with only=geps the
+# these slots, so the Canadian fast lane dispatches this workflow with only=geps the
 # moment that run is complete: the naens job alone, for GEPS alone, its vortex record with it. GEFS runs every 6 h,
 # each to day 16 (on S3 ~6.5 h after its start: ~06:30Z, 12:30Z, 18:30Z, 00:30-01:00Z); the model fast lane
 # dispatches only=gefs with the cycle as soon as its last member's day 16 is there, and dispatcher slots at
@@ -87,7 +87,7 @@ name: Stratosphere, IFS-ENS, IFS control, GEFS and GEPS (vortex, heat flux, wave
 # DEPLOY. The publish job dispatches pages.yml as soon as its commit is on main, rather than leave it to the batched
 # deploys (pages.yml explains the batching; its concurrency group serialises the deploys).
 on:
-  # backstop crons: the fast lane and the dispatcher (scripts/lib/dispatch_workflows.sh) fire this on time; these only
+  # backstop crons: the fast lane and the dispatcher fire this on time; these only
   # matter when they are off
   schedule:
     - cron: '5 9 * * *'

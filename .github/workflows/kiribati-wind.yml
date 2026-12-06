@@ -5,7 +5,7 @@ name: Tarawa WWB monitor (METAR)
 # Commits only its own files, so it can't collide with the other pipelines.
 on:
   # backstop crons (2026-10-04: moved here from the per-hour caller files, which were deleted; the
-  # dispatcher, scripts/lib/dispatch_workflows.sh, fires this on time - these only matter when it is off)
+  # dispatcher fires this on time - these only matter when it is off)
   schedule:
     - cron: '18 0 * * *'
     - cron: '18 6 * * *'

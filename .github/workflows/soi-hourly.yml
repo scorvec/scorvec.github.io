@@ -14,7 +14,7 @@ name: Hourly SOI estimate (Darwin/Tahiti METAR)
 # as a reusable workflow. One copy of the logic, 24 cheap schedules.
 on:
   # backstop crons (2026-10-04: moved here from the per-hour caller files, which were deleted; the
-  # dispatcher, scripts/lib/dispatch_workflows.sh, fires this on time - these only matter when it is off)
+  # dispatcher fires this on time - these only matter when it is off)
   schedule:
     - cron: '12 */3 * * *'
   workflow_call:

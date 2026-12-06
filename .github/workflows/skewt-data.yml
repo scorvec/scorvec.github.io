@@ -20,7 +20,7 @@ name: Skew-T sounding mirror
 
 on:
   # backstop crons (2026-10-04: moved here from the per-hour caller files, which were deleted; the
-  # dispatcher, scripts/lib/dispatch_workflows.sh, fires this on time - these only matter when it is off)
+  # dispatcher fires this on time - these only matter when it is off)
   schedule:
     - cron: '50 */3 * * *'
   # Triggered hourly by the dispatcher (:50) plus four once-a-day schedule

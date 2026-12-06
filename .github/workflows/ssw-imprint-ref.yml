@@ -6,7 +6,7 @@ name: SSW imprint index - the analysis record (IFS control analyses)
 # and stored beside it. strat-ifs.yml adds each cycle it runs on; this fills whatever that missed, weekly (Mondays).
 # The strat-ifs concurrency group: both workflows write the record.
 on:
-  # backstop cron: the dispatcher (scripts/lib/dispatch_workflows.sh) fires this on time
+  # backstop cron: the dispatcher fires this on time
   schedule:
     - cron: '30 3 * * 1'
   workflow_dispatch:

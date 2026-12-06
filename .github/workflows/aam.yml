@@ -2,7 +2,7 @@ name: Dynamic tropopause (IFS control)
 
 # The dynamic-tropopause maps and loops of circulation.html, drawn from the IFS control (HRES until May 2026; t/u/v on
 # nine levels, byte-ranged, ~1 GB), whose 00/12Z run reaches day 10 on the Google mirror ~T+7.5 h, before the
-# dispatcher's slots (T+9.3 h; scripts/lib/dispatch_workflows.sh); its step still waits up to 40 min for it. Then the
+# dispatcher's slots (T+9.3 h); its step still waits up to 40 min for it. Then the
 # polar-cap tropopause height series (dt_cap.py: IFS control, AIFS single, GFS, GDPS gh on ten levels, 12-hourly,
 # against ERA5 normals). The jets moved to strat.yml's heavy job (2026-10-25), which already holds the AIFS-ENS u files
 # they read; angular momentum and its torque budget to IFS-ENS (aam-ifs.yml); the tropical-cyclone products to tc.yml.

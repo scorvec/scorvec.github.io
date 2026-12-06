@@ -19,7 +19,7 @@ still the science of 8.1.0, the April 2026 port to the new supercomputer: 4 memb
 real-time calendar, kept in $DATA_ARCHIVE/geps_subx), the start nearest the 15th of the issue month on or before it
 (within SLACK days), box-averaged onto the outlook's 3° cells, as data/geps_hc_<target MM>.npz.
 
-    python scripts/monthly/geps_guide.py --build [MM,...]    # the reforecast tables (laptop: the reforecast is local)
+    python scripts/monthly/geps_guide.py --build [MM,...]    # the reforecast tables (reads the local reforecast store)
     python scripts/monthly/geps_guide.py --live YYYY-MM      # print the live guidance for a target month
 """
 

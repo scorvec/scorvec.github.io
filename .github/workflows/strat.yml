@@ -67,7 +67,7 @@ name: Stratosphere (vortex, waves 1 and 2, E-P flux from GEFS)
 # silently deletes the winner's frames (clone-swap-reorphan reads the branch
 # before it writes it).
 on:
-  # backstop crons: the dispatcher (scripts/lib/dispatch_workflows.sh) fires this on time; these only matter when
+  # backstop crons: the dispatcher fires this on time; these only matter when
   # it is off
   schedule:
     - cron: '50 7 * * *'

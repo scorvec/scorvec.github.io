@@ -26,9 +26,9 @@ name: HRRR ECAPE (CONUS)
 #
 # Slots at cycle +58 min: HRRR's F00 wrfnat is on AWS at ~+53. GitHub honours only a fraction of
 # this repo's cron firings, so the dispatcher fires the same slots
-# (scripts/lib/dispatch_workflows.sh, -f publish=true); a firing with nothing new exits in about a minute.
+# (-f publish=true); a firing with nothing new exits in about a minute.
 on:
-  # backstop crons: the dispatcher (scripts/lib/dispatch_workflows.sh) fires this on time; these only matter when
+  # backstop crons: the dispatcher fires this on time; these only matter when
   # it is off
   schedule:
     - cron: '58 0 * * *'

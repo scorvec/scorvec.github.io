@@ -16,7 +16,7 @@ name: IR satellite loops (GMGSI)
 # the window just fills in slightly later.
 on:
   # backstop crons (2026-10-04: moved here from the per-hour caller files, which were deleted; the
-  # dispatcher, scripts/lib/dispatch_workflows.sh, fires this on time - these only matter when it is off)
+  # dispatcher fires this on time - these only matter when it is off)
   schedule:
     - cron: '40 1 * * *'
     - cron: '40 5 * * *'

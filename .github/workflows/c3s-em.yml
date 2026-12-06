@@ -10,7 +10,7 @@ name: C3S ensemble means for the long-range forecast
 # data store takes once).
 #
 # WHEN. C3S publishes around the 13th; the outlook issues on the 15th (monthly-outlook.yml), so on the 13th-16th
-# (window=true: the laptop dispatcher's daily slot and the crons) this fetches the issue once
+# (window=true: the dispatcher's daily slot and the crons) this fetches the issue once
 # assets/sst/data/c3s_status.json says c3s.yml has the issue's plume (the systems are out), with any hindcast table
 # of this start month still missing (UKMO's hindcast appears with its issue). Next month's hindcast (two to three
 # hours of CDS requests) is built on the 21st-28th, clear of seas5.yml (5th-12th) and c3s.yml (9th-16th). A start the

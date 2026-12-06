@@ -5,7 +5,7 @@ name: Synthetic OLR Hovmöller (GMGSI IR)
 # own files (tiny daily store + webp).
 on:
   # backstop crons (2026-10-04: moved here from the per-hour caller files, which were deleted; the
-  # dispatcher, scripts/lib/dispatch_workflows.sh, fires this on time - these only matter when it is off)
+  # dispatcher fires this on time - these only matter when it is off)
   schedule:
     - cron: '25 1 * * *'
     - cron: '25 7 * * *'

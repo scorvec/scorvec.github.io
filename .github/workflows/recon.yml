@@ -9,7 +9,7 @@ name: Recon mirror
 # so the mirror trails NHC by ~2 min during flights. Each push is ONE parentless commit (no history growth, no Pages
 # build), seeded with the previous tip so only new blobs go up.
 #
-# Triggers: the dispatcher (scripts/lib/dispatch_workflows.sh, every 15 min); the cron below is
+# Triggers: the dispatcher (every 15 min); the cron below is
 # only the in-season backstop for when the dispatcher is off (Actions honours few crons in this repo).
 # Off-season (Dec-May) with no Atlantic storm the script checks NHC at most every 2 h.
 # Backfill (dispatch only): `gh workflow run recon.yml -f backfill="2024 AL14"` mirrors every mission of one

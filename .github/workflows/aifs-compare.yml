@@ -2,7 +2,7 @@ name: AIFS comparison loops
 
 # The slow, optional tail of the atmosphere products, kept out of mjo.yml so
 # a 30-minute ENS pull here can never hold the cycle's figures hostage. Fired
-# by the dispatcher ~1 h after mjo.yml (scripts/lib/dispatch_workflows.sh).
+# by the dispatcher ~1 h after mjo.yml.
 #
 # The deterministic scores come from aifs_station_verify.py:
 # spherical-harmonic truncation of both models at the same degree, verified

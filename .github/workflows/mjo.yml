@@ -4,7 +4,7 @@ name: MJO RMM (AIFS-ENS)
 # already exists, so a repeated trigger cannot double-publish; a cycle plotted before its IFS-ENS landed is
 # rebuilt once that is complete. `force=true` rebuilds regardless.
 on:
-  # backstop crons: the dispatcher (scripts/lib/dispatch_workflows.sh) fires this on time; these only matter when
+  # backstop crons: the dispatcher fires this on time; these only matter when
   # it is off
   schedule:
     - cron: '37 8 * * *'
