@@ -8,8 +8,8 @@ is dated by the stamp it carries itself, read from the deploy's checkout:
           producers of one page, which is dated by the newest of them.
   branch  the head commit of a data branch that is force-pushed as a single commit per update (skewt-data)
   json    a timestamp field inside a file on the frames branch (the climate trends metadata)
-Commit times on main are not used while a stamp can be read: the repository history is squashed now and then, which
-makes every file look as new as the squash. A product whose stamp cannot be read falls back to the last commit
+Commit times on main are not used while a stamp can be read: the repository history is collapsed every week
+(shrink-repo.yml), which makes every file look as new as the collapse. A product whose stamp cannot be read falls back to the last commit
 touching that file (GitHub API, the workflow's own token).
 
     python scripts/site/status.py --out status.json          # GITHUB_TOKEN in the environment, else anonymous (60/h)

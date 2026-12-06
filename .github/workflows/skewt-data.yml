@@ -119,7 +119,14 @@ jobs:
           git add -A
           if ! git diff --staged --quiet; then
             git commit -q -m "Archive: $(date -u +%F)"
-            git push "$URL" HEAD:skewt-archive
+            # the weekly history collapse (shrink-repo.yml) landing during this run rejects the push: the collapsed
+            # tip holds the tree this run checked out (only this job writes the branch), so commit ours on top of it
+            if ! git push "$URL" HEAD:skewt-archive; then
+              git fetch -q --depth 1 "$URL" skewt-archive
+              git reset -q --soft FETCH_HEAD
+              git commit -q -m "Archive: $(date -u +%F)"
+              git push "$URL" HEAD:skewt-archive
+            fi
           fi
 
       - uses: actions/checkout@v7
