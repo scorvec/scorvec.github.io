@@ -542,7 +542,7 @@
           <span class="en-stats" aria-live="polite">
             <span><b id="ss-p">–</b><small id="ss-pl">chance in the next 15 days</small><em id="ss-pd"></em></span>
             <span><b id="ss-kind">–</b><small id="ss-kl">wave driving</small><em id="ss-kd"></em></span>
-            <span><b id="ss-sfc">–</b><small id="ss-sl">surface pattern after day 15</small><em id="ss-sd"></em></span>
+            <span><b id="ss-sfc">–</b><small id="ss-sl">chance of an Arctic high after day 15</small><em id="ss-sd"></em></span>
           </span>
           <span class="s" id="ss-sub">The 10&nbsp;hPa wind at 60°N turning easterly in each ensemble's members, what drives it and the surface after.</span>
         </span>
@@ -762,10 +762,12 @@
   });
 
   // SSW card: the outlook page's summary. With no warming under way: the four ensembles' chance of one in the next 15
-  // days (their members' mean share, as on ssw.html), what drives it and the chance of the post-warming surface
-  // pattern after day 15, beside each ensemble's chance in its runs of the last three weeks. With one (the summary's
+  // days (their members' mean share, as on ssw.html), how strong the vortex is over days 11-15 against past winters
+  // (what drives it when the summary has no strength) and the chance of an Arctic high (the post-warming surface
+  // pattern) after day 15, beside each ensemble's chance in its runs of the last three weeks. With one (the summary's
   // event: the ensembles' analysed 10 hPa wind has turned easterly): the days since, when the weak vortex reaches
-  // 100 hPa and the members that carry it on down, and the same surface chance, beside each ensemble's wind
+  // 100 hPa and the members that carry it on down (the vortex strength once that weakening is over), and the same
+  // surface chance, beside each ensemble's wind
   getJSON('/assets/sst/data/ssw_summary.json').then(j => {
     if (!j || !j.ssw) return;
     const S = j.ssw, W = j.waves, D = j.descent, F = j.surface, N = j.names, E = j.event, br = S.base_rate;
@@ -775,37 +777,50 @@
     const ENS = Object.keys(COL), pill = document.getElementById('ss-pill');
     const run = `ewest run ${day(j.newest_init)} ${j.newest_init.slice(11)}.`;
     let C;   // the chart: its title and frame, and one line per ensemble (p: [[time, value]], the first n analysed)
+    // two dates as one span: "Nov 22–26", "Nov 27–Dec 26"
+    const days = (a, b) => `${day(a)}–${a.slice(5, 7) === b.slice(5, 7) ? +b.slice(8, 10) : day(b)}`;
     if (F && F.p_positive_mean != null) {
+      const win = (Object.values(F.models).find(v => v.window) || {}).window;
       $set('ss-sfc', pct(F.p_positive_mean));
-      $set('ss-sd', 'chance; normal 50 %');
+      $set('ss-sl', `chance of an Arctic high, ${win ? days(win[0], win[1]) : 'after day 15'}`);
+      $set('ss-sd', 'a negative Arctic Oscillation; normal 50 %');
     }
+    // the vortex over days 11-15 of the newest runs against the same days in past winters (the outlook's vortex card)
+    const V = j.strength, VM = V ? Object.values(V.models || {}) : [], v0 = VM[0];
+    const vortex = () => {
+      const r = Math.round(V.anom_mean), sig = VM.filter(v => v.p < 0.05 && (v.anom > 0) === (V.verdict !== 'weaker')).length;
+      $set('ss-kind', `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)} m/s`);
+      $set('ss-kl', `vortex ${V.verdict === 'normal' ? 'near' : V.verdict + ' than'} normal, ${days(v0.days[0], v0.days[1])}`);
+      $set('ss-kd', `10 hPa wind at 60°N against ${v0.winters} past winters` + (V.verdict === 'normal' ? '' : `; ${sig} of ${VM.length} ensembles`));
+    };
     if (E) {
       const on = Date.parse(E.onset), ms = v => v.toFixed(1).replace('-', '−');
-      // two dates as one span: "Nov 22–26", "Nov 27–Dec 26"
-      const days = (a, b) => `${day(a)}–${a.slice(5, 7) === b.slice(5, 7) ? +b.slice(8, 10) : day(b)}`;
       pill.closest('.nc').classList.add('ev');
       $set('ss-p', `Day ${Math.max(0, Math.floor((Date.now() - on) / 864e5))}`);
       $set('ss-pl', `since the reversal, ${day(E.onset)}`);
       $set('ss-pd', `10 hPa wind ${ms(E.wind)} m/s` + (E.lowest < E.wind ? `, lowest ${ms(E.lowest)}` : '') +
         (E.westerly_from == null ? ' · easterly through the forecasts'
           : E.westerly_from > E.analysed_to ? ` · forecast westerly ${day(E.westerly_from)}` : ` · westerly since ${day(E.westerly_from)}`));
-      pill.textContent = E.wind < 0 ? 'Under way' : 'Vortex recovering';
+      const over = v0 && D && D.now === false;   // the weakening no longer at 100 hPa in the forecasts
+      pill.textContent = E.wind < 0 ? 'Under way' : over && V.verdict === 'stronger' ? 'Vortex strong again' : 'Vortex recovering';
       pill.hidden = false;
-      // the day the 100 hPa polar cap reaches +1 sd: the ensembles' middle date, when at least half of them have one
-      const rows = ENS.map(m => D && D.models[m]).filter(Boolean), cross = rows.map(v => v.cross100).filter(Boolean).sort();
-      const mid = cross.length && cross.length * 2 >= rows.length ? cross[(cross.length - 1) >> 1] : null;
-      $set('ss-kind', mid ? day(mid) : '–');
-      $set('ss-kl', mid ? `weak vortex ${Date.parse(mid) <= Date.now() ? 'reached' : 'reaches'} 100 hPa` : 'weak vortex not at 100 hPa by day 15');
-      // the descent watch, where a run holds more than MERRA-2's usual share; else the members weak at 100 hPa on day 15
-      const DW = (j.watch || {}).models || {}, up = Object.keys(DW).filter(m => DW[m].days_more > 0);
-      const weak = rows.map(v => v.frac100_day15).filter(v => v != null);
-      if (up.length) {
-        const t0 = Date.parse(DW[up[0]].init.slice(0, 10)), at = k => new Date(t0 + k * 864e5).toISOString();
-        $set('ss-kd', `${span(up.map(m => DW[m].share))} of members to ${j.watch.depth} hPa, ` +
-          `${days(at(j.watch.days[0]), at(j.watch.days[1]))} · usual ${span(up.map(m => DW[m].usual))}`);
-      } else if (weak.length) $set('ss-kd', `${span(weak)} of members weak at 100 hPa on day 15`);
-      const win = F && (Object.values(F.models).find(v => v.window) || {}).window, ss = E.surface_start;
-      if (win) $set('ss-sl', `surface pattern, ${days(win[0], win[1])}`);
+      if (over) vortex();
+      else {
+        // the day the 100 hPa polar cap reaches +1 sd: the ensembles' middle date, when at least half of them have one
+        const rows = ENS.map(m => D && D.models[m]).filter(Boolean), cross = rows.map(v => v.cross100).filter(Boolean).sort();
+        const mid = cross.length && cross.length * 2 >= rows.length ? cross[(cross.length - 1) >> 1] : null;
+        $set('ss-kind', mid ? day(mid) : '–');
+        $set('ss-kl', mid ? `weak vortex ${Date.parse(mid) <= Date.now() ? 'reached' : 'reaches'} 100 hPa` : 'weak vortex not at 100 hPa by day 15');
+        // the descent watch, where a run holds more than MERRA-2's usual share; else the members weak at 100 hPa on day 15
+        const DW = (j.watch || {}).models || {}, up = Object.keys(DW).filter(m => DW[m].days_more > 0);
+        const weak = rows.map(v => v.frac100_day15).filter(v => v != null);
+        if (up.length) {
+          const t0 = Date.parse(DW[up[0]].init.slice(0, 10)), at = k => new Date(t0 + k * 864e5).toISOString();
+          $set('ss-kd', `${span(up.map(m => DW[m].share))} of members to ${j.watch.depth} hPa, ` +
+            `${days(at(j.watch.days[0]), at(j.watch.days[1]))} · usual ${span(up.map(m => DW[m].usual))}`);
+        } else if (weak.length) $set('ss-kd', `${span(weak)} of members weak at 100 hPa on day 15`);
+      }
+      const ss = E.surface_start;
       $set('ss-sub', (ss && ss[1] ? `After past warmings like it, half had a lasting surface signal by ${day(ss[1])}` +
         (ss[2] ? ` and three in four by ${day(ss[2])}` : '') + '; n' : 'N') + run);
       const x0 = on - 10 * 864e5;
@@ -829,7 +844,8 @@
         pill.className = 'en-pill' + (share < 0.3 ? ' neutral' : '');
         pill.hidden = false;
       }
-      if (W && W.kind) {
+      if (v0) vortex();
+      else if (W && W.kind) {
         $set('ss-kind', { 'wave-1': 'Wave-1', 'wave-2': 'Wave-2', mixed: 'Mixed' }[W.kind] || '–');
         $set('ss-kd', `${pct(W.wave2_share_mean)} wave-2` + (D && D.kind && D.kind !== 'none' ? ` · ${D.kind}` : ''));
       }
@@ -856,8 +872,9 @@
       for (const v of C.ticks)
         g += `<line x1="${L0}" x2="${Wd - R0}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="${v ? '#ece9e2' : C.zero}" stroke-width="1"/>` +
              `<text x="${L0 - 5}" y="${f1(Y(v) + 4)}" text-anchor="end">${C.fmt(v)}</text>`;
-      // a tick a week from the first whole day
-      for (let d = Math.ceil(x0 / 864e5) * 864e5; d <= x1; d += 7 * 864e5) {
+      // a tick a week from the first whole day, a fortnight where a week's labels would touch (phones)
+      const wk = X(x0 + 7 * 864e5) - X(x0) < 46 ? 14 : 7;
+      for (let d = Math.ceil(x0 / 864e5) * 864e5; d <= x1; d += wk * 864e5) {
         const x = X(d);
         if (x > Wd - R0 - 16) break;
         g += `<line x1="${f1(x)}" x2="${f1(x)}" y1="${bot}" y2="${bot + 4}" stroke="#bdb8ad"/>` +
