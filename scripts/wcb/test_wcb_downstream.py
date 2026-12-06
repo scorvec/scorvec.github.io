@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline checks of wcb_downstream.py (the prototype): the regression's slope and test against numpy's fit and a
-known answer, holding the earlier flow fixed removes a response that only the earlier flow carries, and the strongest
-belt in a sector, across the date line too.
+known answer, holding the earlier flow fixed removes a response that only the earlier flow carries, the strongest
+belts in order with one across the date line kept whole, and a belt's window downstream of it.
 
     python scripts/wcb/test_wcb_downstream.py
 """
@@ -49,19 +49,31 @@ def test_controls():
     check(p_held[0] < 1e-6 and s_held[0] > 5.0, f"its own part survives: {s_held[0]:.1f} m, p {p_held[0]:.2g}")
 
 
-def test_strongest_belt():
+def test_belts():
     share = np.zeros((E.LAT.size, E.LON.size))
     shown = np.ones(share.shape, bool)
     lat, lon = np.meshgrid(E.LAT, E.LON, indexing="ij")
-    share[(np.abs(lat - 45) <= 4) & (np.abs(lon + 40) <= 6)] = 0.5  # the Atlantic: a strong belt
-    share[(np.abs(lat - 60) <= 2) & (np.abs(lon + 10) <= 2)] = 0.9  # and a small one
     share[(np.abs(lat - 40) <= 4) & ((lon >= 172) | (lon <= -172))] = 0.6  # the Pacific: across the date line
-    belt, grown = D.strongest_belt(share, shown, -10.0)
-    check(belt[E.LAT == 45, E.LON == -40].all() and not belt[E.LAT == 60, E.LON == -10].any(), "the larger belt wins")
-    check(grown.sum() > belt.sum() and (grown | ~belt).all(), "widened around itself")
-    belt, _ = D.strongest_belt(share, shown, 210.0)
-    check(belt[E.LAT == 40, E.LON == 175].all() and belt[E.LAT == 40, E.LON == -175].all(), "one belt across 180")
-    check(D.strongest_belt(np.zeros(share.shape), shown, 210.0) is None, "None without one")
+    share[(np.abs(lat - 45) <= 4) & (np.abs(lon + 40) <= 6)] = 0.5  # the Atlantic: smaller
+    share[(np.abs(lat - 60) <= 2) & (np.abs(lon + 10) <= 2)] = 0.9  # and a small one
+    got = D.belts(share, shown, top=3)
+    check(len(got) == 3, f"three belts: {len(got)}")
+    pac, atl, small = got
+    check(pac["belt"][E.LAT == 40, E.LON == 175].all() and pac["belt"][E.LAT == 40, E.LON == -175].all(), "one at 180")
+    check(abs(D.east_of(pac["lon"], 180.0)) < 1.0 and abs(pac["lat"] - 40) < 0.5, f"its centre: {pac['lon']:.1f}")
+    check(pac["grown"][E.LAT == 40, E.LON == -169].all(), "widened across the date line")
+    check(abs(atl["lon"] + 40) < 0.5 and abs(atl["lat"] - 45) < 0.5, "the Atlantic second, then the small one")
+    check(small["belt"][E.LAT == 60, E.LON == -10].all(), "the small one last")
+    check(all((b["grown"] | ~b["belt"]).all() and b["grown"].sum() > b["belt"].sum() for b in got), "widened around")
+    check(len(D.belts(share, shown)) == D.TOP, "TOP of them by default")
+    check(D.belts(np.zeros(share.shape), shown) == [], "none without one")
+
+
+def test_window_cols():
+    cols = D.window_cols(D.W.Z_LON, 170.0)
+    d = D.east_of(D.W.Z_LON[cols], 170.0)
+    check(np.all(np.diff(d) > 0), "west to east, across the date line")
+    check(d[0] == -D.UPSTREAM and d[-1] == D.DOWNSTREAM, f"from {d[0]} to {d[-1]} degrees east of the belt")
 
 
 def test_leading_pcs():
