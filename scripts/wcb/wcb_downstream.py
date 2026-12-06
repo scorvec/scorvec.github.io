@@ -40,6 +40,7 @@ CONTROL = 3  # principal components of the height at the time
 BELT_LAT = (20.0, 75.0)
 HALF = 90.0  # degrees of longitude either side of a sector's centre, as the outflow maps
 CELL_KM2 = (W.METRE / 1e3) ** 2  # a 1 degree cell at the equator
+BELT_COL = "#0b6e4f"  # green: the outflow maps' red would sit on the red shading
 RESP_LEV = np.array([-40, -30, -20, -15, -10, -5, 5, 10, 15, 20, 30, 40])  # m per standard deviation
 
 
@@ -191,7 +192,7 @@ def figure(pr, rows, i, path, dpi=80):
                 lon, W.Z_LAT, r["later_mean"], levels=np.arange(4800, 6000, 60), colors="#777", linewidths=0.6, **data
             )
             belt, blon = W.cyclic(r["belt"].astype(float))
-            ax.contour(blon, E.LAT, belt, levels=[0.5], colors=W.BELT, linewidths=1.6, zorder=6, **data)
+            ax.contour(blon, E.LAT, belt, levels=[0.5], colors=BELT_COL, linewidths=1.6, zorder=6, **data)
             if res is not None:
                 f = np.where(res["kept"], res["slope"], np.nan)
                 cf = ax.contourf(lon, W.Z_LAT, f, levels=RESP_LEV, cmap=cmap, norm=norm, extend="both", **data)

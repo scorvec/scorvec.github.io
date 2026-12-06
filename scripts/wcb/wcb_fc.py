@@ -101,7 +101,7 @@ PV_NAME = NAME + "_pv"
 SECTORS = (("North Pacific and North America", 210.0), ("North Atlantic and Eurasia", -10.0))  # central longitudes
 ADV_LEV = np.array([-8, -6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6, 8])  # PVU per day
 BELT_LEV = (20, 50, 80)  # % of members with the outflow
-BELT = "#0b6e4f"
+BELT = "#c1121f"  # deep red: apart from the orange shading by its darkness
 TITLE = {"inflow": "Inflow (below 800 hPa)", "ascent": "Ascent (800–400 hPa)", "outflow": "Outflow (above 400 hPa)"}
 CREDIT = (
     "ECMWF IFS-ENS open data (CC BY 4.0), 50 perturbed members, 0.25° reduced to 1°, Google Cloud mirror · "
@@ -661,7 +661,7 @@ def frame_pv(pr, i, out, dpi=90):
         f"which builds the ridge. Arrows: that wind at {DIV[1]} hPa, the members’ mean where it is at least "
         f"{CHI_MIN:g} m/s and they agree on it (Hotelling’s test, the same rate). "
         f"Black line: the tropopause ({TROPOPAUSE:g} PVU) at {lev} hPa in the median member. "
-        f"Green contours: {', '.join(map(str, BELT_LEV[:-1]))} and {BELT_LEV[-1]} % of members with a belt’s "
+        f"Red contours: {', '.join(map(str, BELT_LEV[:-1]))} and {BELT_LEV[-1]} % of members with a belt’s "
         "outflow, where that is above the usual frequency."
     )
     fig.text(left / W, 1 - 0.5 / H, textwrap.fill(sub, int(W * 12.4)), fontsize=9.4, va="top", color=MUTED)
