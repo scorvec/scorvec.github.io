@@ -9,7 +9,7 @@
   "ranges": 15236,
   "index_requests": 21,
   "steps": 21,
-  "wall_s": 509.2,
+  "wall_s": 485.0,
   "workers": 3
  },
  "in_season": true,
