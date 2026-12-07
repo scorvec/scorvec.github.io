@@ -342,10 +342,13 @@ def derive_hindcast(
     budget_min: float | None = None,
     only=None,
     force: bool = False,
+    quick: bool = False,
 ) -> list[str]:
     """Build every missing hc_{unit}_{MM}.npz. With `fetch`, raw hindcast kinds that are not on disk are
     pulled (Actions only, sequentially — one CDS key, never parallel) and kept: seas5.yml hands them to the local
-    store as an artifact. Stops starting new fetches after `budget_min`. Returns the units still missing."""
+    store as an artifact. Stops starting new fetches after `budget_min`. `quick` fetches only the monthly product
+    (answered in minutes) and leaves the units that need a sub-daily or lead-7 hindcast, which the CDS queues for
+    hours, to a later run. Returns the units still missing."""
     t0 = time.time()
     month = f"{int(month):02d}"
     reg = raw_registry()
@@ -368,6 +371,10 @@ def derive_hindcast(
         absent = [r for r in raws if not raw_present(r, month, reg)]
         if absent and not fetch:
             print(f"  {u} {month}: raw {absent} not on disk — skipped", flush=True)
+            left.append(u)
+            continue
+        if quick and any(not r.startswith("m:") for r in absent):
+            print(f"  {u} {month}: needs a queued request — left for the next run", flush=True)
             left.append(u)
             continue
         if absent and budget_min is not None and (time.time() - t0) / 60 > budget_min:
@@ -425,10 +432,11 @@ def main(argv=None) -> int:
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--fetch", action="store_true", help="pull absent raw hindcast kinds (Actions only)")
     ap.add_argument("--budget-min", type=float, default=None)
+    ap.add_argument("--quick", action="store_true", help="with --fetch: only the monthly product's hindcasts")
     ap.add_argument("--force", action="store_true", help="rebuild tables that exist")
     a = ap.parse_args(argv)
     if a.cmd == "hindcast":
-        left = derive_hindcast(a.month, a.fetch, a.budget_min, a.only, a.force)
+        left = derive_hindcast(a.month, a.fetch, a.budget_min, a.only, a.force, a.quick)
         print(f"hindcast tables {a.month}: {len(left)} missing" + (f" {left}" if left else ""), flush=True)
         return 0
     if a.cmd == "issue":

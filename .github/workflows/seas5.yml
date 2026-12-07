@@ -26,6 +26,13 @@ name: ECMWF SEAS5 seasonal outlook (monthly)
 # complete: the status file names the issue from its first build on. A product whose fields or tables
 # are not there yet stops without writing, so the page keeps the previous issue's figures for it.
 #
+# ORDER. The monthly product is answered by the CDS in minutes; its 6-hourly and daily products can wait in the
+# queue for hours per request. An issue's FIRST run therefore takes only the monthly forecasts and the monthly
+# hindcast tables, builds, publishes the main charts and starts the next run. Later runs collect the queued
+# pieces under time limits (sub-daily forecasts to job minute 150, then lead month 7, then the remaining tables)
+# and always end with a build, so each publishes what has arrived. A request still queued when its limit passes
+# stays on the CDS and the next run adopts it.
+#
 # LEAD MONTH 7 (since the October 2026 issue): the CDS
 # monthly product stops at leadtime_month 6, so the fetch step also rebuilds month 7 from the sub-daily product
 # (seas5_lead7.py, kept with the issue's GRIBs in the cache), and a start month's lead-7 hindcast tables
@@ -120,6 +127,7 @@ jobs:
           {
             echo "issue=$I"; echo "month=${I:4:2}"; echo "p1=$P1"; echo "p2=$P2"; echo "p3=$P3"
             echo "pm=${P1:4:2}"; echo "run=$RUN"; echo "why=$WHY"
+            echo "first=$([ "$PUB" = "$I" ] && echo 0 || echo 1)"     # 1 = this issue is not on the page yet
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v7
@@ -211,6 +219,14 @@ jobs:
           [ $rc -eq 0 ] || { echo "::error::forecast fetch failed"; exit 1; }
           echo "ready=1" >> "$GITHUB_OUTPUT"
 
+      # First run of an issue: ten minutes, which collects what earlier runs' requests already hold on the CDS.
+      - name: Fetch the sub-daily forecasts (CDS, sequential, time-limited)
+        if: steps.gate.outputs.run == '1' && steps.fetch.outputs.ready == '1'
+        run: |
+          if [ "${{ steps.gate.outputs.first }}" = "1" ]; then D=$(( $(date +%s) + 600 )); else D=$(( JOB_T0 + 150 * 60 )); fi
+          SEAS5_PENDING="$RUNNER_TEMP/seas5_pending.txt" SUB_DEADLINE="$D" scripts/sst/run_seas5.sh fetch-sub "${{ steps.gate.outputs.issue }}"
+          echo "SEAS5_PENDING=$RUNNER_TEMP/seas5_pending.txt" >> "$GITHUB_ENV"
+
       # Saved right after the fetch, not only by the restore step's post-job save - a job killed by its timeout
       # later on runs no post steps, and the next run would download this issue's forecasts again
       - name: Save this issue's forecast GRIBs now
@@ -252,7 +268,7 @@ jobs:
           echo "::warning::could not push the polar-vortex product; the full commit below retries"
 
       - name: Fetch lead month 7 (CDS sub-daily, budgeted)
-        if: steps.gate.outputs.run == '1' && steps.fetch.outputs.ready == '1'
+        if: steps.gate.outputs.run == '1' && steps.fetch.outputs.ready == '1' && steps.gate.outputs.first != '1'
         run: scripts/sst/run_seas5.sh fetch-l7 "${{ steps.gate.outputs.issue }}"
 
       - name: Save the lead-7 fields now
@@ -285,7 +301,7 @@ jobs:
           # hard stop 45 min before the job timeout, whatever an in-flight CDS request is doing: the build takes ~17 min,
           # then the uploads and the commit
           TL=$(( 340 - ( $(date +%s) - ${JOB_T0:-$(date +%s)} ) / 60 - 45 ))
-          TABLES_FETCH=1 BUDGET_MIN="$B" timeout --signal=INT "${TL}m" \
+          TABLES_FETCH=1 TABLES_QUICK="${{ steps.gate.outputs.first }}" BUDGET_MIN="$B" timeout --signal=INT "${TL}m" \
             scripts/sst/run_seas5.sh tables "${{ steps.gate.outputs.issue }}" || echo "::warning::some hindcast tables are still missing (or the step hit its ${TL}-min stop)"
 
       - name: Upload new hindcast tables
@@ -370,7 +386,13 @@ jobs:
         if: success() && steps.gate.outputs.run == '1' && steps.fetch.outputs.ready == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+        run: |
+          echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+          # the first run starts the one that collects the queued pieces, once the page carries this issue
+          if [ "${{ steps.gate.outputs.first }}" = "1" ] && grep -q '"issue": *"${{ steps.gate.outputs.issue }}"' assets/sst/data/seas5_outlook.json; then
+            gh workflow run seas5.yml --repo "$GITHUB_REPOSITORY" -f issue="${{ steps.gate.outputs.issue }}" -f window=true \
+              || echo "::warning::the follow-up run was not started; the next slot continues"
+          fi
 
       - name: Summary
         if: always()

@@ -3,12 +3,17 @@
 #
 # Rule (2026-10-04): downloads run in GitHub Actions only; never download anything twice. Three stages:
 #
-#   run_seas5.sh fetch  YYYYMM   this issue's forecasts from the CDS — sequential, one key. Refused
+#   run_seas5.sh fetch  YYYYMM   this issue's monthly forecasts from the CDS — sequential, one key. Refused
 #                                outside GitHub Actions (seas5_ref.guard_fetch). Exit 3 = issue not out yet.
+#   run_seas5.sh fetch-sub YYYYMM  the products' own 6-hourly / daily forecast pulls, which the CDS can queue for
+#                                hours each: stopped at SUB_DEADLINE (epoch seconds). A request left in the CDS queue
+#                                is adopted by the next run; what is still owed is listed in $SEAS5_PENDING, and the
+#                                build keeps the issue open (seas5_status.json) until the list is empty.
 #   run_seas5.sh tables YYYYMM   derived hindcast tables for the issue's start month (seas5_ref.py). With
 #                                TABLES_FETCH=1 (Actions only) a missing table's raw hindcast kind is fetched,
 #                                reduced and deleted, one kind at a time, within BUDGET_MIN minutes; without it
-#                                only what is already on disk is reduced.
+#                                only what is already on disk is reduced. TABLES_QUICK=1: only the monthly product's
+#                                hindcasts (minutes), so an issue's first run publishes the main charts at once.
 #   run_seas5.sh build  YYYYMM   every product from this issue's forecasts + the derived tables, no network.
 #                                Also an offline build helper: SEAS5_DATA=<dir with forecast/ and ref/>
 #                                SST_SITE_ROOT=<scratch> SEAS5_OFFLINE=1 scripts/sst/run_seas5.sh build 202609
@@ -20,16 +25,27 @@ set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 PY="${PYTHON:-python}"
 export MPLBACKEND=Agg
-CMD="${1:?usage: run_seas5.sh fetch|tables|build [YYYYMM]}"
+CMD="${1:?usage: run_seas5.sh fetch|fetch-sub|fetch-l7|ssw|tables|build [YYYYMM]}"
 ISSUE="${2:-$(date -u +%Y%m)}"
 MM="${ISSUE:4:2}"
 export SEAS5_ISSUE="$ISSUE"     # raw hindcast fetches take their lead-hour calendar from the issue year (leap Februaries)
 SITE="${SST_SITE_ROOT:-$(cd ../.. && pwd)}"
+PENDING_FILE="${SEAS5_PENDING:-${RUNNER_TEMP:-.}/seas5_pending_$ISSUE.txt}"
 FAILED=()
+PENDING=()
 step() {   # step <label> <command...> — best-effort; a failed product never sinks the others
   local label="$1"; shift
   echo "::group::$label"
   if "$@"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::warning::$label FAILED"; FAILED+=("$label"); fi
+}
+timed() {   # timed <label> <command...> — a step that ends at SUB_DEADLINE; not started or cut short = pending
+  local label="$1" left=$(( ${SUB_DEADLINE:-0} - $(date +%s) )) rc; shift
+  if [ "$left" -lt 30 ]; then echo "$label: no time left this run"; PENDING+=("$label"); return; fi
+  echo "::group::$label"
+  timeout --signal=INT --kill-after=60 "$left" "$@"; rc=$?
+  echo "::endgroup::"
+  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then echo "$label: still in the CDS queue — the next run continues"; PENDING+=("$label")
+  elif [ $rc -ne 0 ]; then echo "::warning::$label FAILED"; FAILED+=("$label"); fi
 }
 
 case "$CMD" in
@@ -40,27 +56,33 @@ fetch)
   if grep -q "CHECK THE REQUEST" "$LOG"; then echo "::error::SEAS5 $ISSUE: MARS keeps rejecting the request - check it"; exit 1; fi
   if grep -q -e "is not on the CDS yet" -e "the CDS is busy" "$LOG"; then exit 3; fi   # 3 = try again later
   [ "$rc" -eq 0 ] || exit 1
-  # the other products' own forecast pulls (6-hourly / daily, regional) — each sequential
-  step "fetch popT (6-hourly t2m, US + Brazil)"      "$PY" seas5_popT.py fetch --issue "$ISSUE"
-  step "fetch extremes (daily Tmax/Tmin)"            "$PY" seas5_extremes.py fetch --issue "$ISSUE"
-  step "fetch wind (6-hourly 10 m u/v, US)"          "$PY" seas5_wind.py fetch --issue "$ISSUE"
-  step "fetch snowfall (daily, North America)"       "$PY" seas5_snow.py fetch --issue "$ISSUE"
-  step "fetch regimes (daily z500, 51 members)"      "$PY" seas5_regimes_fetch.py forecast --issue "$ISSUE"
-  # the polar-vortex product next (one small daily u10 request + a monthly u100): it publishes on its own (seas5.yml
-  # "Publish the polar-vortex product"), so it does not wait for the lead-7 fields
-  step "fetch polar vortex (daily u10)"              "$PY" seas5_ssw.py fetch --issue "$ISSUE" --only u10
-  [ ${#FAILED[@]} -eq 0 ] || echo "::warning::forecast fetches incomplete: ${FAILED[*]}"
+  exit 0
+  ;;
+fetch-sub)
+  # each sequential, in the order of the page's cards
+  timed "fetch popT (6-hourly t2m, US + Brazil)"      "$PY" seas5_popT.py fetch --issue "$ISSUE"
+  timed "fetch extremes (daily Tmax/Tmin)"            "$PY" seas5_extremes.py fetch --issue "$ISSUE"
+  timed "fetch wind (6-hourly 10 m u/v, US)"          "$PY" seas5_wind.py fetch --issue "$ISSUE"
+  timed "fetch snowfall (daily, North America)"       "$PY" seas5_snow.py fetch --issue "$ISSUE"
+  timed "fetch regimes (daily z500, 51 members)"      "$PY" seas5_regimes_fetch.py forecast --issue "$ISSUE"
+  # the polar-vortex product (one small daily u10 request; its monthly u100 comes with fetch-l7) publishes on its own
+  # (seas5.yml "Publish the polar-vortex product")
+  timed "fetch polar vortex (daily u10)"              "$PY" seas5_ssw.py fetch --issue "$ISSUE" --only u10
+  printf '%s\n' "${PENDING[@]:-}" | sed '/^$/d' > "$PENDING_FILE"
+  [ ${#PENDING[@]} -eq 0 ] || echo "::notice::forecast fetches still owed: ${PENDING[*]}"
+  [ ${#FAILED[@]} -eq 0 ] || echo "::warning::forecast fetches failed: ${FAILED[*]}"
   exit 0
   ;;
 fetch-l7)
   # lead month 7 (from the October 2026 issue): the sub-daily product reduced to the monthly definition, in
   # seas5_lead7.COMBINED order (single-level requests first). Budgeted: the CDS queued pressure-level requests
-  # 1.5–4.5 h each on 2026-10-07/08; no new request after the job has less than 120 min left (timeout 340 min);
-  # the cache keeps what came and the next firing fetches the rest.
+  # 1.5–4.5 h each on 2026-10-07/08; no new request after the job has less than 120 min left (timeout 340 min),
+  # and one still queued 30 min later is left on the CDS for the next run to adopt; the cache keeps what came.
   L7B=200; if [ -n "${JOB_T0:-}" ]; then L7B=$(( 340 - ( $(date +%s) - JOB_T0 ) / 60 - 120 )); fi
   "$PY" seas5_ssw.py fetch --issue "$ISSUE" --only u100 || echo "::warning::monthly u100 forecast not fetched (the vortex card shows 10 hPa only)"
   if [ "$L7B" -gt 0 ]; then
-    "$PY" seas5_lead7.py forecast --issue "$ISSUE" --budget-min "$L7B" || echo "::warning::lead-7 fields incomplete — the next run continues"
+    timeout --signal=INT --kill-after=60 "$(( L7B + 30 ))m" \
+      "$PY" seas5_lead7.py forecast --issue "$ISSUE" --budget-min "$L7B" || echo "::warning::lead-7 fields incomplete — the next run continues"
   else
     echo "::warning::no time left for the lead-7 fetch this run"
   fi
@@ -73,6 +95,7 @@ ssw)
 tables)
   ARGS=(hindcast --month "$MM")
   if [ "${TABLES_FETCH:-0}" = "1" ]; then ARGS+=(--fetch --budget-min "${BUDGET_MIN:-200}"); fi
+  if [ "${TABLES_QUICK:-0}" = "1" ]; then ARGS+=(--quick); fi
   "$PY" seas5_ref.py "${ARGS[@]}"
   "$PY" seas5_ref.py missing --month "$MM" >/dev/null
   exit $?
@@ -90,16 +113,20 @@ build)
   step "polar vortex / SSW risk"    "$PY" seas5_ssw.py build --issue "$ISSUE"
   MISSING=$("$PY" seas5_ref.py missing --month "$MM")
   MISS7=$("$PY" seas5_lead7.py missing --issue "$ISSUE")
-  "$PY" - "$ISSUE" "$MISSING" "$(IFS='|'; echo "${FAILED[*]:-}")" "$SITE/assets/sst/data/seas5_status.json" "$MISS7" <<'EOF'
+  OWED=""; [ -f "$PENDING_FILE" ] && OWED=$(paste -sd'|' "$PENDING_FILE")
+  "$PY" - "$ISSUE" "$MISSING" "$(IFS='|'; echo "${FAILED[*]:-}")" "$SITE/assets/sst/data/seas5_status.json" "$MISS7" "$OWED" <<'EOF'
 import json, sys, time
-issue, missing, failed, out, miss7 = sys.argv[1:6]
+issue, missing, failed, out, miss7, owed = sys.argv[1:7]
 failed = [f for f in failed.split("|") if f]
-# complete = the main outlook built, every hindcast table of the start month exists (the lead-7 tables included)
-# and every lead-7 forecast supplement was fetched; a failed minor product does not hold the issue open
-# (re-running would not fix it), it is listed for a human instead
+owed = [f for f in owed.split("|") if f]
+# complete = the main outlook built, every hindcast table of the start month exists (the lead-7 tables included),
+# every lead-7 forecast supplement was fetched and no forecast pull is still waiting in the CDS queue; a failed
+# minor product does not hold the issue open (re-running would not fix it), it is listed for a human instead
 doc = {"issue": issue, "generated": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
-       "missing_tables": missing.split(), "missing_lead7_forecast": miss7.split(), "failed": failed,
-       "complete": not missing.split() and not miss7.split() and not any(f.startswith("outlook") for f in failed)}
+       "missing_tables": missing.split(), "missing_lead7_forecast": miss7.split(), "pending_fetches": owed,
+       "failed": failed,
+       "complete": not missing.split() and not miss7.split() and not owed
+       and not any(f.startswith("outlook") for f in failed)}
 open(out, "w").write(json.dumps(doc, separators=(",", ":")))
 print("status:", doc)
 EOF
