@@ -35,6 +35,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from datetime import datetime
@@ -105,8 +106,8 @@ PHYS = {
 }
 # Per-sounding values are cached, so re-aggregating (different window, new
 # percentiles) never re-downloads the 30-90 MB period-of-record file again.
-CACHE = Path(os.environ.get("CLIMO_CACHE", "/tmp/climo_cache"))
-CAPE_BIN = os.environ.get("CLIMO_CAPE_BIN", "/tmp/climo_cape")
+CACHE = Path(os.environ.get("CLIMO_CACHE", Path(tempfile.gettempdir()) / "climo_cache"))
+CAPE_BIN = os.environ.get("CLIMO_CAPE_BIN", str(Path(tempfile.gettempdir()) / "climo_cape"))
 WORKERS = int(os.environ.get("CLIMO_WORKERS", "6"))
 G = 9.80665
 RD = 287.05

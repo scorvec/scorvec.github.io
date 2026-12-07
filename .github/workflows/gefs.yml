@@ -88,7 +88,7 @@ jobs:
         id: run
         run: |
           set -o pipefail  # a failed fetch fails the step: tee alone would report success
-          python scripts/gefs/gefs_live.py --stage fetch --site . --procs 4 --ref /tmp/gefs_work/ref ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee /tmp/gefs.log
+          python scripts/gefs/gefs_live.py --stage fetch --site . --procs 4 --work /tmp/gefs_work --ref /tmp/gefs_work/ref ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee /tmp/gefs.log
           if ls /tmp/gefs_work/gefs2_*.npz >/dev/null 2>&1; then
             echo "new=1" >> "$GITHUB_OUTPUT"
             # the operational drift correction gefs_live just estimated; every product below applies it
@@ -114,7 +114,7 @@ jobs:
         run: |
           source scripts/lib/parallel.sh
           par "GEFS page figures and loops" "the previous figures stay" \
-            python scripts/gefs/gefs_live.py --stage draw --date "$D" --site . --procs 4 --ref /tmp/gefs_work/ref
+            python scripts/gefs/gefs_live.py --stage draw --date "$D" --site . --procs 4 --work /tmp/gefs_work --ref /tmp/gefs_work/ref
           par "GEFS dripping paint" "the previous figure stays" python scripts/strat/forecast_drip.py --model gefs --date "$D" --out-dir assets/gefs
           for p in telecon regimes clusters; do
             par "GEFS $p" "the previous figures stay" python "scripts/gefs/gefs_$p.py" --npz "$NPZ" --date "$D" --site . --cache /tmp/gefs_work/clim \

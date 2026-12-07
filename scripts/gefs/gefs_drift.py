@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -423,7 +424,7 @@ def main() -> int:
     e.add_argument("--date", required=True)
     for s in (b, e):
         s.add_argument("--runs", required=True)
-        s.add_argument("--cache", default="/tmp/gefs_work/clim")
+        s.add_argument("--cache", default=str(Path(tempfile.gettempdir()) / "gefs_work" / "clim"))
     a = ap.parse_args()
     runs, cache = Path(a.runs), Path(a.cache)
     if a.cmd == "backfill":

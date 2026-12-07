@@ -44,6 +44,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -696,7 +697,11 @@ def run_backfill(t, year, sid):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", required=True, help="recon mirror tree (manifest.json, storms/)")
-    ap.add_argument("--repo", default="/tmp/tdr-git", help="blob-less clone of the tdr-data branch (created)")
+    ap.add_argument(
+        "--repo",
+        default=str(Path(tempfile.gettempdir()) / "tdr-git"),
+        help="blob-less clone of the tdr-data branch (created)",
+    )
     ap.add_argument("--backfill", default="", help='"YEAR SID", e.g. "2025 AL13"')
     ap.add_argument("--dry", action="store_true", help="do not push")
     a = ap.parse_args()

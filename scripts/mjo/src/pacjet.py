@@ -41,6 +41,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import textwrap
 import time
 from pathlib import Path
@@ -1030,7 +1031,9 @@ def main() -> int:
     ap.add_argument("--model", choices=["aifs", "ifs"], required=True)
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
-    ap.add_argument("--ifs-dir", default=os.environ.get("PACJET_IFS_DIR", "/tmp/pacjet_ifs"))
+    ap.add_argument(
+        "--ifs-dir", default=os.environ.get("PACJET_IFS_DIR", str(Path(tempfile.gettempdir()) / "pacjet_ifs"))
+    )
     ap.add_argument("--out-dir", default=str(SITE))
     ap.add_argument("--anim-dir", default=None, help="default: <out-dir>/anim/pacjet_<model>")
     ap.add_argument("--no-loop", action="store_true")

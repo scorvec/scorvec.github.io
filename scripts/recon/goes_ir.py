@@ -277,7 +277,7 @@ def passes(m):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", required=True)
-    ap.add_argument("--repo", default="/tmp/tdr-git")
+    ap.add_argument("--repo", default=str(Path(tempfile.gettempdir()) / "tdr-git"))
     ap.add_argument("--storm", default="", help="only this storm (backfill), e.g. AL132025")
     ap.add_argument("--max", type=int, default=40, help="at most this many new images per run")
     a = ap.parse_args()

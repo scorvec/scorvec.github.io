@@ -36,6 +36,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -865,12 +866,12 @@ def main():
     a1.add_argument("--sys", required=True, choices=ORDER)
     a1.add_argument("--date")
     a1.add_argument("--time")
-    a1.add_argument("--work", default="/tmp/are")
+    a1.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "are"))
     a0 = sp.add_parser("plan")
     a0.add_argument("--published", type=Path, required=True, help="the page's ar_ens.json (as main has it now)")
     a0.add_argument("--force", action="store_true", help="fresh even when the page shows every newest cycle")
     a2 = sp.add_parser("combine")
-    a2.add_argument("--work", default="/tmp/are")
+    a2.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "are"))
     a2.add_argument("--procs", type=int, default=4)
     a = ap.parse_args()
     if a.cmd == "plan":

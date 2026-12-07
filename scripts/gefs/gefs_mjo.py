@@ -89,6 +89,7 @@ import argparse
 import datetime as dt
 import json
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -995,7 +996,7 @@ def main() -> int:
     ap.add_argument("--npz", required=True)
     ap.add_argument("--date", required=True)
     ap.add_argument("--site", default=str(HERE.parents[1]))
-    ap.add_argument("--cache", default="/tmp/gefs_work/clim")
+    ap.add_argument("--cache", default=str(Path(tempfile.gettempdir()) / "gefs_work" / "clim"))
     ap.add_argument("--ref", default=None, help="directory holding gefs_mjo_ref.npz / gefs_mjo_hindcast.npz")
     a = ap.parse_args()
     t0 = time.time()

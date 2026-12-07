@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -340,7 +341,11 @@ def main() -> int:
     out = _default("gefs_ref", "mjo")
     r = sp.add_parser("ref")
     r.add_argument("--out", default=out, required=out is None)
-    r.add_argument("--cache", default="/tmp/gefs_work/clim", help="gefs_reforecast.clim_file's cache")
+    r.add_argument(
+        "--cache",
+        default=str(Path(tempfile.gettempdir()) / "gefs_work" / "clim"),
+        help="gefs_reforecast.clim_file's cache",
+    )
     r.add_argument("--old", help="a previous gefs_mjo_ref.npz: print how far the band climatology moved")
     s = sp.add_parser("slim")
     s.add_argument("--inp", required=True)

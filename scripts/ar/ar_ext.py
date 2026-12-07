@@ -31,6 +31,7 @@ import datetime as dt
 import json
 import os
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 from pathlib import Path
@@ -410,7 +411,7 @@ def main():
     a1.add_argument("--procs", type=int, default=4)
     a2 = sp.add_parser("live")
     a2.add_argument("--date")
-    a2.add_argument("--work", default="/tmp/arx")
+    a2.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "arx"))
     a2.add_argument("--procs", type=int, default=4)
     a = ap.parse_args()
     if a.cmd == "clim":

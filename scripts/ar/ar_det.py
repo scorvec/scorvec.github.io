@@ -33,6 +33,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -345,12 +346,12 @@ def main():
     a1.add_argument("--model", required=True, choices=list(A.MODELS))
     a1.add_argument("--date", required=True)
     a1.add_argument("--time", required=True)
-    a1.add_argument("--work", default="/tmp/ard")
+    a1.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "ard"))
     a1.add_argument("--procs", type=int, default=4)
     a1.add_argument("--wait-min", type=float, default=float(os.environ.get("AR_DET_WAIT_MIN", "40")))
     a1.add_argument("--resol", choices=("0p25", "0p1"), default="0p25", help="the IFS control's grid")
     a2 = sp.add_parser("combine")
-    a2.add_argument("--work", default="/tmp/ard")
+    a2.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "ard"))
     a = ap.parse_args()
     work = Path(a.work)
     work.mkdir(parents=True, exist_ok=True)

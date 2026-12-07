@@ -25,6 +25,7 @@ both 2000-2019 (data/merra2_u60_10_clim.json).
 
 from __future__ import annotations
 
+import tempfile
 import textwrap
 import argparse
 import datetime as dt
@@ -1185,7 +1186,7 @@ def main() -> int:
     ap.add_argument("--members", type=int, default=31)
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--site", default=str(HERE.parents[1]))
-    ap.add_argument("--work", default="/tmp/gefs_work")
+    ap.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "gefs_work"))
     ap.add_argument(
         "--runs", help="run archive dir (default SITE/assets/gefs/anim/runs, seeded from the frames branch)"
     )
