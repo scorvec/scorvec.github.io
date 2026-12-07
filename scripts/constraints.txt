@@ -10,7 +10,7 @@ dask==2026.8.0
 eccodes==2.50.0
 eccodeslib==2.50.0.32
 eckitlib==2.5.0.32
-h5netcdf==1.8.1
+h5netcdf==1.8.3
 h5py==3.16.0
 matplotlib==3.10.9
 netCDF4==1.7.5
