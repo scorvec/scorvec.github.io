@@ -299,7 +299,8 @@
   <p style="font-size:0.95rem;line-height:1.55;margin:0.4rem 0 0.6rem"><b>No coherent MJO in the ENSO- and IOD-removed forecast:</b> 16&nbsp;% of members hold one (amplitude 1 or more and moving east); the median member's amplitude is 1.7.</p>
   <div class="mm-legend" id="mm-legend"></div>
   <div class="mm-ctl">
-    <span>Index <span class="mm-seg" id="mm-index"><button type="button" data-v="0">standard</button><button type="button" data-v="1">ENSO + IOD removed</button></span></span>
+    <span>Index <span class="mm-seg" id="mm-idx-pick"><button type="button" data-v="rmm">winds (RMM)</button><button type="button" data-v="vpm">velocity potential (VPM)</button></span></span>
+    <span>Signal <span class="mm-seg" id="mm-clean"><button type="button" data-v="0">standard</button><button type="button" data-v="1">ENSO + IOD removed</button></span></span>
     <span>Horizon <span class="mm-seg" id="mm-horizon"><button type="button" data-v="15">15 days</button><button type="button" data-v="35">35 days</button></span></span>
     <span>Members <span class="mm-seg" id="mm-members"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span></span>
   </div>
@@ -326,6 +327,7 @@
   part of a growing El Ni&ntilde;o&rsquo;s projection, not all of it; the status line therefore also quotes NOAA&rsquo;s OLR-based
   real-time OMI (ROMI), which removes the previous 40 days and so is far less sensitive to slow signals. ECMWF&rsquo;s 12Z runs are
   offset-corrected onto the 00Z family as in the successive-runs view.</p>
+  <p>The <b>velocity-potential index</b> (VPM, after Ventrice et al. 2013) is the same diagram with OLR replaced by the 200&nbsp;hPa velocity potential: the 15&deg;S&ndash;15&deg;N means of velocity potential and of the 850 and 200&nbsp;hPa zonal winds, each less its annual cycle and its previous 120-day mean, projected on their two leading joint patterns in ERA5 1991&ndash;2020 and scaled so an amplitude of 1 means what it means for the RMM. Velocity potential is smooth and planetary in scale, so it carries the MJO&rsquo;s divergent circulation across the Maritime Continent and the Pacific, where cloud is patchy. Against the observed RMM, with the patterns refitted on years left out, it correlates at r&nbsp;0.90/0.91 and is within one phase of it on 99.9&nbsp;% of the days both are active. Its ENSO slope is -0.39 per &deg;C of &Delta;N34 on VPM1 (95&nbsp;% -0.45 to -0.31); VPM2&rsquo;s is not significant and is not applied. AIFS-ENS, IFS-ENS and GEPS carry it; GEPS less its hindcast drift, as for its RMM; the ECMWF members are not corrected for drift. The observed track is the AIFS-ENS control at 0&nbsp;h, with ERA5 winds before 10 December 2026.</p>
   <p class="meta" style="margin-top:0.6rem;padding-top:0.6rem">Data: ECMWF AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 ECMWF,
   source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>,
   modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage
@@ -337,14 +339,17 @@
 (function () {
   var box = document.getElementById('mm-box'), cv = document.getElementById('mm-cv'), tip = document.getElementById('mm-tip');
   if (!box || !cv) return;
+  // key, label, colour, the file of each index (the RMM's, the VPM's; null: the model has none)
   var MODELS = [
-    ['aifs', 'AIFS-ENS', '#c2410c', '/assets/mjo/rmm_models.json'],
-    ['ifs',  'IFS-ENS',  '#1f5fb4', '/assets/mjo/rmm_models.json'],
-    ['gefs', 'GEFS',     '#2e7d32', '/assets/gefs/data/gefs_rmm_wind.json'],
-    ['geps', 'GEPS',     '#7b3fa0', '/assets/geps/data/geps_rmm_wind.json']
+    ['aifs', 'AIFS-ENS', '#c2410c', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
+    ['ifs',  'IFS-ENS',  '#1f5fb4', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
+    ['gefs', 'GEFS',     '#2e7d32', { rmm: '/assets/gefs/data/gefs_rmm_wind.json', vpm: null }],
+    ['geps', 'GEPS',     '#7b3fa0', { rmm: '/assets/geps/data/geps_rmm_wind.json', vpm: '/assets/geps/data/geps_vpm.json' }]
   ];
-  var D = { obs: null, dn34: null, c: null, ddmi: null, d: null, models: {} };
-  var S = { on: { aifs: true, ifs: true, gefs: true, geps: true }, members: false, clean: box.dataset.clean === '1', horizon: 15, obsDays: 40 };
+  function empty() { return { obs: null, dn34: null, c: null, ddmi: null, d: null, models: {} }; }
+  var DS = { rmm: empty(), vpm: empty() }, D = DS.rmm;
+  var S = { on: { aifs: true, ifs: true, gefs: true, geps: true }, members: false, clean: box.dataset.clean === '1', horizon: 15, obsDays: 40, idx: 'rmm' };
+  var AX = { rmm: ['RMM1', 'RMM2'], vpm: ['VPM1', 'VPM2'] };
   var REGION = [['West. Hem. and Africa', -0.89, 0, -Math.PI / 2], ['Indian Ocean', 0, -0.89, 0], ['Maritime Continent', 0.89, 0, Math.PI / 2], ['Western Pacific', 0, 0.89, 0]];   // name, place (share of the wheel's reach), turn
   var PHASE = { 1: 202.5, 2: 247.5, 3: 292.5, 4: 337.5, 5: 22.5, 6: 67.5, 7: 112.5, 8: 157.5 };
   var pts = [];   // hover targets
@@ -389,7 +394,7 @@
     REGION.forEach(function (r) { x.save(); x.translate(X(r[1] * lim), Y(r[2] * lim)); x.rotate(r[3]); x.fillText(r[0], 0, 0); x.restore(); });
     x.restore();
     x.font = '500 ' + Math.round(14 * fs) + 'px "Source Sans 3", sans-serif'; x.fillStyle = '#4a4744'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('RMM1', cx, size - 12); x.save(); x.translate(12, cy); x.rotate(-Math.PI / 2); x.fillText('RMM2', 0, 0); x.restore();
+    x.fillText(AX[S.idx][0], cx, size - 12); x.save(); x.translate(12, cy); x.rotate(-Math.PI / 2); x.fillText(AX[S.idx][1], 0, 0); x.restore();
 
     // the observed track: the daily 00Z values of the last obsDays days (the archive is 12-hourly; the 12Z points
     // zigzag about the daily path), older points fainter, a label at each month's first point
@@ -492,7 +497,7 @@
     MODELS.forEach(function (M) {
       var m = D.models[M[0]], b = document.createElement('button'); b.type = 'button'; b.className = 'mm-tog' + (S.on[M[0]] && m ? ' on' : '');
       b.style.setProperty('--c', M[2]);
-      b.innerHTML = '<i></i>' + M[1] + (m ? ' <small>' + m.n + ' members · init ' + m.init + '</small>' : ' <small>not published yet</small>');
+      b.innerHTML = '<i></i>' + M[1] + (m ? ' <small>' + m.n + ' members · init ' + m.init + '</small>' : ' <small>' + (M[3][S.idx] ? 'not published yet' : 'no ' + S.idx.toUpperCase() + ' for this model') + '</small>');
       if (!m) { b.disabled = true; } else { b.onclick = function () { S.on[M[0]] = !S.on[M[0]]; b.classList.toggle('on', S.on[M[0]]); draw(); }; }
       legend.appendChild(b);
     });
@@ -502,12 +507,17 @@
     el.querySelectorAll('button').forEach(function (b) {
       var v = b.dataset.v; v = v === '1' ? true : v === '0' ? false : isNaN(+v) ? v : +v;
       b.classList.toggle('on', S[key] === v);
-      b.onclick = function () { S[key] = v; el.querySelectorAll('button').forEach(function (q) { q.classList.remove('on'); }); b.classList.add('on'); draw(); note(); };
+      b.onclick = function () { S[key] = v; el.querySelectorAll('button').forEach(function (q) { q.classList.remove('on'); }); b.classList.add('on'); if (key === 'idx') { D = DS[v]; controls(); } draw(); note(); };
     });
   }
   function note() {
     var el = document.getElementById('mm-idx'); if (!el) return;
     var f = function (v) { return v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + ' °C'; };
+    if (S.idx === 'vpm') {
+      el.textContent = 'Velocity-potential index (VPM): 200 hPa velocity potential with the 850 and 200 hPa winds, previous 120-day mean removed' +
+        (!S.clean ? '.' : D.c ? '; ENSO removed: every track minus ΔNiño-3.4 × c (ΔNiño-3.4 ' + f(D.dn34) + ').' : '; its ENSO slope is not significant, so nothing is removed.');
+      return;
+    }
     el.textContent = !S.clean
       ? 'Standard index (' + (D.d && D.ddmi ? 'ENSO and IOD' : 'ENSO') + ' not removed): the wind-only RMM with the previous 120-day mean removed, the filter of the observed index on this site.'
       : D.d && D.ddmi
@@ -519,22 +529,24 @@
     for (var i = 0; i < pts.length; i++) { var d = (pts[i].x - mx) * (pts[i].x - mx) + (pts[i].y - my) * (pts[i].y - my); if (d < bd) { bd = d; best = pts[i]; } }
     if (!best) { tip.hidden = true; return; }
     var amp = Math.hypot(best.r1, best.r2), ph = Math.floor((((Math.atan2(best.r2, best.r1) * 180 / Math.PI + 360) % 360 - 180 + 360) % 360) / 45) + 1;
-    tip.textContent = best.s + ' · RMM1 ' + best.r1.toFixed(2) + ', RMM2 ' + best.r2.toFixed(2) + ' · amplitude ' + amp.toFixed(2) + (amp >= 1 ? ', phase ' + ph : ' (no MJO)');
+    tip.textContent = best.s + ' · ' + AX[S.idx][0] + ' ' + best.r1.toFixed(2) + ', ' + AX[S.idx][1] + ' ' + best.r2.toFixed(2) + ' · amplitude ' + amp.toFixed(2) + (amp >= 1 ? ', phase ' + ph : ' (no MJO)');
     tip.hidden = false; tip.style.left = Math.min(mx + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = (my + 14) + 'px';
   });
   cv.addEventListener('pointerleave', function () { tip.hidden = true; });
 
-  function got(key, j) {
-    if (key === 'aifs') { D.obs = j.obs; D.dn34 = j.dn34; D.c = j.c; D.ddmi = j.ddmi; D.d = j.d; Object.keys(j.models || {}).forEach(function (k) { D.models[k] = j.models[k]; }); }
-    else if (j && j.r1) D.models[key] = j;
+  function got(T, key, j) {
+    if (j.models) { T.obs = j.obs; T.dn34 = j.dn34; T.c = j.c; T.ddmi = j.ddmi; T.d = j.d; Object.keys(j.models).forEach(function (k) { T.models[k] = j.models[k]; }); }
+    else if (j.r1) T.models[key] = j;
   }
-  var urls = {}; MODELS.forEach(function (M) { urls[M[3]] = urls[M[3]] || []; urls[M[3]].push(M[0]); });
+  var urls = {};
+  MODELS.forEach(function (M) { ['rmm', 'vpm'].forEach(function (ix) { var u = M[3][ix]; if (u) { urls[u] = urls[u] || []; urls[u].push([ix, M[0]]); } }); });
   Promise.all(Object.keys(urls).map(function (u) {
     return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-      .then(function (j) { if (j) urls[u].forEach(function (k) { got(k, j); }); });
+      .then(function (j) { if (j) urls[u].forEach(function (p) { got(DS[p[0]], p[1], j); }); });
   })).then(function () {
-    if (!D.c) { S.clean = false; var cb = document.querySelector('#mm-index [data-v="1"]'); if (cb) cb.disabled = true; }
-    controls(); seg('mm-index', 'clean', null); seg('mm-horizon', 'horizon', null); seg('mm-members', 'members', null); note(); draw();
+    if (!DS.rmm.c) { S.clean = false; var cb = document.querySelector('#mm-clean [data-v="1"]'); if (cb) cb.disabled = true; }
+    if (!Object.keys(DS.vpm.models).length) { var vb = document.querySelector('#mm-idx-pick [data-v="vpm"]'); if (vb) vb.disabled = true; }
+    controls(); seg('mm-idx-pick', 'idx', null); seg('mm-clean', 'clean', null); seg('mm-horizon', 'horizon', null); seg('mm-members', 'members', null); note(); draw();
   });
   if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(box); else addEventListener('resize', draw);
 })();
@@ -633,18 +645,18 @@ Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analy
   </script>
   </div>
   <template id="about-rmm">
-  <p class="chart-sources">Updated 2026-12-09 20:49Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated 2026-12-09 23:42Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   Methodology: NOAA CPC / Wheeler &amp; Hendon (2004), EOFs from NOAA OLR +
   NCEP wind with the 120-day low-frequency filter removed; pseudo-OLR from
   &minus;standardized daily precip vs an ERA5 1991&ndash;2020 band climatology.</p>
   </template>
   <template id="about-chi">
-  <p class="chart-sources">Updated 2026-12-09 20:49Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated 2026-12-09 23:42Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
   </template>
-  <p class="meta">Updated 2026-12-09 20:49Z</p>
+  <p class="meta">Updated 2026-12-09 23:42Z</p>
 </main>
 <script>
 window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS on one diagram"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],
