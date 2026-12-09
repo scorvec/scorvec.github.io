@@ -1,5 +1,5 @@
 {
- "built": "2026-12-09 05:38Z",
+ "built": "2026-12-09 06:37Z",
  "newest_init": "2026-12-09 00Z",
  "window": [
   "2026-12-10",
@@ -2533,11 +2533,11 @@
     "kind": "top-down"
    },
    "aifs1": {
-    "init": "2026-12-08 18Z",
+    "init": "2026-12-09 00Z",
     "members": 1,
     "now": false,
     "cap100_day15": 0.3,
-    "cap10_day15": -0.1,
+    "cap10_day15": 0.0,
     "frac100_day15": null,
     "cross100": "2026-11-19",
     "cross10": "2026-10-29",
@@ -2596,7 +2596,7 @@
   "shear_init": "2026-12-08 18Z",
   "shear_min": 19.5,
   "shear_max": 45.7,
-  "shear_normal": 17.6,
+  "shear_normal": 8.0,
   "zonal_mean_downward": [],
   "canada_downward": [],
   "active": [],
