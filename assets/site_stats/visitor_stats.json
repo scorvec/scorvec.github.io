@@ -1,49 +1,49 @@
 {
  "updated": "2026-12-09",
- "total_30d": 4741,
+ "total_30d": 4819,
  "countries_30d": 63,
- "total_all": 7761,
+ "total_all": 7839,
  "countries_all": 76,
  "top_pages_30d": [
   {
    "path": "/stratosphere.html",
-   "count": 673
+   "count": 683
   },
   {
    "path": "/circulation.html",
-   "count": 474
+   "count": 486
   },
   {
    "path": "/enso.html",
-   "count": 410
+   "count": 416
   },
   {
    "path": "/",
-   "count": 407
+   "count": 414
   },
   {
    "path": "/mjo.html",
-   "count": 256
+   "count": 261
   },
   {
    "path": "/ens-anomalies.html",
-   "count": 249
+   "count": 255
   },
   {
    "path": "/models.html",
-   "count": 181
+   "count": 183
   },
   {
    "path": "/ssw.html",
-   "count": 170
+   "count": 175
   },
   {
    "path": "/catalog.html",
-   "count": 154
+   "count": 155
   },
   {
    "path": "/tropical-waves.html",
-   "count": 140
+   "count": 144
   }
  ]
 }
