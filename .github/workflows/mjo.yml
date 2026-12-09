@@ -401,6 +401,22 @@ jobs:
           python src/kelvin_trigger.py --date "$D" --time "$T" \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Kelvin wave triggers" "the previous figure stays"
 
+      # The velocity-potential MJO index (VPM, mjo.html's phase diagram): every AIFS-ENS member's chi200, u850 and u200
+      # from the files the RMM and the MJO chart fetched (store cache), and IFS-ENS, whose v@200 is fetched here; the
+      # analysis record (scripts/mjo/data/reference/vpm_analysis.nc) takes the run's 00 UTC analysis
+      - name: MJO velocity-potential index (VPM)
+        if: ${{ inputs.rmm_only != 'true' }}
+        timeout-minutes: 20
+        env:
+          ECMWF_SOURCES: google
+          ECMWF_MULTISOURCE: "0"
+          D: ${{ needs.check.outputs.date }}
+          T: ${{ needs.check.outputs.time }}
+        run: |
+          cd scripts/mjo
+          python src/vpm_forecast.py --date "$D" --time "$T" --history ../../assets/sst/anim/walker/walker_chi_history.nc \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "MJO velocity-potential index" "the previous tracks stay"
+
       # Cache-bust the static <img>s this run rebuilt (enso.html / circulation.html
       # only re-stamp their own ?v= on the SST build otherwise).
       - name: Cache-bust the rebuilt figures
@@ -452,7 +468,7 @@ jobs:
                assets/sst/kelvin_trigger.webp assets/sst/data/kelvin_trigger.json \
                assets/sst/anim/okelvin_manifest.json assets/sst/ocean_kelvin.webp assets/sst/data/ocean_kelvin.json \
                assets/sst/gill_rain.webp assets/sst/data/gill_rain.json assets/sst/wave_tracker.webp \
-               scripts/mjo/data/reference/eq_u10_analysis_history.nc"
+               scripts/mjo/data/reference/eq_u10_analysis_history.nc scripts/mjo/data/reference/vpm_analysis.nc"
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" --ignore-failed-read $OUT 2>/dev/null || true
           for i in 1 2 3 4 5; do

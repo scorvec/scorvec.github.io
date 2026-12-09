@@ -176,8 +176,9 @@ def _grab(
 
     keep=True also returns every member on the `step` grid, as (mean, members[number, lat, lon]); the members are
     what the teleconnection indices and tercile maps are computed from. band=True returns (mean, band) with the
-    per-member RMM band means instead. save_as keeps the raw GRIB there (shared GRIB cache); ana_tag writes the
-    2.5 deg ensemble mean to the observed-tail cache as <ana_tag>_P<L>_<date>.npz."""
+    per-member RMM band means instead, and with keep=True as well (mean, (band, members)). save_as keeps the raw GRIB
+    there (shared GRIB cache); ana_tag writes the 2.5 deg ensemble mean to the observed-tail cache as
+    <ana_tag>_P<L>_<date>.npz."""
     none = (None, None) if (keep or band) else None
     try:
         if save_as is not None and save_as.exists() and save_as.stat().st_size > 0:
@@ -196,7 +197,8 @@ def _grab(
             paths.ANA.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(paths.ANA / f"{ana_tag}_P{L:03d}_{date}.npz", v=coarsen25(out).values.astype("float32"))
         if band:
-            return out, band_members(m.values, m.latitude.values, m.longitude.values)
+            b = band_members(m.values, m.latitude.values, m.longitude.values)
+            return out, ((b, coarsen_to(m, step).load().astype("float32")) if keep else b)
         if keep:
             return out, coarsen_to(m, step).load().astype("float32")
         return out
@@ -207,8 +209,9 @@ def _grab(
 
 def fetch_var(date: str, tag: str, workers: int, keep: bool = False):
     """Ensemble-mean daily field (L, lat, lon); with keep=True a tuple of that
-    and the member daily fields (L, number, lat, lon) on the member grid. For the RMM channels the second element is
-    the per-member band means (L, number, nlon) instead."""
+    and the member daily fields (L, number, lat, lon) on the member grid. The RMM channels return three elements: the
+    mean, the per-member band means with their leads ((L, number, nlon), L) and the member fields (None unless
+    keep)."""
     step = MEMBER_STEP.get(tag, 2.5)
     var, accum = VARS[tag]
     band = tag in RMM_TAGS
@@ -230,7 +233,11 @@ def fetch_var(date: str, tag: str, workers: int, keep: bool = False):
         got = {L: a for L, a in raw.items() if a is not None}
         gotm = {}
     if not got:
-        return (None, (None, None)) if band else (None, None) if keep else None
+        return (None, (None, None), None) if band else (None, None) if keep else None
+    gotb = {}
+    if band:  # the band means, and the member fields when they are kept as well
+        gotb = {L: m[0] for L, m in gotm.items()} if keep else gotm
+        gotm = {L: m[1] for L, m in gotm.items()} if keep else {}
 
     def daily_series(g):
         fields, leads = [], []
@@ -273,11 +280,12 @@ def fetch_var(date: str, tag: str, workers: int, keep: bool = False):
         return (np.stack(rows), np.array(leads)) if rows else (None, None)
 
     arr = daily_series(got)
+    marr = daily_series(gotm) if gotm else None
+    marr = marr.transpose("L", "number", "latitude", "longitude") if marr is not None else None
     if band:
-        return arr, (daily_bands(gotm) if gotm else (None, None))
+        return arr, (daily_bands(gotb) if gotb else (None, None)), marr
     if keep:
-        marr = daily_series(gotm) if gotm else None
-        return arr, (marr.transpose("L", "number", "latitude", "longitude") if marr is not None else None)
+        return arr, marr
     return arr
 
 
@@ -389,9 +397,9 @@ def main() -> int:
     ap.add_argument("--date")
     ap.add_argument(
         "--members",
-        default="zg500,mslp,t2m,pr",
+        default="zg500,mslp,t2m,pr,u200,v200",
         help="tags whose 21 members are also kept, at 2.5 deg, for the "
-        "teleconnection indices (geps_members_{tag}_{date}.nc)",
+        "teleconnection indices and the MJO's velocity-potential index (geps_members_{tag}_{date}.nc)",
     )
     ap.add_argument("--tags", default=",".join(VARS))
     ap.add_argument("--workers", type=int, default=datamart.WORKERS)
@@ -412,9 +420,9 @@ def main() -> int:
         futs = {t: ex.submit(fetch_var, date, t, 1, t in keep_tags) for t in tags}
     for tag in tags:
         keep = tag in keep_tags
-        fc = futs[tag].result()
+        fc, mem = futs[tag].result(), None
         if tag in RMM_TAGS:
-            fc, (bands, bL) = fc
+            fc, (bands, bL), mem = fc
             if bands is not None:
                 rmm[tag] = (bands, bL)
         elif keep:

@@ -87,9 +87,10 @@ jobs:
         run: |
           # netCDF4/h5netcdf are xarray BACKEND plugins (no import names them); zarr+gcsfs read ARCO ERA5 for the MJO
           # channels (fetch_arco_*); cartopy 0.25 pinned (0.26 collapses dateline-centred extents, 2026-09-18).
-          # eofs: the MJO reference helpers (scripts/mjo/src/setup_reference.py) import it.
+          # eofs: the MJO reference helpers (scripts/mjo/src/setup_reference.py) import it. pyshtools: the velocity
+          # potential of the MJO's VPM index (scripts/mjo/src/vpm_forecast.py --geps; prebuilt wheels).
           pip install --quiet numpy scipy pandas xarray dask netCDF4 h5netcdf zarr gcsfs cfgrib eccodes eofs \
-            matplotlib==3.10.9 cartopy==0.25.0 'shapely>=2.1.2' 'pyproj>=3.7.2' requests
+            matplotlib==3.10.9 cartopy==0.25.0 'shapely>=2.1.2' 'pyproj>=3.7.2' requests 'pyshtools>=4.13'
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics (BH-FDR, QBO zero line, PV, ...), pinned to the tag
       # coastlines/borders are fetched by cartopy on first use; keep them between runs
       - uses: actions/cache@v6

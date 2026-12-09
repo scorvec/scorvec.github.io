@@ -90,6 +90,7 @@ par "teleconnections" "the previous figures stay" "$PY" telecon_geps.py --cycle 
 par "weather regimes" "the previous regimes stay" "$PY" regimes_geps.py --cycle "$CYCLE"
 par "MJO hindcast skill (replot)" "the previous skill figure stays" "$PY" mjo_hindcast.py --replot --doy-now "$DOY"
 par "MJO phase + Hovmoller" "the previous MJO figures stay" bash -c "cd '$SITE/scripts/mjo' && '$PY' '$HERE/mjo_geps.py' --cycle '$CYCLE'"
+par "MJO velocity-potential index" "the previous VPM track stays" bash -c "cd '$SITE/scripts/mjo' && '$PY' src/vpm_forecast.py --geps '$CYCLE'"
 par "100 hPa heat flux" "the previous figure stays" bash -c "cd '$SITE' && '$PY' scripts/strat/heatflux100_ext.py --model geps --date '$CYCLE' --out-dir '$OUTROOT/assets/geps'"
 par_wait
 
