@@ -1,5 +1,5 @@
 {
- "built": "2026-12-09 01:24Z",
+ "built": "2026-12-09 02:33Z",
  "newest_init": "2026-12-08 18Z",
  "window": [
   "2026-12-09",
@@ -18,18 +18,13 @@
  "ssw": {
   "models": {
    "aifs": {
-    "init": "2026-12-08 12Z",
+    "init": "2026-12-08 18Z",
     "members": 51,
     "share": 0.0,
     "wmo": 0.0,
     "u10_min_mean": 35.3,
-    "u10_min_p10": 34.6,
+    "u10_min_p10": 34.5,
     "runs": [
-     [
-      "2026-11-08T12",
-      1.0,
-      1.0
-     ],
      [
       "2026-11-08T18",
       0.96,
@@ -622,6 +617,11 @@
      ],
      [
       "2026-12-08T12",
+      0.0,
+      0.0
+     ],
+     [
+      "2026-12-08T18",
       0.0,
       0.0
      ]
@@ -1866,18 +1866,18 @@
  "strength": {
   "models": {
    "aifs": {
-    "init": "2026-12-08 12Z",
+    "init": "2026-12-08 18Z",
     "members": 51,
     "days": [
      "2026-12-19",
      "2026-12-23"
     ],
-    "mean": 44.2,
+    "mean": 45.1,
     "normal": 39.2,
-    "anom": 5.0,
-    "above": 0.84,
-    "p": 6.87e-07,
-    "top10": 0.02,
+    "anom": 5.8,
+    "above": 0.88,
+    "p": 1.83e-08,
+    "top10": 0.0,
     "bottom10": 0.0,
     "winters": 41
    },
@@ -1931,7 +1931,7 @@
    }
   },
   "verdict": "stronger",
-  "anom_mean": 6.9
+  "anom_mean": 7.1
  },
  "extended": {
   "weeks": [
@@ -2461,15 +2461,15 @@
  "waves": {
   "models": {
    "aifs": {
-    "init": "2026-12-08 12Z",
+    "init": "2026-12-08 18Z",
     "members": 50,
-    "wave2_share": 0.17,
-    "z_peak": 1.0,
+    "wave2_share": 0.15,
+    "z_peak": 0.7,
     "z_peak_day": 9,
-    "flux_min": 13.9,
+    "flux_min": 15.5,
     "ri_event_share": 0.0,
     "z_can_min": -0.2,
-    "z_sib_max": 0.0
+    "z_sib_max": -0.4
    },
    "ifs": {
     "init": "2026-12-08 12Z",
@@ -2505,27 +2505,27 @@
     "z_sib_max": 0.6
    }
   },
-  "wave2_share_mean": 0.16,
+  "wave2_share_mean": 0.15,
   "kind": "wave-1"
  },
  "descent": {
   "models": {
    "aifs": {
-    "init": "2026-12-08 12Z",
+    "init": "2026-12-08 18Z",
     "members": 51,
     "now": false,
-    "cap100_day15": -0.4,
-    "cap10_day15": -0.4,
+    "cap100_day15": -0.3,
+    "cap10_day15": -0.5,
     "frac100_day15": 0.0,
     "cross100": "2026-11-19",
     "cross10": "2026-10-29",
     "kind": "top-down"
    },
    "aifsc": {
-    "init": "2026-12-08 12Z",
+    "init": "2026-12-08 18Z",
     "members": 1,
     "now": false,
-    "cap100_day15": -0.3,
+    "cap100_day15": 0.1,
     "cap10_day15": -0.3,
     "frac100_day15": null,
     "cross100": "2026-11-19",
@@ -2593,14 +2593,13 @@
  },
  "reflect": {
   "verdict": "absorbing",
-  "shear_init": "2026-12-08 12Z",
-  "shear_min": 22.6,
-  "shear_max": 46.4,
+  "shear_init": "2026-12-08 18Z",
+  "shear_min": 19.5,
+  "shear_max": 45.7,
   "shear_normal": 17.6,
   "zonal_mean_downward": [],
   "canada_downward": [],
   "active": [
-   "aifs",
    "geps"
   ],
   "ri_event_share_mean": 0.0
@@ -2708,7 +2707,7 @@
  "clock": {
   "models": {
    "aifs": {
-    "init": "2026-12-08 12Z",
+    "init": "2026-12-08 18Z",
     "onset": "2026-11-10",
     "wind_days": 11,
     "wind": -0.96,
@@ -3662,7 +3661,7 @@
  "event": {
   "onset": "2026-11-10",
   "analysed_to": "2026-12-08",
-  "wind": 34.2,
+  "wind": 34.6,
   "lowest": -2.9,
   "lowest_date": "2026-11-11",
   "westerly_from": "2026-11-13",
@@ -3753,22 +3752,22 @@
      30.9,
      32.7,
      36.4,
-     33.6,
      35.3,
-     36.0,
-     38.5,
-     39.3,
-     39.8,
+     35.3,
+     36.7,
+     39.0,
+     39.7,
+     39.9,
      40.5,
-     41.3,
-     42.4,
-     43.6,
-     44.3,
-     44.5,
-     44.1,
+     41.1,
+     42.3,
+     43.1,
      43.7,
-     44.4,
-     44.3
+     44.5,
+     45.1,
+     45.0,
+     45.3,
+     45.5
     ],
     "analysed": 31
    },
@@ -4083,12 +4082,12 @@
   ],
   "models": {
    "aifs": {
-    "init": "2026-12-08 12Z",
-    "share": 0.02,
+    "init": "2026-12-08 18Z",
+    "share": 0.0,
     "usual": 0.2,
     "days_more": 0,
     "days": 5,
-    "any_day": 0.04
+    "any_day": 0.02
    },
    "ifs": {
     "init": "2026-12-08 12Z",
@@ -4101,7 +4100,7 @@
   },
   "link": {},
   "link_runs": {
-   "aifs": "2026-12-08 12Z",
+   "aifs": "2026-12-08 18Z",
    "ifs": "2026-12-08 12Z",
    "gefs": "2026-12-08 18Z",
    "geps": "2026-12-08 12Z"
