@@ -857,7 +857,10 @@
       const x1 = Math.max(...ENS.map(m => S.models[m] && S.models[m].runs ? t(S.models[m].runs.at(-1)[0]) : 0)), x0 = x1 - 21 * 864e5;
       const lines = ENS.map(m => ({ m, p: ((S.models[m] || {}).runs || []).filter(r => r[1] != null && t(r[0]) >= x0).map(r => [t(r[0]), r[1]]) }))
         .filter(l => l.p.length).map(l => ({ ...l, n: l.p.length, now: pct(S.models[l.m].share) }));
+      // every run at 0 %: the lines lie on the axis, so the chart says it in words
+      const none = lines.length && lines.every(l => l.p.every(q => q[1] === 0));
       C = { title: 'each run\'s chance in its next 15 days', x0, x1, y0: 0, y1: 1, ticks: [0, 0.5, 1], fmt: v => 100 * v + '%', zero: '#bdb8ad', lines,
+            note: none ? ['No member of any ensemble', `turns easterly in runs since ${day(new Date(x0).toISOString())}`] : null,
             label: 'Each ensemble\'s chance of a sudden warming, run by run; newest: ' + lines.map(l => `${N[l.m]} ${pct(l.p.at(-1)[1])}`).join(', ') };
     }
     if (!C.lines.length) return;
@@ -886,6 +889,7 @@
       if (C.mark)
         g += `<line x1="${f1(X(C.mark[0]))}" x2="${f1(X(C.mark[0]))}" y1="${top}" y2="${bot}" stroke="#6f6b64" stroke-dasharray="2 3"/>` +
              `<text x="${f1(X(C.mark[0]) + 5)}" y="${top + 9}">${C.mark[1]}</text>`;
+      if (C.note) C.note.forEach((t, i) => { g += `<text x="${f1((L0 + Wd - R0) / 2)}" y="${f1((top + bot) / 2 - 6 + 15 * i)}" text-anchor="middle">${t}</text>`; });
       const path = p => p.map((q, i) => (i ? 'L' : 'M') + f1(X(q[0])) + ' ' + f1(Y(q[1]))).join('');
       const ends = C.lines.map(l => {
         const e = l.p.at(-1), a = `fill="none" stroke="${COL[l.m]}" stroke-width="2" stroke-linejoin="round"`;
