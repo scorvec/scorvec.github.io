@@ -329,7 +329,7 @@ def gefs(npz: Path, date: str, cache: Path, site: Path = REPO) -> int:
     base = pd.Timestamp(date)
     z = np.load(npz)
     if "chi200" not in z.files:
-        raise SystemExit(f"vpm_forecast: {npz.name} holds no χ200 (fetched before it was added); no GEFS VPM")
+        raise SystemExit(f"vpm_forecast: {npz.name} holds no χ200 (see the fetch log); no GEFS VPM")
     chi = z["chi200"].astype(float).transpose(1, 0, 2, 3)  # (lead, member, lat, lon), 1e6 m2 s-1
     wind = z["vwind"].astype(float).transpose(2, 0, 1, 3)  # (lead, member, [u850, u200], lon)
     L = np.arange(1, chi.shape[0] + 1)

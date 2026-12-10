@@ -45,7 +45,6 @@ import cartopy.crs as ccrs
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
-import store as ecmwf
 from doycal import noleap_doy  # common-year day of year (29 Feb = 59.5)
 
 A = 6.371e6  # Earth radius (m)
@@ -245,6 +244,8 @@ def _ens_mean(cyc, all_steps, frame_steps) -> xr.Dataset:
     """Ensemble-mean (50 pf members) u, v @ 200 hPa at the frame steps. u@200 is reused from the
     cached RMM pf download (pf u @ 200/850 at every rmm_step) — no re-download; only v@200 is
     fetched, and only at the frame steps."""
+    import store as ecmwf  # the producer's own fetch: the solver above is imported where the ECMWF client is not
+
     up = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "pf", "u", "pl", ecmwf.LEVELS_RMM, tuple(all_steps)))
     u = xr.open_dataset(up, engine="cfgrib", backend_kwargs={"indexpath": ""})["u"]
     if "isobaricInhPa" in u.dims:
@@ -262,6 +263,8 @@ def _ens_mean(cyc, all_steps, frame_steps) -> xr.Dataset:
 
 
 def main() -> int:
+    import store as ecmwf
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
