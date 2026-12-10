@@ -200,14 +200,17 @@ def draw(label, init, days, day, fdays, fc, sst, clim, lat, lon, show, out: Path
 def render(label, days, n_an, lat, lon, mean, init, nmem, show, out: Path) -> None:
     rows = [n_an - 1 + d for d in show if n_an - 1 + d < len(days)]
     proj = ccrs.PlateCarree(central_longitude=180)
-    # every map the full width at its true shape (360° by 60°): the figure is as tall as the rows need
-    fw, left, right = 11.5, 0.55, 0.1
-    pw = fw - left - right
+    # two maps a row, each at its true shape (360° by 60°), read left to right: a landscape figure that fits a screen
+    fw, left, mid, right = 16.0, 0.55, 0.5, 0.15
+    pw = (fw - left - mid - right) / 2
     ph, gap, top, bottom = pw / 6, 0.42, 0.55, 0.95
-    fh = top + len(rows) * (ph + gap) + bottom
+    fh = top + -(-len(rows) // 2) * (ph + gap) + bottom
     fig = plt.figure(figsize=(fw, fh))
     axs = [
-        fig.add_axes([left / fw, (fh - top - (i + 1) * (ph + gap) + gap) / fh, pw / fw, ph / fh], projection=proj)
+        fig.add_axes(
+            [(left + (i % 2) * (pw + mid)) / fw, (fh - top - (i // 2 + 1) * (ph + gap) + gap) / fh, pw / fw, ph / fh],
+            projection=proj,
+        )
         for i in range(len(rows))
     ]
     norm = BoundaryNorm(SHADE, K.VP_CMAP.N, extend="both")
@@ -237,7 +240,7 @@ def render(label, days, n_an, lat, lon, mean, init, nmem, show, out: Path) -> No
         ha="left",
         va="top",
     )
-    cax = fig.add_axes([0.3, 0.55 / fh, 0.4, 0.13 / fh])
+    cax = fig.add_axes([0.32, 0.55 / fh, 0.36, 0.13 / fh])
     cb = fig.colorbar(plt.cm.ScalarMappable(norm, K.VP_CMAP), cax=cax, orientation="horizontal", ticks=SHADE)
     cb.set_label(
         "10⁶ m² s⁻¹  ·  green: upper-level divergence (active)  ·  brown: convergence (suppressed)", fontsize=9

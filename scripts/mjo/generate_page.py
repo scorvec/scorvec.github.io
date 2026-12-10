@@ -299,8 +299,9 @@ def main():
         '           ratio: function () { return "1150/1050"; }, bust: "hourly" },\n'
         '    chimap: { label: "Maps of the MJO: 200 hPa velocity potential in its band, El Niño removed", about: "about-chimap",\n'
         '           a: { label: "Ensemble", items: ' + json.dumps([m[:2] for m in maps]) + " },\n"
-        "           img: function (a) { return " + json.dumps({k: f for k, _, f in maps}) + "[a]; },\n"
-        '           ratio: function () { return "1150/1487"; }, bust: "hourly" },\n'
+        "           img: function (a) { return "
+        + json.dumps({k: f for k, _, f in maps})
+        + '[a]; }, bust: "hourly" },\n'
         '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
         "  }\n};"
