@@ -129,7 +129,13 @@
   .mv-time input[type=range].off::-webkit-slider-thumb { background: #fff; box-shadow: 0 0 0 2px var(--accent); }
   .mv-time input[type=range].off::-moz-range-thumb { background: #fff; box-shadow: 0 0 0 2px var(--accent); }
   .mv-time input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+  .mv-rng { flex: 1 1 12rem; min-width: 9rem; display: flex; flex-direction: column; }
+  .mv-time .mv-rng input[type=range] { flex: none; width: 100%; min-width: 0; height: 2.2rem; }
+  .mv-ticks { display: flex; justify-content: space-between; font-size: 0.92rem; color: var(--ink2); padding: 0 6px; line-height: 1; }
   .mv-valid { font-size: 1.05rem; color: var(--ink); min-width: 15rem; line-height: 1.3; }
+  /* Map / Globe: on the map, in its lower left corner, where it acts */
+  .mv-proj { position: absolute; left: 10px; bottom: 10px; z-index: 6; box-shadow: 0 1px 6px rgba(20, 30, 40, 0.28); }
+  .mv-proj button { font-size: 1rem; padding: 0.4rem 0.85rem; min-height: 40px; }
   .mv-valid .vt { font-size: 1.22rem; font-weight: 600; }
   .mv-valid .loc { color: var(--ink2); }
   .mv-panel { --muted: var(--muted-tint); background: #e6edf4; border: 1px solid #c9d6e3; border-radius: 10px; padding: 0.7rem 0.85rem 0.15rem; margin: 0 0 0.6rem; }
@@ -197,7 +203,7 @@
   .rg-card.st-card[aria-pressed="true"] { border-color: var(--sc); box-shadow: 0 0 0 2px var(--sc); }
   /* the clusters view: the region, the period strip (each tile says what that period holds) and the figures, which
      replace the map */
-  main.mv.cl .mv-mapwrap, main.mv.cl #legT, main.mv.cl .mv-show, main.mv.cl .mv-time, main.mv.cl #gModels, main.mv.cl #gFields, main.mv.cl #gUnits, main.mv.cl #gProj, main.mv.cl #runBox, main.mv.cl #note { display: none; }
+  main.mv.cl .mv-mapwrap, main.mv.cl #legT, main.mv.cl .mv-show, main.mv.cl .mv-time, main.mv.cl #gModels, main.mv.cl #gFields, main.mv.cl #gUnits, main.mv.cl #runBox, main.mv.cl #note { display: none; }
   .cl-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.45rem 0.9rem; margin: 0 0 0.5rem; }
   .cl-top .seg button { font-size: 1rem; padding: 0.4rem 0.8rem; min-height: 40px; }
   .cl-strip { display: flex; gap: 0.5rem 1rem; align-items: flex-end; margin: 0 0 0.35rem; }
@@ -262,30 +268,41 @@
   .rg-chg .sub { color: var(--muted); }
   @media (max-width: 640px) {
     main.mv { padding-top: 0.6rem; display: flex; flex-direction: column; }
-    main.mv > .lede { font-size: 1.04rem; padding: 0.75rem 0.9rem; margin: 0.9rem 0 0.8rem; order: 1; }
+    main.mv > .lede { font-size: 1.04rem; padding: 0.75rem 0.9rem; margin: 0.9rem 0 0.8rem; }
     main.mv > .mv-mapwrap ~ * { order: 2; }
     /* a phone opens on the map, framed on the sector (wider than tall): the caption, then the timeline follow it */
     main.mv > .rg-top { order: 2; margin-top: 0.7rem; }
-    main.mv.rg > .lede { order: 3; }
     main.mv.rg > :is(.mv-legT, .mv-show) { order: 1; }
     main.mv.rg .mv-map { height: clamp(230px, 64vw, 560px); }
     .seg button { padding: 0.55rem 0.72rem; font-size: 1.06rem; min-height: 46px; }
     .chk { font-size: 1.04rem; }
     .mv-step > button { min-width: 2.9rem; }
-    .mv-map { height: clamp(300px, calc(100svh - 260px), 560px); }
+    .mv-map { height: clamp(300px, calc(100svh - 450px), 560px); }   /* the map and the days under it on one screen */
     .mv-zoom button { width: 36px; height: 36px; font-size: 1.15rem; }
     .mv-zoom button.txt { font-size: 0.82rem; }
-    .mv-time { margin: 0 0 0.35rem; padding: 0.2rem 0 0.25rem; }
-    .mv-panel { padding: 0.5rem 0.55rem 0.05rem; }
+    /* the map opens the page: over it only the menus that pick what it shows, one line each without their captions
+       (a menu's text says what it is); the days go under the map, then its caption, the units and contours */
+    .mv-panel { display: contents; }
+    .mv-bar, .mv-time, .cl-top, .cl-strip, .rg-head { background: #e6edf4; border: 1px solid #c9d6e3; border-radius: 10px; padding: 0.4rem 0.45rem; margin: 0 0 0.45rem; --muted: var(--muted-tint); }
+    .mv-bar { gap: 0.35rem 0.45rem; }
+    .mv-bar .mv-row { gap: 0.35rem 0.45rem; }
+    .mv-bar .mv-gl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .mv-bar .mv-grp:has(> .seg--menu) { flex: 1 1 7.5rem; }
+    .mv-bar .seg--menu select { min-height: 44px; padding: 0.4rem 0.5rem; }
+    main.mv > h1 { margin-bottom: 0.4rem; }
+    main.mv .mv-time { order: 1; margin-top: 0.45rem; }
+    main.mv > .lede { order: 3; }
+    .mv-show .mv-grp { flex-direction: row; align-items: center; gap: 0.45rem; }
+    .chk input { width: 1.5rem; height: 1.5rem; }
+    .mv-about .src a, .mv-runs a { display: inline-block; padding: 0.3rem 0; }
     .mv-mapwrap { flex-direction: column; gap: 0.3rem; }
     .mv-legend { flex: 0 0 auto; }
     .mv-legend canvas { position: static; height: 38px; }
     .mv-valid { min-width: 0; flex: 1 1 100%; font-size: 0.95rem; order: -1; }
     .mv-valid .vt { font-size: 1.08rem; }
-    .mv-time input[type=range] { flex: 1 1 5rem; min-width: 5rem; }
+    .mv-rng { flex: 1 1 5rem; min-width: 5rem; }
     .mv-badge { font-size: 0.86rem; padding: 0.22rem 0.5rem; }
     .cl-strip { flex-direction: column; align-items: stretch; }
-    main.mv.cl > .lede, main.mv.ps > .lede { order: 3; }
     .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
     .ps-cell .ps-h { font-size: 0.8rem; }
   }
@@ -504,7 +521,6 @@
     <div class="mv-row">
       <div class="mv-grp" id="gModels"><span class="mv-gl" id="lModels">Ensemble</span><div class="seg" id="models" role="group" aria-labelledby="lModels"></div></div>
       <div class="mv-grp" id="runBox"><span class="mv-gl" id="lRun">Run</span><div class="seg" id="runPick" role="group" aria-labelledby="lRun"></div></div>
-      <div class="mv-grp mv-end" id="gProj"><span class="mv-gl" id="lProj">Display</span><div class="seg" id="projSeg" role="group" aria-labelledby="lProj"></div></div>
     </div>
     <div class="mv-row">
       <div class="mv-grp" id="gViews"><span class="mv-gl" id="lViews">View</span><div class="seg" id="views" role="group" aria-labelledby="lViews"></div></div>
@@ -520,7 +536,7 @@
     <div class="mv-grp mv-days"><span class="mv-gl">Day by day</span><div class="mv-step">
       <button type="button" id="play" aria-label="Play the days">&#9654;</button>
       <button type="button" id="back" aria-label="Previous day">&lsaquo;</button>
-      <input type="range" id="day" min="1" max="15" value="1" aria-label="Day">
+      <span class="mv-rng"><input type="range" id="day" min="1" max="15" value="1" aria-label="Day"><span class="mv-ticks" id="dayTicks" aria-hidden="true"></span></span>
       <button type="button" id="fwd" aria-label="Next day">&rsaquo;</button>
     </div></div>
     <span class="mv-valid" id="valid" aria-live="polite"></span>
@@ -547,6 +563,7 @@
     <canvas id="lab" aria-hidden="true"></canvas>
     <div class="mv-coop" id="coop" aria-hidden="true"></div>
     <div class="mv-badge" id="badge"></div>
+    <div class="seg mv-proj" id="projSeg" role="group" aria-label="Flat map or globe"></div>
     <div class="mv-zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">&minus;</button><button type="button" class="txt" id="zfit" aria-label="Reset view">fit</button><button type="button" id="zfull" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
     <div class="mv-msg" id="msg" role="status"></div>
     <div class="mv-load" id="load"></div>
@@ -1658,14 +1675,14 @@
       if (!seq) { markSwatch(ctx, x0, g.h - 26, bw, 14); ctx.fillStyle = "#3d4540"; ctx.fillText(sig ? "significant" : "agree", x0 + bw + 7, g.h - 19); }
       ctx.textAlign = "left"; ctx.font = "600 12.5px 'Source Sans 3', Arial, sans-serif"; ctx.fillText(u, x0, 5);
     } else {
-      var X0 = 6, X1 = g.w - 70, bh = 14, y = 4;
+      var key = sig ? "significant" : "agree", X0 = 6, X1 = seq ? g.w - 16 : g.w - 42 - Math.ceil(ctx.measureText(key).width), bh = 14, y = 4;   // room for the dots' key
       for (var px = X0; px < X1; px++) { ctx.fillStyle = rgbStr(colAt((px - X0) / (X1 - X0))); ctx.fillRect(px, y, 1.2, bh); }
       ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(X0 + 0.5, y + 0.5, X1 - X0 - 1, bh - 1);
       ctx.fillStyle = "#3d4540"; ctx.textAlign = "center"; ctx.textBaseline = "top"; var right = -1e9;
       ticks.forEach(function (t) {
         var x = X0 + at(t) * (X1 - X0), txt = lab(t), tw = ctx.measureText(txt).width, cx = Math.min(Math.max(x, tw / 2 + 1), X1 - tw / 2);
         ctx.fillRect(x - 0.5, y + bh, 1, 4); if (cx - tw / 2 < right + 6) return; ctx.fillText(txt, cx, y + bh + 5); right = cx + tw / 2; });
-      if (!seq) { markSwatch(ctx, X1 + 10, y, 18, bh); ctx.fillStyle = "#3d4540"; ctx.textAlign = "left"; ctx.fillText(sig ? "significant" : "members agree", X1 + 32, y); }
+      if (!seq) { markSwatch(ctx, X1 + 10, y, 18, bh); ctx.fillStyle = "#3d4540"; ctx.textAlign = "left"; ctx.fillText(key, X1 + 32, y); }
       else { ctx.fillStyle = "#3d4540"; ctx.textAlign = "left"; ctx.fillText(u, X1 + 10, y); }
     }
   }
@@ -2933,13 +2950,22 @@
   // a group of choices: joined buttons, or on a phone a menu once it has more than three or its labels run past a line
   // (five ensembles, three long field names, five views and four runs as buttons filled a phone's first screen)
   var PHONE = matchMedia("(max-width: 640px)");
-  PHONE.addEventListener("change", function () { if (cyc()) setButtons(); });
+  // a phone keeps the bar over the map to the menus that pick what is shown: the units join the Show row under it
+  function placeOpts() {
+    (PHONE.matches ? document.querySelector(".mv-show") : document.querySelectorAll(".mv-bar > .mv-row")[1]).appendChild($("gUnits"));
+  }
+  placeOpts();
+  PHONE.addEventListener("change", function () { placeOpts(); if (cyc()) setButtons(); });
   function segButtons(el, keys, label, pressed, onPick, title, off) {
     el.innerHTML = "";
     var chars = keys.reduce(function (n, k) { return n + String(label(k)).replace(/<[^>]*>|&\w+;/g, " ").length; }, 0);
     el.classList.toggle("seg--menu", PHONE.matches && (keys.length > 3 || (keys.length > 2 && chars > 30)) && !el.closest(".mv-time"));
     if (el.classList.contains("seg--menu")) {
-      var m = document.createElement("select"); m.setAttribute("aria-label", el.getAttribute("aria-label") || "");
+      var m = document.createElement("select"), lb = $(el.getAttribute("aria-labelledby") || "");
+      m.setAttribute("aria-label", el.getAttribute("aria-label") || (lb ? lb.textContent : ""));
+      if (keys.indexOf(pressed) < 0 && el.dataset.other) {         // the choice is not one of these (precipitation type, picked under Variable)
+        var o0 = document.createElement("option"); o0.value = pressed; o0.textContent = el.dataset.other; o0.disabled = true; m.appendChild(o0);
+      }
       keys.forEach(function (key) {
         var o = document.createElement("option"); o.value = key; o.textContent = String(label(key)).replace(/&nbsp;/g, " ").replace(/<[^>]*>/g, "");
         if (title) o.title = title(key);
@@ -2972,6 +2998,7 @@
       function (f) { return f === "ptype" ? (hasPtype(c) ? "Precipitation type: the chance of snow, freezing rain, ice pellets or rain" : "Precipitation type: not in this run")
         : hasField(c, f) ? FIELDS[f].label : FIELDS[f].label + ": not in this run yet (IFS-ENS adds it when ECMWF's 0.1° files land, about 13 h after the start)"; },
       function (f) { return f === "ptype" ? !hasPtype(c) : !hasField(c, f); });
+    $("views").dataset.other = st.view === "ptype" ? "Chance by type" : "";
     segButtons($("views"), VIEW_ORDER, function (v) { return VIEWS[v]; }, st.view, function (v) {
       if (st.view === v) return;
       var band = (st.view === "storms") !== (v === "storms"), left = st.view === "regimes" && atSector();
@@ -2997,7 +3024,7 @@
         function (i) { st.thr = +i; setButtons(); onChange(); },
         function (i) { return thrText(c, i) + " in the day or period, liquid equivalent" + (st.ptype === "snow" ? " (about " + thrList(c)[i] + " cm of snow)" : ""); });
     }
-    segButtons($("projSeg"), ["map", "globe"], function (v) { return v === "map" ? "Map" : "Globe"; }, st.proj,
+    segButtons($("projSeg"), ["map", "globe"], function (v) { return v === "map" ? "Flat map" : "Globe"; }, st.proj,
       function (v) { if (st.proj === v) return; st.proj = v; setButtons(); fit(); render(); prefetch(); writeHash(); },
       function (v) { return v === "map" ? "The whole world flat (equirectangular)" : "An interactive globe: drag to turn it, zoom about its centre"; });
     var rs = runsOf(st.model);
@@ -3010,6 +3037,8 @@
     if (!$("vsSeg").hidden) segButtons($("vsSeg"), vs, function (v) { return (v === vs[0] ? "vs run " : "") + v + " h" + (v === vs[vs.length - 1] ? " earlier" : ""); }, vsOf(c), function (v) { st.vs = v; setButtons(); onChange(); },
       function (v) { return v === "48" ? "The trend over two days: the change from the run 48 h earlier" : "The change from the run " + v + " h earlier"; }, function (v) { return !hasVs(c, st.field, v); });
     var ds = days(c); $("day").max = Math.max(1, ds.length);
+    // the slider's first, middle and last dates
+    $("dayTicks").innerHTML = ds.length < 3 ? "" : [0, (ds.length - 1) >> 1, ds.length - 1].map(function (i) { return "<span>" + escH(shortDate(ds[i].first)) + "</span>"; }).join("");
     var cur = st.span[0] === "D" ? +st.span.slice(1) : null;
     $("day").value = cur || 1; $("day").classList.toggle("off", !cur);
   }

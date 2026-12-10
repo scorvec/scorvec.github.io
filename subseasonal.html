@@ -42,11 +42,12 @@
 <link rel="stylesheet" href="/assets/stage.css?v=5ce0ee92b0">
 <style>
   /* subseasonal.html — page-specific rules on top of /assets/outlook.css (shared with seas5 and sfs). */
-  /* the model switch: on the title's line on wide screens, under the title on narrow ones (stage.css .ss-host) */
-  .model-pick { display: inline-flex; margin: 0.2rem 0 0.6rem; }
-  .model-pick .pill { font-size: 0.95rem; padding: 0.35rem 1.1rem; }
-  @media (min-width: 1001px) { .ss-host > .page-header > .model-pick { order: -1; flex: 0 0 auto; margin: 0; } }
-  @media (max-width: 1000px) { .ss-host > .page-header > .model-pick { order: 1; align-self: flex-start; } }
+  /* the model switch: the first cell of the summary strip, two large buttons with whose model each is and how often it runs */
+  .chip--model { background: var(--accent-light); }
+  .model-pick { display: flex; margin: 0.2rem 0 0; }
+  .model-pick .pill { flex: 1 1 0; font-size: 1.2rem; font-weight: 700; line-height: 1.15; padding: 0.4rem 0.9rem 0.45rem; min-height: 48px; white-space: nowrap; }
+  .model-pick .pill small { display: block; font-size: 0.78rem; font-weight: 500; opacity: 0.85; }
+  @media (max-width: 640px) { .chips > .chip--model { grid-column: 1 / -1; } }
   table.tele { width: 100%; border-collapse: collapse; margin: 0.9rem 0 0.3rem; font-size: 0.78rem; }
   table.tele th, table.tele td { padding: 0.35rem 0.4rem; text-align: center; border-bottom: 1px solid var(--rule); }
   table.tele thead th { font-weight: 600; color: var(--ink); }
@@ -256,11 +257,12 @@
   <div class="page-header">
     <p class="eyebrow" id="m-eyebrow">Days 1 to 35, from the ECCC GEPS extended ensemble, twice a week</p>
     <h1>Subseasonal outlook</h1>
-    <div class="model-pick" role="group" aria-label="Model">
-      <button type="button" class="pill on" data-model="geps" aria-pressed="true" title="Environment and Climate Change Canada">GEPS</button><button type="button" class="pill" data-model="gefs" aria-pressed="false" title="NOAA">GEFS</button>
-    </div>
     <p class="sub">Each run against the <b>1991&ndash;2020 normal</b>, with the model&rsquo;s own drift removed first.</p>
     <div class="chips">
+      <div class="chip chip--model"><div class="l">model</div>
+        <div class="model-pick" role="group" aria-label="Model">
+          <button type="button" class="pill on" data-model="geps" aria-pressed="true" title="Environment and Climate Change Canada">GEPS<small>Canada &middot; Mon, Thu</small></button><button type="button" class="pill" data-model="gefs" aria-pressed="false" title="NOAA">GEFS<small>NOAA &middot; daily</small></button>
+        </div></div>
       <div class="chip"><div class="l">cycle</div><div class="v" data-cycle>&ndash;</div><div class="s">extended run</div></div>
       <div class="chip"><div class="l">valid</div><div class="v"><b data-valid>&ndash;</b></div><div class="s">days 1&ndash;35</div></div>
       <div class="chip"><div class="l">members</div><div class="v" data-members>21</div><div class="s" data-ens>GEPS extended</div></div>
