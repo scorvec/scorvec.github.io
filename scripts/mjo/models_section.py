@@ -96,10 +96,11 @@ def _vpm_text() -> str:
         else ""
     )
     return (
-        "<p>The <b>velocity-potential index</b> (VPM, after Ventrice et al. 2013) is the same diagram with OLR replaced by "
+        "<p>The <b>velocity-potential index</b> (VPM) is the method of Ventrice et al. (2013): the same diagram with OLR replaced by "
         "the 200&nbsp;hPa velocity potential: the 15&deg;S&ndash;15&deg;N means of velocity potential and of the 850 and "
         "200&nbsp;hPa zonal winds, each less its annual cycle and its previous 120-day mean, projected on their two "
-        "leading joint patterns in ERA5 1991&ndash;2020 and scaled so an amplitude of 1 means what it means for the RMM. "
+        "leading joint patterns and scaled so an amplitude of 1 means what it means for the RMM. Ventrice et al. fitted the "
+        "patterns on ERA-Interim; here they are refitted on ERA5 1991&ndash;2020. "
         "Velocity potential is smooth and planetary in scale, so it carries the MJO&rsquo;s divergent circulation across "
         "the Maritime Continent and the Pacific, where cloud is patchy. Against the observed RMM, with the patterns "
         f"refitted on years left out, it correlates at r&nbsp;{r1:.2f}/{r2:.2f} and is within one phase of it on "
@@ -401,7 +402,11 @@ def models_section() -> str:
   modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage
   arising from their use. NOAA GEFS (AWS open data). ECCC GEPS (MSC Datamart; Data Source: Environment and Climate Change Canada).
   ERA5 (ARCO), contains modified Copernicus Climate Change Service information 2026; NOAA OISST v2.1 and ERSST v6 (NOAA NCEI /
-  PSL); ROMI (NOAA PSL / CPC OLR); the observed RMM, computed here from ERA5 (ARCO and WeatherBench2).</p>
+  PSL); ROMI (NOAA PSL / CPC OLR); the observed RMM, computed here from ERA5 (ARCO and WeatherBench2).
+  Methods: RMM, Wheeler &amp; Hendon (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932,
+  <a href="https://doi.org/10.1175/1520-0493(2004)132%3C1917:AARMMI%3E2.0.CO;2">doi:10.1175/1520-0493(2004)132&lt;1917:AARMMI&gt;2.0.CO;2</a>);
+  VPM, Ventrice, Wheeler, Hendon, Schreck, Thorncroft &amp; Kiladis (2013, <i>Mon. Wea. Rev.</i> 141, 4197&ndash;4210,
+  <a href="https://doi.org/10.1175/MWR-D-12-00327.1">doi:10.1175/MWR-D-12-00327.1</a>).</p>
   </details>
   <script>{SCRIPT}</script>
   </section>
