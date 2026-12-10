@@ -24,6 +24,7 @@ ASSETS = Path("assets/mjo")
 OUT = Path("mjo.html")
 MANIFEST = ASSETS / "rmm_manifest.json"
 CHI = ASSETS / "chi_hov.webp"  # the time-longitude chart (src/mjo_chi.py)
+CHI_MAP = ASSETS / "chi_map.webp"  # its MJO band at every latitude (src/mjo_chi_map.py)
 RE = re.compile(r"rmm_(\d{8})_(\d{2})z\.(webp|png)$")
 
 NAV = """<nav>
@@ -257,6 +258,8 @@ def main():
         body = '<p class="empty">No forecasts yet — the first scheduled run will populate this page.</p>'
 
     fc_items = [["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]
+    if CHI_MAP.exists():
+        fc_items.insert(0, ["chimap", "Maps of the MJO", "where its upper-level divergence is, days 0 to 15"])
     if CHI.exists():
         fc_items.insert(0, ["chi", "Time–longitude chart", "the MJO without the El Niño pattern, with its phase"])
     if models:
@@ -287,6 +290,9 @@ def main():
         '    chi: { label: "MJO time–longitude chart: 200 hPa velocity potential without the El Niño pattern", about: "about-chi",\n'
         '           img: function () { return "assets/mjo/chi_hov.webp"; },\n'
         '           ratio: function () { return "1150/1050"; }, bust: "hourly" },\n'
+        '    chimap: { label: "Maps of the MJO: 200 hPa velocity potential in its band, El Niño removed", about: "about-chimap",\n'
+        '           img: function () { return "assets/mjo/chi_map.webp"; },\n'
+        '           ratio: function () { return "1150/1487"; }, bust: "hourly" },\n'
         '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
         "  }\n};"
@@ -412,6 +418,12 @@ def main():
   &minus;standardized daily precip vs an ERA5 1991&ndash;2020 band climatology.</p>
   </template>
   <template id="about-chi">
+  <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
+  the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
+  Wheeler &amp; Kiladis (1999).</p>
+  </template>
+  <template id="about-chimap">
   <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after

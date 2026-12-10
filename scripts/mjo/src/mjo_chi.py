@@ -38,6 +38,8 @@ Output: assets/mjo/chi_hov.webp, and the run's own entry in the drift archive.
 
 from __future__ import annotations
 
+import pyproj  # noqa: F401  before eccodes/xarray: eckit's bundled libproj otherwise clashes (double free at exit)
+
 import argparse
 import json
 import sys
@@ -130,20 +132,20 @@ def selftest() -> int:
 
 
 # ---- the analyses ---------------------------------------------------------------------------- #
-def observed(hist: xr.DataArray, init: pd.Timestamp):
-    """The record up to `init`: (days, day (n, lon), a00, doff). `day` is the band-mean χ200 of each day (the mean of
-    its two analyses), contiguous, RECORD days at most; `a00` the 00 UTC analyses on their own, for the drift; `doff`
-    the mean of 00 UTC minus the day's mean, by longitude. Raises LookupError when the record cannot carry the chart."""
+def observed(hist: xr.DataArray, init: pd.Timestamp, reduce=band_mean):
+    """The record up to `init`: (days, day (n, ...), a00, doff). `day` is χ200 reduced by `reduce` ((time, lat, lon) in
+    m² s⁻¹ and the latitudes -> (time, ...) in 10⁶ m² s⁻¹; the band mean by default) of each day (the mean of its two
+    analyses), contiguous, RECORD days at most; `a00` the 00 UTC analyses on their own, for the drift; `doff` the mean
+    of 00 UTC minus the day's mean. Raises LookupError when the record cannot carry the chart."""
     h = hist.sel(level=200, time=slice(init.normalize() - pd.Timedelta(days=RECORD - 1), init))
     if h.sizes["time"] == 0:
         raise LookupError("no analysis in the χ history's last months")
-    b = xr.DataArray(
-        band_mean(h.values.astype(float), h.latitude.values),
-        dims=("time", "longitude"),
-        coords={"time": h.time.values, "longitude": h.longitude.values},
+    v = reduce(h.values.astype(float), h.latitude.values)
+    t = pd.DatetimeIndex(h.time.values)
+    dims = ("time", *(f"x{i}" for i in range(v.ndim - 1)))
+    a00, a12 = (
+        xr.DataArray(v[t.hour == hh], dims=dims, coords={"time": t[t.hour == hh].normalize()}) for hh in (0, 12)
     )
-    t = pd.DatetimeIndex(b.time.values)
-    a00, a12 = (b.isel(time=t.hour == hh).assign_coords(time=t[t.hour == hh].normalize()) for hh in (0, 12))
     both = np.intersect1d(a00.time.values, a12.time.values)
     if both.size < MIN_PAIRS:
         raise LookupError(
@@ -154,7 +156,7 @@ def observed(hist: xr.DataArray, init: pd.Timestamp):
     x00, x12 = a00.reindex(time=have), a12.reindex(time=have)
     day = xr.where(x12.isnull(), x00 - doff, xr.where(x00.isnull(), x12 + doff, (x00 + x12) / 2))
     # up to three missing days in a row are interpolated; the record starts after the last longer hole
-    df = pd.DataFrame(day.transpose("time", "longitude").values, index=pd.DatetimeIndex(have))
+    df = pd.DataFrame(day.values.reshape(have.size, -1), index=pd.DatetimeIndex(have))
     df = df.reindex(pd.date_range(have[0], have[-1], freq="D")).interpolate(limit=3, limit_area="inside").dropna()
     brk = np.flatnonzero(np.diff(df.index.values).astype("timedelta64[D]").astype(int) > 1)
     if brk.size:
@@ -164,7 +166,7 @@ def observed(hist: xr.DataArray, init: pd.Timestamp):
         raise LookupError(f"{len(days)} contiguous analysis days from {days[0]:%Y-%m-%d}; {MIN_RECORD} are needed")
     if days[-1] < init.normalize() - pd.Timedelta(days=1):
         raise LookupError(f"the last analysis is {days[-1]:%Y-%m-%d}, more than a day before the run")
-    return days, df.values, a00, doff.values
+    return days, df.values.reshape(len(days), *v.shape[1:]), a00, doff.values
 
 
 # ---- the El Niño part ------------------------------------------------------------------------ #
@@ -200,17 +202,18 @@ def monthly(c: np.ndarray, times: pd.DatetimeIndex) -> np.ndarray:
 
 
 def enso_part(times: pd.DatetimeIndex, sst: pd.Series, coefs):
-    """The regression's El Niño part of the band-mean χ200 on `times` (t, lon), with the two Niño-3.4 values used.
-    Past the SST record's end the last value is held."""
+    """The regression's El Niño part of χ200 on `times` (t, ...) from coefficients (12 months, ...), with the two
+    Niño-3.4 values used. Past the SST record's end the last value is held."""
     n34 = sst.reindex(times, method="ffill").values
     lag = sst.reindex(times - pd.Timedelta(days=91), method="ffill").values
-    return monthly(coefs[0], times) * n34[:, None] + monthly(coefs[1], times) * lag[:, None], n34, lag
+    col = (-1, *(1,) * (coefs[0].ndim - 1))
+    return monthly(coefs[0], times) * n34.reshape(col) + monthly(coefs[1], times) * lag.reshape(col), n34, lag
 
 
 # ---- the forecast and its drift -------------------------------------------------------------- #
 def member_forecast(date: str, hh: str, lat: np.ndarray, lon: np.ndarray):
-    """Band-mean χ200 of every member at the run's 00 UTC valid times: (lead hours, χ (lead, member, lon)), the control
-    first. The winds are the fields the run's RMM and velocity-potential products fetched; the control's v is added."""
+    """χ200 of every member at the run's 00 UTC valid times on the history's strip: (lead hours, χ (lead, member, lat,
+    lon) in m² s⁻¹), the control first. The winds are the fields the run's RMM and velocity-potential products fetched; the control's v is added."""
     import download_aifs
     import store as ecmwf
 
@@ -229,7 +232,7 @@ def member_forecast(date: str, hh: str, lat: np.ndarray, lon: np.ndarray):
         (typ, par): wind(typ, par, lev) for typ in ("cf", "pf") for par, lev in (("u", ecmwf.LEVELS_RMM), ("v", (200,)))
     }
     hours = np.array([s for s in steps if s > 0])
-    out = np.empty((hours.size, 1 + ecmwf.PF_MEMBERS, lon.size))
+    out = np.empty((hours.size, 1 + ecmwf.PF_MEMBERS, lat.size, lon.size), "float32")
     for i, h in enumerate(hours):
         step = np.timedelta64(int(h), "h")
         # one step's members at a time: 0.2 GB a component, not the 3 GB of all the steps
@@ -242,7 +245,7 @@ def member_forecast(date: str, hh: str, lat: np.ndarray, lon: np.ndarray):
             chi, la, lo = wc.chi_strip(uk, vk)
             if not (np.allclose(la, lat) and np.allclose(lo[: lon.size], lon)):
                 raise SystemExit("mjo_chi: the forecast's χ is not on the history's grid")
-            out[i, k] = band_mean(chi[:, : lon.size].astype(float), lat)
+            out[i, k] = chi[:, : lon.size]
     return hours, out
 
 
@@ -258,7 +261,8 @@ def drift_entry(init: pd.Timestamp, hours: np.ndarray, fc: np.ndarray, lon: np.n
     )
 
 
-def read_drift(path: Path, lon: np.ndarray) -> xr.Dataset | None:
+def read_drift(path: Path, like: xr.Dataset) -> xr.Dataset | None:
+    """The archive at `path` when it is on the grid of `like` (every coordinate but init), else None."""
     if not path.exists():
         return None
     try:
@@ -266,9 +270,10 @@ def read_drift(path: Path, lon: np.ndarray) -> xr.Dataset | None:
     except Exception as ex:  # noqa: BLE001
         print(f"  mjo_chi: cannot read {path.name} ({str(ex)[:60]})", flush=True)
         return None
-    if ds.sizes["longitude"] != lon.size or not np.allclose(ds.longitude.values, lon) or ds.sizes["lead"] != LEADS.size:
-        print(f"  mjo_chi: {path.name} is on another grid; not used", flush=True)
-        return None
+    for c in like.coords:
+        if c != "init" and (c not in ds.coords or ds[c].shape != like[c].shape or not np.allclose(ds[c], like[c])):
+            print(f"  mjo_chi: {path.name} is on another grid; not used", flush=True)
+            return None
     return ds
 
 
@@ -279,17 +284,16 @@ def write_drift(path: Path, ds: xr.Dataset) -> None:
     tmp.replace(path)
 
 
-def update_drift(path: Path, cur: xr.Dataset) -> xr.Dataset:
+def update_drift(path: Path, cur: xr.Dataset, seed: Path = DRIFT_SEED) -> xr.Dataset:
     """The rolling archive with this run's entry in it (the last DRIFT_KEEP runs), written back, then joined to the
     seed: the rolling file's entry where both hold a run."""
-    lon = cur.longitude.values
-    old = read_drift(path, lon)
+    old = read_drift(path, cur)
     if old is not None:
         old = old.sel(init=old.init != cur.init.values[0])
         cur = xr.concat([old, cur], dim="init").sortby("init") if old.sizes["init"] else cur
     cur = cur.isel(init=slice(-DRIFT_KEEP, None))
     write_drift(path, cur)
-    seed = read_drift(DRIFT_SEED, lon)
+    seed = read_drift(seed, cur)
     if seed is None:
         return cur
     seed = seed.sel(init=~seed.init.isin(cur.init))
@@ -302,10 +306,18 @@ def lowpass(x: np.ndarray, kmax: int) -> np.ndarray:
     return np.fft.irfft(f, x.shape[-1], axis=-1)
 
 
-def drift_fit(arc: xr.Dataset, a00: xr.DataArray, init: pd.Timestamp, hours: np.ndarray):
-    """The model's mean error at `hours` (lead, lon), from the archive's runs of the DRIFT_WINDOW days before `init`
-    against the 00 UTC analyses: both cycles pooled, at each longitude a least-squares a·L + b·L² in the lead L, then
-    zonal wavenumbers ≤ DRIFT_KMAX. Returns (drift, runs used, runs verified to day 14); drift is None below DRIFT_MIN."""
+def drift_fit(
+    arc: xr.Dataset,
+    a00: xr.DataArray,
+    init: pd.Timestamp,
+    hours: np.ndarray,
+    smooth: bool = True,
+    need: int = DRIFT_MIN,
+):
+    """The model's mean error at `hours` (lead, ...), from the archive's runs of the DRIFT_WINDOW days before `init`
+    against the 00 UTC analyses: both cycles pooled, at each point a least-squares a·L + b·L² in the lead L, then
+    (`smooth`) zonal wavenumbers ≤ DRIFT_KMAX. Returns (drift, runs used, runs verified to day 14); drift is None below
+    `need` (DRIFT_MIN)."""
     t = pd.DatetimeIndex(arc.init.values)
     use = np.flatnonzero((t >= init - pd.Timedelta(days=DRIFT_WINDOW)) & (t < init))
     at = pd.DatetimeIndex(a00.time.values)
@@ -314,18 +326,19 @@ def drift_fit(arc: xr.Dataset, a00: xr.DataArray, init: pd.Timestamp, hours: np.
     for i in use:
         valid = t[i] + pd.to_timedelta(lead, "h")
         fc = arc.fc.values[i]
-        ok = np.isfinite(fc).all(-1) & valid.isin(at)
+        ok = np.isfinite(fc.reshape(lead.size, -1)).all(-1) & valid.isin(at)
         if not ok.any():
             continue
         err.append(fc[ok] - a00.sel(time=valid[ok]).values)
         ld.append(lead[ok] / 24.0 / 15.0)
         deep += bool(lead[ok].max() >= 336)
-    if deep < DRIFT_MIN:
+    if deep < need:
         return None, len(err), deep
-    L = np.concatenate(ld)
-    c, *_ = np.linalg.lstsq(np.stack([L, L**2], 1), np.concatenate(err), rcond=None)
+    L, e = np.concatenate(ld), np.concatenate(err)
+    c, *_ = np.linalg.lstsq(np.stack([L, L**2], 1), e.reshape(L.size, -1), rcond=None)
     Lf = hours / 24.0 / 15.0
-    return lowpass(np.stack([Lf, Lf**2], 1) @ c, DRIFT_KMAX), len(err), deep
+    d = (np.stack([Lf, Lf**2], 1) @ c).reshape(hours.size, *e.shape[1:])
+    return (lowpass(d, DRIFT_KMAX) if smooth else d), len(err), deep
 
 
 def drift_by_source(arc: xr.Dataset, a00: xr.DataArray, init: pd.Timestamp, hours: np.ndarray) -> None:
@@ -574,6 +587,8 @@ def main() -> int:
     ap.add_argument("--drift", default=str(REPO / "assets/sst/anim/walker" / DRIFT_NAME))
     ap.add_argument("--enso", default=str(REPO / "assets/sst/data/enso_daily.json"))
     ap.add_argument("--out", default=str(REPO / "assets/mjo/chi_hov.webp"))
+    ap.add_argument("--map-drift", default=str(REPO / "assets/sst/anim/walker" / "mjo_chi_drift_map.nc"))
+    ap.add_argument("--map-out", default=str(REPO / "assets/mjo/chi_map.webp"))
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -589,7 +604,8 @@ def main() -> int:
     lat, lon = hist.latitude.values, hist.longitude.values
 
     # the run's forecast goes into the drift archive whether or not a figure follows
-    hours, fc = member_forecast(a.date, a.time, lat, lon)
+    hours, fc2 = member_forecast(a.date, a.time, lat, lon)
+    fc = band_mean(fc2, lat)
     arc = update_drift(Path(a.drift), drift_entry(init, hours, fc.mean(1), lon, fc.shape[1]))
     try:
         days, day, a00, doff = observed(hist, init)
@@ -672,6 +688,13 @@ def main() -> int:
         Path(a.out),
     )
     print(f"  mjo_chi: wrote {Path(a.out).name}", flush=True)
+    del x, mjo, kel
+    import mjo_chi_map  # the maps: the same members, filtered at every latitude
+
+    try:
+        mjo_chi_map.run(init, hours, fc2, hist, sst, clim, Path(a.map_drift), Path(a.map_out))
+    except SystemExit as ex:
+        print(f"  {ex}", flush=True)
     return 0
 
 

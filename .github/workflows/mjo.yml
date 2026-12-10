@@ -339,7 +339,8 @@ jobs:
       #   kelvin_tracker  Kelvin wave tracker (200 hPa velocity potential), no new download
       #   mjo_chi         MJO time-longitude chart: the history's 200 hPa velocity potential without the El Niño pattern,
       #                   then every member's forecast (the members' u/v@200 are in the store cache; the control's v@200
-      #                   is fetched). Its drift archive rides the frames branch beside the chi history
+      #                   is fetched). Its drift archive rides the frames branch beside the chi history; then the
+      #                   maps of the MJO's band (mjo_chi_map.py, chi_map.webp) from the same members, every latitude
       #   gill_rain       the Gill (1980) model forced by the observed (IMERG Late) and forecast (AIFS-ENS) tropical rain,
       #                   against the observed chi200, with a 1-degree IMERG Late cache on the frames branch (seeded above;
       #                   a cold cache costs ~2 min of GES DISC OPeNDAP); judged by the product itself: a new
