@@ -19,18 +19,21 @@ model's newest.
   vector    each field divided by its domain-mean climatological standard deviation for the window's length and time of
             year (SD_FILE: ERA5 1991-2020 from the store, +-15 days), weighted by sqrt(cos lat), the two concatenated
   weights   each model's members share 1/M of the weight (M models in the window), so 51 members count as much as 21
-  EOFs      of the weighted deviations from the grand-ensemble mean, as many as explain VAR_KEEP of that spread
-  pattern   the members' main difference: their leading EOF and its share of the spread, tested against the second (a
+  EOFs      of each member's weighted deviation from its own ensemble's mean (the ensembles' offsets from one another
+            are the models' differences, measured apart: between, below), as many as explain VAR_KEEP of that spread
+  pattern   the members' main difference: their leading EOF and its share of that spread, tested against the second (a
             Monte Carlo test: N_NULL Gaussian ensembles with the members' weights and the EOFs' variances, the first two
             set equal; p, the share whose second-to-first variance ratio is at most the members' own). The p values of
             one update (every period and domain) go through Benjamini-Hochberg at P_EOF together, and only a pattern
             that passes is published: the two fields' change per standard deviation of the members along it (signed so
-            the domain's mean height rises), each member's place on it, its size (the distance between the members one
-            standard deviation either side of the mean, RMS over the domain's two fields in climatological sd, and the
+            the domain's mean height rises), each member's place on it (its ensemble's offset along the pattern
+            included), its size (the distance between the members one within-ensemble standard deviation either side of
+            the mean, RMS over the domain's two fields in climatological sd, and the
             largest height and pressure differences inside the domain) and the regime nearest each of those two ends
             (pattern correlation of the end's 500 hPa anomaly with regime_core's centroids of the season, "no regime"
             below 0.25)
-  between   the share of the members' spread (in the EOFs kept) that lies between the ensembles' means, against the
+  between   the share of the members' whole spread (about the four-ensemble mean, in its own EOFs holding VAR_KEEP of
+            it) that lies between the ensembles' means, against the
             same share with the members dealt to the ensembles at random (N_NULL deals: its mean, and p the share of
             deals at or above the members' own); Benjamini-Hochberg at P_MODELS over the update. Where it passes, each
             ensemble's mean 500 hPa height less the four-ensemble mean, kept at the points where it differs (N_PERM
@@ -353,17 +356,23 @@ def solve(job: dict) -> dict:
     the between-ensemble share of the spread}."""
     z, m, w, mi, dates, nm = (job[k] for k in ("z", "m", "w", "mi", "dates", "nm"))
     W = w / w.sum()
-    gz, gm = (W[:, None, None] * z).sum(0), (W[:, None, None] * m).sum(0)
     out = {}
     for d, dk in enumerate(job["doms"]):
         rng = np.random.default_rng([SEED, job["seed"], d])
         _, la, lo = domains()[dk]
         cos = np.cos(np.deg2rad(LAT[la]))
         X = vectors(z, m, dk, dates)
-        Y, var, share = pca(X, w)
+        own = np.stack([X[mi == i].mean(0) for i in range(nm)])  # each ensemble's mean: the models' part, kept apart
+        Y, var, share = pca(X - own[mi], w)
         pat = main_pattern(Y, w, var, share, rng)
-        pc = Y[:, 0] / np.sqrt(var[0])  # the members along the pattern, in their own standard deviations
-        rz, rm = (((W * pc)[:, None, None] * (f - g)).sum(0) for f, g in ((z, gz), (m, gm)))
+        pc = Y[:, 0] / np.sqrt(var[0])  # the members along the pattern, in their within-ensemble standard deviations
+        rz, rm = (
+            ((W * pc)[:, None, None] * (f - np.stack([f[mi == i].mean(0) for i in range(nm)])[mi])).sum(0)
+            for f in (z, m)
+        )
+        # a member's place counts its ensemble's offset too: the ensemble's mean less the four's, along the pattern
+        eof = (W * Y[:, 0]) @ (X - own[mi]) / var[0]
+        pc = pc + ((own - own.mean(0)) @ eof / np.sqrt(var[0]))[mi]
         if (rz[la][:, lo] * cos[:, None]).sum() < 0:  # signed so the domain's mean height rises along it
             pc, rz, rm = -pc, -rz, -rm
         pat |= {
@@ -374,7 +383,12 @@ def solve(job: dict) -> dict:
             "rz": rz,
             "rm": rm,
         }
-        out[dk] = {"eofs": int(Y.shape[1]), "share": share, "pattern": pat, "between": between(Y, mi, nm, rng)}
+        out[dk] = {
+            "eofs": int(Y.shape[1]),
+            "share": share,
+            "pattern": pat,
+            "between": between(pca(X, w)[0], mi, nm, rng),
+        }
     return out
 
 

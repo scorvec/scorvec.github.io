@@ -622,8 +622,9 @@ lead), it is removed first.</li>
 <section id="cluster-tests">
 <h3>The pattern, and when it is shown</h3>
 <p class="open"><a href="/ens-anomalies.html#cluster-tests">Open this figure</a></p>
-<p>The pattern is the leading EOF of the members' departures from the four-ensemble mean: the single direction that
-holds the most of their spread. It is shown only when it stands apart from the next one, tested against 1,000 synthetic
+<p>The pattern is the leading EOF of each member's departure from its own ensemble's mean: the single direction that
+holds the most of the spread inside the ensembles. The ensembles' offsets from one another are left out of it, because
+they are differences between models (below), and at short leads they would otherwise dominate. It is shown only when it stands apart from the next one, tested against 1,000 synthetic
 ensembles in which the first two directions hold the same variance. All of an update's tests (19 periods, three
 regions) are taken together at a false discovery rate of 10&nbsp;%. Where it fails, the members differ in many small
 ways and the map is the mean of all members. An earlier version of this view sorted the members into separate
@@ -637,15 +638,15 @@ standard deviations (root mean square over the region's two fields) and as the l
 inside the region.</li>
 <li><b>Nearest regime:</b> the regime whose pattern correlates best with the end's 500&nbsp;hPa anomaly (no regime below
 0.25).</li>
-<li><b>Each member's place:</b> its position along the pattern, in standard deviations of all the members, a row per
-ensemble; the tick is the ensemble's mean.</li>
+<li><b>Each member's place:</b> its position along the pattern, in standard deviations of the members about their own
+ensemble's mean, a row per ensemble; the tick is the ensemble's mean, so an ensemble that sits apart shows.</li>
 </ul>
 </section>
 
 <section id="cluster-maps">
 <h3>When the ensembles differ</h3>
 <p class="open"><a href="/ens-anomalies.html#cluster-maps">Open this figure</a></p>
-<p>The share of the members' spread that lies between the four ensembles' means is compared with the same share when
+<p>The share of all the members' spread (about the four-ensemble mean) that lies between the four ensembles' means is compared with the same share when
 the members are dealt to the ensembles at random (1,000 deals); again one false discovery rate, 5&nbsp;%, over the
 update. Where it passes, the page gives the share beside the share chance alone produces, and maps each ensemble's
 mean 500&nbsp;hPa height less the four-ensemble mean, coloured only at the points where it differs from random sets of

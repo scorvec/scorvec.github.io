@@ -2936,12 +2936,12 @@
       var R = (CL.results[D.key] || {})[st.cdom];
       $("clDays").appendChild(clTile(shortDate(D.date), R, st.cwin === "day" && st.cday === D.day, "Day " + D.day + ", " + dayLong(D.date) + (R ? ": " + clSummary(R) : ""), pick("day", D.day)));
     });
-    $("clKey").innerHTML = "<span><i class=\"bar\"></i>share of the members' spread that one pattern holds (none: no pattern stands out)</span><span><i class=\"ens\"></i>the ensembles differ</span>";
+    $("clKey").innerHTML = "<span><i class=\"bar\"></i>share of the spread inside the ensembles that one pattern holds (none: no pattern stands out)</span><span><i class=\"ens\"></i>the ensembles differ</span>";
     var cur = clPeriod(), P = cur && cur.P, R = P && CL.results[P.key] && CL.results[P.key][st.cdom];
     if (!R) { $("clHead").textContent = "Not every ensemble's run reaches this period."; return; }
     var pat = R.pattern, btw = R.between, F = st.cfld, rng = CL_R[F], fname = F === "z" ? "500 hPa height" : "sea-level pressure", where = CDOMS[st.cdom] + ", " + cur.label + ": ";
-    $("clHead").innerHTML = "<b>" + escH(where + (pat.shown ? "one pattern holds " + pct(pat.explained) + " of the members' spread." : "no single pattern stands out.")) + "</b> " +
-      escH(pat.shown ? "The members one standard deviation either side of the mean along it (A and B) are " + pat.size.toFixed(1) + " climatological standard deviations apart over the region, up to " +
+    $("clHead").innerHTML = "<b>" + escH(where + (pat.shown ? "one pattern holds " + pct(pat.explained) + " of the spread inside the ensembles." : "no single pattern stands out.")) + "</b> " +
+      escH(pat.shown ? "The forecasts one member standard deviation either side of the mean along it (A and B) are " + pat.size.toFixed(1) + " climatological standard deviations apart over the region, up to " +
         pat.z + " m at 500 hPa and " + pat.m.toFixed(0) + " hPa at sea level."
         : "The members differ in many small ways (the largest holds " + pct(pat.explained) + " of their spread, no more than the next), so the map is the mean of all " + R.members + ".");
     $("clRuns").textContent = R.members + " members, each ensemble weighing the same. Runs: " +
@@ -2958,11 +2958,11 @@
       host.insertAdjacentHTML("beforeend", "<p class=\"cl-note\">" + clScale(rng[0], rng[2]) + "<span>" + fname + " anomaly against 1991–2020" + (SBOX[st.cdom] ? " · box: the region" : "") + "</span></p>");
       if (pat.shown) {
         $("clMem").innerHTML = "<h3>Where each member sits between A and B</h3><canvas role=\"img\" aria-label=\"Every member's place along the pattern, by ensemble\"></canvas>" +
-          "<p class=\"cl-note\"><span>one dot a member, in standard deviations of all the members · red tick: the ensemble's mean</span></p>";
+          "<p class=\"cl-note\"><span>one dot a member, in standard deviations of the members about their own ensemble's mean · red tick: the ensemble's mean</span></p>";
         clMembers($("clMem").querySelector("canvas"), pat.members);
       }
       if (btw && btw.shown) {
-        $("clEns").innerHTML = "<h3>The ensembles differ: " + pct(btw.share) + " of the spread lies between their means (" + pct(btw.chance) + " by chance)</h3><div class=\"cl-four\"></div>" +
+        $("clEns").innerHTML = "<h3>The ensembles differ: " + pct(btw.share) + " of all the members' spread lies between the ensembles' means (" + pct(btw.chance) + " by chance)</h3><div class=\"cl-four\"></div>" +
           "<p class=\"cl-note\">" + clScale(CL_D, "m") + "<span>each ensemble's mean 500 hPa height less the four-ensemble mean, coloured only where it differs</span></p>";
         P.models.forEach(function (m) { var d = L[m + ".d"]; if (d) clFig($("clEns").querySelector(".cl-four"), MODELS[m], "", function (i) { return d[i] / CL_D; }, st.cdom, MODELS[m] + " less the four-ensemble mean"); });
       } else if (btw) $("clEns").innerHTML = "<p class=\"cl-note\"><span>The members' differences do not follow the ensemble they come from.</span></p>";

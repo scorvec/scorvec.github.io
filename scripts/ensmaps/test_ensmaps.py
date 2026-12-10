@@ -25,7 +25,7 @@ data are fetched.
   clusters the members' main difference passes where one direction leads the spread and not where none does; the
            between-ensemble share of the spread is chance's for members dealt at random and found for an ensemble set
            apart; four synthetic runs with a planted pattern: it is found, signed, sized and written with its layers,
-           the offset ensemble is found, and a domain of noise publishes nothing
+           the offset ensemble is found beside the pattern, and a domain of noise publishes nothing
   super    a first stage's statistics of an older span layout are carried by span; the weighted sign test's gate is
            sign_k / n for one ensemble and holds its 5 % for four (simulated); the super-ensemble of four synthetic
            runs gives the equal-weight mean anomaly, the agreeing share's gate, the variance of the weighted mean, the
@@ -467,9 +467,11 @@ def clusters():
             (rz[dla][:, dlo] * np.cos(np.deg2rad(EC.LAT[dla]))[:, None]).sum() > 0,
             "signed so the domain's mean height rises",
         )
-        sd = np.sqrt(np.average(np.concatenate([np.asarray(v) for v in pat["members"].values()]) ** 2, weights=wm))
+        sd = np.sqrt(
+            np.average(np.concatenate([np.asarray(v) - np.mean(v) for v in pat["members"].values()]) ** 2, weights=wm)
+        )
         check(abs(sd - 1) < 0.02 and abs(pat["z"] - 2 * np.abs(rz[dla][:, dlo]).max()) <= 1,
-              f"the members' places have unit spread ({sd:.3f}); the two ends are {pat['z']} m apart at most")  # fmt: skip
+              f"the members' places have unit spread within their ensembles ({sd:.3f}); the two ends are {pat['z']} m apart at most")  # fmt: skip
         btw = res["between"]
         gep = np.mean(pat["members"]["geps"]) - np.mean(pat["members"]["ifs"])
         check(btw["shown"] and btw["share"] > 2 * btw["chance"] and abs(abs(gep) - 1) < 0.5 and "geps.d" in W["layers"],
