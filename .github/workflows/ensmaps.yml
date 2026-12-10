@@ -20,12 +20,12 @@ name: Global ensemble maps (data)
 # of the four, regime_core's members_record format) and, on a 00Z run, its drift archive (ensmaps_drift_<model>.json)
 # and its day-1 fields (ensmaps_tail_<model>.json) with the manifest.
 #
-# Then the four-ensemble clusters (scripts/ensmaps/ensmaps_clusters.py): each model job leaves its members' 2.5-deg
-# 500 hPa height and sea-level pressure anomalies in the Actions cache (ensmaps-<model>-fields-<cycle>, its clusters'
+# Then the four ensembles' main uncertainty (scripts/ensmaps/ensmaps_clusters.py): each model job leaves its members'
+# 2.5-deg 500 hPa height and sea-level pressure anomalies in the Actions cache (ensmaps-<model>-fields-<cycle>, their
 # drift archive in ensmaps-<model>-cdrift-<cycle>; the two newest of each kept; only 00 and 12Z runs leave them, the
-# starts all four share), and the `clusters` job - one at a time across the four callers - clusters the four runs of
-# the newest start all four hold there, publishes the figures to the frames store and commits
-# assets/models/ensmaps_clusters.json. So the clusters update once the last of a start's four runs lands, with no
+# starts all four share), and the `clusters` job - one at a time across the four callers - takes the four runs of the
+# newest start all four hold there, publishes each period's grids to the frames store and commits
+# assets/models/ensmaps_clusters.json. So the view updates once the last of a start's four runs lands, with no
 # download.
 #
 # And the days 1-15 teleconnections of circulation.html#telecon15 (scripts/ensmaps/ensmaps_telecon.py) the same way: a
@@ -339,7 +339,6 @@ jobs:
             /scripts/regimes/data/
             /scripts/models/publish_data.sh
             /scripts/constraints.txt
-            /assets/models/geo_polar_coarse.json
             /assets/models/ensmaps_clusters.json
       # the four runs pooled share one start: the newest 00 or 12Z cycle whose fields all four ensembles hold (a run
       # leaves fields at 00 and 12Z only); nothing to do while the newest start is incomplete or already published
@@ -371,7 +370,7 @@ jobs:
       - name: Install dependencies
         if: steps.start.outputs.cycle
         run: |
-          pip install --quiet numpy scipy pandas pillow 'pyproj>=3.7.2' matplotlib==3.10.9 \
+          pip install --quiet numpy scipy pandas 'pyproj>=3.7.2' \
             "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - name: The IFS-ENS fields
         if: steps.start.outputs.cycle

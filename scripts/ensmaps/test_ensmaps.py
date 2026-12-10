@@ -22,9 +22,10 @@ data are fetched.
            and follow a run through Oct 1 in its family; a period's label day is the middle day, whose 5-day running
            mean is the period's own mean; the run-to-run test finds a planted shift and nothing in identical runs; a
            12Z run's day 16 needs +384 h
-  clusters a scenario keeps its letter through a one-scenario day, a split takes a new letter and a scenario that
-           re-forms its old one; the members' moves between two periods' clusters; the members' main difference passes
-           where one direction leads the spread (its two sides each about half the weight) and not where none does
+  clusters the members' main difference passes where one direction leads the spread and not where none does; the
+           between-ensemble share of the spread is chance's for members dealt at random and found for an ensemble set
+           apart; four synthetic runs with a planted pattern: it is found, signed, sized and written with its layers,
+           the offset ensemble is found, and a domain of noise publishes nothing
   super    a first stage's statistics of an older span layout are carried by span; the weighted sign test's gate is
            sign_k / n for one ensemble and holds its 5 % for four (simulated); the super-ensemble of four synthetic
            runs gives the equal-weight mean anomaly, the agreeing share's gate, the variance of the weighted mean, the
@@ -416,44 +417,67 @@ def regimes():
 
 def clusters():
     print("clusters")
-    keys = [("ifs", i) for i in range(20)]
-    w = np.full(20, 0.05)
-
-    def sol(groups):
-        lab = np.zeros(20, int)
-        for j, g in enumerate(groups):
-            lab[list(g)] = j
-        return {"k": len(groups), "lab": lab}
-
-    seq = [
-        sol([range(10), range(10, 20)]),
-        sol([range(20)]),
-        sol([range(10), range(10, 17), range(17, 20)]),
-        sol([[*range(10), 17, 18, 19], range(10, 17)]),
-        sol([range(10), range(10, 17), range(17, 20)]),
-    ]
-    EC.chain_letters([(keys, s, w) for s in seq])
-    check(
-        [s["letters"] for s in seq] == [["A", "B"], [None], ["A", "B", "C"], ["A", "B"], ["A", "B", "C"]],
-        "letters: kept through a one-scenario day, a new one for a split, the same one when it re-forms",
-    )
-    check(EC.flow((keys, seq[2]), (keys, seq[3], w)) == [[0.5, 0.0], [0.0, 0.35], [0.15, 0.0]], "the members' moves")
-
     sizes = (50, 51, 31, 21)  # four ensembles, a quarter of the weight each
     wm = np.concatenate([np.full(n, 0.25 / n) for n in sizes])
+    mi = np.repeat(np.arange(4), sizes)
     rng = np.random.default_rng(4)
     for lam, want in ((np.r_[3, 1 / np.arange(1, 40)], True), (np.ones(25), False)):
         Y, var, share = EC.pca(rng.standard_normal((wm.size, lam.size)) * np.sqrt(lam), wm)
-        info, side = EC.main_pattern(Y, wm, var, share, rng)
-        half = wm[side == 1].sum()
-        check(info["robust"] == want and (not want or 0.35 < half < 0.65),
-              f"main difference {'found' if want else 'absent'}: p {info['p']}, {info['explained']:.0%} of the spread, "
-              f"sides {half:.2f}/{1 - half:.2f}")  # fmt: skip
-    # two models whose fields differ by 0.3 climatological sd everywhere, and a third between them
-    cosw = np.sqrt(np.cos(np.deg2rad(EC.LAT)))[:, None] * np.ones((1, EC.LON.size))
-    X = np.concatenate([np.tile(cosw.ravel(), 2)[None] * c for c in (0.0, 0.0, 0.15, 0.3, 0.3)])
-    gap = EC.model_gap(X, np.ones(5), np.array([0, 0, 1, 2, 2]), 3, "nh")
-    check(abs(gap - 0.3) < 1e-9, f"the widest gap between two models' means, in climatological sd: {gap:.3f}")
+        info = EC.main_pattern(Y, wm, var, share, rng)
+        check((info["p"] < EC.P_EOF) == want,
+              f"main difference {'found' if want else 'absent'}: p {info['p']:.3f}, {info['explained']:.0%} of the spread")  # fmt: skip
+    Y = rng.standard_normal((wm.size, 12))
+    none = EC.between(Y, mi, 4, rng)
+    check(none["p"] > 0.05 and abs(none["share"] - none["chance"]) < 0.02,
+          f"members dealt at random: {none['share']:.1%} of the spread between the ensembles, chance {none['chance']:.1%}")  # fmt: skip
+    Y[mi == 3, 0] += 1.5  # one ensemble apart along one direction
+    apart = EC.between(Y, mi, 4, rng)
+    check(apart["p"] < 0.01 and apart["share"] > 1.5 * apart["chance"],
+          f"one ensemble set apart: {apart['share']:.1%} between the ensembles, p {apart['p']:.3f}")  # fmt: skip
+
+    # four synthetic runs whose members differ along one planted pattern (a ridge inside the Euro-Atlantic box alone), the fourth
+    # ensemble offset along it: the pattern is found and signed, its size is the planted one, the file holds its layers
+    days = [f"{pd.Timestamp('2026-01-05') + pd.Timedelta(days=d):%Y-%m-%d}" for d in range(16)]
+    la, lo = np.meshgrid(EC.LAT, (EC.LON + 180) % 360 - 180, indexing="ij")
+    wave = 80.0 * np.exp(-(((la - 60) / 12) ** 2)) * np.cos(np.deg2rad(lo) * 6) * (np.abs(lo) < 15)
+    with tempfile.TemporaryDirectory() as td:
+        tmp, paths = Path(td), []
+        for k, (key, n) in enumerate(zip(EC.MODEL_ORDER, sizes, strict=True)):
+            a = rng.standard_normal(n) + (1.0 if k == 3 else 0.0)
+            z = a[:, None, None, None] * wave[None, None] + 4.0 * rng.standard_normal((n, 16, *wave.shape))
+            m = 0.02 * a[:, None, None, None] * wave[None, None] + 0.3 * rng.standard_normal((n, 16, *wave.shape))
+            np.savez(tmp / f"{key}.npz", model=key, cycle="2026010400", init="2026-01-04T00:00Z", valid=np.array(days),
+                     z=z.astype(np.float16), m=m.astype(np.float16), ok=np.ones((n, 16), bool),
+                     high=np.zeros(wave.shape, bool), drift_days=np.array([], int))  # fmt: skip
+            paths.append(tmp / f"{key}.npz")
+        with contextlib.redirect_stderr(io.StringIO()):
+            EC.run(paths, tmp, tmp / "lists", None, 2)
+        man = json.loads((tmp / "assets/models/ensmaps_clusters.json").read_text())
+        W = next(x for x in man["windows"] if x["key"] == "d6_10")
+        res = man["results"]["d6_10"]["ea"]
+        pat = res["pattern"]
+        grids = np.frombuffer((tmp / man["files"] / W["bin"]).read_bytes(), "<i2").reshape(
+            len(W["layers"]), *man["grid"]
+        )
+        rz = grids[W["layers"].index("ea.z")].astype(float)
+        check(pat["shown"] and np.corrcoef(rz.ravel(), wave.ravel())[0, 1] ** 2 > 0.95,
+              f"the planted pattern is the main difference ({pat['explained']:.0%} of the spread, p {pat['p']})")  # fmt: skip
+        _, dla, dlo = EC.domains()["ea"]
+        check(
+            (rz[dla][:, dlo] * np.cos(np.deg2rad(EC.LAT[dla]))[:, None]).sum() > 0,
+            "signed so the domain's mean height rises",
+        )
+        sd = np.sqrt(np.average(np.concatenate([np.asarray(v) for v in pat["members"].values()]) ** 2, weights=wm))
+        check(abs(sd - 1) < 0.02 and abs(pat["z"] - 2 * np.abs(rz[dla][:, dlo]).max()) <= 1,
+              f"the members' places have unit spread ({sd:.3f}); the two ends are {pat['z']} m apart at most")  # fmt: skip
+        btw = res["between"]
+        gep = np.mean(pat["members"]["geps"]) - np.mean(pat["members"]["ifs"])
+        check(btw["shown"] and btw["share"] > 2 * btw["chance"] and abs(abs(gep) - 1) < 0.5 and "geps.d" in W["layers"],
+              f"the offset ensemble: {btw['share']:.0%} of the spread between the ensembles (chance {btw['chance']:.0%}), "
+              f"GEPS {abs(gep):.2f} sd from IFS-ENS along the pattern, its own difference in the file")  # fmt: skip
+        day = man["results"]["day01"]["na"]
+        check(not day["pattern"]["shown"] and "size" not in day["pattern"] and "na.z" not in man["days"][0]["layers"],
+              "no pattern where the members differ by noise alone: nothing of it published")  # fmt: skip
 
 
 def super_ens():

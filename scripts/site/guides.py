@@ -103,7 +103,7 @@ GUIDES = [
         page="/ens-anomalies.html",
         name="world ensemble maps",
         desc="How the four-ensemble maps are made and read: the days and periods, the anomaly and its dots, the "
-        "normals, the change from an earlier run, the super-ensemble, the weather regimes and the clusters.",
+        "normals, the change from an earlier run, the super-ensemble, the weather regimes and the members' main uncertainty.",
     ),
     dict(
         slug="verification",

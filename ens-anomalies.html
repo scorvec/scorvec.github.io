@@ -201,7 +201,7 @@
   .st-pop .sc-key .m { flex-basis: 100%; color: var(--muted); }
   .st-pop .x { position: absolute; right: 4px; top: 2px; border: 0; background: none; font-size: 1.2rem; line-height: 1; color: var(--muted); cursor: pointer; padding: 0.15rem 0.35rem; }
   .rg-card.st-card[aria-pressed="true"] { border-color: var(--sc); box-shadow: 0 0 0 2px var(--sc); }
-  /* the clusters view: the region, the period strip (each tile says what that period holds) and the figures, which
+  /* the main-uncertainty view: the region, the period strip (each tile says what that period holds) and the maps, which
      replace the map */
   main.mv.cl .mv-mapwrap, main.mv.cl #legT, main.mv.cl .mv-show, main.mv.cl .mv-time, main.mv.cl #gModels, main.mv.cl #gFields, main.mv.cl #gUnits, main.mv.cl #runBox, main.mv.cl #note { display: none; }
   .cl-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.45rem 0.9rem; margin: 0 0 0.5rem; }
@@ -211,7 +211,6 @@
   .cl-grp--days { flex: 1 1 auto; }
   .cl-gl { font-size: 0.86rem; color: var(--muted); }
   .cl-tiles { display: flex; gap: 4px; }
-  .cl-grp--days .cl-tiles { overflow-x: auto; padding-bottom: 2px; }
   .cl-tile { font: inherit; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 3.6rem; flex: 1 1 0;
              padding: 0.3rem 0.35rem 0.25rem; background: var(--panel); color: var(--ink); border: 1px solid var(--rule);
              border-radius: 6px; cursor: pointer; text-align: center; }
@@ -219,28 +218,28 @@
   .cl-tile:hover { border-color: var(--ink2); }
   .cl-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .cl-tile .dt { font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
-  .cl-tile .bar { display: flex; height: 16px; border-radius: 3px; overflow: hidden; gap: 1px; background: var(--panel); }
-  .cl-tile .bar i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 0.72rem;
-                    font-weight: 600; color: #fff; min-width: 0; }
-  .cl-tile .bar i.dif, .cl-key i.dif { background: repeating-linear-gradient(135deg, #c9a54a 0 4px, #efe2bd 4px 8px); }
-  .cl-tile .wd { font-size: 0.8rem; color: var(--ink2); white-space: nowrap; }
+  .cl-tile .bar { display: block; height: 12px; border-radius: 3px; overflow: hidden; background: #e8ebe4; }
+  .cl-tile .bar i, .cl-key i.bar { display: block; height: 100%; background: var(--accent); }
+  .cl-tile .wd { font-size: 0.86rem; color: var(--ink2); white-space: nowrap; }
+  .cl-tile .wd i.ens, .cl-key i.ens { display: inline-block; width: 9px; height: 9px; margin-left: 5px; border-radius: 2px; background: #c9871f; }
   .cl-key { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; font-size: 0.9rem; color: var(--ink2); margin: 0 0 0.4rem; }
   .cl-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .cl-key i { width: 22px; height: 12px; border-radius: 2px; display: inline-block; }
+  .cl-key i.bar { width: 22px; height: 10px; border-radius: 2px; }
+  .cl-key i.ens { margin-left: 0; }
   .cl-head { font-size: 1.12rem; color: var(--ink); margin: 0.2rem 0 0.6rem; max-width: 80rem; }
-  .cl-cards { display: flex; flex-direction: column; gap: 14px; }
-  .cl-card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 0.5rem; margin: 0; }
-  .cl-card img { display: block; width: 100%; max-width: 960px; max-height: calc(100vh - 120px); object-fit: contain; }
-  .cl-card figcaption { font-size: 0.95rem; color: var(--ink2); margin-top: 0.35rem; display: flex; flex-wrap: wrap; gap: 0.3rem 1.6rem; align-items: center; }
-  .cl-card figcaption .nm { font-size: 1.08rem; color: var(--ink); }
-  .cl-card figcaption .sh { display: inline-flex; align-items: center; gap: 0.5rem; }
-  .cl-card figcaption canvas { width: 240px; height: 50px; }
-  .cl-card .lt { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 2px; margin-right: 0.4rem; vertical-align: -0.05rem; }
-  .cl-why { margin: 1rem 0 0.4rem; max-width: 80rem; color: var(--ink2); }
-  .cl-why summary { cursor: pointer; font-weight: 600; color: var(--ink); }
-  .cl-why p { margin: 0.5rem 0 0; }
-  .cl-why table { border-collapse: collapse; font-size: 0.95rem; margin: 0.5rem 0; background: var(--panel); }
-  .cl-why th, .cl-why td { border: 1px solid var(--rule); padding: 0.25rem 0.5rem; text-align: right; }
+  .cl-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 1500px; }
+  .cl-maps--one { grid-template-columns: minmax(0, 620px); }
+  .cl-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 1500px; }
+  .cl-card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 0.4rem 0.5rem 0.5rem; margin: 0; min-width: 0; }
+  .cl-card canvas { display: block; width: 100%; border-radius: 4px; }
+  .cl-card figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; font-size: 0.95rem; color: var(--ink2); margin-bottom: 0.3rem; }
+  .cl-card figcaption b { font-size: 1.08rem; color: var(--ink); }
+  .cl-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; font-size: 0.95rem; color: var(--ink2); margin: 0.35rem 0 0; }
+  .cl-scale { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+  .cl-scale i { display: block; width: 180px; height: 12px; border: 1px solid #8c918b; }
+  .cl-mem, .cl-ens { margin: 1rem 0 0; max-width: 1500px; }
+  .cl-mem h3, .cl-ens h3 { font-size: 1.08rem; margin: 0 0 0.4rem; }
+  .cl-mem canvas { display: block; width: 100%; max-width: 900px; }
   .rg-top { margin: 0 0 0.6rem; }
   .rg-top .rg-key { margin: 0 0 0.3rem; }
   .rg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0 0 0.5rem; }
@@ -303,6 +302,11 @@
     .mv-rng { flex: 1 1 5rem; min-width: 5rem; }
     .mv-badge { font-size: 0.86rem; padding: 0.22rem 0.5rem; }
     .cl-strip { flex-direction: column; align-items: stretch; }
+    .cl-grp--days .cl-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cl-tile { min-width: 0; }
+    .cl-maps, .cl-maps--one { grid-template-columns: minmax(0, 1fr); }
+    .cl-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cl-scale i { width: 120px; }
     .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
     .ps-cell .ps-h { font-size: 0.8rem; }
   }
@@ -310,7 +314,7 @@
      laptop, so the buttons leave the map most of the window; phones (<= 640 px) have their own compact layout */
   @media (min-width: 641px) { .mv-bar, .mv-time, .mv-show, .mv-zoom, .cl-top, .cl-strip, .cl-key, .rg-head, .rg-key { zoom: var(--ui, 1); } }
   /* above 640 px the viewer opens the page: the introduction goes under the map, its legend caption
-     and Show row (in the clusters view under the figures); a short window gets a compact title */
+     and Show row (in the main-uncertainty view under the maps); a short window gets a compact title */
   @media (min-width: 641px) {
     main.mv { display: flex; flex-direction: column; }
     main.mv > .mv-mapwrap ~ * { order: 3; }
@@ -543,7 +547,7 @@
   </div>
   <div class="cl-top" id="clTop" hidden>
     <div class="mv-grp"><span class="mv-gl" id="lCdoms">Region</span><div class="seg" id="cdoms" role="group" aria-labelledby="lCdoms"></div></div>
-    <div class="mv-grp"><span class="mv-gl" id="lCvar">Units</span><div class="seg" id="cvar" role="group" aria-labelledby="lCvar"></div></div>
+    <div class="mv-grp"><span class="mv-gl" id="lCvar">Field</span><div class="seg" id="cvar" role="group" aria-labelledby="lCvar"></div></div>
   </div>
   <div class="cl-strip" id="clStrip" hidden>
     <div class="cl-grp"><span class="cl-gl">Mean over the days</span><div class="cl-tiles" id="clWins" role="group" aria-label="Mean over the days"></div></div>
@@ -580,10 +584,12 @@
     <span class="mv-keys" id="mapKeys">Click the map, then: arrows pan &middot; <kbd>+</kbd> <kbd>&minus;</kbd> zoom &middot; <kbd>0</kbd> reset &middot; <kbd>,</kbd> <kbd>.</kbd> day &middot; <kbd>Space</kbd> play</span>
   </div>
   <p class="mv-note" id="note"></p>
-  <section class="cl-view" id="clView" hidden aria-label="Four-ensemble clusters">
+  <section class="cl-view" id="clView" hidden aria-label="The four ensembles' main uncertainty">
     <p class="cl-head" id="clHead" aria-live="polite"></p>
-    <div class="cl-cards" id="clCards"></div>
-    <details class="cl-why" id="clWhy"><summary>Why this answer, and the runs behind it</summary><div id="clWhyBody"></div></details>
+    <div class="cl-maps" id="clMaps"></div>
+    <div class="cl-mem" id="clMem"></div>
+    <div class="cl-ens" id="clEns"></div>
+    <p class="cl-note" id="clRuns"></p>
   </section>
   <section class="ps-view" id="psView" hidden aria-label="Every member's sea-level pressure and precipitation">
     <div class="mv-time ps-top">
@@ -648,13 +654,11 @@
   var FIELDS = { t2m: { label: "2 m temperature", up: "warmer", dn: "colder" }, z500: { label: "500 hPa height", up: "higher", dn: "lower" },
                  msl: { label: "Sea-level pressure", up: "higher", dn: "lower" } };
   var FIELD_ORDER = ["t2m", "z500", "msl"];
-  var VIEWS = { anom: "Anomaly", change: "Change from an earlier run", spread: "Spread", storms: "Storms", ptype: "Precip type", stamps: "Every member", regimes: "Regimes", clusters: "Clusters" },
+  var VIEWS = { anom: "Anomaly", change: "Change from an earlier run", spread: "Spread", storms: "Storms", ptype: "Precip type", stamps: "Every member", regimes: "Regimes", clusters: "Main uncertainty" },
     VIEW_ORDER = ["anom", "change", "spread", "storms", "stamps", "regimes", "clusters"];   // precipitation type is a view picked under Variable
   var PTYPES = { snow: "Snow", frzr: "Freezing rain", sleet: "Ice pellets", rain: "Rain" }, PT_ORDER = ["snow", "frzr", "sleet", "rain"];
   var CDOMS = { na: "North America and Pacific", ea: "Euro-Atlantic", nh: "Northern Hemisphere" }, CDOM_ORDER = ["na", "ea", "nh"];
   var CWINS = { d3_5: "Days 3–5", d6_10: "Days 6–10", d11_15: "Days 11–15" };
-  // the scenarios' letters, A first, in the categorical order (a ninth letter on is grey); one scenario is neutral grey
-  var LETTER_COL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"], ONE_COL = "#c3c7bf";
   var SECTORS = { ea: "Euro-Atlantic", na: "North America and Pacific" };
   // the sectors' boxes (scripts/regimes/regime_core.py SECTORS): the scenario cards' maps
   var SBOX = { ea: [-90, 30, 20, 80], na: [-170, -30, 20, 80] };
@@ -698,7 +702,7 @@
   // ── state ──────────────────────────────────────────────────────────────────────────────────────────────────────
   var man = {};
   var st = { model: "ifs", field: "t2m", view: "anom", span: "P1", unit: "C", playing: false, sector: "ea", regime: null, only: false, sigma: false,
-             cdom: "na", cwin: "d6_10", cday: 1, run: {}, vs: "12", proj: "map", ptype: "snow", thr: 0, psReg: null, psStep: null };
+             cdom: "na", cfld: "z", cwin: "d6_10", cday: 1, run: {}, vs: "12", proj: "map", ptype: "snow", thr: 0, psReg: null, psStep: null };
   var CL = null;                                                       // assets/models/ensmaps_clusters.json
   var view = null;                                                     // {cx, cy: degrees, s: degrees per CSS px}
   var $ = function (id) { return document.getElementById(id); };
@@ -2795,71 +2799,129 @@
     return path;
   }
 
-  // ── the four-ensemble clusters (scripts/ensmaps/ensmaps_clusters.py): a strip of the periods (the three windows and
-  // each day), each tile saying what the members do then; the period's figures, each scenario's share of the members,
-  // of each ensemble's members and its nearest regimes; the tests, the runs and the members' moves from the period
-  // before under "Why this answer" ──────────────────────────────────────────────────────────────────────────────
-  var clUrls = {};
-  function clImg(img, rel) {
-    if (clUrls[rel]) { img.src = clUrls[rel]; return; }
-    getBytes(rel, "high").then(function (b) { clUrls[rel] = URL.createObjectURL(new Blob([b], { type: "image/webp" })); img.src = clUrls[rel]; },
-      function () { img.alt = "This figure could not be downloaded; reload in a minute."; });
-  }
-  function clShares(cv, shares) {
-    var ms = MODEL_ORDER.filter(function (m) { return shares[m] !== undefined; }), w = cv.clientWidth || 240, h = 50, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = "11px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    var bw = w / Math.max(1, ms.length), top = 13, bh = h - top - 15;
-    ms.forEach(function (m, i) {
-      var x = i * bw + bw * 0.22, x2 = bw * 0.56, v = shares[m];
-      ctx.fillStyle = "#f0f1ed"; ctx.fillRect(x, top, x2, bh); ctx.fillStyle = "#274b7a"; ctx.fillRect(x, top + bh * (1 - v), x2, bh * v);
-      ctx.fillStyle = "#6f6b64"; ctx.fillText(MODELS[m].replace("-ENS", ""), i * bw + bw / 2, h - 7); ctx.fillText(Math.round(100 * v) + "%", i * bw + bw / 2, top - 7);
-    });
-  }
-  function letterCol(L) { var i = L ? L.charCodeAt(0) - 65 + 26 * (L.length - 1) : -1; return i < 0 ? ONE_COL : LETTER_COL[i] || "#8f938b"; }
-  function wayCol(L) { return "color-mix(in srgb, " + letterCol(L) + " 45%, #fff)"; }
-  function byLetter(a, b) { return (a.letter.length - b.letter.length) || (a.letter < b.letter ? -1 : 1); }
-  function isSide(R) { return !!(R.pattern && R.k > 1); }          // the two ways along the members' main difference
-  // what a period's members do: one scenario, separate scenarios, one spread leaning two ways (the two sides of its
-  // leading pattern), or the ensembles disagree (the split follows the models)
-  function clKind(R) { return R.models ? "dif" : isSide(R) ? "way" : R.k > 1 ? "split" : "one"; }
-  var CL_WORD = { one: "One", split: "Split", way: "Two ways", dif: "Disagree" };
-  function clName(c, R) { return c.model ? MODELS[c.model] + "'s own forecast" : R.k > 1 ? (isSide(R) ? "Way " : "Scenario ") + c.letter : "All members"; }
-  function clList(R) { return R.clusters.slice().sort(byLetter).map(function (c) { return c.letter + " " + pct(c.p); }).join(", "); }
-  function clSummary(R) {
-    var k = clKind(R);
-    return k === "one" ? "one scenario" : k === "dif" ? "the ensembles disagree" : (k === "way" ? "one spread leaning two ways, " : R.k + " separate scenarios, ") + clList(R);
-  }
-  function dayLong(d) { return new Date(d + "T12:00Z").toLocaleString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }); }
-  function clPeriod() {                                            // {key, label, models} of the window or day shown
+  // ── the four ensembles' main uncertainty (scripts/ensmaps/ensmaps_clusters.py): a strip of the periods (the three
+  // windows and each day), each tile the share of the members' spread that one pattern holds; then the period's maps,
+  // drawn here from its file of 2.5-degree grids: the members at either end of the pattern and the difference between
+  // them, every member's place along it by ensemble, and where the ensembles' own means differ ─────────────────────
+  var CL_R = { z: [RANGE.z500.anom[0], 1, "m"], m: [RANGE.msl.anom[0], 0.1, "hPa"] }, CL_D = 60, clGrids = {}, clLut = null;   // a field's colour range, its file units, its unit; the ensembles' departures' range, m
+  function clOk() { return !!(CL && CL.version === 2); }
+  function clPeriod() {                                            // the window or day shown, with its label
     if (st.cwin !== "day") {
       var W = CL.windows.filter(function (w) { return w.key === st.cwin; })[0];
-      return W && { key: W.key, label: CWINS[W.key].toLowerCase() + " (" + dayLong(W.dates[0]) + " – " + dayLong(W.dates[W.dates.length - 1]) + ")", models: W.models };
+      return W && { P: W, label: CWINS[W.key].toLowerCase() + " (" + dayLong(W.dates[0]) + " – " + dayLong(W.dates[W.dates.length - 1]) + ")" };
     }
     var D = CL.days.filter(function (d) { return d.day === st.cday; })[0];
-    return D && { key: D.key, label: "day " + D.day + " (" + dayLong(D.date) + ")", models: D.models };
+    return D && { P: D, label: "day " + D.day + " (" + dayLong(D.date) + ")" };
+  }
+  function dayLong(d) { return new Date(d + "T12:00Z").toLocaleString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }); }
+  function clLayers(P) {                                           // a period's grids by layer name, once downloaded
+    var rel = CL.files + "/" + P.bin;
+    if (!clGrids[rel]) clGrids[rel] = getBytes(rel, "high").then(function (b) {
+      var a = new Int16Array(b), n = CL.grid[0] * CL.grid[1], out = {};
+      P.layers.forEach(function (name, i) { out[name] = a.subarray(i * n, (i + 1) * n); });
+      return out;
+    });
+    clGrids[rel].catch(function () { delete clGrids[rel]; });
+    return clGrids[rel];
+  }
+  // a polar stereographic map of one grid (rows 90N..20N, columns from 0E), turned to face the region and cut to its
+  // box; `val(i)` the value at a grid point as a fraction of the colour range, 0 where there is nothing to show
+  function clMap(cv, val, dk) {
+    var bx = SBOX[dk], lon0 = bx ? (bx[0] + bx[1]) / 2 : -100, D2R = Math.PI / 180, ny = CL.grid[0], nx = CL.grid[1], step = 360 / nx;
+    function xy(lon, lat) { var rho = 2 * Math.tan(Math.PI / 4 - lat * D2R / 2), lam = (lon - lon0) * D2R; return [rho * Math.sin(lam), rho * Math.cos(lam)]; }   // y down the page
+    var r20 = xy(lon0, 20)[1], x0 = -r20, x1 = r20, y0 = -r20, y1 = r20, edge = [];
+    if (bx) {                                                      // the box's outline, and the view around it
+      for (var k = 0; k <= 40; k++) edge.push(xy(bx[0] + (bx[1] - bx[0]) * k / 40, bx[3]));
+      for (k = 0; k <= 40; k++) edge.push(xy(bx[1] - (bx[1] - bx[0]) * k / 40, bx[2]));
+      x0 = y0 = 1e9; x1 = y1 = -1e9;
+      edge.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+      var mx = 0.04 * (x1 - x0); x0 -= mx; x1 += mx; y0 -= mx; y1 += mx;
+    }
+    var cw = cv.clientWidth || 300, ch = Math.round(cw * (y1 - y0) / (x1 - x0)), dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+    cv.style.height = ch + "px"; cv.width = W; cv.height = H;
+    if (!clLut) { clLut = new Uint8Array(513 * 3); for (var c = 0; c <= 512; c++) { var col = interp(DIV, c / 256 - 1); clLut[3 * c] = col[0]; clLut[3 * c + 1] = col[1]; clLut[3 * c + 2] = col[2]; } }
+    var ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), o = img.data, sx = (x1 - x0) / W, sy = (y1 - y0) / H;
+    for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) {
+      var X = x0 + (i + 0.5) * sx, Y = y0 + (j + 0.5) * sy, lat = 90 - 2 * Math.atan(Math.hypot(X, Y) / 2) / D2R, p = 4 * (j * W + i);
+      if (lat < 20) { o[p] = o[p + 1] = 228; o[p + 2] = 223; o[p + 3] = 255; continue; }
+      var lon = ((lon0 + Math.atan2(X, Y) / D2R) % 360 + 360) % 360, fj = Math.min((90 - lat) / 2.5, ny - 1.001), fi = lon / step, j0 = Math.floor(fj), i0 = Math.floor(fi), i1 = (i0 + 1) % nx, ty = fj - j0, tx = fi - i0;
+      var v = (val(j0 * nx + i0) * (1 - tx) + val(j0 * nx + i1) * tx) * (1 - ty) + (val((j0 + 1) * nx + i0) * (1 - tx) + val((j0 + 1) * nx + i1) * tx) * ty;
+      var q = 3 * Math.round(256 * (Math.max(-1, Math.min(1, v)) + 1));
+      o[p] = clLut[q]; o[p + 1] = clLut[q + 1]; o[p + 2] = clLut[q + 2]; o[p + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    function px(p) { return [(p[0] - x0) / sx, (p[1] - y0) / sy]; }
+    ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(111,107,100,0.75)"; ctx.lineWidth = 0.7 * dpr; ctx.setLineDash([3 * dpr, 3 * dpr]);
+    [40, 60, 80].forEach(function (la) { ctx.beginPath(); for (var t = 0; t <= 180; t++) { var a = px(xy(2 * t, la)); ctx[t ? "lineTo" : "moveTo"](a[0], a[1]); } ctx.stroke(); });
+    ctx.setLineDash([]); ctx.strokeStyle = "rgba(28,30,28,0.8)"; ctx.lineWidth = 0.8 * dpr;
+    var raw = geo.coast && (geo.coast.coarse || geo.coast.raw);
+    if (raw) {
+      ctx.beginPath();
+      for (var l = 0; l < raw.off.length; l++) {
+        var end = l + 1 < raw.off.length ? raw.off[l + 1] : raw.xy.length / 2, pen = false;
+        for (var n = raw.off[l]; n < end; n++) {
+          if (raw.xy[2 * n + 1] < 18) { pen = false; continue; }
+          var b = px(xy(raw.xy[2 * n], raw.xy[2 * n + 1])); ctx[pen ? "lineTo" : "moveTo"](b[0], b[1]); pen = true;
+        }
+      }
+      ctx.stroke();
+    }
+    if (bx) { ctx.strokeStyle = "#1f261c"; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); edge.forEach(function (p, m) { var e = px(p); ctx[m ? "lineTo" : "moveTo"](e[0], e[1]); }); ctx.closePath(); ctx.stroke(); }
+  }
+  function clFig(host, title, note, val, dk, alt) {
+    var f = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+    f.className = "cl-card"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", alt || title);
+    cap.innerHTML = "<b>" + escH(title) + "</b>" + (note ? "<span>" + escH(note) + "</span>" : "");
+    f.appendChild(cap); f.appendChild(cv); host.appendChild(f); clMap(cv, val, dk);
+  }
+  function clScale(R, unit) {                                      // a colour bar for ±R, as markup
+    var stops = []; for (var k = 0; k <= 16; k++) stops.push(rgbStr(interp(DIV, k / 8 - 1)));
+    return "<span class=\"cl-scale\"><span>" + minus(-R) + "</span><i style=\"background:linear-gradient(90deg," + stops.join(",") + ")\"></i><span>" + sgn(R) + " " + unit + "</span></span>";
+  }
+  function clEnd(e) {                                              // an end's nearest regimes, in words
+    return Object.keys(e).map(function (sk) { var x = e[sk]; return (Object.keys(e).length > 1 ? SECTORS[sk] + ": " : "") + (x.name === "no regime" ? "no regime" : x.name + " (r " + x.r.toFixed(2) + ")"); }).join(" · ");
+  }
+  // every member's place along the pattern, a row per ensemble: dots stacked in bins, the ensemble's mean a tick
+  function clMembers(cv, mem) {
+    var ms = MODEL_ORDER.filter(function (m) { return mem[m]; }), w = cv.clientWidth || 320, top = 6, ax = 22, lab = w < 480 ? 46 : 86, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var X0 = lab, X1 = w - 8, LIM = 3, at = function (v) { return X0 + (Math.max(-LIM, Math.min(LIM, v)) + LIM) / (2 * LIM) * (X1 - X0); }, bin = 0.2, r = Math.min(3.2, (X1 - X0) * bin / (2 * LIM) / 2 - 0.3);
+    var binOf = function (v) { return Math.round(Math.max(-LIM, Math.min(LIM, v)) / bin); }, tall = 1;
+    ms.forEach(function (m) { var c = {}; mem[m].forEach(function (v) { var b = binOf(v); c[b] = (c[b] || 0) + 1; tall = Math.max(tall, c[b]); }); });
+    var rowH = Math.max(30, tall * 2 * r + 10), h = top + ms.length * rowH + ax;   // a row holds the tallest stack
+    cv.style.height = h + "px"; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = "13px 'Source Sans 3', Arial, sans-serif"; ctx.textBaseline = "middle";
+    ctx.strokeStyle = "#d9dcd5"; ctx.lineWidth = 1; ctx.fillStyle = "#6f6b64"; ctx.textAlign = "center";
+    for (var t = -LIM; t <= LIM; t++) { ctx.beginPath(); ctx.moveTo(at(t) + 0.5, top); ctx.lineTo(at(t) + 0.5, h - ax); ctx.stroke(); ctx.fillText(t === -LIM ? "A" : t === LIM ? "B" : t === 0 ? "mean" : sgn(t), at(t), h - ax / 2); }
+    ms.forEach(function (m, i) {
+      var y = top + (i + 1) * rowH - 5, cnt = {}, sum = 0;
+      ctx.textAlign = "left"; ctx.fillStyle = "#3d4540"; ctx.fillText(MODELS[m].replace("-ENS", ""), 0, y - 8);
+      ctx.fillStyle = "#274b7a";
+      mem[m].forEach(function (v) { var b = binOf(v), n = cnt[b] = (cnt[b] || 0) + 1; sum += v; ctx.beginPath(); ctx.arc(at(b * bin), y - r - (n - 1) * 2 * r, r, 0, 2 * Math.PI); ctx.fill(); });
+      ctx.fillStyle = "#c84432"; ctx.fillRect(at(sum / mem[m].length) - 1, y - rowH + 8, 2, rowH - 6);
+      if (i) { ctx.fillStyle = "#e3e6df"; ctx.fillRect(0, y - rowH + 5, w, 1); }
+    });
   }
   function clTile(top, R, pressed, title, onPick) {
-    var b = document.createElement("button"), k = R && clKind(R), bar = "";
+    var b = document.createElement("button"), pat = R && R.pattern, on = pat && pat.shown;
     b.type = "button"; b.className = "cl-tile"; b.setAttribute("aria-pressed", String(pressed)); b.title = title; b.onclick = onPick;
-    if (k === "dif") bar = "<i class=\"dif\" style=\"flex:1\"></i>";
-    else if (k === "one") bar = "<i style=\"flex:1;background:" + ONE_COL + "\"></i>";
-    else if (k) bar = R.clusters.slice().sort(byLetter).map(function (c) {
-      return "<i style=\"flex:" + c.p + ";background:" + (k === "way" ? wayCol(c.letter) + ";color:#1f261c" : letterCol(c.letter)) + "\">" + (c.p >= 0.2 ? c.letter : "") + "</i>";
-    }).join("");
-    b.innerHTML = "<span class=\"dt\">" + escH(top) + "</span><span class=\"bar\">" + bar + "</span><span class=\"wd\">" + (k ? CL_WORD[k] : "&ndash;") + "</span>";
+    b.innerHTML = "<span class=\"dt\">" + escH(top) + "</span><span class=\"bar\">" + (on ? "<i style=\"width:" + Math.min(100, Math.round(pat.explained / 0.6 * 100)) + "%\"></i>" : "") + "</span>" +
+      "<span class=\"wd\">" + (on ? pct(pat.explained) : "&ndash;") + (R && R.between && R.between.shown ? "<i class=\"ens\" title=\"The ensembles differ\"></i>" : "") + "</span>";
     return b;
   }
+  function clSummary(R) {
+    return (R.pattern.shown ? "one pattern holds " + pct(R.pattern.explained) + " of the members' spread" : "no single pattern stands out") + (R.between && R.between.shown ? "; the ensembles differ" : "");
+  }
+  var clSeq = 0;
   function renderClusters() {
     var on = st.view === "clusters";
     ["clTop", "clStrip", "clKey", "clView"].forEach(function (id) { $(id).hidden = !on; });
     mainEl.classList.toggle("cl", on);
     if (!on) return;
+    var seq = ++clSeq;
     segButtons($("cdoms"), CDOM_ORDER, function (k) { return CDOMS[k]; }, st.cdom, function (k) { st.cdom = k; setButtons(); onChange(); });
-    segButtons($("cvar"), ["phys", "sigma"], function (v) { return v === "sigma" ? "σ" : "m, hPa"; }, st.sigma ? "sigma" : "phys", function (v) { st.sigma = v === "sigma"; setButtons(); onChange(); },
-      function (v) { return v === "sigma" ? "Standardized anomalies" : "Anomalies in metres and hectopascals"; });
-    ["clCards", "clWins", "clDays", "clWhyBody"].forEach(function (id) { $(id).innerHTML = ""; });
-    if (!CL) { $("clHead").textContent = "No clusters yet: they start once the ensembles' runs carry their members' fields."; $("clStrip").hidden = $("clKey").hidden = true; return; }
+    segButtons($("cvar"), ["z", "m"], function (v) { return v === "z" ? "500 hPa height" : "Sea-level pressure"; }, st.cfld, function (v) { st.cfld = v; setButtons(); onChange(); });
+    ["clMaps", "clWins", "clDays", "clMem", "clEns", "clRuns"].forEach(function (id) { $(id).innerHTML = ""; });
+    if (!clOk()) { $("clHead").textContent = "Not yet: this view starts with the next update of the four ensembles' runs."; $("clStrip").hidden = $("clKey").hidden = true; return; }
     var days = (CL.days || []).map(function (d) { return d.day; }), wins = CL.windows.map(function (w) { return w.key; });
     if (st.cwin === "day" ? days.indexOf(st.cday) < 0 : wins.indexOf(st.cwin) < 0) {
       if (st.cwin === "day" && days.length) st.cday = days[0]; else if (wins.length) st.cwin = wins[Math.min(1, wins.length - 1)]; else if (days.length) { st.cwin = "day"; st.cday = days[0]; }
@@ -2872,63 +2934,39 @@
     });
     (CL.days || []).forEach(function (D) {
       var R = (CL.results[D.key] || {})[st.cdom];
-      $("clDays").appendChild(clTile(shortDate(D.date), R, st.cwin === "day" && st.cday === D.day,
-        "Day " + D.day + ", " + dayLong(D.date) + (R ? ": " + clSummary(R) : ""), pick("day", D.day)));
+      $("clDays").appendChild(clTile(shortDate(D.date), R, st.cwin === "day" && st.cday === D.day, "Day " + D.day + ", " + dayLong(D.date) + (R ? ": " + clSummary(R) : ""), pick("day", D.day)));
     });
-    var row = $("clDays"), on1 = row.querySelector("[aria-pressed=true]");  // the chosen day in view where the row scrolls
-    if (on1) row.scrollLeft += on1.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on1.offsetWidth) / 2;
-    $("clKey").innerHTML = "<span><i style=\"background:" + ONE_COL + "\"></i>One: one scenario</span><span><i style=\"background:" + letterCol("A") + "\"></i>Split: separate scenarios</span>" +
-      "<span><i style=\"background:" + wayCol("A") + "\"></i>Two ways: one spread, leaning two ways</span><span><i class=\"dif\"></i>Disagree: each ensemble keeps to its own forecast</span>";
-    var P = clPeriod(), R = P && CL.results[P.key] && CL.results[P.key][st.cdom];
-    if (!P || !R) { $("clHead").textContent = "Not every ensemble's run reaches this period."; return; }
-    var k = clKind(R), where = CDOMS[st.cdom] + ", " + P.label + ": ";
-    var head = k === "one" ? ["one scenario.", "The members do not split into separate groups, so the map is their mean."]
-      : k === "dif" ? ["the ensembles disagree.", "Each ensemble's members stay near its own forecast, so each one's mean is shown."]
-      : k === "split" ? [R.k + " separate scenarios.", "Shares of the members: " + clList(R) + "."]
-      : ["one spread, leaning two ways.", "No separate groups, but one main uncertainty; the members on each side of it: " + clList(R) + "."];
-    $("clHead").innerHTML = "<b>" + escH(where + head[0]) + "</b> " + escH(head[1]);
-    R.clusters.forEach(function (c) {
-      var f = document.createElement("figure"); f.className = "cl-card";
-      var img = document.createElement("img"); img.alt = clName(c, R) + ": 500 hPa height and sea-level pressure, " + CDOMS[st.cdom]; f.appendChild(img);
-      clImg(img, CL.files + "/" + c.img[st.sigma ? "sigma" : "phys"]);
-      var cap = document.createElement("figcaption"), many = !c.model && R.k > 1;
-      var rg = Object.keys(c.regimes).map(function (sk) { return SECTORS[sk] + ": " + c.regimes[sk].name + (c.regimes[sk].name === "no regime" ? "" : " (r " + c.regimes[sk].r.toFixed(2) + ")"); }).join(" · ");
-      cap.innerHTML = "<span class=\"nm\">" + (c.model ? "" : "<i class=\"lt\" style=\"background:" + (k === "way" ? wayCol(c.letter) : letterCol(many ? c.letter : null)) + "\"></i>") +
-        "<b>" + escH(clName(c, R)) + "</b> · " + (many ? pct(c.p) + " of the members (" + c.n + ")" : c.n + " members") + "</span>" +
-        (many ? "<span class=\"sh\">Each ensemble's members in it <canvas role=\"img\" aria-label=\"The share of each ensemble's members in it\"></canvas></span>" : "") +
-        "<span>Nearest regime: " + escH(rg) + "</span>";
-      f.appendChild(cap); $("clCards").appendChild(f);
-      if (many) clShares(cap.querySelector("canvas"), c.shares);
-    });
-    $("clWhyBody").innerHTML = clWhy(R, P);
-  }
-  function clWhy(R, P) {                                           // the tests behind the answer, the runs and the moves
-    var ev = R.evidence, pat = R.pattern, rules = CL.rules, k = clKind(R), t = [];
-    var two = "The best split into two groups cuts the members' spread by " + pct(ev.reduction[1]) + ", against " + pct(ev.null_p95[1]) +
-      " for an ensemble of the same spread with no groups (the 95th percentile of 100 synthetic ensembles)";
-    var rule = "A split is shown when it beats that, every group holds at least " + pct(rules.min_weight) + " of the members, and resampling the members repeats it at least " + pct(rules.stable) + " of the time.";
-    if (k === "dif") t.push("The members split by the ensembles they come from" + (pat ? ", along their main difference" : ", into " + R.models.k + " groups") +
-      ": a permutation test of ensemble against group gives p " + R.models.p + (R.models.gap != null ? ", and two ensembles' means are " + R.models.gap + " climatological standard deviations apart over the region" : "") +
-      ", so the split is the models' own differences, not the weather's.");
-    else if (R.close) t.push("The members group by the ensemble they come from (p " + R.close.p + "), but the ensembles' means are at most " + R.close.gap +
-      " climatological standard deviations apart over the region, under the " + R.close.min + " that counts as a disagreement: one scenario.");
-    else if (k === "split") t.push("The " + R.k + " scenarios cut the members' spread by " + pct(ev.reduction[R.k - 1]) + ", against " + pct(ev.null_p95[R.k - 1]) +
-      " for an ensemble of the same spread with no groups; resampling the members gives the same number " + pct(ev.stability) + " of the time, and the scenarios do not follow the ensembles (p " + R.independence + "). " + rule);
-    else t.push(two + (ev.stability != null ? "; resampling the members repeats it " + pct(ev.stability) + " of the time" : "") + ". " + rule + " " +
-      (k === "way" ? "No split passes, but one pattern leads the spread: it holds " + pct(pat.explained) + " of it, distinct from the next pattern (p " + pat.p +
-        "). The two ways are the members on each side of the four-ensemble mean along it" + (R.independence != null ? ", and they do not follow the ensembles (p " + R.independence + ")" : "") + "."
-        : "No split passes" + (pat ? ", and no single pattern leads the spread (the first holds " + pct(pat.explained) + " of it, not distinct from the next: p " + pat.p + ")" : "") + "."));
-    t.push(R.members + " members from " + P.models.map(function (m) { return MODELS[m]; }).join(", ") + ", each ensemble weighing the same. Runs: " +
-      Object.keys(CL.runs).map(function (m) { var r = CL.runs[m]; return MODELS[m] + " " + shortDate(r.init.slice(0, 10)) + " " + r.init.slice(11, 13) + "Z"; }).join(" · ") + ".");
-    var html = t.map(function (x) { return "<p>" + escH(x) + "</p>"; }).join("");
-    var fp = R.from_previous, Rp = fp && CL.results[fp.key] && CL.results[fp.key][st.cdom];
-    if (Rp && !R.models && !Rp.models && (R.k > 1 || Rp.k > 1)) {   // the members' moves, where either period has groups
-      var prev = /^day/.test(fp.key) ? "day " + (+fp.key.slice(3)) : CWINS[fp.key].toLowerCase();
-      html += "<p>Where the members of " + escH(prev) + " (rows) are in this period (columns), % of the members both hold:</p><table><tr><th></th>" +
-        R.clusters.map(function (c) { return "<th>" + escH(clName(c, R)) + "</th>"; }).join("") + "</tr>" +
-        fp.flow.map(function (row, i) { return "<tr><th>" + escH(clName(Rp.clusters[i], Rp)) + "</th>" + row.map(function (v) { return "<td>" + Math.round(100 * v) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>";
-    }
-    return html + "<p>The method, in full: <a href=\"/guides/ens-anomalies.html#clusters\">Clusters</a> in the Methods guide.</p>";
+    $("clKey").innerHTML = "<span><i class=\"bar\"></i>share of the members' spread that one pattern holds (none: no pattern stands out)</span><span><i class=\"ens\"></i>the ensembles differ</span>";
+    var cur = clPeriod(), P = cur && cur.P, R = P && CL.results[P.key] && CL.results[P.key][st.cdom];
+    if (!R) { $("clHead").textContent = "Not every ensemble's run reaches this period."; return; }
+    var pat = R.pattern, btw = R.between, F = st.cfld, rng = CL_R[F], fname = F === "z" ? "500 hPa height" : "sea-level pressure", where = CDOMS[st.cdom] + ", " + cur.label + ": ";
+    $("clHead").innerHTML = "<b>" + escH(where + (pat.shown ? "one pattern holds " + pct(pat.explained) + " of the members' spread." : "no single pattern stands out.")) + "</b> " +
+      escH(pat.shown ? "The members one standard deviation either side of the mean along it (A and B) are " + pat.size.toFixed(1) + " climatological standard deviations apart over the region, up to " +
+        pat.z + " m at 500 hPa and " + pat.m.toFixed(0) + " hPa at sea level."
+        : "The members differ in many small ways (the largest holds " + pct(pat.explained) + " of their spread, no more than the next), so the map is the mean of all " + R.members + ".");
+    $("clRuns").textContent = R.members + " members, each ensemble weighing the same. Runs: " +
+      P.models.map(function (m) { var r = CL.runs[m]; return MODELS[m] + " " + shortDate(r.init.slice(0, 10)) + " " + r.init.slice(11, 13) + "Z"; }).join(" · ") + ".";
+    $("clMaps").classList.toggle("cl-maps--one", !pat.shown);
+    clLayers(P).then(function (L) {
+      if (seq !== clSeq) return;
+      var g = L[F], r = L[st.cdom + "." + F], k = rng[1] / rng[0], host = $("clMaps");
+      if (pat.shown && r) {
+        clFig(host, "A", "nearest regime: " + clEnd(pat.ends[0]), function (i) { return (g[i] - r[i]) * k; }, st.cdom, "End A: " + fname + " anomaly");
+        clFig(host, "B less A", "what the members disagree on", function (i) { return 2 * r[i] * k; }, st.cdom, "The difference between the two ends, " + fname);
+        clFig(host, "B", "nearest regime: " + clEnd(pat.ends[1]), function (i) { return (g[i] + r[i]) * k; }, st.cdom, "End B: " + fname + " anomaly");
+      } else clFig(host, "Mean of all members", "", function (i) { return g[i] * k; }, st.cdom, "The four-ensemble mean " + fname + " anomaly");
+      host.insertAdjacentHTML("beforeend", "<p class=\"cl-note\">" + clScale(rng[0], rng[2]) + "<span>" + fname + " anomaly against 1991–2020" + (SBOX[st.cdom] ? " · box: the region" : "") + "</span></p>");
+      if (pat.shown) {
+        $("clMem").innerHTML = "<h3>Where each member sits between A and B</h3><canvas role=\"img\" aria-label=\"Every member's place along the pattern, by ensemble\"></canvas>" +
+          "<p class=\"cl-note\"><span>one dot a member, in standard deviations of all the members · red tick: the ensemble's mean</span></p>";
+        clMembers($("clMem").querySelector("canvas"), pat.members);
+      }
+      if (btw && btw.shown) {
+        $("clEns").innerHTML = "<h3>The ensembles differ: " + pct(btw.share) + " of the spread lies between their means (" + pct(btw.chance) + " by chance)</h3><div class=\"cl-four\"></div>" +
+          "<p class=\"cl-note\">" + clScale(CL_D, "m") + "<span>each ensemble's mean 500 hPa height less the four-ensemble mean, coloured only where it differs</span></p>";
+        P.models.forEach(function (m) { var d = L[m + ".d"]; if (d) clFig($("clEns").querySelector(".cl-four"), MODELS[m], "", function (i) { return d[i] / CL_D; }, st.cdom, MODELS[m] + " less the four-ensemble mean"); });
+      } else if (btw) $("clEns").innerHTML = "<p class=\"cl-note\"><span>The members' differences do not follow the ensemble they come from.</span></p>";
+    }, function () { if (seq === clSeq) $("clHead").textContent = "This period's maps could not be downloaded; reload in a minute."; });
   }
 
   // ── UI ─────────────────────────────────────────────────────────────────────────────────────────────────────────
