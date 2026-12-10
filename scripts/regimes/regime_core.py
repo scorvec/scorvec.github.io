@@ -345,16 +345,17 @@ R1_LABELS = DATA / "r1_labels.npz"
 CLIM_WINDOW = 15  # +- calendar days around each valid date
 
 
-def climatology(ref: Ref, sk, dates, window: int = CLIM_WINDOW, n_boot: int = 1000, seed: int = 13):
+def climatology(ref: Ref, sk, dates, window: int = CLIM_WINDOW, n_boot: int = 1000, seed: int = 13, labels="own"):
     """The observed share of days in each family around each valid date: the base rate a forecast probability is read
     against, so each regime's member share can be shown as a departure from its seasonal frequency. NCEP R1
     1991-2020, days within +-window calendar days of the date, every R1 day in its OWN season's set (own_<sk>: the
-    centred 5-day mean, as the members are classified) and only days of the valid date's own season,
+    centred 5-day mean, as the members are classified; labels="strong": the strong-and-persistent labels,
+    strong_<sk>) and only days of the valid date's own season,
     so near the Oct 1 / Apr 1 switch the normal is one set's and sums to 1. Returns C (F+1, N) and B (n_boot, F+1, N),
     B from resampling the 30 years with replacement (whole years: regime days cluster within a season)."""
     z = np.load(R1_LABELS)
     t = [parse_date(str(x)) for x in z["t"]]
-    fam = family_of_labels(ref, sk, z[f"own_{sk}"][:, None], t)[:, 0]
+    fam = family_of_labels(ref, sk, z[f"{labels}_{sk}"][:, None], t)[:, 0]
     F1 = len(FAMILIES[sk]) + 1
     yr = np.array([d.year for d in t])
     uy = np.unique(yr)

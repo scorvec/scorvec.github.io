@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Weather regimes of one ensemble run, computed in its ensmaps job (ensmaps.py) from the 500 hPa members it already
-holds: no download of its own. The labels follow the shared regime code exactly (scripts/regimes/regime_core.py: the
-four regimes of each sector and season from NCEP R1 1991-2020, every valid day classified with the set of its own
-season, "no regime" below a pattern correlation of 0.25, the 5-day running mean along the lead) and the drift rule of
+holds: no download of its own. The labels are the shared regime code's strong-and-persistent ones
+(scripts/regimes/regime_core.py, Ref.classify_series: the four regimes of each sector and season from NCEP R1
+1991-2020, every valid day read with the set of its own season; a member is in a regime on the days of a run of at
+least PERSIST days with that regime's index at IWR_MIN or more, else in none; the 5-day running mean along the lead)
+and the drift rule of
 the ECMWF regime producer (scripts/regimes/regimes_ecmwf.py: no model has a reforecast in this job, so each run's
 ensemble-mean zonal-mean anomaly is archived and the lead-dependent drift - lead-L forecast less the day-1 forecast of
 the run started on its valid day, over past runs - is removed, shrunk n / (n + 10), at the leads with >= 10 verified
@@ -14,10 +16,16 @@ runs).
             and AIFS-ENS archives start from the ECMWF producer's, the same quantity); a 06, 12 or 18Z run takes the
             00Z runs' drift of the same lead day (its d-th full day, the day after its start being day 1). Lead day
             16 (GEFS, GEPS) has no verified pairs and is used as it comes.
+  lead-in   the 5-day mean of day 1 and a run that began before the forecast both need the days before it: each 00Z
+            run leaves its day-1 ensemble-mean sector anomaly in assets/regimes/data/ensmaps_tail_<model>.json
+            (TAIL_KEEP days), and a run is joined to the unbroken days before its first (at most LEAD_IN). With no
+            such days, and on the last PERSIST - 1 days of every run, a run cut by the end of the series counts
+            whatever its length: the manifest names those days (`open`) and the page marks them
   labels    regime_core.members_record -> assets/regimes/data/ensmaps_members_<model>.json (the newest run) and
             ensmaps_members_<model>_<cycle>.json (each run on the page, ensmaps.KEEP_RUNS), the format every regime
             producer writes, so the multi-model view can read it (it carries `cycle`; a 06, 12 or 18Z run's day 1 is
-            the day after its start)
+            the day after its start); `strong` holds the labels the page uses, `lab` the nearest-centroid ones the
+            other regime products still read
 
 What the page shows, and the tests that gate it:
   timeline   per sector and valid day, how many members are in each regime (and in none). A share is marked
@@ -48,6 +56,9 @@ import ensmaps as E
 import regime_core as RC
 import regimes_ecmwf as RE
 
+RULE = "strong"  # the manifest's name for these labels: a run written under another rule is not compared with
+LEAD_IN = 6  # days joined before day 1: PERSIST - 1 days of the 5-day mean, each needing two days before it
+TAIL_KEEP = 10  # days of day-1 means a model keeps for that
 MIN_MEMBERS = 10  # members complete on every day the labels need (as regimes_ecmwf)
 SCEN_MIN = 6  # the fewest members a two-sided 5 % sign test can be passed with (6 of 6: p = 0.031)
 BOOT = 1000
@@ -64,8 +75,31 @@ def drift_archive(out_dir: Path, model: str) -> tuple[Path, dict]:
     return p, {"runs": {}}
 
 
+def tail_archive(out_dir: Path, model: str) -> tuple[Path, dict]:
+    p = out_dir / f"ensmaps_tail_{model}.json"
+    try:
+        return p, json.loads(p.read_text())
+    except (OSError, ValueError):
+        return p, {"model": model, "days": {}}
+
+
+def lead_in(tail: dict, first, sk: str) -> tuple[list, np.ndarray | None]:
+    """The unbroken days before `first` the archive holds for a sector, oldest first, at most LEAD_IN:
+    (dates, fields (days, lat, lon)) - ([], None) when the day before `first` is not there."""
+    got = []
+    for i in range(1, LEAD_IN + 1):
+        d = first - dt.timedelta(days=i)
+        f = tail["days"].get(f"{d:%Y%m%d}", {}).get(sk)
+        if f is None:
+            break
+        got.append((d, np.array(f, dtype="float64")))
+    got.reverse()
+    return [d for d, _ in got], (np.stack([f for _, f in got]) if got else None)
+
+
 def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, out_dir: Path):
-    """-> ({sector: labels (days, members)}, the members' indices, the drift note) or None with too few members."""
+    """-> ({sector: strong-and-persistent labels (days, members)}, the members' indices, the drift note, the days
+    joined before day 1 per sector) or None with too few members."""
     mem = np.flatnonzero(ok.all(1))
     if mem.size < MIN_MEMBERS:
         E.log(f"::warning::{mod.label}: only {mem.size} members complete on every day - no regimes this run")
@@ -90,10 +124,14 @@ def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, 
         arch_p.write_text(json.dumps(arch, separators=(",", ":")))
     # pairs verified before this run's first day only (a 12Z run's first day is the day after its start)
     table = RE.drift_table(arch, first)
-    out, strong, applied = {}, {}, {}
+    out, strong, applied, pre = {}, {}, {}, {}
     ref = RC.Ref()
+    tail_p, tail = tail_archive(out_dir, mod.key)
     for sk, spec in RC.SECTORS.items():
         sec, _, _ = RC.sector_cut(an, spec)
+        if cycle.endswith("00"):  # day 1 before the drift is removed (it has none): the next runs' lead-in
+            with np.errstate(invalid="ignore"):
+                tail["days"].setdefault(f"{first:%Y%m%d}", {})[sk] = np.rint(sec[0].mean(0)).astype(int).tolist()
         dr = table.get(sk)
         if dr is not None:
             drift, n = dr
@@ -103,10 +141,21 @@ def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, 
             w[:m] = ((n / (n + RE.DRIFT_K))[:, None] * drift * use[:, None])[:m]
             sec = sec - w[:, None, :, None]
             applied[sk] = [int(i + 1) for i in np.flatnonzero(use) if i < nd]
+        before, hist = lead_in(tail, first, sk)
+        n0 = pre[sk] = len(before)
+        if n0:  # every member continues the same observed days
+            sec = np.concatenate([np.broadcast_to(hist[:, None], (n0, *sec.shape[1:])), sec])
         v = RC.running_partial(sec, RC.SMOOTH, axis=0)
-        lab, _ = ref.classify_dated(v.reshape(nd * mem.size, *v.shape[2:]), np.repeat(dates, mem.size), sk)
+        lab, _ = ref.classify_dated(v[n0:].reshape(nd * mem.size, *v.shape[2:]), np.repeat(dates, mem.size), sk)
         out[sk] = lab.reshape(nd, mem.size)
-        strong[sk] = ref.classify_series(v, dates, sk)
+        strong[sk] = ref.classify_series(v, before + dates, sk)[n0:]
+    if cycle.endswith("00"):
+        tail["days"] = {k: tail["days"][k] for k in sorted(tail["days"])[-TAIL_KEEP:]}
+        tail["note"] = (
+            "per 00Z run: the day-1 ensemble-mean 500 hPa anomaly (m, vs ERA5 1991-2020) over each regime sector "
+            "(regime_core.sector_cut), the days joined before a later run's first; ensmaps_regimes.py"
+        )
+        tail_p.write_text(json.dumps(tail, separators=(",", ":")))
     note = (
         "lead-dependent drift removed (zonal mean by latitude, shrunk n/(n+10)) at the leads with >= 10 verified runs: "
         + "; ".join(f"{sk} days {v}" for sk, v in applied.items() if v)
@@ -130,23 +179,24 @@ def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, 
             "day d valid on the UTC day init + d (a 06, 12 or 18Z run's first full day is the next day)"
         )
     rec["drift"] = {"applied": applied, "note": note}
+    rec["lead_in"] = pre
     text = json.dumps(rec)
     (out_dir / f"ensmaps_members_{mod.key}.json").write_text(text)  # the newest run's
     (out_dir / f"ensmaps_members_{mod.key}_{cycle}.json").write_text(text)  # and each of the page's runs'
     for old in sorted(out_dir.glob(f"ensmaps_members_{mod.key}_??????????.json"))[: -E.KEEP_RUNS]:
         old.unlink()
-    E.log(f"  regimes: {mem.size} members; {note}")
-    return out, mem, note
+    E.log(f"  regimes: {mem.size} members; days joined before day 1: {pre}; {note}")
+    return strong, mem, note, pre
 
 
 def vs_normal(ref, sk: str, fl: np.ndarray, dates: list):
-    """Family slots fl (days, members) -> (the R1 normal (F+1, days), its standard error over the resampled years,
+    """Family slots fl (days, members) -> (the R1 normal of the same labels (F+1, days), its standard error over the resampled years,
     significant (F+1, days)): the exact two-sided binomial p of the member count against the normal, averaged over
     the normal's resampled years, then Benjamini-Hochberg at FDR_Q over the table."""
     from quantmet.stats import benjamini_hochberg
     from scipy.stats import binom
 
-    C, B = RC.climatology(ref, sk, dates, n_boot=BOOT)
+    C, B = RC.climatology(ref, sk, dates, n_boot=BOOT, labels=RULE)
     k = np.stack([(fl == f).sum(1) for f in range(C.shape[0])])  # (F+1, days)
     n = (fl >= 0).sum(1)  # the members classified on each day
     p0 = np.clip(B, 1e-4, 1 - 1e-4)
@@ -223,7 +273,7 @@ def run(mod, cycle: str, init, days: list, Z25: np.ndarray, F: dict, high50: np.
     got = labels(mod, cycle, init, dates, Z25, F["z500"].done, out_dir)
     if got is None:
         return None
-    labs, mem, note = got
+    labs, mem, note, pre = got
     ref = RC.Ref()
     seasons = tuple(dict.fromkeys(RC.season_of_date(d) for d in dates))
     sectors, fls = {}, {}
@@ -233,7 +283,12 @@ def run(mod, cycle: str, init, days: list, Z25: np.ndarray, F: dict, high50: np.
         F1 = len(RC.FAMILIES[sk]) + 1
         counts = np.stack([(fl == f).sum(1) for f in range(F1)])
         C, C_sd, sig = vs_normal(ref, sk, fl, dates)
-        prev = ((before or {}).get("regimes") or {}).get("sectors", {}).get(sk)
+        was = (before or {}).get("regimes") or {}
+        prev = was.get("sectors", {}).get(sk) if was.get("rule") == RULE else None  # the same labels only
+        # days whose runs the series may cut short: the last PERSIST - 1, and the first ones a lead-in of fewer
+        # than PERSIST - 1 days leaves (a run reaching back through a full lead-in is long enough whatever came before)
+        short = max(0, RC.PERSIST - 1 - pre[sk])
+        opened = sorted({*range(min(short, len(dates))), *range(max(0, len(dates) - (RC.PERSIST - 1)), len(dates))})
         sectors[sk] = {
             "label": RC.SECTORS[sk]["label"],
             # a family with no regime in the seasons of the run's days (the warm Hudson Bay ridge in winter): None
@@ -251,6 +306,8 @@ def run(mod, cycle: str, init, days: list, Z25: np.ndarray, F: dict, high50: np.
             "clim_sd": np.round(C_sd, 4).tolist(),  # the page's four-model test against the same normal
             "sig": sig.astype(int).tolist(),
             "change": vs_previous(counts, int(mem.size), dates, prev),
+            "lead_in": pre[sk],
+            "open": opened,
         }
         if sectors[sk]["change"] is not None:
             sectors[sk]["change"]["cycle"] = before["cycle"]
@@ -260,6 +317,9 @@ def run(mod, cycle: str, init, days: list, Z25: np.ndarray, F: dict, high50: np.
     E.log(f"  regime scenarios: {ncard} cards in {(dt.datetime.now() - t0).total_seconds():.0f} s")
     return {
         "members": int(mem.size),
+        "rule": RULE,
+        "persist": RC.PERSIST,
+        "index_min": RC.IWR_MIN,
         "drift": note,
         "record": f"assets/regimes/data/ensmaps_members_{mod.key}_{cycle}.json",
         "min_members": SCEN_MIN,

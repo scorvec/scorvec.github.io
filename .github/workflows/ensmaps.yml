@@ -18,7 +18,7 @@ name: Global ensemble maps (data)
 # fields it holds (scripts/ensmaps/ensmaps_regimes.py, no download of its own) and commits the labels
 # (assets/regimes/data/ensmaps_members_<model>.json for the newest run and ensmaps_members_<model>_<cycle>.json for each
 # of the four, regime_core's members_record format) and, on a 00Z run, its drift archive (ensmaps_drift_<model>.json)
-# with the manifest.
+# and its day-1 fields (ensmaps_tail_<model>.json) with the manifest.
 #
 # Then the four-ensemble clusters (scripts/ensmaps/ensmaps_clusters.py): each model job leaves its members' 2.5-deg
 # 500 hPa height and sea-level pressure anomalies in the Actions cache (ensmaps-<model>-fields-<cycle>, its clusters'
@@ -168,9 +168,10 @@ jobs:
           if timeout 60 git fetch -q --filter=blob:none --depth 1 origin main && git show "FETCH_HEAD:assets/models/ensmaps_$MODEL.json" > "/tmp/ensmaps_$MODEL.json" 2>/dev/null; then
             cp "/tmp/ensmaps_$MODEL.json" "assets/models/ensmaps_$MODEL.json"
           else echo "no manifest on main yet for $MODEL"; rm -f "assets/models/ensmaps_$MODEL.json"; fi
-          # and its regime drift archive, which only the 00Z runs extend
-          D="assets/regimes/data/ensmaps_drift_$MODEL.json"
-          if git show "FETCH_HEAD:$D" > "/tmp/drift_$MODEL.json" 2>/dev/null; then mkdir -p "$(dirname "$D")"; cp "/tmp/drift_$MODEL.json" "$D"; fi
+          # and its regime drift archive and day-1 fields (the days joined before a run's first), which only the 00Z runs extend
+          for D in "assets/regimes/data/ensmaps_drift_$MODEL.json" "assets/regimes/data/ensmaps_tail_$MODEL.json"; do
+            if git show "FETCH_HEAD:$D" > "/tmp/regime_seed.json" 2>/dev/null; then mkdir -p "$(dirname "$D")"; cp /tmp/regime_seed.json "$D"; fi
+          done
           # a run dispatched as its last step lands is waited for (up to 25 min) when it is due
           # the plan prints the cycle and, for an IFS-ENS stage, which: "first" (2 m from the 0.25-deg files), then "t2m"
           python scripts/ensmaps/ensmaps.py plan --model "$MODEL" --manifests assets/models ${CYCLE:+--cycle "$CYCLE"} $FORCE \
@@ -301,7 +302,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           R=assets/regimes/data
-          outs() { ls "assets/models/ensmaps_$MODEL.json" "$R/ensmaps_members_$MODEL.json" "$R/ensmaps_members_${MODEL}_"*.json "$R/ensmaps_drift_$MODEL.json" 2>/dev/null; }
+          outs() { ls "assets/models/ensmaps_$MODEL.json" "$R/ensmaps_members_$MODEL.json" "$R/ensmaps_members_${MODEL}_"*.json "$R/ensmaps_drift_$MODEL.json" "$R/ensmaps_tail_$MODEL.json" 2>/dev/null; }
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" $(outs)
           for i in 1 2 3 4 5; do

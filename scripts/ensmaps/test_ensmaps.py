@@ -347,7 +347,19 @@ def regimes():
         got = ER.labels(Mod, "2026102500", init, dates, Z25, ok, Path(d))
         rec = json.loads((Path(d) / "ensmaps_members_test.json").read_text())
         arch = json.loads((Path(d) / "ensmaps_drift_test.json").read_text())
+        tail = json.loads((Path(d) / "ensmaps_tail_test.json").read_text())
+        nxt = ER.labels(Mod, "2026102512", init + pd.Timedelta("12h"), [x + dt.timedelta(days=1) for x in dates],
+                        Z25, ok, Path(d))  # fmt: skip
     labs = got[0]
+    check(got[3] == {"ea": 0, "na": 0} and nxt[3] == {"ea": 1, "na": 1} and list(tail["days"]) == ["20261025"],
+          "a 00Z run leaves its day 1; the next run is joined to it")  # fmt: skip
+    cent, _, _ = ref.centroids("na", "cold")  # the sector written last: the two boxes overlap
+    check(np.abs(np.array(tail["days"]["20261025"]["na"]) - cent[pattern["na"]]).max() <= 0.51,
+          "the day kept is the members' mean sector anomaly")  # fmt: skip
+    gap = {"days": {k: {"ea": [[0.0]]} for k in ("20261024", "20261023", "20261021")}}
+    check([f"{x:%d}" for x in ER.lead_in(gap, dates[0], "ea")[0]] == ["23", "24"]
+          and ER.lead_in(gap, dates[0] + dt.timedelta(days=1), "ea") == ([], None),
+          "only the unbroken days before day 1 are joined, oldest first")  # fmt: skip
     check(all((labs[sk] == pattern[sk]).all() for sk in labs), "members on a centroid are labelled with its regime")
     check(
         rec["schema"] == RC.SCHEMA and rec["cycle"] == "2026102500" and len(rec["valid"]) == nd,

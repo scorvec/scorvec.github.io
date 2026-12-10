@@ -144,9 +144,8 @@
   .mv-about { max-width: 80rem; margin-top: 1.4rem; border-top: 1px solid var(--rule); padding-top: 0.6rem; }
   .mv-about .src { font-size: 0.95rem; color: var(--muted); margin: 0.3rem 0 0; }
   .mv-runs { font-size: 0.95rem; color: var(--muted); margin: 0.2rem 0 0; }
-  /* the regimes view: the timeline in the panel (the map gives up its height), scenario cards and the run-to-run
-     table below the map */
-  .rg-top[hidden], .rg-more[hidden], .cl-top[hidden], .cl-strip[hidden], .cl-key[hidden], .cl-view[hidden], .st-view[hidden], .ps-view[hidden] { display: none; }
+  /* the regimes view: the timeline over the map (under it on a phone), scenario cards and the run-to-run moves below */
+  .rg-top[hidden], .rg-more[hidden], .rg-head[hidden], .cl-top[hidden], .cl-strip[hidden], .cl-key[hidden], .cl-view[hidden], .st-view[hidden], .ps-view[hidden] { display: none; }
   main.mv.ps .mv-mapwrap, main.mv.ps #legT, main.mv.ps .mv-show, main.mv.ps .mv-time:not(.ps-top, .ps-bignav), main.mv.ps #gFields, main.mv.ps #gUnits { display: none; }
   .ps-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; font-size: 0.9rem; color: var(--ink2); margin: 0 0 0.5rem; }
   .ps-key i { display: inline-block; width: 1.8rem; height: 0.65rem; border-radius: 2px; margin-right: 0.3rem; vertical-align: -0.03rem; }
@@ -236,8 +235,9 @@
   .cl-why p { margin: 0.5rem 0 0; }
   .cl-why table { border-collapse: collapse; font-size: 0.95rem; margin: 0.5rem 0; background: var(--panel); }
   .cl-why th, .cl-why td { border: 1px solid var(--rule); padding: 0.25rem 0.5rem; text-align: right; }
-  .rg-top { margin: 0 0 0.5rem; }
-  .rg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0 0 0.35rem; }
+  .rg-top { margin: 0 0 0.6rem; }
+  .rg-top .rg-key { margin: 0 0 0.3rem; }
+  .rg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0 0 0.5rem; }
   .rg-head .seg button { font-size: 1rem; padding: 0.4rem 0.8rem; min-height: 40px; }
   .rg-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; font-size: 0.95rem; color: var(--ink2); }
   .rg-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -256,13 +256,19 @@
   .rg-card canvas { display: block; width: 100%; margin-top: 0.3rem; border-radius: 4px; background: var(--map); }
   .rg-card canvas.bars { background: transparent; }
   .rg-chg { display: flex; flex-direction: column; gap: 8px; }
-  .rg-chg > div { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 0.45rem 0.55rem; font-size: 0.95rem; }
-  .rg-chg canvas { display: block; width: 100%; margin-top: 0.3rem; }
+  .rg-chg > p { margin: 0; font-size: 1rem; color: var(--ink2); }
+  .rg-chg > p b { color: var(--ink); }
+  .rg-card .cap { display: block; font-size: 0.86rem; color: var(--muted); margin-top: 0.35rem; }
   .rg-chg .sub { color: var(--muted); }
   @media (max-width: 640px) {
     main.mv { padding-top: 0.6rem; display: flex; flex-direction: column; }
     main.mv > .lede { font-size: 1.04rem; padding: 0.75rem 0.9rem; margin: 0.9rem 0 0.8rem; order: 1; }
     main.mv > .mv-mapwrap ~ * { order: 2; }
+    /* a phone opens on the map, framed on the sector (wider than tall): the caption, then the timeline follow it */
+    main.mv > .rg-top { order: 2; margin-top: 0.7rem; }
+    main.mv.rg > .lede { order: 3; }
+    main.mv.rg > :is(.mv-legT, .mv-show) { order: 1; }
+    main.mv.rg .mv-map { height: clamp(230px, 64vw, 560px); }
     .seg button { padding: 0.55rem 0.72rem; font-size: 1.06rem; min-height: 46px; }
     .chk { font-size: 1.04rem; }
     .mv-step > button { min-width: 2.9rem; }
@@ -285,7 +291,7 @@
   }
   /* the controls scale with the window (--ui, set at the end of the head): full size on a large screen, smaller on a
      laptop, so the buttons leave the map most of the window; phones (<= 640 px) have their own compact layout */
-  @media (min-width: 641px) { .mv-bar, .mv-time, .mv-show, .mv-zoom, .cl-top, .cl-strip, .cl-key, .rg-head { zoom: var(--ui, 1); } }
+  @media (min-width: 641px) { .mv-bar, .mv-time, .mv-show, .mv-zoom, .cl-top, .cl-strip, .cl-key, .rg-head, .rg-key { zoom: var(--ui, 1); } }
   /* above 640 px the viewer opens the page: the introduction goes under the map, its legend caption
      and Show row (in the clusters view under the figures); a short window gets a compact title */
   @media (min-width: 641px) {
@@ -528,10 +534,11 @@
     <div class="cl-grp cl-grp--days"><span class="cl-gl">Each day</span><div class="cl-tiles" id="clDays" role="group" aria-label="Each day"></div></div>
   </div>
   <p class="cl-key" id="clKey" hidden></p>
-  <div class="rg-top" id="rgTop" hidden>
-    <div class="rg-head"><div class="mv-grp"><span class="mv-gl" id="lSectors">Sector</span><div class="seg" id="sectors" role="group" aria-labelledby="lSectors"></div></div><div class="rg-key" id="rgKey"></div></div>
-    <div class="rg-tlwrap"><canvas id="rgTl" role="img" aria-label="Share of each ensemble's members in each regime, by day"></canvas><div class="mv-tip" id="rgTip"></div></div>
+  <div class="rg-head" id="rgCtl" hidden><div class="mv-grp"><span class="mv-gl" id="lSectors">Sector</span><div class="seg" id="sectors" role="group" aria-labelledby="lSectors"></div></div></div>
   </div>
+  <div class="rg-top" id="rgTop" hidden>
+    <div class="rg-key" id="rgKey"></div>
+    <div class="rg-tlwrap"><canvas id="rgTl" role="img" aria-label="Share of each ensemble's members in each regime, by day"></canvas><div class="mv-tip" id="rgTip"></div></div>
   </div>
   <div class="mv-mapwrap">
   <div class="mv-map" id="map" data-fit-below=".mv-legT, .mv-show" tabindex="0" role="application" aria-roledescription="map" aria-label="World map" aria-describedby="badge mapKeys">
@@ -604,9 +611,8 @@
   <section class="rg-more" id="rgMore" hidden aria-label="Regime scenarios and changes">
     <h2 id="rgCardsH">Scenarios</h2>
     <div class="rg-cards" id="rgCards"></div>
-    <h2>Since each ensemble's run 12 h earlier</h2>
+    <h2>Since each ensemble's earlier run</h2>
     <div class="rg-chg" id="rgChg"></div>
-    <p class="mv-runs">Red: more members in the regime than in the earlier run; blue: fewer (percentage points). Coloured only where the move is significant.</p>
   </section>
 
   <section class="mv-about" id="about" aria-label="Runs and sources">
@@ -699,13 +705,14 @@
   function chOf(c, sp, f) { var k = CHG[vsOf(c)][0]; return sp && sp[k] ? sp[k][f] : null; }
   function vsH(c) { return +vsOf(c); }
   function vsPrev(c) { return c[CHG[vsOf(c)][2]]; }
-  function hasRegimes(c) { return !!(c && c.regimes && c.regimes.sectors); }
+  function hasRegimes(c) { return !!(c && c.regimes && c.regimes.sectors && c.regimes.rule === "strong"); }   // the strong-and-persistent labels: a run labelled the old way is not mixed in
   // the scenario cards of a span and sector (regimes with at least min_members members), the most members first
   function cardsOf(c, sp, sk) {
     var r = c && c.regimes, s = r && r.scenarios && r.scenarios[sp];
     return s && s[sk] ? s[sk].slice().sort(function (a, b) { return (b.n.z500 || 0) - (a.n.z500 || 0); }) : [];
   }
-  function cardOf(c) { var cs = cardsOf(c, st.span, st.sector); return cs.filter(function (x) { return x.f === st.regime; })[0] || cs[0] || null; }
+  function cardAt(c, sp) { var cs = cardsOf(c, sp, st.sector); return cs.filter(function (x) { return x.f === st.regime; })[0] || cs[0] || null; }
+  function cardOf(c) { return cardAt(c, st.span); }
   function relR(c, f, sp, sk, fi) { return base(c, f, "r/" + sk + fi, sp) + ".webp"; }
   function enc(f) { return cyc().enc[f]; }
   function tF() { return st.field === "t2m" && st.unit === "F"; }
@@ -1186,6 +1193,14 @@
     var phone = W < 640, lon = -new Date().getTimezoneOffset() / 4, band = st.view === "storms";
     view = globe() ? { cx: lon, cy: 30, s: sFit() } : phone ? { cx: lon, cy: band ? 52.5 : 15, s: (band ? 70 : 150) / H } : { cx: 0, cy: 0, s: sFit() }; clampView();
   }
+  // the regimes view opens on its sector's box (the globe faces it); leaving the view untouched goes back to the world
+  var secView = null;
+  function fitSector() {
+    var bx = SBOX[st.sector], cx = (bx[0] + bx[1]) / 2;
+    view = globe() ? { cx: cx, cy: 50, s: sFit() } : { cx: cx, cy: (bx[2] + bx[3]) / 2, s: Math.max((bx[1] - bx[0] + 24) / W, (bx[3] - bx[2] + 16) / H) };
+    clampView(); secView = { cx: view.cx, cy: view.cy, s: view.s };
+  }
+  function atSector() { return !!(secView && view && view.cx === secView.cx && view.cy === secView.cy && view.s === secView.s); }
   // a pixel's longitude and latitude (null off the globe)
   function toLL(px, py) {
     if (!globe()) return [view.cx + (px - W / 2) * view.s, view.cy - (py - H / 2) * view.s];
@@ -1246,7 +1261,7 @@
       return { a: hasField(c, "t2m") ? relA(c, "t2m", sp) : null, ga: hasField(c, "t2m") ? gridA(c, "t2m") : null, tiles: [], c: null,
         p: ok ? base(c, "ptype", st.ptype, sp) + ".webp" : null, gp: g ? { res: g.res, nx: g.nx, ny: g.ny, c0: 0, r0: 0, wrap: true } : null };
     }
-    if (view_ === "regimes") { var cd = cardOf(c); return { a: cd ? relR(c, f, sp, st.sector, cd.f) : null, ga: gridC(c, f), tiles: [], c: null, card: cd }; }
+    if (view_ === "regimes") { var cd = cardAt(c, sp); return { a: cd && cd.n[f] ? relR(c, f, sp, st.sector, cd.f) : null, ga: gridC(c, f), tiles: [], c: null, card: cd }; }
     var o = { a: relA(c, f, sp), ga: gridA(c, f), tiles: [], c: null };
     if (view_ === "change") o.c = relC(c, f, sp);
     else if (view_ === "spread") o.s = hasSpread(c, f) ? relS(c, f, sp) : null;   // a/ stays for the mean's contours
@@ -1278,7 +1293,7 @@
     else if (st.view === "storms" && !fr.a) msg = "Too few members of this run are complete for this period.";
     else if (st.view === "ptype" && !hasPtype(c)) msg = c.share ? "The super-ensemble has no precipitation types: pick one of the four ensembles." : "This run was made before the precipitation-type maps: pick a newer run.";
     else if (st.view === "ptype" && !fr.p) msg = "Too few members of this run are complete for this period.";
-    else if (st.view === "regimes" && !hasRegimes(c)) msg = "This run has no weather regimes: too few of its members are complete.";
+    else if (st.view === "regimes" && !hasRegimes(c)) msg = "This run has no weather regimes: too few of its members are complete, or it was made before the present labels.";
     else if (st.view === "regimes" && !fr.card) msg = "No regime holds " + (c.regimes.min_members || 6) + " or more of this ensemble's members in this period, the fewest whose agreement can be tested.";
     else if (st.view === "regimes" && !fr.card.n[f]) msg = f === "t2m" ? "This run was made without the 2 m temperature normals: pick 500 hPa height or sea-level pressure, or a newer run." : "Too few of this regime's members are complete for this field.";
     else if (st.view === "anom" && !hasAnom(c, f)) msg = hasChange(c, f) ? "This run was made without the 2 m temperature normals: it has the change maps only; the newer runs have the anomalies."
@@ -1687,11 +1702,12 @@
   // (scripts/ensmaps/ensmaps_regimes.py: counts per regime and day, the significance against the 1991-2020 frequency,
   // the member-mean maps of each regime holding enough members, the run-to-run test). One colour and one row per
   // regime in every ensemble: the regime families of scripts/regimes/regime_core.py, as on subseasonal.html.
-  var REG_AX = 24, REG_TITLE = 26, REG_FAM = 24, REG_ENS = 28, mainEl = $("main");
-  function regLab(w) { return w < 640 ? 118 : 200; }               // the width of the names left of the dates
+  var REG_AX = 24, REG_TITLE = 22, REG_ENS = 34, REG_MARK = 10, mainEl = $("main");
+  function regLab(w) { return w < 640 ? 64 : 150; }                // the width of the names left of the dates
+  function regStack(w) { return w < 640 ? 120 : 112; }             // the height of the top bars
   // the run the regimes view takes for ensemble m: the one picked, else its newest with regimes (a run still coming in
   // has none until its last day is in, and its ensemble keeps the run before meanwhile)
-  function regCycle(m) { var cs = runsOf(m); return st.run[m] ? cycleOf(m) : cs.filter(hasRegimes)[0] || cs[0]; }
+  function regCycle(m) { var cs = runsOf(m); return st.run[m] && hasRegimes(cycleOf(m)) ? cycleOf(m) : cs.filter(hasRegimes)[0] || cs[0]; }
   function regModels() { return MODEL_ORDER.filter(function (m) { var c = regCycle(m); return hasRegimes(c) && c.regimes.sectors[st.sector]; }); }
   function regDates(ms) { var s = {}; ms.forEach(function (m) { secOf(m).valid.forEach(function (d) { s[d] = 1; }); }); return Object.keys(s).sort(); }
   function shortDate(d) { return new Date(d + "T12:00Z").toLocaleString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); }
@@ -1723,6 +1739,17 @@
     cov.forEach(function (m) { var S = secOf(m), j = S.valid.indexOf(d), best = 0; for (var f2 = 1; f2 < F1; f2++) if (S.count[f2][j] > S.count[best][j]) best = f2; lead[best] = 1; });
     return { p: p, sig: sig, models: cov, disagree: M > 1 && Object.keys(lead).length > 1 };
   }
+  // the regime whose share moved most, significantly, since ensemble m's earlier run on its day j: {f, dp} or null
+  function movedOf(S, j) {
+    var ch = S.change, best = null;
+    if (ch) S.names.forEach(function (nm, f) {
+      var dp = ch.dp[f][j];
+      if (nm !== null && dp !== null && ch.sig[f][j] && (!best || Math.abs(dp) > Math.abs(best.dp))) best = { f: f, dp: dp };
+    });
+    return best;
+  }
+  // the days a spell may be cut short on (the run's last days, and its first without the days before it): S.open
+  function openDates(ms) { var o = {}; ms.forEach(function (m) { var S = secOf(m); (S.open || []).forEach(function (j) { o[S.valid[j]] = 1; }); }); return o; }
   // a regime's colour at opacity a over the white panel, and the text colour (ink or white) that contrasts more on it
   function lumin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
   function cellFill(hex, a) {
@@ -1735,75 +1762,89 @@
     while (s.length > 1 && ctx.measureText(s + "…").width > wmax) s = s.slice(0, -1);
     return s + "…";
   }
-  // the timeline: a row per regime with the share of the members in it on each date, written in (the four ensembles'
-  // equal-weight mean, or one ensemble alone), strong where it differs from the 1991-2020 frequency and pale where it
-  // does not; under it each ensemble's most frequent regime with its share. A click on a date shows that day on the
-  // map; on an ensemble's name, that ensemble's own shares
+  // the timeline: on each date a bar of the members' shares, one segment per regime and "no regime" on top, so a
+  // day's confidence is its bar (the four ensembles' equal-weight mean, or one ensemble alone); a segment is strong
+  // where its share differs from the 1991-2020 frequency and pale where it does not. Under it the same bar for each
+  // ensemble, with a triangle where a regime gained or lost members since that ensemble's earlier run. A click on a
+  // date shows that day on the map; on an ensemble's name, that ensemble's own numbers
   var tlHit = null;                                                // the timeline's rows, dates and columns, for clicks
   function drawTimeline() {
     var cv = $("rgTl"), all = regModels(), only = st.only && all.indexOf(st.model) >= 0;
     var top = only ? st.model : all.length === 1 ? all[0] : "pool", ens = only ? [] : all;
-    var key = all.length ? secOf(all[0]) : null, fams = key ? key.names.map(function (nm, f) { return nm === null ? -1 : f; }).filter(function (f) { return f >= 0; }) : [];
-    var w = cv.parentNode.clientWidth, x0 = regLab(w), dates = regDates(all), dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var h = REG_AX + REG_TITLE + Math.max(1, fams.length) * REG_FAM + (ens.length ? 10 + REG_TITLE + ens.length * REG_ENS : 0) + 8;
+    var key = all.length ? secOf(all[0]) : null, F1 = key ? key.names.length : 0;
+    var fams = key ? key.names.map(function (nm, f) { return nm === null ? -1 : f; }).filter(function (f) { return f >= 0; }) : [];
+    var w = cv.parentNode.clientWidth, x0 = regLab(w), dates = regDates(all), dpr = Math.min(window.devicePixelRatio || 1, 2), SH = regStack(w);
+    var h = REG_AX + REG_TITLE + SH + (ens.length ? 10 + REG_TITLE + ens.length * REG_ENS : 0) + 8;
     cv.style.height = h + "px"; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    var open = key ? openDates(all) : {}, anyOpen = Object.keys(open).length > 0, anyMove = all.some(function (m) { return !!secOf(m).change; });
     $("rgKey").innerHTML = key ? fams.map(function (f) { return "<span><i style=\"background:" + key.colors[f] + "\"></i>" + escH(key.names[f]) + "</span>"; }).join("") +
-      "<span>pale: not different from the 1991–2020 frequency · click an ensemble's name to show its own shares</span>" : "";
+      "<span>pale: near the 1991–2020 frequency</span>" + (anyMove ? "<span>▲ ▼ moved since the earlier run</span>" : "") + (anyOpen ? "<span>dotted dates: provisional</span>" : "") : "";
     ctx.textBaseline = "middle";
     if (!key) { ctx.fillStyle = "#6f6b64"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.fillText("No ensemble run with regimes yet.", 10, h / 2); tlHit = null; return; }
-    var cw = (w - x0 - 6) / dates.length, nums = cw >= 24, hit = [], sp = spanOf(cyc(), st.span), step = Math.max(1, Math.ceil(52 / cw));
+    var cw = (w - x0 - 6) / dates.length, nums = cw >= 24, hit = [], sp = spanOf(cyc(), st.span), step = Math.max(1, Math.ceil(52 / cw)), narrow = w < 640;
     ctx.font = "13px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#3d4540"; ctx.textAlign = "center";
-    dates.forEach(function (d, i) { if (!(i % step)) ctx.fillText(shortDate(d), x0 + (i + 0.5) * cw, REG_AX / 2); });
+    dates.forEach(function (d, i) {
+      if (!(i % step)) ctx.fillText(shortDate(d), x0 + (i + 0.5) * cw, REG_AX / 2 - 1);
+      if (open[d]) { ctx.save(); ctx.strokeStyle = "#6f6b64"; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x0 + i * cw + 2, REG_AX - 2.5); ctx.lineTo(x0 + (i + 1) * cw - 2, REG_AX - 2.5); ctx.stroke(); ctx.restore(); }
+    });
     function title(y, txt, m) {
       ctx.textAlign = "left"; ctx.font = "600 14px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#1f261c";
       ctx.fillText(fitText(ctx, txt, w - 12), 6, y + REG_TITLE / 2 + 1); hit.push({ m: m, kind: "title", y0: y, y1: y + REG_TITLE });
     }
-    function cell(i, y, rh, f, v, a, sig) {                        // the share v of regime f, colour at opacity a
-      if (v < 0.005) return;
-      var x = x0 + i * cw, c = cellFill(key.colors[f], a);
-      ctx.fillStyle = c.fill; ctx.fillRect(x + 1, y + 1, cw - 2, rh - 2);
-      if (!nums) return;
-      ctx.textAlign = "center"; ctx.font = (sig ? "600 " : "") + "14px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = c.text;
-      ctx.fillText(String(Math.round(100 * v)), x + cw / 2, y + rh / 2 + 1);
+    // one date's bar: the shares p (by regime) stacked from the bottom, "no regime" (the last) on top
+    function stack(i, y, rh, p, sig, big) {
+      var x = x0 + i * cw, yy = y + rh, tot = 0;
+      fams.forEach(function (f) { tot += p[f]; });
+      if (!(tot > 0)) return;
+      fams.forEach(function (f) {
+        var hh = rh * p[f] / tot; if (hh < 0.4) return;
+        yy -= hh;
+        var c = cellFill(key.colors[f], sig[f] ? 1 : 0.38);
+        ctx.fillStyle = c.fill; ctx.fillRect(x + 1, yy + (hh > 2 ? 1 : 0), cw - 2, hh > 2 ? hh - 1 : hh);
+        if (!big || !nums || hh < 15) return;
+        ctx.textAlign = "center"; ctx.font = (sig[f] ? "600 " : "") + "13px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = c.text;
+        ctx.fillText(String(Math.round(100 * p[f])), x + cw / 2, yy + hh / 2 + 1);
+      });
     }
     function outline(y, rh) {                                      // the period or day on the map
       var i0 = sp ? dates.indexOf(sp.first) : -1, i1 = sp ? dates.indexOf(sp.last) : -1;
       if (i0 < 0 || i1 < 0) return;
       ctx.strokeStyle = "#1f261c"; ctx.lineWidth = 2; ctx.strokeRect(x0 + i0 * cw + 1, y, (i1 - i0 + 1) * cw - 2, rh);
     }
+    function own(m, d) {                                           // ensemble m's shares and tests on date d
+      var S = secOf(m), j = S.valid.indexOf(d); if (j < 0) return null;
+      return { p: S.count.map(function (r) { return r[j] / S.n; }), sig: S.sig.map(function (r) { return !!r[j]; }), S: S, j: j };
+    }
     var y = REG_AX;
-    var narrow = w < 640;
-    title(y, top === "pool" ? (narrow ? "Four ensembles: % in each regime" : "Four ensembles, equal weight each: % of the members in each regime")
-      : MODELS[top] + " " + initLabel(regCycle(top)) + (narrow ? ": % in each regime" : ": % of its members in each regime") + (only ? " · click here for all four" : ""), top);
+    title(y, top === "pool" ? (narrow ? "Four ensembles: % of members" : "Four ensembles, equal weight each: % of the members in each regime")
+      : MODELS[top] + " " + initLabel(regCycle(top)) + (narrow ? ": % of members" : ": % of its members in each regime") + (only ? " · click here for all four" : ""), top);
     y += REG_TITLE;
-    var yFam = y;
-    fams.forEach(function (f) {
-      ctx.fillStyle = key.colors[f]; ctx.fillRect(6, y + REG_FAM / 2 - 6, 12, 12);
-      ctx.textAlign = "left"; ctx.font = "13px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#3d4540";
-      ctx.fillText(fitText(ctx, key.names[f], x0 - 30), 24, y + REG_FAM / 2 + 1);
-      dates.forEach(function (d, i) {
-        var s = top === "pool" ? pooled(all, d, key.names.length) : shareOf(top, d, f); if (!s) return;
-        var v = top === "pool" ? s.p[f] : s.p, sig = top === "pool" ? s.sig[f] : s.sig;
-        cell(i, y, REG_FAM, f, v, sig ? 0.25 + 0.75 * v : 0.12, sig);
-      });
-      hit.push({ m: top, kind: "fam", y0: y, y1: y + REG_FAM });
-      y += REG_FAM;
+    ctx.textAlign = "right"; ctx.font = "12.5px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#6f6b64";
+    [0, 0.5, 1].forEach(function (v) { ctx.fillText(Math.round(100 * v) + "%", x0 - 6, y + SH * (1 - v) + (v === 1 ? 6 : v === 0 ? -6 : 0)); });
+    dates.forEach(function (d, i) {
+      var s = top === "pool" ? pooled(all, d, F1) : own(top, d);
+      if (s) stack(i, y, SH, s.p, s.sig, true);
     });
-    if (only) outline(yFam, y - yFam);
+    hit.push({ m: top, kind: "fam", y0: y, y1: y + SH });
+    if (only) outline(y, SH);
+    y += SH;
     if (ens.length) {
-      y += 10; title(y, narrow ? "Each ensemble's most frequent regime" : "Each ensemble's most frequent regime: % of its members", null); y += REG_TITLE;
+      y += 10; title(y, "Each ensemble", null); y += REG_TITLE;
       ens.forEach(function (m) {
-        var S = secOf(m), cur = m === st.model, lab = MODELS[m], sub = narrow ? regCycle(m).init.slice(11, 13) + "Z" : initLabel(regCycle(m));   // a phone keeps the hour
-        ctx.textAlign = "left"; ctx.font = (cur ? "600 " : "") + "14px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#1f261c"; ctx.fillText(lab, 6, y + REG_ENS / 2 + 1);
+        var cur = m === st.model, lab = narrow ? MODELS[m].replace("-ENS", "") : MODELS[m], sub = initLabel(regCycle(m)), by = y + REG_MARK, bh = REG_ENS - REG_MARK - 4;
+        ctx.textAlign = "left"; ctx.font = (cur ? "600 " : "") + "14px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#1f261c"; ctx.fillText(lab, 6, by + bh / 2 + 1);
         var lw = ctx.measureText(lab).width; ctx.font = "12.5px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#6f6b64";
-        if (12 + lw + ctx.measureText(sub).width <= x0 - 6) ctx.fillText(sub, 12 + lw, y + REG_ENS / 2 + 1);
-        S.valid.forEach(function (d, j) {
-          var i = dates.indexOf(d), best = fams[0];
-          fams.forEach(function (f) { if (S.count[f][j] > S.count[best][j]) best = f; });
-          cell(i, y, REG_ENS, best, S.count[best][j] / S.n, S.sig[best][j] ? 1 : 0.3, !!S.sig[best][j]);
+        if (12 + lw + ctx.measureText(sub).width <= x0 - 6) ctx.fillText(sub, 12 + lw, by + bh / 2 + 1);
+        dates.forEach(function (d, i) {
+          var s = own(m, d); if (!s) return;
+          stack(i, by, bh, s.p, s.sig, false);
+          var mv = movedOf(s.S, s.j); if (!mv) return;
+          var cx = x0 + (i + 0.5) * cw, r = Math.min(4.5, cw / 2 - 1), up = mv.dp > 0, ty = y + 1;
+          ctx.fillStyle = mv.f === F1 - 1 ? "#6f6b64" : key.colors[mv.f];
+          ctx.beginPath(); ctx.moveTo(cx - r, up ? ty + 7 : ty); ctx.lineTo(cx + r, up ? ty + 7 : ty); ctx.lineTo(cx, up ? ty : ty + 7); ctx.closePath(); ctx.fill();
         });
-        if (cur) outline(y, REG_ENS);
+        if (cur) outline(by, bh);
         hit.push({ m: m, kind: "ens", y0: y, y1: y + REG_ENS });
         y += REG_ENS;
       });
@@ -1839,8 +1880,10 @@
       var S = secOf(a.row.m), j = S.valid.indexOf(a.d);
       if (j < 0) { t.style.display = "none"; return; }
       html = "<span class=\"v\">" + escH(MODELS[a.row.m] + " " + initLabel(regCycle(a.row.m)) + " · " + shortDate(a.d)) + "</span>" + S.names.map(function (nm, f) {
-        return nm === null ? "" : "<br>" + escH(nm + ": " + S.count[f][j] + " of " + S.n + " (" + pct(S.count[f][j] / S.n) + "), normal " + pct(S.clim[f][j]) + (S.sig[f][j] ? "" : ", not different from it"));
-      }).join("");
+        var dp = S.change && S.change.sig[f][j] ? S.change.dp[f][j] : null;
+        return nm === null ? "" : "<br>" + escH(nm + ": " + S.count[f][j] + " of " + S.n + " (" + pct(S.count[f][j] / S.n) + "), normal " + pct(S.clim[f][j]) + (S.sig[f][j] ? "" : ", not different from it") +
+          (dp === null ? "" : "; " + (dp > 0 ? "+" : "−") + Math.round(100 * Math.abs(dp)) + " points since " + cycLabel(S.change.cycle)));
+      }).join("") + ((S.open || []).indexOf(j) >= 0 ? "<br>" + escH("provisional: a spell here may be cut short by the run's start or end") : "");
     }
     t.innerHTML = html; t.style.display = "block";
     var wr = $("rgTl").parentNode.clientWidth; t.style.left = Math.min(a.x, wr - t.offsetWidth - 16) + "px"; t.style.top = a.y + "px";
@@ -1849,19 +1892,19 @@
 
   // scenario cards: one per regime with enough members, its members' mean 500 hPa anomaly over the sector, gated by
   // the sign test on its own members; a click puts that regime on the map (in the field chosen above)
-  var LUTZ = null, thumbs = [];
-  function lutZ() {
-    if (LUTZ) return LUTZ;
-    var e = enc("z500"), R = RANGE.z500.anom[0]; LUTZ = new Uint8Array(256 * 4);
-    for (var c = 1; c < 256; c++) { var col = interp(DIV, Math.max(-1, Math.min(1, (c - 128) * e.anom / R))); LUTZ[4 * c] = col[0]; LUTZ[4 * c + 1] = col[1]; LUTZ[4 * c + 2] = col[2]; LUTZ[4 * c + 3] = 255; }
-    return LUTZ;
+  var LUTS = {}, thumbs = [];
+  function lutOf(f) {                                              // a field's anomaly colours by frame code
+    if (LUTS[f]) return LUTS[f];
+    var e = enc(f), R = RANGE[f].anom[0], L = LUTS[f] = new Uint8Array(256 * 4);
+    for (var c = 1; c < 256; c++) { var col = interp(DIV, Math.max(-1, Math.min(1, (c - 128) * e.anom / R))); L[4 * c] = col[0]; L[4 * c + 1] = col[1]; L[4 * c + 2] = col[2]; L[4 * c + 3] = 255; }
+    return L;
   }
   function drawThumb(t) {
     var e = peek(t.rel); if (!e || !e.dec) return false;
-    var bx = SBOX[t.sk], res = 0.5, nx = Math.round((bx[1] - bx[0]) / res), ny = Math.round((bx[3] - bx[2]) / res), L = lutZ();
-    var img = new ImageData(nx, ny), o = img.data, w = e.dec.w, a = e.dec.data, agree = [];
+    var bx = SBOX[t.sk], res = 0.5, nx = Math.round((bx[1] - bx[0]) / res), ny = Math.round((bx[3] - bx[2]) / res), L = lutOf(t.f);
+    var img = new ImageData(nx, ny), o = img.data, w = e.dec.w, gr = 360 / w, a = e.dec.data, agree = [];
     for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
-      var gi = (Math.round((bx[0] + (i + 0.5) * res + 180) / res) % w + w) % w, gj = Math.round((90 - bx[3] + (j + 0.5) * res) / res), q = 3 * (gj * w + gi), p = 4 * (j * nx + i);
+      var gi = (Math.round((bx[0] + (i + 0.5) * res + 180) / gr) % w + w) % w, gj = Math.round((90 - bx[3] + (j + 0.5) * res) / gr), q = 3 * (gj * w + gi), p = 4 * (j * nx + i);
       var r = a[q], g = a[q + 1], col = !r ? [MIS[0] * 255, MIS[1] * 255, MIS[2] * 255] : [L[4 * r], L[4 * r + 1], L[4 * r + 2]];
       o[p] = col[0]; o[p + 1] = col[1]; o[p + 2] = col[2]; o[p + 3] = 255;
       if (r && g >= t.k && g < 255 && i % 3 === 1 && j % 3 === 1) agree.push(i, j);   // a dot every third cell
@@ -1914,45 +1957,43 @@
       b.onclick = function () { st.regime = cd.f; renderCards(); onChange(); mapEl.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
       box.appendChild(b);
       drawShares(bars, d, cd.f);
-      if (cd.k.z500) { var t = { cv: cv, rel: relR(c, "z500", st.span, st.sector, cd.f), k: cd.k.z500, sk: st.sector }; decoded(t.rel); thumbs.push(t); }
+      if (cd.k.z500) { var t = { cv: cv, f: "z500", rel: relR(c, "z500", st.span, st.sector, cd.f), k: cd.k.z500, sk: st.sector }; decoded(t.rel); thumbs.push(t); }
+      if (cd.k.t2m) {                                              // what the regime means at the ground
+        var cap = document.createElement("span"); cap.className = "cap"; cap.textContent = "2 m temperature of the same members"; b.appendChild(cap);
+        var cv2 = document.createElement("canvas"); cv2.setAttribute("role", "img"); cv2.setAttribute("aria-label", "2 m temperature anomaly of the members in " + S.names[cd.f]); b.appendChild(cv2);
+        var t2 = { cv: cv2, f: "t2m", rel: relR(c, "t2m", st.span, st.sector, cd.f), k: cd.k.t2m, sk: st.sector }; decoded(t2.rel); thumbs.push(t2);
+      }
     });
     updateThumbs();
   }
-  // the change in each regime's share since each ensemble's previous run, on the timeline's dates: only the regimes
-  // whose share moved significantly on some date, coloured where it did (an ensemble with none gets a line)
+  // the change in each regime's share since each ensemble's earlier run, in a line per ensemble: each spell of days
+  // on which a regime's share moved significantly the same way, with the size of the move (the timeline marks the days)
   function renderChanges() {
-    var box = $("rgChg"), all = regModels(), dates = regDates(all); box.innerHTML = "";
+    var box = $("rgChg"), all = regModels(); box.innerHTML = "";
+    function days(S, a, b) { return shortDate(S.valid[a]) + (b > a ? "–" + (S.valid[a].slice(5, 7) === S.valid[b].slice(5, 7) ? +S.valid[b].slice(8) : shortDate(S.valid[b])) : ""); }
     all.forEach(function (m) {
-      var S = secOf(m), ch = S.change, div = document.createElement("div");
-      var fams = ch ? S.names.map(function (nm, f) { return nm !== null && ch.sig[f].some(Boolean) ? f : -1; }).filter(function (f) { return f >= 0; }) : [];
-      div.innerHTML = "<b>" + MODELS[m] + "</b> <span class=\"sub\">" + escH(initLabel(regCycle(m))) + (!ch ? ": no earlier run with regimes to compare with yet"
-        : " against " + escH(cycLabel(ch.cycle)) + (fams.length ? "" : ": no regime's share moved significantly")) + "</span>";
-      box.appendChild(div);
-      if (!fams.length) return;
-      var cv = document.createElement("canvas"); div.appendChild(cv);
-      var w = div.clientWidth - 12, lab = regLab(w), rh = 24, h = 22 + fams.length * rh, dpr = Math.min(window.devicePixelRatio || 1, 2), cw = (w - lab) / dates.length;
-      cv.style.height = h + "px"; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-      var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.font = "13px 'Source Sans 3', Arial, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.fillStyle = "#6f6b64";
-      var step = Math.max(1, Math.ceil(52 / cw));
-      dates.forEach(function (d, i) { if (!(i % step)) ctx.fillText(shortDate(d), lab + (i + 0.5) * cw, 10); });
-      fams.forEach(function (f, r) {
-        var y = 22 + r * rh; ctx.textAlign = "left"; ctx.fillStyle = "#3d4540"; ctx.fillText(fitText(ctx, S.names[f], lab - 8), 0, y + rh / 2);
-        S.valid.forEach(function (d, j) {
-          var i = dates.indexOf(d), dp = ch.dp[f][j], x = lab + i * cw;
-          if (dp === null) return;
-          ctx.fillStyle = ch.sig[f][j] ? rgbStr(interp(DIV, Math.max(-1, Math.min(1, dp / 0.6)))) : "#efefea";
-          ctx.fillRect(x + 0.5, y + 0.5, cw - 1, rh - 1);
-          if (ch.sig[f][j] && cw >= 24) { ctx.textAlign = "center"; ctx.fillStyle = Math.abs(dp) > 0.35 ? "#fff" : "#1f261c"; ctx.fillText((dp > 0 ? "+" : "−") + Math.round(100 * Math.abs(dp)), x + cw / 2, y + rh / 2); }
-        });
+      var S = secOf(m), ch = S.change, parts = [], p = document.createElement("p");
+      if (ch) S.names.forEach(function (nm, f) {
+        if (nm === null) return;
+        for (var j = 0; j < S.valid.length; j++) {
+          if (!ch.sig[f][j] || ch.dp[f][j] === null) continue;
+          var up = ch.dp[f][j] > 0, e = j, lo = Math.abs(ch.dp[f][j]), hi = lo;
+          while (e + 1 < S.valid.length && ch.sig[f][e + 1] && ch.dp[f][e + 1] !== null && (ch.dp[f][e + 1] > 0) === up) { e++; lo = Math.min(lo, Math.abs(ch.dp[f][e])); hi = Math.max(hi, Math.abs(ch.dp[f][e])); }
+          var a = Math.round(100 * lo), b = Math.round(100 * hi);
+          parts.push(nm + (up ? " up " : " down ") + (a === b ? a : a + "–" + b) + " points, " + days(S, j, e));
+          j = e;
+        }
       });
+      p.innerHTML = "<b>" + MODELS[m] + "</b> <span class=\"sub\">" + escH(initLabel(regCycle(m))) + (ch ? " against " + escH(cycLabel(ch.cycle)) : "") + ":</span> " +
+        escH(!ch ? "no earlier run to compare with yet" : parts.length ? parts.join("; ") : "no regime's share moved significantly");
+      box.appendChild(p);
     });
   }
   function renderRegimes() {
     var on = st.view === "regimes";
-    $("rgTop").hidden = !on; $("rgMore").hidden = !on; mainEl.classList.toggle("rg", on);
+    $("rgTop").hidden = !on; $("rgCtl").hidden = !on; $("rgMore").hidden = !on; mainEl.classList.toggle("rg", on);
     if (!on) return;
-    segButtons($("sectors"), ["ea", "na"], function (k) { return SECTORS[k]; }, st.sector, function (k) { if (k === st.sector) return; st.sector = k; st.regime = null; setButtons(); onChange(); });
+    segButtons($("sectors"), ["ea", "na"], function (k) { return SECTORS[k]; }, st.sector, function (k) { if (k === st.sector) return; st.sector = k; st.regime = null; fitSector(); setButtons(); onChange(); });
     drawTimeline(); renderCards(); renderChanges();
   }
 
@@ -2933,9 +2974,10 @@
       function (f) { return f === "ptype" ? !hasPtype(c) : !hasField(c, f); });
     segButtons($("views"), VIEW_ORDER, function (v) { return VIEWS[v]; }, st.view, function (v) {
       if (st.view === v) return;
-      var band = (st.view === "storms") !== (v === "storms");
+      var band = (st.view === "storms") !== (v === "storms"), left = st.view === "regimes" && atSector();
       st.view = v; fixView(); setButtons();
-      if (band && W < 640 && !globe()) fit();                     // a phone frames the storms' latitudes, then the world again
+      if (st.view === "regimes") fitSector();
+      else if (left || (band && W < 640 && !globe())) fit();      // a phone frames the storms' latitudes, then the world again
       onChange(); },
       function (v) { return v === "storms" ? "Strong cyclones: the chance of a centre nearby, the members' tracks and the storms they share" : v === "stamps" ? (hasStamps(c) ? "Every member's sea-level pressure and 6-hour precipitation by type, every 6 hours" : "Every member's maps: not in this run (they start with the runs made from Dec 3, 2026)") : VIEWS[v]; },
       function (v) { return v === "anom" ? !hasAnom(c, st.field) : v === "change" ? !hasChange(c, st.field) : v === "spread" ? !hasSpread(c, st.field) : v === "storms" ? !hasStorms(c) : v === "stamps" ? !hasStamps(c) : v === "regimes" ? !hasRegimes(c) : !CL; });
@@ -3025,7 +3067,7 @@
       if (sp === st.span) fr.tiles.forEach(function (t) { list.push(t.rel); });
     }
     add(st.span);
-    if (st.view === "regimes") cardsOf(c, st.span, st.sector).forEach(function (cd) { if (cd.k.z500) list.push(relR(c, "z500", st.span, st.sector, cd.f)); });   // the cards' maps
+    if (st.view === "regimes") cardsOf(c, st.span, st.sector).forEach(function (cd) { if (cd.k.z500) list.push(relR(c, "z500", st.span, st.sector, cd.f)); if (cd.k.t2m) list.push(relR(c, "t2m", st.span, st.sector, cd.f)); });   // the cards' maps
     var nU = list.length;
     var order = [];
     for (var d = 1; d < spans.length; d++) { if (i0 + d < spans.length) order.push(spans[i0 + d]); if (i0 - d >= 0) order.push(spans[i0 - d]); }
@@ -3299,13 +3341,14 @@
     if (!spanOf(c, st.span)) st.span = "P1";
     fixView();
     setButtons(); resize(); fit();
+    if (st.view === "regimes") fitSector();
     onChange();
     showRuns();
     setTimeout(pruneCache, 4000);
   });
   if (typeof ResizeObserver === "function") {
-    // a new box size keeps the zoom, except a view still at the whole-world fit, which fits the new box
-    new ResizeObserver(function () { if (view) { var s = view.s, fitted = s >= sFit() * 0.999; resize(); view.s = fitted ? sFit() : s; clampView(); render(); } }).observe(mapEl);
+    // a new box size keeps the zoom, except a view still at the whole-world fit or at the regimes' sector, which fits the new box
+    new ResizeObserver(function () { if (view) { var s = view.s, fitted = s >= sFit() * 0.999, sec = st.view === "regimes" && atSector(); resize(); if (sec) fitSector(); else { view.s = fitted ? sFit() : s; clampView(); } render(); } }).observe(mapEl);
     var rgW = 0;
     new ResizeObserver(function () { var w = $("rgTop").clientWidth; if (w && w !== rgW && st.view === "regimes") { rgW = w; drawTimeline(); renderChanges(); } }).observe($("rgTop"));
   }

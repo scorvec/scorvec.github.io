@@ -539,15 +539,28 @@ maps beyond what the other views already use.</p>
 <section id="regimes">
 <h3>How a member gets its regime</h3>
 <p class="open"><a href="/ens-anomalies.html#regimes">Open this figure</a></p>
-<p>Every member's 500&nbsp;hPa height on every day is sorted into one of four recurring patterns, or into none, in two
-sectors: the Euro-Atlantic (20&ndash;80&deg;N, 90&deg;W&ndash;30&deg;E) and North America and the Pacific
-(20&ndash;80&deg;N, 170&ndash;30&deg;W). They are the regimes of the <a href="/subseasonal.html">extended-range
-page</a>, classified the same way.</p>
+<p>Every member's 500&nbsp;hPa height on every day is read against four recurring patterns in two sectors: the
+Euro-Atlantic (20&ndash;80&deg;N, 90&deg;W&ndash;30&deg;E) and North America and the Pacific (20&ndash;80&deg;N,
+170&ndash;30&deg;W). A member is in a regime only while that pattern is strong and lasts; most member-days are in
+none.</p>
 <ul>
 <li><b>The patterns:</b> four per sector and season from NCEP/NCAR reanalysis 1991&ndash;2020 (k-means on 5-day mean
-height anomalies), one set for October&ndash;March and one for April&ndash;September.</li>
-<li><b>The label:</b> a member's 5-day running mean anomaly goes to the nearest pattern, or to &ldquo;no regime&rdquo;
-when its pattern correlation with it is below 0.25.</li>
+height anomalies), one set for October&ndash;March and one for April&ndash;September. They are the patterns of the
+<a href="/subseasonal.html">extended-range page</a>, which still gives every day to its nearest pattern.</li>
+<li><b>The index:</b> the projection of a member's 5-day running mean anomaly on each pattern, in standard deviations
+of the same projection over the season's 1991&ndash;2020 days.</li>
+<li><b>The label:</b> a member is in a regime on the days of a spell of at least five days with that regime's index
+at 1 or more, after Grams et al. (2017, <i>Nature Climate Change</i> 7, 557&ndash;562,
+<a href="https://doi.org/10.1038/nclimate3338">doi:10.1038/nclimate3338</a>); where two are active it takes the larger index; otherwise it is in no regime.
+In the reanalysis this leaves about half the days in no regime and an eighth in each of the four. The four patterns
+are not sharply separate states (they are no tighter than red noise and do not reproduce across halves of the
+record), which is why a day is not forced into its nearest one.</li>
+<li><b>The days before the forecast:</b> the 5-day mean of day&nbsp;1 and a spell that began before the run both need
+the days before it. Each run is joined to up to six of them, taken from the first day of the same ensemble's earlier
+00Z runs.</li>
+<li><b>Provisional days:</b> on a run's last four days a spell cannot be seen to its end, so one that is still going
+counts whatever its length. The same holds on the first days of a run that has no earlier days to join. Those dates
+are dotted.</li>
 <li><b>Drift:</b> none of these models has a reforecast, so each ensemble's drift is learned from its own past runs
 (the ensemble-mean anomaly at each lead less what the run started on that valid day showed on its first day) and
 removed once ten runs verify a lead, shrunk towards zero by <i>n</i>&nbsp;/&nbsp;(<i>n</i>&nbsp;+&nbsp;10).</li>
@@ -557,13 +570,18 @@ removed once ten runs verify a lead, shrunk towards zero by <i>n</i>&nbsp;/&nbsp
 <section id="timeline">
 <h3>The timeline</h3>
 <p class="open"><a href="/ens-anomalies.html#timeline">Open this figure</a></p>
-<p>The percentage of members in each regime on each valid date: first the four ensembles' mean, then each ensemble's
-most frequent regime with its share. A click on an ensemble's name gives all of its shares.</p>
+<p>One bar per valid date, split by the share of members in each regime, with &ldquo;no regime&rdquo; on top: first the
+four ensembles' mean, then a bar for each ensemble. A tall single colour is a confident forecast; a bar that is mostly
+grey says the members are in no regime. A click on a date puts that day on the map; a click on an ensemble's name
+gives its own numbers.</p>
 <ul>
-<li><b>Pale or coloured:</b> a share is pale unless it differs from that regime's 1991&ndash;2020 frequency within 15
-days of the date, by a 95&nbsp;% interval from resampling the members and the reanalysis years 1,000 times.</li>
-<li><b>The four-ensemble rows</b> average the ensembles' shares with equal weight per ensemble, and are pale unless the
-mean differs from the normal by more than 1.96 standard errors.</li>
+<li><b>Pale or strong:</b> a segment is pale unless the member count differs from that regime's 1991&ndash;2020
+frequency within 15 days of the date (an exact binomial test averaged over 1,000 resamplings of the reanalysis years,
+false discovery rate 10&nbsp;% over the table). The normal is counted with the same strong-and-lasting rule.</li>
+<li><b>The four-ensemble bar</b> averages the ensembles' shares with equal weight per ensemble; a segment is pale unless
+the mean differs from the normal by more than 1.96 standard errors.</li>
+<li><b>Triangles</b> over an ensemble's bar mark a date on which a regime gained (up) or lost (down) members since
+that ensemble's earlier run, in the colour of the regime that moved most.</li>
 <li>Every ensemble is on the same dates; each row names its run. An ensemble whose newest run is still arriving keeps
 the run before.</li>
 </ul>
@@ -574,11 +592,12 @@ the run before.</li>
 <p class="open"><a href="/ens-anomalies.html#scenarios">Open this figure</a></p>
 <ul>
 <li><b>Scenarios</b> are the regimes that hold at least six members of the chosen ensemble on the day, or on a period's
-middle day. Each shows that regime's share in every ensemble, the normal as a tick, and the mean anomaly of just its
-members, dotted where enough of them agree on its sign (fewer than six members can never pass the test).</li>
-<li><b>Since the previous run:</b> each regime's share against the same ensemble's run 12&nbsp;hours earlier, coloured
-where Fisher's exact test on the two runs' member counts is significant with the false discovery rate held at
-10&nbsp;%. Only the regimes that moved are drawn.</li>
+middle day. Each shows that regime's share in every ensemble, the normal as a tick, and the mean 500&nbsp;hPa height
+and 2&nbsp;m temperature anomalies of just its members, dotted where enough of them agree on the sign (fewer than six
+members can never pass the test). The main map shows the chosen scenario over its sector.</li>
+<li><b>Since the earlier run:</b> each regime's share against the same ensemble's run 12&nbsp;hours earlier, listed
+for the spells of days on which Fisher's exact test on the two runs' member counts is significant with the false
+discovery rate held at 10&nbsp;%. A run is compared only with a run labelled by the same rule.</li>
 </ul>
 </section>
 
