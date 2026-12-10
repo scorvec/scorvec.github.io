@@ -55,16 +55,20 @@ jobs:
             scripts/lib
             assets/gefs
             scripts/strat
+            scripts/mjo
             assets/sst/data
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: |
-          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4 zarr gcsfs   # zarr+gcsfs: ARCO ERA5 for the EPO/WPO tail
+          # zarr+gcsfs: ARCO ERA5 for the EPO/WPO tail; pyshtools: the members' 200 hPa velocity potential (the MJO page's
+          # VPM index and maps, scripts/mjo/src/vpm_forecast.py --gefs)
+          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4 zarr gcsfs 'pyshtools>=4.13'
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics (BH-FDR, QBO zero line, PV, ...), pinned to the tag
       # yesterday's anomalies for the change maps and the previous-run overlays live on the frames branch, not main
       - name: Seed the run archive
-        run: scripts/lib/fetch_frames_ci.sh assets/gefs/anim/runs || true
+        # the χ history is read only (published by mjo.yml): the maps of the MJO filter the forecast with it
+        run: scripts/lib/fetch_frames_ci.sh assets/gefs/anim/runs assets/sst/anim/walker || true
       # the reforecast climatology centres, the GEFS control-analysis caches (vortex tail, MJO observed track) and
       # the reference files carry over between runs; a cold cache only costs downloads. Restored from the newest entry,
       # saved under a hash of its files only when the run changed them, older entries deleted (end of the job).
@@ -104,6 +108,8 @@ jobs:
       #   gefs_telecon, gefs_regimes, gefs_clusters, gefs_probs, gefs_mjo   the products ported from the GEPS page
       #   heatflux100_ext          the stratosphere page's 100 hPa eddy heat flux (wave-1 / wave-2), heatflux100.py's
       #                            product with the same climatology and analysed tail
+      #   vpm_forecast --gefs      the MJO page's velocity-potential index (data/gefs_vpm.json) and maps of the MJO
+      #                            (mjo_chi_map.webp) from the members' chi200 the fetch solved
       - name: Figures, dripping paint, teleconnections, regimes, scenarios, terciles, MJO, heat flux
         if: steps.run.outputs.new == '1'
         env:
@@ -125,6 +131,8 @@ jobs:
           par "GEFS MJO" "the previous figures stay" \
             python scripts/gefs/gefs_mjo.py --npz "$NPZ" --date "$D" --site . --cache /tmp/gefs_work/clim --ref /tmp/gefs_work/ref
           par "GEFS heat flux" "the previous figure stays" python scripts/strat/heatflux100_ext.py --model gefs --date "$D" --out-dir assets/gefs
+          par "GEFS MJO velocity potential" "the previous VPM track and maps stay" \
+            python scripts/mjo/src/vpm_forecast.py --gefs "$NPZ" --date "$D" --cache /tmp/gefs_work/clim
           par_wait
       # the cache lives outside the workspace, where hashFiles() cannot see it
       - name: Fingerprint the run cache

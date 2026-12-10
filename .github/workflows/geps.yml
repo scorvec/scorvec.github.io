@@ -88,7 +88,7 @@ jobs:
           # netCDF4/h5netcdf are xarray BACKEND plugins (no import names them); zarr+gcsfs read ARCO ERA5 for the MJO
           # channels (fetch_arco_*); cartopy 0.25 pinned (0.26 collapses dateline-centred extents, 2026-09-18).
           # eofs: the MJO reference helpers (scripts/mjo/src/setup_reference.py) import it. pyshtools: the velocity
-          # potential of the MJO's VPM index (scripts/mjo/src/vpm_forecast.py --geps; prebuilt wheels).
+          # potential of the MJO's VPM index and maps (scripts/mjo/src/vpm_forecast.py --geps; prebuilt wheels).
           pip install --quiet numpy scipy pandas xarray dask netCDF4 h5netcdf zarr gcsfs cfgrib eccodes eofs \
             matplotlib==3.10.9 cartopy==0.25.0 'shapely>=2.1.2' 'pyproj>=3.7.2' requests 'pyshtools>=4.13'
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics (BH-FDR, QBO zero line, PV, ...), pinned to the tag
@@ -140,6 +140,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           scripts/lib/fetch_frames_ci.sh assets/geps/anim scripts/geps/state || true
+          # read only (published by mjo.yml): the χ history the maps of the MJO filter the forecast with
+          scripts/lib/fetch_frames_ci.sh assets/sst/anim/walker || true
           if [ ! -f scripts/geps/state/last_cycle.json ]; then
             echo "no GEPS state on the frames branch yet - unpacking the offline seed"
             gh release download geps-ref-v3 --repo "$GITHUB_REPOSITORY" -p geps_state_seed.tar -D /tmp --clobber \

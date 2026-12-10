@@ -13,10 +13,14 @@ MJO page's phase diagram (assets/mjo/vpm_models.json, the layout of rmm_models.j
              in the browser as for the cleaned RMM; c is 0 where its fit was not significant
 
 The winds are the fields the run's RMM and velocity-potential products fetched (the store's cache); IFS-ENS v200 is
-fetched here. IFS-ENS open data has no control at 0.25°, so its 50 perturbed members are used.
+fetched here. IFS-ENS open data has no control at 0.25°, so its 50 perturbed members are used. GEPS
+(assets/geps/data/geps_vpm.json) and GEFS (assets/gefs/data/gefs_vpm.json) are each less their hindcast drift, in the
+frame of their RMM. The members' χ200 also makes the maps of the MJO (mjo_chi_map.model_maps) of IFS-ENS, GEPS and
+GEFS; the AIFS-ENS maps come from mjo_chi.py.
 
     python src/vpm_forecast.py --date 20261209 --time 00
     python src/vpm_forecast.py --geps 20261207          # in geps.yml, after forecast.py
+    python src/vpm_forecast.py --gefs gefs2_20261209.npz --date 20261209 --cache CLIM   # in gefs.yml, after the fetch
 """
 
 from __future__ import annotations
@@ -74,8 +78,9 @@ def level(da: xr.DataArray, p: int) -> xr.DataArray:
     return da.sel(isobaricInhPa=p) if "isobaricInhPa" in da.dims else da
 
 
-def bands_at(u: xr.DataArray, v: xr.DataArray) -> np.ndarray:
-    """One step's fields, members first or one field -> (member, field, lon) band means on vpm.LON (χ in 1e6 m2 s-1)."""
+def bands_at(u: xr.DataArray, v: xr.DataArray) -> tuple[np.ndarray, np.ndarray]:
+    """One step's fields, members first or one field -> (member, field, lon) band means on vpm.LON, and each member's
+    χ200 on the χ history's strip (member, lat, lon), both χ in 1e6 m2 s-1."""
     if "number" not in u.dims:
         u, v = u.expand_dims("number"), v.expand_dims("number")
     lat, lon = u.latitude.values, u.longitude.values
@@ -83,28 +88,32 @@ def bands_at(u: xr.DataArray, v: xr.DataArray) -> np.ndarray:
     out = np.empty((u850.shape[0], len(vpm.FIELDS), vpm.LON.size))
     out[:, 1] = vpm.to_grid(vpm.band(u850, lat), lon)
     out[:, 2] = vpm.to_grid(vpm.band(u200, lat), lon)
+    strips = []
     for k in range(u850.shape[0]):
         uk = level(u, 200).isel(number=k)
         vk = level(v, 200).isel(number=k)
         chi, clat, clon = wc.chi_strip(uk, vk)
-        out[k, 0] = vpm.to_grid(vpm.band(chi[:, :-1].astype(float), clat) / 1e6, clon[:-1])  # 360° repeats 0°
-    return out
+        strips.append(chi[:, :-1].astype("float32") / 1e6)  # 360° repeats 0°
+        out[k, 0] = vpm.to_grid(vpm.band(strips[-1], clat), clon[:-1])
+    return out, np.stack(strips)
 
 
 def run_bands(model: str, date: str, hh: str, init: pd.Timestamp):
-    """-> (valid days, band means (lead, member, field, lon)) at the run's 00 UTC valid times; the AIFS-ENS control first."""
+    """-> (valid days, band means (lead, member, field, lon), χ200 (lead, member, lat, lon) on the χ history's strip) at
+    the run's 00 UTC valid times; the AIFS-ENS control first."""
     w = wind_files(model, date, hh)
     steps = [int(s / np.timedelta64(1, "h")) for s in w["pf", "u"].step.values]
     keep = [h for h in steps if (init + pd.Timedelta(hours=h)).hour == 0]
-    rows = []
+    rows, strips = [], []
     for h in keep:
         step = np.timedelta64(h, "h")
         parts = [bands_at(w["cf", "u"].sel(step=step), w["cf", "v"].sel(step=step))] if ("cf", "u") in w else []
         # one step's members at a time: the whole run at once is several GB
         parts.append(bands_at(w["pf", "u"].sel(step=step).load(), w["pf", "v"].sel(step=step).load()))
-        rows.append(np.concatenate(parts, 0))
+        rows.append(np.concatenate([p[0] for p in parts], 0))
+        strips.append(np.concatenate([p[1] for p in parts], 0))
         print(f"  vpm {model}: +{h} h, {rows[-1].shape[0]} members", flush=True)
-    return pd.DatetimeIndex([init + pd.Timedelta(hours=h) for h in keep]), np.stack(rows)
+    return pd.DatetimeIndex([init + pd.Timedelta(hours=h) for h in keep]), np.stack(rows), np.stack(strips)
 
 
 # ---- the analysis record --------------------------------------------------------------------- #
@@ -205,6 +214,18 @@ def write_record(rec: xr.Dataset | None, days: pd.DatetimeIndex, x: dict[str, np
 
 
 # ---- the forecast ---------------------------------------------------------------------------- #
+def maps(label: str, init: pd.Timestamp, valid, chi: np.ndarray, out: Path, extended: bool) -> None:
+    """The model's maps of the MJO (mjo_chi_map.model_maps) from its members' χ200 strips (lead, member, lat, lon);
+    a failure leaves the previous maps and the index stands."""
+    import mjo_chi_map
+
+    show, at00 = (mjo_chi_map.SHOW_EXT, False) if extended else (mjo_chi_map.SHOW_DAYS, True)
+    try:
+        mjo_chi_map.model_maps(label, init, valid, chi, out, show=show, at00=at00)
+    except SystemExit as ex:
+        print(f"::warning::{ex}", flush=True)
+
+
 def track(ref, valid, b, init: pd.Timestamp, mean: dict, label: str) -> dict:
     """Band means (lead, member, field, lon) -> the model's track (rmm_export.track's layout)."""
     a = {f: vpm.anomaly(ref, f, valid, b[:, :, k].transpose(1, 0, 2)) - mean[f] for k, f in enumerate(vpm.FIELDS)}
@@ -253,19 +274,24 @@ def geps(cycle: str) -> int:
     if len(keep) != len(L):
         raise SystemExit(f"vpm_forecast: GEPS member winds hold {len(keep)} of {len(L)} leads")
     nmem = wa["u200"].sizes["number"]
-    chi = np.empty((len(L), nmem, vpm.LON.size))
+    strips = []  # (lead, member, lat, lon): χ(F - M(L)) + χ(M(0)), the maps' forecast
     for i, x in enumerate(L):
+        strips.append([])
         for k in range(nmem):
             u, v = (wa[p].sel(L=x).isel(number=k) for p in ("u200", "v200"))
             c, clat, clon = wc.chi_strip(u, v)
-            chi[i, k] = vpm.to_grid(vpm.band(c[:, :-1].astype(float), clat) / 1e6, clon[:-1])
-    m0 = []
-    for mu, mv in zip(
-        geps_clim_band(refpack, "u200", 0.5, doy), geps_clim_band(refpack, "v200", 0.5, doy), strict=True
+            strips[i].append(c[:, :-1].astype("float32") / 1e6)
+    strips = np.array(strips)
+    for i, (mu, mv) in enumerate(
+        zip(geps_clim_band(refpack, "u200", 0.5, doy), geps_clim_band(refpack, "v200", 0.5, doy), strict=True)
     ):
         c, clat, clon = wc.chi_strip(mu, mv)
-        m0.append(vpm.to_grid(vpm.band(c[:, :-1].astype(float), clat) / 1e6, clon[:-1]))
-    a["chi200"] = chi + (np.array(m0) - vpm.design(valid) @ ref.harmonics.sel(field="chi200").values)[:, None]
+        strips[i] += c[:, :-1].astype("float32") / 1e6
+    clon = clon[:-1]
+    a["chi200"] = (
+        vpm.to_grid(vpm.band(strips, clat), clon)
+        - (vpm.design(valid) @ ref.harmonics.sel(field="chi200").values)[:, None]
+    )
 
     rec = read_record()
     if rec is None:
@@ -285,6 +311,72 @@ def geps(cycle: str) -> int:
         f"day {int(L[-1])} {np.hypot(t['r1'][-1], t['r2'][-1]):.2f}",
         flush=True,
     )
+    maps("GEPS", base, valid, strips, paths.SITE_ASSETS / "mjo_chi_map.webp", extended=True)
+    return 0
+
+
+# ---- GEFS ------------------------------------------------------------------------------------ #
+def gefs(npz: Path, date: str, cache: Path, site: Path = REPO) -> int:
+    """GEFS (daily 00Z, days 1-35, 31 members) -> assets/gefs/data/gefs_vpm.json and its maps, in GEPS's frame: each
+    member less the GEFSv12 reforecast climatology (gefs_live.clim2_fields) at its lead on the run's day of year (M(L),
+    the drift out), plus the climatology at day 1 on the valid day less the observed normal (M(1) - O). The members'
+    daily χ200 on the χ history's strip and band-mean winds come from the fetch (gefs_live.mjo_fields); χ is linear in
+    the wind, so χ(M) is solved from the climatology's winds. Day L is the UTC day base + L - 1, as for its RMM."""
+    sys.path.insert(0, str(REPO / "scripts" / "gefs"))
+    import gefs_live
+    import gefs_reforecast as R
+
+    base = pd.Timestamp(date)
+    z = np.load(npz)
+    if "chi200" not in z.files:
+        raise SystemExit(f"vpm_forecast: {npz.name} holds no χ200 (fetched before it was added); no GEFS VPM")
+    chi = z["chi200"].astype(float).transpose(1, 0, 2, 3)  # (lead, member, lat, lon), 1e6 m2 s-1
+    wind = z["vwind"].astype(float).transpose(2, 0, 1, 3)  # (lead, member, [u850, u200], lon)
+    L = np.arange(1, chi.shape[0] + 1)
+    valid = pd.DatetimeIndex([base + pd.Timedelta(days=int(x) - 1) for x in L])
+    tags = ("u850", "u200", "v200")
+    ml = gefs_live.clim2_fields(base.date(), tags, cache)  # M(L): (lead, lat, lon)
+
+    def chi_of(f, i):
+        return vpm.chi200(f["u200"][i], f["v200"][i], R.LAT, R.LON)
+
+    def wband(f, i):
+        return np.stack([vpm.to_grid(vpm.band(f[t][i], R.LAT), R.LON) for t in ("u850", "u200")])
+
+    shift_chi, shift_w = [], []
+    for i, d in enumerate(valid):
+        m1 = gefs_live.clim2_fields(d.date(), tags, cache, lead=0)  # M(1) on the valid day: (1, lat, lon)
+        c1, clat, clon = chi_of(m1, 0)
+        shift_chi.append(c1 - chi_of(ml, i)[0])
+        shift_w.append(wband(m1, 0) - wband(ml, i))
+    if chi.shape[2:] != c1.shape:
+        raise SystemExit(f"vpm_forecast: GEFS χ {chi.shape[2:]} is not on walker_chi's strip {c1.shape}")
+    strips = (chi + np.array(shift_chi)[:, None]).astype("float32")
+    wind = wind + np.array(shift_w)[:, None]
+
+    ref = vpm.load()
+    a = {"chi200": vpm.to_grid(vpm.band(strips, clat), clon)}
+    a["u850"], a["u200"] = wind[:, :, 0], wind[:, :, 1]
+    a = {f: x - (vpm.design(valid) @ ref.harmonics.sel(field=f).values)[:, None] for f, x in a.items()}
+    rec = read_record()
+    if rec is None:
+        raise SystemExit("vpm_forecast: no analysis record (vpm_analysis.nc); the previous GEFS file stays")
+    days = pd.date_range(base - pd.Timedelta(days=vpm.WINDOW + 10), base)
+    x = series(rec, days, REPO / "assets/sst/anim/walker" / wc.HIST_NAME)
+    mean = window_mean(ref, days, x, len(days) - 1)
+    if mean is None:
+        raise SystemExit("vpm_forecast: fewer than MIN_WINDOW analysis days before the GEFS cycle")
+    c = vpm.components(ref, {f: a[f] - mean[f] for f in vpm.FIELDS})  # (lead, member, 2)
+    t = rmm_export.track(c[..., 0].T, c[..., 1].T, L, valid, "GEFS", f"{base:%Y-%m-%d} 00Z", note=INDEX_NOTE)
+    out = site / "assets/gefs/data/gefs_vpm.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(t, separators=(",", ":")))
+    print(
+        f"  vpm_forecast: GEFS {date}, {chi.shape[1]} members, day 1 amplitude {np.hypot(t['r1'][0], t['r2'][0]):.2f}, "
+        f"day {int(L[-1])} {np.hypot(t['r1'][-1], t['r2'][-1]):.2f}",
+        flush=True,
+    )
+    maps("GEFS", base, valid, strips, site / "assets/gefs/mjo_chi_map.webp", extended=True)
     return 0
 
 
@@ -295,16 +387,21 @@ def main() -> int:
     ap.add_argument("--history", default=str(REPO / "assets/sst/anim/walker" / wc.HIST_NAME))
     ap.add_argument("--out", default=str(REPO / "assets/mjo/vpm_models.json"))
     ap.add_argument("--no-ifs", action="store_true", help="the AIFS-ENS only")
+    ap.add_argument("--map-ifs", default=str(REPO / "assets/mjo/chi_map_ifs.webp"), help="the IFS-ENS maps")
     ap.add_argument("--geps", metavar="CYCLE", help="the GEPS cycle (YYYYMMDD) instead of the ECMWF run")
+    ap.add_argument("--gefs", metavar="NPZ", help="the GEFS run's members (gefs_live.py --stage fetch) instead")
+    ap.add_argument("--cache", help="with --gefs: the reforecast climatology's cache (gefs_live.py's)")
     a = ap.parse_args()
     if a.geps:
         return geps(a.geps)
+    if a.gefs:
+        return gefs(Path(a.gefs), a.date, Path(a.cache))
     init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:]}T{int(a.time):02d}:00")
     ref = vpm.load()
     rec = read_record()
     day0 = init.normalize()
 
-    valid, b = run_bands("aifs-ens", a.date, a.time, init)
+    valid, b, _ = run_bands("aifs-ens", a.date, a.time, init)  # its maps come from mjo_chi.py
     today = b[0, 0] if init.hour == 0 else None  # the control's analysis
     days = pd.date_range(day0 - pd.Timedelta(days=vpm.WINDOW + OBS_DAYS + 10), day0)
     x = series(rec, days, Path(a.history))
@@ -320,8 +417,10 @@ def main() -> int:
     models = {"aifs": track(ref, valid, b, init, mean, "AIFS-ENS")}
     if not a.no_ifs:
         try:
-            models["ifs"] = track(ref, *run_bands("ifs", a.date, a.time, init), init, mean, "IFS-ENS")
+            iv, ib, ichi = run_bands("ifs", a.date, a.time, init)
+            models["ifs"] = track(ref, iv, ib, init, mean, "IFS-ENS")
         except Exception as e:  # noqa: BLE001
+            ichi = None
             print(f"::warning::vpm_forecast: IFS-ENS not available ({repr(e)[:100]})")
 
     rec = read_record()
@@ -349,6 +448,8 @@ def main() -> int:
         "models": models,
     }
     Path(a.out).write_text(json.dumps(out, separators=(",", ":")))
+    if not a.no_ifs and ichi is not None:
+        maps("IFS-ENS", init, iv, ichi, Path(a.map_ifs), extended=False)
     last = o.iloc[-1] if len(o) else None
     print(
         f"  vpm_forecast: {len(o)} observed days"

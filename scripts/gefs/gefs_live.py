@@ -103,7 +103,8 @@ def member(date: str, mem: str):
     """One member through gefs_daily.Acc - the reforecast v2's own reduction - or None if incomplete.
 
     -> dict: w_<tag> weekly (5, lat, lon) for gefs_daily.MAPS, e_<tag> daily (35, lat, lon) for every field (summed
-    into the ensemble mean by fetch), m_<tag> daily 2.5 deg, s vortex scalars (16, 35), band (3, 35, lon)."""
+    into the ensemble mean by fetch), m_<tag> daily 2.5 deg, s vortex scalars (16, 35), band (3, 35, lon), and
+    mjo_fields' chi200 and vwind."""
     hours = range(6, 841, 6)
     urls = [step_url(date, mem, h) for h in hours]
     with ThreadPoolExecutor(24) as ex:
@@ -141,11 +142,27 @@ def member(date: str, mem: str):
     out.update({f"m_{t}": r[f"m_{t}"].astype("float32") for t in G.MEMBER25})
     out["s"] = r["s"].astype("float32")
     out["band"] = np.stack([G.band(r[f"d_{t}"]) for t in G.BANDF]).astype("float32")
+    try:
+        out.update(mjo_fields(r))
+    except Exception as e:  # noqa: BLE001  (the page's own products do not depend on it)
+        print(f"  {mem}: no velocity potential for the MJO page ({str(e)[:80]})", flush=True)
     return out
 
 
+def mjo_fields(r) -> dict:
+    """The MJO page's velocity-potential products (scripts/mjo/src/vpm_forecast.py --gefs): each day's χ200 on the χ
+    history's strip (chi200 (35, lat, lon), 1e6 m2 s-1) and the VPM's band-mean u850 and u200 (vwind (2, 35, 144)).
+    The member's daily fields are not kept, and χ needs the whole globe, so it is solved here."""
+    sys.path.insert(0, str(HERE.parent / "mjo" / "src"))
+    import vpm
+
+    chi = np.stack([vpm.chi200(r["d_u200"][d], r["d_v200"][d], R.LAT, R.LON)[0] for d in range(G.DAYS)])
+    wind = np.stack([vpm.to_grid(vpm.band(r[f"d_{t}"], R.LAT), R.LON) for t in ("u850", "u200")])
+    return {"chi200": chi.astype("float32"), "vwind": wind.astype("float32")}
+
+
 def fetch(date: str, n_members: int, work: Path, procs: int = 1):
-    """Every member -> work/gefs2_<date>.npz: per-member weekly maps, 2.5 deg dailies, vortex scalars and MJO band,
+    """Every member -> work/gefs2_<date>.npz: per-member weekly maps, 2.5 deg dailies, vortex scalars, MJO band and χ200,
     and the ENSEMBLE-MEAN daily fields (e_<tag>) - the member dailies themselves are not kept (2 GB a run)."""
     dest = work / f"gefs2_{date}.npz"
     if dest.exists():
@@ -242,6 +259,19 @@ def clim2_at(init: dt.date, cache: Path):
     except Exception as e:  # noqa: BLE001
         print(f"  daily climatology ({R.CLIM_TAG}) unavailable ({str(e)[:80]}) - daily products skipped", flush=True)
         return None
+    return out
+
+
+def clim2_fields(day: dt.date, tags, cache: Path, lead: int | None = None) -> dict:
+    """clim2_at for a few fields only, at the day of year of `day`: {tag: (35, lat, lon)}, or (1, lat, lon) at one
+    lead index."""
+    lo, hi, w = _bracket(day)
+    sl = slice(None) if lead is None else slice(lead, lead + 1)
+    out = {}
+    for c, wt in ((lo, 1 - w), (hi, w)):
+        with np.load(_clim2_file(c, cache)) as z:
+            for t in tags:
+                out[t] = out.get(t, 0) + wt * G.unpack(t, z[f"d_{t}"][sl])
     return out
 
 

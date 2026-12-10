@@ -46,6 +46,18 @@ def to_grid(x: np.ndarray, lon: np.ndarray) -> np.ndarray:
     return np.stack([np.interp(LON, lw, row) for row in flat]).reshape(*x.shape[:-1], LON.size)
 
 
+def chi200(u: np.ndarray, v: np.ndarray, lat: np.ndarray, lon: np.ndarray):
+    """200 hPa winds (lat, lon) on a regular grid -> (χ in 10⁶ m² s⁻¹, its latitudes, longitudes) on walker_chi's strip,
+    the χ history's grid, its 360° column dropped."""
+    import walker_chi as wc
+
+    def da(x):
+        return xr.DataArray(x, dims=("latitude", "longitude"), coords={"latitude": lat, "longitude": lon})
+
+    chi, clat, clon = wc.chi_strip(da(u), da(v))
+    return chi[:, :-1].astype(float) / 1e6, clat, clon[:-1]
+
+
 def design(t) -> np.ndarray:
     """(time, 2 NHARM + 1): a mean and NHARM annual harmonics on the common-year day."""
     a = 2 * np.pi * (noleap_doy(pd.DatetimeIndex(t)) - 1) / 365.0

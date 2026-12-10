@@ -3,7 +3,7 @@ assets/mjo/rmm_models.json (AIFS-ENS and IFS-ENS, src/rmm_export.py), assets/gef
 assets/geps/data/geps_rmm_wind.json (the GEFS and GEPS pages' wind-only tracks), with the models, their members, the
 horizon and the raw / cleaned index (ENSO removed, and the IOD from June to December) switchable. A second index, the
 velocity-potential VPM (src/vpm.py), reads assets/mjo/vpm_models.json (src/vpm_forecast.py) and
-assets/geps/data/geps_vpm.json; GEFS has no VPM. Called by
+assets/geps/data/geps_vpm.json and assets/gefs/data/gefs_vpm.json. Called by
 generate_page.py; returns "" until the first data file exists, so the page never shows an empty block."""
 
 import json
@@ -103,8 +103,8 @@ def _vpm_text() -> str:
         "Velocity potential is smooth and planetary in scale, so it carries the MJO&rsquo;s divergent circulation across "
         "the Maritime Continent and the Pacific, where cloud is patchy. Against the observed RMM, with the patterns "
         f"refitted on years left out, it correlates at r&nbsp;{r1:.2f}/{r2:.2f} and is within one phase of it on "
-        f"{100 * sk['all']['within_one']:.1f}&nbsp;% of the days both are active. {ens} AIFS-ENS, IFS-ENS and GEPS carry "
-        "it; GEPS less its hindcast drift, as for its RMM; the ECMWF members are not corrected for drift. The observed "
+        f"{100 * sk['all']['within_one']:.1f}&nbsp;% of the days both are active. {ens} All four ensembles carry "
+        "it; GEPS and GEFS less their hindcast drift, as for their RMM; the ECMWF members are not corrected for drift. The observed "
         "track is the AIFS-ENS control at 0&nbsp;h, with ERA5 winds before 10 December 2026.</p>"
     )
 
@@ -117,7 +117,7 @@ SCRIPT = r"""
   var MODELS = [
     ['aifs', 'AIFS-ENS', '#c2410c', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
     ['ifs',  'IFS-ENS',  '#1f5fb4', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
-    ['gefs', 'GEFS',     '#2e7d32', { rmm: '/assets/gefs/data/gefs_rmm_wind.json', vpm: null }],
+    ['gefs', 'GEFS',     '#2e7d32', { rmm: '/assets/gefs/data/gefs_rmm_wind.json', vpm: '/assets/gefs/data/gefs_vpm.json' }],
     ['geps', 'GEPS',     '#7b3fa0', { rmm: '/assets/geps/data/geps_rmm_wind.json', vpm: '/assets/geps/data/geps_vpm.json' }]
   ];
   function empty() { return { obs: null, dn34: null, c: null, ddmi: null, d: null, models: {} }; }

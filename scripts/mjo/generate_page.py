@@ -24,7 +24,13 @@ ASSETS = Path("assets/mjo")
 OUT = Path("mjo.html")
 MANIFEST = ASSETS / "rmm_manifest.json"
 CHI = ASSETS / "chi_hov.webp"  # the time-longitude chart (src/mjo_chi.py)
-CHI_MAP = ASSETS / "chi_map.webp"  # its MJO band at every latitude (src/mjo_chi_map.py)
+# its MJO band at every latitude, one figure an ensemble (src/mjo_chi_map.py; GEPS and GEFS by their own jobs)
+CHI_MAPS = {
+    "aifs": ("AIFS-ENS", ASSETS / "chi_map.webp"),
+    "ifs": ("IFS-ENS", ASSETS / "chi_map_ifs.webp"),
+    "gefs": ("GEFS", Path("assets/gefs/mjo_chi_map.webp")),
+    "geps": ("GEPS", Path("assets/geps/mjo_chi_map.webp")),
+}
 RE = re.compile(r"rmm_(\d{8})_(\d{2})z\.(webp|png)$")
 
 NAV = """<nav>
@@ -258,8 +264,9 @@ def main():
         body = '<p class="empty">No forecasts yet — the first scheduled run will populate this page.</p>'
 
     fc_items = [["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]
-    if CHI_MAP.exists():
-        fc_items.insert(0, ["chimap", "Maps of the MJO", "where its upper-level divergence is, days 0 to 15"])
+    maps = [[k, lab, str(f)] for k, (lab, f) in CHI_MAPS.items() if f.exists()]
+    if maps:
+        fc_items.insert(0, ["chimap", "Maps of the MJO", "where its upper-level divergence is, in each ensemble"])
     if CHI.exists():
         fc_items.insert(0, ["chi", "Time–longitude chart", "the MJO without the El Niño pattern, with its phase"])
     if models:
@@ -291,7 +298,8 @@ def main():
         '           img: function () { return "assets/mjo/chi_hov.webp"; },\n'
         '           ratio: function () { return "1150/1050"; }, bust: "hourly" },\n'
         '    chimap: { label: "Maps of the MJO: 200 hPa velocity potential in its band, El Niño removed", about: "about-chimap",\n'
-        '           img: function () { return "assets/mjo/chi_map.webp"; },\n'
+        '           a: { label: "Ensemble", items: ' + json.dumps([m[:2] for m in maps]) + " },\n"
+        "           img: function (a) { return " + json.dumps({k: f for k, _, f in maps}) + "[a]; },\n"
         '           ratio: function () { return "1150/1487"; }, bust: "hourly" },\n'
         '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
@@ -424,7 +432,8 @@ def main():
   Wheeler &amp; Kiladis (1999).</p>
   </template>
   <template id="about-chimap">
-  <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>, and its GEPS8 hindcast 2001&ndash;2020; NOAA GEFSv12 and its reforecast 2000&ndash;2019 (NOAA Open Data Dissemination).
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>

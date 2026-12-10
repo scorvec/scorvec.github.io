@@ -404,7 +404,8 @@ jobs:
 
       # The velocity-potential MJO index (VPM, mjo.html's phase diagram): every AIFS-ENS member's chi200, u850 and u200
       # from the files the RMM and the MJO chart fetched (store cache), and IFS-ENS, whose v@200 is fetched here; the
-      # analysis record (scripts/mjo/data/reference/vpm_analysis.nc) takes the run's 00 UTC analysis
+      # analysis record (scripts/mjo/data/reference/vpm_analysis.nc) takes the run's 00 UTC analysis. The IFS-ENS
+      # members' chi200 also makes its maps of the MJO (assets/mjo/chi_map_ifs.webp, src/mjo_chi_map.py)
       - name: MJO velocity-potential index (VPM)
         if: ${{ inputs.rmm_only != 'true' }}
         timeout-minutes: 20

@@ -328,7 +328,7 @@ wave, and two or three green bands around the equator at once are too short a wa
 
 <p><b>Reading it with care.</b> Velocity potential is a smooth field made mostly of the largest scales, so it shows a
 weak MJO's circulation more readily than its rain: a contour here is not a promise of rain under it.</p>
-<p class="src"><b>Sources.</b> Updated 2026-12-09 20:49Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+<p class="src"><b>Sources.</b> Updated 2026-12-09 23:56Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
@@ -337,8 +337,9 @@ weak MJO's circulation more readily than its rain: a contour here is not a promi
 <section id="chimap">
 <h3>Maps of the MJO</h3>
 <p class="open"><a href="/mjo.html#chimap">Open this figure</a></p>
-<p>The time&ndash;longitude chart's MJO band drawn as maps, 30&deg;S to 30&deg;N: the last analysis day and days 3, 6, 9,
-12 and 15 of the AIFS-ENS forecast. <span style="color:#2e7d32">Green is upper-level divergence</span>, the MJO's
+<p>The time&ndash;longitude chart's MJO band drawn as maps, 30&deg;S to 30&deg;N, for each ensemble: the last analysis
+day and days 3, 6, 9, 12 and 15 of the AIFS-ENS (51 members) and IFS-ENS (50) forecasts, and days 6 to 30 of the GEPS
+(21) and GEFS (31) forecasts, whose day 1 is the day they start. <span style="color:#2e7d32">Green is upper-level divergence</span>, the MJO's
 active side; <span style="color:#b4541f">brown is convergence</span>, its suppressed side. Where the chart can only say
 at which longitude the MJO is, the maps show its shape: whether the divergence sits on the equator, leans into one
 hemisphere or takes the southern route around the Maritime Continent, and how far its suppressed side reaches.</p>
@@ -346,22 +347,25 @@ hemisphere or takes the southern route around the Maritime Continent, and how fa
 <p><b>How they are made.</b> As the chart's black contours, one latitude row at a time instead of the
 15&deg;S&ndash;15&deg;N mean: the same analyses, the same normal and El&nbsp;Ni&ntilde;o regression (each taken at its own
 latitude), the same filter (eastward wavenumbers 1 to 5, periods of 30 to 96 days), run once per member on the analyses
-joined to that member's forecast, then averaged. A cell is shaded only where the members agree on its sign (two-sided
+joined to that member's forecast, then averaged. Every ensemble is joined to the same AIFS-ENS analyses, so the
+four differ only in their forecasts. A cell is shaded only where the members agree on its sign (two-sided
 sign test, false discovery rate 5&nbsp;% over the cells of the forecast days, and separately over the last 30 analysis
 days, which the forecast still shapes).</p>
 
-<p><b>No drift correction.</b> Unlike the chart, the maps are not corrected for the model's drift. Fitted at every
-latitude, the drift is not stable from one set of runs to the next: from two halves of eleven 51-member AIFS-ENS runs
+<p><b>Drift.</b> GEPS and GEFS have twenty-year hindcasts, so each of their members is less the hindcast mean at its
+lead on the start's day of year and plus that mean at day 1 on the valid day: the model's drift away from its own
+first day comes out, as it does for their RMM and velocity-potential tracks. The AIFS-ENS and IFS-ENS maps are, unlike
+the chart, not corrected for drift. Fitted at every latitude from recent runs, the drift is not stable from one set of runs to the next: from two halves of eleven 51-member AIFS-ENS runs
 (27 October to 24 November 2026), the two estimates agree at r&nbsp;0.54 at day 5 and 0.21 at day 15, and they differ by
 more than the drift itself, so taking it out would add about as much error as it removes. Each run is archived and the
 check repeated, so the correction can be taken up once it holds. With it, the maps of 9 December showed the same places,
 a little stronger.</p>
 
-<p><b>Reading it with care.</b> The filter needs the future, and past day 15 there is none: the last few days lean on
+<p><b>Reading it with care.</b> The filter needs the future, and past a forecast's last day there is none: the last few days lean on
 what the record and the early forecast days were doing, so the band there moves more smoothly than a real MJO might.
 The maps are the MJO's band only; a burst of convection that does not move east, however large, shows weakly or not at
 all.</p>
-<p class="src"><b>Sources.</b> Updated 2026-12-09 20:49Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+<p class="src"><b>Sources.</b> Updated 2026-12-09 23:56Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
@@ -384,7 +388,7 @@ control at step 0 of each run (winds only; from 30 May to 12 October 2026 its ph
 ERA5 RMM's on active days).</p>
 <p>This index keeps a changing El&nbsp;Ni&ntilde;o in it, so the caption under the figure opens with what the same
 forecast shows once ENSO is removed.</p>
-<p class="src"><b>Sources.</b> Updated 2026-12-09 20:49Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+<p class="src"><b>Sources.</b> Updated 2026-12-09 23:56Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   Methodology: NOAA CPC / Wheeler &amp; Hendon (2004), EOFs from NOAA OLR +
   NCEP wind with the 120-day low-frequency filter removed; pseudo-OLR from
   &minus;standardized daily precip vs an ERA5 1991&ndash;2020 band climatology.</p>
