@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09 19:45 UTC",
+  "generated": "2026-12-10 04:52 UTC",
   "sst_valid_day": "2026-12-08",
   "roni_latest_month": "2026-11",
   "roni_latest_value": 2.508,
@@ -13,7 +13,7 @@
   "daily_atl3": 1.205,
   "daily_tna": 0.951,
   "anim_days": 90,
-  "ver": 1796845553,
+  "ver": 1796878343,
   "files": {
     "global": "global_sst_anom.webp",
     "tropical": "tropical_sst_anom.webp",
