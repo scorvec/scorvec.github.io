@@ -10,10 +10,12 @@
     house.halo(label)                  # a label that lines or hatching cross: they stop short of its letters
     house.place(ax, "day 10", xy, spots, avoid)   # a point's label at the first spot clear of markers and labels
     house.clear(fig)                   # last, before saving: the figure's own text stays off its panels
+    house.labels(fig)                  # a loop frame, which clear() must not resize: the axis labels' weight and size
 
 Type: Source Sans 3 from scripts/lib/fonts when the files are there (the site's text face, OFL), else DejaVu Sans;
-nothing below 8 pt at the canvas size. Colours: the site tokens (assets/site.css); titles set left, semibold; legends
-without a frame line. Geometry, grids, spines, dpi and the colour maps stay each product's own (loop frames must keep
+nothing below 8 pt at the canvas size. Colours: the site tokens (assets/site.css); titles set left, semibold; axis
+labels semibold in ink at 11 pt or more, whatever size a figure wrote (labels(), run by clear()); legends without a
+frame line. Geometry, grids, spines, dpi and the colour maps stay each product's own (loop frames must keep
 their size from frame to frame, and the maps keep their detailed palettes).
 """
 
@@ -42,18 +44,21 @@ WARM = "#b4541f"
 COOL = "#3f6f8f"
 GRID = "#e8e6e0"
 
+LABEL_SIZE = 11  # an axis label (a colour bar's too): semibold, never smaller than this
+
 RC = {
     "font.size": 10,
     "axes.titlesize": 12.5,
     "axes.titleweight": "semibold",
     "axes.titlelocation": "left",
     "axes.titlepad": 8,
-    "axes.labelsize": 10,
-    "axes.labelcolor": INK2,
+    "axes.labelsize": LABEL_SIZE,
+    "axes.labelweight": "semibold",
+    "axes.labelcolor": INK,
     "axes.edgecolor": EDGE,
     "axes.linewidth": 0.8,
-    "xtick.labelsize": 9,
-    "ytick.labelsize": 9,
+    "xtick.labelsize": 9.5,
+    "ytick.labelsize": 9.5,
     "xtick.color": EDGE,
     "ytick.color": EDGE,
     "xtick.labelcolor": INK2,
@@ -127,6 +132,16 @@ def _extents(ax, renderer) -> list:
     return [ax.bbox, *(b for b in boxes if b.width > 0 and b.height > 0)]
 
 
+def labels(fig) -> None:
+    """Every axis label of the figure, colour bars' included, semibold in ink and at least LABEL_SIZE."""
+    for ax in fig.axes:
+        for lab in (ax.xaxis.label, ax.yaxis.label):
+            if lab.get_text():
+                lab.set_fontweight("semibold")
+                lab.set_color(INK)
+                lab.set_fontsize(max(lab.get_fontsize(), LABEL_SIZE))
+
+
 def clear(fig, dpi: float | None = None, gap: float = 5.0) -> None:
     """Keep the text set on the figure itself (title, subtitle, footnote, source line) off its panels. Where a line above
     the panels reaches a panel's title, or one below them reaches a tick label, an axis label or a colour bar's label,
@@ -134,6 +149,7 @@ def clear(fig, dpi: float | None = None, gap: float = 5.0) -> None:
     is left as it is, and so is one laid out by an engine. Call it last, before saving, with the resolution it is saved
     at (hinted text is not the same height in points at every resolution); not on loop frames, which must keep one size
     from frame to frame."""
+    labels(fig)
     if fig.get_layout_engine() is not None:
         return
     own = fig.dpi

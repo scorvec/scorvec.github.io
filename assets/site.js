@@ -257,7 +257,8 @@ document.addEventListener('click', function (e) {
    Chart house style: the same wrapper gives every chart one frame, whatever the page wrote: the site's text face, tick
    and title colours, one grid colour, one axis-line colour, one zero line, a clear background and one hover box. A
    colour a page chose on purpose (anything not a grey, or a hidden grid) is kept; the series' own colours are never
-   touched. A chart element with data-chart-type="own" keeps its own sizes and frame. */
+   touched. An axis title is bold, in ink, and never smaller than the body size; tick labels are the body size too.
+   A chart element with data-chart-type="own" keeps its own sizes and frame. */
 (function () {
   "use strict";
   var DESIGN = 14, FLOOR = 0.9, FONT_KEYS = { font: 1, tickfont: 1, textfont: 1, insidetextfont: 1, outsidetextfont: 1 };
@@ -299,6 +300,21 @@ document.addEventListener('click', function (e) {
       if (grey(a.tickcolor)) a.tickcolor = HOUSE.line;
       if (grey(a.zerolinecolor)) a.zerolinecolor = HOUSE.zero;
       if (a.zerolinewidth === undefined) a.zerolinewidth = 1.4;
+      if (typeof a.title === "string") a.title = { text: a.title };
+      if (a.title && a.title.text) {
+        if (!/^<b>/.test(a.title.text)) a.title.text = "<b>" + a.title.text + "</b>";
+        a.title.font = a.title.font || {};
+        if (grey(a.title.font.color)) a.title.font.color = HOUSE.ink;
+      }
+    });
+  }
+  // after scaling: an axis title and its tick labels are at least the body size
+  function axisType(layout, b) {
+    Object.keys(layout).forEach(function (key) {
+      var a = layout[key]; if (!/^[xy]axis\d*$/.test(key) || !a) return;
+      if (a.title && a.title.text) a.title.font.size = Math.max(a.title.font.size || 0, b);
+      a.tickfont = a.tickfont || {};
+      if (!(a.tickfont.size >= b)) a.tickfont.size = b;
     });
   }
   function fit(el, traces, layout) {
@@ -312,6 +328,7 @@ document.addEventListener('click', function (e) {
     if (typeof layout.font.size !== "number") layout.font.size = DESIGN;
     scaleFonts(layout, k, floor, 0);
     (traces || []).forEach(function (t) { scaleFonts(t, k, floor, 0); });
+    axisType(layout, b);
     var m = layout.margin;
     if (m) ["l", "t", "b"].forEach(function (s) { if (typeof m[s] === "number") m[s] = Math.round(m[s] * k); });
     Object.keys(layout).forEach(function (key) { if (/^[xy]axis\d*$/.test(key) && layout[key] && layout[key].automargin === undefined) layout[key].automargin = true; });
