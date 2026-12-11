@@ -45,7 +45,7 @@ WARM = "#b4541f"
 COOL = "#3f6f8f"
 GRID = "#e8e6e0"
 
-TYPE_SCALE = 1.0  # how much larger every figure's type is drawn against its panels (apply)
+TYPE_SCALE = 1.25  # how much larger every figure's type is drawn against its panels (apply)
 FRAME_TYPE = 1.3  # the same for a loop's frames, which the pages show narrower than a still figure (scaled)
 LABEL_SIZE = 11  # an axis label (a colour bar's too): semibold, never smaller than this
 
@@ -105,13 +105,23 @@ def _hooks() -> None:
 
     def __init__(self, figsize=None, dpi=None, **kw):
         k = self._house_k = _SCALE[0]
+        self._house_frame = bool(_HELD)
         w, h = figsize if figsize is not None else mpl.rcParams["figure.figsize"]
         init(self, figsize=(w / k, h / k), dpi=(dpi or mpl.rcParams["figure.dpi"]) * k, **kw)
 
     def savefig(self, *args, dpi=None, **kw):
-        labels(self)
         k = getattr(self, "_house_k", 1.0)
-        return save(self, *args, dpi=dpi * k if isinstance(dpi, (int, float)) else dpi, **kw)
+        dpi = dpi * k if isinstance(dpi, (int, float)) else dpi
+        name = args[0] if args else kw.get("fname")
+        # a still drawn at a larger type keeps its title and footnote off its panels by growing (clear); a loop's
+        # frames keep one size, and their text is checked instead (audit)
+        if k != 1 and not getattr(self, "_house_frame", False) and "/anim/" not in str(name):
+            clear(self, dpi if isinstance(dpi, (int, float)) else None)
+        else:
+            labels(self)
+        out = save(self, *args, dpi=dpi, **kw)
+        audit(self, name)
+        return out
 
     Figure.__init__, Figure.savefig, Figure._house = __init__, savefig, True
 
@@ -172,6 +182,61 @@ def stipple(ax, lon, lat, mask, transform=None, zorder: float = 3.5, color: str 
     for c in getattr(cs, "collections", [cs]):  # the dots' colour, whatever the rcParams, and no outline
         c.set_edgecolor(color)
         c.set_linewidth(0.0)
+
+
+_AUDITED = set()  # the places a finding has been printed for (a loop's frames print one)
+
+
+def audit(fig, name=None) -> list:
+    """The figure's own lines of text checked after it is drawn: its titles, axis labels, legends and the text set on
+    the figure, for any that runs off the figure or over another. Each finding is printed once per output folder as
+    a workflow warning (HOUSE_AUDIT=0: not at all) and returned; a larger type scale is rolled out against these."""
+    if os.environ.get("HOUSE_AUDIT") == "0":
+        return []
+    try:
+        r = fig.canvas.get_renderer()
+    except AttributeError:
+        return []
+    parts = [(t, "text") for t in fig.texts] + [(leg, "legend") for leg in fig.legends]
+    if getattr(fig, "_suptitle", None) is not None:
+        parts.append((fig._suptitle, "title"))
+    for ax in fig.axes:
+        if not ax.get_visible():
+            continue
+        parts += [(a, "panel title") for a in (ax.title, ax._left_title, ax._right_title)]
+        parts += [(a, "axis label") for a in (ax.xaxis.label, ax.yaxis.label)]
+        if ax.get_legend() is not None:
+            parts.append((ax.get_legend(), "legend"))
+    found, seen = [], []
+    for ax in fig.axes:  # a panel's own notes: only those drawn outside it can leave the figure
+        for a in ax.texts if ax.get_visible() else ():
+            if a.get_visible() and a.get_text().strip() and not a.get_clip_on():
+                e = a.get_window_extent(r)
+                if e.width > 0 and (e.x0 < -2 or e.y0 < -2 or e.x1 > fig.bbox.width + 2 or e.y1 > fig.bbox.height + 2):
+                    found.append(f'note "{" ".join(a.get_text().split())[:40]}" runs off the figure')
+    for a, kind in parts:
+        said = a.get_text().strip() if hasattr(a, "get_text") else kind
+        if not a.get_visible() or not said:
+            continue
+        try:
+            e = a.get_window_extent(r)
+        except (RuntimeError, ValueError):
+            continue
+        if e.width <= 0 or e.height <= 0:
+            continue
+        said = " ".join(said.split())[:40]
+        if e.x0 < -2 or e.y0 < -2 or e.x1 > fig.bbox.width + 2 or e.y1 > fig.bbox.height + 2:
+            found.append(f'{kind} "{said}" runs off the figure')
+        for e2, kind2, said2 in seen:
+            w, h = min(e.x1, e2.x1) - max(e.x0, e2.x0), min(e.y1, e2.y1) - max(e.y0, e2.y0)
+            if w > 3 and h > -1 and "legend" not in (kind, kind2):  # (lines that touch read as one)
+                found.append(f'{kind} "{said}" over {kind2} "{said2}"')
+        seen.append((e, kind, said))
+    where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else "?"
+    if found and where not in _AUDITED:
+        _AUDITED.add(where)
+        print(f"::warning::house audit, {name}: " + "; ".join(found[:6]), flush=True)
+    return found
 
 
 def _extents(ax, renderer) -> list:
