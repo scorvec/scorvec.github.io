@@ -89,8 +89,9 @@ def normal_at(clim: xr.Dataset, valid: pd.Timestamp, like: xr.DataArray) -> xr.D
 
 def render(anom: xr.DataArray, gh: xr.DataArray, hemi: str, init: pd.Timestamp, step_h: int, out: Path) -> None:
     north = hemi == "nh"
-    fig = plt.figure(figsize=(8.4, 8.0), dpi=125)
-    gs = fig.add_gridspec(1, 2, width_ratios=[1, 0.04], left=0.03, right=0.9, top=0.86, bottom=0.075, wspace=0.05)
+    with house.scaled(house.FRAME_TYPE):
+        fig = plt.figure(figsize=(8.4, 8.0), dpi=125)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1, 0.04], left=0.03, right=0.88, top=0.875, bottom=0.06, wspace=0.05)
     proj = ccrs.NorthPolarStereo(central_longitude=0) if north else ccrs.SouthPolarStereo(central_longitude=0)
     ax = fig.add_subplot(gs[0, 0], projection=proj)
     ax.set_extent([-180, 180, LAT_EDGE, 90] if north else [-180, 180, -90, -LAT_EDGE], crs=PC)
@@ -110,40 +111,21 @@ def render(anom: xr.DataArray, gh: xr.DataArray, hemi: str, init: pd.Timestamp, 
     gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.5, zorder=4)
     gl.ylocator = plt.FixedLocator([40, 60, 80] if north else [-80, -60, -40])
     cb = fig.colorbar(cf, cax=fig.add_subplot(gs[0, 1]), ticks=LEVELS[::2])
-    cb.set_label("temperature minus its 1991–2020 normal, K", fontsize=9)
+    cb.set_label("anomaly from ERA5 1991–2020, K", fontsize=9)
     cb.ax.tick_params(labelsize=8)
     valid = init + pd.Timedelta(hours=step_h)
-    tag = f"F{step_h:03d}" if step_h else "analysis"
-    fig.suptitle(
-        f"Polar temperature — 10 hPa, {'northern' if north else 'southern'} hemisphere",
-        fontsize=14,
-        fontweight="bold",
-        x=0.03,
-        ha="left",
-        y=0.975,
-    )
+    when = "analysis" if step_h == 0 else f"day {step_h / 24:g}"
+    fig.text(0.03, 0.962, f"IFS control · 10 hPa temperature: {valid:%a %-d %b %HZ} ({when})", fontsize=14,
+             fontweight="bold")  # fmt: skip
     fig.text(
         0.03,
-        0.935,
-        f"ECMWF IFS control{' analysis' if not step_h else ''} · {init:%Y-%m-%d %HZ} {tag} · valid {valid:%a %d %b %HZ}\n"
-        f"shaded: temperature anomaly from the ERA5 1991–2020 normal of that day · black: height, dam, every "
+        0.922,
+        f"Run {init:%Y-%m-%d %HZ} · {'Northern' if north else 'Southern'} Hemisphere · one run · black every "
         f"{HEIGHT_STEP} dam",
-        fontsize=9,
-        color="#555",
-        ha="left",
-        va="top",
-        linespacing=1.45,
+        fontsize=9.5,
+        color="#333",
     )
-    fig.text(
-        0.03,
-        0.012,
-        "One run, not an ensemble: by the second week a warming here is one realisation of many.\n"
-        "The colour scale is fixed, the same in both hemispheres.",
-        fontsize=8,
-        color="#6f6b64",
-        ha="left",
-        va="bottom",
-    )
+    fig.text(0.03, 0.012, "ECMWF IFS control open data (CC BY 4.0), Google Cloud mirror", fontsize=8, color="#6f6b64")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=125, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
     plt.close(fig)

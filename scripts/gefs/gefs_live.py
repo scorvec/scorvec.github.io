@@ -904,6 +904,7 @@ def _vloop_job(spec):
     plt = _plt()
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
+    import house
     from cartopy.util import add_cyclic_point
     from matplotlib.colors import BoundaryNorm, ListedColormap
 
@@ -928,12 +929,13 @@ def _vloop_job(spec):
         old.unlink()
     frames = []
     for i in range(T.shape[0]):
-        fig = plt.figure(figsize=(3.9 * 3 + 0.2, 5.55))
+        with house.scaled(house.FRAME_TYPE):
+            fig = plt.figure(figsize=(3.9 * 3 + 0.2, 5.9))
         span = 1.0 / 3
         for col, (key, lab, unit) in enumerate(
             (("T", "Temperature", "K"), ("W", "Total wind", "kt"), ("Z", "Geopotential height", "m"))
         ):
-            ax = fig.add_axes([0.014 + col * span, 0.145, span * 0.945, 0.755], projection=proj)
+            ax = fig.add_axes([0.014 + col * span, 0.19, span * 0.945, 0.64], projection=proj)
             ax.set_extent([-180, 180, lat0, lat1], crs=ccrs.PlateCarree())
             ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.4, edgecolor="#555")
             ax.gridlines(lw=0.3, color="#bbb", ylocs=[phi], draw_labels=False)
@@ -976,18 +978,22 @@ def _vloop_job(spec):
                 color="#2c4a72",
                 fontweight="bold",
             )
-            cax = fig.add_axes([0.014 + col * span + span * 0.16, 0.072, span * 0.63, 0.020])
+            cax = fig.add_axes([0.014 + col * span + span * 0.16, 0.1, span * 0.63, 0.020])
             cb = fig.colorbar(msh, cax=cax, orientation="horizontal", extend="both", ticks=ticks)
-            cb.set_label(unit, fontsize=8, labelpad=1)
-            cb.ax.tick_params(labelsize=7, pad=1)
+            cb.ax.tick_params(labelsize=7.5, pad=1)
+            cax.text(1.07, 0.5, unit, transform=cax.transAxes, va="center", fontsize=8.5)
         valid = base + dt.timedelta(days=i)
-        fig.suptitle(
-            f"{'Northern' if north else 'Southern'} polar vortex — {lev} hPa · GEFS day {i + 1}, valid {valid:%a %d %b}",
-            fontsize=12.5,
-            fontweight="bold",
-            y=0.988,
-            va="top",
+        fig.text(0.014, 0.945, f"GEFS · {lev} hPa polar vortex: {valid:%a %-d %b} (day {i + 1})", fontsize=14,
+                 fontweight="bold")  # fmt: skip
+        fig.text(
+            0.014,
+            0.895,
+            f"Run {base:%Y-%m-%d} · {'Northern' if north else 'Southern'} Hemisphere · ensemble mean · lines: the "
+            "height · hatched: easterly wind",
+            fontsize=9.5,
+            color="#333",
         )
+        fig.text(0.014, 0.012, "NOAA GEFS (AWS Open Data)", fontsize=8, color="#6f6b64")
         fp = d / f"F{i:02d}.webp"
         fig.savefig(fp, dpi=100, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
         plt.close(fig)
