@@ -260,12 +260,12 @@ window.STAGE = {
           cap: function () { return "Active Kelvin and equatorial Rossby packets."; }},
   kelvin: {label: "Kelvin wave tracker (AIFS-ENS)", a: {label: "View", items: [["map","Map, day by day"],["hov","Along the equator"]]},
           frame: function (a) { return a === "hov" ? null : "sst_anim.html?embed=1&manifest=kelvin_manifest.json&region=kelvin&start=manifest"; },
-          img: function () { return "assets/sst/kelvin_hov.webp?v=0762d2466a1a"; }, ratio: function () { return "1652/560"; },
+          img: function () { return "assets/sst/kelvin_hov.webp?v=202612112052"; }, ratio: function () { return "1652/560"; },
           about: "about-kelvin", fit: false,
           cap: function (a) { return a === "hov" ? "Last 45 days of analyses, then AIFS-ENS to day 15." : "Ten days of analyses, then AIFS-ENS to day 15; K marks a crest."; }},
   okelvin: {label: "Ocean Kelvin waves", a: {label: "View", items: [["hov","Along the equator, with arrivals"],["map","Map, since March"]]},
           frame: function (a) { return a === "map" ? "sst_anim.html?embed=1&manifest=okelvin_manifest.json&region=okelvin" : null; },
-          img: function () { return "assets/sst/ocean_kelvin.webp?v=0762d2466a1a"; }, ratio: function () { return "1652/560"; },
+          img: function () { return "assets/sst/ocean_kelvin.webp?v=202612112052"; }, ratio: function () { return "1652/560"; },
           about: "about-okelvin", fit: false,
           cap: function (a) { return a === "map" ? "Satellite altimetry, last 200 days; K marks a crest, red warm, blue cold." : "Satellite altimetry along the equator."; }}
 }
@@ -292,7 +292,7 @@ window.STAGE = {
           var lab = Math.abs(s.u_ms) < 0.5 ? 'calm' : (west ? 'westerly' : 'easterly');
           html += '<div class="wwb-stn"><svg width="92" height="92" viewBox="0 0 100 100">'
             + '<circle cx="50" cy="50" r="44" fill="none" stroke="#ddd"/>'
-            + '<text x="50" y="13" text-anchor="middle" font-size="9" fill="#bbb">N</text>'
+            + '<text x="50" y="21" text-anchor="middle" font-size="15" fill="#6f6b64">N</text>'
             + '<g transform="rotate(' + bearing + ' 50 50)">'
             + '<line x1="50" y1="52" x2="50" y2="24" stroke="' + col + '" stroke-width="4"/>'
             + '<path d="M50 12 L42 30 L50 25 L58 30 Z" fill="' + col + '"/></g>'
