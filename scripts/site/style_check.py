@@ -48,7 +48,8 @@ RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 DECL = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 HEX = re.compile(r"#([0-9a-fA-F]{6})\b")
 FLOOR = {"px": 14.0, "rem": 0.875}
-FONT_SIZE = re.compile(r"font-size:\s*(\d*\.?\d+)(px|rem)\b")
+# a size written out, the low end of a clamp(), or the size inside the font shorthand
+FONT_SIZE = re.compile(r"(?:font-size:\s*(?:clamp\(\s*)?|(?<![\w-])font:[^;{}]*?[\s/])(\d*\.?\d+)(px|rem)\b")
 PHONE = re.compile(r"@media[^{]*max-width:\s*(\d+)px[^{]*\{")
 DRAWN = re.compile(r"\bsu[bp]\b|katex|leaflet|::before|::after|svg|canvas|\.car\b|\.ico\b")  # marks and drawn text
 SHARED_CSS = ("assets/site.css", "assets/stage.css", "assets/outlook.css")

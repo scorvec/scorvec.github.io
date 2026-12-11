@@ -352,7 +352,7 @@ def main():
                  letter-spacing: 0.02em; }}
   .nav-links a:hover, .nav-links a.active {{ color: var(--ink); }}
   main {{ max-width: min(94vw, 2000px); margin: 0 auto; padding: 2.5rem 2rem 4rem; }}
-  h1 {{ font-family: var(--serif); font-weight: 500; font-size: var(--t-h1);
+  h1 {{ font-family: var(--serif); font-weight: 600; font-size: var(--t-h1);
        margin-bottom: 0.4rem; }}
   .lede {{ color: var(--muted); max-width: 70ch; margin-bottom: 2rem; }}
   .hero {{ text-align: center; margin: 0 auto 2.5rem; }}

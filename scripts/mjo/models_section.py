@@ -330,7 +330,7 @@ SCRIPT = r"""
 CSS = """
   #mjo-models .mm-ctl { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; align-items: center; margin: 0.6rem 0 0.8rem; font-size: 0.92rem; color: var(--muted); }
   #mjo-models .mm-ctl > span { display: inline-flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
-  #mjo-models .mm-tog { font: 500 0.84rem var(--sans); color: var(--ink2); background: #fff; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
+  #mjo-models .mm-tog { font: 500 0.875rem var(--sans); color: var(--ink2); background: #fff; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
   #mjo-models .mm-legend { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.6rem; }
   #mjo-models .mm-tog { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.85rem 0.35rem 0.6rem; text-align: left; }
   #mjo-models .mm-tog i { width: 1.1rem; height: 0.3rem; border-radius: 2px; background: var(--c); opacity: 0.35; flex: none; }

@@ -5,7 +5,7 @@
 .rail-group { margin-bottom: 0.75rem; }
 /* accordion: group titles are buttons; only .open groups list their figures (stage.js opens the
    group of the selected figure and collapses the rest, so the rail fits without scrolling) */
-.ss-rail .rail-title { display: flex; align-items: center; gap: 0.4rem; width: 100%; text-align: left; font: 600 0.82rem var(--sans); color: var(--ink2); background: transparent; border: 0; border-radius: 3px; margin: 0.2rem 0.55rem 0.3rem; padding: 0.4rem 0.45rem; cursor: pointer; }
+.ss-rail .rail-title { display: flex; align-items: center; gap: 0.4rem; width: 100%; text-align: left; font: 600 0.875rem var(--sans); color: var(--ink2); background: transparent; border: 0; border-radius: 3px; margin: 0.2rem 0.55rem 0.3rem; padding: 0.4rem 0.45rem; cursor: pointer; }
 .rail-title:hover { background: var(--accent-light); color: var(--accent); }
 .rail-group.has .rail-title { color: var(--accent); }
 .rail-title .car { width: 0.7rem; font-size: 0.7rem; color: var(--muted); }
@@ -15,7 +15,7 @@
 .rail-title .lbl { flex: 1; }
 .rail-title .n { font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 .rail-group:not(.open) button[data-p] { display: none; }
-.rail-group button[data-p] { display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left; font: 500 0.86rem var(--sans); color: var(--ink2); background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0 3px 3px 0; padding: 0.3rem 0.55rem 0.3rem 1.3rem; cursor: pointer; transition: background .15s, color .15s; }
+.rail-group button[data-p] { display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left; font: 500 0.875rem var(--sans); color: var(--ink2); background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0 3px 3px 0; padding: 0.3rem 0.55rem 0.3rem 1.3rem; cursor: pointer; transition: background .15s, color .15s; }
 .rail-group button[data-p] .ico { display: none; }
 .rail-group button:hover { background: var(--accent-light); color: var(--accent); }
 .rail-group button.on { background: var(--accent-light); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
@@ -27,10 +27,10 @@
   border: 1px solid var(--edge); border-radius: 6px; padding: 0.4rem 0.6rem; }
 .rail-find input:focus-visible, .ss-sheet-find input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .rail-find { margin: 0 0.1rem 0.6rem; }
-.ss-none { margin: 0.2rem 0.6rem 0.6rem; font: 400 0.84rem var(--sans); color: var(--muted); }
+.ss-none { margin: 0.2rem 0.6rem 0.6rem; font: 400 0.875rem var(--sans); color: var(--muted); }
 .rail-start { margin: 0 0 0.7rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--rule); }
-.rail-start-h { font: 600 0.82rem var(--sans); color: var(--ink2); padding: 0.2rem 0.5rem 0.3rem; }
-.rail-start button, .rail-start a { display: block; width: 100%; box-sizing: border-box; text-align: left; font: 500 0.86rem var(--sans); color: var(--ink2);
+.rail-start-h { font: 600 0.875rem var(--sans); color: var(--ink2); padding: 0.2rem 0.5rem 0.3rem; }
+.rail-start button, .rail-start a { display: block; width: 100%; box-sizing: border-box; text-align: left; font: 500 0.875rem var(--sans); color: var(--ink2);
   background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0 3px 3px 0; padding: 0.28rem 0.55rem 0.28rem 1.3rem; cursor: pointer; text-decoration: none; }
 .rail-start button:hover, .rail-start a:hover { background: var(--accent-light); color: var(--accent); }
 .rail-start button.on { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
@@ -46,7 +46,7 @@
 .crumb .path span { color: var(--muted); margin: 0 0.35rem; }
 .crumb .nav { display: flex; }
 /* quiet buttons: "Larger" apart, previous and next joined like the option rows */
-.crumb .nav button { font: 500 0.82rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.28rem 0.7rem; cursor: pointer; }
+.crumb .nav button { font: 500 0.875rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.28rem 0.7rem; cursor: pointer; }
 .crumb .nav #prevBtn { border-radius: 6px 0 0 6px; }
 .crumb .nav #nextBtn { border-radius: 0 6px 6px 0; margin-left: -1px; }
 .crumb .nav button:hover { background: var(--accent-light); color: var(--accent); }
@@ -81,7 +81,7 @@
 .ss-main .about p { font-size: 0.95rem; color: var(--ink2); line-height: 1.65; max-width: 125ch; margin: 0.6rem 0; }
 .ss-main .about .chart-sources, .ss-main .about .chart-card-footer { font-size: 0.875rem; color: var(--muted); display: block; margin-top: 0.4rem; }
 .ss-main .about h2, .ss-main .about h3 { font-size: 1.05rem; margin: 0.6rem 0 0.2rem; }
-.kbd { font: 600 0.7rem var(--sans); color: var(--muted); border: 1px solid var(--rule); border-radius: 3px; padding: 0 0.3rem; }
+.kbd { font: 600 0.875rem var(--sans); color: var(--muted); border: 1px solid var(--rule); border-radius: 3px; padding: 0 0.3rem; }
 .hint { font-size: 0.875rem; color: var(--muted); padding: 0.4rem 1.2rem 0.7rem; }
 /* the keyboard line is read out, not shown; the page's credits fold under one line */
 .ss-main .hint { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
