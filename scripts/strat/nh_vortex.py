@@ -108,6 +108,7 @@ import argparse
 import glob
 import json
 import sys
+import textwrap
 from pathlib import Path
 
 import pyproj  # noqa: F401  (load pyproj's libproj before xarray/eccodes: without it the process aborts at exit)
@@ -122,7 +123,9 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
 
-house.apply()
+TYPE = 1.25  # the figures' type against their panels: the pages show them narrower than they are drawn
+house.apply(scale=TYPE)
+import matplotlib.dates as mdates
 from matplotlib import patheffects
 from matplotlib.lines import Line2D
 from quantmet.degdays import doy366
@@ -163,11 +166,11 @@ DETREND = {"zcap", "tcap10"}  # see the module docstring for why only these
 CONTROLS = ("hres", "aifsc")  # an ensemble's control run, drawn and recorded on its own
 # every key of the record, as its panel: the y-axis label, and whether it is an anomaly against the MERRA-2 median
 PANELS = {
-    "u10": ("u at 10 hPa, 60°N  (m s$^{-1}$)", False),
-    "u100": ("u at 100 hPa, 60°N  (m s$^{-1}$)", False),
-    "zcap": (f"100 hPa {CAP[0]:.0f}–{CAP[1]:.0f}°N height anomaly (m)", True),
-    "tcap10": (f"10 hPa {TCAP[0]:.0f}–{TCAP[1]:.0f}°N temperature anomaly (K)", True),
-    "dT10": (f"10 hPa T, {POLE:.0f}–90°N minus {PHI:.0f}°N  (K)", False),
+    "u10": ("u at 10 hPa, 60°N (m/s)", False),
+    "u100": ("u at 100 hPa, 60°N (m/s)", False),
+    "zcap": (f"100 hPa height anomaly,\n{CAP[0]:.0f}–{CAP[1]:.0f}°N (m)", True),
+    "tcap10": (f"10 hPa temperature anomaly,\n{TCAP[0]:.0f}–{TCAP[1]:.0f}°N (K)", True),
+    "dT10": (f"10 hPa temperature,\n{POLE:.0f}–90°N minus {PHI:.0f}°N (K)", False),
 }
 ANOM = tuple(k for k, (_, anom) in PANELS.items() if anom)
 
@@ -961,11 +964,13 @@ def _panel(ax, key: str, runs: dict, clim: dict, obs: dict, base: pd.Timestamp, 
     doy = _cday(span)
     q10, q50, q90 = clim_doy(clim[key])
     b = q50.reindex(doy).values if anom else np.zeros(len(span))
-    lab = f"MERRA-2 climatology 10–90% ({clim[key].index[0].year}–" + (
-        f", detrended to {base:%Y})" if key in DETREND else ")"
-    )
     ax.fill_between(
-        span, q10.reindex(doy).values - b, q90.reindex(doy).values - b, color="#e6e3dc", zorder=0, label=lab
+        span,
+        q10.reindex(doy).values - b,
+        q90.reindex(doy).values - b,
+        color="#e6e3dc",
+        zorder=0,
+        label=f"MERRA-2 10–90 % ({clim[key].index[0].year}–), median dotted",
     )
     if not anom:
         ax.plot(span, q50.reindex(doy).values, color="#9a958c", ls=":", lw=1.1, zorder=1)
@@ -1001,7 +1006,6 @@ def _panel(ax, key: str, runs: dict, clim: dict, obs: dict, base: pd.Timestamp, 
     ax.axvline(base, color="#8a8680", lw=1, zorder=3)
     ax.set_ylabel(ylab)
     ax.grid(alpha=0.22)
-    ax.legend(loc="upper left", fontsize=7.4, ncol=3, framealpha=0.9)
     if key in CRITERIA:
         name, msg, share = CRITERIA[key]
         ax.axhline(0, color="#a33", lw=1.5, zorder=4)
@@ -1012,22 +1016,34 @@ def _panel(ax, key: str, runs: dict, clim: dict, obs: dict, base: pd.Timestamp, 
         ax.text(0.005, 0.05, msg, transform=ax.transAxes, fontsize=8, color="#a33", style="italic")
     if key in SIGNS:
         ax.axhline(0, color="#8a8680", lw=1, ls=":", zorder=4)
-        # at the bottom: at the top the legend hid it
         ax.text(0.005, 0.04, SIGNS[key], transform=ax.transAxes, fontsize=8, color="#6f6b64", style="italic")
 
 
 def _figure(keys: tuple, title: str, footer: str, out: Path, height: float, ctx: dict) -> None:
-    """A column of _panel()s under one title, the footer beneath, 13 inches wide and `height` tall."""
+    """A column of _panel()s under one title and one legend (every panel draws the same series), the footer beneath,
+    13 inches wide and `height` tall."""
     fig, axes = plt.subplots(len(keys), 1, figsize=(13, height), sharex=True)
     for ax, key in zip(axes, keys):
         _panel(ax, key, **ctx)
-    fig.suptitle(title, fontsize=14, fontweight="bold", y=0.996)
+    seen: dict = {}
+    for ax in axes:  # a model missing from one panel still gets its entry
+        for h, lab in zip(*ax.get_legend_handles_labels()):
+            seen.setdefault(lab, h)
+    ncol = 4
+    rows = -(-len(seen) // ncol)
+    h_in = fig.get_figheight()  # the panels' inches (house.apply's scale has already divided the size asked for)
+    fig.suptitle(title, fontsize=14, fontweight="bold", y=1 - 0.06 / h_in, va="top")
+    fig.legend(
+        seen.values(), seen.keys(), loc="upper center", bbox_to_anchor=(0.5, 1 - 0.36 / h_in), ncol=ncol, fontsize=9,
+        frameon=False, columnspacing=1.6, handlelength=2.4,
+    )  # fmt: skip
+    footer = "\n".join(textwrap.fill(line, 215) for line in footer.split("\n"))
     fig.text(0.5, 0.004, footer, ha="center", va="bottom", fontsize=8, color="#6f6b64", linespacing=1.5)
-    fig.autofmt_xdate()
-    foot = 0.17 * (footer.count("\n") + 1) + 0.05  # inches: the footer's lines under the rotated dates
-    fig.tight_layout(rect=(0, foot / height, 1, 1 - 0.17 / height))
-    for ax in axes:
-        house.legend_room(ax)
+    base, span = ctx["base"].normalize(), ctx["span"]  # a date every four days, counted from the newest start
+    axes[-1].set_xticks([d for d in span if (d.normalize() - base).days % 4 == 0])
+    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    foot = 0.15 * (footer.count("\n") + 1) + 0.12  # inches: the footer's lines under the dates
+    fig.tight_layout(rect=(0, foot / h_in, 1, 1 - (0.22 + 0.19 * rows) / h_in))
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=112, facecolor="white", bbox_inches="tight", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
