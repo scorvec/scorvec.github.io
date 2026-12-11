@@ -62,21 +62,26 @@ fetch)
   exit 0
   ;;
 fetch-sub)
-  # SEAS5_SUB=ahead (the machine that fetches the issue's daily and six-hourly forecasts): every request is placed
-  # on the CDS first, so their hours in its queue overlap, then each is awaited in the order of the page's cards.
+  # SEAS5_SUB=ahead (the machine that fetches the issue's daily and six-hourly forecasts): the CDS holds a few
+  # requests of the key in its queue at once (cds_seq AHEAD_MAX), so a pass places the next ones and a pass awaits
+  # those placed, in the order of the page's cards, until nothing is owed or SUB_DEADLINE has passed.
   # SEAS5_SUB=check (a run that gets those files from elsewhere): nothing is asked of the CDS, the pass only lists
   # what is still owed. Unset: each sequential.
+  SUBS=("seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_wind.py fetch" "seas5_snow.py fetch"
+        "seas5_regimes_fetch.py forecast" "seas5_ssw.py fetch --only u10")
+  subs() { local s; for s in "${SUBS[@]}"; do "$PY" $s --issue "$ISSUE" || true; done; }   # $s: a script and its words
   export CDS_SEQ_OWED="${CDS_SEQ_OWED:-$(mktemp)}"
   case "${SEAS5_SUB:-}" in
   ahead)
-    export CDS_SEQ_AHEAD=queue
-    for s in "seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_wind.py fetch" "seas5_snow.py fetch" \
-             "seas5_regimes_fetch.py forecast" "seas5_ssw.py fetch --only u10"; do
-      # shellcheck disable=SC2086
-      "$PY" $s --issue "$ISSUE" || true
+    while :; do
+      : > "$CDS_SEQ_OWED"; CDS_SEQ_AHEAD=queue subs | grep -e "job " -e "FAILED" -e "failed" || true
+      [ -s "$CDS_SEQ_OWED" ] || break                                  # everything is here
+      [ "$(date +%s)" -lt "${SUB_DEADLINE:-0}" ] || break
+      T=$(date +%s); : > "$CDS_SEQ_OWED"; CDS_SEQ_AHEAD=collect subs | grep -e "done " -e "adopting" -e "failed" || true
+      # a pass that had nothing to await (the queue is held by other requests) comes back in a quarter of an hour
+      if [ $(( $(date +%s) - T )) -lt 600 ]; then sleep 900; else sleep 60; fi
     done
-    echo "placed on the CDS: $(sort -u "$CDS_SEQ_OWED" | wc -l | tr -d ' ') request(s)"; : > "$CDS_SEQ_OWED"
-    export CDS_SEQ_AHEAD=collect ;;
+    export CDS_SEQ_AHEAD=check ;;   # the list of what is still owed, below, asks the CDS for nothing more
   check) export CDS_SEQ_AHEAD=check ;;
   esac
   timed "fetch popT (6-hourly t2m, US + Brazil)"      "$PY" seas5_popT.py fetch --issue "$ISSUE"

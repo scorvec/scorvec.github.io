@@ -42,7 +42,7 @@ name: ECMWF SEAS5 seasonal outlook (monthly)
 # CDS courtesy: one key, so every request is sequential (never parallel), retried at most three times
 # with a pause, and nothing already held is requested again. The one exception is the issue's daily and six-hourly
 # forecasts (25 requests, each hours in the CDS queue): they are not fetched here. The machine that fetches them
-# queues them together and uploads the files to the release SUB_TAG; this job takes them from there (SEAS5_SUB=check
+# keeps the CDS queue as full as the CDS allows and uploads the files to the release SUB_TAG; this job takes them from there (SEAS5_SUB=check
 # makes the fetch step ask the CDS for nothing and list what is still owed). Licence: Copernicus (the page carries
 # "Contains modified Copernicus Climate Change Service information 2026"). The CDS client sends its
 # own honest User-Agent (cdsapi/<version>).
