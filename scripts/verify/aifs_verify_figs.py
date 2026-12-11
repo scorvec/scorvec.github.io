@@ -47,7 +47,9 @@ NAME = {
     "control": "member 0, as published",
     "ensmean": "ensemble mean",
 }
-COL = {"single": "#b3372f", "matched": "#2c5f8a", "control": "#8fb0cc", "ensmean": "#5c5a55"}
+# the site's model colours (house.MODEL, read in style()): the AIFS single its gold, the ensemble's lines its sienna
+ROLE = {"single": "aifs1", "matched": "aifs", "control": "aifs", "ensmean": "aifs"}
+COL: dict[str, str] = {}
 STY = {"single": "-", "matched": "-", "control": "--", "ensmean": ":"}
 FDR_Q = 0.10  # false discovery rate over all scorecard cells (3 comparisons x RMSE/ACC x rows x leads)
 ALPHA = 0.05  # and each cell's own two-sided p
@@ -180,6 +182,7 @@ def style():
     import house
 
     house.apply()
+    COL.update({m: house.MODEL[k] for m, k in ROLE.items()})
 
     plt.rcParams.update(
         {

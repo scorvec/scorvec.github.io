@@ -2469,8 +2469,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       b: t => avOpt("Variable", [["z500", "500 hPa height"], ["t850", "850 hPa temperature"],
         ...(t === "era5" ? [["msl", "sea-level pressure"], ["t2m", "2 m temperature"]] : [])]),
       img: (t, v) => `/assets/verify/aifs_lead_${t}_${v}_nh.webp`,
-      cap: t => `Northern Hemisphere 20–80°N against ${t === "era5" ? "ERA5" : "radiosondes"}. Red: AIFS single; dark blue: member 0, ` +
-        "matched; light blue dashed: member 0 as published; grey dotted: ensemble mean.",
+      cap: t => `Northern Hemisphere 20–80°N against ${t === "era5" ? "ERA5" : "radiosondes"}: the AIFS single run, the ensemble’s ` +
+        "member 0 (matched, and dashed as published) and the ensemble mean (dotted).",
     },
     aifs_spectra: {
       bust: "hourly",
