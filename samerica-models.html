@@ -1784,7 +1784,7 @@
         var px = W / 2 + (x[1] - view.cx) / view.s, py = H / 2 - (x[2] - view.cy) / view.s, hi = x[0] > 0;
         ctx.font = "700 20px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,255,255,0.95)";
         ctx.strokeText(hi ? "H" : "L", px, py); ctx.fillStyle = hi ? "#1c3fa8" : "#b0171f"; ctx.fillText(hi ? "H" : "L", px, py);
-        ctx.font = "600 11px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeText(Math.round(x[3]), px, py + 15); ctx.fillText(Math.round(x[3]), px, py + 15);
+        ctx.font = "600 12.5px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeText(Math.round(x[3]), px, py + 15); ctx.fillText(Math.round(x[3]), px, py + 15);
         ctx.font = FONT;
       });
     });
@@ -1888,7 +1888,7 @@
     cv.style.height = vert ? "100%" : hpx + "px";
     var r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; return { ctx: ctx, w: r.width, h: r.height, vert: vert };
+    ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; return { ctx: ctx, w: r.width, h: r.height, vert: vert };
   }
   function hLab(ctx, txt, x, x0, x1, yy, Sx) { var w = ctx.measureText(txt).width, cx = Math.min(Math.max(x, x0 + w / 2), x1 - w / 2); if (cx - w / 2 < Sx.r + 7) return; ctx.fillText(txt, cx, yy); Sx.r = cx + w / 2; }
   function rgbaStr(c) { return typeof c === "string" ? c : "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + (c[3] == null ? 1 : c[3]) + ")"; }
@@ -1916,7 +1916,7 @@
   function drawLegendRate() {
     var g = legSetup(92), vt = [0.1, 0.5, 1, 2.5, 5, 10, 25, 50], ctx = g.ctx, lo5 = 5, hi72 = 72, names = [1, 2, 3, 4, 5];
     $("legT").textContent = "Precipitation rate, mm/h (not reflectivity), coloured by type · isobars every 2 hPa (4 hPa zoomed out)";
-    ctx.font = "12.5px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#3d4540";
+    ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = "#3d4540";
     var cap = function (t) { return PT_NAMES[t].replace(/^./, function (a) { return a.toUpperCase(); }); };
     if (g.vert) {
       var cw = 10, xs = 6, y0 = g.h - 12, top = Math.ceil(Math.max.apply(null, names.map(function (t) { return ctx.measureText(cap(t)).width; }))) + 14;

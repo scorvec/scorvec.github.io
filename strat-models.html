@@ -1460,7 +1460,7 @@
     cv.style.height = vert ? "100%" : hpx + "px";
     var r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; return { ctx: ctx, w: r.width, h: r.height, vert: vert };
+    ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; return { ctx: ctx, w: r.width, h: r.height, vert: vert };
   }
   function hLab(ctx, txt, x, x0, x1, yy, Sx) { var w = ctx.measureText(txt).width, cx = Math.min(Math.max(x, x0 + w / 2), x1 - w / 2); if (cx - w / 2 < Sx.r + 7) return; ctx.fillText(txt, cx, yy); Sx.r = cx + w / 2; }
   function rgbaStr(c) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + (c[3] == null ? 1 : c[3]) + ")"; }

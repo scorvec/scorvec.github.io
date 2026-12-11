@@ -2735,7 +2735,7 @@
         var px = W / 2 + (x[1] - view.cx) / view.s, py = H / 2 - (x[2] - view.cy) / view.s, hi = x[0] > 0;
         ctx.font = "700 20px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,255,255,0.95)";
         ctx.strokeText(hi ? "H" : "L", px, py); ctx.fillStyle = hi ? "#1c3fa8" : "#b0171f"; ctx.fillText(hi ? "H" : "L", px, py);
-        ctx.font = "600 11px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeText(Math.round(x[3]), px, py + 15); ctx.fillText(Math.round(x[3]), px, py + 15);
+        ctx.font = "600 12.5px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeText(Math.round(x[3]), px, py + 15); ctx.fillText(Math.round(x[3]), px, py + 15);
       });
       ctx.font = FONT; ctx.textAlign = "center";
     }
@@ -2917,7 +2917,7 @@
     cv.style.height = vert ? "100%" : hpx + "px";
     var r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; return { ctx: ctx, w: r.width, h: r.height, vert: vert };
+    ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; return { ctx: ctx, w: r.width, h: r.height, vert: vert };
   }
   // a horizontal bar's tick label, skipped when its measured text would touch the previous one (a fixed 24-34 px
   // spacing lets "100 250" and "1.5k 2k" run together on phones), kept inside the bar's ends
@@ -2946,7 +2946,7 @@
     $("legT").textContent = rate ? "Precipitation rate, mm/h (not reflectivity), coloured by type · isobars every 2 hPa (4 hPa zoomed out)" : "Simulated reflectivity, dBZ, 1 km above ground, coloured by precipitation type at the surface · isobars every 2 hPa (4 hPa zoomed out)";
     if (g.vert) {                                   // five type columns, names written up the column heads, dBZ (or mm/h) ticks on the right
       var ctx = g.ctx, lo5 = 5, hi72 = 72, cw = 10, xs = 6, y0 = g.h - 12;
-      ctx.save(); ctx.font = "12.5px 'Source Sans 3', Arial, sans-serif";
+      ctx.save(); ctx.font = "14px 'Source Sans 3', Arial, sans-serif";
       // column heads tall enough for the longest name ("Rain/snow mix" was cut at a fixed 74 px)
       var top = Math.ceil(Math.max.apply(null, [1, 2, 3, 4, 5].map(function (t) { return ctx.measureText(PT_NAMES[t]).width; }))) + 14; ctx.fillStyle = "#3d4540"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       [1, 2, 3, 4, 5].forEach(function (t, k) { ctx.save(); ctx.translate(xs + k * (cw + 1) + cw / 2, top - 6); ctx.rotate(-Math.PI / 2);
@@ -2960,7 +2960,7 @@
       return;
     }
     var cv = $("leg"), r = { width: g.w }, ctx = g.ctx;
-    ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+    ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "right";
     // the type names' column fits the longest name ("Rain/snow mix" was clipped at a fixed 78 px on phones)
     var lab = Math.ceil(Math.max.apply(null, [1, 2, 3, 4, 5].map(function (t) { return ctx.measureText(PT_NAMES[t]).width; }))) + 8,
         x0 = 6 + lab, x1 = r.width - 6, lo = 5, hi = 72, bh = 11;
@@ -2986,7 +2986,7 @@
     var x0 = 6, x1 = r.width - 6, bh = 14, y = 4, bw = (x1 - x0) / n;
     for (var i = 0; i < n; i++) { ctx.fillStyle = C[i]; ctx.fillRect(x0 + i * bw, y, Math.ceil(bw), bh); }
     ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
-    ctx.fillStyle = "#3d4540"; ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#3d4540"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     var S = { r: -1e9 };
     for (i = 0; i < L.length; i++) {
       var x = x0 + i * bw; ctx.fillRect(x - 0.5, y + bh, 1, 4);
@@ -3003,7 +3003,7 @@
     var ctx = g.ctx, x0 = 6, x1 = g.w - 6, bh = 14, y = 4, bw = (x1 - x0) / n;
     for (var i = 0; i < n; i++) { ctx.fillStyle = C[i]; ctx.fillRect(x0 + i * bw, y, Math.ceil(bw), bh); }
     ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
-    ctx.fillStyle = "#3d4540"; ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#3d4540"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     var S = { r: -1e9 };
     for (i = 1; i < L.length; i++) { var x = x0 + i * bw; ctx.fillRect(x - 0.5, y + bh, 1, 4); hLab(ctx, lab(i), x, x0, x1, y + bh + 5, S); }
   }
@@ -3014,7 +3014,7 @@
     var ctx = g.ctx, x0 = 6, x1 = g.w - 6, bh = 14, y = 4, bw = (x1 - x0) / n;
     for (var i = 0; i < n; i++) { ctx.fillStyle = C[i]; ctx.fillRect(x0 + i * bw, y, Math.ceil(bw), bh); }
     ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
-    ctx.fillStyle = "#3d4540"; ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#3d4540"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     var S = { r: -1e9 };
     for (i = 0; i < L.length; i++) { var x = x0 + i * bw; ctx.fillRect(x - 0.5, y + bh, 1, 4); hLab(ctx, lab(L[i]), x, x0, x1, y + bh + 5, S); }
   }
@@ -3027,7 +3027,7 @@
     var ctx = g.ctx, x0 = 6, x1 = g.w - 6, bh = 14, y = 4, bw = (x1 - x0) / n;
     for (var i = 0; i < n; i++) { ctx.fillStyle = C[i]; ctx.fillRect(x0 + i * bw, y, Math.ceil(bw), bh); }
     ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
-    ctx.fillStyle = "#3d4540"; ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#3d4540"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     var S = { r: -1e9 };
     for (i = 1; i < n; i++) { var x = x0 + i * bw; if (!lab(i)) continue; ctx.fillRect(x - 0.5, y + bh, 1, 4); hLab(ctx, lab(i), x, x0, x1, y + bh + 5, S); }
   }
@@ -3085,7 +3085,7 @@
       if (c) { ctx.fillStyle = "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + c[3] + ")"; ctx.fillRect(px, y, 1.2, bh); }
     }
     ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
-    ctx.fillStyle = "#3d4540"; ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#3d4540"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     var S = { r: -1e9 };
     tks.forEach(function (tk) {
       var tv = tk[0], x = xOf(tv); if (x < x0 - 1 || x > x1 + 1) return;
@@ -3795,7 +3795,7 @@
     for (var px = x0; px < x1; px++) { var c = diffColour(((px - x0) / (x1 - x0) * 2 - 1) * spec.range, spec.range);
       ctx.fillStyle = "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + c[3] + ")"; ctx.fillRect(px, y, 1.2, bh); }
     ctx.strokeStyle = "#8c918b"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
-    ctx.fillStyle = "#3d4540"; ctx.font = "13.5px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#3d4540"; ctx.font = "14px 'Source Sans 3', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     [-1, -0.5, 0, 0.5, 1].forEach(function (f) { var x = x0 + (f + 1) / 2 * (x1 - x0); ctx.fillRect(x - 0.5, y + bh, 1, 4);
       ctx.fillText((f > 0 ? "+" : f < 0 ? "−" : "") + Math.abs(f * spec.range), Math.min(Math.max(x, x0 + 10), x1 - 10), y + bh + 5); });
   }

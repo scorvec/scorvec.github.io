@@ -9,7 +9,7 @@
   if (!root) return;
   var KT = 1 / 0.514444;
   var MAN = null, HC = null, DOC = {}, VAL = null, LIVE = null, ready = false, loading = {};
-  var COL = { aifs: "#2a6fdb", ifs: "#c2410c", gfs: "#15803d", hrrr: "#9333ea", ships: "#d97706", tdr: "#b91c1c", fan: "#7c8da6" };
+  var COL = { aifs: "#b4541f", ifs: "#1f4b6e", gfs: "#5a6f2b", hrrr: "#9333ea", ships: "#d97706", tdr: "#b91c1c", fan: "#7c8da6" };
   var MLAB = { aifs: "AIFS single", ifs: "IFS control", gfs: "GFS", hrrr: "HRRR" };
   var MEAS = [
     ["deep", "200–850 hPa", "kt"], ["low", "850–500 hPa", "kt"], ["up", "500–200 hPa", "kt"], ["gs", "Generalized shear", "kt"],

@@ -829,7 +829,7 @@
     var x0 = spec.xr[0], x1 = spec.xr[1], y0 = spec.yr[0], y1 = spec.yr[1];
     var sx = function (x) { return L + (x - x0) / (x1 - x0) * pw; }, sy = function (y) { return Tp + (1 - (y - y0) / (y1 - y0)) * ph; };
     this.sx = sx; this.sy = sy; this.box = [L, Tp, pw, ph]; this.ix = function (px) { return x0 + (px - L) / pw * (x1 - x0); };
-    c.font = "13px " + getComputedStyle(document.body).fontFamily; c.textBaseline = "middle";
+    c.font = "14px " + getComputedStyle(document.body).fontFamily; c.textBaseline = "middle";
     // y grid
     c.strokeStyle = "#ecebe5"; c.lineWidth = 1; c.fillStyle = "#5f6660"; c.textAlign = "right";
     (spec.yticks || []).forEach(function (t) { var y = Math.round(sy(t[0])) + 0.5; c.beginPath(); c.moveTo(L, y); c.lineTo(L + pw, y); c.stroke(); c.fillText(t[1], L - 6, y); });
@@ -882,7 +882,7 @@
       labs.sort(function (a, b) { return a.y - b.y; });
       labs.forEach(function (a, i) { a.ly = i ? Math.max(a.y, labs[i - 1].ly + gapY) : a.y; });
       for (var j = labs.length - 1; j >= 0; j--) labs[j].ly = Math.min(labs[j].ly, j === labs.length - 1 ? Tp + ph : labs[j + 1].ly - gapY);
-      c.font = "600 11px " + getComputedStyle(document.body).fontFamily; c.textAlign = "left"; c.textBaseline = "middle"; c.lineWidth = 1;
+      c.font = "600 12.5px " + getComputedStyle(document.body).fontFamily; c.textAlign = "left"; c.textBaseline = "middle"; c.lineWidth = 1;
       labs.forEach(function (a) {
         c.strokeStyle = a.col; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(L + pw + 4, a.ly); c.stroke(); c.globalAlpha = 1;
         c.fillStyle = a.col; c.fillText(a.t, L + pw + 6, a.ly);
@@ -1011,7 +1011,7 @@
       if (st.day) {
         c.setLineDash([6, 4]); c.lineWidth = 1.2; c.strokeStyle = st.s.color; c.globalAlpha = 0.7;
         [st.day.max, st.day.min].forEach(function (v, k) { var Y = sy(cU(v)); c.beginPath(); c.moveTo(0, Y); c.lineTo(4000, Y); c.stroke();
-          c.globalAlpha = 1; c.fillStyle = "#1d211b"; c.textAlign = "left"; c.font = "12.5px " + getComputedStyle(document.body).fontFamily;
+          c.globalAlpha = 1; c.fillStyle = "#1d211b"; c.textAlign = "left"; c.font = "14px " + getComputedStyle(document.body).fontFamily;
           c.fillText("yesterday " + (k ? "low " : "high ") + fT(v) + state.unit + " (official)", 62, Y + (k ? 10 : -9)); c.globalAlpha = 0.7; });
         c.setLineDash([]); c.globalAlpha = 1;
       }
@@ -1112,7 +1112,7 @@
     var n = 0; st.obs.forEach(function (o) { if (o[E] < e0 || o[E] > e1 || o[SPD] == null) return; n++; if (o[DIR] == null || o[SPD] < 3) return;
       var k = Math.round(o[DIR] / 22.5) % 16, cls = o[SPD] < 10 ? 0 : o[SPD] < 20 ? 1 : 2; bins[k][cls]++; });
     var mx = 0; bins.forEach(function (b) { mx = Math.max(mx, b[0] + b[1] + b[2]); });
-    var cx = W / 2, cy = W / 2, R = 92; c.strokeStyle = "#e3e5df"; c.fillStyle = "#5f6660"; c.font = "12px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    var cx = W / 2, cy = W / 2, R = 92; c.strokeStyle = "#e3e5df"; c.fillStyle = "#5f6660"; c.font = "14px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
     [0.33, 0.66, 1].forEach(function (f) { c.beginPath(); c.arc(cx, cy, R * f, 0, 6.283); c.stroke(); });
     [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(function (p) { var a = (p[1] - 90) * Math.PI / 180; c.fillText(p[0], cx + Math.cos(a) * (R + 10), cy + Math.sin(a) * (R + 10)); });
     if (!mx) return;
