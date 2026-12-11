@@ -462,7 +462,7 @@ TABS = {
 #   before       insert before the literal `anchor`; optionally delete `drop` (a regex) first
 # fixes: literal (old, new) substrings — the top padding that used to clear a fixed nav.
 PAGES = [
-    dict(path="index.html", mode="nav", skin="overlay", footer=False),
+    dict(path="index.html", mode="nav", skin="overlay"),
     dict(
         path="enso-forecasts.html",
         mode="site-header",
@@ -559,7 +559,6 @@ PAGES = [
     dict(
         path="404.html",
         mode="after-body",
-        footer=False,
         fixes=[
             (
                 "display:flex;\nmin-height:100vh;align-items:center;justify-content:center;margin:0;",

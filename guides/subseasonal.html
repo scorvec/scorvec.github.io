@@ -37,7 +37,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="/assets/site.css?v=76a9957a70">
 <style>
   body { background: var(--bg); color: var(--ink); margin: 0; }
   .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
@@ -268,9 +268,8 @@ view uses the same methods on the GEFSv12 reforecast; <a href="/guides/gefs.html
 
 <h2>How every figure is built</h2>
 
-<section id="reference">
+<section id="reference" data-fig="none">
 <h3>The reference period</h3>
-<p class="open"><a href="/subseasonal.html#reference">Open this figure</a></p>
 <p><b>What the anomalies are measured against.</b> The <b>1991&ndash;2020
 normal</b>, the period everyone quotes. Reaching it takes a step, because the
 hindcast spans 2001&ndash;2020 and the model's 1991&ndash;2020 climatology
@@ -301,7 +300,6 @@ of the weather.</p>
 
 <section id="climatology">
 <h3>The model climatology and its corrections</h3>
-<p class="open"><a href="/subseasonal.html#climatology">Open this figure</a></p>
 <p><b>The climatology.</b> The GEPS8 reforecast (2001&ndash;2020, four starts a week, four
 members, 39 leads) was pulled from the IRI Data Library for nine variables &mdash; 2,160
 monthly files, 132&nbsp;GB &mdash; and reduced to a lead-dependent model climatology: for each
@@ -348,7 +346,6 @@ temperature and precipitation the raw anomaly is kept, because there the departu
 
 <section id="caveats">
 <h3>Caveats and data</h3>
-<p class="open"><a href="/subseasonal.html#caveats">Open this figure</a></p>
 <p><b>Caveats.</b> The weekly anomaly maps are an ensemble mean, so they understate the range of
 outcomes everywhere and increasingly so with lead; the range is in the member-based products: the
 tercile maps, the teleconnection and regime probabilities and the 500&nbsp;hPa scenarios. Twenty-one

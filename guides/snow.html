@@ -37,7 +37,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="/assets/site.css?v=76a9957a70">
 <style>
   body { background: var(--bg); color: var(--ink); margin: 0; }
   .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
@@ -291,14 +291,12 @@
 
 <section id="fraction">
 <h3>Snow fraction</h3>
-<p class="open"><a href="/snow.html#fraction">Open this figure</a></p>
 <p>Each IMS 4&nbsp;km cell is either snow-covered or not, but a 24&nbsp;km cell of the maps holds 36 of them, and the share of its land with snow runs from 0 to 100&nbsp;%; a SNODAS 0.1&deg; block likewise holds the share of its 144 1&nbsp;km cells with an inch or more. The snow-cover maps reduce that share to snow or bare at one half; the snow-fraction maps keep it, so a snow line that has crept a few kilometres, or snow thinning to patches, shows before a cell crosses one half.</p>
 <p>The map shows the day&rsquo;s share less its 2005&ndash;2024 mean over the 300 days within a week of the date, in percentage points, and colours a cell only where the share is outside the 10th&ndash;90th percentiles of those days and at least 10 points from the mean: inside that range lie four in five of the normal&rsquo;s days. Where the share is nearly always 0 or 100 (deserts, the Arctic in midwinter) any change is outside the range, and the 10-point floor (about four of a 24&nbsp;km cell&rsquo;s 4&nbsp;km cells) keeps a stray cell or two from being drawn.</p>
 </section>
 
 <section id="area">
 <h3>Snow-covered area</h3>
-<p class="open"><a href="/snow.html#area">Open this figure</a></p>
 <p>The area of each region&rsquo;s snow-covered cells (each cell&rsquo;s true area: on the IMS polar-stereographic grid it varies with latitude), against the dataset&rsquo;s own median for the date, from every year of its normal and the days within three of the date. The shading is the 10th to 90th percentiles of those days; a dot marks a day outside them. North America runs from 170&deg;W to 50&deg;W, Eurasia from 25&deg;W eastward (with Chukotka and North Africa), both north of 20&deg;N and without Greenland, whose ice sheet is snow-covered every day in every dataset. The contiguous US is SNODAS&rsquo;s footprint for all three datasets, so IMS, ERA5 and SNODAS compare over the same ground there. The Southern Hemisphere (20&deg;S to 60&deg;S) is ERA5&rsquo;s alone, IMS covering only the north.</p>
 <p><b>NOAA&rsquo;s weekly record.</b> The Climate Data Record of Northern Hemisphere snow cover extent, the series behind Rutgers University&rsquo;s Global Snow Lab: a weekly snow map on an 88&nbsp;&times;&nbsp;88 grid (cells of about 190&nbsp;km) since October 1966, drawn from satellite imagery by NOAA analysts and, since 1999, from the IMS analysis. Its line is drawn against its own 1991&ndash;2020 weeks within a week of the date, and the tooltip gives the week&rsquo;s rank among all the years in the record, each year represented by its week nearest the same date. Its coarse cells make its areas larger than the others&rsquo;; the departures from each dataset&rsquo;s own normal are what compare.</p>
 </section>

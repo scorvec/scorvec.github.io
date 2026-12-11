@@ -1,14 +1,4 @@
 
-<footer>
-  <p class="counter">Unique viewers: <span id="count">&mdash;</span></p>
-</footer>
-
-<script>
-  fetch('https://scorvec.goatcounter.com/counter/TOTAL.json')
-    .then(r => r.json())
-    .then(d => { document.getElementById('count').textContent = d.count_unique || d.count; })
-    .catch(() => { document.getElementById('count').textContent = '—'; });
-</script>
 <script>
   // Size each animation iframe to its embedded content's exact height (image +
   // controls), so the wide plots fill their cards with no letterboxing on any screen.

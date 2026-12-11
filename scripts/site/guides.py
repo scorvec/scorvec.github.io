@@ -243,9 +243,20 @@ def guide_page(g: dict) -> str:
     # a link to "#figure" was the page switching figures: here it opens that figure, unless the guide has the section
     here = {"about"} | {key for key, _, _ in SECTION.findall(body)}
     body = re.sub(r'href="#([^"]+)"', lambda m: m[0] if m[1] in here else f'href="{g["page"]}#{m[1]}"', body)
+    # a section's link to its figure, where the page has a view or an element of that name: a section of method
+    # alone (how the page works, its caveats) has no figure to open, and its link would land on the page's first view (data-fig="none"
+    # says so where a name in the page's script reads like one)
+    page = (T.REPO / g["page"].lstrip("/").split("?")[0].split("#")[0]).read_text()
+
+    def figure(key: str) -> bool:
+        k = re.escape(key.split("/")[0])
+        return bool(re.search(rf"""id=["']{k}["']|(?<![\w-])["']?{k}["']?\s*:|\[\s*["']{k}["']\s*,""", page))
+
     body = SECTION.sub(
         lambda m: (
             f'{m.group(0)}\n<p class="open"><a href="{g["page"]}#{m.group(2) or m.group(1)}">Open this figure</a></p>'
+            if m.group(2) != "none" and figure(m.group(2) or m.group(1))
+            else m.group(0)
         ),
         body,
     )

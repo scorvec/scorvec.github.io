@@ -37,7 +37,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="/assets/site.css?v=76a9957a70">
 <style>
   body { background: var(--bg); color: var(--ink); margin: 0; }
   .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
@@ -431,7 +431,6 @@ near white at 1014&nbsp;hPa) and the thin grey lines the same every 4&nbsp;hPa.<
 
 <section id="tracking">
 <h3>How the storms are tracked</h3>
-<p class="open"><a href="/ens-anomalies.html#tracking">Open this figure</a></p>
 <p>Each member's sea-level pressure is taken every 6&nbsp;hours on the common 0.5&deg; grid that every ensemble shares
 (finer grids are averaged onto it), so the four ensembles are tracked alike. No extra data is fetched: these are the
 fields the maps are made from.</p>
@@ -589,7 +588,6 @@ the run before.</li>
 
 <section id="scenarios">
 <h3>Scenarios and changes</h3>
-<p class="open"><a href="/ens-anomalies.html#scenarios">Open this figure</a></p>
 <ul>
 <li><b>Scenarios</b> are the regimes that hold at least six members of the chosen ensemble on the day, or on a period's
 middle day. Each shows that regime's share in every ensemble, the normal as a tick, and the mean 500&nbsp;hPa height
@@ -621,7 +619,6 @@ lead), it is removed first.</li>
 
 <section id="cluster-tests">
 <h3>The pattern, and when it is shown</h3>
-<p class="open"><a href="/ens-anomalies.html#cluster-tests">Open this figure</a></p>
 <p>The pattern is the leading EOF of each member's departure from its own ensemble's mean: the single direction that
 holds the most of the spread inside the ensembles. The ensembles' offsets from one another are left out of it, because
 they are differences between models (below), and at short leads they would otherwise dominate. It is shown only when it stands apart from the next one, tested against 1,000 synthetic
@@ -645,7 +642,6 @@ ensemble's mean, a row per ensemble; the tick is the ensemble's mean, so an ense
 
 <section id="cluster-maps">
 <h3>When the ensembles differ</h3>
-<p class="open"><a href="/ens-anomalies.html#cluster-maps">Open this figure</a></p>
 <p>The share of all the members' spread (about the four-ensemble mean) that lies between the four ensembles' means is compared with the same share when
 the members are dealt to the ensembles at random (1,000 deals); again one false discovery rate, 5&nbsp;%, over the
 update. Where it passes, the page gives the share beside the share chance alone produces, and maps each ensemble's
@@ -658,7 +654,6 @@ between possible weathers, so it is kept apart from the pattern.</p>
 
 <section id="how">
 <h3>How the page works</h3>
-<p class="open"><a href="/ens-anomalies.html#how">Open this figure</a></p>
 <p>Nothing on the page is a picture. Each model, field and period is shipped as the ensemble's own numbers (the mean
 anomaly to 0.25&nbsp;&deg;C, 4&nbsp;m or 0.4&nbsp;hPa, the number of members agreeing, and the ensemble mean) as a
 lossless image, and your browser colours, dots, contours and reads it. The 0.1&deg; maps come in 36 tiles loaded as

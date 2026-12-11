@@ -37,7 +37,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
+<link rel="stylesheet" href="/assets/site.css?v=76a9957a70">
 <style>
   body { background: var(--bg); color: var(--ink); margin: 0; }
   .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
@@ -277,14 +277,12 @@
 
 <section id="chart">
 <h3>The chart</h3>
-<p class="open"><a href="/asos5.html#chart">Open this figure</a></p>
 <p>One line per station over the last 36 hours (or a shorter span), labelled at its end, on each station&rsquo;s local clock. Tapping a card shows that station on its own; the address then carries its identifier (<code>asos5.html#KBOS</code>), so the view can be linked. On its own a station also shows its transmitted reports as diamonds (orange = SPECI), today&rsquo;s high and low as triangles (open when the value comes from an official 6-hour group, placed at the end of its window), and yesterday&rsquo;s official maximum and minimum as dashed lines.</p>
 <p>Visibility and ceiling are drawn as steps; a gap in the ceiling means no ceiling (no broken or overcast layer). Weather puts each observation that has any on the lane of its most significant type, thunder first.</p>
 </section>
 
 <section id="wind">
 <h3>Wind</h3>
-<p class="open"><a href="/asos5.html#wind">Open this figure</a></p>
 <p>Direction is where the wind blows <i>from</i>, in degrees true. Arrows on the cards point the way the air is moving; barbs follow the usual convention (pennant 50&nbsp;kt, full barb 10, half barb 5, always in knots). <i>Veering</i> is turning clockwise (south to west, say), <i>backing</i> counter-clockwise; the change is measured between the 30-minute vector mean now and 1 and 3 hours earlier, and only when the wind is at least 5&nbsp;kt at both times.</p>
 <p>&ldquo;Peak wind&rdquo; is the official METAR remark (<code>PK WND dddff/hhmm</code>: the highest instantaneous wind since the previous hourly report, at least 26&nbsp;kt); &ldquo;wind shift&rdquo; is the <code>WSHFT</code> remark (a change of 45&deg; or more in under 15 minutes with sustained wind of 10&nbsp;kt or more; <code>FROPA</code> = a front passed). <code>dddVddd</code> variable-direction ranges are drawn as bars on the direction panel.</p>
 <p>A station on its own gets a summary of its last 24 hours: the prevailing (vector-mean) direction and mean speed, the steadiness (the vector mean&rsquo;s length over the mean speed: 100&nbsp;% when the wind never changes direction), the share of calm or under 3&nbsp;kt, and a wind rose of the share of observations from each of 16 directions, shaded by speed.</p>

@@ -28,7 +28,7 @@
   .page-header { margin-bottom: 1rem; }
   /* a large title and a wide lede */
   .page-header h1 {
-    font-family: var(--serif); font-weight: 400; font-size: var(--t-h1);
+    font-family: var(--serif); font-weight: 600; font-size: var(--t-h1);
     margin-bottom: 0.5rem;
   }
   .page-header p {
@@ -169,15 +169,6 @@
   .colophon a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-light); }
   .colophon a:hover { border-bottom-color: var(--accent); }
 
-  footer {
-    padding: 1.2rem 3rem; border-top: 1px solid var(--rule);
-    display: flex; justify-content: center;
-  }
-  .counter {
-    font-size: 0.875rem; letter-spacing: 0.08em;
-    color: var(--muted); text-transform: uppercase;
-  }
-  .counter span { color: var(--ink); font-weight: 500; }
 
   @media (max-width: 768px) {
     nav { padding: 1rem 1.5rem; }
@@ -187,7 +178,6 @@
     .chart-stack { gap: 1.1rem; }
     .chart-card-header { padding: 1.2rem 1.3rem 1rem; }
     .chart-card-footer { padding: 0.75rem 1.3rem; }
-    footer { padding: 1rem 1.5rem; }
   }
   @media (max-width: 480px) {
     nav { padding: 0.85rem 1.1rem; flex-wrap: wrap; gap: 0.5rem; }
@@ -201,7 +191,6 @@
     .chart-card-header p { font-size: 0.82rem; line-height: 1.6; }
     .img-wrap { padding: 0.7rem 0.7rem; }
     .chart-card-footer { padding: 0.7rem 1.1rem; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
-    footer { padding: 0.9rem 1.1rem; }
   }
   @media (max-width: 360px) {
     .nav-links { gap: 0.8rem; }
@@ -282,7 +271,7 @@
 
   /* hero */
   .eyebrow { font-size: 0.9rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
-  h1 { font-family: var(--serif); font-weight: 400; font-size: var(--t-h1);
+  h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1);
        letter-spacing: 0.01em; margin: 0.3rem 0 0.2rem; color: var(--ink); }
   h1 em { font-style: normal; color: inherit; }
   /* page title block: on the content's left edge (site.css), no accent colour */
