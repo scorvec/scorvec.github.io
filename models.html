@@ -2698,7 +2698,7 @@
     if (GPUC && (st.playing || scrubbing)) return;                 // the lines are on the GPU; their labels wait for the map to rest
     var all = contAll(); if (!all.length) return;
     var x0 = view.cx - W / 2 * view.s, x1 = view.cx + W / 2 * view.s, y0 = view.cy - H / 2 * view.s, y1 = view.cy + H / 2 * view.s;
-    var boxes = [], GAP = W < 640 ? 170 : 240, FONT = "600 11.5px 'Source Sans 3', Arial, sans-serif";
+    var boxes = [], GAP = W < 640 ? 170 : 240, FONT = "600 14px 'Source Sans 3', Arial, sans-serif";
     ctx.font = FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     all.forEach(function (C) {
     C.lines.forEach(function (L) {
@@ -2735,7 +2735,7 @@
         var px = W / 2 + (x[1] - view.cx) / view.s, py = H / 2 - (x[2] - view.cy) / view.s, hi = x[0] > 0;
         ctx.font = "700 20px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,255,255,0.95)";
         ctx.strokeText(hi ? "H" : "L", px, py); ctx.fillStyle = hi ? "#1c3fa8" : "#b0171f"; ctx.fillText(hi ? "H" : "L", px, py);
-        ctx.font = "600 12.5px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeText(Math.round(x[3]), px, py + 15); ctx.fillText(Math.round(x[3]), px, py + 15);
+        ctx.font = "600 14px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeText(Math.round(x[3]), px, py + 15); ctx.fillText(Math.round(x[3]), px, py + 15);
       });
       ctx.font = FONT; ctx.textAlign = "center";
     }
@@ -2760,7 +2760,7 @@
   // national scale and the medium airports only closer in (markers stay).
   // temperature / dewpoint at the airports: the run's points.json (the meteogram file, loaded once per model and run) at the
   // map's hour; decoded per station once and cached on the doc
-  var TD_FONT = "700 12px 'Source Sans 3', Arial, sans-serif", TDD = {};
+  var TD_FONT = "700 14px 'Source Sans 3', Arial, sans-serif", TDD = {};
   // only on the temperature and dewpoint maps
   function tdField() { return st.field === "t2m" || st.field === "td2m"; }
   function aptTd() {

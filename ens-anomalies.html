@@ -1586,7 +1586,7 @@
   function drawContourLabels(ctx, occ, C, fmt, ink) {               // C: contour lines; fmt: their values as text (else the field's)
     if (!C || st.playing) return;
     fmt = fmt || CONT[C.field].fmt;
-    var GAP = W < 640 ? 170 : 240, FONT = "600 11.5px 'Source Sans 3', Arial, sans-serif", boxes = [];
+    var GAP = W < 640 ? 170 : 240, FONT = "600 14px 'Source Sans 3', Arial, sans-serif", boxes = [];
     ctx.font = FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     var G = globe() ? globeP() : null;
     (G ? [0] : lonShifts(-180, 180)).forEach(function (dx) {
@@ -1829,7 +1829,7 @@
         var c = cellFill(key.colors[f], sig[f] ? 1 : 0.38);
         ctx.fillStyle = c.fill; ctx.fillRect(x + 1, yy + (hh > 2 ? 1 : 0), cw - 2, hh > 2 ? hh - 1 : hh);
         if (!big || !nums || hh < 15) return;
-        ctx.textAlign = "center"; ctx.font = (sig[f] ? "600 " : "") + "13px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = c.text;
+        ctx.textAlign = "center"; ctx.font = (sig[f] ? "600 " : "") + "14px 'Source Sans 3', Arial, sans-serif"; ctx.fillStyle = c.text;
         ctx.fillText(String(Math.round(100 * p[f])), x + cw / 2, yy + hh / 2 + 1);
       });
     }
@@ -2230,7 +2230,7 @@
       var when = h ? "12Z" : d.toLocaleString("en-US", { timeZone: "UTC", weekday: "short" }) + " 00Z", hp = String(Math.round(m.p[i]));
       ctx.lineWidth = 3.2; ctx.strokeStyle = "rgba(255,255,255,0.92)";
       ctx.font = "700 14px 'Source Sans 3', Arial, sans-serif"; ctx.strokeText(hp, x, y - 1); ctx.fillStyle = "#141614"; ctx.fillText(hp, x, y - 1);
-      ctx.font = "600 12.5px 'Source Sans 3', Arial, sans-serif"; ctx.strokeText(when, x, y + 9); ctx.fillStyle = "#6f6b64"; ctx.fillText(when, x, y + 9);
+      ctx.font = "600 14px 'Source Sans 3', Arial, sans-serif"; ctx.strokeText(when, x, y + 9); ctx.fillStyle = "#6f6b64"; ctx.fillText(when, x, y + 9);
       prev = [x, y]; stLabs.push([x - 24, y - 12, x + 24, y + 12]);
     });
     ctx.restore();
@@ -2471,7 +2471,7 @@
     ctx.strokeStyle = "rgba(15,79,143,0.85)"; ctx.lineWidth = 2; ctx.stroke();
     labs.forEach(function (l) {
       if (Math.hypot(l[0] - q[cur][0], l[1] - q[cur][1]) < 30) return;
-      ctx.font = "600 12.5px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.strokeText(l[2], l[0], l[1]); ctx.fillStyle = "#2a2a2a"; ctx.fillText(l[2], l[0], l[1]);
+      ctx.font = "600 14px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.strokeText(l[2], l[0], l[1]); ctx.fillStyle = "#2a2a2a"; ctx.fillText(l[2], l[0], l[1]);
     });
     var cq = q[cur];                                                // the centre now: L and its pressure
     ctx.font = "700 17px 'Source Sans 3', Arial, sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,255,255,0.95)";

@@ -1390,7 +1390,7 @@
     if (GPUC && (st.playing || scrubbing)) return;
     var all = contAll(); if (!all.length) return;
     var x0 = view.cx - W / 2 * view.s, x1 = view.cx + W / 2 * view.s, y0 = view.cy - H / 2 * view.s, y1 = view.cy + H / 2 * view.s;
-    var boxes = [], GAP = W < 640 ? 170 : 240, FONT = "600 11.5px 'Source Sans 3', Arial, sans-serif";
+    var boxes = [], GAP = W < 640 ? 170 : 240, FONT = "600 14px 'Source Sans 3', Arial, sans-serif";
     ctx.font = FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     all.forEach(function (C) {
       if (!C.spec.lab) return;

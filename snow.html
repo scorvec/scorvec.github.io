@@ -435,13 +435,13 @@
     for (var v = Math.ceil(y0 / step) * step; v <= y1; v += step) ticks.push(+v.toFixed(6));
     ticks.forEach(function (v) {
       el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "#9a958c" : "#e4e2dc", "stroke-width": 1 });
-      el("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: "#6f6b64" }).textContent = (v > 0 ? "+" : "") + v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
+      el("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 14, fill: "#6f6b64" }).textContent = (v > 0 ? "+" : "") + v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
     });
-    el("text", { x: 4, y: m.t + 4, "font-size": 12, fill: "#6f6b64", transform: "rotate(-90 4 " + (m.t + 4) + ")", "text-anchor": "end" }).textContent = "million km² against normal";
+    el("text", { x: 4, y: m.t + 4, "font-size": 14, fill: "#6f6b64", transform: "rotate(-90 4 " + (m.t + 4) + ")", "text-anchor": "end" }).textContent = "million km² against normal";
     var mon = new Date(t0); mon = Date.UTC(mon.getUTCFullYear(), mon.getUTCMonth() + 1, 1);
     for (; mon <= t1; mon = Date.UTC(new Date(mon).getUTCFullYear(), new Date(mon).getUTCMonth() + 1, 1)) {
       el("line", { x1: X(mon), x2: X(mon), y1: H - m.b, y2: H - m.b + 4, stroke: "#9a958c" });
-      el("text", { x: X(mon) + 3, y: H - 8, "font-size": 12, fill: "#6f6b64" }).textContent = new Date(mon).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+      el("text", { x: X(mon) + 3, y: H - 8, "font-size": 14, fill: "#6f6b64" }).textContent = new Date(mon).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
     }
     lines.forEach(function (L) {
       var c = LINE[L.k].colour;
