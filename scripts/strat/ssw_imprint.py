@@ -451,7 +451,8 @@ def render(doc: dict, ref: Ref, out: Path = FIGURE) -> None:
         a.axvline(t1, color="#8a8680", lw=1)
         a.set_xlim(x0, x1)
         a.grid(alpha=0.22)
-        a.legend(loc="upper left", fontsize=7.6, ncol=4, framealpha=0.9)
+        a.legend(loc="upper left", fontsize=7.6, ncol=6, framealpha=0.9)
+        house.legend_room(a)  # the axis grows so that the legend sits above the lines, not on them
         for s in ("top", "right"):
             a.spines[s].set_visible(False)
     for a in rows[:2]:
@@ -481,7 +482,17 @@ def render(doc: dict, ref: Ref, out: Path = FIGURE) -> None:
             zorder=4,
         )
         house.halo(spread)  # (the base-rate line runs through it)
-        side.text(100 * ol["p_positive"] + 1, i, f"{100 * ol['p_positive']:.0f} %", fontsize=9, va="center", color=INK)
+        house.halo(
+            side.text(
+                100 * ol["p_positive"] + 1,
+                i,
+                f"{100 * ol['p_positive']:.0f} %",
+                fontsize=9,
+                va="center",
+                color=INK,
+                zorder=4,
+            )
+        )
     side.set_yticks(range(len(ens)), [MODELS[m] for m in ens], fontsize=9)
     side.set_xlabel("% chance the index is positive", fontsize=9)
     win = doc["models"][ens[0]]["outlook"]["window"] if ens else None
