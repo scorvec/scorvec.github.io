@@ -30,7 +30,7 @@
   .page-header .eyebrow { font-size: 1.08rem; font-weight: 500; }
   .page-header .sub { font-size: 1.3rem; font-weight: 500; color: var(--ink2); }
   .chip .l { font-size: 0.95rem; }
-  .chip .v { font-size: 2.1rem; }
+  .chip .v { font-size: 1.65rem; }
   .chip .s { font-size: 1.05rem; font-weight: 500; }
   .chart-card-header p { font-size: 1.22rem; line-height: 1.6; font-weight: 500; color: var(--ink2); }
   .ss-main :is(.chart-sources, .chart-updated) { font-size: 1rem; }
@@ -53,9 +53,10 @@
   table.rec td.shade small { color: inherit; }
   table.rec td.hot { color: #fff; }
   /* the checklist (#card-checklist): a tick where an ensemble has what most past warmings had, a cross where it has not */
-  table.rec.check td:first-child { white-space: normal; min-width: 14rem; }
+  table.rec.check td:first-child { white-space: normal; min-width: 12rem; }
   table.rec .ck { font-weight: 700; margin-right: 0.2em; }
   table.rec .ck.no { color: var(--muted); }
+  @media (min-width: 1400px) { table.rec small.nw { white-space: nowrap; } }
   /* the coupling clock (#card-clock): the past warmings and each ensemble on one chart, drawn from the summary as SVG */
   .clock-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; padding: 0.1rem 1.4rem 0; font-size: 1.15rem; font-weight: 500; color: var(--ink2); }
   .clock-key span { display: inline-flex; align-items: center; gap: 0.45rem; }
@@ -130,7 +131,7 @@
   .ss-main .about--guide > a { font-size: 1.08rem; }
   .ss-main > .chart-card-footer { padding: 0.6rem 1.4rem 0.9rem; }
   .ss-main .ss-credits > summary { font-size: 0.95rem; }
-  .stage > #card-vortex .chart-card-header { padding: 0; }
+  .stage > #card-vortex .chart-card-header:has(> p[hidden]) { padding: 0; }
   .stage > #card-vortex .img-wrap { padding: 0.8rem 1.4rem 0; }
   @media (min-width: 1001px) and (max-height: 1000px) {
     .ss-host > .page-header > .sub { font-size: 1.15rem; }
@@ -317,8 +318,9 @@
     <h1>Sudden stratospheric warming outlook</h1>
     <p class="sub" id="lede">&ndash;</p>
     <div class="chips">
-      <div class="chip"><div class="l">sudden warming, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
-      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex vs normal, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
+      <div class="chip"><div class="l">SSW, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
+      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
+      <div class="chip" id="c_extw" hidden><div class="l" data-k="c_ext_l">weak vortex, weeks 3&ndash;5</div><div class="v" data-k="c_ext">&ndash;</div><div class="s" data-k="c_ext_s">chance of a weak-vortex week</div></div>
       <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
       <div class="chip"><div class="l">reflection</div><div class="v" data-k="c_ref">&ndash;</div><div class="s" data-k="c_ref_s">upper stratosphere</div></div>
@@ -417,7 +419,7 @@
   function md(iso) { if (!iso) return "–"; var d = new Date(iso.slice(0, 10) + "T00:00:00Z"); return d.getUTCDate() + " " + M[d.getUTCMonth()]; }
   function span(a, b) { var x = md(a), y = md(b); return x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + "–" + y : x + "–" + y; }
   function pct(x) { return x == null ? "–" : Math.round(100 * x) + "\u00A0%"; }
-  function sg(x, n) { return x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(n == null ? 1 : n); }
+  function sg(x, n) { var a = x == null ? null : Math.abs(x).toFixed(n == null ? 1 : n); return a == null ? "–" : (+a === 0 ? "" : x >= 0 ? "+" : "−") + a; }
   function set(k, t) { document.querySelectorAll('[data-k="' + k + '"]').forEach(function (e) { e.textContent = t; }); }
   // a share of members (0-1) as a shaded cell, in seven steps from near-white to deep red (ColorBrewer Reds); the two
   // darkest carry white text, the rest the page's ink (each pair at least 4.5:1)
@@ -560,7 +562,7 @@
       function Y(v) { return oy + L.t + (y1 - v) / (y1 - y0) * (PH - L.t - L.b); }
       var gx0 = ox + L.l, gw = (PW - L.l - L.r) / E.weeks.length;
       s += tx(ox + 2, oy + fs + 2, q.title, "ttl");
-      var step = q.key === "anom" ? 5 : 1;
+      var step = q.key === "anom" ? (y1 - y0 > 40 ? 10 : 5) : 1;
       for (var v = Math.ceil(y0 / step) * step; v <= y1 + 1e-9; v += step) s += ln(gx0, Y(v), ox + PW - L.r, Y(v), v === 0 ? "zero" : "grid") + tx(gx0 - 6, Y(v) + 0.35 * fs, v === 0 ? "0" : sg(v, 0), "ax", "end");
       E.weeks.forEach(function (w, i) {
         var a = gx0 + i * gw, cw = gw / em.length;
@@ -643,15 +645,18 @@
     if (vm.length) {
       var v0 = V.models[vm[0]], means = vm.map(function (m) { return V.models[m].mean; });
       var sig = vm.filter(function (m) { return V.models[m].p < 0.05 && (V.models[m].anom > 0) === (V.verdict !== "weaker"); });
+      var sided = function (s) { return vm.filter(function (m) { return V.models[m].p < 0.05 && (V.models[m].anom > 0) === s; }).map(function (m) { return N[m]; }); };
+      var up = sided(true), dn = sided(false);
       vdays = span(v0.days[0], v0.days[1]);
       document.getElementById("c_vx").hidden = false;
-      set("c_vx_l", "vortex vs normal, " + vdays);
+      set("c_vx_l", "vortex, " + vdays);
       set("c_vx", { stronger: "Stronger", weaker: "Weaker", normal: "Near normal" }[V.verdict]);
       set("c_vx_s", sg(V.anom_mean, 0) + "\u00A0m/s at 60°N, 10\u00A0hPa, all ensembles’ mean");
       document.querySelector('[data-k="vx_line"]').hidden = false;
       set("vx_line", VW + " over " + vdays + ": the members average " + Math.min.apply(0, means).toFixed(0) + "–" + Math.max.apply(0, means).toFixed(0)
         + "\u00A0m/s at 60°N, 10\u00A0hPa against a normal of " + v0.normal.toFixed(0) + " (the median of " + v0.winters + " MERRA-2 winters)"
-        + (V.verdict === "normal" ? ", not significantly " + (V.anom_mean >= 0 ? "above" : "below") + " it in most ensembles."
+        + (V.verdict === "normal" ? (up.length || dn.length ? ": " + [up.length ? "significantly above it in " + up.join(", ") : "", dn.length ? (up.length ? "" : "significantly ") + "below it in " + dn.join(", ") : ""].filter(Boolean).join(", ")
+            + (up.length && dn.length ? ", so the ensembles do not agree" : "") + " (sign test, 5\u00A0%)." : ", not significantly different from it in any ensemble.")
           : ", significantly " + (V.verdict === "stronger" ? "above" : "below") + " it in " + sig.length + " of " + vm.length + " ensembles (sign test, 5\u00A0%)."));
       table("t_vx", ["model", "members’ mean (m/s)", "normal (m/s)", "members above normal", "in MERRA-2’s strongest tenth", "in its weakest tenth"],
         vm.map(function (m) {
@@ -664,7 +669,7 @@
 
     // weeks 3-5 (GEFS, GEPS to day 35): each member's week, the 100 hPa heat flux and the 10 hPa wind, as dots; the table
     // has the lean (GEFS, where its reforecast has skill), the members past each line and GEFS's calibrated chances
-    var E = j.extended, em = E ? ["gefs", "geps"].filter(function (m) { return E.models[m]; }) : [];
+    var E = j.extended, em = E ? ["gefs", "geps"].filter(function (m) { return E.models[m]; }) : [], extSay = "";
     if (em.length && j.ssw_season) {
       document.getElementById("card-weeks35").hidden = false;
       var e0 = E.models[em[0]], P = E.pulse || {};
@@ -685,6 +690,20 @@
         + (big.length ? "A large heat-flux pulse in " + big.map(function (m) { return anyLarge(E.models[m]) + " of " + E.models[m].heat_members + " " + N[m]; }).join(" and ") + " members. " : "")
         + "The wind turns easterly in " + em.map(function (m) { return sum(E.models[m].first) + " " + N[m]; }).join(" and ") + " members; since 1980, "
         + e0.base_rate.with_onset + " of " + e0.base_rate.winters + " winters had a sudden warming begin in these days.");
+      // the headline: the calibrated chance of a weak-vortex week where the model leans (the reforecast gives that
+      // skill); members turning easterly stay a count in the sentence, never a chance (no skill past week 2)
+      var east = em.map(function (m) { return sum(E.models[m].first); });
+      var counts = em.map(function (m, i) { return east[i] + " of " + E.models[m].members + " " + N[m]; });
+      var cm = em.filter(function (m) { var v = E.models[m]; return v.weak_chance && v.lean && v.lean.some(function (l, i) { return l < 0 && v.weak_chance[i] != null; }); })[0];
+      if (cm) {
+        var cv = E.models[cm], ci = -1;
+        cv.weak_chance.forEach(function (c, i) { if (cv.lean[i] < 0 && c != null && (ci < 0 || c > cv.weak_chance[ci])) ci = i; });
+        document.getElementById("c_extw").hidden = false;
+        set("c_ext_l", "weak vortex, days " + E.weeks[ci][0] + "–" + E.weeks[ci][1]);
+        set("c_ext", pct(cv.weak_chance[ci]));
+        set("c_ext_s", N[cm] + " chance of a weak-vortex week; normal " + pct(cv.weak_normal));
+      }
+      extSay = (lw.length ? lw[0] + ". " : "") + (sum(east) ? "The wind turns easterly in " + counts.join(" and ") + " members by " + md(e0.window[1]) + "." : "");
       var rows = [];
       em.forEach(function (m) {
         var v = E.models[m];
@@ -720,7 +739,8 @@
     }
 
     // the checklist: what most past warmings had over the 15 days before their onset, each ensemble over the same days
-    // before its own reversal (or its days 1-15); an ingredient is listed only while its test on the past warmings passes
+    // before its own reversal (or its days 1-15); an ingredient is listed only while its test on the past warmings passes.
+    // A cell: the share of members with it, then the median member's value
     var K = j.checklist, KR = K && K.reference;
     var kk = KR ? ["source", "tilt", "flux", "upward", "slowing"].filter(function (k) { return KR.items[k] && KR.items[k].passes; }) : [];
     if (kk.length) {
@@ -732,34 +752,35 @@
         tilt: ["Tilting west with height", "the wave-1 ridge at 100\u00A0hPa " + thr("tilt") + "° or more west of the 500\u00A0hPa ridge",
           function (v) { return Math.abs(Math.round(v)) + "°\u00A0" + (v >= 0 ? "W" : "E"); }],
         flux: ["Heat flux up into the vortex", "100\u00A0hPa flux (45–75°N) +" + thr("flux") + "\u00A0sd or more above normal", function (v) { return sg(v) + "\u00A0sd"; }],
-        upward: ["Not reflected", "the 100\u00A0hPa flux upward on every day", function (v) { return "lowest " + sg(v, 0) + "\u00A0K\u00A0m/s"; }],
+        upward: ["Not reflected", "the 100\u00A0hPa flux upward on every day", function (v) { return "min " + sg(v, 0) + "\u00A0K\u00A0m/s"; }],
         slowing: ["Absorbed: the vortex slows", "the 10\u00A0hPa wind falls " + thr("slowing") + "\u00A0m/s or more within " + KD.slow_span + " days",
           function (v) { return v > 0 ? "falls " + v.toFixed(0) + "\u00A0m/s" : "no fall"; }]
       };
       var TICK = '<span class="ck">✓</span>', CROSS = '<span class="ck no">✗</span>';
       var rows = kk.map(function (k, i) {
         var b = KR.items[k].by_days[String(KD.window)];
-        return ["<b>" + (i + 1) + ". " + ING[k][0] + "</b><small>" + ING[k][1] + "</small>", b.hits + " of " + b.n + "<small>quiet winters " + pct(b.quiet) + "</small>"]
+        return ["<b>" + (i + 1) + ". " + ING[k][0] + "</b><small>" + ING[k][1] + "</small>", b.hits + " of " + b.n + '<small class="nw">quiet winters ' + pct(b.quiet) + "</small>"]
           .concat(km.map(function (m) {
             var x = K.models[m].items[k];
             if (!x || x.value == null) return "–<small>not in this run</small>";
             return "<span>" + (x.tested ? (x.met ? TICK : CROSS) : "") + (x.share == null ? "" : pct(x.share)) + "</span>"
-              + "<small>" + (x.share == null ? "" : "of members; ") + "median member " + ING[k][2](x.value) + (x.days < KD.window ? "; " + x.days + " days" + (x.tested ? "" : ", too few to tell") : "") + "</small>";
+              + '<small class="nw">' + ING[k][2](x.value) + "</small>" + (x.days < KD.window ? "<small>" + x.days + " days" + (x.tested ? "" : ", too few to tell") + "</small>" : "");
           }));
       });
       rows.push(["<b>" + (kk.length + 1) + ". The wind reverses</b><small>easterly at 60°N, 10\u00A0hPa: the event itself</small>", "–"].concat(km.map(function (m) {
         var o = K.models[m].onset, v = S.models[m];
         return (v && v.share != null ? "<span>" + (v.share >= 0.5 ? TICK : CROSS) + pct(v.share) + "</span>" : "–")
-          + "<small>" + (o ? "mean easterly from " + md(o) : "mean stays westerly") + "</small>";
+          + '<small class="nw">' + (o ? "mean easterly " + md(o) : "mean westerly") + "</small>";
       })));
       rows.push(["<b>" + (kk.length + 2) + ". The polar cap warms</b><small>10\u00A0hPa temperature rising to the pole the same day (WMO)</small>", "–"].concat(km.map(function (m) {
         var v = S.models[m];
-        return v && v.wmo != null ? "<span>" + (v.wmo >= 0.5 ? TICK : CROSS) + pct(v.wmo) + "</span><small>of members</small>" : "–";
+        return v && v.wmo != null ? "<span>" + (v.wmo >= 0.5 ? TICK : CROSS) + pct(v.wmo) + "</span>" : "–";
       })));
-      table("t_check", ["ingredient", "before past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
+      table("t_check", ["ingredient", "past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
       var none = km.filter(function (m) { return !K.models[m].onset; });
-      set("check_line", "Ingredients met over the " + KD.window + " days before each ensemble’s mean reversal at 10\u00A0hPa"
-        + (none.length ? " (" + none.map(function (m) { return N[m]; }).join(", ") + (none.length > 1 ? " have" : " has") + " none: days 1–" + KD.window + ")" : "") + ": "
+      set("check_line", "The share of each ensemble’s members with each ingredient, and under it the median member’s value,"
+        + (none.length === km.length ? " over days 1–" + KD.window + " (no ensemble’s mean wind reverses at 10\u00A0hPa)"
+          : " over the " + KD.window + " days before its mean reversal at 10\u00A0hPa" + (none.length ? " (" + none.map(function (m) { return N[m]; }).join(", ") + ": no reversal, days 1–" + KD.window + ")" : "")) + ". Met: "
         + km.map(function (m) {
           var it = K.models[m].items, done = kk.filter(function (k) { return it[k] && it[k].tested; });
           return N[m] + " " + done.filter(function (k) { return it[k].met; }).length + " of " + done.length + (done.length < kk.length ? " checked" : "");
@@ -772,20 +793,27 @@
     set("c_wave_s", w2 == null ? "100\u00A0hPa heat flux" : pct(w2) + " wave-2 of waves 1–2");
     var cross = ens.map(function (m) { return D.models[m] && D.models[m].cross100; }).filter(Boolean).sort();
     var dates = cross.length ? md(cross[0]) + (cross.length > 1 && cross[cross.length - 1] !== cross[0] ? "–" + md(cross[cross.length - 1]) : "") : null;
+    var c10 = ens.map(function (m) { return D.models[m] && D.models[m].cross10; }).filter(Boolean).sort()[0];
     var dnow = dk !== "none" && D.now !== false;   // a crossing before the forecast is the last weakening, not this one
     set("c_dir", !dnow ? "No weakening" : dk === "bottom-up" ? "Bottom-up" : "Top-down");
     set("c_dir_s", dnow ? "100\u00A0hPa at +1\u00A0sd " + dates : dates ? "the last, " + dk + ", reached 100\u00A0hPa " + dates : "100\u00A0hPa cap below +1\u00A0sd");
     set("kind_line", (kind === "mixed" ? "Mixed wave-1 and wave-2 driving" : (kind || "–").replace("w", "W") + " driving")
       + " (" + pct(w2) + " of the wave-1 + wave-2 flux is wave-2), "
       + (dk === "none" ? "and no polar-cap weakening reaches +1\u00A0sd at 100\u00A0hPa."
-        : !dnow ? "and no weakening is under way: the last reached +1\u00A0sd at 100\u00A0hPa on " + dates + " and was " + dk + "."
+        : !dnow ? "and no weakening is under way: the last reached +1\u00A0sd at 100\u00A0hPa on " + dates + (c10 ? " (at 10\u00A0hPa on " + md(c10) + ")" : "") + " and was " + dk + "."
         : dk + ": " + (dk === "bottom-up" ? "the lower stratosphere weakens first, without a 10\u00A0hPa weakening before it." : "the 10\u00A0hPa weakening came first and is descending.")));
     table("t_wave", ["model", "wave-2 share", "peak flux (sd)", "peak day", "lowest flux (K\u00A0m/s)", "regional index, members with an event"],
       ens.filter(function (m) { return W.models[m]; }).map(function (m) {
         var v = W.models[m]; return [who(N[m], v.init), pct(v.wave2_share), sg(v.z_peak), "day " + v.z_peak_day, sg(v.flux_min), pct(v.ri_event_share)];
       }));
-    table("t_dir", ["model", "100\u00A0hPa at +1\u00A0sd", "10\u00A0hPa at +1\u00A0sd", "direction", "100\u00A0hPa cap, day 15 (sd)"],
-      ["aifs", "ifs", "hres", "gefs", "geps"].filter(function (m) { return D.models[m]; }).map(function (m) {
+    // the crossings: one row per model while they differ; when every model has the same (they lie in the analyses)
+    // the line above says it and the table is left out (each model's day-15 cap is on the surface view)
+    var dm = ["aifs", "ifs", "hres", "gefs", "geps"].filter(function (m) { return D.models[m]; });
+    var dkey = function (m) { var v = D.models[m]; return [v.cross100, v.cross10, v.kind].join("|"); };
+    var same = dm.every(function (m) { return dkey(m) === dkey(dm[0]); });
+    document.getElementById("t_dir").parentNode.hidden = same;
+    if (!same) table("t_dir", ["model", "100\u00A0hPa at +1\u00A0sd", "10\u00A0hPa at +1\u00A0sd", "direction", "100\u00A0hPa cap, day 15 (sd)"],
+      dm.map(function (m) {
         var v = D.models[m]; return [who(N[m], v.init), v.cross100 ? md(v.cross100) : "–", v.cross10 ? md(v.cross10) : "–", v.kind === "none" ? "no weakening" : v.kind, sg(v.cap100_day15)];
       }));
 
@@ -869,6 +897,7 @@
       }
       document.getElementById("clock_key").innerHTML = '<span><i class="dot"></i>past sudden warmings, MERRA-2 since 1980</span>'
         + P.map(function (m) { return '<span><i style="border-color:' + COL[m] + '"></i>' + N[m] + "</span>"; }).join("");
+      document.getElementById("t_clock").parentNode.hidden = !ck.some(function (m) { return C.models[m].onset; });
       table("t_clock", ["model", "reversal at 10 hPa", "wind at 100 hPa (sd)", "past warmings with that wind", "a lasting surface signal after those", "its own sea-level cap (sd)"],
         ck.map(function (m) {
           var v = C.models[m];
@@ -887,7 +916,7 @@
     document.getElementById("lede").textContent = sswWord + " in the next 15 days"
       + (V && vdays && V.verdict !== "normal" ? ", and the vortex is " + V.verdict + " than normal over " + vdays : "") + ". "
       + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : "") + ". " : "")
-      + (likely && low ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%)." : "");
+      + (likely && low ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%). " : "") + extSay;
     set("stamp", "newest run " + j.newest_init + " · built " + j.built);
 
   }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });
