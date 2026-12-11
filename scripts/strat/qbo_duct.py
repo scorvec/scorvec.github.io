@@ -325,6 +325,8 @@ def render_refractive(by_step, nmem, lat, base, days=(0, 5, 10, 15), out=None) -
             ax.clabel(cs, fontsize=6.5, fmt="%d")
             ax.set_yscale("log")
             ax.set_ylim(300, 1)
+            ax.set_yticks([300, 100, 30, 10, 3, 1], ["300", "100", "30", "10", "3", "1"])  # (shared by the panels)
+            ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
             ax.set_xlim(20, 85)
             if r == 0:
                 ax.set_title(f"day {s // 24} · {base + pd.Timedelta(hours=s):%d %b}", fontsize=10, fontweight="bold")

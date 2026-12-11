@@ -114,8 +114,10 @@ def render(out: Path = OUT) -> Path | None:
             if runs or (j == 0 and not tr.empty):
                 ax.legend(fontsize=7, loc="upper left", framealpha=0.85, handlelength=1.4)
             else:
-                ax.text(0.5, 0.5, "no runs recorded yet", transform=ax.transAxes, ha="center", fontsize=8.5,
-                        color="#6f6b64")  # fmt: skip
+                house.halo(  # (the analysis line runs behind it)
+                    ax.text(0.5, 0.9, "no runs on record for this model", transform=ax.transAxes, ha="center", va="top",
+                            fontsize=8.5, color="#6f6b64", zorder=8)
+                )  # fmt: skip
     if t0 is not None:
         axes[0, 0].set_xlim(left=t0)
     fig.suptitle("How the recent runs verified: each model's 00Z runs from 3 to 15 days ago against the analysis",
