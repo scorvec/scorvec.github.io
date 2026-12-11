@@ -267,9 +267,10 @@
     main.mv > .mv-mapwrap ~ :is(.mv-legT, .mv-show, .mv-find) { order: 1; }
     main.mv > .lede { order: 2; margin-top: 0.9rem; }
   }
+  @media (min-width: 641px) { main.mv > h1 { font-size: var(--t-h1-compact); } }   /* the viewers share one compact title */
   @media (min-width: 641px) and (max-height: 900px) {
     main.mv { padding-top: 0.5rem; }
-    main.mv > h1 { font-size: var(--t-h1-compact); margin: 0 0 0.45rem; }
+    main.mv > h1 { margin: 0 0 0.45rem; }
     .mv-fields { display: none; }
     .runsel.mv-fsel { display: inline-flex; flex: 0 1 26rem; }
     .mv-fsel select { flex: 1 1 auto; min-width: 0; }

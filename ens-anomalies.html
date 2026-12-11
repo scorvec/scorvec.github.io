@@ -329,9 +329,10 @@
     main.mv.cl > .lede, main.mv.ps > .lede { order: 3; }
     main.mv.ps > .ps-view { order: 2; }
   }
+  @media (min-width: 641px) { main.mv > h1 { font-size: var(--t-h1-compact); } }   /* the viewers share one compact title */
   @media (min-width: 641px) and (max-height: 900px) {
     main.mv { padding-top: 0.5rem; }
-    main.mv > h1 { font-size: var(--t-h1-compact); margin: 0 0 0.45rem; }
+    main.mv > h1 { margin: 0 0 0.45rem; }
   }
   /* full screen, or the whole window (the map's corner button) */
   main.mv.full { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; overflow: auto;

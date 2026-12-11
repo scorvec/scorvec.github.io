@@ -22,7 +22,7 @@
    page the product moved to. STAGE.onRender(sel) runs after each render. An optional #stage-stamp element shows the
    stamp the figure on stage reports for itself.
    For readers new to a long page, two options: STAGE.start = [[product id or "/page.html", label], ...] lists a few
-   shortcuts under "Start here" above the groups (not steps in prev/next), and STAGE.find = true adds a box that
+   shortcuts under "Start here" above the groups (not steps in prev/next), and a list of twelve plots or more has a box that
    filters the list of plots by each item's label, note, group and an optional fourth element of search words.
    A list item may stand for several products that belong together (a family): its fifth element is their option
    row {label, items: [[product id, pill label], ...]}, the item's own product first. The list then has one entry, a
@@ -40,6 +40,7 @@
   function away(id) { return id.charAt(0) === "/"; }
   var KEEP = S.open || [];
   var ORDER = []; GROUPS.forEach(function (g) { g.items.forEach(function (p) { if (!away(p[0])) ORDER.push(p[0]); }); });
+  var FIND = GROUPS.reduce(function (n, g) { return n + g.items.length; }, 0) >= 12;
   // families: member product id -> its list item's id and option row; ALL = every product behind the list
   var FAM = {}, ALL = [];
   GROUPS.forEach(function (g) { g.items.forEach(function (p) {
@@ -96,8 +97,7 @@
   }
   function buildRail() {
     var host = $("rail"); host.innerHTML = "";
-    host.classList.toggle("names", S.notes === false);   // a long list kept open: the names alone
-    if (S.find) {
+    if (FIND) {
       host.insertAdjacentHTML("beforeend", findBox("rail-find") + '<p class="ss-none" hidden>No plot matches; try fewer words.</p>');
       wireFind(host.querySelector(".rail-find input"), host, ".rail-group", choose);
     }
@@ -159,9 +159,9 @@
     sheet.innerHTML = '<div class="ss-sheet-scrim" data-close></div>' +
       '<div class="ss-sheet-box" role="dialog" aria-modal="true" aria-labelledby="ss-sheet-h">' +
       '<div class="ss-sheet-top"><h2 id="ss-sheet-h">Choose a plot</h2><button type="button" class="ss-sheet-x" data-close>Close</button></div>' +
-      (S.find ? findBox("ss-sheet-find") : "") + '<div class="ss-sheet-list"></div></div>';
+      (FIND ? findBox("ss-sheet-find") : "") + '<div class="ss-sheet-list"></div></div>';
     document.body.appendChild(sheet);
-    if (S.find) wireFind(sheet.querySelector(".ss-sheet-find input"), sheet.querySelector(".ss-sheet-list"), ".ss-sheet-g", function (id) { closeSheet(); choose(id); });
+    if (FIND) wireFind(sheet.querySelector(".ss-sheet-find input"), sheet.querySelector(".ss-sheet-list"), ".ss-sheet-g", function (id) { closeSheet(); choose(id); });
     sheet.addEventListener("click", function (e) {
       if (e.target.closest("[data-close]")) { closeSheet(); return; }
       var b = e.target.closest("button[data-p], button[data-s]"); if (b) { closeSheet(); choose(b.dataset.p || b.dataset.s); }
@@ -234,7 +234,7 @@
       });
       html += "</div>";
     });
-    list.innerHTML = html + (S.find ? '<p class="ss-none" hidden>No plot matches; try fewer words.</p>' : "");
+    list.innerHTML = html + (FIND ? '<p class="ss-none" hidden>No plot matches; try fewer words.</p>' : "");
     if (find) find.value = "";
     sheetReturn = pick.querySelector(".ss-pick-btn");   // focus goes back to the picker (iOS does not focus a tapped button)
     sheet.hidden = false; document.documentElement.classList.add("ss-lock");
