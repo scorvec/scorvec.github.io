@@ -1,34 +1,45 @@
 {
- "generated": "2026-12-10 22:39 UTC",
+ "generated": "2026-12-11 01:07 UTC",
  "acc": {
   "NH_30": {
    "window": {
     "left_out": {},
     "runs": 30,
-    "first": "2026102500",
-    "last": "2026112300"
+    "first": "2026102600",
+    "last": "2026112400"
    },
    "data": "acc_NH_30.json"
   },
   "NH_90": {
    "window": {
     "left_out": {
-     "GDPS": 78
+     "GDPS": 79
     },
     "runs": 90,
-    "first": "2026082600",
-    "last": "2026112300"
+    "first": "2026082700",
+    "last": "2026112400"
    },
    "data": "acc_NH_90.json"
+  },
+  "NH_180": {
+   "window": {
+    "left_out": {
+     "GDPS": 79
+    },
+    "runs": 180,
+    "first": "2026052900",
+    "last": "2026112400"
+   },
+   "data": "acc_NH_180.json"
   },
   "NH_all": {
    "window": {
     "left_out": {
-     "GDPS": 78
+     "GDPS": 79
     },
-    "runs": 195,
+    "runs": 196,
     "first": "2026051300",
-    "last": "2026112300"
+    "last": "2026112400"
    },
    "data": "acc_NH_all.json"
   },
@@ -36,30 +47,41 @@
    "window": {
     "left_out": {},
     "runs": 30,
-    "first": "2026102500",
-    "last": "2026112300"
+    "first": "2026102600",
+    "last": "2026112400"
    },
    "data": "acc_SH_30.json"
   },
   "SH_90": {
    "window": {
     "left_out": {
-     "GDPS": 78
+     "GDPS": 79
     },
     "runs": 90,
-    "first": "2026082600",
-    "last": "2026112300"
+    "first": "2026082700",
+    "last": "2026112400"
    },
    "data": "acc_SH_90.json"
+  },
+  "SH_180": {
+   "window": {
+    "left_out": {
+     "GDPS": 79
+    },
+    "runs": 180,
+    "first": "2026052900",
+    "last": "2026112400"
+   },
+   "data": "acc_SH_180.json"
   },
   "SH_all": {
    "window": {
     "left_out": {
-     "GDPS": 78
+     "GDPS": 79
     },
-    "runs": 195,
+    "runs": 196,
     "first": "2026051300",
-    "last": "2026112300"
+    "last": "2026112400"
    },
    "data": "acc_SH_all.json"
   }
@@ -257,6 +279,39 @@
     "50"
    ],
    "data": "rainskill_90.json"
+  },
+  "180": {
+   "window": {
+    "runs": 180,
+    "first": "2026053100",
+    "last": "2026112600",
+    "left_out": {
+     "GDPS": 82
+    }
+   },
+   "models": [
+    "AIFS",
+    "GFS",
+    "IFS"
+   ],
+   "leads": [
+    36,
+    60,
+    84,
+    108,
+    132,
+    156,
+    180,
+    204,
+    228
+   ],
+   "thresholds": [
+    "1",
+    "10",
+    "25",
+    "50"
+   ],
+   "data": "rainskill_180.json"
   }
  },
  "bias": {
@@ -1768,6 +1823,188 @@
      "q": "profile_90_q.json"
     }
    }
+  },
+  "180": {
+   "window": {
+    "runs": 180,
+    "first": "2026053100",
+    "last": "2026112600",
+    "left_out": {
+     "GDPS": 82
+    }
+   },
+   "models": [
+    "AIFS",
+    "GFS",
+    "IFS"
+   ],
+   "card": {
+    "NH 20-90N": {
+     "AIFS|GFS": "card_180_NH_AIFS_GFS.webp",
+     "AIFS|IFS": "card_180_NH_AIFS_IFS.webp",
+     "GFS|AIFS": "card_180_NH_GFS_AIFS.webp",
+     "GFS|IFS": "card_180_NH_GFS_IFS.webp",
+     "IFS|AIFS": "card_180_NH_IFS_AIFS.webp",
+     "IFS|GFS": "card_180_NH_IFS_GFS.webp"
+    },
+    "SH 20-90S": {
+     "AIFS|GFS": "card_180_SH_AIFS_GFS.webp",
+     "AIFS|IFS": "card_180_SH_AIFS_IFS.webp",
+     "GFS|AIFS": "card_180_SH_GFS_AIFS.webp",
+     "GFS|IFS": "card_180_SH_GFS_IFS.webp",
+     "IFS|AIFS": "card_180_SH_IFS_AIFS.webp",
+     "IFS|GFS": "card_180_SH_IFS_GFS.webp"
+    },
+    "Tropics 20S-20N": {
+     "AIFS|GFS": "card_180_Tropics_AIFS_GFS.webp",
+     "AIFS|IFS": "card_180_Tropics_AIFS_IFS.webp",
+     "GFS|AIFS": "card_180_Tropics_GFS_AIFS.webp",
+     "GFS|IFS": "card_180_Tropics_GFS_IFS.webp",
+     "IFS|AIFS": "card_180_Tropics_IFS_AIFS.webp",
+     "IFS|GFS": "card_180_Tropics_IFS_GFS.webp"
+    },
+    "Europe": {
+     "AIFS|GFS": "card_180_Europe_AIFS_GFS.webp",
+     "AIFS|IFS": "card_180_Europe_AIFS_IFS.webp",
+     "GFS|AIFS": "card_180_Europe_GFS_AIFS.webp",
+     "GFS|IFS": "card_180_Europe_GFS_IFS.webp",
+     "IFS|AIFS": "card_180_Europe_IFS_AIFS.webp",
+     "IFS|GFS": "card_180_Europe_IFS_GFS.webp"
+    },
+    "North America": {
+     "AIFS|GFS": "card_180_NorthAmerica_AIFS_GFS.webp",
+     "AIFS|IFS": "card_180_NorthAmerica_AIFS_IFS.webp",
+     "GFS|AIFS": "card_180_NorthAmerica_GFS_AIFS.webp",
+     "GFS|IFS": "card_180_NorthAmerica_GFS_IFS.webp",
+     "IFS|AIFS": "card_180_NorthAmerica_IFS_AIFS.webp",
+     "IFS|GFS": "card_180_NorthAmerica_IFS_GFS.webp"
+    },
+    "CONUS": {
+     "AIFS|GFS": "card_180_CONUS_AIFS_GFS.webp",
+     "AIFS|IFS": "card_180_CONUS_AIFS_IFS.webp",
+     "GFS|AIFS": "card_180_CONUS_GFS_AIFS.webp",
+     "GFS|IFS": "card_180_CONUS_GFS_IFS.webp",
+     "IFS|AIFS": "card_180_CONUS_IFS_AIFS.webp",
+     "IFS|GFS": "card_180_CONUS_IFS_GFS.webp"
+    }
+   },
+   "data": {
+    "lead": {
+     "t2m": "lead_180_t2m.json",
+     "td2m": "lead_180_td2m.json",
+     "msl": "lead_180_msl.json",
+     "wind10": "lead_180_wind10.json",
+     "z850": "lead_180_z850.json",
+     "z500": "lead_180_z500.json",
+     "z250": "lead_180_z250.json",
+     "t850": "lead_180_t850.json",
+     "t500": "lead_180_t500.json",
+     "t250": "lead_180_t250.json",
+     "wind850": "lead_180_wind850.json",
+     "wind500": "lead_180_wind500.json",
+     "wind250": "lead_180_wind250.json",
+     "q850": "lead_180_q850.json",
+     "q700": "lead_180_q700.json",
+     "pr24": "lead_180_pr24.json"
+    },
+    "profile": {
+     "z": "profile_180_z.json",
+     "t": "profile_180_t.json",
+     "wind": "profile_180_wind.json",
+     "q": "profile_180_q.json"
+    }
+   }
+  },
+  "all": {
+   "window": {
+    "runs": 198,
+    "first": "2026051300",
+    "last": "2026112600",
+    "left_out": {
+     "GDPS": 82
+    }
+   },
+   "models": [
+    "AIFS",
+    "GFS",
+    "IFS"
+   ],
+   "card": {
+    "NH 20-90N": {
+     "AIFS|GFS": "card_all_NH_AIFS_GFS.webp",
+     "AIFS|IFS": "card_all_NH_AIFS_IFS.webp",
+     "GFS|AIFS": "card_all_NH_GFS_AIFS.webp",
+     "GFS|IFS": "card_all_NH_GFS_IFS.webp",
+     "IFS|AIFS": "card_all_NH_IFS_AIFS.webp",
+     "IFS|GFS": "card_all_NH_IFS_GFS.webp"
+    },
+    "SH 20-90S": {
+     "AIFS|GFS": "card_all_SH_AIFS_GFS.webp",
+     "AIFS|IFS": "card_all_SH_AIFS_IFS.webp",
+     "GFS|AIFS": "card_all_SH_GFS_AIFS.webp",
+     "GFS|IFS": "card_all_SH_GFS_IFS.webp",
+     "IFS|AIFS": "card_all_SH_IFS_AIFS.webp",
+     "IFS|GFS": "card_all_SH_IFS_GFS.webp"
+    },
+    "Tropics 20S-20N": {
+     "AIFS|GFS": "card_all_Tropics_AIFS_GFS.webp",
+     "AIFS|IFS": "card_all_Tropics_AIFS_IFS.webp",
+     "GFS|AIFS": "card_all_Tropics_GFS_AIFS.webp",
+     "GFS|IFS": "card_all_Tropics_GFS_IFS.webp",
+     "IFS|AIFS": "card_all_Tropics_IFS_AIFS.webp",
+     "IFS|GFS": "card_all_Tropics_IFS_GFS.webp"
+    },
+    "Europe": {
+     "AIFS|GFS": "card_all_Europe_AIFS_GFS.webp",
+     "AIFS|IFS": "card_all_Europe_AIFS_IFS.webp",
+     "GFS|AIFS": "card_all_Europe_GFS_AIFS.webp",
+     "GFS|IFS": "card_all_Europe_GFS_IFS.webp",
+     "IFS|AIFS": "card_all_Europe_IFS_AIFS.webp",
+     "IFS|GFS": "card_all_Europe_IFS_GFS.webp"
+    },
+    "North America": {
+     "AIFS|GFS": "card_all_NorthAmerica_AIFS_GFS.webp",
+     "AIFS|IFS": "card_all_NorthAmerica_AIFS_IFS.webp",
+     "GFS|AIFS": "card_all_NorthAmerica_GFS_AIFS.webp",
+     "GFS|IFS": "card_all_NorthAmerica_GFS_IFS.webp",
+     "IFS|AIFS": "card_all_NorthAmerica_IFS_AIFS.webp",
+     "IFS|GFS": "card_all_NorthAmerica_IFS_GFS.webp"
+    },
+    "CONUS": {
+     "AIFS|GFS": "card_all_CONUS_AIFS_GFS.webp",
+     "AIFS|IFS": "card_all_CONUS_AIFS_IFS.webp",
+     "GFS|AIFS": "card_all_CONUS_GFS_AIFS.webp",
+     "GFS|IFS": "card_all_CONUS_GFS_IFS.webp",
+     "IFS|AIFS": "card_all_CONUS_IFS_AIFS.webp",
+     "IFS|GFS": "card_all_CONUS_IFS_GFS.webp"
+    }
+   },
+   "data": {
+    "lead": {
+     "t2m": "lead_all_t2m.json",
+     "td2m": "lead_all_td2m.json",
+     "msl": "lead_all_msl.json",
+     "wind10": "lead_all_wind10.json",
+     "z850": "lead_all_z850.json",
+     "z500": "lead_all_z500.json",
+     "z250": "lead_all_z250.json",
+     "t850": "lead_all_t850.json",
+     "t500": "lead_all_t500.json",
+     "t250": "lead_all_t250.json",
+     "wind850": "lead_all_wind850.json",
+     "wind500": "lead_all_wind500.json",
+     "wind250": "lead_all_wind250.json",
+     "q850": "lead_all_q850.json",
+     "q700": "lead_all_q700.json",
+     "pr24": "lead_all_pr24.json"
+    },
+    "profile": {
+     "z": "profile_all_z.json",
+     "t": "profile_all_t.json",
+     "wind": "profile_all_wind.json",
+     "q": "profile_all_q.json"
+    }
+   }
   }
  },
  "ensembles": {
@@ -2011,6 +2248,206 @@
      "ws10|20": "rel_90_ws10_20.json"
     }
    }
+  },
+  "180": {
+   "window": {
+    "runs": 180,
+    "first": "2026052900",
+    "last": "2026112400",
+    "left_out": {
+     "GEPS": 76
+    }
+   },
+   "models": [
+    "AIFS-ENS",
+    "GEFS",
+    "IFS-ENS"
+   ],
+   "card": {
+    "Global": {
+     "AIFS-ENS|GEFS": "ecard_180_Global_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_Global_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_Global_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_Global_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_Global_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_Global_IFS-ENS_GEFS.webp"
+    },
+    "NH 20-90N": {
+     "AIFS-ENS|GEFS": "ecard_180_NH_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_NH_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_NH_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_NH_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_NH_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_NH_IFS-ENS_GEFS.webp"
+    },
+    "SH 20-90S": {
+     "AIFS-ENS|GEFS": "ecard_180_SH_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_SH_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_SH_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_SH_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_SH_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_SH_IFS-ENS_GEFS.webp"
+    },
+    "Tropics 20S-20N": {
+     "AIFS-ENS|GEFS": "ecard_180_Tropics_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_Tropics_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_Tropics_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_Tropics_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_Tropics_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_Tropics_IFS-ENS_GEFS.webp"
+    },
+    "Europe": {
+     "AIFS-ENS|GEFS": "ecard_180_Europe_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_Europe_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_Europe_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_Europe_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_Europe_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_Europe_IFS-ENS_GEFS.webp"
+    },
+    "North America": {
+     "AIFS-ENS|GEFS": "ecard_180_NorthAmerica_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_NorthAmerica_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_NorthAmerica_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_NorthAmerica_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_NorthAmerica_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_NorthAmerica_IFS-ENS_GEFS.webp"
+    },
+    "CONUS": {
+     "AIFS-ENS|GEFS": "ecard_180_CONUS_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_180_CONUS_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_180_CONUS_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_180_CONUS_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_180_CONUS_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_180_CONUS_IFS-ENS_GEFS.webp"
+    }
+   },
+   "data": {
+    "lead": {
+     "t2m": "ens_180_t2m.json",
+     "td2m": "ens_180_td2m.json",
+     "msl": "ens_180_msl.json",
+     "ws10": "ens_180_ws10.json",
+     "wind10": "ens_180_wind10.json",
+     "pr24": "ens_180_pr24.json",
+     "z500": "ens_180_z500.json",
+     "t850": "ens_180_t850.json",
+     "wind850": "ens_180_wind850.json",
+     "wind250": "ens_180_wind250.json"
+    },
+    "rel": {
+     "pr24|1": "rel_180_pr24_1.json",
+     "pr24|5": "rel_180_pr24_5.json",
+     "pr24|10": "rel_180_pr24_10.json",
+     "pr24|25": "rel_180_pr24_25.json",
+     "tp|1": "rel_180_tp_1.json",
+     "tp|5": "rel_180_tp_5.json",
+     "tp|10": "rel_180_tp_10.json",
+     "tp|25": "rel_180_tp_25.json",
+     "ws10|10": "rel_180_ws10_10.json",
+     "ws10|15": "rel_180_ws10_15.json",
+     "ws10|20": "rel_180_ws10_20.json"
+    }
+   }
+  },
+  "all": {
+   "window": {
+    "runs": 196,
+    "first": "2026051300",
+    "last": "2026112400",
+    "left_out": {
+     "GEPS": 76
+    }
+   },
+   "models": [
+    "AIFS-ENS",
+    "GEFS",
+    "IFS-ENS"
+   ],
+   "card": {
+    "Global": {
+     "AIFS-ENS|GEFS": "ecard_all_Global_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_Global_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_Global_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_Global_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_Global_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_Global_IFS-ENS_GEFS.webp"
+    },
+    "NH 20-90N": {
+     "AIFS-ENS|GEFS": "ecard_all_NH_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_NH_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_NH_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_NH_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_NH_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_NH_IFS-ENS_GEFS.webp"
+    },
+    "SH 20-90S": {
+     "AIFS-ENS|GEFS": "ecard_all_SH_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_SH_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_SH_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_SH_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_SH_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_SH_IFS-ENS_GEFS.webp"
+    },
+    "Tropics 20S-20N": {
+     "AIFS-ENS|GEFS": "ecard_all_Tropics_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_Tropics_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_Tropics_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_Tropics_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_Tropics_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_Tropics_IFS-ENS_GEFS.webp"
+    },
+    "Europe": {
+     "AIFS-ENS|GEFS": "ecard_all_Europe_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_Europe_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_Europe_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_Europe_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_Europe_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_Europe_IFS-ENS_GEFS.webp"
+    },
+    "North America": {
+     "AIFS-ENS|GEFS": "ecard_all_NorthAmerica_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_NorthAmerica_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_NorthAmerica_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_NorthAmerica_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_NorthAmerica_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_NorthAmerica_IFS-ENS_GEFS.webp"
+    },
+    "CONUS": {
+     "AIFS-ENS|GEFS": "ecard_all_CONUS_AIFS-ENS_GEFS.webp",
+     "AIFS-ENS|IFS-ENS": "ecard_all_CONUS_AIFS-ENS_IFS-ENS.webp",
+     "GEFS|AIFS-ENS": "ecard_all_CONUS_GEFS_AIFS-ENS.webp",
+     "GEFS|IFS-ENS": "ecard_all_CONUS_GEFS_IFS-ENS.webp",
+     "IFS-ENS|AIFS-ENS": "ecard_all_CONUS_IFS-ENS_AIFS-ENS.webp",
+     "IFS-ENS|GEFS": "ecard_all_CONUS_IFS-ENS_GEFS.webp"
+    }
+   },
+   "data": {
+    "lead": {
+     "t2m": "ens_all_t2m.json",
+     "td2m": "ens_all_td2m.json",
+     "msl": "ens_all_msl.json",
+     "ws10": "ens_all_ws10.json",
+     "wind10": "ens_all_wind10.json",
+     "pr24": "ens_all_pr24.json",
+     "z500": "ens_all_z500.json",
+     "t850": "ens_all_t850.json",
+     "wind850": "ens_all_wind850.json",
+     "wind250": "ens_all_wind250.json"
+    },
+    "rel": {
+     "pr24|1": "rel_all_pr24_1.json",
+     "pr24|5": "rel_all_pr24_5.json",
+     "pr24|10": "rel_all_pr24_10.json",
+     "pr24|25": "rel_all_pr24_25.json",
+     "tp|1": "rel_all_tp_1.json",
+     "tp|5": "rel_all_tp_5.json",
+     "tp|10": "rel_all_tp_10.json",
+     "tp|25": "rel_all_tp_25.json",
+     "ws10|10": "rel_all_ws10_10.json",
+     "ws10|15": "rel_all_ws10_15.json",
+     "ws10|20": "rel_all_ws10_20.json"
+    }
+   }
   }
  },
  "database": {
@@ -2059,9 +2496,9 @@
    }
   },
   "z500": {
-   "runs": 993,
+   "runs": 994,
    "first": "2024030100",
-   "last": "2026111800"
+   "last": "2026111900"
   }
  }
 }
