@@ -1,9 +1,11 @@
 <section id="about">
 <h2>The page</h2>
-<p>ECCC&rsquo;s GEPS extended ensemble, 21 members to day 35 from the Monday and Thursday runs, read against the 1991&ndash;2020
-normal with the model&rsquo;s own drift removed first, and every calibrated panel &mdash; teleconnections, tercile maps, regimes,
-scenarios and the MJO &mdash; scored on the 2001&ndash;2020 GEPS8 hindcast. The page&rsquo;s <a href="/subseasonal.html?model=gefs">GEFS</a>
-view uses the same methods on the GEFSv12 reforecast; <a href="/guides/gefs.html">its methods page</a> lists where the two differ.</p>
+<p>Days 1 to 35 from two ensembles behind one switch: ECCC&rsquo;s <b>GEPS</b> (21 members, Monday and Thursday runs) and
+NOAA&rsquo;s <a href="/subseasonal.html?model=gefs"><b>GEFS</b></a> (31 members, every day&rsquo;s 00Z run). Both are read
+against the 1991&ndash;2020 normal with the model&rsquo;s own drift removed first, and every calibrated panel &mdash;
+teleconnections, tercile maps, regimes, scenarios and the MJO &mdash; is scored on the model&rsquo;s own reforecast: the
+2001&ndash;2020 GEPS8 hindcast for GEPS, the 2000&ndash;2019 GEFSv12 reforecast for GEFS. This guide describes GEPS in
+full; a paragraph headed <b>GEFS</b> under each figure says where that model&rsquo;s view differs.</p>
 </section>
 
 <h2>How every figure is built</h2>
@@ -106,6 +108,37 @@ regimes): &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (E
 RMM reference EOFs after Wheeler &amp; Hendon (2004).</p>
 </section>
 
+<section id="gefsbuild" data-fig="none">
+<h3>GEFS: the reforecast and today&rsquo;s drift</h3>
+<p>Each day's 00Z GEFS run is read member by member from NOAA's open-data bucket once it reaches day 35. A forecast
+day is the mean of the 12Z and following 00Z fields (precipitation summed and outgoing longwave averaged over the four
+six-hour windows), so day 1 is the start date itself; fields are box-averaged to 1.5&deg;. Exactly the same arithmetic
+is applied to the <b>GEFSv12 reforecast</b> &mdash; the 35-day Wednesday runs of 2000&ndash;2019, four members each,
+pooled within &plusmn;15 days of the start date in any year, counted on a 365-day calendar so that leap years line
+up &mdash; and every day of the forecast is differenced from the reforecast
+mean at the same lead, which removes the model's drift and its mean bias together. Today's GEFS does not drift
+quite as its reforecast did &mdash; checked against its own analyses it runs cooler at long lead in the northern
+mid-latitudes and in the stratosphere &mdash; so the difference, measured daily from the 45 most recent runs whose 35
+days have been observed (zonal mean, by lead and latitude), is removed as well (each run's archived ensemble mean, its control where none was archived; those runs started 36 to 80 days earlier, so the estimate reflects the
+season of one to two months before); the <i>Drift correction</i> figure shows it. The reference is then moved to
+<b>1991&ndash;2020</b> by the observed ERA5 shift between the periods (ERA5 2001&ndash;2020 standing in for
+2000&ndash;2019), with no model in that step. 500 hPa height has its global mean removed so the circulation shows.
+Because GEFS's reforecast reaches 10 hPa, the polar vortex is corrected the same way at every lead, against ERA5.
+Tercile probabilities are calibrated on the same reforecasts, each start verified against a
+climatology and an ERA5 normal that both leave its own season out, and the MJO is scored the same way, with the part of the RMM that follows the change of Ni&ntilde;o-3.4 over its 120-day filter removed from forecasts and observations alike (as on the GEPS page); the teleconnection calibration is fitted on every reforecast start within &plusmn;45 days, each de-drifted against a climatology and re-based with an ERA5 normal that leave its own season out, so its skill is out of sample (left in, the shared normal had lifted the week-3 to week-5 correlations by 0.04&ndash;0.05). The maps are dotted wherever the
+reforecast's anomaly correlation is significantly above zero (one-sided 5&nbsp;% test on the 20 reforecast years, false-discovery rate 10&nbsp;% across the map).</p>
+</section>
+
+<section id="drift" data-fig="none">
+<h3>GEFS: the drift correction figure</h3>
+<p>On the <a href="/subseasonal.html?model=gefs#drift">GEFS view</a> only. Today&rsquo;s GEFS does not drift the way its 2000&ndash;2019 reforecast did: verified against its own analyses it runs cooler at
+long lead in the northern mid-latitudes and at 10&nbsp;hPa. The figure is the difference, from the 45 most recent runs whose 35 days
+have been observed (ensemble mean, the control where none was archived; runs started 36 to 80 days earlier, so it reflects the season
+of one to two months before), and every product on the page has it removed. The largest terms can be polar: 500&nbsp;hPa height and
+sea-level pressure near the poles (about +100&nbsp;m and +10&nbsp;hPa at days 20&ndash;35 in the mid-October 2026 estimate); the figure
+gives the current values. Updated daily.</p>
+</section>
+
 <h2>The figures</h2>
 
 <section id="mjo">
@@ -199,6 +232,7 @@ winds use ERA5&rsquo;s map, a slowly varying difference. <i>What the scores desc
 only &mdash; the plume&rsquo;s spread is not scored here, and an ensemble mean is damped by
 construction, which is what the amplitude panel shows. The practical reading is that the MJO
 phase diagram on this page is reliable to about two weeks, useful with care to about three, and
+<p><b>GEFS.</b> The same three-field RMM with ENSO removed the same way; the observed track is GEFS&rsquo;s own control analysis. In the 2000&ndash;2019 reforecasts the ensemble-mean amplitude stays within about 1.1 times the observed, so a mean track that keeps growing past that without moving eastward is a standing pattern in the model, such as drift, not a propagating MJO. The hindcast skill is the GEFSv12 reforecasts&rsquo; (weekly starts, four-member mean) against the RMM computed from ERA5: all starts, by season, a strong initial MJO and the starts within &plusmn;45 days of today, with 90&nbsp;% intervals from resampling whole years; dotted, the estimate for the full 31-member mean.</p>
 </section>
 
 <section id="weekly">
@@ -207,6 +241,7 @@ phase diagram on this page is reliable to about two weeks, useful with care to a
 cells are dotted where the hindcast&rsquo;s anomaly correlation for this week and season, scored out of sample, is significantly
 above zero (one-sided 5&nbsp;% test on the 20 years, false-discovery rate 10&nbsp;% across the map), and cross-hatched where there is
 no verification data. How the skill is scored is under the terciles, next.</p>
+<p><b>GEFS.</b> The anomaly is taken through the lead-matched GEFSv12 reforecast, and the dots mark where the 2000&ndash;2019 reforecast&rsquo;s anomaly correlation for the week and season is significantly above zero (one-sided 5&nbsp;% test on 20 years, false-discovery rate 10&nbsp;% across the map).</p>
 </section>
 
 <section id="probs">
@@ -248,6 +283,7 @@ Precipitation terciles are undefined where the climatological week is dry, so th
 masked as CPC masks them. The raw member fraction is shown beside the calibrated map: where the
 two disagree the hindcast is saying the ensemble is over- or under-confident there.
 Gaussian residuals are an approximation for precipitation; at a weekly mean and 2.5&deg; it is a
+<p><b>GEFS.</b> Raw: the share of the 31 members in each tercile of the 2016&ndash;2025 weekly anomaly. Calibrated: fitted on the 2000&ndash;2019 reforecasts for the month and week, each start verified against a climatology that leaves its own season out. Out of sample (four-member means), the calibrated probabilities beat one third each by a ranked probability skill score of 0.45 in week 1 and 0.07 in week 5 for temperature, and 0.18 in week 1 and about zero from week 3 for precipitation. Checked on the four reforecast years inside 2016&ndash;2025, each start scored as a live map: for temperature the calibrated probabilities match the observed tercile frequencies to within 0.005 in every week; for precipitation those years were drier than the decade (the lower tercile 35&nbsp;% of the time, the upper 32&nbsp;%, both significantly off a third), so from week 2 the maps give &ldquo;below&rdquo; 0.016&ndash;0.019 too little and &ldquo;above&rdquo; 0.011&ndash;0.014 too much: small, and significant.</p>
 </section>
 
 <section id="change">
@@ -260,6 +296,7 @@ week 5 is a partial mean and is labelled with the number of common days. Nothing
 where only one run has a forecast: zero-padding a partial week would read as &ldquo;no
 change&rdquo; where the truth is &ldquo;no comparison&rdquo;. The vortex and teleconnection
 plots carry the previous run&rsquo;s ensemble mean as a dashed line on the same rule.</p>
+<p><b>GEFS.</b> The previous run is the day before&rsquo;s, not one three or four days earlier.</p>
 </section>
 
 <section id="telecon">
@@ -356,6 +393,7 @@ pressure at Lisbon minus Stykkish&oacute;lmur/Reykjav&iacute;k, each standardise
 pattern of Atlantic-sector sea-level pressure (20&ndash;80&deg;N, 90&deg;W&ndash;40&deg;E), month by month; and Jones&rsquo;s station NAO,
 Gibraltar minus south-west Iceland. Beside them the Greenland Blocking Index: mean 500&nbsp;hPa height over 60&ndash;80&deg;N,
 80&ndash;20&deg;W (Hanna et al.); high values are blocked and go with a negative NAO. Every member is projected the same way for each.</p>
+<p><b>GEFS.</b> The tail is GEFS&rsquo;s own control analyses on the same projection, and the calibrated bar and its skill come from 20 years of GEFSv12 reforecasts, every start within &plusmn;45 days, each de-drifted and re-based without its own season so the skill is out of sample (left in, the shared normal had lifted the week-3 to week-5 correlations by 0.04&ndash;0.05).</p>
 </section>
 
 <section id="regimes">
@@ -408,6 +446,7 @@ need hindcasts of all four, and the two that have them have overlapping 95% inte
 precipitation over the days R1 was in each regime, with each season&rsquo;s linear trend removed, tested on
 regime <i>episodes</i> (one mean per run of consecutive days) with a t-test and the false discovery rate held
 at 10% over the map (Benjamini&ndash;Hochberg; Wilks 2016). Only significant areas are coloured.</p>
+<p><b>GEFS.</b> The same regimes; the hit rate and its hatching come from the 2000&ndash;2019 GEFSv12 reforecast, and the observed days are GEFS analyses.</p>
 </section>
 
 <section id="clusters">
@@ -428,11 +467,13 @@ four apart, but a forced k&nbsp;=&nbsp;3 caught those only 25% and 50% of the ti
 k is chosen rather than fixed at three. Groups closer than about two standard deviations cannot be
 told from a continuum with 21 members, and the usual verdict is one or two scenarios. Each
 scenario mean is labelled with its nearest weather regime and the pattern correlation.</p>
+<p><b>GEFS.</b> The same test on 31 members.</p>
 </section>
 
 <section id="daily">
 <h3>Daily animation</h3>
 <p>One frame per forecast day, nine fields, 24-hour means, anomalies on the same rule as the weekly maps.</p>
+<p><b>GEFS.</b> Ten fields; a day is the mean of the 12Z and following 00Z fields (precipitation summed and outgoing longwave averaged over the four six-hour windows), so day 1 is the start date itself.</p>
 </section>
 
 <section id="stratlink">
