@@ -682,8 +682,8 @@ window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensemb
            img: function () { return "assets/mjo/chi_hov.webp"; },
            ratio: function () { return "1150/1050"; }, bust: "hourly" },
     chimap: { label: "Maps of the MJO: 200 hPa velocity potential in its band, El Niño removed", about: "about-chimap",
-           a: { label: "Ensemble", items: [["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"], ["gefs", "GEFS"]] },
-           img: function (a) { return {"aifs": "assets/mjo/chi_map.webp", "ifs": "assets/mjo/chi_map_ifs.webp", "gefs": "assets/gefs/mjo_chi_map.webp"}[a]; }, bust: "hourly" },
+           a: { label: "Ensemble", items: [["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"], ["gefs", "GEFS"], ["geps", "GEPS"]] },
+           img: function (a) { return {"aifs": "assets/mjo/chi_map.webp", "ifs": "assets/mjo/chi_map_ifs.webp", "gefs": "assets/gefs/mjo_chi_map.webp", "geps": "assets/geps/mjo_chi_map.webp"}[a]; }, bust: "hourly" },
     models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },
     mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }
   }
