@@ -791,8 +791,10 @@ def _plume_panel(ax, pat, sid, base, prev_cycle, fc, pfc, obs, cpc, big=False):
             )
     if sid in obs and len(obs[sid]):
         o = obs[sid]
-        ax.plot(o.index, o.values, color="#3f3a33", lw=1.5 * fs, label="GEPS 00Z analysis, same projection")
-        ax.plot(o.index, o.values, "o", color="#3f3a33", ms=2.4 * fs)
+        ax.plot(
+            o.index, o.values, color=house.ROLE["observed"], lw=1.5 * fs, label="GEPS 00Z analysis, same projection"
+        )
+        ax.plot(o.index, o.values, "o", color=house.ROLE["observed"], ms=2.4 * fs)
     if sid in cpc and cpc[sid] is not None:
         c = cpc[sid].loc[base - pd.Timedelta(days=TAIL_DAYS) : base + pd.Timedelta(days=2)]
         if len(c):

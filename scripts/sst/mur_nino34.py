@@ -238,8 +238,17 @@ def render(s: pd.Series, clim) -> None:
         c10 = clim["p10"].reindex(doy).values
         c90 = clim["p90"].reindex(doy).values
         ax.fill_between(cur.index, c10, c90, color="#cfe0ee", lw=0, label=f"MUR p10–p90 ({CLIM_Y0}–{CLIM_Y1})")
-        ax.plot(cur.index, cm, color="#8a5a00", lw=1.5, ls=(0, (5, 2)), label=f"MUR climatology ({CLIM_Y0}–{CLIM_Y1})")
-    ax.plot(cur.index, cur.values, color="#0b3d6b", lw=2.0, label="1 km satellite SST (MUR v4.1, foundation)")
+        ax.plot(
+            cur.index,
+            cm,
+            color=house.ROLE["normal"],
+            lw=1.5,
+            ls=(0, (5, 2)),
+            label=f"MUR climatology ({CLIM_Y0}–{CLIM_Y1})",
+        )
+    ax.plot(
+        cur.index, cur.values, color=house.ROLE["observed"], lw=2.0, label="1 km satellite SST (MUR v4.1, foundation)"
+    )
     if oi is not None:
         oo = oi[oi.index >= t0]
         ax.plot(oo.index, oo.values, color="#c0392b", lw=1.3, alpha=0.85, label="NOAA OISST v2.1 (0.25°, bulk SST)")

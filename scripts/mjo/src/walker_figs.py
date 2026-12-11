@@ -85,8 +85,8 @@ def series(out: Path):
         q = {s: E.clim_at(cl, key, mid, s) for s in ("p10", "p25", "p50", "p75", "p90")}
         ax.fill_between(span, q["p10"], q["p90"], color="#c9d8e6", lw=0, label="ERA5 p10–p90")
         ax.fill_between(span, q["p25"], q["p75"], color="#9dbad3", lw=0, label="p25–p75")
-        ax.plot(span, q["p50"], color="#8a5a00", lw=1.6, ls=(0, (5, 2)), label="ERA5 median 1991–2020")
-        ax.plot(obs.index, obs[key], color="#0b3d6b", lw=2.1, label="analysis (7-day mean)")
+        ax.plot(span, q["p50"], color=house.ROLE["normal"], lw=1.6, ls=(0, (5, 2)), label="ERA5 median 1991–2020")
+        ax.plot(obs.index, obs[key], color=house.ROLE["observed"], lw=2.1, label="analysis (7-day mean)")
         if fc:
             for m, d in fc["models"].items():
                 p = E.plume(np.array(d[key], float))

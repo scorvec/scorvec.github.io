@@ -733,7 +733,9 @@ def plot_phase(cycle: str, base: pd.Timestamp):
             linewidth=0.3,
             label=f"Obs {mo.strftime('%b %Y')}",
         )
-    ax.scatter(or1[-1], or2[-1], marker="*", s=210, zorder=8, color="#111111", label=f"analysis {ot[-1]:%b %d}")
+    ax.scatter(
+        or1[-1], or2[-1], marker="*", s=210, zorder=8, color=house.ROLE["observed"], label=f"analysis {ot[-1]:%b %d}"
+    )
 
     # ensemble plume: every member, faint, under the mean
     try:

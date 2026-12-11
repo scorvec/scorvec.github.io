@@ -372,8 +372,14 @@ def main() -> int:
                 label="raw GEPS mean (model drift left in)",
             )
         if tt:
-            ax.plot(tt + ft[:1], [*tv, M.mean(1)[0]], color="#3f3a33", lw=1.6, label=f"analysis, last {len(tt)} d")
-            ax.plot(tt, tv, "o", color="#3f3a33", ms=3.0)
+            ax.plot(
+                tt + ft[:1],
+                [*tv, M.mean(1)[0]],
+                color=house.ROLE["observed"],
+                lw=1.6,
+                label=f"analysis, last {len(tt)} d",
+            )
+            ax.plot(tt, tv, "o", color=house.ROLE["observed"], ms=3.0)
         # previous extended run, ensemble mean only, on the valid days both runs
         # cover: the run-over-run shift is the question this answers, and a
         # second set of bands would bury the first
@@ -405,7 +411,14 @@ def main() -> int:
         else:
             # the normal under the analysis days too, so the observed tail can be read against it
             tc = [clim_value(c, tr, ckey, lev, kind, x, north) for x in tt]
-            ax.plot(list(tt) + list(ft), tc + list(fc_clim), ls="--", color="#b4453c", lw=1.5, label="1991–2020 normal")
+            ax.plot(
+                list(tt) + list(ft),
+                tc + list(fc_clim),
+                ls="--",
+                color=house.ROLE["normal"],
+                lw=1.5,
+                label="1991–2020 normal",
+            )
             ax.axhline(0, color="k", lw=1.6)  # the SSW threshold itself
         ax.axvline(base, color="#8a8680", lw=0.8, ls=":")
         ax.set_ylabel(unit, fontsize=9.5)

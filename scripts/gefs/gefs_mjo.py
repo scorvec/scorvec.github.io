@@ -546,7 +546,15 @@ def plot_phase(init, odates, or1, or2, m1, m2, n_members, out: Path, enso_note: 
         ax.scatter(
             or1[sel], or2[sel], s=22, zorder=6, color=cmap_m(k % 10), edgecolor="0.3", linewidth=0.3, label=f"Obs {lab}"
         )
-    ax.scatter(or1[-1], or2[-1], marker="*", s=210, zorder=8, color="#111111", label=f"analysis {odates[-1]:%b %d}")
+    ax.scatter(
+        or1[-1],
+        or2[-1],
+        marker="*",
+        s=210,
+        zorder=8,
+        color=house.ROLE["observed"],
+        label=f"analysis {odates[-1]:%b %d}",
+    )
     for k in range(m1.shape[0]):
         ax.plot(np.r_[or1[-1], m1[k]], np.r_[or2[-1], m2[k]], color="#4a7bb5", alpha=0.42, lw=0.9, zorder=3)
     cmap, norm = plt.get_cmap("plasma_r"), mcolors.Normalize(0, len(L) - 1)

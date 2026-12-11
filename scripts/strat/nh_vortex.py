@@ -897,7 +897,7 @@ def draw_members(m: str, fc: dict, clim: dict, obs: dict, out: Path) -> bool:
         o = obs.get(key)
         if o is not None:
             o = o[(o.index >= t0) & (o.index <= init)]
-            ax.plot(o.index, o.values, color="#1a1a1a", lw=2.4, zorder=7)
+            ax.plot(o.index, o.values, color=house.ROLE["observed"], lw=2.4, zorder=7)
         ax.axvline(init, color="#8a8680", lw=1, zorder=4)
         if key == "u10":
             ax.axhline(0, color="#a33", lw=1.5, zorder=4)
@@ -918,7 +918,7 @@ def draw_members(m: str, fc: dict, clim: dict, obs: dict, out: Path) -> bool:
             Line2D([], [], color="#3d3a35", lw=1.6, ls="--", label="IFS control" if m == "ifs" else "control")
         )
     handles += [
-        Line2D([], [], color="#1a1a1a", lw=2.4, label="GEOS FP analysis"),
+        Line2D([], [], color=house.ROLE["observed"], lw=2.4, label="GEOS FP analysis"),
         Line2D([], [], color="#e6e3dc", lw=7, label=f"MERRA-2 {y0}–{y1} 10–90% (dotted: median)"),
     ]
     axes[0].legend(handles=handles, loc="upper left", fontsize=7.6, ncol=3, framealpha=0.9)
@@ -973,7 +973,7 @@ def _panel(ax, key: str, runs: dict, clim: dict, obs: dict, base: pd.Timestamp, 
     o = None if o is None else o[(o.index >= span[0]) & (o.index <= base)]
     if o is not None and len(o):
         ob = q50.reindex(_cday(o.index)).values if anom else 0
-        ax.plot(o.index, o.values - ob, color="#1a1a1a", lw=2.4, zorder=7, label="GEOS FP analysis")
+        ax.plot(o.index, o.values - ob, color=house.ROLE["observed"], lw=2.4, zorder=7, label="GEOS FP analysis")
     else:  # in the middle of the analysis days, above the call-outs at the bottom
         ax.text(
             span[0] + (base - span[0]) / 2,

@@ -341,6 +341,7 @@ def _plt():
 
 def _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members, big=False):
     import matplotlib.dates as mdates
+    import house
 
     t, M = fc[sid]
     m = ref.pat[sid]
@@ -369,8 +370,8 @@ def _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members, bi
     ov = []
     if sid in obs and len(obs[sid][0]):
         ot, ovv = obs[sid]
-        ax.plot(ot, ovv, color="#3f3a33", lw=1.5 * fs, label="GEFS analyses (12Z + 00Z), same projection")
-        ax.plot(ot, ovv, "o", color="#3f3a33", ms=2.4 * fs)
+        ax.plot(ot, ovv, color=house.ROLE["observed"], lw=1.5 * fs, label="GEFS analyses (12Z + 00Z), same projection")
+        ax.plot(ot, ovv, "o", color=house.ROLE["observed"], ms=2.4 * fs)
         ov = ovv[np.isfinite(ovv)]
     if sid in cpc and cpc[sid] is not None:
         ct, cv = cpc[sid]

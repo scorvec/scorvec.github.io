@@ -17,3 +17,8 @@ MODEL = {
     "geosfp": "#b0306a",
     "geos": "#b0306a",
 }
+
+# One colour per role beside the models', on every figure that draws a forecast against what happened: the observed
+# or analysed series the page's ink, solid; the normal (a climatological mean or median) the muted grey, dashed; a
+# zero or reference line the rule grey. A previous run is its model's colour, dashed and thinner.
+ROLE = {"observed": "#1c1c1a", "normal": "#6f6b64", "zero": "#8a8680"}
