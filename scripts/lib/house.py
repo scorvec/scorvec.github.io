@@ -198,8 +198,6 @@ def audit(fig, name=None) -> list:
     except AttributeError:
         return []
     parts = [(t, "text") for t in fig.texts] + [(leg, "legend") for leg in fig.legends]
-    if getattr(fig, "_suptitle", None) is not None:
-        parts.append((fig._suptitle, "title"))
     for ax in fig.axes:
         if not ax.get_visible():
             continue
@@ -273,9 +271,37 @@ def clear(fig, dpi: float | None = None, gap: float = 5.0) -> None:
     fig.set_dpi(own)
 
 
+def _fit(fig, r) -> bool:
+    """Wrap the left-aligned lines set on the figure that run past its right edge, at the margin they start from;
+    true when any was wrapped."""
+    wrapped = False
+    for t in fig.texts:
+        if not (t.get_visible() and t.get_text().strip()) or t.get_ha() != "left" or t.get_rotation():
+            continue
+        e = t.get_window_extent(r)
+        room = fig.bbox.width - e.x0 - min(max(e.x0, 4.0), 0.03 * fig.bbox.width)
+        if e.x1 <= fig.bbox.width - 2 or room < 0.3 * fig.bbox.width:
+            continue
+        lines = []
+        for line in t.get_text().split("\n"):
+            now = ""
+            for word in line.split(" "):
+                if now and t._get_rendered_text_width(f"{now} {word}") > room:
+                    lines.append(now)
+                    now = word
+                else:
+                    now = f"{now} {word}" if now else word
+            lines.append(now)
+        t.set_text("\n".join(lines))
+        wrapped = True
+    return wrapped
+
+
 def _clear(fig, gap: float) -> None:
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
+    if _fit(fig, r):
+        fig.canvas.draw()
     h, pad = fig.bbox.height, gap * fig.dpi / 72
     axes = [ax for ax in fig.axes if ax.get_visible()]
     body = [b for ax in axes for b in _extents(ax, r)] + [leg.get_window_extent(r) for leg in fig.legends]
@@ -283,24 +309,31 @@ def _clear(fig, gap: float) -> None:
     texts = [(t, t.get_window_extent(r)) for t in fig.texts if t.get_visible() and t.get_text().strip()]
     head = [t for t, e in texts if e.y1 > top and e.y0 > bottom]
     foot = [t for t, e in texts if e.y0 < bottom and e.y1 < top]
+    # the lines above the panels, top down: one that reaches the line over it moves down to sit under it
+    drop, placed, apart = {}, [], 2 * fig.dpi / 72
+    for t, e in sorted(((t, e) for t, e in texts if t in head), key=lambda q: -q[1].y1):
+        d = max([e.y1 - (y0 - apart) for x0, x1, y0 in placed if x0 < e.x1 and e.x0 < x1] + [0.0])
+        drop[t] = d
+        placed.append((e.x0, e.x1, e.y0 - d))
 
     def short(group, below: bool) -> float:
         """How far the texts of ``group`` reach into the panels under (above) them, plus the gap; 0 when clear."""
         need = 0.0
         for t, e in texts:
             for b in body if t in group else ():
-                if b.x0 < e.x1 and e.x0 < b.x1 and (b.y0 < e.y1 if below else e.y0 < b.y1):  # (not one beyond the text)
-                    need = max(need, (b.y1 - e.y0 if below else e.y1 - b.y0) + pad)
+                y0 = e.y0 - drop.get(t, 0.0)
+                if b.x0 < e.x1 and e.x0 < b.x1 and (b.y0 < e.y1 if below else y0 < b.y1):  # (not one beyond the text)
+                    need = max(need, (b.y1 - y0 if below else e.y1 - b.y0) + pad)
         return need
 
     up, down = short(head, True), short(foot, False)
-    if up + down < 0.5:
+    if up + down + max(drop.values(), default=0.0) < 0.5:
         return
     h2 = h + up + down
 
     for a in [*fig.texts, *fig.lines, *fig.patches, *fig.artists]:
         if a.get_transform().contains_branch(fig.transFigure):  # in figure fractions: the same pixels, dy higher
-            dy = 0 if a in foot else down + up if a in head else down
+            dy = 0 if a in foot else down + up - drop.get(a, 0.0) if a in head else down
             a.set_transform(mtransforms.Affine2D().scale(1, h / h2).translate(0, dy / h2) + a.get_transform())
     for leg in fig.legends:
         e = leg.get_window_extent(r)
