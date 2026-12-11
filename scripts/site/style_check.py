@@ -13,7 +13,10 @@ pages draw on them:
   - every text token reads at 4.5:1 on the surfaces it is used on (WCAG AA), computed from the tokens themselves;
   - no font-size under 14 px (0.875rem) in a page's styles or the shared stylesheets, outside the phone rules
     (max-width up to 1000 px); superscripts, generated content, icons and drawn text (svg, canvas, maps) are exempt;
-  - a page's table of forecast-model colours agrees with the figures' (scripts/lib/palette.py MODEL).
+  - a page's table of forecast-model colours agrees with the figures' (scripts/lib/palette.py MODEL);
+  - every page carries the site header and the site footer (apply_chrome's stamps), restyles neither (no bare
+    ``footer`` rule) and sets its title in the one weight (an h1 rule's font-weight is 600; the homepage's hero and
+    the resume's name are their own).
 
     python scripts/site/style_check.py            # exit 1 with one line per finding
 """
@@ -130,12 +133,39 @@ def model_colours(rel: str, html: str) -> list[str]:
     ]
 
 
+OWN_FOOTER = {"skewt/index.html"}  # the explorer fills the window: its credits line is its footer
+OWN_TITLE = {"index.html", "resume.html"}
+H1_RULE = re.compile(r"(?:^|[};])\s*([^{};@]*\bh1)\s*\{([^}]*)\}")
+WEIGHT = re.compile(r"font-weight:\s*([\w]+)|font:\s*(\d00)\s")
+
+
+def chrome_findings(rel: str, html: str) -> list[str]:
+    """The site header and footer, untouched, and the title's weight."""
+    out = []
+    if "<!-- sh:end -->" not in html:
+        out.append(f"{rel}: no site header")
+    if "<!-- sf:start -->" not in html and rel not in OWN_FOOTER:
+        out.append(f"{rel}: no site footer")
+    for block in STYLE.findall(html):
+        if re.search(r"(?:^|[};])\s*footer\s*\{", block):
+            out.append(f"{rel}: a bare footer rule restyles the site footer")
+        if rel in OWN_TITLE:
+            continue
+        for selector, body in H1_RULE.findall(block):
+            w = WEIGHT.search(body)
+            if w and (w.group(1) or w.group(2)) != "600":
+                out.append(
+                    f"{rel}: {selector.strip()} sets the title's weight to {w.group(1) or w.group(2)}, the site's is 600"
+                )
+    return out
+
+
 def page_findings(path: Path) -> list[str]:
     html = path.read_text()
     rel = path.relative_to(REPO).as_posix()
     if "/assets/site.css" not in html:
         return []  # a redirect stub or an embedded player: no chrome, its own styles
-    out = model_colours(rel, html)
+    out = model_colours(rel, html) + chrome_findings(rel, html)
     for block in STYLE.findall(html):
         out.extend(small_type(rel, block))
     head = html[: html.find("</head>")] if "</head>" in html else html
