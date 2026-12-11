@@ -283,7 +283,10 @@
     // as few columns as keep the same number of rows: four panels two by two, not three and one left alone
     const n = Math.ceil(spec.panels.length / Math.ceil(spec.panels.length / fit));
     const pw = Math.floor((W - gapPx * (n - 1)) / n);
-    const H = Math.round(Math.max(220, Math.min(spec.height || 320, window.innerHeight * 0.72, pw * 1.05)));
+    // the height a chart asks for is its height on a screen about 820 px tall: a taller screen gets a taller chart,
+    // up to most of the screen for one row of panels and half of it for several
+    const rows = Math.ceil(spec.panels.length / n), tall = Math.max(1, Math.min(2.2, window.innerHeight / 820));
+    const H = Math.round(Math.max(220, Math.min((spec.height || 320) * tall, window.innerHeight * (rows > 1 ? 0.5 : 0.72), pw * 1.05)));
     host.textContent = "";
     if (spec.legend || spec.keys) {
       const items = (spec.legend || []).map(s => `<span>${swatch(s, true)}${esc(s.name)}${s.note ? ` <b>${esc(s.note)}</b>` : ""}</span>`);
