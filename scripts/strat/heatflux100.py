@@ -26,12 +26,13 @@ This product computes the flux itself from the AIFS-ENS forecast.
     against ERA5 removed where heatflux100_bias.py found it significant (by season
     and lead, measured on the model's archived runs; reference/heatflux100_bias.json),
     and nothing elsewhere.
-  * SSW warning meter (Northern Hemisphere): every member's trailing 10-day mean flux through the forecast, read
-    against the level that preceded the sudden warmings on record (reference/heatflux100_warning.json,
-    build_hf_warning.py: ERA5 1990-2026 and the stratosphere history's CP07 central dates). The meter quotes the
-    share of members crossing it, the day they first do, and the record's odds: how many SSWs had a crossing in
-    the 30 days before, how far ahead, and the chance of an SSW within 30 days of a warning day against the
-    base rate. Nothing on the record for the Southern Hemisphere, so no meter there.
+  * SSW warning meter (Northern Hemisphere, December to February days): every member's trailing 10-day mean flux
+    through the forecast, read against the level that preceded the sudden warmings on record
+    (reference/heatflux100_warning.json, build_hf_warning.py: ERA5 1990-2026 and the stratosphere history's CP07
+    central dates). The meter gives the share of members reaching the level beside the share of such periods that
+    reached it on the record, and the record's odds: how often a climb to the level was followed by an SSW within
+    30 days against the base rate, and how many SSWs had one in the 30 days before. Nothing on the record for the
+    Southern Hemisphere, so no meter there.
   * Observed tail: the AIFS control's step-0 fields, which are the analysis, appended
     every cycle to assets/sst/data/heatflux100_history.json (a committed seed,
     reference/heatflux100_history_seed.json, carries the months before the product
@@ -78,6 +79,9 @@ except Exception:  # noqa: BLE001
 CLIM = Path(__file__).resolve().parent / "reference" / "vt100_clim.nc"
 BIAS = Path(__file__).resolve().parent / "reference" / "heatflux100_bias.json"
 WARN = Path(__file__).resolve().parent / "reference" / "heatflux100_warning.json"
+GS_LEFT = 0.055  # the panels' left edge, as a share of the figure's width
+METER_NAMES = 0.2  # the meter's row names: this share of the figure's width, left of the gauge
+MIN_SEASON_DAYS = 5  # forecast days in the warning record's season below which no meter is drawn
 K_MAX = 72
 BAND = (45.0, 75.0)
 OBS_DAYS = 60
@@ -299,8 +303,9 @@ def member_paths(obs: pd.DataFrame, mem_tot: np.ndarray, valid) -> pd.DataFrame 
 
 
 def warning_meter(obs, mem_tot, valid, ref: dict | None, init) -> dict | None:
-    """The SSW warning meter's numbers: the current W-day mean, each member's maximum W-day mean through the
-    forecast and the day it first reaches the threshold, and the ensemble mean's path."""
+    """The SSW warning meter's numbers: the current W-day mean, the highest W-day mean each member reaches on the
+    forecast's days in the record's season, the share of members reaching the threshold and the share of such
+    periods that reached it on the record. {"season": False} when under MIN_SEASON_DAYS forecast days are in season."""
     if ref is None:
         return None
     paths = member_paths(obs, mem_tot, valid)
@@ -312,53 +317,68 @@ def warning_meter(obs, mem_tot, valid, ref: dict | None, init) -> dict | None:
     if now.empty:
         return None
     fc = roll[roll.index > obs.index[-1]]
-    if fc.empty:
-        return None
+    span = (fc.index[-1] - init) / pd.Timedelta(days=1) if len(fc) else 0.0
+    usual = next((tab for n, tab in ref["reach"].items() if abs(int(n) - span) <= 1), {})  # the horizon's table
+    fc = fc[fc.index.month.isin(ref["season_months"])]
+    if len(fc) < MIN_SEASON_DAYS:
+        return {"season": False, "season_name": ref["season"]}
     mx = fc.max(axis=0)
     first = fc.ge(T).idxmax().where(fc.ge(T).any())  # NaT where a member never crosses
     lead_days = (first.dropna() - init.normalize()) / pd.Timedelta(days=1)
-    ens = fc.mean(axis=1)
     return {
+        "season": True,
         "window_days": W,
         "threshold": T,
         "now": round(float(now.iloc[-1]), 2),
         "now_date": now.index[-1].strftime("%Y-%m-%d"),
-        "horizon_days": round((fc.index[-1] - init.normalize()) / pd.Timedelta(days=1)),
+        "through": fc.index[-1].strftime("%Y-%m-%d"),
         "members_crossing": round(float(fc.ge(T).any().mean()), 3),
+        "usual_crossing": usual.get(init.strftime("%m-%d")),
         "first_crossing_day_median": None if lead_days.empty else round(float(lead_days.median())),
         "member_max": {k: round(float(mx.quantile(q)), 2) for k, q in (("p10", 0.1), ("p50", 0.5), ("p90", 0.9))},
-        "ens_mean_max": round(float(ens.max()), 2),
-        "ens_mean_end": round(float(ens.iloc[-1]), 2),
-        "ens_mean_path": {d.strftime("%Y-%m-%d"): round(float(v), 2) for d, v in ens.items()},
         "record": {
             k: ref[k]
             for k in (
+                "season",
+                "n_winters",
                 "n_events",
-                "hit_rate",
-                "false_alarm_rate",
-                "peirce_skill",
+                "events_warned",
+                "episodes",
+                "episodes_followed",
                 "precision",
                 "precision_ci90",
                 "base_rate",
-                "in_sample",
+                "lead_days",
                 "lead_days_first_warning",
-                "winter_metric_quantiles",
-                "record",
+                "season_metric_quantiles",
             )
         },
     }
 
 
-def draw_meter(ax, warn: dict | None, north: bool, n_mem: int):
+def meter_title(warn: dict | None, n_mem: int) -> str:
+    """The meter's heading: its reading in one line."""
+    if not warn or not warn.get("season"):
+        return "SSW warning meter"
+    day = pd.Timestamp(warn["through"])
+    head = (
+        f"SSW warning meter: {round(100 * warn['members_crossing'])} % of {n_mem} members reach the warning level "
+        f"by {day:%b} {day.day}"
+    )
+    usual = warn["usual_crossing"]
+    return head if usual is None else f"{head} (usual from this date: {round(100 * usual)} %)"
+
+
+def draw_meter(ax, warn: dict | None, north: bool):
     """The SSW warning meter: a gauge of the W-day mean flux with the record's warning level, where the analysis
-    stands now, the members' maxima through the forecast and the record's odds."""
+    stands now and where the members peak in the forecast; returns the caption lines (the record's odds)."""
     ax.set_facecolor("#ffffff")
     for sp in ("top", "right", "left"):
         ax.spines[sp].set_visible(False)
     ax.spines["bottom"].set_color("#c9cfd6")
     ax.tick_params(axis="x", colors=MUTED, labelsize=8.5)
     ax.set_yticks([])
-    if not north or warn is None:
+    if not north or not warn or not warn["season"]:
         ax.set_xticks([])
         ax.spines["bottom"].set_visible(False)
         ax.text(
@@ -366,7 +386,10 @@ def draw_meter(ax, warn: dict | None, north: bool, n_mem: int):
             0.5,
             "No SSW warning meter: the record of sudden warmings used for it is Northern Hemisphere only."
             if not north
-            else "SSW warning meter needs the analysed tail and the warning reference.",
+            else "SSW warning meter needs the analysed tail and the warning reference."
+            if not warn
+            else f"The SSW warning meter reads {warn['season_name']} days only: outside them a wave burst of this size "
+            "has not been followed by a major warming more often than on any other day.",
             transform=ax.transAxes,
             fontsize=9.5,
             color=MUTED,
@@ -374,42 +397,49 @@ def draw_meter(ax, warn: dict | None, north: bool, n_mem: int):
         )
         return None
     T, W, rec = warn["threshold"], warn["window_days"], warn["record"]
-    q = rec["winter_metric_quantiles"]
-    hi = max(45.0, float(np.ceil(max(warn["member_max"]["p90"], warn["now"], T) / 5.0) * 5.0 + 5.0))
+    mm = warn["member_max"]
+    box = ax.get_position()  # the gauge gives its left end to the rows' names
+    ax.set_position([box.x0 + METER_NAMES, box.y0, box.width - METER_NAMES, box.height])
+    hi = max(45.0, float(np.ceil(max(mm["p90"], warn["now"], T) / 5.0) * 5.0 + 5.0))
     ax.set_xlim(0, hi)
     ax.set_ylim(0, 1)
     ax.axvspan(0, T, color="#eef0f3", lw=0, zorder=0)
     ax.axvspan(T, hi, color="#fbe9e4", lw=0, zorder=0)
-    for key, lab, y, va in (("p50", "winter median", 0.97, "top"), ("p90", "winter p90", 0.04, "bottom")):
-        ax.axvline(q[key], color="#9aa3ad", lw=0.9, ls=(0, (3, 3)), zorder=1)
-        ax.text(q[key] - 0.3, y, lab, fontsize=7.5, color=MUTED, ha="right", va=va)
+    typical = rec["season_metric_quantiles"]["p50"]
+    ax.plot([typical, typical], [0, 0.13], color=MUTED, lw=1.0, zorder=1)
+    ax.text(typical + 0.3, 0.02, "a typical winter day", fontsize=8, color=MUTED, ha="left", va="bottom")
     ax.axvline(T, color="#b3261e", lw=2.0, zorder=3)
-    ax.text(
-        T + 0.4, 0.97, f"SSW warning level {T:g}", fontsize=8.5, color="#b3261e", ha="left", va="top", fontweight="bold"
+    ax.text(T + 0.4, 0.97, f"warning level {T:g}", fontsize=9, color="#b3261e", ha="left", va="top", fontweight="bold")
+    # two rows, each named at the left: the analysed value, and where the members peak (10-90 % bar, median tick)
+    day, now_day = pd.Timestamp(warn["through"]), pd.Timestamp(warn["now_date"])
+    rows = (
+        (0.68, C_OBS, f"Now ({now_day:%b} {now_day.day}): {warn['now']:.0f}"),
+        (0.34, C_MEAN, f"Members' peak by {day:%b} {day.day}: {mm['p10']:.0f}–{mm['p90']:.0f}, median {mm['p50']:.0f}"),
     )
-    # members' maxima through the forecast: a 10-90 % bar with the median, the ensemble mean's maximum as a square
-    mm = warn["member_max"]
-    ax.plot([mm["p10"], mm["p90"]], [0.42, 0.42], color=C_MEAN, lw=7, solid_capstyle="butt", alpha=0.45, zorder=4)
-    ax.plot([mm["p50"]], [0.42], marker="|", ms=16, mew=2.2, color=C_MEAN, zorder=5)
-    ax.plot([warn["ens_mean_max"]], [0.42], marker="s", ms=8, color=C_MEAN, mec="white", mew=1.2, zorder=6)
-    ax.plot([warn["now"]], [0.42], marker="D", ms=8, color=C_OBS, mec="white", mew=1.2, zorder=7)
-    ax.set_xlabel(f"trailing {W}-day mean [v′T′], K m s⁻¹", fontsize=9, color=INK, labelpad=2)
-    pct = round(100 * warn["members_crossing"])
-    when = warn["first_crossing_day_median"]
-    lead = rec["lead_days_first_warning"]
+    for y, col, name in rows:
+        ax.text(
+            -0.012, y, name, transform=ax.transAxes, fontsize=9, color=col, ha="right", va="center", fontweight="bold"
+        )
+        ax.axhline(y, color="#ffffff", lw=0.8, zorder=1)
+    ax.plot([warn["now"]], [rows[0][0]], marker="D", ms=8, color=C_OBS, mec="white", mew=1.2, zorder=7)
+    ax.plot([mm["p10"], mm["p90"]], [rows[1][0]] * 2, color=C_MEAN, lw=7, solid_capstyle="butt", alpha=0.45, zorder=4)
+    ax.plot([mm["p50"]], [rows[1][0]], marker="|", ms=16, mew=2.2, color=C_MEAN, zorder=5)
+    ax.set_xlabel(f"mean [v′T′] of the last {W} days, K m s⁻¹", fontsize=9, color=INK, labelpad=2)
+    lead, lo, up = rec["lead_days_first_warning"], *rec["precision_ci90"]
     line1 = (
-        f"◆ now {warn['now']:.1f} ({warn['now_date'][5:]}) · ■ ensemble-mean maximum {warn['ens_mean_max']:.1f} · "
-        f"bar: members' maxima, 10–90 % · {pct} % of {n_mem} members reach the level by day {warn['horizon_days']}"
-        + (f", median first crossing day {when}" if when is not None else "")
+        f"A burst of wave driving usually comes before a major sudden warming. The meter follows the flux averaged over "
+        f"the last {W} days against {T:g} K m s⁻¹, the level that best marks those bursts on the record."
     )
     line2 = (
-        f"Record 1991–2026: {round(rec['in_sample']['hit_rate'] * rec['n_events'])} of {rec['n_events']} SSWs had the {W}-day mean at this level in the 30 days before "
-        f"(median {lead['median']:.0f} days ahead); {100 * rec['in_sample']['false_alarm_rate']:.0f} % of quiet Nov–Mar windows reach it too."
+        f"ERA5, {rec['n_winters']} winters: the {W}-day mean climbed to the level {rec['episodes']} times in "
+        f"{rec['season']} and a major warming followed within {rec['lead_days']} days {rec['episodes_followed']} times "
+        f"({100 * rec['precision']:.0f} % [{100 * lo:.0f}–{100 * up:.0f}]), against {100 * rec['base_rate']:.0f} % "
+        f"after any {rec['season']} day."
     )
     line3 = (
-        f"With the level chosen on other winters, a warning day was followed by an SSW within 30 days {100 * rec['precision']:.0f} % of the time "
-        f"[{100 * rec['precision_ci90'][0]:.0f}–{100 * rec['precision_ci90'][1]:.0f}] against {100 * rec['base_rate']:.0f} % on any Nov–Mar day: "
-        f"{rec['precision'] / rec['base_rate']:.1f} times as likely, not a forecast of a warming."
+        f"{rec['events_warned']} of the {rec['n_events']} major warmings on record had it at the level in the 30 days "
+        f"before, first a median {lead['median']:.0f} days ahead. Each winter is scored with the level chosen on the "
+        f"other winters. Reaching it raises the odds; it is not a forecast of a warming."
     )
     return line1, line2, line3
 
@@ -443,14 +473,14 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
         height_ratios=[1, 1, 0.3],
         hspace=0.36,
         wspace=0.16,
-        left=0.055,
+        left=GS_LEFT,
         right=0.955,
         top=0.89,
         bottom=0.125,
     )  # right margin: room for the colour bar's label (the figure is saved uncropped)
     fig.suptitle(
         f"{model} · 100 hPa eddy heat flux [v′T′], {int(BAND[0])}–{int(BAND[1])}°{'N' if north else 'S'} · {H} Hemisphere",
-        x=0.055,
+        x=GS_LEFT,
         y=0.975,
         ha="left",
         fontsize=15,
@@ -459,7 +489,7 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
     )
     sub_obs = "" if obs is not None else " · no analysed tail yet"
     fig.text(
-        0.055,
+        GS_LEFT,
         0.948,
         f"init {init:%Y-%m-%d %H} UTC · {n_mem} members, flux per member then averaged · positive = poleward = wave activity going up\n"
         f"climatology ERA5 1991–2020, waves 1–{K_MAX} · {note}{sub_obs}",
@@ -636,13 +666,15 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
 
     # E: the SSW warning meter
     ax = fig.add_subplot(gs[2, :])
-    lines = draw_meter(ax, warn, north, n_mem)
+    lines = draw_meter(ax, warn, north)
     if lines:
         for y, txt, col in zip((0.058, 0.040, 0.022), lines, (INK, MUTED, MUTED)):
-            fig.text(0.055, y, txt, fontsize=8.6, color=col, va="top")
+            fig.text(GS_LEFT, y, txt, fontsize=8.6, color=col, va="top")
+    box = ax.get_position()
     ax.set_title(
-        "SSW warning meter: the 10-day mean flux, the burst that preceded the warmings on record (the 40-day mean gives no warning)",
+        meter_title(warn, n_mem),
         loc="left",
+        x=(GS_LEFT - box.x0) / box.width,  # in line with the panels above, whatever the gauge gave up
         fontsize=11.5,
         fontweight="bold",
         color=INK,
