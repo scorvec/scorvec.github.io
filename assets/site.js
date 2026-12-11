@@ -180,22 +180,24 @@ document.addEventListener('click', function (e) {
 // Headline-number bands (.chips): as many equal cells a row as fit at 8.5rem or more (or the band's --chip-min, where
 // a stylesheet sets one), the rows balanced, so nine numbers are one row of nine on a wide screen and five and four
 // on a narrower one, never eight and a lone one; the last cell spans what its row leaves empty. Pages fill their
-// bands after loading, so the count is re-read when the cells change.
+// bands after loading, so the count is re-read when the cells change; a hidden cell takes no place.
 (function () {
   var bands = document.querySelectorAll('.chips');
   if (!bands.length || !window.ResizeObserver) return;
   function balance(band) {
-    var n = band.children.length, w = band.clientWidth;
+    var cells = Array.prototype.filter.call(band.children, function (c) { return !c.hidden; }), n = cells.length, w = band.clientWidth;
     if (!n || !w) return;
     var min = parseFloat(getComputedStyle(band).getPropertyValue('--chip-min')) || 8.5;   // rem
     var cell = min * parseFloat(getComputedStyle(document.documentElement).fontSize);
     var rows = Math.ceil(n / Math.max(1, Math.floor(w / cell))), cols = Math.ceil(n / rows), gap = rows * cols - n;
     band.style.setProperty('--cols', String(cols));
-    for (var i = 0; i < n; i++) band.children[i].style.gridColumn = i === n - 1 && gap ? 'span ' + (gap + 1) : '';
+    for (var i = 0; i < n; i++) cells[i].style.gridColumn = i === n - 1 && gap ? 'span ' + (gap + 1) : '';
   }
   var ro = new ResizeObserver(function (entries) { entries.forEach(function (e) { balance(e.target); }); });
-  var mo = new MutationObserver(function (recs) { recs.forEach(function (r) { balance(r.target); }); });
-  bands.forEach(function (band) { ro.observe(band); mo.observe(band, { childList: true }); balance(band); });
+  bands.forEach(function (band) {
+    var mo = new MutationObserver(function (recs) { recs.forEach(function (r) { if (r.target === band || r.target.parentNode === band) balance(band); }); });
+    ro.observe(band); mo.observe(band, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); balance(band);
+  });
 })();
 
 // Plotly charts reach a screen reader as loose tick labels. A chart with no name of its own is announced as one image,

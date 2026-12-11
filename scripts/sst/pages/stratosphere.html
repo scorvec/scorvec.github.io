@@ -302,17 +302,49 @@
 window.STAGE = {
   guide: "/guides/stratosphere.html",
   aliases: {wave1: "waves/1"},  // the wave-1 maps became one product with wave-2
-  start: [["/ssw.html", "Sudden-warming outlook"], ["vortex", "How strong is the vortex?"], ["t10", "Maps of the vortex"],
-          ["telecon", "What it means at the surface"], ["shssw", "Past sudden warmings"]],
+  start: [["/ssw.html", "Sudden-warming outlook"]],
   find: true,
+  // a fifth element makes the entry a family: one line in the list, a "Show" row between its products
   groups: [
-  {label: "The vortex, days 1–15", ico: "\u2744", items: [["vortex","Vortex strength and sudden-warming odds","every model's u(60°N) at 10 hPa, polar-cap height and 10 hPa temperature","ssw sudden stratospheric warming polar vortex forecast u60 zonal wind"],["vshape","Split or displaced","every member's vortex shape at 10 hPa","split displacement displaced"],["t10","Polar temperature and the vortex, 10 hPa","every ensemble's mean and members, the controls and AIFS single","map maps temperature warming"],["vwinds","Vortex winds","10 and 100 hPa: every ensemble, both controls and AIFS single","map maps loop"],["z100","100 hPa height: anomaly and 24 h change","every ensemble's mean, the controls and AIFS single","map maps geopotential"],["fdrip15","Dripping paint, ground to 10 hPa","AIFS-ENS, AIFS single, IFS-ENS, IFS control, GEFS, GEPS; ground to 10 hPa","descent downward coupling polar cap height"],["upperstrat","Upper stratosphere","to 1 hPa: GEFS, GFS, GEOS FP, GDPS","1 hpa stratopause mesosphere map maps"],["verify","How the recent runs verified","each model's runs of the last two weeks against the analysis","verification skill error"]]},
-  {label: "The waves driving it, days 1–15", ico: "\u{1F30A}", items: [["heatflux","Eddy heat flux, 100 hPa","[v′T′] and the SSW warning meter, every ensemble","vt heat flux warning meter wave driving"],["fluxrec","How unusual is the wave driving","every ensemble's heat-flux peak against the ERA5 record","record"],["waves","Planetary waves 1 and 2","AIFS-ENS, AIFS single, IFS-ENS, IFS control, GEFS, GEPS; 500, 100 and 10 hPa","wave1 wave2 planetary"],["compass","Wave compass","why some 500 hPa waves feed the vortex, every ensemble"],["epflux","E–P flux","GEFS wave driving to 1 hPa, k = 1–3","ep flux eliassen palm"],["refract","Refractive index","GEFS waveguide for waves 1 and 2, 300–1 hPa","waveguide"],["reflect","Regional reflection index","Siberia vs Canada wave flux at 100 hPa (Messori et al. 2022), every ensemble","reflection"],["mbudget","Momentum budget","today's analyses: what drives the vortex and the upwelling","torque"]]},
-  {label: "Down to the surface, days 1–15", ico: "\u{1F30E}", items: [["descent","Downward propagation monitor","10 and 100 hPa cap and the SSW surface imprint, every ensemble","downward coupling surface imprint"],["dwatch","Descent watch","how far down it reaches, ring or sector, the link to the stratosphere, where the waves are absorbed"],["polarcap","Polar cap: sea level and 500 hPa","every ensemble's members, maps and run to run","sea level pressure arctic high blocking"],["telecon","Arctic Oscillation and NAO","every ensemble's members, all models and run to run","ao nao arctic oscillation north atlantic oscillation surface"],["pdescent","Descent over the polar cap","the column and six sectors, every ensemble and GEOS FP","residual tem"]]},
-  {label: "Weeks 3–5", ico: "\u{1F4C5}", items: [["vortex35","Polar vortex, days 1–35","GEFS and GEPS, drift-corrected"],["vloop35","Polar vortex loop, days 1–35","GEFS and GEPS, 10 and 100 hPa"],["heatflux35","Eddy heat flux, days 1–35","100 hPa [v′T′]: GEPS and GEFS"],["fdrip","Forecast dripping paint, days 1–35","GEPS and GEFS, drift-corrected"]]},
-  {label: "The season ahead", ico: "\u{1F5D3}", items: [["c3svortex","December vortex: C3S multi-model","calibrated; hindcast r 0.67, significant","seasonal"],["c3svdaily","December vortex, day by day","C3S members, spells and sudden warmings"],["s5vortex","SEAS5: vortex, QBO, annular mode","51 members, seven months; hindcast skill for the annular mode"],["s5ssw","SEAS5: sudden-warming risk","no demonstrated skill: the model's view","seasonal ssw"],["s5cap","SEAS5: polar-cap heights","100, 50 and 10 hPa, both hemispheres"],["shseason","This winter's odds","QBO and ENSO, model-based"]]},
-  {label: "The QBO and today's analyses", ico: "\u{1F6F0}", items: [["qbo","QBO from radiosondes","13 equatorial stations, the whole record","quasi biennial oscillation"],["qbozl","QBO zero-wind line","analyses and the AIFS-ENS / IFS-ENS forecast, 70–10 hPa","quasi biennial oscillation"],["bdc","Brewer–Dobson circulation","tropical upwelling, downward control","upwelling"],["tape","Water-vapour tape recorder","Aura MLS + GEOS FP, how fast air rises","water vapor mls"]]},
-  {label: "History and studies", ico: "\u231B", items: [["shwinters","Every winter since 1980","pick any winter, compare","history"],["shssw","Sudden warmings since 1980","timeline, catalogue, vortex shapes","ssw list catalogue catalog history major warmings"],["shdrip","Dripping paint","how an event reaches the surface"],["shfollow","What usually follows","AO, NAO, temperature, by region; CMIP6","impacts surface ao nao temperature cold"],["shtiming","Who moves first","waves, vortex, tropical upwelling"],["shqbo","The QBO and the vortex","observed and CMIP6"],["shenso","El Niño and sudden warmings","CMIP6, 25,000 winters","el nino enso la nina"],["shmbudget","Momentum budget of past warmings","every term, 24 warmings"],["aoa","Age of stratospheric air","MERRA-2 GMI, 1980–2019","age of air"]]}
+  {label: "The vortex", ico: "❄", items: [
+    ["vortex","Vortex strength and sudden-warming odds","every model, to day 15 and day 35","ssw sudden stratospheric warming polar vortex forecast u60 zonal wind split displacement displaced weeks 3-5",
+      {label: "Show", items: [["vortex","Days 1–15"],["vshape","Split or displaced"],["vortex35","Days 1–35"]]}],
+    ["t10","Maps of the vortex","temperature, winds and heights, to 1 hPa","map maps temperature warming loop geopotential 1 hpa stratopause mesosphere",
+      {label: "Show", items: [["t10","10 hPa temperature"],["vwinds","Winds, days 1–15"],["vloop35","Winds, days 1–35"],["z100","100 hPa height"],["upperstrat","Upper stratosphere"]]}],
+    ["fdrip15","Dripping paint","the polar cap, ground to 10 hPa","descent downward coupling polar cap height",
+      {label: "Show", items: [["fdrip15","Days 1–15"],["fdrip","Days 1–35"]]}],
+    ["verify","How the recent runs verified","the last two weeks against the analysis","verification skill error"]]},
+  {label: "The waves driving it", ico: "\u{1F30A}", items: [
+    ["heatflux","Eddy heat flux, 100 hPa","with the SSW warning meter","vt heat flux warning meter wave driving record",
+      {label: "Show", items: [["heatflux","Days 1–15"],["heatflux35","Days 1–35"],["fluxrec","Against the record"]]}],
+    ["waves","Planetary waves 1 and 2","maps at 500, 100 and 10 hPa","wave1 wave2 planetary",
+      {label: "Show", items: [["waves","Maps"],["compass","Wave compass"]]}],
+    ["epflux","E–P flux and the waveguide","GEFS to 1 hPa; reflection, every ensemble","ep flux eliassen palm waveguide reflection",
+      {label: "Show", items: [["epflux","E–P flux"],["refract","Refractive index"],["reflect","Regional reflection"]]}],
+    ["mbudget","Momentum budget","what drives the vortex today","torque"]]},
+  {label: "Down to the surface", ico: "\u{1F30E}", items: [
+    ["descent","Downward coupling","is it reaching the troposphere?","downward coupling surface imprint residual tem descent",
+      {label: "Show", items: [["descent","Propagation monitor"],["dwatch","Descent watch"],["pdescent","Descent over the cap"]]}],
+    ["telecon","At the surface","AO, NAO and the polar cap","ao nao arctic oscillation north atlantic oscillation surface sea level pressure arctic high blocking",
+      {label: "Show", items: [["telecon","AO and NAO"],["polarcap","Polar cap: sea level and 500 hPa"]]}]]},
+  {label: "The season ahead", ico: "\u{1F5D3}", items: [
+    ["c3svortex","December vortex: C3S multi-model","calibrated; hindcast r 0.67, significant","seasonal",
+      {label: "Show", items: [["c3svortex","The month"],["c3svdaily","Day by day"]]}],
+    ["s5vortex","SEAS5, seven months ahead","vortex, QBO, annular mode, polar cap","seasonal ssw",
+      {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"],["s5cap","Polar-cap heights"]]}],
+    ["shseason","This winter's odds","QBO and ENSO, model-based"]]},
+  {label: "The QBO and today's analyses", ico: "\u{1F6F0}", items: [
+    ["qbo","QBO","radiosondes and the zero-wind line","quasi biennial oscillation",
+      {label: "Show", items: [["qbo","From radiosondes"],["qbozl","Zero-wind line"]]}],
+    ["bdc","Brewer–Dobson circulation","upwelling, tape recorder, age of air","upwelling water vapor mls age of air",
+      {label: "Show", items: [["bdc","Circulation"],["tape","Water-vapour tape recorder"],["aoa","Age of air"]]}]]},
+  {label: "History and studies", ico: "⌛", items: [
+    ["shwinters","Past winters and warmings","every winter since 1980","history ssw list catalogue catalog major warmings",
+      {label: "Show", items: [["shwinters","Every winter"],["shssw","Sudden warmings"]]}],
+    ["shdrip","How a warming unfolds","down to the surface, and what moves first","impacts surface ao nao temperature cold",
+      {label: "Show", items: [["shdrip","Dripping paint"],["shfollow","What usually follows"],["shtiming","Who moves first"],["shmbudget","Momentum budget"]]}],
+    ["shqbo","What sets the odds","the QBO and El Niño","el nino enso la nina",
+      {label: "Show", items: [["shqbo","The QBO"],["shenso","El Niño"]]}]]}
 ],
   products: {
   qbo: {label: "QBO from radiosondes", a: {label: "View", items: [["section","Time–height section"],["phase","Where the cycle is now"],["descent","How fast it descends"],["cycles","This cycle against the record"],["stations","Latest month by station"]]},

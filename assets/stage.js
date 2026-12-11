@@ -24,6 +24,10 @@
    For readers new to a long page, two options: STAGE.start = [[product id or "/page.html", label], ...] lists a few
    shortcuts under "Start here" above the groups (not steps in prev/next), and STAGE.find = true adds a box that
    filters the list of plots by each item's label, note, group and an optional fourth element of search words.
+   A list item may stand for several products that belong together (a family): its fifth element is their option
+   row {label, items: [[product id, pill label], ...]}, the item's own product first. The list then has one entry, a
+   row above the product's own rows switches between the members (their shared choices carry over), and each member
+   keeps its own id in the hash, so links to it stay as they were.
    Selection lives in the hash (#product/a/b/c); with the focus in the viewer ← → step the deepest option row and,
    in the list of plots, ↑ ↓ the product. */
 (function () {
@@ -32,6 +36,14 @@
   var P = S.products, GROUPS = S.groups;
   var AL = S.aliases || {};              // old product ids -> live ones ("id" or "id/a/b"), so old deep links land on a view
   var ORDER = []; GROUPS.forEach(function (g) { g.items.forEach(function (p) { ORDER.push(p[0]); }); });
+  // families: member product id -> its list item's id and option row; ALL = every product behind the list
+  var FAM = {}, ALL = [];
+  GROUPS.forEach(function (g) { g.items.forEach(function (p) {
+    if (!p[4]) { ALL.push(p[0]); return; }
+    p[4].items.forEach(function (m) { FAM[m[0]] = { lead: p[0], row: p[4] }; ALL.push(m[0]); });
+  }); });
+  function lead(id) { return FAM[id] ? FAM[id].lead : id; }
+  function members(id) { return FAM[id] ? FAM[id].row.items.map(function (m) { return m[0]; }) : [id]; }
   var sel = { p: ORDER[0], a: null, b: null, c: null };
   var $ = function (id) { return document.getElementById(id); };
   var mounted = null, mountedHome = null, mountedShown = false, pinMax = 0, wanted = null, deferHash = null;
@@ -45,7 +57,7 @@
   var START = S.start || [], HAY = {};
   function norm(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2010-\u2015\-\u2032\u2019'.,:;()[\]/]+/g, " "); }
   GROUPS.forEach(function (g) {
-    g.items.forEach(function (p) { HAY[p[0]] = " " + norm([p[1], p[2] || "", p[3] || "", g.label, (P[p[0]] || {}).label || ""].join(" ")); });
+    g.items.forEach(function (p) { HAY[p[0]] = " " + norm([p[1], p[2] || "", p[3] || "", g.label].concat(members(p[0]).map(function (m) { return (P[m] || {}).label || ""; }), p[4] ? p[4].items.map(function (m) { return m[1]; }) : []).join(" ")); });
   });
   function hits(id, terms) { return terms.every(function (t) { return HAY[id].indexOf(" " + t) >= 0; }); }
   function startItem(p) {
@@ -105,7 +117,7 @@
   // Pick a product. A new figure is a new history entry (back returns to the previous one); option
   // changes within a figure only replace the entry.
   var pushNext = false;
-  function choose(id) { if (!P[id]) return; wanted = null; sel = { p: id, a: null, b: null, c: null }; pushNext = true; render(); }   // a click outranks a view still loading
+  function choose(id) { if (!P[id]) return; if (!available(id)) id = members(id).filter(available)[0] || id; wanted = null; sel = { p: id, a: null, b: null, c: null }; pushNext = true; render(); }   // a click outranks a view still loading
 
   // ── Phones and narrow windows. Below 1000 px the rail's wall of pills gives way to one compact bar: previous /
   // "Choose a plot: <current>" / next, which opens a grouped list in a sheet. The figure sits right under it,
@@ -127,10 +139,11 @@
       b.onclick = function () { stepProduct(+b.dataset.d); };
     });
   }
-  function availableOrder() { return ORDER.filter(available); }
+  function shown(id) { return members(id).some(available); }   // a list item: any of its products
+  function availableOrder() { return ORDER.filter(shown); }
   function updatePicker(g) {
     if (!pick) return;
-    var av = availableOrder(), i = av.indexOf(sel.p);
+    var av = availableOrder(), i = av.indexOf(lead(sel.p));
     pick.querySelector(".ss-pick-t").textContent = g[1];
     pick.querySelector(".ss-pick-n").textContent = (i + 1) + " / " + av.length;
     pick.querySelector(".ss-pick-btn").setAttribute("aria-label", "Choose a plot. Showing " + g[1] + ", " + (i + 1) + " of " + av.length + ", in " + g[0]);
@@ -207,10 +220,10 @@
     var list = sheet.querySelector(".ss-sheet-list"), html = "", find = sheet.querySelector(".ss-sheet-find input");
     if (START.length) html += '<div class="ss-start"><h3>Start here</h3>' + START.map(startItem).join("") + "</div>";
     GROUPS.forEach(function (g) {
-      var its = g.items.filter(function (p) { return available(p[0]); }); if (!its.length) return;
+      var its = g.items.filter(function (p) { return shown(p[0]); }); if (!its.length) return;
       html += '<div class="ss-sheet-g"><h3>' + (g.ico ? '<span aria-hidden="true">' + g.ico + '</span> ' : "") + g.label + '</h3>';
       its.forEach(function (p) {
-        html += '<button type="button" data-p="' + p[0] + '"' + (p[0] === sel.p ? ' aria-current="true"' : "") + '>' +
+        html += '<button type="button" data-p="' + p[0] + '"' + (p[0] === lead(sel.p) ? ' aria-current="true"' : "") + '>' +
           '<span>' + p[1] + '</span>' + (p[2] ? '<small>' + p[2] + '</small>' : "") + '</button>';
       });
       html += "</div>";
@@ -312,6 +325,30 @@
     setTimeout(function () { settleRow(host); }, 0);
     return sel[key];
   }
+  // The family's row, above the product's own: its members as pills (a menu when there are many on a narrow screen).
+  // Switching member keeps the choices the next one also offers (the same model, the same hemisphere).
+  function familyRow(host) {
+    var fam = FAM[sel.p]; host.innerHTML = ""; host.removeAttribute("role"); host.removeAttribute("aria-labelledby");
+    var items = fam ? fam.row.items.filter(function (m) { return available(m[0]); }) : [];
+    if (items.length < 2) return null;
+    host.setAttribute("role", "group");
+    var l = document.createElement("span"); l.className = "seg-label"; l.textContent = fam.row.label || "Show"; l.id = host.id + "-l"; host.appendChild(l); host.setAttribute("aria-labelledby", l.id);
+    function go(id) { wanted = null; sel = { p: id, a: sel.a, b: sel.b, c: sel.c }; render(); }
+    if (NARROW.matches && items.length > MANY) {
+      var m = document.createElement("select"); m.className = "opt-menu"; m.setAttribute("aria-labelledby", l.id);
+      items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; m.appendChild(o); });
+      m.value = sel.p; m.onchange = function () { go(m.value); }; host.appendChild(m);
+      return fam;
+    }
+    items.forEach(function (it) {
+      var b = document.createElement("button"); b.className = "pill"; b.type = "button"; b.textContent = it[1]; b.dataset.v = it[0];
+      var on = it[0] === sel.p; if (on) b.classList.add("on"); b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.onclick = function () { go(it[0]); }; host.appendChild(b);
+    });
+    if (!host._edges) { host._edges = true; host.addEventListener("scroll", function () { edges(host); }, { passive: true }); }
+    setTimeout(function () { settleRow(host); }, 0);
+    return fam;
+  }
   // SIZING. The width leads: a figure is drawn at the full stage width unless that would make it
   // taller than tallCap(), and only then is it scaled down. Capping every figure at the
   // first-screen height and letting object-fit letterbox the rest would turn a portrait panel
@@ -358,7 +395,7 @@
     }
   }
   addEventListener("resize", fitStage);
-  function groupOf(p) { for (var i = 0; i < GROUPS.length; i++) for (var j = 0; j < GROUPS[i].items.length; j++) if (GROUPS[i].items[j][0] === p) return [GROUPS[i].label, GROUPS[i].items[j][1]]; return ["", p]; }
+  function groupOf(p) { p = lead(p); for (var i = 0; i < GROUPS.length; i++) for (var j = 0; j < GROUPS[i].items.length; j++) if (GROUPS[i].items[j][0] === p) return [GROUPS[i].label, GROUPS[i].items[j][1]]; return ["", p]; }
   function labelOf(group, v) { if (!group) return null; for (var i = 0; i < group.items.length; i++) if (group.items[i][0] === v) return group.items[i][1]; return null; }
   function hourKey() { return new Date().toISOString().slice(0, 13); }
   function unmount() {
@@ -375,7 +412,7 @@
   // gated products: a page whose cards hide themselves when their data is missing
   // (seasonal.html) marks them gated; a hidden one drops out of the rail and is never put on the stage
   function available(id) { var q = P[id]; if (!q || !q.gated || !q.dom) return !!q; var el = $(q.dom()); return !!el && !el.hidden; }
-  function firstAvailable() { for (var i = 0; i < ORDER.length; i++) if (available(ORDER[i])) return ORDER[i]; return ORDER[0]; }
+  function firstAvailable() { for (var i = 0; i < ALL.length; i++) if (available(ALL[i])) return ALL[i]; return ORDER[0]; }
   // The control that had the focus is rebuilt by a render (the option pills, the figure); the focus goes to its
   // successor (the pressed pill of the same row, the selected plot in the list, the new figure), so a keyboard user
   // keeps their place and the next arrow key still reaches the viewer.
@@ -397,14 +434,15 @@
     if (!available(sel.p)) sel = { p: firstAvailable(), a: null, b: null, c: null };
     var p = P[sel.p];
     Array.prototype.forEach.call(document.querySelectorAll("#rail button[data-p]"), function (b) {
-      var on = b.dataset.p === sel.p; b.classList.toggle("on", on);
+      var on = b.dataset.p === lead(sel.p); b.classList.toggle("on", on);
       if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     });
     Array.prototype.forEach.call(document.querySelectorAll("#rail [data-s]"), function (b) { b.classList.toggle("on", b.dataset.s === sel.p); });
     Array.prototype.forEach.call(document.querySelectorAll("#rail .rail-group"), function (d) {
-      var mine = !!d.querySelector('button[data-p="' + sel.p + '"]'); d.classList.toggle("has", mine); if (mine) d.classList.add("open"); else d.classList.remove("open");
+      var mine = !!d.querySelector('button[data-p="' + lead(sel.p) + '"]'); d.classList.toggle("has", mine); if (mine) d.classList.add("open"); else d.classList.remove("open");
       var t = d.querySelector(".rail-title"); if (t) t.setAttribute("aria-expanded", mine ? "true" : "false");
     });
+    var fam = familyRow($("opts-f"));
     var ga = typeof p.a === "function" ? p.a() : (p.a || null); buttons($("opts-a"), ga, "a");
     var gb = typeof p.b === "function" ? p.b(sel.a) : (p.b || null); buttons($("opts-b"), gb, "b");
     var gc = typeof p.c === "function" ? p.c(sel.a, sel.b) : (p.c || null); buttons($("opts-c"), gc, "c");
@@ -460,6 +498,7 @@
       if (window.renderMathInElement) { try { window.renderMathInElement(d, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] }); } catch (e) {} }
     }
     var g = groupOf(sel.p), parts = [g[0], g[1]];
+    if (fam) parts.push(labelOf(fam.row, sel.p));
     [[ga, sel.a], [gb, sel.b], [gc, sel.c]].forEach(function (x) { var l = labelOf(x[0], x[1]); if (l && x[0].items.length > 1) parts.push(l); });
     $("crumb").innerHTML = parts.map(function (t) { return "<b>" + t + "</b>"; }).join("<span>›</span>");
     // Name the tab after the figure so bookmarks, history and shared links say what they are.
@@ -518,15 +557,15 @@
     lbReturn = null;
   }
 
-  function lastRow() { var rows = ["c", "b", "a"]; for (var i = 0; i < rows.length; i++) { var bs = document.querySelectorAll("#opts-" + rows[i] + " button"); if (bs.length > 1) return bs; } return null; }
+  function lastRow() { var rows = ["c", "b", "a", "f"]; for (var i = 0; i < rows.length; i++) { var bs = document.querySelectorAll("#opts-" + rows[i] + " button"); if (bs.length > 1) return bs; } return null; }
   function step(dir) { var bs = lastRow(); if (!bs) return stepProduct(dir); var i = -1; for (var k = 0; k < bs.length; k++) if (bs[k].classList.contains("on")) i = k; bs[(i + dir + bs.length) % bs.length].click(); }
   function stepProduct(dir) {
-    var i = ORDER.indexOf(sel.p);
-    for (var k = 1; k <= ORDER.length; k++) { var q = ORDER[(i + dir * k + ORDER.length * k) % ORDER.length]; if (available(q)) { choose(q); return; } }
+    var i = ORDER.indexOf(lead(sel.p));
+    for (var k = 1; k <= ORDER.length; k++) { var q = ORDER[(i + dir * k + ORDER.length * k) % ORDER.length]; if (shown(q)) { choose(q); return; } }
     render();
   }
   function syncRail() {
-    Array.prototype.forEach.call(document.querySelectorAll("#rail button[data-p]"), function (b) { b.hidden = !available(b.dataset.p); });
+    Array.prototype.forEach.call(document.querySelectorAll("#rail button[data-p]"), function (b) { b.hidden = !shown(b.dataset.p); });
     Array.prototype.forEach.call(document.querySelectorAll("#rail .rail-group"), function (d) {
       var n = d.querySelectorAll("button[data-p]:not([hidden])").length; d.hidden = !n;
       var c = d.querySelector(".rail-title .n"); if (c) c.textContent = n;
@@ -658,6 +697,10 @@
   addEventListener("popstate", follow);
   // a page whose products depend on data it loads after the first paint (a new run's key) redraws with this
   S.refresh = function () { closeSheet(); render(); };
+  (function () {   // the family row's host, above the page's own option rows
+    var oa = $("opts-a"); if (!oa || $("opts-f")) return;
+    var hf = document.createElement("div"); hf.className = oa.className; hf.id = "opts-f"; oa.parentNode.insertBefore(hf, oa);
+  })();
   buildRail();
   wireSwipe();
   clampIntro();
@@ -670,7 +713,7 @@
   addEventListener("hashchange", unfold); unfold();
   placeCredits(); NARROW.addEventListener("change", function () { placeCredits(); render(); });   // pills <-> menus
   // watch the gated blocks: a card that shows or hides itself updates the rail, and leaves the stage if it hid
-  var gatedEls = ORDER.filter(function (id) { return P[id].gated && P[id].dom; }).map(function (id) { return $(P[id].dom()); }).filter(Boolean);
+  var gatedEls = ALL.filter(function (id) { return P[id].gated && P[id].dom; }).map(function (id) { return $(P[id].dom()); }).filter(Boolean);
   if (gatedEls.length && window.MutationObserver) {
     var mo = new MutationObserver(function () {
       syncRail();
