@@ -328,7 +328,7 @@ window.STAGE = {
     ["telecon","At the surface","AO, NAO and the polar cap","ao nao arctic oscillation north atlantic oscillation surface sea level pressure arctic high blocking",
       {label: "Show", items: [["telecon","AO and NAO"],["polarcap","Polar cap: sea level and 500 hPa"]]}]]},
   {label: "The season ahead", ico: "\u{1F5D3}", items: [
-    ["c3svortex","December vortex: C3S multi-model","calibrated; hindcast r 0.67, significant","seasonal",
+    ["c3svortex","December vortex: C3S multi-model","calibrated on the 1993–2016 hindcast","seasonal",
       {label: "Show", items: [["c3svortex","The month"],["c3svdaily","Day by day"]]}],
     ["s5vortex","SEAS5, seven months ahead","vortex, QBO, annular mode, polar cap","seasonal ssw",
       {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"],["s5cap","Polar-cap heights"]]}],
@@ -650,8 +650,8 @@ window.STAGE = {
         if (r[2] && x.control) rows.push("<tr class=\"fr-ctrl\"><th scope=\"row\">" + r[2] + " <small>one run</small></th><td>" + x.control.peak.toFixed(1) + " <small>" + x.control.date.slice(5) +
                   "</small></td><td" + hot(x.control.pct) + ">" + pc(x.control.pct) + "</td><td>—</td><td>—</td><td>—</td><td>" + (x.control.above_record ? '<span class="fr-rec">above</span>' : "below") + "</td><td>—</td></tr>");
       });
-      $("frTable").innerHTML = "<thead><tr><th scope=\"col\">Run</th><th scope=\"col\">Ensemble mean peak<br><small>K m/s, date</small></th><th scope=\"col\">Percentile</th><th scope=\"col\">Median member<br><small>peak (percentile)</small></th>" +
-        "<th scope=\"col\">Strongest member<br><small>peak (percentile)</small></th><th scope=\"col\">Members at or above<br>the 99th percentile</th><th scope=\"col\">Members above<br>the record</th><th scope=\"col\">ERA5 record near the peak<br><small>K m/s, date</small></th></tr></thead><tbody>" +
+      $("frTable").innerHTML = "<thead><tr><th scope=\"col\">Run</th><th scope=\"col\">Mean peak<br><small>K m/s, date</small></th><th scope=\"col\">Percentile</th><th scope=\"col\">Median member<br><small>peak (percentile)</small></th>" +
+        "<th scope=\"col\">Strongest member<br><small>peak (percentile)</small></th><th scope=\"col\">Members at<br>99th or above</th><th scope=\"col\">Members above<br>the record</th><th scope=\"col\">ERA5 record<br><small>near the peak date</small></th></tr></thead><tbody>" +
         (rows.length ? rows.join("") : '<tr><td colspan="8">No run carries the table yet: it appears with each model\'s next run.</td></tr>') + "</tbody>";
       $("frChips").innerHTML = an ? '<div class="chip"><div class="l">Analysis · ' + an.date + '</div><div class="v">' + an.tot.toFixed(1) + ' K m/s</div><div class="s">percentile ' + pc(an.tot_pct) + "</div></div>" +
         '<div class="chip"><div class="l">10-day mean to ' + an.date + '</div><div class="v">' + an.ten.toFixed(1) + ' K m/s</div><div class="s">percentile ' + pc(an.ten_pct) + "</div></div>" : "";

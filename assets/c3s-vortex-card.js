@@ -142,13 +142,12 @@
   }
 
   function verdict(J) {
-    var S = J.skill_current, P = J.prereg || {}, M = (P.scores || {})["Multi-model mean"], L = S.loo, F = J.forecast, h = "";
-    var start = MON[J.start_month - 1];
+    var S = J.skill_current, F = J.forecast, h = "";
     if (J.state === "waiting") {
       var n = J.centres_present.length;
-      h += '<div class="chipnote" style="margin:0 0 0.8rem;max-width:none"><b>Waiting for the ' + issueName(J.issue) + " C3S issue.</b> Checked " + J.generated + ": " +
-        (n ? n + " of the " + J.centres_expected.length + " centres (" + J.centres_present.join(", ") + ") " + (n === 1 ? "has" : "have") + " it on the Copernicus data store" : "no centre has it on the Copernicus data store yet") +
-        ". The centres publish around the 10th–13th of the month; the forecast appears here once at least " + J.quorum + " of them are in, and fills in as the rest arrive. The skill below is what it will be judged by.</div>";
+      h += '<div class="chipnote" style="margin:0 0 0.8rem;max-width:none"><b>Waiting for the ' + issueName(J.issue) + " C3S issue.</b> " +
+        (n ? n + " of the " + J.centres_expected.length + " centres (" + J.centres_present.join(", ") + ") " + (n === 1 ? "has" : "have") + " it on the Copernicus data store" : "No centre has it on the Copernicus data store yet") +
+        ". The centres publish around the 10th–13th of the month; the forecast appears here once at least " + J.quorum + " of them are in, and fills in as the rest arrive. The hindcast skill it will be judged by is under the tables.</div>";
     } else if (J.state === "no_skill") {
       h += '<div class="chipnote" style="margin:0 0 0.8rem;max-width:none"><b>No forecast this issue:</b> the centres that have published (' + J.centres_present.join(", ") +
         ") do not have significant hindcast skill as a group (r " + f2(S.r) + ", p " + fp(S.p) + "), so no calibrated probability is shown.</div>";
@@ -161,7 +160,12 @@
       h += "<p class=\"idx-note\">" + issueName(J.issue) + " issue, " + (J.state === "provisional" ? "<b>provisional</b>: " + J.centres_present.length + " of " + J.centres_expected.length + " centres in (" + J.centres_present.join(", ") + "); it updates as the others publish. " : "all " + J.centres_present.length + " centres. ") +
         "Multi-model mean December anomaly " + sg(F.mmm_anom, 2) + " m/s against the models&rsquo; own normals; the hindcast regression turns that into the distribution above.</p>";
     }
-    // skill, stated with its tests
+    return h;
+  }
+
+  // the skill, stated with its tests: under the figures and tables
+  function skill(J) {
+    var S = J.skill_current, P = J.prereg || {}, M = (P.scores || {})["Multi-model mean"], L = S.loo, start = MON[J.start_month - 1];
     var pre = "";
     if (M && P.kind === "pre-registered") {
       pre = "<b>Hindcast skill (pre-registered test).</b> From the October start, the multi-model mean&rsquo;s December anomaly correlated with MERRA-2 at <b>r " + f2(M.r) + "</b> (" + ci(M.r_ci95) + "), Holm-corrected p " + fp(M.p_holm) +
@@ -174,8 +178,7 @@
       "That is why the forecast is <b>recalibrated</b>: the observed December is regressed on the multi-model anomaly over the 24 hindcast winters (slope " + f2(S.regression.b) + ", residual " + f1(S.regression.s) + " m/s), and the probabilities come from that fit. " +
       "<b>Reliability, leave one winter out:</b> ranked probability skill " + f2(L.rpss) + " (" + ci(L.rpss_ci95) + ", permutation p " + fp(L.rpss_p) + (L.rpss_significant ? (L.rpss_ci95[0] < 0 ? ": significant by the permutation test, though the bootstrap interval reaches zero" : ", significant") : ", not significant") + "); the 80 % range held the observed December in " + L.cover80 + " of " + L.cover80_n +
       " winters (" + (L.cover80_p >= 0.05 ? "consistent with 80 %, binomial p " + f2(L.cover80_p) : "inconsistent with 80 %, binomial p " + fp(L.cover80_p)) + "). With 24 winters the probabilities are coarse: read a 50 % as clearly above 33 %, not as an exact number.";
-    h += '<p class="idx-note vx-skill">' + pre + "</p>";
-    return h;
+    return '<p class="idx-note vx-skill">' + pre + "</p>";
   }
 
   function sysTable(J) {
@@ -218,6 +221,9 @@
       $(ids.verdict).innerHTML = verdict(J);
       $(ids.table).innerHTML = sysTable(J);
       $(ids.rel).innerHTML = relTable(J);
+      var sk = $(ids.rel).nextElementSibling;  // the skill paragraph, full width under the tables
+      if (!sk || !sk.classList.contains("vx-skillbox")) { sk = document.createElement("div"); sk.className = "vx-skillbox"; $(ids.rel).parentNode.insertBefore(sk, $(ids.rel).nextSibling); }
+      sk.innerHTML = skill(J);
       $(ids.updated).textContent = "built " + J.generated + " · issue " + issueName(J.issue);
       plotly(function () {
         if (!window.Plotly) { $(ids.dist).textContent = "The charts could not be loaded just now."; return; }

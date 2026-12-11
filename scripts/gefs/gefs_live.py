@@ -951,7 +951,7 @@ def _vloop_job(spec):
                     lo_, lat, u_, levels=[-1e9, 0.0], colors="none", hatches=["//"], transform=ccrs.PlateCarree()
                 )
                 ax.contour(lo_, lat, u_, levels=[0], colors="#c2410c", linewidths=1.1, transform=ccrs.PlateCarree())
-                note = f"u({phi if north else -phi}{'N' if north else 'S'}) {float(np.interp(phi, lat[::-1], U[i].mean(1)[::-1])) * MS2KT:+.0f} kt"
+                note = f"u({phi if north else -phi}{'N' if north else 'S'}) {float(np.interp(phi, lat[::-1], U[i].mean(1)[::-1])):+.0f} m/s"
                 ticks = WLEV[::2]
             else:
                 A = T[i] if key == "T" else Z[i]
