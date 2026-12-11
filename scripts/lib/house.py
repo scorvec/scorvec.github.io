@@ -263,8 +263,6 @@ def clear(fig, dpi: float | None = None, gap: float = 5.0) -> None:
     at (hinted text is not the same height in points at every resolution); not on loop frames, which must keep one size
     from frame to frame."""
     labels(fig)
-    if fig.get_layout_engine() is not None:
-        return
     own = fig.dpi
     fig.set_dpi(dpi or own)
     _clear(fig, gap)
@@ -294,6 +292,17 @@ def _fit(fig, r) -> bool:
             lines.append(now)
         t.set_text("\n".join(lines))
         wrapped = True
+    # an axis label longer than its axis reaches the next panel's: on two lines, broken nearest its middle
+    for ax in fig.axes:
+        for lab, span in ((ax.xaxis.label, ax.bbox.width), (ax.yaxis.label, ax.bbox.height)):
+            s = lab.get_text()
+            if not (ax.get_visible() and lab.get_visible() and " " in s) or "\n" in s:
+                continue
+            e = lab.get_window_extent(r)
+            if max(e.width, e.height) > 1.04 * span:
+                cut = min((i for i, c in enumerate(s) if c == " "), key=lambda i: abs(i - len(s) / 2))
+                lab.set_text(f"{s[:cut]}\n{s[cut + 1 :]}")
+                wrapped = True
     return wrapped
 
 
@@ -302,6 +311,8 @@ def _clear(fig, gap: float) -> None:
     r = fig.canvas.get_renderer()
     if _fit(fig, r):
         fig.canvas.draw()
+    if fig.get_layout_engine() is not None:  # (it keeps the lines off the panels itself)
+        return
     h, pad = fig.bbox.height, gap * fig.dpi / 72
     axes = [ax for ax in fig.axes if ax.get_visible()]
     body = [b for ax in axes for b in _extents(ax, r)] + [leg.get_window_extent(r) for leg in fig.legends]
