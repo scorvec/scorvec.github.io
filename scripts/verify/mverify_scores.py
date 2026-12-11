@@ -26,7 +26,7 @@ The database: once a run is --mature-days old (14: its day 10 is observed and th
 are in), it is written to --archive-out and the workflow adds it to the monthly release verify-db-YYYY-MM, where it is
 kept for good: every model's pairs against the surface stations (sfc_<init>.parquet), the radiosondes (raob_) and
 Stage IV (rain_), and their sums (stats_, stn_; ``run_stats``), from which any window of runs is scored without its
-pairs. The newest 30, 90 and 365 runs and the whole database are scored from those (scores_30.json ...
+pairs. The newest 30, 90, 180 and 365 runs and the whole database are scored from those (scores_30.json ...
 scores_all.json, stations_30.json, stations_90.json; ``windows``), and its newest year of rain against Stage IV is
 mapped cell by cell, the ratio of totals and the frequency of wet days tested in each (precip_maps.json,
 ``rain_map``). The gauge sums are the exception: a 24 h gauge total can fail quality control after its run was
@@ -61,7 +61,8 @@ OUT_DIR = REPO / "assets" / "verification"
 MAP_LEADS = [24, 72, 120, 168, 240]
 MAP_VARS = ["t2m", "td2m", "msl", "wind10"] + [f"{b}{lv}" for lv in (850, 500, 250) for b in ("z", "t", "wind")]
 MAP_VARS += ["q850", "q700"]
-WINDOWS = {30: True, 90: True, 365: False, None: False}  # runs of a window (None: all) -> with station maps
+WINDOWS = {30: True, 90: True, 180: False, 365: False, None: False}  # runs of a window (None: all) -> with station maps
+ALL_MIN = 91  # the whole database is a window of its own once it is longer than the 90 runs the maps reach
 RAIN_RUNS, RAIN_MIN_RUNS = 365, 30  # the rain maps' window: the newest year of the database, once it has a month
 RAIN_THRESHOLDS = (1.0, 10.0, 25.0)  # mm in 24 h: the rain maps' frequency biases
 RAIN_EVENTS = tuple(f"fb{t:g}" for t in RAIN_THRESHOLDS)
@@ -717,7 +718,7 @@ def rain_map(paths: list[Path]) -> tuple[dict, dict] | None:
 
 
 def windows(derived: Path) -> None:
-    """The scorecards of the newest 30, 90 and 365 runs of the database and of all of it once it is longer
+    """The scorecards of the newest 30, 90, 180 and 365 runs of the database and of all of it past 90 runs
     (scores_<runs>.json, scores_all.json), and station maps for the shorter ones (stations_<runs>.json), each
     once the database holds that many runs, from the runs' sums (``run_stats``) in ``derived``, their gauge sums
     made again first (``regauge``); and the rain maps of its newest year (precip_maps.json, and the maps themselves
@@ -727,7 +728,7 @@ def windows(derived: Path) -> None:
     regauge(derived)
     inits = sorted(f.stem[6:] for f in derived.glob("stats_*.parquet"))
     for runs, with_map in WINDOWS.items():
-        if len(inits) < (runs or 366):
+        if len(inits) < (runs or ALL_MIN):
             continue
         use = inits[-runs:] if runs else inits
         stats = pd.read_parquet([derived / f"stats_{i}.parquet" for i in use])

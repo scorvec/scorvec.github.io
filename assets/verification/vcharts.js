@@ -20,7 +20,7 @@
    flip puts the independent axis on the vertical (profiles against pressure). */
 (function () {
   "use strict";
-  const NS = "http://www.w3.org/2000/svg", DAY = 864e5, CHAR = 6.7, TEXT = 12.5;
+  const NS = "http://www.w3.org/2000/svg", DAY = 864e5, CHAR = 7.5, TEXT = 14;   // the charts' text (verification.html .vpanel svg text) and a character's mean width
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const r1 = v => Math.round(v * 10) / 10;
@@ -103,7 +103,7 @@
     const type = u.type || "linear", tr = TRANS[type], ud = u.domain || [us[0], us[us.length - 1]];
     const room = flip ? H : W;
     let uticks = u.ticks;
-    if (!uticks) uticks = type === "time" ? timeTicks(ud[0], ud[1], Math.max(2, Math.floor(room / 74))) : nice(ud[0], ud[1], room / 60).ticks;
+    if (!uticks) uticks = type === "time" ? timeTicks(ud[0], ud[1], Math.max(2, Math.floor(room / 84))) : nice(ud[0], ud[1], room / 60).ticks;
     const ufmt = u.fmt || (x => String(x));
     uticks = uticks.map(t => (typeof t === "object" ? t : { u: t, label: ufmt(t) })).filter(t => tr(t.u) >= tr(ud[0]) - 1e-9 && tr(t.u) <= tr(ud[1]) + 1e-9);
 
@@ -113,7 +113,7 @@
     const endText = s => s.name + (s.note ? " " + s.note : "");
     const withEnds = !flip && p.ends && W >= 420;
     const right = withEnds ? Math.ceil(widest(series.map(endText)) + 30) : 14;
-    const top = 10, bottom = 24 + ((flip ? v.label : u.label) ? 18 : 0), inset = 9;
+    const top = 10, bottom = 27 + ((flip ? v.label : u.label) ? 21 : 0), inset = 9;
     const pw = W - left - right, ph = H - top - bottom, span = (flip ? ph : pw) - 2 * inset;
     const a = tr(ud[0]), b = tr(ud[1]);
     const upx = x => (flip ? top : left) + inset + ((tr(x) - a) / (b - a || 1)) * span;
@@ -144,11 +144,11 @@
       const c = r1(upx(t.u)), w = String(t.label).length * CHAR;
       if (flip) {
         if (c - TEXT / 2 > lastEdge + 1) {
-          g.push(`<path class="vtick" d="M${left - 4},${c}H${left}"/><text x="${left - 7}" y="${c + 4}" text-anchor="end">${esc(t.label)}</text>`);
+          g.push(`<path class="vtick" d="M${left - 4},${c}H${left}"/><text x="${left - 7}" y="${c + 5}" text-anchor="end">${esc(t.label)}</text>`);
           lastEdge = c + TEXT / 2;
         }
       } else if (c - w / 2 > lastEdge + 6) {
-        g.push(`<path class="vtick" d="M${c},${top + ph}v4"/><text x="${c}" y="${top + ph + 17}" text-anchor="middle">${esc(t.label)}</text>`);
+        g.push(`<path class="vtick" d="M${c},${top + ph}v4"/><text x="${c}" y="${top + ph + 19}" text-anchor="middle">${esc(t.label)}</text>`);
         lastEdge = c + w / 2;
       }
     }
@@ -363,15 +363,15 @@
     let x = pad;
     y += 26;
     for (const s of spec.legend || []) {
-      const text = s.name + (s.note ? "  " + s.note : ""), w = 26 + text.length * 7.2;
+      const text = s.name + (s.note ? "  " + s.note : ""), w = 26 + text.length * 7.7;
       if (x + w > W - pad && x > pad) { x = pad; y += 22; }
       parts.push(`<g transform="translate(${x + 8},${y - 4})"><path d="M-8,0H8" stroke="${s.color}" stroke-width="2"/>${dot(s, true, 4.5)}</g>` +
-        `<text x="${x + 22}" y="${y}" style="font:13px ${FONTS};fill:${ink2}">${esc(text)}</text>`);
+        `<text x="${x + 22}" y="${y}" style="font:14px ${FONTS};fill:${ink2}">${esc(text)}</text>`);
       x += w + 14;
     }
     for (const k of spec.keys || []) {
       y += 20;
-      parts.push(`<text x="${pad}" y="${y}" style="font:12px ${FONTS};fill:${muted}">${esc(plain(k))}</text>`);
+      parts.push(`<text x="${pad}" y="${y}" style="font:14px ${FONTS};fill:${muted}">${esc(plain(k))}</text>`);
     }
     const grid = host.querySelector(".vgridrow"), top = y + 14, origin = grid.getBoundingClientRect();
     let bottom = top;
@@ -382,8 +382,8 @@
       if (title) {
         const main = title.cloneNode(true), sub = main.querySelector("small");
         if (sub) sub.remove();
-        parts.push(`<text x="${ox}" y="${oy - (sub ? 24 : 8)}" style="font:600 13.5px ${FONTS};fill:${ink}">${esc(main.textContent.trim())}</text>`);
-        if (sub) parts.push(`<text x="${ox}" y="${oy - 7}" style="font:12.5px ${FONTS};fill:${ink2}">${esc(sub.textContent.trim())}</text>`);
+        parts.push(`<text x="${ox}" y="${oy - (sub ? 24 : 8)}" style="font:600 15px ${FONTS};fill:${ink}">${esc(main.textContent.trim())}</text>`);
+        if (sub) parts.push(`<text x="${ox}" y="${oy - 7}" style="font:14px ${FONTS};fill:${ink2}">${esc(sub.textContent.trim())}</text>`);
       }
       const c = inlined(svg), vb = svg.viewBox.baseVal;
       c.setAttribute("x", ox); c.setAttribute("y", oy);

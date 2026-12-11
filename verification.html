@@ -50,12 +50,13 @@
   .vfig:empty { min-height: 300px; }
   .vgridrow { display: grid; gap: 0.7rem 22px; }
   .vpanel { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-  .vtitle { font: 600 0.92rem/1.3 var(--sans); color: var(--ink); margin: 0.35rem 0 0.2rem; }
+  .vtitle { font: 700 1rem/1.3 var(--sans); color: var(--ink); margin: 0.35rem 0 0.2rem; }
   .vtitle small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--ink2); }
   .vpanel svg { display: block; max-width: 100%; height: auto; touch-action: pan-y; outline-offset: 2px; }
-  .vpanel svg text { font: 12.5px var(--sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .vpanel svg text { font: 14px var(--sans); fill: var(--ink2); font-variant-numeric: tabular-nums; }
   .vpanel svg .vend { fill: var(--ink2); font-weight: 600; }
-  .vpanel svg .vlab, .vpanel svg .vreft { fill: var(--ink2); }
+  .vpanel svg .vlab { fill: var(--ink); font-weight: 700; }
+  .vpanel svg .vreft { fill: var(--ink2); }
   .vpanel svg .vreft { paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
   .vgrid { stroke: var(--rule); stroke-width: 1; fill: none; }
   .vaxis, .vtick { stroke: var(--edge); stroke-width: 1; fill: none; }
@@ -96,7 +97,7 @@
   .lb .c strong { color: var(--ink); font-size: 1rem; }
   .lb .c small { display: block; color: var(--muted); font-size: 0.875rem; }
   .dot { display: inline-block; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
-  /* the run window: the newest 10 runs, or the newest 30, 90 or 365 of the verification database, or all of it */
+  /* the run window: the newest 10 runs, or the newest 30, 90, 180 or 365 of the verification database, or all of it */
   .vwin { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; margin: 0.9rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
   .vwin a { font: 500 0.84rem/1.3 var(--sans); color: var(--ink2); text-decoration: none; background: var(--panel); border: 1px solid var(--edge);
             margin-left: -1px; padding: 0.3rem 0.75rem; }
@@ -273,7 +274,7 @@ window.plotly = function () {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script src="/assets/verification/vcharts.js?v=af919d5ccb"></script>
+<script src="/assets/verification/vcharts.js?v=ff720677c3"></script>
 <script src="/assets/verification/vbuild.js?v=b6fce17093" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script src="/assets/site.js?v=9a5669aab0" defer></script>
@@ -448,8 +449,8 @@ window.plotly = function () {
   <p class="lede">GFS, the IFS control, AIFS and GDPS to day 10 and four ensembles to day 15, scored against the same stations, radiosondes, US rain analyses and ERA5.</p>
 
   <div class="vhead">
-    <div class="vwin" id="vwin" hidden><span>Runs scored</span><span class="pills" role="group" aria-label="Runs scored">
-      <a href="?runs=10" data-w="10">Latest 10</a><a href="?runs=30" data-w="30" hidden>30</a><a href="?runs=90" data-w="90" hidden>90</a><a href="?runs=365" data-w="365" hidden>365</a><a href="?runs=all" data-w="all" hidden>All</a></span></div>
+    <div class="vwin" id="vwin" hidden><span>Period scored</span><span class="pills" role="group" aria-label="Period scored, in daily 00Z runs">
+      <a href="?runs=10" data-w="10">Latest 10 runs</a><a href="?runs=30" data-w="30" hidden>30 days</a><a href="?runs=90" data-w="90" hidden>90 days</a><a href="?runs=180" data-w="180" hidden>180 days</a><a href="?runs=365" data-w="365" hidden>1 year</a><a href="?runs=all" data-w="all" hidden>Everything</a></span></div>
     <p class="src"><span id="asof">Loading the scores…</span><span id="asof-out"></span></p>
   </div>
 
@@ -1630,7 +1631,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // rain over the US from the database's newest runs (the whole database: its newest year), with the window's runs
   // against the gauges as a table where the page shows them
   function rainFigs(figs, scores) {
-    const rk = (figs.rain_skill || {})[W === "all" ? "365" : W];
+    const rs = figs.rain_skill || {}, rk = rs[W === "all" ? String(Math.max(...Object.keys(rs).map(Number))) : W];   // all: the longest window its rain files fill
     if (!rk) return;
     const pl = $("p-lead"), pt = $("p-thr"), w = rk.window;
     fill(pl, rk.leads.map(String), h => `${h} h (day ${+h / 24})`);
@@ -2257,12 +2258,12 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     $("weeks-card").hidden = false;
   }
 
-  // the run window (?runs=10, 30 = the default, 90, 365, all): the nightly 10 or the newest runs of the verification database;
+  // the run window (?runs=10, 30 = the default, 90, 180, 365, all): the nightly 10 or the newest runs of the verification database;
   // its scorecard and station maps come from the database (the windows past 90 runs map the newest 90), the wind card
   // stays on the nightly runs and the rain maps cover the database's newest year in every window, as do the rain
   // scores of the whole database
   // the page opens on the newest 30 runs (30 days of 00Z runs, every model); ?runs=10 gives the nightly ten
-  const WINDOWS = ["30", "90", "365", "all"], asked = new URLSearchParams(location.search).get("runs");
+  const WINDOWS = ["30", "90", "180", "365", "all"], asked = new URLSearchParams(location.search).get("runs");
   const W = WINDOWS.includes(asked) || asked === "10" ? asked : "30";
   // a model with fewer runs than the window is left out of it (a newer feed: GDPS, GEPS); the line at the top says so
   const outs = {};

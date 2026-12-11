@@ -51,7 +51,7 @@ RAIN_ENDS = range(24, 361, 12)  # ends of the 24 h totals: the gauges' 00Z and 1
 HPFX_DAYS = 48  # GEPS runs older than this are gone from HPFX (it keeps ~50 days)
 RANK_BINS = 10  # rank histograms in tenths of the members' range (ensembles of different sizes compare)
 STAT_SUMS = ["n", "crps", "crps_oe", "se", "sse", "svar", "sov"]
-WINDOWS = (30, 90, 365, None)  # runs of a scorecard window (None: all), as the deterministic ones
+WINDOWS = (30, 90, 180, 365, None)  # runs of a scorecard window (None: all), as the deterministic ones
 LEAD_GROUPS = (("days 1-3", 24, 72), ("days 4-7", 96, 168), ("days 8-15", 192, 360))  # rank and reliability
 # the station sums' leads, the single runs' (stn_): a run is matched once its day 15 is past, before most stations'
 # reports of its last days have reached GHCNh
@@ -503,7 +503,7 @@ def windows(a) -> None:
     regauge(a.derived)
     inits = sorted(f.stem.split("_")[1] for f in a.derived.glob("ens-stats_*.parquet"))
     for runs in WINDOWS:
-        if len(inits) < (runs or 366):
+        if len(inits) < (runs or D.ALL_MIN):
             continue
         use = inits[-runs:] if runs else inits
         stats = pd.read_parquet([a.derived / f"ens-stats_{i}.parquet" for i in use])

@@ -100,8 +100,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PATHS="assets/verification/precip_maps.json assets/verification/figs.json"
-          PATHS="$PATHS $(echo assets/verification/scores_{30,90,365,all}.json assets/verification/stations_{30,90}.json)"
-          PATHS="$PATHS $(echo assets/verification/ens_scores_{30,90,365,all}.json)"
+          PATHS="$PATHS $(echo assets/verification/scores_{30,90,180,365,all}.json assets/verification/stations_{30,90}.json)"
+          PATHS="$PATHS $(echo assets/verification/ens_scores_{30,90,180,365,all}.json)"
           for i in 1 2 3 4 5; do
             timeout 120 git fetch --filter=blob:none origin main || { sleep 5; continue; }
             git reset -q FETCH_HEAD

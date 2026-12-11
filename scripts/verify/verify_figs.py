@@ -89,7 +89,7 @@ COLORS = {
 }  # a centre's
 CENTRE = {"GEFS": "GFS", "IFS-ENS": "IFS", "AIFS-ENS": "AIFS", "GEPS": "GDPS"}  # an ensemble is drawn in its centre's
 REF = "IFS"  # the reference of the differences: ECMWF's unperturbed physics run
-WINDOWS = (30, 90, 365, None)  # newest runs of a window (None: the whole database), as the page's other scores
+WINDOWS = (30, 90, 180, 365, None)  # newest runs of a window (None: the whole database), as the page's other scores
 SERIES_DAYS = (1, 3, 5, 7, 10, 15)
 SMOOTH_DAYS = 7  # the time series' running mean: a single run's score is mostly that day's weather
 USEFUL = 0.6  # the anomaly correlation conventionally taken as the end of useful synoptic skill
@@ -493,7 +493,13 @@ def rain_figs(derived: Path, out: Path) -> dict:
 
 
 RAIN_SKILL_THRESHOLDS = (1.0, 10.0, 25.0, 50.0)  # mm in 24 h, as the nightly's Stage IV scores
-RAIN_SKILL_WINDOWS = (10, 30, 90, 365)  # the newest runs of the database; its rain files reach back a year (RAIN_RUNS)
+RAIN_SKILL_WINDOWS = (
+    10,
+    30,
+    90,
+    180,
+    365,
+)  # the newest runs of the database; its rain files reach back a year (RAIN_RUNS)
 RAIN_SKILL_MIN = 100 * np.cos(np.deg2rad(40))  # cells over a threshold in the analysis (summed over the runs, each
 # weighted by the cosine of its latitude: 100 cells at 40N) before a score is drawn
 
@@ -929,7 +935,7 @@ CARD_ROWS = ["t2m", "td2m", "msl", "wind10", "z850", "z500", "z250", "t850", "t5
              "wind250", "q850", "q700"]  # fmt: skip  # the page's main rows (verification.html MAIN)
 LEAD_VARS = [*CARD_ROWS, "pr24"]
 CARD_REGIONS = ("NH 20-90N", "SH 20-90S", "Tropics 20S-20N", "Europe", "North America", "CONUS")
-DET_WINDOWS = (10, 30, 90, 365, None)  # the page's run switch (its nightly ten are the database's newest ten here)
+DET_WINDOWS = (10, 30, 90, 180, 365, None)  # the page's run switch (its nightly ten are the database's newest ten here)
 SURFACE = {"t2m", "td2m", "msl", "wind10", "pr24"}  # scored at the GHCNh stations, the rest against radiosondes
 BETTER, WORSE = (22, 118, 120), (166, 97, 23)  # verification.html's better/worse colours
 QTY = {"z": "Geopotential height", "t": "Temperature", "wind": "Vector wind", "q": "Specific humidity"}
@@ -971,7 +977,7 @@ def det_window(derived: Path, runs: int | None) -> tuple[pd.DataFrame, list, dic
     """The per-run sums of the window's runs that every model it scores has (``mverify_scores.window_card``'s)."""
     inits = sorted(f.stem.split("_")[1] for f in derived.glob("stats_*.parquet"))
     use = inits[-runs:] if runs else inits
-    if not use or len(use) < (runs or 366):  # a window once the database holds it (mverify_scores.windows)
+    if not use or len(use) < (runs or D.ALL_MIN):  # a window once the database holds it (mverify_scores.windows)
         return None
     stats = pd.read_parquet(
         [derived / f"stats_{i}.parquet" for i in use], columns=[*D.STAT_BY, "n", "se", "sse", "init"]
@@ -1169,7 +1175,7 @@ def det_figs(derived: Path, out: Path) -> dict:
 ENS_ROWS = ["t2m", "td2m", "msl", "ws10", "wind10", "pr24", "z500", "t850", "wind850", "wind250"]  # the page's ORDER
 ENS_SURFACE = {"t2m", "td2m", "msl", "ws10", "wind10", "pr24"}
 ENS_REGIONS = ("Global", *CARD_REGIONS)
-ENS_WINDOWS = (30, 90, 365, None)
+ENS_WINDOWS = (30, 90, 180, 365, None)
 MIN_BIN = 30  # cases a reliability bin needs before it is published; and the events, and the non-events, a curve needs
 
 
@@ -1178,7 +1184,7 @@ def ens_window(derived: Path, runs: int | None) -> tuple[pd.DataFrame, pd.DataFr
     .ens_card``'s), with the wind at each level from its components."""
     inits = sorted(f.stem.split("_")[1] for f in derived.glob("ens-stats_*.parquet"))
     use = inits[-runs:] if runs else inits
-    if not use or len(use) < (runs or 366):  # a window once the database holds it (ens_verify.windows)
+    if not use or len(use) < (runs or D.ALL_MIN):  # a window once the database holds it (ens_verify.windows)
         return None
     stats = pd.read_parquet([derived / f"ens-stats_{i}.parquet" for i in use])
     rel = pd.read_parquet([derived / f"ens-rel_{i}.parquet" for i in use])
