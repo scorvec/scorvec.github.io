@@ -20,6 +20,7 @@
 .rail-group button:hover { background: var(--accent-light); color: var(--accent); }
 .rail-group button.on { background: var(--accent-light); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
 .rail-group button .ico { width: 1.1rem; text-align: center; font-size: 0.9rem; opacity: 0.85; }
+.ss-rail.names button small { display: none; }
 .rail-group button small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
 /* the find box and "Start here" (STAGE.find, STAGE.start): a search shows every group with a match, open, and hides
    the shortcuts; Enter opens the first match */

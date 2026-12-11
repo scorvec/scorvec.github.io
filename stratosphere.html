@@ -21,7 +21,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=9b6f75b5c4">
 <link rel="stylesheet" href="/assets/outlook.css?v=68d3ac4206">
-<link rel="stylesheet" href="/assets/stage.css?v=976ca0a427">
+<link rel="stylesheet" href="/assets/stage.css?v=52f348cc6f">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
@@ -475,6 +475,7 @@
       ]
     }
     </script>
+<script src="/assets/strat_nav.js?v=3cf634dfbb"></script>
 <script>
 // old deep links to the drips' days 1-15 models, which moved when the drips were split by range
 (function () { var m = location.hash.match(/^#fdrip\/(aifs|ifs)(\/|$)/);
@@ -482,50 +483,10 @@
 window.STAGE = {
   guide: "/guides/stratosphere.html",
   aliases: {wave1: "waves/1"},  // the wave-1 maps became one product with wave-2
-  start: [["/ssw.html", "Sudden-warming outlook"]],
   find: true,
-  // a fifth element makes the entry a family: one line in the list, a "Show" row between its products
-  groups: [
-  {label: "The vortex", ico: "❄", items: [
-    ["vortex","Vortex strength and sudden-warming odds","every model, to day 15 and day 35","ssw sudden stratospheric warming polar vortex forecast u60 zonal wind split displacement displaced weeks 3-5",
-      {label: "Show", items: [["vortex","Days 1–15"],["vshape","Split or displaced"],["vortex35","Days 1–35"]]}],
-    ["t10","Maps of the vortex","temperature, winds and heights, to 1 hPa","map maps temperature warming loop geopotential 1 hpa stratopause mesosphere",
-      {label: "Show", items: [["t10","10 hPa temperature"],["vwinds","Winds, days 1–15"],["vloop35","Winds, days 1–35"],["z100","100 hPa height"],["upperstrat","Upper stratosphere"]]}],
-    ["fdrip15","Dripping paint","the polar cap, ground to 10 hPa","descent downward coupling polar cap height",
-      {label: "Show", items: [["fdrip15","Days 1–15"],["fdrip","Days 1–35"]]}],
-    ["verify","How the recent runs verified","the last two weeks against the analysis","verification skill error"]]},
-  {label: "The waves driving it", ico: "\u{1F30A}", items: [
-    ["heatflux","Eddy heat flux, 100 hPa","with the SSW warning meter","vt heat flux warning meter wave driving record",
-      {label: "Show", items: [["heatflux","Days 1–15"],["heatflux35","Days 1–35"],["fluxrec","Against the record"]]}],
-    ["waves","Planetary waves 1 and 2","maps at 500, 100 and 10 hPa","wave1 wave2 planetary",
-      {label: "Show", items: [["waves","Maps"],["compass","Wave compass"]]}],
-    ["epflux","E–P flux and the waveguide","GEFS to 1 hPa; reflection, every ensemble","ep flux eliassen palm waveguide reflection",
-      {label: "Show", items: [["epflux","E–P flux"],["refract","Refractive index"],["reflect","Regional reflection"]]}],
-    ["mbudget","Momentum budget","what drives the vortex today","torque"]]},
-  {label: "Down to the surface", ico: "\u{1F30E}", items: [
-    ["descent","Downward coupling","is it reaching the troposphere?","downward coupling surface imprint residual tem descent",
-      {label: "Show", items: [["descent","Propagation monitor"],["dwatch","Descent watch"],["pdescent","Descent over the cap"]]}],
-    ["telecon","At the surface","AO, NAO and the polar cap","ao nao arctic oscillation north atlantic oscillation surface sea level pressure arctic high blocking",
-      {label: "Show", items: [["telecon","AO and NAO"],["polarcap","Polar cap: sea level and 500 hPa"]]}]]},
-  {label: "The season ahead", ico: "\u{1F5D3}", items: [
-    ["c3svortex","December vortex: C3S multi-model","calibrated on the 1993–2016 hindcast","seasonal",
-      {label: "Show", items: [["c3svortex","The month"],["c3svdaily","Day by day"]]}],
-    ["s5vortex","SEAS5, seven months ahead","vortex, QBO, annular mode, polar cap","seasonal ssw",
-      {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"],["s5cap","Polar-cap heights"]]}],
-    ["shseason","This winter's odds","QBO and ENSO, model-based"]]},
-  {label: "The QBO and today's analyses", ico: "\u{1F6F0}", items: [
-    ["qbo","QBO","radiosondes and the zero-wind line","quasi biennial oscillation",
-      {label: "Show", items: [["qbo","From radiosondes"],["qbozl","Zero-wind line"]]}],
-    ["bdc","Brewer–Dobson circulation","upwelling, tape recorder, age of air","upwelling water vapor mls age of air",
-      {label: "Show", items: [["bdc","Circulation"],["tape","Water-vapour tape recorder"],["aoa","Age of air"]]}]]},
-  {label: "History and studies", ico: "⌛", items: [
-    ["shwinters","Past winters and warmings","every winter since 1980","history ssw list catalogue catalog major warmings",
-      {label: "Show", items: [["shwinters","Every winter"],["shssw","Sudden warmings"]]}],
-    ["shdrip","How a warming unfolds","down to the surface, and what moves first","impacts surface ao nao temperature cold",
-      {label: "Show", items: [["shdrip","Dripping paint"],["shfollow","What usually follows"],["shtiming","Who moves first"],["shmbudget","Momentum budget"]]}],
-    ["shqbo","What sets the odds","the QBO and El Niño","el nino enso la nina",
-      {label: "Show", items: [["shqbo","The QBO"],["shenso","El Niño"]]}]]}
-],
+  open: STRAT_NAV.open,
+  notes: false,
+  groups: STRAT_NAV.groups("hub"),
   products: {
   qbo: {label: "QBO from radiosondes", a: {label: "View", items: [["section","Time–height section"],["phase","Where the cycle is now"],["descent","How fast it descends"],["cycles","This cycle against the record"],["stations","Latest month by station"]]},
           dom: function (a) { return a === "stations" ? "dom-qbostations" : null; },
@@ -1156,7 +1117,7 @@ window.STAGE = {
       }).catch(function () {});
   })();
 </script>
-<script src="/assets/stage.js?v=408073c03e" defer></script>
+<script src="/assets/stage.js?v=c3f7647cbd" defer></script>
 <!-- sf:start -->
 <footer class="sf">
   <div class="sf-in">

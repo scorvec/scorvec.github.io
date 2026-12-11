@@ -655,6 +655,7 @@ VERSIONED = (
     "seas5-cards.js",
     "c3s-vortex-card.js",
     "wave-compass.js",
+    "strat_nav.js",
     "jet_xsec.js",
     "verification/vcharts.js",
     "verification/vbuild.js",

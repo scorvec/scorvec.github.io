@@ -35,10 +35,15 @@
   var S = window.STAGE; if (!S) return;
   var P = S.products, GROUPS = S.groups;
   var AL = S.aliases || {};              // old product ids -> live ones ("id" or "id/a/b"), so old deep links land on a view
-  var ORDER = []; GROUPS.forEach(function (g) { g.items.forEach(function (p) { ORDER.push(p[0]); }); });
+  // an entry whose id is a path ("/page.html#view") is a link to another page's view: the pages of one subject share
+  // one list (STAGE.open: the groups that stay open beside the selected one's)
+  function away(id) { return id.charAt(0) === "/"; }
+  var KEEP = S.open || [];
+  var ORDER = []; GROUPS.forEach(function (g) { g.items.forEach(function (p) { if (!away(p[0])) ORDER.push(p[0]); }); });
   // families: member product id -> its list item's id and option row; ALL = every product behind the list
   var FAM = {}, ALL = [];
   GROUPS.forEach(function (g) { g.items.forEach(function (p) {
+    if (away(p[0])) return;
     if (!p[4]) { ALL.push(p[0]); return; }
     p[4].items.forEach(function (m) { FAM[m[0]] = { lead: p[0], row: p[4] }; ALL.push(m[0]); });
   }); });
@@ -91,6 +96,7 @@
   }
   function buildRail() {
     var host = $("rail"); host.innerHTML = "";
+    host.classList.toggle("names", S.notes === false);   // a long list kept open: the names alone
     if (S.find) {
       host.insertAdjacentHTML("beforeend", findBox("rail-find") + '<p class="ss-none" hidden>No plot matches; try fewer words.</p>');
       wireFind(host.querySelector(".rail-find input"), host, ".rail-group", choose);
@@ -117,7 +123,7 @@
   // Pick a product. A new figure is a new history entry (back returns to the previous one); option
   // changes within a figure only replace the entry.
   var pushNext = false;
-  function choose(id) { if (!P[id]) return; if (!available(id)) id = members(id).filter(available)[0] || id; wanted = null; sel = { p: id, a: null, b: null, c: null }; pushNext = true; render(); }   // a click outranks a view still loading
+  function choose(id) { if (away(id)) { location.href = id; return; } if (!P[id]) return; if (!available(id)) id = members(id).filter(available)[0] || id; wanted = null; sel = { p: id, a: null, b: null, c: null }; pushNext = true; render(); }   // a click outranks a view still loading
 
   // ── Phones and narrow windows. Below 1000 px the rail's wall of pills gives way to one compact bar: previous /
   // "Choose a plot: <current>" / next, which opens a grouped list in a sheet. The figure sits right under it,
@@ -139,7 +145,7 @@
       b.onclick = function () { stepProduct(+b.dataset.d); };
     });
   }
-  function shown(id) { return members(id).some(available); }   // a list item: any of its products
+  function shown(id) { return away(id) || members(id).some(available); }   // a list item: any of its products
   function availableOrder() { return ORDER.filter(shown); }
   function updatePicker(g) {
     if (!pick) return;
@@ -439,8 +445,9 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("#rail [data-s]"), function (b) { b.classList.toggle("on", b.dataset.s === sel.p); });
     Array.prototype.forEach.call(document.querySelectorAll("#rail .rail-group"), function (d) {
-      var mine = !!d.querySelector('button[data-p="' + lead(sel.p) + '"]'); d.classList.toggle("has", mine); if (mine) d.classList.add("open"); else d.classList.remove("open");
-      var t = d.querySelector(".rail-title"); if (t) t.setAttribute("aria-expanded", mine ? "true" : "false");
+      var mine = !!d.querySelector('button[data-p="' + lead(sel.p) + '"]'); d.classList.toggle("has", mine);
+      var open = mine || KEEP.indexOf(d.dataset.g) >= 0; d.classList.toggle("open", open);
+      var t = d.querySelector(".rail-title"); if (t) t.setAttribute("aria-expanded", open ? "true" : "false");
     });
     var fam = familyRow($("opts-f"));
     var ga = typeof p.a === "function" ? p.a() : (p.a || null); buttons($("opts-a"), ga, "a");

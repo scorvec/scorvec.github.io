@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=9b6f75b5c4">
 <link rel="stylesheet" href="/assets/outlook.css?v=68d3ac4206">
-<link rel="stylesheet" href="/assets/stage.css?v=976ca0a427">
+<link rel="stylesheet" href="/assets/stage.css?v=52f348cc6f">
 <style>
   /* ssw.html: the sudden-warming summary (scripts/strat/ssw_summary.py -> assets/sst/data/ssw_summary.json), one card at a
      time on the stage viewer; page rules on top of /assets/outlook.css and /assets/stage.css. */
@@ -922,32 +922,23 @@
   }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });
 })();
 </script>
+<script src="/assets/strat_nav.js?v=3cf634dfbb"></script>
 <script>
-// the views of the stage (assets/stage.js), in the order of the list: [id, name, the list's note, gated: the card's own
-// script shows it once its data is here, the guide's section when it is not #<id>]; each mounts the card card-<id>
+// the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
+// page's entries mounting the card card-<id>
 (function () {
-  var VIEWS = [
-    ["Days 1–15", [
-      ["ssw", "Is a sudden warming forecast?", "every ensemble, run by run"],
-      ["vortex", "The vortex, every model", "the wind, polar-cap height and temperature", false, "ssw"],
-      ["checklist", "What a sudden warming takes", "the ingredients past warmings had", true],
-      ["kind", "What kind of event", "wave-1 or wave-2, bottom-up or top-down"],
-      ["reflect", "Reflection or absorption", "the waves at the top of the vortex"],
-      ["surface", "Will it reach the troposphere?", "the surface pattern after day 15"],
-      ["clock", "When could it reach the surface?", "against the past warmings", true]]],
-    ["Weeks 3–5", [
-      ["weeks35", "Weeks 3–5 outlook", "every GEFS and GEPS member’s week", true]]]
-  ];
-  var products = {};
-  VIEWS.forEach(function (g) { g[1].forEach(function (v) { products[v[0]] = { label: v[1], dom: function () { return "card-" + v[0]; }, gated: !!v[3], about: "about-" + (v[4] || v[0]) }; }); });
-  window.STAGE = {
-    guide: "/guides/ssw.html",
-    groups: VIEWS.map(function (g) { return { label: g[0], items: g[1].map(function (v) { return v.slice(0, 3); }) }; }),
-    products: products
-  };
+  // [id, gated: the card's script shows it once its data is here, the id its notes are under]
+  var VIEWS = [["ssw", false], ["vortex", false, "ssw"], ["checklist", true], ["kind", false], ["reflect", false], ["surface", false],
+    ["clock", true], ["weeks35", true]];
+  var groups = STRAT_NAV.groups("outlook"), products = {};
+  groups.forEach(function (g) { g.items.forEach(function (p) {
+    var v = VIEWS.filter(function (q) { return q[0] === p[0]; })[0];
+    if (v) products[v[0]] = { label: p[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + (v[2] || v[0]) };
+  }); });
+  window.STAGE = { guide: "/guides/ssw.html", find: true, open: STRAT_NAV.open, notes: false, groups: groups, products: products };
 })();
 </script>
-<script src="/assets/stage.js?v=408073c03e" defer></script>
+<script src="/assets/stage.js?v=c3f7647cbd" defer></script>
 
 <!-- sf:start -->
 <footer class="sf">
