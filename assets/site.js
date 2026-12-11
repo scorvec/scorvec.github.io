@@ -253,7 +253,11 @@ document.addEventListener('click', function (e) {
    desktop monitor and smaller on a large one; every layout and trace passes through here on its way to Plotly, and its
    text is scaled to the screen: body text 16 px from 1000 px wide, 18 px from 1800 px, the page's own size on a phone.
    Nothing ends up under FLOOR of the body size. Explicit left, top and bottom margins grow by the same factor and the
-   axes reserve room for their labels. A chart element with data-chart-type="own" keeps its own sizes. */
+   axes reserve room for their labels.
+   Chart house style: the same wrapper gives every chart one frame, whatever the page wrote: the site's text face, tick
+   and title colours, one grid colour, one axis-line colour, one zero line, a clear background and one hover box. A
+   colour a page chose on purpose (anything not a grey, or a hidden grid) is kept; the series' own colours are never
+   touched. A chart element with data-chart-type="own" keeps its own sizes and frame. */
 (function () {
   "use strict";
   var DESIGN = 14, FLOOR = 0.9, FONT_KEYS = { font: 1, tickfont: 1, textfont: 1, insidetextfont: 1, outsidetextfont: 1 };
@@ -267,10 +271,42 @@ document.addEventListener('click', function (e) {
       else if (v && typeof v === "object" && key !== "x" && key !== "y" && key !== "z" && key !== "customdata" && key !== "text") scaleFonts(v, k, floor, depth + 1);
     });
   }
+  var HOUSE = { sans: '"Source Sans 3", "Helvetica Neue", Arial, sans-serif', ink: "#1c1c1a", ink2: "#4a4744", grid: "#e8e6e0", line: "#c9c5bb", zero: "#8f8a80" };
+  // a grey (or nothing): the frame colours a page left to taste; a hue or a clear colour was chosen for a reason
+  function grey(c) {
+    if (c == null) return true;
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c), v;
+    if (m) { var h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]; v = [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+    else { m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/.exec(c); if (!m || (m[4] !== undefined && +m[4] === 0)) return false; v = [+m[1], +m[2], +m[3]]; }
+    return Math.max(v[0], v[1], v[2]) - Math.min(v[0], v[1], v[2]) <= 24;
+  }
+  function light(c) { var m = /^#([0-9a-f]{6})$/i.exec(c || ""); return !!m && Math.min(parseInt(m[1].substr(0, 2), 16), parseInt(m[1].substr(2, 2), 16), parseInt(m[1].substr(4, 2), 16)) > 170; }
+  function house(layout) {
+    if (layout.font && light(layout.font.color)) return;           // light text: a dark page's chart keeps its own frame
+    layout.font = layout.font || {};
+    layout.font.family = HOUSE.sans;
+    if (grey(layout.font.color)) layout.font.color = HOUSE.ink2;
+    layout.paper_bgcolor = "rgba(0,0,0,0)"; layout.plot_bgcolor = "rgba(0,0,0,0)";
+    if (layout.title && typeof layout.title === "object") { layout.title.font = layout.title.font || {}; layout.title.font.family = HOUSE.sans; if (grey(layout.title.font.color)) layout.title.font.color = HOUSE.ink; }
+    layout.hoverlabel = layout.hoverlabel || {};
+    layout.hoverlabel.bgcolor = "#fff"; layout.hoverlabel.bordercolor = HOUSE.line;
+    layout.hoverlabel.font = layout.hoverlabel.font || {}; layout.hoverlabel.font.family = HOUSE.sans; layout.hoverlabel.font.color = HOUSE.ink;
+    if (layout.legend) layout.legend.bgcolor = "rgba(0,0,0,0)";
+    Object.keys(layout).forEach(function (key) {
+      var a = layout[key]; if (!/^[xy]axis\d*$/.test(key) || !a) return;
+      if (grey(a.gridcolor)) a.gridcolor = HOUSE.grid;
+      if (grey(a.linecolor)) a.linecolor = HOUSE.line;
+      if (grey(a.tickcolor)) a.tickcolor = HOUSE.line;
+      if (grey(a.zerolinecolor)) a.zerolinecolor = HOUSE.zero;
+      if (a.zerolinewidth === undefined) a.zerolinewidth = 1.4;
+    });
+  }
   function fit(el, traces, layout) {
     var b = base(), node = typeof el === "string" ? document.getElementById(el) : el;
-    if (!b || !layout || layout._typed || (node && node.dataset && node.dataset.chartType === "own")) return;
-    Object.defineProperty(layout, "_typed", { value: true });      // a layout drawn again is scaled once
+    if (!layout || layout._typed || (node && node.dataset && node.dataset.chartType === "own")) return;
+    Object.defineProperty(layout, "_typed", { value: true });      // a layout drawn again is styled once
+    house(layout);
+    if (!b) return;
     var k = b / DESIGN, floor = Math.round(b * FLOOR * 2) / 2;
     layout.font = layout.font || {};
     if (typeof layout.font.size !== "number") layout.font.size = DESIGN;
