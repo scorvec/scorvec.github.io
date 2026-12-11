@@ -336,7 +336,7 @@ CSS = """
   #mjo-models .mm-tog i { width: 1.1rem; height: 0.3rem; border-radius: 2px; background: var(--c); opacity: 0.35; flex: none; }
   #mjo-models .mm-tog.on { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
   #mjo-models .mm-tog.on i { opacity: 1; }
-  #mjo-models .mm-tog small { display: block; font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+  #mjo-models .mm-tog small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
   #mjo-models .mm-tog:disabled { color: var(--muted); cursor: default; }
   #mjo-models .mm-box { position: relative; max-width: max(760px, calc(100vh - 280px)); margin: 0 auto; }
   #mjo-models canvas { display: block; width: 100%; border: 1px solid var(--rule); border-radius: 6px; touch-action: pan-y; }

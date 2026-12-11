@@ -348,7 +348,7 @@ def main():
   .nav-name {{ font-family: var(--serif); font-size: 1.1rem; color: var(--ink);
               text-decoration: none; font-weight: 500; }}
   .nav-links {{ display: flex; gap: 1.8rem; list-style: none; }}
-  .nav-links a {{ color: var(--muted); text-decoration: none; font-size: 0.85rem;
+  .nav-links a {{ color: var(--muted); text-decoration: none; font-size: 0.875rem;
                  letter-spacing: 0.02em; }}
   .nav-links a:hover, .nav-links a.active {{ color: var(--ink); }}
   main {{ max-width: min(94vw, 2000px); margin: 0 auto; padding: 2.5rem 2rem 4rem; }}
@@ -363,7 +363,7 @@ def main():
        margin: 2rem 0 1rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--rule); }}
   .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
           gap: 1rem; }}
-  .thumb {{ text-decoration: none; color: var(--muted); font-size: 0.78rem;
+  .thumb {{ text-decoration: none; color: var(--muted); font-size: 0.875rem;
            text-align: center; }}
   .thumb img {{ width: 100%; height: auto; border: 1px solid var(--rule);
                border-radius: 4px; transition: border-color .15s; }}
@@ -376,7 +376,7 @@ def main():
                border: 1px solid var(--rule); border-radius: 6px; background: #0f0f0d;
                aspect-ratio: 1259 / 1210; max-height: 92vh; }}
   @media (max-width: 768px) {{ .anim-embed {{ aspect-ratio: 1259 / 1330; }} }}
-  .meta {{ color: var(--muted); font-size: 0.8rem; margin-top: 2.5rem;
+  .meta {{ color: var(--muted); font-size: 0.875rem; margin-top: 2.5rem;
           border-top: 1px solid var(--rule); padding-top: 1rem; }}
   .empty {{ color: var(--muted); padding: 3rem 0; text-align: center; }}
   .mi-ctl {{ display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin: 0.4rem 0 1rem; font-size: 0.9rem; }}
@@ -387,7 +387,7 @@ def main():
   .mi-embed + .mi-embed {{ margin-top: 0.8rem; }}
   .mi-embed[hidden] {{ display: none; }}
   .mi-ctl select:disabled {{ color: var(--muted); background: transparent; }}
-  .chart-sources {{ color: var(--muted); font-size: 0.82rem; }}
+  .chart-sources {{ color: var(--muted); font-size: 0.875rem; }}
   a {{ color: var(--accent); }}
   .page-header {{ margin-bottom: 1rem; }}
   .stage section h2 {{ margin-top: 0.2rem; }}

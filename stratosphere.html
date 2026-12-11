@@ -20,13 +20,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
-<link rel="stylesheet" href="/assets/outlook.css?v=b84673c691">
-<link rel="stylesheet" href="/assets/stage.css?v=5ce0ee92b0">
+<link rel="stylesheet" href="/assets/outlook.css?v=f32b8bd9ea">
+<link rel="stylesheet" href="/assets/stage.css?v=371adda5d5">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
   onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
-<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script src="/assets/site.js?v=6af285a7a7" defer></script>
 <script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -885,34 +885,34 @@ window.STAGE = {
 .wc-text p { color: var(--ink2); margin: 0 0 0.75rem; }
 /* SEAS5 cards and the QBO station table */
 /* the C3S December vortex card */
-.vx-card .idx-note { font-size: 0.86rem; color: var(--ink, #1a1a1a); line-height: 1.6; }
-.vx-card .vx-skill { font-size: 0.84rem; }
+.vx-card .idx-note { font-size: 0.875rem; color: var(--ink, #1a1a1a); line-height: 1.6; }
+.vx-card .vx-skill { font-size: 0.875rem; }
 .vx-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin: 0 0 0.6rem; }
 .vx-p { border: 1px solid var(--rule, #e2e0da); border-top: 4px solid #8a8680; border-radius: 6px; padding: 0.55rem 0.7rem; background: #fff; }
 .vx-p.weak { border-top-color: #b4541f; } .vx-p.strong { border-top-color: #2f6690; } .vx-p.mid { border-top-color: #8a4b2a; }
-.vx-p .l { font-size: 0.78rem; font-weight: 600; color: var(--muted, #6f6b64); }
+.vx-p .l { font-size: 0.875rem; font-weight: 600; color: var(--muted, #6f6b64); }
 .vx-p .v { font-size: 1.7rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .vx-p.weak .v { color: #b4541f; } .vx-p.strong .v { color: #2f6690; }
-.vx-p .s { font-size: 0.76rem; color: var(--muted, #6f6b64); }
+.vx-p .s { font-size: 0.875rem; color: var(--muted, #6f6b64); }
 .vx-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0.4rem 0 0.8rem; }
 .vx-plot { height: 460px; min-width: 0; }
 .vx-card table.vx-table { max-width: none; }
-.vx-card table.vx-table td small { color: var(--muted, #6f6b64); font-size: 0.76rem; white-space: normal; }
+.vx-card table.vx-table td small { color: var(--muted, #6f6b64); font-size: 0.875rem; white-space: normal; }
 .vx-card table.vx-table td:first-child { white-space: normal; min-width: 12rem; }
 .vx-card table.vx-table tr.vx-total td { border-top: 1.5px solid #333; }
-.vx-card .vx-note { font-size: 0.8rem; color: var(--muted, #6f6b64); line-height: 1.55; }
+.vx-card .vx-note { font-size: 0.875rem; color: var(--muted, #6f6b64); line-height: 1.55; }
 .vx-card .method-head { font: 600 0.95rem/1.3 var(--sans, sans-serif); letter-spacing: normal; font-variation-settings: normal; margin: 1rem 0 0.3rem; }   /* an h2 (the page h1 is next above it) set as a small sans subhead */
 @media (max-width: 1599px) { .vx-charts { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .vx-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vx-plot { height: 400px; } .vx-p .v { font-size: 1.4rem; } }
-.s5card .idx-note { font-size: 0.8rem; color: var(--ink2); margin: 0.2rem 0 0.6rem; min-height: 1.2em; }
+.s5card .idx-note { font-size: 0.875rem; color: var(--ink2); margin: 0.2rem 0 0.6rem; min-height: 1.2em; }
 .s5card .map-grid { display: grid; gap: 1rem; }
 .s5card .map-grid figure { margin: 0; background: #fff; border: 1px solid var(--rule); padding: 0.5rem; }
 .s5card .map-grid img { display: block; width: 100%; height: auto; }
-.s5card .map-grid figcaption { font-size: 0.8rem; color: var(--ink2); padding: 0.5rem 0.3rem 0.2rem; line-height: 1.5; }
+.s5card .map-grid figcaption { font-size: 0.875rem; color: var(--ink2); padding: 0.5rem 0.3rem 0.2rem; line-height: 1.5; }
 .s5card table.chg { border-collapse: collapse; width: 100%; max-width: 46rem; font-size: 0.9rem; margin: 0.4rem 0 0.6rem; }
 .s5card table.chg th, .s5card table.chg td { text-align: right; padding: 0.42rem 0.7rem; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 .s5card table.chg th:first-child, .s5card table.chg td:first-child { text-align: left; }
-.s5card table.chg th { font-weight: 600; color: var(--ink2); font-size: 0.78rem; letter-spacing: 0.02em; }
+.s5card table.chg th { font-weight: 600; color: var(--ink2); font-size: 0.875rem; letter-spacing: 0.02em; }
 .s5card table.chg td.up { color: var(--warm); font-weight: 600; }
 .s5card table.chg td.down { color: var(--cool); font-weight: 600; }
 .s5card table.chg td.flat { color: var(--muted); }
@@ -925,10 +925,10 @@ window.STAGE = {
 #dom-qbostations .chip .v.w { color: #a33a26; } #dom-qbostations .chip .v.e { color: #2b5f8a; }
 .fr-table td .fr-rec, .fr-table td.fr-hot { font-weight: 700; } .fr-table td .fr-rec { color: #a33a26; } .fr-table tr.fr-ctrl th, .fr-table tr.fr-ctrl td { background: #faf8f5; }
 .sh-hist .controls { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin-bottom: 0.45rem; }
-.sh-pick { margin-left: auto; font-size: 0.85rem; color: var(--muted); display: inline-flex; gap: 0.4rem; align-items: center; }
+.sh-pick { margin-left: auto; font-size: 0.875rem; color: var(--muted); display: inline-flex; gap: 0.4rem; align-items: center; }
 .sh-pick select { font: inherit; color: var(--ink, #1c2430); padding: 0.22rem 0.4rem; border: 1px solid #c9c5bb; border-radius: 4px; background: #fff; }
 .sh-tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.sh-table { border-collapse: collapse; width: 100%; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.sh-table { border-collapse: collapse; width: 100%; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .sh-table caption { text-align: left; font-weight: 600; padding: 0.2rem 0 0.5rem; }
 .sh-table th { text-align: left; font-weight: 600; border-bottom: 1.5px solid #333; padding: 0.35rem 0.45rem; vertical-align: bottom; white-space: nowrap; }
 .sh-table th button { all: unset; cursor: pointer; }

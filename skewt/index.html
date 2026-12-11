@@ -96,7 +96,7 @@
   .keystrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 5px; flex: 0 0 auto; }
   .keystrip:empty { display: none; }
   .kchip { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 4px 7px 5px; min-width: 0; }
-  .kchip .kl { display: block; font-size: 0.64rem; color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kchip .kl { display: block; font-size: 0.875rem; color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kchip .kv { display: block; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kchip .kv small { font-size: 0.7em; font-weight: 500; color: var(--muted); margin-left: 2px; }
   .kchip.hot { border-color: rgba(255,120,100,0.6); background: rgba(224,70,55,0.12); }
@@ -140,7 +140,7 @@
               z-index: 5; }
   /* the toolbar wraps to two rows on a 13-15-inch screen; every pixel it spends is a pixel
      the sounding doesn't get, so it runs tighter than the map's controls */
-  .dlg-head button, .dlg-head input[type=date] { font-size: 0.82rem; padding: 4px 9px; }
+  .dlg-head button, .dlg-head input[type=date] { font-size: 0.875rem; padding: 4px 9px; }
   .dlg-head .station { font-size: 0.98rem; min-width: 0; }
   #close { margin-left: 4px; font-size: 1rem; line-height: 1; padding: 5px 10px; }
   .panel { background: var(--panel); border: 1px solid var(--rule);
@@ -149,7 +149,7 @@
   /* --tbl-fs is set by fillTables' fit pass: it shrinks until the tables fit
      the space the plots leave, instead of scrolling or wasting a big screen */
   table.params { width: 100%; border-collapse: collapse;
-                 font-size: 0.76rem; }
+                 font-size: 0.875rem; }
   table.params th, table.params td { padding: 0 4px; text-align: right;
     border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums;
     line-height: 1.45; padding-top: 1px; padding-bottom: 1px; }
@@ -159,7 +159,7 @@
        font-size: 0.98rem; margin: 2px 0 3px; color: #e0e0ee; }
   /* one ellipsized line by default — the credits don't get to tax the plots;
      click to expand when someone actually wants to read them */
-  footer { color: var(--muted); font-size: 0.62rem; line-height: 1.4;
+  footer { color: var(--muted); font-size: 0.875rem; line-height: 1.4;
            margin-top: 2px; max-width: none; cursor: pointer;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   footer.open { white-space: normal; }
@@ -201,30 +201,30 @@
   .rw-stats { display: flex; gap: 8px; flex-wrap: wrap; }
   .rw-stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 9px; padding: 6px 12px; min-width: 120px; }
   .rw-stat b { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  .rw-stat span { color: var(--muted); font-size: 0.76rem; }
+  .rw-stat span { color: var(--muted); font-size: 0.875rem; }
   .rw-stat.all b { color: #ffd166; } .rw-stat.rec b { color: #ff8a7a; }
   .rw-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .rw-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 34%, 560px); gap: 12px; }
   .rw-map { position: relative; min-height: 0; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
   #rw-map { position: absolute; inset: 0; background: #1b1b1f; }
   .rw-listwrap { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
-  .rw-count { color: var(--muted); font-size: 0.82rem; margin: 2px 2px 6px; }
+  .rw-count { color: var(--muted); font-size: 0.875rem; margin: 2px 2px 6px; }
   #anom-list { list-style: none; margin: 0; padding: 0; }
   #anom-list li.st { background: var(--panel); border: 1px solid var(--rule); border-radius: 9px; padding: 8px 11px 9px;
     margin-bottom: 7px; cursor: pointer; }
   #anom-list li.st:hover, #anom-list li.st:focus-visible, #anom-list li.st.hl { border-color: var(--accent); outline: none; }
   #anom-list .nm { font-weight: 600; font-size: 0.98rem; color: var(--ink); }
-  #anom-list .when { color: var(--muted); font-size: 0.78rem; margin-left: 6px; font-weight: 400; }
+  #anom-list .when { color: var(--muted); font-size: 0.875rem; margin-left: 6px; font-weight: 400; }
   #anom-list .fl { display: grid; grid-template-columns: minmax(7.5em, auto) auto 1fr; gap: 2px 10px; align-items: center;
-    margin-top: 5px; font-size: 0.86rem; }
+    margin-top: 5px; font-size: 0.875rem; }
   #anom-list .fl .lab { color: #c8c8dc; }
   #anom-list .fl .val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
   #anom-list .fl .val.hi { color: #ff8a7a; } #anom-list .fl .val.lo { color: #8ec5ff; }
-  #anom-list .badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 6px; white-space: nowrap; }
+  #anom-list .badge { display: inline-block; font-size: 0.875rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 6px; white-space: nowrap; }
   #anom-list .badge.all { background: rgba(255,209,102,0.2); color: #ffd166; border: 1px solid rgba(255,209,102,0.55); }
   #anom-list .badge.rec { background: rgba(255,120,100,0.18); color: #ffb4a4; border: 1px solid rgba(255,120,100,0.5); }
   #anom-list .badge.pc { background: rgba(255,255,255,0.06); color: #c8c8dc; border: 1px solid var(--rule); }
-  #anom-list .prev { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+  #anom-list .prev { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
   #anom-list .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; position: relative;
     background: linear-gradient(90deg, #3b7ddd 0%, #2a2a3f 12%, #2a2a3f 88%, #e0563f 100%); margin: 1px 0 3px; }
   #anom-list .bar i { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; transform: translateX(-50%); }
@@ -279,12 +279,12 @@
   }
 
   /* ── page header: one line of purpose; the manual folds away ─────────── */
-  .tagline { color: var(--muted); font-size: 0.86rem; line-height: 1.45; margin-top: 3px;
+  .tagline { color: var(--muted); font-size: 0.875rem; line-height: 1.45; margin-top: 3px;
              max-width: 112ch; }
   .tagline b { color: var(--ink); font-weight: 600; }
   .links a { color: var(--accent); text-decoration: none; white-space: nowrap; }
   .links a.first { color: #ff8a7a; font-weight: 600; }
-  details.howto { margin-top: 3px; font-size: 0.8rem; color: var(--muted); max-width: 112ch;
+  details.howto { margin-top: 3px; font-size: 0.875rem; color: var(--muted); max-width: 112ch;
                   line-height: 1.5; }
   details.howto summary { cursor: pointer; color: var(--accent); list-style: none;
                           display: inline-flex; gap: 6px; align-items: center; width: max-content; }
@@ -315,9 +315,9 @@
   .launches { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; width: 100%;
               padding: 1px 0 0; min-height: 0; }
   .launches:empty { display: none; }
-  .launches .lbl { color: var(--muted); font-size: 0.68rem; margin-right: 4px;
+  .launches .lbl { color: var(--muted); font-size: 0.875rem; margin-right: 4px;
                    letter-spacing: 0.06em; text-transform: uppercase; }
-  .launches .day { color: var(--muted); font-size: 0.7rem; margin: 0 1px 0 7px;
+  .launches .day { color: var(--muted); font-size: 0.875rem; margin: 0 1px 0 7px;
                    font-variant-numeric: tabular-nums; }
   .launches .day:first-of-type { margin-left: 0; }
   .controls .launches button { font: 500 0.72rem var(--sans); padding: 2px 7px; border-radius: 5px;
@@ -362,11 +362,11 @@
   .finder li { padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; line-height: 1.35; }
   .finder li small { color: var(--muted); }
   .finder li.on, .finder li:hover { background: rgba(100,210,255,0.14); }
-  .finder li .lv { color: #8ec5ff; font-weight: 600; font-size: 0.72rem; margin-left: 4px; }
+  .finder li .lv { color: #8ec5ff; font-weight: 600; font-size: 0.875rem; margin-left: 4px; }
   .recents { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .recents:empty { display: none; }
-  .recents .lbl { color: var(--muted); font-size: 0.74rem; }
-  .controls .recents button { padding: 3px 9px; font-size: 0.8rem; }
+  .recents .lbl { color: var(--muted); font-size: 0.875rem; }
+  .controls .recents button { padding: 3px 9px; font-size: 0.875rem; }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { #status.busy, #mstatus.busy { animation: none; } }
@@ -420,7 +420,7 @@
     .topbar { padding: 6px 0.8rem; }
   }
 </style>
-<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script src="/assets/site.js?v=6af285a7a7" defer></script>
 <script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -694,7 +694,7 @@
     <div class="panel" style="margin-top:6px">
       <table class="params kin" id="cloud-table" style="font-size:0.92rem"></table>
     </div>
-    <p class="note" style="color:var(--muted); font-size:0.75rem; margin-top:8px">
+    <p class="note" style="color:var(--muted); font-size:0.875rem; margin-top:8px">
       Layers from RH (wrt ice below 0 °C), calibrated on 49,259 METAR cloud bases; teal band = dendritic growth zone (−12 to −18 °C). Method in the <a href="methodology.html#fog" target="_blank">methodology</a>.</p>
   </div>
 </div>
@@ -706,9 +706,9 @@
       <button id="rec-close" title="close" aria-label="Close" style="margin-left:auto">✕</button>
     </div>
     <div class="panel" style="margin-top:6px; overflow-x:auto">
-      <table class="params kin" id="rec-table" style="font-size:0.78rem"></table>
+      <table class="params kin" id="rec-table" style="font-size:0.875rem"></table>
     </div>
-    <p class="note" id="rec-note" style="color:var(--muted); font-size:0.75rem; margin-top:8px"></p>
+    <p class="note" id="rec-note" style="color:var(--muted); font-size:0.875rem; margin-top:8px"></p>
   </div>
 </div>
 <div id="fog-modal" class="modal" hidden style="z-index:2100">
@@ -723,7 +723,7 @@
     <div class="panel" style="margin-top:6px">
       <table class="params kin" id="fog-table" style="font-size:0.92rem"></table>
     </div>
-    <p class="note" style="color:var(--muted); font-size:0.75rem; margin-top:8px">
+    <p class="note" style="color:var(--muted); font-size:0.875rem; margin-top:8px">
       Probabilities are empirical (87,568 sounding–METAR pairs); FSI, bulk Richardson, frost point and the dew/frost logic are explained in the <a href="methodology.html#fog" target="_blank">methodology</a>.</p>
   </div>
 </div>
@@ -740,10 +740,10 @@
     </div>
     <div class="panel" style="margin-top:6px">
       <canvas id="climo-canvas" role="img" aria-label="Annual cycle of the chosen variable at this station: median, 10th to 90th and 25th to 75th percentile bands, daily records, and the sounding on display" width="1200" height="560" style="width:100%;height:auto"></canvas>
-      <div id="climo-hist-note" style="color:var(--muted); font-size:0.8rem; margin:8px 4px 2px"></div>
+      <div id="climo-hist-note" style="color:var(--muted); font-size:0.875rem; margin:8px 4px 2px"></div>
       <canvas id="climo-hist" role="img" aria-label="Distribution of the chosen variable at this time of year, with the sounding on display marked" width="1200" height="280" style="width:100%;height:auto"></canvas>
     </div>
-    <p class="note" style="color:var(--muted); font-size:0.78rem; margin-top:8px">
+    <p class="note" style="color:var(--muted); font-size:0.875rem; margin-top:8px">
       Day-of-year climatology from this station's full radiosonde record (each point pools a ±10-day
       window): shaded bands = 10th–90th and 25th–75th percentile, line = median, and the outer
       envelope traces the all-time daily record high (red) and low (blue). The gold dot is the

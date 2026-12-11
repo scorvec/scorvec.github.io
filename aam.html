@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
-<link rel="stylesheet" href="/assets/outlook.css?v=b84673c691">
-<link rel="stylesheet" href="/assets/stage.css?v=5ce0ee92b0">
+<link rel="stylesheet" href="/assets/outlook.css?v=f32b8bd9ea">
+<link rel="stylesheet" href="/assets/stage.css?v=371adda5d5">
 <style>
   /* aam.html: the angular-momentum page (scripts/mjo/src/aam_page.py -> assets/sst/data/aam_page.json), one card at a
      time on the stage viewer; page rules on top of /assets/outlook.css and /assets/stage.css. */
@@ -46,8 +46,8 @@
   .gauge h3 { margin: 0 0 0.1rem; font-size: 1.12rem; font-weight: 600; color: var(--ink); }
   .gauge svg { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; font-family: inherit; }
   .gauge .num { font-size: 30px; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums; }
-  .gauge .unit { font-size: 13px; fill: var(--muted); }
-  .gauge .end { font-size: 12px; fill: var(--muted); }
+  .gauge .unit { font-size: 14px; fill: var(--muted); }
+  .gauge .end { font-size: 14px; fill: var(--muted); }
   .gauge p { margin: 0.1rem 0 0; font-size: 1.05rem; font-weight: 500; color: var(--ink2); }
   sup { font-size: 0.72em; line-height: 0; }  /* the site font has no superscript 4-9: exponents are markup */
   .gkey { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; padding: 0.3rem 1.4rem 0.4rem;
@@ -73,7 +73,7 @@
     .orbits .plot { height: clamp(320px, calc(100svh - 32rem), 460px); }
   }
   @media (min-width: 1001px) and (max-height: 1000px) {
-    .chip .v { font-size: 1.5rem; } .chip .l, .chip .s { font-size: 0.85rem; }
+    .chip .v { font-size: 1.5rem; } .chip .l, .chip .s { font-size: 0.875rem; }
     .ss-host > :is(.page-header, header) > .sub { font-size: 1.08rem; }   /* the page's one sentence stays readable */
   }
   .how { padding: 0 1.4rem 0.8rem; max-width: 1150px; }
@@ -122,6 +122,7 @@
     .chip .v { font-size: 1.5rem; }
   }
 </style>
+<script src="/assets/site.js?v=6af285a7a7" defer></script>
 <script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -589,6 +590,19 @@
     for (var k in o) L[k] = o[k];
     return L;
   }
+  // a chart cut to a span of dates: the y-axis fits what the span shows (Plotly's own range takes the whole series)
+  function fitY(tr, L) {
+    var xr = L.xaxis && L.xaxis.range, ya = L.yaxis;
+    if (!xr || !ya || ya.range || ya.rangemode || L.yaxis2 || !/^\d{4}-\d\d/.test(String(xr[0]))) return;
+    var t0 = Date.parse(xr[0]), t1 = Date.parse(xr[1]), lo = Infinity, hi = -Infinity;
+    tr.forEach(function (t) {
+      if (t.visible === "legendonly" || !t.x || !t.y || (t.yaxis && t.yaxis !== "y")) return;
+      for (var i = 0; i < t.x.length; i++) { var v = t.y[i], ms = Date.parse(t.x[i]); if (num(v) && ms >= t0 && ms <= t1) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    });
+    if (!(hi > lo)) return;
+    var pad = 0.07 * (hi - lo);
+    ya.range = [lo - pad, hi + pad];
+  }
   function plot(id, tr, L) {
     $(id).hidden = !tr.length;   // a view with nothing to draw is its sentence alone, without the chart's key
     if (!tr.length) {
@@ -599,6 +613,7 @@
     // a date axis names the day in the hover box, without a time (Plotly drops a number format that asks for a "+" sign,
     // so the hover templates give plain decimals)
     if (/^\d{4}-\d\d-\d\d/.test(String((tr[0].x || [])[0])) && L.xaxis && !L.xaxis.hoverformat) L.xaxis.hoverformat = "%-d %b %Y";
+    fitY(tr, L);
     var el = $(id);
     el.style.height = "";
     return plotly().then(function (P) {

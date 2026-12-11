@@ -38,23 +38,23 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
-<link rel="stylesheet" href="/assets/outlook.css?v=b84673c691">
-<link rel="stylesheet" href="/assets/stage.css?v=5ce0ee92b0">
+<link rel="stylesheet" href="/assets/outlook.css?v=f32b8bd9ea">
+<link rel="stylesheet" href="/assets/stage.css?v=371adda5d5">
 <style>
   /* subseasonal.html — page-specific rules on top of /assets/outlook.css (shared with seas5 and sfs). */
   /* the model switch: the first cell of the summary strip, two large buttons with whose model each is and how often it runs */
   .chip--model { background: var(--accent-light); }
   .model-pick { display: flex; margin: 0.2rem 0 0; }
   .model-pick .pill { flex: 1 1 0; font-size: 1.2rem; font-weight: 700; line-height: 1.15; padding: 0.4rem 0.9rem 0.45rem; min-height: 48px; white-space: nowrap; }
-  .model-pick .pill small { display: block; font-size: 0.78rem; font-weight: 500; opacity: 0.85; }
+  .model-pick .pill small { display: block; font-size: 0.875rem; font-weight: 500; opacity: 0.85; }
   @media (max-width: 640px) { .chips > .chip--model { grid-column: 1 / -1; } }
-  table.tele { width: 100%; border-collapse: collapse; margin: 0.9rem 0 0.3rem; font-size: 0.78rem; }
+  table.tele { width: 100%; border-collapse: collapse; margin: 0.9rem 0 0.3rem; font-size: 0.875rem; }
   table.tele th, table.tele td { padding: 0.35rem 0.4rem; text-align: center; border-bottom: 1px solid var(--rule); }
   table.tele thead th { font-weight: 600; color: var(--ink); }
   table.tele tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
-  table.tele th span, table.tele td span { display: block; font-weight: 400; font-size: 0.7rem; color: var(--muted); }
+  table.tele th span, table.tele td span { display: block; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
   table.tele td i { font-style: normal; color: #4a4640; }
-  table.tele td.r { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+  table.tele td.r { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
   table.tele td.noskill { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.55) 0 4px, rgba(140,136,128,0.35) 4px 6px) !important; color: var(--muted); }
   table.tele td.noskill b { color: var(--muted); }
   @media (max-width: 640px) {   /* phones: short cell lines that do not wrap, the index names pinned while the weeks scroll */
@@ -63,7 +63,7 @@
   }
   .method-note { margin-top: 2rem; border-top: 1px solid var(--rule); padding-top: 1.2rem; }
   .method-note h2 { font-family: var(--serif); font-weight: 500; font-size: 1rem; color: var(--ink); margin-bottom: 0.5rem; }
-  .method-note p { font-size: 0.82rem; color: var(--ink2); line-height: 1.7; max-width: 62rem; }
+  .method-note p { font-size: 0.875rem; color: var(--ink2); line-height: 1.7; max-width: 62rem; }
   .method-note b { color: var(--ink); font-weight: 500; }
   .method-note a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-light); white-space: nowrap; }
   .method-note a:hover { border-bottom-color: var(--accent); }
@@ -74,7 +74,7 @@
   #tele-table, #mjo-table { padding: 0 1.2rem; overflow-x: auto; }   /* phones: the five-week table scrolls inside the card (it was clipped) */
   @media (max-width: 640px) { #tele-table, #mjo-table { padding: 0 0.5rem; } }
 </style>
-<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script src="/assets/site.js?v=6af285a7a7" defer></script>
 <script>
 // The polar-vortex products live on the stratosphere page: forward old deep links (#vortex/nh, #vloop, #drip) to the
 // model picked (?model=gefs, else GEPS)

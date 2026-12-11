@@ -230,7 +230,7 @@
   .nc--en { --acc: #9a3f14; background: linear-gradient(180deg, #fff6f0 0%, #fff 48%); }
   .nc--en:hover { box-shadow: 0 4px 22px rgba(154, 63, 20, 0.16); }
   .en-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-  .en-pill { flex: none; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #fff;
+  .en-pill { flex: none; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: #fff;
              background: var(--acc); white-space: nowrap; }
   .en-pill.cool { background: #2c5f8a; }
   .en-pill.neutral { background: #6f6b64; }
@@ -240,12 +240,12 @@
   .en-stats > span:first-child { padding-left: 0; border-left: 0; }
   .en-stats > span[hidden] { display: none; }
   .en-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .en-stats small { font-size: 0.86rem; color: var(--prairie); line-height: 1.3; }
-  .en-stats em { margin-top: 0.15rem; font-style: normal; font-size: 0.78rem; line-height: 1.35; color: var(--storm); }
+  .en-stats small { font-size: 0.875rem; color: var(--prairie); line-height: 1.3; }
+  .en-stats em { margin-top: 0.15rem; font-style: normal; font-size: 0.875rem; line-height: 1.35; color: var(--storm); }
   /* drawn at its real pixel width (viewBox = the element's width, height fixed): a fixed 320-wide viewBox stretched to
      a 560 px card would blow the labels up to ~17 px and the chart to 160 px */
   .spark { display: block; width: 100%; flex: 1 1 120px; min-height: 120px; margin-top: 0.8rem; }   /* fills the card's height */
-  .spark text { font-family: var(--sans); font-size: 0.8rem; fill: var(--storm); }
+  .spark text { font-family: var(--sans); font-size: 0.875rem; fill: var(--storm); }
   .spark .lab { font-weight: 600; fill: #9a3f14; }
   .spark .lab.cool { fill: #2c5f8a; }
   /* SSW card: the outlook page's three readings over each ensemble's chance run by run, in the stratosphere figures'
@@ -258,7 +258,7 @@
   .ss-chart[hidden] { display: none; }
   .ss-chart { flex: 1 1 auto; }
   .ss-chart .spark { flex: 1 1 120px; min-height: 120px; margin-top: 0.65rem; }
-  .ss-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.35rem; font-size: 0.78rem; color: var(--storm); }
+  .ss-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.35rem; font-size: 0.875rem; color: var(--storm); }
   .ss-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ss-key i { display: inline-block; width: 0.9rem; height: 2px; border-radius: 1px; }
   .nc--ssw.ev .en-stats b { white-space: nowrap; }   /* a warming under way: the numbers are dates */
@@ -310,7 +310,7 @@
   .c-name { max-width: 15ch; font-family: var(--serif); font-weight: 500; font-size: 1.2rem; line-height: 1.18;
             font-variation-settings: 'opsz' 24; color: var(--acc); }
   .c-note { max-width: 19ch; margin-top: 0.35rem; font-size: 0.92rem; line-height: 1.35; color: var(--ink2); }
-  .c-when { margin-top: auto; font-size: 0.82rem; color: var(--muted); }
+  .c-when { margin-top: auto; font-size: 0.875rem; color: var(--muted); }
   .c-name, .c-note, .c-when, .c-list { text-shadow: 0 0 6px #fff, 0 0 2px #fff; }
   /* a menu group as one card: a link per page */
   .c-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.15rem; }
@@ -329,7 +329,7 @@
     .group.card { grid-column: span 2; grid-row: span 2; }  /* phones: the group one full-width square */
   }
   @media (prefers-reduced-motion: reduce) { .card img { transition: none; } }
-  details.src { margin-top: 1.5rem; font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
+  details.src { margin-top: 1.5rem; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
   details.src summary { cursor: pointer; width: fit-content; }
   details.src p { margin: 0.4rem 0 0; }
 
@@ -342,7 +342,7 @@
     .hero::after { height: 88%; }          /* the wrapped title climbs into the bright cloud: the shade follows it */
   }
 </style>
-<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script src="/assets/site.js?v=6af285a7a7" defer></script>
 <script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
 </head>
 

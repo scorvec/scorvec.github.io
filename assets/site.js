@@ -248,3 +248,50 @@ document.addEventListener('click', function (e) {
   addEventListener('load', measure);
   if (window.ResizeObserver) { var ro = new ResizeObserver(measure); ro.observe(document.body); }
 })();
+
+/* Chart type: one scale for every Plotly chart on the site. The pages wrote their charts' text at 12-14 px, small on a
+   desktop monitor and smaller on a large one; every layout and trace passes through here on its way to Plotly, and its
+   text is scaled to the screen: body text 16 px from 1000 px wide, 18 px from 1800 px, the page's own size on a phone.
+   Nothing ends up under FLOOR of the body size. Explicit left, top and bottom margins grow by the same factor and the
+   axes reserve room for their labels. A chart element with data-chart-type="own" keeps its own sizes. */
+(function () {
+  "use strict";
+  var DESIGN = 14, FLOOR = 0.9, FONT_KEYS = { font: 1, tickfont: 1, textfont: 1, insidetextfont: 1, outsidetextfont: 1 };
+  function base() { return innerWidth >= 1800 ? 18 : innerWidth >= 1000 ? 16 : 0; }
+  function scaleFonts(o, k, floor, depth) {
+    if (!o || typeof o !== "object" || depth > 6) return;
+    if (Array.isArray(o)) { o.forEach(function (x) { scaleFonts(x, k, floor, depth + 1); }); return; }
+    Object.keys(o).forEach(function (key) {
+      var v = o[key];
+      if (FONT_KEYS[key] && v && typeof v === "object" && typeof v.size === "number") v.size = Math.max(floor, Math.round(v.size * k * 2) / 2);
+      else if (v && typeof v === "object" && key !== "x" && key !== "y" && key !== "z" && key !== "customdata" && key !== "text") scaleFonts(v, k, floor, depth + 1);
+    });
+  }
+  function fit(el, traces, layout) {
+    var b = base(), node = typeof el === "string" ? document.getElementById(el) : el;
+    if (!b || !layout || layout._typed || (node && node.dataset && node.dataset.chartType === "own")) return;
+    Object.defineProperty(layout, "_typed", { value: true });      // a layout drawn again is scaled once
+    var k = b / DESIGN, floor = Math.round(b * FLOOR * 2) / 2;
+    layout.font = layout.font || {};
+    if (typeof layout.font.size !== "number") layout.font.size = DESIGN;
+    scaleFonts(layout, k, floor, 0);
+    (traces || []).forEach(function (t) { scaleFonts(t, k, floor, 0); });
+    var m = layout.margin;
+    if (m) ["l", "t", "b"].forEach(function (s) { if (typeof m[s] === "number") m[s] = Math.round(m[s] * k); });
+    Object.keys(layout).forEach(function (key) { if (/^[xy]axis\d*$/.test(key) && layout[key] && layout[key].automargin === undefined) layout[key].automargin = true; });
+  }
+  function wrap(P) {
+    if (!P || P._typed) return P;
+    ["newPlot", "react"].forEach(function (fn) {
+      var f = P[fn]; if (typeof f !== "function") return;
+      P[fn] = function (el, data, layout) { if (data && !Array.isArray(data) && data.data) fit(el, data.data, data.layout); else fit(el, data, layout); return f.apply(this, arguments); };
+    });
+    P._typed = true;
+    return P;
+  }
+  if (window.Plotly) wrap(window.Plotly);
+  else {
+    var held;
+    try { Object.defineProperty(window, "Plotly", { configurable: true, enumerable: true, get: function () { return held; }, set: function (v) { held = wrap(v); } }); } catch (e) { /* the charts keep their own sizes */ }
+  }
+})();

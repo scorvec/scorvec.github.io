@@ -31,7 +31,7 @@
 }
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=6a44bd129a">
-<link rel="stylesheet" href="/assets/stage.css?v=5ce0ee92b0">
+<link rel="stylesheet" href="/assets/stage.css?v=371adda5d5">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
@@ -51,7 +51,7 @@
   .vgridrow { display: grid; gap: 0.7rem 22px; }
   .vpanel { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
   .vtitle { font: 600 0.92rem/1.3 var(--sans); color: var(--ink); margin: 0.35rem 0 0.2rem; }
-  .vtitle small { display: block; font-weight: 400; font-size: 0.86rem; color: var(--ink2); }
+  .vtitle small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--ink2); }
   .vpanel svg { display: block; max-width: 100%; height: auto; touch-action: pan-y; outline-offset: 2px; }
   .vpanel svg text { font: 12.5px var(--sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
   .vpanel svg .vend { fill: var(--ink2); font-weight: 600; }
@@ -72,13 +72,13 @@
   .vsw { width: 1.15rem; height: 1.15rem; vertical-align: -0.28rem; margin-right: 0.3rem; }
   .vkey .vsw { margin-right: 0.1rem; }
   .vtip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px;
-          padding: 0.4rem 0.6rem; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12); font-size: 0.84rem; color: var(--ink); white-space: nowrap; }
+          padding: 0.4rem 0.6rem; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12); font-size: 0.875rem; color: var(--ink); white-space: nowrap; }
   .vtip .vth { font-weight: 600; margin-bottom: 0.15rem; }
   .vtip table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
   .vtip td { padding: 0.05rem 0 0.05rem 0.8rem; text-align: right; }
   .vtip td:first-child { padding-left: 0; text-align: left; }
   .vtip td:last-child { color: var(--muted); }
-  .vnone, .vdata { font-size: 0.84rem; color: var(--muted); margin: 0.3rem 0 0; }
+  .vnone, .vdata { font-size: 0.875rem; color: var(--muted); margin: 0.3rem 0 0; }
   .vdata a { color: var(--accent); }
   .vsave { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   /* the map a region's box is drawn on (assets/verification/vbuild.js) */
@@ -92,12 +92,12 @@
   .lb .bar { display: flex; height: 0.85rem; border-radius: 999px; background: #efede7; overflow: hidden; }
   .lb .bar b { height: 100%; }
   .lb .bar b + b { opacity: 0.38; }
-  .lb .c { font-size: 0.86rem; color: var(--ink2); line-height: 1.3; white-space: nowrap; }
+  .lb .c { font-size: 0.875rem; color: var(--ink2); line-height: 1.3; white-space: nowrap; }
   .lb .c strong { color: var(--ink); font-size: 1rem; }
-  .lb .c small { display: block; color: var(--muted); font-size: 0.8rem; }
+  .lb .c small { display: block; color: var(--muted); font-size: 0.875rem; }
   .dot { display: inline-block; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
   /* the run window: the newest 10 runs, or the newest 30, 90 or 365 of the verification database, or all of it */
-  .vwin { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; margin: 0.9rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+  .vwin { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; margin: 0.9rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
   .vwin a { font: 500 0.84rem/1.3 var(--sans); color: var(--ink2); text-decoration: none; background: var(--panel); border: 1px solid var(--edge);
             margin-left: -1px; padding: 0.3rem 0.75rem; }
   .vwin a:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
@@ -122,22 +122,22 @@
   .gl-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.6rem; align-items: start; }
   .gl-grid h3, .gl-h { font: 600 1rem var(--sans); color: var(--ink); margin: 0.4rem 0 0.5rem; }
   .gl-h { margin-top: 1.4rem; }
-  table.gl { border-collapse: separate; border-spacing: 3px; font-size: 0.84rem; width: 100%; }
-  table.gl th { font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 0 0.3rem; white-space: nowrap; }
-  table.gl th.r { text-align: left; color: var(--ink2); font-size: 0.86rem; }
+  table.gl { border-collapse: separate; border-spacing: 3px; font-size: 0.875rem; width: 100%; }
+  table.gl th { font-size: 0.875rem; font-weight: 600; color: var(--muted); padding: 0 0.3rem; white-space: nowrap; }
+  table.gl th.r { text-align: left; color: var(--ink2); font-size: 0.875rem; }
   table.gl td { height: 1.9rem; min-width: 2.2rem; border-radius: 4px; background: #f5f4f0; padding: 0; text-align: center; vertical-align: middle; }
   /* one dot: that model's error is significantly the smallest; several, smaller: tied */
   table.gl td .d { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; max-width: 1.2rem; vertical-align: middle; }
   table.gl td .d .dot { width: 0.5rem; height: 0.5rem; }
   table.gl td .d.one { max-width: none; }
   table.gl td .d.one .dot { width: 0.95rem; height: 0.95rem; }
-  .gl-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.84rem; color: var(--ink2); margin: 0.5rem 0 0; }
+  .gl-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.875rem; color: var(--ink2); margin: 0.5rem 0 0; }
   .gl-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ovgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 1.1rem 1.6rem; margin-top: 0.6rem; }
   .ovb h3 { font-size: 0.92rem; margin: 0 0 0.3rem; }
   .ovb h3 small { color: var(--muted); font-weight: 400; }
-  table.ov { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 0.84rem; font-variant-numeric: tabular-nums; table-layout: fixed; }
-  table.ov th { font-size: 0.78rem; font-weight: 600; color: var(--ink2); padding: 0.1rem 0.3rem; white-space: nowrap; }
+  table.ov { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 0.875rem; font-variant-numeric: tabular-nums; table-layout: fixed; }
+  table.ov th { font-size: 0.875rem; font-weight: 600; color: var(--ink2); padding: 0.1rem 0.3rem; white-space: nowrap; }
   table.ov th.m { text-align: left; width: 5.2rem; }
   table.ov th.d { text-align: center; color: var(--muted); font-weight: 500; }
   table.ov tr.sep td { height: 0.35rem; padding: 0; background: transparent; }
@@ -147,22 +147,22 @@
   table.ov td.ns, .ovk.ns { background: var(--panel); outline: 1px dashed var(--muted); outline-offset: -1px; }
   .ovk { display: inline-block; width: 1.6rem; height: 0.95rem; border-radius: 3px; vertical-align: -0.15rem; margin: 0 0.25rem 0 0.6rem; background: #f1f0eb; }
   table.h2h { border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-  table.h2h th { font-size: 0.8rem; font-weight: 600; color: var(--ink2); padding: 0.2rem 0.5rem; white-space: nowrap; }
+  table.h2h th { font-size: 0.875rem; font-weight: 600; color: var(--ink2); padding: 0.2rem 0.5rem; white-space: nowrap; }
   table.h2h td { min-width: 4.6rem; height: 2.4rem; text-align: center; border-radius: 4px; background: #f1f0eb; font-weight: 600; }
   table.h2h td.self { background: transparent; color: var(--muted); font-weight: 400; }
-  table.h2h td small { display: block; font-size: 0.72rem; font-weight: 500; line-height: 1.1; }
+  table.h2h td small { display: block; font-size: 0.875rem; font-weight: 500; line-height: 1.1; }
   /* a short list of choices is the site's segmented control; a long one stays a menu */
-  .controls .ctl { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.55rem; font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .controls .ctl { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.55rem; font-size: 0.875rem; color: var(--muted); font-weight: 600; }
   .controls .pills { margin: 0; }
   .controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin: 0 0 0.6rem; align-items: center; }
-  .controls label { display: inline-flex; align-items: center; max-width: 100%; font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .controls label { display: inline-flex; align-items: center; max-width: 100%; font-size: 0.875rem; color: var(--muted); font-weight: 600; }
   .controls select { font: 500 0.9rem var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.3rem 0.6rem; margin-left: 0.3rem; min-width: 0; max-width: 100%; }
   .chart { width: 100%; height: 560px; }   /* a station's series, the one chart drawn in the page */
   #stn-series h3 { font: 600 1rem var(--sans); margin: 0.4rem 0 0; color: var(--ink); }
   #map { width: 100%; height: min(70vh, 620px); border-radius: 8px; border: 1px solid var(--rule); background: #e9e8e4; }
   .leaflet-container { font-family: var(--sans); }
   .leaflet-container .leaflet-control-attribution a { color: #274b7a; }
-  .cbar { display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--ink2); margin: 0.5rem 0 0; flex-wrap: wrap; }
+  .cbar { display: flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; color: var(--ink2); margin: 0.5rem 0 0; flex-wrap: wrap; }
   .cbar .ramp { height: 12px; border-radius: 3px; }
   .cbar .ticks { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
   .cbar .col { display: flex; flex-direction: column; gap: 2px; width: min(360px, 100%); }
@@ -171,9 +171,9 @@
      one region at a time (its switch is hidden on wider screens, where every region is side by side) */
   .scg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.9rem 1.6rem; margin-top: 0.3rem; }
   .scg svg { display: block; width: 100%; height: auto; font-family: var(--sans); }
-  .scg .t { font-size: 13px; font-weight: 600; fill: var(--ink); }
-  .scg .h { font-size: 11px; fill: var(--muted); }
-  .scg .l { font-size: 12px; fill: var(--ink2); }
+  .scg .t { font-size: 14px; font-weight: 600; fill: var(--ink); }
+  .scg .h { font-size: 14px; fill: var(--muted); }
+  .scg .l { font-size: 14px; fill: var(--ink2); }
   .scg rect { cursor: pointer; }
   .scg rect.n { fill: #f3f2ee; }
   .scg circle { fill: var(--muted); }
@@ -195,38 +195,38 @@
     .xgrid figure:not(.on) { display: none; }
     table.ov { font-size: 0.76rem; }
   }
-  .sc-detail { font-size: 0.86rem; color: var(--ink2); margin: 0.5rem 0 0; min-height: 2.6em; font-variant-numeric: tabular-nums; }
+  .sc-detail { font-size: 0.875rem; color: var(--ink2); margin: 0.5rem 0 0; min-height: 2.6em; font-variant-numeric: tabular-nums; }
   .lgd svg.kg { width: 1.25rem; height: 1.08rem; vertical-align: -0.25rem; margin-right: 0.3rem; }
   table.pg { border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; margin-top: 0.3rem; }
   table.pg th, table.pg td { padding: 0.3rem 0.7rem; text-align: right; border-bottom: 1px solid var(--rule); }
   table.pg th:first-child, table.pg td:first-child { text-align: left; }
-  table.pg thead th { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  table.pg thead th { font-size: 0.875rem; color: var(--muted); font-weight: 600; }
   /* weeks 1-5: a mean and its 90% interval per week, "n.s." where the test does not pass */
   table.wk th, table.wk td { text-align: center; min-width: 4.6rem; }
   table.wk td:first-child { white-space: nowrap; }
   table.wk td b { font-weight: 600; }
-  table.wk small { display: block; font-size: 0.74rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+  table.wk small { display: block; font-size: 0.875rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
   table.wk td.ns, table.wk td.few { color: var(--muted); }
   table.wk tr.first td { border-top: 1px solid var(--edge); }
   table.wk i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: -0.08rem; margin-right: 0.4rem; }
   /* a phone's table: the weeks down the side, a heading row for the models and one for their differences */
-  table.wk tbody th { font-size: 0.78rem; font-weight: 600; color: var(--muted); vertical-align: bottom; }
+  table.wk tbody th { font-size: 0.875rem; font-weight: 600; color: var(--muted); vertical-align: bottom; }
   table.wk tr.first th { padding-top: 1rem; }
-  .lgd { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.82rem; color: var(--ink2); margin-top: 0.5rem; }
+  .lgd { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.875rem; color: var(--ink2); margin-top: 0.5rem; }
   .lgd i { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 3px; vertical-align: -0.15rem; margin-right: 0.3rem; }
   ul.db { color: var(--ink2); font-size: 0.95rem; max-width: 72rem; padding-left: 1.2rem; margin: 0.6rem 0; }
   ul.db li { margin: 0.3rem 0; }
   ul.db code { font-size: 0.88em; background: #f1efe9; padding: 0.05rem 0.3rem; border-radius: 3px; }
   .note code, .what code { font-size: 0.88em; background: #f1efe9; padding: 0.05rem 0.3rem; border-radius: 3px; }
-  pre { background: #f1efe9; border-radius: 6px; padding: 0.7rem 0.9rem; overflow-x: auto; font-size: 0.85rem; max-width: 72rem; }
-  .src { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; }
+  pre { background: #f1efe9; border-radius: 6px; padding: 0.7rem 0.9rem; overflow-x: auto; font-size: 0.875rem; max-width: 72rem; }
+  .src { font-size: 0.875rem; color: var(--muted); margin-top: 0.6rem; }
   /* the AIFS comparison: the summary's table with the difference written in each square, and its loops */
   table.gl[hidden], .vhead[hidden], .lgd[hidden] { display: none; }
   table.av td { font-variant-numeric: tabular-nums; cursor: default; }
   table.av td.ns { color: var(--muted); font-weight: 400; }
   table.av td.on { outline: 2px solid var(--ink); outline-offset: -2px; }
-  table.av th.g { text-align: left; font-size: 0.86rem; color: var(--ink); padding-top: 0.7rem; }
-  table.av th.r small { color: var(--muted); font-size: 0.78rem; font-weight: 400; margin-left: 0.4rem; }
+  table.av th.g { text-align: left; font-size: 0.875rem; color: var(--ink); padding-top: 0.7rem; }
+  table.av th.r small { color: var(--muted); font-size: 0.875rem; font-weight: 400; margin-left: 0.4rem; }
   .av-embed { display: block; width: 100%; aspect-ratio: 1460 / 680; border: 0; }
   @media (max-width: 1500px) { .gl-grid { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 640px) {
@@ -276,7 +276,7 @@ window.plotly = function () {
 <script src="/assets/verification/vcharts.js?v=af919d5ccb"></script>
 <script src="/assets/verification/vbuild.js?v=b6fce17093" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
-<script src="/assets/site.js?v=de9fd94074" defer></script>
+<script src="/assets/site.js?v=6af285a7a7" defer></script>
 <script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
 </head>
 <body>

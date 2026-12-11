@@ -992,6 +992,10 @@ def stamp(cfg: dict) -> tuple[str, str]:
             html = html.replace("</head>", HEAD_SNIPPET + "</head>", 1)
         else:  # bare HTML5 document without <head> tags
             html = html.replace("<!-- sh:start -->", HEAD_SNIPPET + "<!-- sh:start -->", 1)
+    elif (
+        "/assets/site.js" not in html
+    ):  # a page written with the styles alone: the menus and the chart type need the script
+        html = html.replace("</head>", '<script src="/assets/site.js" defer></script>\n</head>', 1)
     html = css_first(html)
 
     html = head_tags(html)

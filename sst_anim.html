@@ -33,14 +33,14 @@
   .frame-wrap img { display: block; width: 100%; height: auto; }
   .frame-loading {
     position: absolute; inset: 0; display: flex; align-items: center;
-    justify-content: center; color: var(--muted); font-size: 0.85rem;
+    justify-content: center; color: var(--muted); font-size: 0.875rem;
     background: rgba(255,255,255,0.75);
   }
   .frame-loading.hidden { display: none; }
-  .buffering { position: absolute; top: 6px; right: 6px; font-size: 0.8rem; color: var(--muted);
+  .buffering { position: absolute; top: 6px; right: 6px; font-size: 0.875rem; color: var(--muted);
                background: rgba(255,255,255,0.85); border-radius: 4px; padding: 2px 7px; pointer-events: none; }
   .buffering.hidden { display: none; }
-  .hostnote { font-size: 0.8rem; color: var(--muted); padding: 2px 6px; }
+  .hostnote { font-size: 0.875rem; color: var(--muted); padding: 2px 6px; }
 
   /* ONE slim row: transport · slider · pickers · date. It wraps on narrow
      screens (slider takes its own line); the old two-row + separate date
@@ -69,7 +69,7 @@
   /* the site's segmented control (assets/site.css): joined buttons, the chosen one filled */
   .regbtns { display: flex; flex-wrap: wrap; row-gap: 0.3rem; }
   .regbtns button {
-    font: inherit; font-size: 0.8rem; font-weight: 500;
+    font: inherit; font-size: 0.875rem; font-weight: 500;
     padding: 0.3rem 0.75rem; cursor: pointer; border-radius: 0; margin-left: -1px;
     border: 1px solid var(--edge); background: var(--surface); color: var(--ink2);
     transition: background 0.12s, color 0.12s;
@@ -80,23 +80,23 @@
   .regbtns button.on { position: relative; z-index: 1; background: var(--aqua); border-color: var(--aqua); color: #fff; }
   select {
     border: 1px solid var(--border); background: var(--surface); color: var(--ink2);
-    border-radius: 999px; padding: 0.3rem 0.55rem; font-size: 0.8rem;
+    border-radius: 999px; padding: 0.3rem 0.55rem; font-size: 0.875rem;
     font-family: var(--sans); cursor: pointer;
   }
   label.ctl-label {
-    font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em;
+    font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.08em;
     color: var(--muted);
   }
   .slider { flex: 1; min-width: 140px; accent-color: var(--aqua); }
   .frame-date {
-    font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums;
     margin-left: auto; white-space: nowrap;
   }
-  .hint { display: none; font-size: 0.8rem; color: var(--muted); width: 100%; }
+  .hint { display: none; font-size: 0.875rem; color: var(--muted); width: 100%; }
   body:not(.embed) .hint { display: block; text-align: center; }
   .speed { display: flex; align-items: center; gap: 0.3rem; }
   a.back {
-    align-self: flex-start; font-size: 0.8rem; color: var(--aqua-deep);
+    align-self: flex-start; font-size: 0.875rem; color: var(--aqua-deep);
     text-decoration: none; max-width: 1280px; width: 100%;
   }
   @media (max-width: 600px) {

@@ -13,14 +13,14 @@
 .rail-group.open .rail-title .car::before { content: "\25BE"; }
 .rail-title .ico { font-size: 0.85rem; opacity: 0.85; }
 .rail-title .lbl { flex: 1; }
-.rail-title .n { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.rail-title .n { font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 .rail-group:not(.open) button[data-p] { display: none; }
 .rail-group button[data-p] { display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left; font: 500 0.86rem var(--sans); color: var(--ink2); background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0 3px 3px 0; padding: 0.3rem 0.55rem 0.3rem 1.3rem; cursor: pointer; transition: background .15s, color .15s; }
 .rail-group button[data-p] .ico { display: none; }
 .rail-group button:hover { background: var(--accent-light); color: var(--accent); }
 .rail-group button.on { background: var(--accent-light); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
 .rail-group button .ico { width: 1.1rem; text-align: center; font-size: 0.9rem; opacity: 0.85; }
-.rail-group button small { display: block; font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+.rail-group button small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
 /* the find box and "Start here" (STAGE.find, STAGE.start): a search shows every group with a match, open, and hides
    the shortcuts; Enter opens the first match */
 .rail-find input, .ss-sheet-find input { box-sizing: border-box; width: 100%; font: 400 0.88rem var(--sans); color: var(--ink); background: var(--bg);
@@ -54,7 +54,7 @@
 .opts { padding: 0.75rem 1.2rem 0; }
 .opts .controls { margin-bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0; align-items: center; }
 .opts .controls:empty { display: none; }
-.seg-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-right: 0.6rem; min-width: 5.2rem; }
+.seg-label { font-size: 0.875rem; font-weight: 600; color: var(--muted); margin-right: 0.6rem; min-width: 5.2rem; }
 .stage { padding: 0.8rem 1.2rem 0.6rem; min-height: 320px; }
 /* the element IS the picture: it spans the stage and its height follows the aspect ratio. A figure
    too tall for the height budget is narrowed by stage.js (an explicit px width), never letterboxed
@@ -77,16 +77,16 @@
 .ss-main .about--guide { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5rem; }
 .ss-main .about--guide > details[open] { flex-basis: 100%; }
 /* the guide link is the one accented line under a figure: its sources and the page's plot list read as small print */
-.ss-main .about--guide summary { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+.ss-main .about--guide summary { color: var(--muted); font-weight: 400; font-size: 0.875rem; }
 .ss-main .about p { font-size: 0.95rem; color: var(--ink2); line-height: 1.65; max-width: 125ch; margin: 0.6rem 0; }
-.ss-main .about .chart-sources, .ss-main .about .chart-card-footer { font-size: 0.85rem; color: var(--muted); display: block; margin-top: 0.4rem; }
+.ss-main .about .chart-sources, .ss-main .about .chart-card-footer { font-size: 0.875rem; color: var(--muted); display: block; margin-top: 0.4rem; }
 .ss-main .about h2, .ss-main .about h3 { font-size: 1.05rem; margin: 0.6rem 0 0.2rem; }
 .kbd { font: 600 0.7rem var(--sans); color: var(--muted); border: 1px solid var(--rule); border-radius: 3px; padding: 0 0.3rem; }
-.hint { font-size: 0.78rem; color: var(--muted); padding: 0.4rem 1.2rem 0.7rem; }
+.hint { font-size: 0.875rem; color: var(--muted); padding: 0.4rem 1.2rem 0.7rem; }
 /* the keyboard line is read out, not shown; the page's credits fold under one line */
 .ss-main .hint { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ss-credits { width: 100%; }
-.ss-credits > summary, details.built > summary { cursor: pointer; width: fit-content; font-size: 0.85rem; color: var(--muted); }
+.ss-credits > summary, details.built > summary { cursor: pointer; width: fit-content; font-size: 0.875rem; color: var(--muted); }
 .ss-credits > summary ~ * { display: block; margin-top: 0.4rem; }
 details.built > summary { font-size: 0.95rem; }
 .lightbox { position: fixed; inset: 0; background: rgba(20,18,14,0.92); z-index: 50; display: none; align-items: center; justify-content: center; cursor: zoom-out; }
@@ -117,9 +117,9 @@ details.built > summary { font-size: 0.95rem; }
   /* a slimmer number band: every row of it is a row of the figure on the first screen */
   .ss-host > :is(.page-header, header) > .chips { margin-bottom: 0.6rem; }
   .chip { padding: 0.4rem 0.8rem 0.45rem; }
-  .chip .l { font-size: 0.78rem; }
+  .chip .l { font-size: 0.875rem; }
   .chip .v { font-size: 1.35rem; }
-  .chip .s { font-size: 0.78rem; }
+  .chip .s { font-size: 0.875rem; }
   .crumb { padding: 0.5rem 1.2rem; }
   .crumb .path { font-size: 1rem; }
   .opts { padding: 0.5rem 1.2rem 0; }
