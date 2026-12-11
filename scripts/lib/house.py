@@ -22,6 +22,7 @@ their size from frame to frame, and the maps keep their detailed palettes).
 from __future__ import annotations
 
 import itertools
+import os
 from pathlib import Path
 
 import matplotlib as mpl
@@ -44,6 +45,7 @@ WARM = "#b4541f"
 COOL = "#3f6f8f"
 GRID = "#e8e6e0"
 
+TYPE_SCALE = 1.0  # how much larger every figure's type is drawn against its panels (apply)
 LABEL_SIZE = 11  # an axis label (a colour bar's too): semibold, never smaller than this
 
 RC = {
@@ -84,8 +86,30 @@ def fonts() -> str:
     return FAMILY if files else "DejaVu Sans"
 
 
-def apply() -> None:
-    """Set the house style on matplotlib's rcParams (idempotent)."""
+def _type_scale(k: float) -> None:
+    """Draw every figure's text and lines ``k`` times larger against its panels, at the same size in pixels: a figure
+    asked for at W inches is made at W / k inches and k times the resolution, so a size in points covers k times as
+    much of it. The pages show the figures narrower than they are drawn, and this is what brings their type back up."""
+    from matplotlib.figure import Figure
+
+    if k == 1 or getattr(Figure, "_house_scale", None):
+        return
+    init, save = Figure.__init__, Figure.savefig
+
+    def __init__(self, figsize=None, dpi=None, **kw):
+        w, h = figsize if figsize is not None else mpl.rcParams["figure.figsize"]
+        init(self, figsize=(w / k, h / k), dpi=(dpi or mpl.rcParams["figure.dpi"]) * k, **kw)
+
+    def savefig(self, *args, dpi=None, **kw):
+        return save(self, *args, dpi=dpi * k if isinstance(dpi, (int, float)) else dpi, **kw)
+
+    Figure.__init__, Figure.savefig, Figure._house_scale = __init__, savefig, k
+
+
+def apply(scale: float | None = None) -> None:
+    """Set the house style on matplotlib's rcParams (idempotent). ``scale`` (else HOUSE_TYPE_SCALE, else TYPE_SCALE)
+    enlarges the figures' type against their panels (``_type_scale``)."""
+    _type_scale(scale or float(os.environ.get("HOUSE_TYPE_SCALE", TYPE_SCALE)))
     mpl.rcParams.update(RC)
     mpl.rcParams["font.family"] = [
         fonts(),

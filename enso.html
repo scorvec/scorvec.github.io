@@ -840,27 +840,20 @@ window.loadPlotly = function () {
   // The PRELIMINARY tail. OISST v2.1 is published at 1-day latency and only archived as final about two weeks
   // later, revisable in between. `final_through` is probed from NCEI by the build (sst-roni.py), not assumed, and is
   // null if that probe failed - then nothing is drawn rather than a guessed band.
-  function prelim(lastX, ys) {
+  function prelim(lastX) {
     var ft = state.data && state.data.final_through;
     if (!ft || ft >= lastX) return { shapes: [], ann: [] };
-    // lines ending high in the plot -> the tag goes to the bottom of the band (at the top it sat on Nino-3.4)
-    var all = [], tail = [];
-    (ys || []).forEach(function (y) {
-      y.forEach(function (v) { if (v != null && isFinite(v)) all.push(v); });
-      tail = tail.concat(y.slice(-14).filter(function (v) { return v != null && isFinite(v); }));
-    });
-    var lo = all.length ? Math.min.apply(null, all) : 0, hi = all.length ? Math.max.apply(null, all) : 1;
-    var low = tail.length ? tail.reduce(function (a, b) { return a + b; }, 0) / tail.length > (lo + hi) / 2 : false;
     return { shapes: [{ type: "rect", xref: "x", yref: "paper", x0: ft, x1: lastX, y0: 0, y1: 1, fillcolor: "#c9a227",
                         opacity: 0.10, line: { width: 0 }, layer: "below" },
                       { type: "line", xref: "x", yref: "paper", x0: ft, x1: ft, y0: 0, y1: 1,
                         line: { color: "#a8871f", width: 1, dash: "dash" }, layer: "below" }],
-             // anchored at the right end, inside the band (left-anchored at the band start it stretched the axis)
-             ann: [{ xref: "x", yref: "paper", x: lastX, y: low ? 0 : 1, xanchor: "right", yanchor: low ? "bottom" : "top", text: "preliminary ",
-                     showarrow: false, font: { size: 10.5, color: "#7a6210" } }] };
+             // above the plot, over the strip's end: inside it the tag ran into the band names and the lines
+             ann: [{ xref: "x", yref: "paper", x: lastX, y: 1, xanchor: "right", yanchor: "bottom", text: "preliminary",
+                     showarrow: false, font: { size: 12, color: "#7a6210" } }] };
   }
   // the latest value of each named line that is on, in ink beside a dot of the line's colour
-  function endLabels(lines, ends) {
+  // (`perUnit`: the plot's pixels per unit of y; labels closer than a line of type are moved apart about their middle)
+  function endLabels(lines, ends, perUnit) {
     var out = [];
     lines.forEach(function (t) {
       if (ends.indexOf(t.key) < 0) return;
@@ -872,6 +865,13 @@ window.loadPlotly = function () {
         break;
       }
     });
+    out.sort(function (a, b) { return b.y - a.y; });
+    for (var pass = 0; pass < 4; pass++) {
+      for (var k = 1; k < out.length; k++) {
+        var gap = (out[k - 1].y - out[k].y) * perUnit + (out[k - 1].yshift || 0) - (out[k].yshift || 0), need = 19 - gap;
+        if (need > 0) { out[k - 1].yshift = (out[k - 1].yshift || 0) + need / 2; out[k].yshift = (out[k].yshift || 0) - need / 2; }
+      }
+    }
     return out;
   }
   // the strong and very strong El Niños named at their peak, on the long views (on a phone the very strong alone)
@@ -961,7 +961,7 @@ window.loadPlotly = function () {
       annotations: [{ xref: "paper", yref: "paper", x: 0, y: 1, xanchor: "left", yanchor: "bottom", yshift: 5, showarrow: false,
                       text: abs ? "°C" : "°C, against 1991–2020", font: { size: 12.5, color: T.ink2 } }]
         .concat(abs || (nar && monthly) ? [] : bandLabels(lo, hi, shown, h - M.t - M.b - 20, extra.edge),   // a phone's long view: the event names
-                extra.ann || [], endLabels(shown, extra.ends || []))
+                extra.ann || [], endLabels(shown, extra.ends || [], (h - M.t - M.b - 20) / (hi - lo)))
     };
     el.style.height = h + "px";
     state.narrow = nar;
@@ -1015,7 +1015,7 @@ window.loadPlotly = function () {
         line("nino12", x, s("nino12"), "Niño-1+2", RC.nino12, { hidden: true }),
         line("trop", x, s("trop"), "Tropical mean (20°S–20°N)", RC.trop, { hidden: true, dash: "dot", width: 1.6, short: "Tropics" })
       ]);
-    var lastX = x[x.length - 1], p = prelim(lastX, traces.filter(function (t) { return t.on; }).map(function (t) { return t.y; }));
+    var lastX = x[x.length - 1], p = prelim(lastX);
     render(traces, x[0], lastX, false, { shapes: p.shapes, ann: p.ann, ends: abs ? ["nino34"] : ["roni", "oni", "nino34"],
                                          edge: p.shapes.length ? state.data.final_through : null });
     note(p.shapes.length ? "The shaded strip on the right is preliminary OISST, final after about two weeks." : "");

@@ -26,7 +26,9 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import house
 
-house.apply()
+house.apply(
+    scale=1.3
+)  # type drawn 1.3 times larger against the panels: the page shows the figure narrower than it is drawn
 import numpy as np
 import pandas as pd
 import xarray as xr
