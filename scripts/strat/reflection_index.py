@@ -23,6 +23,7 @@ import pandas as pd
 import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import palette
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -34,7 +35,7 @@ OUT = REPO / "assets" / "sst" / "reflection_index.webp"
 REF = HERE / "reference" / "reflection_index.json"
 MODELS = {"aifs": ("AIFS-ENS", "heatflux100.json"), "ifs": ("IFS-ENS", "ifs_heatflux100.json"),
           "gefs": ("GEFS", "gefs_heatflux100.json"), "geps": ("GEPS", "geps_heatflux100.json")}  # fmt: skip
-STYLE = {"aifs": "#b4541f", "ifs": "#1f4b6e", "gefs": "#3b88c4", "geps": "#2f7d4f"}  # nh_vortex's
+STYLE = palette.MODEL
 TAIL = 45
 INK, MUTED = "#1f2328", "#6f6b64"
 

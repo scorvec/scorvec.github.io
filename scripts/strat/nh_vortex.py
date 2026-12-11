@@ -172,15 +172,18 @@ PANELS = {
 ANOM = tuple(k for k, (_, anom) in PANELS.items() if anom)
 
 STYLE = {
-    "aifs": ("#b4541f", "AIFS-ENS"),
-    "ifs": ("#1f4b6e", "IFS-ENS"),
-    "hres": ("#1f4b6e", "IFS control"),  # dashed, so the ensemble's navy is free for it
-    "aifsc": ("#b4541f", "AIFS-ENS control"),  # member 0 of AIFS-ENS on its own, dashed like the IFS control
-    "aifs1": ("#af9000", "AIFS single"),  # dark gold: apart from AIFS-ENS orange, GFS olive and GEPS green
-    "gefs": ("#3b88c4", "GEFS"),  # mid blue: apart from GEPS green for every reader, lighter than IFS-ENS navy
-    "geps": ("#2f7d4f", "GEPS"),
-    "gdps": ("#6b4c9a", "GDPS"),
-    "geosfp": ("#b0306a", "GEOS FP"),
+    k: (house.MODEL[k], label)  # the house colours: a control dashed in its ensemble's
+    for k, label in (
+        ("aifs", "AIFS-ENS"),
+        ("ifs", "IFS-ENS"),
+        ("hres", "IFS control"),
+        ("aifsc", "AIFS-ENS control"),  # member 0 of AIFS-ENS on its own
+        ("aifs1", "AIFS single"),
+        ("gefs", "GEFS"),
+        ("geps", "GEPS"),
+        ("gdps", "GDPS"),
+        ("geosfp", "GEOS FP"),
+    )
 }
 
 

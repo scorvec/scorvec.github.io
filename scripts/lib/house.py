@@ -26,6 +26,7 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib import font_manager, patheffects
 from matplotlib import transforms as mtransforms
+from palette import MODEL  # noqa: F401  (the figures' model colours, read as house.MODEL)
 
 FONTS = Path(__file__).resolve().parent / "fonts"
 FAMILY = "Source Sans 3"

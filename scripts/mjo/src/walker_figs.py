@@ -39,7 +39,7 @@ import overturn_hist as H
 from doycal import noleap_doy
 
 DAYS = 120  # analysed days in the series
-MODEL_C = {"aifs": "#b5482a", "ifs": "#5b3a8c", "gefs": "#2e7d32"}
+MODEL_C = house.MODEL
 PANELS = (("pac", "Pacific Walker cell strength", "10¹⁰ kg s⁻¹"), ("asc_lon", "Indo-Pacific ascent longitude", "°E"))
 NOTE = (
     "strength = mean Ψ_W over 140°E–160°W, 300–700 hPa (negative = reversed) · ascent = centroid of the rising motion "

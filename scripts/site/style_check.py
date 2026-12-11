@@ -10,7 +10,10 @@ pages draw on them:
     --bg, so no site rule falls back to a light-theme grey on the dark ground;
   - no inline h1 rule carries a literal size: a title is var(--t-h1), var(--t-h1-compact) or var(--t-hero);
   - the site stylesheet precedes every other stylesheet and style block in the head (apply_chrome.css_first);
-  - every text token reads at 4.5:1 on the surfaces it is used on (WCAG AA), computed from the tokens themselves.
+  - every text token reads at 4.5:1 on the surfaces it is used on (WCAG AA), computed from the tokens themselves;
+  - no font-size under 14 px (0.875rem) in a page's styles or the shared stylesheets, outside the phone rules
+    (max-width up to 1000 px); superscripts, generated content, icons and drawn text (svg, canvas, maps) are exempt;
+  - a page's table of forecast-model colours agrees with the figures' (scripts/lib/palette.py MODEL).
 
     python scripts/site/style_check.py            # exit 1 with one line per finding
 """
@@ -20,6 +23,9 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import palette
 
 REPO = Path(__file__).resolve().parents[2]
 PAGES = (
@@ -38,6 +44,16 @@ STYLE = re.compile(r"<style[^>]*>(.*?)</style>", re.S)
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 DECL = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 HEX = re.compile(r"#([0-9a-fA-F]{6})\b")
+FLOOR = {"px": 14.0, "rem": 0.875}
+FONT_SIZE = re.compile(r"font-size:\s*(\d*\.?\d+)(px|rem)\b")
+PHONE = re.compile(r"@media[^{]*max-width:\s*(\d+)px[^{]*\{")
+DRAWN = re.compile(r"\bsu[bp]\b|katex|leaflet|::before|::after|svg|canvas|\.car\b|\.ico\b")  # marks and drawn text
+SHARED_CSS = ("assets/site.css", "assets/stage.css", "assets/outlook.css")
+# a model's key beside a colour: `aifs: "#..."`, or `'aifs', 'AIFS-ENS', '#...'`
+MODEL_KEYS = "|".join(sorted(palette.MODEL, key=len, reverse=True))
+MODEL_HEX = re.compile(
+    rf"""(?<![\w.-])["']?({MODEL_KEYS})["']?\s*(?::|,\s*["'][^"'\n]{{0,24}}["']\s*,)\s*["'](#[0-9a-fA-F]{{6}})["']"""
+)
 H1_SIZE = re.compile(r"\bh1\b[^{}]*\{[^}]*font-size\s*:(?!\s*var\(--t-(h1|hero))[^;]+;")
 FIRST_CSS = re.compile(
     r'<link\b(?![^>]*fonts\.googleapis)[^>]*rel="stylesheet"[^>]*>|<style\b'
@@ -84,12 +100,44 @@ def site_tokens() -> dict[str, str]:
     return {k: v.strip() for k, v in out.items()}
 
 
+def small_type(rel: str, css: str) -> list[str]:
+    """Literal font sizes under the floor, outside the phone rules."""
+    phone = []
+    for m in PHONE.finditer(css):
+        if int(m.group(1)) > 1000:
+            continue
+        depth, i = 1, m.end()
+        while i < len(css) and depth:
+            depth += (css[i] == "{") - (css[i] == "}")
+            i += 1
+        phone.append((m.start(), i))
+    out = []
+    for m in FONT_SIZE.finditer(css):
+        if float(m.group(1)) >= FLOOR[m.group(2)] or any(a <= m.start() < b for a, b in phone):
+            continue
+        rule = max(css.rfind("\n", 0, m.start()), css.rfind("}", 0, m.start())) + 1
+        if not DRAWN.search(css[rule : m.start()]):
+            out.append(f"{rel}: font-size {m.group(1)}{m.group(2)} is under the 14 px floor")
+    return out
+
+
+def model_colours(rel: str, html: str) -> list[str]:
+    """A model's colour that is not the figures' (palette.MODEL)."""
+    return [
+        f"{rel}: {m.group(1)} is drawn {m.group(2)}, the site's colour for it is {palette.MODEL[m.group(1)]}"
+        for m in MODEL_HEX.finditer(html)
+        if m.group(2).lower() != palette.MODEL[m.group(1)]
+    ]
+
+
 def page_findings(path: Path) -> list[str]:
     html = path.read_text()
     rel = path.relative_to(REPO).as_posix()
     if "/assets/site.css" not in html:
         return []  # a redirect stub or an embedded player: no chrome, its own styles
-    out = []
+    out = model_colours(rel, html)
+    for block in STYLE.findall(html):
+        out.extend(small_type(rel, block))
     head = html[: html.find("</head>")] if "</head>" in html else html
     m = FIRST_CSS.search(head)
     if m and "site.css" not in m.group(0):
@@ -149,6 +197,8 @@ def token_findings() -> list[str]:
 
 def main() -> int:
     findings = token_findings()
+    for css in SHARED_CSS:
+        findings += small_type(css, (REPO / css).read_text())
     for p in PAGES:
         findings += page_findings(p)
     for f in findings:

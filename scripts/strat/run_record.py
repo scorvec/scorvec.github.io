@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import palette
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "assets" / "sst" / "data"
@@ -43,8 +44,7 @@ SHOW = 8  # four days of 00/12Z runs (two of AIFS-ENS and GEFS, which run at 00,
 CHANGE = (6, 15)  # days of the newest run whose mean change against the run 24 h earlier is printed
 MODEL_LABEL = {"aifs": "AIFS-ENS", "aifsc": "AIFS-ENS control", "aifs1": "AIFS single", "ifs": "IFS-ENS", "hres": "IFS control",
                "gefs": "GEFS", "geps": "GEPS", "gdps": "GDPS", "geosfp": "GEOS FP", "gfs": "GFS", "geos": "GEOS FP"}  # fmt: skip
-MODEL_COLOUR = {"aifs": "#b4541f", "aifsc": "#b4541f", "aifs1": "#af9000", "ifs": "#1f4b6e", "hres": "#1f4b6e", "gefs": "#3b88c4",
-                "geps": "#2f7d4f", "gdps": "#6b4c9a", "geosfp": "#b0306a", "gfs": "#5a6f2b", "geos": "#b0306a"}  # fmt: skip
+MODEL_COLOUR = palette.MODEL
 
 
 @dataclass

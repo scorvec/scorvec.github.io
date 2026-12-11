@@ -111,7 +111,6 @@ class Ref:
 # of July-October 2026 against those analyses, every model drifts towards an SSW-like index as the run goes on (about
 # +2 for the IFS control and +1.7 for GEFS by day 15), and the figure says the late leads lean that way.
 MODELS = {"aifs": "AIFS-ENS", "ifs": "IFS-ENS", "hres": "IFS control", "gefs": "GEFS", "geps": "GEPS"}
-STYLE = {"aifs": "#b4541f", "ifs": "#1f4b6e", "hres": "#1f4b6e", "gefs": "#3b88c4", "geps": "#2f7d4f"}  # nh_vortex's
 LEADS = tuple(range(0, 361, 24))
 ROWS = tuple(range(round((90.0 - LAT_EDGES[0]) / 0.25) + 1))  # 90-20N: the ECMWF 0.25 deg rows the boxes need
 REPO = HERE.parents[1]
@@ -355,6 +354,8 @@ def render(doc: dict, ref: Ref, out: Path = FIGURE) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import house
+
+    STYLE = house.MODEL
 
     house.apply()
 

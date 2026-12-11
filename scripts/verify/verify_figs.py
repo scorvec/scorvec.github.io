@@ -81,7 +81,12 @@ import region_cells
 import z500_acc as Z
 
 DPI = 220
-COLORS = {"GFS": "#2c5f8a", "IFS": "#b3372f", "AIFS": "#7b4fb0", "GDPS": "#2e7d4f"}  # verification.html's COLORS
+COLORS = {
+    "GFS": house.MODEL["gefs"],
+    "IFS": house.MODEL["ifs"],
+    "AIFS": house.MODEL["aifs"],
+    "GDPS": house.MODEL["geps"],
+}  # a centre's
 CENTRE = {"GEFS": "GFS", "IFS-ENS": "IFS", "AIFS-ENS": "AIFS", "GEPS": "GDPS"}  # an ensemble is drawn in its centre's
 REF = "IFS"  # the reference of the differences: ECMWF's unperturbed physics run
 WINDOWS = (30, 90, 365, None)  # newest runs of a window (None: the whole database), as the page's other scores

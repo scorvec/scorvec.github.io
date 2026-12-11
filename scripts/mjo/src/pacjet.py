@@ -61,6 +61,7 @@ import pandas as pd
 import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+import palette
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -79,7 +80,7 @@ F_REF, F_DRIFT, F_SKILL, F_TORQ = (
 SITE = REPO / "assets" / "sst"
 HIST = SITE / "data" / "pacjet_analysis.json"
 LABEL = {"aifs": "AIFS-ENS", "ifs": "IFS-ENS"}
-MCOL = {"aifs": "#1b365d", "ifs": "#1e7b52"}
+MCOL = palette.MODEL
 INK, MUTED = "#1a1a1a", "#6f6b64"
 NDAY = 16  # steps 0, 24, ..., 360 h
 TAIL = 20  # analysis days drawn before day 0

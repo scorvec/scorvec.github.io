@@ -345,10 +345,10 @@
   if (!box || !cv) return;
   // key, label, colour, the file of each index (the RMM's, the VPM's; null: the model has none)
   var MODELS = [
-    ['aifs', 'AIFS-ENS', '#c2410c', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
-    ['ifs',  'IFS-ENS',  '#1f5fb4', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
-    ['gefs', 'GEFS',     '#2e7d32', { rmm: '/assets/gefs/data/gefs_rmm_wind.json', vpm: '/assets/gefs/data/gefs_vpm.json' }],
-    ['geps', 'GEPS',     '#7b3fa0', { rmm: '/assets/geps/data/geps_rmm_wind.json', vpm: '/assets/geps/data/geps_vpm.json' }]
+    ['aifs', 'AIFS-ENS', '#b4541f', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
+    ['ifs',  'IFS-ENS',  '#1f4b6e', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
+    ['gefs', 'GEFS',     '#3b88c4', { rmm: '/assets/gefs/data/gefs_rmm_wind.json', vpm: '/assets/gefs/data/gefs_vpm.json' }],
+    ['geps', 'GEPS',     '#2f7d4f', { rmm: '/assets/geps/data/geps_rmm_wind.json', vpm: '/assets/geps/data/geps_vpm.json' }]
   ];
   function empty() { return { obs: null, dn34: null, c: null, ddmi: null, d: null, models: {} }; }
   var DS = { rmm: empty(), vpm: empty() }, D = DS.rmm;

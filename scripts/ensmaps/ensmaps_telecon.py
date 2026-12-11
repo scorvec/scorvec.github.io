@@ -58,6 +58,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[0] / "lib")]
+import palette
 import telecon15 as T
 from latlon import G25N, remap, slot366
 
@@ -65,7 +66,7 @@ MODELS = {"ifs": "IFS-ENS", "aifs": "AIFS-ENS", "gefs": "GEFS", "geps": "GEPS"} 
 SHORT = {"nao": "NAO", "ao": "AO", "pna": "PNA", "epo": "EPO", "wpo": "WPO", "ea": "EA", "wp": "WP", "epnp": "EP/NP", "eawr": "EA/WR",
          "sca": "SCA", "tnh": "TNH", "pol": "POL", "nao_hurrell": "NAO-H", "nao_jones": "NAO-J", "nao_pc": "NAO-PC",
          "gbi": "GBI"}  # fmt: skip
-COLORS = {"ifs": "#b3372f", "aifs": "#7b4fb0", "gefs": "#2c5f8a", "geps": "#2e7d4f"}  # verification.html's centres
+COLORS = palette.MODEL
 WINDOW = 45  # days of the year either side of the run's: the hindcast starts its calibration pools
 MIN_RUNS = 30
 MASK = False  # hatch the leads without demonstrated skill and give them no probability

@@ -47,7 +47,7 @@ OBS_C = "#0b3d6b"  # analysed series
 MED_C = "#8a5a00"  # climatological median
 B1 = "#c9d8e6"  # p10-p90
 B2 = "#9dbad3"  # p25-p75
-MODEL_C = {"aifs": "#b5482a", "ifs": "#5b3a8c", "gefs": "#2e7d32"}
+MODEL_C = house.MODEL
 PANELS = (
     ("nh_psi", "Northern cell intensity", "|Ψ|max  (10¹⁰ kg s⁻¹)", True),
     ("nh_edge_pole", "Northern cell poleward edge", "latitude (°N)", False),

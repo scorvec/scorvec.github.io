@@ -43,6 +43,7 @@ import pandas as pd
 from quantmet.qbo import zero_line, SIGMA, UMIN, BOUND  # the index
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import palette
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -54,7 +55,12 @@ LAT = np.arange(-50.0, 50.01, 1.0)  # common 1 deg grid for sections
 MODEL = {"aifs": "AIFS-ENS", "ifs": "IFS-ENS"}
 INK, MUTED, GRID = "#1c2430", "#6f6b64", "#d9dde2"
 GROUP_MIN = 0.2  # a side of the equator is drawn where it holds at least this share of the members with a crossing
-COL = {"ana": "#eb6834", "aifs": "#4a3aa7", "ifs": "#138a5e", "clim": "#8a8780"}
+COL = {
+    "ana": "#1c1c1a",
+    "aifs": palette.MODEL["aifs"],
+    "ifs": palette.MODEL["ifs"],
+    "clim": "#8a8780",
+}  # the analysis in ink
 
 
 # ------------------------------------------------------------------------------------------------------------ index ---

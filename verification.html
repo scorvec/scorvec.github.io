@@ -803,9 +803,9 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
 <script>
 (function () {
   "use strict";
-  const COLORS = { GFS: "#2c5f8a", IFS: "#b3372f", AIFS: "#7b4fb0", GDPS: "#2e7d4f" };   // each carries white text at 4.5:1
+  const COLORS = { GFS: "#3b88c4", IFS: "#1f4b6e", AIFS: "#b4541f", GDPS: "#2f7d4f" };   // the site's model colours, a centre's models alike (scripts/lib/house.py MODEL)
   Object.assign(COLORS, { GEFS: COLORS.GFS, "IFS-ENS": COLORS.IFS, "AIFS-ENS": COLORS.AIFS, GEPS: COLORS.GDPS });   // an ensemble, its centre's
-  const FALLBACK = ["#2c5f8a", "#b3372f", "#7b4fb0", "#2e7d4f", "#8a6a1f"];
+  const FALLBACK = ["#3b88c4", "#1f4b6e", "#b4541f", "#2f7d4f", "#8a6a1f"];
   // Surface first, then upper air by quantity and from the ground up (1000 to 100 hPa); precipitation has its own card.
   const SURFACE = ["t2m", "td2m", "msl", "ws10", "wind10", "u10", "v10"];
   const UPPER = ["z", "t", "wind", "q", "u", "v"];
