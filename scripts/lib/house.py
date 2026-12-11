@@ -20,6 +20,7 @@ their size from frame to frame, and the maps keep their detailed palettes).
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import os
 from pathlib import Path
@@ -85,12 +86,16 @@ def fonts() -> str:
     return FAMILY if files else "DejaVu Sans"
 
 
-def _hooks(k: float) -> None:
+_SCALE = [1.0]  # the type scale of the figures made from here on (``apply``, ``scaled``)
+_HELD = []  # the blocks of ``scaled`` now open: ``apply`` leaves their scale alone
+
+
+def _hooks() -> None:
     """What every figure gets, however it is made and saved (set once, on matplotlib's Figure): its axis labels in the
-    house weight and size when it is saved (``labels``); and, with ``k`` other than 1, its text and lines ``k`` times
-    larger against its panels at the same size in pixels - a figure asked for at W inches is made at W / k inches and
-    k times the resolution, so a size in points covers k times as much of it. The pages show the figures narrower
-    than they are drawn, and this is what brings their type back up."""
+    house weight and size when it is saved (``labels``); and, with a type scale ``k`` other than 1 when it is made,
+    its text and lines ``k`` times larger against its panels at the same size in pixels - a figure asked for at W
+    inches is made at W / k inches and k times the resolution, so a size in points covers k times as much of it. The
+    pages show the figures narrower than they are drawn, and this is what brings their type back up."""
     from matplotlib.figure import Figure
 
     if getattr(Figure, "_house", None):
@@ -98,22 +103,38 @@ def _hooks(k: float) -> None:
     init, save = Figure.__init__, Figure.savefig
 
     def __init__(self, figsize=None, dpi=None, **kw):
+        k = self._house_k = _SCALE[0]
         w, h = figsize if figsize is not None else mpl.rcParams["figure.figsize"]
         init(self, figsize=(w / k, h / k), dpi=(dpi or mpl.rcParams["figure.dpi"]) * k, **kw)
 
     def savefig(self, *args, dpi=None, **kw):
         labels(self)
+        k = getattr(self, "_house_k", 1.0)
         return save(self, *args, dpi=dpi * k if isinstance(dpi, (int, float)) else dpi, **kw)
 
-    Figure.savefig, Figure._house = savefig, True
-    if k != 1:
-        Figure.__init__ = __init__
+    Figure.__init__, Figure.savefig, Figure._house = __init__, savefig, True
+
+
+@contextlib.contextmanager
+def scaled(k: float):
+    """The figures made inside the block at type scale ``k`` (``_hooks``), whatever the script's own: a loop's frames,
+    shown narrower than a still figure, beside the same script's other figures."""
+    _hooks()
+    was, _SCALE[0] = _SCALE[0], k
+    _HELD.append(k)
+    try:
+        yield
+    finally:
+        _HELD.pop()
+        _SCALE[0] = was
 
 
 def apply(scale: float | None = None) -> None:
     """Set the house style on matplotlib's rcParams (idempotent). ``scale`` (else HOUSE_TYPE_SCALE, else TYPE_SCALE)
     enlarges the figures' type against their panels (``_hooks``)."""
-    _hooks(scale or float(os.environ.get("HOUSE_TYPE_SCALE", TYPE_SCALE)))
+    if not _HELD:
+        _SCALE[0] = scale or float(os.environ.get("HOUSE_TYPE_SCALE", TYPE_SCALE))
+    _hooks()
     mpl.rcParams.update(RC)
     mpl.rcParams["font.family"] = [
         fonts(),

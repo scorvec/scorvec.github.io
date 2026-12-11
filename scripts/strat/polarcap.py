@@ -496,42 +496,49 @@ def _panel(fig, pos, mean, anom, gate, levels, contour_step, label, title, high=
 
 
 ANOM_LABEL = "anomaly from ERA5 1991–2020, {}"
+FRAME_TYPE = 1.3  # a loop's frames are shown narrower than they are drawn: their type that much larger
+
+
+def _frame(title: str, sub: str, credit: str, out: Path, draw) -> None:
+    """One frame of a loop: `draw(fig)` for the panels, under a title and one line of what is drawn, the data's credit
+    beneath. What a panel means is in the page's guide, not on every frame."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import house
+    import matplotlib.pyplot as plt
+
+    house.apply()
+    with house.scaled(FRAME_TYPE):
+        fig = plt.figure(figsize=(13.0, 7.4), dpi=110)
+    draw(fig)
+    fig.text(0.02, 0.962, title, fontsize=14, fontweight="bold")
+    fig.text(0.02, 0.922, sub, fontsize=9.5, color="#333")
+    fig.text(0.02, 0.012, credit, fontsize=8, color="#6f6b64")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
+    plt.close(fig)
+
+
+def _how(n: int, step: str) -> str:
+    """The frame's line of what is drawn, for `n` members and the black contours' `step`."""
+    if n == 1:
+        return f"one run, drawn as it is · black every {step}"
+    return f"mean of {n} members, black every {step} · shaded where {agreeing(n)} or more agree on the sign, grey where split"
 
 
 def map_frame(model, init, span, n, mm, ma, mg, zm, za, zg, high, out: Path) -> None:
     """Two polar panels: the mean sea-level pressure (hPa) and 500 hPa height (zm, dam) contoured, their anomalies (m)
     shaded where the gates mg, zg pass."""
-    import matplotlib
 
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    def draw(fig):
+        _panel(fig, [0.02, 0.175, 0.46, 0.68], mm, ma, mg, MSL_LEVELS, 4, ANOM_LABEL.format("hPa"),
+               "Sea-level pressure", high)  # fmt: skip
+        _panel(fig, [0.52, 0.175, 0.46, 0.68], zm, za, zg, Z_LEVELS, 6, ANOM_LABEL.format("m"), "500 hPa height")
 
     lab = RR.MODEL_LABEL[model]
-    fig = plt.figure(figsize=(13.0, 7.4), dpi=110)
-    _panel(fig, [0.02, 0.175, 0.46, 0.69], mm, ma, mg, MSL_LEVELS, 4, ANOM_LABEL.format("hPa"), "Sea-level pressure",
-           high)  # fmt: skip
-    _panel(fig, [0.52, 0.175, 0.46, 0.69], zm, za, zg, Z_LEVELS, 6, ANOM_LABEL.format("m"), "500 hPa height")
-    fig.text(0.02, 0.965, f"{lab} · sea-level pressure and 500 hPa height: {span}", fontsize=14, fontweight="bold")
-    fig.text(
-        0.02,
-        0.928,
-        f"Run {init:%Y-%m-%d %HZ} · {n} members · ensemble mean (black, every 4 hPa and 6 dam); shaded: its anomaly "
-        f"where at least {agreeing(n)} of the {n} members agree on the sign (a sign test at 5 %)",
-        fontsize=9.5,
-        color="#333",
-    )
-    fig.text(
-        0.02,
-        0.008,
-        "Grey: the members are split. Sea-level pressure is not shaded where the surface is above 1500 m.\n"
-        f"Raw model output against ERA5 1991–2020 at each day and hour. {CREDIT[model]}.",
-        fontsize=8,
-        color="#6f6b64",
-        linespacing=1.4,
-    )
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
-    plt.close(fig)
+    _frame(f"{lab} · sea-level pressure and 500 hPa height: {span}",
+           f"Run {init:%Y-%m-%d %HZ} · {_how(n, '4 hPa and 6 dam')}", CREDIT[model], out, draw)  # fmt: skip
 
 
 def maps(model: str, init: pd.Timestamp, msl, z, am, az, N: Normals) -> None:
@@ -567,37 +574,15 @@ def manifest(rid: str, init: pd.Timestamp, label: str, frames: list) -> None:
 
 def z100_frame(model, init, valid, n, zm, za, zg, tm, tg, out: Path) -> None:
     """Two polar panels at 100 hPa: the height (zm, dam) contoured on both, its anomaly and its 24 h change shaded."""
-    import matplotlib
 
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    def draw(fig):
+        _panel(fig, [0.02, 0.175, 0.46, 0.68], zm, za, zg, Z100_LEVELS, 16, ANOM_LABEL.format("m"), "Height anomaly")
+        _panel(fig, [0.52, 0.175, 0.46, 0.68], zm, tm, tg, TEND_LEVELS, 16, "change over the last 24 h, m",
+               "Height change over 24 h")  # fmt: skip
 
     lab = RR.MODEL_LABEL[model]
-    fig = plt.figure(figsize=(13.0, 7.4), dpi=110)
-    _panel(fig, [0.02, 0.175, 0.46, 0.69], zm, za, zg, Z100_LEVELS, 16, ANOM_LABEL.format("m"), "Height anomaly")
-    _panel(fig, [0.52, 0.175, 0.46, 0.69], zm, tm, tg, TEND_LEVELS, 16, "change over the last 24 h, m",
-           "Height change over 24 h")  # fmt: skip
-    fig.text(0.02, 0.965, f"{lab} · 100 hPa height: {valid:%a %-d %b %HZ} (day {(valid - init).days})", fontsize=14,
-             fontweight="bold")  # fmt: skip
-    how = (
-        "one run, drawn as it is"
-        if n == 1
-        else f"ensemble mean; shaded where at least {agreeing(n)} of the {n} members agree on the sign (a sign test at 5 %)"
-    )
-    fig.text(0.02, 0.928, f"Run {init:%Y-%m-%d %HZ} · black: height, every 16 dam · {how}", fontsize=9.5, color="#333")
-    fig.text(
-        0.02,
-        0.008,
-        ("Grey: the members are split. " if n > 1 else "")
-        + "The change is this day's height minus the day before's, so a lobe of the vortex filling in shows red over "
-        f"it.\nRaw model output against ERA5 1991–2020 at each day and hour. {CREDIT[model]}.",
-        fontsize=8,
-        color="#6f6b64",
-        linespacing=1.4,
-    )
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
-    plt.close(fig)
+    _frame(f"{lab} · 100 hPa height: {valid:%a %-d %b %HZ} (day {(valid - init).days})",
+           f"Run {init:%Y-%m-%d %HZ} · {_how(n, '16 dam')}", CREDIT[model], out, draw)  # fmt: skip
 
 
 def z100_maps(model: str, init: pd.Timestamp, z, az) -> None:
@@ -653,40 +638,15 @@ def _vortices(fig, pos, z, states, title) -> None:
 def t10_frame(model, init, valid, n, zm, ta, tg, z, states, out: Path) -> None:
     """Two polar panels at 10 hPa: the temperature anomaly shaded under the height (zm, dam), and every member's
     vortex."""
-    import matplotlib
 
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import vortex_shape as VS
+    def draw(fig):
+        _panel(fig, [0.02, 0.175, 0.46, 0.68], zm, ta, tg, T10_LEVELS, 24, ANOM_LABEL.format("K"),
+               "Temperature anomaly")  # fmt: skip
+        _vortices(fig, [0.52, 0.175, 0.46, 0.68], z, states, "The vortex" if n == 1 else "Every member's vortex")
 
     lab = RR.MODEL_LABEL[model]
-    fig = plt.figure(figsize=(13.0, 7.4), dpi=110)
-    _panel(fig, [0.02, 0.175, 0.46, 0.69], zm, ta, tg, T10_LEVELS, 24, ANOM_LABEL.format("K"),
-           "Temperature anomaly")  # fmt: skip
-    _vortices(fig, [0.52, 0.175, 0.46, 0.69], z, states, "The vortex" if n == 1 else "Every member's vortex")
-    fig.text(0.02, 0.965, f"{lab} · 10 hPa temperature and the vortex: {valid:%a %-d %b %HZ} (day {(valid - init).days})",
-             fontsize=14, fontweight="bold")  # fmt: skip
-    how = (
-        "one run, drawn as it is"
-        if n == 1
-        else f"ensemble mean; shaded where at least {agreeing(n)} of the {n} members agree on the sign (a sign test at 5 %)"
-    )
-    fig.text(0.02, 0.928, f"Run {init:%Y-%m-%d %HZ} · black: height, every 24 dam · {how}", fontsize=9.5, color="#333")
-    fig.text(
-        0.02,
-        0.008,
-        ("Grey: the members are split. " if n > 1 else "")
-        + f"Right: the {VS.EDGE - VS.SPLIT_OFFSET:,.0f} m height line of "
-        + ("the run" if n == 1 else "each member")
-        + " (150 m inside the winter vortex edge), coloured by the vortex's shape that day.\n"
-        f"Raw model output against ERA5 1991–2020 at each day. {CREDIT[model]}.",
-        fontsize=8,
-        color="#6f6b64",
-        linespacing=1.4,
-    )
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
-    plt.close(fig)
+    _frame(f"{lab} · 10 hPa temperature and the vortex: {valid:%a %-d %b %HZ} (day {(valid - init).days})",
+           f"Run {init:%Y-%m-%d %HZ} · {_how(n, '24 dam')}", CREDIT[model], out, draw)  # fmt: skip
 
 
 def t10_maps(model: str, init: pd.Timestamp, at, z, shape: dict) -> None:
