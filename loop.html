@@ -6,48 +6,48 @@
 <meta name="robots" content="noindex">
 <title>Loop player</title>
 <style>
-  /* the bar is dark navy: controls need light ink (dark ink would be ~1.1:1, invisible) */
-  :root { --bg: #0f1626; --bar: #131c30; --rule: rgba(148,184,225,0.30);
-          --ink: #e6edf6; --muted: #9fb0c4; --aqua: #8a4b2a; --hover: #f0b27a; }
+  /* the bar takes the pages' light panel and their option buttons' look: it sits inside their cards */
+  :root { --bg: #fff; --bar: #faf9f6; --rule: #c9c5bb;
+          --ink: #1c1c1a; --muted: #4a4744; --aqua: #274b7a; --hover: #274b7a; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); font-family: Inter, -apple-system, sans-serif;
+  body { background: var(--bg); font-family: "Source Sans 3", -apple-system, sans-serif;
          color: var(--ink); overflow: hidden; }
   #frame { display: block; width: 100%; height: auto; user-select: none;
            -webkit-user-drag: none; cursor: ew-resize; background: #fff; }
   #bar { display: flex; align-items: center; gap: 10px; padding: 7px 12px;
          background: var(--bar); border-top: 1px solid var(--rule); }
-  button { background: transparent; border: 1px solid var(--rule); color: var(--ink);
-           border-radius: 6px; font-size: 14px; line-height: 1; padding: 5px 9px;
+  button { background: #fff; border: 1px solid var(--rule); color: var(--ink);
+           border-radius: 6px; font-size: 15px; line-height: 1; padding: 8px 11px;
            cursor: pointer; font-family: inherit; }
   button:hover { border-color: var(--hover); color: var(--hover); }
   /* the player opens paused on frame 0 (frames load only once it plays): make Play the obvious control */
   #play { background: var(--aqua); border-color: var(--aqua); color: #fff; font-weight: 600; min-width: 2.6rem; }
-  #play:hover { background: #a85c33; border-color: #a85c33; color: #fff; }
+  #play:hover { background: #1d3a60; border-color: #1d3a60; color: #fff; }
   button:focus-visible, select:focus-visible, #scrub:focus-visible { outline: 2px solid var(--hover); outline-offset: 2px; }
   /* prominent scrubber: thick filled track + large ringed thumb */
   #scrub { flex: 1; height: 26px; cursor: pointer; -webkit-appearance: none;
            appearance: none; background: transparent; min-width: 120px; }
   #scrub::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;
     background: linear-gradient(to right, var(--aqua) 0%, var(--aqua) var(--fill, 0%),
-                rgba(148,184,225,0.28) var(--fill, 0%), rgba(148,184,225,0.28) 100%); }
+                #dcd9d1 var(--fill, 0%), #dcd9d1 100%); }
   #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px;
     border-radius: 50%; background: var(--aqua); border: 3px solid #fff;
-    box-shadow: 0 0 6px rgba(0,0,0,0.55); margin-top: -5px; }
+    box-shadow: 0 0 0 1px var(--aqua); margin-top: -5px; }
   #scrub::-moz-range-track { height: 8px; border-radius: 4px;
-    background: rgba(148,184,225,0.28); }
+    background: #dcd9d1; }
   #scrub::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--aqua); }
   #scrub::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%;
     background: var(--aqua); border: 3px solid #fff;
-    box-shadow: 0 0 6px rgba(0,0,0,0.55); }
-  select { background: var(--bar); color: var(--ink); border: 1px solid var(--rule);
-           border-radius: 6px; font-size: 14px; padding: 3px 4px; }
-  #label { font-size: 14px; color: var(--muted); white-space: nowrap;
+    box-shadow: 0 0 0 1px var(--aqua); }
+  select { background: #fff; color: var(--ink); border: 1px solid var(--rule);
+           border-radius: 6px; font-size: 15px; padding: 6px 6px; }
+  #label { font-size: 15px; color: var(--ink); white-space: nowrap;
            font-variant-numeric: tabular-nums; min-width: 11ch; text-align: right; }
   #load { position: absolute; inset: 0; display: flex; flex-direction: column;
           align-items: center; justify-content: center; gap: 10px;
           background: var(--bg); z-index: 5; }
   #loadtxt { font-size: 14px; color: var(--muted); }
-  .err { color: #ff8a7a; font-size: 14px; padding: 0 1rem; text-align: center; }
+  .err { color: #b3372f; font-size: 14px; padding: 0 1rem; text-align: center; }
   /* narrow frames (phones, the seasonal page's card): the frame label takes its own row instead of pushing the bar
      past the frame's width (at 390 px the bar was ~480 px wide and the page zoomed out) */
   @media (max-width: 520px) {

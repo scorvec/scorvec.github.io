@@ -310,7 +310,16 @@
       // Equal columns as wide as the longest name cannot collide.
       var longest = 0;
       traces.forEach(function (t) { if (t.showlegend !== false && t.name) longest = Math.max(longest, String(t.name).replace(/<[^>]*>/g, "").length); });
-      if (longest) { L.legend.entrywidth = Math.min(560, Math.round(longest * 6.9 + 48)); L.legend.entrywidthmode = "pixels"; }
+      // The site sets chart text larger on wide screens (site.js "Chart type"): the columns widen with it, and the
+      // top margin holds every row of the legend, which Plotly otherwise pushes down over the lines.
+      var k = innerWidth >= 1800 ? 18 / 14 : innerWidth >= 1000 ? 16 / 14 : 1;
+      var box = typeof id === "string" ? document.getElementById(id) : id;
+      var count = traces.filter(function (t) { return t.showlegend !== false && t.name; }).length;
+      if (!longest || !count) return;
+      L.legend.entrywidth = Math.min(560, Math.round((longest * 6.9 + 48) * k)); L.legend.entrywidthmode = "pixels";
+      var room = ((box && box.clientWidth) || 900) - L.margin.l - L.margin.r;
+      var rows = Math.ceil(count / Math.max(1, Math.floor(room / L.legend.entrywidth)));
+      L.margin.t = Math.max(L.margin.t, Math.round(((L.title && L.title.text ? 44 : 8) + rows * 21) * k + 8));
       return;
     }
     var el = typeof id === "string" ? document.getElementById(id) : id;

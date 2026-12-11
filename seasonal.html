@@ -265,7 +265,7 @@ window.afterPlotly = function (fn) {
   return function () { var self = this, args = arguments, run = function () { fn.apply(self, args); }; window.plotlyP.then(run, run); };
 };
 </script>
-<script src="/assets/outlook-charts.js?v=a54f6e65db"></script>
+<script src="/assets/outlook-charts.js?v=4de680fb73"></script>
 <script src="/assets/seas5-cards.js?v=bf81ded110"></script>
 <main id="main">
   <header>
@@ -293,7 +293,7 @@ window.afterPlotly = function (fn) {
   </div>
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder">
-  <div class="card" id="c3sMapCard" data-label="Anomaly maps" data-group="Every model">
+  <div class="card" id="c3sMapCard" data-label="Anomaly maps, every model" data-group="Every model">
     <h2>Anomaly maps &mdash; one system at a time, or their mean</h2>
     <div class="controls" id="c3sMapKind" data-l="Show"></div>
     <div class="controls" id="c3sMapModel" data-l="Model"></div>
@@ -302,7 +302,7 @@ window.afterPlotly = function (fn) {
     <div class="map-grid" id="c3sMapImg"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sMapUpdated">&mdash;</span></div>
   </div>
-  <div class="card" id="c3sTercCard" data-label="Tercile probabilities" data-group="Every model">
+  <div class="card" id="c3sTercCard" data-label="Tercile probabilities, every model" data-group="Every model">
     <h2>Tercile probabilities &mdash; how firmly, not just which way</h2>
     <div class="controls" id="c3sTercModel" data-l="Model"></div>
     <div class="controls" id="c3sTercField" data-l="Variable"></div>
@@ -317,7 +317,7 @@ window.afterPlotly = function (fn) {
     <div id="c3sIdxPlot" style="width:100%;min-height:380px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sIdxUpdated">&mdash;</span></div>
   </div>
-  <div class="card" id="c3sPopCard" data-label="Population-weighted, monthly" data-group="Every model">
+  <div class="card" id="c3sPopCard" data-label="Temperature where people live, monthly" data-group="Every model">
     <h2>Population-weighted temperature &mdash; monthly means, every system</h2>
     <div class="controls" id="c3sPopRegion" data-l="Region"></div>
     <div class="controls" id="c3sPopModel" data-l="Model"></div>
@@ -325,7 +325,7 @@ window.afterPlotly = function (fn) {
     <div id="c3sPopPlot" style="width:100%;min-height:380px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sPopUpdated">&mdash;</span></div>
   </div>
-  <div class="card" id="c3sDayCard" data-label="Population-weighted, daily" data-group="Every model">
+  <div class="card" id="c3sDayCard" data-label="Temperature where people live, daily" data-group="Every model">
     <h2>Population-weighted temperature &mdash; the daily distribution, every system</h2>
     <div class="controls" id="c3sDayRegion" data-l="Region"></div>
     <div class="controls" id="c3sDayModel" data-l="Model"></div>
@@ -402,7 +402,7 @@ window.afterPlotly = function (fn) {
     <div class="map-grid" id="teleFigs" style="margin-top:1rem"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="teleUpdated">&mdash;</span></div>
   </div>
-  <div class="card" id="popCard" data-label="Population-weighted, daily" data-group="SEAS5 &middot; Impacts">
+  <div class="card" id="popCard" data-label="SEAS5 daily temperature where people live" data-group="SEAS5 &middot; Impacts">
     <h2>Population-weighted temperature: the forecast for each month, against normal and record</h2>
     <div style="overflow-x:auto"><table class="chg" id="popTable"></table></div>
     <div class="map-grid" id="popGrid" style="margin-top:1rem"></div>
@@ -561,20 +561,20 @@ window.afterPlotly = function (fn) {
 <script>
 window.STAGE = {
   guide: "/guides/seasonal.html",
-  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps", ""], ["c3sTercCard", "Tercile probabilities", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Population-weighted, monthly", ""], ["c3sDayCard", "Population-weighted, daily", ""], ["ni-o-3-4-every-member", "Niño-3.4, every member", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "Population-weighted, daily", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS · 12 months", "items": [["cs-plume", "Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "Anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "Tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "Decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
+  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps, every model", ""], ["c3sTercCard", "Tercile probabilities, every model", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Temperature where people live, monthly", ""], ["c3sDayCard", "Temperature where people live, daily", ""], ["ni-o-3-4-every-member", "Niño-3.4, every member", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "SEAS5 daily temperature where people live", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS · 12 months", "items": [["cs-plume", "CanSIPS Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "CanSIPS anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "CanSIPS tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "CanSIPS decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
   products: {
-    "c3sMapCard": { about: "about-c3sMapCard", label: "Anomaly maps", gated: true, dom: function () { return "c3sMapCard"; } },
-    "c3sTercCard": { about: "about-c3sTercCard", label: "Tercile probabilities", gated: true, dom: function () { return "c3sTercCard"; } },
+    "c3sMapCard": { about: "about-c3sMapCard", label: "Anomaly maps, every model", gated: true, dom: function () { return "c3sMapCard"; } },
+    "c3sTercCard": { about: "about-c3sTercCard", label: "Tercile probabilities, every model", gated: true, dom: function () { return "c3sTercCard"; } },
     "c3sIdxCard": { about: "about-c3sIdxCard", label: "Ocean indices", gated: true, dom: function () { return "c3sIdxCard"; } },
-    "c3sPopCard": { about: "about-c3sPopCard", label: "Population-weighted, monthly", gated: true, dom: function () { return "c3sPopCard"; } },
-    "c3sDayCard": { about: "about-c3sDayCard", label: "Population-weighted, daily", gated: true, dom: function () { return "c3sDayCard"; } },
+    "c3sPopCard": { about: "about-c3sPopCard", label: "Temperature where people live, monthly", gated: true, dom: function () { return "c3sPopCard"; } },
+    "c3sDayCard": { about: "about-c3sDayCard", label: "Temperature where people live, daily", gated: true, dom: function () { return "c3sDayCard"; } },
     "ni-o-3-4-every-member": { about: "about-ni-o-3-4-every-member", label: "Niño-3.4, every member", gated: true, dom: function () { return "ni-o-3-4-every-member"; } },
     "enso-indices": { about: "about-enso-indices", label: "ENSO indices", gated: true, dom: function () { return "enso-indices"; } },
     "pdo-amo-iod-atlantic-ni-o": { about: "about-pdo-amo-iod-atlantic-ni-o", label: "PDO, AMO, IOD, Atlantic Niño", gated: true, dom: function () { return "pdo-amo-iod-atlantic-ni-o"; } },
     "changeCard": { about: "about-changeCard", label: "Maps and changes", gated: true, dom: function () { return "changeCard"; } },
     "calibrated-terciles": { about: "about-calibrated-terciles", label: "Bias-corrected terciles", gated: true, dom: function () { return "calibrated-terciles"; } },
     "teleCard": { about: "about-teleCard", label: "Teleconnection indices", gated: true, dom: function () { return "teleCard"; } },
-    "popCard": { about: "about-popCard", label: "Population-weighted, daily", gated: true, dom: function () { return "popCard"; } },
+    "popCard": { about: "about-popCard", label: "SEAS5 daily temperature where people live", gated: true, dom: function () { return "popCard"; } },
     "xdaysCard": { about: "about-xdaysCard", label: "Threshold days", gated: true, dom: function () { return "xdaysCard"; } },
     "runsCard": { about: "about-runsCard", label: "Cold-snap risk", gated: true, dom: function () { return "runsCard"; } },
     "windCard": { about: "about-windCard", label: "Wind events", gated: true, dom: function () { return "windCard"; } },
