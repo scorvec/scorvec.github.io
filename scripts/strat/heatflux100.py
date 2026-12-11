@@ -615,6 +615,7 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
         ax.axhline(0, color="#9aa3ad", lw=0.7)
         ax.set_xlim(zo.index[-min(len(zo), 45)], valid[-1])
         ax.legend(fontsize=8.5, frameon=False, loc="upper left", ncol=3)
+        house.legend_room(ax)  # (the analysed line otherwise runs through it after a strong month)
         ax.set_ylabel("standard deviations", fontsize=10, color=INK)
     else:
         ax.text(
