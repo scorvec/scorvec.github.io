@@ -138,6 +138,11 @@
   .mv-proj { border: 2px solid var(--accent); border-radius: 9px; }
   .mv-proj button { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 1.15rem; font-weight: 700; padding: 0.5rem 1rem 0.5rem 0.8rem; min-height: 48px; }
   .mv-proj svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  @media (max-width: 700px) {   /* phones: the switch at the size of the map's own buttons */
+    .mv-proj { left: 8px; bottom: 8px; border-width: 1.5px; border-radius: 8px; }
+    .seg.mv-proj button { font-size: 0.875rem; font-weight: 600; gap: 0.3rem; padding: 0.3rem 0.6rem 0.3rem 0.5rem; min-height: 40px; }
+    .mv-proj svg { width: 1.1rem; height: 1.1rem; }
+  }
   .mv-valid .vt { font-size: 1.22rem; font-weight: 600; }
   .mv-valid .loc { color: var(--ink2); }
   .mv-panel { --muted: var(--muted-tint); background: #e6edf4; border: 1px solid #c9d6e3; border-radius: 10px; padding: 0.7rem 0.85rem 0.15rem; margin: 0 0 0.6rem; }
