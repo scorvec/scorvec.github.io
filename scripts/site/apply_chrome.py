@@ -572,11 +572,12 @@ PAGES = [
     ),
 ]
 # topic explainers and page guides (written by scripts/site/topics.py and guides.py): every page in topics/ and
-# guides/ gets the header and footer
+# guides/ gets the header and footer (a redirect stub left at a merged guide's address does not)
 PAGES += [
     dict(path=f"{d}/{p.name}", mode="after-body", footer=True)
     for d in ("topics", "guides")
     for p in sorted((REPO / d).glob("*.html"))
+    if 'http-equiv="refresh"' not in p.read_text(encoding="utf-8")
 ]
 
 HEAD_SNIPPET = '<link rel="stylesheet" href="/assets/site.css">\n<script src="/assets/site.js" defer></script>\n'
