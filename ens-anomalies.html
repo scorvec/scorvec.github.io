@@ -135,7 +135,9 @@
   .mv-valid { font-size: 1.05rem; color: var(--ink); min-width: 15rem; line-height: 1.3; }
   /* Map / Globe: on the map, in its lower left corner, where it acts */
   .mv-proj { position: absolute; left: 10px; bottom: 10px; z-index: 6; box-shadow: 0 1px 6px rgba(20, 30, 40, 0.28); }
-  .mv-proj button { font-size: 1rem; padding: 0.4rem 0.85rem; min-height: 40px; }
+  .mv-proj { border: 2px solid var(--accent); border-radius: 9px; }
+  .mv-proj button { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 1.15rem; font-weight: 700; padding: 0.5rem 1rem 0.5rem 0.8rem; min-height: 48px; }
+  .mv-proj svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .mv-valid .vt { font-size: 1.22rem; font-weight: 600; }
   .mv-valid .loc { color: var(--ink2); }
   .mv-panel { --muted: var(--muted-tint); background: #e6edf4; border: 1px solid #c9d6e3; border-radius: 10px; padding: 0.7rem 0.85rem 0.15rem; margin: 0 0 0.6rem; }
@@ -2985,6 +2987,11 @@
   }
   // a group of choices: joined buttons, or on a phone a menu once it has more than three or its labels run past a line
   // (five ensembles, three long field names, five views and four runs as buttons filled a phone's first screen)
+  // the Flat map / Globe switch's pictures: a folded sheet with its graticule, a sphere with its meridians
+  var PROJ_ICON = {
+    map: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"1.5\"/><path d=\"M2.5 12h19M8.8 5v14M15.2 5v14\"/></svg>",
+    globe: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M2.5 12h19M12 2.5c-6 5-6 14 0 19M12 2.5c6 5 6 14 0 19\"/></svg>"
+  };
   var PHONE = matchMedia("(max-width: 640px)");
   // a phone keeps the bar over the map to the menus that pick what is shown: the units join the Show row under it
   function placeOpts() {
@@ -3060,7 +3067,7 @@
         function (i) { st.thr = +i; setButtons(); onChange(); },
         function (i) { return thrText(c, i) + " in the day or period, liquid equivalent" + (st.ptype === "snow" ? " (about " + thrList(c)[i] + " cm of snow)" : ""); });
     }
-    segButtons($("projSeg"), ["map", "globe"], function (v) { return v === "map" ? "Flat map" : "Globe"; }, st.proj,
+    segButtons($("projSeg"), ["map", "globe"], function (v) { return PROJ_ICON[v] + (v === "map" ? "Flat map" : "Globe"); }, st.proj,
       function (v) { if (st.proj === v) return; st.proj = v; setButtons(); fit(); render(); prefetch(); writeHash(); },
       function (v) { return v === "map" ? "The whole world flat (equirectangular)" : "An interactive globe: drag to turn it, zoom about its centre"; });
     var rs = runsOf(st.model);
