@@ -296,15 +296,17 @@
           <svg id="wcMap" viewBox="0 0 440 440" tabindex="0" role="img" aria-label="The 500 hPa wave round the North Pole: the normal standing wave, this run's anomaly and the two added. Drag, or use the left and right arrow keys, to move the anomaly."></svg>
           <figcaption class="wc-key"><span class="wc-k wc-k-normal"></span>normal wave <span class="wc-k wc-k-total"></span>this run: normal + anomaly <span class="wc-k wc-k-warm"></span><span class="wc-k wc-k-cool"></span>the anomaly, raising / lowering the heights <span class="wc-k wc-k-member"></span>each member&rsquo;s ridge</figcaption>
         </figure>
+        <div class="wc-side">
         <figure class="wc-fig">
           <p class="wc-sum" id="wcSum"></p>
           <svg id="wcPhasor" viewBox="0 0 440 200" role="img" aria-label="How the normal wave and the anomaly add"></svg>
-          <figcaption>How they add: the anomaly (red) on the end of the normal wave (grey) makes this run&rsquo;s wave (black). Pointing the same way they build a bigger wave; pointing opposite ways they cancel.</figcaption>
+          <figcaption>The normal wave (grey) plus the anomaly (red) is this run&rsquo;s wave (black).</figcaption>
         </figure>
         <figure class="wc-fig">
           <svg id="wcCurve" viewBox="0 0 440 270" role="img" aria-label="ERA5 heat flux at 100 hPa against where the 500 hPa anomaly sits"></svg>
           <figcaption id="wcCurveCap"></figcaption>
         </figure>
+        </div>
       </div>
       <div class="wc-controls">
         <label for="wcDay">Day</label><input type="range" id="wcDay" min="0" max="15" step="1" value="1"><span id="wcDate"></span>
@@ -312,23 +314,6 @@
         <span class="pills" id="wcTurn"><button type="button" data-r="0">As forecast</button><button type="button" data-r="half">Same anomaly, half a wave away</button></span>
       </div>
       <p class="wc-run" id="wcNote"></p>
-      <h3 class="wc-head">How it works</h3>
-      <div class="wc-cols">
-        <figure class="wc-fig wc-fig-wide">
-          <svg id="wcLean" viewBox="0 0 520 220" role="img" aria-label="Schematic: air following a wavy jet round 60 degrees north, coloured by its temperature, and the heat it carries north"></svg>
-          <div class="wc-controls">
-            <label for="wcLeanSlider">Lean with height</label><input type="range" id="wcLeanSlider" min="-90" max="90" step="5" value="40"><span id="wcLeanVal"></span>
-            <label for="wcSizeSlider">Size</label><input type="range" id="wcSizeSlider" min="0.5" max="3" step="0.1" value="1.5"><span id="wcSizeVal"></span>
-            <button type="button" class="pill" id="wcLeanSeed">Set from this run</button>
-          </div>
-          <figcaption id="wcLeanRun"></figcaption>
-        </figure>
-        <div class="wc-text">
-          <p><b>1. Lining up.</b> The 500&nbsp;hPa flow always carries a standing wave-1 and wave-2, set by the Rockies, the Tibetan Plateau and the contrast between oceans and continents. A forecast&rsquo;s wave is that normal wave plus the anomaly the weather adds. Where the anomaly&rsquo;s ridges sit on the normal ridges, the two add up to a bigger wave; half a wave away, they cancel. That, more than the anomaly&rsquo;s size, sets how much wave activity goes up: in ERA5 the largest anomalies have been followed by several times more heat flux at 100&nbsp;hPa lined up than opposed (the curve above).</p>
-          <p><b>2. Leaning.</b> A planetary wave carries heat toward the pole only if it leans westward with height. In the schematic the air follows the meandering jet: north on the western side of each ridge, south on the eastern side. Stand the wave upright and the warm air sits right over the ridges, so as much warm air goes south as north and nothing is carried. Lean the upper ridge west and the warm air moves onto the northward side: heat goes north, and at 100&nbsp;hPa that heat flux is the upward flux of wave activity into the vortex. It grows with the square of the wave&rsquo;s size, so the bigger wave that lining up makes carries far more. Lean it east and heat goes south: wave activity coming back down.</p>
-          <p><b>3. The door.</b> The waves still have to get in. Planetary waves climb only through westerly winds that are not too strong (Charney and Drazin 1961): the summer easterlies stop them all, and a winter vortex lets through only the longest, waves 1 and 2 above all. Once inside, the vortex steers them: one already disturbed can funnel them toward the pole, and a strong jet aloft can turn them back down. That is why lining up explains only part of the 100&nbsp;hPa flux, about a quarter of its five-day changes in ERA5; the rest is the lean, the travelling waves and the door. The <a href="#refract">refractive index</a> shows this forecast&rsquo;s waveguide, and the <a href="#reflect">regional reflection index</a> whether waves are being turned back.</p>
-        </div>
-      </div>
     </div>
     <!-- the QBO tracker's station table (qbo.yml writes qbo/qbo.json) -->
     <div id="dom-qbostations" class="card" hidden>
@@ -715,7 +700,7 @@ window.STAGE = {
   compass: {label: "Wave compass", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"]]},
           b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
           dom: function () { return "dom-compass"; }, about: "about-compass",
-          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + "'s newest run; move the anomaly to see the flux change."; }},
+          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": the 500 hPa wave against its normal, and the 100 hPa heat flux ERA5 links to it."; }},
   heatflux: {label: "100 hPa eddy heat flux, days 1–15", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
           b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
           c: {label: "View", items: [["now","This run"],["map","Maps every 12 h (north)"],["runs","Run to run (north)"]]},
@@ -862,7 +847,7 @@ window.STAGE = {
     wcSel = sel;
     if (window.WaveCompass) return window.WaveCompass.draw(sel);
     if (wcLoading) return; wcLoading = true;
-    var sc = document.createElement("script"); sc.src = "/assets/wave-compass.js?v=af13fa3f88";
+    var sc = document.createElement("script"); sc.src = "/assets/wave-compass.js?v=36611641fb";
     sc.onload = function () { window.WaveCompass.draw(wcSel); };
     sc.onerror = function () { $("wcNote").textContent = "This product could not be loaded just now; try reloading in a minute."; };
     document.head.appendChild(sc);
@@ -880,8 +865,8 @@ window.STAGE = {
 <style>
 /* the wave compass */
 .wc-cols { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; align-items: flex-start; margin: 0.6rem 0 0.2rem; }
-.wc-fig { margin: 0; flex: 1 1 340px; max-width: 480px; min-width: 0; }
-.wc-fig-wide { max-width: 600px; } .wc-text { flex: 1 1 380px; max-width: 46rem; }
+.wc-fig { margin: 0; flex: 1 1 340px; max-width: 520px; min-width: 0; }
+.wc-side { flex: 1 1 340px; max-width: 480px; min-width: 0; display: flex; flex-direction: column; gap: 1rem; } .wc-side .wc-fig { flex: none; }
 .wc-fig svg { display: block; width: 100%; height: auto; }
 .wc-fig figcaption { font-size: var(--t-small); color: var(--ink2); line-height: 1.5; margin-top: 0.35rem; }
 .wc-key .wc-k { display: inline-block; width: 1.5em; height: 0; vertical-align: middle; margin: 0 0.3em 0 0.7em; }
@@ -906,15 +891,11 @@ window.STAGE = {
 .wc-fit { fill: none; stroke: var(--warm); stroke-width: 2.2; } .wc-now { fill: var(--warm); stroke: var(--panel); stroke-width: 2; }
 .wc-v-normal { stroke: #8a857c; stroke-width: 3; } .wc-v-anom { stroke: var(--warm); stroke-width: 3; } .wc-v-total { stroke: var(--ink); stroke-width: 3.5; }
 .wc-v-normal-head { fill: #8a857c; } .wc-v-anom-head { fill: var(--warm); } .wc-v-total-head { fill: var(--ink); }
-.wc-stream { fill: none; stroke: var(--ink); stroke-width: 2; } .wc-gauge { fill: none; stroke: var(--edge); }
-.wc-parcel { stroke-width: 2.5; } .wc-parcel-warm { fill: var(--warm); stroke: var(--warm); } .wc-parcel-cool { fill: var(--cool); stroke: var(--cool); }
 .wc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; margin: 0.6rem 0 0.3rem; font-size: var(--t-small); color: var(--ink2); }
 .wc-controls input[type=range] { width: 10rem; accent-color: var(--accent); }
 .wc-controls #wcDate { min-width: 6.5em; font-variant-numeric: tabular-nums; }
 .wc-run { font-size: var(--t-small); color: var(--muted); margin: 0.2rem 0 0; }   /* the run and how to use it, kept by the controls (a .note moves to the card's foot) */
 .wc-card .chip .v.wc-up { color: var(--warm); } .wc-card .chip .v.wc-down { color: var(--cool); }
-.wc-head { font: 600 var(--t-h3)/1.3 var(--f-sans); margin: 1.4rem 0 0.3rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); }
-.wc-text p { color: var(--ink2); margin: 0 0 0.75rem; }
 /* SEAS5 cards and the QBO station table */
 /* the C3S December vortex card */
 .vx-card .idx-note { font-size: 0.875rem; color: var(--ink, #1a1a1a); line-height: 1.6; }

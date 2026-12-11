@@ -1,7 +1,8 @@
 /* The wave compass (stratosphere.html#compass), from assets/sst/data/wave_compass_<model>.json (scripts/strat/
    wave_compass.py). The 500 hPa wave-k along 55-65N: the normal standing wave, this run's anomaly and the two added, on
    a polar map the reader can turn the anomaly on; how the two add (in phase); the ERA5 100 hPa heat flux against where
-   the anomaly sits; and, at the bottom, a schematic of why a leaning wave carries heat north.
+   the anomaly sits. The page's guide (guides/stratosphere.html#compass) draws the schematic of why a leaning wave
+   carries heat north, through WaveCompass.schematic().
    A coefficient c means a height |c| cos(k lon + arg c) along the band, lon east from 0 E: its ridge is at -arg(c)/k.
    Turning the anomaly east by r degrees multiplies every member's anomaly by exp(-i k r). The expected flux is the ERA5
    fit a + b 2 Re(N A*) + c |A|^2 averaged over the members, which is a + b 2|N||mean A| cos(offset) + c mean|A|^2. */
@@ -197,18 +198,18 @@
     var e = S.era5, lead = e.lead_days[1], v = doc.valid[day].slice(0, 10), rel = cx.abs(S.T) / cx.abs(S.N);
     var where = !S.agree ? "the members disagree where it sits" : S.off < 45 ? "lined up with the normal ridges" : S.off > 135 ? "opposed: on the normal troughs" : "partly lined up";
     var turned = Math.abs(st.rot) > 0.5 ? " (turned " + fmt(Math.abs(st.rot)) + "° " + (st.rot > 0 ? "east" : "west") + ")" : "";
-    var mf = Math.abs(st.rot) > 0.5 ? null : modelFlux(doc, k, day);
+    var mf = Math.abs(st.rot) > 0.5 ? null : modelFlux(doc, k, day), sd = seedLean(doc, k, day);
     var to = "day" + (lead ? "s " + day + "–" + (day + lead) : " " + day);
     $("wcChips").innerHTML =
       chip("Day " + day + " · " + v, (rel >= 1 ? fmt(rel, 1) + "×" : fmt(rel, 2) + "×") + " normal", "wave-" + k + " at 500 hPa, 55–65°N" + turned, rel >= 1.25 ? "wc-up" : rel <= 0.8 ? "wc-down" : "") +
       chip("The anomaly", fmt(S.off) + "° off", where) +
       (S.linked ? chip("ERA5 expects, " + to, fmt(S.flux, 1) + " K m/s", "wave-" + k + " heat flux at 100 hPa; usual " + fmt(e.mean, 1), S.flux >= 1.5 * e.mean ? "wc-up" : S.flux <= 0.67 * e.mean ? "wc-down" : "") : "") +
-      (mf !== null ? chip(LABEL[st.model] + "'s own flux, " + to, fmt(mf, 1) + " K m/s", "wave-" + k + " at 100 hPa, the members' mean") : "");
+      (mf !== null ? chip(LABEL[st.model] + "'s own flux, " + to, fmt(mf, 1) + " K m/s", "wave-" + k + " at 100 hPa, the members' mean") : "") +
+      chip("Lean, 500 to 100 hPa", fmt(Math.abs(sd.raw)) + "° " + (sd.raw >= 0 ? "west" : "east"), sd.raw >= 0 ? "the upper ridge to the west: heat carried north" : "the upper ridge to the east: heat carried south");
     var lined = e.bins[0].mean, opp = e.bins[e.bins.length - 1].mean;
-    $("wcCurveCap").textContent = "ERA5 " + e.years[0] + "–" + e.years[1] + ", days within " + e.window_days + " of " + v.slice(5) +
-      ": the wave-" + k + " heat flux at 100 hPa over " + (lead + 1) + " days, by where a 500 hPa anomaly of " + fmt(e.big_m) + " m or more sat (dots, 90% range over winters): " +
-      fmt(lined, 1) + " K m/s lined up, " + fmt(opp, 1) + " opposed." +
-      (S.linked ? " Line: this run's anomaly on day " + day + " turned round the dial (ERA5 fit, r = " + fmt(e.fit.r, 2) + "); ring: where it sits." : " At this time of year ERA5 shows no significant link, so no expectation is drawn.");
+    $("wcCurveCap").textContent = "ERA5 " + e.years[0] + "–" + e.years[1] + ", within " + e.window_days + " days of " + doc.init.slice(5, 10) + ": " +
+      fmt(lined, 1) + " K m/s lined up, " + fmt(opp, 1) + " opposed (dots: the largest third of anomalies, 90 % range)." +
+      (S.linked ? " Line: this run's anomaly turned round the dial (r = " + fmt(e.fit.r, 2) + ")." : " No significant link at this time of year, so no expectation is drawn.");
   }
 
   // ── the lean schematic: air following a meander, coloured by its temperature ─────────────────────────────────────
@@ -229,9 +230,10 @@
     }
     el("path", { d: d.join(""), class: "wc-stream" }, svg);
     el("text", { x: 22, y: 16, class: "wc-tick" }, svg, "north ↑");
-    el("text", { x: X(Math.PI), y: H - 10, class: "wc-tick", "text-anchor": "middle" }, svg, "east →  (the band round 60°N, unrolled; shading: the layer's temperature)");
+    el("text", { x: X(2 * Math.PI), y: 16, class: "wc-tick", "text-anchor": "end" }, svg, "east →");
+    el("text", { x: X(Math.PI), y: H - 10, class: "wc-tick", "text-anchor": "middle" }, svg, "round 60°N; shading: the layer's temperature");
     // the heat carried north: the mean of (northward wind × temperature) along the band
-    var f = leanFlux(st.lean, st.size), fx = W - 70, base = 160, full = 4 * Math.sin(80 * D2R);
+    var f = leanFlux(st.lean, st.size), fx = W - 70, base = 160, full = 9;   // the largest size the slider gives, squared
     el("rect", { x: fx, y: 30, width: 34, height: base - 30, class: "wc-gauge" }, svg);
     var hgt = Math.max(-1, Math.min(1, f / full)) * (base - 40);
     el("rect", { x: fx, y: hgt > 0 ? base - hgt - 10 : base - 10, width: 34, height: Math.abs(hgt) + 0.5, class: hgt >= 0 ? "wc-warm" : "wc-cool" }, svg);
@@ -257,7 +259,7 @@
     var w = doc.waves[String(k)], up = w.mean_100[day], low = [0, 0], n = w.members[day].length;
     w.members[day].forEach(function (m) { low = [low[0] + m[0] / n, low[1] + m[1] / n]; });
     var lean = wrap((cx.arg(up) - cx.arg(low)) / D2R);
-    return { lean: Math.max(-90, Math.min(90, lean)), size: Math.max(0.5, Math.min(3, cx.abs(low) / cx.abs(w.normal[day]))), raw: lean };
+    return { raw: lean };
   }
 
   // ── redraw and controls ──────────────────────────────────────────────────────────────────────────────────────────
@@ -270,8 +272,6 @@
       var on = b.dataset.r === "0" ? Math.abs(st.rot) < 0.5 : Math.abs(Math.abs(st.rot) - 180 / st.k) < 0.5;
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    var sd = seedLean(doc, st.k, st.day);
-    $("wcLeanRun").textContent = "This run, day " + st.day + ": the 100 hPa ridge " + fmt(Math.abs(sd.raw)) + "° " + (sd.raw >= 0 ? "west" : "east") + " of the 500 hPa ridge (in phase), the wave " + fmt(sd.size, 1) + "× its normal size";
   }
   function bestDay(doc, k) {
     var best = 1, top = -1;
@@ -292,13 +292,12 @@
     Array.prototype.forEach.call(document.querySelectorAll("#wcTurn button"), function (b) {
       b.addEventListener("click", function () { st.rot = b.dataset.r === "0" ? 0 : 180 / st.k; redraw(); });
     });
-    $("wcLeanSlider").addEventListener("input", function () { st.lean = +this.value; $("wcLeanVal").textContent = leanText(); drawLean(); });
-    $("wcSizeSlider").addEventListener("input", function () { st.size = +this.value; $("wcSizeVal").textContent = fmt(st.size, 1) + "×"; drawLean(); });
-    $("wcLeanSeed").addEventListener("click", function () {
-      var doc = docs[st.model]; if (!doc) return;
-      var sd = seedLean(doc, st.k, st.day); st.lean = Math.round(sd.lean); st.size = Math.round(sd.size * 10) / 10;
-      $("wcLeanSlider").value = st.lean; $("wcSizeSlider").value = st.size; $("wcLeanVal").textContent = leanText(); $("wcSizeVal").textContent = fmt(st.size, 1) + "×"; drawLean();
-    });
+  }
+  function schematic() {   // the guide's lean schematic and its two sliders
+    var say = function () { $("wcLeanVal").textContent = leanText(); $("wcSizeVal").textContent = fmt(st.size, 1) + "×"; drawLean(); };
+    $("wcLeanSlider").addEventListener("input", function () { st.lean = +this.value; say(); });
+    $("wcSizeSlider").addEventListener("input", function () { st.size = +this.value; say(); });
+    say();
   }
   function leanText() { return st.lean === 0 ? "upright" : fmt(Math.abs(st.lean)) + "° " + (st.lean > 0 ? "west" : "east"); }
   function stop() { if (st.timer) clearInterval(st.timer); st.timer = null; var b = $("wcPlay"); if (b) { b.textContent = "Play"; b.setAttribute("aria-pressed", "false"); } }
@@ -310,15 +309,13 @@
     st.model = model; st.k = k; if (fresh) st.rot = 0;
     var go = function () {
       var doc = docs[model];
-      // without the ensemble's file the run's numbers, figures and day controls go; the schematic needs no run
+      // without the ensemble's file the run's numbers, figures and day controls go
       [$("wcChips"), $("wcMap").closest(".wc-cols"), $("wcDay").closest(".wc-controls")].forEach(function (el) { el.style.display = doc ? "" : "none"; });
-      $("wcLeanSeed").disabled = !doc;
-      drawLean(); $("wcLeanVal").textContent = leanText(); $("wcSizeVal").textContent = fmt(st.size, 1) + "×";
       if (!doc) { $("wcNote").textContent = "The " + LABEL[model] + " compass has not been published yet: it appears with that ensemble's next run."; return; }
       $("wcDay").max = doc.valid.length - 1;
       if (fresh || st.day === null || st.day >= doc.valid.length) st.day = bestDay(doc, k);
       $("wcNote").textContent = doc.label + " run of " + doc.init.slice(0, 10) + " " + doc.init.slice(11, 13) + "Z, " + doc.n_members +
-        " members. Drag the map (or use the arrow keys on it) to move the anomaly round the pole: the normal wave stays where the mountains and coasts put it.";
+        " members. Drag the map, or use its arrow keys, to move the anomaly round the pole.";
       redraw();
     };
     var want = [];
@@ -327,5 +324,5 @@
     if (!coast) want.push(getJSON("/assets/models/geo_polar_coarse.json").then(function (d) { coast = d || { layers: { coast: { q: 1, lines: [] } } }; }));
     if (want.length) Promise.all(want).then(go); else go();
   }
-  window.WaveCompass = { draw: draw };
+  window.WaveCompass = { draw: draw, schematic: schematic };
 })();
