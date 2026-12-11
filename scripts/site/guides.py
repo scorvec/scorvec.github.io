@@ -112,7 +112,7 @@ GUIDES = [
         slug="enso-forecasts",
         page="/enso-forecasts.html",
         name="ENSO forecasts page",
-        desc="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems and CanSIPS to "
+        desc="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to "
         "twelve months, ONI and RONI, the peak-strength odds and their calibration test, the east and central indices "
         "and the verdict's tests, the first-month check, and the static figure.",
     ),

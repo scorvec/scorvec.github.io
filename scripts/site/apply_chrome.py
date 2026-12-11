@@ -288,9 +288,9 @@ PRODUCTS = [
                     (
                         "/seasonal.html",
                         "Seasonal model forecasts",
-                        "Seven C3S systems from six centres plus Canada's CanSIPS: anomaly maps and tercile probabilities for every C3S model and their mean, the member-level ECMWF SEAS5 outlook (indices, teleconnections, impacts; its stratosphere is on the stratosphere page) and CanSIPS to twelve months.",
+                        "Seven C3S systems from six centres, Canada's CanSIPS among them: anomaly maps and tercile probabilities for every C3S model and their mean, the member-level ECMWF SEAS5 outlook (indices, teleconnections, impacts; its stratosphere is on the stratosphere page) and CanSIPS on to twelve months from Canada's own feed.",
                         "Monthly",
-                        "Seven C3S systems and CanSIPS",
+                        "Seven C3S systems, CanSIPS to a year",
                     ),
                 ],
             ),
