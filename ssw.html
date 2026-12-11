@@ -22,7 +22,6 @@
 <style>
   /* ssw.html: the sudden-warming summary (scripts/strat/ssw_summary.py -> assets/sst/data/ssw_summary.json), one card at a
      time on the stage viewer; page rules on top of /assets/outlook.css and /assets/stage.css. */
-  main { max-width: min(94vw, 1300px); }
   .chart-card a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-light); }
   .chart-card-header p { max-width: 110ch; }
   .tblwrap { overflow-x: auto; padding: 0 1.4rem 0.6rem; }
@@ -123,11 +122,7 @@
   .ss-main .chart-card-header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ss-main .stage { padding: 0.2rem 0 0.4rem; }
   .ss-main .stage > .chart-card > .chart-card-header { border-bottom: 0; padding-bottom: 0.4rem; }
-  @media (min-width: 1001px) { .ss-layout { grid-template-columns: clamp(200px, 19vw, 270px) minmax(0, 1fr); } }
   .crumb .path { font-size: 1.3rem; }
-  .ss-rail .rail-title { font-size: 0.98rem; }
-  .ss-rail .rail-group button[data-p] { font-size: 1.05rem; }
-  .ss-rail .rail-group button small { font-size: 0.92rem; }
   .ss-main .about--guide > a { font-size: 1.08rem; }
   .ss-main > .chart-card-footer { padding: 0.6rem 1.4rem 0.9rem; }
   .ss-main .ss-credits > summary { font-size: 0.95rem; }
