@@ -2299,15 +2299,15 @@ window.STAGE = {
     return optional ? p.catch(function () { return null; }) : p;
   }
   Promise.all([
-    get("assets/sst/data/enso_forecast.json?v=c2f12a877d9e"),
-    get("assets/sst/data/nino_history.json?v=c2f12a877d9e", true),
-    get("assets/sst/data/enso_daily.json?v=c2f12a877d9e", true),
-    get("assets/sst/data/c3s_evolution.json?v=c2f12a877d9e", true),
-    get("assets/sst/data/enso_flavour.json?v=c2f12a877d9e", true),
-    get("assets/sst/data/cpc_official.json?v=c2f12a877d9e", true),
-    get("assets/sst/data/enso_flavour_obs.json?v=c2f12a877d9e", true),
+    get("assets/sst/data/enso_forecast.json?v=0762d2466a1a"),
+    get("assets/sst/data/nino_history.json?v=0762d2466a1a", true),
+    get("assets/sst/data/enso_daily.json?v=0762d2466a1a", true),
+    get("assets/sst/data/c3s_evolution.json?v=0762d2466a1a", true),
+    get("assets/sst/data/enso_flavour.json?v=0762d2466a1a", true),
+    get("assets/sst/data/cpc_official.json?v=0762d2466a1a", true),
+    get("assets/sst/data/enso_flavour_obs.json?v=0762d2466a1a", true),
     get("assets/sst/data/cansips_dd.json?h=" + Math.floor(Date.now() / 3.6e6), true),   // written monthly by cansips.yml, not by the page build
-    get("assets/sst/data/enso_peak_calib.json?v=c2f12a877d9e", true),
+    get("assets/sst/data/enso_peak_calib.json?v=0762d2466a1a", true),
     window.plotlyP   // the chart library, loading since the top of the page
   ]).then(function (res) {
     D.fc = res[0]; D.hist = res[1]; D.daily = res[2]; D.evo = res[3]; D.fl = res[4]; D.cpc = res[5]; D.flo = res[6]; D.cd = res[7];
