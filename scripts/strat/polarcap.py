@@ -496,7 +496,6 @@ def _panel(fig, pos, mean, anom, gate, levels, contour_step, label, title, high=
 
 
 ANOM_LABEL = "anomaly from ERA5 1991–2020, {}"
-FRAME_TYPE = 1.3  # a loop's frames are shown narrower than they are drawn: their type that much larger
 
 
 def _frame(title: str, sub: str, credit: str, out: Path, draw) -> None:
@@ -509,7 +508,7 @@ def _frame(title: str, sub: str, credit: str, out: Path, draw) -> None:
     import matplotlib.pyplot as plt
 
     house.apply()
-    with house.scaled(FRAME_TYPE):
+    with house.scaled(house.FRAME_TYPE):
         fig = plt.figure(figsize=(13.0, 7.4), dpi=110)
     draw(fig)
     fig.text(0.02, 0.962, title, fontsize=14, fontweight="bold")

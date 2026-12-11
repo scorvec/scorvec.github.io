@@ -120,6 +120,11 @@ MODEL = {
 }
 CENTRE = dict.fromkeys(("aifs", "aifsc", "aifs1", "ifs", "hres"), "ECMWF") | {"gefs": "NOAA", "geps": "ECCC"}
 SINGLE = ("aifsc", "aifs1", "hres")  # one run: no member agreement to show
+CREDIT = {
+    "ECMWF": "ECMWF {} open data (CC BY 4.0), Google Cloud mirror",
+    "NOAA": "NOAA {} (AWS Open Data)",
+    "ECCC": "ECCC {} (MSC Datamart)",
+}
 
 
 def _suffix(model: str) -> str:
@@ -452,11 +457,11 @@ def panel(ax, z, lev, hemi, k, valid=None):
         ax.plot(r, lat60, marker="^", ms=11, mfc="#111111", mec="white", mew=1.2, transform=PC, zorder=7)
     cc, amax, anorm = clim_coeff(lev, hemi, valid, k) if valid is not None else (None, None, None)
     head = f"{lev} hPa · {ROLE[lev]}"
-    line2 = f"wave-{k} {amp:.0f} gpm at 55–65°" + ("" if amp_members is None else " (members' mean)")
+    line2 = f"wave-{k} {amp:.0f} gpm"
     word = None
     if anorm:
         info.update(ratio=amp / anorm)
-        line2 += f" = {info['ratio']:.1f}× normal"
+        line2 += f", {info['ratio']:.1f}× normal"
         fifths = clim_fifths(lev, hemi, valid, k)
         if fifths:
             word = (
@@ -476,9 +481,9 @@ def panel(ax, z, lev, hemi, k, valid=None):
     elif readable:
         line3 = "no standing wave in the normal"
     if not readable:
-        line3 = f"no ridge to read: the members' phases disagree (agreement {info['coherence']:.2f})"
+        line3 = f"no ridge to read: phase agreement {info['coherence']:.2f}"
     elif info["coherence"] is not None:
-        line3 += f" · members' phase agreement {info['coherence']:.2f} (1 = all in phase)"
+        line3 += f" · phase agreement {info['coherence']:.2f}"
     ax.set_title("\n".join((head, line2, line3)), fontsize=9.6, pad=5, linespacing=1.3)
     if word:
         ax.text(
@@ -523,7 +528,7 @@ def tilt_sentence(infos, k: int) -> str:
             for i in infos
         )
         return (
-            f"Ridge longitude{'s' if k > 1 else ''} at 55–65°: {where}\nShift with height: not read — the members "
+            f"Ridge longitude{'s' if k > 1 else ''} at 55–65°: {where}\nShift with height: not read\nThe members "
             f"disagree on where the wave-{k} ridge is at {', '.join(lost)}"
         )
     shifts, kinds, usual = [], [], []
@@ -555,7 +560,8 @@ def tilt_sentence(infos, k: int) -> str:
     if usual == kinds:
         verdict += " (as in the normal for the date)"
     return (
-        f"Ridge longitude{'s' if k > 1 else ''} at 55–65°: {where}\nShift with height: {'; '.join(shifts)} — {verdict}"
+        f"Ridge longitude{'s' if k > 1 else ''} at 55–65°: {where}\nShift with height: {'; '.join(shifts)}\n"
+        f"{verdict[0].upper()}{verdict[1:]}"
     )
 
 
@@ -564,7 +570,8 @@ def render(levels_at_step, hemi, date, time, step_h, out_path: Path, k: int, sou
     driving reaches the vortex) and 10 hPa (the vortex itself). The comparison that carries the physics is between
     levels - a ridge that moves WEST with height is carrying wave activity up - so the ridge longitudes and the shift
     between levels are written out under the maps rather than left to the eye."""
-    fig = plt.figure(figsize=(15.6, 6.9), dpi=110)
+    with house.scaled(house.FRAME_TYPE):
+        fig = plt.figure(figsize=(15.6, 7.6), dpi=110)
     init = pd.Timestamp(f"{date}T{time}:00")
     valid = init + pd.Timedelta(hours=step_h)
     proj = ccrs.NorthPolarStereo(central_longitude=0) if hemi == "NH" else ccrs.SouthPolarStereo(central_longitude=0)
@@ -572,65 +579,27 @@ def render(levels_at_step, hemi, date, time, step_h, out_path: Path, k: int, sou
     w, gap, left = 0.305, 0.022, 0.018
     for c, lev in enumerate(LEVELS):
         x0 = left + c * (w + gap)
-        ax = fig.add_axes([x0, 0.215, w, 0.60], projection=proj)
+        ax = fig.add_axes([x0, 0.268, w, 0.535], projection=proj)
         cf, info = panel(ax, levels_at_step[lev], lev, hemi, k, valid)
         infos.append(info)
-        cax = fig.add_axes([x0 + 0.03, 0.175, w - 0.06, 0.018])
+        cax = fig.add_axes([x0 + 0.03, 0.236, w - 0.06, 0.016])
         cb = fig.colorbar(cf, cax=cax, orientation="horizontal", extend="both", ticks=cf.levels)
-        cb.ax.tick_params(labelsize=7.2, pad=1)
-        cb.set_label(f"{lev} hPa wave-{k}: height above (+) / below (−) the zonal mean, gpm", fontsize=8, labelpad=1)
+        cb.ax.tick_params(labelsize=7.5, pad=1)
+        cb.set_label("above (+) / below (−) the zonal mean, gpm", fontsize=8, labelpad=1)
     full = "Northern Hemisphere" if hemi == "NH" else "Southern Hemisphere"
-    tag = f"F{step_h:03d}" if step_h else "analysis"
+    when = "analysis" if step_h == 0 else f"day {step_h / 24:g}"
+    fig.text(left, 0.962, f"{MODEL[model]} · wave-{k} at 500, 100 and 10 hPa: {valid:%a %-d %b %HZ} ({when})",
+             fontsize=14, fontweight="bold")  # fmt: skip
     fig.text(
         left,
-        0.975,
-        f"{CENTRE[model]} {MODEL[model]} · planetary wave-{k} from the troposphere to the vortex — {full}",
-        fontsize=15,
-        fontweight="bold",
-        ha="left",
-        va="top",
+        0.922,
+        f"Run {init:%Y-%m-%d %HZ} · {full} · {source} · shaded: the wave-{k} part of the height · grey: the full height",
+        fontsize=9.5,
+        color="#333",
     )
-    fig.text(
-        left,
-        0.925,
-        f"{source} · {date[:4]}-{date[4:6]}-{date[6:]} {time}Z {tag} · valid {valid:%a %d %b %HZ} · "
-        f"shaded: zonal wavenumber-{k} of geopotential height · grey contours: full height field",
-        fontsize=9.2,
-        color="#6f6b64",
-        ha="left",
-        va="top",
-    )
-    fig.text(
-        left,
-        0.118,
-        tilt_sentence(infos, k),
-        fontsize=9.6,
-        ha="left",
-        va="top",
-        color="#1a1a1a",
-        fontweight="bold",
-        linespacing=1.4,
-    )
-    fig.text(
-        left,
-        0.062,
-        f"Black ▲: this map's wave-{k} ridge{'s' if k > 1 else ''}; white △: where the 1991–2020 normal puts "
-        f"{'them' if k > 1 else 'it'} on this date. × normal = the wave-{k} amplitude over the mean amplitude of the "
-        "days of 1991–2020 for the date (ERA5, 55–65°).\n"
-        + (
-            "One run: past the first week its wave phases are one realisation of many."
-            if model in SINGLE
-            else "Dots: under 80 % of the members agree on the sign. No ridge is marked where the members' phases "
-            "show no preferred longitude (Rayleigh test, 5 %)."
-        )
-        + "\nA ridge that shifts WEST going up (500 → 100 → 10 hPa) means wave activity going up into the vortex "
-        "(positive eddy heat flux); one stacked over the same longitude does not. How much goes up is the heat flux item.",
-        fontsize=8.3,
-        color="#6f6b64",
-        ha="left",
-        va="top",
-        linespacing=1.35,
-    )
+    fig.text(left, 0.148, tilt_sentence(infos, k), fontsize=9.5, ha="left", va="top", color="#1a1a1a",
+             fontweight="bold", linespacing=1.4)  # fmt: skip
+    fig.text(left, 0.012, CREDIT[CENTRE[model]].format(MODEL[model]), fontsize=8, color="#6f6b64")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(
         out_path, dpi=110, facecolor="white", pil_kwargs={"quality": 65, "method": 6}

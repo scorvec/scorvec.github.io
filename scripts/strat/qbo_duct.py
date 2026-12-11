@@ -551,14 +551,15 @@ def edmon_arrows(Fphi, Fp, levs, lat, xspan_deg=180.0):
     return ARROW_K * ax, ARROW_K * ay
 
 
-def render_frame(fields, lat, out, title, footer, xlim=(-90.0, 90.0)):
+def render_frame(fields, lat, out, title, sub, credit, xlim=(-90.0, 90.0)):
     from matplotlib.colors import BoundaryNorm
 
     levs, _p_pa, U, force, Fphi, Fp, th_prof = fields[:7]
     below = fields[7] if len(fields) > 7 else np.zeros_like(U)
-    fig = plt.figure(figsize=(12.0, 7.0))
-    ax = fig.add_axes([0.065, 0.115, 0.80, 0.79])
-    cax = fig.add_axes([0.885, 0.115, 0.017, 0.79])
+    with house.scaled(house.FRAME_TYPE):
+        fig = plt.figure(figsize=(12.0, 7.0))
+    ax = fig.add_axes([0.08, 0.145, 0.785, 0.725])
+    cax = fig.add_axes([0.885, 0.145, 0.017, 0.725])
     cmap = plt.get_cmap("PuOr_r")
     norm = BoundaryNorm(FILL_LEVELS, cmap.N, extend="both")
     cf = ax.contourf(lat, levs, force, levels=FILL_LEVELS, cmap=cmap, norm=norm, extend="both")
@@ -653,8 +654,9 @@ def render_frame(fields, lat, out, title, footer, xlim=(-90.0, 90.0)):
     cb = fig.colorbar(cf, cax=cax, ticks=[l for l in FILL_LEVELS if abs(l) in (0.5, 1, 2, 5, 10, 20, 40)], format="%g")
     cb.set_label("E–P flux divergence as zonal force (m s⁻¹ day⁻¹)", fontsize=9)
     cb.ax.tick_params(labelsize=8)
-    fig.text(0.065, 0.955, title, fontsize=12.5, fontweight="bold", ha="left", va="center")
-    fig.text(0.5, 0.008, footer, fontsize=7.6, ha="center", va="bottom", color="#6f6b64", linespacing=1.35)
+    fig.text(0.02, 0.957, title, fontsize=14, fontweight="bold")
+    fig.text(0.02, 0.912, sub, fontsize=9.5, color="#333")
+    fig.text(0.02, 0.012, credit, fontsize=8, color="#6f6b64")
     fig.savefig(out, dpi=115)
     plt.close(fig)
     return int(capped.sum())
@@ -677,19 +679,13 @@ def render_epflux(by_step, nmem, lat, S, base, model="gefs", waves="1-3"):
     for idx, (s, fields) in enumerate(per_step):
         valid = base + pd.Timedelta(hours=s)
         fid = f"F{idx:02d}"
-        title = (
-            f"GEFS ensemble ({nmem} members) · E–P flux & wave driving, {wtxt} · "
-            f"day {s // 24} · valid {valid:%a %b %d %HZ}"
-        )
-        footer = (
-            f"NOAA GEFS 0.5\u00b0 (public domain), init {base:%Y-%m-%d %HZ}, 31 levels 1000\u20131 hPa, per-member "
-            "fluxes averaged \u00b7 QG E\u2013P flux, zonal-mean static stability, \u2202/\u2202p in ln p, grey: below ground\n"
-            "arrows: Edmon et al. (1980) log-p scaling \u00d7 1000 hPa/p, one fixed scale (red = capped) \u00b7 "
-            "dashed magenta: \u016b = U_c (wave-1 Charney\u2013Drazin) \u00b7 hatched: one-sided at 1 hPa "
-            "\u00b7 >82\u00b0 masked"
+        title = f"GEFS · E–P flux and wave driving, {wtxt}: {valid:%a %-d %b %HZ} (day {s // 24})"
+        sub = (
+            f"Run {base:%Y-%m-%d %HZ} · mean of {nmem} members' fluxes · thick black: zero wind · arrows: the flux · "
+            "magenta: wave-1's wind limit"
         )
         png = STAGING / f"{fid}.png"
-        ncap += render_frame(fields, lat, png, title, footer)
+        ncap += render_frame(fields, lat, png, title, sub, "NOAA GEFS 0.5° (AWS Open Data)")
         Image.open(png).convert("RGB").save(outdir / f"{fid}.webp", quality=84, method=6)
         png.unlink()
         frames.append(

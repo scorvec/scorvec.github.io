@@ -46,6 +46,7 @@ COOL = "#3f6f8f"
 GRID = "#e8e6e0"
 
 TYPE_SCALE = 1.0  # how much larger every figure's type is drawn against its panels (apply)
+FRAME_TYPE = 1.3  # the same for a loop's frames, which the pages show narrower than a still figure (scaled)
 LABEL_SIZE = 11  # an axis label (a colour bar's too): semibold, never smaller than this
 
 RC = {

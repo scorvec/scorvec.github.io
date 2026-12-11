@@ -324,6 +324,11 @@ MODEL = {
 }
 CENTRE = dict.fromkeys(("aifs", "aifsc", "aifs1", "ifs", "hres"), "ECMWF") | {"gefs": "NOAA", "geps": "ECCC"}
 SINGLE = ("aifsc", "aifs1", "hres")  # one run, not an ensemble mean
+CREDIT = {
+    "ECMWF": "ECMWF {} open data (CC BY 4.0), Google Cloud mirror",
+    "NOAA": "NOAA {} (AWS Open Data)",
+    "ECCC": "ECCC {} (MSC Datamart)",
+}
 PREFIX = {m: "vortex" if m == "aifs" else f"vortex_{m}" for m in MODEL}  # frame dirs / regions
 
 
@@ -440,8 +445,9 @@ def panel(ax, u, v, z, lev, hemi):
 def render(uv, lev, hemi, date, time, step_h, out_path: Path, source: str = "control", model: str = "aifs"):
     """ONE level, ONE hemisphere: a single polar map and its colour bar (the animator's selector switches between the
     level-and-hemisphere loops)."""
-    fig = plt.figure(figsize=(8.4, 8.0), dpi=125)
-    gs = fig.add_gridspec(1, 2, width_ratios=[1, 0.04], left=0.03, right=0.9, top=0.83, bottom=0.075, wspace=0.05)
+    with house.scaled(house.FRAME_TYPE):
+        fig = plt.figure(figsize=(8.4, 8.0), dpi=125)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1, 0.04], left=0.03, right=0.88, top=0.84, bottom=0.06, wspace=0.05)
     north = hemi == "NH"
     proj = ccrs.NorthPolarStereo(central_longitude=0) if north else ccrs.SouthPolarStereo(central_longitude=0)
     ax = fig.add_subplot(gs[0, 0], projection=proj)
@@ -454,54 +460,22 @@ def render(uv, lev, hemi, date, time, step_h, out_path: Path, source: str = "con
 
     init = pd.Timestamp(f"{date}T{time}:00")
     valid = init + pd.Timedelta(hours=step_h)
-    tag = f"F{step_h:03d}" if step_h else "analysis"
-    fig.suptitle(
-        f"Stratospheric vortex winds — {lev} hPa, {'northern' if north else 'southern'} hemisphere",
-        fontsize=14,
-        fontweight="bold",
-        x=0.03,
-        ha="left",
-        y=0.975,
-    )
     single = model in SINGLE
-    if step_h == 0 and model == "ifs":
-        what = "ECMWF IFS control analysis, the state IFS-ENS starts from"
-    elif single:
-        what = f"ECMWF {MODEL[model] + ' analysis' if step_h == 0 else source}"
-    else:
-        what = f"{CENTRE[model]} {MODEL[model]} " + ("control (the analysis)" if step_h == 0 else source)
+    # the analysis is one state whatever the model: an ensemble's is its control's
+    what = ("analysis" if single else "the control's analysis") if step_h == 0 else ("one run" if single else source)
+    when = "analysis" if step_h == 0 else f"day {step_h / 24:g}"
+    fig.text(0.03, 0.962, f"{MODEL[model]} · {lev} hPa winds: {valid:%a %-d %b %HZ} ({when})", fontsize=14,
+             fontweight="bold")  # fmt: skip
     fig.text(
         0.03,
-        0.935,
-        f"{what} · {date[:4]}-{date[4:6]}-{date[6:]} {time}Z {tag} · "
-        f"valid {valid:%a %d %b %HZ}\n"
-        f"{'speed' if step_h == 0 or single else 'speed of the mean wind'} shaded, "
-        f"{'barbs' if step_h == 0 or single else 'its barbs'} in m s$^{{-1}}$ (half 5, full 10, pennant 50)\n"
-        f"black: geopotential height, dam, every {HEIGHT_STEP[lev]} dam · thin lines: the speed levels · red: u = 0 (vortex edge, to 80°)\n"
-        f"dashed ring: 60° · the disc at the pole: left blank poleward of {POLE_MASK_LAT:.0f}°",
-        fontsize=9,
-        color="#555",
-        ha="left",
-        va="top",
-        linespacing=1.45,
-    )
-    fig.text(
-        0.03,
-        0.012,
-        (
-            "One run, not an ensemble: by the second week its vortex shape is largely its own, so a split\n"
-            "here is one realisation of many. "
-            if single
-            else "Where the members disagree the mean is weaker and smoother than any one of them: a split carried by a "
-            "few\nmembers shows as a stretched, slackened vortex, not two centres. "
-        )
-        + "Colour scales are fixed per level, the same in both hemispheres.",
-        fontsize=8,
-        color="#6f6b64",
-        ha="left",
-        va="bottom",
+        0.895,
+        f"Run {init:%Y-%m-%d %HZ} · {'Northern' if north else 'Southern'} Hemisphere · {what}\n"
+        f"black: height every {HEIGHT_STEP[lev]} dam · red: zero zonal wind · dashed: 60°",
+        fontsize=9.5,
+        color="#333",
         linespacing=1.4,
     )
+    fig.text(0.03, 0.012, CREDIT[CENTRE[model]].format(MODEL[model]), fontsize=8, color="#6f6b64")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     # loop frames: WebP q65 method 6 (~30-35 % fewer bytes than q82; text, contours and colour bars unchanged at 1x)
