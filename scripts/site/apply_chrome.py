@@ -214,17 +214,17 @@ PRODUCTS = [
                     ),
                     (
                         "/stratosphere.html#vortex",
-                        "The next two weeks",
-                        "Every model's vortex to day 15 (its strength and the chance of a sudden warming, split or displaced member by member, the 10 hPa temperature, the vortex winds, the dripping paint, the upper stratosphere to 1 hPa), the waves driving it (the 100 hPa heat flux with the warning meter, waves 1 and 2, the E–P flux) and whether its anomaly is coming down to the surface (the polar cap, the Arctic Oscillation and NAO from every ensemble's members).",
+                        "The vortex, days 1–35",
+                        "Every model's vortex to day 15 and GEPS and GEFS to day 35 (its strength and the chance of a sudden warming, split or displaced member by member, the 10 hPa temperature, the vortex winds, the dripping paint, the upper stratosphere to 1 hPa), the waves driving it (the 100 hPa heat flux with the warning meter, waves 1 and 2, the E–P flux) and whether its anomaly is coming down to the surface (the polar cap, the Arctic Oscillation and NAO from every ensemble's members).",
                         "Twice daily",
                         "The vortex, its waves and the surface",
                     ),
                     (
-                        "/stratosphere.html#vortex35",
-                        "Weeks 3–5 and the season",
-                        "GEPS and GEFS to day 35 (drift-corrected vortex diagnostics, loops and dripping paint, the 100 hPa heat flux), the C3S multi-model December vortex calibrated on its hindcasts, SEAS5's vortex, QBO and annular mode, and this winter's odds from the QBO and ENSO.",
+                        "/stratosphere.html#c3svortex",
+                        "The season ahead",
+                        "The C3S multi-model December vortex calibrated on its hindcasts, SEAS5's vortex, QBO and annular mode, and this winter's odds from the QBO and ENSO.",
                         "Daily",
-                        "GEPS, GEFS, C3S and SEAS5",
+                        "The winter's vortex from C3S and SEAS5",
                     ),
                     (
                         "/strat-models.html",
@@ -803,8 +803,14 @@ HOME_GROUPS = {"Studies"}
 HOME_CARDS = REPO / "assets/site/cards"
 
 
+# an entry whose href moved keeps its picture's file name
+CARD_STEMS = {"/stratosphere.html#c3svortex": "stratosphere_vortex35"}
+
+
 def home_card(href: str) -> str:
     """The card picture's file stem for a menu href: "/circulation.html#dt" -> "circulation_dt"."""
+    if href in CARD_STEMS:
+        return CARD_STEMS[href]
     return re.sub(r"[-/#.]+", "_", href.replace(".html", "")).strip("_")
 
 
