@@ -221,11 +221,9 @@
   .cl-tile .bar { display: block; height: 12px; border-radius: 3px; overflow: hidden; background: #e8ebe4; }
   .cl-tile .bar i, .cl-key i.bar { display: block; height: 100%; background: var(--accent); }
   .cl-tile .wd { font-size: 0.86rem; color: var(--ink2); white-space: nowrap; }
-  .cl-tile .wd i.ens, .cl-key i.ens { display: inline-block; width: 9px; height: 9px; margin-left: 5px; border-radius: 2px; background: #c9871f; }
   .cl-key { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; font-size: 0.9rem; color: var(--ink2); margin: 0 0 0.4rem; }
   .cl-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .cl-key i.bar { width: 22px; height: 10px; border-radius: 2px; }
-  .cl-key i.ens { margin-left: 0; }
   .cl-head { font-size: 1.12rem; color: var(--ink); margin: 0.2rem 0 0.6rem; max-width: 80rem; }
   .cl-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 1500px; }
   .cl-maps--one { grid-template-columns: minmax(0, 620px); }
@@ -2803,7 +2801,7 @@
   // windows and each day), each tile the share of the members' spread that one pattern holds; then the period's maps,
   // drawn here from its file of 2.5-degree grids: the members at either end of the pattern and the difference between
   // them, every member's place along it by ensemble, and where the ensembles' own means differ ─────────────────────
-  var CL_R = { z: [RANGE.z500.anom[0], 1, "m"], m: [RANGE.msl.anom[0], 0.1, "hPa"] }, CL_D = 60, clGrids = {}, clLut = null;   // a field's colour range, its file units, its unit; the ensembles' departures' range, m
+  var CL_R = { z: [RANGE.z500.anom[0], 1, "m"], m: [RANGE.msl.anom[0], 0.1, "hPa"] }, CL_D = 120, clGrids = {}, clLut = null;   // a field's colour range, its file units, its unit; the ensembles' departures' range, m
   function clOk() { return !!(CL && CL.version === 2); }
   function clPeriod() {                                            // the window or day shown, with its label
     if (st.cwin !== "day") {
@@ -2905,11 +2903,11 @@
     var b = document.createElement("button"), pat = R && R.pattern, on = pat && pat.shown;
     b.type = "button"; b.className = "cl-tile"; b.setAttribute("aria-pressed", String(pressed)); b.title = title; b.onclick = onPick;
     b.innerHTML = "<span class=\"dt\">" + escH(top) + "</span><span class=\"bar\">" + (on ? "<i style=\"width:" + Math.min(100, Math.round(pat.explained / 0.6 * 100)) + "%\"></i>" : "") + "</span>" +
-      "<span class=\"wd\">" + (on ? pct(pat.explained) : "&ndash;") + (R && R.between && R.between.shown ? "<i class=\"ens\" title=\"The ensembles differ\"></i>" : "") + "</span>";
+      "<span class=\"wd\">" + (on ? pct(pat.explained) : "&ndash;") + "</span>";
     return b;
   }
   function clSummary(R) {
-    return (R.pattern.shown ? "one pattern holds " + pct(R.pattern.explained) + " of the members' spread" : "no single pattern stands out") + (R.between && R.between.shown ? "; the ensembles differ" : "");
+    return (R.pattern.shown ? "one pattern holds " + pct(R.pattern.explained) + " of the members' spread" : "no single pattern stands out");
   }
   var clSeq = 0;
   function renderClusters() {
@@ -2936,7 +2934,7 @@
       var R = (CL.results[D.key] || {})[st.cdom];
       $("clDays").appendChild(clTile(shortDate(D.date), R, st.cwin === "day" && st.cday === D.day, "Day " + D.day + ", " + dayLong(D.date) + (R ? ": " + clSummary(R) : ""), pick("day", D.day)));
     });
-    $("clKey").innerHTML = "<span><i class=\"bar\"></i>share of the spread inside the ensembles that one pattern holds (none: no pattern stands out)</span><span><i class=\"ens\"></i>the ensembles differ</span>";
+    $("clKey").innerHTML = "<span><i class=\"bar\"></i>share of the spread inside the ensembles that one pattern holds (none: no pattern stands out)</span>";
     var cur = clPeriod(), P = cur && cur.P, R = P && CL.results[P.key] && CL.results[P.key][st.cdom];
     if (!R) { $("clHead").textContent = "Not every ensemble's run reaches this period."; return; }
     var pat = R.pattern, btw = R.between, F = st.cfld, rng = CL_R[F], fname = F === "z" ? "500 hPa height" : "sea-level pressure", where = CDOMS[st.cdom] + ", " + cur.label + ": ";
