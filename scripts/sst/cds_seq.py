@@ -30,8 +30,8 @@ queue and then runs in minutes, so sent one after another an issue took days. Th
 a dataset in its queue and rejects any beyond that ("Maximum number queued requests for this dataset has been
 reached"; 21 of 25 sent together on 2026-12-11 were rejected, three stood). CDS_SEQ_AHEAD sets how held() treats them:
 "queue" places the request (unless a job of the key holds it) while fewer than AHEAD_MAX of the key's jobs are queued or
-running, and raises Queued either way; "collect" awaits a request a job holds and raises Queued for one that none
-does; "check" raises Queued without touching the CDS (a run that only reports what is still owed, the files coming
+running, and raises Queued either way; "collect" downloads a request whose job has finished and raises Queued for
+one still queued or held by no job (waiting on one job would leave the other places in the queue empty); "check" raises Queued without touching the CDS (a run that only reports what is still owed, the files coming
 from elsewhere). A caller alternates queue and collect passes until nothing is owed (run_seas5.sh fetch-sub). Every
 other request, and every other client of the key, still waits for an idle key.
 """
@@ -291,6 +291,8 @@ def held(dataset: str, req: dict, tmp) -> bool:
         if AHEAD == "collect":
             _owed(tmp, "no job holds it yet")
         return False
+    if AHEAD == "collect" and remote.status != "successful":  # the next pass places the following requests meanwhile
+        _owed(tmp, f"job {remote.request_id} is still {remote.status}")
     print(f"    adopting the key's job {remote.request_id} ({remote.status})", flush=True)
     try:
         remote.download(str(tmp))

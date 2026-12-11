@@ -63,8 +63,8 @@ fetch)
   ;;
 fetch-sub)
   # SEAS5_SUB=ahead (the machine that fetches the issue's daily and six-hourly forecasts): the CDS holds a few
-  # requests of the key in its queue at once (cds_seq AHEAD_MAX), so a pass places the next ones and a pass awaits
-  # those placed, in the order of the page's cards, until nothing is owed or SUB_DEADLINE has passed.
+  # requests of the key in its queue at once (cds_seq AHEAD_MAX), so a pass places the next ones and a pass collects
+  # those that have finished, in the order of the page's cards, until nothing is owed or SUB_DEADLINE has passed.
   # SEAS5_SUB=check (a run that gets those files from elsewhere): nothing is asked of the CDS, the pass only lists
   # what is still owed. Unset: each sequential.
   SUBS=("seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_wind.py fetch" "seas5_snow.py fetch"
@@ -78,7 +78,7 @@ fetch-sub)
       [ -s "$CDS_SEQ_OWED" ] || break                                  # everything is here
       [ "$(date +%s)" -lt "${SUB_DEADLINE:-0}" ] || break
       T=$(date +%s); : > "$CDS_SEQ_OWED"; CDS_SEQ_AHEAD=collect subs | grep -e "done " -e "adopting" -e "failed" || true
-      # a pass that had nothing to await (the queue is held by other requests) comes back in a quarter of an hour
+      # a pass that collected nothing comes back in a quarter of an hour
       if [ $(( $(date +%s) - T )) -lt 600 ]; then sleep 900; else sleep 60; fi
     done
     export CDS_SEQ_AHEAD=check ;;   # the list of what is still owed, below, asks the CDS for nothing more
