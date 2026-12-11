@@ -167,7 +167,7 @@ def render(out: Path = OUT) -> None:
     lines = ["Members with an event (RI > 1 for 10+ days,", "Siberia upward and Canada downward):", ""]
     for m, v in ms.items():
         share = v["event_share"]
-        lines.append(f"  {MODELS[m][0]:9s} {'—' if share is None else f'{100 * share:.0f} %'}")
+        lines.append(f"  {MODELS[m][0]}: {'—' if share is None else f'{100 * share:.0f} %'}")
     sh = gefs_shear()
     lines += ["", "Messori's third criterion, a reflecting", "upper stratosphere:"]
     lines += [f"  {x}" for x in sh] if sh else ["  (no GEFS upper-air run)"]
@@ -191,8 +191,7 @@ def render(out: Path = OUT) -> None:
                 f"({ref['period'][0][:4]}–{ref['period'][1][:4]}, December–March):",
                 *after,
             ]
-    side.text(0, 1, "\n".join(lines), transform=side.transAxes, va="top", fontsize=8.6, color=INK, family="DejaVu Sans",
-              linespacing=1.5)  # fmt: skip
+    side.text(0, 1, "\n".join(lines), transform=side.transAxes, va="top", fontsize=9.5, color=INK, linespacing=1.5)
 
     fig.text(0.055, 0.975, f"Regional reflection index (Messori et al. 2022) — newest run {t1:%d %b %Y %HZ}", fontsize=15,
              fontweight="bold", color=INK, va="top")  # fmt: skip

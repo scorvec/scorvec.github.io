@@ -182,7 +182,12 @@ def members(model: str, init: pd.Timestamp, s: dict, ctrl: dict | None, credit: 
     ax2.set_xticks(days)
     ax2.set_xticklabels([f"{v:%-d %b}" if d % 2 == 0 else "" for d, v in zip(days, valid)], fontsize=8.5)
     ax2.grid(axis="y", alpha=0.22)
-    ax2.legend(fontsize=8.5, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=3, frameon=False)
+    ax2.bar([0], [0], color=STATE_COLOUR["centred"], label="one vortex, in place")  # the rows' grey, named
+    ax2.legend(fontsize=8.5, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=4, frameon=False)
+    if not (st > 0).any():  # a quiet run says so, where the picture is otherwise a grey block over an empty chart
+        quiet = {"ha": "center", "va": "center", "fontsize": 11, "color": "#3d3b37"}
+        ax.text(0.5, 0.5, "Every member keeps one vortex in place on every day", transform=ax.transAxes, **quiet)
+        ax2.text(0.5, 0.5, "No member's vortex splits, is displaced or vanishes", transform=ax2.transAxes, **quiet)
     ax2.set_title("Share of members", fontsize=11, fontweight="bold", loc="left")
     lab = RR.MODEL_LABEL[model]
     fig.suptitle(f"{lab} · the polar vortex at 10 hPa, member by member · run {init:%Y-%m-%d %HZ}", fontsize=13.5,
