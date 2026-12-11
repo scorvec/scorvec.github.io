@@ -10,12 +10,11 @@
     house.halo(label)                  # a label that lines or hatching cross: they stop short of its letters
     house.place(ax, "day 10", xy, spots, avoid)   # a point's label at the first spot clear of markers and labels
     house.clear(fig)                   # last, before saving: the figure's own text stays off its panels
-    house.labels(fig)                  # a loop frame, which clear() must not resize: the axis labels' weight and size
 
 Type: Source Sans 3 from scripts/lib/fonts when the files are there (the site's text face, OFL), else DejaVu Sans;
 nothing below 8 pt at the canvas size. Colours: the site tokens (assets/site.css); titles set left, semibold; axis
-labels semibold in ink at 11 pt or more, whatever size a figure wrote (labels(), run by clear()); legends without a
-frame line. Geometry, grids, spines, dpi and the colour maps stay each product's own (loop frames must keep
+labels semibold in ink at 11 pt or more, whatever size a figure wrote (labels(), run whenever a figure is saved);
+legends without a frame line. Geometry, grids, spines, dpi and the colour maps stay each product's own (loop frames must keep
 their size from frame to frame, and the maps keep their detailed palettes).
 """
 
@@ -86,13 +85,15 @@ def fonts() -> str:
     return FAMILY if files else "DejaVu Sans"
 
 
-def _type_scale(k: float) -> None:
-    """Draw every figure's text and lines ``k`` times larger against its panels, at the same size in pixels: a figure
-    asked for at W inches is made at W / k inches and k times the resolution, so a size in points covers k times as
-    much of it. The pages show the figures narrower than they are drawn, and this is what brings their type back up."""
+def _hooks(k: float) -> None:
+    """What every figure gets, however it is made and saved (set once, on matplotlib's Figure): its axis labels in the
+    house weight and size when it is saved (``labels``); and, with ``k`` other than 1, its text and lines ``k`` times
+    larger against its panels at the same size in pixels - a figure asked for at W inches is made at W / k inches and
+    k times the resolution, so a size in points covers k times as much of it. The pages show the figures narrower
+    than they are drawn, and this is what brings their type back up."""
     from matplotlib.figure import Figure
 
-    if k == 1 or getattr(Figure, "_house_scale", None):
+    if getattr(Figure, "_house", None):
         return
     init, save = Figure.__init__, Figure.savefig
 
@@ -101,15 +102,18 @@ def _type_scale(k: float) -> None:
         init(self, figsize=(w / k, h / k), dpi=(dpi or mpl.rcParams["figure.dpi"]) * k, **kw)
 
     def savefig(self, *args, dpi=None, **kw):
+        labels(self)
         return save(self, *args, dpi=dpi * k if isinstance(dpi, (int, float)) else dpi, **kw)
 
-    Figure.__init__, Figure.savefig, Figure._house_scale = __init__, savefig, k
+    Figure.savefig, Figure._house = savefig, True
+    if k != 1:
+        Figure.__init__ = __init__
 
 
 def apply(scale: float | None = None) -> None:
     """Set the house style on matplotlib's rcParams (idempotent). ``scale`` (else HOUSE_TYPE_SCALE, else TYPE_SCALE)
-    enlarges the figures' type against their panels (``_type_scale``)."""
-    _type_scale(scale or float(os.environ.get("HOUSE_TYPE_SCALE", TYPE_SCALE)))
+    enlarges the figures' type against their panels (``_hooks``)."""
+    _hooks(scale or float(os.environ.get("HOUSE_TYPE_SCALE", TYPE_SCALE)))
     mpl.rcParams.update(RC)
     mpl.rcParams["font.family"] = [
         fonts(),
