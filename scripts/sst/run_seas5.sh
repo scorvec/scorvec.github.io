@@ -41,10 +41,13 @@ step() {   # step <label> <command...> — best-effort; a failed product never s
 timed() {   # timed <label> <command...> — a step that ends at SUB_DEADLINE; not started or cut short = pending
   local label="$1" left=$(( ${SUB_DEADLINE:-0} - $(date +%s) )) rc; shift
   if [ "$left" -lt 30 ]; then echo "$label: no time left this run"; PENDING+=("$label"); return; fi
+  local owed=0; [ -n "${CDS_SEQ_OWED:-}" ] && owed=$(wc -l < "$CDS_SEQ_OWED" 2>/dev/null || echo 0)
   echo "::group::$label"
   timeout --signal=INT --kill-after=60 "$left" "$@"; rc=$?
   echo "::endgroup::"
-  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then echo "$label: still in the CDS queue — the next run continues"; PENDING+=("$label")
+  if [ -n "${CDS_SEQ_OWED:-}" ] && [ "$(wc -l < "$CDS_SEQ_OWED" 2>/dev/null || echo 0)" -gt "$owed" ]; then
+    echo "$label: not all here yet"; PENDING+=("$label")
+  elif [ $rc -eq 124 ] || [ $rc -eq 137 ]; then echo "$label: still in the CDS queue — the next run continues"; PENDING+=("$label")
   elif [ $rc -ne 0 ]; then echo "::warning::$label FAILED"; FAILED+=("$label"); fi
 }
 
@@ -59,7 +62,23 @@ fetch)
   exit 0
   ;;
 fetch-sub)
-  # each sequential, in the order of the page's cards
+  # SEAS5_SUB=ahead (the machine that fetches the issue's daily and six-hourly forecasts): every request is placed
+  # on the CDS first, so their hours in its queue overlap, then each is awaited in the order of the page's cards.
+  # SEAS5_SUB=check (a run that gets those files from elsewhere): nothing is asked of the CDS, the pass only lists
+  # what is still owed. Unset: each sequential.
+  export CDS_SEQ_OWED="${CDS_SEQ_OWED:-$(mktemp)}"
+  case "${SEAS5_SUB:-}" in
+  ahead)
+    export CDS_SEQ_AHEAD=queue
+    for s in "seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_wind.py fetch" "seas5_snow.py fetch" \
+             "seas5_regimes_fetch.py forecast" "seas5_ssw.py fetch --only u10"; do
+      # shellcheck disable=SC2086
+      "$PY" $s --issue "$ISSUE" || true
+    done
+    echo "placed on the CDS: $(sort -u "$CDS_SEQ_OWED" | wc -l | tr -d ' ') request(s)"; : > "$CDS_SEQ_OWED"
+    export CDS_SEQ_AHEAD=collect ;;
+  check) export CDS_SEQ_AHEAD=check ;;
+  esac
   timed "fetch popT (6-hourly t2m, US + Brazil)"      "$PY" seas5_popT.py fetch --issue "$ISSUE"
   timed "fetch extremes (daily Tmax/Tmin)"            "$PY" seas5_extremes.py fetch --issue "$ISSUE"
   timed "fetch wind (6-hourly 10 m u/v, US)"          "$PY" seas5_wind.py fetch --issue "$ISSUE"

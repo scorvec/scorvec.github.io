@@ -40,7 +40,10 @@ name: ECMWF SEAS5 seasonal outlook (monthly)
 # build for a start month can also run separately: seas5-lead7.yml mode=tables.
 #
 # CDS courtesy: one key, so every request is sequential (never parallel), retried at most three times
-# with a pause, and nothing already held is requested again. Licence: Copernicus (the page carries
+# with a pause, and nothing already held is requested again. The one exception is the issue's daily and six-hourly
+# forecasts (25 requests, each hours in the CDS queue): they are not fetched here. The machine that fetches them
+# queues them together and uploads the files to the release SUB_TAG; this job takes them from there (SEAS5_SUB=check
+# makes the fetch step ask the CDS for nothing and list what is still owed). Licence: Copernicus (the page carries
 # "Contains modified Copernicus Climate Change Service information 2026"). The CDS client sends its
 # own honest User-Agent (cdsapi/<version>).
 #
@@ -79,6 +82,8 @@ concurrency:
 
 env:
   REF_TAG: seas5-ref-v1
+  SUB_TAG: seas5-sub-v1
+  SEAS5_SUB: check
   MPLBACKEND: Agg
   PYTHONUNBUFFERED: '1'
 
@@ -219,11 +224,27 @@ jobs:
           [ $rc -eq 0 ] || { echo "::error::forecast fetch failed"; exit 1; }
           echo "ready=1" >> "$GITHUB_OUTPUT"
 
-      # First run of an issue: ten minutes, which collects what earlier runs' requests already hold on the CDS.
-      - name: Fetch the sub-daily forecasts (CDS, sequential, time-limited)
+      # Assets are named <folder>.<file>; a file already here (the cache) is not downloaded again.
+      - name: Take the sub-daily forecasts from the release
+        if: steps.gate.outputs.run == '1' && steps.fetch.outputs.ready == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ISSUE="${{ steps.gate.outputs.issue }}"; D=scripts/sst/data/seas5; n=0
+          for a in $(gh release view "$SUB_TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep "_${ISSUE}" || true); do
+            dest="$D/${a%%.*}/${a#*.}"
+            [ -s "$dest" ] && continue
+            mkdir -p "$(dirname "$dest")"
+            gh release download "$SUB_TAG" --repo "$GITHUB_REPOSITORY" -p "$a" -O "$dest" --clobber \
+              || { rm -f "$dest"; echo "::warning::$a not downloaded"; continue; }
+            n=$((n + 1))
+          done
+          echo "took $n file(s) from $SUB_TAG"
+
+      - name: List the sub-daily forecasts still owed
         if: steps.gate.outputs.run == '1' && steps.fetch.outputs.ready == '1'
         run: |
-          if [ "${{ steps.gate.outputs.first }}" = "1" ]; then D=$(( $(date +%s) + 600 )); else D=$(( JOB_T0 + 150 * 60 )); fi
+          D=$(( $(date +%s) + 600 ))
           SEAS5_PENDING="$RUNNER_TEMP/seas5_pending.txt" SUB_DEADLINE="$D" scripts/sst/run_seas5.sh fetch-sub "${{ steps.gate.outputs.issue }}"
           echo "SEAS5_PENDING=$RUNNER_TEMP/seas5_pending.txt" >> "$GITHUB_ENV"
 

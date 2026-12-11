@@ -99,6 +99,8 @@ def _fetch(ym: str, m7: bool) -> bool:
                 os.replace(tmp, dest)
                 print(f"    done {dest.stat().st_size / 1e6:.0f} MB in {(time.time() - t0) / 60:.1f} min", flush=True)
                 return True
+        except cds_seq.Queued:
+            return False
         except Exception as e:  # noqa: BLE001
             print(f"    attempt {attempt + 1} failed ({str(e)[:120]})", flush=True)
             time.sleep(30)
@@ -163,6 +165,8 @@ def fetch_hindcast(ym: str, k: int) -> bool:
                 os.replace(tmp, dest)
                 print(f"    done {dest.stat().st_size / 1e6:.0f} MB in {(time.time() - t0) / 60:.1f} min", flush=True)
                 return True
+        except cds_seq.Queued:
+            return False
         except Exception as e:  # noqa: BLE001
             print(f"    attempt {attempt + 1} failed ({str(e)[:120]})", flush=True)
             time.sleep(30)

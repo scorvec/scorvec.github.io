@@ -75,6 +75,8 @@ def _retrieve(req: dict, dest: Path, what: str) -> bool:
                 os.replace(tmp, dest)
                 print(f"    done {dest.stat().st_size / 1e6:.0f} MB in {(time.time() - t0) / 60:.1f} min", flush=True)
                 return True
+        except cds_seq.Queued:
+            return False
         except Exception as e:  # noqa: BLE001
             msg = str(e)
             print(f"    attempt {attempt + 1} failed ({msg[:160]})", flush=True)

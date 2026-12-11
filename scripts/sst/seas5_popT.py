@@ -217,6 +217,8 @@ def fetch_chunk(region: str, ym: str, k: int) -> bool:
                 os.replace(tmp, dest)
                 print(f"    done {dest.stat().st_size / 1e6:.0f} MB in {(time.time() - t0) / 60:.1f} min", flush=True)
                 return True
+        except cds_seq.Queued:
+            return False
         except Exception as e:  # noqa: BLE001
             msg = str(e).replace("\n", " ")
             if "no data" in msg.lower() or (

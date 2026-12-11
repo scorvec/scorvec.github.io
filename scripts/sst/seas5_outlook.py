@@ -255,6 +255,8 @@ def _retrieve(kind: str, years: list[str], month: str, dest: Path) -> bool:
                 os.replace(tmp, dest)
                 print(f"    done {dest.stat().st_size / 1e6:.0f} MB in {(time.time() - t0) / 60:.1f} min", flush=True)
                 return True
+        except cds_seq.Queued:
+            return False
         except Exception as e:  # noqa: BLE001
             msg = str(e).replace("\n", " ")
             # "no data" is MARS saying the selection is empty. A 404 on the CDS's own job URL (.../retrieve/v1/jobs/...)

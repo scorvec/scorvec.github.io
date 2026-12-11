@@ -255,6 +255,8 @@ def _cds(dataset: str, req: dict, dest: Path, label: str) -> bool:
                 print(f"    done {dest.stat().st_size / 1e6:.0f} MB in {dt:.1f} min", flush=True)
                 _log_volume(label, dest.stat().st_size, dt)
                 return True
+        except cds_seq.Queued:
+            return False
         except Exception as e:  # noqa: BLE001
             msg = str(e).replace("\n", " ")
             print(f"    {label}: attempt {attempt + 1} failed ({msg[:300]})", flush=True)
