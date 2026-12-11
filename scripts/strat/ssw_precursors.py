@@ -36,6 +36,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
@@ -240,7 +241,7 @@ def fig_qbo(R, out):
     for off, key, lab, col in ((0.19, "e", "QBO easterly", C["e"]), (-0.19, "w", "QBO westerly", C["w"])):
         ax.barh(y + off, [h[key] for h in ht], height=0.36, color=[col if h["sig"] else NS for h in ht], label=lab)
     for i, h in enumerate(ht):
-        ax.text(
+        note = ax.text(
             0.985,
             i,
             f"odds ratio {h['or']:.2f}{'' if h['sig'] else ' n.s.'}   {h['agree']}/{h['models']} models",
@@ -249,10 +250,13 @@ def fig_qbo(R, out):
             va="center",
             fontsize=8,
             color=INK,
+            zorder=4,
         )
+        house.halo(note)  # (the gridlines stop short of it)
     ax.set_yticks(y, [f"{h['lev']} hPa" for h in ht])
     ax.invert_yaxis()
     ax.set_xlim(0, 1.0)
+    ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
     ax.set_xlabel("share of winters with a Dec–Mar sudden warming", fontsize=9)
     ax.set_title(f"CMIP6, QBO models, {Q['cmip6_winters']:,} winters", loc="left", fontsize=10.5, color=INK)
     ax.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.45, 1.0), ncol=2)
@@ -298,6 +302,7 @@ def fig_enso(R, out):
     ax.set_xticks(x, bins, fontsize=8.5)
     ax.set_ylim(0, 0.95)
     ax.set_xlabel("December–February Niño-3.4 (K; model values rescaled to the observed spread)", fontsize=9)
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
     ax.set_ylabel("share of winters with a sudden warming", fontsize=9)
     ax.legend(frameon=False, fontsize=8.2, loc="upper left")
     style(ax)
@@ -310,6 +315,7 @@ def fig_enso(R, out):
             np.arange(4) + (i - 1.5) * 0.2, v, width=0.19, color=C[cls], label=f"{lab} ({N['months_n'][cls]:,} events)"
         )
     ax.set_xticks(range(4), ["Dec", "Jan", "Feb", "Mar"])
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
     ax.set_ylabel("share of the class's events", fontsize=9)
     lt = T["late_en_vs_neutral"]
     ax.set_title(
@@ -488,6 +494,7 @@ def card(R, out, out_json, repo):
     ax.set_yticks([])
     ax.set_ylim((len(rows) - 1) * 1.5 + 1.2, -1.0)
     ax.set_xlim(0, 1)
+    ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
     ax.set_xlabel("share of winters with a Dec–Mar sudden warming (95 % interval)", fontsize=9)
     ax.set_title("CMIP6, 5 models with a realistic QBO", loc="left", fontsize=10.5, color=INK)
     style(ax)
