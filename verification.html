@@ -2440,7 +2440,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     const aifs = sel.p.startsWith("aifs");
     document.querySelector(".vhead").hidden = aifs;
     if (!aifs) return;
-    const frame = sel.p !== "aifs" && AV_CARDS[sel.p] && $(AV_CARDS[sel.p]).querySelector("iframe");
+    const frame = sel.p === "aifs_loops" && $(AV_CARDS[partOf(sel)]).querySelector("iframe");
     if (frame && !frame.getAttribute("src")) frame.src = frame.dataset.src;
     if (sel.p !== "aifs") return;
     av.a = sel.a; av.b = sel.b;
@@ -2455,9 +2455,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     ["aifs", "Scorecard", "every variable, by day"],
     ["aifs_lead", "Scores by day", "RMSE, bias, skill and activity"],
     ["aifs_spectra", "Power spectra", "the blurring and its matching"],
-    ["aifs_loop", "Pressure and rain loop", "the two runs side by side"],
-    ["aifs_z500", "500 hPa height loop", "Northern Hemisphere"],
-    ["aifs_t2m", "2 m temperature loop", "North America"]]];
+    ["aifs_loops", "Loops", "the two runs side by side"]]];
+  const AV_LOOPS = [["aifs_loop", "Pressure and rain"], ["aifs_z500", "500 hPa height"], ["aifs_t2m", "2 m temperature"]];
   const AV_MORE = {
     aifs: {
       a: avOpt("Against the single", [["matched", "member 0, matched"], ["control", "member 0, as published"], ["ensmean", "ensemble mean"]]),
@@ -2480,48 +2479,53 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   };
 
   // the views of the stage (assets/stage.js), in the order of the list: [id, name, the list's note, the card's id,
-  // gated: the card's own script shows it once its data is here]; the AIFS group, with its options and image views, goes
-  // in before the database
+  // gated: the card's own script shows it once its data is here]. A view of several cards names them in place of
+  // the one, [the card's old view id (its notes' and its old links'), the choice's label, the card's id], under one
+  // switch; the AIFS group, with its options and image views, goes in before the database
   const VIEWS = [
     ["Days 1–10: single runs", [
-      ["overview", "Every model", "single runs and ensembles, one table", "overview-card", true],
-      ["summary", "Summary", "who leads, at a glance", "glance"],
+      ["summary", "Summary", "who leads, and every model in one table", [["summary", "Who leads", "glance"], ["overview", "Every model", "overview-card"]]],
       ["scores", "Scorecard", "one model against another", "scores"],
-      ["growth", "Headline variables", "error by day, eight variables", "growth-card", true],
-      ["lead", "One variable", "RMSE and bias by day", "lead-card", true],
-      ["regions", "By region", "bias or RMSE by day, region by region", "regions-card", true],
+      ["byday", "Error by day", "headline variables, one variable, or by region",
+        [["growth", "Headline variables", "growth-card"], ["lead", "One variable", "lead-card"], ["regions", "By region", "regions-card"]], true],
       ["acc", "500 hPa skill", "anomaly correlation", "acc-card", true],
-      ["profiles", "Upper air", "error by pressure level", "profile-card", true],
-      ["uppermaps", "Upper-air maps", "error by level, against ERA5 or an analysis", "uppermap-card", true],
-      ["stations", "Station map", "error at each station", "map-card"],
-      ["biasmaps", "Bias maps", "too high or too low, where", "biasmap-card", true],
-      ["countries", "By country", "the G20's errors run by run", "country-card", true],
+      ["upper", "Upper air", "error by pressure level, and on maps", [["profiles", "By level", "profile-card"], ["uppermaps", "Maps", "uppermap-card"]], true],
+      ["maps", "Surface maps", "error at each station, and where the bias is", [["stations", "Each station", "map-card"], ["biasmaps", "Bias maps", "biasmap-card"]]],
+      ["places", "Country or region", "errors run by run, in a country or your own box",
+        [["countries", "A country", "country-card"], ["myregion", "Your own box", "region-card"]], true],
       ["wind", "Wind speed", "the distribution, calms to gales", "wind-card", true],
-      ["rain", "US rain scores", "threat and fractions skill", "precip-card", true],
-      ["rainmaps", "US rain maps", "too wet or too dry, where", "rainmap-card", true]]],
+      ["rain", "US rain", "threat and fractions skill, too wet or too dry", [["rain", "Scores", "precip-card"], ["rainmaps", "Maps", "rainmap-card"]], true]]],
     ["Days 1–15: ensembles", [
       ["ens", "Scorecard", "one ensemble against another", "ens-card", true],
-      ["enslead", "Error and spread", "CRPS by day, rank histograms", "enslead-card", true],
-      ["ensrel", "Probabilities", "reliability of rain and wind events", "ensrel-card", true]]],
+      ["ensday", "Error, spread and probabilities", "CRPS by day, rank histograms, reliability",
+        [["enslead", "Error and spread", "enslead-card"], ["ensrel", "Probabilities", "ensrel-card"]], true]]],
     ["Weeks 1–5", [["weeks", "GEFS and GEPS", "weekly maps against ERA5", "weeks-card", true]]],
-    ["Your own plots", [
-      ["builder", "Plot builder", "any score, variable, region and model", "builder-card", true],
-      ["myregion", "Your own region", "draw a box, get its errors", "region-card", true]]],
+    ["Your own plots", [["builder", "Plot builder", "any score, variable, region and model", "builder-card", true]]],
     ["Data", [["database", "The database", "what is kept, how to get it", "db-card", true]]],
   ];
+  // a view of several cards: its switch, the card and notes of the choice, and its cards' old ids as aliases
+  const several = (id, label, parts, gated) => {
+    const of = a => parts.find(q => q[0] === a) || parts[0];
+    return { label, a: { label: "Show", items: parts.map(q => [q[0], q[1]]) }, dom: a => of(a)[2], about: a => `about-${of(a)[0]}`, gated: !!gated };
+  };
+  const PARTS = Object.fromEntries(VIEWS.flatMap(([, items]) => items.filter(v => Array.isArray(v[3])).map(v => [v[0], v[3].map(q => q[0])])));
+  PARTS.aifs_loops = AV_LOOPS.map(q => q[0]);
+  const partOf = sel => (PARTS[sel.p] ? (PARTS[sel.p].includes(sel.a) ? sel.a : PARTS[sel.p][0]) : sel.p);   // the card's old view id
   window.STAGE = {
     guide: "/guides/verification.html",
     groups: [...VIEWS.slice(0, -1), AV_VIEWS, ...VIEWS.slice(-1)].map(([label, items]) => ({ label, items: items.map(v => v.slice(0, 3)) })),
-    aliases: { glance: "summary", method: "/guides/verification.html" },
+    aliases: { glance: "summary", method: "/guides/verification.html",
+      ...Object.fromEntries(Object.entries(PARTS).flatMap(([id, parts]) => parts.filter(q => q !== id).map(q => [q, `${id}/${q}`]))) },
     products: Object.fromEntries([
       ...VIEWS.flatMap(([, items]) => items.map(([id, label, , card, gated]) =>
-        [id, { label, about: `about-${id}`, dom: () => card, gated: !!gated }])),
+        [id, Array.isArray(card) ? several(id, label, card, gated) : { label, about: `about-${id}`, dom: () => card, gated: !!gated }])),
       ...AV_VIEWS[1].map(([id, label]) =>
-        [id, { label, about: `about-${id}`, ...(AV_CARDS[id] ? { dom: () => AV_CARDS[id] } : {}), ...AV_MORE[id] }])]),
+        [id, id === "aifs_loops" ? several(id, label, AV_LOOPS.map(([q, name]) => [q, name, AV_CARDS[q]]))
+          : { label, about: `about-${id}`, ...(AV_CARDS[id] ? { dom: () => AV_CARDS[id] } : {}), ...AV_MORE[id] }])]),
     onRender: sel => {
-      viewNow = sel.p;
-      if (sel.p === "stations") showStations();
-      if (sel.p === "myregion" && regionView) regionView.show();
+      viewNow = partOf(sel);
+      if (viewNow === "stations") showStations();
+      if (viewNow === "myregion" && regionView) regionView.show();
       avView(sel);
     },
   };
