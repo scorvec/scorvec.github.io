@@ -58,7 +58,7 @@
 }
 .sh-in {
   max-width: min(94vw, 2000px); margin: 0 auto;
-  padding: 0 clamp(1rem, 3vw, 2.5rem);
+  padding: 0 clamp(16px, 3vw, 40px);   /* in px: a page's own root size must not move the bar */
   min-height: 64px;
   display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
 }
@@ -101,7 +101,7 @@
 .sh-link:focus-visible, .sh-toggle:focus-visible, .sh-menu a:focus-visible, .st a:focus-visible, .sf a:focus-visible, .button:focus-visible {
   outline: 2px solid var(--c-accent, #274b7a); outline-offset: 2px;   /* a .button outside .sh/.st/.sf has no --c-accent */
 }
-.sh-link[aria-current="page"] { font-weight: 500; color: var(--c-accent); }
+.sh-link[aria-current="page"] { color: var(--c-accent); }   /* colour and rule only: a heavier weight would move the other menus */
 .sh-menubtn::after {
   content: ''; width: 0.42em; height: 0.42em; margin-top: -0.2em;
   border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;

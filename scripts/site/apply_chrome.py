@@ -735,6 +735,15 @@ def _current(href: str, page: str) -> str:
     return ' aria-current="page"' if href == page else ""
 
 
+def _theme(page: str) -> int | None:
+    """The menu a page belongs to: the one holding most of its entries (a page's views count, the first menu on a
+    tie), a guide with the page it explains, the sounding pages with the explorer, an explainer with their index."""
+    base = re.sub(r"^/guides/(?=.+\.html$)", "/", page)
+    base = next((d for d in ("/skewt/", "/topics/") if base.startswith(d)), base)
+    counts = [sum(it[0].split("#")[0] == base for it in group_items(columns)) for _title, _blurb, columns in PRODUCTS]
+    return counts.index(max(counts)) if max(counts) else None
+
+
 def header_html(page: str, skin: str, skip: bool = False) -> str:
     cls = "sh" + (f" sh--{skin}" if skin else "")
     # the first tab stop: past the header menus to the page's main region (only where the page has one)
@@ -745,8 +754,9 @@ def header_html(page: str, skin: str, skip: bool = False) -> str:
         '    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>',
         '    <nav class="sh-nav" id="sh-menu" aria-label="Site">\n      <ul class="sh-list">',
     ]
+    theme = _theme(page)
     for n, (title, _blurb, columns) in enumerate(PRODUCTS):
-        in_group = any(it[0] == page for it in group_items(columns))
+        in_group = n == theme
         mid = f"sh-g{n}"
         out.append('        <li class="sh-item sh-has-menu">')
         out.append(
