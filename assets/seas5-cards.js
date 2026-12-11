@@ -95,14 +95,14 @@
     var keys = T.groups[group]; if (!keys || !keys.length) { $(chartId).closest(".card").hidden = true; return; }
     var cur = first && keys.indexOf(first) >= 0 ? first : keys[0];
     var modeId = pillsId + "Mode", modeEl = $(modeId);
-    if (!modeEl) { modeEl = document.createElement("div"); modeEl.className = "controls"; modeEl.id = modeId; $(pillsId).insertAdjacentElement("afterend", modeEl); }
+    if (!modeEl) { modeEl = document.createElement("div"); modeEl.className = "controls"; modeEl.id = modeId; modeEl.dataset.l = "Show"; $(pillsId).insertAdjacentElement("afterend", modeEl); }
     var flav = keys.indexOf("nao") >= 0 && T.groups.nao && T.groups.nao.length ? ["nao"].concat(T.groups.nao) : null, nao = "nao";
     var flavEl = flav ? $(pillsId + "Flav") : null;
-    if (flav && !flavEl) { flavEl = document.createElement("div"); flavEl.className = "controls"; flavEl.id = pillsId + "Flav"; $(pillsId).insertAdjacentElement("afterend", flavEl); }
+    if (flav && !flavEl) { flavEl = document.createElement("div"); flavEl.className = "controls"; flavEl.id = pillsId + "Flav"; flavEl.dataset.l = "Definition"; $(pillsId).insertAdjacentElement("afterend", flavEl); }
     function pick(k) {
       if (flavEl) {
         flavEl.hidden = k !== "nao";
-        flavEl.innerHTML = flavEl.hidden ? "" : '<span class="ctlsep">Definition</span>' + flav.map(function (f) { return '<button class="pill' + (f === nao ? " on" : "") + '" data-k="' + f + '">' + (FLAV_SHORT[f] || T.indices[f].label) + "</button>"; }).join("");
+        flavEl.innerHTML = flavEl.hidden ? "" : flav.map(function (f) { return '<button class="pill' + (f === nao ? " on" : "") + '" data-k="' + f + '">' + (FLAV_SHORT[f] || T.indices[f].label) + "</button>"; }).join("");
         flavEl.onclick = function (ev) { var b = ev.target.closest("button"); if (!b) return; nao = b.dataset.k; pick("nao"); };
       }
       draw(k === "nao" && flav ? nao : k);
@@ -113,7 +113,7 @@
       OC().react(chartId, idxTraces(T, k), { title: e.label + (hasCal(e) && IDX_MODE.cal && !e.absolute ? " (calibrated)" : ""), yunits: e.units, xrange: idxRange(T, k), includeZero: !e.absolute || /^(u60|qbo)/.test(k) });
       $(tableId).innerHTML = idxTable(T, k);
       modeEl.hidden = !hasCal(e) || !!e.absolute;
-      modeEl.innerHTML = modeEl.hidden ? "" : '<span class="ctlsep">View</span><button class="pill' + (IDX_MODE.cal ? " on" : "") + '" data-mode="cal">Calibrated to observations</button><button class="pill' + (!IDX_MODE.cal ? " on" : "") + '" data-mode="raw">Raw model members</button>';
+      modeEl.innerHTML = modeEl.hidden ? "" : '<button class="pill' + (IDX_MODE.cal ? " on" : "") + '" data-mode="cal">Calibrated to observations</button><button class="pill' + (!IDX_MODE.cal ? " on" : "") + '" data-mode="raw">Raw model members</button>';
       modeEl.onclick = function (ev) { var b = ev.target.closest("button"); if (!b) return; IDX_MODE.cal = b.dataset.mode === "cal"; draw(k); };
     }
     pills(pillsId, keys.map(function (k) { return {key: k, label: T.indices[k].label}; }), cur, pick);

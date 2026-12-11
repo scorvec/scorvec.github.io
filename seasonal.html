@@ -38,15 +38,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=f2faa00dbe">
-<link rel="stylesheet" href="/assets/outlook.css?v=68d3ac4206">
-<link rel="stylesheet" href="/assets/stage.css?v=49c35e257a">
+<link rel="stylesheet" href="/assets/site.css?v=6a6bcea59d">
+<link rel="stylesheet" href="/assets/outlook.css?v=b33bd83a40">
+<link rel="stylesheet" href="/assets/stage.css?v=61ac6ed659">
 <script>
 // SEAS5 stratosphere cards moved to the stratosphere page (2026-10-08): forward old deep links before the stage reads the hash
 (function () { var m = {"stratCard": "s5vortex", "sswCard": "s5ssw", "polar-stratosphere": "s5cap", "stratLinkCard": "s5vortex"};
   var id = location.hash.replace(/^#/, "").split("/")[0]; if (m[id]) location.replace("/stratosphere.html#" + m[id]); })();
 </script>
 <style>
+  .sub-h { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; margin: 1.4rem 0 0.3rem; }
   .idx-note { font-size: 0.875rem; color: var(--ink2); margin: 0.2rem 0 0.6rem; min-height: 1.2em; }
   .map-grid { display: grid; gap: 1rem; }
   .map-grid figure { margin: 0; background: #fff; border: 1px solid var(--rule); padding: 0.5rem; }
@@ -265,7 +266,7 @@ window.afterPlotly = function (fn) {
 };
 </script>
 <script src="/assets/outlook-charts.js?v=a54f6e65db"></script>
-<script src="/assets/seas5-cards.js?v=6fb465d3be"></script>
+<script src="/assets/seas5-cards.js?v=bf81ded110"></script>
 <main id="main">
   <header>
     <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC CanSIPS, <span id="issueLabel">latest issue</span></div>
@@ -294,41 +295,41 @@ window.afterPlotly = function (fn) {
   <div class="dom-holder">
   <div class="card" id="c3sMapCard" data-label="Anomaly maps" data-group="Every model">
     <h2>Anomaly maps &mdash; one system at a time, or their mean</h2>
-    <div class="controls" id="c3sMapKind" style="margin-top:0.8rem"></div>
-    <div class="controls" id="c3sMapModel" style="margin-top:0.4rem"></div>
-    <div class="controls" id="c3sMapField" style="margin-top:0.4rem"></div>
-    <div class="controls" id="c3sMapPeriod" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sMapKind" data-l="Show"></div>
+    <div class="controls" id="c3sMapModel" data-l="Model"></div>
+    <div class="controls" id="c3sMapField" data-l="Variable"></div>
+    <div class="controls" id="c3sMapPeriod" data-l="Period"></div>
     <div class="map-grid" id="c3sMapImg"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sMapUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="c3sTercCard" data-label="Tercile probabilities" data-group="Every model">
     <h2>Tercile probabilities &mdash; how firmly, not just which way</h2>
-    <div class="controls" id="c3sTercModel" style="margin-top:0.8rem"></div>
-    <div class="controls" id="c3sTercField" style="margin-top:0.4rem"></div>
-    <div class="controls" id="c3sTercPeriod" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sTercModel" data-l="Model"></div>
+    <div class="controls" id="c3sTercField" data-l="Variable"></div>
+    <div class="controls" id="c3sTercPeriod" data-l="Period"></div>
     <div class="map-grid" id="c3sTercImg"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sTercUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="c3sIdxCard" data-label="Ocean indices" data-group="Every model">
     <h2>Ocean indices &mdash; every system on one axis</h2>
-    <div class="controls" id="c3sIdxPick" style="margin-top:0.8rem"></div>
+    <div class="controls" id="c3sIdxPick" data-l="Index"></div>
     <p class="idx-note" id="c3sIdxNote"></p>
     <div id="c3sIdxPlot" style="width:100%;min-height:380px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sIdxUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="c3sPopCard" data-label="Population-weighted, monthly" data-group="Every model">
     <h2>Population-weighted temperature &mdash; monthly means, every system</h2>
-    <div class="controls" id="c3sPopRegion" style="margin-top:0.8rem"></div>
-    <div class="controls" id="c3sPopModel" style="margin-top:0.4rem"></div>
-    <div class="controls" id="c3sPopKind" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sPopRegion" data-l="Region"></div>
+    <div class="controls" id="c3sPopModel" data-l="Model"></div>
+    <div class="controls" id="c3sPopKind" data-l="Show"></div>
     <div id="c3sPopPlot" style="width:100%;min-height:380px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sPopUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="c3sDayCard" data-label="Population-weighted, daily" data-group="Every model">
     <h2>Population-weighted temperature &mdash; the daily distribution, every system</h2>
-    <div class="controls" id="c3sDayRegion" style="margin-top:0.8rem"></div>
-    <div class="controls" id="c3sDayModel" style="margin-top:0.4rem"></div>
-    <div class="controls" id="c3sDayKind" style="margin-top:0.4rem"></div>
+    <div class="controls" id="c3sDayRegion" data-l="Region"></div>
+    <div class="controls" id="c3sDayModel" data-l="Model"></div>
+    <div class="controls" id="c3sDayKind" data-l="Show"></div>
     <div id="c3sDayPlot" style="width:100%;min-height:380px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sDayUpdated">&mdash;</span></div>
   </div>
@@ -339,30 +340,27 @@ window.afterPlotly = function (fn) {
   </div>
   <div class="card" id="enso-indices" data-label="ENSO indices" data-group="SEAS5 &middot; ENSO &amp; oceans">
     <h2>ENSO indices &mdash; this issue against the last three</h2>
-    <div class="controls" id="ensoPills"></div>
-    <div class="idx-note" id="ensoNote"></div>
-    <div class="controls">
-      <button class="pill" data-members="1" id="membersPill">Show all 51 members</button>
+    <div class="controls" id="ensoPills" data-l="Index"></div>
+    <div class="controls" data-l="Show">
       <button class="pill on" data-sm="0" id="smMonthly">Monthly</button>
       <button class="pill" data-sm="1" id="sm3">3-month running mean</button>
+      <span class="ctlsep">&middot;</span>
+      <button class="pill" data-members="1" id="membersPill">Show all 51 members</button>
     </div>
+    <div class="idx-note" id="ensoNote"></div>
     <div id="ensoChart" class="plot" style="height:480px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="ensoUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="pdo-amo-iod-atlantic-ni-o" data-label="PDO, AMO, IOD, Atlantic Niño" data-group="SEAS5 &middot; ENSO &amp; oceans">
     <h2>PDO, AMO, Indian Ocean Dipole, Atlantic Ni&ntilde;o</h2>
-    <div class="controls" id="otherPills"></div>
+    <div class="controls" id="otherPills" data-l="Index"></div>
     <div class="idx-note" id="otherNote"></div>
     <div id="otherChart" class="plot" style="height:460px"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="otherUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="changeCard" data-label="Maps and changes" data-group="SEAS5 &middot; Maps">
     <h2>Maps: anomaly, and what changed since the <span class="prevName">previous</span> issue</h2>
-    <div class="idx-note" id="changeMonths"></div>
-    <div style="overflow-x:auto">
-      <table class="chg" id="changeTable"></table>
-    </div>
-    <div class="controls" id="mapVar" style="margin-top:0.8rem">
+    <div class="controls" id="mapVar" data-l="Variable">
       <button class="pill on" data-v="sst">SST</button>
       <button class="pill" data-v="t2m">2 m temperature</button>
       <button class="pill" data-v="tp">Precipitation</button>
@@ -373,30 +371,35 @@ window.afterPlotly = function (fn) {
       <button class="pill" data-v="sd">Snowpack SWE anomaly (N. America)</button>
       <button class="pill" data-v="sdp">Snowpack, % of normal (N. America)</button>
     </div>
-    <div class="controls" id="mapKind" style="margin-top:0.4rem">
+    <div class="controls" id="mapKind" data-l="Show">
       <button class="pill on" data-k="anom">Anomaly</button>
       <button class="pill" data-k="chg">Change since previous issue</button>
     </div>
-    <div class="controls" id="mapPeriod" style="margin-top:0.4rem"></div>
-    <div class="controls" id="mapSeasons"></div>
+    <div class="controls" id="mapPeriod" data-l="Month"></div>
+    <div class="controls" id="mapSeasons" data-l="Season"></div>
     <p class="idx-note" id="mapChgNote" hidden></p>
     <div class="map-grid" id="mapSingle"></div>
+    <h3 class="sub-h">Ocean indices, this issue against the last</h3>
+    <div class="idx-note" id="changeMonths"></div>
+    <div style="overflow-x:auto">
+      <table class="chg" id="changeTable"></table>
+    </div>
     <div class="chart-card-footer"><span class="chart-updated" id="changeUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="calibrated-terciles" data-label="Bias-corrected terciles" data-group="SEAS5 &middot; Maps">
     <h2>Bias-corrected terciles</h2>
-    <div class="controls" id="tercVar"></div>
-    <div class="controls" id="tercSeason"></div>
+    <div class="controls" id="tercVar" data-l="Variable"></div>
+    <div class="controls" id="tercSeason" data-l="Season"></div>
     <div class="map-grid" id="mapGrid"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="mapUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="teleCard" data-label="Teleconnection indices" data-group="SEAS5 &middot; Teleconnections &amp; regimes">
     <h2>Teleconnection indices, member by member</h2>
-    <div class="map-grid" id="teleFigs" style="margin-bottom:1rem"></div>
-    <div class="controls" id="telePills"></div>
+    <div class="controls" id="telePills" data-l="Index"></div>
     <div class="idx-note" id="teleNote"></div>
     <div id="teleChart" class="plot" style="height:460px"></div>
     <div style="overflow-x:auto"><table class="chg" id="teleTable"></table></div>
+    <div class="map-grid" id="teleFigs" style="margin-top:1rem"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="teleUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="popCard" data-label="Population-weighted, daily" data-group="SEAS5 &middot; Impacts">
@@ -407,54 +410,54 @@ window.afterPlotly = function (fn) {
   </div>
   <div class="card" id="xdaysCard" hidden data-label="Threshold days" data-group="SEAS5 &middot; Impacts">
     <h2>Threshold days: cold and hot days over the United States and Brazil</h2>
-    <div class="controls" id="xdRegion"></div>
-    <div class="controls" id="xdSet"></div>
+    <div class="controls" id="xdRegion" data-l="Region"></div>
+    <div class="controls" id="xdSet" data-l="Days"></div>
+    <div class="controls" id="xdThr" data-l="Threshold"></div>
+    <div class="controls" id="xdMonth" data-l="Month"></div>
     <div style="overflow-x:auto"><table class="chg" id="xdTable"></table></div>
-    <div class="controls" id="xdThr" style="margin-top:0.6rem"></div>
-    <div class="controls" id="xdMonth"></div>
     <div class="map-grid" id="xdMap"></div>
     <div id="xdCityWrap" hidden><p class="lead" id="xdCityLead"></p><div id="xdCity"></div></div>
     <div class="chart-card-footer"><span class="chart-updated" id="xdUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="runsCard" hidden data-label="Cold-snap risk" data-group="SEAS5 &middot; Impacts">
     <h2>Cold-snap risk: runs of extreme days across the whole winter</h2>
-    <div class="controls" id="rnRegion"></div>
-    <div class="controls" id="rnSig"></div>
-    <div class="controls" id="rnProd"></div>
+    <div class="controls" id="rnRegion" data-l="Region"></div>
+    <div class="controls" id="rnSig" data-l="Threshold"></div>
+    <div class="controls" id="rnProd" data-l="Show"></div>
     <div class="map-grid" id="rnMap"></div>
     <div id="rnCityWrap" hidden><p class="lead" id="rnCityLead"></p><div id="rnCity"></div></div>
     <div class="chart-card-footer"><span class="chart-updated" id="rnUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="windCard" hidden data-label="Wind events" data-group="SEAS5 &middot; Impacts">
     <h2>Wind events: southerly surges and windy days over the United States</h2>
-    <div class="controls" id="wdProd"></div>
-    <div class="controls" id="wdThr"></div>
-    <div class="controls" id="wdMonth"></div>
+    <div class="controls" id="wdProd" data-l="Show"></div>
+    <div class="controls" id="wdThr" data-l="Threshold"></div>
+    <div class="controls" id="wdMonth" data-l="Month"></div>
     <div class="map-grid" id="wdMap"></div>
     <div id="wdCityWrap" hidden><p class="lead" id="wdCityLead"></p><div id="wdCity"></div></div>
     <div class="chart-card-footer"><span class="chart-updated" id="wdUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="snowCard" hidden data-label="Snowfall" data-group="SEAS5 &middot; Impacts">
     <h2>Snowfall: big days and monthly totals over North America</h2>
-    <div class="controls" id="snProd"></div>
-    <div class="controls" id="snThr"></div>
-    <div class="controls" id="snMonth"></div>
+    <div class="controls" id="snProd" data-l="Show"></div>
+    <div class="controls" id="snThr" data-l="Threshold"></div>
+    <div class="controls" id="snMonth" data-l="Month"></div>
     <div class="map-grid" id="snMap"></div>
     <div id="snCityWrap" hidden><p class="lead" id="snCityLead"></p><div id="snCity"></div></div>
     <div class="chart-card-footer"><span class="chart-updated" id="snUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="normCard" data-label="Against observed normals" data-group="SEAS5 &middot; Maps">
     <h2>Anomalies and terciles against observed normals, monthly and seasonal</h2>
-    <div class="controls" id="normVar"></div>
-    <div class="controls" id="normRef"></div>
-    <div class="controls" id="normKind"></div>
-    <div class="controls" id="normPeriod"></div>
+    <div class="controls" id="normVar" data-l="Variable"></div>
+    <div class="controls" id="normRef" data-l="Normal"></div>
+    <div class="controls" id="normKind" data-l="Show"></div>
+    <div class="controls" id="normPeriod" data-l="Period"></div>
     <div class="map-grid" id="normGrid"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="normUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="regimeCard" hidden data-label="Weather regimes" data-group="SEAS5 &middot; Teleconnections &amp; regimes">
     <h2>Weather regimes: how often each circulation pattern occurs, against SEAS5&rsquo;s own climate</h2>
-    <div class="controls" id="rgSector"></div>
+    <div class="controls" id="rgSector" data-l="Region"></div>
     <div class="map-grid" id="rgFig"></div>
     <div class="idx-note" id="rgSummary"></div>
     <div style="overflow-x:auto"><table class="chg" id="rgTable" style="max-width:none"></table></div>
@@ -473,10 +476,11 @@ window.afterPlotly = function (fn) {
       <div class="chip"><div class="l">CanSIPS (ECCC)</div><div class="v neut">&mdash;</div><div class="s">loading the feed&hellip;</div></div>
     </div>
     <p class="note">40 members (GEM5.2-NEMO + CanESM5), each model against its own 1993&ndash;2016 hindcast: fan = member 10&ndash;90% and 25&ndash;75%, sienna = ensemble mean, black = observed (CPC&rsquo;s monthly Ni&ntilde;o-3.4 re-based to 1993&ndash;2016, or its 3-month RONI; dashed = the site&rsquo;s OISST v2.1 estimate for months CPC has not published), blue dashes = the C3S multi-model mean when it is the same issue. <b>Months 7&ndash;12 (pink) are CanSIPS alone</b>, past the six months the C3S systems reach.</p>
-    <div class="controls">
+    <div class="controls" data-l="Index">
       <button class="pill on" data-idx="n34">Ni&ntilde;o-3.4 (&rarr; ONI)</button>
       <button class="pill" data-idx="roni">RONI</button>
-      <span class="ctlsep">&middot;</span>
+    </div>
+    <div class="controls" data-l="Show">
       <button class="pill on" data-sm="0">Monthly</button>
       <button class="pill" data-sm="1">3-month (ONI convention)</button>
       <span class="ctlsep">&middot;</span>
@@ -557,7 +561,7 @@ window.afterPlotly = function (fn) {
 <script>
 window.STAGE = {
   guide: "/guides/seasonal.html",
-  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps", ""], ["c3sTercCard", "Tercile probabilities", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Population-weighted, monthly", ""], ["c3sDayCard", "Population-weighted, daily", ""], ["ni-o-3-4-every-member", "Niño-3.4, every member", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "Population-weighted, daily", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS (Environment Canada, 12 months)", "items": [["cs-plume", "Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "Anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "Tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "Decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
+  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps", ""], ["c3sTercCard", "Tercile probabilities", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Population-weighted, monthly", ""], ["c3sDayCard", "Population-weighted, daily", ""], ["ni-o-3-4-every-member", "Niño-3.4, every member", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "Population-weighted, daily", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS · 12 months", "items": [["cs-plume", "Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "Anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "Tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "Decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
   products: {
     "c3sMapCard": { about: "about-c3sMapCard", label: "Anomaly maps", gated: true, dom: function () { return "c3sMapCard"; } },
     "c3sTercCard": { about: "about-c3sTercCard", label: "Tercile probabilities", gated: true, dom: function () { return "c3sTercCard"; } },
@@ -830,8 +834,8 @@ afterPlotly(function () {
           }).join("") + "</tr>");
         });
         document.getElementById("xdTable").innerHTML = rows.join("");
-        tb.innerHTML = '<span class="ctlsep">Map threshold</span>' + thrs.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " °C</button>"; }).join("");
-        mb.innerHTML = '<span class="ctlsep">Month</span>' + months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
+        tb.innerHTML = thrs.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " °C</button>"; }).join("");
+        mb.innerHTML = months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
         var e = R.months[st.m][st.t], C = X.regions[st.r].cities || {}, names = Object.keys(C);
         if (names.length && names.indexOf(st.c) < 0) st.c = null;
         var src = e && e.map ? "assets/sst/" + e.map + "?v=" + encodeURIComponent(X.generated) : null;
@@ -886,7 +890,7 @@ afterPlotly(function () {
       function draw() {
         var E = X.regions[st.r], sigs = Object.keys(E.sigmas);
         if (sigs.indexOf(st.s) < 0) st.s = sigs[Math.min(1, sigs.length - 1)];
-        sb.innerHTML = '<span class="ctlsep">Threshold</span>' + sigs.map(function (k) { return '<button class="pill' + (k === st.s ? " on" : "") + '" data-s="' + k + '">' + (E.kind === "cold" ? "−" : "+") + k + " σ</button>"; }).join("");
+        sb.innerHTML = sigs.map(function (k) { return '<button class="pill' + (k === st.s ? " on" : "") + '" data-s="' + k + '">' + (E.kind === "cold" ? "−" : "+") + k + " σ</button>"; }).join("");
         pb.innerHTML = PRODS.map(function (q) { return '<button class="pill' + (q[0] === st.p ? " on" : "") + '" data-p="' + q[0] + '">' + q[1] + "</button>"; }).join("");
         var S = E.sigmas[st.s], f = S[st.p], C = E.cities || {}, names = Object.keys(C).filter(function (n) { return C[n].x != null; });
         if (names.length && names.indexOf(st.c) < 0) st.c = null;
@@ -937,9 +941,9 @@ afterPlotly(function () {
       function draw() {
         pb.innerHTML = PRODS.map(function (q) { return '<button class="pill' + (q[0] === st.p ? " on" : "") + '" data-p="' + q[0] + '">' + q[1] + "</button>"; }).join("");
         var T = thrs(); if (T.length && T.indexOf(st.t) < 0) st.t = T[0];
-        tb.innerHTML = T.length ? '<span class="ctlsep">Threshold</span>' + T.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " m/s</button>"; }).join("") : "";
+        tb.innerHTML = T.length ? T.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " m/s</button>"; }).join("") : "";
         if (months.indexOf(st.m) < 0) st.m = months[Math.min(3, months.length - 1)];
-        mb.innerHTML = '<span class="ctlsep">Month</span>' + months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
+        mb.innerHTML = months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
         var R = X.months[st.m], f = st.p === "vanom" ? R.vanom : ((R[kind()] || {})[st.t] || {})[st.p.split("_")[1]];
         var C = X.cities || {}, names = Object.keys(C).filter(function (n) { return C[n].x != null; });
         var src = f ? "assets/sst/" + f + "?v=" + encodeURIComponent(X.generated) : null;
@@ -994,9 +998,9 @@ afterPlotly(function () {
       function draw() {
         pb.innerHTML = PRODS.map(function (q) { return '<button class="pill' + (q[0] === st.p ? " on" : "") + '" data-p="' + q[0] + '">' + q[1] + "</button>"; }).join("");
         var T = thrs(); if (T.length && T.indexOf(st.t) < 0) st.t = T[1] || T[0];
-        tb.innerHTML = T.length ? '<span class="ctlsep">Threshold</span>' + T.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " cm</button>"; }).join("") : "";
+        tb.innerHTML = T.length ? T.map(function (t) { return '<button class="pill' + (t === st.t ? " on" : "") + '" data-t="' + t + '">' + t + " cm</button>"; }).join("") : "";
         if (months.indexOf(st.m) < 0) st.m = months[Math.min(3, months.length - 1)];   // open on the first winter month
-        mb.innerHTML = '<span class="ctlsep">Month</span>' + months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
+        mb.innerHTML = months.map(function (mo) { return '<button class="pill' + (mo === st.m ? " on" : "") + '" data-m="' + mo + '">' + mmm(mo) + "</button>"; }).join("");
         var R = X.months[st.m], f = st.p === "mean" ? R.mean_total : st.p === "pct" ? R.pct : (R[st.p] || {})[st.t];
         var C = X.cities || {}, names = Object.keys(C).filter(function (n) { return C[n].x != null; });
         var src = f ? "assets/sst/" + f + "?v=" + encodeURIComponent(X.generated) : null;
@@ -1082,10 +1086,10 @@ afterPlotly(function () {
       var all = ms.concat(ss);
       if (!all.some(function (q) { return q.key === state.p; })) state.p = all.length ? all[0].key : null;
       // month animator: play/pause, step, a slider over the months, speed
-      pb.innerHTML = ms.length ? '<span class="ctlsep">Months</span><button class="pill" id="mapPlay" type="button">▶ Play</button><button class="pill" id="mapPrev" type="button" title="previous month">‹</button>' +
+      pb.innerHTML = ms.length ? '<button class="pill" id="mapPlay" type="button">▶ Play</button><button class="pill" id="mapPrev" type="button" title="previous month">‹</button>' +
         '<input aria-label="Forecast month" type="range" id="mapSlider" min="0" max="' + (ms.length - 1) + '" step="1" value="0" style="width:min(320px,40vw);vertical-align:middle;accent-color:var(--accent)">' +
         '<button class="pill" id="mapNext" type="button" title="next month">›</button><span id="mapFrame" style="font:600 0.875rem var(--sans);color:var(--ink);min-width:6rem"></span>' +
-        '<button class="pill" id="mapSpeed" type="button" title="frame time">' + (state.delay >= 900 ? "slow" : "fast") + '</button>' : "";
+        '<button class="pill" id="mapSpeed" type="button" title="frame time">' + (state.delay >= 900 ? "Speed: slow" : "Speed: fast") + '</button>' : "";
       // lead month 7 (from the October 2026 issue): the previous issue ran six months, so the newest months and the
       // season ending in them have no change map; say which, instead of leaving them out silently
       var cn = document.getElementById("mapChgNote"), noPrev = P.filter(function (q) { return q.prev === null; });   // undefined = a JSON from before the field existed
@@ -1096,12 +1100,12 @@ afterPlotly(function () {
           " issue's forecast ended in " + (M.previous_last ? mmm(M.previous_last) : "an earlier month") + ", so there is nothing to compare them with" +
           (P.some(function (q) { return q.leads && q.leads.indexOf(7) >= 0 && q.prev === null; }) ? " (lead month 7 is new with this issue)." : ".");
       }
-      sb.innerHTML = ss.length ? '<span class="ctlsep">Seasons</span>' + ss.map(function (q) { return '<button class="pill' + (q.key === state.p ? " on" : "") + '" data-p="' + q.key + '">' + q.label + "</button>"; }).join("") : "";
+      sb.innerHTML = ss.length ? ss.map(function (q) { return '<button class="pill' + (q.key === state.p ? " on" : "") + '" data-p="' + q.key + '">' + q.label + "</button>"; }).join("") : "";
       if (ms.length) {
         document.getElementById("mapPlay").onclick = function () { state.playing ? stop() : play(); };
         document.getElementById("mapPrev").onclick = function () { stop(); step(-1); };
         document.getElementById("mapNext").onclick = function () { stop(); step(1); };
-        document.getElementById("mapSpeed").onclick = function () { state.delay = state.delay >= 900 ? 450 : 900; this.textContent = state.delay >= 900 ? "slow" : "fast"; if (state.playing) { stop(); play(); } };
+        document.getElementById("mapSpeed").onclick = function () { state.delay = state.delay >= 900 ? 450 : 900; this.textContent = state.delay >= 900 ? "Speed: slow" : "Speed: fast"; if (state.playing) { stop(); play(); } };
         document.getElementById("mapSlider").oninput = function () { stop(); state.p = ms[+this.value].key; drawMap(); };
       }
     }
@@ -1152,7 +1156,7 @@ afterPlotly(function () {
       else {
         var keys = P.filter(function (q) { return f[q.key]; });
         if (!keys.some(function (q) { return q.key === st.p; })) st.p = keys.length ? keys[0].key : null;
-        pb.innerHTML = '<span class="ctlsep">Period</span>' + keys.map(function (q) { return '<button class="pill' + (q.key === st.p ? " on" : "") + '" data-p="' + q.key + '">' + q.label + "</button>"; }).join("");
+        pb.innerHTML = keys.map(function (q) { return '<button class="pill' + (q.key === st.p ? " on" : "") + '" data-p="' + q.key + '">' + q.label + "</button>"; }).join("");
         file = st.p ? f[st.p] : null; per = st.p ? ", " + keys.filter(function (q) { return q.key === st.p; })[0].label : "";
       }
       if (!file) { g.innerHTML = "<p class='note'>No map for this period.</p>"; return; }
@@ -1204,7 +1208,7 @@ afterPlotly(function () {
         return;
       }
       if (!seasons.some(function (q) { return q.key === st.s; })) st.s = seasons.length ? seasons[0].key : null;
-      sb.innerHTML = '<span class="ctlsep">Season</span>' + seasons.map(function (q) { return '<button class="pill' + (q.key === st.s ? " on" : "") + '" data-s="' + q.key + '">' + q.label + "</button>"; }).join("");
+      sb.innerHTML = seasons.map(function (q) { return '<button class="pill' + (q.key === st.s ? " on" : "") + '" data-s="' + q.key + '">' + q.label + "</button>"; }).join("");
       var e = seasons.filter(function (q) { return q.key === st.s; })[0];
       if (!e) { g.innerHTML = "<p class='note'>No map for this season.</p>"; return; }
       var src = "assets/sst/" + e.file + "?v=" + encodeURIComponent(J.generated);

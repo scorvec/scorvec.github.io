@@ -54,7 +54,7 @@
 .opts { padding: 0.75rem 1.2rem 0; }
 .opts .controls { margin-bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0; align-items: center; }
 .opts .controls:empty { display: none; }
-.seg-label { font-size: 0.875rem; font-weight: 600; color: var(--muted); margin-right: 0.6rem; min-width: 5.2rem; }
+.seg-label { font-size: 0.9rem; font-weight: 600; color: var(--muted); margin-right: 0.6rem; min-width: 5.2rem; }
 .stage { padding: 0.8rem 1.2rem 0.6rem; min-height: 320px; }
 /* the element IS the picture: it spans the stage and its height follows the aspect ratio. A figure
    too tall for the height budget is narrowed by stage.js (an explicit px width), never letterboxed
