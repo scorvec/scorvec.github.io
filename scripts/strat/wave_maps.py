@@ -14,8 +14,9 @@ directly, can.
 
 The wave-k field is extracted per latitude by an FFT in longitude, keeping only that k and transforming back. It is an
 anomaly by construction - the zonal mean is k=0 and is discarded - so the map needs no climatology and means the same
-on any single cycle. The normal standing wave (reference/wave_clim.nc) is used only for the "× normal" label and the
-normal ridge markers.
+on any single cycle. The normals (reference/wave_clim.nc) are used only for the "× normal" label, the amplified / weak
+word (the outer fifths of the days' amplitudes for the date) and the normal ridge markers. An ensemble's amplitude is
+the mean of its members' amplitudes: the amplitude of the mean map shrinks as the members' phases spread.
 
 Shading is symmetric about zero with a per-level scale, the SAME for wave-1 and wave-2 (at 55-65 deg the two have
 similar amplitudes at 500 and 100 hPa in ERA5, October-March), so a colour means the same height in both loops. Wave
@@ -73,6 +74,7 @@ house.apply()
 import matplotlib.path as mpath
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
+from cartopy.util import add_cyclic_point
 import xarray as xr
 from quantmet.degdays import doy366
 
@@ -104,6 +106,7 @@ POS = {10: [100, 200, 300, 450, 600, 800], 100: [60, 100, 150, 200, 300, 400], 5
 # Contour interval for the FULL height field drawn over the shading.
 FULL_CI = {10: 160.0, 100: 120.0, 500: 60.0}
 CMAP = "RdBu_r"
+RAYLEIGH_P = 0.05  # the members' phases must reject "no preferred phase" at this level for a ridge to be marked
 
 
 MODEL = {
@@ -312,6 +315,18 @@ def clim_coeff(lev: int, hemi: str, valid: pd.Timestamp, k: int):
     return c, amax, float(d[f"{key}_amp"][i])
 
 
+def clim_fifths(lev: int, hemi: str, valid: pd.Timestamp, k: int) -> tuple[float, float] | None:
+    """(20th, 80th percentile) of the days' wave-k amplitude for this level/hemisphere/date, gpm; None when the
+    climatology file is absent or carries no percentiles."""
+    clim_coeff(lev, hemi, valid, k)  # opens the file
+    d = _CLIM_CACHE.get("ds")
+    key = f"{hemi.lower()}{lev}_k{k}"
+    if d is None or f"{key}_p20" not in d:
+        return None
+    i = int(doy366([valid])[0])
+    return float(d[f"{key}_p20"][i]), float(d[f"{key}_p80"][i])
+
+
 def band_coeff(Z, la, north: bool, lon0: float = 0.0, k: int = 1) -> complex:
     """Forecast complex wave-k coefficient over the same 55-65 deg band as the clim, on the CLIMATOLOGY'S longitude
     origin.
@@ -380,9 +395,11 @@ def panel(ax, z, lev, hemi, k, valid=None):
     lv = np.array([-v for v in reversed(pos)] + pos, float)
     cmap = plt.get_cmap(CMAP)
     cols = [cmap(x) for x in np.linspace(0.02, 0.40, 5)] + ["#ffffff"] + [cmap(x) for x in np.linspace(0.60, 0.98, 5)]
-    cf = ax.contourf(lon, la, Wk, levels=lv, colors=cols, extend="both", transform=PC, zorder=1)
+    Wc, lonc = add_cyclic_point(Wk, coord=lon)  # closes the circle: no seam where the longitudes start
+    cf = ax.contourf(lonc, la, Wc, levels=lv, colors=cols, extend="both", transform=PC, zorder=1)
 
     info = {"lev": lev, "coherence": None}
+    amp_members, readable = None, True
     if M is not None:
         # Where the members disagree on the sign of the wave-k component, the ensemble mean there is a compromise
         # between opposite phases: stipple it (only inside the shaded range - the white band is already "weak").
@@ -394,14 +411,24 @@ def panel(ax, z, lev, hemi, k, valid=None):
         ax.scatter(xx[st][mask[st]], yy[st][mask[st]], s=0.9, c="#222", alpha=0.6, linewidths=0, transform=PC, zorder=2)
         # Phase agreement of the members' band wave-k: |mean coefficient| / mean |coefficient| (1 = all in phase).
         cm = band_coeff(M[:, sel, :], la, north, lon[0], k)
-        info["coherence"] = float(np.abs(cm.mean()) / np.mean(np.abs(cm)))
+        amp_members = float(np.mean(np.abs(cm)))
+        info["coherence"] = float(np.abs(cm.mean()) / amp_members)
+        # Rayleigh test of the members' phases: without a preferred phase (p >= 0.05) the mean map has no ridge to read
+        readable = np.exp(-cm.size * np.abs(np.mean(cm / np.abs(cm))) ** 2) < RAYLEIGH_P
 
     # levels strictly inside the field's range: one exactly at its min or max (whole-metre GEPS control heights, 10 hPa
     # NH 27 Oct 12Z min 29600 = 185 x 160) contours to a single point that cartopy cannot project (empty Point, getX)
     ci = FULL_CI[lev]
     lo, hi = (np.floor(Z.min() / ci) + 1) * ci, (np.ceil(Z.max() / ci) - 1) * ci
     ax.contour(
-        lon, la, Z, levels=np.arange(lo, hi + ci / 2, ci), colors="#6e6e6e", linewidths=0.45, transform=PC, zorder=3
+        lonc,
+        la,
+        add_cyclic_point(Z),
+        levels=np.arange(lo, hi + ci / 2, ci),
+        colors="#6e6e6e",
+        linewidths=0.45,
+        transform=PC,
+        zorder=3,
     )
     ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#0d0d0d", linewidth=0.9, zorder=4)
     gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.45, zorder=5)
@@ -417,38 +444,42 @@ def panel(ax, z, lev, hemi, k, valid=None):
         zorder=5,
     )
 
+    # The ridge is the mean map's; the amplitude is the members' mean, which the spread of their phases does not shrink.
     c = band_coeff(Z, la, north, lon[0], k)
-    amp = float(abs(c))
-    info.update(amp=amp, ridge=ridge_lon(c, k))
-    for r in ridges(info["ridge"], k):
-        ax.plot(r, lat60, marker="^", ms=11, mfc="#b3122b", mec="white", mew=1.0, transform=PC, zorder=7)
+    amp = float(abs(c)) if amp_members is None else amp_members
+    info.update(amp=amp, ridge=ridge_lon(c, k) if readable else None)
+    for r in ridges(info["ridge"], k) if readable else ():
+        ax.plot(r, lat60, marker="^", ms=11, mfc="#111111", mec="white", mew=1.2, transform=PC, zorder=7)
     cc, amax, anorm = clim_coeff(lev, hemi, valid, k) if valid is not None else (None, None, None)
     head = f"{lev} hPa · {ROLE[lev]}"
-    line2 = f"wave-{k} {amp:.0f} gpm at 55–65°"
+    line2 = f"wave-{k} {amp:.0f} gpm at 55–65°" + ("" if amp_members is None else " (members' mean)")
     word = None
     if anorm:
-        ratio = amp / anorm
-        info.update(ratio=ratio)
-        line2 += f" = {ratio:.1f}× normal"
-        word = (
-            ("amplified", "#b3122b")
-            if ratio >= 1.25
-            else ("weak", "#1f4e9c")
-            if ratio <= 0.75
-            else ("near normal", "#555555")
-        )
+        info.update(ratio=amp / anorm)
+        line2 += f" = {info['ratio']:.1f}× normal"
+        fifths = clim_fifths(lev, hemi, valid, k)
+        if fifths:
+            word = (
+                ("amplified: top fifth for the date", "#b3122b")
+                if amp >= fifths[1]
+                else ("weak: bottom fifth for the date", "#1f4e9c")
+                if amp <= fifths[0]
+                else ("near normal", "#555555")
+            )
     if cc is not None and amax is not None and abs(cc) >= 0.25 * amax:
         info.update(clim_ridge=ridge_lon(cc, k))
         for r in ridges(info["clim_ridge"], k):
-            ax.plot(r, lat60, marker="^", ms=11, mfc="none", mec="#333", mew=1.4, transform=PC, zorder=6)
-        half = 180.0 / k
-        d = (info["ridge"] - info["clim_ridge"] + half) % (2 * half) - half
-        line2 += f" · ridge{'s' if k > 1 else ''} {abs(d):.0f}° {'west' if d < 0 else 'east'} of normal"
-    else:
-        line2 += " · no standing wave in the normal"
-    if info["coherence"] is not None:
-        line2 += f"\nmembers' phase agreement {info['coherence']:.2f} (1 = all in phase)"
-    ax.set_title(head + "\n" + line2, fontsize=9.6, pad=5, linespacing=1.3)
+            ax.plot(r, lat60, marker="^", ms=11, mfc="white", mec="#111111", mew=1.4, transform=PC, zorder=6)
+        if readable:
+            d = _shift(info["clim_ridge"], info["ridge"], k)
+            line3 = f"ridge{'s' if k > 1 else ''} {abs(d):.0f}° {'west' if d < 0 else 'east'} of normal"
+    elif readable:
+        line3 = "no standing wave in the normal"
+    if not readable:
+        line3 = f"no ridge to read: the members' phases disagree (agreement {info['coherence']:.2f})"
+    elif info["coherence"] is not None:
+        line3 += f" · members' phase agreement {info['coherence']:.2f} (1 = all in phase)"
+    ax.set_title("\n".join((head, line2, line3)), fontsize=9.6, pad=5, linespacing=1.3)
     if word:
         ax.text(
             0.02,
@@ -460,27 +491,54 @@ def panel(ax, z, lev, hemi, k, valid=None):
             fontsize=10,
             fontweight="bold",
             color=word[1],
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5},
+            zorder=8,
         )
     return cf, info
 
 
+def _shift(a: float, b: float, k: int) -> float:
+    """The ridge's move from longitude a to b, degrees east, within half a wavelength either way."""
+    half = 180.0 / k
+    return (b - a + half) % (2 * half) - half
+
+
+def _kind(d: float, k: int) -> str:
+    """The class of a shift with height, in PHASE (shift x k): stacked under 20 deg, a tilt from 20 to 150 deg, and
+    beyond 150 deg (near half a wavelength) no telling which way it went."""
+    ph = d * k
+    return "stacked" if abs(ph) < 20 else "west" if -150 < ph <= -20 else "east" if 20 <= ph < 150 else "none"
+
+
 def tilt_sentence(infos, k: int) -> str:
     """How the ridge moves with height, 500 -> 100 -> 10 hPa, as two lines: where it is, and what that means.
-    Westward with height = the wave is carrying activity upward (positive heat flux); stacked = little vertical
-    propagation; eastward = not propagating up. The classes are in PHASE (shift x k): stacked under 20 deg, a tilt
-    from 20 to 150 deg, and beyond 150 deg (near half a wavelength) no telling which way it went."""
-    half = 180.0 / k
-    shifts, kinds = [], []
-    for a, b in itertools.pairwise(infos):
-        d = (b["ridge"] - a["ridge"] + half) % (2 * half) - half
-        shifts.append(f"{abs(d):.0f}° {'west' if d < 0 else 'east'} ({a['lev']}→{b['lev']})")
-        ph = d * k
-        kinds.append(
-            "stacked" if abs(ph) < 20 else "west" if -150 < ph <= -20 else "east" if 20 <= ph < 150 else "none"
+    Westward with height = wave activity going up (positive heat flux); stacked = little vertical propagation;
+    eastward = not propagating up. Each shift is quoted beside the normal ridges' shift for the date, and the reading
+    says when it is the normal one: the winter wave-1 leans west all the way up in the normal on every day."""
+    lost = [f"{i['lev']} hPa" for i in infos if i["ridge"] is None]
+    if lost:
+        where = " → ".join(
+            f"{i['lev']} hPa "
+            + ("not read" if i["ridge"] is None else " & ".join(lon_label(r) for r in ridges(i["ridge"], k)))
+            for i in infos
         )
+        return (
+            f"Ridge longitude{'s' if k > 1 else ''} at 55–65°: {where}\nShift with height: not read — the members "
+            f"disagree on where the wave-{k} ridge is at {', '.join(lost)}"
+        )
+    shifts, kinds, usual = [], [], []
+    for a, b in itertools.pairwise(infos):
+        d = _shift(a["ridge"], b["ridge"], k)
+        text = f"{abs(d):.0f}° {'west' if d < 0 else 'east'} ({a['lev']}→{b['lev']}"
+        if "clim_ridge" in a and "clim_ridge" in b:
+            dn = _shift(a["clim_ridge"], b["clim_ridge"], k)
+            text += f"; normal {abs(dn):.0f}° {'west' if dn < 0 else 'east'}"
+            usual.append(_kind(dn, k))
+        shifts.append(text + ")")
+        kinds.append(_kind(d, k))
     where = " → ".join(f"{i['lev']} hPa {' & '.join(lon_label(r) for r in ridges(i['ridge'], k))}" for i in infos)
-    if all(k == "west" for k in kinds):
-        verdict = "leans WEST all the way up: carrying wave activity into the vortex"
+    if all(x == "west" for x in kinds):
+        verdict = "leans WEST all the way up: wave activity is going up into the vortex"
     elif kinds[0] == "west" and kinds[1] != "west":
         verdict = (
             "leans west into the lower stratosphere, then "
@@ -494,6 +552,8 @@ def tilt_sentence(infos, k: int) -> str:
         verdict = "no westward tilt out of the troposphere; the tilt is confined to the stratosphere"
     else:
         verdict = "no westward tilt: little wave activity propagating up"
+    if usual == kinds:
+        verdict += " (as in the normal for the date)"
     return (
         f"Ridge longitude{'s' if k > 1 else ''} at 55–65°: {where}\nShift with height: {'; '.join(shifts)} — {verdict}"
     )
@@ -553,18 +613,18 @@ def render(levels_at_step, hemi, date, time, step_h, out_path: Path, k: int, sou
     )
     fig.text(
         left,
-        0.058,
-        f"Filled ▲: this map's wave-{k} ridge{'s' if k > 1 else ''}; open △: where the 1991–2020 normal puts "
-        f"{'them' if k > 1 else 'it'} on this date. × normal = wave-{k} amplitude over the normal standing wave's "
-        "(ERA5, 55–65°). "
+        0.062,
+        f"Black ▲: this map's wave-{k} ridge{'s' if k > 1 else ''}; white △: where the 1991–2020 normal puts "
+        f"{'them' if k > 1 else 'it'} on this date. × normal = the wave-{k} amplitude over the mean amplitude of the "
+        "days of 1991–2020 for the date (ERA5, 55–65°).\n"
         + (
             "One run: past the first week its wave phases are one realisation of many."
             if model in SINGLE
-            else "Dots: under 80 % of the members agree on the sign."
+            else "Dots: under 80 % of the members agree on the sign. No ridge is marked where the members' phases "
+            "show no preferred longitude (Rayleigh test, 5 %)."
         )
-        + "\nA ridge that shifts WEST going up "
-        "(500 → 100 → 10 hPa) is carrying wave activity into the vortex (positive eddy heat flux); one stacked over "
-        "the same longitude is not.",
+        + "\nA ridge that shifts WEST going up (500 → 100 → 10 hPa) means wave activity going up into the vortex "
+        "(positive eddy heat flux); one stacked over the same longitude does not. How much goes up is the heat flux item.",
         fontsize=8.3,
         color="#6f6b64",
         ha="left",
@@ -579,18 +639,9 @@ def render(levels_at_step, hemi, date, time, step_h, out_path: Path, k: int, sou
     return out_path
 
 
-def active_hemisphere(full) -> str:
-    """Whichever hemisphere currently carries the larger 100 hPa wave-1 (the loops' default follows the season; both
-    wavenumbers open on the same hemisphere)."""
-    amp = {}
-    z = at_step(full[100], 0)
-    Zall, _ = split(z)
-    lat = z.latitude.values
-    for hemi in ("NH", "SH"):
-        north = hemi == "NH"
-        sel = (lat >= LAT_EDGE) if north else (lat <= -LAT_EDGE)
-        amp[hemi] = abs(band_coeff(Zall[sel, :], lat[sel], north))
-    return "NH" if amp["NH"] >= amp["SH"] else "SH"
+def winter_hemisphere(date: str) -> str:
+    """The hemisphere whose vortex is in season on this date (the loops' default): northern from October to March."""
+    return "NH" if int(date[4:6]) in (10, 11, 12, 1, 2, 3) else "SH"
 
 
 def _frame(job):
@@ -716,7 +767,7 @@ def main(argv=None) -> int:
         "--hemi",
         choices=["NH", "SH", "auto"],
         default="auto",
-        help="hemisphere the loops open on (default: whichever is active)",
+        help="hemisphere the loops open on (default: the one in its winter half-year)",
     )
     ap.add_argument("--model", choices=tuple(MODEL), default="aifs")
     ap.add_argument("--anim-dir", help="frames ROOT: the loops' directories and manifests go under it")
@@ -737,7 +788,7 @@ def main(argv=None) -> int:
         full, source = fetch(a.date, a.time)
         ana = fetch_analysis(a.date, a.time) if loops else None
     if loops:
-        hemi = active_hemisphere(full) if a.hemi == "auto" else a.hemi
+        hemi = winter_hemisphere(a.date) if a.hemi == "auto" else a.hemi
         print(f"  leading hemisphere: {hemi}", flush=True)
         # No still. It duplicated the loop's first frame, and on the page it was the
         # analysis - the one view that cannot answer whether the wave is building.
