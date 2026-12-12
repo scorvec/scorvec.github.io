@@ -25,7 +25,9 @@ THE INDEX (`index`): one number from the five ingredients. Each ingredient's WIN
 day is put in standard deviations of the quiet windows of its month, and the index is the mean of the five: 0 is a
 typical quiet window. Tested as a whole: the area under the ROC curve of the onsets against the quiet windows (each
 ingredient's alone beside it) and, over every winter day, how often an onset followed within HORIZON days of an index
-at or above each of LEVELS against the rate on all days; both intervals from N_BOOT resamples of whole winters.
+at or above each of LEVELS against the rate on all days; both intervals from N_BOOT resamples of whole winters. A level
+is kept only where that rate is above the all-days rate (the interval of the difference clear of zero), and carries
+the same count within each of LATER days (`later`) where that holds too.
 ABSORBING AND REFLECTING WARMINGS (`index.kinds`): the onsets split at the median of the 100 hPa flux against its
 normal over days +RECOVERY after the onset (Kodera et al. 2016's recovery-phase wave driving: above, the waves kept
 being absorbed; at or below, they were reflected), and the index of the two groups' run-ups compared (Mann-Whitney,
@@ -67,7 +69,8 @@ THRESHOLDS = {"source": 0.0, "tilt": 45.0, "flux": 0.5, "upward": 0.0, "slowing"
 ALPHA = 0.05
 N_DRAW = 20000
 HORIZON = 10
-LEVELS = (0.5, 1.0, 1.5)
+LATER = (20, 30)  # days: the longer waits the levels are also counted over
+LEVELS = (0.5, 1.0, 1.5, 2.0)  # a level is kept only where a warming follows more often than on any winter day
 N_BOOT = 5000
 RECOVERY = (5, 15)
 
@@ -209,17 +212,32 @@ def index_part(S: dict, onsets: list[pd.Timestamp]) -> dict:
                 "onset_median": round(float(np.median(a)), 2)}  # fmt: skip
 
     idx = z["index"].to_numpy()
-    follows = np.array([bool(((on >= d) & (on <= d + pd.Timedelta(days=HORIZON))).any()) for d in v.index])
+    follows = {
+        h: np.array([bool(((on >= d) & (on <= d + pd.Timedelta(days=h))).any()) for d in v.index])
+        for h in (HORIZON, *LATER)
+    }
+
+    def followed(at: np.ndarray, h: int) -> dict:
+        f = follows[h]
+        diff = [f[i[at[i]]].mean() - f[i].mean() for pick in picks if at[i := rows("all", pick)].any()]
+        lo, hi = np.percentile(diff, [2.5, 97.5])
+        return {"followed": round(float(f[at].mean()), 3), "base": round(float(f.mean()), 3),
+                "above_base_ci95": [round(float(lo), 3), round(float(hi), 3)]}  # fmt: skip
+
     levels = []
     for k in LEVELS:
         at = idx >= k
-        diff = [follows[i[at[i]]].mean() - follows[i].mean() for pick in picks if at[i := rows("all", pick)].any()]
-        lo, hi = np.percentile(diff, [2.5, 97.5])
+        first = followed(at, HORIZON)
+        later = {str(h): x for h in LATER if (x := followed(at, h))["above_base_ci95"][0] > 0}
+        print(f"index >= {k}: {int((z.loc[on, 'index'] >= k).sum())}/{len(on)} onsets, {at.mean():.1%} of winter days; "
+              + "; ".join(f"within {h} d {x['followed']:.1%} (all days {x['base']:.1%}, difference "
+                          f"{x['above_base_ci95'][0]:+.3f} to {x['above_base_ci95'][1]:+.3f})"
+                          for h, x in ((HORIZON, first), *((h, followed(at, h)) for h in LATER))))  # fmt: skip
+        if first["above_base_ci95"][0] <= 0:
+            continue
         levels.append({"level": k, "onsets": int((z.loc[on, "index"] >= k).sum()), "days": round(float(at.mean()), 3),
-                       "followed": round(float(follows[at].mean()), 3),
-                       "above_base_ci95": [round(float(lo), 3), round(float(hi), 3)]})  # fmt: skip
-        print(f"index >= {k}: {levels[-1]['onsets']}/{len(on)} onsets, {at.mean():.1%} of winter days, an onset within "
-              f"{HORIZON} d {follows[at].mean():.1%} (all days {follows.mean():.1%}; difference {lo:+.3f} to {hi:+.3f})")  # fmt: skip
+                       "followed": first["followed"], "above_base_ci95": first["above_base_ci95"],
+                       "later": later})  # fmt: skip
     after = pd.Series(
         {e: S["flux"].loc[e + pd.Timedelta(days=RECOVERY[0]) : e + pd.Timedelta(days=RECOVERY[1])].mean() for e in on}
     )
@@ -240,7 +258,7 @@ def index_part(S: dict, onsets: list[pd.Timestamp]) -> dict:
     return {
         "window": WINDOW, "horizon": HORIZON, "n_boot": N_BOOT,
         "period": [f"{v.index[0]:%Y-%m-%d}", f"{v.index[-1]:%Y-%m-%d}"],
-        "onsets": len(on), "winter_days": len(v), "base": round(float(follows.mean()), 3),
+        "onsets": len(on), "winter_days": len(v), "base": round(float(follows[HORIZON].mean()), 3),
         "quiet": {str(m): {key: [round(float(mu.loc[m, key]), 3), round(float(sd.loc[m, key]), 3)] for key in VALUE}
                   for m in MONTHS},
         **whole, "passes": whole["ci95"][0] > 0.5, "parts": parts,

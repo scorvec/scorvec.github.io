@@ -1638,7 +1638,25 @@
     "above_base_ci95": [
      0.044,
      0.105
-    ]
+    ],
+    "later": {
+     "20": {
+      "followed": 0.184,
+      "base": 0.081,
+      "above_base_ci95": [
+       0.06,
+       0.146
+      ]
+     },
+     "30": {
+      "followed": 0.235,
+      "base": 0.12,
+      "above_base_ci95": [
+       0.06,
+       0.172
+      ]
+     }
+    }
    },
    {
     "level": 1.0,
@@ -1648,7 +1666,25 @@
     "above_base_ci95": [
      0.06,
      0.163
-    ]
+    ],
+    "later": {
+     "20": {
+      "followed": 0.207,
+      "base": 0.081,
+      "above_base_ci95": [
+       0.069,
+       0.186
+      ]
+     },
+     "30": {
+      "followed": 0.251,
+      "base": 0.12,
+      "above_base_ci95": [
+       0.06,
+       0.212
+      ]
+     }
+    }
    },
    {
     "level": 1.5,
@@ -1658,7 +1694,28 @@
     "above_base_ci95": [
      0.03,
      0.222
-    ]
+    ],
+    "later": {
+     "20": {
+      "followed": 0.192,
+      "base": 0.081,
+      "above_base_ci95": [
+       0.012,
+       0.211
+      ]
+     }
+    }
+   },
+   {
+    "level": 2.0,
+    "onsets": 3,
+    "days": 0.013,
+    "followed": 0.25,
+    "above_base_ci95": [
+     0.017,
+     0.44
+    ],
+    "later": {}
    }
   ],
   "kinds": {

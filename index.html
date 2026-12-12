@@ -258,13 +258,14 @@
   .ss-chart[hidden] { display: none; }
   .ss-chart { flex: 1 1 auto; }
   .ss-chart .spark { flex: 1 1 120px; min-height: 120px; margin-top: 0.65rem; }
-  /* the precursor index, shown from +0.5 in half the ensembles: redder at +1 and +1.5, the levels it is tested at */
+  /* the precursor index, shown from +0.5 in half the ensembles: redder at +1, +1.5 and +2, the levels it is tested at */
   .ss-pre { margin-top: 0.6rem; padding: 0.45rem 0.65rem; border-left: 3px solid #fc9272; border-radius: 0 6px 6px 0; background: #fee0d2;
             font-size: 0.92rem; line-height: 1.4; color: var(--ink); }
   .ss-pre[hidden] { display: none; }
   .ss-pre b { font: inherit; font-weight: 600; color: inherit; }
   .ss-pre.l2 { border-left-color: #de2d26; background: #fcbba1; }
   .ss-pre.l3 { border-left-color: #a50f15; background: #fc9272; }
+  .ss-pre.l4 { border-left-color: #67000d; background: #a50f15; color: #fff; }
   .ss-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.35rem; font-size: 0.875rem; color: var(--storm); }
   .ss-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ss-key i { display: inline-block; width: 0.9rem; height: 2px; border-radius: 1px; }
@@ -865,12 +866,18 @@
       const lv = KI && KI.passes && ix.length ? KI.levels.filter(l => ix.filter(v => v >= l.level).length * 2 >= ix.length).at(-1) : null;
       if (lv) {
         const n = ix.filter(v => v >= lv.level).length, box = document.getElementById('ss-pre'), sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
-        box.innerHTML = `<b>Precursors building:</b> ${n === ix.length ? (n === 2 ? 'both' : 'all ' + n) : n + ' of ' + ix.length} ensembles hold the precursor index at ${sg(lv.level)} or more ` +
+        // how much more often than on any winter day a warming followed: within the horizon, and within the longest
+        // later wait the level also holds over
+        const times = (a, b0) => { const r = a / b0; const k = r >= 3 ? r.toFixed(1).replace(/\.0$/, '') : String(Math.round(r * 2) / 2); return k === '2' ? 'twice' : k + ' times'; };
+        const lh = Object.keys(lv.later || {}).map(Number).sort((a, b0) => a - b0).at(-1), ll = lh && lv.later[lh];
+        const head = lv.level >= 2 ? 'very strong' : lv.level >= 1.5 ? 'strong' : lv.level >= 1 ? 'elevated' : 'building';
+        box.innerHTML = `<b>Precursors ${head}:</b> ${n === ix.length ? (n === 2 ? 'both' : 'all ' + n) : n + ' of ' + ix.length} ensembles hold the precursor index at ${sg(lv.level)} or more ` +
           `(${sg(Math.min(...ix))} to ${sg(Math.max(...ix))}), a level reached before ${lv.onsets} of ${KI.onsets} past warmings. ` +
-          `From there one began within ${KI.horizon} days ${pct(lv.followed)} of the time, against ${pct(KI.base)} on any winter day.` +
+          `After it a warming began within ${KI.horizon} days ${times(lv.followed, KI.base)} as often as usual (${pct(lv.followed)} against ${pct(KI.base)})` +
+          (ll ? ` and within ${lh} days ${times(ll.followed, ll.base)} as often (${pct(ll.followed)} against ${pct(ll.base)}).` : '.') +
           (W && W.kind && W.wave2_share_mean != null ? ` The wave driving is ${{ 'wave-1': 'largely wave-1', 'wave-2': 'largely wave-2' }[W.kind] || 'a mix of waves 1 and 2'} ` +
             `(${pct(W.kind === 'wave-2' ? W.wave2_share_mean : 1 - W.wave2_share_mean)} ${W.kind === 'wave-2' ? 'wave-2' : 'wave-1'} of waves 1–2).` : '');
-        box.className = 'ss-pre' + (lv.level >= 1.5 ? ' l3' : lv.level >= 1 ? ' l2' : '');
+        box.className = 'ss-pre' + (lv.level >= 2 ? ' l4' : lv.level >= 1.5 ? ' l3' : lv.level >= 1 ? ' l2' : '');
         box.hidden = false;
       }
       $set('ss-sub', `The 10 hPa wind at 60°N turning easterly in each ensemble's members; n${run}`);

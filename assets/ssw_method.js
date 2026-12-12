@@ -21,7 +21,8 @@
       ref("ix_auc", "the index of the " + KI.window + " days before an onset is above that of a quiet window with probability " + roc(KI) + ", the area under the ROC curve; the onsets’ median is " + sg(KI.onset_median, 2));
       ref("ix_levels", KI.levels.map(function (l) {
         return "at " + sg(l.level) + " or more (" + pct(l.days) + " of days, before " + l.onsets + " of the " + KI.onsets + " onsets) a warming began within " + KI.horizon + " days " + pct(l.followed)
-          + " of the time against " + pct(KI.base) + " on all days, " + sg(100 * l.above_base_ci95[0], 0) + " to " + sg(100 * l.above_base_ci95[1], 0) + " points more";
+          + " of the time against " + pct(KI.base) + " on all days, " + sg(100 * l.above_base_ci95[0], 0) + " to " + sg(100 * l.above_base_ci95[1], 0) + " points more"
+          + Object.keys(l.later || {}).map(function (h) { return ", and within " + h + " days " + pct(l.later[h].followed) + " against " + pct(l.later[h].base); }).join("");
       }).join("; "));
       var KK = KI.kinds;
       if (KK) ref("ix_kinds", "the past onsets split at the median of the 100\u00A0hPa heat flux over days +" + KK.days_after[0] + " to +" + KK.days_after[1] + " after the onset (above it the waves kept being absorbed, at or below it they were reflected; Kodera et al. 2016) had run-up indices of "
