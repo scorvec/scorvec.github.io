@@ -119,6 +119,7 @@ scripts/strat/*
 !scripts/strat/polar_descent.py
 !scripts/strat/flux_records.py
 !scripts/strat/build_m2_reference.py
+!scripts/strat/build_u60_era5.py
 !scripts/strat/build_wave_clim.py
 !scripts/strat/heatflux100.py
 !scripts/strat/heatflux100_ext.py
@@ -185,6 +186,8 @@ scripts/strat/*
 !scripts/strat/reference/m2_strat_daily.nc
 !scripts/strat/reference/vt100_clim.nc
 !scripts/strat/reference/vt100_era5.nc
+!scripts/strat/reference/vt100_era5_early.nc
+!scripts/strat/reference/u60_era5_early.nc
 !scripts/strat/reference/heatflux100_archive.npz
 !scripts/strat/reference/heatflux100_bias.json
 !scripts/strat/reference/heatflux100_history_seed.json

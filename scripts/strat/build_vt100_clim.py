@@ -24,6 +24,7 @@ Built in Actions (heatflux100-ref.yml).
 
     python build_vt100_clim.py fetch --since 1990-11-01 --until 2026-10-10 --part 0/8 --out era5_0.npz
     python build_vt100_clim.py pack parts/era5_*.npz
+    python build_vt100_clim.py pack parts/early_*.npz --out reference/vt100_era5_early.nc    # 1959-1990, the same flux
     python build_vt100_clim.py clim
     python build_vt100_clim.py check parts/era5_*.npz
 """
@@ -342,7 +343,10 @@ def main() -> int:
     s.add_argument("--part", default="0/1")
     s.add_argument("--out", required=True)
     for name in ("pack", "check"):
-        sub.add_parser(name).add_argument("parts", nargs="+")
+        s = sub.add_parser(name)
+        s.add_argument("parts", nargs="+")
+    s = sub.choices["pack"]
+    s.add_argument("--out", type=Path, default=SERIES)  # the years before the series begins go to their own file
     sub.add_parser("clim")
     a = ap.parse_args()
     if a.cmd == "fetch":
@@ -356,7 +360,7 @@ def main() -> int:
             doc.update(fetch_arco(arco))
         np.savez_compressed(a.out, **doc)
     elif a.cmd == "pack":
-        pack(a.parts)
+        pack(a.parts, a.out)
     elif a.cmd == "clim":
         clim()
     else:

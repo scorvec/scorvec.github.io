@@ -1,0 +1,110 @@
+name: SSW references before 1990 (ERA5 100 hPa heat flux 1959-1990, 10 hPa wind 1958-1980)
+
+# Dispatch-only, run once: the two records that carry the SSW checklist (scripts/strat/build_ssw_checklist.py) back to
+# the winter of 1958/59, both anonymous GCS:
+#   flux  build_vt100_clim.py  ERA5 [v'T'] at 100 hPa, 45-75 deg, 00 and 12 UTC, WeatherBench2 (1.5 deg): the series of
+#                              vt100_era5.nc for the years before it begins -> scripts/strat/reference/vt100_era5_early.nc
+#   u60   build_u60_era5.py    ERA5 zonal-mean u at 60N, 10 and 1 hPa, 12 UTC, ARCO-ERA5 (0.25 deg), for the winters
+#                              before MERRA-2 -> scripts/strat/reference/u60_era5_early.nc
+on:
+  workflow_dispatch:
+    inputs:
+      nparts:
+        description: 'Parts each stream is split into'
+        default: '8'
+      parts:
+        description: 'JSON list of the part indices to run'
+        default: '[0,1,2,3,4,5,6,7]'
+      what:
+        description: 'JSON list of the streams to build'
+        default: '["flux","u60"]'
+
+permissions:
+  contents: write
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ${{ fromJSON(inputs.what) }}
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Reduce this part
+        env:
+          PART: ${{ matrix.part }}/${{ inputs.nparts }}
+          WHAT: ${{ matrix.what }}
+        run: |
+          mkdir -p out
+          if [ "$WHAT" = flux ]; then
+            python scripts/strat/build_vt100_clim.py fetch --since 1959-01-01 --until 1990-10-31 --part "$PART" \
+              --out "out/early_${{ matrix.part }}.npz"
+          else
+            python scripts/strat/build_u60_era5.py fetch --part "$PART" --out "out/u60_${{ matrix.part }}.npz"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sswearly-${{ matrix.what }}-${{ matrix.part }}
+          path: out/*.npz
+          retention-days: 7
+
+  pack:
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: sswearly-*
+          path: parts
+          merge-multiple: true
+      - name: Pack
+        run: |
+          shopt -s nullglob
+          flux=(parts/early_*.npz)
+          u60=(parts/u60_*.npz)
+          R=scripts/strat/reference
+          if [ ${#flux[@]} -gt 0 ]; then
+            python scripts/strat/build_vt100_clim.py pack "${flux[@]}" --out "$R/vt100_era5_early.nc"
+          fi
+          if [ ${#u60[@]} -gt 0 ]; then
+            python scripts/strat/build_u60_era5.py pack "${u60[@]}"
+          fi
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          R=scripts/strat/reference
+          mkdir -p new
+          for f in vt100_era5_early.nc u60_era5_early.nc; do
+            if [ -f "$R/$f" ]; then cp "$R/$f" new/; fi
+          done
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp new/* "$R/"
+            for f in new/*; do git add "$R/$(basename "$f")"; done
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "SSW references before 1990: ERA5 100 hPa heat flux 1959-1990, 10 hPa wind at 60N 1958-1980"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
