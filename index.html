@@ -867,7 +867,9 @@
         const n = ix.filter(v => v >= lv.level).length, box = document.getElementById('ss-pre'), sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
         box.innerHTML = `<b>Precursors building:</b> ${n === ix.length ? (n === 2 ? 'both' : 'all ' + n) : n + ' of ' + ix.length} ensembles hold the precursor index at ${sg(lv.level)} or more ` +
           `(${sg(Math.min(...ix))} to ${sg(Math.max(...ix))}), a level reached before ${lv.onsets} of ${KI.onsets} past warmings. ` +
-          `From there one began within ${KI.horizon} days ${pct(lv.followed)} of the time, against ${pct(KI.base)} on any winter day.`;
+          `From there one began within ${KI.horizon} days ${pct(lv.followed)} of the time, against ${pct(KI.base)} on any winter day.` +
+          (W && W.kind && W.wave2_share_mean != null ? ` The wave driving is ${{ 'wave-1': 'largely wave-1', 'wave-2': 'largely wave-2' }[W.kind] || 'a mix of waves 1 and 2'} ` +
+            `(${pct(W.kind === 'wave-2' ? W.wave2_share_mean : 1 - W.wave2_share_mean)} ${W.kind === 'wave-2' ? 'wave-2' : 'wave-1'} of waves 1–2).` : '');
         box.className = 'ss-pre' + (lv.level >= 1.5 ? ' l3' : lv.level >= 1 ? ' l2' : '');
         box.hidden = false;
       }
