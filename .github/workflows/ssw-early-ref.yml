@@ -18,9 +18,13 @@ on:
       what:
         description: 'JSON list of the streams to build'
         default: '["flux","u60"]'
+      also_run:
+        description: 'An earlier run of this workflow whose parts are packed too (run id; empty = none)'
+        default: ''
 
 permissions:
   contents: write
+  actions: read
 
 env:
   PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
@@ -61,6 +65,7 @@ jobs:
 
   pack:
     needs: part
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -69,6 +74,14 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: pip install -r scripts/mjo/requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        if: ${{ inputs.also_run != '' }}
+        with:
+          pattern: sswearly-*
+          path: parts
+          merge-multiple: true
+          run-id: ${{ inputs.also_run }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v7
         with:
           pattern: sswearly-*
