@@ -67,7 +67,7 @@ fetch-sub)
   # those that have finished, in the order of the page's cards, until nothing is owed or SUB_DEADLINE has passed.
   # SEAS5_SUB=check (a run that gets those files from elsewhere): nothing is asked of the CDS, the pass only lists
   # what is still owed. Unset: each sequential.
-  SUBS=("seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_wind.py fetch" "seas5_snow.py fetch"
+  SUBS=("seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_snow.py fetch"
         "seas5_regimes_fetch.py forecast" "seas5_ssw.py fetch --only u10")
   subs() { local s; for s in "${SUBS[@]}"; do "$PY" $s --issue "$ISSUE" || true; done; }   # $s: a script and its words
   export CDS_SEQ_OWED="${CDS_SEQ_OWED:-$(mktemp)}"
@@ -86,7 +86,6 @@ fetch-sub)
   esac
   timed "fetch popT (6-hourly t2m, US + Brazil)"      "$PY" seas5_popT.py fetch --issue "$ISSUE"
   timed "fetch extremes (daily Tmax/Tmin)"            "$PY" seas5_extremes.py fetch --issue "$ISSUE"
-  timed "fetch wind (6-hourly 10 m u/v, US)"          "$PY" seas5_wind.py fetch --issue "$ISSUE"
   timed "fetch snowfall (daily, North America)"       "$PY" seas5_snow.py fetch --issue "$ISSUE"
   timed "fetch regimes (daily z500, 51 members)"      "$PY" seas5_regimes_fetch.py forecast --issue "$ISSUE"
   # the polar-vortex product (one small daily u10 request; its monthly u100 comes with fetch-l7) publishes on its own
@@ -132,7 +131,6 @@ build)
   step "popT"                       "$PY" seas5_popT.py build --issue "$ISSUE"
   step "threshold days"             "$PY" seas5_extremes_build.py "$ISSUE"
   step "cold-snap runs"             "$PY" seas5_runs.py --issue "$ISSUE"
-  step "wind events"                "$PY" seas5_wind.py build --issue "$ISSUE"
   step "snowfall"                   "$PY" seas5_snow.py build --issue "$ISSUE"
   step "polar vortex / SSW risk"    "$PY" seas5_ssw.py build --issue "$ISSUE"
   MISSING=$("$PY" seas5_ref.py missing --month "$MM")

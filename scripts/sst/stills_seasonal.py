@@ -17,9 +17,8 @@ hash of the set's inputs and of this script, so an unchanged set is left alone).
   c3s      every C3S system on one axis (ocean indices) and the population-weighted
            temperature fans, monthly and daily                        (c3s_indices.json, c3s_popt[_daily].json)
   cansips  the twelve-month CanSIPS Nino-3.4 plume      (cansips_dd.json, enso_forecast.json, nino_history.json)
-  cities   one sheet a city: threshold days, runs of extreme days, wind days and snowfall
-                                                    (seas5_extremes.json, seas5_runs.json, seas5_wind.json,
-                                                     seas5_snow.json)
+  cities   one sheet a city: threshold days, runs of extreme days and snowfall
+                                                    (seas5_extremes.json, seas5_runs.json, seas5_snow.json)
 """
 
 from __future__ import annotations
@@ -1137,38 +1136,6 @@ def cities(out: Path) -> dict:
             sh.save(out / f)
             files[f"rn/{rk}/{cname}"] = f
 
-    # wind days
-    X = json.loads((DATA / "seas5_wind.json").read_text())
-    months = sorted(X["months"])
-    kinds = [("south", "southerly daily mean ≥", X["thr_south"]), ("speed", "daily maximum ≥", X["thr_speed"])]
-    for cname, c in (X.get("cities") or {}).items():
-        sh = Sheet(
-            f"{cname}: wind days a month, ECMWF SEAS5 {issue_name(X['issue'])} issue",
-            "10 m wind at the city's 1° cell, 51 members. Top row: days with a southerly daily-mean wind; bottom row: days by their strongest wind. Label: the members' mean"
-            + (" and its share of the normal." if len(months) <= 3 else ", in days."),
-            [*BOX_HANDLES, normal_handle("normal (SEAS5 hindcast 1993–2016)")],
-            body=5.6,
-            right=0.3,
-        )
-        axs = grid(sh, 6, 3)
-        for r, (k, lab, thr) in enumerate(kinds):
-            for ax, t in zip(axs[3 * r : 3 * r + 3], thr, strict=True):
-                ok = month_boxes(
-                    ax,
-                    months,
-                    lambda mo, k=k, t=t, c=c: pair(((c["months"].get(mo) or {}).get(k) or {}).get(str(t))),
-                    "d",
-                    wide=len(months) <= 3,
-                )
-                ax.set_title(f"{lab} {t} m/s", fontsize=11)
-                if not ok:
-                    ax.set_axis_off()
-        for ax in axs[::3]:
-            ax.set_ylabel("days a month")
-        f = f"city_wd_{slug(cname)}.webp"
-        sh.save(out / f)
-        files[f"wd/{cname}"] = f
-
     # snowfall
     X = json.loads((DATA / "seas5_snow.json").read_text())
     months = sorted(X["months"])
@@ -1225,7 +1192,7 @@ SETS = {
     "strat": (strat, ["seas5_tele.json"]),
     "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json"]),
     "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json"]),
-    "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_wind.json", "seas5_snow.json"]),
+    "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_snow.json"]),
 }
 
 

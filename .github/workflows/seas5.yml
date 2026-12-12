@@ -2,7 +2,7 @@ name: ECMWF SEAS5 seasonal outlook (monthly)
 
 # The SEAS5 member-level products on seasonal.html (ENSO/ocean plumes, terciles, single-map viewer,
 # normals, teleconnections, regimes, population-weighted temperature, threshold days, cold-snap runs,
-# wind, snowfall, P − E regions).
+# snowfall, P − E regions).
 #
 # DESIGN. Data are collected strategically — nothing is downloaded twice:
 #   * the raw hindcasts (25 members × 1993–2016 per start month, ~10 GB of GRIB) and the observed

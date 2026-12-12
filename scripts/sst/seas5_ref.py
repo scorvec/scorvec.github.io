@@ -76,7 +76,6 @@ MODULES = [
     "seas5_popT",
     "seas5_extremes_build",
     "seas5_runs",
-    "seas5_wind",
     "seas5_snow",
     "seas5_regimes",
     "seas5_ssw",
@@ -266,7 +265,7 @@ def _l7_raw(key: str) -> str | None:
         import seas5_aws
 
         return "l7:" + key[2:] if key[2:] in seas5_aws.kinds() else None  # energy: not extended (seas5_lead7)
-    return {"x:us": "x7:us", "x:br": "x7:br", "w:us": "w7:us", "sf:na": "sf7:na"}.get(key)
+    return {"x:us": "x7:us", "x:br": "x7:br", "sf:na": "sf7:na"}.get(key)
 
 
 def derive_l7(fn, month: str) -> None:
