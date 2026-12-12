@@ -26,6 +26,10 @@ day is put in standard deviations of the quiet windows of its month, and the ind
 typical quiet window. Tested as a whole: the area under the ROC curve of the onsets against the quiet windows (each
 ingredient's alone beside it) and, over every winter day, how often an onset followed within HORIZON days of an index
 at or above each of LEVELS against the rate on all days; both intervals from N_BOOT resamples of whole winters.
+ABSORBING AND REFLECTING WARMINGS (`index.kinds`): the onsets split at the median of the 100 hPa flux against its
+normal over days +RECOVERY after the onset (Kodera et al. 2016's recovery-phase wave driving: above, the waves kept
+being absorbed; at or below, they were reflected), and the index of the two groups' run-ups compared (Mann-Whitney,
+two-sided). The page gives one index for both unless that test separates them.
 NOT ON THE LIST (`others`): the 500 hPa wave-2 size and tilt over the WINDOW days, the 10 hPa wind PRE days before the
 onset (a weakened vortex beforehand) and the share of the WINDOW days with u(60N) weaker at 1 than at 10 hPa: the
 onsets' mean against N_DRAW draws of quiet windows with the onsets' months, two-sided.
@@ -65,6 +69,7 @@ N_DRAW = 20000
 HORIZON = 10
 LEVELS = (0.5, 1.0, 1.5)
 N_BOOT = 5000
+RECOVERY = (5, 15)
 
 
 def normal(s: pd.Series) -> tuple[np.ndarray, np.ndarray]:
@@ -215,6 +220,19 @@ def index_part(S: dict, onsets: list[pd.Timestamp]) -> dict:
                        "above_base_ci95": [round(float(lo), 3), round(float(hi), 3)]})  # fmt: skip
         print(f"index >= {k}: {levels[-1]['onsets']}/{len(on)} onsets, {at.mean():.1%} of winter days, an onset within "
               f"{HORIZON} d {follows[at].mean():.1%} (all days {follows.mean():.1%}; difference {lo:+.3f} to {hi:+.3f})")  # fmt: skip
+    after = pd.Series(
+        {e: S["flux"].loc[e + pd.Timedelta(days=RECOVERY[0]) : e + pd.Timedelta(days=RECOVERY[1])].mean() for e in on}
+    )
+    absorbing = (after > after.median()).to_numpy()
+    run_up = z.loc[on, "index"].to_numpy()
+    kinds = {
+        "days_after": list(RECOVERY),
+        "absorbing": {"n": int(absorbing.sum()), "median": round(float(np.median(run_up[absorbing])), 2)},
+        "reflecting": {"n": int((~absorbing).sum()), "median": round(float(np.median(run_up[~absorbing])), 2)},
+        "p": round(float(stats.mannwhitneyu(run_up[absorbing], run_up[~absorbing]).pvalue), 3),
+    }
+    kinds["differ"] = kinds["p"] < ALPHA
+    print(f"run-up index: absorbing {kinds['absorbing']}, reflecting {kinds['reflecting']}, p {kinds['p']}")
     parts = {col: separation(col) for col in z}
     for col, x in parts.items():
         print(f"{col:8s} AUC {x['auc']:.3f} ({x['ci95'][0]:.3f} to {x['ci95'][1]:.3f})")
@@ -229,6 +247,7 @@ def index_part(S: dict, onsets: list[pd.Timestamp]) -> dict:
         "onset_values": [round(float(x), 2) for x in np.sort(z.loc[on, "index"])],
         "percentiles": [round(float(x), 2) for x in np.percentile(idx, np.arange(101))],
         "levels": levels,
+        "kinds": kinds,
     }  # fmt: skip
 
 

@@ -23,6 +23,9 @@
         return "at " + sg(l.level) + " or more (" + pct(l.days) + " of days, before " + l.onsets + " of the " + KI.onsets + " onsets) a warming began within " + KI.horizon + " days " + pct(l.followed)
           + " of the time against " + pct(KI.base) + " on all days, " + sg(100 * l.above_base_ci95[0], 0) + " to " + sg(100 * l.above_base_ci95[1], 0) + " points more";
       }).join("; "));
+      var KK = KI.kinds;
+      if (KK) ref("ix_kinds", "the past onsets split at the median of the 100\u00A0hPa heat flux over days +" + KK.days_after[0] + " to +" + KK.days_after[1] + " after the onset (above it the waves kept being absorbed, at or below it they were reflected; Kodera et al. 2016) had run-up indices of "
+        + sg(KK.absorbing.median, 2) + " (" + KK.absorbing.n + " absorbing) and " + sg(KK.reflecting.median, 2) + " (" + KK.reflecting.n + " reflecting), " + (KK.differ ? "a difference, " : "no difference, ") + p(KK));
       var CN = { source: "waves", tilt: "tilt", flux: "heat flux", upward: "not reflected", slowing: "absorbed" }, O = KR.others;
       ref("ix_parts", Object.keys(KI.parts).map(function (k) { return CN[k] + " " + roc(KI.parts[k]); }).join(", "));
       ref("cl_tests", kk.map(function (k) { var b = KR.items[k].by_days[String(KD.window)]; return CN[k] + " " + b.hits + " of " + b.n + " against " + pct(b.quiet) + " (" + p(b) + ")"; }).join(", "));
