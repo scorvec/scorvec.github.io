@@ -62,12 +62,12 @@ def band_fluxes(v: np.ndarray, t: np.ndarray, lat: np.ndarray, lon: np.ndarray) 
     """(time, lat, lon) v and T -> (time, len(KEYS)) in KEYS order, through heatflux100's flux and band mean, then its
     regional boxes."""
     da = {
-        k: xr.DataArray(x, dims=("time", "latitude", "longitude"), coords={"latitude": lat})
+        k: xr.DataArray(x[None], dims=("number", "time", "latitude", "longitude"), coords={"latitude": lat})
         for k, x in (("v", v), ("t", t))
     }
     _, f = HF.fluxes(da["v"], da["t"])
     reg = HF.regional(lat, lon, v, t)
-    bands = [HF.band_mean(lat, f[k], north) for north in (True, False) for k in ("tot", "k1", "k2")]
+    bands = [HF.band_mean(lat, f[k][0], north) for north in (True, False) for k in ("tot", "k1", "k2")]
     return np.stack(bands + [reg[k] for k in HF.REGIONS], axis=-1)
 
 
