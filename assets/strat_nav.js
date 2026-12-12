@@ -49,7 +49,7 @@
         {label: "Show", items: [["shqbo","The QBO"],["shenso","El Niño"]]}]]}
   ];
   // the hub's entries that the outlook page shows itself, under its own view ids
-  var OWN = {vortex: "vortex", heatflux: "kind", epflux: "reflect", descent: "surface"};
+  var OWN = {heatflux: "kind", epflux: "reflect", descent: "surface"};
   window.STRAT_NAV = {
     open: ["Sudden-warming outlook", "The vortex", "Waves and heat flux"],
     groups: function (page) {

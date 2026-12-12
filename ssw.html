@@ -121,8 +121,9 @@
   .ss-main .about--guide > a { font-size: 1.08rem; }
   .ss-main > .chart-card-footer { padding: 0.6rem 1.4rem 0.9rem; }
   .ss-main .ss-credits > summary { font-size: 0.95rem; }
-  .stage > #card-vortex .chart-card-header:has(> p[hidden]) { padding: 0; }
-  .stage > #card-vortex .img-wrap { padding: 0.8rem 1.4rem 0; }
+  .stage > #card-ssw .img-wrap { padding: 0.8rem 1.4rem 0; }
+  .vx-line { margin: 0.4rem 1.4rem 0.4rem; color: var(--ink2); font-size: 1.1rem; line-height: 1.6; max-width: 110ch; }
+  @media (max-width: 600px) { .vx-line { margin: 0.4rem 0.6rem 0; } }
   @media (max-width: 1000px) {
     .ss-pick-t { font-size: 1.05rem; }
     table.rec.check td:first-child { min-width: 11rem; }
@@ -335,15 +336,12 @@
       <div class="chart-card-header"><h2>Is a sudden warming forecast?</h2>
         <p data-k="ssw_line">&ndash;</p></div>
       <div class="tblwrap"><table class="rec" id="t_ssw"></table></div>
+      <div class="img-wrap"><a href="/stratosphere.html#vortex"><img src="/assets/sst/nh_vortex.webp" alt="u at 60N at 10 and 100 hPa and the polar-cap height, every model, days 1-15" loading="lazy"></a></div>
       <p class="runs-h">Run by run: members easterly at 10&nbsp;hPa in each ensemble&rsquo;s last runs, and those meeting the WMO definition</p>
       <div class="tblwrap"><table class="rec" id="t_runs"></table></div>
-    </section>
-
-    <section class="chart-card" id="card-vortex">
-      <div class="chart-card-header"><h2>The vortex, every model</h2>
-        <p data-k="vx_line" hidden></p></div>
+      <p class="runs-h">The vortex against normal</p>
+      <p class="vx-line" data-k="vx_line" hidden></p>
       <div class="tblwrap"><table class="rec" id="t_vx"></table></div>
-      <div class="img-wrap"><a href="/stratosphere.html#vortex"><img src="/assets/sst/nh_vortex.webp" alt="u at 60N at 10 and 100 hPa and the polar-cap height, every model, days 1-15" loading="lazy"></a></div>
       <div class="img-wrap"><a href="/stratosphere.html#vortex/temp"><img src="/assets/sst/nh_vortex_temp.webp" alt="10 hPa polar-cap temperature anomaly and the pole-minus-60N temperature gradient, every model, days 1-15" loading="lazy"></a></div>
     </section>
 
@@ -902,20 +900,20 @@
   }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });
 })();
 </script>
-<script src="/assets/strat_nav.js?v=f670f6c3ac"></script>
+<script src="/assets/strat_nav.js?v=e2ebaa5064"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
 (function () {
-  // [id, gated: the card's script shows it once its data is here, the id its notes are under]
-  var VIEWS = [["ssw", false], ["vortex", false, "ssw"], ["checklist", true], ["kind", false], ["reflect", false], ["surface", false],
+  // [id, gated: the card's script shows it once its data is here]
+  var VIEWS = [["ssw", false], ["checklist", true], ["kind", false], ["reflect", false], ["surface", false],
     ["clock", true], ["weeks35", true]];
   var groups = STRAT_NAV.groups("outlook"), products = {};
   groups.forEach(function (g) { g.items.forEach(function (p) {
     var v = VIEWS.filter(function (q) { return q[0] === p[0]; })[0];
-    if (v) products[v[0]] = { label: p[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + (v[2] || v[0]) };
+    if (v) products[v[0]] = { label: p[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
   }); });
-  window.STAGE = { guide: "/guides/ssw.html", open: STRAT_NAV.open, groups: groups, products: products };
+  window.STAGE = { guide: "/guides/ssw.html", open: STRAT_NAV.open, groups: groups, products: products, aliases: { vortex: "ssw" } };
 })();
 </script>
 <script src="/assets/stage.js?v=da3b392a72" defer></script>
