@@ -695,9 +695,8 @@ GOATCOUNTER = (
 _GC_TAG = re.compile(r"[ \t]*<script\b[^>]*gc\.zgo\.at/count[^>]*>\s*</script>[ \t]*\n?")
 # Subresource Integrity (sha384 of the exact file) for the pinned CDN files the pages load as tags: a <script> or
 # <link> with one of these URLs and no integrity attribute gets one, plus crossorigin, so the browser refuses a
-# changed copy. Code that loads one of them itself sets the same hash (assets/seas5-cards.js,
-# assets/c3s-vortex-card.js, and the Plotly loaders of ar, climate, enso, enso-forecasts, fci and
-# stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
+# changed copy. Code that loads one of them itself sets the same hash (assets/c3s-vortex-card.js, and the Plotly
+# loaders of ar, climate, enso, enso-forecasts, fci and stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
 SRI = {
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js": "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js": "sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk",

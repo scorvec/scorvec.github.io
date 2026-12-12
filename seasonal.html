@@ -250,31 +250,8 @@
   </div>
 </header>
 <!-- sh:end -->
-<script>
-// The page's charts are still figures (scripts/sst/stills_seasonal.py); assets/sst/data/seasonal_charts.json names
-// them, one version per set. still(host, key, alt) shows the figure for a key in a host element.
-window.STILLS = fetch("/assets/sst/data/seasonal_charts.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (M) {
-  var by = {};
-  Object.keys(M.sets || {}).forEach(function (s) {
-    var S = M.sets[s];
-    Object.keys(S.files || {}).forEach(function (k) { by[k] = "/assets/sst/charts/" + S.files[k] + "?v=" + S.v; });
-  });
-  return by;
-});
-window.still = function (host, key, alt) {
-  var el = typeof host === "string" ? document.getElementById(host) : host;
-  if (!el) return;
-  window.STILLS.then(function (by) {
-    if (el.dataset.still === key) return;
-    el.dataset.still = key;
-    var src = by[key];
-    el.innerHTML = src ? '<figure><a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="' + String(alt || "").replace(/"/g, "&quot;") + '"></a></figure>'
-                       : '<p class="note">This chart has not been drawn yet.</p>';
-  });
-};
-</script>
 <script src="/assets/outlook-charts.js?v=4de680fb73"></script>
-<script src="/assets/seas5-cards.js?v=0c98ab7f9a"></script>
+<script src="/assets/seas5-cards.js?v=15aa56f42c"></script>
 <main id="main">
   <header>
     <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC&rsquo;s twelve-month CanSIPS feed, <span id="issueLabel">latest issue</span></div>
@@ -965,9 +942,7 @@ window.STAGE.onRender = function (sel) {
   function teleView(T) {
     if (!T) { document.getElementById("teleCard").hidden = true; return; }
     SEAS5Cards.teleFigs(T, "teleFigs");
-    SEAS5Cards.indexCard(T, "tele", "telePills", "teleNote", "teleChart", "teleTable", "teleUpdated", "pna", function (host, key, mode, label) {
-      still(host, "s5tele/" + key + "/" + mode, "ECMWF SEAS5 " + label + " index, " + (mode === "cal" ? "calibrated to observations" : "raw members"));
-    });
+    SEAS5Cards.indexCard(T, "tele", "telePills", "teleNote", "teleChart", "teleTable", "teleUpdated", "pna");
   }
 
   function normView(N) {

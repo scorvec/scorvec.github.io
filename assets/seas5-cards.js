@@ -3,13 +3,12 @@
    cards (#stratCard, #sswCard, #polar-stratosphere) with indexCard() + stratFigs(), polarCard() and sswCard() from
    the same JSON the seasonal page reads (assets/sst/data/seas5_tele.json, seas5_outlook.json, seas5_ssw.json).
    Every card function takes its element ids as arguments.
-   Needs Plotly and /assets/outlook-charts.js (window.OutlookCharts) at draw time; ensure(cb) loads both. */
+   The charts are still figures (scripts/sst/stills_seasonal.py): window.still(host, key, alt) puts the one a
+   logical key names into a host element, from the manifest assets/sst/data/seasonal_charts.json. */
 (function () {
   "use strict";
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function $(id) { return document.getElementById(id); }
-  function OC() { return window.OutlookCharts; }
-  function monthDate(ym) { return ym + "-15"; }
   function mmm(ym) { return MON[parseInt(ym.slice(5), 10) - 1] + " " + ym.slice(0, 4); }
   function issueLabel(ym) { return mmm(ym.slice(0, 4) + "-" + ym.slice(4)); }
   function fmt(v, d) { return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
@@ -22,57 +21,32 @@
     });
   }
 
-  // Plotly (cartesian bundle, the one the outlook pages use) and the outlook chart theme, loaded once on demand
-  var waiting = null;
-  function loadScript(src, cb, sri) {   // sri: the CDN file's Subresource Integrity hash (scripts/site/apply_chrome.py SRI)
-    var s = document.createElement("script"); s.src = src; s.onload = cb; s.onerror = cb;
-    if (sri) { s.integrity = sri; s.crossOrigin = "anonymous"; }
-    document.head.appendChild(s);
+  // the still charts: key -> URL from the manifest, fetched once
+  var stills = null;
+  function still(host, key, alt) {
+    var el = typeof host === "string" ? $(host) : host;
+    if (!el) return;
+    if (!stills) stills = fetch("/assets/sst/data/seasonal_charts.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (M) {
+      var by = {};
+      Object.keys(M.sets || {}).forEach(function (s) {
+        var S = M.sets[s];
+        Object.keys(S.files || {}).forEach(function (k) { by[k] = "/assets/sst/charts/" + S.files[k] + "?v=" + S.v; });
+      });
+      return by;
+    });
+    stills.then(function (by) {
+      if (el.dataset.still === key) return;
+      el.dataset.still = key;
+      var src = by[key];
+      el.innerHTML = src ? '<figure><a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="' + String(alt || "").replace(/"/g, "&quot;") + '"></a></figure>'
+                         : '<p class="note">This chart has not been drawn yet.</p>';
+    });
   }
-  function ensure(cb) {
-    if (window.Plotly && window.OutlookCharts) return cb();
-    if (waiting) { waiting.push(cb); return; }
-    waiting = [cb];
-    var done = function () { var q = waiting; waiting = null; q.forEach(function (f) { f(); }); };
-    var oc = function () { if (window.OutlookCharts) done(); else loadScript("/assets/outlook-charts.js", done); };
-    if (window.Plotly) oc();
-    else loadScript("https://cdn.jsdelivr.net/npm/plotly.js-cartesian-dist-min@2.35.2/plotly-cartesian.min.js", oc,
-                    "sha384-gKF7EaMDoWW1zLWkouldmVWF5jqEKrAswAciW73iNzqlomabVVPO60XkJvL5q/Ie");
-  }
+  window.still = still;
 
-  // generic member-index plume for the teleconnection / stratosphere JSON
+  // member-index card for the teleconnection / stratosphere JSON
   var IDX_MODE = { cal: true };   // calibrated view first where the hindcast regression exists
   function hasCal(e) { return !!(e.cal && e.cal.some(function (c) { return c && c.mu != null && c.s != null && !c.no_skill; })); }
-  function idxTraces(T, key) {
-    var oc = OC(), e = T.indices[key], pe = T.previous_indices && T.previous_indices[key], x = e.valid.map(monthDate), tr = [];
-    var absolute = !!e.absolute, base = absolute ? e.clim_mean : null, hv = { units: e.units, digits: 2, signed: !absolute };
-    var calOn = IDX_MODE.cal && hasCal(e) && !absolute;
-    tr = tr.concat(oc.climBand(x, e.clim_sd, base, absolute ? "hindcast mean ±1σ" : "hindcast ±1σ"));
-    if (absolute) tr.push(oc.hindMeanTrace(x, e.clim_mean, "hindcast mean"));
-    if (pe) tr = tr.concat(oc.prevTraces([{ x: pe.valid.map(monthDate), y: pe.mean, name: issueLabel(T.previous) + " issue mean (raw)" }], hv));
-    if (calOn) {
-      // calibrated: the regression's predictive band per lead from the 24 hindcast years (c.q = its 10/25/75/90 %
-      // quantiles), climatology where the skill test fails; a file without c.q has the older Gaussian N(mu, s²)
-      var mu = e.cal.map(function (c, i) { return c && c.mu != null && (c.q || !c.no_skill) ? c.mu : e.mean[i]; }), sd = e.cal.map(function (c) { return c && c.s != null ? c.s : null; });
-      var q = function (z, k) { return mu.map(function (m, i) { var c = e.cal[i]; return c && c.q ? c.q[k] : sd[i] == null ? null : m + z * sd[i]; }); };
-      tr = tr.concat(oc.fanTraces(x, { p10: q(-1.2816, 0), p90: q(1.2816, 3), p25: q(-0.6745, 1), p75: q(0.6745, 2) }));
-      tr.push(oc.meanTrace(x, mu, issueLabel(T.issue) + " issue, calibrated to observations", hv));
-      tr.push({ x: x, y: e.mean, mode: "lines", line: { color: "#8a4b2a", width: 1.6, dash: "dot" }, name: "raw model mean", hovertemplate: "%{y:.2f}<extra>raw model mean</extra>" });
-    } else {
-      tr = tr.concat(oc.fanTraces(x, e));
-      if (e.members) tr.push(oc.memberTrace(x, oc.memberRows(e.members, x.length)));
-      tr.push(oc.meanTrace(x, e.mean, issueLabel(T.issue) + " issue mean", hv));
-    }
-    if (e.obs_tail && e.obs_tail.length) tr.push(oc.obsTrace(e.obs_tail.map(function (r) { return monthDate(r[0]); }), e.obs_tail.map(function (r) { return r[1]; }), e.obs_source === "CPC" ? (hasCal(e) && IDX_MODE.cal ? "observed (CPC index)" : "observed (CPC index, its own scale)") : "observed (ERA5, same projection)", hv));
-    if (e.cpc_tail && e.cpc_tail.length && e.obs_source !== "CPC") tr.push(oc.markerTrace(e.cpc_tail.map(function (r) { return monthDate(r[0]); }), e.cpc_tail.map(function (r) { return r[1]; }), "published index (CPC), its own scale", hv));
-    if (key.indexOf("u60") === 0) tr.push({x: [x[0], x[x.length - 1]], y: [0, 0], mode: "lines", line: {color: "#c2185b", width: 1.4, dash: "dash"}, name: "easterly below", hoverinfo: "skip"});
-    return tr;
-  }
-  function idxRange(T, key) {
-    var e = T.indices[key];
-    var tails = [].concat(e.obs_tail || [], e.cpc_tail || []).map(function (r) { return r[0]; }).sort();
-    return OC().monthRange(e.valid, tails);
-  }
   function idxTable(T, key) {
     var e = T.indices[key], pe = T.previous_indices && T.previous_indices[key];
     var thr = T.thr || 0.5, hasCal = !!(e.cal && e.cal.some(function (c) { return c && c.p_neg != null; }));
@@ -91,8 +65,7 @@
   }
   // the NAO's other definitions and the Greenland Blocking Index (group "nao"): a row under the NAO pill
   var FLAV_SHORT = { nao: "CPC", nao_hurrell: "Hurrell stations", nao_pc: "Hurrell PC", nao_jones: "Jones", gbi: "Greenland blocking" };
-  // still(chartId, key, mode, label): given by a page whose charts are still figures; it then draws no Plotly chart
-  function indexCard(T, group, pillsId, noteId, chartId, tableId, updId, first, still) {
+  function indexCard(T, group, pillsId, noteId, chartId, tableId, updId, first) {
     var keys = T.groups[group]; if (!keys || !keys.length) { $(chartId).closest(".card").hidden = true; return; }
     var cur = first && keys.indexOf(first) >= 0 ? first : keys[0];
     var modeId = pillsId + "Mode", modeEl = $(modeId);
@@ -111,8 +84,8 @@
     function draw(k) {
       var e = T.indices[k];
       $(noteId).textContent = e.note + (T.skill_note ? "  Skill r: " + T.skill_note + "." : "") + (hasCal(e) && IDX_MODE.cal ? "  Calibrated view: the observed index regressed on the hindcast ensemble mean for this month and lead (24 years); mean and spread from that fit" + (e.obs_source === "CPC" ? ", against CPC's published index." : ".") : "");
-      if (still) still(chartId, k, hasCal(e) && IDX_MODE.cal && !e.absolute ? "cal" : "raw", e.label);
-      else OC().react(chartId, idxTraces(T, k), { title: e.label + (hasCal(e) && IDX_MODE.cal && !e.absolute ? " (calibrated)" : ""), yunits: e.units, xrange: idxRange(T, k), includeZero: !e.absolute || /^(u60|qbo)/.test(k) });
+      var calOn = hasCal(e) && IDX_MODE.cal && !e.absolute;
+      still(chartId, "s5tele/" + k + "/" + (calOn ? "cal" : "raw"), "SEAS5 " + e.label + (calOn ? ", calibrated to observations" : ", members") + ": fan, mean and hindcast spread by month");
       $(tableId).innerHTML = idxTable(T, k);
       modeEl.hidden = !hasCal(e) || !!e.absolute;
       modeEl.innerHTML = modeEl.hidden ? "" : '<button class="pill' + (IDX_MODE.cal ? " on" : "") + '" data-mode="cal">Calibrated to observations</button><button class="pill' + (!IDX_MODE.cal ? " on" : "") + '" data-mode="raw">Raw model members</button>';
@@ -140,16 +113,8 @@
   function polarCard(J, ids) {
     var st = { hemi: "nh", lev: "100" };
     function draw() {
-      var oc = OC(), key = st.hemi + "_z" + st.lev, e = J.polar && J.polar[key]; if (!e) { $(ids.chart).textContent = "no data for " + key; return; }
-      var valid = J.indices[J.issue].valid, x = valid.map(monthDate), tr = [], hv = { units: "m", digits: 0, signed: true };
-      tr = tr.concat(oc.climBand(x, e.clim_sd, null, "hindcast ±1σ"));
-      var pe = J.polar_previous && J.polar_previous[key];
-      if (pe) tr = tr.concat(oc.prevTraces([{ x: pe.valid.map(monthDate), y: pe.mean, name: issueLabel(J.previous) + " issue mean" }], hv));
-      tr = tr.concat(oc.fanTraces(x, e));
-      tr.push(oc.memberTrace(x, oc.memberRows(e.members, x.length)));
-      tr.push(oc.meanTrace(x, e.mean, issueLabel(J.issue) + " issue mean", hv));
-      var title = (st.hemi === "nh" ? "Northern" : "Southern") + " polar cap, " + st.lev + " hPa height anomaly";
-      oc.react(ids.chart, tr, { title: title, yunits: "m", xrange: oc.monthRange(valid, []) });
+      var key = st.hemi + "_z" + st.lev;
+      still(ids.chart, "s5polar/" + key, "SEAS5 " + (st.hemi === "nh" ? "northern" : "southern") + " polar cap " + st.lev + " hPa height anomaly: members, fan and mean by month");
     }
     var el = $(ids.pills); el.innerHTML = "";
     [{key: "nh", label: "Northern cap"}, {key: "sh", label: "Southern cap"}].forEach(function (k) { var b = document.createElement("button"); b.className = "pill" + (k.key === st.hemi ? " on" : ""); b.textContent = k.label; b.dataset.hemi = k.key; el.appendChild(b); });
@@ -264,6 +229,6 @@
   // a plain URL: the browser revalidates it (ETag) rather than downloading it again on every visit
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
-  window.SEAS5Cards = { ensure: ensure, indexCard: indexCard, teleFigs: teleFigs, stratFigs: stratFigs,
+  window.SEAS5Cards = { still: still, indexCard: indexCard, teleFigs: teleFigs, stratFigs: stratFigs,
                         polarCard: polarCard, sswCard: sswCard, getJSON: getJSON, issueLabel: issueLabel };
 })();

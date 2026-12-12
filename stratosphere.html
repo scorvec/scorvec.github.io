@@ -250,7 +250,7 @@
       <div class="map-grid" id="stratFigs" style="margin-bottom:1rem"></div>
       <div class="controls" id="stratPills"></div>
       <div class="idx-note" id="stratNote">Loading the SEAS5 indices&hellip;</div>
-      <div id="stratChart" class="plot" style="height:460px"></div>
+      <div class="map-grid" id="stratChart"></div>
       <div style="overflow-x:auto"><table class="chg" id="stratTable"></table></div>
       <div class="chart-card-footer"><span class="chart-updated" id="stratUpdated">&mdash;</span></div>
     </div>
@@ -279,7 +279,7 @@
     </div>
     <div id="dom-s5cap" class="card s5card" hidden>
       <div class="controls" id="polarPills"></div>
-      <div id="polarChart" class="plot" style="height:460px"></div>
+      <div class="map-grid" id="polarChart"></div>
       <div class="chart-card-footer"><span class="chart-updated" id="polarUpdated">&mdash;</span></div>
     </div>
     <!-- the wave driving against the ERA5 record: the heat-flux JSONs' "records" blocks (flux_records.py) -->
@@ -720,20 +720,17 @@ window.STAGE = {
     if (s5) return; s5 = true;
     var go = function () {
       var C = window.SEAS5Cards; if (!C) { $("stratNote").textContent = $("sswVerdict").textContent = "This product could not be loaded just now; try reloading in a minute."; return; }
-      C.ensure(function () {
-        Promise.all([C.getJSON("assets/sst/data/seas5_tele.json"), C.getJSON("assets/sst/data/seas5_outlook.json"), C.getJSON("assets/sst/data/seas5_ssw.json")]).then(function (r) {
-          var T = r[0], J = r[1], W = r[2];
-          if (T) { C.stratFigs(T, "stratFigs"); C.indexCard(T, "strat", "stratPills", "stratNote", "stratChart", "stratTable", "stratUpdated", "u60n10"); }
-          else $("stratNote").textContent = "The SEAS5 stratosphere indices could not be loaded just now; try reloading in a minute.";
-          if (J && J.polar) C.polarCard(J, { pills: "polarPills", chart: "polarChart", updated: "polarUpdated" });
-          else $("polarChart").textContent = "The SEAS5 polar-cap heights could not be loaded just now; try reloading in a minute.";
-          C.sswCard(W, { verdict: "sswVerdict", table: "sswTable", figs: "sswFigs", updated: "sswUpdated" });
-          window.dispatchEvent(new Event("resize"));
-        });
+      Promise.all([C.getJSON("assets/sst/data/seas5_tele.json"), C.getJSON("assets/sst/data/seas5_outlook.json"), C.getJSON("assets/sst/data/seas5_ssw.json")]).then(function (r) {
+        var T = r[0], J = r[1], W = r[2];
+        if (T) { C.stratFigs(T, "stratFigs"); C.indexCard(T, "strat", "stratPills", "stratNote", "stratChart", "stratTable", "stratUpdated", "u60n10"); }
+        else $("stratNote").textContent = "The SEAS5 stratosphere indices could not be loaded just now; try reloading in a minute.";
+        if (J && J.polar) C.polarCard(J, { pills: "polarPills", chart: "polarChart", updated: "polarUpdated" });
+        else $("polarChart").textContent = "The SEAS5 polar-cap heights could not be loaded just now; try reloading in a minute.";
+        C.sswCard(W, { verdict: "sswVerdict", table: "sswTable", figs: "sswFigs", updated: "sswUpdated" });
       });
     };
     if (window.SEAS5Cards) return go();
-    var sc = document.createElement("script"); sc.src = "/assets/seas5-cards.js?v=0c98ab7f9a"; sc.onload = go; sc.onerror = go; document.head.appendChild(sc);
+    var sc = document.createElement("script"); sc.src = "/assets/seas5-cards.js?v=15aa56f42c"; sc.onload = go; sc.onerror = go; document.head.appendChild(sc);
   }
   var vx = {};
   function startVX(daily) {                  // the C3S December vortex cards, each drawn once on first visit

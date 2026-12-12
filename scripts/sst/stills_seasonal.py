@@ -1,7 +1,8 @@
-"""The seasonal page's time-series and city charts as still figures, drawn from the page's published JSON.
+"""The seasonal page's time-series and city charts, and the stratosphere page's SEAS5 charts, as still figures drawn
+from the pages' published JSON.
 
     python scripts/sst/stills_seasonal.py                 # every set whose inputs changed
-    python scripts/sst/stills_seasonal.py --only seas5    # one set: seas5, tele, c3s, cansips, cities
+    python scripts/sst/stills_seasonal.py --only seas5    # one set: seas5, tele, strat, c3s, cansips, cities
     python scripts/sst/stills_seasonal.py --force --out /tmp/charts
 
 Nothing is downloaded: each set reads files under assets/sst/data and writes WebP figures to assets/sst/charts, with
@@ -11,6 +12,8 @@ hash of the set's inputs and of this script, so an unchanged set is left alone).
   seas5    ENSO and ocean indices of ECMWF SEAS5: this issue's members, fan and mean against the last three issues,
            the hindcast spread and the observed index; monthly and 3-month running mean       (seas5_outlook.json)
   tele     SEAS5 teleconnection indices: calibrated to observations, and the raw members      (seas5_tele.json)
+  strat    SEAS5 on the stratosphere page: vortex wind, QBO, annular mode and 100 hPa wave indices, and the
+           polar-cap height anomalies                                     (seas5_tele.json, seas5_outlook.json)
   c3s      every C3S system on one axis (ocean indices) and the population-weighted
            temperature fans, monthly and daily                        (c3s_indices.json, c3s_popt[_daily].json)
   cansips  the twelve-month CanSIPS Nino-3.4 plume      (cansips_dd.json, enso_forecast.json, nino_history.json)
@@ -453,141 +456,169 @@ def has_cal(e: dict) -> bool:
     )
 
 
-def tele(out: Path) -> dict:
-    T = json.loads((DATA / "seas5_tele.json").read_text())
+def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key: str, cal: bool, path: Path) -> None:
+    """One member index of an issue: the hindcast's spread, last issue's mean, the fan, the members (or the fit to
+    observations) and the observed months. An index in its own units is drawn about the hindcast mean."""
+    absolute, wind = bool(e.get("absolute")), key.startswith(("u60", "qbo"))
+    both = has_cal(e) and not absolute  # the index has a calibrated sheet too: this one says which it is
+    x = np.array([mnum(v) for v in e["valid"]])
+    base = arr(e["clim_mean"], len(x)) if absolute else np.zeros(len(x))
+    handles = [Patch(facecolor=CLIM, lw=0, label="hindcast mean ±1σ" if absolute else "hindcast ±1σ")]
+    if absolute:
+        handles.append(line_handle("hindcast mean", NORMAL, 1.6, ls=(0, (4, 2.2))))
+    if pe:
+        handles.append(
+            line_handle(
+                f"{issue_name(previous)} issue mean" + (" (raw)" if both else ""),
+                SEAS5,
+                1.9,
+                ls=(0, (4, 2.2)),
+                alpha=0.7,
+            )
+        )
+    if cal:
+        mu = np.array(
+            [
+                c["mu"] if c and c.get("mu") is not None and (c.get("q") or not c.get("no_skill")) else m
+                for c, m in zip(e["cal"], e["mean"], strict=True)
+            ],
+            float,
+        )
+        sd = arr([c.get("s") if c else None for c in e["cal"]])
+
+        def qk(z, k):
+            return np.array(
+                [c["q"][k] if c and c.get("q") else m + z * s for c, m, s in zip(e["cal"], mu, sd, strict=True)],
+                float,
+            )
+
+        q = {"p10": qk(-1.2816, 0), "p25": qk(-0.6745, 1), "p75": qk(0.6745, 2), "p90": qk(1.2816, 3), "mean": mu}
+        handles += fan_handles(SEAS5, ("calibrated 10–90%", "calibrated 25–75%"))
+        handles.append(
+            line_handle(
+                f"{issue_name(issue)} issue, calibrated to observations", SEAS5, 2.8, marker="o", ms=6.5, mec="white"
+            )
+        )
+        handles.append(line_handle("raw model mean", SEAS5, 1.5, ls=(0, (1, 1.6))))
+    else:
+        q = {k: arr(e[k]) for k in ("mean", "p10", "p25", "p75", "p90")}
+        handles += fan_handles(SEAS5)
+        if e.get("members"):
+            handles.append(line_handle(f"members ({len(e['members'])})", SEAS5, 0.8, alpha=0.45))
+        handles.append(line_handle(f"{issue_name(issue)} issue, mean", SEAS5, 2.8, marker="o", ms=6.5, mec="white"))
+    ot, ct = e.get("obs_tail") or [], e.get("cpc_tail") or []
+    f0 = mnum(e["valid"][0])
+    ot = [r for r in ot if mnum(r[0]) >= f0 - HISTORY and r[1] is not None]
+    ct = [r for r in ct if mnum(r[0]) >= f0 - HISTORY and r[1] is not None] if e.get("obs_source") != "CPC" else []
+    if ot:
+        lab = (
+            ("observed (CPC index)" if cal else "observed (CPC index, its own scale)")
+            if e.get("obs_source") == "CPC"
+            else "observed (ERA5, same projection)"
+        )
+        handles.append(line_handle(lab, OBS, 2.4, marker="o", ms=4.5))
+    if ct:
+        handles.append(
+            Line2D(
+                [],
+                [],
+                ls="none",
+                marker="x",
+                ms=7,
+                mew=1.8,
+                color="#8b1a1a",
+                label="published index (CPC), its own scale",
+            )
+        )
+    sh = Sheet(
+        f"{e['label']}, ECMWF SEAS5 {issue_name(issue)} issue"
+        + (" · calibrated to observations" if cal else " · raw members" if both else ""),
+        "",
+        handles,
+    )
+    ax = sh.axes()
+    sdc = arr(e.get("clim_sd"), len(x))
+    ax.fill_between(x, base - sdc, base + sdc, color=CLIM, lw=0, zorder=1)
+    drawn = [q["p10"], q["p90"], q["mean"]]
+    if absolute:
+        ax.plot(x, base, color=NORMAL, lw=1.6, ls=(0, (4, 2.2)), zorder=1.6)
+        drawn.append(base)
+    if wind or not absolute:
+        ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
+    n0 = f0
+    if pe:
+        px, py = np.array([mnum(v) for v in pe["valid"]]), arr(pe["mean"])
+        ax.plot(px, py, color=SEAS5, lw=1.9, ls=(0, (4, 2.2)), alpha=0.7, zorder=4)
+        drawn.append(py[px >= f0 - HISTORY])
+        n0 = max(f0 - HISTORY, min(n0, int(px[0])))
+    fan(ax, x, q, SEAS5)
+    if cal:
+        ax.plot(x, arr(e["mean"]), color=SEAS5, lw=1.5, ls=(0, (1, 1.6)), zorder=5)
+        drawn.append(arr(e["mean"]))
+    elif e.get("members"):
+        mem = rows(e["members"], len(x))
+        ax.plot(x, mem.T, color=SEAS5, lw=0.6, alpha=0.3, zorder=3)
+        drawn += [np.nanpercentile(mem, 1, axis=0), np.nanpercentile(mem, 99, axis=0)]
+    mean_line(ax, x, q["mean"], SEAS5)
+    last = q["mean"][-1]
+    digits = 0 if e.get("units") == "m" else 1 if absolute else 2
+    end_label(ax, x[-1], last, signed(last, digits) if wind or not absolute else f"{last:.{digits}f}", SEAS5)
+    if ot:
+        ox, oy = np.array([mnum(r[0]) for r in ot]), arr([r[1] for r in ot])
+        ax.plot(ox, oy, color=OBS, lw=2.4, marker="o", ms=4.5, zorder=7)
+        drawn.append(oy)
+        n0 = min(n0, int(ox[0]))
+    if ct:
+        cx, cy = np.array([mnum(r[0]) for r in ct]), arr([r[1] for r in ct])
+        ax.plot(cx, cy, ls="none", marker="x", ms=7, mew=1.8, color="#8b1a1a", zorder=7)
+        drawn.append(cy)
+        n0 = min(n0, int(cx[0]))
+    month_axis(ax, n0, int(x[-1]))
+    fit(ax, drawn, zero=wind or not absolute)
+    ax.set_ylabel(e.get("units", ""))
+    sh.save(path)
+
+
+def index_group(T: dict, keys: list[str], out: Path) -> dict:
+    """The sheets of some indices of seas5_tele.json: calibrated where the hindcast fit exists, and the raw members."""
     files = {}
-    keys = [k for g in ("tele", "nao") for k in T["groups"].get(g, [])]
     for key in keys:
         e = T["indices"].get(key)
-        if not e or e.get("absolute"):
+        if not e:
             continue
         pe = (T.get("previous_indices") or {}).get(key)
-        x = np.array([mnum(v) for v in e["valid"]])
-        for mode in ("cal", "raw") if has_cal(e) else ("raw",):
-            cal = mode == "cal"
-            handles = [Patch(facecolor=CLIM, lw=0, label="hindcast ±1σ")]
-            if pe:
-                handles.append(
-                    line_handle(
-                        f"{issue_name(T['previous'])} issue mean (raw)", SEAS5, 1.9, ls=(0, (4, 2.2)), alpha=0.7
-                    )
-                )
-            if cal:
-                mu = np.array(
-                    [
-                        c["mu"] if c and c.get("mu") is not None and (c.get("q") or not c.get("no_skill")) else m
-                        for c, m in zip(e["cal"], e["mean"], strict=True)
-                    ],
-                    float,
-                )
-                sd = arr([c.get("s") if c else None for c in e["cal"]])
-
-                def qk(z, k, mu=mu, sd=sd, e=e):
-                    return np.array(
-                        [
-                            c["q"][k] if c and c.get("q") else m + z * s
-                            for c, m, s in zip(e["cal"], mu, sd, strict=True)
-                        ],
-                        float,
-                    )
-
-                q = {
-                    "p10": qk(-1.2816, 0),
-                    "p25": qk(-0.6745, 1),
-                    "p75": qk(0.6745, 2),
-                    "p90": qk(1.2816, 3),
-                    "mean": mu,
-                }
-                handles += fan_handles(SEAS5, ("calibrated 10–90%", "calibrated 25–75%"))
-                handles.append(
-                    line_handle(
-                        f"{issue_name(T['issue'])} issue, calibrated to observations",
-                        SEAS5,
-                        2.8,
-                        marker="o",
-                        ms=6.5,
-                        mec="white",
-                    )
-                )
-                handles.append(line_handle("raw model mean", SEAS5, 1.5, ls=(0, (1, 1.6))))
-            else:
-                q = {k: arr(e[k]) for k in ("mean", "p10", "p25", "p75", "p90")}
-                handles += fan_handles(SEAS5)
-                if e.get("members"):
-                    handles.append(line_handle(f"members ({len(e['members'])})", SEAS5, 0.8, alpha=0.45))
-                handles.append(
-                    line_handle(f"{issue_name(T['issue'])} issue, mean", SEAS5, 2.8, marker="o", ms=6.5, mec="white")
-                )
-            ot, ct = e.get("obs_tail") or [], e.get("cpc_tail") or []
-            f0 = mnum(e["valid"][0])
-            ot = [r for r in ot if mnum(r[0]) >= f0 - HISTORY and r[1] is not None]
-            ct = (
-                [r for r in ct if mnum(r[0]) >= f0 - HISTORY and r[1] is not None]
-                if e.get("obs_source") != "CPC"
-                else []
-            )
-            if ot:
-                lab = (
-                    ("observed (CPC index)" if cal else "observed (CPC index, its own scale)")
-                    if e.get("obs_source") == "CPC"
-                    else "observed (ERA5, same projection)"
-                )
-                handles.append(line_handle(lab, OBS, 2.4, marker="o", ms=4.5))
-            if ct:
-                handles.append(
-                    Line2D(
-                        [],
-                        [],
-                        ls="none",
-                        marker="x",
-                        ms=7,
-                        mew=1.8,
-                        color="#8b1a1a",
-                        label="published index (CPC), its own scale",
-                    )
-                )
-            sh = Sheet(
-                f"{e['label']}, ECMWF SEAS5 {issue_name(T['issue'])} issue"
-                + (" · calibrated to observations" if cal else " · raw members"),
-                "",
-                handles,
-            )
-            ax = sh.axes()
-            sdc = arr(e.get("clim_sd"))
-            ax.fill_between(x, -sdc, sdc, color=CLIM, lw=0, zorder=1)
-            ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
-            drawn = [q["p10"], q["p90"], q["mean"]]
-            n0 = f0
-            if pe:
-                px, py = np.array([mnum(v) for v in pe["valid"]]), arr(pe["mean"])
-                ax.plot(px, py, color=SEAS5, lw=1.9, ls=(0, (4, 2.2)), alpha=0.7, zorder=4)
-                drawn.append(py[px >= f0 - HISTORY])
-            fan(ax, x, q, SEAS5)
-            if cal:
-                ax.plot(x, arr(e["mean"]), color=SEAS5, lw=1.5, ls=(0, (1, 1.6)), zorder=5)
-                drawn.append(arr(e["mean"]))
-            elif e.get("members"):
-                mem = rows(e["members"], len(x))
-                ax.plot(x, mem.T, color=SEAS5, lw=0.6, alpha=0.3, zorder=3)
-                drawn += [np.nanpercentile(mem, 1, axis=0), np.nanpercentile(mem, 99, axis=0)]
-            mean_line(ax, x, q["mean"], SEAS5)
-            end_label(ax, x[-1], q["mean"][-1], signed(q["mean"][-1]), SEAS5)
-            if ot:
-                ox, oy = np.array([mnum(r[0]) for r in ot]), arr([r[1] for r in ot])
-                ax.plot(ox, oy, color=OBS, lw=2.4, marker="o", ms=4.5, zorder=7)
-                drawn.append(oy)
-                n0 = min(n0, int(ox[0]))
-            if ct:
-                cx, cy = np.array([mnum(r[0]) for r in ct]), arr([r[1] for r in ct])
-                ax.plot(cx, cy, ls="none", marker="x", ms=7, mew=1.8, color="#8b1a1a", zorder=7)
-                drawn.append(cy)
-                n0 = min(n0, int(cx[0]))
-            month_axis(ax, n0, int(x[-1]))
-            fit(ax, drawn)
-            ax.set_ylabel(e.get("units", ""))
+        for mode in ("cal", "raw") if has_cal(e) and not e.get("absolute") else ("raw",):
             f = f"s5tele_{key}_{mode}.webp"
-            sh.save(out / f)
+            index_sheet(e, pe, T["issue"], T.get("previous"), key, mode == "cal", out / f)
             files[f"s5tele/{key}/{mode}"] = f
+    return files
+
+
+def tele(out: Path) -> dict:
+    T = json.loads((DATA / "seas5_tele.json").read_text())
+    return index_group(T, [k for g in ("tele", "nao") for k in T["groups"].get(g, [])], out)
+
+
+def strat(out: Path) -> dict:
+    """The stratosphere page's SEAS5 charts: the vortex, QBO, annular-mode and wave indices, and the polar-cap
+    height anomaly of each hemisphere at 100, 50 and 10 hPa."""
+    T = json.loads((DATA / "seas5_tele.json").read_text())
+    files = index_group(T, T["groups"].get("strat", []), out)
+    J = json.loads((DATA / "seas5_outlook.json").read_text()) if (DATA / "seas5_outlook.json").exists() else {}
+    for key, e in (J.get("polar") or {}).items():
+        hemi, lev = key.split("_z")
+        label = f"{'Northern' if hemi == 'nh' else 'Southern'} polar cap, {lev} hPa height anomaly"
+        f = f"s5polar_{key}.webp"
+        index_sheet(
+            {**e, "label": label},
+            (J.get("polar_previous") or {}).get(key),
+            J["issue"],
+            J.get("previous"),
+            key,
+            False,
+            out / f,
+        )
+        files[f"s5polar/{key}"] = f
     return files
 
 
@@ -1208,6 +1239,7 @@ def cities(out: Path) -> dict:
 SETS = {
     "seas5": (seas5, ["seas5_outlook.json"]),
     "tele": (tele, ["seas5_tele.json"]),
+    "strat": (strat, ["seas5_tele.json", "seas5_outlook.json"]),
     "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json"]),
     "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json"]),
     "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_wind.json", "seas5_snow.json"]),
