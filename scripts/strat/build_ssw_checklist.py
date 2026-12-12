@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Reference for the checklist on ssw.html: what the days before the MERRA-2 sudden warmings since 1980 had that quiet
-winter days did not, the threshold each ensemble is checked against, and how often past warmings and quiet windows met
+"""Reference for the checklist on ssw.html: what the days before the sudden warmings since 1959 had that quiet winter
+days did not, the threshold each ensemble is checked against, and how often past warmings and quiet windows met
 it.
 
     python build_ssw_checklist.py      # -> reference/ssw_checklist.json
 
-INPUTS. The Charlton-Polvani onsets of MERRA-2 (reference/strat_history_events.json); MERRA-2 u(60N) at 10 and 1 hPa
-(build_strat_history.load_m2: the raw archive, its QC and gap filling); ERA5 100 hPa [v'T'] 45-75N, mean of 00 and 12
-UTC (reference/vt100_era5.nc), against the ERA5 day-of-year normal the forecasts are read against
+INPUTS. The Charlton-Polvani onsets of MERRA-2 (reference/strat_history_events.json) and, for the winters before it
+(1958/59 to 1979/80), the same rule on ERA5; MERRA-2 u(60N) at 10 and 1 hPa (build_strat_history.load_m2: the raw
+archive, its QC and gap filling) after ERA5's at 12 UTC (reference/u60_era5_early.nc, build_u60_era5.py); ERA5 100 hPa
+[v'T'] 45-75N, mean of 00 and 12 UTC (reference/vt100_era5_early.nc, then vt100_era5.nc), against the ERA5 day-of-year normal the forecasts are read against
 (reference/vt100_clim.nc, heatflux100.clim_at); ERA5 500 and 100 hPa heights (WeatherBench 2 1.5 deg daily means in
 the local ERA5 store) over the wave compass's 55-65N band (build_wave_clim.band_coeff).
 
@@ -56,6 +57,8 @@ import heatflux100 as HF
 
 EVENTS = HERE / "reference" / "strat_history_events.json"
 VT = HERE / "reference" / "vt100_era5.nc"
+EARLY_VT = HERE / "reference" / "vt100_era5_early.nc"  # the same flux, 1959 to the series' first day
+EARLY_U = HERE / "reference" / "u60_era5_early.nc"  # ERA5 u(60N) at 10 and 1 hPa to mid-1980
 OUT = HERE / "reference" / "ssw_checklist.json"
 WINDOW = 15
 MIN_DAYS = 3
@@ -273,15 +276,28 @@ def main() -> int:
     import build_strat_history as B
 
     ev = json.loads(EVENTS.read_text())
-    onsets = sorted(pd.Timestamp(x) for w in ev["winters"] for x in w["ssw"])
     d = B.load_m2()
     t = pd.DatetimeIndex(d.time.values)
     S = {"u10": pd.Series(d.u10.values.astype(float), t),
          "u1": pd.Series(d.u60.sel(lev=1.0).values.astype(float), t)}  # fmt: skip
-    with xr.open_dataset(VT) as v:
-        vt = v["nh_tot"].mean("hour").to_series()
+    with xr.open_dataset(EARLY_U) as e:
+        early = e.u60.to_series().unstack("lev")
+    both = early.index.intersection(t)
+    print(f"ERA5 against MERRA-2 u(60N, 10 hPa) over {len(both)} days of 1980: mean difference "
+          f"{(early.loc[both, 10.0] - S['u10'][both]).mean():+.1f} m/s, r {early.loc[both, 10.0].corr(S['u10'][both]):.3f}")  # fmt: skip
+    for key, lev in (("u10", 10.0), ("u1", 1.0)):
+        S[key] = pd.concat([early.loc[early.index < t[0], lev], S[key]])
+    # the winters before MERRA-2 (to 1979/80, whose January-March are MERRA-2's) dated the same way from ERA5
+    before = B.cp07(S["u10"][: f"{t[0].year}-06-30"])
+    onsets = sorted(before + [pd.Timestamp(x) for w in ev["winters"] for x in w["ssw"]])
+    print(f"onsets before MERRA-2: {[f'{x:%Y-%m-%d}' for x in before]}")
+    parts = []
+    for path in (EARLY_VT, VT):
+        with xr.open_dataset(path) as v:
+            parts.append(v["nh_tot"].mean("hour").to_series())
+    vt = pd.concat(parts)
     vt.index = pd.DatetimeIndex(vt.index).normalize()
-    S["vt"] = vt.asfreq("D")
+    S["vt"] = vt[~vt.index.duplicated(keep="last")].asfreq("D")
     with xr.open_dataset(HF.CLIM) as clim:
         S["flux"] = (S["vt"] - HF.clim_at(clim, "nh", "tot", "mean", S["vt"].index)) / HF.clim_at(
             clim, "nh", "tot", "sd", S["vt"].index
@@ -357,7 +373,7 @@ def main() -> int:
                         "n_draw": N_DRAW},
         "sources": {"source": "ERA5 500 hPa, 55-65N", "tilt": "ERA5 500 and 100 hPa, 55-65N",
                     "flux": "ERA5 100 hPa [v'T'], 45-75N", "upward": "ERA5 100 hPa [v'T'], 45-75N",
-                    "slowing": "MERRA-2 u(60N, 10 hPa)"},
+                    "slowing": "u(60N, 10 hPa): ERA5 before 1980, MERRA-2 from it"},
         "normal_source": {"mean": [round(float(x), 1) for x in mu], "sd": [round(float(x), 1) for x in sd]},
         "items": items,
         "index": index_part(S, onsets),
