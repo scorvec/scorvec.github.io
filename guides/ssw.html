@@ -300,7 +300,7 @@ model&rsquo;s drift with lead (as on the days 1&ndash;35 vortex figures). The ch
 week of days 15&ndash;35, in two panels:</p>
 <ul>
 <li><b>100&nbsp;hPa heat flux</b> (45&ndash;75&deg;N), the week&rsquo;s mean in standard deviations from its ERA5
-day-of-year normal. The grey dashed line is a <b>heat-flux week</b> (+0.5&nbsp;sd, the checklist&rsquo;s threshold);
+day-of-year normal. The grey dashed line is a <b>heat-flux week</b> (+0.5&nbsp;sd);
 the red dashed line is a <b>large pulse</b> (+1&nbsp;sd, about the strongest tenth of November&ndash;March weeks in
 ERA5 1991&ndash;2020), and a member that reaches it is red. Both are tested against the past warmings: most MERRA-2
 sudden warmings had a heat-flux week just before their onset, far more than quiet winter weeks did; 17 of the 21 since
@@ -346,26 +346,43 @@ the reversal they can lead to. The number at the top of the page is therefore th
 </section>
 
 <section id="checklist" data-r-block="m_check">
-<h3>What a sudden warming takes</h3>
-<p>Each ingredient is what most MERRA-2 sudden warmings since 1980 had over the 15
-days before their onset and quiet winter windows mostly did not: windows ending on a November&ndash;March day at
-least 60 days before and 30 days after any onset, weighted to the onsets&rsquo; months. <b>Waves pumped up from
-below</b>: the size (squared amplitude) of wave-1 in the 500&nbsp;hPa height over 55&ndash;65&deg;N against its
-ERA5 1991&ndash;2020 normal for the date, averaged over the days. <b>Tilting west with height</b>: a wave carrying
-activity upward leans west with height; how far west the wave-1 ridge at 100&nbsp;hPa sits of the one at
-500&nbsp;hPa, averaged over the days (ERA5; each ensemble member by member, from its wave compass run).
-<b>Heat flux</b>: the 100&nbsp;hPa eddy heat flux (45&ndash;75&deg;N) against its ERA5 normal, averaged over the
-days (the analyses, then each ensemble&rsquo;s forecast mean). <b>Not reflected</b>: that flux above zero on
-every day, no waves coming back down. <b>Absorbed</b>: waves breaking in the vortex slow it; the largest fall of
-the wind at 60&deg;N, 10&nbsp;hPa within 10 days, the reversal day included. The last two rows are the event
-itself, ticked when most members have it: the wind turning easterly, with the day the ensemble-mean wind does
-(the reversal the coupling clock starts from), and the WMO definition. Each ingredient is scored member by member, because its level comes from single winters and an ensemble mean is smoother than any of them: the cell gives the share of members that have it, ticked when most do, and the median member&rsquo;s value. Each ensemble is read over the 15 days before its own reversal, or over its days 1&ndash;15 when it has none; a run reaching fewer of those days is read against the
-past warmings over the same number of days, and gets no tick when that shorter test does not separate them.
-Past warmings against quiet windows (one-sided binomial): <span data-r="cl_tests">&ndash;</span>. Not on the
-list because they did not separate the two: <span data-r="cl_others">&ndash;</span>. A wind weaker at
-1&nbsp;hPa than at 10&nbsp;hPa, the reflecting layer of the section below, came on more of those days before
-warmings than in quiet windows (<span data-r="cl_aloft">&ndash;</span>): a warming reaches the upper
-stratosphere first, so it is no sign against one.</p>
+<h3>Sudden-warming precursor index</h3>
+<p>One number for how much the coming days look like the run-up to a sudden warming. It is built from five things the
+15 days before the MERRA-2 sudden warmings since 1980 had and quiet winter windows mostly did not (quiet: windows
+ending on a November&ndash;March day at least 60 days before and 30 days after any onset).</p>
+<p><b>How each part is calculated.</b></p>
+<ul>
+<li><b>Waves pumped up from below.</b> The 500&nbsp;hPa height is averaged over 55&ndash;65&deg;N and its zonal
+wave&nbsp;1 taken by a Fourier transform in longitude. The squared amplitude is compared with its ERA5
+1991&ndash;2020 mean and standard deviation for the calendar date (&plusmn;15 days), and the result is averaged over
+the 15 days.</li>
+<li><b>Tilting west with height.</b> The same wave&nbsp;1 at 100&nbsp;hPa: the difference in phase between the two
+levels is how many degrees of longitude the 100&nbsp;hPa ridge sits west of the 500&nbsp;hPa ridge. A wave carrying
+activity upward leans west with height. Averaged over the 15 days.</li>
+<li><b>Heat flux up into the vortex.</b> The 100&nbsp;hPa eddy heat flux, the zonal mean of v&prime;T&prime; averaged
+over 45&ndash;75&deg;N with area weights, against its ERA5 normal for the date in standard deviations, averaged over
+the 15 days.</li>
+<li><b>Not reflected.</b> The lowest daily value of that heat flux in the 15 days, in K&nbsp;m/s. Above zero means no
+day sent waves back down.</li>
+<li><b>The vortex slows.</b> The largest fall of the zonal-mean wind at 60&deg;N, 10&nbsp;hPa between any two days at
+most 10 days apart, the last day of the window included.</li>
+</ul>
+<p><b>The index.</b> Each of the five values is put in standard deviations of the quiet windows of the same calendar
+month, so that zero is a typical quiet stretch for every part, and the index is their plain mean with equal weights.
+For a forecast, each part is the <b>median member&rsquo;s</b> value, because the record&rsquo;s levels come from
+single winters and an ensemble mean is smoother than any of them. Each ensemble is read over the 15 days before its
+own mean reversal at 10&nbsp;hPa, or over its days 1&ndash;15 when it has none; a run that does not cover the whole
+window gets no index.</p>
+<p><b>How it is tested.</b> Against ERA5 and MERRA-2, <span data-r="ix_period">&ndash;</span>: <span data-r="ix_auc">&ndash;</span>.
+Each part alone: <span data-r="ix_parts">&ndash;</span>. The index does not separate better than the heat flux
+alone; it is kept as one number because it also says which parts are present. Over every winter day:
+<span data-r="ix_levels">&ndash;</span> (intervals from resampling whole winters). The page shows the index only while
+the first of these tests passes. Each part against quiet windows (one-sided binomial at its threshold):
+<span data-r="cl_tests">&ndash;</span>. Left out because they did not separate the two:
+<span data-r="cl_others">&ndash;</span>. A wind weaker at 1&nbsp;hPa than at 10&nbsp;hPa, the reflecting layer of the
+section below, came on more of those days before warmings than in quiet windows
+(<span data-r="cl_aloft">&ndash;</span>): a warming reaches the upper stratosphere first, so it is no sign against
+one.</p>
 </section>
 
 <section id="kind">

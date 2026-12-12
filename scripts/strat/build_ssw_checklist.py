@@ -21,6 +21,11 @@ QUIET WINDOWS end on a November-March day at least CALM[0] days before and CALM[
 TEST, per ingredient and L: the onsets meeting the threshold against the quiet windows' rate for the onsets' months,
 one-sided binomial. The page lists an ingredient only when its WINDOW-day test passes, and ticks a shorter forecast
 window only when that L's test passes too.
+THE INDEX (`index`): one number from the five ingredients. Each ingredient's WINDOW-day value at every November-March
+day is put in standard deviations of the quiet windows of its month, and the index is the mean of the five: 0 is a
+typical quiet window. Tested as a whole: the area under the ROC curve of the onsets against the quiet windows (each
+ingredient's alone beside it) and, over every winter day, how often an onset followed within HORIZON days of an index
+at or above each of LEVELS against the rate on all days; both intervals from N_BOOT resamples of whole winters.
 NOT ON THE LIST (`others`): the 500 hPa wave-2 size and tilt over the WINDOW days, the 10 hPa wind PRE days before the
 onset (a weakened vortex beforehand) and the share of the WINDOW days with u(60N) weaker at 1 than at 10 hPa: the
 onsets' mean against N_DRAW draws of quiet windows with the onsets' months, two-sided.
@@ -57,6 +62,9 @@ SLOW_SPAN = 10
 THRESHOLDS = {"source": 0.0, "tilt": 45.0, "flux": 0.5, "upward": 0.0, "slowing": 20.0}
 ALPHA = 0.05
 N_DRAW = 20000
+HORIZON = 10
+LEVELS = (0.5, 1.0, 1.5)
+N_BOOT = 5000
 
 
 def normal(s: pd.Series) -> tuple[np.ndarray, np.ndarray]:
@@ -141,6 +149,87 @@ def month_rate(values: dict, onset_months, key) -> float:
     for t, v in values.items():
         by.setdefault(t.month, []).append(meets(key, v))
     return float(np.mean([np.mean(by[m]) for m in onset_months]))
+
+
+def rolling(key: str, s: pd.Series) -> pd.Series:
+    """An ingredient's WINDOW-day value at every day: VALUE[key] over the days before it (the slowing through it)."""
+    s = s.asfreq("D")
+    if key == "slowing":
+        a, out = s.to_numpy(), np.full(len(s), np.nan)
+        for i in range(WINDOW, len(a)):
+            w = a[i - WINDOW : i + 1]
+            if not np.isnan(w).any():
+                out[i] = max((w[:-lag] - w[lag:]).max() for lag in range(1, SLOW_SPAN + 1))
+        return pd.Series(out, s.index)
+    r = s.rolling(WINDOW)
+    return (r.min() if key == "upward" else r.mean()).shift(1)
+
+
+def winter_of(days: pd.DatetimeIndex) -> np.ndarray:
+    return np.where(days.month >= 7, days.year, days.year - 1)
+
+
+def auc(a: np.ndarray, b: np.ndarray) -> float:
+    """The chance that a value of `a` is above one of `b` (ties count half)."""
+    r = stats.rankdata(np.concatenate([a, b]))
+    return float((r[: len(a)].sum() - len(a) * (len(a) + 1) / 2) / (len(a) * len(b)))
+
+
+def index_part(S: dict, onsets: list[pd.Timestamp]) -> dict:
+    """The index's reference (module docstring, THE INDEX)."""
+    v = pd.DataFrame({key: rolling(key, S[src]) for key, (src, _) in VALUE.items()}).dropna()
+    v = v[np.isin(v.index.month, MONTHS)]
+    on = pd.DatetimeIndex([e for e in onsets if e in v.index])
+    quiet = quiet_ends(onsets, v.index)
+    q = v.loc[quiet]
+    mu, sd = q.groupby(q.index.month).mean(), q.groupby(q.index.month).std(ddof=1)
+    z = (v - mu.reindex(v.index.month).to_numpy()) / sd.reindex(v.index.month).to_numpy()
+    z["index"] = z.mean(axis=1)
+    rng = np.random.default_rng(20261212)
+    years = np.unique(winter_of(v.index))
+    by = {
+        name: {y: np.flatnonzero(winter_of(ix) == y) for y in years}
+        for name, ix in (("on", on), ("quiet", quiet), ("all", v.index))
+    }
+    picks = [rng.choice(years, len(years)) for _ in range(N_BOOT)]
+
+    def rows(name: str, pick) -> np.ndarray:
+        return np.concatenate([by[name][y] for y in pick])
+
+    def separation(col: str) -> dict:
+        a, b = z.loc[on, col].to_numpy(), z.loc[quiet, col].to_numpy()
+        boot = [auc(a[i], b[rows("quiet", pick)]) for pick in picks if len(i := rows("on", pick)) >= 3]
+        lo, hi = np.percentile(boot, [2.5, 97.5])
+        return {"auc": round(auc(a, b), 3), "ci95": [round(float(lo), 3), round(float(hi), 3)],
+                "onset_median": round(float(np.median(a)), 2)}  # fmt: skip
+
+    idx = z["index"].to_numpy()
+    follows = np.array([bool(((on >= d) & (on <= d + pd.Timedelta(days=HORIZON))).any()) for d in v.index])
+    levels = []
+    for k in LEVELS:
+        at = idx >= k
+        diff = [follows[i[at[i]]].mean() - follows[i].mean() for pick in picks if at[i := rows("all", pick)].any()]
+        lo, hi = np.percentile(diff, [2.5, 97.5])
+        levels.append({"level": k, "onsets": int((z.loc[on, "index"] >= k).sum()), "days": round(float(at.mean()), 3),
+                       "followed": round(float(follows[at].mean()), 3),
+                       "above_base_ci95": [round(float(lo), 3), round(float(hi), 3)]})  # fmt: skip
+        print(f"index >= {k}: {levels[-1]['onsets']}/{len(on)} onsets, {at.mean():.1%} of winter days, an onset within "
+              f"{HORIZON} d {follows[at].mean():.1%} (all days {follows.mean():.1%}; difference {lo:+.3f} to {hi:+.3f})")  # fmt: skip
+    parts = {col: separation(col) for col in z}
+    for col, x in parts.items():
+        print(f"{col:8s} AUC {x['auc']:.3f} ({x['ci95'][0]:.3f} to {x['ci95'][1]:.3f})")
+    whole = parts.pop("index")
+    return {
+        "window": WINDOW, "horizon": HORIZON, "n_boot": N_BOOT,
+        "period": [f"{v.index[0]:%Y-%m-%d}", f"{v.index[-1]:%Y-%m-%d}"],
+        "onsets": len(on), "winter_days": len(v), "base": round(float(follows.mean()), 3),
+        "quiet": {str(m): {key: [round(float(mu.loc[m, key]), 3), round(float(sd.loc[m, key]), 3)] for key in VALUE}
+                  for m in MONTHS},
+        **whole, "passes": whole["ci95"][0] > 0.5, "parts": parts,
+        "onset_values": [round(float(x), 2) for x in np.sort(z.loc[on, "index"])],
+        "percentiles": [round(float(x), 2) for x in np.percentile(idx, np.arange(101))],
+        "levels": levels,
+    }  # fmt: skip
 
 
 def main() -> int:
@@ -234,6 +323,7 @@ def main() -> int:
                     "slowing": "MERRA-2 u(60N, 10 hPa)"},
         "normal_source": {"mean": [round(float(x), 1) for x in mu], "sd": [round(float(x), 1) for x in sd]},
         "items": items,
+        "index": index_part(S, onsets),
         "others": others,
     }, indent=1))  # fmt: skip
     print(f"wrote {OUT.name}")

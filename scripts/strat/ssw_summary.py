@@ -59,6 +59,8 @@ checklist, the coupling clock and the warming under way:
            summary gives the share of members that have it (met: most of them) with the median member's value: the
            levels come from single winters, and an ensemble mean is smoother than any of them. A window the run
            covers only partly is read against the past warmings over the same number of days.
+           THE INDEX: the five median-member values, each in standard deviations of the record's quiet windows of
+           the month, averaged (index_of); only for a run covering the whole window.
   WEEKS 3-5 GEPS and GEFS, the two ensembles that run to day 35, over days 15-35: per week the members whose drift-
            corrected u(60N, 10 hPa) first turns easterly then (ssw35_<model>.json, written with their vortex figures,
            scripts/lib/vortex_members.py), and the members with a heat-flux week, the 100 hPa [v'T'] (45-75N) averaged
@@ -713,6 +715,24 @@ def vortex_members(rs: list) -> pd.DataFrame | None:
     return _after(obs.sort_index(), fc)
 
 
+def index_of(items: dict, ref: dict, end: pd.Timestamp) -> dict:
+    """The precursor index of one ensemble (build_ssw_checklist.py, THE INDEX): each ingredient's median-member value in
+    standard deviations of the quiet windows of the window's month, {"parts"}, and their mean, {"index"}, with the
+    share of the record's winter windows below it, {"pct"}. None unless every ingredient covers the whole window in a
+    month the reference has."""
+    quiet = ref["quiet"].get(str(end.month))
+    if (
+        not ref["passes"]
+        or quiet is None
+        or any(x["value"] is None or x["days"] < ref["window"] for x in items.values())
+    ):
+        return {"index": None}
+    parts = {k: (x["value"] - quiet[k][0]) / quiet[k][1] for k, x in items.items()}
+    index = float(np.mean(list(parts.values())))
+    return {"index": _r(index, 2), "parts": {k: _r(v, 2) for k, v in parts.items()},
+            "pct": _r(float(np.mean(np.array(ref["percentiles"]) < index)), 2)}  # fmt: skip
+
+
 def checklist_part(clock: dict, clim) -> dict:
     """Each ensemble against the checklist (module docstring, CHECKLIST), with the reference the page reads it against."""
     ref = json.loads(CK.OUT.read_text())
@@ -749,7 +769,7 @@ def checklist_part(clock: dict, clim) -> dict:
                           "tested": p < dfn["alpha"]}  # fmt: skip
         first = end - pd.Timedelta(days=dfn["window"])
         out[m] = {"onset": onset, "window": [f"{first:%Y-%m-%d}", f"{end - pd.Timedelta(days=1):%Y-%m-%d}"],
-                  "items": items}  # fmt: skip
+                  "items": items, **index_of(items, ref["index"], end)}  # fmt: skip
     return {"models": out, "reference": ref}
 
 

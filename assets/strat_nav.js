@@ -4,7 +4,7 @@
 (function () {
   var OUTLOOK = {label: "Sudden-warming outlook", items: [
     ["ssw", "Sudden-warming odds", "every ensemble, run by run", "ssw sudden stratospheric warming chance probability"],
-    ["checklist", "Warming checklist", "the ingredients past warmings had", "precursors ingredients"],
+    ["checklist", "Precursor index", "five wave and vortex signals in one number", "precursors ingredients checklist index"],
     ["clock", "Coupling clock", "when a warming could reach the surface", "downward coupling timing"],
     ["weeks35", "Weeks 3–5", "every GEFS and GEPS member’s week", "extended range weak vortex"]]};
   var HUB = [

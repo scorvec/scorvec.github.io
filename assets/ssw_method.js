@@ -1,5 +1,5 @@
 /* The SSW outlook's methods page (guides/ssw.html): the test results its text quotes, from the same summary the page
-   reads (assets/sst/data/ssw_summary.json, scripts/strat/ssw_summary.py). The checklist and the coupling clock are
+   reads (assets/sst/data/ssw_summary.json, scripts/strat/ssw_summary.py). The precursor index and the coupling clock are
    described only while their tests pass, as the page shows them only then. */
 (function () {
   "use strict";
@@ -13,9 +13,18 @@
 
     var K = j.checklist, KR = K && K.reference;
     var kk = KR ? ["source", "tilt", "flux", "upward", "slowing"].filter(function (k) { return KR.items[k] && KR.items[k].passes; }) : [];
-    if (kk.length) {
+    var KI = KR && KR.index;
+    if (KI && KI.passes) {
       var KD = KR.definitions;
+      function roc(t) { return t.auc.toFixed(2) + " (95\u00A0% range " + t.ci95[0].toFixed(2) + "–" + t.ci95[1].toFixed(2) + ")"; }
+      ref("ix_period", KI.period[0].slice(0, 4) + "–" + KI.period[1].slice(0, 4) + ", " + KI.onsets + " onsets and " + KI.winter_days.toLocaleString("en") + " winter days");
+      ref("ix_auc", "the index of the " + KI.window + " days before an onset is above that of a quiet window with probability " + roc(KI) + ", the area under the ROC curve; the onsets’ median is " + sg(KI.onset_median, 2));
+      ref("ix_levels", KI.levels.map(function (l) {
+        return "at " + sg(l.level) + " or more (" + pct(l.days) + " of days, before " + l.onsets + " of the " + KI.onsets + " onsets) a warming began within " + KI.horizon + " days " + pct(l.followed)
+          + " of the time against " + pct(KI.base) + " on all days, " + sg(100 * l.above_base_ci95[0], 0) + " to " + sg(100 * l.above_base_ci95[1], 0) + " points more";
+      }).join("; "));
       var CN = { source: "waves", tilt: "tilt", flux: "heat flux", upward: "not reflected", slowing: "absorbed" }, O = KR.others;
+      ref("ix_parts", Object.keys(KI.parts).map(function (k) { return CN[k] + " " + roc(KI.parts[k]); }).join(", "));
       ref("cl_tests", kk.map(function (k) { var b = KR.items[k].by_days[String(KD.window)]; return CN[k] + " " + b.hits + " of " + b.n + " against " + pct(b.quiet) + " (" + p(b) + ")"; }).join(", "));
       ref("cl_others", "the 500\u00A0hPa wave-2 size (" + p(O.wave2_size) + ") and tilt (" + p(O.wave2_tilt) + "), and the 10\u00A0hPa wind "
         + O.weak_before.days_before[1] + "–" + O.weak_before.days_before[0] + " days before the onset, a weakened vortex beforehand (" + p(O.weak_before) + ")");

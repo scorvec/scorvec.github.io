@@ -47,10 +47,10 @@
      cell takes the cell's own colour, not the muted grey, which is too faint on the middle shades */
   table.rec td.shade small { color: inherit; }
   table.rec td.hot { color: #fff; }
-  /* the checklist (#card-checklist): a tick where an ensemble has what most past warmings had, a cross where it has not */
-  table.rec.check td:first-child { white-space: normal; min-width: 12rem; }
-  table.rec .ck { font-weight: 700; margin-right: 0.2em; }
-  table.rec .ck.no { color: var(--muted); }
+  /* the precursor index (#card-checklist): the index row first, then the five parts it is the mean of */
+  table.rec.check td:first-child { white-space: normal; min-width: 16rem; }
+  table.rec.check tbody tr:first-child td { font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid var(--edge); }
+  table.rec.check tbody tr:first-child td small { font-size: 0.875rem; font-weight: 400; }
   @media (min-width: 1400px) { table.rec small.nw { white-space: nowrap; } }
   /* the coupling clock (#card-clock): the past warmings and each ensemble on one chart, drawn from the summary as SVG */
   .clock-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; padding: 0.1rem 1.4rem 0; font-size: 1.15rem; font-weight: 500; color: var(--ink2); }
@@ -357,7 +357,7 @@
     </section>
 
     <section class="chart-card" id="card-checklist" hidden>
-      <div class="chart-card-header"><h2>What a sudden warming takes</h2>
+      <div class="chart-card-header"><h2>Sudden-warming precursor index</h2>
         <p data-k="check_line">&ndash;</p></div>
       <div class="tblwrap"><table class="rec check" id="t_check"></table></div>
     </section>
@@ -723,53 +723,45 @@
       drawWeeks(E, N, em);
     }
 
-    // the checklist: what most past warmings had over the 15 days before their onset, each ensemble over the same days
-    // before its own reversal (or its days 1-15); an ingredient is listed only while its test on the past warmings passes.
-    // A cell: the share of members with it, then the median member's value
-    var K = j.checklist, KR = K && K.reference;
-    var kk = KR ? ["source", "tilt", "flux", "upward", "slowing"].filter(function (k) { return KR.items[k] && KR.items[k].passes; }) : [];
-    if (kk.length) {
+    // the precursor index: the five things the 15 days before past warmings had, each ensemble's median member over
+    // the same days before its own reversal (or its days 1-15), in sd of the record's quiet windows, and their mean.
+    // Shown only while the index's own test on the record passes.
+    var K = j.checklist, KR = K && K.reference, KI = KR && KR.index;
+    if (KI && KI.passes) {
       document.getElementById("card-checklist").hidden = false;
       var KD = KR.definitions, km = ens.filter(function (m) { return K.models[m]; });
-      function thr(k) { return KR.items[k].threshold; }
-      var ING = {
-        source: ["Waves pumped up from below", "500\u00A0hPa wave-1 at least its normal size (55–65°N)", function (v) { return sg(v) + "\u00A0sd"; }],
-        tilt: ["Tilting west with height", "the wave-1 ridge at 100\u00A0hPa " + thr("tilt") + "° or more west of the 500\u00A0hPa ridge",
-          function (v) { return Math.abs(Math.round(v)) + "°\u00A0" + (v >= 0 ? "W" : "E"); }],
-        flux: ["Heat flux up into the vortex", "100\u00A0hPa flux (45–75°N) +" + thr("flux") + "\u00A0sd or more above normal", function (v) { return sg(v) + "\u00A0sd"; }],
-        upward: ["Not reflected", "the 100\u00A0hPa flux upward on every day", function (v) { return "min " + sg(v, 0) + "\u00A0K\u00A0m/s"; }],
-        slowing: ["Absorbed: the vortex slows", "the 10\u00A0hPa wind falls " + thr("slowing") + "\u00A0m/s or more within " + KD.slow_span + " days",
-          function (v) { return v > 0 ? "falls " + v.toFixed(0) + "\u00A0m/s" : "no fall"; }]
+      var PART = {
+        source: ["Waves pumped up from below", "size (squared amplitude) of wave 1 in the 500 hPa height at 55–65°N, against its normal for the date; mean of the " + KD.window + " days",
+          function (v) { return sg(v) + " sd of normal"; }],
+        tilt: ["Tilting west with height", "how far west the wave-1 ridge at 100 hPa sits of the ridge at 500 hPa, in degrees of longitude; mean of the " + KD.window + " days",
+          function (v) { return Math.abs(Math.round(v)) + "° " + (v >= 0 ? "west" : "east"); }],
+        flux: ["Heat flux up into the vortex", "100 hPa eddy heat flux at 45–75°N, against its normal for the date; mean of the " + KD.window + " days",
+          function (v) { return sg(v) + " sd of normal"; }],
+        upward: ["Not reflected", "the lowest daily 100 hPa heat flux of the " + KD.window + " days: above zero, no day sent waves back down",
+          function (v) { return "lowest " + sg(v, 0) + " K m/s"; }],
+        slowing: ["The vortex slows", "the largest fall of the wind at 60°N, 10 hPa within " + KD.slow_span + " days",
+          function (v) { return v > 0 ? "falls " + v.toFixed(0) + " m/s" : "no fall"; }]
       };
-      var TICK = '<span class="ck">✓</span>', CROSS = '<span class="ck no">✗</span>';
-      var rows = kk.map(function (k, i) {
-        var b = KR.items[k].by_days[String(KD.window)];
-        return ["<b>" + (i + 1) + ". " + ING[k][0] + "</b><small>" + ING[k][1] + "</small>", b.hits + " of " + b.n + '<small class="nw">quiet winters ' + pct(b.quiet) + "</small>"]
-          .concat(km.map(function (m) {
-            var x = K.models[m].items[k];
-            if (!x || x.value == null) return "–<small>not in this run</small>";
-            return "<span>" + (x.tested ? (x.met ? TICK : CROSS) : "") + (x.share == null ? "" : pct(x.share)) + "</span>"
-              + '<small class="nw">' + ING[k][2](x.value) + "</small>" + (x.days < KD.window ? "<small>" + x.days + " days" + (x.tested ? "" : ", too few to tell") + "</small>" : "");
-          }));
+      var rows = [["<b>Precursor index</b><small>the mean of the five parts below, each in sd of quiet winter windows</small>",
+        sg(KI.onset_median, 2) + '<small class="nw">median of ' + KI.onsets + " warmings</small>"].concat(km.map(function (m) {
+          var x = K.models[m];
+          return x.index == null ? "–<small>run too short</small>" : sg(x.index, 2) + '<small class="nw">above ' + pct(x.pct) + " of winter windows</small>";
+        }))];
+      Object.keys(PART).forEach(function (k) {
+        rows.push(["<b>" + PART[k][0] + "</b><small>" + PART[k][1] + "</small>", sg(KI.parts[k].onset_median, 2) + " sd"].concat(km.map(function (m) {
+          var x = K.models[m], it = x.items[k];
+          if (!it || it.value == null) return "–<small>not in this run</small>";
+          return (x.parts ? sg(x.parts[k], 2) + " sd" : "–") + '<small class="nw">' + PART[k][2](it.value) + "</small>";
+        })));
       });
-      rows.push(["<b>" + (kk.length + 1) + ". The wind reverses</b><small>easterly at 60°N, 10\u00A0hPa: the event itself</small>", "–"].concat(km.map(function (m) {
-        var o = K.models[m].onset, v = S.models[m];
-        return (v && v.share != null ? "<span>" + (v.share >= 0.5 ? TICK : CROSS) + pct(v.share) + "</span>" : "–")
-          + '<small class="nw">' + (o ? "mean easterly " + md(o) : "mean westerly") + "</small>";
-      })));
-      rows.push(["<b>" + (kk.length + 2) + ". The polar cap warms</b><small>10\u00A0hPa temperature rising to the pole the same day (WMO)</small>", "–"].concat(km.map(function (m) {
-        var v = S.models[m];
-        return v && v.wmo != null ? "<span>" + (v.wmo >= 0.5 ? TICK : CROSS) + pct(v.wmo) + "</span>" : "–";
-      })));
-      table("t_check", ["ingredient", "past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
+      table("t_check", ["what is measured", "before past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
       var none = km.filter(function (m) { return !K.models[m].onset; });
-      set("check_line", "The share of each ensemble’s members with each ingredient, and under it the median member’s value,"
-        + (none.length === km.length ? " over days 1–" + KD.window + " (no ensemble’s mean wind reverses at 10\u00A0hPa)"
-          : " over the " + KD.window + " days before its mean reversal at 10\u00A0hPa" + (none.length ? " (" + none.map(function (m) { return N[m]; }).join(", ") + ": no reversal, days 1–" + KD.window + ")" : "")) + ". Met: "
-        + km.map(function (m) {
-          var it = K.models[m].items, done = kk.filter(function (k) { return it[k] && it[k].tested; });
-          return N[m] + " " + done.filter(function (k) { return it[k].met; }).length + " of " + done.length + (done.length < kk.length ? " checked" : "");
-        }).join(", ") + ".");
+      var lv = KI.levels.filter(function (l) { return l.level === 1 && l.above_base_ci95[0] > 0; })[0];
+      set("check_line", "Zero is a typical quiet winter stretch; the " + KD.window + " days before the " + KI.onsets + " warmings since " + KI.period[0].slice(0, 4) + " had a median of " + sg(KI.onset_median, 2)
+        + (lv ? ", and " + lv.onsets + " reached +1.0. At +1.0 or more a warming began within " + KI.horizon + " days " + pct(lv.followed) + " of the time, against " + pct(KI.base) + " for any winter day" : "")
+        + ". Each ensemble’s median member over "
+        + (none.length === km.length ? "days 1–" + KD.window + " (no ensemble’s mean wind reverses at 10 hPa)."
+          : "the " + KD.window + " days before its mean reversal at 10 hPa" + (none.length ? " (" + none.map(function (m) { return N[m]; }).join(", ") + ": no reversal, days 1–" + KD.window + ")." : ".")));
     }
 
     // what kind
@@ -907,7 +899,7 @@
   }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });
 })();
 </script>
-<script src="/assets/strat_nav.js?v=2edbb75f49"></script>
+<script src="/assets/strat_nav.js?v=f670f6c3ac"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
