@@ -105,6 +105,7 @@ DATA = REPO / "assets" / "sst" / "data"
 REF = HERE / "reference"
 M2 = REF / "m2_strat_daily.nc"  # MERRA-2 daily u(60N, 10 hPa) since 1980 (build_m2_reference.py)
 OUT = DATA / "ssw_summary.json"
+INDEX_RUNS = 120  # runs of each ensemble's precursor index kept in the summary
 NAMES = {
     "aifs": "AIFS-ENS",
     "aifsc": "AIFS-ENS control",
@@ -737,6 +738,7 @@ def checklist_part(clock: dict, clim) -> dict:
     """Each ensemble against the checklist (module docstring, CHECKLIST), with the reference the page reads it against."""
     ref = json.loads(CK.OUT.read_text())
     norm, dfn = ref.pop("normal_source"), ref["definitions"]
+    last = ((_read(OUT.name) or {}).get("checklist") or {}).get("models")
     out = {}
     for m in ENSEMBLES:
         rs = [r for r in RR.runs("vortex", m) if "u100" in r]
@@ -770,6 +772,11 @@ def checklist_part(clock: dict, clim) -> dict:
         first = end - pd.Timedelta(days=dfn["window"])
         out[m] = {"onset": onset, "window": [f"{first:%Y-%m-%d}", f"{end - pd.Timedelta(days=1):%Y-%m-%d}"],
                   "items": items, **index_of(items, ref["index"], end)}  # fmt: skip
+        # the index run by run: the published summary's list, with this run's value added
+        runs = dict(((last or {}).get(m) or {}).get("runs") or [])
+        if out[m]["index"] is not None:
+            runs[rs[-1]["init"]] = out[m]["index"]
+        out[m]["runs"] = [[k, runs[k]] for k in sorted(runs)][-INDEX_RUNS:]
     return {"models": out, "reference": ref}
 
 

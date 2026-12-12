@@ -883,6 +883,17 @@
       C = { title: 'each run\'s chance in its next 15 days', x0, x1, y0: 0, y1: 1, ticks: [0, 0.5, 1], fmt: v => 100 * v + '%', zero: '#bdb8ad', lines,
             note: none ? ['No member of any ensemble', `turns easterly in runs since ${day(new Date(x0).toISOString())}`] : null,
             label: 'Each ensemble\'s chance of a sudden warming, run by run; newest: ' + lines.map(l => `${N[l.m]} ${pct(l.p.at(-1)[1])}`).join(', ') };
+      // no member turning easterly in any of them: the precursor index run by run instead, where the summary has it
+      const KM = (j.checklist || {}).models || {}, sg2 = v => (+v.toFixed(1) === 0 ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
+      const il = ENS.map(m => ({ m, p: ((KM[m] || {}).runs || []).filter(r => t(r[0]) >= x0).map(r => [t(r[0]), r[1]]) }))
+        .filter(l => l.p.length).map(l => ({ ...l, n: l.p.length, now: sg2(l.p.at(-1)[1]) }));
+      if (none && KI && KI.passes && il.length) {
+        const all = il.flatMap(l => l.p.map(q => q[1])), y0 = Math.min(0, 0.5 * Math.floor(2 * Math.min(...all))), y1 = Math.max(1.5, 0.5 * Math.ceil(2 * Math.max(...all)));
+        C = { title: `precursor index, each run; before past warmings ${sg2(KI.onset_median)}`, x0, x1: Math.max(...il.map(l => l.p.at(-1)[0])), y0, y1,
+              ticks: Array.from({ length: 2 * (y1 - y0) + 1 }, (_, i) => y0 + i / 2), fmt: sg2, zero: '#8f8a80', lines: il,
+              label: 'Each ensemble\'s sudden-warming precursor index, run by run; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
+        $set('ss-sub', `No member of any ensemble turns the 10 hPa wind easterly; n${run}`);
+      }
     }
     if (!C.lines.length) return;
     const svg = document.getElementById('ss-spark');
@@ -891,7 +902,7 @@
     document.getElementById('ss-chart').hidden = false;
     const draw = () => {
       const r = svg.getBoundingClientRect(), Wd = Math.max(220, Math.round(r.width) || 320), H = Math.max(100, Math.round(r.height) || 190);
-      const L0 = 34, R0 = 62, top = 20, bot = H - 22, { x0, x1, y0, y1 } = C;
+      const L0 = 34, R0 = 70, top = 20, bot = H - 22, { x0, x1, y0, y1 } = C;
       svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
       const X = x => L0 + (Wd - L0 - R0) * (x - x0) / (x1 - x0 || 1), Y = v => top + (bot - top) * (y1 - v) / (y1 - y0);
       const f1 = z => z.toFixed(1);
