@@ -1,0 +1,83 @@
+name: Seasonal page charts (no data access)
+
+# Draws the seasonal page's time-series and city charts as still figures from the JSON the page already reads
+# (scripts/sst/stills_seasonal.py -> assets/sst/charts + assets/sst/data/seasonal_charts.json). Nothing is downloaded,
+# so it runs outside the `seas5` concurrency group, after each workflow that writes one of those files. A set whose
+# inputs have not changed is left alone, so most firings after the daily El Niño monitor commit nothing.
+# `workflow_run` matches workflow NAMES: renaming one of these unhooks it here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Redraw every set, changed or not'
+        type: boolean
+        default: false
+  workflow_run:
+    workflows:
+      - "ECMWF SEAS5 seasonal outlook (monthly)"
+      - "SEAS5 figure redraw (no data access)"
+      - "C3S multi-system seasonal (monthly)"
+      - "CanSIPS direct from ECCC (monthly, 12 months)"
+      - "SST anomalies & RONI (El Niño monitor)"
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seasonal-charts
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  draw:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SST_SITE_ROOT: ${{ github.workspace }}
+      OUTS: assets/sst/charts assets/sst/data/seasonal_charts.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/sst/stills_seasonal.py
+            scripts/lib
+            scripts/constraints.txt
+            assets/sst/data
+            assets/sst/charts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install --quiet numpy matplotlib==3.10.9 Pillow
+      - name: Draw
+        run: python scripts/sst/stills_seasonal.py ${{ inputs.force && '--force' || '' }}
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A $OUTS
+          if git diff --staged --quiet; then echo "No changes"; exit 0; fi
+          git reset -q
+          # this job alone writes these paths: its copy replaces the branch's, whatever else moved meanwhile
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $OUTS
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then sleep 5; continue; fi
+            git reset -q --hard origin/main
+            rm -rf assets/sst/charts
+            tar xf "$SNAP/outs.tar"
+            git add -A $OUTS
+            if git diff --staged --quiet; then echo "No changes"; exit 0; fi
+            git commit -q -m "data update: seasonal page charts"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          exit 1
