@@ -32,8 +32,8 @@
     {label: "The season ahead", ico: "\u{1F5D3}", items: [
       ["c3svortex","December vortex: C3S multi-model","calibrated on the 1993–2016 hindcast","seasonal",
         {label: "Show", items: [["c3svortex","The month"],["c3svdaily","Day by day"]]}],
-      ["s5vortex","SEAS5, seven months ahead","vortex, QBO, annular mode, polar cap","seasonal ssw",
-        {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"],["s5cap","Polar-cap heights"]]}],
+      ["s5vortex","SEAS5, seven months ahead","vortex, QBO, annular mode, waves","seasonal ssw",
+        {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"]]}],
       ["shseason","This winter's odds","QBO and ENSO, model-based"]]},
     {label: "The QBO and today's analyses", ico: "\u{1F6F0}", items: [
       ["qbo","QBO","radiosondes and the zero-wind line","quasi biennial oscillation",

@@ -1,7 +1,7 @@
 /* seas5-cards.js — the SEAS5 member-index cards, shared between pages.
    seasonal.html draws the teleconnection card with indexCard(); stratosphere.html draws the SEAS5 stratosphere
-   cards (#stratCard, #sswCard, #polar-stratosphere) with indexCard() + stratFigs(), polarCard() and sswCard() from
-   the same JSON the seasonal page reads (assets/sst/data/seas5_tele.json, seas5_outlook.json, seas5_ssw.json).
+   cards (#stratCard, #sswCard) with indexCard() and sswCard() from the JSON the seasonal page reads
+   (assets/sst/data/seas5_tele.json, seas5_ssw.json).
    Every card function takes its element ids as arguments.
    The charts are still figures (scripts/sst/stills_seasonal.py): window.still(host, key, alt) puts the one a
    logical key names into a host element, from the manifest assets/sst/data/seasonal_charts.json. */
@@ -97,39 +97,12 @@
   }
   function fig(file, v, alt, cap) { return '<figure><a href="assets/sst/' + file + v + '" target="_blank" rel="noopener"><img src="assets/sst/' + file + v + '" alt="' + alt + '" loading="lazy"></a><figcaption>' + cap + '</figcaption></figure>'; }
   function figs(T) { return { F: T.figures || {}, v: "?v=" + encodeURIComponent(T.generated) }; }
-  // the teleconnection figures (seasonal.html) and the stratosphere one (stratosphere.html)
+  // the teleconnection figure (seasonal.html)
   function teleFigs(T, hostId) {
     var f = figs(T), F = f.F, t = "";
     if (F.tele_probs) t += fig(F.tele_probs, f.v, "SEAS5 teleconnection phase probabilities by month", "<b>Phase probabilities by month.</b> Upper bar: the share of the 51 members at or beyond ±" + (T.thr || 0.5) + "σ" + (T.skill_test && T.skill_test.fdr_q ? ", the threshold moved to the same climatological frequency in the model's own hindcast spread" : "") + ". Thin lower bar: the same after hindcast calibration. " + (T.skill_test ? "Hatched cells have no significant hindcast skill (one-sided " + Math.round(T.skill_test.alpha * 100) + " % test over the 24 hindcast years: r below " + T.skill_test.r_crit_n24 + (T.skill_test.fdr_q ? ", and a false discovery rate of " + Math.round(T.skill_test.fdr_q * 100) + " % over all " + T.skill_test.cells + " index × lead cells" : "") + "); their lower bar is climatology." : "Hatched cells have no usable hindcast skill (r below " + (T.skill_min || 0.25) + ")."));
-    if (F.tele_series) t += fig(F.tele_series, f.v, "SEAS5 teleconnection indices with the observed ERA5 tail", "<b>Each index against its observed record.</b> Black: ERA5 through the latest month available; red crosses: CPC's published index; bands and navy line: this issue; dashed: last month's. Small r values are the hindcast skill for each month.");
     $(hostId).innerHTML = t;
   }
-  function stratFigs(T, hostId) {
-    var f = figs(T), F = f.F;
-    $(hostId).innerHTML = F.strat_series ? fig(F.strat_series, f.v, "SEAS5 stratosphere and annular-mode indices with the observed ERA5 tail", "<b>Vortex, QBO, NAM by level and 100 hPa waves</b> against ERA5 where an observed record is available (the 10–50 hPa wind panels have no observed tail yet).") : "";
-  }
-
-  // SEAS5 polar-cap heights: J = seas5_outlook.json
-  function polarCard(J, ids) {
-    var st = { hemi: "nh", lev: "100" };
-    function draw() {
-      var key = st.hemi + "_z" + st.lev;
-      still(ids.chart, "s5polar/" + key, "SEAS5 " + (st.hemi === "nh" ? "northern" : "southern") + " polar cap " + st.lev + " hPa height anomaly: members, fan and mean by month");
-    }
-    var el = $(ids.pills); el.innerHTML = "";
-    [{key: "nh", label: "Northern cap"}, {key: "sh", label: "Southern cap"}].forEach(function (k) { var b = document.createElement("button"); b.className = "pill" + (k.key === st.hemi ? " on" : ""); b.textContent = k.label; b.dataset.hemi = k.key; el.appendChild(b); });
-    var sep = document.createElement("span"); sep.className = "ctlsep"; sep.textContent = "·"; el.appendChild(sep);
-    ["100", "50", "10"].forEach(function (lv) { var b = document.createElement("button"); b.className = "pill" + (lv === st.lev ? " on" : ""); b.textContent = lv + " hPa"; b.dataset.lev = lv; el.appendChild(b); });
-    el.addEventListener("click", function (ev) {
-      var b = ev.target.closest("button"); if (!b) return;
-      if (b.dataset.hemi) { st.hemi = b.dataset.hemi; } else { st.lev = b.dataset.lev; }
-      Array.prototype.forEach.call(el.querySelectorAll("button"), function (c) { c.classList.toggle("on", (c.dataset.hemi && c.dataset.hemi === st.hemi) || (c.dataset.lev && c.dataset.lev === st.lev)); });
-      draw();
-    });
-    $(ids.updated).textContent = "built " + J.generated;
-    draw();
-  }
-
   /* SEAS5 polar vortex and SSW risk (scripts/sst/seas5_ssw.py). Every claim is
      printed with its test: the risk index is called skilful only when the hindcast BSS 90 % interval excludes zero.
      J = seas5_ssw.json, or null before its first build. */
@@ -229,6 +202,6 @@
   // a plain URL: the browser revalidates it (ETag) rather than downloading it again on every visit
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
-  window.SEAS5Cards = { still: still, indexCard: indexCard, teleFigs: teleFigs, stratFigs: stratFigs,
-                        polarCard: polarCard, sswCard: sswCard, getJSON: getJSON, issueLabel: issueLabel };
+  window.SEAS5Cards = { still: still, indexCard: indexCard, teleFigs: teleFigs,
+                        sswCard: sswCard, getJSON: getJSON, issueLabel: issueLabel };
 })();

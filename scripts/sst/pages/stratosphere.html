@@ -49,10 +49,9 @@
       </details>
       <p class="note" id="shs-note"></p>
     </div>
-    <!-- the SEAS5 stratosphere cards (#stratCard, #sswCard, #polar-stratosphere); drawn
+    <!-- the SEAS5 stratosphere cards (#stratCard, #sswCard); drawn
          by /assets/seas5-cards.js from the same JSON, loaded on the Season group's first visit -->
     <div id="dom-s5vortex" class="card s5card" hidden>
-      <div class="map-grid" id="stratFigs" style="margin-bottom:1rem"></div>
       <div class="controls" id="stratPills"></div>
       <div class="idx-note" id="stratNote">Loading the SEAS5 indices&hellip;</div>
       <div class="map-grid" id="stratChart"></div>
@@ -81,11 +80,6 @@
       <div id="vdVerdict">Loading the daily follow-up&hellip;</div>
       <div class="map-grid" id="vdFigs"></div>
       <div class="chart-card-footer"><span class="chart-updated" id="vdUpdated">&mdash;</span></div>
-    </div>
-    <div id="dom-s5cap" class="card s5card" hidden>
-      <div class="controls" id="polarPills"></div>
-      <div class="map-grid" id="polarChart"></div>
-      <div class="chart-card-footer"><span class="chart-updated" id="polarUpdated">&mdash;</span></div>
     </div>
     <!-- the wave driving against the ERA5 record: the heat-flux JSONs' "records" blocks (flux_records.py) -->
     <div id="dom-fluxrec" class="card" hidden>
@@ -127,9 +121,6 @@
       <p class="note" id="qboMethod"></p>
     </div>
   </div>
-<template id="about-s5cap">
-<p class="chart-sources">ECMWF SEAS5 geopotential, 2&deg; grid, cosine-weighted 60&ndash;90&deg; cap mean &middot; anomalies vs the 1993&ndash;2016 hindcast&rsquo;s linear trend at the valid year</p>
-</template>
 <template id="about-c3svdaily">
 <p class="chart-sources">Copernicus Climate Change Service (C3S) seasonal multi-system, daily (00&nbsp;UTC) u at 10&nbsp;hPa, 30&ndash;90&deg;N on 2&deg; rows (CDS seasonal-original-pressure-levels; ECMWF SEAS5 hindcast from the AWS daily copy): ECMWF, Met Office, M&eacute;t&eacute;o-France, DWD, CMCC, ECCC, JMA &mdash; contains modified Copernicus Climate Change Service information 2026 &middot; truth: MERRA-2 (NASA GMAO) &middot; tests: <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/sst/c3s_vortex_daily.py">code</a></p>
 </template>
@@ -287,7 +278,7 @@
   if (m) history.replaceState(null, "", location.pathname + location.search + "#fdrip15/" + m[1]); })();
 window.STAGE = {
   guide: "/guides/stratosphere.html",
-  aliases: {wave1: "waves/1"},  // the wave-1 maps became one product with wave-2
+  aliases: {wave1: "waves/1", s5cap: "s5vortex"},  // the wave-1 maps became one product with wave-2; the polar-cap heights are the NAM
   open: STRAT_NAV.open,
   groups: STRAT_NAV.groups("hub"),
   products: {
@@ -312,8 +303,6 @@ window.STAGE = {
           cap: function () { return "SEAS5, 51 members, against the 1993–2016 hindcast."; }},
   s5ssw: {label: "SEAS5: polar vortex and sudden-warming risk", dom: function () { return "dom-s5ssw"; }, about: "about-s5ssw",
           cap: function () { return "SEAS5, 51 members, against its own and the observed base rate."; }},
-  s5cap: {label: "SEAS5: polar-cap heights", dom: function () { return "dom-s5cap"; }, about: "about-s5cap",
-          cap: function () { return "SEAS5, every member, against the hindcast's trend."; }},
   vortex: {label: "Northern polar vortex", a: {label: "View", items: [["now","This run"],["temp","Temperature"],["members","Members"],["runs","Run to run"]]},
           b: function (a) { return a === "members" ? {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]} : null; },
           img: function (a, b) { var f = a === "members" ? "vortex_members_" + (b || "aifs") : a === "runs" ? "nh_vortex_runs" : a === "temp" ? "nh_vortex_temp" : "nh_vortex"; return "assets/sst/" + f + ".webp?v=__CACHE__"; }, about: "about-vortex", fit: false,
@@ -525,12 +514,10 @@ window.STAGE = {
     if (s5) return; s5 = true;
     var go = function () {
       var C = window.SEAS5Cards; if (!C) { $("stratNote").textContent = $("sswVerdict").textContent = "This product could not be loaded just now; try reloading in a minute."; return; }
-      Promise.all([C.getJSON("assets/sst/data/seas5_tele.json"), C.getJSON("assets/sst/data/seas5_outlook.json"), C.getJSON("assets/sst/data/seas5_ssw.json")]).then(function (r) {
-        var T = r[0], J = r[1], W = r[2];
-        if (T) { C.stratFigs(T, "stratFigs"); C.indexCard(T, "strat", "stratPills", "stratNote", "stratChart", "stratTable", "stratUpdated", "u60n10"); }
+      Promise.all([C.getJSON("assets/sst/data/seas5_tele.json"), C.getJSON("assets/sst/data/seas5_ssw.json")]).then(function (r) {
+        var T = r[0], W = r[1];
+        if (T) C.indexCard(T, "strat", "stratPills", "stratNote", "stratChart", "stratTable", "stratUpdated", "u60n10");
         else $("stratNote").textContent = "The SEAS5 stratosphere indices could not be loaded just now; try reloading in a minute.";
-        if (J && J.polar) C.polarCard(J, { pills: "polarPills", chart: "polarChart", updated: "polarUpdated" });
-        else $("polarChart").textContent = "The SEAS5 polar-cap heights could not be loaded just now; try reloading in a minute.";
         C.sswCard(W, { verdict: "sswVerdict", table: "sswTable", figs: "sswFigs", updated: "sswUpdated" });
       });
     };
@@ -614,7 +601,7 @@ window.STAGE = {
     document.head.appendChild(sc);
   }
   window.STAGE.onRender = function (sel) {
-    if (sel.p === "s5vortex" || sel.p === "s5ssw" || sel.p === "s5cap") startS5();
+    if (sel.p === "s5vortex" || sel.p === "s5ssw") startS5();
     if (sel.p === "c3svortex") startVX();
     if (sel.p === "c3svdaily") startVX(true);
     if (sel.p === "qbo" && sel.a === "stations") startQBO();

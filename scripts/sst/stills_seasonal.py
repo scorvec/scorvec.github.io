@@ -12,8 +12,8 @@ hash of the set's inputs and of this script, so an unchanged set is left alone).
   seas5    ENSO and ocean indices of ECMWF SEAS5: this issue's members, fan and mean against the last three issues,
            the hindcast spread and the observed index; monthly and 3-month running mean       (seas5_outlook.json)
   tele     SEAS5 teleconnection indices: calibrated to observations, and the raw members      (seas5_tele.json)
-  strat    SEAS5 on the stratosphere page: vortex wind, QBO, annular mode and 100 hPa wave indices, and the
-           polar-cap height anomalies                                     (seas5_tele.json, seas5_outlook.json)
+  strat    SEAS5 on the stratosphere page: vortex wind, QBO, annular mode and 100 hPa wave indices
+                                                                                              (seas5_tele.json)
   c3s      every C3S system on one axis (ocean indices) and the population-weighted
            temperature fans, monthly and daily                        (c3s_indices.json, c3s_popt[_daily].json)
   cansips  the twelve-month CanSIPS Nino-3.4 plume      (cansips_dd.json, enso_forecast.json, nino_history.json)
@@ -600,26 +600,9 @@ def tele(out: Path) -> dict:
 
 
 def strat(out: Path) -> dict:
-    """The stratosphere page's SEAS5 charts: the vortex, QBO, annular-mode and wave indices, and the polar-cap
-    height anomaly of each hemisphere at 100, 50 and 10 hPa."""
+    """The stratosphere page's SEAS5 charts: the vortex, QBO, annular-mode and wave indices."""
     T = json.loads((DATA / "seas5_tele.json").read_text())
-    files = index_group(T, T["groups"].get("strat", []), out)
-    J = json.loads((DATA / "seas5_outlook.json").read_text()) if (DATA / "seas5_outlook.json").exists() else {}
-    for key, e in (J.get("polar") or {}).items():
-        hemi, lev = key.split("_z")
-        label = f"{'Northern' if hemi == 'nh' else 'Southern'} polar cap, {lev} hPa height anomaly"
-        f = f"s5polar_{key}.webp"
-        index_sheet(
-            {**e, "label": label},
-            (J.get("polar_previous") or {}).get(key),
-            J["issue"],
-            J.get("previous"),
-            key,
-            False,
-            out / f,
-        )
-        files[f"s5polar/{key}"] = f
-    return files
+    return index_group(T, T["groups"].get("strat", []), out)
 
 
 # ── every C3S system ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1239,7 +1222,7 @@ def cities(out: Path) -> dict:
 SETS = {
     "seas5": (seas5, ["seas5_outlook.json"]),
     "tele": (tele, ["seas5_tele.json"]),
-    "strat": (strat, ["seas5_tele.json", "seas5_outlook.json"]),
+    "strat": (strat, ["seas5_tele.json"]),
     "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json"]),
     "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json"]),
     "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_wind.json", "seas5_snow.json"]),

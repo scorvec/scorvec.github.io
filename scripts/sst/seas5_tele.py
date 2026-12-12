@@ -954,207 +954,6 @@ def add_skill(idx: dict, ym: str, era: dict | None, cpc: dict | None = None) -> 
 INK, MUTED = "#222", "#6b6b6b"
 
 
-def _month_num(s: str) -> int:
-    return int(s[:4]) * 12 + int(s[5:7]) - 1
-
-
-def _fmt_month(n: int) -> str:
-    import calendar
-
-    return f"{calendar.month_abbr[n % 12 + 1]}\n{n // 12}" if n % 12 == 0 else calendar.month_abbr[n % 12 + 1]
-
-
-def plot_series(doc: dict, group: str, out: Path) -> None:
-    """One panel per index: ERA5 observed tail (and CPC's published index where one exists), the
-    forecast bands and mean of this issue, the previous issue's mean, the hindcast skill per month."""
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import house
-
-    house.apply()
-    from matplotlib.lines import Line2D
-
-    keys = doc["groups"][group]
-    ncol = 4
-    nrow = int(np.ceil(len(keys) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(4.3 * ncol, 3.2 * nrow + 1.9), squeeze=False)
-    issue, prev = doc["issue"], doc["previous"]
-    for k, key in enumerate(keys):
-        ax = axes[k // ncol, k % ncol]
-        e = doc["indices"][key]
-        pe = (doc.get("previous_indices") or {}).get(key)
-        xs = [_month_num(v) for v in e["valid"]]
-        x0 = xs[0] - TAIL_MONTHS
-        absolute = bool(e.get("absolute"))
-        cm = np.array(e["clim_mean"], dtype=float) if absolute else np.zeros(len(xs))
-        band = np.array(e["clim_sd"], dtype=float) if absolute else np.full(len(xs), THR)
-        if absolute:
-            ax.fill_between(xs, cm - band, cm + band, color="#000", alpha=0.05, zorder=0)
-            ax.plot(xs, cm, color="#6f6b64", lw=0.9, ls="--", zorder=1)
-        else:
-            ax.axhspan(-THR, THR, color="#000", alpha=0.05, zorder=0)
-            ax.axhline(0, color="#555", lw=0.8, zorder=1)
-
-        def f(a):
-            return np.array([np.nan if v is None else v for v in a], dtype=float)
-
-        ax.fill_between(xs, f(e["p10"]), f(e["p90"]), color="#3f5f8f", alpha=0.16, zorder=2, lw=0)
-        ax.fill_between(xs, f(e["p25"]), f(e["p75"]), color="#3f5f8f", alpha=0.30, zorder=2, lw=0)
-        if pe:
-            ax.plot([_month_num(v) for v in pe["valid"]], f(pe["mean"]), color="#d0801a", lw=1.6, ls="--", zorder=4)
-        ax.plot(xs, f(e["mean"]), color="#1b365d", lw=2.2, marker="o", ms=3.5, zorder=5)
-        if e.get("obs_tail"):
-            ox = [_month_num(t) for t, _ in e["obs_tail"]]
-            oy = [v for _, v in e["obs_tail"]]
-            ax.plot(ox, oy, color="#333", lw=1.4, marker="o", ms=3, zorder=6)
-        if e.get("cpc_tail") and e.get("obs_source") != "CPC":  # CPC-sourced: the tail above IS CPC's index
-            ax.plot(
-                [_month_num(t) for t, _ in e["cpc_tail"]],
-                [v for _, v in e["cpc_tail"]],
-                ls="none",
-                marker="x",
-                ms=5,
-                mew=1.2,
-                color="#8b1a1a",
-                zorder=7,
-            )
-        if key.startswith("u60"):
-            ax.axhline(0, color="#c2185b", lw=1.0, ls="--", zorder=3)
-        ax.axvline(xs[0] - 0.5, color="#6f6b64", lw=0.8, ls=":", zorder=3)
-        if e.get("skill"):
-            cal = e.get("cal") or [None] * len(xs)
-            for xv, rr, c in zip(xs, e["skill"], cal):
-                if rr is not None:
-                    ax.text(
-                        xv,
-                        -0.24,
-                        f"{rr:+.2f}",
-                        transform=ax.get_xaxis_transform(),
-                        ha="center",
-                        va="top",
-                        fontsize=6.6,
-                        rotation=90,
-                        color=(INK if c and not c["no_skill"] else "#aaa"),
-                        fontweight=("bold" if rr >= 0.5 else "normal"),
-                    )
-            ax.text(
-                xs[0] - 0.8,
-                -0.24,
-                "skill r",
-                transform=ax.get_xaxis_transform(),
-                ha="right",
-                va="top",
-                fontsize=6.6,
-                color=MUTED,
-            )
-        ax.set_xlim(x0 - 0.5, xs[-1] + 0.5)
-        ticks = list(range(x0, xs[-1] + 1, 2)) if (xs[-1] - x0) > 14 else list(range(x0, xs[-1] + 1))
-        ax.set_xticks(ticks)
-        ax.set_xticklabels([_fmt_month(t) for t in ticks], fontsize=7.2)
-        ax.tick_params(axis="y", labelsize=7.5)
-        ax.grid(axis="y", lw=0.4, alpha=0.4)
-        ax.set_title(f"{e['label']}", fontsize=10, loc="left", fontweight="bold")
-        ax.set_ylabel(e["units"], fontsize=8)
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
-        if e.get("obs_tail") and e.get("obs_source") == "CPC":
-            ax.text(
-                0.98,
-                0.96,
-                "observed and skill r: CPC's published index",
-                transform=ax.transAxes,
-                fontsize=7,
-                color=MUTED,
-                va="top",
-                ha="right",
-                style="italic",
-            )
-        if not e.get("obs_tail"):
-            ax.text(
-                0.98,
-                0.96,
-                (
-                    "ERA5 series not in the daily store; CPC's published index shown"
-                    if e.get("cpc_tail")
-                    else "no ERA5 reference in the daily store"
-                ),
-                transform=ax.transAxes,
-                fontsize=7,
-                color=MUTED,
-                va="top",
-                ha="right",
-                style="italic",
-            )
-    for k in range(len(keys), nrow * ncol):
-        axes[k // ncol, k % ncol].axis("off")
-    import calendar
-
-    def il(ym):
-        return f"{calendar.month_abbr[int(ym[4:])]} {ym[:4]}"
-
-    handles = [
-        Line2D([], [], color="#333", lw=1.4, marker="o", ms=3),
-        Line2D([], [], ls="none", marker="x", color="#8b1a1a", mew=1.2),
-        Line2D([], [], color="#1b365d", lw=2.2, marker="o", ms=3.5),
-        Line2D([], [], color="#d0801a", lw=1.6, ls="--"),
-        plt.Rectangle((0, 0), 1, 1, color="#3f5f8f", alpha=0.16),
-        plt.Rectangle((0, 0), 1, 1, color="#3f5f8f", alpha=0.30),
-        plt.Rectangle((0, 0), 1, 1, color="#000", alpha=0.05),
-    ]
-    via_cpc = [doc["indices"][k]["label"] for k in keys if doc["indices"][k].get("obs_source") == "CPC"]
-    labels = [
-        "observed, ERA5 (same projection)" + ("; SOI panels: CPC" if via_cpc else ""),
-        "published index (CPC), its own scale",
-        f"{il(issue)} issue: ensemble mean",
-        f"{il(prev)} issue mean",
-        "p10–p90",
-        "p25–p75",
-        (f"winds: hindcast mean ±1σ · NAM: neutral, ±{THR}σ" if group == "strat" else f"neutral, ±{THR}σ"),
-    ]
-    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8.2, frameon=False, bbox_to_anchor=(0.5, 0.0))
-    fig.suptitle(
-        ("Teleconnection indices" if group == "tele" else "Stratosphere and annular-mode indices")
-        + f" — SEAS5, 51 members, {il(issue)} issue",
-        x=0.01,
-        ha="left",
-        fontsize=13,
-        fontweight="bold",
-        y=0.995,
-    )
-    import textwrap
-
-    fig.text(
-        0.01,
-        1 - 0.36 / fig.get_figheight(),
-        textwrap.fill(
-            "Monthly means. Anomalies against the 1993–2016 hindcast (model) and the 1993–2016 ERA5 mean (observed); r = correlation of the 24 hindcast years' ensemble mean with ERA5 for that "
-            f"calendar month and lead (grey: not significant: a one-sided {SKILL_ALPHA:.0%} test, r below {_r_crit24()} at n = 24, "
-            f"and a false discovery rate of {SKILL_FDR_Q:.0%} over every index and lead)"
-            + (f"; {' and '.join(via_cpc)}: observed and r from CPC's published index" if via_cpc else "")
-            + ". Dotted line: issue start.",
-            260,
-        ),
-        fontsize=8,
-        color=MUTED,
-        va="top",
-        linespacing=1.3,
-    )
-    fig.subplots_adjust(
-        left=0.045,
-        right=0.99,
-        top=1 - 0.85 / fig.get_figheight(),
-        bottom=1.3 / fig.get_figheight(),
-        hspace=0.78,
-        wspace=0.22,
-    )
-    house.clear(fig, 105)
-    fig.savefig(out, dpi=105, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
-    plt.close(fig)
-    print(f"  wrote {out.name}", flush=True)
-
-
 def plot_probs(doc: dict, out: Path) -> None:
     """Phase-probability board, index × month: raw member fractions (upper bar), hindcast-calibrated
     probabilities (thin lower bar), mean, change vs the previous issue, skill; hatched where the skill test fails."""
@@ -1486,9 +1285,6 @@ def main(argv=None) -> int:
         regate(doc)
         doc.pop("skill_min", None)
         doc["generated"] = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
-        for group, name in (("tele", "seas5_tele_series.webp"), ("strat", "seas5_strat_series.webp")):
-            if f"{group}_series" in doc["figures"]:
-                plot_series(doc, group, Path(os.environ.get("REPLOT_DIR") or ASSETS) / name)
         out_json = Path(os.environ["REPLOT_DIR"]) / OUT_JSON.name if os.environ.get("REPLOT_DIR") else OUT_JSON
         out_json.write_text(json.dumps(_clean(doc), separators=(",", ":")))
         print(f"  wrote {out_json}", flush=True)
@@ -1529,21 +1325,11 @@ def main(argv=None) -> int:
         },
         "indices": cur,
         "previous_indices": pv,
-        "figures": {
-            "tele_series": "seas5_tele_series.webp",
-            "tele_probs": "seas5_tele_probs.webp",
-            "strat_series": "seas5_strat_series.webp",
-        },
+        "figures": {"tele_probs": "seas5_tele_probs.webp"},
         "thr": THR,
         "skill_test": skill_test_doc(fam),
         "skill_note": skill_note(cur, era),
     }
-    for group, name in (("tele", "seas5_tele_series.webp"), ("strat", "seas5_strat_series.webp")):
-        try:
-            plot_series(doc, group, ASSETS / name)
-        except Exception as e:  # noqa: BLE001
-            print(f"  {name} FAILED ({str(e)[:100]})", flush=True)
-            doc["figures"].pop(f"{group}_series", None)
     try:
         plot_probs(doc, ASSETS / "seas5_tele_probs.webp")
     except Exception as e:  # noqa: BLE001

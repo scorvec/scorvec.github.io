@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="/assets/stage.css?v=61ac6ed659">
 <script>
 // SEAS5 stratosphere cards moved to the stratosphere page (2026-10-08): forward old deep links before the stage reads the hash
-(function () { var m = {"stratCard": "s5vortex", "sswCard": "s5ssw", "polar-stratosphere": "s5cap", "stratLinkCard": "s5vortex"};
+(function () { var m = {"stratCard": "s5vortex", "sswCard": "s5ssw", "polar-stratosphere": "s5vortex", "stratLinkCard": "s5vortex"};
   var id = location.hash.replace(/^#/, "").split("/")[0]; if (m[id]) location.replace("/stratosphere.html#" + m[id]); })();
 </script>
 <style>
@@ -251,7 +251,7 @@
 </header>
 <!-- sh:end -->
 <script src="/assets/outlook-charts.js?v=4de680fb73"></script>
-<script src="/assets/seas5-cards.js?v=15aa56f42c"></script>
+<script src="/assets/seas5-cards.js?v=41294c11fb"></script>
 <main id="main">
   <header>
     <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC&rsquo;s twelve-month CanSIPS feed, <span id="issueLabel">latest issue</span></div>
@@ -262,8 +262,7 @@
     </div>
   </header>
   <!-- One card at a time on the shared stage viewer (assets/stage.js). Every card keeps its own controls and its
-       id, so the old deep links (#c3sMapCard, #changeCard,
-       #ni-o-3-4-every-member ...) are the product ids unchanged. Cards whose data is missing hide themselves
+       id, so the old deep links (#c3sMapCard, #changeCard ...) are the product ids unchanged. Cards whose data is missing hide themselves
        (gated products) and drop out of the rail. -->
   <div class="ss-layout">
     <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
@@ -316,11 +315,6 @@
     <div class="controls" id="c3sDayKind" data-l="Show"></div>
     <div class="map-grid" id="c3sDayPlot"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sDayUpdated">&mdash;</span></div>
-  </div>
-  <div class="card" id="ni-o-3-4-every-member" data-label="Ni&ntilde;o-3.4, every member" data-group="Every model">
-    <h2>Ni&ntilde;o-3.4 &mdash; every member, system by system</h2>
-    <div class="map-grid"><img src="/assets/sst/c3s_nino34.webp" alt="Nino-3.4 plume, every member of every C3S system" loading="lazy"></div>
-    <div class="chart-card-footer"><span class="chart-updated" id="c3sPlumeUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="enso-indices" data-label="ENSO indices" data-group="SEAS5 &middot; ENSO &amp; oceans">
     <h2>ENSO indices &mdash; this issue against the last three</h2>
@@ -503,9 +497,6 @@
 <template id="about-enso-indices">
 <p class="chart-sources">ECMWF SEAS5 via the Copernicus CDS &middot; anomalies vs the 1993&ndash;2016 hindcast (25 members) at the same lead &middot; relative Ni&ntilde;o-3.4 scaled by the site&rsquo;s &sigma;(ONI)/&sigma;(relative) per calendar month &middot; observed: NOAA ERSSTv6 box means</p>
 </template>
-<template id="about-ni-o-3-4-every-member">
-<p class="chart-sources">C3S seasonal multi-system, <code>seasonal-monthly-single-levels</code>, every member &middot; observed: Ni&ntilde;o-3.4 the NOAA ERSSTv6 box mean computed here, RONI NOAA CPC (ERSSTv6), then the site&rsquo;s OISST v2.1 estimate</p>
-</template>
 <template id="about-c3sDayCard">
 <p class="chart-sources">C3S <code>seasonal-original-single-levels</code>, 6-hourly 2 m temperature members over the country box &middot; population: geonames cities15000 on the 1&deg; grid</p>
 </template>
@@ -538,14 +529,13 @@
 <script>
 window.STAGE = {
   guide: "/guides/seasonal.html",
-  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps, every model", ""], ["c3sTercCard", "Tercile probabilities, every model", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Temperature where people live, monthly", ""], ["c3sDayCard", "Temperature where people live, daily", ""], ["ni-o-3-4-every-member", "Niño-3.4, every member", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "SEAS5 daily temperature where people live", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS · 12 months", "items": [["cs-plume", "CanSIPS Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "CanSIPS anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "CanSIPS tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "CanSIPS decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
+  groups: [{"label": "Every model", "items": [["c3sMapCard", "Anomaly maps, every model", ""], ["c3sTercCard", "Tercile probabilities, every model", ""], ["c3sIdxCard", "Ocean indices", ""], ["c3sPopCard", "Temperature where people live, monthly", ""], ["c3sDayCard", "Temperature where people live, daily", ""]]}, {"label": "SEAS5 · ENSO & oceans", "items": [["enso-indices", "ENSO indices", ""], ["pdo-amo-iod-atlantic-ni-o", "PDO, AMO, IOD, Atlantic Niño", ""]]}, {"label": "SEAS5 · Maps", "items": [["changeCard", "Maps and changes", ""], ["calibrated-terciles", "Bias-corrected terciles", ""], ["normCard", "Against observed normals", ""]]}, {"label": "SEAS5 · Teleconnections & regimes", "items": [["teleCard", "Teleconnection indices", ""], ["regimeCard", "Weather regimes", ""]]}, {"label": "SEAS5 · Impacts", "items": [["popCard", "SEAS5 daily temperature where people live", ""], ["xdaysCard", "Threshold days", ""], ["runsCard", "Cold-snap risk", ""], ["windCard", "Wind events", ""], ["snowCard", "Snowfall", ""]]}, {"label": "CanSIPS · 12 months", "items": [["cs-plume", "CanSIPS Niño-3.4 plume", "40 members, 12 months"], ["cs-maps", "CanSIPS anomaly maps", "nine fields, monthly and 3-month"], ["cs-terc", "CanSIPS tercile probabilities", "ECCC's own: temperature, rain, snow"], ["cs-tails", "CanSIPS decile tails", "ECCC's own: warmest, coldest, wettest, driest 10%"]]}],
   products: {
     "c3sMapCard": { about: "about-c3sMapCard", label: "Anomaly maps, every model", gated: true, dom: function () { return "c3sMapCard"; } },
     "c3sTercCard": { about: "about-c3sTercCard", label: "Tercile probabilities, every model", gated: true, dom: function () { return "c3sTercCard"; } },
     "c3sIdxCard": { about: "about-c3sIdxCard", label: "Ocean indices", gated: true, dom: function () { return "c3sIdxCard"; } },
     "c3sPopCard": { about: "about-c3sPopCard", label: "Temperature where people live, monthly", gated: true, dom: function () { return "c3sPopCard"; } },
     "c3sDayCard": { about: "about-c3sDayCard", label: "Temperature where people live, daily", gated: true, dom: function () { return "c3sDayCard"; } },
-    "ni-o-3-4-every-member": { about: "about-ni-o-3-4-every-member", label: "Niño-3.4, every member", gated: true, dom: function () { return "ni-o-3-4-every-member"; } },
     "enso-indices": { about: "about-enso-indices", label: "ENSO indices", gated: true, dom: function () { return "enso-indices"; } },
     "pdo-amo-iod-atlantic-ni-o": { about: "about-pdo-amo-iod-atlantic-ni-o", label: "PDO, AMO, IOD, Atlantic Niño", gated: true, dom: function () { return "pdo-amo-iod-atlantic-ni-o"; } },
     "changeCard": { about: "about-changeCard", label: "Maps and changes", gated: true, dom: function () { return "changeCard"; } },
@@ -584,7 +574,7 @@ window.STAGE = {
                   about: "about-cansips" }
   }
 };
-window.STAGE.aliases = { "aboutCard": "/guides/seasonal.html" };
+window.STAGE.aliases = { "aboutCard": "/guides/seasonal.html", "ni-o-3-4-every-member": "c3sIdxCard" };
 window.STAGE.onRender = function (sel) {
   if (sel.p === "cs-plume" && window.CSP) window.CSP.start();
 };
