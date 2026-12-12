@@ -258,6 +258,13 @@
   .ss-chart[hidden] { display: none; }
   .ss-chart { flex: 1 1 auto; }
   .ss-chart .spark { flex: 1 1 120px; min-height: 120px; margin-top: 0.65rem; }
+  /* the precursor index, shown from +0.5 in half the ensembles: redder at +1 and +1.5, the levels it is tested at */
+  .ss-pre { margin-top: 0.6rem; padding: 0.45rem 0.65rem; border-left: 3px solid #fc9272; border-radius: 0 6px 6px 0; background: #fee0d2;
+            font-size: 0.92rem; line-height: 1.4; color: var(--ink); }
+  .ss-pre[hidden] { display: none; }
+  .ss-pre b { font: inherit; font-weight: 600; color: inherit; }
+  .ss-pre.l2 { border-left-color: #de2d26; background: #fcbba1; }
+  .ss-pre.l3 { border-left-color: #a50f15; background: #fc9272; }
   .ss-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.35rem; font-size: 0.875rem; color: var(--storm); }
   .ss-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ss-key i { display: inline-block; width: 0.9rem; height: 2px; border-radius: 1px; }
@@ -544,6 +551,7 @@
             <span><b id="ss-kind">–</b><small id="ss-kl">wave driving</small><em id="ss-kd"></em></span>
             <span id="ss-sfcw" hidden><b id="ss-sfc">–</b><small id="ss-sl">chance of an Arctic high after day 15</small><em id="ss-sd"></em></span>
           </span>
+          <span class="ss-pre" id="ss-pre" hidden></span>
           <span class="s" id="ss-sub">The 10&nbsp;hPa wind at 60°N turning easterly in each ensemble's members, and how strong the vortex is.</span>
         </span>
         <span class="ss-chart" id="ss-chart" hidden>
@@ -851,6 +859,17 @@
       else if (W && W.kind) {
         $set('ss-kind', { 'wave-1': 'Wave-1', 'wave-2': 'Wave-2', mixed: 'Mixed' }[W.kind] || '–');
         $set('ss-kd', `${pct(W.wave2_share_mean)} wave-2` + (D && D.kind && D.kind !== 'none' ? ` · ${D.kind}` : ''));
+      }
+      // the precursor index (the outlook page's): the highest tested level at least half of the ensembles reach
+      const KI = ((j.checklist || {}).reference || {}).index, ix = ENS.map(m => ((j.checklist || {}).models || {})[m]).filter(v => v && v.index != null).map(v => v.index);
+      const lv = KI && KI.passes && ix.length ? KI.levels.filter(l => ix.filter(v => v >= l.level).length * 2 >= ix.length).at(-1) : null;
+      if (lv) {
+        const n = ix.filter(v => v >= lv.level).length, box = document.getElementById('ss-pre'), sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
+        box.innerHTML = `<b>Precursors building:</b> ${n === ix.length ? (n === 2 ? 'both' : 'all ' + n) : n + ' of ' + ix.length} ensembles hold the precursor index at ${sg(lv.level)} or more ` +
+          `(${sg(Math.min(...ix))} to ${sg(Math.max(...ix))}), a level reached before ${lv.onsets} of ${KI.onsets} past warmings. ` +
+          `From there one began within ${KI.horizon} days ${pct(lv.followed)} of the time, against ${pct(KI.base)} on any winter day.`;
+        box.className = 'ss-pre' + (lv.level >= 1.5 ? ' l3' : lv.level >= 1 ? ' l2' : '');
+        box.hidden = false;
       }
       $set('ss-sub', `The 10 hPa wind at 60°N turning easterly in each ensemble's members; n${run}`);
       const t = s => Date.parse(s + ':00:00Z');
