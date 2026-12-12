@@ -7,8 +7,8 @@
 REFDIR holds snow_ref.npz and snow_ref.json (snow_ref.py, release snow-ref-v1). Each run adds the days not yet in
 assets/snow/snow_series.json: IMS and SNODAS through today (NSIDC posts both in the early afternoon UTC), ERA5
 through the store's last ERA5T day (about six days back), at most --days back on a first run; a dataset whose series
-lacks a region (one added since) starts again from --days back, and an IMS or SNODAS day since --days back that
-lacks one of its products' maps (a product added since) is drawn again. Maps, one per product, region and day, go to
+lacks a region (one added since) starts again from --days back, and a day since --days back that
+lacks one of its products' maps (a product added since, or maps of an older look: STYLE) is drawn again. Maps, one per product, region and day, go to
 assets/snow/anim/maps (published to the frames branch; --keep days kept):
 
   ims      IMS snow cover against its 2005-2024 frequency for the date
@@ -86,8 +86,11 @@ DEPTH_LV = [-100, -50, -20, -10, -5, -2, 2, 5, 10, 20, 50, 100]
 SHARE_MIN = 10  # percentage points: smaller departures of the snow share from its mean are not drawn
 SHARE_LV = [-80, -60, -40, -20, -10, 10, 20, 40, 60, 80]
 # categories: 0 no data, 1 bare, 2 snow, 3 unusual snow, 4 unusual bare ground
-CAT_COLOURS = ["#ffffff", "#efece5", "#c7d3e3", "#2c5d9b", "#b4541f"]
-CAT_LABELS = ["", "Bare ground", "Snow", "Snow where it is rare", "Bare where snow is usual"]
+CAT_COLOURS = ["#d3d0c9", "#e7dfcf", "#ffffff", "#274b7a", "#b4541f"]
+CAT_LABELS = ["No data", "Bare ground", "Snow", "Snow where it is rare", "Bare where snow is usual"]
+OCEAN = "#dfe6ec"
+LAND = "#fbfaf7"  # under the departures, which are drawn only outside the usual range
+STYLE = 2  # the maps' look: a run that finds maps of another style draws every kept day again
 
 
 def categories(snow: np.ndarray, freq: np.ndarray) -> np.ndarray:
@@ -121,8 +124,8 @@ EXTENT = {
     "eu": [-12, 162, 28, 76],
     "sh": [-180, 180, -90, -22],
 }
-SIZE = {"nh": (7.6, 8.0), "na": (9.0, 6.8), "us": (9.0, 6.0), "eu": (10.0, 6.2), "sh": (7.6, 8.0)}
-BAR_PX = (48, 14, 72)  # colour-bar maps: the bar's bottom and height and the map's bottom, px at 110 dpi
+WIDTH, DPI = 9.0, 160  # every map: inches across and dots per inch
+HEAD, FOOT, SIDE = 0.62, 0.74, 0.06  # inches: the title block, the key under the map, the margin either side
 CARD_CENTRE, CARD_HALF = (-98.0, 52.0), 2.0e6  # the card: a square 4000 km across over Canada and the northern US
 
 
@@ -133,6 +136,25 @@ def _edges(product: str):
         step = S.SNODAS_BLOCK * S.SNODAS_RES
         return S.SNODAS_Y1 - step * np.arange(S.SNODAS_MY + 1), S.SNODAS_X0 + step * np.arange(S.SNODAS_MX + 1)
     return np.clip(90.125 - 0.5 * np.arange(361), -90, 90), 0.5 * np.arange(721) - 0.125
+
+
+def _frame(region: str) -> tuple[float, float]:
+    """A region's map in its projection: the figure's height in inches for WIDTH across, and the map's own height."""
+    import cartopy.crs as ccrs
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure(figsize=(4, 4))
+    ax = fig.add_axes([0, 0, 1, 1], projection=_crs(region))
+    ax.set_extent(EXTENT[region], ccrs.PlateCarree())
+    x0, x1, y0, y1 = ax.get_extent()
+    plt.close(fig)
+    h = (WIDTH - 2 * SIDE) * (y1 - y0) / (x1 - x0)
+    return HEAD + h + FOOT, h
+
+
+def ratios() -> dict[str, float]:
+    """Each region's map as width over height, for the page to hold its space before the picture arrives."""
+    return {r: round(WIDTH / _frame(r)[0], 4) for r in S.REGIONS}
 
 
 def render(job) -> str:
@@ -158,50 +180,48 @@ def render(job) -> str:
         cx, cy = proj.transform_point(*CARD_CENTRE, ccrs.PlateCarree())
         ax.set_extent([cx - CARD_HALF, cx + CARD_HALF, cy - CARD_HALF, cy + CARD_HALF], crs=proj)
     else:
-        fig = plt.figure(figsize=SIZE[region], dpi=110)
-        hpx = SIZE[region][1] * 110
-        y0 = BAR_PX[2] / hpx if product.endswith(("d", "f")) else 0.1  # room for the colour bar's label
-        ax = fig.add_axes([0.01, y0, 0.98, 0.92 - y0], projection=_crs(region))
+        height, h = _frame(region)
+        fig = plt.figure(figsize=(WIDTH, height), dpi=DPI)
+        ax = fig.add_axes([SIDE / WIDTH, FOOT / height, 1 - 2 * SIDE / WIDTH, h / height], projection=_crs(region))
         ax.set_extent(EXTENT[region], ccrs.PlateCarree())
-    ax.set_facecolor("#ffffff")
-    if product == "ims":
-        cat = payload
-        cmap = ListedColormap(CAT_COLOURS)
-        h = S.IMS_HALF
+    ax.set_facecolor(OCEAN)
+    cover = product in ("ims", "era5c", "snodasc")
+    # the land under the data: grey where a cover map has none, near white under the departures
+    ax.add_feature(cfeature.LAND.with_scale("50m"), facecolor=CAT_COLOURS[0] if cover else LAND, edgecolor="none")
+    cats = ListedColormap(CAT_COLOURS)
+    if product in ("ims", "imsf"):
+        h2 = S.IMS_HALF
         ims_crs = ccrs.Stereographic(90, -80, true_scale_latitude=60, globe=ccrs.Globe(ellipse="WGS84"))
-        ax.imshow(
-            cat, extent=[-h, h, -h, h], transform=ims_crs, origin="upper", cmap=cmap, vmin=-0.5, vmax=4.5,
-            interpolation="nearest", **({} if region == "nh" else {"regrid_shape": 1400}),
-        )  # fmt: skip
-    elif product == "imsf":
-        anom, land = payload
-        h = S.IMS_HALF
-        ims_crs = ccrs.Stereographic(90, -80, true_scale_latitude=60, globe=ccrs.Globe(ellipse="WGS84"))
-        kw = {"extent": [-h, h, -h, h], "transform": ims_crs, "origin": "upper", "interpolation": "nearest"}
+        kw = {"extent": [-h2, h2, -h2, h2], "transform": ims_crs, "origin": "upper", "interpolation": "nearest"}
         kw |= {} if region == "nh" else {"regrid_shape": 1400}
-        ax.imshow(np.ma.masked_where(~land, np.zeros_like(anom)), cmap=ListedColormap([CAT_COLOURS[1]]), **kw)
-        cmap = plt.get_cmap("BrBG", len(SHARE_LV) + 1)
-        norm = BoundaryNorm([-1e4, *SHARE_LV, 1e4], cmap.N)
-        pm = ax.imshow(np.ma.masked_invalid(anom), cmap=cmap, norm=norm, **kw)
-    else:
-        lat_e, lon_e = _edges(product)
-        if product.endswith("c"):
-            ax.pcolormesh(lon_e, lat_e, np.ma.masked_equal(payload, 0), cmap=ListedColormap(CAT_COLOURS),
-                          vmin=-0.5, vmax=4.5, transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
+        if cover:
+            ax.imshow(np.ma.masked_equal(payload, 0), cmap=cats, vmin=-0.5, vmax=4.5, **kw)
         else:
             anom, land = payload
-            ax.pcolormesh(lon_e, lat_e, np.ma.masked_where(~land, np.zeros_like(anom)),
-                          cmap=ListedColormap([CAT_COLOURS[1]]), transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
+            cmap = plt.get_cmap("BrBG", len(SHARE_LV) + 1)
+            norm = BoundaryNorm([-1e4, *SHARE_LV, 1e4], cmap.N)
+            ax.imshow(np.ma.masked_where(~land, np.zeros_like(anom)), cmap=ListedColormap([LAND]), **kw)
+            pm = ax.imshow(np.ma.masked_invalid(anom), cmap=cmap, norm=norm, **kw)
+    else:
+        lat_e, lon_e = _edges(product)
+        kw = {"transform": ccrs.PlateCarree(), "rasterized": True}
+        if cover:
+            ax.pcolormesh(lon_e, lat_e, np.ma.masked_equal(payload, 0), cmap=cats, vmin=-0.5, vmax=4.5, **kw)
+        else:
+            anom, land = payload
             lv = SHARE_LV if product.endswith("f") else DEPTH_LV
             cmap = plt.get_cmap("BrBG", len(lv) + 1)
             norm = BoundaryNorm([-1e4, *lv, 1e4], cmap.N)
-            pm = ax.pcolormesh(lon_e, lat_e, np.ma.masked_invalid(anom), cmap=cmap, norm=norm,
-                               transform=ccrs.PlateCarree(), rasterized=True)  # fmt: skip
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.4, edgecolor="#6f6b64")
+            ax.pcolormesh(
+                lon_e, lat_e, np.ma.masked_where(~land, np.zeros_like(anom)), cmap=ListedColormap([LAND]), **kw
+            )
+            pm = ax.pcolormesh(lon_e, lat_e, np.ma.masked_invalid(anom), cmap=cmap, norm=norm, **kw)
+    ax.add_feature(cfeature.LAKES.with_scale("50m"), facecolor=OCEAN, edgecolor="none")
+    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#6f6b64")
     if region in ("na", "us", "eu"):
-        ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#9a958c")
-    if region == "us":
-        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#b5b0a6")
+        ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.45, edgecolor="#8a857c")
+    if region in ("na", "us"):
+        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.3, edgecolor="#a8a39a")
     if card:
         ax.spines["geo"].set_visible(False)
         png = Path(card[0]).with_suffix(".png")
@@ -210,33 +230,33 @@ def render(job) -> str:
         Image.open(png).convert("RGB").save(card[0], "WEBP", quality=80, method=6)
         png.unlink()
         return str(card[0])
-    ax.spines["geo"].set_edgecolor("#c9c5bb")
-    title = f"{TITLE[product]} · {S.REGION_NAME[region]} · {pd.Timestamp(day):%-d %b %Y}"
-    fig.text(0.015, 0.985, title, fontsize=12.5, fontweight=600, color=house.INK, ha="left", va="top")
-    fig.text(0.015, 0.95, normal, fontsize=9.5, color=house.MUTED, ha="left", va="top")
-    bar = {
-        "f": (
-            SHARE_LV,
-            "Snow-covered share against its mean, percentage points (only beyond the 10th–90th percentiles)",
-        ),
-        "d": (DEPTH_LV, "Departure from the median, cm (only beyond the 10th–90th percentiles)"),
-    }.get(product[-1])  # the cover maps (ims, era5c, snodasc) take a legend
-    if bar is not None:
-        cax = fig.add_axes([0.12, BAR_PX[0] / hpx, 0.76, BAR_PX[1] / hpx])
-        cb = fig.colorbar(pm, cax=cax, orientation="horizontal", ticks=bar[0], extend="neither")
-        cb.ax.set_xticklabels([f"{v:+d}" for v in bar[0]])
-        cb.set_label(bar[1], fontsize=9.5)
-        house.spaced(cb.ax.xaxis)
-    else:
+    ax.spines["geo"].set_edgecolor(house.EDGE)
+    x = SIDE / WIDTH
+    fig.text(x, 1 - 0.08 / height, f"{TITLE[product]}, {pd.Timestamp(day):%-d %b %Y}", fontsize=13, fontweight=600,
+             color=house.INK, ha="left", va="top")  # fmt: skip
+    fig.text(x, 1 - 0.37 / height, normal, fontsize=9.5, color=house.MUTED, ha="left", va="top")
+    if cover:
         handles = [
-            Patch(facecolor=CAT_COLOURS[k], edgecolor="#9a958c", lw=0.5, label=CAT_LABELS[k]) for k in (1, 2, 3, 4)
+            Patch(facecolor=CAT_COLOURS[k], edgecolor="#9a958c", lw=0.5, label=CAT_LABELS[k]) for k in (2, 1, 3, 4, 0)
         ]
-        fig.legend(handles=handles, loc="lower center", ncol=4 if region in ("na", "us", "eu") else 2, frameon=False,
-                   fontsize=9.5, bbox_to_anchor=(0.5, 0.005))  # fmt: skip
-    house.clear(fig, 110)
+        fig.legend(handles=handles, loc="center", ncol=5, frameon=False, fontsize=9.5, columnspacing=1.4,
+                   handlelength=1.4, bbox_to_anchor=(0.5, 0.5 * FOOT / height))  # fmt: skip
+    else:
+        lv, label = (
+            (SHARE_LV, "Snow-covered share against its mean for the date, percentage points")
+            if product.endswith("f")
+            else (DEPTH_LV, "Snow depth against the median for the date, cm")
+        )
+        cax = fig.add_axes([0.14, (FOOT - 0.2) / height, 0.72, 0.13 / height])
+        cb = fig.colorbar(pm, cax=cax, orientation="horizontal", ticks=lv, extend="neither")
+        cb.ax.set_xticklabels([f"{v:+d}" for v in lv])
+        cb.set_label(label, fontsize=9.5)
+        cb.outline.set_edgecolor(house.EDGE)
+        house.spaced(cb.ax.xaxis)
+    house.clear(fig, DPI)
     out = MAPS / f"{product}_{region}_{pd.Timestamp(day):%Y%m%d}.webp"
     png = out.with_suffix(".png")
-    fig.savefig(png, dpi=110)
+    fig.savefig(png, dpi=DPI)
     plt.close(fig)
     Image.open(png).convert("RGB").save(out, "WEBP", quality=82, method=6)
     png.unlink()
@@ -343,6 +363,9 @@ def _days(done: list, first, last, products) -> pd.DatetimeIndex:
 
 def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
     MAPS.mkdir(parents=True, exist_ok=True)
+    if _load(MANIFEST, {}).get("style") != STYLE:  # maps of an older look: every kept day is drawn again
+        for f in MAPS.glob("*.webp"):
+            f.unlink()
     ref = np.load(Path(refdir) / "snow_ref.npz")
     meta = json.loads((Path(refdir) / "snow_ref.json").read_text())
     store = _load(SERIES, {})
@@ -360,6 +383,7 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
     today = pd.Timestamp(datetime.now(UTC).date())
     first = today - pd.Timedelta(days=days)
     jobs = []
+    usual = "Coloured where outside the 10th–90th percentiles of {}–{} for the date"
 
     # IMS
     _, lat, lon, area = S.ims_grid()
@@ -384,7 +408,7 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         note = f"Against how often each cell had snow in {y0}–{y1}"
         jobs += [("ims", region, day, note, cat.reshape(S.IMS_M, S.IMS_M)) for region in PRODUCTS["ims"]]
         grid = _share_grid(sh, ims_fq[S.doy366([day])[0]], cells, S.IMS_M * S.IMS_M)
-        note = f"Share of each 24 km cell's land with snow, against its {y0}–{y1} mean for the date"
+        note = "Share of each 24 km cell's land with snow. " + usual.format(y0, y1)
         payload = (grid.reshape(S.IMS_M, S.IMS_M), ims_land.reshape(S.IMS_M, S.IMS_M))
         jobs += [("imsf", region, day, note, payload) for region in PRODUCTS["imsf"]]
         print(f"IMS {day:%Y-%m-%d}: {snow.mean():.1%} of the land snow-covered")
@@ -395,13 +419,11 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
     idx, elat, elon, earea = (ref[k] for k in ("era5_idx", "era5_lat", "era5_lon", "era5_area"))
     emasks = S.region_masks(elat, elon, us_valid)
     e0, e1 = meta["era5"]["years"]
-    done = series.get("era5", {}).get("dates", [])
-    start = max(first, pd.Timestamp(done[-1]) + pd.Timedelta(days=1)) if done else first
     land = np.zeros(360 * 720, bool)
     land[idx] = True
     land = land.reshape(360, 720)
     card_job = None
-    for day in pd.date_range(start, stop):
+    for day in _days(series.get("era5", {}).get("dates", []), first, stop, ("era5c", "era5d")):
         depth = S.era5_day(ds, idx, day)
         s = S.doy366([day])[0]
         snow = depth >= S.ERA5_COVER_CM
@@ -414,7 +436,7 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
             jobs.append(
                 ("era5c", region, day, f"Depth of 5 cm or more, against how often in {e0}–{e1}", cat.reshape(360, 720))
             )
-            jobs.append(("era5d", region, day, f"Against {e0}–{e1} for the date", (grid.reshape(360, 720), land)))
+            jobs.append(("era5d", region, day, usual.format(e0, e1), (grid.reshape(360, 720), land)))
         print(f"ERA5 {day:%Y-%m-%d}: {snow.mean():.1%} of the kept land snow-covered")
 
     # SNODAS
@@ -439,9 +461,9 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         grid = _depth_grid(depth, ref["snodas_q"][s], scells, nsize)
         shape = (S.SNODAS_MY, S.SNODAS_MX)
         jobs.append(("snodasc", "us", day, f"An inch or more, against how often in {n0}–{n1}", cat.reshape(shape)))
-        jobs.append(("snodasd", "us", day, f"Against {n0}–{n1} for the date", (grid.reshape(shape), us_valid)))
+        jobs.append(("snodasd", "us", day, usual.format(n0, n1), (grid.reshape(shape), us_valid)))
         fgrid = _share_grid(sh, snodas_fq[s], scells, nsize)
-        note = f"Share of each 0.1° block's 1 km cells with an inch, against its {n0}–{n1} mean for the date"
+        note = "Share of each 0.1° block's 1 km cells with an inch. " + usual.format(n0, n1)
         jobs.append(("snodasf", "us", day, note, (fgrid.reshape(shape), us_valid)))
         print(f"SNODAS {day:%Y-%m-%d}: {snow.mean():.1%} of the contiguous US snow-covered")
     if card:
@@ -458,6 +480,8 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         import cartopy.feature as cfeature
 
         for f in (
+            cfeature.LAND,
+            cfeature.LAKES,
             cfeature.COASTLINE,
             cfeature.BORDERS,
             cfeature.STATES,
@@ -478,6 +502,8 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         have.setdefault(product, {}).setdefault(region, []).append(d)
     manifest = {
         "dir": "maps",
+        "style": STYLE,
+        "ratio": ratios(),
         "updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ"),
         "products": {
             p: {"regions": list(PRODUCTS[p]), "dates": sorted(set().union(*have.get(p, {}).values()))} for p in PRODUCTS

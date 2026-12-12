@@ -21,42 +21,58 @@
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
   main { max-width: min(94vw, 2000px); margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
   h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1); line-height: 1.15; margin: 0.4rem 0 0.4rem; }
-  h2 { font-family: var(--serif); font-weight: 500; font-size: var(--t-h2); margin: 2rem 0 0.5rem; }
-  .lede { color: var(--ink2); margin: 0 0 1rem; max-width: 90ch; }
-  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; margin: 0 0 0.8rem; font-size: 0.92rem; color: var(--ink2); }
-  .ctl fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-  .ctl legend { float: left; margin-right: 0.4rem; color: var(--muted); }
-  .chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); cursor: pointer; font-weight: 500; }
-  .chip:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink); }
-  .chip input { accent-color: var(--accent); margin: 0; }
-  .ctl select { font: inherit; padding: 0.3rem 0.4rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); max-width: 100%; }
+  h2 { font-family: var(--serif); font-weight: 500; font-size: var(--t-h2); margin: 2.2rem 0 0.3rem; }
+  .lede { color: var(--ink2); font-size: var(--t-lede); margin: 0 0 1rem; max-width: 110ch; }
+  /* the regions: each a number, and the choice of region for the maps and the charts below */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; margin: 0 0 1.1rem; }
+  .tile { font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 0; padding: 0.65rem 1rem 0.75rem; cursor: pointer; box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule); min-width: 0; }
+  .tile:hover { background: var(--accent-light); }
+  .tile[aria-pressed=true] { box-shadow: inset 0 3px 0 var(--accent), 1px 0 0 var(--rule), 0 1px 0 var(--rule); background: var(--accent-light); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .tile .l { display: block; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .tile[aria-pressed=true] .l { color: var(--accent); }
+  .tile .v { display: block; font-size: 1.6rem; font-weight: 600; line-height: 1.2; margin-top: 0.1rem; }
+  .tile .v small { font-size: 0.95rem; font-weight: 500; color: var(--ink2); }
+  .tile .s { display: block; font-size: 0.9rem; line-height: 1.35; color: var(--ink2); margin-top: 0.15rem; }
+  .tile .s b { font-weight: 600; }
+  .tile .s b.up { color: var(--accent); }
+  .tile .s b.dn { color: var(--warm); }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.6rem; margin: 0 0 0.8rem; }
+  .ctl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+  .ctl .cl { color: var(--muted); font-size: 0.95rem; }
   .bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0 0 0.8rem; }
-  .bar button { font: 500 0.875rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+  .bar button { font: 500 0.95rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
   .bar button:disabled { color: var(--muted); cursor: default; }
+  .bar button[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
   .bar input[type=range] { flex: 1 1 12rem; min-width: 8rem; accent-color: var(--accent); }
-  .bar output { font: 600 0.92rem var(--sans); color: var(--ink); min-width: 9rem; }
-  .grid { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 12px; }
-  .grid figure { margin: 0; min-width: 0; position: relative; }
-  .grid figure img { transition: opacity 0.15s; }
+  .bar output { font: 600 1rem var(--sans); color: var(--ink); min-width: 9.5rem; }
+  .grid { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .grid figure { margin: 0; min-width: 0; background: #fff; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
+  .grid figure img { display: block; width: 100%; height: auto; max-height: calc(100vh - 150px); object-fit: contain; background: #fff; transition: opacity 0.15s; }
   .grid figure.loading img { opacity: 0.7; }
-  .grid figure.missing img { opacity: 0.15; }
-  .grid .over { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 1rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
-  .grid figure.missing .over { display: flex; }
-  .grid img { display: block; width: 100%; height: auto; max-height: calc(100vh - 220px); object-fit: contain; background: #fff; }
-  .grid .gap { display: flex; align-items: center; justify-content: center; min-height: 14rem; background: #f4f3ef; color: var(--muted); font-size: 0.9rem; padding: 1rem; text-align: center; }
-  .chart { position: relative; }
+  .grid .gap { display: flex; align-items: center; justify-content: center; min-height: 14rem; height: 100%; background: var(--panel); color: var(--ink2); padding: 1.2rem; text-align: center; }
+  .grid [hidden] { display: none; }
+  .key { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; color: var(--ink2); margin: 0 0 0.7rem; }
+  .key i { display: inline-block; width: 1.5rem; height: 0; border-top: 2px solid var(--ink); vertical-align: middle; margin-right: 0.4rem; }
+  .key i.nm { border-top: 2px dashed var(--muted); }
+  .key i.bd { height: 0.8rem; border: 0; background: #dedbd3; border-radius: 2px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 12px; }
+  .chart { position: relative; min-width: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 0.7rem 0.9rem 0.5rem; }
+  .chart h3 { font: 600 1.05rem var(--sans); margin: 0; }
+  .chart h3 small { font-weight: 400; font-size: 0.9rem; color: var(--muted); }
+  .chart p { margin: 0.1rem 0 0.3rem; color: var(--ink2); }
+  .chart p b { font-weight: 600; color: var(--ink); }
   .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .chart .tip { position: absolute; pointer-events: none; background: rgba(28,28,26,0.92); color: #fff; font-size: 0.875rem; line-height: 1.35; padding: 0.35rem 0.55rem; border-radius: 4px; display: none; white-space: nowrap; }
-  .key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.88rem; color: var(--ink2); margin: 0.3rem 0 0; }
-  .key .kb { font: 500 0.88rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.25rem 0.6rem; cursor: pointer; }
-  .key .kb[aria-pressed=false] { opacity: 0.5; }
-  .key .kb small { color: var(--muted); font-size: 0.875rem; }
-  .key .kn { align-self: center; }
-  .key i { display: inline-block; width: 1.2rem; height: 0.22rem; border-radius: 2px; vertical-align: middle; margin-right: 0.35rem; }
-  .fine { font-size: 0.875rem; color: var(--muted); margin: 0.7rem 0 0; max-width: 110ch; }
+  .chart .tip { position: absolute; pointer-events: none; background: rgba(28,28,26,0.92); color: #fff; font-size: 0.875rem; line-height: 1.35; padding: 0.35rem 0.55rem; border-radius: 4px; display: none; white-space: nowrap; z-index: 2; }
+  .fine { font-size: 0.875rem; color: var(--muted); margin: 0.9rem 0 0; max-width: 110ch; }
   .fine a { color: var(--accent); }
   @media (max-width: 760px) {
     main { padding: 1rem 16px 2rem; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile { padding: 0.5rem 0.7rem 0.6rem; }
+    .tile .v { font-size: 1.35rem; }
+    .tile .src { display: none; }
+    .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .grid { grid-template-columns: 1fr; }
     .bar output { min-width: 0; flex-basis: 100%; }
   }
@@ -231,38 +247,28 @@
 <!-- sh:end -->
 <main id="main">
 <h1>Snow cover and depth</h1>
-<p class="lede">Snow on the ground against normal from NOAA&rsquo;s IMS analysis, ERA5 and, over the US, SNODAS; tick the datasets to compare them side by side.</p>
+<p class="lede" id="lede">Snow on the ground against normal for the date, from NOAA&rsquo;s IMS analysis, ERA5 and, over the US, SNODAS.</p>
+
+<div class="tiles" id="tiles" role="group" aria-label="Region"></div>
 
 <div class="ctl">
-  <fieldset id="sets"><legend>Datasets</legend>
-    <label class="chip"><input type="checkbox" value="ims" checked> IMS snow cover</label>
-    <label class="chip"><input type="checkbox" value="imsf"> IMS snow fraction</label>
-    <label class="chip"><input type="checkbox" value="era5c" checked> ERA5 snow cover</label>
-    <label class="chip"><input type="checkbox" value="era5d"> ERA5 snow depth</label>
-    <label class="chip"><input type="checkbox" value="snodasc"> SNODAS snow cover</label>
-    <label class="chip"><input type="checkbox" value="snodasd"> SNODAS snow depth</label>
-    <label class="chip"><input type="checkbox" value="snodasf"> SNODAS snow fraction</label>
-  </fieldset>
-  <label>Region <select id="region">
-    <option value="nh">Northern Hemisphere</option>
-    <option value="na">North America</option>
-    <option value="us">Contiguous US</option>
-    <option value="eu">Eurasia</option>
-    <option value="sh">Southern Hemisphere</option>
-  </select></label>
+  <div><span class="cl" id="l-show">Show</span><span class="pills" id="what" role="group" aria-labelledby="l-show">
+    <button type="button" data-q="cover">Snow cover</button><button type="button" data-q="fraction">Snow fraction</button><button type="button" data-q="depth">Snow depth</button></span></div>
+  <div><span class="cl" id="l-sets">From</span><span class="pills" id="sets" role="group" aria-labelledby="l-sets">
+    <button type="button" data-s="ims">IMS</button><button type="button" data-s="era5">ERA5</button><button type="button" data-s="snodas">SNODAS</button></span></div>
 </div>
 <div class="bar">
   <button id="prev" type="button" aria-label="Previous day">&larr;</button>
   <input id="day" type="range" min="0" max="0" value="0" aria-label="Date">
   <button id="next" type="button" aria-label="Next day">&rarr;</button>
-  <button id="latest" type="button">Latest</button>
+  <button id="latest" type="button" aria-pressed="true">Latest</button>
   <output id="dayout" for="day"></output>
 </div>
 <div class="grid" id="maps"></div>
 
-<h2>Snow-covered area</h2>
-<div class="chart" id="chart"><div class="tip" id="tip"></div></div>
-<div class="key" id="chartkey"></div>
+<h2 id="areah">Snow-covered area</h2>
+<div class="key"><span><i></i>this season</span><span><i class="nm"></i>normal for the date</span><span><i class="bd"></i>10th&ndash;90th percentiles</span></div>
+<div class="charts" id="charts"></div>
 <p class="fine"><a href="/guides/snow.html">How these maps and numbers are built</a></p>
 <p class="fine" id="sources">Sources: NOAA/NESDIS and U.S. National Ice Center, IMS Daily Northern Hemisphere Snow and Ice Analysis at 4&nbsp;km (NSIDC G02156, doi:10.7265/N52R3PMC); NOAA/NWS National Operational Hydrologic Remote Sensing Center, Snow Data Assimilation System (SNODAS) Data Products at NSIDC, Version 1 (G02158, doi:10.7265/N5TB14TC); ERA5 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026) via ARCO-ERA5 on Google Cloud. NOAA Climate Data Record of Northern Hemisphere Snow Cover Extent, v01r01 (Robinson et al., doi:10.7289/V5N014G9), via NOAA Open Data on AWS. <span id="updated"></span></p>
 </main>
@@ -270,228 +276,244 @@
 <script>
 (function () {
   "use strict";
-  var NAME = { ims: "IMS snow cover", imsf: "IMS snow fraction", era5c: "ERA5 snow cover", era5d: "ERA5 snow depth",
-               snodasc: "SNODAS snow cover", snodasd: "SNODAS snow depth", snodasf: "SNODAS snow fraction" };
-  var COVERS = { ims: "the Northern Hemisphere", imsf: "the Northern Hemisphere", snodasc: "the contiguous US", snodasd: "the contiguous US", snodasf: "the contiguous US" };
-  var LINE = { ims: { name: "IMS", colour: "#274b7a" }, era5: { name: "ERA5", colour: "#b4541f" },
-               snodas: { name: "SNODAS", colour: "#2a8a74" }, cdr: { name: "NOAA weekly record", colour: "#4a4744" } };
-  var MAN = null, SER = null, DATES = [], OFF = {};
-  var sets = document.getElementById("sets"), region = document.getElementById("region");
-  var slider = document.getElementById("day"), out = document.getElementById("dayout");
+  var SETS = { ims: "IMS", era5: "ERA5", snodas: "SNODAS", cdr: "NOAA weekly record" };
+  // the map of each dataset for each choice of "Show"
+  var MAP = { cover: { ims: "ims", era5: "era5c", snodas: "snodasc" }, fraction: { ims: "imsf", snodas: "snodasf" },
+              depth: { era5: "era5d", snodas: "snodasd" } };
+  var REGIONS = [["nh", "Northern Hemisphere"], ["na", "North America"], ["eu", "Eurasia"], ["us", "Contiguous US"], ["sh", "Southern Hemisphere"]];
+  var RNAME = {}; REGIONS.forEach(function (r) { RNAME[r[0]] = r[1]; });
+  var MAN = null, SER = null, DATES = [];
+  var ST = { q: "cover", r: "nh", off: {} };
+  var tiles = document.getElementById("tiles"), what = document.getElementById("what"), sets = document.getElementById("sets");
+  var slider = document.getElementById("day"), out = document.getElementById("dayout"), latest = document.getElementById("latest");
   var maps = document.getElementById("maps");
 
-  function chosen() { return [].slice.call(sets.querySelectorAll("input:checked")).map(function (i) { return i.value; }); }
-  function fmt(d) { // YYYYMMDD -> 5 Dec 2026
+  function fmt(d) { // YYYYMMDD or YYYY-MM-DD -> 5 Dec 2026
+    d = d.replace(/-/g, "");
     var dt = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)));
     return dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
+  function mk(v, n) { return (v / 1e6).toFixed(n == null ? 2 : n); }   // km² -> million km²
+  function sg(v, n) { var a = Math.abs(v / 1e6).toFixed(n == null ? 2 : n); return (+a === 0 ? "" : v >= 0 ? "+" : "−") + a; }
+  function isLatest() { return +slider.value >= DATES.length - 1; }
+  // the datasets with a map of what is shown in this region, and those of them switched on
+  function offered() { return Object.keys(MAP[ST.q]).filter(function (k) { var pm = MAN.products[MAP[ST.q][k]]; return pm && pm.regions.indexOf(ST.r) >= 0; }); }
+  function shown() { return offered().filter(function (k) { return !ST.off[k]; }); }
+
+  // #cover/nh[/20261205][/ims,era5]; the earlier form #ims,era5c/nh[/date] still opens what it named
   function readHash() {
-    var h = location.hash.replace(/^#/, "").split("/");
-    if (h[0]) [].forEach.call(sets.querySelectorAll("input"), function (i) { i.checked = h[0].split(",").indexOf(i.value) >= 0; });
-    if (h[1] && region.querySelector('option[value="' + h[1] + '"]')) region.value = h[1];
-    return h[2] || "";
+    var h = location.hash.replace(/^#/, "").split("/"), day = "";
+    if (h[0] && MAP[h[0]]) ST.q = h[0];
+    else if (h[0]) {
+      var old = h[0].split(","), q = Object.keys(MAP).filter(function (k) { return Object.keys(MAP[k]).some(function (d) { return MAP[k][d] === old[0]; }); })[0];
+      if (q) { ST.q = q; ST.off = {}; Object.keys(MAP[q]).forEach(function (d) { if (old.indexOf(MAP[q][d]) < 0) ST.off[d] = 1; }); }
+    }
+    if (h[1] && RNAME[h[1]]) ST.r = h[1];
+    h.slice(2).forEach(function (x) {
+      if (/^\d{8}$/.test(x)) day = x;
+      else if (x) { ST.off = {}; Object.keys(SETS).forEach(function (d) { if (x.split(",").indexOf(d) < 0) ST.off[d] = 1; }); }
+    });
+    return day;
   }
   function writeHash() {
-    var d = DATES[+slider.value] || "";
-    history.replaceState(null, "", "#" + chosen().join(",") + "/" + region.value + (d && +slider.value !== DATES.length - 1 ? "/" + d : ""));
+    var on = shown(), all = on.length === offered().length;
+    history.replaceState(null, "", "#" + ST.q + "/" + ST.r + (isLatest() ? "" : "/" + DATES[+slider.value]) + (all ? "" : "/" + on.join(",")));
   }
 
-  // One figure per ticked dataset, kept while the date changes: each new day's map loads off-screen and replaces
-  // the shown one only once it has arrived, so scrubbing never empties the grid; a day a dataset lacks dims its
-  // last map under a note. The figures are rebuilt only when the datasets or the region change.
-  var SLOTS = {}, SLOTKEY = "", WARM = {};
-  var RATIO = { nh: "836 / 880", sh: "836 / 880", na: "990 / 748", us: "990 / 660", eu: "1100 / 682" };
-  function frameRel(p, d) { return "assets/snow/anim/maps/" + p + "_" + region.value + "_" + d + ".webp"; }
-  function loadFrame(im, p, d, onFail) {
-    var rel = frameRel(p, d);
-    if (window.frameLoad) window.frameLoad(im, rel, "", rel, onFail || null, MAN.frames_sha); else im.src = "/" + rel;
-  }
-  function warm(p, d) {
-    var k = p + "/" + region.value + "/" + d;
-    if (WARM[k]) return;
-    var im = new Image();
-    im.decoding = "async";
-    loadFrame(im, p, d);
-    WARM[k] = im;
-  }
-  function buildSlots(ch) {
-    maps.innerHTML = "";
-    SLOTS = {};
-    if (!ch.length) { maps.innerHTML = '<div class="gap">Tick a dataset to see its map.</div>'; return; }
-    ch.forEach(function (p) {
-      var fig = document.createElement("figure"), pm = MAN.products[p] || { regions: [], dates: [] };
-      if (pm.regions.indexOf(region.value) < 0) {
-        fig.innerHTML = '<div class="gap">' + NAME[p] + " covers " + COVERS[p] + " only.</div>";
-      } else {
-        var im = new Image(), over = document.createElement("div");
-        im.decoding = "async";
-        im.style.aspectRatio = RATIO[region.value];   // holds the space until the first map arrives
-        over.className = "over";
-        fig.appendChild(im);
-        fig.appendChild(over);
-        SLOTS[p] = { fig: fig, img: im, over: over, dates: pm.dates, want: null };
-      }
-      maps.appendChild(fig);
-    });
-  }
-  function showDay(p, d) {
-    var s = SLOTS[p], last = s.dates.length ? s.dates[s.dates.length - 1] : null;
-    s.want = d;
-    if (s.dates.indexOf(d) < 0) {   // dimmed under a note: the dataset's latest map when it has not reached the day
-      s.over.textContent = NAME[p] + (last && last < d ? " reaches " + fmt(last) + " so far." : " has no map for this day.");
-      s.fig.className = "missing";
-      if (last && last < d) swap(s, p, last, d, "missing");
-      return;
-    }
-    s.fig.className = s.img.getAttribute("src") ? "loading" : "";
-    swap(s, p, d, d, "");
-  }
-  // load the map of day `dd` off-screen and show it once it arrives, if day `want` is still the one asked for
-  function swap(s, p, dd, want, cls) {
-    var nx = new Image();
-    nx.decoding = "async";
-    nx.addEventListener("load", function () {
-      if (s.want !== want) return;   // a later day was asked for meanwhile
-      s.img.src = nx.src;
-      s.img.style.aspectRatio = "";
-      s.img.alt = NAME[p] + ", " + region.options[region.selectedIndex].text + ", " + fmt(dd);
-      s.fig.className = cls;
-    });
-    loadFrame(nx, p, dd, function () {
-      if (s.want !== want || cls) return;
-      s.over.textContent = NAME[p] + ": the map for " + fmt(dd) + " did not load.";
-      s.fig.className = "missing";
-    });
-  }
-
-  function drawMaps() {
-    var i = +slider.value, d = DATES[i], ch = chosen();
-    out.textContent = d ? fmt(d) : "";
-    document.getElementById("prev").disabled = i <= 0;
-    document.getElementById("next").disabled = i >= DATES.length - 1;
-    maps.style.setProperty("--n", Math.max(1, Math.min(ch.length, region.value === "nh" || region.value === "sh" ? 3 : 2)));
-    var key = ch.join(",") + "/" + region.value;
-    if (key !== SLOTKEY) { SLOTKEY = key; buildSlots(ch); }
-    Object.keys(SLOTS).forEach(function (p) {
-      showDay(p, d);
-      [-2, -1, 1, 2].forEach(function (k) {   // the neighbouring days, so stepping and scrubbing land on cached maps
-        var dd = DATES[i + k];
-        if (dd && SLOTS[p].dates.indexOf(dd) >= 0) warm(p, dd);
-      });
-    });
-  }
-
-  // ── the area chart: each dataset's departure from its own normal for the date, its 10th-90th band shaded ──────
+  // ── the regions' numbers: snow-covered area on each one's newest day, against the normal for the date ─────────
   function slot(iso) { // 0..365 on a 366-slot calendar (29 Feb = 59, 1 Mar = 60 in every year)
     var y = +iso.slice(0, 4), m = +iso.slice(5, 7), dd = +iso.slice(8, 10);
     var doy = Math.round((Date.UTC(y, m - 1, dd) - Date.UTC(y, 0, 1)) / 864e5);
     var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     return !leap && doy >= 59 ? doy + 1 : doy;
   }
-  function drawChart() {
-    var box = document.getElementById("chart"), tip = document.getElementById("tip"), key = document.getElementById("chartkey");
-    [].slice.call(box.querySelectorAll("svg")).forEach(function (s) { s.remove(); });
-    var avail = ["ims", "era5", "snodas", "cdr"].filter(function (k) { return SER.datasets[k] && SER.datasets[k][region.value] && SER.bands[k]; });
-    var keys = avail.filter(function (k) { return !OFF[k]; });
-    tip.style.display = "none";
-    key.innerHTML = "";
-    avail.forEach(function (k) {
-      var b = document.createElement("button"), y = SER.years[k];
-      b.type = "button"; b.className = "kb"; b.setAttribute("aria-pressed", OFF[k] ? "false" : "true");
-      b.innerHTML = '<i style="background:' + LINE[k].colour + '"></i>' + LINE[k].name + " <small>normal " + y[0] + "–" + y[1] + "</small>";
-      b.addEventListener("click", function () { OFF[k] = !OFF[k]; drawChart(); });
-      key.appendChild(b);
-    });
-    if (avail.length) { var n = document.createElement("span"); n.className = "kn"; n.textContent = "Shading: each one’s 10th–90th percentiles; dots: days outside them."; key.appendChild(n); }
-    if (!keys.length) return;
-    var tEnd = -Infinity;
-    keys.forEach(function (k) { var d = SER.datasets[k].dates; tEnd = Math.max(tEnd, Date.parse(d[d.length - 1])); });
-    var tStart = tEnd - 150 * 864e5;
-    var lines = keys.map(function (k) {
-      var s = SER.datasets[k], b = SER.bands[k][region.value];
-      return { k: k, pts: s.dates.map(function (iso, i) {
-        var q = b[slot(iso)], v = s[region.value][i], t = Date.parse(iso);
-        if (!q || t < tStart) return null;
-        return { iso: iso, i: i, t: t, v: v, lo: (q[0] - q[1]) / 1e6, hi: (q[2] - q[1]) / 1e6, a: (v - q[1]) / 1e6, n: q[1] };
-      }).filter(Boolean) };
-    }).filter(function (L) { return L.pts.length; });
-    if (!lines.length) return;
-    var W = Math.max(320, box.clientWidth), H = Math.round(Math.min(420, Math.max(260, W * 0.36)));
-    var m = { l: 52, r: 14, t: 12, b: 30 }, t0 = Infinity, t1 = -Infinity, y0 = 0, y1 = 0;
-    lines.forEach(function (L) { L.pts.forEach(function (p) {
-      t0 = Math.min(t0, p.t); t1 = Math.max(t1, p.t);
-      y0 = Math.min(y0, p.a, p.lo); y1 = Math.max(y1, p.a, p.hi);
-    }); });
-    var pad = (y1 - y0) * 0.08 || 0.5; y0 -= pad; y1 += pad;
-    function X(t) { return m.l + (W - m.l - m.r) * (t - t0) / Math.max(1, t1 - t0); }
-    function Y(v) { return m.t + (H - m.t - m.b) * (y1 - v) / (y1 - y0); }
-    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Snow-covered area against normal, " + region.options[region.selectedIndex].text);
-    function el(tag, at) { var e = document.createElementNS(ns, tag); for (var a in at) e.setAttribute(a, at[a]); svg.appendChild(e); return e; }
-    var step = Math.pow(10, Math.floor(Math.log10((y1 - y0) / 4))), ticks = [];
-    [1, 2, 5, 10].some(function (f) { if ((y1 - y0) / (step * f) <= 6) { step *= f; return true; } });
-    for (var v = Math.ceil(y0 / step) * step; v <= y1; v += step) ticks.push(+v.toFixed(6));
-    ticks.forEach(function (v) {
-      el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "#9a958c" : "#e4e2dc", "stroke-width": 1 });
-      el("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 14, fill: "#6f6b64" }).textContent = (v > 0 ? "+" : "") + v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
-    });
-    el("text", { x: 4, y: m.t + 4, "font-size": 14, fill: "#6f6b64", transform: "rotate(-90 4 " + (m.t + 4) + ")", "text-anchor": "end" }).textContent = "million km² against normal";
-    var mon = new Date(t0); mon = Date.UTC(mon.getUTCFullYear(), mon.getUTCMonth() + 1, 1);
-    for (; mon <= t1; mon = Date.UTC(new Date(mon).getUTCFullYear(), new Date(mon).getUTCMonth() + 1, 1)) {
-      el("line", { x1: X(mon), x2: X(mon), y1: H - m.b, y2: H - m.b + 4, stroke: "#9a958c" });
-      el("text", { x: X(mon) + 3, y: H - 8, "font-size": 14, fill: "#6f6b64" }).textContent = new Date(mon).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-    }
-    lines.forEach(function (L) {
-      var c = LINE[L.k].colour;
-      el("path", { d: L.pts.map(function (p, i) { return (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p.hi).toFixed(1); }).join("") +
-        L.pts.slice().reverse().map(function (p) { return "L" + X(p.t).toFixed(1) + " " + Y(p.lo).toFixed(1); }).join("") + "Z", fill: c, "fill-opacity": 0.1, stroke: "none" });
-    });
-    lines.forEach(function (L) {
-      var c = LINE[L.k].colour;
-      el("path", { d: L.pts.map(function (p, i) { return (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p.a).toFixed(1); }).join(""), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round" });
-      L.pts.forEach(function (p) {
-        var out = p.a > p.hi || p.a < p.lo;
-        if (out || L.k === "cdr") el("circle", { cx: X(p.t), cy: Y(p.a), r: out ? 3 : 2.2, fill: out ? c : "#fff", stroke: c, "stroke-width": 1.4 });
-      });
-    });
-    var cross = el("line", { y1: m.t, y2: H - m.b, stroke: "#9a958c", "stroke-dasharray": "3 3", visibility: "hidden" });
-    var hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" });
-    function hide() { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; }
-    hit.addEventListener("pointermove", function (ev) {
-      var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width;
-      var t = t0 + (x - m.l) / (W - m.l - m.r) * (t1 - t0), rows = [], tx = null;
-      lines.forEach(function (L) {
-        var best = null; L.pts.forEach(function (p) { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; });
-        if (!best || Math.abs(best.t - t) > (L.k === "cdr" ? 4 : 1.5) * 864e5) return;
-        if (!tx || Math.abs(best.t - t) < Math.abs(tx.t - t)) tx = best;
-        var where = best.a > best.hi ? ", above its usual range" : best.a < best.lo ? ", below its usual range" : "";
-        rows.push("<b>" + LINE[L.k].name + "</b> " + (best.v / 1e6).toFixed(2) + " million km² (normal " + (best.n / 1e6).toFixed(2) + where + ")" +
-          (L.k === "cdr" ? rank(best) : ""));
-      });
-      if (!tx) { hide(); return; }
-      cross.setAttribute("x1", X(tx.t)); cross.setAttribute("x2", X(tx.t)); cross.setAttribute("visibility", "visible");
-      tip.innerHTML = fmt(tx.iso.replace(/-/g, "")) + "<br>" + rows.join("<br>");
-      tip.style.display = "block";
-      var left = (X(tx.t) / W) * r.width + 12;
-      if (left + tip.offsetWidth > box.clientWidth) left -= tip.offsetWidth + 24;
-      tip.style.left = Math.max(0, left) + "px"; tip.style.top = "8px";
-    });
-    hit.addEventListener("pointerleave", hide);
-    box.insertBefore(svg, tip);
+  function newest(k, r) { // {iso, v, lo, n, hi} of a dataset's last day in a region
+    var s = SER.datasets[k], b = SER.bands[k] && SER.bands[k][r];
+    if (!s || !s[r] || !b || !s.dates.length) return null;
+    var i = s.dates.length - 1, q = b[slot(s.dates[i])];
+    return q ? { iso: s.dates[i], v: s[r][i], lo: q[0], n: q[1], hi: q[2] } : null;
   }
+  function where(x) { return x.v > x.hi ? "above the usual range" : x.v < x.lo ? "below the usual range" : "within the usual range"; }
+  function drawTiles() {
+    tiles.innerHTML = "";
+    REGIONS.forEach(function (r) {
+      var k = r[0] === "sh" ? "era5" : "ims", x = newest(k, r[0]);
+      if (!x) return;
+      var b = document.createElement("button"), a = x.v - x.n;
+      b.type = "button"; b.className = "tile"; b.dataset.r = r[0]; b.setAttribute("aria-pressed", r[0] === ST.r ? "true" : "false");
+      b.innerHTML = '<span class="l">' + r[1] + '</span><span class="v">' + mk(x.v) + " <small>million km²</small></span>" +
+        '<span class="s"><b class="' + (x.v > x.hi ? "up" : x.v < x.lo ? "dn" : "") + '">' + sg(a) + "</b> against normal, " + where(x) +
+        '<span class="src"> · ' + SETS[k] + ", " + fmt(x.iso).replace(/ \d{4}$/, "") + "</span></span>";
+      tiles.appendChild(b);
+    });
+  }
+
+  // ── the maps: one figure per dataset, kept while the date changes; each new day's map loads off-screen and
+  // replaces the shown one only once it has arrived, so scrubbing never empties the grid ─────────────────────────
+  var SLOTS = {}, SLOTKEY = "", WARM = {};
+  function frameRel(p, d) { return "assets/snow/anim/maps/" + p + "_" + ST.r + "_" + d + ".webp"; }
+  function loadFrame(im, p, d, onFail) {
+    var rel = frameRel(p, d);
+    if (window.frameLoad) window.frameLoad(im, rel, "", rel, onFail || null, MAN.frames_sha); else im.src = "/" + rel;
+  }
+  function warm(p, d) {
+    var k = p + "/" + ST.r + "/" + d;
+    if (WARM[k]) return;
+    var im = new Image();
+    im.decoding = "async";
+    loadFrame(im, p, d);
+    WARM[k] = im;
+  }
+  function buildSlots(on) {
+    maps.innerHTML = "";
+    SLOTS = {};
+    if (!on.length) { maps.innerHTML = '<figure><div class="gap">' + (offered().length ? "Switch a dataset on to see its map." : "No dataset maps this for " + RNAME[ST.r] + ".") + "</div></figure>"; return; }
+    on.forEach(function (k) {
+      var p = MAP[ST.q][k], fig = document.createElement("figure"), im = new Image(), note = document.createElement("div");
+      im.decoding = "async";
+      if (MAN.ratio && MAN.ratio[ST.r]) im.style.aspectRatio = String(MAN.ratio[ST.r]);   // holds the space until the first map arrives
+      note.className = "gap"; note.hidden = true;
+      fig.appendChild(im);
+      fig.appendChild(note);
+      SLOTS[k] = { p: p, fig: fig, img: im, note: note, dates: MAN.products[p].dates, want: null };
+      maps.appendChild(fig);
+    });
+  }
+  function showDay(k, d) {
+    var s = SLOTS[k], last = s.dates.length ? s.dates[s.dates.length - 1] : null;
+    if (isLatest() && last) d = last;   // "Latest": each dataset's own newest day (its date is in the map's title)
+    s.want = d;
+    if (s.dates.indexOf(d) < 0) {
+      s.note.textContent = SETS[k] + (last && last < d ? " reaches " + fmt(last) + " so far." : " has no map for " + fmt(d) + ".");
+      s.note.hidden = false; s.img.hidden = true;
+      return;
+    }
+    s.note.hidden = true; s.img.hidden = false;
+    s.fig.className = s.img.getAttribute("src") ? "loading" : "";
+    var nx = new Image();
+    nx.decoding = "async";
+    nx.addEventListener("load", function () {
+      if (s.want !== d) return;   // a later day was asked for meanwhile
+      s.img.src = nx.src;
+      s.img.style.aspectRatio = "";
+      s.img.alt = SETS[k] + " " + what.querySelector('[data-q="' + ST.q + '"]').textContent.toLowerCase() + ", " + RNAME[ST.r] + ", " + fmt(d);
+      s.fig.className = "";
+    });
+    loadFrame(nx, s.p, d, function () {
+      if (s.want !== d) return;
+      s.note.textContent = SETS[k] + ": the map for " + fmt(d) + " did not load.";
+      s.note.hidden = false; s.img.hidden = true;
+    });
+  }
+  function drawMaps() {
+    var i = +slider.value, d = DATES[i], on = shown(), off = offered();
+    [].forEach.call(what.children, function (b) { b.setAttribute("aria-pressed", b.dataset.q === ST.q ? "true" : "false"); });
+    [].forEach.call(sets.children, function (b) {
+      var have = off.indexOf(b.dataset.s) >= 0;
+      b.disabled = !have;
+      b.setAttribute("aria-pressed", have && !ST.off[b.dataset.s] ? "true" : "false");
+      b.title = have ? "" : SETS[b.dataset.s] + " has no " + what.querySelector('[data-q="' + ST.q + '"]').textContent.toLowerCase() + " map of " + RNAME[ST.r];
+    });
+    out.textContent = isLatest() ? "each one’s newest day" : fmt(d);
+    latest.setAttribute("aria-pressed", isLatest() ? "true" : "false");
+    document.getElementById("prev").disabled = i <= 0;
+    document.getElementById("next").disabled = i >= DATES.length - 1;
+    maps.style.setProperty("--n", Math.max(1, Math.min(on.length, window.innerWidth >= 1500 || ST.r === "nh" || ST.r === "sh" ? 3 : 2)));
+    var key = ST.q + "/" + on.join(",") + "/" + ST.r;
+    if (key !== SLOTKEY) { SLOTKEY = key; buildSlots(on); }
+    Object.keys(SLOTS).forEach(function (k) {
+      showDay(k, d);
+      [-2, -1, 1, 2].forEach(function (n) {   // the neighbouring days, so stepping and scrubbing land on cached maps
+        var dd = DATES[i + n];
+        if (dd && SLOTS[k].dates.indexOf(dd) >= 0) warm(SLOTS[k].p, dd);
+      });
+    });
+  }
+
+  // ── the area charts: one per dataset, its line over its own normal and 10th-90th band, on one shared scale ────
   // the weekly record's rank for the week: each year's week nearest the same date, largest first
   function rank(p) {
-    var s = SER.datasets.cdr, v = s[region.value], sl = slot(p.iso), best = {};
+    var s = SER.datasets.cdr, v = s[ST.r], sl = slot(p.iso), best = {};
     s.dates.forEach(function (iso, i) {
       var d = Math.abs(slot(iso) - sl); d = Math.min(d, 366 - d);
       var y = iso.slice(0, 4);
       if (d <= 3 && (!best[y] || d < best[y].d)) best[y] = { d: d, v: v[i] };
     });
-    var ys = Object.keys(best), above = ys.filter(function (y) { return best[y].v > p.v; }).length;
-    var n = above + 1, sfx = n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th";
-    return "<br>&nbsp;&nbsp;" + n + sfx + " largest of " + ys.length + " years for the week (since " + ys.sort()[0] + ")";
+    var ys = Object.keys(best), n = ys.filter(function (y) { return best[y].v > p.v; }).length + 1;
+    var sfx = n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th";
+    return n + sfx + " largest of " + ys.length + " years for the week";
+  }
+  function drawCharts() {
+    var host = document.getElementById("charts");
+    host.innerHTML = "";
+    document.getElementById("areah").textContent = "Snow-covered area, " + RNAME[ST.r];
+    var keys = ["ims", "era5", "snodas", "cdr"].filter(function (k) { return SER.datasets[k] && SER.datasets[k][ST.r] && SER.bands[k] && SER.bands[k][ST.r]; });
+    var tEnd = -Infinity;
+    keys.forEach(function (k) { var d = SER.datasets[k].dates; tEnd = Math.max(tEnd, Date.parse(d[d.length - 1])); });
+    var t0 = tEnd - 150 * 864e5, t1 = tEnd, y0 = Infinity, y1 = 0;
+    var lines = keys.map(function (k) {
+      var s = SER.datasets[k], b = SER.bands[k][ST.r];
+      return { k: k, pts: s.dates.map(function (iso, i) {
+        var q = b[slot(iso)], t = Date.parse(iso);
+        return !q || t < t0 ? null : { iso: iso, t: t, v: s[ST.r][i], lo: q[0], n: q[1], hi: q[2] };
+      }).filter(Boolean) };
+    }).filter(function (L) { return L.pts.length; });
+    lines.forEach(function (L) { L.pts.forEach(function (p) { y0 = Math.min(y0, p.v, p.lo); y1 = Math.max(y1, p.v, p.hi); }); });
+    if (!lines.length) return;
+    var pad = (y1 - y0) * 0.06 || 0.5e6; y0 = Math.max(0, y0 - pad); y1 += pad;
+    var step = Math.pow(10, Math.floor(Math.log10((y1 - y0) / 4))), ticks = [];
+    [1, 2, 5, 10].some(function (f) { if ((y1 - y0) / (step * f) <= 6) { step *= f; return true; } });
+    for (var v = Math.ceil(y0 / step) * step; v <= y1; v += step) ticks.push(v);
+    lines.forEach(function (L) {   // every panel first, so each is measured at the width it will keep
+      L.box = document.createElement("div"); L.box.className = "chart";
+      host.appendChild(L.box);
+    });
+    lines.forEach(function (L) {
+      var box = L.box, last = L.pts[L.pts.length - 1], yr = SER.years[L.k];
+      box.innerHTML = "<h3>" + SETS[L.k] + " <small>normal " + yr[0] + "–" + yr[1] + "</small></h3><p><b>" + mk(last.v) + " million km²</b> on " +
+        fmt(last.iso).replace(/ \d{4}$/, "") + ", " + sg(last.v - last.n) + " against normal, " + where(last) + (L.k === "cdr" ? "; " + rank(last) : "") + '</p><div class="tip"></div>';
+      var tip = box.querySelector(".tip"), W = Math.max(300, box.clientWidth - 30), H = Math.round(Math.min(340, Math.max(220, W * 0.5)));
+      var m = { l: 46, r: 10, t: 8, b: 26 };
+      function X(t) { return m.l + (W - m.l - m.r) * (t - t0) / Math.max(1, t1 - t0); }
+      function Y(v) { return m.t + (H - m.t - m.b) * (y1 - v) / (y1 - y0); }
+      var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", SETS[L.k] + " snow-covered area against its normal, " + RNAME[ST.r] + ", million km²");
+      function el(tag, at) { var e = document.createElementNS(ns, tag); for (var a in at) e.setAttribute(a, at[a]); svg.appendChild(e); return e; }
+      function path(f) { return L.pts.map(function (p, i) { return (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(f(p)).toFixed(1); }).join(""); }
+      ticks.forEach(function (v) {
+        el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "#e4e2dc", "stroke-width": 1 });
+        el("text", { x: m.l - 6, y: Y(v) + 5, "text-anchor": "end", "font-size": 14, fill: "#6f6b64" }).textContent = (v / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+      });
+      var mon = new Date(t0); mon = Date.UTC(mon.getUTCFullYear(), mon.getUTCMonth() + 1, 1);
+      for (; mon <= t1; mon = Date.UTC(new Date(mon).getUTCFullYear(), new Date(mon).getUTCMonth() + 1, 1)) {
+        el("line", { x1: X(mon), x2: X(mon), y1: H - m.b, y2: H - m.b + 4, stroke: "#9a958c" });
+        el("text", { x: X(mon) + 3, y: H - 6, "font-size": 14, fill: "#6f6b64" }).textContent = new Date(mon).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+      }
+      el("path", { d: path(function (p) { return p.hi; }) + L.pts.slice().reverse().map(function (p) { return "L" + X(p.t).toFixed(1) + " " + Y(p.lo).toFixed(1); }).join("") + "Z", fill: "#dedbd3", stroke: "none" });
+      el("path", { d: path(function (p) { return p.n; }), fill: "none", stroke: "#6f6b64", "stroke-width": 1.6, "stroke-dasharray": "5 4" });
+      el("path", { d: path(function (p) { return p.v; }), fill: "none", stroke: "#1c1c1a", "stroke-width": 2.2, "stroke-linejoin": "round" });
+      if (L.k === "cdr") L.pts.forEach(function (p) { el("circle", { cx: X(p.t), cy: Y(p.v), r: 2.4, fill: "#fff", stroke: "#1c1c1a", "stroke-width": 1.4 }); });
+      el("circle", { cx: X(last.t), cy: Y(last.v), r: 3.6, fill: "#1c1c1a" });
+      var cross = el("line", { y1: m.t, y2: H - m.b, stroke: "#9a958c", "stroke-dasharray": "3 3", visibility: "hidden" });
+      var hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" });
+      function hide() { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; }
+      hit.addEventListener("pointermove", function (ev) {
+        var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, t = t0 + (x - m.l) / (W - m.l - m.r) * (t1 - t0), best = null;
+        L.pts.forEach(function (p) { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; });
+        if (!best || Math.abs(best.t - t) > (L.k === "cdr" ? 4 : 1.5) * 864e5) { hide(); return; }
+        cross.setAttribute("x1", X(best.t)); cross.setAttribute("x2", X(best.t)); cross.setAttribute("visibility", "visible");
+        tip.innerHTML = fmt(best.iso) + "<br>" + mk(best.v) + " million km², normal " + mk(best.n) + "<br>" + where(best) + " (" + mk(best.lo) + "–" + mk(best.hi) + ")" +
+          (L.k === "cdr" ? "<br>" + rank(best) : "");
+        tip.style.display = "block";
+        var left = svg.offsetLeft + (X(best.t) / W) * r.width + 12;
+        if (left + tip.offsetWidth > box.clientWidth) left -= tip.offsetWidth + 24;
+        tip.style.left = Math.max(0, left) + "px"; tip.style.top = (svg.offsetTop + 6) + "px";
+      });
+      hit.addEventListener("pointerleave", hide);
+      box.insertBefore(svg, tip);
+    });
   }
 
   function dates() {
@@ -500,7 +522,7 @@
     return Object.keys(all).sort();
   }
   function step(n) { slider.value = Math.max(0, Math.min(DATES.length - 1, +slider.value + n)); drawMaps(); writeHash(); }
-  function redraw() { drawMaps(); drawChart(); writeHash(); }
+  function redraw() { drawTiles(); drawMaps(); drawCharts(); writeHash(); }
 
   Promise.all([
     fetch("/assets/snow/anim/snow_manifest.json", { cache: "no-cache" }).then(function (r) { return r.json(); }),
@@ -511,13 +533,21 @@
     slider.max = Math.max(0, DATES.length - 1);
     slider.value = DATES.indexOf(want) >= 0 ? DATES.indexOf(want) : DATES.length - 1;
     document.getElementById("updated").textContent = "Updated " + MAN.updated.replace("T", " ") + ".";
-    sets.addEventListener("change", function () { drawMaps(); writeHash(); });
-    region.addEventListener("change", redraw);
+    var nh = newest("ims", "nh");
+    if (nh) document.getElementById("lede").textContent = "Snow covers " + mk(nh.v, 1) + " million km² of the Northern Hemisphere’s land (IMS, " + fmt(nh.iso).replace(/ \d{4}$/, "") + "), " +
+      mk(Math.abs(nh.v - nh.n), 1) + " million " + (nh.v >= nh.n ? "more" : "less") + " than normal for the date and " + where(nh) + ".";
+    tiles.addEventListener("click", function (ev) { var b = ev.target.closest(".tile"); if (!b) return; ST.r = b.dataset.r; redraw(); });
+    what.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; ST.q = b.dataset.q; drawMaps(); writeHash(); });
+    sets.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"); if (!b || b.disabled) return;
+      if (ST.off[b.dataset.s]) delete ST.off[b.dataset.s]; else ST.off[b.dataset.s] = 1;
+      drawMaps(); writeHash();
+    });
     slider.addEventListener("input", function () { drawMaps(); writeHash(); });
     document.getElementById("prev").addEventListener("click", function () { step(-1); });
     document.getElementById("next").addEventListener("click", function () { step(1); });
-    document.getElementById("latest").addEventListener("click", function () { step(DATES.length); });
-    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(drawChart, 150); });
+    latest.addEventListener("click", function () { step(DATES.length); });
+    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { drawMaps(); drawCharts(); }, 150); });
     window.addEventListener("hashchange", function () {   // a link edited or pasted in place (writeHash itself fires none)
       var w = DATES.indexOf(readHash());
       slider.value = w >= 0 ? w : DATES.length - 1;
@@ -525,7 +555,7 @@
     });
     redraw();
   }).catch(function () {
-    maps.innerHTML = '<div class="gap">The snow maps could not be loaded. Try again shortly.</div>';
+    maps.innerHTML = '<figure><div class="gap">The snow maps could not be loaded. Try again shortly.</div></figure>';
   });
 })();
 </script>
