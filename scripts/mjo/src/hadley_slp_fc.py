@@ -122,6 +122,10 @@ def render(regions: dict, skill: dict, init: pd.Timestamp, N: C.Normals):
         (M.ANIM / f"{prefix}_manifest.json").write_text(json.dumps(doc))
 
 
+READY_HOURS = 11  # after the 00Z start: every ensemble has posted its last step by then
+NOT_READY = 75  # exit code of a run asked for earlier than that with no ensemble complete
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True, help="00Z run, YYYYMMDD")
@@ -146,8 +150,10 @@ def main() -> int:
         if G is not None:
             regions[model] = G
     if not regions:
-        print("no model drawn", file=sys.stderr)
-        return 1
+        # a run asked for before any ensemble has posted its last step is early, not broken
+        early = pd.Timestamp.now("UTC").tz_localize(None) - init < pd.Timedelta(hours=READY_HOURS)
+        print("no model drawn" + (": the run is not out yet" if early else ""), file=sys.stderr)
+        return NOT_READY if early else 1
     if len(regions) == len(R.MODELS) and skill.get("blend", {}).get("show_days"):
         regions = {"blend": {k: sum(G[k] for G in regions.values()) for k in ("n", "sum", "pos")}, **regions}
     render(regions, skill, init, N)

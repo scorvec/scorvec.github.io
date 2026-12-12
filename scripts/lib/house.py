@@ -315,6 +315,8 @@ def _clear(fig, gap: float) -> None:
         return
     h, pad = fig.bbox.height, gap * fig.dpi / 72
     axes = [ax for ax in fig.axes if ax.get_visible()]
+    if not axes:  # a figure of text alone (a note in place of a chart): nothing to keep its lines off
+        return
     body = [b for ax in axes for b in _extents(ax, r)] + [leg.get_window_extent(r) for leg in fig.legends]
     top, bottom = max(ax.bbox.y1 for ax in axes), min(ax.bbox.y0 for ax in axes)  # of the panels' frames
     texts = [(t, t.get_window_extent(r)) for t in fig.texts if t.get_visible() and t.get_text().strip()]

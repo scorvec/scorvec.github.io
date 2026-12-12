@@ -70,17 +70,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release download hslp-ref-v1 -R "$GITHUB_REPOSITORY" -p hslp_drift.npz -D scripts/mjo/data/reference --clobber
       - name: Forecast loops
+        id: fc
         if: steps.run.outputs.skip != 'true'
-        run: python scripts/mjo/src/hadley_slp_fc.py --date "${{ steps.run.outputs.date }}"
+        run: |
+          # 75: asked for before any ensemble has posted its last step; a later run draws it
+          rc=0; python scripts/mjo/src/hadley_slp_fc.py --date "${{ steps.run.outputs.date }}" || rc=$?
+          if [ "$rc" = 75 ]; then echo "::notice::the 00Z run is not out yet: nothing drawn"; echo "early=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          exit "$rc"
       - name: Publish the frames (frames branch)
-        if: steps.run.outputs.skip != 'true'
+        if: steps.run.outputs.skip != 'true' && steps.fc.outputs.early != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # each loop is replaced whole; the analysed lead-in frames are hbranch.yml's
           scripts/lib/publish_frames_ci.sh $(ls -d assets/sst/anim/hslp_fc_*/ | sed 's#/$##')
       - name: Commit & push (manifests)
-        if: steps.run.outputs.skip != 'true'
+        if: steps.run.outputs.skip != 'true' && steps.fc.outputs.early != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
