@@ -902,8 +902,8 @@
         const first = Math.min(...il.map(l => l.p[0][0])), last = Math.max(...il.map(l => l.p.at(-1)[0]));
         // under five days of runs a line is a dot at the chart's edge: the newest values on the index's own scale instead
         if (last - first < 5 * 864e5)
-          C = { meter: il.map(l => ({ m: l.m, v: l.p.at(-1)[1] })), levels: KI.levels, med: KI.onset_median, base: KI.base, horizon: KI.horizon, lines: il,
-                title: `precursor index now · chance of a warming in ${KI.horizon} days`,
+          C = { meter: il.map(l => ({ m: l.m, v: l.p.at(-1)[1] })), levels: KI.levels, lines: il,
+                title: `precursor index now; before past warmings ${sg2(KI.onset_median)}`,
                 label: 'Each ensemble\'s sudden-warming precursor index on its tested levels; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
         else
         C = { title: `precursor index, each run; before past warmings ${sg2(KI.onset_median)}`, x0: Math.max(x0, first), x1: last, y0, y1,
@@ -923,16 +923,14 @@
       const L0 = 34, R0 = 70, top = 20, bot = H - 22, { x0, x1, y0, y1 } = C;
       svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
       if (C.meter) {
-        // a bar from the lowest to the highest value worth showing, shaded from each tested level up, each ensemble a pin
+        // a bar from the lowest to the highest value worth showing, redder from each tested level up, each ensemble a pin
         const vs = C.meter.slice().sort((a, b) => a.v - b.v), lo = Math.min(0, 0.5 * Math.floor(2 * vs[0].v)), hi = Math.max(2.5, 0.5 * Math.ceil(2 * vs.at(-1).v) + 0.5);
-        const X = v => 8 + (Wd - 16) * (v - lo) / (hi - lo), oy = Math.max(0, (H - 100) / 2), by = oy + 54, bh = 24, f1 = z => z.toFixed(1);
+        const X = v => 8 + (Wd - 16) * (v - lo) / (hi - lo), oy = Math.max(0, (H - 92) / 2), by = oy + 54, bh = 16, f1 = z => z.toFixed(1);
         const tint = ['#fee0d2', '#fcbba1', '#fc9272', '#a50f15'], sg = v => (+v.toFixed(1) === 0 ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
-        let g = `<text x="8" y="${f1(oy + 11)}">${C.title}</text><rect x="8" y="${by}" width="${Wd - 16}" height="${bh}" rx="3" fill="#efece6"/>` +
-                `<text x="${f1((X(lo) + X(C.levels[0].level)) / 2)}" y="${by + 17}" text-anchor="middle">${Math.round(100 * C.base)} % usual</text>`;
+        let g = `<text x="8" y="${f1(oy + 11)}">${C.title}</text><rect x="8" y="${by}" width="${Wd - 16}" height="${bh}" rx="3" fill="#efece6"/>`;
         C.levels.forEach((l, i) => {
           const a = X(l.level), b = X(i + 1 < C.levels.length ? C.levels[i + 1].level : hi);
-          g += `<rect x="${f1(a)}" y="${by}" width="${f1(b - a)}" height="${bh}" fill="${tint[Math.min(i, 3)]}"/>` +
-               `<text x="${f1((a + b) / 2)}" y="${by + 17}" text-anchor="middle"${i >= 3 ? ' style="fill:#fff"' : ''}>${Math.round(100 * l.followed)} %</text>`;
+          g += `<rect x="${f1(a)}" y="${by}" width="${f1(b - a)}" height="${bh}" fill="${tint[Math.min(i, 3)]}"/>`;
         });
         for (let v = lo; v <= hi + 1e-9; v += 0.5)
           g += `<text x="${f1(X(v))}" y="${by + bh + 17}" text-anchor="${v === lo ? 'start' : v > hi - 1e-9 ? 'end' : 'middle'}">${v ? sg(v) : '0'}</text>`;
