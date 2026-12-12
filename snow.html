@@ -418,7 +418,8 @@
     latest.setAttribute("aria-pressed", isLatest() ? "true" : "false");
     document.getElementById("prev").disabled = i <= 0;
     document.getElementById("next").disabled = i >= DATES.length - 1;
-    maps.style.setProperty("--n", Math.max(1, Math.min(on.length, window.innerWidth >= 1500 || ST.r === "nh" || ST.r === "sh" ? 3 : 2)));
+    // two across at most: a third map would shrink the maps' own type below the page's
+    maps.style.setProperty("--n", Math.max(1, Math.min(on.length, 2)));
     var key = ST.q + "/" + on.join(",") + "/" + ST.r;
     if (key !== SLOTKEY) { SLOTKEY = key; buildSlots(on); }
     Object.keys(SLOTS).forEach(function (k) {
