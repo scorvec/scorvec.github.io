@@ -269,6 +269,7 @@
   .ss-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.35rem; font-size: 0.875rem; color: var(--storm); }
   .ss-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ss-key i { display: inline-block; width: 0.9rem; height: 2px; border-radius: 1px; }
+  .ss-chart.meter .ss-key { display: flex; }   /* the scale's pins carry no names: the key stays on phones */
   .nc--ssw.ev .en-stats b { white-space: nowrap; }   /* a warming under way: the numbers are dates */
   @media (max-width: 520px) { .nc--ssw.ev .en-stats b { font-size: 1.6rem; } }
   /* narrow panels (phones, tablets): the description and detail lines go and the charts shrink, so the squares hold */
@@ -898,7 +899,14 @@
         .filter(l => l.p.length).map(l => ({ ...l, n: l.p.length, now: sg2(l.p.at(-1)[1]) }));
       if (none && KI && KI.passes && il.length) {
         const all = il.flatMap(l => l.p.map(q => q[1])), y0 = Math.min(0, 0.5 * Math.floor(2 * Math.min(...all))), y1 = Math.max(1.5, 0.5 * Math.ceil(2 * Math.max(...all)));
-        C = { title: `precursor index, each run; before past warmings ${sg2(KI.onset_median)}`, x0, x1: Math.max(...il.map(l => l.p.at(-1)[0])), y0, y1,
+        const first = Math.min(...il.map(l => l.p[0][0])), last = Math.max(...il.map(l => l.p.at(-1)[0]));
+        // under five days of runs a line is a dot at the chart's edge: the newest values on the index's own scale instead
+        if (last - first < 5 * 864e5)
+          C = { meter: il.map(l => ({ m: l.m, v: l.p.at(-1)[1] })), levels: KI.levels, med: KI.onset_median, base: KI.base, horizon: KI.horizon, lines: il,
+                title: `precursor index now · chance of a warming in ${KI.horizon} days`,
+                label: 'Each ensemble\'s sudden-warming precursor index on its tested levels; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
+        else
+        C = { title: `precursor index, each run; before past warmings ${sg2(KI.onset_median)}`, x0: Math.max(x0, first), x1: last, y0, y1,
               ticks: Array.from({ length: 2 * (y1 - y0) + 1 }, (_, i) => y0 + i / 2), fmt: sg2, zero: '#8f8a80', lines: il,
               label: 'Each ensemble\'s sudden-warming precursor index, run by run; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
         $set('ss-sub', `No member of any ensemble turns the 10 hPa wind easterly; n${run}`);
@@ -908,11 +916,34 @@
     const svg = document.getElementById('ss-spark');
     svg.setAttribute('aria-label', C.label);
     document.getElementById('ss-key').innerHTML = C.lines.map(l => `<span><i style="background:${COL[l.m]}"></i>${N[l.m]} ${l.now}</span>`).join('');
+    document.getElementById('ss-chart').classList.toggle('meter', !!C.meter);
     document.getElementById('ss-chart').hidden = false;
     const draw = () => {
       const r = svg.getBoundingClientRect(), Wd = Math.max(220, Math.round(r.width) || 320), H = Math.max(100, Math.round(r.height) || 190);
       const L0 = 34, R0 = 70, top = 20, bot = H - 22, { x0, x1, y0, y1 } = C;
       svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
+      if (C.meter) {
+        // a bar from the lowest to the highest value worth showing, shaded from each tested level up, each ensemble a pin
+        const vs = C.meter.slice().sort((a, b) => a.v - b.v), lo = Math.min(0, 0.5 * Math.floor(2 * vs[0].v)), hi = Math.max(2.5, 0.5 * Math.ceil(2 * vs.at(-1).v) + 0.5);
+        const X = v => 8 + (Wd - 16) * (v - lo) / (hi - lo), oy = Math.max(0, (H - 100) / 2), by = oy + 54, bh = 24, f1 = z => z.toFixed(1);
+        const tint = ['#fee0d2', '#fcbba1', '#fc9272', '#a50f15'], sg = v => (+v.toFixed(1) === 0 ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
+        let g = `<text x="8" y="${f1(oy + 11)}">${C.title}</text><rect x="8" y="${by}" width="${Wd - 16}" height="${bh}" rx="3" fill="#efece6"/>` +
+                `<text x="${f1((X(lo) + X(C.levels[0].level)) / 2)}" y="${by + 17}" text-anchor="middle">${Math.round(100 * C.base)} % usual</text>`;
+        C.levels.forEach((l, i) => {
+          const a = X(l.level), b = X(i + 1 < C.levels.length ? C.levels[i + 1].level : hi);
+          g += `<rect x="${f1(a)}" y="${by}" width="${f1(b - a)}" height="${bh}" fill="${tint[Math.min(i, 3)]}"/>` +
+               `<text x="${f1((a + b) / 2)}" y="${by + 17}" text-anchor="middle"${i >= 3 ? ' style="fill:#fff"' : ''}>${Math.round(100 * l.followed)} %</text>`;
+        });
+        for (let v = lo; v <= hi + 1e-9; v += 0.5)
+          g += `<text x="${f1(X(v))}" y="${by + bh + 17}" text-anchor="${v === lo ? 'start' : v > hi - 1e-9 ? 'end' : 'middle'}">${v ? sg(v) : '0'}</text>`;
+        vs.forEach((e, i) => {
+          const y = by - 8 - 9 * (i % 4);
+          g += `<line x1="${f1(X(e.v))}" x2="${f1(X(e.v))}" y1="${f1(y)}" y2="${by}" stroke="${COL[e.m]}" stroke-width="2"/>` +
+               `<circle cx="${f1(X(e.v))}" cy="${f1(y)}" r="5" fill="${COL[e.m]}" stroke="#fff" stroke-width="1.5"/>`;
+        });
+        svg.innerHTML = g;
+        return;
+      }
       const X = x => L0 + (Wd - L0 - R0) * (x - x0) / (x1 - x0 || 1), Y = v => top + (bot - top) * (y1 - v) / (y1 - y0);
       const f1 = z => z.toFixed(1);
       let g = `<text x="${L0}" y="11">${C.title}</text>`;
