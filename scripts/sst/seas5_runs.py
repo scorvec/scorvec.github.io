@@ -40,6 +40,7 @@ from seas5_extremes_build import box_1deg, daily_extremes, mapped, CITIES, map_g
 from seas5_build import valid_months
 from seas5_popT import REGIONS, region_grid
 import seas5_ref as R
+import mapstyle as MS
 
 SIG = [1.5, 2.0, 2.5]
 RUN = 3
@@ -203,7 +204,6 @@ def draw(field, lat, lon, region, levels, colors, label, title, sub, out, extend
     import house
 
     house.apply()
-    import textwrap
     from matplotlib.colors import BoundaryNorm, ListedColormap
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
@@ -241,22 +241,9 @@ def draw(field, lat, lon, region, levels, colors, label, title, sub, out, extend
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.3, edgecolor="#666", zorder=3)
     ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.2, edgecolor="#6f6b64", zorder=3)
     draw_cities(ax, region, pc)
-    fig.text(0.03, 1 - 0.14 / H, title, fontsize=13, fontweight="bold", va="top")
-    fig.text(
-        0.03,
-        1 - 0.50 / H,
-        "\n".join(textwrap.wrap(sub, int(W * 13))),
-        fontsize=8.4,
-        color="#444",
-        va="top",
-        linespacing=1.3,
-    )
-    cax = fig.add_axes([0.25, 0.40 / H, 0.50, 0.14 / H])
-    cb = fig.colorbar(m, cax=cax, orientation="horizontal", extend=extend)
-    cb.set_label(label, fontsize=8.5)
-    cb.ax.tick_params(labelsize=7)
-    fig.savefig(out, dpi=120, pil_kwargs={"quality": 86, "method": 6})
-    plt.close(fig)
+    MS.heading(fig, H, title, sub)
+    MS.colorbar(fig, H, m, label, extend=extend)
+    MS.save(fig, out)
 
 
 def build(ym: str) -> dict:

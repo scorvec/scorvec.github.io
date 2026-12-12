@@ -955,8 +955,9 @@ INK, MUTED = "#222", "#6b6b6b"
 
 
 def plot_probs(doc: dict, out: Path) -> None:
-    """Phase-probability board, index × month: raw member fractions (upper bar), hindcast-calibrated
-    probabilities (thin lower bar), mean, change vs the previous issue, skill; hatched where the skill test fails."""
+    """Phase-probability board, index × month: one bar a cell, the hindcast-calibrated chance of each phase where
+    the hindcast has skill; hatched where the skill test fails; the raw member shares, marked, where there is no
+    observed index to calibrate against."""
     import calendar
     import matplotlib
 
@@ -971,172 +972,91 @@ def plot_probs(doc: dict, out: Path) -> None:
     n = len(keys)
     vm = max((doc["indices"][k]["valid"] for k in keys), key=len)
     W = len(vm)
-    # width grows with the number of months (with lead 7 a six-month layout's labels collide)
-    lab_in, col_in = 2.75, 1.95
-    fw = lab_in + col_in * W + 0.35
-    fig = plt.figure(figsize=(fw, 0.80 * n + 2.6))
-    ax = fig.add_axes([lab_in / fw, 0.075, col_in * W / fw, 0.79])
-    bw = 0.74
+    fw, lab_in, row_in, top_in = 12.0, 2.9, 0.56, 1.15
+    fh = top_in + row_in * n + 0.2
+    fig = plt.figure(figsize=(fw, fh))
+    ax = fig.add_axes([lab_in / fw, 0.2 / fh, (fw - lab_in - 0.2) / fw, row_in * n / fh])
+    bw, bh = 0.9, 0.62
+    cold, mid, warm = "#2c5fa8", "#e4e1db", "#b4453c"
 
-    def bar(y, h, pn, pp, x0, txt=True):
-        pz = max(0.0, 1.0 - pn - pp)
-        ax.barh(y, pn * bw, left=x0, height=h, color="#2c5fa8", lw=0)
-        ax.barh(y, pz * bw, left=x0 + pn * bw, height=h, color="#d9d6d0", lw=0)
-        ax.barh(y, pp * bw, left=x0 + (pn + pz) * bw, height=h, color="#b4453c", lw=0)
-        if txt:
-            for frac, off in ((pn, pn / 2), (pp, pn + pz + pp / 2)):
-                if frac >= 0.15:
-                    ax.text(
-                        x0 + off * bw,
-                        y,
-                        f"{frac * 100:.0f}%",
-                        ha="center",
-                        va="center",
-                        fontsize=7.4,
-                        color="white",
-                        fontweight="bold",
-                    )
+    def note(x, y, text):
+        ax.text(x, y, text, ha="center", va="center", fontsize=7.6, color=MUTED, style="italic")
 
     for r_, key in enumerate(keys):
         e = doc["indices"][key]
-        pe = (doc.get("previous_indices") or {}).get(key)
         y = n - 1 - r_
-        for L, v in enumerate(vm):
+        for L in range(W):
             x0 = L - bw / 2
             if L >= len(e["mean"]):  # noqa: SIM300  variable L (maths notation), not a constant
-                ax.text(
-                    L, y, "no hindcast\nat this lead", ha="center", va="center", fontsize=7, color=MUTED, style="italic"
-                )
+                note(L, y, "no hindcast")
                 continue
-            if e["mean"][L] is None:
-                ax.text(
-                    L,
-                    y,
-                    "not defined by CPC\nin this month",
-                    ha="center",
-                    va="center",
-                    fontsize=7,
-                    color=MUTED,
-                    style="italic",
-                )
+            if e["mean"][L] is None or e["p_neg05"][L] is None:
+                note(L, y, "not defined")
                 continue
             c = (e.get("cal") or [None] * W)[L]
-            if e["p_neg05"][L] is None:
-                ax.text(
-                    L,
-                    y,
-                    "not defined by CPC\nin this month",
-                    ha="center",
-                    va="center",
-                    fontsize=7,
-                    color=MUTED,
-                    style="italic",
+            if c and c.get("no_skill"):
+                ax.add_patch(
+                    Rectangle((x0, y - bh / 2), bw, bh, facecolor="#f4f2ee", edgecolor="#c9c5bd", hatch="////", lw=0)
                 )
+                note(L, y, "no skill")
                 continue
-            bar(y + 0.10, 0.44, e["p_neg05"][L], e["p_pos05"][L], x0, txt=not (c and c.get("no_skill")))
-            dm = ""
-            if pe and v in pe["valid"] and pe["mean"][pe["valid"].index(v)] is not None:
-                dm = f" · Δ{e['mean'][L] - pe['mean'][pe['valid'].index(v)]:+.1f}"
-            line = f"mean {e['mean'][L]:+.1f}{dm}"
-            if c and "p_neg" in c:
-                bar(y - 0.24, 0.16, c["p_neg"], c["p_pos"], x0, txt=False)
+            raw = not (c and "p_neg" in c)
+            pn, pp = (e["p_neg05"][L], e["p_pos05"][L]) if raw else (c["p_neg"], c["p_pos"])
+            pz = max(0.0, 1.0 - pn - pp)
+            for left, frac, col in ((0.0, pn, cold), (pn, pz, mid), (pn + pz, pp, warm)):
+                ax.barh(y, frac * bw, left=x0 + left * bw, height=bh, color=col, lw=0)
+            # a share is printed inside its own colour where that is wide enough, else on the neutral part beside
+            # it where that has the room, else not at all
+            room = pz - 0.24 * ((pn < 0.27) + (pp < 0.27))
+            for frac, edge, inner, ha in ((pn, x0, x0 + pn * bw, "left"), (pp, x0 + bw, x0 + (pn + pz) * bw, "right")):
+                inside = frac >= 0.27
+                if not inside and room < 0:
+                    continue
+                d = 0.03 if ha == "left" else -0.03
                 ax.text(
-                    x0 + bw + 0.03,
-                    y - 0.24,
-                    f"{c['p_neg'] * 100:.0f}/{c['p_pos'] * 100:.0f}",
-                    ha="left",
+                    (edge if inside else inner) + d,
+                    y,
+                    f"{frac * 100:.0f}%" + ("*" if raw and ha == "right" else ""),
+                    ha=ha,
                     va="center",
-                    fontsize=7.0,
-                    color=INK,
+                    fontsize=8.6,
+                    fontweight="bold",
+                    color="white" if inside else INK,
                 )
-                line += f" · r {e['skill'][L]:+.2f}"
-                if c.get("no_skill"):
-                    ax.add_patch(
-                        Rectangle(
-                            (x0 - 0.01, y - 0.335),
-                            bw + 0.02,
-                            0.685,
-                            facecolor="white",
-                            alpha=0.55,
-                            edgecolor="#8a8680",
-                            hatch="////",
-                            lw=0.6,
-                            zorder=5,
-                        )
-                    )
-                    ax.text(
-                        L,
-                        y + 0.10,
-                        f"no skill  ({e['p_neg05'][L] * 100:.0f}% / {e['p_pos05'][L] * 100:.0f}%)",
-                        ha="center",
-                        va="center",
-                        fontsize=7.4,
-                        fontweight="bold",
-                        color=INK,
-                        zorder=6,
-                        bbox=dict(facecolor="white", edgecolor="none", pad=1.0),
-                    )
-            else:
-                ax.text(
-                    x0 + bw / 2,
-                    y - 0.24,
-                    "no ERA5 reference — uncalibrated",
-                    ha="center",
-                    va="center",
-                    fontsize=6.8,
-                    color=MUTED,
-                    style="italic",
-                )
-            ax.text(L, y - 0.45, line, ha="center", va="center", fontsize=7.1, color=INK)
     ax.set_xlim(-0.5, W - 0.5)
-    ax.set_ylim(-0.7, n - 0.4)
+    ax.set_ylim(-0.5, n - 0.5)
     ax.set_yticks(range(n))
-    ax.set_yticklabels([doc["indices"][k]["label"] for k in keys][::-1], fontsize=8.8)
+    ax.set_yticklabels([doc["indices"][k]["label"] for k in keys][::-1], fontsize=9)
     ax.set_xticks(range(W))
-    ax.set_xticklabels([f"{calendar.month_name[int(v[5:])]} {v[:4]}" for v in vm], fontsize=9)
+    ax.set_xticklabels([f"{calendar.month_abbr[int(v[5:])]} {v[:4]}" for v in vm], fontsize=9, fontweight="bold")
     ax.tick_params(length=0)
+    ax.grid(False)
     for sp in ("top", "right", "left", "bottom"):
         ax.spines[sp].set_visible(False)
     ax.xaxis.set_ticks_position("top")
     handles = [
-        Patch(color="#2c5fa8", label=f"P(monthly index ≤ −{THR}σ)"),
-        Patch(color="#d9d6d0", label="neutral"),
-        Patch(color="#b4453c", label=f"P(monthly index ≥ +{THR}σ)"),
+        Patch(color=cold, label=f"chance of −{THR}σ or lower"),
+        Patch(color=mid, label="neutral"),
+        Patch(color=warm, label=f"chance of +{THR}σ or higher"),
+        Patch(facecolor="#f4f2ee", edgecolor="#c9c5bd", hatch="////", lw=0, label="no significant hindcast skill"),
     ]
     fig.legend(
-        handles=handles,
-        loc="upper center",
-        bbox_to_anchor=((lab_in + col_in * W / 2) / fw, 0.945),
-        ncol=3,
-        fontsize=8.4,
-        frameon=False,
+        handles=handles, loc="upper left", bbox_to_anchor=(0.02, 1 - 0.42 / fh), ncol=4, fontsize=8.6, frameon=False
     )
-
-    def il(ym):
-        return f"{calendar.month_abbr[int(ym[4:])]} {ym[:4]}"
-
-    fig.suptitle(
-        f"Teleconnection phase probabilities by month — SEAS5, 51 members, {il(doc['issue'])} issue  ·  Δ = change in the mean vs the {il(doc['previous'])} issue",
-        fontsize=12.5,
+    issue = f"{calendar.month_name[int(doc['issue'][4:])]} {doc['issue'][:4]}"
+    fig.text(
+        0.025,
+        1 - 0.12 / fh,
+        f"Chance of each teleconnection phase by month · SEAS5, {issue} issue",
+        fontsize=12,
         fontweight="bold",
-        y=0.985,
         va="top",
     )
-    note = (
-        "upper bar: raw member fractions (51 members → 2% steps; 0% = no member, not certainty), the threshold moved to the same climatological frequency in the model's own hindcast spread\n"
-        "thin lower bar: hindcast-calibrated probabilities — the observed monthly index (ERA5; SOI and equatorial SOI: CPC) regressed on the hindcast ensemble mean over the 24 years 1993–2016 for this calendar month and lead, "
-        "Student t, spread widened for the in-sample fit;\n"
-        f"r = skill: correlation of the hindcast mean with the observed index; hatched = not significant (one-sided {SKILL_ALPHA:.0%} test, r below {_r_crit24()} at n = 24, "
-        f"and a false discovery rate of {SKILL_FDR_Q:.0%} over every index and lead), no usable skill: the calibrated bar is then climatology"
-    )
-    fig.text(0.5, 0.006, note, ha="center", va="bottom", fontsize=7.8, color=MUTED)
-    house.clear(fig, 105)
-    fig.savefig(out, dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+    fig.savefig(out, dpi=1750 / (fw), facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
     print(f"  wrote {out.name}", flush=True)
 
 
-# ── per-issue summary and the seas5_ref registry ──────────────────────────────
 def save_issue_summary(ym: str, idx: dict) -> None:
     """is_tele_{ym}: this issue's indices without members or hindcast series (exactly what
     compute(ym, with_members=False) returns), read next month as the previous-issue line."""

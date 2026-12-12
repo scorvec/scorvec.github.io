@@ -100,7 +100,7 @@
   // the teleconnection figure (seasonal.html)
   function teleFigs(T, hostId) {
     var f = figs(T), F = f.F, t = "";
-    if (F.tele_probs) t += fig(F.tele_probs, f.v, "SEAS5 teleconnection phase probabilities by month", "<b>Phase probabilities by month.</b> Upper bar: the share of the 51 members at or beyond ±" + (T.thr || 0.5) + "σ" + (T.skill_test && T.skill_test.fdr_q ? ", the threshold moved to the same climatological frequency in the model's own hindcast spread" : "") + ". Thin lower bar: the same after hindcast calibration. " + (T.skill_test ? "Hatched cells have no significant hindcast skill (one-sided " + Math.round(T.skill_test.alpha * 100) + " % test over the 24 hindcast years: r below " + T.skill_test.r_crit_n24 + (T.skill_test.fdr_q ? ", and a false discovery rate of " + Math.round(T.skill_test.fdr_q * 100) + " % over all " + T.skill_test.cells + " index × lead cells" : "") + "); their lower bar is climatology." : "Hatched cells have no usable hindcast skill (r below " + (T.skill_min || 0.25) + ")."));
+    if (F.tele_probs) t += fig(F.tele_probs, f.v, "SEAS5: chance of each teleconnection phase by month", "<b>Chance of each phase by month</b>, calibrated on the hindcast. Hatched: no significant hindcast skill.");
     $(hostId).innerHTML = t;
   }
   /* SEAS5 polar vortex and SSW risk (scripts/sst/seas5_ssw.py). Every claim is

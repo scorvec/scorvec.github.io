@@ -252,7 +252,7 @@
 </header>
 <!-- sh:end -->
 <script src="/assets/outlook-charts.js?v=4de680fb73"></script>
-<script src="/assets/seas5-cards.js?v=41294c11fb"></script>
+<script src="/assets/seas5-cards.js?v=294b971147"></script>
 <main id="main">
   <header>
     <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC&rsquo;s twelve-month CanSIPS feed, <span id="issueLabel">latest issue</span></div>
@@ -325,6 +325,11 @@
       <button class="pill" data-sm="1" id="sm3">3-month running mean</button>
     </div>
     <div class="map-grid" id="ensoChart"></div>
+    <h3 class="sub-h">Ocean indices, this issue against the last</h3>
+    <div class="idx-note" id="changeMonths"></div>
+    <div style="overflow-x:auto">
+      <table class="chg" id="changeTable"></table>
+    </div>
     <div class="chart-card-footer"><span class="chart-updated" id="ensoUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="pdo-amo-iod-atlantic-ni-o" data-label="PDO, AMO, IOD, Atlantic Niño" data-group="SEAS5 &middot; ENSO &amp; oceans">
@@ -354,11 +359,6 @@
     <div class="controls" id="mapSeasons" data-l="Season"></div>
     <p class="idx-note" id="mapChgNote" hidden></p>
     <div class="map-grid" id="mapSingle"></div>
-    <h3 class="sub-h">Ocean indices, this issue against the last</h3>
-    <div class="idx-note" id="changeMonths"></div>
-    <div style="overflow-x:auto">
-      <table class="chg" id="changeTable"></table>
-    </div>
     <div class="chart-card-footer"><span class="chart-updated" id="changeUpdated">&mdash;</span></div>
   </div>
   <div class="card" id="calibrated-terciles" data-label="Bias-corrected terciles" data-group="SEAS5 &middot; Maps">
@@ -963,7 +963,11 @@ window.STAGE.onRender = function (sel) {
   fetch("assets/sst/data/seas5_outlook.json").then(function (r) { return r.json(); }).then(function (d) {
     J = d;
     popP.then(popView); teleP.then(teleView); normP.then(normView);
-    document.getElementById("issueLabel").textContent = issueLabel(J.issue) + " issue";
+    document.getElementById("issueLabel").textContent = "SEAS5 " + issueLabel(J.issue) + " issue";
+    fetch("/assets/sst/data/c3s_status.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+      var ym = c && c.issue ? c.issue.replace("-", "") : null;
+      if (ym && ym !== J.issue) document.getElementById("issueLabel").textContent += ", the other systems " + issueLabel(ym);
+    }).catch(function () {});
     ["ensoUpdated", "otherUpdated", "mapUpdated"].forEach(function (id) { document.getElementById(id).textContent = "built " + J.generated; });
     pills("ensoPills", J.enso_keys.map(function (k) { return {key: k, label: meta(k).label}; }), state.enso, function (k) { state.enso = k; drawEnso(); });
     pills("otherPills", J.other_keys.map(function (k) { return {key: k, label: meta(k).label}; }), state.other, function (k) { state.other = k; drawOther(); });

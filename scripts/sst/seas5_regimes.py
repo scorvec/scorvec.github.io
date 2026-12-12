@@ -929,9 +929,9 @@ def render(doc, sk, cent, out_path):
     names = sec["names"][sset]
     c, lat, lon = cent[(sk, sset)]
     spec = SECTORS[sk]
-    W = 13.6
-    row_h = 2.05
-    top, bot = 1.18, 0.78
+    W = 9.6
+    row_h = 2.0
+    top, bot = 0.95, 1.3
     H = top + K * row_h + bot
     fig = plt.figure(figsize=(W, H))
     fig.patch.set_facecolor("white")
@@ -945,8 +945,8 @@ def render(doc, sk, cent, out_path):
     ylim = max(10.0, np.ceil((max(abs(v) for v in vals) + 6) / 5) * 5)  # room for the labels under the dots
     proj = ccrs.LambertConformal(central_longitude=float(np.mean(spec["lon"])), standard_parallels=(35, 55))
     lim = float(np.nanpercentile(np.abs(c), 99))
-    xmap0, xmap1 = 0.018, 0.158
-    x0, x1 = 0.205, 0.992
+    xmap0, xmap1 = 0.02, 0.2
+    x0, x1 = 0.255, 0.99
     xs = []
     xi = 0
     for i, tg in enumerate(tgs):
@@ -975,7 +975,7 @@ def render(doc, sk, cent, out_path):
             sp.set_linewidth(2.0)
         axm.set_title(
             f"{k + 1}. {names[k]}",
-            fontsize=(10.5 if len(names[k]) < 19 else 9.0),
+            fontsize=(9.5 if len(names[k]) < 17 else 8.2),
             fontweight="bold",
             color=COLS[k],
             pad=5.5,  # (clear of the map's coloured frame)
@@ -1036,7 +1036,6 @@ def render(doc, sk, cent, out_path):
         ax.set_xticks(xs)
         ax.set_xticklabels([tg["label"] for tg in tgs] if k == K - 1 else [], fontsize=9.5)
         ax.tick_params(axis="y", labelsize=8.2)
-        ax.set_ylabel("pp vs model climate", fontsize=8.2, color=MUTED)
         ax.grid(axis="y", color="#ece9e2", lw=0.6)
         for s_ in ("top", "right"):
             ax.spines[s_].set_visible(False)
@@ -1047,7 +1046,7 @@ def render(doc, sk, cent, out_path):
         0.012,
         1 - 0.12 / H,
         f"SEAS5 weather regimes · {spec['label']} · {iss} start",
-        fontsize=14,
+        fontsize=12,
         fontweight="bold",
         va="top",
         color=INK,
@@ -1055,11 +1054,10 @@ def render(doc, sk, cent, out_path):
     fig.text(
         0.012,
         1 - 0.45 / H,
-        f"How often each regime occurs: percentage points of days above or below SEAS5's own climate ({doc['members']} members vs the 25-member "
-        f"{hy[0]}–{hy[1]} hindcast, same start and lead; bar = 90% member bootstrap).\n"
-        f"{sset.capitalize()}-season regimes: k-means on 5-day-mean 500 hPa anomalies, NCEP R1 1991–2020; height trend removed.\n"
-        "Coloured only where the hindcast skill passes the false-discovery test (green column) and the bar clears zero.",
-        fontsize=8.8,
+        f"Share of days in each regime, in percentage points above or below SEAS5's own {hy[0]}–{hy[1]} climate for the "
+        "same start and lead.\nColoured only where the hindcast has significant skill (green column) and the members' "
+        "90% range clears zero.",
+        fontsize=8.6,
         color="#444",
         va="top",
         linespacing=1.45,
@@ -1073,7 +1071,7 @@ def render(doc, sk, cent, out_path):
             ms=8,
             mfc=COLS[0],
             mec="white",
-            label="SEAS5 forecast, meaningful (regime colour)",
+            label="forecast, skilful and clear of zero",
         ),
         Line2D(
             [],
@@ -1083,7 +1081,7 @@ def render(doc, sk, cent, out_path):
             ms=8,
             mfc="#a7a29a",
             mec="white",
-            label="SEAS5 forecast, not confirmed by the hindcast",
+            label="forecast, not confirmed by the hindcast",
         ),
         Line2D(
             [],
@@ -1093,7 +1091,7 @@ def render(doc, sk, cent, out_path):
             ms=6.5,
             mfc=INK,
             mec=INK,
-            label=f"observed, strong El Niño winters (ERA5 1959–2025, n={tgs[0]['regimes'][0]['obs_nino']['n']}; hollow = not significant)",
+            label=f"observed in {tgs[0]['regimes'][0]['obs_nino']['n']} strong El Niño winters (hollow: not significant)",
         ),
         Line2D(
             [],
@@ -1103,22 +1101,22 @@ def render(doc, sk, cent, out_path):
             ms=5.6,
             mfc="none",
             mec="#5b5750",
-            label=f"SEAS5 hindcast of those winters ({hcy} starts)",
+            label=f"SEAS5 hindcast of {hcy}",
         ),
-        Patch(facecolor="#e3efe0", label="hindcast skill significant (FDR q = 0.10)"),
+        Patch(facecolor="#e3efe0", label="hindcast skill significant"),
         Patch(facecolor="#f3f2ef", edgecolor="#d9d6d0", hatch="////", label="no significant skill"),
     ]
     fig.legend(
         handles=handles,
         loc="lower center",
-        ncol=3,
+        ncol=2,
         fontsize=8.4,
         frameon=False,
         bbox_to_anchor=(0.5, 0.005),
         columnspacing=1.6,
         handletextpad=0.5,
     )
-    fig.savefig(out_path, dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+    fig.savefig(out_path, dpi=1750 / W, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
 
 

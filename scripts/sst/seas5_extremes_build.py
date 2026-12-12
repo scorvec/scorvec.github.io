@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from seas5_outlook import ASSETS, L7_STATE
 from seas5_popT import REGIONS, month_span, pop_grid, region_grid
 import seas5_ref as R
+import mapstyle as MS
 from seas5_extremes import xchunk_path, hchunk_path, cpc_path, THRESH, YEARS, RAW_HC  # noqa: F401  (RAW_HC: seas5_ref reads it from this module)
 from seas5_build import valid_months
 
@@ -341,8 +342,8 @@ MAP_W = 11.0  # figure width (in); the axes box is fixed so the page can overlay
 def map_geometry(region):
     area = REGIONS[region][2]
     W = MAP_W
-    H = W * (area[0] - area[2]) / (area[3] - area[1]) + 2.1
-    return area, W, H, [0.03, 0.95 / H, 0.94, (H - 2.1) / H]
+    H = W * (area[0] - area[2]) / (area[3] - area[1]) + 2.35
+    return area, W, H, [0.03, 1.15 / H, 0.94, (H - 2.35) / H]
 
 
 def city_fractions(region, lat, lon):
@@ -430,31 +431,14 @@ def pct_map(ratio, lat, lon, normal, region, thr_label, plabel, issue_lbl, out: 
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.3, edgecolor="#666", zorder=3)
     ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.2, edgecolor="#6f6b64", zorder=3)
     draw_cities(ax, region, pc)
-    fig.text(
-        0.03, 1 - 0.14 / H, f"SEAS5 {thr_label} · {plabel} · {issue_lbl}", fontsize=13, fontweight="bold", va="top"
+    MS.heading(
+        fig,
+        H,
+        f"SEAS5 {thr_label} · {plabel} · {issue_lbl}",
+        "Ensemble-mean count of threshold days as % of the CPC 1991–2020 count for the month, on 1° cells; members quantile-mapped per cell from the SEAS5 hindcast onto the CPC record. Hatched: normal under half a day a month.",
     )
-    import textwrap
-
-    fig.text(
-        0.03,
-        1 - 0.50 / H,
-        "\n".join(
-            textwrap.wrap(
-                "Ensemble-mean count of threshold days as % of the CPC 1991–2020 count for the month, on 1° cells; members quantile-mapped per cell from the SEAS5 hindcast onto the CPC record. Hatched: normal under half a day a month.",
-                int(W * 13),
-            )
-        ),
-        fontsize=8.4,
-        color="#444",
-        va="top",
-        linespacing=1.3,
-    )
-    cax = fig.add_axes([0.25, 0.40 / H, 0.50, 0.14 / H])
-    cb = fig.colorbar(m, cax=cax, orientation="horizontal", extend="max")
-    cb.set_label("% of normal frequency", fontsize=8.5)
-    cb.ax.tick_params(labelsize=7)
-    fig.savefig(out, dpi=120, pil_kwargs={"quality": 86, "method": 6})
-    plt.close(fig)
+    MS.colorbar(fig, H, m, "% of normal frequency", extend="max")
+    MS.save(fig, out)
 
 
 def build(ym: str) -> dict:

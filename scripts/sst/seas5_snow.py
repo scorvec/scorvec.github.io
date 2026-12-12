@@ -45,6 +45,7 @@ from seas5_build import load_field, valid_months
 from seas5_popT import fetch_hc_months, month_hours, month_span, years_hours
 import seas5_ref as SR
 from seas5_extremes_build import CITIES
+import mapstyle as MS
 
 AREA = [75, -170, 25, -50]  # N, W, S, E — the na_snow box
 SNOW1D = [5, 10, 20, 30]  # cm in one day
@@ -297,8 +298,8 @@ def load_daily(ym: str):
 
 def map_box():
     W = MAP_W
-    H = W * (AREA[0] - AREA[2]) / (AREA[3] - AREA[1]) + 2.1
-    return W, H, [0.03, 0.95 / H, 0.94, (H - 2.1) / H]
+    H = W * (AREA[0] - AREA[2]) / (AREA[3] - AREA[1]) + 2.35
+    return W, H, [0.03, 1.15 / H, 0.94, (H - 2.35) / H]
 
 
 _PX = {}
@@ -312,7 +313,6 @@ def draw_map(field, lat, lon, levels, colors, label, title, sub, out: Path, exte
     import house
 
     house.apply()
-    import textwrap
     from matplotlib.colors import BoundaryNorm, ListedColormap
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
@@ -355,22 +355,9 @@ def draw_map(field, lat, lon, levels, colors, label, title, sub, out: Path, exte
         if name not in _PX:
             x, y = ax.transData.transform((lo, la))
             _PX[name] = (round(float(x / fig.bbox.width), 4), round(float(1 - y / fig.bbox.height), 4))
-    fig.text(0.03, 1 - 0.14 / H, title, fontsize=13, fontweight="bold", va="top")
-    fig.text(
-        0.03,
-        1 - 0.50 / H,
-        "\n".join(textwrap.wrap(sub, int(W * 13))),
-        fontsize=8.4,
-        color="#444",
-        va="top",
-        linespacing=1.3,
-    )
-    cax = fig.add_axes([0.25, 0.40 / H, 0.50, 0.14 / H])
-    cb = fig.colorbar(m, cax=cax, orientation="horizontal", extend=extend)
-    cb.set_label(label, fontsize=8.5)
-    cb.ax.tick_params(labelsize=7)
-    fig.savefig(out, dpi=120, pil_kwargs={"quality": 86, "method": 6})
-    plt.close(fig)
+    MS.heading(fig, H, title, sub)
+    MS.colorbar(fig, H, m, label, extend=extend)
+    MS.save(fig, out)
 
 
 PROB_LEVELS = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100.01]
