@@ -269,6 +269,13 @@
       if (el.matches && el.matches("input, select, textarea, .js-plotly-plot, .controls, [data-noswipe]")) return false;
       if (el.scrollWidth > el.clientWidth + 2) { var ox = getComputedStyle(el).overflowX; if (ox === "auto" || ox === "scroll") return false; }
     }
+    // a view holding a table wider than the screen: a sideways drag anywhere on it is meant for the table, and one
+    // that starts a little above or below it would otherwise change the plot
+    var tb = root.querySelectorAll("table");
+    for (var i = 0; i < tb.length; i++) {
+      var w = tb[i].parentElement;
+      if (w && w.offsetParent && w.scrollWidth > w.clientWidth + 2) return false;
+    }
     return true;
   }
   // Never while the page is pinch-zoomed: a one-finger sideways drag is then a pan around the enlarged figure, not a
