@@ -9,7 +9,6 @@ from __future__ import annotations
 import sys
 
 import json
-import textwrap
 import time
 import warnings
 from pathlib import Path
@@ -620,10 +619,9 @@ def render_terciles(ym: str, fields: dict, out_dir: Path) -> dict:
                     if var in ("t2m", "z500")
                     else ""
                 ),
-                wrap=190,
             )
             out = out_dir / f"seas5_terc_{var}_{key}.webp"
-            MS.save(fig, out, dpi=110)
+            MS.save(fig, out, pixels=1540)
             seasons.append(
                 dict(
                     key=key,
@@ -1049,12 +1047,12 @@ def _global_map(field, lat, lon, var, levels, cmap, cstep, title, sub, cb_label,
         lon_s = np.concatenate([lon_s, [180.0]])
     d_c, lon_c = d, lon_s
     lon_span = (ext[1] - ext[0]) if ext else 360.0
-    W = 14.0
-    map_h = W * (lat1 - lat0) / lon_span
-    top, bot = 0.95, 0.85
+    W = MS.WIDTH
+    map_h = W * MS.SPAN * (lat1 - lat0) / lon_span
+    top, bot = MS.TOP, MS.BOT
     H = map_h + top + bot
     fig = plt.figure(figsize=(W, H))
-    ax = fig.add_axes([0.03, bot / H, 0.94, map_h / H], projection=proj)
+    ax = fig.add_axes([MS.LEFT, bot / H, MS.SPAN, map_h / H], projection=proj)
     if ext:
         ax.set_extent([ext[0], ext[1], lat0, lat1], crs=pc)
     else:
@@ -1105,22 +1103,15 @@ def _global_map(field, lat, lon, var, levels, cmap, cstep, title, sub, cb_label,
         zorder=4,
     )
     gl.top_labels = gl.right_labels = False
-    gl.xlabel_style = gl.ylabel_style = {"size": 7, "color": "#555"}
-    fig.text(0.03, 1 - 0.14 / H, title, fontsize=13.5, fontweight="bold", va="top")
-    fig.text(0.03, 1 - 0.50 / H, "\n".join(textwrap.wrap(sub, 215)), fontsize=8.6, color="#444", va="top")
-    cax = fig.add_axes([0.25, 0.42 / H, 0.50, 0.14 / H])
-    cb = fig.colorbar(m, cax=cax, orientation="horizontal", extend="both", spacing="uniform")
+    gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#555"}
+    MS.heading(fig, H, title, sub)
+    cb = MS.colorbar(fig, H, m, cb_label, levels)
     if sst_style is not None:
-        MS.sst_colorbar(cb, sst_style, cb_label, size=8.5, tick_size=7)
+        MS.sst_colorbar(cb, sst_style, cb_label, size=9, tick_size=8)
         # flat contourf classes: lossless on the frame's own most frequent colours (sharp class edges and labels)
-        MS.save_webp_palette(fig, out, dpi=125)
+        MS.save_webp_palette(fig, out, dpi=MS.dpi(fig))
         return
-    cb.set_label(cb_label, fontsize=8.5)
-    cb.ax.tick_params(labelsize=7)
-    if len(levels) > 16:  # fine steps: label whole degrees only
-        cb.set_ticks([x for x in levels if abs(x - round(x)) < 1e-6])
-    fig.savefig(out, dpi=125, pil_kwargs={"quality": 86, "method": 6})
-    plt.close(fig)
+    MS.save(fig, out)
 
 
 LAND_VARS = ("t2m", "tp", "sf", "sd", "sdp")  # drawn over land only (_global_map paints the oceans white)

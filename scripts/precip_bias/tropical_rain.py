@@ -39,7 +39,6 @@ import pyproj  # noqa: F401  side effect: load before eccodes/xarray, which prel
 import argparse
 import json
 import sys
-import textwrap
 from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
 
@@ -60,7 +59,6 @@ SHORT = {"ifs": "ifs", "aifs-ens": "aifs", "gefs": "gefs", "geps": "geps"}
 LEAD = ("ifs", "aifs-ens")  # the run date follows these two: they land last, and the page needs at least them
 DOMAINS = {"tropics": (-30, 30), "global": (-60, 60)}
 INK, MUTED = "#1a1a1a", "#6f6b64"
-WRAP = 205  # subtitle characters per line
 
 
 # ── data ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -233,11 +231,10 @@ def draw(panels, kind: str, dom: str, title: str, sub: str, cbar: str, out: Path
     lon = G.LON if lon is None else lon
     lev, cmap, norm, ext = palettes()[kind]
     s, n = DOMAINS[dom]
-    W = 14.0
+    W = MS.WIDTH
     mh = W * 0.94 * (n - s) / 360.0
     gap = 0.32
-    top = 0.95 + 0.15 * max(0, len(textwrap.wrap(sub, WRAP)) - 2)  # room for a third subtitle line
-    bot = 0.85
+    top, bot = MS.TOP, MS.BOT
     H = top + bot + len(panels) * mh + (len(panels) - 1) * gap
     fig = plt.figure(figsize=(W, H))
     pc = ccrs.PlateCarree()
@@ -279,7 +276,7 @@ def draw(panels, kind: str, dom: str, title: str, sub: str, cbar: str, out: Path
             zorder=6,
             bbox=dict(boxstyle="square,pad=0.25", facecolor="white", edgecolor="none", alpha=0.85),
         )
-    MS.heading(fig, H, title, sub, wrap=WRAP)  # long subtitles wrap to a second (and third) line
+    MS.heading(fig, H, title, sub)
     cb = MS.colorbar(fig, H, m, cbar, extend=ext)
     if kind == "terc":
         cb.set_ticks(lev)

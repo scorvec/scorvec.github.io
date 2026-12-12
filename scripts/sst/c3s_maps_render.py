@@ -146,14 +146,14 @@ def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = 
             transform=pc,
         )
         mapstyle.features(ax, states=False, land_color=mapstyle.SST_LAND)
-        mapstyle.heading(fig, H, title, sub, wrap=205)
+        mapstyle.heading(fig, H, title, sub)
         cb = mapstyle.colorbar(fig, H, m, bar)
-        mapstyle.sst_colorbar(cb, sty, bar, size=8.5, tick_size=7)
-        mapstyle.save_webp_palette(fig, out, dpi=125)
+        mapstyle.sst_colorbar(cb, sty, bar, size=9, tick_size=8)
+        mapstyle.save_webp_palette(fig, out, dpi=mapstyle.dpi(fig))
         return out
     m = ax.contourf(lon, lat, np.ma.masked_invalid(v), levels=lv, cmap=cmap, extend="both", transform=pc)
     mapstyle.features(ax)
-    mapstyle.heading(fig, H, title, sub, wrap=205)
+    mapstyle.heading(fig, H, title, sub)
     cb = mapstyle.colorbar(fig, H, m, bar, levels=lv)
     cb.set_ticks(
         lv, labels=[f"{x:g}".replace("-", "−") for x in lv]

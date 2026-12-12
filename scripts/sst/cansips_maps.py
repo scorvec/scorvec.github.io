@@ -509,7 +509,6 @@ def draw_field(key, ym, idx, A, sig, comps, out: Path, nsig: float, change: bool
             "(Welch t-test with both issues' member spread and the two hindcast means' year-by-year difference, FDR "
             f"q = 0.10; {nsig:.0%} of the map); blank = no significant change. "
             "Data Source: Environment and Climate Change Canada.",
-            wrap=205,
         )
     else:
         MS.heading(
@@ -521,16 +520,15 @@ def draw_field(key, ym, idx, A, sig, comps, out: Path, nsig: float, change: bool
             "and lead, each model against its own. Shaded only where the shift is significant (Welch t-test, FDR "
             f"q = 0.10; {nsig:.0%} of the map); blank = no significant shift. "
             "Data Source: Environment and Climate Change Canada.",
-            wrap=205,
         )
     out.parent.mkdir(parents=True, exist_ok=True)
     if sst_sty is not None:
         cb = MS.colorbar(fig, H, pm, f"anomaly ({units})")
-        MS.sst_colorbar(cb, sst_sty, f"anomaly ({units})", size=8.5, tick_size=7)
-        MS.save_webp_palette(fig, out, dpi=110)  # flat 1-degree classes: lossless, sharp
+        MS.sst_colorbar(cb, sst_sty, f"anomaly ({units})", size=9, tick_size=8)
+        MS.save_webp_palette(fig, out, dpi=MS.dpi(fig, 1540))  # flat 1-degree classes: lossless, sharp
         return
     MS.colorbar(fig, H, pm, f"{'change in the anomaly' if change else 'anomaly'} ({units})", levels)
-    MS.save(fig, out, dpi=100, quality=78)
+    MS.save(fig, out, pixels=1400, quality=78)
 
 
 def draw_terciles(key, ym, idx, above, below, normal, out: Path):
@@ -566,10 +564,9 @@ def draw_terciles(key, ym, idx, above, below, normal, out: Path):
         "climatology. White: no category reaches 40 % or near-normal is most likely; near-normal is not drawn."
         + (" No snow on the ground in the hindcast leaves a cell empty." if key == "swe" else "")
         + " Data Source: Environment and Climate Change Canada.",
-        wrap=190,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
-    MS.save(fig, out, dpi=100, quality=78)
+    MS.save(fig, out, pixels=1400, quality=78)
 
 
 def draw_tail(key, ym, idx, prob, out: Path):
@@ -597,13 +594,12 @@ def draw_tail(key, ym, idx, prob, out: Path):
         + f"ECCC's own probability as published (from its Prob{prod} product, not recomputed here), against ECCC's "
         "1991–2020 hindcast climatology. The climatological chance is 10 %; white = under 20 %, twice that. "
         "Data Source: Environment and Climate Change Canada.",
-        wrap=190,
     )
     cb = MS.colorbar(fig, H, pm, "probability", None, extend="neither")
     cb.set_ticks([*TAIL_BINS[:-1], 1.0])
     cb.set_ticklabels([f"{int(b * 100)}%" for b in TAIL_BINS[:-1]] + ["100%"])
     out.parent.mkdir(parents=True, exist_ok=True)
-    MS.save(fig, out, dpi=100, quality=78)
+    MS.save(fig, out, pixels=1400, quality=78)
 
 
 # ── ECCC probability products ────────────────────────────────────────────────

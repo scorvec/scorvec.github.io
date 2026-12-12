@@ -183,8 +183,8 @@ def draw(pr: dict, lat, lon, var: str, title: str, sub: str, out: Path, n_eff) -
         )
     MS.features(ax, land_only=True)
     MS.tercile_legends(fig, above_c, below_c, *SIDES[var], TERC_BINS)
-    MS.heading(fig, H, title, sub, wrap=190)
-    MS.save(fig, out, dpi=110)
+    MS.heading(fig, H, title, sub)
+    MS.save(fig, out, pixels=1540)
 
 
 def main() -> int:

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """One map style for the outlook pages: the SEAS5 single-map look.
 
-Plate carrée, most of the world, bold title top-left, one-line subtitle, 50 m coastlines, light gridlines with
-labels, a horizontal colour bar below.
-seas5_build._global_map draws exactly this.
+Plate carrée, most of the world, bold title top-left, a subtitle of at most SUB_LINES lines, 50 m coastlines, light
+gridlines with labels, a horizontal colour bar below. The figure is WIDTH inches wide and saved PIXELS wide, so on a
+page column its type reads at the page's own size. seas5_build._global_map draws exactly this.
 
     fig, ax, H, pc = open_map(kind="atm")            # global, cut at 40 °E (sst: 20 °E)
     fig, ax, H, pc = open_map(extent=[-180, 180, 20, 90], central=-140)
@@ -23,7 +23,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 CENTRAL = {"sst": -160.0, "atm": -140.0}
 LAT = {"sst": (-70, 70), "atm": (-60, 85)}
-WIDTH = 14.0
+WIDTH = 9.6
+PIXELS = 1750  # a saved map's width
+TOP, BOT = 1.12, 1.1  # inches above the map (title and subtitle) and below it (colour bar)
+LEFT, SPAN = 0.045, 0.93  # the map's left edge and width in the figure (room for the latitude labels)
+SUB_LINES = 3
+KEY_WORDS = ("shaded", "coloured", "white", "blank", "hatched")  # the sentences that say how to read the map
 
 
 def open_map(
@@ -31,8 +36,8 @@ def open_map(
     extent=None,
     central: float | None = None,
     width: float = WIDTH,
-    top: float = 0.95,
-    bot: float = 0.85,
+    top: float = TOP,
+    bot: float = BOT,
 ):
     """→ (fig, ax, H, PlateCarree). `extent` = [W, E, S, N] in degrees (None → global by kind)."""
     import matplotlib
@@ -53,10 +58,10 @@ def open_map(
     else:
         lat0, lat1 = extent[2], extent[3]
         lon_span = extent[1] - extent[0]
-    map_h = width * (lat1 - lat0) / lon_span
+    map_h = width * SPAN * (lat1 - lat0) / lon_span
     H = map_h + top + bot
     fig = plt.figure(figsize=(width, H))
-    ax = fig.add_axes([0.03, bot / H, 0.94, map_h / H], projection=proj)
+    ax = fig.add_axes([LEFT, bot / H, SPAN, map_h / H], projection=proj)
     if extent is None or (extent[1] - extent[0]) >= 360:
         ax.set_extent([-180, 180, lat0, lat1], crs=proj)
     else:
@@ -86,26 +91,43 @@ def features(ax, land_only: bool = False, states: bool = True, gridlines: bool =
             zorder=4,
         )
         gl.top_labels = gl.right_labels = False
-        gl.xlabel_style = gl.ylabel_style = {"size": 7, "color": "#555"}
+        gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#555"}
 
 
-def heading(
-    fig, H: float, title: str, sub: str, title_size: float = 13.5, sub_size: float = 8.6, wrap: int | None = None
-):
-    """Bold title top-left, subtitle under it; `wrap` = characters per subtitle line for narrow figures."""
-    if wrap:
-        import textwrap
+def _sentences(text: str) -> list[str]:
+    import re
 
-        sub = "\n".join(textwrap.wrap(sub, wrap))
-    fig.text(0.03, 1 - 0.14 / H, title, fontsize=title_size, fontweight="bold", va="top")
-    fig.text(0.03, 1 - 0.50 / H, sub, fontsize=sub_size, color="#444", va="top", linespacing=1.3)
+    return [x.strip() for x in re.split(r"(?<=[.;])\s+(?=[A-Z])", text.strip()) if x.strip()]
+
+
+def heading(fig, H: float, title: str, sub: str, title_size: float = 12, sub_size: float = 8.6):
+    """Bold title top-left, subtitle under it, both wrapped to the figure. The subtitle keeps what fits in SUB_LINES
+    lines: first the sentences that say how to read the map (KEY_WORDS), then the others in their order; the rest
+    is the page guide's."""
+    import textwrap
+
+    width = fig.get_size_inches()[0] * SPAN * 72
+    lines = textwrap.wrap(title, int(width / (0.52 * title_size)))
+    per = int(width / (0.44 * sub_size))
+    parts = _sentences(sub)
+    order = [i for i, x in enumerate(parts) if any(k in x.lower() for k in KEY_WORDS)]
+    order += [i for i in range(len(parts)) if i not in order]
+    keep: list[int] = []
+    for i in order:
+        if len(textwrap.wrap(" ".join(parts[j] for j in sorted([*keep, i])), per)) <= SUB_LINES - (len(lines) - 1):
+            keep.append(i)
+    body = textwrap.wrap(" ".join(parts[j] for j in sorted(keep)) if keep else (parts[0] if parts else ""), per)
+    fig.text(LEFT, 1 - 0.14 / H, "\n".join(lines), fontsize=title_size, fontweight="bold", va="top", linespacing=1.2)
+    k = getattr(fig, "_house_k", 1.0)  # house draws the figure 1/k as large, so a point is k times as much of it
+    y = 0.14 + (len(lines) * title_size * 1.2 / 72 + 0.06) * k
+    fig.text(LEFT, 1 - y / H, "\n".join(body), fontsize=sub_size, color="#444", va="top", linespacing=1.3)
 
 
 def colorbar(fig, H: float, mappable, label: str, levels=None, extend: str = "both"):
-    cax = fig.add_axes([0.25, 0.42 / H, 0.50, 0.14 / H])
+    cax = fig.add_axes([0.2, 0.66 / H, 0.6, 0.15 / H])
     cb = fig.colorbar(mappable, cax=cax, orientation="horizontal", extend=extend, spacing="uniform")
     cb.set_label(label, fontsize=8.5)
-    cb.ax.tick_params(labelsize=7)
+    cb.ax.tick_params(labelsize=8)
     if levels is not None and len(levels) > 16:
         cb.set_ticks([x for x in levels if abs(x - round(x)) < 1e-6])
     return cb
@@ -118,24 +140,26 @@ def tercile_bin_labels(bins) -> list[str]:
 
 
 def tercile_legends(fig, upper_cols, lower_cols, upper_title: str, lower_title: str, bins):
-    """The tercile maps' key: one row of colour classes per side under the map, each titled with what its
-    percentages are (the chance of the tercile drawn there)."""
+    """The tercile maps' key: one row of colour classes per side under the map, each led by what its percentages
+    are the chance of."""
     from matplotlib.patches import Patch
 
     labs = tercile_bin_labels(bins)
-    for cols, title, loc, x in (
-        (upper_cols, upper_title, "lower left", 0.04),
-        (lower_cols, lower_title, "lower right", 0.96),
-    ):
+    h = fig.get_size_inches()[1]
+    for cols, title, y in ((upper_cols, upper_title, 0.36), (lower_cols, lower_title, 0.06)):
         fig.legend(
-            handles=[Patch(color=c, label=lab) for c, lab in zip(cols, labs)],
-            loc=loc,
-            bbox_to_anchor=(x, 0.004),
-            ncol=len(cols),
+            handles=[
+                Patch(color="none", label=f"{title}:"),
+                *(Patch(color=c, label=lab) for c, lab in zip(cols, labs)),
+            ],
+            loc="lower center",
+            bbox_to_anchor=(0.5, y / h),
+            ncol=len(cols) + 1,
             frameon=False,
-            title=f"{title} — chance of that tercile",
             fontsize=8,
-            title_fontsize=8.5,
+            columnspacing=1.1,
+            handlelength=1.3,
+            handletextpad=0.4,
         )
 
 
@@ -147,11 +171,17 @@ def symmetric_levels(vmax: float, n: int = 6, gap: float | None = None) -> list[
     return [-x for x in pos[::-1]] + pos
 
 
-def save(fig, out, dpi: int = 125, quality: int = 86, lossless: bool = False):
+def dpi(fig, pixels: int = PIXELS) -> float:
+    """The resolution to ask for so that `fig` is saved `pixels` wide (house.py multiplies it by the figure's type
+    scale)."""
+    return pixels / (fig.get_size_inches()[0] * getattr(fig, "_house_k", 1.0))
+
+
+def save(fig, out, pixels: int = PIXELS, quality: int = 86, lossless: bool = False):
     import matplotlib.pyplot as plt
 
     pk = {"lossless": True, "quality": 100, "method": 6} if lossless else {"quality": quality, "method": 6}
-    fig.savefig(out, dpi=dpi, pil_kwargs=pk)
+    fig.savefig(out, dpi=dpi(fig, pixels), pil_kwargs=pk)
     plt.close(fig)
 
 
