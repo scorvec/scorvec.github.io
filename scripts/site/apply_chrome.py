@@ -390,7 +390,13 @@ PRODUCTS = [
                         "Monthly",
                         "Every county and month since 1895",
                     ),
-                    # fci.html (US credit conditions) is not a weather product: its page stays up, off the menus
+                    (
+                        "/fci.html",
+                        "US credit conditions",
+                        "One weekly number for how hard it is to borrow in the US, built from credit spreads, mortgage rates, the yield curve, the policy rate and corporate borrowing, with what is driving it this week.",
+                        "Weekly",
+                        "How tight borrowing is, in one index",
+                    ),
                 ],
             ),
         ],
