@@ -91,7 +91,8 @@
   }
   // the NAO's other definitions and the Greenland Blocking Index (group "nao"): a row under the NAO pill
   var FLAV_SHORT = { nao: "CPC", nao_hurrell: "Hurrell stations", nao_pc: "Hurrell PC", nao_jones: "Jones", gbi: "Greenland blocking" };
-  function indexCard(T, group, pillsId, noteId, chartId, tableId, updId, first) {
+  // still(chartId, key, mode, label): given by a page whose charts are still figures; it then draws no Plotly chart
+  function indexCard(T, group, pillsId, noteId, chartId, tableId, updId, first, still) {
     var keys = T.groups[group]; if (!keys || !keys.length) { $(chartId).closest(".card").hidden = true; return; }
     var cur = first && keys.indexOf(first) >= 0 ? first : keys[0];
     var modeId = pillsId + "Mode", modeEl = $(modeId);
@@ -110,7 +111,8 @@
     function draw(k) {
       var e = T.indices[k];
       $(noteId).textContent = e.note + (T.skill_note ? "  Skill r: " + T.skill_note + "." : "") + (hasCal(e) && IDX_MODE.cal ? "  Calibrated view: the observed index regressed on the hindcast ensemble mean for this month and lead (24 years); mean and spread from that fit" + (e.obs_source === "CPC" ? ", against CPC's published index." : ".") : "");
-      OC().react(chartId, idxTraces(T, k), { title: e.label + (hasCal(e) && IDX_MODE.cal && !e.absolute ? " (calibrated)" : ""), yunits: e.units, xrange: idxRange(T, k), includeZero: !e.absolute || /^(u60|qbo)/.test(k) });
+      if (still) still(chartId, k, hasCal(e) && IDX_MODE.cal && !e.absolute ? "cal" : "raw", e.label);
+      else OC().react(chartId, idxTraces(T, k), { title: e.label + (hasCal(e) && IDX_MODE.cal && !e.absolute ? " (calibrated)" : ""), yunits: e.units, xrange: idxRange(T, k), includeZero: !e.absolute || /^(u60|qbo)/.test(k) });
       $(tableId).innerHTML = idxTable(T, k);
       modeEl.hidden = !hasCal(e) || !!e.absolute;
       modeEl.innerHTML = modeEl.hidden ? "" : '<button class="pill' + (IDX_MODE.cal ? " on" : "") + '" data-mode="cal">Calibrated to observations</button><button class="pill' + (!IDX_MODE.cal ? " on" : "") + '" data-mode="raw">Raw model members</button>';
