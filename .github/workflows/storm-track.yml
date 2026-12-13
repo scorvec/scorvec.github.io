@@ -1,0 +1,101 @@
+name: Storms track record (every ensemble run's strong cyclones against ERA5)
+
+# ens-anomalies.html, Storms: ensmaps.yml files every run's strong cyclone tracks in the verification database's
+# releases verify-track-YYYY-MM (scripts/verify/verifydb.sh); this job adds ERA5's days as ARCO gets them (ERA5T, ~5 days
+# behind) with five days after, run through the same tracker, and scores days 1-10 of the 00Z runs
+# (scripts/ensmaps/storm_track.py) into assets/models/storm_track.json. A score is kept only once it is significant.
+# Daily; fired by the dispatcher at 08:40.
+on:
+  schedule:
+    - cron: '40 8 * * *'
+  workflow_dispatch:
+    inputs:
+      check_day:
+        description: 'One ERA5 day YYYYMMDD to build and log without filing or scoring it (blank = the daily job)'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: storm-track
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Check the ERA5 reader on one day
+        if: ${{ inputs.check_day != '' }}
+        run: |
+          python scripts/ensmaps/storm_track.py truth --first "${{ inputs.check_day }}" --last "${{ inputs.check_day }}" \
+            --out check
+      - name: ERA5's new days
+        if: ${{ !inputs.check_day }}
+        run: |
+          set -euo pipefail
+          scripts/verify/verifydb.sh list > have.txt
+          python scripts/ensmaps/storm_track.py truth --have have.txt --out truth
+          scripts/verify/verifydb.sh upload truth
+      # the database's storm files from earlier runs: only the new ones are downloaded
+      - uses: actions/cache/restore@v6
+        if: ${{ !inputs.check_day }}
+        with:
+          path: db
+          key: storm-track-db-${{ github.run_id }}
+          restore-keys: storm-track-db-
+      - name: The database's storm files
+        if: ${{ !inputs.check_day }}
+        run: |
+          set -euo pipefail
+          mkdir -p db
+          find truth -name '*.npz' -exec cp {} db/ \;
+          scripts/verify/verifydb.sh list | grep -E '^(storm-ens-[a-z]+_[0-9]{8}00|era5-storm_[0-9]{8})\.npz$' > want.txt || true
+          missing=$(while read -r n; do [ -e "db/$n" ] || echo "$n"; done < want.txt)
+          # shellcheck disable=SC2086  # the names are meant to split
+          [ -z "$missing" ] || scripts/verify/verifydb.sh get db $missing
+          echo "database: $(find db -name '*.npz' | wc -l) storm files"
+      - uses: actions/cache/save@v6
+        if: ${{ !inputs.check_day }}
+        with:
+          path: db
+          key: storm-track-db-${{ github.run_id }}
+      - name: Score
+        if: ${{ !inputs.check_day }}
+        run: python scripts/ensmaps/storm_track.py score --db db --out assets/models/storm_track.json
+      - name: Commit & push
+        if: ${{ !inputs.check_day }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT="assets/models/storm_track.json"
+          SNAP=$(mktemp -d); cp "$OUT" "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP/storm_track.json" "$OUT"
+            git add "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "data update: Storms track record $(date -u +%Y-%m-%d)"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

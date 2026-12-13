@@ -1,0 +1,85 @@
+name: Mountain torque, grid and orography test (IFS-ENS)
+
+# scripts/mjo/src/torque_resolution.py: for one IFS-ENS member of a few runs, the mountain torque from 0.25-degree
+# surface pressure against ERA5's orography (what the angular-momentum page does), against the model's own orography at
+# 0.25 degrees, and from the 0.1-degree surface pressure against the model's own 0.1-degree orography, each set against
+# the model's own budget (the change of its angular momentum less its friction torque). A measurement, not a product:
+# nothing is committed; the daily terms go to an artifact and the means to the job summary. Per run: the member's u
+# on 14 levels at daily steps, surface pressure and stress at 0.25 degrees (~150 MB) and 61 surface-pressure fields at
+# 0.1 degrees (~150 MB), all from the Google Cloud mirror.
+on:
+  workflow_dispatch:
+    inputs:
+      end:
+        description: last run date (YYYYMMDD; blank = two days ago, so the 0.1-degree files are there)
+        default: ''
+      runs:
+        description: number of 00 UTC runs
+        default: '8'
+      every:
+        description: days between the runs taken
+        default: '3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: torque-resolution
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  PYTHONUNBUFFERED: '1'
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+            scripts/lib
+            scripts/constraints.txt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+
+      - name: The test
+        working-directory: scripts/mjo
+        env:
+          END: ${{ inputs.end }}
+          RUNS: ${{ inputs.runs }}
+          EVERY: ${{ inputs.every }}
+        run: |
+          set -euo pipefail
+          d=${END:-$(date -u -d '2 days ago' +%Y%m%d)}
+          dates=()
+          for ((i = 0; i < RUNS; i++)); do dates+=("$d"); d=$(date -u -d "$d - $EVERY day" +%Y%m%d); done
+          python src/torque_resolution.py --dates "${dates[@]}" --time 00 --out /tmp/torque_resolution.json | tee /tmp/torque_resolution.log
+          { echo '```'; sed -n '/forecasts (member/,$p' /tmp/torque_resolution.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: torque-resolution
+          path: |
+            /tmp/torque_resolution.json
+            /tmp/torque_resolution.log
+          if-no-files-found: warn
+          retention-days: 30

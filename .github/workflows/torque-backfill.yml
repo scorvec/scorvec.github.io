@@ -1,0 +1,171 @@
+name: Torque forecasts, backfill (past IFS-ENS runs)
+
+# Adds past IFS-ENS 00 UTC runs to torque_forecast_backfill_ifs.nc: each run's daily ensemble-mean mountain and
+# friction torque anomalies, globally and per hemisphere, which aam_page.py verifies against ERA5 (the angular-momentum
+# page's torque forecasts). aam-ifs.yml adds every new run to torque_forecast_archive_ifs.nc as it comes. Per run,
+# torque_map_anim.py --record-only reads the 50 members' surface pressure (12-hourly) and eastward turbulent surface
+# stress (daily), ~1.2 GB from the Google Cloud mirror only (its 0.25-degree IFS-ENS record starts 2024-03-01), one
+# run's files on disk at a time. The chunk jobs commit nothing: they hand their runs to the last job, which merges them
+# into main's file and commits it.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: first day of runs (YYYYMMDD)
+        required: true
+      end:
+        description: last day of runs (YYYYMMDD; blank = yesterday)
+        default: ''
+      every:
+        description: days between the runs taken
+        default: '2'
+      chunk:
+        description: runs per job
+        default: '30'
+      parallel:
+        description: jobs at once (the account's other workflows share the runners and the mirror)
+        default: '2'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: torque-backfill
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+    steps:
+      - id: p
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          EVERY: ${{ inputs.every }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          set -euo pipefail
+          d=${END:-$(date -u -d yesterday +%Y%m%d)}
+          days=()
+          while [ "$d" -ge "$START" ]; do days+=("$d"); d=$(date -u -d "$d - $EVERY day" +%Y%m%d); done
+          [ ${#days[@]} -gt 0 ] || { echo "::error::no days between $START and the end"; exit 1; }
+          rows=()
+          for ((i = 0; i < ${#days[@]}; i += CHUNK)); do rows+=("{\"days\":\"${days[*]:i:CHUNK}\"}"); done
+          echo "chunks=[$(IFS=,; echo "${rows[*]}")]" >> "$GITHUB_OUTPUT"
+          echo "${#days[@]} runs in ${#rows[@]} jobs, ${days[0]} back to ${days[${#days[@]} - 1]}"
+
+  runs:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+
+      - name: The runs
+        working-directory: scripts/mjo
+        env:
+          DAYS: ${{ matrix.days }}
+        run: |
+          mkdir -p /tmp/tq
+          for D in $DAYS; do
+            start=$(date +%s)
+            python src/torque_map_anim.py --date "$D" --time 00 --record-only --archive /tmp/tq/runs.nc \
+              || echo "::warning::IFS-ENS ${D}00: no torques"
+            echo "${D} 00Z: $(( $(date +%s) - start )) s"
+            rm -rf ../ecmwf/cache/*  # one run's files at a time
+          done
+
+      - name: Hand the runs on
+        uses: actions/upload-artifact@v7
+        with:
+          name: tq-runs-${{ strategy.job-index }}
+          path: /tmp/tq/runs.nc
+          if-no-files-found: warn
+          retention-days: 7
+
+  merge:
+    needs: runs
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/mjo/data/reference
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas xarray netCDF4
+      - name: Collect the jobs' runs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: tq-runs-*
+          path: /tmp/tq
+
+      # One job's artifact is unpacked straight into /tmp/tq, several jobs' each into a folder of its own.
+      - name: Merge into main's file and push
+        run: |
+          F=scripts/mjo/data/reference/torque_forecast_backfill_ifs.nc
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            python - "$F" $(find /tmp/tq -name runs.nc | sort) <<'EOF'
+          import sys
+          from pathlib import Path
+
+          import xarray as xr
+
+          out, parts = Path(sys.argv[1]), [Path(p) for p in sys.argv[2:]]
+          if not any(p.exists() for p in parts):
+              sys.exit("no runs to merge")
+          a = xr.concat([xr.open_dataset(p).load() for p in [out, *parts] if p.exists()], "init")
+          a = a.isel(init=~a.get_index("init").duplicated(keep="last")).sortby("init")  # a run fetched again wins
+          a.to_netcdf(out.with_suffix(".tmp.nc"), encoding={"init": {"units": "hours since 2000-01-01"}})
+          out.with_suffix(".tmp.nc").replace(out)
+          print(f"{out.name}: {a.sizes['init']} runs, {str(a.init.values[0])[:10]} to {str(a.init.values[-1])[:10]}")
+          EOF
+            git add "$F"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "data update: torque forecasts, past IFS-ENS runs"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

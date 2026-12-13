@@ -1,0 +1,134 @@
+name: AR precipitation (IFS-ENS and the IFS control, days 1-15)
+
+# ar.html "Precipitation": IFS-ENS totals of all 51 members at every day to day 15, since the run started and over the
+# 24 h to each day (the mean, the chance of each threshold, every member as stamps), and the IFS control at 0.1 deg
+# (scripts/ar/ar_qpf.py), from the Google Cloud mirror of ECMWF's open data ONLY. The newest 00/12Z IFS-ENS cycle
+# complete on the mirror; the run stops when the page already shows it, unless the page's control is at 0.25 deg and
+# its 0.1-deg surface files are now complete. Fired by the dispatcher at 10:20/22:20 (IFS-ENS lands ~08:50/20:55, the
+# control's 0.1-deg run about an hour later); its 11:40/23:40 slot and these crons are backstops that stop at once when
+# the page is current.
+on:
+  schedule:
+    - cron: '20 10 * * *'
+    - cron: '20 22 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Run date YYYYMMDD (blank: the newest complete IFS-ENS cycle)'
+        default: ''
+      time:
+        description: 'Run hour, 00 or 12 (with date)'
+        default: ''
+      force:
+        description: 'Re-render even when the page already shows this run'
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ar-qpf
+  cancel-in-progress: false
+
+env:
+  # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py). Unset secrets leave these empty and frames go
+  # to the `frames` branch alone; the repository variable FRAMES_BRANCH=off retires the branch (frames_env.sh).
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  FRAMES_BRANCH: ${{ vars.FRAMES_BRANCH }}
+  ECMWF_SOURCES: google
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  qpf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MPLBACKEND: Agg
+      SST_SITE_ROOT: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet requests
+      - name: The run, and is it new to the page?
+        id: plan
+        env:
+          D: ${{ inputs.date }}
+          T: ${{ inputs.time }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          if [ -z "$D" ] || [ -z "$T" ]; then
+            python scripts/ecmwf/cycles.py --profile ifs-ens --out /tmp/cyc
+            D=$(awk '{print $1}' /tmp/cyc); T=$(awk '{print $2}' /tmp/cyc)   # no newline: read would fail
+          fi
+          rc=0; python scripts/ecmwf/cycles.py --profile ifs-0p1-sfc --date "$D" --time "$T" --check || rc=$?
+          R=0p1; [ "$rc" -eq 0 ] || R=0p25   # 1: the 0.1° files are not all up yet
+          [ "$rc" -le 1 ] || echo "::warning::the 0.1° readiness check failed (exit $rc): drawing at 0.25°"
+          # main's CURRENT manifest, not the checkout's (a queued run checks out an older commit)
+          M=assets/ar/anim/ar_qpf_manifest.json
+          { timeout 60 git fetch -q --filter=blob:none --depth 1 origin main && git show "FETCH_HEAD:$M"; } > /tmp/man.json 2>/dev/null \
+            || echo '{}' > /tmp/man.json
+          python3 - "$D$T" "$R" "${FORCE:-false}" /tmp/man.json > /tmp/go <<'PY'
+          import json, sys
+          cyc, grid, force, path = sys.argv[1:]
+          try:
+              have = json.load(open(path))
+          except ValueError:
+              have = {}
+          init = f"{cyc[:4]}-{cyc[4:6]}-{cyc[6:8]}T{cyc[8:]}Z"
+          shown, shown_grid = have.get("init", ""), have.get("control_grid", "")
+          if force == "true" or shown < init:
+              print("true")
+          elif shown == init and shown_grid != "0p1" and grid == "0p1":
+              print(f"the page shows {shown} with the control at 0.25 deg: redrawing it at 0.1 deg", file=sys.stderr)
+              print("true")
+          else:
+              print(f"the page already shows {shown} (control at {shown_grid})", file=sys.stderr)
+              print("false")
+          PY
+          GO=$(cat /tmp/go)
+          { echo "date=$D"; echo "time=$T"; echo "grid=$R"; echo "go=$GO"; } >> "$GITHUB_OUTPUT"
+          echo "cycle $D ${T}Z, the control at $R; render: $GO"
+      - uses: actions/cache@v6
+        if: steps.plan.outputs.go == 'true'
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Python dependencies
+        if: steps.plan.outputs.go == 'true'
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Precipitation
+        if: steps.plan.outputs.go == 'true'
+        run: |
+          python scripts/ar/ar_qpf.py --date ${{ steps.plan.outputs.date }} --time ${{ steps.plan.outputs.time }} \
+            --control-grid ${{ steps.plan.outputs.grid }} --procs 4
+      - name: Publish frames
+        if: steps.plan.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/lib/publish_frames_ci.sh assets/ar/anim/qpf_*
+      - name: Commit & push
+        if: steps.plan.outputs.go == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT=assets/ar/anim/ar_qpf_manifest.json
+          SNAP=$(mktemp -d); cp "$OUT" "$SNAP/manifest.json"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP/manifest.json" "$OUT"; git add "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "data update: AR precipitation ${{ steps.plan.outputs.date }}_${{ steps.plan.outputs.time }}z"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

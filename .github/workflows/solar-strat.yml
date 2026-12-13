@@ -1,0 +1,172 @@
+name: Solar cycle, geomagnetic activity, ozone and the polar vortex (analysis only)
+
+# The tests of scripts/strat/solar_strat.py on observations (design and amendments in its docstring): the 11-year
+# ultraviolet cycle in tropical ozone, geomagnetic activity (Ap) and polar upper-stratospheric ozone since Aura MLS,
+# F10.7 and Ap in the polar vortex (u 60N 10 hPa, winters 1958/59 on) and the polar-cap temperature beyond the QBO and
+# ENSO, and three exploratory additions: sudden warmings, the subtropical stratopause jet and the southern vortex.
+# The winds are ERA5 monthly means to 1979 (fetched 1958-1987, the 1980s for the join) and MERRA-2 from 1980, whose
+# monthly table `solar_strat.py merra2` makes from the held daily zonal means and puts in the release; the jet and the
+# southern vortex use ERA5 alone, fetched for 1988-2025 as well (the other tests do not wait for those years).
+# The temperature contrast under the jet (a check on the jet test) uses ERA5's monthly temperature, fetched for
+# 1998-2025; the earlier years come out of the wind GRIBs the release already holds.
+# The inputs (ERA5 monthly zonal means and their GRIBs, the MERRA-2 table, the ozone records, the GFZ and CPC index
+# files), the report, the JSON and the figures go to the release `solar-strat-v1` and an artifact; the results file
+# the study page (solar-strat.html) is written from is committed to studies/solar-strat/.
+#
+# CDS: ONE key, so this shares the `seas5` concurrency group with seas5.yml, seas5-lead7.yml, c3s.yml and
+# c3s-u10-skill.yml, and every request is sequential (cds_seq). Resumable: each ERA5 decade is uploaded to the release
+# the moment it lands and the next run skips it; the HTTP sources are fetched once unless `refresh` asks again.
+
+on:
+  workflow_dispatch:
+    inputs:
+      budget_min:
+        description: 'Minutes the fetch step may spend starting CDS requests'
+        required: false
+        default: '200'
+      refresh:
+        description: 'Fetch GFZ, the ONI and SWOOSH again'
+        type: boolean
+        default: false
+      mls_probe:
+        description: 'Only print the layout of one Aura MLS monthly ozone file (no tests)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # release assets, and the study page's results file
+
+concurrency:
+  group: seas5
+  cancel-in-progress: false
+
+env:
+  TAG: solar-strat-v1
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  # the layout of Aura MLS's monthly ozone file (one year, ~280 MB, Earthdata login), printed for the reader
+  mls-probe:
+    if: inputs.mls_probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOLAR_DIR: ${{ github.workspace }}/solar
+      EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+      EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat/solar_strat.py
+            scripts/sst/cpc_official_enso.py
+            scripts/lib/
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy pandas netCDF4 earthaccess
+      - run: python scripts/strat/solar_strat.py mls-probe
+
+  run:
+    if: ${{ !inputs.mls_probe }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      SOLAR_DIR: ${{ github.workspace }}/solar
+      SOLAR_TAG: solar-strat-v1
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}   # Aura MLS monthly ozone (NASA GES DISC)
+      EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat/solar_strat.py
+            scripts/strat/reference/strat_history.nc
+            scripts/strat/reference/strat_history_events.json
+            studies/solar-strat/
+            scripts/sst/cds_seq.py
+            scripts/sst/cpc_official_enso.py
+            scripts/lib/
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # Prais-Winsten, BH-FDR, pinned to the tag
+
+      - name: CDS credentials
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: |
+          if [ -z "$CDSAPI_KEY" ]; then echo "::error::secret CDSAPI_KEY is not set"; exit 1; fi
+          umask 077
+          printf 'url: %s\nkey: %s\n' "${CDSAPI_URL:-https://cds.climate.copernicus.eu/api}" "$CDSAPI_KEY" > ~/.cdsapirc
+
+      - name: Release and held inputs
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Solar cycle, geomagnetic activity and the stratosphere (analysis)" \
+              --notes "Inputs and results of scripts/strat/solar_strat.py. ERA5 monthly means (contains modified Copernicus Climate Change Service information); MERRA-2 (NASA GMAO, doi:10.5067/QBZ6MG944HW0); SBUV Merged Ozone Data v8.7 (NASA GSFC; Frith et al. 2020, doi:10.5194/amt-13-2733-2020); Aura MLS Level 3 monthly ozone v5 (NASA, doi:10.5067/AURA/MLS/DATA/3546); SWOOSH v2.74 (NOAA CSL; Davis et al. 2016, doi:10.5194/essd-8-461-2016); Kp/Ap/F10.7 from GFZ Potsdam (Matzka et al. 2021, CC BY 4.0; F10.7 from Natural Resources Canada); ONI from NOAA CPC. Analysis only." \
+              || echo "::warning::release create failed (may already exist)"
+          fi
+          mkdir -p "$SOLAR_DIR"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D "$SOLAR_DIR" --clobber \
+            -p 'era5_*.npz' -p 'merra2_zm.npz' -p 'sbuv_mod.npz' -p 'mls_o3_*.npz' -p 'swoosh_o3.nc' -p 'gfz_kp_ap_sn_f107.txt' -p 'cpc_oni.txt' \
+            || echo "::warning::no inputs from $TAG yet (first run, or the download failed)"
+          ls -la "$SOLAR_DIR"
+
+      - name: Fetch (HTTP once, CDS sequential, each unit uploaded on arrival)
+        id: fetch
+        run: |
+          set +e
+          python scripts/strat/solar_strat.py fetch --budget-min "${{ inputs.budget_min }}" ${{ inputs.refresh && '--refresh' || '' }}
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then echo "::warning::some inputs are still missing (rc $rc); dispatch again to resume"; fi
+          exit 0
+
+      - name: Tests, JSON, figures
+        if: steps.fetch.outputs.rc == '0'
+        run: |
+          python scripts/strat/solar_strat.py build
+          { echo '```'; cat "$SOLAR_DIR/out/solar_strat_report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # the study page (solar_strat_page.py) is written from this file and draws its own charts from it
+      - name: Results for the study page
+        if: steps.fetch.outputs.rc == '0'
+        run: |
+          python scripts/strat/solar_strat.py site --dest /tmp/solar-site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            mkdir -p studies/solar-strat && cp /tmp/solar-site/* studies/solar-strat/
+            git add --sparse studies/solar-strat
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "data update: solar study results"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
+
+      - name: Artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: solar-strat
+          path: ${{ github.workspace }}/solar/out/
+          if-no-files-found: warn

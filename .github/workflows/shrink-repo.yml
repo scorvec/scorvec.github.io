@@ -1,0 +1,108 @@
+name: Collapse branch history
+
+# Destructive: replaces a branch's history with a single commit of its current tree and force-pushes it, so GitHub
+# can garbage-collect the old objects. Generated figures are rewritten daily, so the repository regrows by a few GB a
+# month. It runs every week on main and the two skewt branches that keep history (the other data branches are
+# force-pushed as one commit by their own jobs), and on demand for one branch (confirm=SHRINK).
+#
+# Weekly: three slots, Sunday to Tuesday, because this repo's cron firings arrive hours late or not at all; the first
+# that runs collapses, and a later one finds the branch collapsed in the last six days (no commit older than that) and
+# stops. A branch that is already one commit is left alone.
+#
+# Every job that pushes to main commits on a fresh fetch of it (reset to origin/main) and retries a rejected push, so
+# a collapse during its run costs it one retry. A clone with the old history refuses to merge the new one ("unrelated
+# histories"): list its unpushed commits with git log origin/main@{1}..HEAD, then git reset --keep origin/main.
+#
+# The push is leased on the tip that was collapsed: a data commit that lands meanwhile makes the lease fail, and the
+# step retries from the new tip, so no commit is ever overwritten. When main is collapsed, every tag is re-pointed to
+# the new commit too (a tag left on an old commit would keep that history reachable); release assets belong to the
+# tag name and are unaffected.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type SHRINK to confirm the history collapse and force-push'
+        required: true
+        default: ''
+      branch:
+        description: 'Branch to collapse'
+        required: true
+        default: 'main'
+      message:
+        description: 'Message of the single remaining commit'
+        required: true
+        default: 'scorvec.com: weather and climate diagnostics'
+  schedule:
+    - cron: '20 7 * * 0'
+    - cron: '20 7 * * 1'
+    - cron: '20 7 * * 2'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shrink-repo
+  cancel-in-progress: false
+
+jobs:
+  shrink:
+    if: ${{ github.event_name == 'schedule' || inputs.confirm == 'SHRINK' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJSON(github.event_name == 'schedule' && '["main", "skewt-archive", "skewt-climo"]' || format('["{0}"]', inputs.branch)) }}
+    env:
+      BRANCH: ${{ matrix.branch }}
+      MESSAGE: "${{ inputs.message || 'scorvec.com: weather and climate diagnostics' }}"
+    steps:
+      - name: Due this week?
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          due=true
+          if [ "$EVENT" = schedule ]; then
+            api="repos/$GITHUB_REPOSITORY/commits?sha=$BRANCH"
+            n=$(gh api "$api&per_page=2" --jq length)
+            old=$(gh api "$api&per_page=1&until=$(date -u -d '6 days ago' +%Y-%m-%dT%H:%M:%SZ)" --jq length)
+            if [ "$n" -lt 2 ]; then echo "$BRANCH is one commit already"; due=false
+            elif [ "$old" = 0 ]; then echo "$BRANCH was collapsed in the last six days"; due=false; fi
+          fi
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tip
+        if: steps.due.outputs.due == 'true'
+        uses: actions/checkout@v7    # depth 1: only the current tree is kept, and a shallow push sends one commit
+        with:
+          ref: ${{ matrix.branch }}
+
+      - name: Collapse to one commit and force-push with a lease
+        if: steps.due.outputs.due == 'true'
+        run: |
+          set -euo pipefail
+          export GIT_AUTHOR_NAME="Shawn Corvec" GIT_AUTHOR_EMAIL="26825570+scorvec@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          for attempt in 1 2 3 4 5; do
+            git fetch -q --depth 1 origin "refs/heads/$BRANCH"
+            OLD=$(git rev-parse FETCH_HEAD)
+            NEW=$(git commit-tree "FETCH_HEAD^{tree}" -m "$MESSAGE")
+            if git push --force-with-lease="refs/heads/$BRANCH:$OLD" origin "$NEW:refs/heads/$BRANCH"; then
+              echo "Collapsed $BRANCH: $OLD -> $NEW (attempt $attempt)"
+              break
+            fi
+            [ "$attempt" = 5 ] && { echo "::error::$BRANCH kept moving; nothing was overwritten. Re-run later."; exit 1; }
+            sleep 20
+          done
+          if [ "$BRANCH" = main ]; then
+            git ls-remote --tags origin | awk '$2 !~ /\^\{\}$/ { sub("refs/tags/", "", $2); print $2 }' \
+              | while read -r tag; do
+                  if git push -q --force origin "$NEW:refs/tags/$tag"; then echo "tag $tag -> $NEW"
+                  else echo "::warning::tag $tag was not moved"; fi
+                done
+          fi
+          echo "GitHub garbage-collects the orphaned objects over the following days."
