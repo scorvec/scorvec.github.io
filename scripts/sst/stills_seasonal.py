@@ -456,8 +456,8 @@ def has_cal(e: dict) -> bool:
 
 
 def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key: str, cal: bool, path: Path) -> None:
-    """One member index of an issue: the hindcast's spread, last issue's mean, the fan, the members (or the fit to
-    observations) and the observed months. An index in its own units is drawn about the hindcast mean."""
+    """One member index of an issue: the hindcast's spread, last issue's mean over the same months, the members' fan
+    (or the fit to observations) and the observed months. An index in its own units is drawn about the hindcast mean."""
     absolute, wind = bool(e.get("absolute")), key.startswith(("u60", "qbo"))
     both = has_cal(e) and not absolute  # the index has a calibrated sheet too: this one says which it is
     x = np.array([mnum(v) for v in e["valid"]])
@@ -502,8 +502,6 @@ def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key:
     else:
         q = {k: arr(e[k]) for k in ("mean", "p10", "p25", "p75", "p90")}
         handles += fan_handles(SEAS5)
-        if e.get("members"):
-            handles.append(line_handle(f"members ({len(e['members'])})", SEAS5, 0.8, alpha=0.45))
         handles.append(line_handle(f"{issue_name(issue)} issue, mean", SEAS5, 2.8, marker="o", ms=6.5, mec="white"))
     ot, ct = e.get("obs_tail") or [], e.get("cpc_tail") or []
     f0 = mnum(e["valid"][0])
@@ -545,19 +543,14 @@ def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key:
     if wind or not absolute:
         ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
     n0 = f0
-    if pe:
+    if pe:  # over this issue's months only: its own first month is a forecast of a month now past
         px, py = np.array([mnum(v) for v in pe["valid"]]), arr(pe["mean"])
-        ax.plot(px, py, color=SEAS5, lw=1.9, ls=(0, (4, 2.2)), alpha=0.7, zorder=4)
-        drawn.append(py[px >= f0 - HISTORY])
-        n0 = max(f0 - HISTORY, min(n0, int(px[0])))
+        ax.plot(px[px >= f0], py[px >= f0], color=SEAS5, lw=1.9, ls=(0, (4, 2.2)), alpha=0.7, zorder=4)
+        drawn.append(py[px >= f0])
     fan(ax, x, q, SEAS5)
     if cal:
         ax.plot(x, arr(e["mean"]), color=SEAS5, lw=1.5, ls=(0, (1, 1.6)), zorder=5)
         drawn.append(arr(e["mean"]))
-    elif e.get("members"):
-        mem = rows(e["members"], len(x))
-        ax.plot(x, mem.T, color=SEAS5, lw=0.6, alpha=0.3, zorder=3)
-        drawn += [np.nanpercentile(mem, 1, axis=0), np.nanpercentile(mem, 99, axis=0)]
     mean_line(ax, x, q["mean"], SEAS5)
     last = q["mean"][-1]
     digits = 0 if e.get("units") == "m" else 1 if absolute else 2
