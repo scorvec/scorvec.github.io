@@ -121,7 +121,7 @@ def _hooks() -> None:
         else:
             labels(self)
         out = save(self, *args, dpi=dpi, **kw)
-        audit(self, name)
+        audit(self, name, cropped=kw.get("bbox_inches", mpl.rcParams["savefig.bbox"]) == "tight")
         return out
 
     Figure.__init__, Figure.savefig, Figure._house = __init__, savefig, True
@@ -194,10 +194,11 @@ def stipple(ax, lon, lat, mask, transform=None, zorder: float = 3.5, color: str 
 _AUDITED = set()  # the places a finding has been printed for (a loop's frames print one)
 
 
-def audit(fig, name=None) -> list:
+def audit(fig, name=None, cropped: bool = False) -> list:
     """The figure's own lines of text checked after it is drawn: its titles, axis labels, legends and the text set on
     the figure, for any that runs off the figure or over another. Each finding is printed once per output folder as
-    a workflow warning (HOUSE_AUDIT=0: not at all) and returned; a larger type scale is rolled out against these."""
+    a workflow warning (HOUSE_AUDIT=0: not at all) and returned; a larger type scale is rolled out against these.
+    ``cropped``: the save takes the figure's contents, wherever they are, so nothing can run off it."""
     if os.environ.get("HOUSE_AUDIT") == "0":
         return []
     try:
@@ -207,11 +208,16 @@ def audit(fig, name=None) -> list:
             found = _findings(fig, fig.canvas.get_renderer())
     except AttributeError:
         return []
+    if cropped:
+        found = [f for f in found if not f.endswith(OFF)]
     where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else "?"
     if found and where not in _AUDITED:
         _AUDITED.add(where)
         print(f"::warning::house audit, {name}: " + "; ".join(found[:6]), flush=True)
     return found
+
+
+OFF = "runs off the figure"
 
 
 def _findings(fig, r) -> list:
@@ -230,7 +236,7 @@ def _findings(fig, r) -> list:
             if a.get_visible() and a.get_text().strip() and not a.get_clip_on():
                 e = a.get_window_extent(r)
                 if e.width > 0 and (e.x0 < -2 or e.y0 < -2 or e.x1 > fig.bbox.width + 2 or e.y1 > fig.bbox.height + 2):
-                    found.append(f'note "{" ".join(a.get_text().split())[:40]}" runs off the figure')
+                    found.append(f'note "{" ".join(a.get_text().split())[:40]}" {OFF}')
     for a, kind in parts:
         said = a.get_text().strip() if hasattr(a, "get_text") else kind
         if not a.get_visible() or not said:
@@ -243,7 +249,7 @@ def _findings(fig, r) -> list:
             continue
         said = " ".join(said.split())[:40]
         if e.x0 < -2 or e.y0 < -2 or e.x1 > fig.bbox.width + 2 or e.y1 > fig.bbox.height + 2:
-            found.append(f'{kind} "{said}" runs off the figure')
+            found.append(f'{kind} "{said}" {OFF}')
         for e2, kind2, said2 in seen:
             w, h = min(e.x1, e2.x1) - max(e.x0, e2.x0), min(e.y1, e2.y1) - max(e.y0, e2.y0)
             if w > 3 and h > -1 and "legend" not in (kind, kind2):  # (lines that touch read as one)
