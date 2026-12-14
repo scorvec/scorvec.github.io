@@ -201,9 +201,21 @@ def audit(fig, name=None) -> list:
     if os.environ.get("HOUSE_AUDIT") == "0":
         return []
     try:
-        r = fig.canvas.get_renderer()
+        found = _findings(fig, fig.canvas.get_renderer())
+        if found:  # a save at another resolution, or cropped, leaves its own positions behind: lay out again
+            fig.draw_without_rendering()
+            found = _findings(fig, fig.canvas.get_renderer())
     except AttributeError:
         return []
+    where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else "?"
+    if found and where not in _AUDITED:
+        _AUDITED.add(where)
+        print(f"::warning::house audit, {name}: " + "; ".join(found[:6]), flush=True)
+    return found
+
+
+def _findings(fig, r) -> list:
+    """The lines of text that run off the figure or over another, as the figure was last laid out."""
     parts = [(t, "text") for t in fig.texts] + [(leg, "legend") for leg in fig.legends]
     for ax in fig.axes:
         if not ax.get_visible():
@@ -237,10 +249,6 @@ def audit(fig, name=None) -> list:
             if w > 3 and h > -1 and "legend" not in (kind, kind2):  # (lines that touch read as one)
                 found.append(f'{kind} "{said}" over {kind2} "{said2}"')
         seen.append((e, kind, said))
-    where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else "?"
-    if found and where not in _AUDITED:
-        _AUDITED.add(where)
-        print(f"::warning::house audit, {name}: " + "; ".join(found[:6]), flush=True)
     return found
 
 
