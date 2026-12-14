@@ -1,5 +1,5 @@
 {
- "built": "2026-12-14 18:38Z",
+ "built": "2026-12-14 18:48Z",
  "newest_init": "2026-12-14 12Z",
  "window": [
   "2026-12-15",
@@ -943,18 +943,13 @@
     ]
    },
    "gefs": {
-    "init": "2026-12-14 06Z",
+    "init": "2026-12-14 12Z",
     "members": 31,
     "share": 0.0,
     "wmo": 0.0,
-    "u10_min_mean": 33.0,
-    "u10_min_p10": 21.1,
+    "u10_min_mean": 32.8,
+    "u10_min_p10": 20.9,
     "runs": [
-     [
-      "2026-11-14T06",
-      0.0,
-      0.0
-     ],
      [
       "2026-11-14T12",
       0.0,
@@ -1534,6 +1529,11 @@
       "2026-12-14T06",
       0.0,
       0.0
+     ],
+     [
+      "2026-12-14T12",
+      0.0,
+      0.0
      ]
     ]
    },
@@ -1898,17 +1898,17 @@
     "winters": 41
    },
    "gefs": {
-    "init": "2026-12-14 06Z",
+    "init": "2026-12-14 12Z",
     "members": 31,
     "days": [
      "2026-12-25",
      "2026-12-29"
     ],
-    "mean": 36.8,
+    "mean": 36.3,
     "normal": 41.9,
-    "anom": -5.1,
-    "above": 0.06,
-    "p": 4.63e-07,
+    "anom": -5.6,
+    "above": 0.13,
+    "p": 3.4e-05,
     "top10": 0.0,
     "bottom10": 0.0,
     "winters": 41
@@ -1931,7 +1931,7 @@
    }
   },
   "verdict": "weaker",
-  "anom_mean": -6.8
+  "anom_mean": -6.9
  },
  "extended": {
   "weeks": [
@@ -2483,15 +2483,15 @@
     "z_sib_max": 1.1
    },
    "gefs": {
-    "init": "2026-12-14 06Z",
+    "init": "2026-12-14 12Z",
     "members": 31,
-    "wave2_share": 0.2,
-    "z_peak": 1.6,
-    "z_peak_day": 13,
-    "flux_min": 13.9,
+    "wave2_share": 0.21,
+    "z_peak": 1.4,
+    "z_peak_day": 12,
+    "flux_min": 13.6,
     "ri_event_share": 0.0,
     "z_can_min": -0.2,
-    "z_sib_max": 0.1
+    "z_sib_max": 0.3
    },
    "geps": {
     "init": "2026-12-14 12Z",
@@ -2566,7 +2566,7 @@
     "kind": "top-down"
    },
    "gefs": {
-    "init": "2026-12-14 06Z",
+    "init": "2026-12-14 12Z",
     "members": 31,
     "now": false,
     "cap100_day15": -0.2,
@@ -2632,14 +2632,14 @@
     "frac100_day15": 0.02
    },
    "gefs": {
-    "init": "2026-12-14 00Z",
-    "p_positive": 0.41,
+    "init": "2026-12-14 12Z",
+    "p_positive": 0.47,
     "base_rate": 0.5,
     "window": [
      "2026-12-30",
      "2027-01-28"
     ],
-    "cap100_day15": -0.4,
+    "cap100_day15": -0.2,
     "frac100_day15": 0.0
    },
    "geps": {
@@ -2703,7 +2703,7 @@
     "random_p": 0.0005
    }
   },
-  "p_positive_mean": 0.47,
+  "p_positive_mean": 0.49,
   "cap100_day15_mean": -0.1,
   "regime": "all_days"
  },
@@ -2718,7 +2718,7 @@
     "onset": null
    },
    "gefs": {
-    "init": "2026-12-14 06Z",
+    "init": "2026-12-14 12Z",
     "onset": null
    },
    "geps": {
@@ -3618,7 +3618,7 @@
   "link_runs": {
    "aifs": "2026-12-14 06Z",
    "ifs": "2026-12-14 00Z",
-   "gefs": "2026-12-14 06Z",
+   "gefs": "2026-12-14 12Z",
    "geps": "2026-12-14 12Z"
   }
  },
@@ -3809,15 +3809,15 @@
     "items": {
      "source": {
       "days": 15,
-      "value": 0.71,
+      "value": 0.57,
       "met": true,
-      "share": 0.97,
+      "share": 0.84,
       "members": 31,
       "tested": true
      },
      "tilt": {
       "days": 15,
-      "value": 59.7,
+      "value": 59.5,
       "met": true,
       "share": 1.0,
       "members": 31,
@@ -3825,9 +3825,9 @@
      },
      "flux": {
       "days": 15,
-      "value": 0.51,
+      "value": 0.53,
       "met": true,
-      "share": 0.52,
+      "share": 0.55,
       "members": 31,
       "tested": true
      },
@@ -3841,20 +3841,20 @@
      },
      "slowing": {
       "days": 15,
-      "value": 14.3,
+      "value": 16.2,
       "met": false,
-      "share": 0.23,
+      "share": 0.26,
       "members": 31,
       "tested": true
      }
     },
-    "index": 1.26,
+    "index": 1.29,
     "parts": {
-     "source": 1.61,
-     "tilt": 0.66,
-     "flux": 1.31,
+     "source": 1.35,
+     "tilt": 0.65,
+     "flux": 1.35,
      "upward": 1.62,
-     "slowing": 1.11
+     "slowing": 1.46
     },
     "pct": 0.92,
     "runs": [
@@ -3893,6 +3893,10 @@
      [
       "2026-12-14T06",
       1.26
+     ],
+     [
+      "2026-12-14T12",
+      1.29
      ]
     ]
    },
