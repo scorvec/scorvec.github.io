@@ -1,9 +1,9 @@
 {
- "built": "2026-12-14 05:20Z",
- "newest_init": "2026-12-13 18Z",
+ "built": "2026-12-14 08:53Z",
+ "newest_init": "2026-12-14 00Z",
  "window": [
-  "2026-12-14",
-  "2026-12-28"
+  "2026-12-15",
+  "2026-12-29"
  ],
  "ssw_season": true,
  "names": {
@@ -2533,11 +2533,11 @@
     "kind": "top-down"
    },
    "aifs1": {
-    "init": "2026-12-13 18Z",
+    "init": "2026-12-14 00Z",
     "members": 1,
     "now": false,
-    "cap100_day15": -0.7,
-    "cap10_day15": -0.2,
+    "cap100_day15": -0.1,
+    "cap10_day15": -0.0,
     "frac100_day15": null,
     "cross100": "2026-11-19",
     "cross10": "2026-10-29",
@@ -2596,7 +2596,7 @@
   "shear_init": "2026-12-13 18Z",
   "shear_min": 23.4,
   "shear_max": 41.3,
-  "shear_normal": 14.7,
+  "shear_normal": 7.0,
   "zonal_mean_downward": [],
   "canada_downward": [],
   "active": [
