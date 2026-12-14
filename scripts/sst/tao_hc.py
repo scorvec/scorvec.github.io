@@ -320,12 +320,20 @@ def index(
 
 
 def smooth(s: pd.Series, n: int = 15) -> pd.Series:
-    """Centred n-day mean where the full window exists; at the TAIL only, the trailing mean
-    (>= n//2+1 days). Never drawn on a day whose own raw value is NaN - the old version filled
-    every interior gap and ran the line up to 7 days past the last valid day."""
+    """Centred n-day mean where the full window exists; over the last n//2 days, where it cannot,
+    the least-squares line through the last n days (>= n//2+1 of them valid). That line passes
+    through the window's mean at its centre, so it meets the centred mean there and carries the
+    recent slope to the last day; a trailing mean lags n//2 days and replayed the week before.
+    Never drawn on a day whose own raw value is NaN."""
     c = s.rolling(n, center=True, min_periods=n).mean()
-    tr = s.rolling(n, min_periods=n // 2 + 1).mean()
     last = s.last_valid_index()
-    tail = s.index > (last - pd.Timedelta(days=n // 2)) if last is not None else np.zeros(len(s), bool)
-    out = c.where(c.notna() | ~tail, tr)
-    return out.where(s.notna())
+    if last is None:
+        return c
+    win = s[(s.index > last - pd.Timedelta(days=n)) & (s.index <= last)]
+    ok = win.notna().to_numpy()
+    if ok.sum() >= n // 2 + 1:
+        x = np.asarray((win.index - last).days, float)
+        slope, level = np.polyfit(x[ok], win.to_numpy()[ok], 1)
+        tail = win.index > last - pd.Timedelta(days=n // 2)
+        c = c.where(c.notna(), pd.Series(level + slope * x[tail], index=win.index[tail]).reindex(c.index))
+    return c.where(s.notna())
