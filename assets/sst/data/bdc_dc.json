@@ -1,6 +1,6 @@
 {
  "cycle": "20261215_00",
- "made": "2026-12-15T12:35Z",
+ "made": "2026-12-15T14:16Z",
  "units": "1e9 kg/s",
  "method": "downward control: psi* = -(2 pi a cos phi / g) * int_top^p (div F / (a cos phi) + X) / fhat dp",
  "gwd_source": {
@@ -2265,5 +2265,5 @@
    }
   }
  },
- "runtime_s": 194
+ "runtime_s": 35
 }

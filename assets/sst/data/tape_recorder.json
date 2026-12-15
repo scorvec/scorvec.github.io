@@ -1,5 +1,5 @@
 {
- "made": "2026-12-15T12:36Z",
+ "made": "2026-12-15T14:16Z",
  "last_mls_day": "2026-09-17",
  "last_geosfp_day": "2026-12-14",
  "band": "10S-10N",
@@ -537,13 +537,13 @@
     "2026-12-14"
    ]
   },
-  "geosfp_direct_70": 0.322,
-  "geosfp_dc_70": 0.325,
-  "geosfp_direct_100": 0.4,
-  "geosfp_dc_100": 0.412,
+  "geosfp_direct_70": 0.316,
+  "geosfp_dc_70": 0.324,
+  "geosfp_direct_100": 0.394,
+  "geosfp_dc_100": 0.407,
   "geosfp_window": [
-   "2026-09-05",
-   "2026-12-13"
+   "2026-09-06",
+   "2026-12-14"
   ]
  },
  "entry": {
