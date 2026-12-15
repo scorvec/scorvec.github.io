@@ -1,1 +1,1 @@
-{"issue":"202612","generated":"2026-12-15 00:15 UTC","missing_tables":["tele_nh_L7","tele_strat_L7","tele_polar_L7","popT_hc_L7","xdays_us_L7","snow_na_L7","snow_normal_L7"],"missing_lead7_forecast":[],"pending_fetches":["fetch extremes (daily Tmax/Tmin)"],"failed":[],"complete":false}
+{"issue":"202612","generated":"2026-12-15 20:22 UTC","missing_tables":["snow_na_L7"],"missing_lead7_forecast":[],"pending_fetches":["fetch extremes (daily Tmax/Tmin)"],"failed":[],"complete":false}
