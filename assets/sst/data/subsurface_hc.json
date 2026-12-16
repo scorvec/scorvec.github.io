@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-15T15:53Z",
+ "generated": "2026-12-16T04:22Z",
  "event_year": 2026,
- "last_day": "2026-12-13",
- "value_raw": 1.632,
- "value_15d": 1.685,
+ "last_day": "2026-12-14",
+ "value_raw": 1.555,
+ "value_15d": 1.638,
  "rule": {
   "persist_days": 10,
   "min_moorings": 6,
@@ -367,14 +367,6 @@
   ]
  },
  "recent": [
-  {
-   "date": "2026-10-15",
-   "n_live": 7,
-   "n_fill": 1,
-   "n_carried": 0,
-   "cat": 1,
-   "raw": 2.878
-  },
   {
    "date": "2026-10-16",
    "n_live": 8,
@@ -845,7 +837,15 @@
    "n_fill": 2,
    "n_carried": 0,
    "cat": 1,
-   "raw": 1.632
+   "raw": 1.611
+  },
+  {
+   "date": "2026-12-14",
+   "n_live": 6,
+   "n_fill": 2,
+   "n_carried": 0,
+   "cat": 1,
+   "raw": 1.555
   }
  ]
 }
