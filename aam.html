@@ -26,6 +26,7 @@
   .chart-card-header p { font-size: 1.15rem; line-height: 1.55; font-weight: 500; color: var(--ink2); max-width: 110ch; }
   .ss-main :is(.chart-sources, .chart-updated) { font-size: 1rem; }
   .plot { width: 100%; height: min(62vh, 560px); min-height: 340px; }
+  #aam_fig { display: block; width: 100%; height: auto; }   /* the static figure of the first view */
   .plot.tall { height: min(76vh, 700px); min-height: 460px; }
   .plot.short { height: min(36vh, 300px); min-height: 220px; }
   .plot[hidden] { display: none; }
@@ -362,7 +363,7 @@
 
     <section class="chart-card" id="card-aam">
       <div class="chart-card-header"><h2>Angular momentum of the winds: the globe and each hemisphere</h2><p data-k="aam_line">&ndash;</p></div>
-      <div class="pad"><div class="plot" id="ch_aam"></div></div>
+      <div class="pad"><img class="fig" id="aam_fig" alt="The angular momentum of the winds over the last year for the globe and each hemisphere, with the normal and the IFS-ENS forecast" width="1560" height="792"></div>
     </section>
 
     <section class="chart-card" id="card-lod">
@@ -483,7 +484,7 @@
       how: { label: "How it works", dom: function () { return "card-how"; }, about: "about-how",
         cap: function () { return ""; } },
       aam: { label: "Angular momentum of the winds", dom: function () { return "card-aam"; }, about: "about-aam",
-        cap: function () { return "Solid ERA5, then the IFS-ENS mean and 10–90% range; dashed the 1991–2020 normal, shaded ±1σ of a day."; } },
+        cap: function () { return ""; } },
       lod: { label: "Length of day",
         a: { label: "View", items: [["lod", "Day length"], ["dev", "Against normal"]] },
         b: function (a) { return { label: "Span", items: [["3m", "3 months"], ["1y", "1 year"], ["2y", "2 years"]].concat(a === "dev" ? [] : [["all", "Since 1992"]]) }; },
@@ -738,29 +739,15 @@
   // ── the angular momentum itself ───────────────────────────────────────────
   // the wind term, not its anomaly: the seasonal cycle of each hemisphere and how the globe's total splits between them
   function drawAam() {
-    var A = D.absolute; if (!A) return plot("ch_aam", [], {});
-    var xo = A.dates.map(function (d) { return d + "T12:00"; }), xs = A.span.map(function (d) { return d + "T12:00"; });
-    var tr = [], words = [];
-    [["G", "Globe", C.ink], ["NH", "Northern Hemisphere", C.fric], ["SH", "Southern Hemisphere", C.mtn]].forEach(function (q) {
-      var R = A[q[0]], h = { hovertemplate: "%{y:.1f}" };
-      tr = tr.concat(band(xs, R.normal.map(function (v, i) { return v - R.sd[i]; }), R.normal.map(function (v, i) { return v + R.sd[i]; }), "", hexa(q[2], 0.10), { showlegend: false }));
-      tr.push(line(xs, R.normal, q[1] + " normal", q[2], 1.3, { line: { color: q[2], width: 1.3, dash: "dash" }, showlegend: false, hoverinfo: "skip" }));
-      tr.push(line(xo, R.obs, q[1], q[2], 2.4, h));
-      if (R.fc) {
-        tr = tr.concat(band(A.valid, R.fc.p10, R.fc.p90, "", hexa(q[2], 0.28), { showlegend: false }));
-        tr.push(line(A.valid, R.fc.mean, q[1] + ", IFS-ENS", q[2], 2.4, { showlegend: false, hovertemplate: "%{y:.1f}" }));
-      }
-      var e = R.obs.length - 1; while (e > 0 && !num(R.obs[e])) e--;
-      var nrm = R.normal[A.span.indexOf(A.dates[e])];
-      words.push(q[1].toLowerCase().replace("northern h", "Northern H").replace("southern h", "Southern H") + " " + fmt(R.obs[e], 1) + " (normal " + fmt(nrm, 1) + ")");
+    var A = D.absolute, img = $("aam_fig"); if (!A) return;
+    img.onerror = function () { img.hidden = true; };   // a figure not published yet leaves the sentence alone
+    if (!img.getAttribute("src")) img.src = "assets/sst/aam_absolute.webp?v=" + encodeURIComponent(D.made);   // drawn with this data (aam_page.py)
+    var words = [["G", "globe"], ["NH", "Northern Hemisphere"], ["SH", "Southern Hemisphere"]].map(function (q) {
+      var R = A[q[0]], e = R.obs.length - 1; while (e > 0 && !num(R.obs[e])) e--;
+      return q[1] + " " + fmt(R.obs[e], 1) + " (normal " + fmt(R.normal[A.span.indexOf(A.dates[e])], 1) + ")";
     });
     setH("aam_line", "ERA5, " + dmy(A.dates[A.dates.length - 1]) + ", in " + AAM_U + ": " + words.join("; ") + ".");
-    var V = A.valid ? vline(A.valid[0], "forecast →") : { shapes: [], annotations: [] };
-    plot("ch_aam", tr, layout({ yaxis: { title: { text: "angular momentum of the winds, " + AAM_U }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.2 },
-                                legend: { orientation: "h", traceorder: "normal", x: 0, y: 1.02, yanchor: "bottom", font: { size: narrow() ? 12 : 13.5 } },
-                                shapes: V.shapes, annotations: V.annotations }));
   }
-  function hexa(h, a) { var n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
 
   // ── length of day ─────────────────────────────────────────────────────────
   function drawLod(a, b) {
