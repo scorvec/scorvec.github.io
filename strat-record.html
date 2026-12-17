@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Stratosphere&rsquo;s Record &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec</title>
+<title>Stratosphere Observations and History &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec</title>
 <meta name="description" content="The QBO from radiosondes and its zero-wind line, the Brewer–Dobson circulation, and every winter and sudden stratospheric warming since 1980 with what followed at the surface.">
 <link rel="canonical" href="https://scorvec.com/strat-record.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="The Stratosphere&rsquo;s Record &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec">
+<meta property="og:title" content="Stratosphere Observations and History &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec">
 <meta property="og:description" content="The QBO from radiosondes and its zero-wind line, the Brewer–Dobson circulation, and every winter and sudden stratospheric warming since 1980 with what followed at the surface.">
 <meta property="og:url" content="https://scorvec.com/strat-record.html">
 <meta property="og:image" content="https://scorvec.com/assets/qbo/qbo_section.webp">
 <meta property="og:site_name" content="Shawn Corvec &mdash; Weather &amp; Climate Monitors">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The Stratosphere&rsquo;s Record &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec">
+<meta name="twitter:title" content="Stratosphere Observations and History &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec">
 <meta name="twitter:description" content="The QBO from radiosondes and its zero-wind line, the Brewer–Dobson circulation, and every winter and sudden stratospheric warming since 1980 with what followed at the surface.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -196,7 +196,7 @@
 <!-- sh:end -->
 <main id="main">
   <div class="page-header">
-    <h1>The stratosphere&rsquo;s record</h1>
+    <h1>Stratosphere observations and history</h1>
     <p class="sub">The QBO, the Brewer&ndash;Dobson circulation, and every winter and sudden warming since 1980 with what followed at the surface.</p>
 
   </div>
@@ -308,7 +308,7 @@
     {
       "@context": "https://schema.org",
       "@type": "WebPage",
-      "name": "The stratosphere's record: the QBO, the Brewer-Dobson circulation and every sudden stratospheric warming since 1980",
+      "name": "Stratosphere observations and history: the QBO, the Brewer-Dobson circulation and every sudden stratospheric warming since 1980",
       "url": "https://scorvec.com/strat-record.html",
       "description": "The quasi-biennial oscillation from radiosondes since the 1950s and its zero-wind line, the Brewer-Dobson circulation, the water-vapour tape recorder and the age of air, every winter and sudden stratospheric warming since 1980 on MERRA-2 with what followed at the surface, and how the QBO and El Niño set a winter's odds.",
       "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec", "url": "https://scorvec.com/"},
@@ -320,11 +320,11 @@
       ]
     }
     </script>
-<script src="/assets/strat_nav.js?v=4af5ab7d37"></script>
+<script src="/assets/strat_nav.js?v=07565ee792"></script>
 <script>
 window.STAGE = {
   guide: "/guides/strat-record.html",
-  open: ["Record and background"],
+  open: STRAT_NAV.open,
   rows: ["View", "Level"],
   groups: STRAT_NAV.groups("record"),
   products: {
@@ -354,12 +354,12 @@ window.STAGE = {
           dom: function (a) { return a === "table" ? "dom-shssw" : null; }, fit: false,
           img: function (a) { return "assets/sst/strat_hist_" + (a === "gallery" ? "gallery" : "timeline") + ".webp?v=d144b78b3729"; }, about: "about-shssw",
           cap: function (a) { return a === "gallery" ? "10 hPa height at each warming." : "MERRA-2, 1980–2026."; }},
-  shdrip: {label: "Dripping paint", a: {label: "Events", items: [["ssw_all","All SSWs"],["ssw_deep","Deep"],["ssw_shallow","Shallow"],["ssw_split","Splits"],["ssw_disp","Displacements"],["sv","Strong vortex"]]},
+  shdrip: {label: "Polar-cap height around sudden warmings (dripping paint)", a: {label: "Events", items: [["ssw_all","All SSWs"],["ssw_deep","Deep"],["ssw_shallow","Shallow"],["ssw_split","Splits"],["ssw_disp","Displacements"],["sv","Strong vortex"]]},
           b: function (a) { return {label: "Data", items: (a === "ssw_split" || a === "ssw_disp") ? [["m2z","MERRA-2 polar-cap height"]]
                                     : [["m2z","MERRA-2 polar-cap height"],["m2u","MERRA-2 u(60°N)"],["cmip6","CMIP6 u(60°N), 9 models"]]}; },
           img: function (a, b) { return "assets/sst/strat_hist_drip_" + (b === "m2u" || b === "cmip6" ? b + "_" : "") + a + ".webp?v=d144b78b3729"; }, fit: false, about: "about-shdrip",
           cap: function (a, b) { return b === "cmip6" ? "9 CMIP6 models; shaded where they robustly agree." : b === "m2u" ? "MERRA-2, drawn as the CMIP6 chart is." : "MERRA-2; red, a weak vortex."; }},
-  shfollow: {label: "What usually follows", a: {label: "View", items: [["map","Map, days 1–30"],["map2","Map, days 31–60"],["ao","Arctic Oscillation"],["nao","NAO"],["regions","By region"]]},
+  shfollow: {label: "Surface weather after sudden warmings", a: {label: "View", items: [["map","Map, days 1–30"],["map2","Map, days 31–60"],["ao","Arctic Oscillation"],["nao","NAO"],["regions","By region"]]},
           b: {label: "Data", items: [["obs","ERA5 / MERRA-2, since 1980"],["cmip6","CMIP6, 9 models"]]},
           c: function (a, b) { if (a === "nao" && b !== "cmip6") return {label: "Definition", items: [["nao","CPC"],["nao_hurrell","Hurrell stations"],["nao_pc","Hurrell PC"],["nao_jones","Jones"],["gbi","Greenland blocking"]]};
                                return (a === "map" || a === "map2") ? {label: "Events", items: b === "cmip6"
@@ -370,7 +370,7 @@ window.STAGE = {
                                     return "assets/sst/strat_hist_" + ((a === "map" || a === "map2") ? "follows_" + m + c + "_" + w : a + (b === "cmip6" ? "_cmip6" : "")) + ".webp?v=d144b78b3729"; },
           fit: false, about: "about-shfollow",
           cap: function (a, b) { return b === "cmip6" ? "9 CMIP6 models; shown where they robustly agree." : "ERA5, every event since 1980; significant only."; }},
-  shtiming: {label: "Who moves first around a sudden warming", img: function () { return "assets/sst/ssw_timing.webp?v=d144b78b3729"; }, fit: false, about: "about-shtiming",
+  shtiming: {label: "Lead and lag of each signal around sudden warmings", img: function () { return "assets/sst/ssw_timing.webp?v=d144b78b3729"; }, fit: false, about: "about-shtiming",
           cap: function () { return "28 MERRA-2 warmings; colour only where significant."; }},
   shqbo: {label: "The QBO and the polar vortex", img: function () { return "assets/sst/ssw_qbo.webp?v=d144b78b3729"; }, fit: false, about: "about-shqbo",
           cap: function () { return "Observed since 1958, significant levels in colour; five CMIP6 models."; }},

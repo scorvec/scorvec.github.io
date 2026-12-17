@@ -381,7 +381,7 @@
       ]
     }
     </script>
-<script src="/assets/strat_nav.js?v=4af5ab7d37"></script>
+<script src="/assets/strat_nav.js?v=07565ee792"></script>
 <script>
 // old deep links to the drips' days 1-15 models, which moved when the drips were split by range
 (function () { var m = location.hash.match(/^#fdrip\/(aifs|ifs)(\/|$)/);
@@ -480,13 +480,13 @@ window.STAGE = {
           cap: function (a, b) { return a === "sec" ? "GEOS FP, 30-day mean; MERRA-2 normal in contours, shaded where significant." : "GEOS FP analyses to yesterday, then the 10-day forecast."; }},
   // split by range, so the medium-range models do not sit under weeks 3-5: fdrip keeps
   // the GEPS/GEFS days 1-35 drips (its old deep links fdrip/geps and fdrip/gefs still land), fdrip15 the AIFS-ENS/IFS-ENS ones
-  fdrip: {label: "Forecast dripping paint, days 1–35", a: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"]]},
+  fdrip: {label: "Polar-cap height, 1000–10 hPa, days 1–35 (dripping paint)", a: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"]]},
           img: function (a) { var m = a === "gefs" ? "gefs" : "geps"; return "assets/" + m + "/" + m + "_drip.webp"; },
           bust: "hourly", about: "about-fdrip", fit: false,
           cap: function (a) { return (a === "gefs" ? "GEFS" : "GEPS") + " ensemble mean after 60 days of GEOS FP."; }},
-  descent: {label: "Downward propagation monitor", img: function () { return "assets/sst/ssw_imprint.webp"; }, bust: "hourly", about: "about-descent", fit: false,
+  descent: {label: "Surface imprint index after a weak vortex", img: function () { return "assets/sst/ssw_imprint.webp"; }, bust: "hourly", about: "about-descent", fit: false,
           cap: function () { return "Every ensemble, November to April."; }},
-  dwatch: {label: "Descent watch", a: {label: "View", items: [["reach","How far down"],["ring","Ring or sector"],["link","Link to the stratosphere"],["absorb","Where the waves are absorbed"],["reachruns","How far down, run to run"],["ringruns","Westerlies, run to run"],["absorbruns","Wave driving, run to run"]]},
+  dwatch: {label: "Members with anomalies from 100 hPa down to 500 hPa", a: {label: "View", items: [["reach","How far down"],["ring","Ring or sector"],["link","Link to the stratosphere"],["absorb","Where the waves are absorbed"],["reachruns","How far down, run to run"],["ringruns","Westerlies, run to run"],["absorbruns","Wave driving, run to run"]]},
           b: function (a) { if (a === "link" || a === "absorb" || a === "absorbruns") return null;
                             var ms = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"]];
                             if (a === "ring" || a === "ringruns") ms = ms.concat([["gefs","GEFS"],["geps","GEPS"]]);
@@ -538,7 +538,7 @@ window.STAGE = {
                                  return (a === "runs" ? "assets/sst/runs/polarcap_" : "assets/sst/polarcap_") + (b || "aifs") + ".webp"; },
           bust: "hourly", about: "about-polarcap", fit: false,
           cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b || "aifs"]; return a === "all" ? "Every model's newest run; single runs dashed." : a === "runs" ? m + ": the last runs." : a === "maps" ? m + " ensemble mean, shaded where the members agree." : m + ": every member; the mean bold."; }},
-  fdrip15: {label: "Forecast dripping paint, days 1–15", a: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
+  fdrip15: {label: "Polar-cap height, 1000–10 hPa, days 1–15 (dripping paint)", a: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
           b: {label: "View", items: [["now","This run"],["change","Change since a day earlier"],["runs","Run to run"]]},
           img: function (a, b) { return b === "runs" ? "assets/sst/runs/drip_" + a + ".webp" : "assets/sst/" + a + (b === "change" ? "_drip_change.webp" : "_drip.webp"); },
           bust: "hourly", about: "about-fdrip", fit: false,
@@ -550,7 +550,7 @@ window.STAGE = {
           b: {label: "Measure", items: [["tot","All waves"],["k1","Wave 1"],["k2","Wave 2"],["ten","10-day mean"]]},
           dom: function () { return "dom-fluxrec"; }, about: "about-fluxrec",
           cap: function (a, b) { return "Each ensemble's peak in days 1–15, ranked against ERA5 1990–2026."; }},
-  compass: {label: "Wave compass", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"]]},
+  compass: {label: "Wave phase and heat flux", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"]]},
           b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
           dom: function () { return "dom-compass"; }, about: "about-compass",
           cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": the 500 hPa wave against its normal, and the 100 hPa heat flux ERA5 links to it."; }},

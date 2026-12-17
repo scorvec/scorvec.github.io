@@ -55,8 +55,8 @@ GUIDES = [
     dict(
         slug="strat-record",
         page="/strat-record.html",
-        name="stratosphere's record",
-        desc="What each figure of the stratosphere's record shows and how it is made: the QBO from radiosondes and its "
+        name="stratosphere observations and history page",
+        desc="What each figure of the stratosphere observations and history page shows and how it is made: the QBO from radiosondes and its "
         "zero-wind line, the Brewer-Dobson circulation, the tape recorder and the age of air, every winter and sudden "
         "warming since 1980, what follows at the surface, and how the QBO and El Niño set a winter's odds.",
     ),

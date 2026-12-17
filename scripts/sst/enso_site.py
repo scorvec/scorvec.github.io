@@ -90,7 +90,7 @@ PAGES = [
         out="strat-record.html",
         active="A_ATMOSPHERE",
         layout="stage",
-        title="The Stratosphere&rsquo;s Record &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec",
+        title="Stratosphere Observations and History &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec",
         desc="The QBO from radiosondes and its zero-wind line, the Brewer–Dobson circulation, and every winter and "
         "sudden stratospheric warming since 1980 with what followed at the surface.",
         canonical="https://scorvec.com/strat-record.html",
