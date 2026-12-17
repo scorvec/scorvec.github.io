@@ -257,14 +257,15 @@ document.addEventListener('click', function (e) {
    Nothing ends up under FLOOR of the body size. Explicit left, top and bottom margins grow by the same factor and the
    axes reserve room for their labels.
    Chart house style: the same wrapper gives every chart one frame, whatever the page wrote: the site's text face, tick
-   and title colours, one grid colour, one axis-line colour, one zero line, a clear background and one hover box. A
+   and title colours, one grid colour, dark axis lines, one zero line, a tinted plot panel and one hover box; lines
+   are drawn at least LINE px wide (dashed and dotted ones at least THIN). A
    colour a page chose on purpose (anything not a grey, or a hidden grid) is kept; the series' own colours are never
    touched. An axis title is bold, in ink, and never smaller than the body size; tick labels are the body size too.
    A chart element with data-chart-type="own" keeps its own sizes and frame. */
 (function () {
   "use strict";
   var DESIGN = 14, FLOOR = 0.9, FONT_KEYS = { font: 1, tickfont: 1, textfont: 1, insidetextfont: 1, outsidetextfont: 1 };
-  function base() { return innerWidth >= 1800 ? 18 : innerWidth >= 1000 ? 16 : 0; }
+  function base() { return innerWidth >= 1800 ? 19 : innerWidth >= 1000 ? 17 : 0; }
   function scaleFonts(o, k, floor, depth) {
     if (!o || typeof o !== "object" || depth > 6) return;
     if (Array.isArray(o)) { o.forEach(function (x) { scaleFonts(x, k, floor, depth + 1); }); return; }
@@ -274,7 +275,8 @@ document.addEventListener('click', function (e) {
       else if (v && typeof v === "object" && key !== "x" && key !== "y" && key !== "z" && key !== "customdata" && key !== "text") scaleFonts(v, k, floor, depth + 1);
     });
   }
-  var HOUSE = { sans: '"Source Sans 3", "Helvetica Neue", Arial, sans-serif', ink: "#1c1c1a", ink2: "#4a4744", grid: "#e8e6e0", line: "#c9c5bb", zero: "#8f8a80" };
+  var HOUSE = { sans: '"Source Sans 3", "Helvetica Neue", Arial, sans-serif', ink: "#1c1c1a", ink2: "#4a4744", grid: "#cfcbc1", line: "#4a4744", zero: "#6f6b64", panel: "#f5f3ed" };
+  var LINE = 2.6, THIN = 1.8, WIDER = 1.3;   // px: a solid line's least width, a dashed one's, and how much every line grows
   // a grey (or nothing): the frame colours a page left to taste; a hue or a clear colour was chosen for a reason
   function grey(c) {
     if (c == null) return true;
@@ -289,7 +291,7 @@ document.addEventListener('click', function (e) {
     layout.font = layout.font || {};
     layout.font.family = HOUSE.sans;
     if (grey(layout.font.color)) layout.font.color = HOUSE.ink2;
-    layout.paper_bgcolor = "rgba(0,0,0,0)"; layout.plot_bgcolor = "rgba(0,0,0,0)";
+    layout.paper_bgcolor = "rgba(0,0,0,0)"; layout.plot_bgcolor = HOUSE.panel;
     if (layout.title && typeof layout.title === "object") { layout.title.font = layout.title.font || {}; layout.title.font.family = HOUSE.sans; if (grey(layout.title.font.color)) layout.title.font.color = HOUSE.ink; }
     layout.hoverlabel = layout.hoverlabel || {};
     layout.hoverlabel.bgcolor = "#fff"; layout.hoverlabel.bordercolor = HOUSE.line;
@@ -300,6 +302,8 @@ document.addEventListener('click', function (e) {
       if (grey(a.gridcolor)) a.gridcolor = HOUSE.grid;
       if (grey(a.linecolor)) a.linecolor = HOUSE.line;
       if (grey(a.tickcolor)) a.tickcolor = HOUSE.line;
+      if (a.showline === undefined) { a.showline = true; a.linewidth = 1.4; }
+      a.tickfont = a.tickfont || {}; if (grey(a.tickfont.color)) a.tickfont.color = HOUSE.ink;
       if (grey(a.zerolinecolor)) a.zerolinecolor = HOUSE.zero;
       if (a.zerolinewidth === undefined) a.zerolinewidth = 1.4;
       if (typeof a.title === "string") a.title = { text: a.title };
@@ -308,6 +312,16 @@ document.addEventListener('click', function (e) {
         a.title.font = a.title.font || {};
         if (grey(a.title.font.color)) a.title.font.color = HOUSE.ink;
       }
+    });
+  }
+  // every drawn line heavier, and none thinner than LINE (THIN when dashed); a band's edge of width 0 stays hidden
+  function lines(traces) {
+    (traces || []).forEach(function (t) {
+      if (!t || (t.type && t.type !== "scatter" && t.type !== "scattergl") || (t.mode && t.mode.indexOf("lines") < 0)) return;
+      t.line = t.line || {};
+      if (t.line.width === 0) return;
+      var solid = !t.line.dash || t.line.dash === "solid";
+      t.line.width = Math.max(solid ? LINE : THIN, (t.line.width || 2) * WIDER);
     });
   }
   // after scaling: an axis title and its tick labels are at least the body size
@@ -323,7 +337,7 @@ document.addEventListener('click', function (e) {
     var b = base(), node = typeof el === "string" ? document.getElementById(el) : el;
     if (!layout || layout._typed || (node && node.dataset && node.dataset.chartType === "own")) return;
     Object.defineProperty(layout, "_typed", { value: true });      // a layout drawn again is styled once
-    house(layout);
+    house(layout); lines(traces);
     if (!b) return;
     var k = b / DESIGN, floor = Math.round(b * FLOOR * 2) / 2;
     layout.font = layout.font || {};
@@ -335,11 +349,23 @@ document.addEventListener('click', function (e) {
     if (m) ["l", "t", "b"].forEach(function (s) { if (typeof m[s] === "number") m[s] = Math.round(m[s] * k); });
     Object.keys(layout).forEach(function (key) { if (/^[xy]axis\d*$/.test(key) && layout[key] && layout[key].automargin === undefined) layout[key].automargin = true; });
   }
+  // a key set above the plot is placed before the top margin has grown for it, and lands on the plot's first rows:
+  // setting its place again, once drawn, puts it in the margin
+  function keyClear(P, gd) {
+    var L = gd && gd._fullLayout && gd._fullLayout.legend, key = gd && gd.querySelector && gd.querySelector(".legend"), bg = gd && gd.querySelector("rect.bg");
+    if (!L || !key || !bg || !(L.y >= 1) || L.yanchor !== "bottom") return null;
+    if (key.getBoundingClientRect().bottom <= bg.getBoundingClientRect().top + 2) return null;
+    return P.relayout(gd, { "legend.y": L.y }).then(function () { return gd; });
+  }
   function wrap(P) {
     if (!P || P._typed) return P;
     ["newPlot", "react"].forEach(function (fn) {
       var f = P[fn]; if (typeof f !== "function") return;
-      P[fn] = function (el, data, layout) { if (data && !Array.isArray(data) && data.data) fit(el, data.data, data.layout); else fit(el, data, layout); return f.apply(this, arguments); };
+      P[fn] = function (el, data, layout) {
+        if (data && !Array.isArray(data) && data.data) fit(el, data.data, data.layout); else fit(el, data, layout);
+        var out = f.apply(this, arguments);
+        return out && out.then ? out.then(function (gd) { return keyClear(P, gd) || gd; }) : out;
+      };
     });
     P._typed = true;
     return P;
