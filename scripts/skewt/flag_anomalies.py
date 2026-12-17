@@ -60,13 +60,7 @@ LABELS = {
     "850spd": "850mb wind",
     "250spd": "250mb wind",
 }
-# Physical plausibility (m / °C / mm / m/s): outside these bounds is a data error
-# anywhere on Earth, whatever the station's own envelope says - the climatology
-# builder's bounds (the 3-tail-span station fence alone lets a corrupt height
-# through: heights have fat summer tails), plus the two convective indices the
-# builder does not fence. The WASM helper can emit a missing-value sentinel
-# (~1e8) for ECAPE; without a bound it would be flagged as an all-time record.
-PHYS = {**CLIMO_PHYS, "ecape": (0, 12000), "ship": (0, 15)}
+PHYS = CLIMO_PHYS  # outside these bounds is a data error anywhere on Earth, whatever the station's own envelope says
 G = 9.80665
 
 # What a RECORD needs on top of a flag. A station's mark over a few years falls by chance every few weeks (a third of

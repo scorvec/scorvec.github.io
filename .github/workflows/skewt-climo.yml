@@ -127,6 +127,14 @@ jobs:
             echo "::error::only $NEW of the $OLD published stations rebuilt; nothing replaced"; exit 1
           fi
           cp "$RUNNER_TEMP/new"/*.json climo/
+          # a full rebuild leaves no file of the older pooled format behind: a station it could not rebuild has no
+          # climatology of its own synoptic hours to rank against
+          if [ "$FULL" = "true" ]; then
+            for f in climo/*.json; do
+              [ -e "$RUNNER_TEMP/new/$(basename "$f")" ] || grep -q '"v":2' "$f" || git rm -q --cached "$f" && true
+            done
+            git ls-files --others --exclude-standard climo | xargs -r rm -f
+          fi
           git add climo
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

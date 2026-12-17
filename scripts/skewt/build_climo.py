@@ -91,19 +91,25 @@ KEYS = [
 # record. The station-relative global fence below is too loose for
 # variables with a wide annual cycle (Green Bay published a 4017 m
 # thickness "record" that passed it comfortably).
+# The upper bounds sit just past the observed extremes (500 hPa heights near 6020 m, precipitable water near 90 mm,
+# jet cores near 130 m/s): looser ones let garbled reports stand as hundreds of stations' all-time marks.
 PHYS = {
-    "h500": (4600, 6100),
-    "thick": (4700, 6100),
+    "h500": (4600, 6050),
+    "thick": (4700, 6050),
     "850t": (-60, 45),
     "700t": (-55, 35),
-    "500t": (-60, 15),
-    "850td": (-75, 35),
-    "700td": (-75, 30),
-    "pwat": (0, 135),
+    "500t": (-60, 5),
+    "850td": (-75, 27),
+    "700td": (-75, 20),
+    "pwat": (0, 95),
     # wind speed m/s: 850 record ~ hurricane cores; 250 ~ strongest jets
     "850spd": (0, 110),
-    "250spd": (0, 165),
+    "250spd": (0, 140),
+    # the parcel helper's missing-value sentinel (~1e8) is not a value
+    "ecape": (0, 12000),
+    "ship": (0, 15),
 }
+FENCE = 7.3  # the tail fence, in median-to-p10 (or p90) spans (fenced)
 # Per-sounding values are cached, so re-aggregating (different window, new
 # percentiles) never re-downloads the 30-90 MB period-of-record file again.
 CACHE = Path(os.environ.get("CLIMO_CACHE", Path(tempfile.gettempdir()) / "climo_cache"))
@@ -426,6 +432,15 @@ def synoptic_class(hour) -> int | None:
     return None if c < 0 else c
 
 
+def fenced(v: np.ndarray) -> np.ndarray:
+    """Which of the samples lie inside the tail fence: within FENCE spans of the median, a span being the median to p10
+    below and to p90 above (1 at least). For a normal distribution that is 9 standard deviations, as wide as the fence
+    once drawn from p1 and p99; those percentiles are themselves set by the bad values once they pass 1 % of the
+    samples (a block of garbled 500 hPa heights stood as the record low at 185 stations), p10 and p90 are not."""
+    q10, q50, q90 = np.percentile(v, [10, 50, 90])
+    return (v >= q50 - FENCE * max(q50 - q10, 1.0)) & (v <= q50 + FENCE * max(q90 - q50, 1.0))
+
+
 def _anchor_table(vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.ndarray, fence: bool) -> dict:
     """Percentiles and records at every DOY anchor from the samples where `ok`, each pooling +/-DOY_WIN days."""
     n_l, p_l, mn_l, mx_l, mnY_l, mxY_l = [], [], [], [], [], []
@@ -452,10 +467,7 @@ def _anchor_table(vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.nda
         # thickness in an August window). Same 3-tail-span rule, but against
         # THIS window's distribution.
         if fence and c >= 20:
-            q1, q50, q99 = np.percentile(vv, [1, 50, 99])
-            w_lo = q1 - 3.0 * max(q50 - q1, 1.0)
-            w_hi = q99 + 3.0 * max(q99 - q50, 1.0)
-            keep = (vv >= w_lo) & (vv <= w_hi)
+            keep = fenced(vv)
             if not keep.all():
                 vv, yy = vv[keep], yy[keep]
                 c = len(vv)
@@ -506,14 +518,16 @@ def station_tables(gid: str, s: dict) -> dict | None:
                 ok = ok & ~bad
                 if ok.sum() < 20:
                     continue
-        fence = k not in ("ecape", "ship")
+        # the winds too: a tropical cyclone overhead is many spans from a calm median, and their bounds do the job
+        fence = k not in ("ecape", "ship", "850spd", "250spd")
         if fence:
-            p1, p50, p99 = np.percentile(vals[ok], [1, 50, 99])
-            lo = p1 - 3.0 * max(p50 - p1, 1.0)
-            hi = p99 + 3.0 * max(p99 - p50, 1.0)
-            bad = ok & ((vals < lo) | (vals > hi))
+            bad = ok.copy()
+            bad[ok] = ~fenced(vals[ok])
             if bad.any():
-                print(f"  {gid} {k}: QC rejected {int(bad.sum())} (kept [{lo:.0f},{hi:.0f}])", flush=True)
+                kept = vals[ok & ~bad]
+                print(
+                    f"  {gid} {k}: QC rejected {int(bad.sum())} (kept [{kept.min():.0f},{kept.max():.0f}])", flush=True
+                )
                 ok = ok & ~bad
                 if ok.sum() < 20:
                     continue
