@@ -58,7 +58,7 @@
   table.rec.check tbody tr:first-child td { font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid var(--edge); }
   table.rec.check tbody tr:first-child td small { font-size: 0.875rem; font-weight: 400; }
   @media (min-width: 1400px) { table.rec small.nw { white-space: nowrap; } }
-  /* the coupling clock (#card-clock): the past warmings and each ensemble on one chart, drawn from the summary as SVG */
+  /* the weeks 3-5 card's chart (#card-weeks35), drawn from the summary as SVG */
   .clock-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; padding: 0.1rem 1.4rem 0; font-size: 1.15rem; font-weight: 500; color: var(--ink2); }
   .clock-key span { display: inline-flex; align-items: center; gap: 0.45rem; }
   .clock-key i { display: inline-block; width: 18px; border-top: 2.5px solid; }
@@ -209,8 +209,7 @@
               <div>
                 <h3>Forecasts</h3>
                 <ul>
-                  <li><a href="/ssw.html" aria-current="page"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
-                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The vortex, days 1–35</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/ssw.html" aria-current="page"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–35</span></a></li>
                   <li><a href="/stratosphere.html#c3svortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex from C3S and SEAS5</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
@@ -402,15 +401,6 @@
       <div class="tblwrap"><table class="rec" id="t_sfc"></table></div>
     </section>
 
-    <section class="chart-card" id="card-clock" hidden>
-      <div class="chart-card-header"><h2>When could it reach the surface?</h2>
-        <p data-k="clock_line">&ndash;</p></div>
-      <div class="clock-key" id="clock_key"></div>
-      <div class="clock-fig" id="clock_fig"><div class="clock-tip" id="clock_tip" hidden></div></div>
-      <p class="clock-note" id="clock_note" hidden></p>
-      <div class="tblwrap"><table class="rec" id="t_clock"></table></div>
-    </section>
-
   </div>
 </main>
 
@@ -446,88 +436,6 @@
   function who(name, init) { return name + (init ? "<small>" + init.slice(8, 10).replace(/^0/, "") + " " + M[+init.slice(5, 7) - 1] + " " + init.slice(11) + "</small>" : ""); }
   function mean(a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
 
-  // the coupling clock: every past warming as a dot (its wind, the day its lasting surface signal began) over the
-  // shaded thirds, each placed ensemble as a line at its wind; redrawn when the card changes width
-  var COL = { aifs: "#b4541f", ifs: "#1f4b6e", gefs: "#3b88c4", geps: "#2f7d4f" };
-  var THIRD = ["weakest", "middle", "strongest"];
-  function thirdOf(R, w) { for (var k = 0; k < R.thirds.length - 1; k++) if (w <= R.thirds[k].wind[1]) return k; return k; }
-  function drawClock(C, N) {
-    var R = C.reference, D = R.definitions, ev = R.events, box = document.getElementById("clock_fig"), tip = document.getElementById("clock_tip");
-    var cs = getComputedStyle(box), W = Math.round(box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-    if (!drawClock.ro && window.ResizeObserver) { drawClock.ro = new ResizeObserver(function () { drawClock(C, N); }); drawClock.ro.observe(box); }
-    if (W < 200 || W === drawClock.w) return;
-    drawClock.w = W;
-    var placed = Object.keys(C.models).filter(function (m) { return C.models[m].wind != null; })
-      .sort(function (a, b) { return C.models[a].wind - C.models[b].wind; });
-    var H = W < 560 ? 330 : 400, NONE = D.start_max + 9, TOP = NONE + 5, fs = W < 560 ? 15 : 17.5, row = fs + 4;
-    var xs = ev.map(function (e) { return e.wind; }).concat(placed.map(function (m) { return C.models[m].wind; }));
-    var x0 = Math.floor(Math.min.apply(null, xs) * 2) / 2 - 0.2, x1 = Math.ceil(Math.max.apply(null, xs) * 2) / 2 + 0.2;
-    var L = { l: 56, r: 10, t: 12 + row * placed.length, b: W < 560 ? 40 : 46 };
-    function X(v) { return L.l + (v - x0) / (x1 - x0) * (W - L.l - L.r); }
-    // each third's caption sits under its band, below the axis numbers, clear of the dots and the ensembles' lines; when
-    // a band is too narrow for its words (phones), the captions move to one line under the chart
-    var bands = R.thirds.map(function (g, k) {
-      return { a: X(g.wind[0] == null ? x0 : g.wind[0]), b: X(g.wind[1] == null ? x1 : g.wind[1]), cls: k % 2 ? "band2" : "band",
-               t1: THIRD[k] + " third", t2: g.soon + " of " + g.n + " by day " + D.soon, word: THIRD[k] + " " + g.soon + " of " + g.n };
-    });
-    var fits = bands.every(function (q) { return q.b - q.a >= 0.56 * fs * Math.max(q.t1.length, q.t2.length) + 8; });
-    if (fits) { L.b += 2 * (fs + 3); H += 2 * (fs + 3); }
-    function Y(d) { return H - L.b - d / TOP * (H - L.t - L.b); }
-    function tx(x, y, t, cls, anchor, extra) {
-      return '<text class="' + cls + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (anchor || "start") + '"' + (extra || "") + ">" + t + "</text>";
-    }
-    function ln(a, b, c, d, cls, extra) {
-      return '<line class="' + cls + '" x1="' + a.toFixed(1) + '" y1="' + b.toFixed(1) + '" x2="' + c.toFixed(1) + '" y2="' + d.toFixed(1) + '"' + (extra || "") + "/>";
-    }
-    var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Days from the 10 hPa reversal to a lasting surface signal against the wind at 100 hPa in '
-      + ev.length + ' past sudden warmings, with each ensemble’s wind" style="font-size:' + fs + 'px">';
-    bands.forEach(function (q) {
-      var mid = (q.a + q.b) / 2;
-      s += '<rect x="' + q.a.toFixed(1) + '" y="' + L.t + '" width="' + (q.b - q.a).toFixed(1) + '" height="' + (Y(0) - L.t).toFixed(1) + '" class="' + q.cls + '"/>';
-      if (fits) s += tx(mid, Y(0) + 2 * fs + 12, q.t1, "cap", "middle") + tx(mid, Y(0) + 3 * fs + 15, q.t2, "cap", "middle");
-    });
-    var note = document.getElementById("clock_note");
-    note.hidden = fits;
-    note.textContent = fits ? "" : "Shaded: the past warmings in thirds by the wind; a lasting surface signal by day " + D.soon + " in the "
-      + bands.map(function (q) { return q.word; }).join(", the ") + ".";
-    for (var d = 0; d <= D.start_max; d += 10) s += ln(L.l, Y(d), W - L.r, Y(d), "grid") + tx(L.l - 6, Y(d) + 0.35 * fs, d, "ax", "end");
-    s += ln(L.l, Y(D.start_max + 4.5), W - L.r, Y(D.start_max + 4.5), "grid", ' stroke-dasharray="4 3"') + tx(L.l - 6, Y(NONE) + 0.35 * fs, "none", "ax", "end");
-    for (var v = Math.ceil(x0 * 2) / 2; v <= x1 + 1e-9; v += 0.5) s += ln(X(v), Y(0), X(v), Y(0) + 5, "tick") + tx(X(v), Y(0) + fs + 7, sg(v), "ax", "middle");
-    s += tx(L.l + (W - L.l - L.r) / 2, H - 6, (W < 560 ? "100 hPa wind at 60°N, days " : "wind at 60°N, 100 hPa, days ") + D.wind_days[0] + "–" + D.wind_days[1] + (W < 560 ? " (sd)" : " (sd from normal)"), "ax", "middle");
-    if (W >= 640) s += tx(L.l, H - 6, "← weaker", "ax") + tx(W - L.r, H - 6, "stronger →", "ax", "end");
-    s += tx(fs + 2, (L.t + Y(0)) / 2, "days to a lasting surface signal", "ax", "middle", ' transform="rotate(-90 ' + (fs + 2) + " " + ((L.t + Y(0)) / 2).toFixed(1) + ')"');
-    placed.forEach(function (m, i) {
-      var c = C.models[m], x = X(c.wind), y = 12 + row * i, right = x > W - 170;
-      s += ln(x, Y(0), x, y + 4, "fc", ' style="stroke:' + COL[m] + '"') + tx(right ? x - 6 : x + 6, y + 8, N[m] + " " + sg(c.wind, 2), "lab", right ? "end" : "start");
-      s += ln(x, Y(0), x, y, "hit", ' data-m="' + m + '"');
-    });
-    ev.forEach(function (e, i) {
-      s += '<circle data-i="' + i + '" tabindex="0" cx="' + X(e.wind).toFixed(1) + '" cy="' + Y(e.start == null ? NONE : e.start).toFixed(1) + '" r="5" class="dot"/>';
-    });
-    var old = box.querySelector("svg");
-    if (old) old.remove();
-    box.insertAdjacentHTML("afterbegin", s + "</svg>");
-    function show(el, h) {
-      tip.innerHTML = h; tip.hidden = false;
-      var b = el.getBoundingClientRect(), o = box.getBoundingClientRect(), left = b.left - o.left + b.width / 2 + 12;
-      if (left + tip.offsetWidth > o.width) left = b.left - o.left + b.width / 2 - tip.offsetWidth - 12;
-      tip.style.left = Math.max(0, left) + "px"; tip.style.top = Math.max(0, b.top - o.top + b.height / 2 - tip.offsetHeight / 2) + "px";
-    }
-    function hover(el, h) {
-      el.addEventListener("mouseenter", function () { show(el, h); }); el.addEventListener("focus", function () { show(el, h); });
-      el.addEventListener("mouseleave", function () { tip.hidden = true; }); el.addEventListener("blur", function () { tip.hidden = true; });
-    }
-    box.querySelectorAll("[data-i]").forEach(function (el) {
-      var e = ev[+el.getAttribute("data-i")];
-      hover(el, "<b>" + md(e.onset) + " " + e.onset.slice(0, 4) + "</b><br>wind " + sg(e.wind, 2) + " sd<br>"
-        + (e.start == null ? "no lasting surface signal by day " + D.start_max : "lasting surface signal from day " + e.start)
-        + "<br>imprint index, days " + D.strength_days[0] + "–" + D.strength_days[1] + ": " + sg(e.strength));
-    });
-    box.querySelectorAll("[data-m]").forEach(function (el) {
-      var m = el.getAttribute("data-m"), c = C.models[m];
-      hover(el, "<b>" + N[m] + "</b>, run " + c.init + "<br>reversal " + md(c.onset) + "<br>wind " + sg(c.wind, 2) + " sd over " + c.wind_days + " days");
-    });
-  }
   // weeks 3-5: one panel per quantity (the 100 hPa heat flux, the 10 hPa wind), the three weeks across, each with a
   // column of dots per ensemble; a dot past the panel's line (a large pulse, a weak-vortex week) is red. Side by side
   // on a wide card, stacked on a phone; redrawn when the card changes width
@@ -862,46 +770,6 @@
       document.getElementById("dw").hidden = false;
     }
 
-    // the coupling clock, shown only while its start-day test passes
-    var C = j.clock;
-    if (C && C.reference.passes) {
-      document.getElementById("card-clock").hidden = false;
-      var CR = C.reference, CD = CR.definitions, ck = ens.filter(function (m) { return C.models[m]; });
-      var P = ck.filter(function (m) { return C.models[m].wind != null; });
-      if (!P.length) {
-        set("clock_line", ck.some(function (m) { return C.models[m].onset; })
-          ? "The ensembles’ reversal at 10 hPa comes too near the end of their forecasts for the clock: it needs six of the days after it."
-          : "No ensemble’s mean wind at 60°N, 10 hPa turns easterly in the last month of analyses or in the forecast; the clock starts at a reversal.");
-      } else {
-        var wm = mean(P.map(function (m) { return C.models[m].wind; })), k = thirdOf(CR, wm), g = CR.thirds[k];
-        var ons = P.map(function (m) { return C.models[m].onset; }).sort();
-        var seas = P.filter(function (m) { return C.models[m].sea != null; });
-        var below = seas.filter(function (m) { return C.models[m].sea < C.models[m].sea_past[0]; });
-        var o0 = md(ons[0]), o1 = md(ons[ons.length - 1]);
-        set("clock_line", "Over the days after the 10 hPa reversal (" + (o0 === o1 ? o0 : o0.split(" ")[1] === o1.split(" ")[1] ? o0.split(" ")[0] + "–" + o1 : o0 + "–" + o1)
-          + "), the wind at 60°N, 100 hPa runs " + sg(wm) + " sd from normal in the ensembles’ mean: the " + THIRD[k] + " third of the "
-          + CR.events.length + " warmings since 1980. After those, a lasting surface signal began within " + CD.soon + " days in " + g.soon + " of " + g.n
-          + ", half of them by day " + g.start_quartiles[1] + "."
-          + (seas.length ? " The ensembles’ own sea-level polar cap over the same days runs " + sg(mean(seas.map(function (m) { return C.models[m].sea; })))
-            + " sd, " + (below.length ? "lower than every one of those warmings in " + below.length + " of " + seas.length + " ensembles." : "within the range of those warmings.") : ""));
-      }
-      document.getElementById("clock_key").innerHTML = '<span><i class="dot"></i>past sudden warmings, MERRA-2 since 1980</span>'
-        + P.map(function (m) { return '<span><i style="border-color:' + COL[m] + '"></i>' + N[m] + "</span>"; }).join("");
-      document.getElementById("t_clock").parentNode.hidden = !ck.some(function (m) { return C.models[m].onset; });
-      table("t_clock", ["model", "reversal at 10 hPa", "wind at 100 hPa (sd)", "past warmings with that wind", "a lasting surface signal after those", "its own sea-level cap (sd)"],
-        ck.map(function (m) {
-          var v = C.models[m];
-          if (!v.onset) return [who(N[m], v.init), "none in the ensemble mean", "–", "–", "–", "–"];
-          if (v.wind == null) return [who(N[m], v.init), md(v.onset), "–<small>" + v.wind_days + " days after it in the forecast</small>", "–", "–", "–"];
-          var g3 = CR.thirds[v.third], sd = v.start_dates;
-          return [who(N[m], v.init), md(v.onset), sg(v.wind, 2) + "<small>over " + v.wind_days + " days</small>",
-            THIRD[v.third] + " third<small>" + g3.soon + " of " + g3.n + " within " + CD.soon + " days</small>",
-            (sd[1] ? "half by " + md(sd[1]) : "half after day " + CD.start_max) + "<small>" + (sd[2] ? "three in four by " + md(sd[2]) : "three in four after day " + CD.start_max) + "</small>",
-            v.sea == null ? "–" : sg(v.sea) + "<small>days " + v.sea_days[0] + "–" + v.sea_days[1] + "; past " + sg(v.sea_past[0]) + " to " + sg(v.sea_past[1]) + "</small>"];
-        }));
-      drawClock(C, N);
-    }
-
     document.getElementById("lede").textContent = sswWord + " in the next 15 days"
       + (V && vdays && V.verdict !== "normal" ? ", and the vortex is " + V.verdict + " than normal over " + vdays : "") + ". "
       + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : "") + ". " : "")
@@ -960,23 +828,23 @@
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
-<script src="/assets/strat_nav.js?v=07565ee792"></script>
+<script src="/assets/strat_nav.js?v=630510af77"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
 (function () {
   // [id, gated: the card's script shows it once its data is here]
   var VIEWS = [["ssw", false], ["checklist", true], ["kind", false], ["reflect", false], ["surface", false],
-    ["clock", true], ["weeks35", true]];
+    ["weeks35", true]];
   var groups = STRAT_NAV.groups("outlook"), products = {};
   groups.forEach(function (g) { g.items.forEach(function (p) {
     var v = VIEWS.filter(function (q) { return q[0] === p[0]; })[0];
     if (v) products[v[0]] = { label: p[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
   }); });
-  window.STAGE = { guide: "/guides/ssw.html", open: STRAT_NAV.open, groups: groups, products: products, aliases: { vortex: "ssw" } };
+  window.STAGE = { guide: "/guides/ssw.html", open: STRAT_NAV.open, groups: groups, products: products, aliases: { vortex: "ssw", clock: "surface" } };  // clock: a view retired 2026-12, its old links land on the surface card
 })();
 </script>
-<script src="/assets/stage.js?v=db0cbd2b2e" defer></script>
+<script src="/assets/stage.js?v=701e98ab85" defer></script>
 
 <!-- sf:start -->
 <footer class="sf">

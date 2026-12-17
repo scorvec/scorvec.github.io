@@ -5,7 +5,7 @@
 
 It downloads nothing: every number comes from what the other stratosphere products publish (assets/sst/data) or from
 the committed references (reference/). Five questions, each answered per model and then across the ensembles, the
-checklist, the coupling clock and the warming under way:
+checklist and the warming under way:
 
   SSW      the share of members with u(60N, 10 hPa) easterly on some day 1-15 (each ensemble's newest recorded run,
            run_record.py vortex_<model>.json from nh_vortex.py, and the kept runs before it), raw
@@ -40,19 +40,15 @@ checklist, the coupling clock and the warming under way:
            on how many of the days the run holds more than that (descent_watch's test), and the member-to-member links
            with the days 6-10 cap at 100 hPa that passed (dwatch.json). November-April, and only for the ensembles the
            watch draws a reach for.
-  CLOCK    the coupling clock (reference/coupling_clock.json, build_coupling_clock.py): each ensemble's onset, the first
-           day its ensemble-mean u(60N, 10 hPa) turns easterly (its recorded runs' first days, then its newest run),
-           its mean u(60N, 100 hPa) over days 0-10 after it on the MERRA-2 scale (reference/u100_std.json), the third
-           of the past warmings that puts it in and when a lasting surface signal began after those, and its own
-           1000 hPa cap over days 6-15 (its dripping paint).
+  ONSET    each ensemble's reversal: the first day its ensemble-mean u(60N, 10 hPa) turns easterly (its recorded runs'
+           first days, then its newest run), searched from LOOKBACK days before the newest run.
   EVENT    a sudden warming under way: the first day the mean of the ensembles' analysed u(60N, 10 hPa) (their recorded
            runs' first days; a day counts with EVENT_MIN of them) turned easterly, for as long as that day is in the
-           analyses the clock searches. With it the analysed wind now and at its lowest, the day from which the mean
-           of the analyses and then of the newest runs stays westerly, when a lasting surface signal began after the
-           past warmings of the third most ensembles' clocks put this one in, and each ensemble's daily wind.
+           analyses searched. With it the analysed wind now and at its lowest, the day from which the mean of the
+           analyses and then of the newest runs stays westerly, and each ensemble's daily wind.
   CHECKLIST what the MERRA-2 sudden warmings had over the 15 days before their onset that quiet winter windows mostly
            did not (reference/ssw_checklist.json, build_ssw_checklist.py: the ingredients, thresholds and tests), each
-           ensemble over the same days before its own reversal (the clock's onset) or over its days 1-15 when it has
+           ensemble over the same days before its own reversal (ONSET) or over its days 1-15 when it has
            none: its 500 hPa wave-1 size and the wave-1 tilt from 500 to 100 hPa (its newest wave compass run,
            wave_compass_<model>.json) and the 100 hPa flux (the analyses, then its forecast). Every ingredient is scored MEMBER BY MEMBER and the
            summary gives the share of members that have it (met: most of them) with the median member's value: the
@@ -98,7 +94,6 @@ sys.path.insert(0, str(HERE.parent / "mjo" / "src"))
 from doycal import noleap_doy
 import reflection_index as RX
 import run_record as RR
-from build_drip_ref import Ref
 
 DATA = REPO / "assets" / "sst" / "data"
 REF = HERE / "reference"
@@ -124,8 +119,7 @@ LAG = (3, 20)  # days before the 100 hPa crossing that a 10 hPa crossing makes t
 DESCENT_KINDS = ("none", "bottom-up", "top-down")  # the headline is the commonest; a tie goes to the earlier one
 WAVE_SHARE = 0.6  # a wavenumber carrying this share of the wave-1 + wave-2 flux names the forcing
 ACTIVE_Z = 1.0  # upward flux this many sd above normal on some day is an active wave event
-CLOCK_LOOKBACK = 30  # days of analyses before the newest run searched for the onset
-CLOCK_MIN_DAYS = 6  # days of the clock's wind window a placement needs
+LOOKBACK = 30  # days of analyses before the newest run searched for the onset
 WATCH_DEPTH = 500  # hPa: the level the descent watch's headline column must reach
 WATCH_DAYS = (11, 15)
 WATCH_AGE = 2  # days behind the newest run at which a recorded descent watch is no longer shown
@@ -556,55 +550,26 @@ def onset_of(u10: pd.Series) -> pd.Timestamp | None:
 
 def vortex_daily(rs: list) -> pd.DataFrame:
     """An ensemble's daily ensemble-mean u(60N) at 10 and 100 hPa from its recorded runs (run_record.py): each earlier
-    run's first day, then the newest run's days, from CLOCK_LOOKBACK days before the newest run."""
+    run's first day, then the newest run's days, from LOOKBACK days before the newest run."""
     days = {r["valid"][0][:10]: (r["u10"]["mean"][0], r["u100"]["mean"][0]) for r in rs[:-1]}  # the analyses
     days.update({v[:10]: uu for v, *uu in zip(rs[-1]["valid"], rs[-1]["u10"]["mean"], rs[-1]["u100"]["mean"])})
     s = pd.DataFrame.from_dict(days, orient="index", columns=["u10", "u100"]).dropna()
     s.index = pd.DatetimeIndex(s.index)
-    return s.sort_index().loc[pd.Timestamp(rs[-1]["valid"][0][:10]) - pd.Timedelta(days=CLOCK_LOOKBACK) :]
+    return s.sort_index().loc[pd.Timestamp(rs[-1]["valid"][0][:10]) - pd.Timedelta(days=LOOKBACK) :]
 
 
-def clock_part() -> dict:
-    """Each ensemble on the coupling clock (module docstring, CLOCK), with the reference the page draws it against."""
-    ref = json.loads((REF / "coupling_clock.json").read_text())
-    dfn, norm = ref["definitions"], Ref(REF / "u100_std.json")
+def onsets() -> dict:
+    """Each ensemble's reversal (module docstring, ONSET) as a date, None where its wind stays westerly."""
     out = {}
     for m in ENSEMBLES:
         rs = [r for r in RR.runs("vortex", m) if "u100" in r]
-        if not rs:
-            continue
-        s = vortex_daily(rs)
-        row = {"init": rs[-1]["init"].replace("T", " ") + "Z", "onset": None}
-        onset = onset_of(s["u10"])
-        out[m] = row
-        if onset is None:
-            continue
-        w0, w1 = (onset + pd.Timedelta(days=k) for k in dfn["wind_days"])
-        win = s.loc[w0:w1, "u100"]
-        row.update(onset=f"{onset:%Y-%m-%d}", wind_days=len(win), wind=None, third=None, start_dates=None, sea=None)
-        if len(win) < CLOCK_MIN_DAYS:
-            continue
-        z = float(np.mean(norm.z(win.index, 100, win.values)))
-        third = next(k for k, g in enumerate(ref["thirds"]) if g["wind"][1] is None or z <= g["wind"][1])
-        g = ref["thirds"][third]
-        row.update(wind=_r(z), third=third, start_dates=[
-            None if q > dfn["start_max"] else f"{onset + pd.Timedelta(days=q):%Y-%m-%d}" for q in g["start_quartiles"]])  # fmt: skip
-        d = _read(f"{m}_drip.json")
-        if not d:
-            continue
-        # its own 1000 hPa cap over the days 6-15 it reaches, beside the same days after that third's warmings
-        sea = drip_series(d, 1000.0)
-        sea = sea.loc[onset + pd.Timedelta(days=dfn["sea_days"][0]) : onset + pd.Timedelta(days=dfn["sea_days"][1])]
-        if len(sea):
-            lags = [(t - onset).days for t in sea.index]
-            past = [
-                float(np.mean([e["sea_daily"][k] for k in lags])) for e in ref["events"] if e["onset"] in g["onsets"]
-            ]
-            row.update(sea=_r(sea.mean()), sea_days=[lags[0], lags[-1]], sea_past=[_r(min(past)), _r(max(past))])
-    return {"models": out, "reference": ref}
+        if rs:
+            onset = onset_of(vortex_daily(rs)["u10"])
+            out[m] = None if onset is None else f"{onset:%Y-%m-%d}"
+    return out
 
 
-def event_part(clock: dict) -> dict | None:
+def event_part() -> dict | None:
     """The sudden warming under way (module docstring, EVENT); None when the analyses hold no onset."""
     daily = {}
     for m in ENSEMBLES:
@@ -627,9 +592,6 @@ def event_part(clock: dict) -> dict | None:
     since = pd.concat([obs, mean([u.loc[last + pd.Timedelta(days=1) :] for u, _ in daily.values()])]).loc[onset:]
     west = since.index[since.index > since.index[since < 0][-1]]
     low = obs.loc[onset:]
-    ref = clock["reference"]
-    thirds = [v["third"] for v in clock["models"].values() if v.get("third") is not None]
-    third = min(set(thirds), key=lambda k: (-thirds.count(k), k)) if thirds else None
     return {
         "onset": f"{onset:%Y-%m-%d}",
         "analysed_to": f"{last:%Y-%m-%d}",
@@ -637,13 +599,6 @@ def event_part(clock: dict) -> dict | None:
         "lowest": _r(low.min(), 1),
         "lowest_date": f"{low.idxmin():%Y-%m-%d}",
         "westerly_from": f"{west[0]:%Y-%m-%d}" if len(west) else None,
-        "third": third,
-        "surface_start": None
-        if third is None
-        else [
-            None if q > ref["definitions"]["start_max"] else f"{onset + pd.Timedelta(days=q):%Y-%m-%d}"
-            for q in ref["thirds"][third]["start_quartiles"]
-        ],
         "models": {
             m: {
                 "days": [f"{t:%Y-%m-%d}" for t in u.index],
@@ -719,7 +674,7 @@ def index_of(items: dict, ref: dict, end: pd.Timestamp) -> dict:
             "pct": _r(float(np.mean(np.array(ref["percentiles"]) < index)), 2)}  # fmt: skip
 
 
-def checklist_part(clock: dict, clim) -> dict:
+def checklist_part(reversal: dict, clim) -> dict:
     """Each ensemble against the checklist (module docstring, CHECKLIST), with the reference the page reads it against."""
     ref = json.loads(CK.OUT.read_text())
     norm, dfn = ref.pop("normal_source"), ref["definitions"]
@@ -732,7 +687,7 @@ def checklist_part(clock: dict, clim) -> dict:
         rs = [r for r in RR.runs("vortex", m) if "u100" in r]
         if not rs:
             continue
-        onset = clock["models"].get(m, {}).get("onset")
+        onset = reversal.get(m)
         init = pd.Timestamp(rs[-1]["valid"][0][:10])
         end = pd.Timestamp(onset) if onset else init + pd.Timedelta(days=dfn["window"] + 1)
         # every ingredient member by member: the record's levels come from single winters, and an ensemble mean is
@@ -799,7 +754,6 @@ def main() -> int:
     descent = descent_part()
     reflect = reflect_part(waves)
     surface = surface_part(descent)
-    clock = clock_part()
     inits = [v["init"] for part in (ssw, waves, descent) for v in part.values()]
     newest = max(pd.Timestamp(i.replace("Z", "")) for i in inits)
     shares = [v["share"] for v in ssw.values() if v["share"] is not None]
@@ -841,10 +795,9 @@ def main() -> int:
         },
         "reflect": reflect,
         "surface": surface,
-        "clock": clock,
-        "event": event_part(clock),
+        "event": event_part(),
         "watch": watch_part(newest),
-        "checklist": checklist_part(clock, clim),
+        "checklist": checklist_part(onsets(), clim),
         "reference": references(),
         "thresholds": {
             "one_sd": ONE_SD,

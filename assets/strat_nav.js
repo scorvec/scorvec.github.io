@@ -1,13 +1,14 @@
-/* The stratosphere pages' one list of plots (stratosphere.html, ssw.html and strat-record.html): the same names and
-   order on each. An entry is a view of the page it is on where that page has it, and a link to its own page where it
-   does not; a page names each of the other two once where it can (the hub: the outlook and the record; the record:
-   the hub and the outlook), and the outlook page lists every chart. A fifth element makes an entry a family: one line
-   in the list, a "Show" row between its products. */
+/* The stratosphere pages' one list of plots. stratosphere.html and ssw.html show the SAME list (the outlook's views,
+   then every forecast chart, then one link to the record), each page opening its own entries and linking to the
+   other's; strat-record.html lists its own charts and links to those two. A fifth element makes an entry a family: one
+   line in the list, a "Show" row between its products. */
 (function () {
   var OUTLOOK = {label: "Sudden-warming outlook", items: [
-    ["ssw", "Chance of a sudden warming, every ensemble", "", "ssw sudden stratospheric warming odds chance probability"],
+    ["ssw", "Chance of a sudden warming, every ensemble", "", "ssw sudden stratospheric warming odds chance probability summary"],
     ["checklist", "Precursor index", "", "precursors ingredients checklist index wave signals"],
-    ["clock", "Timing of surface coupling", "", "downward coupling clock timing surface"],
+    ["kind", "Event type: wave-1 or wave-2, bottom-up or top-down", "", "kind wave driving direction"],
+    ["reflect", "Wave reflection or absorption", "", "reflecting absorbing reflection"],
+    ["surface", "Chance of a surface response", "", "surface imprint downward coupling ao nao"],
     ["weeks35", "Weeks 3–5: GEFS and GEPS members", "", "extended range weak vortex"]]};
   var HUB = [
     {label: "Polar vortex", items: [
@@ -52,28 +53,16 @@
   function linked(g, page) {              // a group as links to the page that holds its charts
     return {label: g.label, items: g.items.map(function (p) { return [page + "#" + p[0], p[1], p[2], p[3]]; })};
   }
-  // the hub's entries that the outlook page shows itself, under its own view ids
-  var OWN = {heatflux: "kind", epflux: "reflect", descent: "surface"};
   window.STRAT_NAV = {
     open: ["Sudden-warming outlook", "Polar vortex", "Wave driving", "Coupling to the surface", "Seasonal forecasts", "Observations and history", "Forecasts"],
     groups: function (page) {
-      var outlook = ["/ssw.html", "Sudden-warming outlook: summary page", "", words(OUTLOOK)];
       if (page === "record")
         return [RECORD, {label: "Forecasts", items: [
-          ["/stratosphere.html", "Polar vortex forecasts, every model", "", HUB.map(words).join(" ")], outlook]}];
-      if (page === "hub") {
-        var groups = HUB.map(function (g) { return {label: g.label, items: g.items.slice()}; });
-        groups[0].items.unshift(outlook);
-        groups.push({label: RECORD.label, items: [
-          ["/strat-record.html", "QBO, Brewer–Dobson circulation, past winters", "", words(RECORD)]]});
-        return groups;
-      }
-      // the outlook page: its own views, then every chart of the other two as links
-      return [{label: OUTLOOK.label, items: OUTLOOK.items}].concat(HUB.map(function (g) {
-        return {label: g.label, items: g.items.map(function (p) {
-          return [OWN[p[0]] || "/stratosphere.html#" + p[0], p[1], p[2], p[3]];
-        })};
-      }), [linked(RECORD, "/strat-record.html")]);
+          ["/ssw.html", "Sudden-warming outlook and polar vortex forecasts", "", words(OUTLOOK) + " " + HUB.map(words).join(" ")]]}];
+      var record = {label: RECORD.label, items: [
+        ["/strat-record.html", "QBO, Brewer–Dobson circulation, past winters", "", words(RECORD)]]};
+      if (page === "hub") return [linked(OUTLOOK, "/ssw.html")].concat(HUB, [record]);
+      return [OUTLOOK].concat(HUB.map(function (g) { return linked(g, "/stratosphere.html"); }), [record]);
     }
   };
 })();

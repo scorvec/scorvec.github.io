@@ -426,8 +426,7 @@
               <div>
                 <h3>Forecasts</h3>
                 <ul>
-                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
-                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The vortex, days 1–35</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–35</span></a></li>
                   <li><a href="/stratosphere.html#c3svortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex from C3S and SEAS5</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
@@ -602,8 +601,7 @@
     <section class="th" data-topic="circulation">
       <header class="th-head"><h3>Stratosphere</h3><p>The polar vortex and the waves going up into it, from today's analysis to the season, and the QBO</p></header>
       <div class="cards">
-        <a class="card" href="/ssw.html"><img src="/assets/site/cards/ssw.webp" alt="" loading="lazy" decoding="async"><span class="c-name">SSW outlook</span><span class="c-note">Is a sudden warming coming?</span><span class="c-when">Twice daily</span></a>
-        <a class="card" href="/stratosphere.html#vortex"><img src="/assets/site/cards/stratosphere_vortex.webp" alt="" loading="lazy" decoding="async"><span class="c-name">The vortex, days 1–35</span><span class="c-note">The vortex, its waves and the surface</span><span class="c-when">Twice daily</span></a>
+        <a class="card" href="/ssw.html"><img src="/assets/site/cards/ssw.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Polar vortex and SSW outlook</span><span class="c-note">Sudden-warming odds and the vortex, days 1–35</span><span class="c-when">Twice daily</span></a>
         <a class="card" href="/stratosphere.html#c3svortex"><img src="/assets/site/cards/stratosphere_vortex35.webp" alt="" loading="lazy" decoding="async"><span class="c-name">The season ahead</span><span class="c-note">The winter's vortex from C3S and SEAS5</span><span class="c-when">Daily</span></a>
         <a class="card" href="/strat-models.html"><img src="/assets/site/cards/strat_models.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Stratosphere model maps</span><span class="c-note">Polar maps at every level, zoomable</span><span class="c-when">Four times daily</span></a>
         <a class="card" href="/strat-record.html#qbo"><img src="/assets/site/cards/stratosphere_qbo.webp" alt="" loading="lazy" decoding="async"><span class="c-name">The QBO and today's analyses</span><span class="c-note">The QBO and the Brewer–Dobson circulation</span><span class="c-when">Daily</span></a>
@@ -836,9 +834,7 @@
             `${days(at(j.watch.days[0]), at(j.watch.days[1]))} · usual ${span(up.map(m => DW[m].usual))}`);
         } else if (weak.length) $set('ss-kd', `${span(weak)} of members weak at 100 hPa on day 15`);
       }
-      const ss = E.surface_start;
-      $set('ss-sub', (low && ss && ss[1] ? `After past warmings like it, half had a lasting surface signal by ${day(ss[1])}` +
-        (ss[2] ? ` and three in four by ${day(ss[2])}` : '') + '; n' : 'N') + run);
+      $set('ss-sub', 'N' + run);
       const x0 = on - 10 * 864e5;
       const lines = ENS.filter(m => E.models[m]).map(m => {
         const v = E.models[m], p = v.days.map((d, i) => [Date.parse(d), v.u10[i]]), k = p.findIndex(q => q[0] >= x0);

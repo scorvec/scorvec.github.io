@@ -207,17 +207,10 @@ PRODUCTS = [
                 [
                     (
                         "/ssw.html",
-                        "SSW outlook",
-                        "Is a sudden warming coming in the next 15 days, what kind of event it is (wave-1 or wave-2, bottom-up or top-down, reflecting or absorbing) and whether it will reach the surface: one summary of every ensemble.",
+                        "Polar vortex and SSW outlook",
+                        "Is a sudden warming coming in the next 15 days, what kind of event it is and whether it will reach the surface, with every chart behind the answer: each model's vortex to day 15 and GEPS and GEFS to day 35, every member's 10 hPa height, the 100 hPa heat flux, waves 1 and 2, the E–P flux, the polar-cap height from the ground to 10 hPa, and the AO and NAO.",
                         "Twice daily",
-                        "Is a sudden warming coming?",
-                    ),
-                    (
-                        "/stratosphere.html#vortex",
-                        "The vortex, days 1–35",
-                        "Every model's vortex to day 15 and GEPS and GEFS to day 35 (its strength and the chance of a sudden warming, split or displaced member by member, the 10 hPa temperature, the vortex winds, the dripping paint, the upper stratosphere to 1 hPa), the waves driving it (the 100 hPa heat flux with the warning meter, waves 1 and 2, the E–P flux) and whether its anomaly is coming down to the surface (the polar cap, the Arctic Oscillation and NAO from every ensemble's members).",
-                        "Twice daily",
-                        "The vortex, its waves and the surface",
+                        "Sudden-warming odds and the vortex, days 1–35",
                     ),
                     (
                         "/stratosphere.html#c3svortex",

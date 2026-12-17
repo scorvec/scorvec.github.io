@@ -1,6 +1,6 @@
 /* The SSW outlook's methods page (guides/ssw.html): the test results its text quotes, from the same summary the page
-   reads (assets/sst/data/ssw_summary.json, scripts/strat/ssw_summary.py). The precursor index and the coupling clock are
-   described only while their tests pass, as the page shows them only then. */
+   reads (assets/sst/data/ssw_summary.json, scripts/strat/ssw_summary.py). The precursor index is described only
+   while its tests pass, as the page shows it only then. */
 (function () {
   "use strict";
   function pct(x) { return x == null ? "–" : Math.round(100 * x) + "\u00A0%"; }
@@ -35,16 +35,6 @@
       ref("cl_aloft", pct(O.weaker_aloft.mean) + " of the days against " + pct(O.weaker_aloft.quiet) + ", " + p(O.weaker_aloft));
     } else {
       hide("checklist");
-    }
-
-    var C = j.clock;
-    if (C && C.reference.passes) {
-      var CR = C.reference, CD = CR.definitions;
-      ref("ck_n", CR.events.length); ref("ck_thr", "+" + CD.start_threshold);
-      ref("ck_start", "ρ " + sg(CR.tests.start.rho, 2) + " with the start day, " + p(CR.tests.start));
-      ref("ck_str", "ρ " + sg(CR.tests.strength.rho, 2) + ", " + p(CR.tests.strength));
-    } else {
-      hide("clock");
     }
 
     var c = X.cmip6;

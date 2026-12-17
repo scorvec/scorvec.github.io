@@ -129,7 +129,7 @@ GUIDES = [
         name="SSW outlook",
         desc="How each answer of the SSW outlook is made: the sudden warming and WMO definitions, weeks 3 to 5, the "
         "checklist of what a warming takes and its tests on past warmings, wave driving and direction, reflection or "
-        "absorption, the surface imprint outlook, the descent watch and the coupling clock.",
+        "absorption, the surface imprint outlook and the descent watch.",
     ),
     dict(
         slug="aam",

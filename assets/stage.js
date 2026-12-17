@@ -592,11 +592,17 @@
   }
 
   function lastRow() { var rows = ["c", "b", "a", "f"]; for (var i = 0; i < rows.length; i++) { var bs = document.querySelectorAll("#opts-" + rows[i] + " button"); if (bs.length > 1) return bs; } return null; }
-  function step(dir) { var bs = lastRow(); if (!bs) return stepProduct(dir); var i = -1; for (var k = 0; k < bs.length; k++) if (bs[k].classList.contains("on")) i = k; bs[(i + dir + bs.length) % bs.length].click(); }
+  function step(dir) { var bs = lastRow(); if (!bs) return stepProduct(dir); var i = -1; for (var k = 0; k < bs.length; k++) if (bs[k].classList.contains("on")) i = k;
+    var j = i + dir; if (j < 0 || j >= bs.length) return stepPlot(dir);
+    bs[j].click(); }
   function stepProduct(dir) {
     var i = ORDER.indexOf(lead(sel.p));
     for (var k = 1; k <= ORDER.length; k++) { var q = ORDER[(i + dir * k + ORDER.length * k) % ORDER.length]; if (shown(q)) { choose(q); return; } }
     render();
+  }
+  function stepPlot(dir) {                 // past a row's end: the entry's next plot (its family), then the next entry
+    var ms = members(lead(sel.p)).filter(available), q = ms[ms.indexOf(sel.p) + dir];
+    if (q) choose(q); else stepProduct(dir);
   }
   function syncRail() {
     Array.prototype.forEach.call(document.querySelectorAll("#rail button[data-p]"), function (b) { b.hidden = !shown(b.dataset.p); });
