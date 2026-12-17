@@ -951,7 +951,11 @@ document.getElementById("climo-close").addEventListener("click", () => climoModa
 climoModal.addEventListener("click", e => { if (e.target === climoModal) climoModal.hidden = true; });
 // (Escape handling is centralized in the topmost-overlay keydown handler below)
 const CLIMO_PCTS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
-const CLIMO_MIN_N = 30;                  // a "record" from 4 soundings is noise
+const CLIMO_MIN_N = 30;                  // a percentile from 4 soundings is noise
+// A record needs more (as flag_anomalies.py): ten years of soundings in the window, twenty for an all-time
+// record, and a clear margin over the old mark, not a tie at the reports' rounding.
+const CLIMO_REC_N = 210, CLIMO_ALL_N = 420;
+const CLIMO_MARGIN = { h500: 10, thick: 10, pwat: 1, "850spd": 2, "250spd": 2, ecape: 100 };   // others 0.5 °C
 // Only interesting at the top end: a sounding with no convective energy is in
 // its normal state, so "record low ECAPE/SHIP" is noise, not news.
 const CLIMO_HIGH_ONLY = new Set(["ecape", "ship"]);
@@ -991,14 +995,15 @@ function climoPct(key, v) {                          // -> {pct, rec} or null
   // hour, so the envelope's max over anchors and hours is the true
   // period-of-record extreme.
   let rec = null;
-  if (v >= d.max && v > d.p[5]) {
+  const by = CLIMO_MARGIN[key] ?? 0.5, long = d.n >= CLIMO_REC_N, all = d.n >= CLIMO_ALL_N;
+  if (long && d.max !== null && v >= d.max + by && v > d.p[5]) {
     rec = { t: "high", y: d.maxY, prev: d.max };
     const at = climoAllTime(key, "high");
-    if (at && v >= at.v) { rec.tier = "all"; rec.prev = at.v; rec.y = at.y; }
-  } else if (v <= d.min && v < d.p[3]) {
+    if (all && at && v >= at.v + by) { rec.tier = "all"; rec.prev = at.v; rec.y = at.y; }
+  } else if (long && d.min !== null && v <= d.min - by && v < d.p[3]) {
     rec = { t: "low", y: d.minY, prev: d.min };
     const at = climoAllTime(key, "low");
-    if (at && v <= at.v) { rec.tier = "all"; rec.prev = at.v; rec.y = at.y; }
+    if (all && at && v <= at.v - by) { rec.tier = "all"; rec.prev = at.v; rec.y = at.y; }
   }
   return { pct: Math.max(0, Math.min(100, pct)), rec };
 }

@@ -4,7 +4,8 @@
 For each just-mirrored latest sounding, compute the level indices and compare
 them to that station's climatology (climo/{gid}.json) for the same day of year
 and synoptic hour (00Z or 12Z). Any index below the 5th or above the 95th
-percentile is flagged. Writes anomalies.json
+percentile is flagged; a record also needs a long enough reference, a full sounding and a clear margin (REC_MIN_N
+and the constants beside it). Writes anomalies.json
 {wmo: {dt, flags: [{k, v, pct, sense}]}} into the mirror output, which the map
 fetches to color and annotate the anomalous stations.
 
@@ -16,7 +17,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +25,7 @@ from quantmet.degdays import doy366
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from build_climo import PCTS, PHYS as CLIMO_PHYS, synoptic_class
+from build_climo import PCTS, PHYS as CLIMO_PHYS, RD, profile_indices, synoptic_class
 
 STATIONS = HERE.parents[1] / "skewt" / "stations.json"
 # Only the indices worth interrupting someone for. PWAT and K-index fire on any
@@ -68,70 +69,41 @@ LABELS = {
 PHYS = {**CLIMO_PHYS, "ecape": (0, 12000), "ship": (0, 15)}
 G = 9.80665
 
+# What a RECORD needs on top of a flag. A station's mark over a few years falls by chance every few weeks (a third of
+# the records once flagged came from references under ten station-years), so a record needs ten years of soundings in
+# its window (21 days a year) and an all-time record twenty; and it has to beat the old mark by more than the reports'
+# own rounding (TEMP heights come in whole decametres), not tie it.
+REC_MIN_N, ALL_MIN_N = 210, 420
+MARGIN = {"h500": 10.0, "thick": 10.0, "pwat": 1.0, "850spd": 2.0, "250spd": 2.0, "ecape": 100.0}  # others 0.5 degC
+MIN_LEVELS = 16  # a standard-levels-only report (the 12-level feeds) sets no records
+MAX_GAP = 10000.0  # Pa: no value at a level more than 100 hPa of missing reports is bridged across
+HYDRO_TOL = 60.0  # m: a reported 500 hPa height this far from the hydrostatic one is a garbled report
+DRY_RH = 5.0  # %: a dewpoint under this humidity is at the sensor's floor, which older sondes could not report
+MAX_AGE_H = 36.0  # a station's latest sounding older than this is no longer news
 
-def indices(P, T, D, H, W=None):
-    """P (Pa), T/D (K), H (m), W (m/s), sfc→top. Index dict (°C / m / mm / m/s)."""
-    P, T, D, H = map(np.asarray, (P, T, D, H))
-    W = np.asarray(W) if W is not None else np.full_like(P, np.nan, dtype=float)
 
-    def at(field, plevel):
-        pv = plevel * 100.0
-        # A level BELOW the surface does not exist: high stations (Concordia, 3233 m,
-        # surface ~630 hPa) used to report their surface temperature as "850 hPa T"
-        # (-61.5 C) and get flagged. Same 20 hPa tolerance as the browser's interpP.
-        if pv >= P[0]:
-            return field[0] if pv - P[0] < 2000.0 else np.nan
-        for i in range(1, len(P)):
-            if P[i] <= pv:
-                if not (np.isfinite(field[i]) and np.isfinite(field[i - 1])):
-                    return np.nan
-                f = np.log(P[i - 1] / pv) / np.log(P[i - 1] / P[i])
-                return field[i - 1] + f * (field[i] - field[i - 1])
+def rh_at(P, T, D, plevel: float) -> float:
+    """Relative humidity (%) at plevel (hPa), in ln p between the reporting levels; NaN outside the profile."""
+    P, T, D = map(np.asarray, (P, T, D))
+    es = lambda k: 6.112 * np.exp(17.67 * (k - 273.15) / (k - 29.65))  # noqa: E731
+    rh = 100.0 * es(D) / es(T)
+    pv = plevel * 100.0
+    if not (P[-1] <= pv <= P[0]):
         return np.nan
+    return float(np.interp(-np.log(pv), -np.log(P), rh))
 
-    m = np.isfinite(P) & np.isfinite(D)
-    pw = np.nan
-    if m.sum() >= 3:
-        Pm, Dm = P[m], D[m]
-        Tdc = Dm - 273.15
-        e = 6.112 * np.exp(17.67 * Tdc / (Tdc + 243.5)) * 100.0
-        w = 0.622 * e / np.maximum(Pm - e, 1.0)
-        pw = float(np.sum(0.5 * (w[:-1] + w[1:]) * -np.diff(Pm)) / G)
 
-    t850, t700, t500 = at(T, 850), at(T, 700), at(T, 500)
-    d850, d700 = at(D, 850), at(D, 700)
-    h500, h1000 = at(H, 500), at(H, 1000)
-    fzl = np.nan
-    for i in range(1, len(P)):
-        if np.isfinite(T[i]) and np.isfinite(T[i - 1]) and T[i - 1] >= 273.15 > T[i]:
-            f = (273.15 - T[i - 1]) / (T[i] - T[i - 1])
-            fzl = float(H[i - 1] + f * (H[i] - H[i - 1]) - H[0])
-            break
-
-    def c(k):
-        return np.nan if np.isnan(k) else k - 273.15
-
-    # Thickness needs a REAL 1000 hPa surface: at elevated stations (Reno,
-    # 1516 m) the interpolator falls back to the surface height and the
-    # "thickness" is h500 minus station elevation — junk that once flagged as
-    # an all-time record.
-    thick = (h500 - h1000) if (np.isfinite(h500) and np.isfinite(h1000) and P[0] >= 99000) else np.nan
-    d = {
-        "pwat": pw,
-        "850t": c(t850),
-        "700t": c(t700),
-        "500t": c(t500),
-        "850td": c(d850),
-        "700td": c(d700),
-        "h500": h500,
-        "thick": thick,
-        "fzl": fzl,
-        "kidx": (c(t850) - c(t500)) + c(d850) - (c(t700) - c(d700)),
-        "tott": c(t850) + c(d850) - 2 * c(t500),
-        "850spd": at(W, 850),
-        "250spd": at(W, 250),
-    }
-    return {k: v for k, v in d.items() if np.isfinite(v)}
+def hydrostatic_error(P, T, D, H) -> float:
+    """Reported less hydrostatic 500 hPa height (m): the surface height carried up through the profile's own virtual
+    temperatures. NaN when the profile does not reach 500 hPa."""
+    P, T, D, H = map(np.asarray, (P, T, D, H))
+    if P[0] <= 50000 or P[-1] > 50000:
+        return np.nan
+    e = 611.2 * np.exp(17.67 * (D - 273.15) / (D - 29.65))
+    tv, lnp = T / (1 - 0.378 * e / P), np.log(P)
+    z = H[0] + np.concatenate([[0.0], np.cumsum(RD * 0.5 * (tv[1:] + tv[:-1]) / G * -np.diff(lnp))])
+    at = -np.log(50000.0)
+    return float(np.interp(at, -lnp, H) - np.interp(at, -lnp, z))
 
 
 def parse_csv(text):
@@ -249,7 +221,7 @@ def main() -> int:
     )
     entries = manifest.get("entries", {})
 
-    anomalies = {}
+    anomalies, now = {}, datetime.now(UTC)
     for wmo, e in entries.items():
         gid = wmo2gid.get(wmo)
         cf = cdir / f"{gid}.json" if gid else None
@@ -257,10 +229,21 @@ def main() -> int:
         if not gid or not cf or not cf.exists() or not csv.exists():
             continue
         try:
-            idx = indices(*parse_csv(csv.read_text()))
+            P, T, D, H, W = map(np.asarray, parse_csv(csv.read_text()))
+            idx = profile_indices(P, T, D, H, W, max_gap=MAX_GAP)
             climo = json.loads(cf.read_text())
+            age_h = (
+                now - datetime.strptime(e.get("dt", "")[:16], "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+            ).total_seconds() / 3600
         except Exception:  # noqa: BLE001
             continue
+        if age_h > MAX_AGE_H:
+            continue
+        if abs(hydrostatic_error(P, T, D, H)) > HYDRO_TOL:
+            print(f"    {wmo}: 500 hPa height off the hydrostatic one — heights skipped", file=sys.stderr)
+            idx = {k: v for k, v in idx.items() if k not in ("h500", "thick", "fzl")}
+        # a record needs a full sounding and a climatology of its own synoptic hour
+        can_record = len(P) >= MIN_LEVELS and "hr" in climo
         if wmo in ecape:
             idx["ecape"] = ecape[wmo]
         idx = {k: v for k, v in idx.items() if k in WATCH or k in RECORD_ONLY}
@@ -327,15 +310,19 @@ def main() -> int:
                         continue
                 rec = None
                 mx, mn = A["max"][s], A["min"][s]
-                if high_ok and mx is not None and v >= mx:
+                by = MARGIN.get(k, 0.5)
+                ok = can_record and A["n"][s] >= REC_MIN_N
+                if k in ("850td", "700td") and low_ok and rh_at(P, T, D, int(k[:3])) < DRY_RH:
+                    ok = False
+                if ok and high_ok and mx is not None and v >= mx + by:
                     rec = {"t": "high", "prev": mx, "y": A["maxY"][s]}
                     at = all_time(tables, k, "high")
-                    if v >= at[0]:
+                    if A["n"][s] >= ALL_MIN_N and v >= at[0] + by:
                         rec.update(tier="all", prev=at[0], y=at[1])
-                elif low_ok and mn is not None and v <= mn:
+                elif ok and low_ok and mn is not None and v <= mn - by:
                     rec = {"t": "low", "prev": mn, "y": A["minY"][s]}
                     at = all_time(tables, k, "low")
-                    if v <= at[0]:
+                    if A["n"][s] >= ALL_MIN_N and v <= at[0] - by:
                         rec.update(tier="all", prev=at[0], y=at[1])
                 if k in RECORD_ONLY and not rec:
                     continue  # these only speak when a record falls

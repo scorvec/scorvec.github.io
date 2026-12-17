@@ -202,6 +202,14 @@ def sounding_indices(block: list[str], elev: float = 0.0) -> dict | None:
     for i in range(1, len(P)):
         if not np.isfinite(H[i]):
             H[i] = H[i - 1] + RD * 0.5 * (tf[i] + tf[i - 1]) / G * (lnp[i - 1] - lnp[i])
+    return profile_indices(P, T, D, H, W)
+
+
+def profile_indices(P, T, D, H, W, max_gap: float | None = None) -> dict:
+    """The index dict (degC / m / mm / m/s) of one profile, surface first: P (Pa), T and D (K), H (m), W (m/s), missing
+    values NaN. The climatology and the record watch both come through here, so a value is compared with a reference
+    worked out the same way. ``max_gap`` (Pa) gives no value at a level whose nearest reports either side are further
+    apart than that."""
 
     def at(field, plevel):
         """field at plevel (hPa): a level reporting it as it is, else in ln p between the nearest levels that carry it
@@ -216,6 +224,8 @@ def sounding_indices(block: list[str], elev: float = 0.0) -> dict | None:
         lo, hi = below[-1], above[0]
         if P[lo] == pv:
             return field[lo]
+        if max_gap is not None and P[lo] - P[hi] > max_gap:
+            return np.nan
         f = np.log(P[lo] / pv) / np.log(P[lo] / P[hi])
         return field[lo] + f * (field[hi] - field[lo])
 
