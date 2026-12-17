@@ -12,7 +12,7 @@
     var F = j.surface, X = j.reference;
 
     var K = j.checklist, KR = K && K.reference;
-    var kk = KR ? ["source", "tilt", "flux", "upward", "slowing"].filter(function (k) { return KR.items[k] && KR.items[k].passes; }) : [];
+    var kk = KR ? ["source", "tilt", "flux", "upward"].filter(function (k) { return KR.items[k] && KR.items[k].passes; }) : [];
     var KI = KR && KR.index;
     if (KI && KI.passes) {
       var KD = KR.definitions;
@@ -27,7 +27,7 @@
       var KK = KI.kinds;
       if (KK) ref("ix_kinds", "the past onsets split at the median of the 100\u00A0hPa heat flux over days +" + KK.days_after[0] + " to +" + KK.days_after[1] + " after the onset (above it the waves kept being absorbed, at or below it they were reflected; Kodera et al. 2016) had run-up indices of "
         + sg(KK.absorbing.median, 2) + " (" + KK.absorbing.n + " absorbing) and " + sg(KK.reflecting.median, 2) + " (" + KK.reflecting.n + " reflecting), " + (KK.differ ? "a difference, " : "no difference, ") + p(KK));
-      var CN = { source: "waves", tilt: "tilt", flux: "heat flux", upward: "not reflected", slowing: "absorbed" }, O = KR.others;
+      var CN = { source: "waves", tilt: "tilt", flux: "heat flux", upward: "not reflected" }, O = KR.others;
       ref("ix_parts", Object.keys(KI.parts).map(function (k) { return CN[k] + " " + roc(KI.parts[k]); }).join(", "));
       ref("cl_tests", kk.map(function (k) { var b = KR.items[k].by_days[String(KD.window)]; return CN[k] + " " + b.hits + " of " + b.n + " against " + pct(b.quiet) + " (" + p(b) + ")"; }).join(", "));
       ref("cl_others", "the 500\u00A0hPa wave-2 size (" + p(O.wave2_size) + ") and tilt (" + p(O.wave2_tilt) + "), and the 10\u00A0hPa wind "

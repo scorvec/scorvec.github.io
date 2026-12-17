@@ -54,12 +54,11 @@ checklist, the coupling clock and the warming under way:
            did not (reference/ssw_checklist.json, build_ssw_checklist.py: the ingredients, thresholds and tests), each
            ensemble over the same days before its own reversal (the clock's onset) or over its days 1-15 when it has
            none: its 500 hPa wave-1 size and the wave-1 tilt from 500 to 100 hPa (its newest wave compass run,
-           wave_compass_<model>.json), the 100 hPa flux (the analyses, then its forecast) and the largest fall of
-           its 10 hPa wind within 10 days (its recorded runs). Every ingredient is scored MEMBER BY MEMBER and the
+           wave_compass_<model>.json) and the 100 hPa flux (the analyses, then its forecast). Every ingredient is scored MEMBER BY MEMBER and the
            summary gives the share of members that have it (met: most of them) with the median member's value: the
            levels come from single winters, and an ensemble mean is smoother than any of them. A window the run
            covers only partly is read against the past warmings over the same number of days.
-           THE INDEX: the five median-member values, each in standard deviations of the record's quiet windows of
+           THE INDEX: the four median-member values, each in standard deviations of the record's quiet windows of
            the month, averaged (index_of); only for a run covering the whole window.
   WEEKS 3-5 GEPS and GEFS, the two ensembles that run to day 35, over days 15-35: per week the members whose drift-
            corrected u(60N, 10 hPa) first turns easterly then (ssw35_<model>.json, written with their vortex figures,
@@ -703,19 +702,6 @@ def flux_daily(m: str, clim) -> dict:
     return {"vt": vt, "flux": vt.sub(np.asarray(mu), axis=0).div(np.asarray(sd), axis=0)}
 
 
-def vortex_members(rs: list) -> pd.DataFrame | None:
-    """Day x member u(60N, 10 hPa): each earlier run's analysed first day, then every member of the newest run (None
-    from a run recorded before the record kept the members)."""
-    mem = rs[-1].get("u10_members")
-    if not mem:
-        return None
-    fc = pd.DataFrame(np.array(mem, float).T, index=pd.DatetimeIndex([v[:10] for v in rs[-1]["valid"]]))
-    days = {r["valid"][0][:10]: r["u10"]["mean"][0] for r in rs[:-1]}
-    obs = pd.Series(days, dtype=float).dropna()
-    obs.index = pd.DatetimeIndex(obs.index)
-    return _after(obs.sort_index(), fc)
-
-
 def index_of(items: dict, ref: dict, end: pd.Timestamp) -> dict:
     """The precursor index of one ensemble (build_ssw_checklist.py, THE INDEX): each ingredient's median-member value in
     standard deviations of the quiet windows of the window's month, {"parts"}, and their mean, {"index"}, with the
@@ -738,7 +724,10 @@ def checklist_part(clock: dict, clim) -> dict:
     """Each ensemble against the checklist (module docstring, CHECKLIST), with the reference the page reads it against."""
     ref = json.loads(CK.OUT.read_text())
     norm, dfn = ref.pop("normal_source"), ref["definitions"]
-    last = ((_read(OUT.name) or {}).get("checklist") or {}).get("models")
+    was = (_read(OUT.name) or {}).get("checklist") or {}
+    # the run-by-run list holds one definition of the index: begun again when its parts change
+    same = set(was.get("reference", {}).get("index", {}).get("parts", {})) == set(ref["index"]["parts"])
+    last = was.get("models") if same else None
     out = {}
     for m in ENSEMBLES:
         rs = [r for r in RR.runs("vortex", m) if "u100" in r]
@@ -748,17 +737,16 @@ def checklist_part(clock: dict, clim) -> dict:
         init = pd.Timestamp(rs[-1]["valid"][0][:10])
         end = pd.Timestamp(onset) if onset else init + pd.Timedelta(days=dfn["window"] + 1)
         # every ingredient member by member: the record's levels come from single winters, and an ensemble mean is
-        # smoother than any of them (its daily flux hardly ever turns downward, its wind never falls as fast)
-        series = {**compass_daily(m, norm), **flux_daily(m, clim), "u10": vortex_members(rs)}
+        # smoother than any of them (its daily flux hardly ever turns downward)
+        series = {**compass_daily(m, norm), **flux_daily(m, clim)}
         items = {}
         for key, (src, f) in CK.VALUE.items():
-            # the WINDOW days before the reversal (the slowing through it), or days 1-15 (the slowing from day 0)
-            through = key == "slowing"
-            stop = end if through and onset else end - pd.Timedelta(days=1)
+            # the WINDOW days before the reversal, or days 1-15
+            stop = end - pd.Timedelta(days=1)
             frame = series.get(src)
-            x = None if frame is None else frame.loc[stop - pd.Timedelta(days=dfn["window"] - 1 + through) : stop]
+            x = None if frame is None else frame.loc[stop - pd.Timedelta(days=dfn["window"] - 1) : stop]
             x = None if x is None else x.dropna(axis=1, how="any")
-            days = (len(x) if x is not None and x.shape[1] else 0) - through
+            days = len(x) if x is not None and x.shape[1] else 0
             if days < dfn["min_days"]:
                 items[key] = {"days": max(days, 0), "value": None, "met": None, "share": None, "tested": False}
                 continue

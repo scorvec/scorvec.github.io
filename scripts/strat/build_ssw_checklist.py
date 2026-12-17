@@ -17,13 +17,13 @@ INGREDIENTS, each over the last L days before the onset (L = WINDOW unless a for
   tilt     how far west the wave-1 ridge at 100 hPa sits of the ridge at 500 hPa (degrees longitude), mean >= 45
   flux     the 100 hPa [v'T'] against its normal (sd), mean >= +0.5
   upward   the 100 hPa [v'T'] above zero on every day: no waves coming back down
-  slowing  the largest fall of u(60N, 10 hPa) within 10 days, the window and the onset day, >= 20 m/s
+(The wind's own fall at 10 hPa is not one: measured through the onset day it is the warming, not what comes before.)
 QUIET WINDOWS end on a November-March day at least CALM[0] days before and CALM[1] days after every onset.
 TEST, per ingredient and L: the onsets meeting the threshold against the quiet windows' rate for the onsets' months,
 one-sided binomial. The page lists an ingredient only when its WINDOW-day test passes, and ticks a shorter forecast
 window only when that L's test passes too.
-THE INDEX (`index`): one number from the five ingredients. Each ingredient's WINDOW-day value at every November-March
-day is put in standard deviations of the quiet windows of its month, and the index is the mean of the five: 0 is a
+THE INDEX (`index`): one number from the four ingredients. Each ingredient's WINDOW-day value at every November-March
+day is put in standard deviations of the quiet windows of its month, and the index is the mean of the four: 0 is a
 typical quiet window. Tested as a whole: the area under the ROC curve of the onsets against the quiet windows (each
 ingredient's alone beside it) and, over every winter day, how often an onset followed within HORIZON days of an index
 at or above each of LEVELS against the rate on all days; both intervals from N_BOOT resamples of whole winters. A level
@@ -67,8 +67,7 @@ MONTHS = (11, 12, 1, 2, 3)
 NORMAL_YEARS = (1991, 2020)
 HALF = 15
 PRE = (30, 16)
-SLOW_SPAN = 10
-THRESHOLDS = {"source": 0.0, "tilt": 45.0, "flux": 0.5, "upward": 0.0, "slowing": 20.0}
+THRESHOLDS = {"source": 0.0, "tilt": 45.0, "flux": 0.5, "upward": 0.0}
 ALPHA = 0.05
 N_DRAW = 20000
 HORIZON = 10
@@ -122,25 +121,18 @@ def tilt(c500: pd.Series, c100: pd.Series, k: int) -> pd.Series:
     return pd.Series(np.angle(c100 * np.conj(c500), deg=True) / k, c500.index)
 
 
-def largest_fall(u: pd.Series) -> float:
-    """The largest fall of u from one day to a later day at most SLOW_SPAN days on."""
-    u = u.asfreq("D")
-    return float(max((u.shift(lag) - u).max() for lag in range(1, SLOW_SPAN + 1)))
-
-
-VALUE = {  # ingredient -> (series key, the window's value); ends at the day before the onset, slowing at the onset
+VALUE = {  # ingredient -> (series key, the window's value); the window ends at the day before the onset
     "source": ("source", lambda x: x.mean()),
     "tilt": ("tilt", lambda x: x.mean()),
     "flux": ("flux", lambda x: x.mean()),
     "upward": ("vt", lambda x: x.min()),
-    "slowing": ("u10", largest_fall),
 }
 
 
-def window(s: pd.Series, end: pd.Timestamp, days: int, through: bool = False) -> pd.Series | None:
-    """The `days` days before `end` (and `end` itself when `through`), or None when any is missing."""
-    x = s.loc[end - pd.Timedelta(days=days) : end - pd.Timedelta(days=0 if through else 1)]
-    return None if len(x) < days + through or x.isna().any() else x
+def window(s: pd.Series, end: pd.Timestamp, days: int) -> pd.Series | None:
+    """The `days` days before `end`, or None when any is missing."""
+    x = s.loc[end - pd.Timedelta(days=days) : end - pd.Timedelta(days=1)]
+    return None if len(x) < days or x.isna().any() else x
 
 
 def meets(key: str, v: float) -> bool:
@@ -163,16 +155,8 @@ def month_rate(values: dict, onset_months, key) -> float:
 
 
 def rolling(key: str, s: pd.Series) -> pd.Series:
-    """An ingredient's WINDOW-day value at every day: VALUE[key] over the days before it (the slowing through it)."""
-    s = s.asfreq("D")
-    if key == "slowing":
-        a, out = s.to_numpy(), np.full(len(s), np.nan)
-        for i in range(WINDOW, len(a)):
-            w = a[i - WINDOW : i + 1]
-            if not np.isnan(w).any():
-                out[i] = max((w[:-lag] - w[lag:]).max() for lag in range(1, SLOW_SPAN + 1))
-        return pd.Series(out, s.index)
-    r = s.rolling(WINDOW)
+    """An ingredient's WINDOW-day value at every day: VALUE[key] over the days before it."""
+    r = s.asfreq("D").rolling(WINDOW)
     return (r.min() if key == "upward" else r.mean()).shift(1)
 
 
@@ -315,16 +299,15 @@ def main() -> int:
     items = {}
     for key, (src, f) in VALUE.items():
         s = S[src]
-        through = key == "slowing"
         ends = quiet_ends(onsets, s.dropna().index)
         by_days, used = {}, None
         for L in range(WINDOW, MIN_DAYS - 1, -1):
-            ev_v = {e: window(s, e, L, through) for e in onsets}
+            ev_v = {e: window(s, e, L) for e in onsets}
             ev_v = {e: f(x) for e, x in ev_v.items() if x is not None}
             if used is None:
                 used = sorted(ev_v)  # the onsets with the full window: the same set at every L
             ev_v = {e: ev_v[e] for e in used}
-            q_v = {q: window(s, q, L, through) for q in ends}
+            q_v = {q: window(s, q, L) for q in ends}
             q_v = {q: f(x) for q, x in q_v.items() if x is not None}
             hits = int(sum(meets(key, v) for v in ev_v.values()))
             rate = month_rate(q_v, [e.month for e in used], key)
@@ -369,11 +352,10 @@ def main() -> int:
     OUT.write_text(json.dumps({
         "built": f"{pd.Timestamp.now('UTC'):%Y-%m-%d}",
         "definitions": {"window": WINDOW, "min_days": MIN_DAYS, "calm": list(CALM), "months": list(MONTHS),
-                        "normal_years": list(NORMAL_YEARS), "half": HALF, "slow_span": SLOW_SPAN, "alpha": ALPHA,
+                        "normal_years": list(NORMAL_YEARS), "half": HALF, "alpha": ALPHA,
                         "n_draw": N_DRAW},
         "sources": {"source": "ERA5 500 hPa, 55-65N", "tilt": "ERA5 500 and 100 hPa, 55-65N",
-                    "flux": "ERA5 100 hPa [v'T'], 45-75N", "upward": "ERA5 100 hPa [v'T'], 45-75N",
-                    "slowing": "u(60N, 10 hPa): ERA5 before 1980, MERRA-2 from it"},
+                    "flux": "ERA5 100 hPa [v'T'], 45-75N", "upward": "ERA5 100 hPa [v'T'], 45-75N"},
         "normal_source": {"mean": [round(float(x), 1) for x in mu], "sd": [round(float(x), 1) for x in sd]},
         "items": items,
         "index": index_part(S, onsets),
