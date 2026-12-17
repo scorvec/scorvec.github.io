@@ -309,7 +309,8 @@ window.plotlyP = new Promise(function (ok, no) {
   <section class="card">
     <h2>Where the tightness is</h2>
     <p class="note">Each sub-index is the plain average of its inputs' tightness scores (standard deviations from the December 2001–present
-      average, oriented so higher = tighter). They can disagree: companies can borrow cheaply while mortgages are expensive.</p>
+      average, oriented so higher = tighter; liquidity and private credit over their own, shorter histories). They can
+      disagree: companies can borrow cheaply while mortgages are expensive.</p>
     <div class="seg" id="s-range" role="group" aria-label="Period"></div>
     <div class="chart" id="c-subs"></div>
   </section>
@@ -447,7 +448,7 @@ window.plotlyP = new Promise(function (ok, no) {
     <summary>How the index is built</summary>
     <p>This index was devised by Claude, Anthropic's AI model, with some guidance from Shawn Corvec: another just-for-fun project. It is an experiment, not an accurate or official measure of credit conditions, and not financial advice.</p>
     <p>It is built from corporate bond spreads, commercial paper, bank business lending and the Fed's survey of loan officers, mortgage rates, the fed funds rate, the yield curve, stock-market volatility and drawdowns, and the dollar. Seven sub-indices beside it show <i>where</i> the tightness is: for companies, for home buyers, in rates and the curve, in markets, in money-market liquidity, in private credit, or for owners borrowing against their homes (home-equity lines and refinancing).</p>
-    <p><b>Day by day</b> recomputes the headline index every business day with the same weights: spreads, commercial paper, fed funds, the curve, the VIX and the dollar at each day's value; the loan officer survey, bank lending, the weekly mortgage rate, the monthly stock drawdown and quarterly cash-out refinancing at their latest release.</p>
+    <p><b>Day by day</b> recomputes the headline index every business day with the same weights: spreads, commercial paper, fed funds, the curve, the VIX and the dollar at each day's value; the loan officer survey, bank lending, commercial paper outstanding, corporate debt, the weekly mortgage rate and the monthly stock drawdown at their latest release.</p>
     <ul>
       <li><b>Inputs</b> (all from FRED, St. Louis Fed): Moody's Baa and Aaa corporate yields minus the 10-year Treasury;
         3-month AA nonfinancial and financial commercial paper minus the 3-month bill; year-on-year growth of commercial paper
@@ -456,8 +457,8 @@ window.plotlyP = new Promise(function (ok, no) {
         middle-market and small firms) and net share reporting stronger demand; the effective fed funds rate and the Freddie
         Mac 30-year mortgage rate, both <i>real</i> (minus core PCE inflation over the past year); the mortgage rate minus the
         10-year Treasury; the 10-year minus 2-year Treasury spread; and the Senior Loan Officer Survey's net share of banks
-        tightening credit-card standards (admitted 2026-10-07, see the test above); and cash-out refinance volume as a share of
-        mortgage debt (admitted in the second round, with a weight near zero).</li>
+        tightening credit-card standards (admitted 2026-10-07, see the test above). No home-equity or refinancing input
+        passed the second round.</li>
       <li><b>Markets</b>: the VIX (weekly average), the
         year-on-year change in the Fed's broad trade-weighted dollar (spliced to its predecessor before 2006), and how far the
         S&amp;P 500's monthly average price sits below its 12-month high (Shiller's data; admitted 2026-10-07). With them the index
@@ -594,7 +595,7 @@ window.plotlyP = new Promise(function (ok, no) {
         '<div class="w" style="color:' + col(t[1]) + '">' + word(t[1]).replace(/^./, function (c) { return c.toUpperCase(); }) + "</div>" +
         '<div class="d">' + ord(t[2]) + " percentile since " + t[5] + " · " + (Math.abs(t[3]) < 0.05 ? "little changed" : (t[3] > 0 ? "tighter" : "looser") + " by " + Math.abs(t[3]).toFixed(2)) + " over 13 weeks</div></div>";
     }).join("");
-    document.getElementById("asof").textContent = "Week ending " + d.asof + " · updated " + d.made.replace("T", " ") + " UTC · weights fitted on " +
+    document.getElementById("asof").textContent = (d.asof > d.made.slice(0, 10) ? "Week in progress, ending " : "Week ending ") + d.asof + " · updated " + d.made.replace("T", " ") + " UTC · weights fitted on " +
       d.fit.weeks + " weeks since " + d.fit.start.slice(0, 4) + " (first component: " + Math.round(100 * d.fit.pc1_share) + "% of the variance)";
     document.getElementById("m-corr").textContent = d.corr.NFCICREDIT.toFixed(2);
     var shapes = (d.recessions || []).map(function (r) { return { type: "rect", xref: "x", yref: "paper", x0: r[0], x1: r[1], y0: 0, y1: 1, fillcolor: "#000", opacity: 0.07, line: { width: 0 } }; });

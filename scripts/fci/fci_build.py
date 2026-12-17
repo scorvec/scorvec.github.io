@@ -998,7 +998,7 @@ def private_credit(raw):
     Z = (I - I.mean()) / I.std(ddof=0)
     sub = Z.mean(axis=1, skipna=True).dropna()
     nd_w = nd.resample("W-FRI").last()
-    return dict(I=I, Z=Z, sub=sub, ndfi_level=nd_w, ndfi_yoy=-I["pc_ndfi"])
+    return dict(I=I, Z=Z, sub=sub, ndfi_level=nd_w, ndfi_yoy=yoy(ndc).resample("W-FRI").last())  # both by data week
 
 
 def housing_panel(X, HP):
