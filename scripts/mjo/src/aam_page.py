@@ -32,7 +32,6 @@ linear fit, Gaussian sigma 120 days: the core and the long-period rest) + its 19
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import math
 from pathlib import Path
@@ -363,113 +362,6 @@ def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
             o["fc"] = {"mean": r(mr.mean(0)), "p10": r(np.percentile(mr, 10, 0)), "p90": r(np.percentile(mr, 90, 0))}
         out[reg] = o
     return out
-
-
-def absolute_figure(A: dict, model: str | None, init: str | None, out: Path) -> None:
-    """The page's first figure, from ``absolute``: the winds' angular momentum of the globe and of each hemisphere
-    through the year, each line named at its end, over its dashed normal and the normal's 1-sigma band."""
-    import sys
-
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.dates as mdates
-    import matplotlib.pyplot as plt
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-    import house
-
-    house.apply()
-    span, obs_t = pd.to_datetime(A["span"]), pd.to_datetime(A["dates"])
-    fc_t = pd.to_datetime(A["valid"]) if "valid" in A else None
-    fig, ax = plt.subplots(figsize=(13, 6.6))
-    fig.subplots_adjust(left=0.065, right=0.8, top=0.86, bottom=0.085)
-    num = lambda v: np.array([np.nan if x is None else x for x in v], dtype=float)  # noqa: E731
-    ends = []
-    for reg, name, colour in (
-        ("G", "Globe", house.INK),
-        ("NH", "Northern Hemisphere", "#2a6db0"),
-        ("SH", "Southern Hemisphere", "#b4541f"),
-    ):
-        R = A[reg]
-        normal, sd, obs = num(R["normal"]), num(R["sd"]), num(R["obs"])
-        ax.fill_between(span, normal - sd, normal + sd, color=colour, alpha=0.12, lw=0)
-        ax.plot(span, normal, color=colour, lw=1.3, ls=(0, (5, 3)))
-        ax.plot(obs_t, obs, color=colour, lw=2.6)
-        end = obs[np.isfinite(obs)][-1]
-        if fc_t is not None and "fc" in R:
-            f = {k: num(v) for k, v in R["fc"].items()}
-            ax.fill_between(fc_t, f["p10"], f["p90"], color=colour, alpha=0.3, lw=0)
-            ax.plot(fc_t, f["mean"], color=colour, lw=2.6)
-            end = f["mean"][-1]
-        ends.append([end, end, f"{name} {end:.1f}", colour])
-    # each line named at its end, the names moved apart where two lines end together
-    room = 0.055 * np.diff(ax.get_ylim())[0]
-    ends.sort(key=lambda e: e[0])
-    for lo, hi in itertools.pairwise(ends):
-        hi[1] = max(hi[1], lo[1] + room)
-    for _, at, text, colour in ends:
-        ax.annotate(
-            text,
-            (1, at),
-            xycoords=("axes fraction", "data"),
-            xytext=(8, 0),
-            textcoords="offset points",
-            ha="left",
-            va="center",
-            fontsize=11.5,
-            fontweight="bold",
-            color=colour,
-            annotation_clip=False,
-        )
-    if fc_t is not None:
-        ax.axvline(fc_t[0], color=house.MUTED, lw=1.0, ls=":")
-        ax.annotate(
-            "forecast",
-            (fc_t[0], 1),
-            xycoords=("data", "axes fraction"),
-            xytext=(3, -4),
-            textcoords="offset points",
-            ha="left",
-            va="top",
-            fontsize=9.5,
-            color=house.MUTED,
-        )
-    ax.axhline(0, color=house.ROLE["zero"], lw=1.0)
-    ax.set_xlim(span[0], span[-1])
-    ax.xaxis.set_major_locator(mdates.MonthLocator())
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
-    ax.set_ylabel("angular momentum of the winds, 10²⁵ kg m² s⁻¹")
-    ax.grid(color="#dcd8cf", lw=0.8)
-    ax.set_axisbelow(True)
-    for sp in ("top", "right"):
-        ax.spines[sp].set_visible(False)
-    run = (
-        f" and {model}, run of {pd.Timestamp(init[:16]):%-d %b %Y %H} UTC"
-        if model and init and fc_t is not None
-        else ""
-    )
-    fig.text(
-        0.065,
-        0.955,
-        f"Angular momentum of the winds: the globe and each hemisphere · ERA5{run}",
-        fontsize=14,
-        fontweight="bold",
-        color=house.INK,
-        va="top",
-    )
-    fig.text(
-        0.065,
-        0.905,
-        "Solid: analysed, then the forecast mean with the range of four fifths of the members. "
-        "Dashed: the 1991–2020 normal, shaded ±1σ of a single day.",
-        fontsize=10,
-        color=house.MUTED,
-        va="top",
-    )
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=120, facecolor="white", pil_kwargs={"quality": 90, "method": 6})
-    plt.close(fig)
 
 
 def lod_forecast(fc: dict, rot: pd.DataFrame) -> dict:
@@ -1195,7 +1087,6 @@ def main() -> int:
     ap.add_argument("--phase", help="aam_phase.py --json-out")
     ap.add_argument("--torque", help="torque_map_anim.py --series-out")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--figure", help="the figure of the angular momentum itself (absolute_figure)")
     a = ap.parse_args()
 
     def load(p):
@@ -1254,8 +1145,6 @@ def main() -> int:
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(clean(doc), separators=(",", ":"), allow_nan=False))
     print(f"wrote {a.out} ({Path(a.out).stat().st_size / 1e3:.0f} kB)")
-    if a.figure:
-        absolute_figure(doc["absolute"], doc["model"], doc["init"], Path(a.figure))
     return 0
 
 

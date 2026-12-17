@@ -193,8 +193,12 @@ jobs:
         run: |
           python src/aam_page.py --members /tmp/aam_members.json --phase /tmp/aam_phase.json \
             --torque ../../assets/sst/data/torque_ranges.json --out ../../assets/sst/data/aam_page.json \
-            --figure ../../assets/sst/aam_absolute.webp \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Angular-momentum page data"
+      - name: The page's figures
+        working-directory: scripts/mjo
+        run: |
+          python src/aam_stills.py --data ../../assets/sst/data/aam_page.json --out ../../assets/sst/charts/aam \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Angular-momentum page figures"
 
       - name: Publish loop frames to the frames branch
         env:
@@ -209,7 +213,7 @@ jobs:
           OUT="assets/sst/aam.webp assets/sst/aam_phase.webp \
                assets/sst/anim/aam_zonal_manifest.json assets/sst/anim/torque_manifest.json \
                assets/sst/torque_timeseries.webp assets/sst/torque_ranges.webp assets/sst/data/torque_ranges.json \
-               assets/sst/data/aam_page.json assets/sst/aam_absolute.webp \
+               assets/sst/data/aam_page.json assets/sst/charts/aam \
                scripts/mjo/data/reference/aam_history.nc scripts/mjo/data/reference/aam_forecast_archive_ifs.nc \
                scripts/mjo/data/reference/aam_latband_history.nc scripts/mjo/data/reference/earth_rotation.csv.gz \
                scripts/mjo/data/reference/earth_rotation_water.csv.gz scripts/mjo/data/reference/torque_daily_recent.csv.gz \
