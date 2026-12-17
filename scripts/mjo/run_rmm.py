@@ -165,7 +165,14 @@ def main() -> None:
         obs=obs,
         out_path=out_png,
         ifs=rmm_ifs,
-        title=f"ENSO not removed: RMM{' (AIFS vs IFS)' if rmm_ifs is not None else ' (AIFS)'}  —  Init: {d0}",
+        footer=[
+            (
+                "RMM from the winds and a rain-based stand-in for OLR"
+                if "prcp" in rmm.attrs.get("channels", "")
+                else "RMM from the winds alone"
+            )
+            + " · ENSO not removed"
+        ],
     )
 
     # 4b. The multi-model phase diagram's data (src/rmm_export.py) and the cleaned index's diagnosis (src/enso_rmm.py):

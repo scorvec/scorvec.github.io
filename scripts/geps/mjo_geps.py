@@ -106,7 +106,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
 
 house.apply()
-import matplotlib.colors as mcolors
 
 import sys
 
@@ -122,7 +121,7 @@ sys.path[:0] = [str(_MJO), str(_MJO / "src")]
 import olr_channel
 import enso_rmm
 from doycal import sel_doy  # climatology.nc's leap-aware day-of-year lookup
-import plot
+import mjo_wheel
 
 
 LIVE = paths.LIVE
@@ -706,121 +705,38 @@ def plot_phase(cycle: str, base: pd.Timestamp):
     warn = track_check(L, r1, r2, nino34_now(), c["olr"] + c["wind"])
     if warn:
         print("  mean track flagged: " + " ".join(warn))
-    note = "\n".join(textwrap.fill(t, 108) for t in warn) if warn else ""
-    extra = 0.15 * (note.count("\n") + 1) + 0.05 if note else 0.0  # inches added below the wheel
-    H = 9.0 + extra
-
-    # Same wheel the AIFS-ENS product draws (src/plot.py), so the two phase
-    # diagrams on the site share one convention: phase 1 in the left sector,
-    # numbering counterclockwise, West. Hem./Africa left and Indian Ocean bottom.
-    fig, ax = plt.subplots(figsize=(8.5, H))
-    fig.subplots_adjust(left=0.082, right=0.978, top=1 - 0.558 / H, bottom=(1.305 + extra) / H)
-    plot.draw_phase_wheel(ax)
-
-    # observed track: faint connector with points by month, as in plot.py
-    ax.plot(or1, or2, color="0.55", lw=1.0, alpha=0.75, zorder=5)
-    months = ot.to_period("M")
-    mcmap = plt.get_cmap("tab10")
-    for k, mo in enumerate(dict.fromkeys(months)):
-        sel = months == mo
-        ax.scatter(
-            or1[sel],
-            or2[sel],
-            s=22,
-            zorder=6,
-            color=mcmap(k % 10),
-            edgecolor="0.3",
-            linewidth=0.3,
-            label=f"Obs {mo.strftime('%b %Y')}",
-        )
-    ax.scatter(
-        or1[-1], or2[-1], marker="*", s=210, zorder=8, color=house.ROLE["observed"], label=f"analysis {ot[-1]:%b %d}"
-    )
-
-    # ensemble plume: every member, faint, under the mean
     try:
         Lm, m1, m2, w1, w2 = rmm_members(cycle, base, clim, eofs, fmaps)
-        write_track(Lm, w1, w2, base, "geps_rmm_wind.json", "wind-only RMM (U850 + U200)")  # the page removes ENSO
-        write_track(Lm, m1, m2, base, "geps_rmm.json", "three-field RMM (OLR + U850 + U200), ENSO not removed")
-        m1, m2 = m1 - shift[0], m2 - shift[1]
-        for k in range(m1.shape[1]):
-            ax.plot(np.r_[or1[-1], m1[:, k]], np.r_[or2[-1], m2[:, k]], color="#4a7bb5", alpha=0.42, lw=0.9, zorder=3)
-        amp = np.hypot(m1, m2)
-        print(
-            f"  plume: {m1.shape[1]} members, day35 amplitude "
-            f"{np.percentile(amp[-1], 10):.2f}-{np.percentile(amp[-1], 90):.2f} "
-            f"(mean track {np.hypot(r1[-1], r2[-1]):.2f})"
-        )
     except Exception as e:  # noqa: BLE001
-        print(f"  plume unavailable: {str(e)[:70]}")
-
-    # forecast track coloured by lead, anchored on the analysis point
-    cmap, norm = plt.get_cmap("plasma_r"), mcolors.Normalize(0, len(L) - 1)
-    x = np.r_[or1[-1], r1]
-    y = np.r_[or2[-1], r2]
-    for i in range(len(x) - 1):
-        ax.plot(x[i : i + 2], y[i : i + 2], color=cmap(norm(max(i - 1, 0))), lw=2.4, zorder=7)
-    for k in range(4, len(L), 5):
-        ax.scatter(r1[k], r2[k], s=42, color=cmap(norm(k)), edgecolor="0.25", linewidth=0.4, zorder=8)
-    ax.scatter(
-        r1[-1],
-        r2[-1],
-        marker="s",
-        s=70,
-        color=cmap(norm(len(L) - 1)),
-        edgecolor="0.25",
-        linewidth=0.5,
-        zorder=9,
-        label=f"GEPS day {L[-1]}",
+        print(f"  phase: members unavailable ({str(e)[:70]})")
+        return None
+    write_track(Lm, w1, w2, base, "geps_rmm_wind.json", "wind-only RMM (U850 + U200)")  # the page removes ENSO
+    write_track(Lm, m1, m2, base, "geps_rmm.json", "three-field RMM (OLR + U850 + U200), ENSO not removed")
+    m1, m2 = (m1 - shift[0]).T, (m2 - shift[1]).T  # member x lead
+    amp = np.hypot(m1, m2)
+    print(
+        f"  plume: {m1.shape[0]} members, day35 amplitude {np.percentile(amp[:, -1], 10):.2f}-"
+        f"{np.percentile(amp[:, -1], 90):.2f} (mean track {np.hypot(r1[-1], r2[-1]):.2f})"
     )
-    ax.legend(loc="upper left", fontsize=8.5, framealpha=0.9, ncol=2)
-    # the day labels, on the finished layout: clear of the region names, the legend, the analysis star, the tracks'
-    # dots and one another (a compact, damped mean track stacks them on the star and on each other otherwise)
-    fig.canvas.draw()
-    rend = fig.canvas.get_renderer()
-    fine = np.linspace(0, len(x) - 1, 8 * len(x))
-    avoid = [
-        *(t.get_window_extent(rend) for t in ax.texts),
-        ax.get_legend().get_window_extent(rend),
-        *house.boxes(ax, or1[-1], or2[-1], 9),
-        *house.boxes(ax, r1[-1], r2[-1], 6),
-        *house.boxes(ax, np.interp(fine, np.arange(len(x)), x), np.interp(fine, np.arange(len(y)), y), 2.5),
-        *house.boxes(ax, r1[4::5], r2[4::5], 4.5),
-        *house.boxes(ax, or1, or2, 3.5),
-    ]
-    for k, angle in zip((9, 19, 34), (35, -35, 145)):
-        if k < len(L):
-            house.place(
-                ax,
-                f"day {L[k]}",
-                (r1[k], r2[k]),
-                house.ring(angle),
-                avoid,
-                fontsize=9,
-                fontweight="bold",
-                zorder=10,
-                color=cmap(norm(k)),
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"),
-            )
-    ax.set_title(f"GEPS Ensemble RMM  —  Init: {base:%Y-%m-%d} 00Z", fontsize=13, fontweight="bold")
-
-    # explicit line breaks, not wrap=True: matplotlib's wrapper measures against
-    # the FIGURE width and happily ran this caption off both edges
-    fig.text(
-        0.5,
-        (0.198 + extra) / H,
-        f"Three-field RMM (OLR + U850 + U200) · 21 members\n{enso_note}",
-        ha="center",
-        va="bottom",
-        fontsize=9,
-        color="#6f6b64",
-    )
-    if note:
-        fig.text(0.5, 0.15 / H, note, ha="center", va="bottom", fontsize=8.6, color=WARN, linespacing=1.25)
-    FIGS.mkdir(parents=True, exist_ok=True)
     p = FIGS / "geps_mjo_phase.webp"
-    fig.savefig(p, dpi=110, facecolor="white", pil_kwargs={"quality": 90, "method": 6})
-    plt.close(fig)
+    # the wheel every ensemble's page shares (scripts/lib/mjo_wheel.py); the bold track is the mean of the members' RMM
+    mjo_wheel.figure(
+        f"GEPS MJO forecast (RMM), run of {base:%-d %b %Y} 00 UTC",
+        (ot, or1, or2),
+        [
+            {
+                "key": "geps",
+                "label": "GEPS",
+                "t": base + pd.to_timedelta(np.asarray(Lm, float), unit="D"),
+                "lead": Lm,
+                "m1": m1,
+                "m2": m2,
+            }
+        ],
+        p,
+        footer=[f"Three-field RMM (OLR + U850 + U200) · {m1.shape[0]} members\n{enso_note}"],
+        warn="\n".join(textwrap.fill(t, 170) for t in warn) if warn else "",
+    )
     amp = np.hypot(r1, r2)
     print(f"  {p.name}  amp day1 {amp[0]:.2f} -> day35 {amp[-1]:.2f}")
     return p.name

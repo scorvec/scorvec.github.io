@@ -113,8 +113,6 @@ LON25 = np.arange(0.0, 360.0, 2.5)  # the WH04 EOF longitudes
 TRACK_DAYS = 40  # observed track shown
 MAP_DAYS = 120  # WH04 low-frequency filter
 MAP_MIN = 110  # days of the 120 that must exist (olr_channel's min_periods)
-MUTED = "#6f6b64"
-WARN = "#8b1a1a"
 TRACK_PCT = 95  # a mean-track peak after day 10 beyond this percentile of the reforecast's own peaks is flagged
 STRONG_NINO = 1.5  # deg C: from this Nino-3.4 the reforecast's one strong El Nino autumn is cited beside the flag
 NINO_AUTUMN = (2015, (9, 10, 11))  # Sep-Nov 2015, ONI +2.4: the strongest El Nino of the 2000-2019 reforecast
@@ -122,13 +120,6 @@ NINO_AUTUMN = (2015, (9, 10, 11))  # Sep-Nov 2015, ONI +2.4: the strongest El Ni
 # bivariate-correlation skill of the ECMWF reforecasts (Vitart 2017, QJRMS 143:2210, Fig. 2, and the ECMWF annual
 # verification memoranda): COR 0.6 at about day 27 in the 2016 cycle and near day 30 by the 2020s; 0.5 around day 33.
 ECMWF_REF = {"COR 0.6": (27, 30), "COR 0.5": (31, 34)}
-PHASE_ANGLES = {1: 202.5, 2: 247.5, 3: 292.5, 4: 337.5, 5: 22.5, 6: 67.5, 7: 112.5, 8: 157.5}
-REGION_LABELS = [
-    ("West. Hem.\nand Africa", -3.4, 0.0, 90),
-    ("Indian Ocean", 0.0, -3.4, 0),
-    ("Maritime\nContinent", 3.4, 0.0, -90),
-    ("Western Pacific", 0.0, 3.4, 0),
-]
 
 
 # ── reference ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -462,163 +453,29 @@ def _plt():
     return plt
 
 
-def draw_phase_wheel(ax, radius: float = 4.0, amp_rings=(1, 2, 3)):
-    """The AIFS-ENS / GEPS wheel (scripts/mjo/src/plot.draw_phase_wheel, copied so the Actions job needs neither
-    xarray nor pandas): phase 1 in the left sector, numbering counterclockwise."""
-    ax.set_aspect("equal")
-    ax.axhline(0, color="0.5", lw=0.7, zorder=1)
-    ax.axvline(0, color="0.5", lw=0.7, zorder=1)
-    for angle in (45, 135):
-        rad = np.deg2rad(angle)
-        ax.plot(
-            [-radius, radius], [-radius * np.tan(rad), radius * np.tan(rad)], color="0.6", lw=0.6, ls="--", zorder=1
-        )
-    for phase, centre in PHASE_ANGLES.items():
-        rad = np.deg2rad(centre)
-        ax.text(
-            radius * 0.78 * np.cos(rad),
-            radius * 0.78 * np.sin(rad),
-            str(phase),
-            ha="center",
-            va="center",
-            fontsize=10,
-            color="0.35",
-            fontweight="bold",
-            zorder=2,
-        )
-    for text, x, y, rot in REGION_LABELS:
-        ax.text(
-            x,
-            y,
-            text,
-            ha="center",
-            va="center",
-            fontsize=8,
-            color="0.4",
-            style="italic",
-            rotation=rot,
-            rotation_mode="anchor",
-        )
-    theta = np.linspace(0, 2 * np.pi, 200)
-    for r in amp_rings:
-        ax.plot(r * np.cos(theta), r * np.sin(theta), color="0.45", ls="--", lw=0.8, zorder=1, alpha=0.6)
-        ax.text(
-            r * np.cos(np.deg2rad(-45)),
-            r * np.sin(np.deg2rad(-45)),
-            str(r),
-            ha="center",
-            va="center",
-            fontsize=8,
-            color="0.4",
-            zorder=2,
-            bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7),
-        )
-    lim = radius + 0.3
-    ax.set_xlim(-lim, lim)
-    ax.set_ylim(-lim, lim)
-    ax.set_xlabel("RMM1", fontsize=11)
-    ax.set_ylabel("RMM2", fontsize=11)
-
-
 def plot_phase(init, odates, or1, or2, m1, m2, n_members, out: Path, enso_note: str, warn: list[str] | None = None):
     """m1, m2: (members, 35) RMM per member; the bold track is the ensemble mean's (= the mean of the members' RMM,
     the projection being linear). enso_note: the footer's line on the ENSO removal. warn: track_check's lines, printed
-    under the footer (the figure grows to fit)."""
-    plt = _plt()
+    under the footer."""
+    _plt()
     import textwrap
-    import house
-    import matplotlib.colors as mcolors
+
+    import mjo_wheel
+    import pandas as pd
 
     r1, r2 = m1.mean(0), m2.mean(0)
-    L = np.arange(1, m1.shape[1] + 1)
-    note = "\n".join(textwrap.fill(t, 108) for t in warn) if warn else ""
-    extra = 0.15 * (note.count("\n") + 1) + 0.05 if note else 0.0  # inches added below the wheel
-    H = 9.0 + extra
-    fig, ax = plt.subplots(figsize=(8.5, H))
-    fig.subplots_adjust(left=0.082, right=0.978, top=1 - 0.558 / H, bottom=(1.305 + extra) / H)
-    draw_phase_wheel(ax)
-    ax.plot(or1, or2, color="0.55", lw=1.0, alpha=0.75, zorder=5)
-    months = [d.strftime("%Y-%m") for d in odates]
-    cmap_m = plt.get_cmap("tab10")
-    for k, mo in enumerate(dict.fromkeys(months)):
-        sel = np.array([m == mo for m in months])
-        lab = dt.datetime.strptime(mo, "%Y-%m").strftime("%b %Y")
-        ax.scatter(
-            or1[sel], or2[sel], s=22, zorder=6, color=cmap_m(k % 10), edgecolor="0.3", linewidth=0.3, label=f"Obs {lab}"
-        )
-    ax.scatter(
-        or1[-1],
-        or2[-1],
-        marker="*",
-        s=210,
-        zorder=8,
-        color=house.ROLE["observed"],
-        label=f"analysis {odates[-1]:%b %d}",
-    )
-    for k in range(m1.shape[0]):
-        ax.plot(np.r_[or1[-1], m1[k]], np.r_[or2[-1], m2[k]], color="#4a7bb5", alpha=0.42, lw=0.9, zorder=3)
-    cmap, norm = plt.get_cmap("plasma_r"), mcolors.Normalize(0, len(L) - 1)
-    x, y = np.r_[or1[-1], r1], np.r_[or2[-1], r2]
-    for i in range(len(x) - 1):
-        ax.plot(x[i : i + 2], y[i : i + 2], color=cmap(norm(max(i - 1, 0))), lw=2.4, zorder=7)
-    for k in range(4, len(L), 5):
-        ax.scatter(r1[k], r2[k], s=42, color=cmap(norm(k)), edgecolor="0.25", linewidth=0.4, zorder=8)
-    ax.scatter(
-        r1[-1],
-        r2[-1],
-        marker="s",
-        s=70,
-        color=cmap(norm(len(L) - 1)),
-        edgecolor="0.25",
-        linewidth=0.5,
-        zorder=9,
-        label=f"GEFS day {L[-1]}",
-    )
-    ax.legend(loc="upper left", fontsize=8.5, framealpha=0.9, ncol=2)
-    # the day labels, on the finished layout: clear of the region names, the legend, the analysis star, the tracks'
-    # dots and one another (a compact, damped mean track stacks them on the star and on each other otherwise)
-    fig.canvas.draw()
-    rend = fig.canvas.get_renderer()
-    fine = np.linspace(0, len(x) - 1, 8 * len(x))
-    avoid = [
-        *(t.get_window_extent(rend) for t in ax.texts),
-        ax.get_legend().get_window_extent(rend),
-        *house.boxes(ax, or1[-1], or2[-1], 9),
-        *house.boxes(ax, r1[-1], r2[-1], 6),
-        *house.boxes(ax, np.interp(fine, np.arange(len(x)), x), np.interp(fine, np.arange(len(y)), y), 2.5),
-        *house.boxes(ax, r1[4::5], r2[4::5], 4.5),
-        *house.boxes(ax, or1, or2, 3.5),
-    ]
-    for k, angle in zip((9, 19, 34), (35, -35, 145)):
-        if k < len(L):
-            house.place(
-                ax,
-                f"day {L[k]}",
-                (r1[k], r2[k]),
-                house.ring(angle),
-                avoid,
-                fontsize=9,
-                fontweight="bold",
-                zorder=10,
-                color=cmap(norm(k)),
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"),
-            )
-    ax.set_title(f"GEFS Ensemble RMM  —  Init: {init:%Y-%m-%d} 00Z", fontsize=13, fontweight="bold")
-    fig.text(
-        0.5,
-        (0.198 + extra) / H,
-        f"Three-field RMM (OLR + U850 + U200) · {n_members} members\n"
-        f"observed track: GEFS's own analysis, each day filtered by the 120 days before it\n{enso_note}",
-        ha="center",
-        va="bottom",
-        fontsize=9,
-        color=MUTED,
-    )
-    if note:
-        fig.text(0.5, 0.15 / H, note, ha="center", va="bottom", fontsize=8.6, color=WARN, linespacing=1.25)
     p = out / "gefs_mjo_phase.webp"
-    fig.savefig(p, dpi=110, facecolor="white", pil_kwargs={"quality": 90, "method": 6})
-    plt.close(fig)
+    mjo_wheel.figure(
+        f"GEFS MJO forecast (RMM), run of {init:%-d %b %Y} 00 UTC",
+        (pd.DatetimeIndex(odates), or1, or2),
+        [{"key": "gefs", "label": "GEFS", "t": pd.date_range(init, periods=m1.shape[1] + 1)[1:], "m1": m1, "m2": m2}],
+        p,
+        footer=[
+            f"Three-field RMM (OLR + U850 + U200) · {n_members} members · observed track: GEFS's own analysis, each day "
+            f"filtered by the 120 days before it\n{enso_note}"
+        ],
+        warn="\n".join(textwrap.fill(t, 170) for t in warn) if warn else "",
+    )
     amp = np.hypot(r1, r2)
     ma = np.hypot(m1, m2)
     print(
