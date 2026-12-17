@@ -15,8 +15,7 @@ months of analyses joined to every member of the AIFS-ENS forecast.
              normal and trend, then the walker_chi_clim.nc coefficients on Niño-3.4 and on Niño-3.4 three months
              earlier times the daily OISST Niño-3.4, detrended, 31-day mean; then the record's own mean of what is
              left at each longitude, the standing part the regression misses. The regression is taken out at every
-             longitude (a field cut at the edge of its significant region would leave that edge in what is filtered);
-             the strip above the chart draws it only where it is significant
+             longitude (a field cut at the edge of its significant region would leave that edge in what is filtered)
 
 What remains is filtered in wavenumber-frequency space member by member, the member's forecast standing in for the
 future the filter needs: the MJO's band (eastward wavenumbers 1-5, periods 30-96 days) and the Kelvin wedge
@@ -43,7 +42,6 @@ import pyproj  # noqa: F401  before eccodes/xarray: eckit's bundled libproj othe
 import argparse
 import json
 import sys
-import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -186,11 +184,8 @@ def nino34(path: Path, wref: xr.Dataset) -> pd.Series:
 
 def enso_coefs(clim: xr.Dataset, lat: np.ndarray, nlon: int):
     """Band means (12 months, lon) of χ200's regression coefficients on Niño-3.4 and on Niño-3.4 three months
-    earlier, 10⁶ m² s⁻¹ per °C; and where (12 months, lon) the ENSO regression is significant over at least half of
-    the band's area."""
-    coefs = [band_mean(clim.coef.sel(pred=p).values[..., :nlon], lat) for p in ("n34", "n34_lag3")]
-    sig = np.stack([wc.r2_pvalues(clim, m)[0] for m in range(1, 13)])[..., :nlon]
-    return coefs, band_mean(sig * 1e6, lat) >= 0.5
+    earlier, 10⁶ m² s⁻¹ per °C."""
+    return [band_mean(clim.coef.sel(pred=p).values[..., :nlon], lat) for p in ("n34", "n34_lag3")]
 
 
 def monthly(c: np.ndarray, times: pd.DatetimeIndex) -> np.ndarray:
@@ -383,18 +378,17 @@ def rmm_like(mjo: np.ndarray, lon: np.ndarray):
 
 
 # ---- rendering ------------------------------------------------------------------------------- #
-def render(days, n_an, lon, shade, mjo, kel, reg, left, amp, phase, centre, init, n34, lag, nmem, out: Path):
-    """shade, mjo, kel: masked (day, lon) fields in 10⁶ m² s⁻¹, the first n_an rows analyses. reg, left: the El Niño
-    regression at the last analysis (masked where it is not significant) and the record's remaining mean, by
-    longitude. amp, phase: the RMM-like amplitude of each day and its phase (0: none given)."""
+def render(days, n_an, lon, shade, mjo, kel, amp, phase, centre, init, n34, nmem, out: Path):
+    """shade, mjo, kel: masked (day, lon) fields in 10⁶ m² s⁻¹, the first n_an rows analyses. amp, phase: the RMM-like
+    amplitude of each day and its phase (0: none given). n34: Niño-3.4 now, for the footer."""
     lon_p = np.r_[lon, lon[0] + 360]
 
     def closed(a):
         return np.ma.concatenate([a, a[..., :1]], -1)
 
     y = np.arange(len(days))
-    fig = plt.figure(figsize=(11.5, 10.5))
-    ax = fig.add_axes([0.075, 0.07, 0.775, 0.69])
+    fig = plt.figure(figsize=(11.5, 9.6))
+    ax = fig.add_axes([0.075, 0.062, 0.762, 0.775])
     norm = BoundaryNorm(SHADE, K.VP_CMAP.N, extend="both")
     cf = ax.contourf(lon_p, y, closed(shade), levels=SHADE, cmap=K.VP_CMAP, norm=norm, extend="both")
     top = MJO_STEP * max(4, int(np.ceil(np.ma.abs(mjo).max() / MJO_STEP)))
@@ -410,15 +404,8 @@ def render(days, n_an, lon, shade, mjo, kel, reg, left, amp, phase, centre, init
         zorder=6,
         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85),
     )
-    ax.text(357, n_an - 0.9, "▲ analysis", ha="right", va="bottom", **lab)
-    ax.text(
-        357,
-        n_an - 0.1,
-        f"▼ forecast: mean of {nmem} members, drawn where they agree on its sign",
-        ha="right",
-        va="top",
-        **lab,
-    )
+    ax.text(357, n_an - 0.9, "▲ analysed", ha="right", va="bottom", **lab)
+    ax.text(357, n_an - 0.1, f"▼ forecast, where the {nmem} members agree", ha="right", va="top", **lab)
     ax.set_ylim(len(days) - 0.5, -0.5)  # time runs down
     ticks = [i for i, d in enumerate(days) if d.day in (1, 8, 15, 22)]
     ax.set_yticks(ticks)
@@ -428,34 +415,6 @@ def render(days, n_an, lon, shade, mjo, kel, reg, left, amp, phase, centre, init
     ax.set_xlim(0, 360)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-
-    # the pattern taken out, by longitude
-    sx = fig.add_axes([0.075, 0.8, 0.775, 0.07], sharex=ax)
-    tot = np.r_[reg.data + left, (reg.data + left)[0]]
-    sx.fill_between(lon_p, 0, tot, where=tot <= 0, color="#86c98a", lw=0, interpolate=True)
-    sx.fill_between(lon_p, 0, tot, where=tot >= 0, color="#f0a64b", lw=0, interpolate=True)
-    sx.plot(lon_p, tot, color=house.INK, lw=1.3, label="standing pattern taken out")
-    sx.plot(
-        lon_p,
-        closed(reg),
-        color=house.ACCENT,
-        lw=1.2,
-        label="its El Niño part: regression on Niño-3.4, where significant",
-    )
-    sx.axhline(0, color=house.MUTED, lw=0.6)
-    sx.tick_params(labelbottom=False, labelsize=8)
-    sx.set_ylabel("10⁶ m² s⁻¹", fontsize=8)
-    for s in ("top", "right"):
-        sx.spines[s].set_visible(False)
-    sx.legend(
-        loc="upper left",
-        bbox_to_anchor=(0.0, 1.32),
-        ncol=2,
-        fontsize=8,
-        frameon=False,
-        handlelength=2.2,
-        columnspacing=1.6,
-    )
 
     def above(text, at, lift, **kw):
         ax.annotate(
@@ -495,7 +454,7 @@ def render(days, n_an, lon, shade, mjo, kel, reg, left, amp, phase, centre, init
     )
 
     # the phase the MJO's band reads as, day by day, on a bar of its amplitude
-    px = fig.add_axes([0.858, 0.07, 0.047, 0.69], sharey=ax)
+    px = fig.add_axes([0.845, 0.062, 0.047, 0.775], sharey=ax)
     xmax = max(3.0, 0.5 * np.ceil(2 * amp.max()) + 0.5)
     px.barh(y, amp, height=1.0, color=np.where(phase > 0, PHASE_TINT, house.RULE), lw=0)
     px.axvline(1, color=house.MUTED, lw=0.7, ls=(0, (3, 2)))
@@ -520,58 +479,64 @@ def render(days, n_an, lon, shade, mjo, kel, reg, left, amp, phase, centre, init
         px.spines[s].set_visible(False)
     last = n_an - 1
     head = dict(transform=px.transAxes, ha="left", clip_on=False)
-    px.text(0, 1.012, "phase, on a bar\nof the amplitude", va="bottom", fontsize=8, color=house.MUTED, **head)
-    px.text(0, 1.142, f"{days[last]:%b %-d}", va="bottom", fontsize=8.5, color=house.MUTED, **head)
+    px.text(0, 1.008, "amplitude\nand phase", va="bottom", fontsize=8, color=house.MUTED, **head)
     if amp[last] < 1:
-        now, why = "No MJO", f"amplitude {amp[last]:.1f}"
+        now = "No MJO"
     elif phase[last]:
-        now, why = f"Phase {phase[last]}", f"amplitude {amp[last]:.1f}"
+        now = f"Phase {phase[last]}"
     else:
-        now, why = "No phase", f"amplitude {amp[last]:.1f},\nmembers apart"
-    px.text(0, 1.105, now, va="center", fontsize=15, fontweight="bold", color=house.INK, **head)
-    px.text(0, 1.085, why, va="top", fontsize=9, color=house.INK2, **head)
+        now = "No phase:\nmembers apart"
+    px.text(
+        0,
+        1.062,
+        f"{days[last]:%b %-d}: {now}\namplitude {amp[last]:.1f}",
+        va="bottom",
+        fontsize=10.5,
+        fontweight="bold",
+        color=house.INK,
+        linespacing=1.25,
+        **head,
+    )
 
     fig.text(
         0.075,
-        0.978,
-        f"AIFS-ENS · MJO without the El Niño pattern: 200 hPa velocity potential, 15°S–15°N · init {init:%Y-%m-%d %H} UTC",
-        fontsize=12.5,
+        0.982,
+        f"MJO in the 200 hPa velocity potential, 15°S–15°N · AIFS-ENS, run of {init:%-d %b %Y %H} UTC",
+        fontsize=13,
         fontweight="bold",
         va="top",
     )
-    fig.text(
-        0.075,
-        0.953,
-        textwrap.fill(
-            "Shading: the anomaly once the standing pattern in the strip is out: the regression on Niño-3.4 "
-            f"({n34:+.1f} °C now, {lag:+.1f} °C three months ago) and the rest of the record's mean; green is upper-level "
-            "divergence, the rainy phase. Black: the slow eastward part, the MJO's band (wavenumbers 1–5, 30–96 days), "
-            f"every {MJO_STEP:g}; solid active, dashed suppressed. Purple: active Kelvin waves, {-KELVIN_LEVELS[-1]:g} "
-            "and stronger. Right: the RMM phase of the black contours, at amplitude 1 or more with the members agreed.",
-            170,
-        ),
-        fontsize=8.6,
-        color="#444",
-        va="top",
-        linespacing=1.3,
+    # the key: what each mark is, in a row under the title
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
+    fig.legend(
+        handles=[
+            Patch(fc=K.VP_CMAP(0.12), label="rising air (rain)"),
+            Patch(fc=K.VP_CMAP(0.88), label="sinking air (dry)"),
+            Line2D([], [], color=house.INK, lw=1.25, label="MJO, active"),
+            Line2D([], [], color=house.INK, lw=0.8, ls=(0, (4, 2.5)), label="MJO, suppressed"),
+            Line2D([], [], color=KELVIN_COLOUR, lw=0.9, label="Kelvin wave"),
+        ],
+        loc="upper left",
+        bbox_to_anchor=(0.068, 0.957),
+        ncol=5,
+        fontsize=9.5,
+        frameon=False,
+        handlelength=1.8,
+        columnspacing=1.8,
     )
-    cax = fig.add_axes([0.925, 0.07, 0.018, 0.69])
+    cax = fig.add_axes([0.908, 0.062, 0.018, 0.775])
     cb = fig.colorbar(cf, cax=cax, extend="both", ticks=SHADE)
-    cb.set_label("χ200 anomaly without the El Niño pattern (10⁶ m² s⁻¹)", fontsize=9)
+    cb.set_label("200 hPa velocity potential anomaly (10⁶ m² s⁻¹)", fontsize=9)
     cb.ax.tick_params(labelsize=8)
     fig.text(
         0.075,
         0.012,
-        textwrap.fill(
-            "Analyses: AIFS-ENS control at 0 h, 00 and 12 UTC averaged; anomalies from ERA5 1991–2020. Forecast: every "
-            f"member less the model's mean error of the last {DRIFT_WINDOW} days. Agreement: two-sided sign test, false "
-            f"discovery rate {100 * FDR:g} %. Phase: the ERA5 1991–2020 patterns that go with RMM1 and RMM2; above the "
-            "chart, where each phase's active centre sits. SST: OISST.",
-            175,
-        ),
-        fontsize=7.8,
+        f"El Niño's standing pattern is removed first (Niño-3.4 {n34:+.1f} °C). The MJO moves down and to the right: "
+        "east with time.",
+        fontsize=8.6,
         color=house.MUTED,
-        linespacing=1.3,
     )
     house.clear(fig, 118)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -623,7 +588,7 @@ def main() -> int:
 
     # what is left of each day once the normal and the El Niño part are out, analyses then members
     clim = xr.open_dataset(K.CLIM)
-    coefs, sig = enso_coefs(clim, lat, lon.size)
+    coefs = enso_coefs(clim, lat, lon.size)
     fdays = pd.DatetimeIndex(init + pd.to_timedelta(hours, "h"))
     enso_o, n34, lag = enso_part(days, sst, coefs)
     r_obs = day - band_mean(K.chi_normal(days, clim, lat, lon), lat) - enso_o
@@ -676,14 +641,11 @@ def main() -> int:
         shown(x, ok_s),
         shown(mjo, ok_m),
         shown(kel, ok_k),
-        np.ma.masked_where(~(monthly(sig.astype(float), days[-1:])[0] >= 0.5), enso_o[-1]),
-        left,
         amp[first:],
         phase[first:],
         centre,
         init,
         n34[-1],
-        lag[-1],
         nmem,
         Path(a.out),
     )
