@@ -52,6 +52,12 @@ html { scroll-padding-top: 5rem; }   /* a link to a figure lands below the stick
   border-bottom: 1px solid var(--c-rule);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 6px 22px -18px rgba(20, 30, 45, 0.5);
 }
+/* on a dark page the bar is a lighter band with its own edge: the page colour alone leaves the menus floating */
+.sh.sh--dark {
+  background: color-mix(in srgb, #1b1b2c 94%, transparent);
+  border-bottom-color: #34344f;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 24px -14px rgba(0, 0, 0, 0.9);
+}
 /* a thin accent thread along the top edge: the one flourish the header carries */
 .sh::before {
   content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px;
