@@ -213,8 +213,7 @@ jobs:
       #   heatflux100   100 hPa eddy heat flux: v and T of the 50 members, daily steps (~1 GB); its maps every 12 h
       #                 take the steps between from the 90-18N rows of each message (~0.3 GB)
       #   forecast_drip polar-cap height 1000-10 hPa, the control and 50 members to day 15 from the 90-65N rows (~1.3 GB),
-      #                 the GEOS FP tail (bdc.yml keeps assets/sst/data/geosfp_cap_history.json), drift measured against
-      #                 GEOS FP (reference/aifs_capdrift.json)
+      #                 the GEOS FP tail (bdc.yml keeps assets/sst/data/geosfp_cap_history.json)
       #   vortex_winds  the ensemble-mean maps: u, v and z at 10/100 hPa of the 50 members every 12 h (~5.6 GB)
       - name: Waves, polar cap, heat flux, dripping paint and vortex winds
         env:
@@ -277,7 +276,7 @@ jobs:
         run: |
           scripts/lib/degraded.sh --summary
           bad=0
-          for d in assets/sst/anim/wave1_nh assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh assets/sst/anim/polarcap_aifs assets/sst/anim/z100_aifs assets/sst/anim/t10_aifs assets/sst/anim/heatflux_map_aifs \
+          for d in assets/sst/anim/wave1_nh assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh assets/sst/anim/polarcap_aifs assets/sst/anim/z100_aifs assets/sst/anim/t10_aifs assets/sst/anim/z10m_aifs assets/sst/anim/heatflux_map_aifs \
                    assets/sst/anim/wave1_aifsc_nh assets/sst/anim/wave1_aifsc_sh assets/sst/anim/wave2_aifsc_nh assets/sst/anim/wave2_aifsc_sh \
                    assets/sst/anim/vortex_aifsc_10_nh assets/sst/anim/vortex_aifsc_10_sh assets/sst/anim/vortex_aifsc_100_nh \
                    assets/sst/anim/vortex_aifsc_100_sh assets/sst/anim/z100_aifsc assets/sst/anim/t10_aifsc; do
@@ -307,7 +306,7 @@ jobs:
           set -euo pipefail
           : > /tmp/light.list
           for p in assets/sst/heatflux100_nh.webp assets/sst/heatflux100_sh.webp assets/sst/data/heatflux100.json assets/sst/data/heatflux100_history.json \
-                   assets/sst/aifs_drip.webp assets/sst/aifs_drip_change.webp assets/sst/aifs_drip_raw.webp assets/sst/data/aifs_drip.json \
+                   assets/sst/aifs_drip.webp assets/sst/aifs_drip_change.webp assets/sst/data/aifs_drip.json \
                    assets/regimes/data/regimes_members_aifs.json assets/regimes/data/regimes_drift_aifs.json \
                    assets/sst/anim/wave1_nh assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh \
                    assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh \
@@ -315,12 +314,12 @@ jobs:
                    assets/sst/anim/vortex_winds_manifest.json \
                    assets/sst/polarcap_aifs.webp assets/sst/anim/polarcap_aifs assets/sst/anim/polarcap_aifs_manifest.json \
                    assets/sst/telecon_aifs.webp assets/sst/nao_aifs.webp assets/sst/anim/z100_aifs assets/sst/anim/z100_aifs_manifest.json \
-                   assets/sst/vshape_aifs.webp assets/sst/anim/t10_aifs assets/sst/anim/t10_aifs_manifest.json \
+                   assets/sst/vshape_aifs.webp assets/sst/anim/t10_aifs assets/sst/anim/z10m_aifs assets/sst/anim/t10_aifs_manifest.json assets/sst/anim/z10m_aifs_manifest.json \
                    assets/sst/anim/heatflux_map_aifs assets/sst/anim/heatflux_map_aifs_manifest.json \
                    assets/sst/dwatch_reach_aifs.webp assets/sst/dwatch_ring_aifs.webp assets/sst/data/dwatch_aifs.json \
                    assets/sst/data/runs/{heatflux,drip,waves,polarcap,telecon,nao,vshape,reach,ring}_aifs.json \
                    assets/sst/runs/{heatflux,drip,waves,polarcap,telecon,nao,vshape,reach,ring}_aifs.webp \
-                   assets/sst/aifsc_drip.webp assets/sst/aifsc_drip_change.webp assets/sst/aifsc_drip_raw.webp assets/sst/data/aifsc_drip.json \
+                   assets/sst/aifsc_drip.webp assets/sst/aifsc_drip_change.webp assets/sst/data/aifsc_drip.json \
                    assets/sst/anim/wave1_aifsc_nh assets/sst/anim/wave1_aifsc_sh assets/sst/anim/wave2_aifsc_nh assets/sst/anim/wave2_aifsc_sh \
                    assets/sst/anim/wave1_maps_aifsc_manifest.json assets/sst/anim/wave2_maps_aifsc_manifest.json \
                    assets/sst/anim/vortex_aifsc_10_nh assets/sst/anim/vortex_aifsc_10_sh assets/sst/anim/vortex_aifsc_100_nh \
@@ -610,7 +609,7 @@ jobs:
         run: |
           scripts/lib/publish_frames_ci.sh assets/sst/anim/epflux_gefs assets/sst/anim/wave1_nh \
             assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh \
-            assets/sst/anim/pacjet_aifs assets/sst/anim/jets assets/sst/anim/polarcap_aifs assets/sst/anim/z100_aifs assets/sst/anim/t10_aifs assets/sst/anim/heatflux_map_aifs \
+            assets/sst/anim/pacjet_aifs assets/sst/anim/jets assets/sst/anim/polarcap_aifs assets/sst/anim/z100_aifs assets/sst/anim/t10_aifs assets/sst/anim/z10m_aifs assets/sst/anim/heatflux_map_aifs \
             assets/sst/anim/wave1_aifsc_nh assets/sst/anim/wave1_aifsc_sh assets/sst/anim/wave2_aifsc_nh assets/sst/anim/wave2_aifsc_sh \
             assets/sst/anim/vortex_aifsc_10_nh assets/sst/anim/vortex_aifsc_10_sh assets/sst/anim/vortex_aifsc_100_nh \
             assets/sst/anim/vortex_aifsc_100_sh assets/sst/anim/z100_aifsc assets/sst/anim/t10_aifsc
@@ -622,7 +621,7 @@ jobs:
           git config user.email "26825570+scorvec@users.noreply.github.com"
           # one path at a time: `git add a b c` adds NOTHING when any one of them is missing (a product that failed)
           for f in assets/sst/heatflux100_nh.webp assets/sst/heatflux100_sh.webp assets/sst/data/heatflux100.json assets/sst/data/heatflux100_history.json \
-                   assets/sst/aifs_drip.webp assets/sst/aifs_drip_change.webp assets/sst/aifs_drip_raw.webp assets/sst/data/aifs_drip.json assets/sst/anim/*_manifest.json \
+                   assets/sst/aifs_drip.webp assets/sst/aifs_drip_change.webp assets/sst/data/aifs_drip.json assets/sst/anim/*_manifest.json \
                    assets/sst/data/wave_compass_aifs.json assets/sst/polarcap_aifs.webp assets/sst/telecon_aifs.webp assets/sst/vshape_aifs.webp \
                    assets/sst/nao_aifs.webp assets/sst/vortex_members_aifs.webp \
                    assets/sst/dwatch_reach_aifs.webp assets/sst/dwatch_ring_aifs.webp assets/sst/data/dwatch_aifs.json \
@@ -634,7 +633,7 @@ jobs:
                    assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json \
                    assets/sst/dwatch_absorb_gefs.webp assets/sst/data/runs/absorb_gefs.json assets/sst/runs/absorb_gefs.webp \
                    assets/sst/data/runs/*_aifs.json assets/sst/runs/*_aifs.webp \
-                   assets/sst/aifsc_drip.webp assets/sst/aifsc_drip_change.webp assets/sst/aifsc_drip_raw.webp assets/sst/data/aifsc_drip.json \
+                   assets/sst/aifsc_drip.webp assets/sst/aifsc_drip_change.webp assets/sst/data/aifsc_drip.json \
                    assets/sst/data/runs/*_aifsc.json assets/sst/runs/*_aifsc.webp; do
             if [ -e "$f" ]; then git add "$f"; fi
           done

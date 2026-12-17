@@ -109,7 +109,7 @@ PRODUCTS = {
         },
         ("frac", "Members with the 100 hPa cap at +1 sd or more on the last day", "% of members"),
         band="± one member sd",
-        note="Ensemble mean, drift-corrected as on the dripping-paint chart; positive = a weaker, warmer polar vortex.",
+        note="Ensemble mean, as on the dripping-paint chart; positive = a weaker, warmer polar vortex.",
     ),
     "waves": Product(
         "Planetary waves 1 and 2, 55–65°N",
@@ -209,8 +209,8 @@ PRODUCTS = {
         ("late", "Members connected down to 500 hPa on any day 11–15", "% of members"),
         band="",
         note="A member counts on a day when its 65–90°N cap height is +0.5 sd or more above normal at every level from "
-        "100 hPa down to that one (descent_watch.py); drift-corrected, standardised heights, a level only where the "
-        "model's drift is measured at it and at every level above. November to April.",
+        "100 hPa down to that one (descent_watch.py); standardised heights, as on the dripping-paint chart. November to "
+        "April.",
         models=("aifs", "ifs", "gefs", "geps"),
     ),
     "ring": Product(

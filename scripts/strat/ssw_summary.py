@@ -38,8 +38,8 @@ checklist, the coupling clock and the warming under way:
   WATCH    the descent watch (descent_watch.py) over days 11-15 of each ensemble's newest run: the mean share of members
            whose polar-cap anomaly runs unbroken from 100 hPa down to 500 hPa, the share MERRA-2 shows on those dates,
            on how many of the days the run holds more than that (descent_watch's test), and the member-to-member links
-           with the days 6-10 cap at 100 hPa that passed (dwatch.json). November-April, and only for the ensembles whose
-           drift is measured through the column.
+           with the days 6-10 cap at 100 hPa that passed (dwatch.json). November-April, and only for the ensembles the
+           watch draws a reach for.
   CLOCK    the coupling clock (reference/coupling_clock.json, build_coupling_clock.py): each ensemble's onset, the first
            day its ensemble-mean u(60N, 10 hPa) turns easterly (its recorded runs' first days, then its newest run),
            its mean u(60N, 100 hPa) over days 0-10 after it on the MERRA-2 scale (reference/u100_std.json), the third
@@ -600,8 +600,7 @@ def clock_part() -> dict:
             past = [
                 float(np.mean([e["sea_daily"][k] for k in lags])) for e in ref["events"] if e["onset"] in g["onsets"]
             ]
-            row.update(sea=_r(sea.mean()), sea_days=[lags[0], lags[-1]], sea_past=[_r(min(past)), _r(max(past))],
-                       sea_drift_removed=1000.0 in d.get("corrected_levels", []))  # fmt: skip
+            row.update(sea=_r(sea.mean()), sea_days=[lags[0], lags[-1]], sea_past=[_r(min(past)), _r(max(past))])
     return {"models": out, "reference": ref}
 
 

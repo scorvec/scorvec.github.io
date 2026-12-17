@@ -10,8 +10,8 @@ measures, each from fields another product already holds (nothing is fetched):
          days and levels of a run held to a false discovery rate of ALPHA. The members are draws from the run's own
          forecast distribution, so the test says the FORECAST chance of a column is above the usual one; in the first
          days, when the analysed state already holds a column, that is true of nearly every member. forecast_drip.py calls reach() with its
-         drift-corrected, standardised heights; a level counts only when the model's drift is measured at it and at
-         every level above it, so a model that drifts in the troposphere is not read as a descent. November to April.
+         standardised heights (AIFS-ENS and IFS-ENS: REACH_MODELS). No drift with lead is removed, so a model that
+         drifts in the troposphere can add to the count. November to April.
   ring   whether the cap's anomaly at 500 hPa and at sea level is the whole ring or one sector: the cap split into
          SECTORS, the ensemble mean coloured where enough members share its sign (polarcap.agreed), and the shift of
          the westerlies that goes with a descent, the geostrophic zonal wind anomaly over 55-65N minus 35-45N: at 500
@@ -64,6 +64,7 @@ HERE = Path(__file__).resolve().parent
 OUT = RR.REPO / "assets" / "sst"
 BASE = HERE / "reference" / "descent_base.json"
 ENSEMBLES = ("aifs", "ifs", "gefs", "geps")
+REACH_MODELS = ("aifs", "ifs")  # the ensembles whose reach is drawn
 CHAIN = (100.0, 200.0, 250.0, 300.0, 500.0, 700.0, 850.0)  # hPa, from the lower stratosphere down
 DEPTHS = (300.0, 500.0, 850.0)  # the levels of CHAIN the record and the lines follow
 THRESHOLD = 0.5  # sd of the day's normal
@@ -119,17 +120,17 @@ def base_rate(valid: pd.DatetimeIndex, key: str = "rate") -> np.ndarray:
     return np.array([d[key].get(f"{t:%m-%d}", [np.nan] * len(CHAIN)) for t in valid], float)
 
 
-def reach(model: str, init: pd.Timestamp, levels, Z: np.ndarray, valid, measured, credit: str, out: Path) -> None:
+def reach(model: str, init: pd.Timestamp, levels, Z: np.ndarray, valid, credit: str, out: Path) -> None:
     """Record and draw the run's reach from Z (member, day, level), the cap heights in standard deviations at `levels`
-    (hPa) and the valid times; `measured` holds the levels whose drift is measured, applied or found too small to apply."""
+    (hPa) and the valid times."""
     from scipy.stats import binom
 
     lab = RR.MODEL_LABEL[model]
     levels = [float(L) for L in levels]
-    deep = next((k for k, L in enumerate(CHAIN) if L not in levels or L not in measured), len(CHAIN))
+    deep = next((k for k, L in enumerate(CHAIN) if L not in levels), len(CHAIN))
     depths = [L for L in DEPTHS if CHAIN.index(L) < deep]
     if not depths:
-        print(f"  {lab}: no measured drift at every level from 100 to {DEPTHS[0]:.0f} hPa: no reach", flush=True)
+        print(f"  {lab}: not every level from 100 to {DEPTHS[0]:.0f} hPa: no reach", flush=True)
         return
     valid = pd.DatetimeIndex(valid)
     base, upper = base_rate(valid)[:, :deep], base_rate(valid, "upper")[:, :deep]
@@ -240,7 +241,7 @@ def _reach_figure(model, init, valid, share, more, base, n, depths, credit, out:
              "every level from 100 hPa down; bold numbers, filled markers: more members than usual", fontsize=9.5,
              color="0.25")  # fmt: skip
     fig.text(0.07, 0.008, textwrap.fill(
-        "Cap heights drift-corrected and standardised as on the dripping-paint chart. Usual: how often MERRA-2 shows "
+        "Cap heights standardised as on the dripping-paint chart. Usual: how often MERRA-2 shows "
         "such a column within 15 days of the calendar date. More than usual: a one-sided binomial test of the member "
         f"count against that rate, the run's days and levels held to a {100 * ALPHA:.0f} % false discovery rate. "
         f"{credit}; "

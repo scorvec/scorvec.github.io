@@ -309,31 +309,51 @@
     host.classList.toggle("more-r", more && host.scrollLeft + host.clientWidth < host.scrollWidth - 2);
   }
   var MANY = 6;   // a longer option row is one menu on narrow screens (seventeen pills filled a phone's screen)
+  // Three options for a page whose products share option rows, each keyed by the rows' labels:
+  //   STAGE.rows   = ["Model", "View", ...]   the rows are laid out in this order whatever their place in the hash
+  //   STAGE.sticky = ["Model", ...]           a row with no choice in the hash opens on the reader's last choice there
+  //   STAGE.fold   = {label: "Model", items: ["hres", ...], name: "Single runs"}   those items of that row sit behind
+  //                                           one pill until it is pressed or one of them is the choice
+  var ROWS = S.rows || [], STICKY = S.sticky || [], FOLD = S.fold || null, LAST = {}, unfolded = false;
+  function keep(group, v) { if (STICKY.indexOf(group.label) >= 0) LAST[group.label] = v; }
   function buttons(host, group, key) {
     host.innerHTML = ""; host.removeAttribute("role"); host.removeAttribute("aria-labelledby");
+    host.style.order = "";
     if (!group) { sel[key] = null; return null; }
+    if (ROWS.length) { var rank = ROWS.indexOf(group.label); host.style.order = String(rank < 0 ? ROWS.length : rank); }
     host.setAttribute("role", "group");                  // a row of pills, one pressed: its label names the group
     if (group.label) { var l = document.createElement("span"); l.className = "seg-label"; l.textContent = group.label; l.id = host.id + "-l"; host.appendChild(l); host.setAttribute("aria-labelledby", l.id); }
     var valid = group.items.some(function (it) { return it[0] === sel[key]; });
     // with no valid choice the group's `def` is pressed (when it names an item), else its first item
     var dflt = group.items.some(function (it) { return it[0] === group.def; }) ? group.def : group.items[0][0];
+    if (!valid && group.items.some(function (it) { return it[0] === LAST[group.label]; })) dflt = LAST[group.label];
     if (NARROW.matches && group.items.length > MANY) {
       var m = document.createElement("select"); m.className = "opt-menu";
       if (group.label) m.setAttribute("aria-labelledby", host.id + "-l");
       group.items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; m.appendChild(o); });
       m.value = valid ? sel[key] : dflt; sel[key] = m.value;
-      m.onchange = function () { sel[key] = m.value; render(); };
+      m.onchange = function () { sel[key] = m.value; keep(group, m.value); render(); };
       host.appendChild(m);
       return sel[key];
     }
+    var chosen = valid ? sel[key] : dflt;
+    var folded = FOLD && FOLD.label === group.label ? group.items.filter(function (it) { return FOLD.items.indexOf(it[0]) >= 0; }) : [];
+    var fold = folded.length > 1 && folded.length < group.items.length && !unfolded && FOLD.items.indexOf(chosen) < 0;
     group.items.forEach(function (it) {
+      if (fold && FOLD.items.indexOf(it[0]) >= 0) return;
       var b = document.createElement("button"); b.className = "pill"; b.type = "button"; b.textContent = it[1]; b.dataset.v = it[0];
-      var on = valid ? sel[key] === it[0] : it[0] === dflt;
+      var on = chosen === it[0];
       if (on) { b.classList.add("on"); sel[key] = it[0]; }
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.onclick = function () { sel[key] = it[0]; render(); };
+      b.onclick = function () { sel[key] = it[0]; keep(group, it[0]); render(); };
       host.appendChild(b);
     });
+    if (fold) {
+      var more = document.createElement("button"); more.className = "pill pill-more"; more.type = "button"; more.textContent = FOLD.name + " \u203a";
+      more.setAttribute("aria-expanded", "false");
+      more.onclick = function () { unfolded = true; render(); };
+      host.appendChild(more);
+    }
     if (!host._edges) { host._edges = true; host.addEventListener("scroll", function () { edges(host); }, { passive: true }); }
     setTimeout(function () { settleRow(host); }, 0);
     return sel[key];

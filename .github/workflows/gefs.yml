@@ -103,8 +103,7 @@ jobs:
       # Everything built on that fetch, all at once (scripts/lib/parallel.sh), each guarded so one failure does not
       # sink the others:
       #   gefs_live --stage draw   the page's weekly maps, change maps, daily loops and vortex diagnostics
-      #   forecast_drip            polar-cap height 1000-1 hPa, GEOS FP tail + GEFS days 1-35, drift removed at 10/100/500
-      #                            hPa from the v2 reforecast climatology (the cache gefs_live uses)
+      #   forecast_drip            polar-cap height 1000-1 hPa, GEOS FP tail + GEFS days 1-35
       #   gefs_telecon, gefs_regimes, gefs_clusters, gefs_probs, gefs_mjo   the products ported from the GEPS page
       #   heatflux100_ext          the stratosphere page's 100 hPa eddy heat flux (wave-1 / wave-2), heatflux100.py's
       #                            product with the same climatology and analysed tail

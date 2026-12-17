@@ -291,78 +291,9 @@ def mapbias(a) -> None:
         print(f"wrote {dest} ({len(table['starts'])} start dates)")
 
 
-def capdrift(a) -> None:
-    """Polar-cap (65-90N, cos-weighted) HEIGHT drift per level and lead, for the forecast dripping paint
-    (forecast_drip.py): per start date, the mean over years x members of (reforecast cap height - the MERRA-2
-    reference mean at the valid date), where the reference is build_drip_ref's harmonics + trend fit, so the drift
-    already includes GEPS's own analysis offset from MERRA-2 and the trend is handled year by year. Levels come from
-    whichever parts exist for a start date: zt_nh (10, 100 hPa) and ghcap (50 ... 1000 hPa).
-    -> data/geps_s2s/capdrift_nh.json"""
-    import xarray as xr
-    from build_drip_ref import Ref
-
-    R = Ref()
-    dest = OUT / "capdrift_nh.json"
-    table = (
-        json.loads(dest.read_text())
-        if dest.exists()
-        else {
-            "source": "ECMWF S2S eccc (GEPS reforecast, control + 3 perturbed, 2001-2020) polar-cap height minus the "
-            "MERRA-2 reference mean (build_drip_ref) at the valid date",
-            "starts": {},
-        }
-    )
-    starts = sorted({f.name.split("_")[1] for part in ("zt_nh", "ghcap") for f in OUT.glob(f"hc_*_{part}.grib")})
-    for d in starts:
-        ent = table["starts"].get(d, {"levels": {}})
-        for part in ("zt_nh", "ghcap"):
-            f = OUT / f"hc_{d}_{part}.grib"
-            if not f.exists() or (part in ent.get("parts", []) and not a.force):
-                continue
-            caps, hd, steps = [], None, None
-            for dt_ in ("cf", "pf"):
-                ds = xr.open_dataset(
-                    f, engine="cfgrib", backend_kwargs={"indexpath": "", "filter_by_keys": {"dataType": dt_}}
-                )
-                v = ds["gh"]
-                v = v.expand_dims(number=[0]) if "number" not in v.dims else v
-                v = v.where(v.latitude >= 65, drop=True)
-                w = np.cos(np.deg2rad(v.latitude))
-                cap = (v.mean("longitude") * w).sum("latitude") / w.sum()
-                caps.append(cap.transpose("time", "number", "step", "isobaricInhPa").values)
-                hd = pd.DatetimeIndex(ds.time.values)
-                steps = (ds.step.values / np.timedelta64(1, "h")).astype(int)
-                levs = [float(x) for x in np.atleast_1d(ds.isobaricInhPa.values)]
-            C = np.concatenate(caps, axis=1)  # [hdate, member, step, level]
-            for k, L in enumerate(levs):
-                dif = np.full((len(hd), len(steps)), np.nan)
-                for i, h in enumerate(hd):
-                    valid = pd.DatetimeIndex(h + pd.to_timedelta(steps, "h")).normalize()
-                    dif[i] = np.nanmean(C[i, :, :, k], axis=0) - R.mean(valid, L)
-                ent["levels"][str(L)] = {
-                    "drift": np.round(np.nanmean(dif, 0), 2).tolist(),
-                    "se": np.round(np.nanstd(dif, 0, ddof=1) / np.sqrt(len(hd)), 2).tolist(),
-                }
-            ent["step_h"] = steps.tolist()
-            ent.setdefault("parts", []).append(part)
-            ent["parts"] = sorted(set(ent["parts"]))
-            print(
-                f"{d} {part}: "
-                + ", ".join(
-                    f"{L:.0f} hPa d10 {ent['levels'][str(L)]['drift'][9]:+.0f} / d35 "
-                    f"{ent['levels'][str(L)]['drift'][-1]:+.0f} m"
-                    for L in levs
-                ),
-                flush=True,
-            )
-        table["starts"][d] = ent
-    dest.write_text(json.dumps(table, separators=(",", ":")))
-    print(f"wrote {dest} ({len(table['starts'])} start dates)")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["fetch", "bias", "mapbias", "capdrift"])
+    ap.add_argument("cmd", choices=["fetch", "bias", "mapbias"])
     ap.add_argument("--hemi", default="nh,sh")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--verbose", action="store_true")
@@ -373,7 +304,7 @@ def main() -> int:
         "--parts", default="ut", help="comma list of PARTS to fetch: ut (vortex panel), zt_nh, zt_sh (maps)"
     )
     a = ap.parse_args()
-    {"fetch": fetch, "bias": bias, "mapbias": mapbias, "capdrift": capdrift}[a.cmd](a)
+    {"fetch": fetch, "bias": bias, "mapbias": mapbias}[a.cmd](a)
     return 0
 
 

@@ -9,6 +9,9 @@ alike (scripts/lib/harmonic_clim.py: the mean and NHARM annual harmonics whose m
         -> reference/z500_clim.nc, coef (term, latitude, longitude) in m. The 500 hPa height's daily cycle is a few
         metres, so the one curve serves forecasts valid at 00 and at 12 UTC.
   z100  the same from the store's 13-level heights (zplev, 100 hPa) -> reference/z100_clim.nc.
+  z10   the 10 hPa height, which WeatherBench 2 does not reach (its levels stop at 50 hPa): the ERA5 day-of-year mean
+        height of fetch_strat_clim.py (ARCO ERA5 1991-2020, 00 UTC every 5th day, each a +/-7-day mean, 1 deg), averaged
+        onto the cells, the mean and Z10_NHARM annual harmonics fitted to its 73 days -> reference/z10_clim.nc.
   msl   each of 00, 06, 12 and 18 UTC separately, from WeatherBench 2's 6-hourly zarr (one pass over 1991-2020, ~3.5 GB;
         in Actions, polarcap-clim.yml): sea-level pressure has a daily tide of about 1 hPa at 20 N, which a daily-mean
         normal would leave in the anomaly of a forecast valid at a fixed hour.
@@ -17,6 +20,7 @@ alike (scripts/lib/harmonic_clim.py: the mean and NHARM annual harmonics whose m
 
     python scripts/strat/build_polarcap_clim.py z500
     python scripts/strat/build_polarcap_clim.py z100
+    python scripts/strat/build_polarcap_clim.py z10 --strat-clim PATH/strat_clim_1991-2020.nc
     python scripts/strat/build_polarcap_clim.py msl
 """
 
@@ -32,6 +36,7 @@ import xarray as xr
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[0] / "lib"))
+import cellmeans as CM
 import harmonic_clim as HC
 
 REF = HERE / "reference"
@@ -39,6 +44,7 @@ YEARS = (1991, 2020)
 LAT = np.round(np.arange(13, 61) * 1.5, 2)  # 19.5..90 N
 LON = np.round(np.arange(240) * 1.5, 2)  # 0..358.5 E
 HOURS = (0, 6, 12, 18)
+Z10_NHARM = 4  # as the 10 hPa temperature normal (build_t10_clim.py)
 G = 9.80665
 WB2 = "gs://weatherbench2/datasets/era5/1959-2023_01_10-6h-240x121_equiangular_with_poles_conservative.zarr"
 
@@ -97,6 +103,36 @@ def height(var: str) -> None:
     )
 
 
+def z10(strat_clim: Path) -> None:
+    with xr.open_dataset(strat_clim) as ds:
+        z = ds["Z"].sel(level=10).transpose("doy", "lat", "lon").load()
+    if not 28000 < float(z.sel(lat=slice(90, 20)).mean()) < 32000:
+        raise SystemExit(f"{strat_clim.name}: not the 10 hPa height in metres")
+    lat, lon = z.lat.values, z.lon.values
+    rows = lat >= LAT[0] - 1.5
+    cells = CM.coarsen(z.values[:, rows].astype("float64"), lat[rows], lon, 1.0, LAT, LON, 1.5, 360.0)
+    t = z.doy.values - 1.0  # 00 UTC of each day, on the common-year calendar
+    w = 2.0 * np.pi * np.arange(1, Z10_NHARM + 1) / 365.0
+    basis = np.hstack([np.ones((t.size, 1)), np.cos(np.outer(t, w)), np.sin(np.outer(t, w))])
+    coef = np.linalg.lstsq(basis, cells.reshape(t.size, -1), rcond=None)[0].reshape(-1, LAT.size, LON.size)
+    resid = HC.evaluate(coef, t) - cells
+    q = np.percentile(np.sqrt((resid**2).mean(0)), [50, 99, 100]).round(1)
+    print(f"  z10: residual of the fit, rms per cell in m (median, 99 %, max): {q.tolist()}", flush=True)
+    save(
+        REF / "z10_clim.nc",
+        xr.Dataset(
+            {"coef": (("term", "latitude", "longitude"), coef.astype("float32"))},
+            coords={"term": np.arange(coef.shape[0]), "latitude": LAT, "longitude": LON},
+            attrs={
+                "source": f"ERA5 10 hPa height, {YEARS[0]}-{YEARS[1]} day-of-year means (ARCO ERA5, 00 UTC every 5th "
+                "day, +/-7 days, 1 deg), averaged onto 1.5-deg cells",
+                "method": f"mean + {Z10_NHARM} annual harmonics fitted to the 73 day-of-year means",
+                "units": "m",
+            },
+        ),
+    )
+
+
 def msl() -> None:
     ds = xr.open_zarr(WB2, storage_options={"token": "anon"}, chunks=None)
     p = ds["mean_sea_level_pressure"]
@@ -138,9 +174,15 @@ def msl() -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("var", choices=(*HEIGHTS, "msl"))
+    ap.add_argument("var", choices=(*HEIGHTS, "z10", "msl"))
+    ap.add_argument("--strat-clim", type=Path, help="z10: the ERA5 10/100 hPa day-of-year climatology")
     a = ap.parse_args()
-    msl() if a.var == "msl" else height(a.var)
+    if a.var == "z10":
+        if not a.strat_clim:
+            ap.error("z10 needs --strat-clim")
+        z10(a.strat_clim)
+    else:
+        msl() if a.var == "msl" else height(a.var)
     return 0
 
 

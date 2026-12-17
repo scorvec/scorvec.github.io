@@ -115,6 +115,7 @@ scripts/strat/*
 !scripts/strat/build_polarcap_clim.py
 !scripts/strat/polarcap.py
 !scripts/strat/vortex_shape.py
+!scripts/strat/member_sheets.py
 !scripts/strat/strat_verify.py
 !scripts/strat/polar_descent.py
 !scripts/strat/flux_records.py

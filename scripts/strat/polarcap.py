@@ -5,8 +5,8 @@ shape member by member (split, displaced: vortex_shape.py) - plumes, maps and ru
 
 Each member's sea-level pressure, 500 and 100 hPa height against the ERA5 1991-2020 normal of that day and hour (high
 pressure over the Arctic is the negative Arctic Oscillation that often follows a sudden warming). Every model's fields
-are averaged onto the 1.5-deg cells the normals are on (ERA5's in WeatherBench 2; reference/{msl,z500,z100}_clim.nc from
-build_polarcap_clim.py; scripts/lib/cellmeans.py), so the models compare cell for cell:
+are averaged onto the 1.5-deg cells the normals are on (ERA5's in WeatherBench 2; reference/{msl,z500,z100,z10}_clim.nc
+from build_polarcap_clim.py; scripts/lib/cellmeans.py), so the models compare cell for cell:
   aifs  AIFS-ENS control + 50 perturbed members: msl and t at 10 hPa from the 90-18N rows of each message (all the
         cells need, store.ensure_rows), and z at 500, 100 and 10 hPa from the wave maps' file; ECMWF open data, Google
         Cloud mirror. The control (member 0) is also drawn on the AIFS-ENS plumes and recorded and mapped on its own
@@ -44,6 +44,8 @@ Outputs, model m:
   assets/sst/anim/polarcap_{m}/ + manifest         sea level and 500 hPa: days 1-5, 6-10, 11-15, then each day
   assets/sst/anim/z100_{m}/ + manifest (+ hres)    100 hPa anomaly and 24 h change, each day
   assets/sst/anim/t10_{m}/ + manifest (+ aifsc)    10 hPa temperature and every member's vortex, days 0-15
+  assets/sst/anim/z10m_{m}/ + manifest             an ensemble's members one by one: each one's 10 hPa height and
+                                                   anomaly, a sheet a day, days 0-15 (member_sheets.py)
   assets/sst/vshape_{m}.webp                       every member's vortex shape each day, the shares beneath
   assets/sst/data/runs/{polarcap,telecon,nao,vshape}_{m}.json (+ hres)   the run records (run_record.py draws the
                                                    run-to-run figures)
@@ -91,7 +93,7 @@ MAP_HIGH = 1500.0  # m: the maps leave sea-level pressure anomalies unshaded abo
 LEADS = tuple(range(0, 361, 24))
 WINDOWS = ((1, 5), (6, 10), (11, 15))
 FIELDS = ("msl", "z500", "z100", "z10", "t10")  # each member's, on the cells
-NORMALS = ("msl", "z500", "z100", "t10")  # the fields with an ERA5 normal (anomalies)
+NORMALS = ("msl", "z500", "z100", "z10", "t10")  # the fields with an ERA5 normal (anomalies)
 ROWS = tuple(range(round((90.0 - (CLAT[0] - CELL)) / 0.25) + 1))  # 90-18N: the ECMWF 0.25 deg rows the cells need
 G = 9.80665
 OUT = REPO / "assets" / "sst"
@@ -139,8 +141,8 @@ def coarse(f: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
 
 
 class Normals:
-    """ERA5 1991-2020 on the cells: sea-level pressure (hPa) at 00, 06, 12 and 18 UTC, 500 and 100 hPa height (m),
-    10 hPa temperature (K), the surface height (m)."""
+    """ERA5 1991-2020 on the cells: sea-level pressure (hPa) at 00, 06, 12 and 18 UTC, 500, 100 and 10 hPa height
+    (m), 10 hPa temperature (K), the surface height (m)."""
 
     def __init__(self):
         import xarray as xr
@@ -148,7 +150,7 @@ class Normals:
         self.coef = {}
         with xr.open_dataset(HERE / "reference" / "t10_clim.nc") as d:  # 1 deg (t10_maps.py's): averaged onto the cells
             self.coef["t10"] = coarse(d["coef"].values.astype(np.float64), d.latitude.values, d.longitude.values)
-        for f in ("msl", "z500", "z100"):  # on the cells already (build_polarcap_clim.py)
+        for f in ("msl", "z500", "z100", "z10"):  # on the cells already (build_polarcap_clim.py)
             with xr.open_dataset(HERE / "reference" / f"{f}_clim.nc") as d:
                 if not (np.allclose(d.latitude, CLAT) and np.allclose(d.longitude, CLON)):
                     raise SystemExit(f"{f}_clim.nc is not on the cells CLAT x CLON")
@@ -668,6 +670,19 @@ def t10_maps(model: str, init: pd.Timestamp, at, z, shape: dict) -> None:
     print(f"  {len(frames)} 10 hPa frames -> {d}", flush=True)
 
 
+def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict) -> None:
+    """Each day 0-15: every member's 10 hPa height and its anomaly, a stamp each (member_sheets.py). `kept` are the
+    rows of the model's members drawn: its control first, but for IFS-ENS, whose files hold the perturbed members only."""
+    import member_sheets as MS
+
+    first = 1 if model == "ifs" else 0
+    names = ["Control" if i + first == 0 else str(i + first) for i in kept]
+    rid = f"z10m_{model}"
+    frames = MS.sheets(rid, RR.MODEL_LABEL[model], init, LEADS, z, az, CLAT, CLON, CREDIT[model], ANIM, names,
+                       shape["state"])  # fmt: skip
+    manifest(rid, init, f"Every member's 10 hPa height, {RR.MODEL_LABEL[model]}", frames)
+
+
 def combined(product: str, panels, title: str, out: Path, max_age_days: float = 2.0) -> Path | None:
     """Every model's newest run from the records: the members' mean and 10-90 % band, the single runs dashed."""
     import matplotlib
@@ -758,6 +773,11 @@ def run(model: str, date: str, hh: str, figures: bool = True) -> int:
             record("vshape", m, init, VS.series(vs), valid, {"anysplit": round(VS.any_split(vs), 3)})
             if "t10" in fields and figures:
                 t10_maps(m, init, A["t10"], fields["z10"], vs)
+            if figures and m not in SINGLE:
+                try:  # the other figures stand whatever becomes of the sheets
+                    member_sheets(m, init, np.flatnonzero(full), fields["z10"], A["z10"], vs)
+                except Exception as e:  # noqa: BLE001
+                    print(f"::warning::{m}: the member sheets failed ({e!r})", flush=True)
         if m in SINGLE:
             ctrls[m] = {**{k: v[0] for k, v in cp.items()}, **{k: v[0] for k, v in tc.items()}}
         else:

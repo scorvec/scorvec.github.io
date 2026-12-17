@@ -51,7 +51,7 @@
 .crumb .nav #nextBtn { border-radius: 0 6px 6px 0; margin-left: -1px; }
 .crumb .nav button:hover { background: var(--accent-light); color: var(--accent); }
 .crumb .nav button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-.opts { padding: 0.75rem 1.2rem 0; }
+.opts { padding: 0.75rem 1.2rem 0; display: flex; flex-direction: column; }  /* flex: a page may order its rows (STAGE.rows) */
 .opts .controls { margin-bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0; align-items: center; }
 .opts .controls:empty { display: none; }
 .seg-label { font-size: 0.9rem; font-weight: 600; color: var(--muted); margin-right: 0.6rem; min-width: 5.2rem; }
@@ -107,7 +107,7 @@ details.built > summary { font-size: 0.95rem; }
   .ss-host > :is(.page-header, header) > .sub { max-width: none; }
   /* a flex box's margins do not collapse; the last child that shows is the one before the "more" toggle */
   .ss-host > :is(.page-header, header) > :nth-last-child(1 of :not(.ss-more)) { margin-bottom: 0; }
-  .opts { display: flex; flex-wrap: wrap; column-gap: 1.6rem; }
+  .opts { flex-direction: row; flex-wrap: wrap; column-gap: 1.6rem; }
   .opts .controls { min-width: 0; max-width: 100%; }
   .opts .seg-label { min-width: 0; }
 }

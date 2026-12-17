@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=2cbead00b2">
 <link rel="stylesheet" href="/assets/outlook.css?v=b33bd83a40">
-<link rel="stylesheet" href="/assets/stage.css?v=61ac6ed659">
+<link rel="stylesheet" href="/assets/stage.css?v=3e44ad8ec3">
 <style>
   /* ssw.html: the sudden-warming summary (scripts/strat/ssw_summary.py -> assets/sst/data/ssw_summary.json), one card at a
      time on the stage viewer; page rules on top of /assets/outlook.css and /assets/stage.css. */
@@ -746,16 +746,12 @@
     var K = j.checklist, KR = K && K.reference, KI = KR && KR.index;
     if (KI && KI.passes) {
       document.getElementById("card-checklist").hidden = false;
-      var KD = KR.definitions, km = ens.filter(function (m) { return K.models[m]; });
+      var km = ens.filter(function (m) { return K.models[m]; });
       var PART = {
-        source: ["Waves pumped up from below", "size (squared amplitude) of wave 1 in the 500 hPa height at 55–65°N, against its normal for the date; mean of the " + KD.window + " days",
-          function (v) { return sg(v) + " sd from normal"; }],
-        tilt: ["Tilting west with height", "how far west the wave-1 ridge at 100 hPa sits of the ridge at 500 hPa, in degrees of longitude; mean of the " + KD.window + " days",
-          function (v) { return Math.abs(Math.round(v)) + "° " + (v >= 0 ? "west" : "east"); }],
-        flux: ["Heat flux up into the vortex", "100 hPa eddy heat flux at 45–75°N, against its normal for the date; mean of the " + KD.window + " days",
-          function (v) { return sg(v) + " sd from normal"; }],
-        upward: ["Not reflected", "the lowest daily 100 hPa heat flux of the " + KD.window + " days: above zero, no day sent waves back down",
-          function (v) { return "lowest " + sg(v, 0) + " K m/s"; }]
+        source: ["Waves pumped up from below", "wave 1 at 500 hPa, 55–65°N"],
+        tilt: ["Tilting west with height", "the wave-1 ridge at 100 hPa west of the one at 500 hPa"],
+        flux: ["Heat flux up into the vortex", "100 hPa, 45–75°N"],
+        upward: ["Not reflected", "the lowest daily 100 hPa heat flux"]
       };
       // a value in sd on the page's red scale, a step deeper at each level the index's test keeps (none below the first)
       var LV = KI.levels.map(function (l) { return l.level; }), SHADE = [0.2, 0.35, 0.6, 0.9];
@@ -763,7 +759,7 @@
         var n = z == null ? 0 : LV.filter(function (l) { return z >= l; }).length;
         return n ? { h: h, v: SHADE[Math.min(n, SHADE.length) - 1] } : h;
       }
-      var rows = [["<b>Precursor index</b><small>the mean of the four parts below, each in sd of quiet winter windows</small>",
+      var rows = [["<b>Precursor index</b><small>the mean of the four parts below</small>",
         sg(KI.onset_median, 2) + '<small class="nw">median of ' + KI.onsets + " warmings</small>"].concat(km.map(function (m) {
           var x = K.models[m];
           return x.index == null ? "–<small>run too short</small>" : warm(x.index, sg(x.index, 2) + '<small class="nw">above ' + pct(x.pct) + " of winter windows</small>");
@@ -772,17 +768,13 @@
         rows.push(["<b>" + PART[k][0] + "</b><small>" + PART[k][1] + "</small>", sg(KI.parts[k].onset_median, 2) + " sd"].concat(km.map(function (m) {
           var x = K.models[m], it = x.items[k];
           if (!it || it.value == null) return "–<small>not in this run</small>";
-          return warm(x.parts && x.parts[k], (x.parts ? sg(x.parts[k], 2) + " sd" : "–") + '<small class="nw">' + PART[k][2](it.value) + "</small>");
+          return warm(x.parts && x.parts[k], x.parts ? sg(x.parts[k], 2) + " sd" : "–");
         })));
       });
-      table("t_check", ["what is measured", "before past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
-      var none = km.filter(function (m) { return !K.models[m].onset; });
+      table("t_check", ["in sd of quiet winter stretches", "before past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
       var lv = KI.levels.filter(function (l) { return l.level === 1 && l.above_base_ci95[0] > 0; })[0];
-      set("check_line", "Zero is a typical quiet winter stretch" + (LV.length ? ", and a cell is shaded from " + sg(LV[0]) + (LV.length > 1 ? ", redder at " + LV.slice(1).map(function (l) { return sg(l); }).join(" and ") : "") : "") + "; the " + KD.window + " days before the " + KI.onsets + " warmings since " + KI.period[0].slice(0, 4) + " had a median of " + sg(KI.onset_median, 2)
-        + (lv ? ", and " + lv.onsets + " reached +1.0. At +1.0 or more a warming began within " + KI.horizon + " days " + pct(lv.followed) + " of the time, against " + pct(KI.base) + " for any winter day" : "")
-        + ". Each ensemble’s median member over "
-        + (none.length === km.length ? "days 1–" + KD.window + " (no ensemble’s mean wind reverses at 10 hPa)."
-          : "the " + KD.window + " days before its mean reversal at 10 hPa" + (none.length ? " (" + none.map(function (m) { return N[m]; }).join(", ") + ": no reversal, days 1–" + KD.window + ")." : ".")));
+      set("check_line", lv ? "At +1.0 or more a warming began within " + KI.horizon + " days " + pct(lv.followed) + " of the time, against " + pct(KI.base) + " for any winter day."
+        : "Zero is a typical quiet winter stretch.");
     }
 
     // what kind
@@ -905,8 +897,7 @@
           return [who(N[m], v.init), md(v.onset), sg(v.wind, 2) + "<small>over " + v.wind_days + " days</small>",
             THIRD[v.third] + " third<small>" + g3.soon + " of " + g3.n + " within " + CD.soon + " days</small>",
             (sd[1] ? "half by " + md(sd[1]) : "half after day " + CD.start_max) + "<small>" + (sd[2] ? "three in four by " + md(sd[2]) : "three in four after day " + CD.start_max) + "</small>",
-            v.sea == null ? "–" : sg(v.sea) + "<small>days " + v.sea_days[0] + "–" + v.sea_days[1] + "; past " + sg(v.sea_past[0]) + " to " + sg(v.sea_past[1])
-              + (v.sea_drift_removed ? "" : "; analysis offset only") + "</small>"];
+            v.sea == null ? "–" : sg(v.sea) + "<small>days " + v.sea_days[0] + "–" + v.sea_days[1] + "; past " + sg(v.sea_past[0]) + " to " + sg(v.sea_past[1]) + "</small>"];
         }));
       drawClock(C, N);
     }
@@ -969,7 +960,7 @@
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
-<script src="/assets/strat_nav.js?v=e2ebaa5064"></script>
+<script src="/assets/strat_nav.js?v=960bbaed43"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
@@ -985,7 +976,7 @@
   window.STAGE = { guide: "/guides/ssw.html", open: STRAT_NAV.open, groups: groups, products: products, aliases: { vortex: "ssw" } };
 })();
 </script>
-<script src="/assets/stage.js?v=da3b392a72" defer></script>
+<script src="/assets/stage.js?v=db0cbd2b2e" defer></script>
 
 <!-- sf:start -->
 <footer class="sf">

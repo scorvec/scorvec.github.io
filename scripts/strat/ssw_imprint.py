@@ -292,7 +292,7 @@ def model_entry(ref: Ref, model: str, date: str, hh: str) -> dict:
 
 def outlook(ref: Ref, entry: dict, drip: dict | None) -> dict | None:
     """P(the index over days 16-45 > 0) from the ERA5/MERRA-2 regression of the next 30 days' index on the 100 hPa cap,
-    at this run's day-15 cap (the drip's drift-corrected ensemble mean and spread). The run's own index is not a
+    at this run's day-15 cap (the drip's ensemble mean and spread). The run's own index is not a
     predictor: it is raw model output that drifts towards an SSW-like value by day 15 (shown as index_d10_15).
     Ensembles only; None outside November-April, where the coupling was not measured, or when the drip is not on this
     run's cycle."""
@@ -376,7 +376,7 @@ def render(doc: dict, ref: Ref, out: Path = FIGURE) -> None:
     side_note = fig.add_subplot(gs[2, 1])
     side_note.axis("off")
 
-    # rows 1-2: the polar cap at 10 and 100 hPa, GEOS FP analyses then each model's drift-corrected mean
+    # rows 1-2: the polar cap at 10 and 100 hPa, GEOS FP analyses then each model's mean
     tail = next((d for d in drips.values() if d), None)
     for ax, lev, title in (
         (rows[0], 10.0, "10 hPa polar cap: the vortex"),

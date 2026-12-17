@@ -11,40 +11,22 @@ standardisation exactly).
 Observed tail: GEOS FP analyses (geosfp_cap.py; same system as MERRA-2, daily mean of 00/06/12/18Z, the measured
 GEOS FP - MERRA-2 offset removed per level, reference/geosfp_cap_offset.json).
 
-Model drift - never shown as signal:
-  GEPS     measured per level and lead on the ECMWF S2S GEPS reforecasts (geps_s2s_hindcast.py capdrift: 2001-2020,
-           control + 3 members, start dates within 8 days of the init's day of year), as (reforecast cap - MERRA-2
-           reference) - so it includes GEPS's analysis offset. Levels whose reforecast part has not arrived are drawn
-           but MARKED as uncorrected.
-  GEFS     from the GEFSv12 reforecast daily climatology (gefs-clim-v3, 2000-2019): (model climate cap at that lead -
-           MERRA-2 reference at the reforecast epoch). It holds 10, 100 and 500 hPa; the other levels are marked.
-  AIFS-ENS no reforecast exists, so the control's cap forecasts from recent 00Z cycles are verified against the GEOS FP
-           analyses (plus the GEOS FP - MERRA-2 offset) and the mean error per level and lead is removed
-           (--measure-aifs-drift -> reference/aifs_capdrift.json).
-  IFS-ENS  no open reforecast either (ECMWF's are not open data), and no control in the ensemble files at pressure
-           levels, so the same verification is made with the mean of all 50 perturbed members over the same cycles
-           (--measure-drift ifs -> reference/ifs_capdrift.json, in Actions: strat-drift.yml, on the most recent
-           cycles, as the drift changes with the season). 50 members, 0.25 deg, day 15, from the shared IFS-ENS gh
-           files (ifs_ens.py, Google Cloud mirror only).
-  AIFS-ENS control (--model aifsc) member 0 alone, from the same file as the AIFS-ENS drip's control, day 15, with the
-           AIFS-ENS drift (which was measured on the control). One run.
-  IFS control (--model hres) the unperturbed run from its own open-data stream (ifs_ens.py ctrl_gh), day 15, with the
-           IFS-ENS drift above: the same model at the same resolution, whose mean error over many cycles is the
-           ensemble's. One run, so the lower panel has no spread and no member share.
-  AIFS single (--model aifs1) ECMWF's deterministic AIFS run, day 15: 500, 100 and 10 hPa from the whole fields its maps
-           read (aifs_single.py), the other levels from the 90-65N rows of each message. A different model from
-           AIFS-ENS, so AIFS-ENS's drift is never applied to it: its own cap forecasts from recent 00Z cycles are
-           verified against GEOS FP the same way (--measure-drift aifs1 -> reference/aifs1_capdrift.json). One run.
-  At any level without a measured drift, only the model's offset from GEOS FP at the analysis and day 1 is removed and
-  the level is MARKED (a grey triangle on the chart's right edge). The 1000 hPa cap needs that offset most: models extrapolate heights below ground where GEOS FP
-  and MERRA-2 leave those points out (in summer whole rows near the pole are underground and the observed 1000 hPa cap
-  is undefined), so a model's 1000 hPa cap reads ~30-40 m (about 1 sd) low at analysis time.
-  <model>_drip_raw.webp is the same run with no drift removed at any level, only that offset (the page's "Model drift:
-  Left in" switch): what the correction does to a forecast is the difference between the two charts.
+The models' own output, with one adjustment: at each level the model's offset from GEOS FP over the analysis and day 1
+is removed, so that the forecast starts on the observed tail. The 1000 hPa cap needs it most: models extrapolate heights
+below ground where GEOS FP and MERRA-2 leave those points out (in summer whole rows near the pole are underground and
+the observed 1000 hPa cap is undefined), so a model's 1000 hPa cap reads ~30-40 m (about 1 sd) low at analysis time.
+No drift with lead is removed: a change along the forecast can be the model sliding towards its own climate.
+  GEPS, GEFS   the control and every member (days 1-35 from the extended runs, days 1-15 from strat_ens.py).
+  AIFS-ENS     the control and 50 members; its control alone as --model aifsc.
+  IFS-ENS      all 50 perturbed members (no control in the ensemble files at pressure levels), 0.25 deg, from the
+               shared IFS-ENS gh files (ifs_ens.py, Google Cloud mirror only); the IFS control (--model hres) from its
+               own open-data stream (ifs_ens.py ctrl_gh). One run has no spread and no member share.
+  AIFS single  (--model aifs1) ECMWF's deterministic AIFS run: 500, 100 and 10 hPa from the whole fields its maps read
+               (aifs_single.py), the other levels from the 90-65N rows of each message.
 Ensemble mean of the members' standardised anomalies; the lower panels are the 1000 hPa cap (an AO proxy: high cap =
 negative AO) and the share of members with the 100 hPa cap >= +1 sd. A days 1-15 ensemble's members also go to the
-descent watch (descent_watch.reach: how far down each member's anomaly runs unbroken from 100 hPa, at the levels whose
-drift is measured -> dwatch_reach_{model}.webp and the reach record).
+descent watch (descent_watch.reach: how far down each member's anomaly runs unbroken from 100 hPa ->
+dwatch_reach_{model}.webp and the reach record).
 
     python forecast_drip.py --model geps --date 20260924 --out-dir assets/geps
     python forecast_drip.py --model gefs --date 20260926 --out-dir assets/gefs
@@ -54,8 +36,6 @@ drift is measured -> dwatch_reach_{model}.webp and the reach record).
     python forecast_drip.py --model aifsc --date 20261024 --time 06 --out-dir assets/sst
     python forecast_drip.py --model aifs1 --date 20261025 --time 06 --out-dir assets/sst
     python forecast_drip.py --model gefs --days 15 --date 20261020 --time 12 --out-dir assets/sst
-    python forecast_drip.py --measure-drift ifs --cycles 20 --every 2   # strat-drift.yml: -> reference/ifs_capdrift.json
-    python forecast_drip.py --measure-drift aifs1        # once: -> reference/aifs1_capdrift.json
 """
 
 from __future__ import annotations
@@ -91,8 +71,8 @@ NAME = {
     "hres": "IFS control",
 }
 SOURCES = {
-    "geps": "ECCC GEPS (MSC Datamart); drift: ECMWF S2S GEPS reforecasts (non-commercial research licence)",
-    "gefs": "NOAA GEFS (AWS Open Data); drift: GEFSv12 reforecast climatology",
+    "geps": "ECCC GEPS (MSC Datamart)",
+    "gefs": "NOAA GEFS (AWS Open Data)",
     "aifs": "ECMWF AIFS-ENS open data (CC BY 4.0)",
     "aifsc": "ECMWF AIFS-ENS open data (CC BY 4.0), the control (member 0)",
     "aifs1": "ECMWF AIFS single open data (CC BY 4.0), 0.25°, Google Cloud mirror",
@@ -317,205 +297,6 @@ def hres(date: str, time: str):
     return C, [int(s) for s in steps]
 
 
-# ----------------------------------------------------------------------------------------------------------- drift
-def _doy365(t) -> float:
-    """Day of year on a 365-day calendar: 1 March is 60 in every year, 29 Feb halfway (59.5); as strat_maps.doy365."""
-    t = pd.Timestamp(t)
-    return 59.5 if (t.month == 2 and t.day == 29) else float(t.dayofyear - (t.is_leap_year and t.month > 2))
-
-
-def drift_geps(init: pd.Timestamp, leads, halfwin=8):
-    """{level: drift array over leads} and the list of levels corrected; lead 0 takes the day-1 value."""
-    f = HERE / "data" / "geps_s2s" / "capdrift_nh.json"
-    if not f.exists():
-        return {}, "no GEPS reforecast drift table"
-    st = json.loads(f.read_text())["starts"]
-    doy = _doy365(init)  # the same calendar day in leap and common years
-    out, used = {}, set()
-    for L in LEVELS:
-        acc, ws, steps = 0.0, 0.0, None
-        for d, e in st.items():
-            gap = abs(_doy365(d) - doy)
-            gap = min(gap, 365 - gap)
-            if gap > halfwin or str(L) not in e["levels"]:
-                continue
-            w = 1.0 - gap / (halfwin + 1.0)
-            acc = acc + w * np.asarray(e["levels"][str(L)]["drift"], float)
-            ws += w
-            steps = np.asarray(e["step_h"], float)
-            used.add(d)
-        if ws:
-            b = acc / ws
-            pad = np.r_[b[:1], b, b[-1:]]
-            b = (pad[:-2] + pad[1:-1] + pad[2:]) / 3
-            out[L] = np.array([np.interp(max(h, steps[0]), steps, b) for h in leads])
-    return (
-        out,
-        f"S2S GEPS reforecasts, start dates {', '.join(sorted(used))}"
-        if used
-        else "no reforecast start date within 8 days",
-    )
-
-
-def drift_gefs(init: pd.Timestamp, leads, ref: Ref):
-    sys.path.insert(0, str(REPO / "scripts" / "gefs"))
-    import gefs_live as GL
-    import os
-
-    cache = Path(
-        os.environ.get("GEFS_CLIM_CACHE", str(Path(tempfile.gettempdir()) / "gefs_clim2"))
-    )  # gefs.yml: /tmp/gefs_work/clim
-    C2 = GL.clim2_at(init.date(), cache)
-    if C2 is None:
-        return {}, "GEFS reforecast climatology unavailable"
-    out = {}
-    for L, tag in ((10.0, "d_zg10"), (100.0, "d_zg100"), (500.0, "d_zg500")):
-        if tag not in C2:
-            continue
-        f = np.asarray(C2[tag], float)  # (35, 121, 240): day 1..35 means
-        la = np.linspace(90, -90, f.shape[1])
-        caps = np.array([cap_of(f[d], la) for d in range(f.shape[0])])
-        dr = []
-        for h in leads:
-            d = int(h // 24)  # valid UTC day init+d -> clim day d+1
-            k = min(max(d, 0), len(caps) - 1)
-            vd = init + pd.Timedelta(days=d)
-            vref = vd - pd.DateOffset(years=vd.year - 2009)  # the 2000-2019 reforecast epoch
-            dr.append(caps[k] - float(ref.mean(pd.DatetimeIndex([vref]), L)[0]))
-        out[L] = np.array(dr)
-    return out, "GEFSv12 reforecast daily climatology (2000-2019)"
-
-
-AIFS_DRIFT = HERE / "reference" / "aifs_capdrift.json"
-IFS_DRIFT = HERE / "reference" / "ifs_capdrift.json"
-DRIFT_FILE = {"aifs": AIFS_DRIFT, "ifs": IFS_DRIFT, "aifs1": HERE / "reference" / "aifs1_capdrift.json"}
-
-
-def measured_levels(model: str) -> set:
-    """The levels whose drift measure_drift measured at every lead, whether drift_aifs applies it or, not significant,
-    leaves the level uncorrected: measured all the same, which is what the descent watch's reach asks of a level."""
-    f = DRIFT_FILE.get(model)
-    if f is None or not f.exists():
-        return set()
-    return {float(L) for L, e in json.loads(f.read_text())["levels"].items() if None not in e["drift"]}
-
-
-def measure_aifs_drift(history: Path, cycles: int = 25, every: int = 3, steps=(0, 72, 168, 240, 360)) -> int:
-    return measure_drift("aifs", history, cycles, every, steps)
-
-
-def measure_drift(model: str, history: Path, cycles: int = 25, every: int = 3, steps=(0, 72, 168, 240, 360)) -> int:
-    """No reforecast exists for AIFS-ENS or AIFS single, nor an open one for IFS-ENS, so measure the drift on recent
-    cycles: the cap forecast at each step minus the GEOS FP analysis cap at the valid date (both raw), averaged over
-    past 00Z cycles whose day 15 has verified. Adding the GEOS FP - MERRA-2 offset puts it on the MERRA-2 scale like the
-    other models' drifts.
-      aifs   the CONTROL                                  -> reference/aifs_capdrift.json
-      ifs    the mean of all 50 perturbed members (open data has no IFS control at pressure levels; the member mean's
-             error has the same expectation as any member's)  -> reference/ifs_capdrift.json
-      aifs1  AIFS single, its own runs  -> reference/aifs1_capdrift.json
-    Every model from the 90-65N rows of each message (caps_rows: ~12 % of its bytes; ~150 MB an IFS-ENS cycle).
-    cycles x every days ending at the newest start whose day 15 has verified: a drift measured in summer is not the
-    winter one, so re-measure on recent cycles as the season turns (strat-drift.yml)."""
-    sys.path.insert(0, str(REPO / "scripts" / "ecmwf"))
-    import store as E
-
-    H = FP.load_history(history)
-    last = H.index.max() - pd.Timedelta(days=15)
-    inits = list(pd.date_range(H.index.min(), last, freq=f"{every}D"))[-cycles:]
-    rows = {s: [] for s in steps}
-    levs = tuple(int(x) for x in LEVELS_10)
-    for d in inits:
-        cyc = E.Cycle(f"{d:%Y%m%d}", "00")
-        try:
-            run = {"ifs": ("ifs", "pf", "gh"), "aifs1": ("aifs-single", "fc", "gh"), "aifs": ("aifs-ens", "cf", "z")}
-            # (level, step): the mean of IFS-ENS's 50 members, or the one run
-            cap_ls = np.nanmean(caps_rows(cyc, E.Spec(*run[model], "pl", levs, tuple(steps))), axis=0).T
-        except Exception as e:  # noqa: BLE001
-            print(f"  {d:%Y-%m-%d}: {str(e)[:60]}")
-            continue
-        for ki, lev in enumerate(LEVELS_10):
-            for si, s_ in enumerate(steps):
-                v = d + pd.Timedelta(hours=s_)
-                if v in H.index and np.isfinite(H.loc[v, lev]):
-                    rows[s_].append(
-                        (
-                            lev,
-                            float(
-                                cap_ls[ki, si]
-                                - H.loc[v, lev]
-                                + FP.offset_at(pd.DatetimeIndex([v]))[0, LEVELS.index(lev)]
-                            ),
-                        )
-                    )
-        print(f"  {d:%Y-%m-%d} done", flush=True)
-    what = {
-        "aifs": "AIFS-ENS control",
-        "aifs1": "AIFS single",
-        "ifs": "IFS-ENS mean of the 50 perturbed members (open data has no IFS control at pressure levels)",
-    }[model]
-    out = {
-        "method": f"{what}: cap height minus GEOS FP analysis cap at the valid date, plus the GEOS FP - MERRA-2 "
-        "offset (so on the MERRA-2 scale); mean over past 00Z cycles",
-        "cycles": [f"{d:%Y-%m-%d}" for d in inits],
-        "step_h": list(steps),
-        "levels": {},
-    }
-    for lev in LEVELS_10:
-        m, se, rho = [], [], []
-        for s_ in steps:
-            v = np.array([x for L, x in rows[s_] if L == lev])  # noqa: SIM300  variable L (maths notation), not a constant
-            m.append(round(float(v.mean()), 1) if len(v) else None)
-            # starts `every` days apart verify in overlapping weather, so their errors are not independent: the
-            # cycles count as n (1 - r) / (1 + r), r the errors' lag-1 autocorrelation in start order (0 to 0.9)
-            a = v - v.mean() if len(v) else v
-            r = (
-                float(np.clip((a[1:] * a[:-1]).sum() / (a * a).sum(), 0.0, 0.9))
-                if len(v) > 3 and (a * a).sum() > 0
-                else 0.0
-            )
-            rho.append(round(r, 2) if len(v) > 2 else None)
-            se.append(round(float(v.std(ddof=1) / np.sqrt(len(v) * (1 - r) / (1 + r))), 1) if len(v) > 2 else None)
-        n = len([x for L, x in rows[steps[-1]] if L == lev])  # noqa: SIM300  variable L (maths notation), not a constant
-        out["levels"][str(lev)] = {"drift": m, "se": se, "rho": rho, "n": n}
-        print(
-            f"  {lev:6.0f} hPa: "
-            + "  ".join(
-                f"+{s_ // 24}d {mm:+.0f}±{ss:.0f}"
-                for s_, mm, ss in zip(steps, m, se)
-                if mm is not None and ss is not None
-            )
-        )
-    DRIFT_FILE[model].write_text(json.dumps(out, indent=1))
-    return 0
-
-
-DRIFT_Z = 2.58  # two-sided 5 % over the five measured leads: 1 % each
-
-
-def drift_aifs(init, leads, ref, tail_z_raw, model: str = "aifs"):
-    """Measured drift (measure_drift): applied at a level only where it is significant at some lead: |mean| >
-    DRIFT_Z se, the two-sided 5 % level shared over the measured leads (Bonferroni), the standard error allowing for
-    the cycles' serial correlation. Interpolated linearly in lead between the measured steps. Levels where it is not
-    significant are left uncorrected and marked."""
-    f = DRIFT_FILE[model]
-    name = {"aifs": "AIFS", "ifs": "IFS-ENS", "aifs1": "AIFS single"}[model]
-    if not f.exists():
-        return {}, f"no {name} drift measurement (uncorrected)"
-    j = json.loads(f.read_text())
-    st = np.array(j["step_h"], float)
-    out = {}
-    for lev in LEVELS:
-        e = j["levels"].get(str(lev))
-        if not e or any(v is None for v in e["drift"]):
-            continue
-        m, se = np.array(e["drift"], float), np.array([v or np.inf for v in e["se"]], float)
-        if not (np.abs(m) > DRIFT_Z * se).any():
-            continue
-        out[lev] = np.interp(np.array(leads, float), st, m)
-    who = {"aifs": "AIFS control", "ifs": "IFS-ENS 50-member mean", "aifs1": "AIFS single"}[model]
-    return out, f"{who} vs GEOS FP analyses, {len(j['cycles'])} cycles {j['cycles'][0]}..{j['cycles'][-1]}"
-
-
 # ---------------------------------------------------------------------------------------------------------- figure
 PTICKS = (1000, 700, 500, 300, 200, 100, 50, 30, 10, 5, 2, 1)
 
@@ -536,16 +317,13 @@ def render(
     init,
     leads,
     Zf,
-    corrected,
     tail_days,
     Zt,
     frac100,
     out: Path,
-    note: str,
     nmem: int,
     levels,
     hour: str = "00",
-    raw: bool = False,
 ):
     import matplotlib
 
@@ -564,8 +342,7 @@ def render(
     fig.text(
         0.07,
         0.975,
-        f"{name} · dripping paint{', raw' if raw else ''}: polar-cap height, observed and forecast, init "
-        f"{init:%d %b %Y} {hour}Z",
+        f"{name} · dripping paint: polar-cap height, observed and forecast, init {init:%d %b %Y} {hour}Z",
         ha="left",
         va="top",
         fontsize=15,
@@ -577,14 +354,7 @@ def render(
         0.935,
         "Standardised 65–90°N geopotential height (MERRA-2 1980–2026 scale, as the history drips). Left of "
         "the line: GEOS FP analyses (offset to MERRA-2 removed). Right: "
-        + (f"{name}, one run" if single else f"ensemble mean of {nmem} members")
-        + (
-            ", RAW: the model's drift is NOT removed (only each level's offset from GEOS FP at the analysis and day 1), "
-            "so a change with lead can be the model sliding towards its own climate."
-            if raw
-            else f", model drift removed where measured ({note}); a grey triangle on the right edge = drift not measured "
-            f"at that level (only the analysis-time offset from GEOS FP removed), read with caution."
-        ),
+        + (f"{name}, one run." if single else f"ensemble mean of {nmem} members."),
         ha="left",
         va="top",
         fontsize=9.4,
@@ -595,9 +365,6 @@ def render(
     lv = np.arange(-2.4, 2.41, 0.3)
     cf = ax.contourf(X, p, Z.T, levels=lv, cmap="RdBu_r", extend="both")
     ax.contour(X, p, Z.T, levels=[x for x in lv if abs(x) > 1e-6], colors="#333", linewidths=0.3)
-    unc = [] if raw else [L for L in levels if L not in corrected]  # marked beside the chart, not drawn over it
-    ax.plot(np.full(len(unc), 1.003), unc, ls="none", marker="<", ms=6, color=MUTED, clip_on=False,
-            transform=ax.get_yaxis_transform())  # fmt: skip
     ax.axvline(0, color=INK, lw=1.4)
     box = dict(boxstyle="round,pad=0.15", fc="white", ec="none")  # (readable over the darkest shading)
     ax.text(-0.5, 1.2 * min(levels), "observed", ha="right", va="top", fontsize=9, color=INK, bbox=box)
@@ -625,8 +392,7 @@ def render(
         np.nanmean(Zf[:, :, k1000], 0),
         color="#b3122b",
         lw=1.6,
-        label=(name if single else "ensemble mean")
-        + ("" if 1000.0 in corrected else " (analysis offset removed; drift not measured)" if not raw else " (raw)"),
+        label=name if single else "ensemble mean",
     )
     ax2.axhline(0, color="#555", lw=0.8)
     ax2.axvline(0, color=INK, lw=1.0)
@@ -707,7 +473,7 @@ def change(model: str, init_t: pd.Timestamp, levels, days_f, mean, nmem: int, ou
     fig.text(0.07, 0.975, f"{name} · dripping paint, run to run: {init_t:%d %b %HZ} against {t0:%d %b %HZ}", ha="left",
              va="top", fontsize=15, fontweight="bold", color=INK)  # fmt: skip
     fig.text(0.07, 0.935, f"Shaded: the change in the standardised 65–90°N height since the run {hours} h earlier, at the "
-             f"same valid dates ({run}, drift removed as on the forecast figure); red = the polar cap now higher, the "
+             f"same valid dates ({run}); red = the polar cap now higher, the "
              f"vortex weaker, than the earlier run said. Black: the newest run, every 0.6 sd.", ha="left", va="top",
              fontsize=9.4, color=MUTED, wrap=True)  # fmt: skip
     ax = fig.add_axes([0.07, 0.42, 0.84, 0.45])
@@ -770,13 +536,7 @@ def main() -> int:
     )
     ap.add_argument("--cache", help="npz of the reduced member caps (reused if present)")
     ap.add_argument("--fetch-only", action="store_true")
-    ap.add_argument("--measure-aifs-drift", action="store_true")
-    ap.add_argument("--measure-drift", choices=tuple(DRIFT_FILE))
-    ap.add_argument("--cycles", type=int, default=25, help="--measure-drift: how many 00Z cycles")
-    ap.add_argument("--every", type=int, default=3, help="--measure-drift: days between them")
     a = ap.parse_args()
-    if a.measure_aifs_drift or a.measure_drift:
-        return measure_drift(a.measure_drift or "aifs", Path(a.history), a.cycles, a.every)
     if not a.model or not a.date or not a.out_dir:
         ap.error("--model, --date and --out-dir are required")
     init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:8]}")
@@ -808,23 +568,14 @@ def main() -> int:
     if a.fetch_only:
         print(f"  fetched {C.shape} -> {cache}")
         return 0
-    dr, note = {
-        "geps": lambda: drift_geps(init, leads),
-        "gefs": lambda: drift_gefs(init, leads, ref),
-        "aifs": lambda: drift_aifs(init, leads, ref, None),
-        "aifsc": lambda: drift_aifs(init, leads, ref, None),  # measured on the control itself
-        "aifs1": lambda: drift_aifs(init, leads, ref, None, "aifs1"),  # its own, never AIFS-ENS's
-        "ifs": lambda: drift_aifs(init, leads, ref, None, "ifs"),
-        "hres": lambda: drift_aifs(init, leads, ref, None, "ifs"),  # the IFS-ENS drift (module docstring)
-    }[a.model]()
     C = C[np.isfinite(C[:, 1:, :]).all(axis=(1, 2))]
     # observed tail first: it also measures each model's ANALYSIS offset from GEOS FP (hence from MERRA-2), which is
-    # removed at the levels whose drift has not been measured. The 1000 hPa cap is the case that needs it: models
+    # removed at every level. The 1000 hPa cap is the case that needs it: models
     # extrapolate heights below ground (Greenland) where GEOS FP and MERRA-2 leave the points out of the zonal mean, so
     # a model's 1000 hPa cap reads ~40 m (about 1 sd) low at analysis time - a definition, not a forecast.
     H = FP.load_history(Path(a.history))
     Hraw = H.copy()
-    offsets, every_off = {}, {}  # the levels without a measured drift; every level (the raw figure's)
+    offsets = {}
     for L in lv:
         diffs = []
         for li, h in enumerate(leads[:2]):  # the analysis and day 1
@@ -833,22 +584,15 @@ def main() -> int:
                 o = FP.offset_at(pd.DatetimeIndex([v]))[0, LEVELS.index(L)]
                 diffs.append(np.nanmean(C[:, li, lv.index(L)]) - (Hraw.loc[v, L] - o))
         if diffs:
-            every_off[L] = float(np.mean(diffs))
-            if L not in dr:
-                offsets[L] = every_off[L]
-                dr[L] = np.full(len(leads), offsets[L])
+            offsets[L] = float(np.mean(diffs))
     days_f = pd.DatetimeIndex([init + pd.Timedelta(hours=h) for h in leads]).normalize()
-    # forecast: drop lead 0 (the analysis is the observed tail), standardise per member after removing drift
+    # forecast: drop lead 0 (the analysis is the observed tail), standardise per member after removing the offset
     keep = np.array(leads) > 0
     leads_f = [h for h, k in zip(leads, keep) if k]
     days_f = days_f[keep]
     Zf = np.full((C.shape[0], len(leads_f), len(lv)), np.nan)
-    Zraw = Zf.copy()  # the same with no drift removed, only each level's analysis offset (the page's drift switch)
     for k, L in enumerate(lv):
-        d = dr.get(L)
-        dd = d[keep] if d is not None else 0.0
-        Zf[:, :, k] = (C[:, keep, k] - dd - ref.mean(days_f, L)) / ref.sd(days_f, L)
-        Zraw[:, :, k] = (C[:, keep, k] - every_off.get(L, 0.0) - ref.mean(days_f, L)) / ref.sd(days_f, L)
+        Zf[:, :, k] = (C[:, keep, k] - offsets.get(L, 0.0) - ref.mean(days_f, L)) / ref.sd(days_f, L)
     # observed tail
     H = H[(H.index < init) & (H.index >= init - pd.Timedelta(days=TAIL))]
     if len(H) < 20:
@@ -857,37 +601,29 @@ def main() -> int:
     raw = H[lv].values - FP.offset_at(H.index)[:, [LEVELS.index(L) for L in lv]]
     Zt = np.column_stack([(raw[:, k] - ref.mean(H.index, L)) / ref.sd(H.index, L) for k, L in enumerate(lv)])
     frac100 = np.nanmean(Zf[:, :, lv.index(100.0)] >= 1.0, 0)
-    corrected = set(dr) - set(offsets)
     name = NAME[a.model]
     out = Path(a.out_dir)
     out = out if out.is_absolute() else REPO / out
-    for Z, tag in ((Zf, ""), (Zraw, "_raw")):
-        render(
-            a.model,
-            init,
-            leads_f,
-            Z,
-            corrected,
-            H.index,
-            Zt,
-            np.nanmean(Z[:, :, lv.index(100.0)] >= 1.0, 0),
-            out / f"{a.model}_drip{tag}.webp",
-            note,
-            C.shape[0],
-            lv,
-            hour=f"{int(a.time):02d}",
-            raw=bool(tag),
-        )
+    render(
+        a.model,
+        init,
+        leads_f,
+        Zf,
+        H.index,
+        Zt,
+        frac100,
+        out / f"{a.model}_drip.webp",
+        C.shape[0],
+        lv,
+        hour=f"{int(a.time):02d}",
+    )
     mean = np.nanmean(Zf, 0)
     doc = {
         "model": name,
         "init": f"{init:%Y-%m-%d} {a.time}Z",
         "members": int(C.shape[0]),
         "levels": lv,
-        "corrected_levels": sorted(corrected),
-        "drift_source": note,
-        "analysis_offset_only_m": {str(L): round(v, 1) for L, v in offsets.items()},
-        "drift_m": {str(L): np.round(dr[L][keep], 1).tolist() for L in dr},
+        "analysis_offset_m": {str(L): round(v, 1) for L, v in offsets.items()},
         "lead_h": leads_f,
         "forecast_mean_sd": _js(mean, 2),
         "member_sd": None if C.shape[0] == 1 else _js(np.nanstd(Zf, 0), 2),  # the spread (ssw_imprint's outlook)
@@ -900,13 +636,12 @@ def main() -> int:
     if a.days == 15 or a.model not in ("geps", "gefs"):  # the days 1-15 drips: the ones the drip record holds
         run = init + pd.Timedelta(hours=int(a.time))
         change(a.model, run, lv, days_f, mean, C.shape[0], out)
-        if C.shape[0] > 1:  # an ensemble: how far down each member's anomaly reaches (the descent watch)
-            import descent_watch as DW
+        import descent_watch as DW
 
+        if a.model in DW.REACH_MODELS:  # how far down each member's anomaly reaches (the descent watch)
             valid = [run + pd.Timedelta(hours=h) for h in leads_f]
             try:  # the drip above stands whatever becomes of the watch
-                measured = corrected | measured_levels(a.model)
-                DW.reach(a.model, run, lv, Zf, valid, measured, SOURCES[a.model], out / f"dwatch_reach_{a.model}.webp")
+                DW.reach(a.model, run, lv, Zf, valid, SOURCES[a.model], out / f"dwatch_reach_{a.model}.webp")
             except Exception as e:  # noqa: BLE001
                 print(f"::warning::{name}: the descent watch's reach failed ({e!r})", flush=True)
     k10, k100, k1000 = lv.index(10.0), lv.index(100.0), lv.index(1000.0)
@@ -918,12 +653,8 @@ def main() -> int:
                 f"{np.nanmean(mean[m, k1000]):+.2f} sd"
                 + ("" if C.shape[0] == 1 else f"; 100 hPa >= +1 sd in {100 * np.nanmean(frac100[m]):.0f} % of members")
             )
-    print(
-        f"  drift ({note}): "
-        + ", ".join(f"{L:.0f} hPa d{leads[-1] // 24} {dr[L][-1]:+.0f} m" for L in sorted(corrected))
-    )
     if offsets:
-        print("  analysis offset only: " + ", ".join(f"{L:.0f} hPa {v:+.0f} m" for L, v in sorted(offsets.items())))
+        print("  analysis offset removed: " + ", ".join(f"{L:.0f} hPa {v:+.0f} m" for L, v in sorted(offsets.items())))
     return 0
 
 

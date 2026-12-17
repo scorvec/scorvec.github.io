@@ -19,7 +19,7 @@ disk:
   telecon/map_skill_<tag>.nc  hindcast skill r and forecast sd only (the fields the maps read)
   telecon/recent_<tag>.nc     2016-2025 weekly mean/terciles + weekly normal for the tercile maps
   strat/strat_clim_1991-2020.nc, strat/strat_trend.nc   ERA5 10/100 hPa normals for the vortex products
-  strat/geps_s2s/*.json       GEPS reforecast drift tables (bias_nh, mapbias_{nh,sh}, capdrift_nh)
+  strat/geps_s2s/*.json       GEPS reforecast drift tables (bias_nh, mapbias_{nh,sh})
 
 Packed fields (int16 + scale, zlib) are exact to half their stated step. The archive is published as the release asset
 TAG (.github/workflows/geps.yml downloads it); bump the tag when anything here is rebuilt. v2 (2026-10): the
@@ -275,7 +275,7 @@ def strat(out: Path):
     t.to_netcdf(
         o / "strat_trend.nc", encoding={v: {"zlib": True, "complevel": 6, "shuffle": True} for v in t.data_vars}
     )
-    for f in ("bias_nh.json", "mapbias_nh.json", "mapbias_sh.json", "capdrift_nh.json"):
+    for f in ("bias_nh.json", "mapbias_nh.json", "mapbias_sh.json"):
         shutil.copy2(STRAT_SRC / "geps_s2s" / f, o / "geps_s2s" / f)
 
 

@@ -19,8 +19,7 @@ The products' other fields are their own, the leading rows of each message only 
 cap at its eight other levels, polarcap's sea-level pressure and 10 hPa temperature.
 
 ONE RUN: no members, so nothing is gated on member agreement. AIFS single is not AIFS-ENS: no AIFS-ENS correction is
-ever applied to it (the dripping paint removes its own drift, measured on its own runs: forecast_drip.py
---measure-drift aifs1).
+ever applied to it.
 
 GOOGLE MIRROR ONLY (the store's rule): a run the mirror does not have yet is not fetched from anywhere else.
 """
