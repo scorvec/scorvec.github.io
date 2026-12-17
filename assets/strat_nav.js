@@ -54,7 +54,6 @@
     return {label: g.label, items: g.items.map(function (p) { return [page + "#" + p[0], p[1], p[2], p[3]]; })};
   }
   window.STRAT_NAV = {
-    open: ["Sudden-warming outlook", "Polar vortex", "Wave driving", "Coupling to the surface", "Seasonal forecasts", "Observations and history", "Forecasts"],
     groups: function (page) {
       if (page === "record")
         return [RECORD, {label: "Forecasts", items: [

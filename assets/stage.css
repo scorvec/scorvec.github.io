@@ -5,7 +5,8 @@
 .rail-group { margin-bottom: 0.75rem; }
 /* accordion: group titles are buttons; only .open groups list their figures (stage.js opens the
    group of the selected figure and collapses the rest, so the rail fits without scrolling) */
-.ss-rail .rail-title { display: flex; align-items: center; gap: 0.4rem; width: 100%; text-align: left; font: 600 0.875rem var(--sans); color: var(--ink2); background: transparent; border: 0; border-radius: 3px; margin: 0.2rem 0.55rem 0.3rem; padding: 0.4rem 0.45rem; cursor: pointer; }
+.ss-rail .rail-title { display: flex; align-items: center; gap: 0.4rem; width: 100%; text-align: left; font: 700 0.9375rem var(--sans); color: var(--ink); background: transparent; border: 0; border-radius: 3px; margin: 0.2rem 0.55rem 0.3rem; padding: 0.4rem 0.45rem; cursor: pointer; }
+.rail-group + .rail-group { border-top: 1px solid var(--rule); padding-top: 0.5rem; }   /* a rule between groups: the headings read as headings */
 .rail-title:hover { background: var(--accent-light); color: var(--accent); }
 .rail-group.has .rail-title { color: var(--accent); }
 .rail-title .car { width: 0.7rem; font-size: 0.7rem; color: var(--muted); }
