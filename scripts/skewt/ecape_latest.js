@@ -19,7 +19,8 @@ function parseCSV(text) {
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(",");
     if (c.length < 13) continue;
-    const p = +c[3], h = +c[4], t = +c[5], d = +c[6], wd = +c[11], ws = +c[12];
+    // parseFloat, not +: an empty field reads as missing, never as 0
+    const [p, h, t, d, wd, ws] = [3, 4, 5, 6, 11, 12].map(k => parseFloat(c[k]));
     if (!isFinite(p) || p < 20 || !isFinite(t)) continue;
     o.P.push(p * 100);
     o.H.push(isFinite(h) ? h : NaN);
@@ -42,6 +43,23 @@ function sanitize(o) {
     o.H[i] = (isFinite(o.T[i]) && isFinite(o.T[i - 1]) && o.P[i - 1] > o.P[i])
       ? o.H[i - 1] + Rd * 0.5 * (o.T[i] + o.T[i - 1]) / g * Math.log(o.P[i - 1] / o.P[i])
       : o.H[i - 1] + 1;
+  }
+  // dewpoints as the page fills them (fillDewpoints in app.js): across a gap in ln p; past the
+  // last report the last depression, 10 K at least; none at all, 30 K. A NaN aborts the parcel code.
+  const dk = [];
+  for (let i = 0; i < o.D.length; i++) if (isFinite(o.D[i])) dk.push(i);
+  for (let i = 0; i < o.D.length; i++) {
+    if (isFinite(o.D[i])) continue;
+    let lo = null, hi = null;
+    for (const j of dk) { if (j < i) lo = j; else { hi = j; break; } }
+    if (lo !== null && hi !== null) {
+      const f = Math.log(o.P[lo] / o.P[i]) / Math.log(o.P[lo] / o.P[hi]);
+      o.D[i] = o.D[lo] + f * (o.D[hi] - o.D[lo]);
+    } else if (lo !== null || hi !== null) {
+      const ref = lo !== null ? lo : hi;
+      o.D[i] = o.T[i] - Math.max(o.T[ref] - o.D[ref], 10);
+    } else o.D[i] = o.T[i] - 30;
+    if (o.D[i] > o.T[i]) o.D[i] = o.T[i];
   }
   // winds: interpolate gaps rather than zero-filling (which would wreck the
   // storm-relative terms ECAPE depends on)

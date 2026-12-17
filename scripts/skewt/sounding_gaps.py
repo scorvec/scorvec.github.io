@@ -74,8 +74,9 @@ def grade(days: dict, start: date, end: date) -> str:
             if slot in rec["on"]:
                 chars.append("1")
             else:
-                # any off-hour launch nearer this slot than the other one?
-                near = [h for h in rec["off"] if abs(h - slot) <= 6 or abs(h - slot) >= 18]
+                # any off-hour launch nearer this slot than the other one? One launch stands in for one slot:
+                # 06Z counts toward 00Z and 18Z toward 12Z, never both.
+                near = [h for h in rec["off"] if (h <= 6 or h > 18) == (slot == 0)]
                 chars.append("2" if near else "0")
         d += timedelta(days=1)
     return "".join(chars)

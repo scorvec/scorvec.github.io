@@ -119,16 +119,18 @@ function climoView() {
 }
 const climoCache = new Map();
 async function loadClimo(gid) {
-  if (!gid) { climo = null; return; }
+  if (!gid) { climo = null; climoGid = null; return; }
   if (gid === climoGid) return;
   climoGid = gid; climo = null;
   if (climoCache.has(gid)) { climo = climoCache.get(gid); refreshTables(); return; }
   try {
     const r = await ghFetch("skewt-climo", "climo/" + gid + ".json", null, true);
     const d = r.ok ? await r.json() : null;
-    climoCache.set(gid, d);
+    // only a station with no file is remembered as having none: a failed fetch is tried again next time
+    if (d || r.status === 404) climoCache.set(gid, d);
+    else if (gid === climoGid) climoGid = null;
     if (gid === climoGid) { climo = d; refreshTables(); }
-  } catch (e) { climoCache.set(gid, null); }
+  } catch (e) { if (gid === climoGid) climoGid = null; }
 }
 function refreshTables() {
   if (lastProf && lastRes && !modal.hidden) fillTables(lastProf, lastRes);
@@ -970,8 +972,17 @@ const CLIMO_HIGH_ONLY = new Set(["ecape", "ship", "850spd", "250spd"]);
 // hail day in the Arctic. Percentiles are useless where the distribution is a
 // spike at zero, so these indices also have to clear an absolute floor.
 const CLIMO_FLOOR = { ecape: 100, ship: 0.5 };
+// The record watch's gates, applied to the card too (flag_anomalies.py): a value outside
+// what is possible anywhere is not ranked, and a record needs a full report (16 levels)
+// and a value within 3 tail-spans of the old mark, beyond which it is a garbled report.
+const CLIMO_PHYS = { h500: [4600, 6050], thick: [4700, 6050], "850t": [-60, 45], "700t": [-55, 35],
+  "500t": [-60, 5], "850td": [-75, 27], "700td": [-75, 20], pwat: [0, 95], "850spd": [0, 110],
+  "250spd": [0, 140], ecape: [0, 12000], ship: [0, 15] };
+const CLIMO_REC_LEVELS = 16;
 function climoPct(key, v) {                          // -> {pct, rec} or null
   if (!climo || !isFinite(v)) return null;
+  const ph = CLIMO_PHYS[key];
+  if (ph && (v < ph[0] || v > ph[1])) return null;
   const A = (climoTab() || {})[key];
   const s = A ? climoSlot() : -1;
   if (!A || s < 0 || !A.p[s] || A.p[s][0] === null || (A.n[s] || 0) < CLIMO_MIN_N)
@@ -1001,7 +1012,10 @@ function climoPct(key, v) {                          // -> {pct, rec} or null
   // hour, so the envelope's max over anchors and hours is the true
   // period-of-record extreme.
   let rec = null;
-  const by = CLIMO_MARGIN[key] ?? 0.5, long = d.n >= CLIMO_REC_N, all = d.n >= CLIMO_ALL_N;
+  const by = CLIMO_MARGIN[key] ?? 0.5, all = d.n >= CLIMO_ALL_N;
+  const fenced = CLIMO_FLOOR[key] !== undefined ||
+    (v <= d.max + 3 * Math.max(d.p[8] - d.p[4], 1) && v >= d.min - 3 * Math.max(d.p[4] - d.p[0], 1));
+  const long = d.n >= CLIMO_REC_N && fenced && (!lastProf || lastProf.P.length >= CLIMO_REC_LEVELS);
   if (long && d.max !== null && v >= d.max + by && v > d.p[5]) {
     rec = { t: "high", y: d.maxY, prev: d.max };
     const at = climoAllTime(key, "high");
@@ -1208,6 +1222,9 @@ const viaTip = (src, by) => src === "WIS2" ? ` · via WMO WIS 2.0, from ${escH(c
 function fillWinds(o) {
   const n = o.P.length, ok = [];
   for (let i = 0; i < n; i++) if (isFinite(o.U[i]) && isFinite(o.V[i])) ok.push(i);
+  // the highest reported wind: the levels above it are filled for the parcel code only,
+  // and no wind number is read from them (windAt, the level winds)
+  o.wTopP = ok.length ? o.P[ok[ok.length - 1]] : Infinity;
   if (!ok.length) { for (let i = 0; i < n; i++) { o.U[i] = 0; o.V[i] = 0; } return 0; }
   for (let i = 0; i < n; i++) {
     if (isFinite(o.U[i]) && isFinite(o.V[i])) continue;
@@ -2555,6 +2572,7 @@ function thin(prof, target = 350) {
     if (i === 0 || i === N - 1 || i % k === 0)
       for (const key of Object.keys(out)) out[key].push(prof[key][i]);
   }
+  out.wTopP = prof.wTopP;
   return out;
 }
 
@@ -2796,8 +2814,9 @@ async function loadSounding() {
       setStatus(`downloading day bundle ${ymd}…`, true);
       try {
         const r = await ghFetch("skewt-archive", "day-" + dkey + ".zip", null, true);
-        dayZipCache.set(dkey, r.ok
-          ? (await needFflate()).unzipSync(new Uint8Array(await r.arrayBuffer())) : null);
+        // a day with no bundle (404) is remembered; a failed fetch is tried again
+        if (r.ok) dayZipCache.set(dkey, (await needFflate()).unzipSync(new Uint8Array(await r.arrayBuffer())));
+        else if (r.status === 404) dayZipCache.set(dkey, null);
       } catch (e) { /* transient network failure — don't cache, retry next time */ }
     }
     if (stale()) return;                  // user switched station mid-download
@@ -2847,7 +2866,8 @@ async function loadSounding() {
       if (ci + 1 + d < dates.length) order.push(ci + 1 + d);
     }
     for (const k of order) {
-      got = parseIGRA(text, current.gid, dates[k], archHour, current.e || 0);
+      // Latest wants that date's last launch, not the one nearest an hour picked earlier
+      got = parseIGRA(text, current.gid, dates[k], mode === "latest" ? 23 : archHour, current.e || 0);
       if (got) { shown = dates[k]; fellBack = true; archDate = dates[k]; syncControls(); break; }
     }
   }
@@ -3124,19 +3144,24 @@ function tropopause(prof) {
     if (dz <= 0) continue;
     const lr = -(T[i] - T[i - 1]) / dz * 1000;  // K/km, + = cooling upward
     if (lr > 2) continue;
-    let ok = true;                              // sustained through the next 2 km?
+    let ok = true, above = 0;                   // sustained through the next 2 km?
     for (let j = i + 1; j < n; j++) {
       if (!isFinite(T[j]) || !isFinite(H[j])) continue;
-      if (H[j] - H[i] > 2000) break;
+      above = H[j] - H[i];
+      if (above > 2000) break;
       if (-(T[j] - T[i]) / (H[j] - H[i]) * 1000 > 2) { ok = false; break; }
     }
-    if (ok) { wmoZ = H[i] - H[0]; wmoP = P[i]; break; }
+    // a sounding that ends inside those 2 km has not shown a tropopause
+    if (ok && above >= 2000) { wmoZ = H[i] - H[0]; wmoP = P[i]; break; }
   }
-  let cpT = Infinity, cpZ = NaN, cpP = NaN;     // cold point
+  let cpT = Infinity, cpZ = NaN, cpP = NaN, cpI = -1, last = -1;     // cold point
   for (let i = 0; i < n; i++) {
     if (P[i] > 40000 || !isFinite(T[i]) || !isFinite(H[i])) continue;
-    if (T[i] < cpT) { cpT = T[i]; cpZ = H[i] - H[0]; cpP = P[i]; }
+    last = i;
+    if (T[i] < cpT) { cpT = T[i]; cpZ = H[i] - H[0]; cpP = P[i]; cpI = i; }
   }
+  // coldest at the very top: the sounding ended while still cooling, so there is no cold point to name
+  if (cpI === last) { cpT = Infinity; cpZ = NaN; cpP = NaN; }
   return { wmoZ, wmoP, cpT: isFinite(cpT) ? cpT : NaN, cpZ, cpP };
 }
 
@@ -3376,12 +3401,13 @@ function windAt(prof, hAgl) {             // interp u,v at height AGL
   const H = prof.H, sfc = H[0];
   for (let i = 1; i < H.length; i++) {
     if (H[i] - sfc >= hAgl) {
+      if (prof.P[i] < prof.wTopP - 1) return null;   // past the last reported wind
       const f = (hAgl - (H[i - 1] - sfc)) / (H[i] - H[i - 1]);
       return [prof.U[i - 1] + f * (prof.U[i] - prof.U[i - 1]),
               prof.V[i - 1] + f * (prof.V[i] - prof.V[i - 1])];
     }
   }
-  return [prof.U.at(-1), prof.V.at(-1)];
+  return null;   // above the top wind: no value, never the last one carried up
 }
 const dirOf = (u, v) => ((Math.atan2(-u, -v) * 180 / Math.PI) + 360) % 360;
 // mean storm-relative wind (kt) through an AGL layer, Bunkers RM as the motion
@@ -3447,8 +3473,10 @@ function fillDewpoints(prof) {
       const f = Math.log(P[lo] / P[i]) / Math.log(P[lo] / P[hi]);
       D[i] = D[lo] + f * (D[hi] - D[lo]);
     } else {                                         // beyond the last observation
-      const ref = lo !== null ? lo : hi;             // (usually the dry stratosphere)
-      D[i] = Math.min(D[ref], T[i] - 2);
+      // (usually the dry stratosphere): the last reported dewpoint depression, 10 K at
+      // least, so a filled level can never read as cloud or add much water
+      const ref = lo !== null ? lo : hi;
+      D[i] = T[i] - Math.max(T[ref] - D[ref], 10);
     }
     if (D[i] > T[i]) D[i] = T[i];                    // never supersaturated
     filled++;
@@ -3911,8 +3939,9 @@ function drawHodo(prof, res) {
   const topAgl = Math.min(12000, agl[n - 1] ?? 12000);
   const pts = [];
   for (let h = 0; h <= topAgl; h += 125) {
-    const [u, v] = windAt(prof, h);
-    pts.push([h, X(u * KT), Y(v * KT)]);
+    const w = windAt(prof, h);
+    if (!w) break;
+    pts.push([h, X(w[0] * KT), Y(w[1] * KT)]);
   }
   // Effective inflow layer — the air the storm can actually ingest, and thus the
   // stretch of curve that generates the effective SRH. A wide translucent
@@ -3993,7 +4022,7 @@ function drawHodo(prof, res) {
     mark(o[47], o[48], "RM eff", "#ff8a7a", true);
 
   // critical angle: sfc SR inflow vs 0-500 m shear vector (RM)
-  if (o[22] !== MISSING) {
+  if (o[22] !== MISSING && windAt(prof, 500)) {
     const [u5, v5] = windAt(prof, 500);
     const shU = u5 - prof.U[0], shV = v5 - prof.V[0];
     const srU = o[22] - prof.U[0], srV = o[23] - prof.V[0];
@@ -4249,7 +4278,8 @@ function fillTables(prof, res) {
   const d850 = Cd(850), d700 = Cd(700);
   const h500 = interpP(prof, "H", 50000);          // MSL geopotential height (m)
   const h1000 = h1000Msl(prof);
-  const Cw = k => { const u = interpP(prof, "U", k * 100), v = interpP(prof, "V", k * 100);
+  const Cw = k => { if (k * 100 < prof.wTopP - 1) return NaN;   // above the last reported wind
+    const u = interpP(prof, "U", k * 100), v = interpP(prof, "V", k * 100);
     return (isFinite(u) && isFinite(v)) ? Math.hypot(u, v) : NaN; };
   const s850 = Cw(850), s250 = Cw(250);
   // (K-index and Total Totals are not shown; the climatology JSON still carries them)

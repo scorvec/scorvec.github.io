@@ -169,7 +169,7 @@ def to_csv(levels: list, launch: datetime, la: float, lo: float, elev: float) ->
                     return b[1:]
                 f = math.log(a[0] / p) / math.log(a[0] / b[0])
                 return a[1] + f * (b[1] - a[1]), a[2] + f * (b[2] - a[2])
-        return winds[-1][1:]
+        return None  # above the highest reported wind: blank, never the last wind carried up
 
     rows, lastP, lastH, lastT = [], 1e9, elev, None
     for L in thermo:
@@ -320,9 +320,16 @@ def run_iem(outdir: Path, state: dict, by_wmo: dict, icao2wmo: dict, meta: dict)
             s = tbl.get(icao)
             if s:
                 write_iem(outdir, pr, icao, s["la"], s["lo"], s["e"], s["n"], meta, got)
-    print(f"  IEM: {nreq} request(s), {nbytes / 1e6:.2f} MB, {len(got)} launch file(s) written/updated", flush=True)
+    print(
+        f"  IEM: {nreq} request(s), {nbytes / 1e6:.2f} MB, {len(got)} launch file(s) written/updated, "
+        f"checks {dict(IEM_QC)}",
+        flush=True,
+    )
     meta["iem_req"], meta["iem_bytes"] = nreq, nbytes
     return got
+
+
+IEM_QC = Counter()  # what the checks rejected in IEM profiles this run
 
 
 def write_iem(outdir, pr, sid, la, lo, el, name, meta, got) -> int:
@@ -338,8 +345,20 @@ def write_iem(outdir, pr, sid, la, lo, el, name, meta, got) -> int:
             continue
         ws = L["sknt"] * 0.514444 if _num(L.get("sknt")) else None
         levels.append(
-            {"p": L["pres"], "h": L.get("hght"), "t": L.get("tmpc"), "td": L.get("dwpc"), "wd": L.get("drct"), "ws": ws}
+            {
+                "p": L["pres"],
+                "h": L.get("hght") if _num(L.get("hght")) else None,
+                "t": L.get("tmpc") if _num(L.get("tmpc")) else None,
+                "td": L.get("dwpc"),
+                "wd": L.get("drct"),
+                "ws": ws,
+                "sig": 0,
+            }
         )
+    # the same checks every other source passes: impossible levels, spikes, deep superadiabatic layers
+    levels = qc_levels(levels, IEM_QC, who=f"IEM {sid} {_tag(launch)}")
+    if not levels:
+        return 0
     text = to_csv(levels, launch, la, lo, el)
     if not text:
         return 0
@@ -977,6 +996,12 @@ class BufrDecoder:
         return {"wmo": wmo, "launch": launch, "la": la, "lo": lo, "elev": elev, "levels": levels}
 
 
+def std_height(p: float) -> float:
+    """ICAO standard-atmosphere height (m) of a pressure (hPa): the troposphere's lapse to 226.32 hPa, isothermal
+    above."""
+    return 44330.8 * (1 - (p / 1013.25) ** 0.190263) if p >= 226.32 else 11000 + 6341.6 * math.log(226.32 / p)
+
+
 def qc_levels(levels: list, stats: Counter, upper_part: bool = False, who: str = "") -> list | None:
     """Strict checks on one launch's levels; None rejects it.
 
@@ -996,7 +1021,10 @@ def qc_levels(levels: list, stats: Counter, upper_part: bool = False, who: str =
             stats["qc_hot_aloft"] += 1
             continue
         if L.get("h") is not None:
-            if L["h"] < zmax - 100:
+            # far off the standard atmosphere's height for its pressure (1.5 km below 100 hPa, 3 km above; real
+            # departures are under half that): a garbled height, which must not become the bar the levels above it
+            # are held to
+            if L["h"] < zmax - 100 or abs(L["h"] - std_height(L["p"])) > (1500 if L["p"] >= 100 else 3000):
                 stats["qc_height_order"] += 1
                 continue
             zmax = max(zmax, L["h"])
@@ -2187,19 +2215,18 @@ def main() -> int:
             except (IndexError, ValueError):
                 continue
             if ts >= cutoff and f.exists():
-                if src != "IEM":
-                    try:  # files written before the deep-superadiabatic check existed
-                        bad = deep_superadiabatic(levels_from_csv(f.read_text()))
-                        if bad:
-                            carried["dropped_superadiabatic"] += 1
-                            print(
-                                f"    dropped {fn} ({src}, {meta['fileby'].get(fn) or oldby.get(fn) or ''}): "
-                                f"deep superadiabatic {bad[0]:.0f}->{bad[1]:.0f} hPa, {bad[2]} K/km",
-                                flush=True,
-                            )
-                            continue
-                    except Exception:  # noqa: BLE001
-                        pass
+                try:  # files written before the deep-superadiabatic check existed
+                    bad = deep_superadiabatic(levels_from_csv(f.read_text()))
+                    if bad:
+                        carried["dropped_superadiabatic"] += 1
+                        print(
+                            f"    dropped {fn} ({src}, {meta['fileby'].get(fn) or oldby.get(fn) or ''}): "
+                            f"deep superadiabatic {bad[0]:.0f}->{bad[1]:.0f} hPa, {bad[2]} K/km",
+                            flush=True,
+                        )
+                        continue
+                except Exception:  # noqa: BLE001
+                    pass
                 shutil.copyfile(f, outdir / "soundings" / fn)
                 meta["filesrc"][fn] = src
                 if src == "WIS2":

@@ -302,7 +302,7 @@ fetch("gaps.json").then(r => { if (!r.ok) throw new Error(r.status); return r.js
   });
   document.getElementById("tbl").innerHTML =
     `<tr><th>Station</th><th>missed 60d<br>(of 120)</th><th>off-hour 60d</th>
-      <th>missed 14d<br>(of 28)</th><th>on-time 60d</th><th>last 60 days (00Z|12Z per day)</th></tr>` +
+      <th>missed 14d<br>(of 28)</th><th>launched 60d</th><th>last 60 days (00Z|12Z per day)</th></tr>` +
     (rows.length ? rows.join("") :
       `<tr><td colspan="6" style="text-align:center; color:var(--muted)">no gaps — every station made every slot</td></tr>`);
   document.getElementById("foot-note").textContent =

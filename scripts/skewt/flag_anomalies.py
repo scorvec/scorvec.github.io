@@ -81,10 +81,10 @@ def rh_at(P, T, D, plevel: float) -> float:
     P, T, D = map(np.asarray, (P, T, D))
     es = lambda k: 6.112 * np.exp(17.67 * (k - 273.15) / (k - 29.65))  # noqa: E731
     rh = 100.0 * es(D) / es(T)
-    pv = plevel * 100.0
-    if not (P[-1] <= pv <= P[0]):
+    pv, ok = plevel * 100.0, np.isfinite(rh)  # levels with no dewpoint are skipped, not carried into the answer
+    if ok.sum() < 2 or not (P[ok][-1] <= pv <= P[ok][0]):
         return np.nan
-    return float(np.interp(-np.log(pv), -np.log(P), rh))
+    return float(np.interp(-np.log(pv), -np.log(P[ok]), rh[ok]))
 
 
 def hydrostatic_error(P, T, D, H) -> float:
@@ -94,6 +94,7 @@ def hydrostatic_error(P, T, D, H) -> float:
     if P[0] <= 50000 or P[-1] > 50000:
         return np.nan
     e = 611.2 * np.exp(17.67 * (D - 273.15) / (D - 29.65))
+    e = np.where(np.isfinite(e), e, 0.0)  # a level with no dewpoint counts as dry: at most a few metres at 500 hPa
     tv, lnp = T / (1 - 0.378 * e / P), np.log(P)
     z = H[0] + np.concatenate([[0.0], np.cumsum(RD * 0.5 * (tv[1:] + tv[:-1]) / G * -np.diff(lnp))])
     at = -np.log(50000.0)
@@ -290,15 +291,15 @@ def main() -> int:
                 # A "record" that beats the station's ALL-HISTORY extreme by
                 # several tail-widths is almost certainly corrupt source data,
                 # not weather (Reno published a 6224 m 500-hPa height — 230 m
-                # over its all-time max). Same fence build_climo uses.
+                # over its all-time max). Each side is fenced by its own tail.
                 if k not in FLOOR:
-                    span = max(pp[8] - pp[4], 1.0)  # p99 − p50
+                    up, down = max(pp[8] - pp[4], 1.0), max(pp[4] - pp[0], 1.0)  # p99 − p50, p50 − p1
                     mxa = A["max"][s]
                     mna = A["min"][s]
-                    if (mxa is not None and v > mxa + 3.0 * span) or (mna is not None and v < mna - 3.0 * span):
+                    if (mxa is not None and v > mxa + 3.0 * up) or (mna is not None and v < mna - 3.0 * down):
                         print(
                             f"    {wmo} {k}: {v:.1f} beyond plausibility fence "
-                            f"(env [{mna},{mxa}], span {span:.1f}) — skipped",
+                            f"(env [{mna},{mxa}], spans {down:.1f}/{up:.1f}) — skipped",
                             file=sys.stderr,
                         )
                         continue
