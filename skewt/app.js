@@ -1410,7 +1410,9 @@ const MK = { live: "#5a8fd8", liveRim: "#dbe8ff", off: "#bf5af2", offRim: "#f0dc
 // the same states as TEXT in a tooltip (Leaflet's tooltips are white): the marker colours fall under 4.5:1 there
 const TIP = { off: "#7d22b3", rec: "#b3001b" };
 const RAD = COARSE ? { closed: 5, active: 7, live: 10 } : { closed: 2.5, active: 4, live: 6 };
-const map = L.map("map", { worldCopyJump: true, preferCanvas: true }).setView([30, -10], 3);
+// opens on North America, fitted to the map's size; the rest of the world is a drag or a zoom away
+const map = L.map("map", { worldCopyJump: true, preferCanvas: true, zoomSnap: 0.25 })
+  .fitBounds([[22, -128], [56, -62]]);
 // mobile nav wraps after fonts/layout settle, resizing the map container —
 // Leaflet must re-measure or tiles/markers render for stale geometry
 addEventListener("resize", () => map.invalidateSize());
