@@ -22,7 +22,6 @@
 <style>
   /* aam.html: the angular-momentum page (scripts/mjo/src/aam_page.py -> assets/sst/data/aam_page.json), one card at a
      time on the stage viewer; page rules on top of /assets/outlook.css and /assets/stage.css. */
-  .page-header .eyebrow { font-size: 1.08rem; font-weight: 500; }
   .chip .v { font-variant-numeric: tabular-nums; }
   .chart-card-header p { font-size: 1.15rem; line-height: 1.55; font-weight: 500; color: var(--ink2); max-width: 110ch; }
   .ss-main :is(.chart-sources, .chart-updated) { font-size: 1rem; }
@@ -279,7 +278,6 @@
 
 <main id="main">
   <div class="page-header">
-    <p class="eyebrow">The IERS length of day, GFZ and ERA5 atmospheric angular momentum, and the 50-member IFS-ENS forecast</p>
     <h1>Earth’s angular momentum and the length of day</h1>
     <p class="sub" id="lede">&ndash;</p>
     <div class="chips">
@@ -362,6 +360,11 @@
       </div>
     </section>
 
+    <section class="chart-card" id="card-aam">
+      <div class="chart-card-header"><h2>Angular momentum of the winds: the globe and each hemisphere</h2><p data-k="aam_line">&ndash;</p></div>
+      <div class="pad"><div class="plot" id="ch_aam"></div></div>
+    </section>
+
     <section class="chart-card" id="card-lod">
       <div class="chart-card-header"><h2>Length of day</h2><p data-k="lod_line">&ndash;</p></div>
       <div class="pad"><div class="plot" id="ch_lod"></div></div>
@@ -437,6 +440,7 @@
 <template id="about-check"><p class="chart-sources">IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p></template>
 <template id="about-water"><p class="chart-sources">GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p></template>
 <template id="about-enso"><p class="chart-sources">GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p></template>
+<template id="about-aam"><p class="chart-sources">ERA5 daily wind term of the angular momentum (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-how"><p class="chart-sources">Latest values: ERA5 daily budget (ARCO-ERA5, Copernicus C3S), anomalies on 1991&ndash;2020 &middot; day length: IERS Bulletin A, tides removed &middot; Barnes et al. (1983), Eubanks (1993)</p></template>
 <template id="about-outlook"><p class="chart-sources">Ni&ntilde;o-3.4 forecasts: Copernicus C3S seasonal systems (ECMWF, Met Office, M&eacute;t&eacute;o-France, NCEP, ECCC), this month&rsquo;s issue and their 1993&ndash;2016 hindcasts &middot; atmosphere&rsquo;s share of the day length: GFZ ESMGFZ &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 and OISST v2.1</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
@@ -457,6 +461,7 @@
     guide: "/guides/aam.html",
     groups: [
       { label: "Earth’s spin", ico: "\u{1F30D}", items: [
+        ["aam", "Angular momentum of the winds", "the globe and each hemisphere through the year"],
         ["lod", "Length of day", "measured, the atmosphere’s part, the forecast"],
         ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
         ["water", "Oceans and land water", "what the water cycle adds"],
@@ -477,6 +482,8 @@
     products: {
       how: { label: "How it works", dom: function () { return "card-how"; }, about: "about-how",
         cap: function () { return ""; } },
+      aam: { label: "Angular momentum of the winds", dom: function () { return "card-aam"; }, about: "about-aam",
+        cap: function () { return "Solid ERA5, then the IFS-ENS mean and 10–90% range; dashed the 1991–2020 normal, shaded ±1σ of a day."; } },
       lod: { label: "Length of day",
         a: { label: "View", items: [["lod", "Day length"], ["dev", "Against normal"]] },
         b: function (a) { return { label: "Span", items: [["3m", "3 months"], ["1y", "1 year"], ["2y", "2 years"]].concat(a === "dev" ? [] : [["all", "Since 1992"]]) }; },
@@ -718,19 +725,42 @@
       setK("c_spin", fmt(m.G.now, 0, true) + " Hadley");
       setK("c_spin_s", "day " + (m.G.now > 0 ? "lengthening " : "shortening ") + fmt(Math.abs(m.G.now * m.us_per_hadley), 0) + " µs a day");
     }
-    var s = "Today’s day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal, " +
-            fmt(n.atm, 2, true) + " ms of it the atmosphere’s";
-    var now = D.check && D.check.now;
-    if (now && now.significant) s += "; over the past year it accounted for " + share(now.ve) + " of the " + D.check.n_head + "-day changes in the measured day length";
-    s += ".";
-    // a record El Niño push leads the page (the El Niño view has the test)
-    var O = D.enso && D.enso.onset;
-    if (O && O.push_rank === 1) s += " Since El Niño set in (" + MON[parseInt(O.month.slice(5, 7), 10) - 1] + "), the atmosphere has made the day " +
-      fmt(O.push, 2) + " ms longer on average, the most for any " + O.months + "-month span since " + D.enso.fit[0] +
-      (O.significant ? " and " + fmt(O.departure, 2) + " ms more than Niño-3.4 alone predicts" : "") + ".";
+    // one sentence above the numbers: a record El Niño push when there is one (the El Niño view has the test), else
+    // the share of the day-length changes the atmosphere accounted for; the numbers themselves are the tiles below
+    var O = D.enso && D.enso.onset, now = D.check && D.check.now, s = "";
+    if (O && O.push_rank === 1) s = "Since El Niño set in (" + MON[parseInt(O.month.slice(5, 7), 10) - 1] + ") the atmosphere has made the day " +
+      fmt(O.push, 2) + " ms longer on average, the most for any " + O.months + "-month span since " + D.enso.fit[0] + ".";
+    else if (now && now.significant) s = "Over the past year the atmosphere accounted for " + share(now.ve) + " of the " + D.check.n_head + "-day changes in the measured day length.";
     $("lede").textContent = s;
     setK("stamp", "IERS to " + dmy(D.lod.last_obs) + (D.init ? " · IFS-ENS " + D.init.slice(0, 10) + " " + D.init.slice(11, 13) + "Z" : "") + " · built " + D.made);
   }
+
+  // ── the angular momentum itself ───────────────────────────────────────────
+  // the wind term, not its anomaly: the seasonal cycle of each hemisphere and how the globe's total splits between them
+  function drawAam() {
+    var A = D.absolute; if (!A) return plot("ch_aam", [], {});
+    var xo = A.dates.map(function (d) { return d + "T12:00"; }), xs = A.span.map(function (d) { return d + "T12:00"; });
+    var tr = [], words = [];
+    [["G", "Globe", C.ink], ["NH", "Northern Hemisphere", C.fric], ["SH", "Southern Hemisphere", C.mtn]].forEach(function (q) {
+      var R = A[q[0]], h = { hovertemplate: "%{y:.1f}" };
+      tr = tr.concat(band(xs, R.normal.map(function (v, i) { return v - R.sd[i]; }), R.normal.map(function (v, i) { return v + R.sd[i]; }), "", hexa(q[2], 0.10), { showlegend: false }));
+      tr.push(line(xs, R.normal, q[1] + " normal", q[2], 1.3, { line: { color: q[2], width: 1.3, dash: "dash" }, showlegend: false, hoverinfo: "skip" }));
+      tr.push(line(xo, R.obs, q[1], q[2], 2.4, h));
+      if (R.fc) {
+        tr = tr.concat(band(A.valid, R.fc.p10, R.fc.p90, "", hexa(q[2], 0.28), { showlegend: false }));
+        tr.push(line(A.valid, R.fc.mean, q[1] + ", IFS-ENS", q[2], 2.4, { showlegend: false, hovertemplate: "%{y:.1f}" }));
+      }
+      var e = R.obs.length - 1; while (e > 0 && !num(R.obs[e])) e--;
+      var nrm = R.normal[A.span.indexOf(A.dates[e])];
+      words.push(q[1].toLowerCase().replace("northern h", "Northern H").replace("southern h", "Southern H") + " " + fmt(R.obs[e], 1) + " (normal " + fmt(nrm, 1) + ")");
+    });
+    setH("aam_line", "ERA5, " + dmy(A.dates[A.dates.length - 1]) + ", in " + AAM_U + ": " + words.join("; ") + ".");
+    var V = A.valid ? vline(A.valid[0], "forecast →") : { shapes: [], annotations: [] };
+    plot("ch_aam", tr, layout({ yaxis: { title: { text: "angular momentum of the winds, " + AAM_U }, gridcolor: C.grid, zerolinecolor: C.zero, zerolinewidth: 1.2 },
+                                legend: { orientation: "h", traceorder: "normal", x: 0, y: 1.02, yanchor: "bottom", font: { size: narrow() ? 12 : 13.5 } },
+                                shapes: V.shapes, annotations: V.annotations }));
+  }
+  function hexa(h, a) { var n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
 
   // ── length of day ─────────────────────────────────────────────────────────
   function drawLod(a, b) {
@@ -1241,6 +1271,7 @@
     last = s; if (!D || !s) return;
     try {
       if (s.p === "how") drawHow();
+      else if (s.p === "aam") drawAam();
       else if (s.p === "lod") drawLod(s.a, s.b);
       else if (s.p === "check") drawCheck(s.a, s.b);
       else if (s.p === "water") drawWater(s.a);

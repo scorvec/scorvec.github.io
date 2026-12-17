@@ -77,6 +77,7 @@ RANGES = {
 NORMAL = (1991, 2020)  # the ERA5 normals
 LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
 OBS_DAYS = 120  # observed window of the budget and range charts
+ABS_DAYS = 365  # observed window of the chart of the angular momentum itself: one turn of the seasons
 LOD_DAYS = 730  # daily window of the day-length chart
 SLOW_SIGMA = 120.0  # days
 BOOT = 2000
@@ -337,6 +338,32 @@ def budget(e: pd.DataFrame, fc: dict | None, tq: dict | None) -> tuple[dict, dic
 
 
 # ── the forecast in day length, and the run-to-run view ─────────────────────
+def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
+    """The winds' angular momentum itself, not its anomaly, for the globe and each hemisphere: ERA5 over the last
+    ABS_DAYS days, the 1991-2020 normal and its 1-sigma of a single day by time of year (through the forecast's end),
+    and the IFS-ENS members' mean and 10-90 % range."""
+    norm = in_years(e.index, NORMAL)
+    win = e.index > e.index[-1] - pd.Timedelta(days=ABS_DAYS)
+    end = pd.to_datetime(fc["valid"][-1]).normalize() if fc else e.index[-1]
+    span = pd.date_range(e.index[win][0], max(end, e.index[-1]))
+    out = {"dates": days(e.index[win]), "span": days(span)}
+    if fc:
+        out["valid"] = [v.strftime("%Y-%m-%dT%H:%M") for v in pd.to_datetime(fc["valid"])]
+    for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
+        y, coef = e[f"aam_{reg}"], aux[f"aam_{reg}"]
+        an = (y - harm_eval(coef, e.index)).to_numpy()
+        o = {
+            "obs": r(y[win]),
+            "normal": r(harm_eval(coef, span)),
+            "sd": r(seasonal_sd(e.index, an, norm & np.isfinite(an))(span)),
+        }
+        if fc:
+            mr = np.asarray(fc[key]["mr"], dtype=float)
+            o["fc"] = {"mean": r(mr.mean(0)), "p10": r(np.percentile(mr, 10, 0)), "p90": r(np.percentile(mr, 90, 0))}
+        out[reg] = o
+    return out
+
+
 def lod_forecast(fc: dict, rot: pd.DataFrame) -> dict:
     valid = pd.to_datetime(fc["valid"])
     mr = np.asarray(fc["global"]["mr"], dtype=float)
@@ -1090,6 +1117,7 @@ def main() -> int:
             "ppb_per_ms": round(PPB_PER_MS, 3),
         },
         "lod": lod,
+        "absolute": absolute(e, fc, aux),
         "budget": bud,
         "meter": meter(bud),
         "lod_fc": lod_forecast(fc, rot) if fc else {},
