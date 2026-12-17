@@ -93,12 +93,12 @@
   .rtop .keystrip { flex: 1 1 0; min-width: 0; }
   .rtop.narrow .keystrip { flex: none; }
   .main canvas { display: block; }
-  .keystrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 5px; flex: 0 0 auto; }
+  .keystrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 5px; flex: 0 0 auto; }   /* wide enough for the longest label */
   .keystrip:empty { display: none; }
   .kchip { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 4px 7px 5px; min-width: 0; }
   .kchip .kl { display: block; font-size: 0.875rem; color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kchip .kv { display: block; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kchip .kv small { font-size: 0.7em; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .kchip .kv small { font-size: 0.875rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
   .kchip.hot { border-color: rgba(255,120,100,0.6); background: rgba(224,70,55,0.12); }
   .kchip.warm { border-color: rgba(255,190,110,0.5); background: rgba(255,170,60,0.08); }
   .tables-grid { columns: 270px; column-gap: 16px; }
@@ -165,12 +165,12 @@
   footer.open { white-space: normal; }
   .dlg-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .tables-wrap { flex: 1 0 auto; padding: 8px 10px; }   /* the whole right column scrolls, never the tables alone */
-  footer a { color: var(--accent); }
+  footer a, .dialog a { color: var(--accent); }
   .pctcell { padding: 1px 6px; border-radius: 4px; }
-  .pctlab { color: var(--muted); font-size: 0.72em; margin-left: 5px; }
+  .pctlab { color: var(--muted); font-size: 0.875rem; margin-left: 5px; }
   /* climatology tags: percentile pill (outside p10-p90) and ★/★★ record
      marker + year — coloured by tail so they read at a glance */
-  .pcttag { display: inline-block; font-size: 0.78em; font-weight: 700; margin-left: 4px;
+  .pcttag { display: inline-block; font-size: 0.875rem; font-weight: 700; margin-left: 4px;
             padding: 0 4px; border-radius: 3px; line-height: 1.5; letter-spacing: 0.02em; }
   .pcttag.hi { color: #ffb4a4; background: rgba(224,70,55,0.28); border: 1px solid rgba(255,120,100,0.55); }
   .pcttag.lo { color: #b8d3ff; background: rgba(56,120,216,0.30); border: 1px solid rgba(120,170,255,0.55); }
@@ -406,6 +406,8 @@
     table.params { font-size: 14px; }
     table.params td { overflow-wrap: anywhere; padding: 3px 4px; }
     #pcl-table td { overflow-wrap: normal; }
+    #rec-table td:first-child { overflow-wrap: normal; hyphens: auto; }
+    #rec-table .pctlab { display: block; margin-left: 0; }
     .key { display: none; }
     .launches .lbl { display: none; }
     table.params td:first-child { white-space: normal; }
@@ -706,7 +708,7 @@
       <button id="rec-close" title="close" aria-label="Close" style="margin-left:auto">✕</button>
     </div>
     <div class="panel" style="margin-top:6px; overflow-x:auto">
-      <table class="params kin" id="rec-table" style="font-size:0.875rem"></table>
+      <table class="params kin" id="rec-table"></table>
     </div>
     <p class="note" id="rec-note" style="color:var(--muted); font-size:0.875rem; margin-top:8px"></p>
   </div>
@@ -834,6 +836,6 @@
   </div>
 </div>
 <script src="sharplib.js?v=cf287c1e55" defer></script>
-<script src="app.js?v=81647b5520" defer></script>
+<script src="app.js?v=fa956e73b7" defer></script>
 </body>
 </html>

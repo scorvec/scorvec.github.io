@@ -42,7 +42,7 @@ RECORD_ONLY = ("700t", "500t", "850td", "700td", "pwat", "850spd", "250spd")
 # quiet day, and it crowds out the genuinely unstable soundings. Heights,
 # thicknesses and 850 mb temperatures matter at both ends (a record-cold airmass
 # is as notable as a record-warm one).
-HIGH_ONLY = {"ecape", "850spd", "250spd"}  # a record CALM is not news
+HIGH_ONLY = {"ecape", "ship", "850spd", "250spd"}  # a quiet or calm sounding is not news (app.js CLIMO_HIGH_ONLY)
 # A value must also be big enough to mean anything. Where an index is almost
 # always zero (SHIP in the Arctic; ECAPE over the poles), the percentile is
 # computed against a spike at zero and any trace value scores "P99".
@@ -279,7 +279,7 @@ def main() -> int:
             )
             high_ok = pct >= 95 and v > pp[5]  # p[5] = 75th percentile
             if low_ok or high_ok:
-                # An actual record (ties or beats the stored extreme) is a
+                # An actual record (clears the stored extreme by its margin) is a
                 # different claim from "P100": rounding used to promote P99.6
                 # to "P100 high", which reads as a record when the value was
                 # 15 m short of one. Non-records now cap at P99; records carry

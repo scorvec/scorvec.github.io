@@ -402,7 +402,7 @@ function drawFogCharts(prof) {
   const cv = document.getElementById("fog-canvas");
   const { W, H, ctx } = fitCanvas(cv);
   ctx.fillStyle = TH.panel; ctx.fillRect(0, 0, W, H);
-  ctx.font = "10px 'Source Sans 3', sans-serif";
+  ctx.font = "13px 'Source Sans 3', sans-serif";
   const z0 = prof.H[0], pts = [];
   for (let i = 0; i < prof.P.length; i++) {
     const z = prof.H[i] - z0;
@@ -419,7 +419,7 @@ function drawFogCharts(prof) {
     ctx.fillStyle = TH.muted; ctx.fillText("not enough low-level data", 12, 20); return;
   }
   const zMax = Math.max(1000, pts[pts.length - 1].z);
-  const Mg = { l: 40, t: 20, b: 24 }, wL = Math.round(W * 0.5), gap = 32;
+  const Mg = { l: 58, t: 22, b: 28 }, wL = Math.round(W * 0.5), gap = 32;
   let xmin = 99, xmax = -99;
   for (const q of pts) {
     xmax = Math.max(xmax, q.t);
@@ -513,7 +513,12 @@ function drawFogCharts(prof) {
   for (const q of pts) if (isFinite(q.u)) {
     bp.P.push(q.p); bp.U.push(q.u); bp.V.push(q.v); py.set(q.p, y(q.z));
   }
-  if (bp.P.length) drawBarbs(ctx, bp, sxR - 18, pp => py.get(pp));
+  if (bp.P.length) {
+    // a surface barb's staff stays inside the strip, off the axis numbers
+    ctx.save(); ctx.beginPath(); ctx.rect(sx(0), Mg.t, sx(sMax) - sx(0), y(0) - Mg.t); ctx.clip();
+    drawBarbs(ctx, bp, sxR - 18, pp => py.get(pp));
+    ctx.restore();
+  }
   ctx.textAlign = "center"; ctx.fillStyle = TH.muted;
   const sStep = sMax <= 20 ? 5 : sMax <= 50 ? 10 : 20;
   for (let v = 0; v <= sMax; v += sStep) ctx.fillText(v, sx(v), y(0) + 4);
@@ -643,7 +648,7 @@ function drawCloudChart(prof, res) {
   const cv = document.getElementById("cloud-canvas");
   const { W, H, ctx } = fitCanvas(cv);
   ctx.fillStyle = TH.panel; ctx.fillRect(0, 0, W, H);
-  ctx.font = "10px 'Source Sans 3', sans-serif";
+  ctx.font = "13px 'Source Sans 3', sans-serif";
   const { layers, levs, thr } = res;
   if (levs.length < 3) {
     ctx.fillStyle = TH.muted; ctx.fillText("not enough moisture data", 12, 20); return;
@@ -957,8 +962,9 @@ const CLIMO_MIN_N = 30;                  // a percentile from 4 soundings is noi
 const CLIMO_REC_N = 210, CLIMO_ALL_N = 420;
 const CLIMO_MARGIN = { h500: 10, thick: 10, pwat: 1, "850spd": 2, "250spd": 2, ecape: 100 };   // others 0.5 °C
 // Only interesting at the top end: a sounding with no convective energy is in
-// its normal state, so "record low ECAPE/SHIP" is noise, not news.
-const CLIMO_HIGH_ONLY = new Set(["ecape", "ship"]);
+// its normal state and calm air is no event, so a low ECAPE, SHIP or wind speed
+// is noise, not news (the record watch applies the same list).
+const CLIMO_HIGH_ONLY = new Set(["ecape", "ship", "850spd", "250spd"]);
 // …and a value has to be big enough to MEAN anything. At Barrow the SHIP
 // climatology is p10 = p50 = p90 = 0, so a SHIP of 0.01 scores "P99" — a record
 // hail day in the Arctic. Percentiles are useless where the distribution is a
@@ -1063,6 +1069,8 @@ function openRecords() {
   const cell = (r, sense, broken) => {
     if (!r) return "<td>—</td>";
     const bg = broken ? (sense === "high" ? "rgba(224,70,55,0.42)" : "rgba(56,120,216,0.45)") : "";
+    // a freezing level at the ground is every sub-freezing launch, not a mark
+    if (sense === "low" && r.v === 0) return "<td>at the surface</td>";
     return `<td${bg ? ` style="background:${bg}"` : ""}>${fmtV(r.v)}` +
            ` <span class="pctlab">${r.y}</span></td>`;
   };
@@ -1116,7 +1124,7 @@ function openRecords() {
       : ` (00Z and 12Z pooled). "This time of year" pools soundings within ±10 days of the plotted ` +
         `date; all-time spans the whole period of record`) +
     `. The year shown is when the mark was set; ` +
-    `tying a mark counts as a record. Highlighted cells are marks this sounding takes over.`;
+    `a record has to clear the old mark by a margin (0.5 °C, 10 m, 1 mm, 2 m/s). Highlighted cells are marks this sounding takes over.`;
   document.getElementById("rec-modal").hidden = false;
 }
 const SPC = "https://www.spc.noaa.gov/exper/soundings";
