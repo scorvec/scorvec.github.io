@@ -59,7 +59,7 @@ SRC = REPO / "qbo" / "qbo.json"
 CMAP = "RdBu_r"
 SECTION_YEARS = 14
 
-# The figures sit on the stratosphere hub (stratosphere.html#qbo since
+# The figures sit on a stage page (strat-record.html#qbo; stratosphere.html until
 # 2026-10-08), a light page, so they use the hub's figure style (bdc_dc.py,
 # momentum_budget.py, qbo_zeroline.py): white ground, ink #1c2430, muted text
 # #6f6b64 (>= 4.5:1 on white), light gridlines, open top/right spines, bold

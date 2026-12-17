@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the "Age of stratospheric air" item of stratosphere.html from the committed reference
+"""Render the "Age of stratospheric air" item of strat-record.html from the committed reference
 scripts/strat/reference/age_of_air.nc (built once, offline, by build_age_of_air.py from the MERRA-2 GMI replay).
 A STATIC product: the workflow (age-of-air.yml) runs when this script or the reference changes, or on dispatch.
 

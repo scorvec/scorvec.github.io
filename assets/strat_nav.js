@@ -1,6 +1,8 @@
-/* The stratosphere pages' one list of plots (stratosphere.html and ssw.html): the same groups, names and order on
-   both. An entry is a view of the page it is on where that page has it, and a link to the other page where it does
-   not (the hub names the outlook page once; the outlook page lists its own views). A fifth element makes an entry a family: one line in the list, a "Show" row between its products. */
+/* The stratosphere pages' one list of plots (stratosphere.html, ssw.html and strat-record.html): the same names and
+   order on each. An entry is a view of the page it is on where that page has it, and a link to its own page where it
+   does not; a page names each of the other two once where it can (the hub: the outlook and the record; the record:
+   the hub and the outlook), and the outlook page lists every chart. A fifth element makes an entry a family: one line
+   in the list, a "Show" row between its products. */
 (function () {
   var OUTLOOK = {label: "Sudden-warming outlook", items: [
     ["ssw", "Sudden-warming odds", "every ensemble, run by run", "ssw sudden stratospheric warming chance probability"],
@@ -33,8 +35,9 @@
       ["c3svortex","December vortex: C3S multi-model","calibrated on the 1993–2016 hindcast","seasonal",
         {label: "Show", items: [["c3svortex","The month"],["c3svdaily","Day by day"]]}],
       ["s5vortex","SEAS5, seven months ahead","vortex, QBO, annular mode, waves","seasonal ssw",
-        {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"]]}]]},
-    {label: "Record and background", ico: "⌛", items: [
+        {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"]]}]]}
+  ];
+  var RECORD = {label: "Record and background", ico: "⌛", items: [
       ["qbo","QBO","radiosondes and the zero-wind line","quasi biennial oscillation",
         {label: "Show", items: [["qbo","From radiosondes"],["qbozl","Zero-wind line"]]}],
       ["bdc","Brewer–Dobson circulation","upwelling, tape recorder, age of air","upwelling water vapor mls age of air",
@@ -44,24 +47,34 @@
       ["shdrip","How a warming unfolds","down to the surface, and what moves first","impacts surface ao nao temperature cold",
         {label: "Show", items: [["shdrip","Dripping paint"],["shfollow","What usually follows"],["shtiming","Who moves first"],["shmbudget","Momentum budget"]]}],
       ["shqbo","What sets the odds","the QBO and El Niño","el nino enso la nina odds this winter",
-        {label: "Show", items: [["shqbo","The QBO"],["shenso","El Niño"],["shseason","This winter’s odds"]]}]]}
-  ];
+        {label: "Show", items: [["shqbo","The QBO"],["shenso","El Niño"],["shseason","This winter’s odds"]]}]]};
+  function words(g) { return g.items.map(function (p) { return p[1] + " " + p[3]; }).join(" "); }
+  function linked(g, page) {              // a group as links to the page that holds its charts
+    return {label: g.label, ico: g.ico, items: g.items.map(function (p) { return [page + "#" + p[0], p[1], p[2], p[3]]; })};
+  }
   // the hub's entries that the outlook page shows itself, under its own view ids
   var OWN = {heatflux: "kind", epflux: "reflect", descent: "surface"};
   window.STRAT_NAV = {
     open: ["Sudden-warming outlook", "The vortex", "What is driving it", "Is it reaching the surface"],
     groups: function (page) {
-      var hub = page === "hub";
-      var groups = HUB.map(function (g) {
+      var outlook = ["/ssw.html", OUTLOOK.label, "odds, precursor index, coupling clock, weeks 3–5", words(OUTLOOK)];
+      if (page === "record")
+        return [RECORD, {label: "Forecasts", ico: "❄", items: [
+          ["/stratosphere.html", "The polar vortex, every model", "its strength, what is driving it, the surface",
+            HUB.map(words).join(" ")], outlook]}];
+      if (page === "hub") {
+        var groups = HUB.map(function (g) { return {label: g.label, ico: g.ico, items: g.items.slice()}; });
+        groups[0].items.unshift(outlook);
+        groups.push({label: RECORD.label, ico: RECORD.ico, items: [
+          ["/strat-record.html", "The QBO, the circulation and past winters", "every winter and warming since 1980", words(RECORD)]]});
+        return groups;
+      }
+      // the outlook page: its own views, then every chart of the other two as links
+      return [{label: OUTLOOK.label, items: OUTLOOK.items}].concat(HUB.map(function (g) {
         return {label: g.label, ico: g.ico, items: g.items.map(function (p) {
-          return hub ? p : [OWN[p[0]] || "/stratosphere.html#" + p[0], p[1], p[2], p[3]];
+          return [OWN[p[0]] || "/stratosphere.html#" + p[0], p[1], p[2], p[3]];
         })};
-      });
-      // the hub lists the outlook page as one entry, at the head of the vortex's group; the outlook page lists its views
-      if (hub) groups[0].items.unshift(["/ssw.html", OUTLOOK.label, "odds, precursor index, coupling clock, weeks 3–5",
-        OUTLOOK.items.map(function (p) { return p[1] + " " + p[3]; }).join(" ")]);
-      else groups.unshift({label: OUTLOOK.label, items: OUTLOOK.items});
-      return groups;
+      }), [linked(RECORD, "/strat-record.html")]);
     }
   };
 })();

@@ -1,6 +1,6 @@
 name: GEOS FP minus MERRA-2 on the history chart's variables (2025/26 overlap)
 
-# scripts/strat/strat_season.py overlap: this winter's line on stratosphere.html#shwinters is GEOS FP (bdc.yml appends
+# scripts/strat/strat_season.py overlap: this winter's line on strat-record.html#shwinters is GEOS FP (bdc.yml appends
 # it daily); this measures GEOS FP minus MERRA-2 for the same three variables (u 60N 10 hPa, 65-90N cap T 10 hPa and
 # height 100 hPa) on every day of the 2025/26 winter axis that MERRA-2 holds (reference/strat_season_m2.json, reduced
 # from the offline MERRA-2 archive) -> scripts/strat/reference/strat_season_overlap.json, the numbers the chart's

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Northern stratosphere history, 1980-2026: the reference behind the "Stratosphere history" items on
-stratosphere.html.
+strat-record.html.
 
 Run once, offline: it reads the raw MERRA-2 zonal-mean archive (scripts/telecon/data/m2_strat, 690 MB,
 gitignored), an ERA5 daily store and a few small index files, and reduces them to two committed reference files

@@ -50,8 +50,15 @@ GUIDES = [
         page="/stratosphere.html",
         name="stratosphere page",
         desc="What each figure of the stratosphere page shows and how it is made: the polar vortex and the chance of a "
-        "sudden warming, the waves that drive it, the descent to the surface, weeks 3 to 5, the season ahead, the "
-        "QBO and the record of past winters.",
+        "sudden warming, the waves that drive it, the descent to the surface, weeks 3 to 5 and the season ahead.",
+    ),
+    dict(
+        slug="strat-record",
+        page="/strat-record.html",
+        name="stratosphere's record",
+        desc="What each figure of the stratosphere's record shows and how it is made: the QBO from radiosondes and its "
+        "zero-wind line, the Brewer-Dobson circulation, the tape recorder and the age of air, every winter and sudden "
+        "warming since 1980, what follows at the surface, and how the QBO and El Niño set a winter's odds.",
     ),
     dict(
         slug="tropical-waves",

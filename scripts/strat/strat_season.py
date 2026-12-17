@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""This winter on the "Every winter since 1980" chart (stratosphere.html#shwinters): the observed daily series of the
+"""This winter on the "Every winter since 1980" chart (strat-record.html#shwinters): the observed daily series of the
 current northern winter, drawn over the MERRA-2 winters of strat_history.json.
 
 Our MERRA-2 record ends on 2026-06-26 (GES DISC retired its OPeNDAP service), so this winter comes from NASA GMAO's

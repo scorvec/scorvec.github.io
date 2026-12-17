@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Methods: the stratosphere&#x27;s record · Shawn Corvec</title>
+<meta name="description" content="What each figure of the stratosphere&#x27;s record shows and how it is made: the QBO from radiosondes and its zero-wind line, the Brewer-Dobson circulation, the tape recorder and the age of air, every winter and sudden warming since 1980, what follows at the surface, and how the QBO and El Niño set a winter&#x27;s odds.">
+<link rel="canonical" href="https://scorvec.com/guides/strat-record.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Methods: the stratosphere&#x27;s record">
+<meta property="og:description" content="What each figure of the stratosphere&#x27;s record shows and how it is made: the QBO from radiosondes and its zero-wind line, the Brewer-Dobson circulation, the tape recorder and the age of air, every winter and sudden warming since 1980, what follows at the surface, and how the QBO and El Niño set a winter&#x27;s odds.">
+<meta property="og:url" content="https://scorvec.com/guides/strat-record.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "Methods: the stratosphere's record",
+ "description": "What each figure of the stratosphere's record shows and how it is made: the QBO from radiosondes and its zero-wind line, the Brewer-Dobson circulation, the tape recorder and the age of air, every winter and sudden warming since 1980, what follows at the surface, and how the QBO and El Niño set a winter's odds.",
+ "url": "https://scorvec.com/guides/strat-record.html",
+ "inLanguage": "en",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "publisher": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "isPartOf": "https://scorvec.com/strat-record.html"
+}
+</script>
+<script src="/assets/site.js?v=8257a4fdf6" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=2cbead00b2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style><style>
+  .guide .lede { margin: 0 0 1.4rem; }
+  .guide .toc { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.95em; }
+  .guide .toc dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.3rem; margin: 0; }
+  .guide .toc dt { font-weight: 600; }
+  .guide .toc dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .guide .toc dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    .guide .toc dd { margin-bottom: 0.7rem; }
+  }
+  .guide section { scroll-margin-top: 1rem; }
+  .guide section:target { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin-left: calc(-0.9rem - 3px); }   /* the figure the reader came from */
+  .guide h3 { margin: 1.9rem 0 0.15rem; text-align: left; }
+  .guide pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide .open { font-size: 0.92em; margin: 0 0 0.6rem; }
+  .guide .src { font-size: 0.92em; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Forecasts</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Model maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Days 1–15</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2" aria-current="page">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">SSW outlook</span><span class="sh-d">Is a sudden warming coming?</span></a></li>
+                  <li><a href="/stratosphere.html#vortex"><span class="sh-t">The vortex, days 1–35</span><span class="sh-d">The vortex, its waves and the surface</span></a></li>
+                  <li><a href="/stratosphere.html#c3svortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex from C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">The QBO and the Brewer–Dobson circulation</span></a></li>
+                  <li><a href="/strat-record.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Weeks to seasons</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS and GEFS, to day 35</span><span class="sh-d">Two extended ensembles, one switch</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Studies and tools</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                  <li><a href="/topics/"><span class="sh-t">Explainers</span><span class="sh-d">The physics behind the products</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tools</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                  <li><a href="/fci.html"><span class="sh-t">US credit conditions</span><span class="sh-d">How tight borrowing is, in one index</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic guide">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Stratosphere&#x27;s record</p>
+  <h1>Methods: the stratosphere&#x27;s record</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/strat-record.html">Open the stratosphere&#x27;s record</a></p>
+<nav class="toc" aria-label="Figures"><dl><dt>The QBO and the circulation</dt><dd><a href="#qbo">QBO from radiosondes</a><a href="#qbozl">QBO zero-wind line</a><a href="#bdc">Brewer–Dobson circulation</a><a href="#tape">Water-vapour tape recorder</a><a href="#aoa">Age of stratospheric air</a></dd><dt>Past winters and warmings</dt><dd><a href="#shwinters">Every winter since 1980</a><a href="#shssw">Sudden warmings since 1980</a><a href="#shdrip">Dripping paint</a><a href="#shfollow">What usually follows</a><a href="#shtiming">Who moves first</a><a href="#shmbudget">Momentum budget of past warmings</a></dd><dt>What sets the odds</dt><dd><a href="#shqbo">The QBO and the vortex</a><a href="#shenso">El Niño and sudden warmings</a><a href="#shseason">This winter's odds</a></dd></dl></nav>
+<section id="about">
+<h2>The page</h2>
+<p>What the stratosphere has done, and the slow machinery behind it: the charts a forecast is read against. <b>The QBO and the circulation</b>: the quasi-biennial oscillation from radiosondes since the 1950s and where its zero-wind line is heading, the Brewer&ndash;Dobson circulation, the water-vapour tape recorder and the age of air. <b>Past winters and warmings</b>: every winter and every major sudden warming since 1980 from MERRA-2 (this winter from GEOS FP analyses, daily), how a warming unfolds down to the surface, what usually follows and which signal moves first. <b>What sets the odds</b>: the QBO, El Ni&ntilde;o and this winter&rsquo;s odds from both. Only statistically significant results are shown. The forecasts are on the <a href="/stratosphere.html">stratosphere page</a> and summed up in the <a href="/ssw.html">sudden-warming outlook</a>; background is in the <a href="/topics/sudden-stratospheric-warming.html">sudden stratospheric warming</a> explainer.</p>
+</section>
+
+<h2>The QBO and the circulation</h2>
+
+<section id="qbo">
+<h3>QBO from radiosondes</h3>
+<p class="open"><a href="/strat-record.html#qbo">Open this figure</a></p>
+<p>The Quasi-Biennial Oscillation &mdash; the ~28-month heartbeat of the equatorial stratosphere &mdash; read directly from balloons. Within ~10&deg; of the equator the annual cycle in stratospheric zonal wind nearly vanishes, so a monthly multi-station mean of radiosonde winds at 10&ndash;100&nbsp;hPa <i>is</i> the QBO: westerly and easterly regimes descending about 1&nbsp;km/month. Built from 13 stations (Singapore, Kuala Lumpur, Bintulu, the Micronesia chain, six Amazon stations, Nairobi) &mdash; the same raw archive behind the <a href="/skewt/">Sounding Explorer</a>.</p>
+<p>The westerly shear zone descends faster and more regularly than the easterly one; the 30&nbsp;hPa wind is the
+conventional single-number index. A station's monthly mean uses every sounding in the month, with at least three
+required, and the table under the chart gives each station's newest month.</p>
+<p><b>The views.</b> <i>Phase</i>: the two leading EOFs of the wind profile, which carry most of its variance; one
+full cycle is one loop round the origin and the radius is the oscillation's strength, so a loop that shrinks towards
+the centre without closing is a disruption, the QBO stalling mid-descent. <i>Descent</i>: tracking one u&nbsp;=&nbsp;0
+height a month fails, since the QBO carries two or three crossings at once, but when each level changes regime is
+unambiguous, and chaining those gives one line per onset whose slope is a descent rate; a line that stops above
+50&ndash;70&nbsp;hPa is an onset that never made it down. <i>Cycles</i>: every cycle aligned on the month the 30&nbsp;hPa
+wind turned westerly, the current one on top. The default view is height against time with the u&nbsp;=&nbsp;0
+contour heavy.</p>
+<p class="src"><b>Sources.</b> Data: NOAA <a href="https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive">IGRA v2</a> period-of-record + year-to-date files &middot; monthly station means need &ge;3 soundings per level; the plotted value is the unweighted mean across reporting stations. Built the same way from the same radiosonde network as the CPC/FU-Berlin indices, but not the official index &middot; updated weekly (<a href="/skewt/methodology.html">sounding methodology</a>)</p>
+</section>
+
+<section id="qbozl">
+<h3>QBO zero-wind line</h3>
+<p class="open"><a href="/strat-record.html#qbozl">Open this figure</a></p>
+<p>Holton and Tan (1980) proposed that the <b>quasi-biennial oscillation</b> reaches the polar vortex through a
+critical line. Planetary waves coming up and equatorward from the winter midlatitudes cannot cross the
+latitude where the zonal-mean wind [u] turns easterly. With easterly QBO winds in the lower stratosphere that
+line sits in the winter subtropics, the waveguide is narrower, and more wave activity is steered toward the
+vortex. This item tracks <b>where that line is</b>, day by day, at 70, 50, 30 and 10&nbsp;hPa. The
+<a href="#shqbo">QBO and the vortex</a> item in the history group shows the equatorial wind itself.</p>
+<p><b>The index.</b> [u] is smoothed along latitude (Gaussian, &sigma;&nbsp;2&deg;). The scan starts at the
+strongest westerlies between 25 and 45&deg;N and moves toward the equator. The zero line is the first crossing
+whose easterly region beyond it reaches at least 1&nbsp;m/s. Shallower dips are stepped over, because a
+&minus;0.3&nbsp;m/s wobble is within analysis noise. When there are no northern westerlies to start from, the
+index is undefined; at 50&nbsp;hPa that is most of June to August. When no crossing qualifies before
+45&deg;S, the day is marked with a triangle. The line is broken where it jumps by more than 8&deg; in a day:
+that is a switch between two crossings, not motion. The grey band is the MERRA-2 1980&ndash;2025 spread of
+the index for the date. The bottom panels are the mean [u] of past winters, split by the sign of the
+Singapore 50&nbsp;hPa wind in October&ndash;November, with this year&rsquo;s analysed line laid over them.</p>
+<p><b>Checks.</b> On the 46 years of MERRA-2 daily data, the 50&nbsp;hPa index never goes undefined or censored
+in October&ndash;March. Its median change from one day to the next is 0.3&deg;. On 1.3&nbsp;% of days it
+jumps by more than 10&deg;, when a shallow subtropical easterly band crosses the 1&nbsp;m/s depth threshold.
+Varying the smoothing (0 or 4&deg;) or the depth threshold (0 or 2&nbsp;m/s) moves October&ndash;November days
+by less than 1&deg; on 94&ndash;99&nbsp;% of days. The live analysis is GEOS FP at 00&nbsp;UTC. On the 82
+days it overlaps MERRA-2 (12 June to 1 September 2026), its [u] between 30&deg;S and 30&deg;N differs by
+1.0&ndash;1.9&nbsp;m/s RMS, and its zero-line latitude differs by a median 0.3&ndash;0.4&deg; at 70 and
+50&nbsp;hPa. No offset is applied. The forecasts compute the index <b>per member</b> (AIFS-ENS control +
+50 members, IFS-ENS 50 members) and show the median and 10&ndash;90&nbsp;% range. The forecast shading is
+the AIFS-ENS ensemble-mean [u].</p>
+<p><b>Does it predict the winter vortex? No, not significantly, so this is a diagnostic.</b> We tested it on the
+46 winters 1980/81&ndash;2025/26. The outcome was the December&ndash;February zonal-mean wind at 60&deg;N,
+10&nbsp;hPa (MERRA-2), plus whether the winter had a major sudden warming. The rival predictor was the
+Singapore 50&nbsp;hPa wind in October&ndash;November. Intervals are 95&nbsp;% bootstrap, over winters, and
+p-values come from 10,000 permutations (Freedman&ndash;Lane for the partial tests).</p>
+<ul>
+<li><b>Singapore 50&nbsp;hPa</b>: r&nbsp;+0.39 [+0.13, +0.61], p&nbsp;0.008. It is still +0.40 (p&nbsp;0.008)
+with CPC&rsquo;s DJF RONI held fixed. MERRA-2&rsquo;s own equatorial 50&nbsp;hPa wind gives +0.40
+(p&nbsp;0.006). This is significant.</li>
+<li><b>The zero line at 50&nbsp;hPa</b> (from the October&ndash;November mean profile, the version chosen before
+the test): r&nbsp;+0.17 [&minus;0.06, +0.39], p&nbsp;0.34. Beyond Singapore and ENSO its partial r is +0.20
+[&minus;0.19, +0.39], p&nbsp;0.21. Neither is significant. The reason is plain in the data: in autumn
+the 50&nbsp;hPa zero line hardly moves with the QBO (r&nbsp;&minus;0.06 with Singapore). It sat between 24
+and 29.5&deg;N in 45 of the 46 autumns, bounded by a subtropical easterly band that is present in both
+phases. The exception was 1997.</li>
+<li><b>All eight versions</b> (70, 50, 30 and 10&nbsp;hPa, each taken from the mean profile or as a mean of daily
+values): none is significant on its own (smallest p&nbsp;0.08). None adds to Singapore and ENSO (smallest
+p&nbsp;0.12, and none passes a 10&nbsp;% false-discovery rate). Varying the rule changes nothing either.
+One of five variants, a 4&nbsp;m/s depth threshold, reached p&nbsp;0.02 on its own, but that does not
+survive the 13 versions tried, and it adds nothing beyond Singapore (p&nbsp;0.20).</li>
+<li><b>Sudden warmings</b> (24 of the 46 winters): no version separates warming winters from the rest
+(area under the ROC curve 0.39&ndash;0.66, p&nbsp;&ge;&nbsp;0.06). Singapore 50&nbsp;hPa does not either,
+in this sample (0.59, p&nbsp;0.29).</li>
+</ul>
+<p>The null is consistent with <b>Garfinkel et al. (2012)</b>. In their model experiments the QBO acted on the
+vortex less through the position of the critical line than through its <b>mean meridional
+circulation</b>, which creates a barrier to planetary waves in the middle and upper stratosphere and so focuses
+their convergence on the polar vortex. So read this chart for where the waves can and cannot go
+this autumn, not as a forecast of the vortex. For that, the equatorial wind itself is the better
+(significant) predictor.</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 (M2I3NPASM; daily means of the 0/6/12/18Z analyses, zonal mean of 144 longitudes, 50&deg;S&ndash;50&deg;N, Earthdata Cloud OPeNDAP), 1980 &ndash; 1 September 2026 &middot; NASA GMAO GEOS FP assimilation, 00Z (NCCS OPeNDAP; the Brewer&ndash;Dobson product&rsquo;s daily cache) &middot; ECMWF AIFS-ENS control + 50 members and IFS-ENS 50 members, u at 50 and 10&nbsp;hPa to day 15 (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; KIT / FU Berlin QBO (Singapore) &middot; CPC RONI &middot; MERRA-2 u(60&deg;N, 10&nbsp;hPa) and the sudden-warming catalogue of the history group &middot; reference built 2026-09-28, redrawn with each AIFS-ENS and IFS-ENS cycle &middot; Holton &amp; Tan 1980, <i>J. Atmos. Sci.</i> 37, 2200&ndash;2208 &middot; Garfinkel et al. 2012, <i>J. Atmos. Sci.</i> 69, 1713&ndash;1733 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; QBO: Naujokat 1986, <i>J. Atmos. Sci.</i> 43, 1873&ndash;1877</p>
+</section>
+
+<section id="bdc">
+<h3>Brewer–Dobson circulation</h3>
+<p class="open"><a href="/strat-record.html#bdc">Open this figure</a></p>
+<p>The <b>Brewer–Dobson circulation</b> is the slow overturning of the stratosphere: air rises through the tropical
+tropopause, drifts poleward and sinks over the winter pole. It sets how fast air, water vapour and ozone move through the
+stratosphere, and it is driven from above &mdash; waves breaking in the extratropical stratosphere pull the circulation along.
+This product estimates it by <b>downward control</b> (Haynes et al. 1991): the zonal momentum forcing &mdash; the divergence
+of the Eliassen&ndash;Palm flux of the resolved waves plus the parameterized gravity-wave drag &mdash; divided by the
+Coriolis term gives the residual meridional wind, integrated from the top down into the residual streamfunction &Psi;*.
+The tropical upward mass flux is &Psi;* at the two subtropical turnaround latitudes, fixed for each level from MERRA-2&rsquo;s
+annual-mean circulation (41&deg;S and 36&deg;N at 70&nbsp;hPa, 23&deg;S and 33&deg;N at 100&nbsp;hPa): sought day by day, the turnaround
+sat on the edge of its search range on 39% of days and jumped by up to 18&deg; as the flat summer-hemisphere profile changed,
+which moved the index with every change of the climatology. Estimating it from the analysed mean meridional wind or vertical velocity directly does not
+work: in both GEOS FP and MERRA-2 that version shows no northern-winter maximum at all, because the tropical upwelling
+(~0.3&nbsp;mm/s) is buried in the noise of a daily zonal mean.</p>
+<p>The reference is the MERRA-2 GMI replay on 29 years (1991&ndash;2019), sampled at 00Z every 10th day, 1,070 days in all: at 70&nbsp;hPa the annual mean is 6.0&times;10<sup>9</sup>&nbsp;kg/s
+with one December&ndash;January maximum, 2.3&times; the June minimum (December&ndash;February 1.85&times; June&ndash;August), as in the published reanalysis estimates. GEOS FP is put on the
+MERRA-2 scale by the same-day difference measured on 38 days of 2018&ndash;19, fitted as a function of the season (a mean and
+annual and semiannual harmonics): on average &minus;0.6 at 70&nbsp;hPa, nearly all of it GEOS FP's weaker gravity-wave drag; at
+100&nbsp;hPa it swings from about &minus;1.6 in January to +1.5 in October (F-test against a constant, p&nbsp;0.001). The fit&rsquo;s
+uncertainty at the days compared enters every test. The forecast holds the last five days' drag fixed, because GEOS FP publishes no forecast wind
+tendencies. Values are trailing 30-day means: a single day scatters by about &plusmn;3 at 70&nbsp;hPa and &plusmn;4 at 100&nbsp;hPa. The
+stability &part;&theta;/&part;p in the eddy fluxes is taken through ln&nbsp;&theta; against ln&nbsp;p: differenced in p directly it weakened
+the resolved-wave part by 2&ndash;5%. The analysis increment, the reanalyses' own correction to the momentum budget, is left out.</p>
+<p class="src"><b>Sources.</b> NASA GMAO GEOS FP (assimilation and 00Z forecast, NCCS OPeNDAP) &middot; MERRA-2 GMI replay (NASA GMAO) &middot; test: z-test of the 30-day mean against MERRA-2's day-to-day and year-to-year variance plus the errors of the normal and of the GEOS FP offset; section shaded only where the false-discovery rate is below 10&nbsp;% &middot; updated daily &middot; Haynes et al. 1991, <i>J. Atmos. Sci.</i> 48, 651&ndash;678 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</section>
+
+<section id="tape">
+<h3>Water-vapour tape recorder</h3>
+<p class="open"><a href="/strat-record.html#tape">Open this figure</a></p>
+<p>Air enters the stratosphere through the cold tropical tropopause, which freeze-dries it to the water-vapour
+saturation of its coldest point. That cold point is coldest in northern winter and warmest in northern summer, so
+the air entering carries an annual cycle of water vapour &mdash; about 3&nbsp;ppmv in February, 5 in September at
+100&nbsp;hPa &mdash; and the slow tropical ascent of the Brewer&ndash;Dobson circulation lifts it like a signal
+written on a rising tape: the <b>tape recorder</b> (Mote et al. 1996). The slope of its dry and moist bands is the
+ascent speed; the value at 100&ndash;70&nbsp;hPa is the entry value the cold point has just set.</p>
+<p><b>The data.</b> The long record is <b>Aura MLS</b> version 6 (ML2H2O v006, NASA JPL / GES DISC), the reference for
+stratospheric water vapour: 10&deg;S&ndash;10&deg;N daily means of the profiles that pass the v6 data-quality
+screening (status, quality, convergence, precision), August 2004 on, 7,344 good days. MLS is reached with an
+Earthdata login, which the site's GitHub Actions do not hold, so the MLS record is built offline and
+committed; it currently ends on the last MLS day marked on the figures. Two limits: since May 2024 MLS's
+190-GHz radiometer, which measures water, has run about one week a month to save its life, and about four days a
+month since early 2026, so the recent record is monthly snapshots (the tape-recorder section fills the gaps of up
+to seven weeks by interpolation, marked in its strip); and the radiometer is ageing: a drift against frost-point
+balloon sondes remains after the v5/v6 correction (MLS v6 data-quality document).</p>
+<p><b>GEOS FP after the last MLS day.</b> The newest weeks come from the GEOS FP analyses (NASA GMAO, one 12Z analysis a
+day, updated twice daily). GEOS FP does <b>not</b> assimilate stratospheric water vapour, and it shows: after the
+January 2022 Hunga eruption, which injected about 150&nbsp;Tg of water, MLS measured +1.0 to +1.4&nbsp;ppmv at
+30&ndash;10&nbsp;hPa over the tropics in 2022&ndash;2023 while GEOS FP stayed at its old values (&minus;0.1), a gap
+of about 20&nbsp;%. Its water at 100&nbsp;hPa does follow MLS (month-to-month anomaly correlation 0.82 in
+2018&ndash;2021, 0.92 since 2024) because the entry value is set by the <em>analysed</em> temperatures; from
+70&nbsp;hPa up it does not (r from &minus;0.35 to +0.55 by level and period). So GEOS FP is used only after the last MLS day, shifted
+onto the MLS scale by the mean difference over the 60 days before it. That offset was chosen by a hindcast of 87
+MLS months since 2019; a monthly mean predicted that way is off by 0.17&nbsp;ppmv (rms) at 100&nbsp;hPa and
+0.40 at 70&nbsp;hPa, and that error is added to every test that uses GEOS FP.</p>
+<p><b>Entry value.</b> The last 30 days are tested against the MLS 2005&ndash;2021 normal for the same dates (years
+before Hunga), by a t test on those 17 years: the year-to-year spread of 30-day means, the normal's own sampling error and the GEOS FP error. The dashed normal on the figure is the same trailing 30-day mean as the lines. At 100&nbsp;hPa the water
+tracks GEOS FP's analysed 100&nbsp;hPa temperature: monthly anomalies correlate at r&nbsp;=&nbsp;0.85,
++0.36&nbsp;ppmv per kelvin (p&nbsp;&lt;&nbsp;0.001, autocorrelation-adjusted; the temperature anomaly is against
+GEOS FP's own 2018&ndash;2025 years).</p>
+<p><b>Ascent speed.</b> At each MLS level an annual harmonic is fitted over a calendar year; the time of the moist
+maximum rises with height, and the speed is the height gained per day (log-pressure height, scale height 7&nbsp;km,
+the coordinate of the residual w*). The 100&nbsp;hPa level is left out: MLS's ~3&nbsp;km vertical resolution
+smears the entry level. Over 2005&ndash;2021 the band rises at 0.27&nbsp;mm/s at 68&nbsp;hPa, slows to
+0.23&nbsp;mm/s near 46&nbsp;hPa and speeds up to 0.34&nbsp;mm/s at 26&nbsp;hPa &mdash; 83&ndash;46&nbsp;hPa
+averages 0.26&nbsp;&plusmn;&nbsp;0.05&nbsp;mm/s (single years), 46&ndash;26&nbsp;hPa 0.27&nbsp;&plusmn;&nbsp;0.03,
+about 45 days per kilometre. Those match the published MLS and SWOOSH estimates (Brehon et al. 2026:
+0.21&ndash;0.33&nbsp;mm/s, slowest near 50&nbsp;hPa). The latest 12 months are compared with the single years by
+a t test on the 17 single years (the normal's own sampling error included) with a bootstrap over calendar months (the duty-cycled data come in monthly bursts).</p>
+<p><b>Against w*.</b> The tape moves with the residual vertical velocity plus vertical mixing into the tropical pipe,
+so it runs a little faster than w*. The site's Brewer&ndash;Dobson product gives, by downward control, a
+MERRA-2 w* of 0.22&nbsp;mm/s at 70&nbsp;hPa and 0.23 at 50&nbsp;hPa (annual means over the 15 reference years between 1991 and 2009, averaged between
+the turnaround latitudes, about &plusmn;25&ndash;35&deg;): the MLS tape is about 20&nbsp;% faster at 70&nbsp;hPa and within
+10&nbsp;% at 50&nbsp;hPa. The figure also marks GEOS FP's w* over the last 30 days, by downward control (on the MERRA-2
+scale) and from its analysed &omega;*. GEOS FP's own tape recorder (2018&ndash;2025) rises at 0.29&ndash;0.35&nbsp;mm/s
+between 50 and 30&nbsp;hPa, 10&ndash;20&nbsp;% faster than MLS's.</p>
+<p class="src"><b>Sources.</b> Aura MLS v6 H<sub>2</sub>O (NASA JPL, GES DISC; Earthdata) &middot; NASA GMAO GEOS FP <code>inst3_3d_asm_Np</code> (NCCS OPeNDAP) &middot; MERRA-2 GMI replay (downward-control w*) &middot; Mote et al. 1996, <i>JGR</i> 101, 3989&ndash;4006 &middot; Brehon et al. 2026, <i>ACP</i> 26, 3743&ndash;3764 &middot; updated twice daily with the Brewer&ndash;Dobson product; the MLS record is extended when it is rebuilt offline &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</section>
+
+<section id="aoa">
+<h3>Age of stratospheric air</h3>
+<p class="open"><a href="/strat-record.html#aoa">Open this figure</a></p>
+<p>The <b>age of stratospheric air</b> is how long ago, on average, the air at a place was last at the ground. Air enters
+the stratosphere through the cold tropical tropopause, is lifted by the tropical branch of the Brewer&ndash;Dobson
+circulation, spreads poleward and sinks at high latitudes, while breaking waves mix old air back toward the tropics.
+Age therefore grows with height and toward the poles. It sums up the whole circulation in one number &mdash; a faster
+overturning makes younger air &mdash; and it is the quantity on which models and observations disagree
+(Waugh and Hall 2002).</p>
+<p><b>The data.</b> The MERRA-2 GMI replay (NASA GMAO): the GMI stratosphere&ndash;troposphere chemistry model driven by
+the MERRA-2 reanalysis winds and temperatures, 1980&ndash;2019, carrying a <b>clock tracer</b> released at the
+surface. Its mixing-ratio deficit is the mean age in days. Monthly means from NCCS, zonal means of 72 longitudes,
+2&deg; latitude, 250&ndash;0.1&nbsp;hPa. The age is referenced to the <em>surface</em>; balloon and aircraft
+estimates are usually referenced to the tropical tropopause, about 0.3 years later.</p>
+<p><b>Magnitudes.</b> Annual mean at 50&nbsp;hPa (~20.5&nbsp;km): 1.7 years over the equator (10&deg;S&ndash;10&deg;N),
+3.7 years at 35&ndash;55&deg; in both hemispheres, 4.4&ndash;4.6 years over the poles; at 10&nbsp;hPa (~31&nbsp;km)
+4.4&ndash;4.6 years at mid-latitudes. Observations: about 1 year over the equator at 20&nbsp;km from ER-2 aircraft
+CO<sub>2</sub> (tropopause-referenced), 4&ndash;5 years at high latitudes, and 5&nbsp;&plusmn;&nbsp;0.5 years in the
+mid-latitude middle stratosphere (Andrews et al. 2001; Waugh and Hall 2002). GMI sits at the young end of that
+range aloft and a little old over the equator at 20&nbsp;km, as most models and reanalysis-driven transport do.</p>
+<p><b>Record checks.</b> No spin-up: the global-mean age anomaly at every level from 100 to 1&nbsp;hPa is flat through
+1980&ndash;1982 (slope &lt;&nbsp;0.05 years per year), so no years are dropped. What the record does show is a decline
+of about 0.5 years in the middle and upper stratosphere between the early 1990s and 2003, after which it is flat.
+The same drop appears in MERRA-2-driven age in another transport model (BASCOE; Chabrillat et al. 2018, a decrease of
+0.8 years 1989&ndash;2015 at northern mid-latitudes, mostly before 2000). It coincides with changes in what
+MERRA-2 assimilates &mdash; a new production stream from January 1992, AMSU radiances from 1998, Aura MLS
+temperatures from 2004 &mdash; so it cannot be read as a clean climate trend. The step across each stream start
+(12 months after minus 12 before) is at most 0.2 years.</p>
+<p><b>Trend.</b> Over 1980&ndash;2019 the age decreases almost everywhere (1,502 of 1,547 cells significant), by
+0.17&nbsp;&plusmn;&nbsp;0.05 years per decade at 30&ndash;50&deg;N, 30&ndash;5&nbsp;hPa &mdash; the latitudes and
+heights of the balloon record of Engel et al. (2017), which found <b>+0.15&nbsp;&plusmn;&nbsp;0.18 years per
+decade</b> for 1975&ndash;2016, not significant. This is the known disagreement: chemistry&ndash;climate models
+simulate air getting younger as greenhouse warming speeds the circulation, and the balloon record does not confirm
+it. Here the decline is the 1990s step; over <b>2004&ndash;2019</b> the balloon box shows no significant trend
+(+0.02&nbsp;&plusmn;&nbsp;0.09). Of the 105 cells (of 1,547) with a significant 2004&ndash;2019 trend, 85 show air
+getting <em>older</em>, by up to 0.16 years per decade, mostly in the northern extratropical lower stratosphere;
+20 show a tiny decline (under 0.03 years per decade) in the southern subtropical lowermost stratosphere.</p>
+<p><b>ENSO.</b> El Ni&ntilde;o makes the tropical lower-stratosphere air younger, as a faster Brewer&ndash;Dobson ascent
+should: &minus;0.26 months per +1&nbsp;&deg;C of the relative Ni&ntilde;o-3.4 index at 70&nbsp;hPa
+(p&nbsp;=&nbsp;0.002) and &minus;0.35 at 50&nbsp;hPa (p&nbsp;=&nbsp;0.001), with the index one month earlier. The
+sign is the same at every lag from 0 to 8 months and significant at lags 0&ndash;2 and 7&ndash;8. Across the section
+99 cells from 20&deg;S to 22&deg;N and 200&ndash;30&nbsp;hPa are significantly younger, and 101 cells in the
+mid-latitude lowermost stratosphere (85&ndash;200&nbsp;hPa) significantly older. The effect is small: a strong
+El Ni&ntilde;o of +2&nbsp;&deg;C takes about half a month off air that is about ten months old at 70&nbsp;hPa.</p>
+<p><b>QBO.</b> The quasi-biennial oscillation's secondary circulation sinks at the equator under westerly shear and
+rises in the subtropics. With westerlies at 50&nbsp;hPa the equatorial air at 50&nbsp;hPa is older by 0.52 months
+per standard deviation (7.5&nbsp;m/s; p&nbsp;&lt;&nbsp;10<sup>&minus;9</sup>), and 446 of 1,547 cells respond
+significantly to the 50&nbsp;hPa index, 166 to the 30&nbsp;hPa index.</p>
+<p><b>Statistics.</b> Monthly anomalies from the monthly climatology are regressed on a linear trend, the relative
+Ni&ntilde;o-3.4 index (CPC RONI, lag chosen as the one with the largest |t| at 70&nbsp;hPa over the equator; the
+neighbouring lags are shown) and the CPC 30 and 50&nbsp;hPa equatorial wind indices together, with AR(1) errors
+(Prais&ndash;Winsten; the age anomalies are strongly persistent, lag-1 autocorrelation ~0.86, so ordinary least
+squares would overstate significance several-fold). El Chich&oacute;n (April 1982&ndash;March 1984) and Pinatubo
+(June 1991&ndash;December 1993) are left out: their warming coincided with El Ni&ntilde;o. Every map is shaded only
+where a two-sided t-test passes a false-discovery rate of 10&nbsp;% over the whole section (Benjamini&ndash;Hochberg;
+Wilks 2016). The seasonal-cycle panel tests each month against the annual mean over the 40 years.</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 GMI replay, <code>tavgM_3d_dac_Np</code> <code>aoadays</code> (NCCS OPeNDAP) &middot; CPC RONI and QBO indices &middot; Engel et al. 2017, <i>ACP</i> 17, 6825&ndash;6838 &middot; Chabrillat et al. 2018, <i>ACP</i> 18, 14715&ndash;14735 &middot; Waugh and Hall 2002, <i>Rev. Geophys.</i> 40(4), 1010 &middot; static reference, built once from the 1980&ndash;2019 record &middot; Andrews et al. 2001, <i>J. Geophys. Res.</i> 106, 32295&ndash;32314 &middot; Wilks 2016, <i>Bull. Amer. Meteor. Soc.</i> 97, 2263&ndash;2273 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<h2>Past winters and warmings</h2>
+
+<section id="shwinters">
+<h3>Every winter since 1980</h3>
+<p class="open"><a href="/strat-record.html#shwinters">Open this figure</a></p>
+<p>Each grey line is one northern winter, 1980/81 to 2025/26, October to May, from NASA&rsquo;s MERRA-2 reanalysis; the band is the 10&ndash;90&nbsp;% range of those 46 winters and the dashed line the median winter. Three views:</p>
+<ul>
+<li><b>Wind at 60&deg;N, 10&nbsp;hPa</b>, the textbook measure of the polar vortex. Below zero is a major sudden warming.</li>
+<li><b>Polar-cap temperature at 10&nbsp;hPa</b>, the warming itself: often 30&ndash;50&nbsp;K in a week.</li>
+<li><b>Polar-cap height at 100&nbsp;hPa</b>, standardised, positive = weak vortex. This is the lower stratosphere, the level that couples to the troposphere: an event that never shows here rarely reaches the ground.</li>
+</ul>
+<p>The highlight buttons draw a set of winters in colour: the five strong El Ni&ntilde;o winters that are the usual analogs for 2026/27 (1982/83, 1997/98, 2009/10, 2015/16, 2023/24), all El Ni&ntilde;o or La Ni&ntilde;a winters (CPC&rsquo;s RONI in DJF at or beyond &plusmn;0.5), or the QBO phase at 50&nbsp;hPa in October&ndash;November. Dots mark each sudden warming&rsquo;s central date (a diamond for a split). The menu draws any single winter in black.</p>
+<p>Our MERRA-2 pull is missing 299 of 16,979 days, scattered and at most nine in a row (one of them a corrupted all-zero record). The 10&nbsp;hPa wind is filled from NCEP R1 plus the local MERRA-2 minus R1 offset (the two correlate at 0.998); everything else is interpolated.</p>
+<p><b>This winter</b>, the bold line, comes from NASA GMAO&rsquo;s GEOS FP analyses: our MERRA-2 record ends on 26 June 2026, and GEOS FP is the same GEOS system run in real time. Each day is reduced exactly as the MERRA-2 winters were (the daily mean of the 0/6/12/18Z analyses, zonal means on the same 1&deg; by 2.5&deg; sampling, the 65&ndash;90&deg;N cap cos-weighted), the 100&nbsp;hPa height is standardised against the same MERRA-2 seasonal cycle and trend, and the record runs from 1 October with each new day added the next; analyses only, no forecast. On all 239 days of the 2025/26 winter that both hold, GEOS FP minus MERRA-2 averaged &minus;0.19&nbsp;m/s for the wind (RMS 0.24&nbsp;m/s), +0.33&nbsp;K for the cap temperature (RMS 0.38&nbsp;K) and &minus;8.9&nbsp;m, or &minus;0.09&nbsp;&sigma;, for the 100&nbsp;hPa height (RMS 0.10&nbsp;&sigma;), correlating at 0.998 or better. The offsets are real (their 95&nbsp;% intervals exclude zero) but small against the spread of winters: 1&ndash;4&nbsp;% of the 10&ndash;90&nbsp;% band over the winter, up to 8&nbsp;% in October (+0.4&nbsp;K, &minus;0.18&nbsp;&sigma;) and 12&nbsp;% for the May temperature, when the band is narrowest. The line is drawn as GEOS FP gives it, without adjustment.</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 (M2I3NPASM; daily means of the 0/6/12/18Z analyses, zonal means at 42 levels to 0.1&nbsp;hPa, polar cap 65&ndash;90&deg;N cos-weighted) &middot; NASA GMAO GEOS FP analyses (inst3_3d_asm_Np, NCCS OPeNDAP) for this winter, updated daily &middot; NCEP/NCAR R1 10&nbsp;hPa height maps (NOAA PSL) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height (WeatherBench2, 1.5&deg;) &middot; CPC daily AO, RONI and QBO 50&nbsp;hPa index &middot; SILSO sunspot number &middot; MERRA-2 winters: static reference, built 2026-09-25 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shssw">
+<h3>Sudden warmings since 1980</h3>
+<p class="open"><a href="/strat-record.html#shssw">Open this figure</a></p>
+<p><a href="/topics/sudden-stratospheric-warming.html">The explainer</a>: what sudden stratospheric warmings measures, the equations and how to read the chart.</p>
+<p>A <b>major sudden stratospheric warming</b> (SSW) follows Charlton and Polvani (2007): the first day the zonal-mean wind at 60&deg;N and 10&nbsp;hPa turns easterly, November to March. A second event in the same winter needs 20 straight westerly days in between, and a reversal that never recovers (at least 10 westerly days before 30 April) is the spring final warming, not an SSW. On MERRA-2 that finds 31 reversals since January 1980. Two of them, 17 February 2002 and 28 November 2025, were one day of easterlies weaker than 0.2&nbsp;m/s that NCEP R1 never shows; they are listed as <i>unconfirmed</i> and left out of every composite and rate. That leaves 29 events: 28 in 24 of the 46 full winters since 1980/81, and 29 February 1980 in the record&rsquo;s first, partial winter. That one counts because the wind had run westerly for 20 straight days before it (to 20 January), so no event before the record could have barred it; the winter odds use full winters only.</p>
+<p><b>Deep or shallow</b>: the mean standardised polar-cap height at 100&ndash;150&nbsp;hPa over the 30 days after, split at the median. It was the best single predictor of the surface response in our earlier tests, better than how warm the stratosphere got or how far down the warming reached. After the 15 deep events the AO averaged 1.42 below the same dates in other years over days 1&ndash;30 and 0.67 below over days 31&ndash;60, both significant (t-test, false-discovery rate 10&nbsp;%). After the 14 shallow events there is no significant change. In the earlier tests, on the 28 events before 29 February 1980 was added: against dates in the same season with the same AO over the previous 20 days and no warming, deep events ran 1.2 lower over the next 45 days, also significant (95&nbsp;% interval 0.7&ndash;1.7); shallow events were no different; and blocking before an event did not predict its depth (r = 0.03). Depth is measured over the same weeks as the surface response, so this is association, not proof of direction. Depth is also only known two to three weeks in: it tells you what an event is doing once it has happened, not whether one is coming.</p>
+<p><b>Split or displacement</b>, from the 10&nbsp;hPa height maps (MERRA-2 here is zonal-mean only, so the maps are NCEP R1): a split if, on any day from &minus;3 to +7, two separate low centres lie below the vortex edge (the DJFM mean 10&nbsp;hPa height at 60&deg;N, minus 150&nbsp;m), the smaller at least a quarter the size of the larger; otherwise a displacement. It matches the type usually given in the literature for all 20 events that have an established one (Charlton and Polvani 2007 for the events of 1981&ndash;2002, plus the well-studied later events), but it was tuned on them. The moment method&rsquo;s aspect-ratio threshold of 2.4 (Seviour et al. 2013) got 17 of 20 on this 2.5&deg; grid. 10 of the 29 are splits.</p>
+<p><b>Strong-vortex events</b> are the opposite extreme: the 10&nbsp;hPa annular index (the standardised polar-cap height anomaly with its sign flipped) first crossing +1.5, November to March, at least 60 days apart, after Baldwin and Dunkerton (2001). There were 26. The AO averaged 0.76 above normal over the 30 days after them, which is significant, and was back to normal by days 31&ndash;60.</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 (M2I3NPASM; daily means of the 0/6/12/18Z analyses, zonal means at 42 levels to 0.1&nbsp;hPa, polar cap 65&ndash;90&deg;N cos-weighted) &middot; NCEP/NCAR R1 10&nbsp;hPa height maps (NOAA PSL) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height (WeatherBench2, 1.5&deg;) &middot; CPC daily AO, RONI and QBO 50&nbsp;hPa index &middot; SILSO sunspot number &middot; static reference, built 2026-09-25 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; Charlton &amp; Polvani 2007, <i>J. Climate</i> 20, 449&ndash;469 &middot; Baldwin &amp; Dunkerton 2001, <i>Science</i> 294, 581&ndash;584 &middot; Seviour et al. 2013, <i>Geophys. Res. Lett.</i> 40, 5268&ndash;5273 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shdrip">
+<h3>Dripping paint</h3>
+<p class="open"><a href="/strat-record.html#shdrip">Open this figure</a></p>
+<p>Baldwin and Dunkerton (2001) showed that large stratospheric anomalies tend to work their way down over a few weeks and then hold the surface in the same state for a month or two. Drawn against time and height, the composite looks like paint dripping down a wall. This is that chart from MERRA-2: the polar-cap (65&ndash;90&deg;N) geopotential height anomaly at 42 levels from 1000 to 1&nbsp;hPa, standardised for each level and day of year, with each level&rsquo;s linear trend removed. Above 5&nbsp;hPa a step at August 2004 is removed too, when MERRA-2 began assimilating Aura MLS; that is a data change, not climate. The standard deviation is floored at a third of its winter peak, so late-spring days do not blow up.</p>
+<p>Colour appears only where the composite passes a significance test: a t-test across events at every level and day, with the false-discovery rate held at 10&nbsp;% over the whole chart. With spatially correlated fields that keeps the chance of any false signal near 5&nbsp;% (Wilks 2016). Grey is not significant. Read it for three things. First, how fast the red reaches 100&nbsp;hPa. Second, whether it <b>lingers</b> there: significantly, to about day 60 after the deep events and the splits, to day 44 after displacements, and never after the shallow events. Third, whether the surface AO below turns negative. Day by day that passes only after the deep events (days 5&ndash;26) and, with the opposite sign, after strong-vortex events (days 4&ndash;8). The box gives 30-day means, a more powerful test that also passes for all warmings pooled. The blue that follows aloft is the vortex re-forming. The dashed line is the same calendar days averaged over every other year, the baseline every test is against.</p>
+<p><b>CMIP6, and the same chart in wind.</b> The <i>Data</i> buttons add the composite from climate models, where the sample is thousands of events instead of 29. Nine CMIP6 models that resolve the stratosphere and make their own QBO (UKESM1-0-LL, MRI-ESM2-0, CESM2-WACCM, CESM2-WACCM-FV2, CNRM-CM6-1, CNRM-ESM2-1, HadGEM3-GC31-LL, MPI-ESM1-2-HR, MIROC6) contribute 25,444 model-years of control, historical, scenario and AMIP runs: 15,136 sudden warmings (7,571 deep, 7,565 shallow) and 18,264 strong-vortex events. Their archive has no daily polar-cap height, so these charts use the zonal-mean wind at 60&deg;N, standardised and sign-flipped so a weak vortex is red; MERRA-2 is redrawn in the same variable beside them. Each run is measured against its own running climatology (15 days &times; 31 years), which removes control-run drift and forced trends. The events follow the MERRA-2 rules in wind terms: Charlton&ndash;Polvani reversals at 10&nbsp;hPa, December to March; deep and shallow split at each model&rsquo;s median of the day 1&ndash;30 wind anomaly at 100 and 150&nbsp;hPa (in MERRA-2 that agrees with the height-based split on 25 of the 29 events); a strong-vortex event when u(60&deg;N, 10&nbsp;hPa) first rises 1.5 standard deviations above normal, November to March, at least 60 days apart. Splits and displacements need the vortex&rsquo;s shape, which zonal means do not carry, so they stay MERRA-2 height only. The strip below is u(60&deg;N) at 700&nbsp;hPa, a daily stand-in for the AO (negative = weaker westerlies); 700 rather than 1000&nbsp;hPa because one model&rsquo;s zonal means are missing near the ground.</p>
+<p>The CMIP6 chart colours a cell only where it is <b>robust</b>: each model&rsquo;s composite counts once, the across-model t-test passes a false-discovery rate of 10&nbsp;% over the chart, and at least 80&nbsp;% of the models agree on the sign. In the big sample the paint does reach the ground: over days 1&ndash;30 the 700&nbsp;hPa westerlies weaken by 0.19 standard deviations after all warmings and by 0.51 after deep ones, and strengthen by 0.18 after strong-vortex events (all 9 models agree each time, p&nbsp;&lt;&nbsp;10<sup>&minus;5</sup>). After shallow warmings they are slightly <i>stronger</i> than normal for a month (+0.13, 9 of 9 models, significant). MERRA-2 in the same variable (false-discovery rate 10&nbsp;% over its eight 30-day tests) is significant for deep warmings in both windows (&minus;0.48 over days 1&ndash;30, &minus;0.29 over days 31&ndash;60) and over days 31&ndash;60 for strong-vortex events, where the observed value turns <i>negative</i> (&minus;0.22) while the models&rsquo; stays positive (+0.11), both significant.</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 (M2I3NPASM; daily means of the 0/6/12/18Z analyses, zonal means at 42 levels to 0.1&nbsp;hPa, polar cap 65&ndash;90&deg;N cos-weighted) &middot; NCEP/NCAR R1 10&nbsp;hPa height maps (NOAA PSL) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height (WeatherBench2, 1.5&deg;) &middot; CPC daily AO, RONI and QBO 50&nbsp;hPa index &middot; SILSO sunspot number &middot; CMIP6 DynVarMIP daily zonal-mean <code>ua</code> (EdayZ), Pangeo Google Cloud mirror, reduced 2026-09-27 &middot; static reference, built 2026-09-25 &middot; Wilks 2016, <i>Bull. Amer. Meteor. Soc.</i> 97, 2263&ndash;2273 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; Charlton &amp; Polvani 2007, <i>J. Climate</i> 20, 449&ndash;469 &middot; Baldwin &amp; Dunkerton 2001, <i>Science</i> 294, 581&ndash;584 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026) &middot; CMIP6: Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958 (CC&nbsp;BY&nbsp;4.0) &middot; DynVarMIP: Gerber &amp; Manzini 2016, <i>Geosci. Model Dev.</i> 9, 3413&ndash;3425</p>
+<p class="chart-sources">We acknowledge the World Climate Research Programme, which, through its Working Group on Coupled Modelling, coordinated and promoted CMIP6. We thank the climate modeling groups for producing and making available their model output, the Earth System Grid Federation (ESGF) for archiving the data and providing access, and the multiple funding agencies who support CMIP6 and ESGF.</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shfollow">
+<h3>What usually follows</h3>
+<p class="open"><a href="/strat-record.html#shfollow">Open this figure</a></p>
+<p>What happened at the surface after each kind of event, averaged over every event since 1980, <b>showing only what is statistically significant</b>. Temperatures and heights are ERA5 anomalies against each grid point&rsquo;s own seasonal cycle and linear trend (1979&ndash;2026), so the warming climate does not count as a signal.</p>
+<p>The <b>map</b> shades 2&nbsp;m temperature, and contours 500&nbsp;hPa height, only where the mean over days 1&ndash;30 or 31&ndash;60 passes a t-test across events with the false-discovery rate held at 10&nbsp;% over the map (Wilks 2016). The count of significant cells is printed under each map. Shallow events have none in either window, and neither do days 31&ndash;60 after splits or displacements; those maps say so. After deep events the significant part in days 1&ndash;30 is the familiar negative-AO pattern: warm over Greenland and north-east Canada, cold over northern Siberia, high heights over Greenland.</p>
+<p>The <b>Arctic Oscillation</b> view compares 30-day means with the same calendar days in other years, with the false-discovery rate held at 10&nbsp;% over the 12 tests. Significant: after all warmings &minus;0.64 (days 1&ndash;30) and &minus;0.35 (31&ndash;60); after deep ones &minus;1.42 and &minus;0.67; after splits &minus;0.99 (days 1&ndash;30 only); after strong-vortex events +0.76 (days 1&ndash;30 only). Not significant: shallow events and displacements in either window.</p>
+<p>The <b>NAO</b> view does the same with CPC&rsquo;s daily North Atlantic Oscillation index. Significant: after deep warmings &minus;0.42 (days 1&ndash;30) and &minus;0.29 (31&ndash;60); after all warmings &minus;0.20 and &minus;0.21; after displacements &minus;0.23 (days 31&ndash;60); after strong-vortex events +0.36 (days 1&ndash;30). Not significant: shallow events and splits. In both index views the share of events with a negative index is tested against the share on the <b>same calendar days in other years</b> (the thin line), not against 50&nbsp;%: the winter NAO of 1980&ndash;2026 was negative on only about 30&nbsp;% of those days (the AO on about 47&nbsp;%), so a coin flip is the wrong reference.</p>
+<p>Its <b>Definition</b> row shows the NAO&rsquo;s other definitions and the Greenland Blocking Index around the same events. No daily series is published for the station or principal-component NAOs, so all four are ERA5&rsquo;s: the daily sea-level pressure and 500&nbsp;hPa height (1979&ndash;2026, anomalies against their own 1991&ndash;2020 calendar) on the same projections as the forecast pages, in standard deviations of the daily index; the same computation&rsquo;s CPC-pattern NAO follows CPC&rsquo;s daily index with r&nbsp;=&nbsp;0.80. Each has its own 12 tests. Significant: Hurrell&rsquo;s stations &minus;0.32 after all warmings and &minus;0.62 after deep ones (days 1&ndash;30), +0.37 after strong-vortex events; Jones&rsquo;s &minus;0.32, &minus;0.61 and +0.33 the same way; Hurrell&rsquo;s principal component the strongest and longest, &minus;0.39 and &minus;0.26 after all warmings (days 1&ndash;30, 31&ndash;60), &minus;0.75 and &minus;0.49 after deep ones, &minus;0.59 after splits (days 1&ndash;30), &minus;0.24 after displacements (31&ndash;60) and +0.49 after strong-vortex events; the Greenland Blocking Index +0.30 and +0.26 after all warmings, +0.63 and +0.46 after deep ones, +0.27 after displacements (31&ndash;60) and &minus;0.34 after strong-vortex events (days 1&ndash;30).</p>
+<p>The <b>by region</b> table uses land-only box means: Eastern US 32&ndash;45&deg;N 95&ndash;70&deg;W, Central Canada 48&ndash;60&deg;N 105&ndash;85&deg;W, NW Europe 47&ndash;60&deg;N 10&deg;W&ndash;15&deg;E, Scandinavia 58&ndash;70&deg;N 5&ndash;30&deg;E, Siberia 50&ndash;65&deg;N 70&ndash;120&deg;E and East Asia 30&ndash;45&deg;N 105&ndash;135&deg;E. Each cell tests the share of events that ran cold against the region&rsquo;s normal chance of a cold 30-day window (binomial test, false-discovery rate 10&nbsp;% over all 72 cells). <b>One cell passes</b>: Scandinavia, days 1&ndash;30 after deep events, cold 13 times in 15 (&minus;1.9&nbsp;K) against a normal 44&nbsp;%. Nothing else is significant, including the eastern US and northwest Europe.</p>
+<p><b>CMIP6</b> (the Data option) asks the same questions of the 9 stratosphere-resolving models of the CMIP6 dripping-paint charts and their events: 25,444 model-years of control, historical, scenario and AMIP runs with 15,136 sudden warmings (7,571 deep, 7,565 shallow) and 18,264 strong-vortex events. Each run&rsquo;s monthly 2&nbsp;m temperature and sea-level pressure (2.5&deg;, 20&ndash;90&deg;N) are anomalies from its own 31-year running climatology, so forced trends and drift drop out. What differs from the ERA5 version, because of what the models archive: the fields are <b>monthly</b>, so a window&rsquo;s value is the overlap-weighted mean of the calendar months it spans (each day carries its month&rsquo;s anomaly), which smooths it; <b>sea-level pressure replaces 500&nbsp;hPa height</b>; the daily AO is stood in for by the zonal-mean wind at 60&deg;N, 700&nbsp;hPa (weaker westerlies &asymp; negative AO), with a monthly sea-level-pressure annular mode as a check; the <b>NAO is monthly</b>, each run&rsquo;s pressure over 20&ndash;80&deg;N, 90&deg;W&ndash;40&deg;E projected on ERA5&rsquo;s NAO pattern for that calendar month (the leading EOF of 1991&ndash;2020 monthly SLP; ERA5 projected the same way correlates 0.84 with CPC&rsquo;s monthly NAO in December&ndash;March); splits and displacements cannot be told apart from zonal means. Test: each model&rsquo;s composite, models weighted equally; a value is shown only where an across-model t-test passes a 10&nbsp;% false-discovery rate over the map or the table and at least 80&nbsp;% of the models agree on the sign.</p>
+<p>What the large sample says. The annular mode is robustly negative after all warmings (700&nbsp;hPa wind &minus;0.19 and &minus;0.15&nbsp;&sigma; in days 1&ndash;30 and 31&ndash;60; pressure index &minus;0.37 and &minus;0.36) and after deep ones (&minus;0.51 and &minus;0.27; &minus;0.81 and &minus;0.61), and positive after strong-vortex events (+0.18 and +0.11). The NAO: all warmings &minus;0.35 and &minus;0.32 (negative after 67&nbsp;% and 65&nbsp;% of events against 49&nbsp;% normally), deep &minus;0.74 and &minus;0.53 (86&nbsp;% and 75&nbsp;%), strong vortex +0.29 and +0.21; shallow warmings are not robust in days 1&ndash;30 and &minus;0.10 in days 31&ndash;60. By region, after deep warmings: Scandinavia &minus;1.17 and &minus;1.29&nbsp;K (cold after 69&nbsp;% and 74&nbsp;% of events), Siberia &minus;1.04 and &minus;1.06&nbsp;K, the eastern US &minus;0.74 and &minus;0.48&nbsp;K, northwest Europe &minus;0.46 and &minus;0.43&nbsp;K; after shallow warmings Siberia and East Asia run warm in days 1&ndash;30 (+0.62 and +0.53&nbsp;K). With thousands of events most of each CMIP6 map passes; the deep-warming pattern is the negative-AO one ERA5 shows, cold northern Eurasia and eastern US, warm Greenland and north-east Canada, high pressure over the Arctic. Wherever an observed value above is significant and a CMIP6 counterpart exists, the two agree in sign; the models add significance where 15 observed deep events cannot.</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 (M2I3NPASM; daily means of the 0/6/12/18Z analyses, zonal means at 42 levels to 0.1&nbsp;hPa, polar cap 65&ndash;90&deg;N cos-weighted) &middot; NCEP/NCAR R1 10&nbsp;hPa height maps (NOAA PSL) &middot; ERA5 2&nbsp;m temperature and 500&nbsp;hPa height (WeatherBench2, 1.5&deg;) &middot; CPC daily AO and NAO, monthly NAO, RONI and QBO 50&nbsp;hPa index &middot; CMIP6 via the Pangeo archive on Google Cloud (Amon tas and psl, EdayZ ua; 9 models, 200 runs) &middot; SILSO sunspot number &middot; static reference, built 2026-09-25 &middot; Wilks 2016, <i>Bull. Amer. Meteor. Soc.</i> 97, 2263&ndash;2273 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026) &middot; CMIP6: Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958 (CC&nbsp;BY&nbsp;4.0)</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shtiming">
+<h3>Who moves first</h3>
+<p class="open"><a href="/strat-record.html#shtiming">Open this figure</a></p>
+<p>Does anything in the tropics give warning of a sudden warming? This chart answers the part of that question about the <b>Brewer&ndash;Dobson circulation</b>: whether the tropical lower stratosphere starts to rise faster (and so to cool) before the polar vortex breaks, or only once the planetary waves that break it are already arriving. It is a composite of the 28 major warmings in the MERRA-2 catalogue (1981&ndash;2026), each series in standard deviations of its own day-of-year variability and measured from that event&rsquo;s level 60&ndash;90 days earlier. Each event is compared with <b>dates that had the same westerly history</b>: the same calendar days (&plusmn;15) in other winters on which the wind at 60&deg;N, 10&nbsp;hPa had blown from the west for at least as long as it had before that event, outside the 20-day recovery period the warming definition imposes (3,000 random draws). A line is drawn in colour where the composite differs significantly from those dates after controlling the false discovery rate at 10&nbsp;% over the 131 lags, and grey where it does not; the dashed line marks the first day of a significant run of at least five days.</p>
+<p>The order is the textbook one. The 100&nbsp;hPa eddy heat flux (the upward wave flux into the stratosphere) turns significant 15 days before the central date and peaks 3 days before; the 10&nbsp;hPa polar cap starts warming 18 days before and peaks on the day; the wind at 60&deg;N falls from 8 days before to its lowest 2 days after. The <b>tropical cooling rate</b> (the 10-day change of the 100&ndash;50&nbsp;hPa layer temperature over 0&ndash;15&deg;N from ERA5 heights; cooling means faster upwelling) turns significant 14 days before and peaks 2 days before, in step with the heat flux, and the tropical temperature itself is lowest about 13 days <i>after</i> the central date. Over all December&ndash;March days, not only events, the cooling rate correlates best with the heat flux at lags 0 to +5 days with the flux leading (r&nbsp;&minus;0.51), and not at all with the tropics leading.</p>
+<p>The circulation itself, by downward control (the same operator as the Brewer&ndash;Dobson item above, MERRA-2 GMI every 10th day 1991&ndash;2019, 16 events): tropical upwelling across 70&nbsp;hPa is 3.1&times;10<sup>9</sup>&nbsp;kg/s (about a third) above normal in the last 10 days before the central date, the only significant 10-day window from day &minus;60 on (leaving out any one event: 2.7&ndash;3.7). About 85&nbsp;% of that is the drag of resolved planetary waves and 15&nbsp;% orographic gravity-wave drag; the non-orographic drag does not change. In five CMIP6 models with the data, the monthly upwelling anomaly is nine times larger in the month of the warming than in the month before (+9&nbsp;% against +1&nbsp;%; all 5 agree on the first, 3 of 5 on the second).</p>
+<p><b>So the upwelling surge is a response to the wave driving, not a precursor</b>, which is what downward control predicts. Before the wave pulse nothing differs significantly from comparable dates. The vortex is <b>not</b> anomalously strong in the weeks before a warming: an earlier version of this chart, compared with any dates rather than ones with the same westerly history, showed a significantly strong vortex 3&ndash;7 weeks before and a warm tropical layer 2&ndash;4 weeks before, and neither survives the fairer comparison. On the plain anomaly the vortex is weak two to three months before a warming (&minus;0.3 standard deviations, p&nbsp;0.05) and near normal after that, and the tropical layer is cold throughout, because warming winters tend to have an easterly QBO at 50&nbsp;hPa. A five-day warming of the tropical layer about six weeks before the central date does pass the test, but it was spotted on this chart rather than predicted, and it carries no forecast information. Tested on every eligible November&ndash;March day of 1980/81&ndash;2025/26 (logistic models fitted with one winter left out at a time, Brier skill against the seasonal climatology, significance from resampling whole winters): nothing &mdash; vortex strength, sixteen measures of vortex shape and stability, the tropical temperature or its 10-day trend, the heat flux or its 40-day mean, the QBO or ENSO &mdash; predicts a warming three to six weeks ahead better than the calendar does. Only the next two weeks are predictable: a weak vortex under a strong heat flux (Brier skill score +0.19, significant).</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 daily zonal means (heat flux 45&ndash;75&deg;N, u(60&deg;N, 10&nbsp;hPa), polar cap 65&ndash;90&deg;N) &middot; ERA5 geopotential heights, 0&ndash;15&deg;N (Copernicus C3S, WeatherBench2 1.5&deg;) &middot; MERRA-2 GMI replay (NASA GMAO, NCCS) for the downward-control upwelling &middot; CMIP6 DynVarMIP monthly TEM (CESM2-WACCM, HadGEM3-GC31-LL, MIROC6, MRI-ESM2-0, UKESM1-0-LL; 4,176 warmings) &middot; static reference, built 2026-09-27, comparison dates and significance test revised 2026-09-30 &middot; Andrews, Holton &amp; Leovy 1987, <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026) &middot; CMIP6: Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958 (CC&nbsp;BY&nbsp;4.0) &middot; DynVarMIP: Gerber &amp; Manzini 2016, <i>Geosci. Model Dev.</i> 9, 3413&ndash;3425</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shmbudget">
+<h3>Momentum budget of past warmings</h3>
+<p class="open"><a href="/strat-record.html#shmbudget">Open this figure</a></p>
+<p>The live <a href="/guides/stratosphere.html#mbudget">Momentum budget</a> item says, day by day, what is speeding up or slowing the vortex now. This item asks the same question of the past: every term of the same transformed-Eulerian-mean budget, with the <b>same operator</b> (the live product&rsquo;s code), averaged over the major sudden warmings of 1980&ndash;2019 at 55&ndash;65&deg;N and 50, 10 and 1&nbsp;hPa: the observed change of the wind, the Coriolis force on the residual (Brewer&ndash;Dobson) flow $\hat f\bar v^*$, vertical advection $-\bar w^*\partial\bar u/\partial z$, the drag of the resolved planetary waves (the Eliassen&ndash;Palm flux divergence, also split into zonal wavenumbers 1, 2 and 3+), and the parameterized gravity-wave drag split into its orographic and non-orographic parts. Events: the 24 MERRA-2 catalogue warmings of 1980&ndash;2019 (listed below); <i>deepest</i> = the top third (8 events) by the catalogue&rsquo;s depth measure (the 100&ndash;150&nbsp;hPa polar-cap height over the 30 days after).</p>
+<p><b>How it is measured.</b> The record is NASA&rsquo;s MERRA-2 GMI replay (MERRA-2&rsquo;s meteorology) at 00Z each day, 2&deg;&nbsp;&times;&nbsp;2.5&deg;, with the model&rsquo;s daily-mean gravity-wave drag. A single analysis per day is a weakness: the zonal-mean terms swing by several m/s per day within a day (tides and inertial oscillations), so single days scatter widely (the residual&rsquo;s day-to-day spread is 2.2, 2.9 and 7.7&nbsp;m/s per day at 50, 10 and 1&nbsp;hPa), and always sampling 00Z biases the absolute Coriolis term (on ordinary winter days the terms leave a mean residual of +1.5, +0.3 and +1.7&nbsp;m/s per day; the live item&rsquo;s MERRA-2 normals, built from the same 00Z replay, show the same imbalance). Everything is therefore drawn as a <b>5-day mean departure from the same calendar days in other winters</b>, sampled at the same hour, which cancels that bias; the departures do add up (before the central date the residual&rsquo;s departure is small and not significant at every level: &minus;0.07, &minus;0.09 and +1.1&nbsp;m/s per day at 50, 10 and 1&nbsp;hPa over days &minus;20 to &minus;1; after it, &minus;0.4 at 50&nbsp;hPa and up to +2.4 at 1&nbsp;hPa, where single 00Z snapshots are least representative). Colour marks where a departure is significant against 2,000 season-matched random dates (same calendar day &plusmn;10 days, another winter, p&nbsp;&lt;&nbsp;0.05); the box gives the mean over days &minus;20 to &minus;1 with its p. Leaving out any one event moves the window means of the larger terms by about 13 per cent (the median); the deepest events&rsquo; Coriolis mean at 10&nbsp;hPa, which is not significant, moves by more than its size. The replay has no analysis-increment tendency, so its residual includes the assimilation&rsquo;s push.</p>
+<p><b>What drives a warming.</b> In the 20 days before the central date the resolved waves are the force: at 10&nbsp;hPa their drag departs by &minus;3.7&nbsp;m/s per day from normal (p&nbsp;&le;&nbsp;0.001, the smallest the 2,000 random dates can give), the wind decelerates by &minus;1.5 (p&nbsp;&le;&nbsp;0.001), and the Coriolis force on the circulation the waves drive pushes back by +2.4 (p&nbsp;&le;&nbsp;0.001). Wave&nbsp;1 does most of it at 10 and 1&nbsp;hPa. Over days &minus;20 to +5 the Coriolis term offsets 71&nbsp;% (90&nbsp;% interval 58&nbsp;%&ndash;81&nbsp;%) of the extra wave drag at 10&nbsp;hPa, 67&nbsp;% (90&nbsp;% interval 47&nbsp;%&ndash;83&nbsp;%) at 50&nbsp;hPa and 72&nbsp;% (90&nbsp;% interval 59&nbsp;%&ndash;82&nbsp;%) at 1&nbsp;hPa: this is the thermal-wind adjustment, the part of the wave forcing that goes into the residual circulation (and so into warming the polar cap and cooling the tropics) instead of into slowing the wind. In the deepest events the share at 50&nbsp;hPa is 72&nbsp;% (90&nbsp;% interval 54&nbsp;%&ndash;84&nbsp;%). (Before the 25 October 2026 stability fix the 10&nbsp;hPa share came out at 41&nbsp;% and was undefined for the deepest events: the old stability was worst at that level.)</p>
+<p><b>Does anything besides the waves and the Coriolis force matter at 50&nbsp;hPa?</b> No. Averaged over days &minus;20 to +5, the departures there are, in size, 1.32&nbsp;m/s per day for the resolved waves and 1.01 for the Coriolis term against 0.03 for vertical advection, 0.02 for gravity-wave drag and 0.28 for the residual (all events); in the 8 deepest events 1.95 and 1.57 against 0.04, 0.02 and 0.27. Vertical advection stays a few per cent of the wave drag in both sets (days &minus;20 to &minus;1: +0.01, p&nbsp;0.44, all; &minus;0.01, p&nbsp;0.49, deepest). Its departure is significant only after the central date, and small there too: &minus;0.06&nbsp;m/s per day at 50&nbsp;hPa and &minus;0.13 at 10&nbsp;hPa over days 0 to +20 (p&nbsp;&le;&nbsp;0.001 both), against &minus;0.83 for the waves at 50&nbsp;hPa (at 10&nbsp;hPa the wave drag is back to normal by then, +0.26, not significant). Gravity-wave drag departs by no more than a few hundredths at 50&nbsp;hPa; at 1&nbsp;hPa it turns less westward after the reversal (+0.53, p&nbsp;&le;&nbsp;0.001), since the easterlies below filter out the orographic and westward-propagating waves, and those that still reach 1&nbsp;hPa carry eastward momentum.</p>
+<p><b>The analysis increment</b>, which the replay lacks, is available for the 7 warmings since 2018 in GEOS FP (00Z states with the mean of four three-hourly tendency windows each day). It stays small through them: over days &minus;20 to &minus;1 it averages +0.01&nbsp;m/s per day at 50&nbsp;hPa and &minus;0.03 at 10&nbsp;hPa (neither different from zero, t-test across events; seven events are too few for a random-date null, so these are plain means), against a resolved-wave drag of &minus;8.8 at 10&nbsp;hPa; at 1&nbsp;hPa it is &minus;1.0, about its usual winter value (MERRA-2&rsquo;s December&ndash;February mean is about &minus;1.5), so it does not respond to the warmings either.</p>
+<p>Events: 1980-02-29, 1981-12-04, 1984-02-24, 1985-01-01, 1987-01-23, 1987-12-08, 1988-03-14, 1989-02-21, 1998-12-15, 1999-02-26, 2000-03-20, 2001-02-11, 2001-12-30, 2003-01-18, 2004-01-05, 2006-01-21, 2007-02-24, 2008-02-22, 2009-01-24, 2010-02-09, 2010-03-24, 2013-01-07, 2018-02-12, 2019-01-02. Deepest: 1985-01-01, 2009-01-24, 2004-01-05, 1987-01-23, 2001-02-11, 1999-02-26, 2006-01-21, 2013-01-07. The null uses the Oct&ndash;Apr days on file (99&nbsp;% of the days outside the event windows at the time of the build, event-window days thinned to the same share).</p>
+<p class="src"><b>Sources.</b> NASA GMAO MERRA-2 GMI replay (merra2_gmi inst3_3d_met_Np 00Z and tavg24_3d_dad_Np, NCCS OPeNDAP) &middot; NASA GMAO GEOS FP assimilation (inst3_3d_asm_Np, tavg3_3d_udt_Cp) &middot; operator: <code>momentum_budget.tem_terms</code> &middot; warming catalogue: MERRA-2 (this group) &middot; static reference, built 2026-10-24 (the operator with the ln&nbsp;&theta; stability) &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<h2>What sets the odds</h2>
+
+<section id="shqbo">
+<h3>The QBO and the vortex</h3>
+<p class="open"><a href="/strat-record.html#shqbo">Open this figure</a></p>
+<p>Holton and Tan (1980) found the winter vortex weaker when the equatorial winds of the <b>quasi-biennial oscillation</b> (QBO) blow from the east in the lower stratosphere. <b>Left</b>: the correlation between the October&ndash;November equatorial wind at each level (FU Berlin/KIT, Canton, Gan and Singapore soundings) and the zonal-mean wind at 60&deg;N, 10&nbsp;hPa in November&ndash;December and January&ndash;February, over 68 winters from 1958/59 (MERRA-2 from 1980, NCEP R1 before). Coloured bars pass a false-discovery rate of 10&nbsp;% over the seven levels; grey ones do not. The relation is strongest at 30&ndash;50&nbsp;hPa: r&nbsp;=&nbsp;+0.44 to +0.52 with the November&ndash;December vortex (p&nbsp;&lt;&nbsp;0.001) and +0.30 to +0.39 with January&ndash;February (p&nbsp;&le;&nbsp;0.012). It changes sign at 10&nbsp;hPa, where the QBO phase is usually the opposite one. <b>Middle</b>: the 50&nbsp;hPa relation winter by winter: each metre per second of westerly QBO adds about 0.27&nbsp;m/s to the November&ndash;December vortex.</p>
+<p>Whether a warming happens is a coarser question than how strong the vortex is, and the observations cannot settle it: 67&nbsp;% of winters with an easterly 40&nbsp;hPa QBO had a warming against 36&nbsp;% with a westerly one (Fisher p&nbsp;0.016), but that does not survive correction for having tried seven levels, and at the conventional 50&nbsp;hPa it is 62&nbsp;% against 44&nbsp;% (p&nbsp;0.21). Those shares are therefore not drawn. <b>Right</b>: five CMIP6 models that make a realistic QBO (UKESM1-0-LL, MRI-ESM2-0, CESM2-WACCM and -FV2, HadGEM3-GC31-LL; 50&nbsp;hPa monthly spread at least 8&nbsp;m/s against about 12 observed) do settle it: with an easterly October&ndash;November QBO at 50&nbsp;hPa, 55&nbsp;% of 5,700 winters had a December&ndash;March warming against 44&nbsp;% of 9,833 westerly ones (odds ratio 1.53, Cochran&ndash;Mantel&ndash;Haenszel p&nbsp;&asymp;&nbsp;10<sup>&minus;31</sup>, 4 of 5 models), and the effect holds within neutral, El Ni&ntilde;o and La Ni&ntilde;a winters alike (odds ratio 1.6&ndash;1.7). The models&rsquo; effect is smaller than the observed vortex relation suggests, consistent with their too-weak QBO below 30&nbsp;hPa.</p>
+<p>The QBO sets the odds for a whole winter; it says little about when. Once the vortex&rsquo;s current state is known, the 50&nbsp;hPa QBO adds only a little to the chance of a warming in the next 10&ndash;50 days (models: odds ratio 0.86&ndash;0.88 per standard deviation of westerly wind, p&nbsp;0.01&ndash;0.03). The equatorial wind higher up, around the stratopause, shows no relation with warmings in the observations (1991&ndash;2025) and is not drawn.</p>
+<p class="src"><b>Sources.</b> FU Berlin / KIT QBO (monthly zonal wind 70&ndash;10&nbsp;hPa) &middot; NASA GMAO MERRA-2 and NCEP/NCAR R1 (NOAA PSL) u(60&deg;N, 10&nbsp;hPa) &middot; CMIP6 DynVarMIP daily zonal-mean <code>ua</code> (EdayZ), control, historical, scenario and AMIP runs, Pangeo Google Cloud mirror &middot; static reference, built 2026-10-24 (the operator with the ln&nbsp;&theta; stability) &middot; Holton &amp; Tan 1980, <i>J. Atmos. Sci.</i> 37, 2200&ndash;2208 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; CMIP6: Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958 (CC&nbsp;BY&nbsp;4.0) &middot; DynVarMIP: Gerber &amp; Manzini 2016, <i>Geosci. Model Dev.</i> 9, 3413&ndash;3425 &middot; QBO: Naujokat 1986, <i>J. Atmos. Sci.</i> 43, 1873&ndash;1877</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shenso">
+<h3>El Niño and sudden warmings</h3>
+<p class="open"><a href="/strat-record.html#shenso">Open this figure</a></p>
+<p>Does El Ni&ntilde;o bring sudden warmings? The observed record is too short to say: since 1957 neither El Ni&ntilde;o nor La Ni&ntilde;a winters differ significantly from neutral ones in how often a warming came (Fisher&rsquo;s exact test, p&nbsp;0.25 and 0.14), so the observed winters are not drawn.</p>
+<p>Climate models give the sample the observations lack: 24,686 winters and 14,837 December&ndash;March warmings (Charlton&ndash;Polvani, u(60&deg;N, 10&nbsp;hPa)) in nine CMIP6 models that resolve the stratosphere, pooling control, historical, scenario and AMIP runs. Each run&rsquo;s December&ndash;February Ni&ntilde;o-3.4 is taken against its own 31-year running climatology (which removes drift and forced warming) and rescaled to the observed spread. <b>Left</b>: the share of winters with a warming rises steadily with Ni&ntilde;o-3.4, from 50&nbsp;% in neutral winters to 65&nbsp;% in strong El Ni&ntilde;os (odds ratio 1.88, p&nbsp;&asymp;&nbsp;10<sup>&minus;29</sup>, all 9 models agree), and it does so whether the QBO is westerly or easterly. La Ni&ntilde;a slightly <i>lowers</i> it in the models (48&nbsp;% against 50&nbsp;%, p&nbsp;0.001). <b>Right</b>: El Ni&ntilde;o also moves the warmings later: 64&nbsp;% of El Ni&ntilde;o warmings fall in February&ndash;March against 59&nbsp;% of neutral ones (p&nbsp;&asymp;&nbsp;10<sup>&minus;7</sup>, 6 of 9 models) and 57&nbsp;% of La Ni&ntilde;a ones. El Ni&ntilde;o warmings are also deeper (the 100&nbsp;hPa wind over the following 30 days is 0.5&nbsp;m/s weaker, p&nbsp;&asymp;&nbsp;10<sup>&minus;13</sup>).</p>
+<p>Tests: Cochran&ndash;Mantel&ndash;Haenszel across model &times; experiment strata, and the number of models agreeing in sign; error bars are 95&nbsp;% bootstrap intervals. The models&rsquo; ENSO teleconnections are known to be too weak and too far west in the North Pacific (see ENSO impacts &rsaquo; Wave train position on the ENSO page), so the size of the effect is uncertain even where its sign is not.</p>
+<p class="src"><b>Sources.</b> CMIP6 DynVarMIP daily zonal-mean <code>ua</code> (EdayZ) and monthly <code>ts</code> (Ni&ntilde;o-3.4), UKESM1-0-LL, MRI-ESM2-0, CESM2-WACCM, CESM2-WACCM-FV2, CNRM-CM6-1, CNRM-ESM2-1, HadGEM3-GC31-LL, MPI-ESM1-2-HR, MIROC6 (Pangeo Google Cloud mirror) &middot; observed: CPC ONI and the MERRA-2 / NCEP R1 warming catalogue &middot; static reference, built 2026-10-24 (the operator with the ln&nbsp;&theta; stability) &middot; Charlton &amp; Polvani 2007, <i>J. Climate</i> 20, 449&ndash;469 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; CMIP6: Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958 (CC&nbsp;BY&nbsp;4.0) &middot; DynVarMIP: Gerber &amp; Manzini 2016, <i>Geosci. Model Dev.</i> 9, 3413&ndash;3425</p>
+<p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+</section>
+
+<section id="shseason">
+<h3>This winter's odds</h3>
+<p class="open"><a href="/strat-record.html#shseason">Open this figure</a></p>
+<p>A <b>model-based</b> reading of this winter&rsquo;s two tested seasonal factors, redrawn when they change. The inputs are the equatorial wind at 50&nbsp;hPa (KIT/FU Berlin monthly soundings; the October&ndash;November mean once both months are in, the latest month before that) and CPC&rsquo;s latest official ONI (with RONI alongside). <b>Left</b>: the share of CMIP6 winters with a December&ndash;March sudden warming when the QBO had the same phase and Ni&ntilde;o-3.4 fell in the same half-degree class, from the five models with a realistic QBO (95&nbsp;% bootstrap interval), with the class above it shown too, because this winter&rsquo;s El Ni&ntilde;o is still strengthening. The small print gives how many of those winters had a warming in December&ndash;January and how many in February&ndash;March. <b>Right</b>: the November&ndash;December and January&ndash;February vortex the <i>observed</i> QBO relation (the QBO item, 68 winters) expects from the QBO alone, with a 90&nbsp;% prediction range.</p>
+<p>What each part rests on: the model shares are significant differences in the models (El Ni&ntilde;o and QBO both p&nbsp;&lt;&nbsp;10<sup>&minus;10</sup>); the QBO&ndash;vortex relation is significant in the observations (r&nbsp;+0.44 in November&ndash;December); the observed El Ni&ntilde;o effect is not significant. The two point opposite ways this year: a westerly QBO argues for a stronger vortex and fewer warmings, a strong El Ni&ntilde;o for more of them, and in the models the El Ni&ntilde;o extra falls almost entirely in February&ndash;March. Nothing in the tropics refines this from week to week: MJO phase, tropical convection and the Brewer&ndash;Dobson upwelling were tested and add nothing significant beyond the state of the vortex itself, which is the thing to watch in November and December.</p>
+<p class="src"><b>Sources.</b> KIT / FU Berlin QBO (atmohub.kit.edu), falling back to the site&rsquo;s IGRA Singapore series &middot; CPC ONI and RONI &middot; CMIP6 (UKESM1-0-LL, MRI-ESM2-0, CESM2-WACCM, CESM2-WACCM-FV2, HadGEM3-GC31-LL; 14,919 winters) &middot; MERRA-2 / NCEP R1 u(60&deg;N, 10&nbsp;hPa) &middot; redrawn when the QBO or ONI changes &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454 &middot; NCEP/NCAR R1: Kalnay et al. 1996, <i>Bull. Amer. Meteor. Soc.</i> 77, 437&ndash;471 &middot; CMIP6: Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958 (CC&nbsp;BY&nbsp;4.0) &middot; QBO: Naujokat 1986, <i>J. Atmos. Sci.</i> 43, 1873&ndash;1877</p>
+</section>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
+</article>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

@@ -99,11 +99,15 @@ def _index(url: str):
         return None
 
 
+Z10_ROWS = 48  # of R.LAT: 90..19.5 N, the rows kept of each member's 10 hPa height
+
+
 def member(date: str, mem: str):
     """One member through gefs_daily.Acc - the reforecast v2's own reduction - or None if incomplete.
 
     -> dict: w_<tag> weekly (5, lat, lon) for gefs_daily.MAPS, e_<tag> daily (35, lat, lon) for every field (summed
-    into the ensemble mean by fetch), m_<tag> daily 2.5 deg, s vortex scalars (16, 35), band (3, 35, lon), and
+    into the ensemble mean by fetch), m_<tag> daily 2.5 deg, n_zg10 the daily 10 hPa height north of 19.5 N (the
+    member sheets, strat/member_sheets.py), s vortex scalars (16, 35), band (3, 35, lon), and
     mjo_fields' chi200 and vwind."""
     hours = range(6, 841, 6)
     urls = [step_url(date, mem, h) for h in hours]
@@ -140,6 +144,7 @@ def member(date: str, mem: str):
     out = {f"w_{t}": G.weekly(r[f"d_{t}"]).astype("float32") for t in G.MAPS}
     out.update({f"e_{t}": r[f"d_{t}"].astype("float32") for t in G.TABLE})
     out.update({f"m_{t}": r[f"m_{t}"].astype("float32") for t in G.MEMBER25})
+    out["n_zg10"] = r["d_zg10"][:, :Z10_ROWS].astype("float32")
     out["s"] = r["s"].astype("float32")
     out["band"] = np.stack([G.band(r[f"d_{t}"]) for t in G.BANDF]).astype("float32")
     try:
@@ -162,8 +167,9 @@ def mjo_fields(r) -> dict:
 
 
 def fetch(date: str, n_members: int, work: Path, procs: int = 1):
-    """Every member -> work/gefs2_<date>.npz: per-member weekly maps, 2.5 deg dailies, vortex scalars, MJO band and χ200,
-    and the ENSEMBLE-MEAN daily fields (e_<tag>) - the member dailies themselves are not kept (2 GB a run)."""
+    """Every member -> work/gefs2_<date>.npz: per-member weekly maps, 2.5 deg dailies, the 10 hPa height north of
+    19.5 N, vortex scalars, MJO band and χ200, and the ENSEMBLE-MEAN daily fields (e_<tag>) - the other member dailies
+    are not kept (2 GB a run)."""
     dest = work / f"gefs2_{date}.npz"
     if dest.exists():
         return dest

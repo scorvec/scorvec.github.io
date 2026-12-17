@@ -1,6 +1,6 @@
 name: Stratosphere history (static MERRA-2 reference)
 
-# The "Stratosphere history" items on stratosphere.html: every winter since 1980, the SSW
+# The "Stratosphere history" items on strat-record.html: every winter since 1980, the SSW
 # catalogue, dripping-paint composites (MERRA-2, and u(60N) in CMIP6 from build_cmip6_drip.py's
 # reference/cmip6_drip.nc), what follows at the surface, and the base rates.
 # Static products: the analysis is done once offline by

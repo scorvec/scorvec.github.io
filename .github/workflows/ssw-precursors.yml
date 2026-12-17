@@ -1,6 +1,6 @@
 name: Stratosphere history, warming study (static + seasonal card)
 
-# The warming-study items of the "Stratosphere history" group on stratosphere.html: who moves first around a
+# The warming-study items of the "Stratosphere history" group on strat-record.html: who moves first around a
 # sudden warming, the QBO and the vortex, El Nino and sudden warmings in CMIP6, and the seasonal-odds card.
 # The analysis is done once offline (scripts/strat/build_ssw_precursors.py -> the small committed
 # reference/ssw_precursors.json); this job only draws it. The three static figures are redrawn when the

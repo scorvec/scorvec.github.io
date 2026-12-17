@@ -79,11 +79,12 @@ step "maps (daily frames, weekly, change)" "$PY" render_maps.py --cycle "$CYCLE"
 par_wait
 
 # polar vortex: ERA5-referenced, de-drifted with the S2S GEPS reforecast tables in the reference set (fixed; their
-# rebuild needs the ECMWF S2S archive and is not part of this job). The loops, the series and the dripping paint read
+# rebuild needs the ECMWF S2S archive and is not part of this job). The loops, the series, the dripping paint and the member sheets read
 # the 10/100 hPa files fetched above, so they run side by side; the longest products start first.
 par "vortex loops" "the previous vortex loops stay" bash -c "$STRAT strat_frames.py --date '$CYCLE'"
 par "vortex series" "the previous vortex series stay" bash -c "$STRAT strat_series.py --hemi nh --date '$CYCLE' && $STRAT strat_series.py --hemi sh --date '$CYCLE'"
 par "dripping paint" "the previous figure stays" bash -c "$STRAT forecast_drip.py --model geps --date '$CYCLE' --out-dir '$OUTROOT/assets/geps'"
+par "member sheets" "the previous sheets stay" bash -c "$STRAT member_sheets.py --model geps --date '$CYCLE' --out-dir '$OUTROOT/assets/geps/anim'"
 par "ensemble clusters" "the previous clusters stay" "$PY" cluster_geps.py --cycle "$CYCLE"
 par "tercile probability maps" "the previous maps stay" "$PY" prob_maps.py --cycle "$CYCLE"
 par "teleconnections" "the previous figures stay" "$PY" telecon_geps.py --cycle "$CYCLE"

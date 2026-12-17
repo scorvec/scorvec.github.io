@@ -73,17 +73,28 @@ PAGES = [
         canonical="https://scorvec.com/circulation.html",
         image="https://scorvec.com/assets/sst/pacjet_aifs_wk1.webp",
     ),
-    # every stratosphere product on one page, by timescale
+    # the stratosphere's forecasts on one page, by question; its record and background on the next
     dict(
         slug="stratosphere",
         out="stratosphere.html",
         active="A_ATMOSPHERE",
         layout="stage",
         title="Stratosphere and the Polar Vortex &mdash; SSW Forecasts &middot; Shawn Corvec",
-        desc="Every stratosphere product by timescale: analyses and the radiosonde QBO, vortex, heat flux and E–P flux "
-        "forecasts to day 35, SEAS5, and every SSW since 1980.",
+        desc="The polar vortex in every model, from today to the season ahead: its strength and the chance of a sudden "
+        "warming, the heat flux and E–P flux driving it, and whether it is reaching the surface.",
         canonical="https://scorvec.com/stratosphere.html",
         image="https://scorvec.com/assets/sst/nh_vortex.webp",
+    ),
+    dict(
+        slug="strat-record",
+        out="strat-record.html",
+        active="A_ATMOSPHERE",
+        layout="stage",
+        title="The Stratosphere&rsquo;s Record &mdash; QBO, Brewer&ndash;Dobson, Every SSW Since 1980 &middot; Shawn Corvec",
+        desc="The QBO from radiosondes and its zero-wind line, the Brewer–Dobson circulation, and every winter and "
+        "sudden stratospheric warming since 1980 with what followed at the surface.",
+        canonical="https://scorvec.com/strat-record.html",
+        image="https://scorvec.com/assets/qbo/qbo_section.webp",
     ),
     # every tropical-wave product on one page (Tropics menu)
     dict(

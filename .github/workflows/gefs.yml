@@ -105,6 +105,8 @@ jobs:
       #   gefs_live --stage draw   the page's weekly maps, change maps, daily loops and vortex diagnostics
       #   forecast_drip            polar-cap height 1000-1 hPa, GEOS FP tail + GEFS days 1-35
       #   gefs_telecon, gefs_regimes, gefs_clusters, gefs_probs, gefs_mjo   the products ported from the GEPS page
+      #   member_sheets            every member's 10 hPa height, a sheet a day (the stratosphere page), from the
+      #                            run file's member dailies
       #   heatflux100_ext          the stratosphere page's 100 hPa eddy heat flux (wave-1 / wave-2), heatflux100.py's
       #                            product with the same climatology and analysed tail
       #   vpm_forecast --gefs      the MJO page's velocity-potential index (data/gefs_vpm.json) and maps of the MJO
@@ -121,6 +123,7 @@ jobs:
           par "GEFS page figures and loops" "the previous figures stay" \
             python scripts/gefs/gefs_live.py --stage draw --date "$D" --site . --procs 4 --work /tmp/gefs_work --ref /tmp/gefs_work/ref
           par "GEFS dripping paint" "the previous figure stays" python scripts/strat/forecast_drip.py --model gefs --date "$D" --out-dir assets/gefs
+          par "GEFS member sheets" "the previous sheets stay" python scripts/strat/member_sheets.py --model gefs --date "$D" --npz "$NPZ" --out-dir assets/gefs/anim
           for p in telecon regimes clusters; do
             par "GEFS $p" "the previous figures stay" python "scripts/gefs/gefs_$p.py" --npz "$NPZ" --date "$D" --site . --cache /tmp/gefs_work/clim \
               --ref /tmp/gefs_work/ref

@@ -10,10 +10,22 @@ One Axes holds the sheet: the stamps are drawn in a polar stereographic plane of
 place, so a sheet of fifty maps costs fifty filled contours and no map projection.
 
     frames = sheets("z10m_aifs", "AIFS-ENS", init, hours, z, anomaly, lat, lon, credit, out_dir, names, states)
+
+Days 1-15 are drawn by polarcap.py from the fields it holds. Days 1-35, the extended runs, are drawn here:
+
+    python member_sheets.py --model gefs --date 20261217 --npz WORK/gefs2_20261217.npz --out-dir assets/gefs/anim
+    python member_sheets.py --model geps --date 20261217 --out-dir assets/geps/anim
+
+GEFS from the daily means gefs_live.py keeps of each member (n_zg10), GEPS from the 00 UTC fields of the files the
+vortex loops and the dripping paint already hold (strat_maps.fetch); -> z10m35_<model>/ and its manifest. Raw model
+output: no drift with lead is removed.
 """
 
 from __future__ import annotations
 
+import argparse
+import json
+import sys
 from functools import cache
 from pathlib import Path
 
@@ -136,9 +148,11 @@ def sheets(
     names: list[str],
     states: np.ndarray | None = None,
     note: str = "",
+    daily: bool = False,
 ) -> list:
     """A sheet per lead of z and anomaly (member, lead, lat, lon; m; lat rising to the pole) into out_dir/rid/, the
-    members named `names`; states (member, lead) are vortex_shape's. -> the loop's frames, for its manifest."""
+    members named `names`; states (member, lead) are vortex_shape's. daily: the fields are means of the day ending at
+    each lead, not the lead's own hour. -> the loop's frames, for its manifest."""
     import vortex_shape as VS
 
     d = out_dir / rid
@@ -159,10 +173,95 @@ def sheets(
             colour, what = tag.get(int(states[i, k]), (None, "")) if states is not None else (None, "")
             stamps.append((f"{names[i]} · {what}" if what else names[i], z[i, k], a[i, k], colour))
         day = int(hr) // 24
-        _sheet(f"{label} · every member's 10 hPa height: {valid:%a %-d %b %HZ} (day {day})", sub + note, credit,
+        if daily:
+            valid -= pd.Timedelta(days=1)  # the day the mean covers
+        when = f"{valid:%a %-d %b}" if daily else f"{valid:%a %-d %b %HZ}"
+        _sheet(f"{label} · every member's 10 hPa height: {when} (day {day})", sub + note, credit,
                stamps, lat, lon, d / f"D{day:02d}.webp")  # fmt: skip
-        frames.append(
-            {"file": f"D{day:02d}.webp", "date": f"{valid:%Y-%m-%d}", "label": f"Day {day} · {valid:%a %-d %b %HZ}"}
-        )
+        frames.append({"file": f"D{day:02d}.webp", "date": f"{valid:%Y-%m-%d}", "label": f"Day {day} · {when}"})
     print(f"  {len(frames)} member sheets -> {d}", flush=True)
     return frames
+
+
+# ------------------------------------------------------------------------------------------- the extended runs
+GEPS_MEMBERS = 21
+CREDIT = {"gefs": "NOAA GEFS (AWS Open Data)", "geps": "ECCC GEPS (MSC Datamart)"}
+LABEL = {"gefs": "GEFS", "geps": "GEPS"}
+
+
+def gefs_members(npz: Path):
+    """-> (names, hours, z (member, day, lat, lon)) on the cells from the run file's daily means, or None."""
+    import polarcap as PC
+
+    with np.load(npz) as f:
+        if "n_zg10" not in f.files:
+            return None
+        z, ms = f["n_zg10"][:, :, ::-1].astype(np.float64), [str(m) for m in f["members"]]  # rows 90..19.5 N
+    if z.shape[2:] != (len(PC.CLAT), len(PC.CLON)):
+        raise SystemExit(f"n_zg10 is not on the cells: {z.shape}")
+    names = ["Control" if m == "gec00" else str(int(m[3:])) for m in ms]
+    return names, [24 * d for d in range(1, z.shape[1] + 1)], z
+
+
+def geps_members(date: str):
+    """-> (names, hours, z) on the cells from the 00 UTC 10 hPa fields, the leads every member has."""
+    import polarcap as PC
+    import strat_maps as sm
+
+    hours, z = [], []
+    for L in range(0, 841, 24):
+        f = sm.fetch(date, "00", "HGT", 10, L)
+        if f is None:
+            continue
+        try:
+            m = sm.datamart.members(Path(f).read_bytes())
+        except Exception as e:  # noqa: BLE001  a broken file: the lead is left out, as a missing one
+            print(f"    unreadable {Path(f).name}: {str(e)[:60]}", flush=True)
+            continue
+        if m.sizes["number"] != GEPS_MEMBERS:
+            continue
+        v = np.roll(
+            m.values.astype(np.float64), 1, axis=0
+        )  # the file's order is the perturbed members, then the control
+        z.append(PC.coarse(v, m.latitude.values, m.longitude.values))
+        hours.append(L)
+    if not hours:
+        return None
+    return ["Control", *(str(i) for i in range(1, GEPS_MEMBERS))], hours, np.stack(z, axis=1)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", choices=tuple(LABEL), required=True)
+    ap.add_argument("--date", required=True)
+    ap.add_argument("--npz", help="GEFS: the run file gefs_live.py --stage fetch wrote")
+    ap.add_argument("--out-dir", required=True, help="the model's loop folder (assets/<model>/anim)")
+    a = ap.parse_args()
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import polarcap as PC
+    import vortex_shape as VS
+
+    init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:8]}")
+    daily = a.model == "gefs"
+    got = gefs_members(Path(a.npz)) if daily else geps_members(a.date)
+    if got is None:
+        print(f"::warning::{LABEL[a.model]}: no member fields at 10 hPa for {a.date}: no member sheets", flush=True)
+        return 0
+    names, hours, z = got
+    N = PC.Normals()
+    # the normal at the lead's hour, or at the middle of the day a daily mean covers
+    at = [init + pd.Timedelta(hours=h - (12 if daily else 0)) for h in hours]
+    anomaly = z - np.stack([N.at("z10", t) for t in at])[None]
+    rid = f"z10m35_{a.model}"
+    out = Path(a.out_dir)
+    frames = sheets(rid, LABEL[a.model], init, hours, z, anomaly, PC.CLAT, PC.CLON, CREDIT[a.model], out, names,
+                    VS.shape(z, PC.CLAT, PC.CLON)["state"], " · daily means" if daily else "", daily)  # fmt: skip
+    man = {"ver": f"{init:%Y%m%d%H}", "days": len(frames), "selectorLabel": "Model", "default": rid,
+           "regions": {rid: {"label": f"Every member's 10 hPa height, {LABEL[a.model]}", "n_frames": len(frames),
+                             "frames": [dict(f, idx=i) for i, f in enumerate(frames)]}}}  # fmt: skip
+    (out / f"{rid}_manifest.json").write_text(json.dumps(man))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

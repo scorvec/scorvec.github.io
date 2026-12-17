@@ -1,6 +1,6 @@
 name: Age of stratospheric air (static MERRA-2 GMI reference)
 
-# The "Age of stratospheric air" item on stratosphere.html: the latitude-height mean age by season, its seasonal cycle,
+# The "Age of stratospheric air" item on strat-record.html: the latitude-height mean age by season, its seasonal cycle,
 # the trend and the ENSO and QBO signals, from the MERRA-2 GMI replay's age-of-air clock tracer, 1980-2019.
 # A static product (a 1980-2019 climatology needs no daily update). The data pull
 # (scripts/strat/fetch_m2gmi_aoa.py, NCCS OPeNDAP) and the statistics (build_age_of_air.py) run once offline and

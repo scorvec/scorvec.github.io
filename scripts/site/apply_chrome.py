@@ -196,8 +196,8 @@ PRODUCTS = [
             ),
         ],
     ),
-    # one hub: stratosphere.html holds every stratosphere product (including the GEPS/GEFS/SEAS5 vortex products and the
-    # QBO tracker); the entries are its sections in the page's order, the days 1-15 sections as one
+    # stratosphere.html holds every stratosphere forecast (the GEPS/GEFS/SEAS5 vortex products among them), in the
+    # page's order with the days 1-15 sections as one; strat-record.html the QBO tracker, the analyses and the history
     (
         "Stratosphere",
         "The polar vortex and the waves going up into it, from today's analysis to the season, and the QBO",
@@ -222,7 +222,7 @@ PRODUCTS = [
                     (
                         "/stratosphere.html#c3svortex",
                         "The season ahead",
-                        "The C3S multi-model December vortex calibrated on its hindcasts, SEAS5's vortex, QBO and annular mode, and this winter's odds from the QBO and ENSO.",
+                        "The C3S multi-model December vortex calibrated on its hindcasts, and SEAS5's vortex, QBO, annular mode and sudden-warming risk.",
                         "Daily",
                         "The winter's vortex from C3S and SEAS5",
                     ),
@@ -239,16 +239,16 @@ PRODUCTS = [
                 "Analyses and history",
                 [
                     (
-                        "/stratosphere.html#qbo",
+                        "/strat-record.html#qbo",
                         "The QBO and today's analyses",
-                        "The QBO from radiosondes since the 1950s and its zero-wind line forecast, the momentum budget, the Brewer–Dobson circulation and the water-vapour tape recorder.",
+                        "The QBO from radiosondes since the 1950s and its zero-wind line forecast, the Brewer–Dobson circulation, the water-vapour tape recorder and the age of air.",
                         "Daily",
-                        "QBO, momentum and the Brewer–Dobson",
+                        "The QBO and the Brewer–Dobson circulation",
                     ),
                     (
-                        "/stratosphere.html#shwinters",
+                        "/strat-record.html#shwinters",
                         "History and studies",
-                        "Every winter and sudden warming since 1980 in MERRA-2 and 15,000 more in CMIP6, with what followed at the surface.",
+                        "Every winter and sudden warming since 1980 in MERRA-2 and 15,000 more in CMIP6, with what followed at the surface, and this winter's odds from the QBO and ENSO.",
                         "Static",
                         "Every winter and warming since 1980",
                     ),
@@ -487,7 +487,8 @@ PAGES = [
     ),  # seasonal model forecasts: C3S + SEAS5 (was seas5.html) + CanSIPS
     dict(path="enso.html", mode="after-body", tabs="enso"),
     dict(path="circulation.html", mode="after-body", tabs="enso"),
-    dict(path="stratosphere.html", mode="after-body", tabs="enso"),  # every stratosphere product
+    dict(path="stratosphere.html", mode="after-body", tabs="enso"),  # every stratosphere forecast
+    dict(path="strat-record.html", mode="after-body", tabs="enso"),  # the QBO, the circulation and past winters
     dict(path="ssw.html", mode="site-header"),  # the days 1-15 sudden-warming summary (scripts/strat/ssw_summary.py)
     dict(path="aam.html", mode="site-header"),  # angular momentum and the length of day (scripts/mjo/src/aam_page.py)
     dict(path="tropical-waves.html", mode="after-body", tabs="enso"),  # every tropical-wave product
@@ -821,7 +822,11 @@ HOME_CARDS = REPO / "assets/site/cards"
 
 
 # an entry whose href moved keeps its picture's file name
-CARD_STEMS = {"/stratosphere.html#c3svortex": "stratosphere_vortex35"}
+CARD_STEMS = {
+    "/stratosphere.html#c3svortex": "stratosphere_vortex35",
+    "/strat-record.html#qbo": "stratosphere_qbo",
+    "/strat-record.html#shwinters": "stratosphere_shwinters",
+}
 
 
 def home_card(href: str) -> str:
