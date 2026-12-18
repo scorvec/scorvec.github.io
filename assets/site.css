@@ -232,13 +232,16 @@ html { scroll-padding-top: 5rem; }   /* a link to a figure lands below the stick
 .sh--compact .sh-has-menu > .sh-menubtn { pointer-events: none; color: var(--c-muted); font-size: 0.95rem; padding-top: 1rem; padding-bottom: 0.3rem; border-bottom: 0; }
 .sh--compact .sh-has-menu > .sh-menubtn::after, .sh--compact .sh-has-menu > .sh-menubtn::before { display: none; }
 
-/* Overlay skin: the homepage hero. Transparent, white type, sits on the photograph. */
+/* Overlay skin: the homepage hero. A dark glass bar with its own edge across the photograph, white type: a fade
+   alone left the name and the menus floating on the picture. */
 .sh--overlay {
   position: absolute; top: 0; left: 0; right: 0;
-  background: transparent; border-bottom: 0;
   --c-ink: #ffffff; --c-accent: #ffffff; --c-accent-soft: rgba(255, 255, 255, 0.14);
-  text-shadow: 0 1px 2px rgba(20, 30, 45, 0.55), 0 2px 14px rgba(20, 30, 45, 0.45);
-  background: linear-gradient(to bottom, rgba(18, 26, 14, 0.42), rgba(18, 26, 14, 0));
+  text-shadow: 0 1px 2px rgba(20, 30, 45, 0.55);
+  background: rgba(14, 20, 26, 0.6);
+  backdrop-filter: saturate(1.2) blur(12px); -webkit-backdrop-filter: saturate(1.2) blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.75);
 }
 .sh--overlay .sh-in { min-height: 84px; justify-content: flex-end; }
 /* the same header once the hero has scrolled away (site.js): the ordinary skin, held at the top of the window */
@@ -246,7 +249,6 @@ html { scroll-padding-top: 5rem; }   /* a link to a figure lands below the stick
 .sh--overlay .sh-brand { font-size: 1.7rem; margin-right: auto; }
 .sh--overlay .sh-brand::after { display: none; }   /* the hero's title says it */
 .sh--overlay .sh-link { font-size: 1.06rem; padding: 0.75rem 0.85rem; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
-.sh--overlay { backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
 .sh--overlay .sh-link::before { background: #fff; }
 .sh--overlay .sh-link:hover, .sh--overlay .sh-has-menu.is-open > .sh-menubtn { background: rgba(255, 255, 255, 0.18); }
 .sh--overlay .sh-toggle { font-size: 1.1rem; padding: 0.65rem 1.1rem; }
