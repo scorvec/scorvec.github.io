@@ -675,7 +675,7 @@
                 msl: { anom: [24], change: [12], spread: [15] } };
   var TICK = { t2m: { anom: [3, 5], change: [1.5, 2.5], spread: [1, 2] }, z500: { anom: [75], change: [50], spread: [30] },
                msl: { anom: [6], change: [3], spread: [3] } };
-  var SIGMA = 3;                                                       // the standardized anomalies' half-range, sd
+  var SIGMA = 5;                                                       // the standardized anomalies' half-range, sd
   // contour levels of the ensemble mean (its B channel): height every 60 m (labelled in dam), pressure every 4 hPa,
   // and the 0 deg C line of the 2 m temperature
   var CONT = { z500: { ci: 60, lo: 4620, hi: 6120, fmt: function (v) { return String(Math.round(v / 10)); } },

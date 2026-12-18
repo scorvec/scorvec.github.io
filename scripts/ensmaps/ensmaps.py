@@ -138,8 +138,8 @@ DATA = "assets/models/data/ensmaps"
 # members' spread (K or deg C, m, hPa)
 ENC = {
     "t2m": {"anom": 0.25, "lo": -78.0, "mean": 0.5, "change": 0.1, "spread": 0.05},
-    "z500": {"anom": 4.0, "lo": 4600.0, "mean": 6.0, "change": 2.0, "sigma": 0.025, "spread": 1.0},
-    "msl": {"anom": 0.4, "lo": 920.0, "mean": 0.6, "change": 0.2, "sigma": 0.025, "spread": 0.1},
+    "z500": {"anom": 4.0, "lo": 4600.0, "mean": 6.0, "change": 2.0, "sigma": 0.04, "spread": 1.0},
+    "msl": {"anom": 0.4, "lo": 920.0, "mean": 0.6, "change": 0.2, "sigma": 0.04, "spread": 0.1},
 }  # fmt: skip
 UNIT = {"t2m": "K", "z500": "m", "msl": "hPa"}
 S3 = "https://noaa-gefs-pds.s3.amazonaws.com"
