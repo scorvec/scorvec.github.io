@@ -7,7 +7,8 @@ Figures (assets/monthly/, webp), per target key (m1 = the month, s1-s3 = the sea
 t2m, prcp):
     fc_<key>_<var>_<region>_<kind>.webp   region nh / na / eu, kind anom (expected anomaly) or prob (tercile
                                           probabilities), dotted where the hindcast has significant skill
-    ingredients_<key>_<var>.webp          the statistical forecast, the C3S mean, GEFS + GEPS (the month) and the issue
+    ingredients_<key>_<var>.webp          each input times its weight (statistical, C3S, GEFS + GEPS): maps that
+                                          add up to the issue, drawn beside them
     components_<key>_<var>.webp           the statistical forecast's six weighted components and their sum
     skill_<key>_<var>.webp                the issued forecast's hindcast correlation and the yearly scores
     outlook_<YYYYMM>_<var>_<kind>.webp    the month's hemispheric maps of every issue, kept
@@ -250,45 +251,79 @@ def panel_row(fig, panels: list, var: str, top: float = 0.82, bar: str = "") -> 
     anom_bar(fig, [0.25, 0.085, 0.5, 0.025], var, bar or f"{TITLE[var]} ({UNIT[var]})")
 
 
-def ingredients_fig(o: dict, s: dict, var: str, path: Path) -> None:
-    """What the issued forecast is made of: the statistical forecast, the C3S mean, GEFS + GEPS (the month) and the issue,
-    each with its weight and its cross-validated ACC on the stage's hindcast years."""
+def area_weights() -> np.ndarray:
+    """cos(latitude) at each point, zero south of LAT0: the weights of a hemispheric mean."""
+    w = np.cos(np.deg2rad(G.LAT_NH))[:, None] * np.ones(len(G.LON))
+    return (w * (G.LAT_NH[:, None] >= LAT0)).ravel()
+
+
+def issued_parts(o: dict, s: dict, var: str) -> tuple[list, list]:
+    """The issued forecast as a sum: [(label, input x its weight at each point, mean weight)] for the inputs it was
+    issued with, and the labels of those tried and left out. A blend stage weighs the forecast it builds on as well,
+    so an earlier input's weight is the product of its own and every later stage's; the models' lead-in term is part
+    of their panel."""
     c, b = s.get("c3s", {}).get(var, {}), s.get("blend", {}).get(var, {})
-    stat = o.get(f"{var}_stat_fc", o[f"{var}_fc"])
-    panels = [
-        (f"Statistical\nACC {s['vars'][var]['nh_acc_mean']:+.2f} ({s['hindcast'][0]}–{s['hindcast'][1]})", stat, None)
-    ]
+    stat = o.get(f"{var}_stat_fc", o[f"{var}_fc"]).astype(float)
+    sv = s["vars"][var]
+    lab = {"stat": f"Statistical\nACC alone {sv['nh_acc_mean']:+.2f} ({s['hindcast'][0]}–{s['hindcast'][1]})"}
+    wts, flds, out = {"stat": np.ones_like(stat)}, {"stat": stat}, []
     if f"{var}_c3s_fc" in o and c:
-        sc = c["scores"]["c3s"]
-        mark = f"weight {c['weight_nh']['c3s']:.2f}" if c["issued"] else "not used"
-        panels.append((f"C3S, {len(c['systems'])} centres\nACC {sc['acc']:+.2f} ({c['years'][0]}–{c['years'][1]}) · {mark}",
-                       o[f"{var}_c3s_fc"], None))  # fmt: skip
+        name = f"C3S, {len(c['systems'])} centres"
+        if c["issued"]:
+            beta = o[f"{var}_c3s_beta"]
+            wts = {"stat": beta[:, 0], "c3s": beta[:, 1]}
+            flds["c3s"] = o[f"{var}_c3s_fc"]
+            lab["c3s"] = f"{name}\nACC alone {c['scores']['c3s']['acc']:+.2f} ({c['years'][0]}–{c['years'][1]})"
+        else:
+            out.append(name)
+    extra = 0.0
     if f"{var}_models_fc" in o and b:
         first = datetime.date(int(s["target"][:4]), int(s["target"][5:]), 1)
-        mark = f"weight {b['weight_nh']['models']:.2f}" if b["issued"] else "not used"
         days = max(r["days"][1] for r in b["runs"].values())
-        panels.append((f"{' + '.join(b['models'])}, 1–{days} {first:%b}\nACC {b['scores']['models']['acc']:+.2f} · {mark}",
-                       o[f"{var}_models_fc"], None))  # fmt: skip
+        name = f"{' + '.join(b['models'])}, 1–{days} {first:%b}"
+        if b["issued"]:
+            beta = o[f"{var}_models_beta"]
+            wts = {k: x * beta[:, 0] for k, x in wts.items()} | {"models": beta[:, 1]}
+            flds["models"] = o[f"{var}_models_fc"]
+            lab["models"] = f"{name}\nACC alone {b['scores']['models']['acc']:+.2f}"
+            if beta.shape[1] > 2:
+                extra = beta[:, 2] * o[f"{var}_lead_fc"]
+        else:
+            out.append(name)
+    w = area_weights()
+    parts = [(lab[k], wts[k] * flds[k] + (extra if k == "models" else 0.0), float((w * wts[k]).sum() / w.sum()))
+             for k in wts]  # fmt: skip
+    return parts, out
+
+
+def ingredients_fig(o: dict, s: dict, var: str, path: Path) -> None:
+    """What the issued forecast is made of: each input times its weight, maps that add up to the issued one beside
+    them, with each input's own cross-validated ACC."""
+    parts, out = issued_parts(o, s, var)
+    panels = [(f"{lab.replace(chr(10), f' × {wt:.2f}' + chr(10), 1)}", fld, None) for lab, fld, wt in parts]
     iv = s["vars"][var]["issued"]
-    panels.append((f"Issued: {' + '.join(iv['inputs'])}\nACC {iv['acc']:+.2f} ({iv['years'][0]}–{iv['years'][1]})",
+    panels.append((f"= the issued forecast\nACC {iv['acc']:+.2f} ({iv['years'][0]}–{iv['years'][1]})",
                    o[f"{var}_fc"], o[f"{var}_sig"]))  # fmt: skip
     n = len(panels)
     fig = plt.figure(figsize=(3.9 * n + 0.4, 5.4))
-    panel_row(fig, panels, var)
+    panel_row(fig, panels, var, bar=f"{TITLE[var]} ({UNIT[var]}): input × weight, adding up to the issued map")
     fig.text(0.01, 0.95, f"{s['target_label']} · {NAME[var]}: what the forecast is made of", fontsize=12.5,
              fontweight="semibold")  # fmt: skip
-    fig.text(0.5, 0.012, CREDIT + " · ACC: cross-validated hindcast, 20–90N", ha="center", fontsize=7.5, color=MUTED)
+    left = f" · tried and left out (no gain in the hindcast): {', '.join(out)}" if out else ""
+    fig.text(0.5, 0.012, CREDIT + " · ACC: cross-validated hindcast, 20–90N" + left, ha="center", fontsize=7.5,
+             color=MUTED)  # fmt: skip
     house.clear(fig, 88)
     fig.savefig(path, dpi=88, pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
 
 
 def components_fig(o: dict, s: dict, var: str, path: Path) -> None:
-    """The statistical forecast's weighted components (those it was issued with) and their sum (before any blend)."""
+    """The statistical input's weighted components and their sum: the statistical forecast before any blend, which
+    is one input of the issued forecast (its weight there in the last panel's title)."""
     contrib = o[f"{var}_contrib"]
     beta = o[f"{var}_beta"]
-    w = np.cos(np.deg2rad(G.LAT_NH))[:, None] * np.ones(len(G.LON))
-    w = (w * (G.LAT_NH[:, None] >= LAT0)).ravel()
+    w = area_weights()
+    share = issued_parts(o, s, var)[0][0][2]
     panels = [*list(enumerate(s["components"])), (None, "sum")]
     fig = plt.figure(figsize=(14.0, 7.4))
     for j, (i, c) in enumerate(panels):
@@ -299,11 +334,11 @@ def components_fig(o: dict, s: dict, var: str, path: Path) -> None:
         lab = (
             f"{s['components'][c]}\nmean weight {float((w * beta[:, i]).sum() / w.sum()):.2f}"
             if i is not None
-            else "Sum"
+            else f"Sum: the statistical input\nweight in the issued forecast {share:.2f}"
         )
         ax.set_title(lab, fontsize=9.2, fontweight="semibold", pad=3, loc="center")
     anom_bar(fig, [0.77, 0.27, 0.2, 0.025], var, f"{UNIT[var]}, component × weight")
-    fig.text(0.01, 0.965, f"{s['target_label']} · {NAME[var]}: the statistical forecast's components", fontsize=12.5,
+    fig.text(0.01, 0.965, f"{s['target_label']} · {NAME[var]}: inside the statistical input", fontsize=12.5,
              fontweight="semibold")  # fmt: skip
     fig.text(0.5, 0.012, CREDIT, ha="center", fontsize=7.5, color=MUTED)
     house.clear(fig, 85)

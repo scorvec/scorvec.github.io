@@ -60,8 +60,11 @@ the statistical forecast, GEPS alone beat GEFS alone for all three variables and
 twelve-month mean hindcast ACC 0.18 for 500&nbsp;hPa height, 0.34 for temperature and 0.18 for precipitation, against
 GEFS&rsquo;s 0.15, 0.30 and 0.15. Either model alone stands in when the other has no run.</p>
 <p>A stage is issued for a variable only where it beats the forecast before it in its cross-validated hindcast. The
-Ingredients view shows each input with its weight and its own hindcast score; the headline skill is that of what was
-issued, on that stage&rsquo;s years.</p>
+Parts view shows each issued input multiplied by its weight at each point, maps that add up to the issued forecast
+drawn beside them, with each input&rsquo;s mean weight and its own hindcast score; an input that was tried and left out is
+named under the maps. A later stage also weighs the forecast it builds on, so the weights need not sum to one. The
+Statistical input view opens that one input into its six components. The headline skill is that of what was issued, on
+that stage&rsquo;s years.</p>
 <p><b>Probabilities, skill and updates.</b></p>
 <p>Each point&rsquo;s terciles are its 1991&ndash;2020 33rd and 67th percentiles. The forecast distribution is that point&rsquo;s own
 climatology, shifted by the forecast and narrowed by the hindcast&rsquo;s error relative to the climatological spread, so a

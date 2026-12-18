@@ -256,7 +256,7 @@
         <div class="fig-toggle" data-sel="key" id="keyBtns" aria-label="Target"></div>
         <div class="fig-toggle" data-sel="var" aria-label="Variable"><button type="button" data-v="t2m"><span class="lf">Temperature</span><span class="ls">Temp</span></button><button type="button" data-v="prcp"><span class="lf">Precipitation</span><span class="ls">Precip</span></button><button type="button" data-v="z500">500 hPa</button></div>
         <div class="fig-toggle" data-sel="reg" aria-label="Region"><button type="button" data-v="nh"><span class="lf">Hemisphere</span><span class="ls">NH</span></button><button type="button" data-v="na"><span class="lf">North America</span><span class="ls">N America</span></button><button type="button" data-v="eu">Europe</button></div>
-        <div class="fig-toggle" data-sel="view" id="viewBtns" aria-label="View"><button type="button" data-v="anom">Anomaly</button><button type="button" data-v="prob"><span class="lf">Probabilities</span><span class="ls">Odds</span></button><button type="button" data-v="ingredients"><span class="lf">Ingredients</span><span class="ls">Inputs</span></button><button type="button" data-v="components"><span class="lf">Components</span><span class="ls">Parts</span></button><button type="button" data-v="skill">Skill</button><button type="button" data-v="update" hidden>Update</button></div>
+        <div class="fig-toggle" data-sel="view" id="viewBtns" aria-label="View"><button type="button" data-v="anom">Anomaly</button><button type="button" data-v="prob"><span class="lf">Probabilities</span><span class="ls">Odds</span></button><button type="button" data-v="ingredients">Parts</button><button type="button" data-v="components"><span class="lf">Statistical input</span><span class="ls">Statistical</span></button><button type="button" data-v="skill">Skill</button><button type="button" data-v="update" hidden>Update</button></div>
       </div>
       <div class="img-wrap mo-map"><img id="mapImg" data-fit data-fit-below="#mapFoot" alt="Claude's long-range forecast map"></div>
       <div class="chart-card-footer" id="mapFoot">
@@ -297,8 +297,8 @@
   "use strict";
   var D = "/assets/monthly/data/", A = "/assets/monthly/";
   var VARS = { t2m: ["2&nbsp;m temperature", "&deg;C", 2], prcp: ["precipitation", "mm/day", 2], z500: ["500&nbsp;hPa height", "m", 1] };
-  var VIEW = { anom: "anomaly", prob: "tercile probabilities", ingredients: "what the forecast is made of",
-               components: "the statistical components", skill: "hindcast skill", update: "the update's two parts" };
+  var VIEW = { anom: "anomaly", prob: "tercile probabilities", ingredients: "its parts, which add up to the forecast",
+               components: "inside the statistical input", skill: "hindcast skill", update: "the update's two parts" };
   var NAME = { TR: "the trend", IX: "the RONI/QBO/vortex regression", EN: "the forecast ENSO teleconnection",
                CA: "the tropical constructed analogue", PE: "local persistence", AN: "the analogue years" };
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
