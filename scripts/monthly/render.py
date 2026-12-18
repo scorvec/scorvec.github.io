@@ -107,9 +107,10 @@ def map_ax(fig, rect, region: str):
     return ax
 
 
-def shade(ax, v, var):
+def shade(ax, v, var, levels=None):
     f, lon = grid(v)
-    m = ax.contourf(lon, G.LAT_NH, f, levels=LEVELS[var], cmap=CMAP[var], extend="both", transform=ccrs.PlateCarree())
+    lv = LEVELS[var] if levels is None else levels
+    m = ax.contourf(lon, G.LAT_NH, f, levels=lv, cmap=CMAP[var], extend="both", transform=ccrs.PlateCarree())
     m.set_edgecolor("face")
     return m
 
@@ -140,10 +141,11 @@ def draw_prob(ax, o, var):
         m.set_edgecolor("face")
 
 
-def anom_bar(fig, rect, var, label):
+def anom_bar(fig, rect, var, label, levels=None):
     cax = fig.add_axes(rect)
-    sm = plt.cm.ScalarMappable(cmap=CMAP[var], norm=mcolors.BoundaryNorm(LEVELS[var], 256, extend="both"))
-    cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both", ticks=LEVELS[var])
+    lv = LEVELS[var] if levels is None else levels
+    sm = plt.cm.ScalarMappable(cmap=CMAP[var], norm=mcolors.BoundaryNorm(lv, 256, extend="both"))
+    cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both", ticks=lv)
     cb.ax.tick_params(labelsize=7.5, length=2)
     cb.outline.set_edgecolor(house.EDGE)
     cb.set_label(label, fontsize=8.5, color=house.INK2)
@@ -238,17 +240,18 @@ def outlook_map(o: dict, s: dict, var: str, region: str, kind: str, path: Path) 
     plt.close(fig)
 
 
-def panel_row(fig, panels: list, var: str, top: float = 0.82, bar: str = "") -> None:
-    """Hemispheric maps side by side (title, field) with one colour bar under them."""
+def panel_row(fig, panels: list, var: str, top: float = 0.82, bar: str = "", levels=None) -> None:
+    """Hemispheric maps side by side (title, field) with one colour bar under them (levels: in place of the
+    forecast maps' own)."""
     n = len(panels)
     wd = 0.98 / n
     for j, (lab, fld, sig) in enumerate(panels):
         ax = polar_ax(fig, [0.01 + j * wd, 0.16, wd - 0.01, top - 0.16])
-        shade(ax, fld, var)
+        shade(ax, fld, var, levels)
         if sig is not None:
             skill_dots(ax, sig)
         ax.set_title(lab, fontsize=9.2, fontweight="semibold", pad=4, loc="center")
-    anom_bar(fig, [0.25, 0.085, 0.5, 0.025], var, bar or f"{TITLE[var]} ({UNIT[var]})")
+    anom_bar(fig, [0.25, 0.085, 0.5, 0.025], var, bar or f"{TITLE[var]} ({UNIT[var]})", levels)
 
 
 def area_weights() -> np.ndarray:

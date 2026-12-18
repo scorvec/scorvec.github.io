@@ -150,10 +150,11 @@ def c3s_benchmark(A: M.Archive, y: int, m: int) -> dict | None:
 
 def figure(label: str, issued: str, o: dict, obs: dict, v: str, path: Path) -> None:
     """One variable of an outlook beside what happened: the issued anomaly, dotted where its hindcast has significant
-    skill, and ERA5's, on one colour scale."""
+    skill, and ERA5's, on one colour scale twice as wide as the forecast maps' (one observed month or season is far
+    rougher than a forecast, and would sit in the end colours)."""
     fig = plt.figure(figsize=(8.6, 5.4))
     panels = [(f"Forecast, issued {issued}", o[f"{v}_fc"], o[f"{v}_sig"]), ("Observed (ERA5)", obs[v], None)]
-    R.panel_row(fig, panels, v)
+    R.panel_row(fig, panels, v, levels=2 * R.LEVELS[v])
     fig.text(0.01, 0.95, f"{label} · {R.NAME[v]}: forecast and observed", fontsize=12.5, fontweight="semibold")
     fig.text(0.5, 0.012, R.CREDIT, ha="center", fontsize=7.5, color=R.MUTED)
     house.clear(fig, 100)
