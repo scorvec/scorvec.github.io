@@ -52,11 +52,15 @@
   .mo-disc summary { cursor: pointer; color: var(--ink); font-weight: 600; }
   .mo-disc p { font-size: 0.9rem; color: var(--ink2); line-height: 1.7; margin: 0.6rem 0 0; max-width: 115ch; }
   .mo-disc .note { border-left: 3px solid var(--accent); background: var(--accent-light); padding: 0.6rem 0.9rem; }
+  .mo-tally { font-size: 1rem; color: var(--ink); margin: 0 0 0.8rem; }
+  .mo-ver { margin: 0 0 1.4rem; max-width: 900px; }
+  .mo-ver img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+  .mo-ver figcaption { font-size: 0.9rem; color: var(--ink2); line-height: 1.6; margin-top: 0.4rem; }
+  .mo-earlier summary { cursor: pointer; color: var(--ink); font-weight: 600; margin-bottom: 0.9rem; }
   table.rec { border-collapse: collapse; font-size: 0.875rem; margin: 0.2rem 0 1rem; font-variant-numeric: tabular-nums; }
   table.rec th, table.rec td { padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--rule); text-align: right; }
   table.rec th:first-child, table.rec td:first-child, table.rec th:nth-child(2), table.rec td:nth-child(2) { text-align: left; }
   table.rec th { font-weight: 600; color: var(--ink); }
-  table.rec td small { color: var(--muted); }
   .tblwrap { overflow-x: auto; padding: 0 1.4rem 0.6rem; }
   .ls { display: none; }
   @media (max-width: 600px) {
@@ -285,8 +289,12 @@
     </section>
 
     <section class="chart-card" id="record">
-      <div class="chart-card-header"><h2>Record</h2></div>
+      <div class="chart-card-header"><h2>Forecast and observed</h2></div>
+      <div class="mo-ctl">
+        <div class="fig-toggle" id="recBtns" aria-label="Variable"><button type="button" data-v="t2m" class="on"><span class="lf">Temperature</span><span class="ls">Temp</span></button><button type="button" data-v="prcp"><span class="lf">Precipitation</span><span class="ls">Precip</span></button><button type="button" data-v="z500">500 hPa</button></div>
+      </div>
       <div class="tblwrap" id="rec"><p class="chart-sources">Loading&hellip;</p></div>
+      <div class="tblwrap" id="recEnso"></div>
     </section>
   </div>
 
@@ -520,14 +528,15 @@
   }
 
   // ------------------------------------------------------------------------------------------------ the record
-  function cell(x) {
-    if (!x) return "&ndash;";
-    var t = "ACC <b>" + sgn(x.acc, 2) + "</b><br><small>trend " + sgn(x.acc_trend, 2);
-    if (x.stat_acc !== undefined) t += " &middot; statistical " + sgn(x.stat_acc, 2);
-    if (x.c3s_acc !== undefined) t += " &middot; C3S " + sgn(x.c3s_acc, 2);
-    if (x.models_acc !== undefined) t += " &middot; GEFS " + sgn(x.models_acc, 2);
+  var recVar = "t2m", SHOWN = 4;
+  function share(x) { return Math.round(100 * x) + "&nbsp;%"; }
+
+  function scoreLine(x) {
+    var t = "pattern correlation <b>" + sgn(x.acc, 2) + "</b> (the warming trend alone " + sgn(x.acc_trend, 2);
+    if (x.c3s_acc !== undefined) t += ", C3S " + sgn(x.c3s_acc, 2);
+    t += ") &middot; sign right over " + share(x.sign) + " of the area";
     if (x.rpss !== undefined) t += " &middot; RPSS " + sgn(x.rpss, 2);
-    return t + "</small>";
+    return t;
   }
 
   function ensoRecord(rows) {
@@ -540,14 +549,25 @@
       }).join("") + '</tbody></table><p class="chart-sources">Mean absolute error (&deg;C) against ERSSTv6 Ni&ntilde;o-3.4 over the months observed so far.</p>';
   }
 
+  // every scored forecast beside what happened, newest first; an update is listed but left out of the tally
   function record(rows) {
-    if (!rows.length) return '<p class="chart-sources">No map forecast scored yet: each is scored against ERA5 once its target is over (the first, November 2026, in mid-December).</p>';
-    var h = '<table class="rec"><thead><tr><th>Target</th><th>Issued</th><th>2 m temperature</th><th>Precipitation</th><th>500 hPa height</th><th></th></tr></thead><tbody>';
-    rows.forEach(function (r) {
-      h += "<tr><td>" + r.label + "</td><td>" + r.issued + "</td><td>" + cell(r.t2m) + "</td><td>" + cell(r.prcp) + "</td><td>" + cell(r.z500) +
-        "</td><td>" + (r.figure ? '<a href="' + A + r.figure + '">maps</a>' : "") + "</td></tr>";
-    });
-    return h + "</tbody></table>";
+    rows = rows.filter(function (r) { return r[recVar]; });
+    if (!rows.length) return '<p class="chart-sources">No forecast of this variable scored yet: each is scored against ERA5 once its target is over.</p>';
+    var own = rows.filter(function (r) { return !r.update; }), n = own.length;
+    var mean = function (k) { return own.reduce(function (a, r) { return a + r[recVar][k]; }, 0) / n; };
+    var beat = own.filter(function (r) { return r[recVar].acc > r[recVar].acc_trend; }).length;
+    var h = '<p class="mo-tally"><b>' + n + "</b> forecast" + (n > 1 ? "s" : "") + " scored &middot; mean pattern correlation <b>" + sgn(mean("acc"), 2) +
+      "</b> &middot; sign right over " + share(mean("sign")) + " of the area &middot; beat the warming trend alone in " + beat + " of " + n + "</p>";
+    var one = function (r) {
+      var f = r.figures && r.figures[recVar];
+      return '<figure class="mo-ver">' + (f ? '<img loading="lazy" src="' + A + f + '" alt="' + r.label + ": " +
+        VARS[recVar][0].replace("&nbsp;", " ") + ', forecast and observed">' : "") +
+        "<figcaption><b>" + r.label + "</b> &middot; issued " + r.issued + " &middot; " + scoreLine(r[recVar]) + "</figcaption></figure>";
+    };
+    h += rows.slice(0, SHOWN).map(one).join("");
+    if (rows.length > SHOWN) h += '<details class="mo-earlier"><summary>Earlier forecasts (' + (rows.length - SHOWN) + ")</summary>" +
+      rows.slice(SHOWN).map(one).join("") + "</details>";
+    return h;
   }
 
   // ------------------------------------------------------------------------------------------------- loading
@@ -579,7 +599,14 @@
     E = r[1];
     chips(r[4], E);
     $("disc").innerHTML = discussion(r[2]);
-    $("rec").innerHTML = record(r[3]) + ensoRecord(r[5]);
+    $("rec").innerHTML = record(r[3]);
+    $("recEnso").innerHTML = ensoRecord(r[5]);
+    $("recBtns").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"); if (!b) return;
+      recVar = b.dataset.v;
+      this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      $("rec").innerHTML = record(r[3]);
+    });
     if (!E) { $("enso").hidden = true; return; }
     ensoAll();
     $("idxBtns").addEventListener("click", function (ev) {

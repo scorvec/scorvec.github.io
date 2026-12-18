@@ -21,7 +21,7 @@ Niño-3.4: each enso_<YYYYMM>.json (enso_fc.py) against the observed months of a
 (ERSSTv6, 1991-2020): the error of Claude's forecast, the statistical model and the C3S mean at every lead observed.
 
 Writes assets/monthly/data/verification.json (one row per target, newest first), verification_enso.json and
-assets/monthly/verify_<YYYYMM>.webp (a month's outlook beside what happened).
+assets/monthly/verify_<file>_<var>.webp (each outlook's map beside what happened, one per variable).
 """
 
 from __future__ import annotations
@@ -148,30 +148,16 @@ def c3s_benchmark(A: M.Archive, y: int, m: int) -> dict | None:
     return out
 
 
-def figure(label: str, o: dict, obs: dict, sc: dict, variables, path: Path) -> None:
-    nv = len(variables)
-    fig = plt.figure(figsize=(12.4, 5.4 * nv + 0.6))
-    h = 1.0 / nv
-    for r, v in enumerate(variables):
-        for c, (fld, name) in enumerate(((o[f"{v}_fc"], "Forecast"), (obs[v], "ERA5"))):
-            ax = R.polar_ax(fig, [0.02 + c * 0.45, 1 - (r + 1) * h + 0.06 * h, 0.42, 0.78 * h])
-            R.shade(ax, fld, v)
-            t = f"{name}: {R.TITLE[v]}"
-            if c == 0:
-                t += f"\nACC {sc[v]['acc']:+.2f} (trend alone {sc[v]['acc_trend']:+.2f})"
-                if "rpss" in sc[v]:
-                    t += f", RPSS {sc[v]['rpss']:+.2f}"
-                if "c3s_acc" in sc[v]:
-                    t += f", C3S ACC {sc[v]['c3s_acc']:+.2f}"
-            ax.set_title(t, fontsize=9.5, fontweight="bold", pad=4)
-        cax = fig.add_axes([0.92, 1 - (r + 1) * h + 0.15 * h, 0.012, 0.6 * h])
-        sm = plt.cm.ScalarMappable(cmap=R.CMAP[v], norm=matplotlib.colors.BoundaryNorm(R.LEVELS[v], 256, extend="both"))
-        cb = fig.colorbar(sm, cax=cax, extend="both", ticks=R.LEVELS[v][::2])
-        cb.ax.tick_params(labelsize=7)
-        cb.set_label(R.UNIT[v], fontsize=8)
-    fig.suptitle(f"{label}: the forecast against what happened", x=0.02, ha="left", fontsize=14, fontweight="bold")
-    fig.text(0.5, 0.004, R.CREDIT, ha="center", fontsize=7.5, color=R.MUTED)
-    fig.savefig(path, dpi=80, facecolor="white", pil_kwargs={"quality": 82, "method": 6})
+def figure(label: str, issued: str, o: dict, obs: dict, v: str, path: Path) -> None:
+    """One variable of an outlook beside what happened: the issued anomaly, dotted where its hindcast has significant
+    skill, and ERA5's, on one colour scale."""
+    fig = plt.figure(figsize=(8.6, 5.4))
+    panels = [(f"Forecast, issued {issued}", o[f"{v}_fc"], o[f"{v}_sig"]), ("Observed (ERA5)", obs[v], None)]
+    R.panel_row(fig, panels, v)
+    fig.text(0.01, 0.95, f"{label} · {R.NAME[v]}: forecast and observed", fontsize=12.5, fontweight="semibold")
+    fig.text(0.5, 0.012, R.CREDIT, ha="center", fontsize=7.5, color=R.MUTED)
+    house.clear(fig, 100)
+    fig.savefig(path, dpi=100, pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
 
 
@@ -229,6 +215,7 @@ def main() -> int:
         }
         if "update" in summ:
             row["label"] += " (update)"
+            row["update"] = True
         bench = None if span > 1 or any(f"{v}_c3s_fc" in o for v in variables) else c3s_benchmark(A, y, m)
         for v in variables:
             s = scores(o[f"{v}_fc"], obs[v], w)
@@ -243,11 +230,12 @@ def main() -> int:
                 b = scores(bench[v], obs[v], w)
                 s["c3s_acc"], s["c3s_rmse"], s["c3s_n"] = b["acc"], b["rmse"], int(bench[f"{v}_n"])
             row[v] = s
-        if span == 1:
-            fp = R.ASSETS / f"verify_{tag}.webp"
+        row["figures"] = {}
+        for v in variables:
+            fp = R.ASSETS / f"verify_{p.stem}_{v}.webp"
             if not fp.exists():  # drawn once; the scores are recomputed every run (ERA5T is replaced by ERA5 later)
-                figure(summ["target_label"], o, obs, row, variables, fp)
-            row["figure"] = fp.name
+                figure(row["label"], summ["issued"], o, obs, v, fp)
+            row["figures"][v] = fp.name
         rows.append(row)
         print(f"verified {p.stem}: " + ", ".join(f"{v} ACC {row[v]['acc']:+.2f}" for v in variables), flush=True)
     rows.sort(key=lambda r: (r["target"], r["issued"]), reverse=True)
