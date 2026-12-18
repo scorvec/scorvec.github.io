@@ -226,7 +226,7 @@ def aam(D: dict, out: Path) -> bool:
     fc_t = days(A["valid"]) if "valid" in A else None
     run = f" and {run_name(D)}" if fc_t is not None else ""
     F = Fig(
-        f"Angular momentum of the winds: the globe and each hemisphere · ERA5{run}",
+        f"Atmospheric angular momentum: the globe and each hemisphere · ERA5{run}",
         WIDTH,
         6.4,
         [
@@ -276,7 +276,7 @@ def aam(D: dict, out: Path) -> bool:
     ax.set_xlim(span[0], span[-1])
     ax.xaxis.set_major_locator(mdates.MonthLocator())
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: _month(v)))
-    ax.set_ylabel(f"angular momentum of the winds, {UNIT}")
+    ax.set_ylabel(f"atmospheric angular momentum, {UNIT}")
     F.save(out / "aam.webp")
     return True
 
@@ -854,7 +854,7 @@ def runs(D: dict, out: Path, reg: str) -> bool:
         line_key(f"earlier runs, from {R[0]['init'].replace('T', ' ')}", "#9fb4c6", 1.8),
     ]
     F = Fig(
-        f"{REGION[reg]} angular momentum of the winds against normal: the last {n} {D['runs']['model']} runs",
+        f"{REGION[reg]} atmospheric angular momentum against normal: the last {n} {D['runs']['model']} runs",
         WIDTH,
         5.8,
         H,
@@ -962,7 +962,7 @@ def zonal(D: dict, out: Path) -> bool:
     lim = max(1.0, np.nanpercentile(both, 99))
     cmap = LinearSegmentedColormap.from_list("aam", ["#1f5c99", "#7ea6cf", "#f3f1ec", "#e3a074", "#9c3d10"])
     F = Fig(
-        f"Angular momentum of the winds against normal by latitude · ERA5, then {run_name(D)}", WIDTH, 6.4, right=1.25
+        f"Atmospheric angular momentum against normal by latitude · ERA5, then {run_name(D)}", WIDTH, 6.4, right=1.25
     )
     ax = F.axes()
     ax.grid(visible=False)
@@ -993,7 +993,7 @@ def phase(D: dict, out: Path) -> bool:
         line_key("ERA5 and analyses, oldest palest", "#4a4744", 1.6, marker="o"),
         line_key("IFS-ENS mean, ending at the star", IFS, marker="o"),
     ]
-    F = Fig(f"Angular momentum of the winds against its own tendency · {run_name(D)}", WIDTH, 7.0, H)
+    F = Fig(f"Atmospheric angular momentum against its own tendency · {run_name(D)}", WIDTH, 7.0, H)
     for i, (key, name) in enumerate((("nh", "Northern Hemisphere"), ("sh", "Southern Hemisphere"))):
         o = O[key]
         m, dm, k = arr(o["m"]), arr(o["dm"]), o["n_obs"]
