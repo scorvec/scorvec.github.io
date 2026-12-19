@@ -14,8 +14,10 @@ on:
         description: 'Commit and push the build to main (false = build only, upload the json as an artifact)'
         type: boolean
         default: true
-  schedule:
-    - cron: '40 21 * * *'
+  # Paused: FRED's csv endpoint answers the runners with HTTP 403. Restore the schedule (and the page's menu entry,
+  # apply_chrome.py PAUSED) once the fetch uses FRED's API with a key.
+  # schedule:
+  #   - cron: '40 21 * * *'
 
 permissions:
   contents: write
