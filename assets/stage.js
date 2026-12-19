@@ -164,6 +164,8 @@
     if (FIND) wireFind(sheet.querySelector(".ss-sheet-find input"), sheet.querySelector(".ss-sheet-list"), ".ss-sheet-g", function (id) { closeSheet(); choose(id); });
     sheet.addEventListener("click", function (e) {
       if (e.target.closest("[data-close]")) { closeSheet(); return; }
+      var t = e.target.closest(".ss-sheet-t");
+      if (t) { t.setAttribute("aria-expanded", t.closest(".ss-sheet-g").classList.toggle("open") ? "true" : "false"); return; }
       var b = e.target.closest("button[data-p], button[data-s]"); if (b) { closeSheet(); choose(b.dataset.p || b.dataset.s); }
     });
     sheet.addEventListener("keydown", function (e) {
@@ -174,7 +176,7 @@
         f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {      // move through the list
-        var items = Array.prototype.slice.call(sheet.querySelectorAll(".ss-sheet-list button"));
+        var items = Array.prototype.slice.call(sheet.querySelectorAll(".ss-sheet-list button")).filter(function (x) { return x.offsetParent; });
         var k = items.indexOf(document.activeElement); if (k < 0) return;
         e.preventDefault(); items[Math.max(0, Math.min(items.length - 1, k + (e.key === "ArrowDown" ? 1 : -1)))].focus();
       }
@@ -227,7 +229,11 @@
     if (START.length) html += '<div class="ss-start"><h3>Start here</h3>' + START.map(startItem).join("") + "</div>";
     GROUPS.forEach(function (g) {
       var its = g.items.filter(function (p) { return shown(p[0]); }); if (!its.length) return;
-      html += '<div class="ss-sheet-g"><h3>' + (g.ico ? '<span aria-hidden="true">' + g.ico + '</span> ' : "") + g.label + '</h3>';
+      // the rail's accordion: the group holding the plot on show (and STAGE.open's) open, the rest a title and a count
+      var open = KEEP.indexOf(g.label) >= 0 || its.some(function (p) { return p[0] === lead(sel.p); });
+      html += '<div class="ss-sheet-g' + (open ? " open" : "") + '"><h3><button type="button" class="ss-sheet-t" aria-expanded="' + open + '">' +
+        '<span class="car" aria-hidden="true"></span>' + (g.ico ? '<span aria-hidden="true">' + g.ico + '</span> ' : "") +
+        '<span class="lbl">' + g.label + '</span><span class="n">' + its.length + '</span></button></h3>';
       its.forEach(function (p) {
         html += '<button type="button" data-p="' + p[0] + '"' + (p[0] === lead(sel.p) ? ' aria-current="true"' : "") + '>' +
           '<span>' + p[1] + '</span>' + (p[2] ? '<small>' + p[2] + '</small>' : "") + '</button>';
