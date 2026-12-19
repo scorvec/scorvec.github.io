@@ -702,6 +702,7 @@
     return (vU(mi) >= 10 ? Math.round(vU(mi)) : vU(mi).toFixed(1)) + (state.unit === "F" ? " mi" : " km");
   }
   function gU(ft) { return state.unit === "F" ? ft : ft * 0.3048; }
+  var NO_CIG = 25000;   // ft: no ceiling, and any ceiling above it, are drawn on one line at the top of the chart
   function fG(ft) { return ft == null ? "none" : Math.round(gU(ft)).toLocaleString() + (state.unit === "F" ? " ft" : " m"); }
   var LANES = ["Haze/smoke", "Mist", "Fog", "Drizzle", "Rain", "Snow/ice", "Freezing", "T-storm"];
   function lane(s) {
@@ -870,12 +871,20 @@
   function typeK() { return innerWidth >= 1800 ? 19 / 14 : innerWidth >= 1000 ? 17 / 14 : 1; }
   function niceStep(span, n) { var raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
     return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+  // the left margin a chart needs: its widest tick label, and its axis title's line beside them
+  Panel.prototype.leftFor = function (spec) {
+    var c = this.ctx, K = typeK(), w = 0;
+    c.font = 14 * K + "px " + getComputedStyle(document.body).fontFamily;
+    (spec.yticks || []).forEach(function (t) { w = Math.max(w, c.measureText(t[1]).width); });
+    return Math.ceil(w + 10 + (spec.ylabel ? 26 * K : 4));
+  };
   Panel.prototype.draw = function (spec) {
     this.spec = spec; this.size();
     var c = this.ctx, W = this.w, H = this.h, dpr = this.dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     var K = typeK();
-    var L = (spec.left || 54) * K, R = 14, Tp = 10, B = (spec.bottom == null ? 34 : spec.bottom) * K, pw = W - L - R, ph = H - Tp - B;
+    c.font = 14 * K + "px " + getComputedStyle(document.body).fontFamily;
+    var L = spec.L || this.leftFor(spec), R = 14, Tp = 10, B = (spec.bottom == null ? 34 : spec.bottom) * K, pw = W - L - R, ph = H - Tp - B;
     var x0 = spec.xr[0], x1 = spec.xr[1], y0 = spec.yr[0], y1 = spec.yr[1];
     var sx = function (x) { return L + (x - x0) / (x1 - x0) * pw; }, sy = function (y) { return Tp + (1 - (y - y0) / (y1 - y0)) * ph; };
     this.sx = sx; this.sy = sy; this.box = [L, Tp, pw, ph]; this.ix = function (px) { return x0 + (px - L) / pw * (x1 - x0); };
@@ -910,6 +919,7 @@
         c.stroke();
       }
       var ms = (S.marker || 0) * K;
+      if (S.mode !== "points" && n > 1 && (sx(xs[n - 1]) - sx(xs[0])) / (n - 1) < 2.2 * ms) ms = 0;   // a dot per reading only where they stand apart
       if (ms) for (var j = 0; j < n; j++) { var v = ys[j]; if (v == null || isNaN(v)) continue; var X2 = sx(xs[j]), Y2 = sy(v);
         if (S.glyph === "plus") { c.beginPath(); c.moveTo(X2 - ms, Y2); c.lineTo(X2 + ms, Y2); c.moveTo(X2, Y2 - ms); c.lineTo(X2, Y2 + ms); c.stroke(); }
         else { c.beginPath(); c.arc(X2, Y2, ms, 0, 6.283); c.fill(); } }
@@ -943,7 +953,7 @@
       else if (kind === "gst") y = o[GST] == null ? null : wU(o[GST]);
       else if (kind === "dir") y = (o[DIR] == null || !o[SPD]) ? null : o[DIR];
       else if (kind === "v") y = o[VIS] == null ? null : vU(o[VIS]);
-      else if (kind === "c") y = o[CIG] == null ? null : gU(o[CIG]);
+      else if (kind === "c") y = o[CIG] != null ? gU(Math.min(o[CIG], NO_CIG)) : (o[T] != null || o[VIS] != null) ? gU(NO_CIG) : null;
       else if (kind === "w") { var l = lane(o[WX]); y = l < 0 ? null : l; }
       if ((kind === "t" || kind === "d" || kind === "spd" || kind === "gst" || kind === "dir" || kind === "w") && y == null) return;
       xs.push(X); ys.push(y); ex.push(o);
@@ -974,18 +984,21 @@
       }
     });
     if (!isFinite(ymin)) { ymin = 0; ymax = 1; }
-    var yr, yticks = [], ylabel, left = vr === "k" ? 66 : 58;
-    if (vr === "w") { yr = [-0.6, 7.6]; yticks = LANES.map(function (l, k) { return [k, l]; }); left = 96; ylabel = ""; }
+    var yr, yticks = [], ylabel;
+    if (vr === "w") { yr = [-0.6, 7.6]; yticks = LANES.map(function (l, k) { return [k, l]; }); ylabel = ""; }
     else {
       if (vr === "k" || vr === "v" || vr === "c") ymin = 0;
       var pad = (ymax - ymin) * 0.06 || 1; yr = [ymin - (ymin === 0 ? 0 : pad), ymax + pad];
       if (vr === "k") yr[1] = ymax + (ymax - ymin) * 0.22 + 2;
       var st_ = niceStep(yr[1] - yr[0], 6); for (var t = Math.ceil(yr[0] / st_) * st_; t <= yr[1]; t += st_) yticks.push([t, (Math.abs(t) >= 1000 ? Math.round(t).toLocaleString() : +t.toFixed(2)) + ""]);
-      ylabel = { t: "Temperature °" + state.unit, d: "Dewpoint °" + state.unit, k: "Wind " + WUL[state.wu] + " (line sustained, + gusts)",
-        v: "Visibility " + (state.unit === "F" ? "mi" : "km"), c: "Ceiling " + (state.unit === "F" ? "ft" : "m") + " AGL (gaps = none)" }[vr];
+      if (vr === "c" && ymax >= gU(NO_CIG)) {   // the top line says what it is, in place of a height
+        yticks = yticks.filter(function (k) { return k[0] < gU(NO_CIG) - st_ * 0.6; }); yticks.push([gU(NO_CIG), "none"]);
+      }
+      ylabel = { t: "Temperature °" + state.unit, d: "Dewpoint °" + state.unit, k: "Wind " + WUL[state.wu] + " (+ gusts)",
+        v: "Visibility " + (state.unit === "F" ? "mi" : "km"), c: "Ceiling " + (state.unit === "F" ? "ft" : "m") + " AGL" }[vr];
     }
     over = overlays(isoSt, vr);
-    P1.draw({ xr: xr, yr: yr, yticks: yticks, ylabel: ylabel, left: left, series: series, over: over });
+    var spec1 = { xr: xr, yr: yr, yticks: yticks, ylabel: ylabel, series: series, over: over }, spec2 = null;
     var lbl = document.getElementById("ctitle").textContent + ". Its tile below gives the latest reading and today's extremes.";
     if (P1.cv.getAttribute("aria-label") !== lbl) P1.cv.setAttribute("aria-label", lbl);
     // direction panel
@@ -1004,9 +1017,12 @@
           if (b >= a) seg(a, b); else { seg(a, 360); seg(0, b); } });
         c.globalAlpha = 1;
       });
-      P2.draw({ xr: xr, yr: [-8, 368], left: left, bottom: 26, ylabel: "Direction (from)", under: dunder,
-        yticks: [[0, "N 0°"], [90, "E 90°"], [180, "S 180°"], [270, "W 270°"], [360, "N 360°"]], series: ds });
+      spec2 = { xr: xr, yr: [-8, 368], bottom: 26, ylabel: "Direction (from)", under: dunder,
+        yticks: [[0, "N 0°"], [90, "E 90°"], [180, "S 180°"], [270, "W 270°"], [360, "N 360°"]], series: ds };
     } else P2.el.hidden = true;
+    spec1.L = P1.leftFor(spec1);
+    if (spec2) { spec1.L = spec2.L = Math.max(spec1.L, P2.leftFor(spec2)); P2.draw(spec2); }   // the two panels' plots line up
+    P1.draw(spec1);
   }
 
   function overlays(st, vr) {
@@ -1017,7 +1033,7 @@
         var mv = metarVals(r.raw), y = null;
         if (vr === "t") y = mv.t == null ? null : cU(mv.t); else if (vr === "d") y = mv.d == null ? null : cU(mv.d);
         else if (vr === "k") y = mv.spd == null ? null : wU(mv.spd); else if (vr === "v") y = mv.vis == null ? null : vU(mv.vis);
-        else if (vr === "c") y = mv.cig == null ? null : gU(mv.cig); else { var l = lane(mv.wx); y = l < 0 ? null : l; }
+        else if (vr === "c") y = gU(Math.min(mv.cig == null ? NO_CIG : mv.cig, NO_CIG)); else { var l = lane(mv.wx); y = l < 0 ? null : l; }
         if (y == null) return;
         var X = sx(lx(r.e, tz)), Y = sy(y), z = 5.5;
         c.strokeStyle = r.type === "SPECI" ? "#d0681e" : "#7d8079"; c.lineWidth = 1.6;
@@ -1037,7 +1053,9 @@
         c.setLineDash([6, 4]); c.lineWidth = 1.2; c.strokeStyle = st.s.color; c.globalAlpha = 0.7;
         [st.day.max, st.day.min].forEach(function (v, k) { var Y = sy(cU(v)); c.beginPath(); c.moveTo(0, Y); c.lineTo(4000, Y); c.stroke();
           c.globalAlpha = 1; c.fillStyle = "#1d211b"; c.textAlign = "left"; c.font = 14 * typeK() + "px " + getComputedStyle(document.body).fontFamily;
-          c.fillText("yesterday " + (k ? "low " : "high ") + fT(v) + state.unit + " (official)", P1.box[0] + 8, Y + (k ? 10 : -9) * typeK()); c.globalAlpha = 0.7; });
+          var txt = "yesterday " + (k ? "low " : "high ") + fT(v) + state.unit + " (official)", ty = Y + (k ? 11 : -11) * typeK();
+          c.fillStyle = "rgba(255,255,255,0.86)"; c.fillRect(P1.box[0] + 5, ty - 9 * typeK(), c.measureText(txt).width + 6, 18 * typeK());   // readable over the trace
+          c.fillStyle = "#1d211b"; c.fillText(txt, P1.box[0] + 8, ty); c.globalAlpha = 0.7; });
         c.setLineDash([]); c.globalAlpha = 1;
       }
     });
