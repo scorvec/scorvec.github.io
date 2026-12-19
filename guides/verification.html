@@ -256,7 +256,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Model verification page</p>
   <h1>Methods: the model verification page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/verification.html">Open the model verification page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Summary</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Summary</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>NOAA's GFS, ECMWF's physics model (the IFS control, the single unperturbed run of the IFS), ECMWF's AI model (AIFS)
@@ -586,6 +586,46 @@ test against no skill passes a 10% false-discovery rate over the chart and as a 
 ensemble lies on the diagonal. A curve is drawn once the sample
 holds 30 events and 30 non-events, each of its points 30 cases, and a point where the event never came, or always did,
 has no interval.</p>
+</section>
+
+<section id="grainscores">
+<h3>Global rain: scores</h3>
+<p class="open"><a href="/verification.html#grainscores">Open this figure</a></p>
+<p>The four ensembles' 24-hour rain is scored over the globe against IMERG, NASA's satellite rain analysis (GPM IMERG
+Late, daily), averaged from its 0.1&deg; grid onto the same 0.5&deg; cells as the forecasts, between 60&deg;S and
+60&deg;N, land and ocean. Each run's fifteen 00Z to 00Z days are scored cell by cell with every member, and summed
+over a region with each cell weighted by its area. Every ensemble is scored on the same runs and days.</p>
+<p>The first row of charts, by forecast day: the CRPS skill, one minus the CRPS divided by that of a forecast that
+always issues the cell's own climate; each ensemble's CRPS as a percentage above or below the reference ensemble's;
+the ensemble mean's total rain divided by IMERG's (1 is unbiased); and the members' spread over the error of their
+mean (1 for a calibrated ensemble). The climate is the window's own: for each cell, the distribution of IMERG's days
+over the days the window's forecasts verify on. It is a hard reference to beat, since it has seen the days it is
+scored on, so skill read from these charts is on the cautious side.</p>
+<p>The second row takes days with at least the chosen amount in a cell. The Brier skill compares the forecast
+probabilities with a forecast of the cell's own frequency of such days. The area under the ROC curve measures how
+well the probabilities separate the days with the event from those without, 0.5 being chance. The last two panels
+count a forecast of 20% or more as a warning: the share of such days that had one, and the share of warnings with no
+such day. Amounts are means over a 0.5&deg; cell, about 50&nbsp;km across, so 50&nbsp;mm here is a rarer and wider event
+than 50&nbsp;mm at a gauge.</p>
+<p>Reliability and the rank histograms are drawn for days 1&ndash;3, 4&ndash;7 and 8&ndash;15. A point of a reliability
+curve needs 200 cells with that forecast probability. In the rank histograms an amount under 0.1&nbsp;mm counts as no
+rain in both the members and IMERG, and ties are split at random.</p>
+<p>Intervals are 95% Student t intervals over the runs, allowing for the correlation of runs a day apart; those of the
+ROC area and the warnings come from drawing the runs again in blocks of fifteen. A marker is filled where its test
+(skill of zero, a ratio of one, no difference from the reference) passes a 10% false-discovery rate over the chart.</p>
+<p>IMERG is itself an estimate. It is weakest over snow and ice, in cold-season and mountain rain and for light rain
+over the oceans, so a difference from IMERG there is partly IMERG's own error; the Late run has no gauge
+adjustment.</p>
+</section>
+
+<section id="grainmaps">
+<h3>Global rain: maps</h3>
+<p class="open"><a href="/verification.html#grainmaps">Open this figure</a></p>
+<p>Two maps for each ensemble and lead group, on 1&deg; cells over the newest year of runs in the database: the
+ensemble mean's total rain divided by IMERG's, and the CRPS skill against the cell's own climate. A cell is coloured
+only where its test over the runs (the mean's error, or the CRPS against the climate's) passes a 10% false-discovery
+rate over the map; cells tested and within the noise are grey. The map beneath shows IMERG's mean rain over the same
+days.</p>
 </section>
 
 <h2>Weeks 1&ndash;5</h2>

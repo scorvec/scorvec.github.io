@@ -311,6 +311,44 @@ holds 30 events and 30 non-events, each of its points 30 cases, and a point wher
 has no interval.</p>
 </section>
 
+<section id="grainscores">
+<h3>Global rain: scores</h3>
+<p>The four ensembles' 24-hour rain is scored over the globe against IMERG, NASA's satellite rain analysis (GPM IMERG
+Late, daily), averaged from its 0.1&deg; grid onto the same 0.5&deg; cells as the forecasts, between 60&deg;S and
+60&deg;N, land and ocean. Each run's fifteen 00Z to 00Z days are scored cell by cell with every member, and summed
+over a region with each cell weighted by its area. Every ensemble is scored on the same runs and days.</p>
+<p>The first row of charts, by forecast day: the CRPS skill, one minus the CRPS divided by that of a forecast that
+always issues the cell's own climate; each ensemble's CRPS as a percentage above or below the reference ensemble's;
+the ensemble mean's total rain divided by IMERG's (1 is unbiased); and the members' spread over the error of their
+mean (1 for a calibrated ensemble). The climate is the window's own: for each cell, the distribution of IMERG's days
+over the days the window's forecasts verify on. It is a hard reference to beat, since it has seen the days it is
+scored on, so skill read from these charts is on the cautious side.</p>
+<p>The second row takes days with at least the chosen amount in a cell. The Brier skill compares the forecast
+probabilities with a forecast of the cell's own frequency of such days. The area under the ROC curve measures how
+well the probabilities separate the days with the event from those without, 0.5 being chance. The last two panels
+count a forecast of 20% or more as a warning: the share of such days that had one, and the share of warnings with no
+such day. Amounts are means over a 0.5&deg; cell, about 50&nbsp;km across, so 50&nbsp;mm here is a rarer and wider event
+than 50&nbsp;mm at a gauge.</p>
+<p>Reliability and the rank histograms are drawn for days 1&ndash;3, 4&ndash;7 and 8&ndash;15. A point of a reliability
+curve needs 200 cells with that forecast probability. In the rank histograms an amount under 0.1&nbsp;mm counts as no
+rain in both the members and IMERG, and ties are split at random.</p>
+<p>Intervals are 95% Student t intervals over the runs, allowing for the correlation of runs a day apart; those of the
+ROC area and the warnings come from drawing the runs again in blocks of fifteen. A marker is filled where its test
+(skill of zero, a ratio of one, no difference from the reference) passes a 10% false-discovery rate over the chart.</p>
+<p>IMERG is itself an estimate. It is weakest over snow and ice, in cold-season and mountain rain and for light rain
+over the oceans, so a difference from IMERG there is partly IMERG's own error; the Late run has no gauge
+adjustment.</p>
+</section>
+
+<section id="grainmaps">
+<h3>Global rain: maps</h3>
+<p>Two maps for each ensemble and lead group, on 1&deg; cells over the newest year of runs in the database: the
+ensemble mean's total rain divided by IMERG's, and the CRPS skill against the cell's own climate. A cell is coloured
+only where its test over the runs (the mean's error, or the CRPS against the climate's) passes a 10% false-discovery
+rate over the map; cells tested and within the noise are grey. The map beneath shows IMERG's mean rain over the same
+days.</p>
+</section>
+
 <h2>Weeks 1&ndash;5</h2>
 
 <section id="weeks">

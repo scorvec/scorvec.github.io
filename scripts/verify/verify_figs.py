@@ -15,6 +15,12 @@ page, and what the database holds (database: each model's runs).
         the same days (rain_<map>_obs.webp, rain_<map>_obs_narrow.webp); and for each window of runs and 24 h window, the
         equitable threat score by threshold and the fractions skill score by neighbourhood on the common grid
         (rainskill_<window>.json).
+  grain The ensembles' 24 h rain over the globe against IMERG (ens_rain_global.py): for each window of runs the
+        scores by region and day (grain_<window>.json, as that script writes them), and for the newest year of runs
+        the maps per lead group of the ensemble mean's rain over IMERG's and of the CRPS skill against each cell's own
+        climate, significant cells coloured (grain_<map>_<group>.webp: the ensembles two to a row;
+        grain_<map>_<group>_<model>.webp: one, for a phone), with IMERG's mean rain over the same days
+        (grain_obs.webp).
   bias  Each model's mean error at the surface stations over the newest 30 runs, smoothed onto a 1 deg world map for
         each variable and lead, filled contours, for the single runs (the window of scores_30.json, each run's errors
         from its station sums stn_<init>.parquet) and the ensemble means (ens_scores_30.json, ens-stn_<init>.parquet;
@@ -75,6 +81,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import ens_rain_global as G
 import house
 import mverify_scores as D
 import region_cells
@@ -109,6 +116,14 @@ RAIN_OBS = {
     "fb25": "share of days with 25 mm or more",
 }
 NOT_SIG = "#dcd9d1"  # tested, not significant
+GRAIN_SKILL_EDGES = [-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]
+GRAIN_MAPS = {  # a map's title, its title on a phone's figure, its colour bar's label and key
+    "ratio": ("Total rain, ensemble mean ÷ IMERG", "rain, mean ÷ IMERG", "ensemble mean ÷ IMERG",
+              "brown: too little · green: too much · grey: within the noise"),
+    "skill": ("CRPS skill against the cell's own climate", "CRPS skill against climate", "CRPS skill",
+              "blue: better than the climate · red: worse · grey: within the noise"),
+}  # fmt: skip
+GRAIN_EXTENT = (-180.0, 180.0, -60.0, 60.0)
 NARROW = 6.0  # inches across a map drawn for a phone: at the wide figures' type it reads at a third of their width
 
 
@@ -490,6 +505,104 @@ def rain_figs(derived: Path, out: Path) -> dict:
             manifest[f"{metric}_obs{tag}"] = save(fig, out / f"rain_{metric}_obs{tag}.webp")
         print(f"rain {metric}: maps drawn", flush=True)
     return {"maps": manifest, "groups": [g[0] for g in LEAD_GROUPS], "window": w, "models": models}
+
+
+def grain_figs(derived: Path, out: Path) -> dict:
+    """The global rain against IMERG: each window's scores beside the figures, and the maps of the newest year."""
+    import cartopy.crs as ccrs
+
+    data = {}
+    for w in WINDOWS:
+        if (f := derived / f"ens_rain_{name_of(w)}.json").exists():
+            data[name_of(w)] = dump(json.loads(f.read_text()), out / f"grain_{name_of(w)}.json")
+    path = derived / "ens_rain_maps.npz"
+    if not data or not path.exists():
+        return {"data": data} if data else {}
+    z = np.load(path)
+    models = [m for m in CENTRE if m in z["models"]]
+    code = {m: G.ENSEMBLES[m] for m in models}
+    groups = [str(g) for g in z["groups"]]
+    first, last = (pd.to_datetime(str(t), format="%Y%m%d%H") for t in z["window"][:2])
+    ye, xe = z["lat_edges"], z["lon_edges"]
+    pc = ccrs.PlateCarree()
+    grey = ListedColormap([NOT_SIG])
+    wet = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(RAIN_EDGES) + 1)))
+    shades = [0.08, 0.2, 0.3, 0.4, 0.6, 0.67, 0.72, 0.77, 0.82, 0.87, 0.92]  # three reds and under, six blues and over
+    skill = ListedColormap(plt.get_cmap("RdBu")(shades))
+    looks = {
+        "ratio": (wet, BoundaryNorm(RAIN_EDGES, wet.N, extend="both"), RAIN_EDGES),
+        "skill": (skill, BoundaryNorm(GRAIN_SKILL_EDGES, skill.N, extend="both"), GRAIN_SKILL_EDGES),
+    }
+
+    def panel(ax, m: str, metric: str, g: int) -> str:
+        """One ensemble's map of a metric and lead group; the share of its tested cells that pass."""
+        v, sig = z[f"{metric}_{code[m]}"][g], z[f"{metric}_sig_{code[m]}"][g]
+        cmap, norm, _ = looks[metric]
+        ax.set_extent(GRAIN_EXTENT, pc)
+        tested = np.isfinite(v)
+        ax.pcolormesh(xe, ye, np.where(tested & ~sig, 1.0, np.nan), cmap=grey, transform=pc, rasterized=True)
+        ax.pcolormesh(xe, ye, np.where(sig, v, np.nan), cmap=cmap, norm=norm, transform=pc, rasterized=True)
+        ax.coastlines("110m", color="#3d3a36", lw=0.6)
+        ax.set_frame_on(False)
+        return f"{sig.sum() / max(tested.sum(), 1):.0%} of {int(tested.sum()):,} cells significant"
+
+    def bar(fig, cax, metric: str, label: str) -> None:
+        cmap, norm, edges = looks[metric]
+        cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, orientation="horizontal",
+                          extend="both", ticks=edges)  # fmt: skip
+        cb.ax.set_xticklabels([f"{e:.2g}" for e in edges])
+        cb.set_label(label)
+
+    span = f"{z['window'][2]} runs at 00Z, {first:%-d %b} to {last:%-d %b %Y}"
+    manifest = {}
+    rows = -(-len(models) // 2)
+    for metric, (title, short, label, key) in GRAIN_MAPS.items():
+        for g, glabel in enumerate(groups):
+            # two to a row: a 60S-60N map is three times as wide as it is tall
+            fig = plt.figure(figsize=(15, 2.5 + 3.0 * rows))
+            top, bottom = 1 - 1.0 / fig.get_figheight(), 1.5 / fig.get_figheight()
+            for k, m in enumerate(models):
+                h = (top - bottom) / rows
+                ax = fig.add_axes((0.01 + 0.495 * (k % 2), top - (k // 2 + 1) * h, 0.485, h * 0.84), projection=pc)
+                ax.set_title(f"{m}: {panel(ax, m, metric, g)}", loc="left", fontsize=15)
+            bar(
+                fig,
+                fig.add_axes((0.2, 1.0 / fig.get_figheight(), 0.6, 0.18 / fig.get_figheight())),
+                metric,
+                f"{label}\n{key}",
+            )
+            fig.suptitle(f"{title}, {glabel}", x=0.01, y=1 - 0.18 / fig.get_figheight(), ha="left")
+            fig.text(0.01, 1 - 0.62 / fig.get_figheight(), f"{span} · 1° cells, 60°S to 60°N · cells significant at a "
+                     "10 % false-discovery rate", color=house.INK2, fontsize=15)  # fmt: skip
+            manifest[f"{metric}_{g}"] = save(fig, out / f"grain_{metric}_{g}.webp")
+            for m in models:  # one ensemble a picture, for a screen too narrow to read the tall figure
+                fig = plt.figure(figsize=(NARROW, 5.0))
+                ax = fig.add_axes((0.01, 0.37, 0.98, 0.4), projection=pc)
+                fig.text(0.02, 0.775, panel(ax, m, metric, g), color=house.INK2, fontsize=14)
+                bar(
+                    fig,
+                    fig.add_axes((0.07, 0.3, 0.86, 0.035)),
+                    metric,
+                    f"{label}\n{key.replace(' · grey', chr(10) + 'grey')}",
+                )
+                fig.suptitle(f"{m}, {glabel}:\n{short}", x=0.02, y=0.985, ha="left")
+                manifest[f"{metric}_{g}_{m}"] = save(fig, out / f"grain_{metric}_{g}_{m}.webp")
+    fig = plt.figure(figsize=(15, 7.0))
+    ax = fig.add_axes((0.01, 0.2, 0.98, 0.7), projection=pc)
+    ax.set_extent(GRAIN_EXTENT, pc)
+    im = ax.pcolormesh(xe, ye, z["obs"], cmap="YlGnBu", vmin=0, vmax=np.nanpercentile(z["obs"], 98), transform=pc,
+                       rasterized=True)  # fmt: skip
+    ax.coastlines("110m", color="#3d3a36", lw=0.6)
+    ax.set_frame_on(False)
+    fig.colorbar(im, cax=fig.add_axes((0.2, 0.13, 0.6, 0.026)), orientation="horizontal", extend="max").set_label(
+        "mm a day"
+    )
+    fig.suptitle(f"IMERG over the same days: mean 24 h rain, {first:%-d %b} to {last + pd.Timedelta(days=15):%-d %b %Y}",
+                 x=0.01, ha="left")  # fmt: skip
+    manifest["obs"] = save(fig, out / "grain_obs.webp")
+    print("global rain: maps drawn", flush=True)
+    window = {"first": str(z["window"][0]), "last": str(z["window"][1]), "runs": int(z["window"][2])}
+    return {"data": data, "maps": manifest, "groups": groups, "models": models, "window": window}
 
 
 RAIN_SKILL_THRESHOLDS = (1.0, 10.0, 25.0, 50.0)  # mm in 24 h, as the nightly's Stage IV scores
@@ -1386,6 +1499,7 @@ def main() -> None:
         manifest["acc"] = acc_figs(a.derived, a.clim, a.out)
     manifest["rain"] = rain_figs(a.derived, a.out)
     manifest["rain_skill"] = rain_skill_figs(a.derived, a.out)
+    manifest["grain"] = grain_figs(a.derived, a.out)
     manifest["bias"] = bias_figs(a.derived, a.out)
     manifest["countries"] = country_figs(a.countries, a.out)
     manifest["region"] = region_cells.region_figs(a.derived, a.out)

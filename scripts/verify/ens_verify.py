@@ -26,6 +26,10 @@ sample are kept beside them (ens-gauge_<init>.parquet, ``gauge_cases``): a 24 h 
 after its run was archived (gauge_qc.py), and ``windows`` first makes the gauge sums again without the totals that
 have (``regauge``).
 
+With --imerg (a directory of IMERG's days, scripts/verify/ens_rain_global.py) a run's 00Z to 00Z days are also scored
+over the globe from the same precipitation fields, into ens-grain-<m>_<init>.npz; ``rain`` does that alone, for the
+runs the database held before it kept them.
+
     python scripts/verify/ens_verify.py match --db obs.duckdb --model GEPS --inits 2026091600 2026092000 --work /tmp/e \\
         --have have.txt --archive-out db-new
     python scripts/verify/ens_verify.py stats --derived db --have have.txt --archive-out db-new
@@ -39,12 +43,13 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import ens_rain_global as G
 import gauge_qc
 import mverify_scores as D
 import numpy as np
 import pandas as pd
 
-ENSEMBLES = {"IFS-ENS": "ifs", "AIFS-ENS": "aifs", "GEFS": "gefs", "GEPS": "geps"}
+ENSEMBLES = G.ENSEMBLES
 LEADS = range(24, 361, 24)  # 00Z of every day to day 15
 RAIN_STEP = {"IFS-ENS": 12, "AIFS-ENS": 12, "GEFS": 6, "GEPS": 12}  # hours between the precipitation fields
 RAIN_ENDS = range(24, 361, 12)  # ends of the 24 h totals: the gauges' 00Z and 12Z days and Stage IV's 12Z days
@@ -169,8 +174,9 @@ def rain_leads(model: str) -> list[int]:
     return list(range(RAIN_STEP[model], max(LEADS) + 1, RAIN_STEP[model]))
 
 
-def run_cases(model: str, init: str, work: Path, store) -> dict[str, pd.DataFrame]:
-    """One run's cases (mverify.ensemble.summarise): sfc (stations and gauges), raob and rain (Stage IV cells)."""
+def run_cases(model: str, init: str, work: Path, store, scorer: G.Scorer | None = None) -> dict[str, pd.DataFrame]:
+    """One run's cases (mverify.ensemble.summarise): sfc (stations and gauges), raob and rain (Stage IV cells); with
+    ``scorer`` its days are scored against IMERG as well."""
     from mverify.ensemble import CELL, summarise
 
     root = work / ENSEMBLES[model] / init
@@ -194,8 +200,21 @@ def run_cases(model: str, init: str, work: Path, store) -> dict[str, pd.DataFram
         if not (cells := D.rain_pairs(fc, store)).empty:
             cells = cells[cells["lead_h"] == end].assign(variable="tp", sigma_o=np.nan)
             out["rain"].append(summarise(cells, keys=CELL))
+        if scorer is not None:
+            scorer.add(end, fc)
     shutil.rmtree(root)
     return {k: D._cat(v) for k, v in out.items()}
+
+
+def run_rain(model: str, init: str, work: Path, scorer: G.Scorer) -> None:
+    """One run's days against IMERG alone (``scorer``), from its precipitation fields."""
+    root = work / ENSEMBLES[model] / init
+    static = fetch(model, init, 0, "static", root / "static.grib2")
+    tp = {lead: fetch(model, init, lead, "tp", root / f"tp_{lead:03d}.grib2") for lead in rain_leads(model)}
+    for end in RAIN_ENDS:
+        if scorer.wants(end) is not None:
+            scorer.add(end, D.opened([static, *(f for lead, f in tp.items() if end - 24 <= lead <= end)], model))
+    shutil.rmtree(root)
 
 
 def file_of(kind: str, model: str, init: str) -> str:
@@ -216,10 +235,27 @@ def match(a) -> None:
         for init in D.runs(*a.inits):
             if held(a.model, init, have):
                 continue
-            for kind, frame in run_cases(a.model, init, a.work, store).items():
+            scorer = G.Scorer(a.model, init, G.Truth(a.imerg)) if a.imerg else None
+            for kind, frame in run_cases(a.model, init, a.work, store, scorer).items():
                 if not frame.empty:
                     frame.to_parquet(a.archive_out / file_of(kind, a.model, init), compression="zstd")
+            if scorer is not None:
+                scorer.write(a.archive_out)
             print(f"{a.model} {init}: archived", flush=True)
+
+
+def rain(a) -> None:
+    """The global rain sums of the runs of --inits that the database lacks them of."""
+    have = set(a.have.read_text().split()) if a.have and a.have.exists() else set()
+    truth = G.Truth(a.imerg)
+    for init in D.runs(*a.inits):
+        if G.grain_name(a.model, init) in have:
+            continue
+        scorer = G.Scorer(a.model, init, truth)
+        run_rain(a.model, init, a.work, scorer)
+        print(
+            f"{a.model} {init}: {'global rain archived' if scorer.write(a.archive_out) else 'no IMERG day'}", flush=True
+        )
 
 
 # --------------------------------------------------------------------------- per-run sums
@@ -520,20 +556,24 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("match", help="match runs of one ensemble and summarise their cases")
     m.add_argument("--db", required=True, help="mverify observation database")
-    m.add_argument("--model", required=True, choices=list(ENSEMBLES))
-    m.add_argument("--inits", nargs=2, required=True, metavar=("FIRST", "LAST"), help="00Z runs, YYYYMMDDHH")
-    m.add_argument("--work", type=Path, required=True, help="download directory")
+    m.add_argument("--imerg", type=Path, help="IMERG's days (imerg_<YYYYMMDD>.npz): score the globe's rain as well")
+    g = sub.add_parser("rain", help="the global rain sums alone, of runs matched before the database kept them")
+    g.add_argument("--imerg", type=Path, required=True, help="IMERG's days (imerg_<YYYYMMDD>.npz)")
+    for p in (m, g):
+        p.add_argument("--model", required=True, choices=list(ENSEMBLES))
+        p.add_argument("--inits", nargs=2, required=True, metavar=("FIRST", "LAST"), help="00Z runs, YYYYMMDDHH")
+        p.add_argument("--work", type=Path, required=True, help="download directory")
     s = sub.add_parser("stats", help="each run's sums once its ensembles are in")
     s.add_argument("--derived", type=Path, default=Path("."), help="the due runs' ens-sfc/raob/rain files, downloaded")
     s.add_argument("--init", help="only this run (YYYYMMDDHH)")
     s.add_argument("--list", action="store_true", help="print each due run and the files its sums are made from")
     w = sub.add_parser("windows", help="the scorecards of windows of runs, from the runs' sums")
     w.add_argument("--derived", type=Path, required=True, help="the ens-stats, ens-rel, ens-gauge and list files")
-    for p in (m, s):
+    for p in (m, g, s):
         p.add_argument("--have", type=Path, help="names of the files the database holds, one per line")
         p.add_argument("--archive-out", type=Path, required=True, help="where the files to add are written")
     a = ap.parse_args()
-    {"match": match, "stats": stats, "windows": windows}[a.cmd](a)
+    {"match": match, "rain": rain, "stats": stats, "windows": windows}[a.cmd](a)
 
 
 if __name__ == "__main__":

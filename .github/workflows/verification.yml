@@ -118,6 +118,10 @@ jobs:
           scripts/verify/verifydb.sh fetch ens-stats all "$RUNNER_TEMP/derived"
           scripts/verify/verifydb.sh fetch ens-rel all "$RUNNER_TEMP/derived"
           scripts/verify/verifydb.sh fetch ens-gauge all "$RUNNER_TEMP/derived"
+          # the ensembles' global rain sums and IMERG's days (scripts/verify/ens_rain_global.py)
+          names=$(grep -E '^(ens-grain-[a-z]+_[0-9]{10}|imerg_[0-9]{8})\.npz$' "$RUNNER_TEMP/have.txt" || true)
+          # shellcheck disable=SC2086  # the file names are meant to split
+          [ -z "$names" ] || scripts/verify/verifydb.sh get "$RUNNER_TEMP/derived" $names
           # the gauge totals that have failed quality control, and tonight's with them (scripts/verify/gauge_qc.py)
           gh release download verify-gauge-qc -D "$RUNNER_TEMP/derived" -p 'failed_totals_*.parquet'
           [ ! -d "$RUNNER_TEMP/failed" ] || python scripts/verify/gauge_qc.py "$RUNNER_TEMP/failed" "$RUNNER_TEMP/derived"
@@ -136,12 +140,14 @@ jobs:
             --inits "${{ steps.w.outputs.first }}00" "${{ steps.w.outputs.last }}00" \
             --have "$RUNNER_TEMP/have.txt" --archive-out "$RUNNER_TEMP/db-new" --derived "$RUNNER_TEMP/derived"
           python scripts/verify/ens_verify.py windows --derived "$RUNNER_TEMP/derived"
+          python scripts/verify/ens_rain_global.py windows --derived "$RUNNER_TEMP/derived" --out "$RUNNER_TEMP/derived"
       - name: Windows only
         id: windows
         if: ${{ inputs.figures }}
         run: |
           python scripts/verify/mverify_scores.py --windows-only --derived "$RUNNER_TEMP/derived"
           python scripts/verify/ens_verify.py windows --derived "$RUNNER_TEMP/derived"
+          python scripts/verify/ens_rain_global.py windows --derived "$RUNNER_TEMP/derived" --out "$RUNNER_TEMP/derived"
       - name: Add the runs to the database
         if: ${{ !inputs.figures }}
         env:

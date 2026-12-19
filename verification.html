@@ -187,7 +187,7 @@
   .scg path, .scg circle, .scg text { pointer-events: none; }
   #s-region-l, #e-region-l { display: none; }
   #s-region-l.figs, #e-region-l.figs { display: inline-flex; }
-  #r-model-l, #b-model-l { display: none; }   /* the rain and bias maps' model: a phone only, one map at a time */
+  #r-model-l, #b-model-l, #gr-model-l { display: none; }   /* the rain and bias maps' model: a phone only, one map at a time */
   .xgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1rem; margin-top: 0.5rem; }
   .xgrid figure { margin: 0; }
   .xgrid figure[hidden], .xgrid.solo figure:not(.on) { display: none; }
@@ -707,6 +707,34 @@ window.plotly = function () {
     <p class="note ens-win"></p>
   </section>
 
+  <section class="card" id="grain-card" hidden>
+    <h2>Ensemble rain over the globe against IMERG</h2>
+    <div class="controls">
+      <label>Region<select id="gr-region"></select></label>
+      <label>24 hour rain of at least<select id="gr-thr"></select></label>
+    </div>
+    <div class="vfig" id="gr-skill-fig" data-noswipe hidden></div>
+    <h3 class="gl-h" id="gr-event-h"></h3>
+    <div class="vfig" id="gr-event-fig" data-noswipe hidden></div>
+    <h3 class="gl-h">Do the probabilities come true?</h3>
+    <div class="vfig" id="gr-rel-fig" data-noswipe hidden></div>
+    <h3 class="gl-h">Where IMERG falls among the members</h3>
+    <div class="vfig" id="gr-rank-fig" data-noswipe hidden></div>
+    <p class="note" id="gr-note"></p>
+  </section>
+
+  <section class="card" id="grainmap-card" hidden>
+    <h2>Where the ensembles are too wet or too dry, and where they have skill</h2>
+    <div class="controls">
+      <label>Show<select id="gr-map"></select></label>
+      <label>Lead<select id="gr-group"></select></label>
+      <label id="gr-model-l" hidden>Ensemble<select id="gr-model"></select></label>
+    </div>
+    <img class="fig" id="gr-fig" alt="">
+    <p class="note" id="gm-note"></p>
+    <img class="fig" id="gr-obs" alt="" loading="lazy">
+  </section>
+
   <section class="card" id="weeks-card" hidden>
     <h2>Weeks 1–5: GEFS and GEPS</h2>
     <div class="controls">
@@ -767,6 +795,9 @@ window.plotly = function () {
         the radiosondes (<code>raob_</code>) and Stage IV (<code>rain_</code>), their sums (<code>stats_</code>,
         <code>stn_</code>), and the ensembles' cases and sums (<code>ens-sfc-&lt;model&gt;_</code>, <code>ens-raob-</code>,
         <code>ens-rain-</code>, <code>ens-stats_</code>, <code>ens-stn_</code>, <code>ens-rel_</code>).</li>
+      <li><a href="https://github.com/scorvec/scorvec.github.io/releases?q=verify-rain&amp;expanded=true">verify-rain-YYYY-MM</a>:
+        the ensembles' global rain against IMERG, each run's sums by region, day and map cell
+        (<code>ens-grain-&lt;model&gt;_</code>), and IMERG's days on the 0.5° grid (<code>imerg_</code>).</li>
       <li><a href="https://github.com/scorvec/scorvec.github.io/releases?q=verify-z500&amp;expanded=true">verify-z500-YYYY-MM</a>:
         every model's 500&nbsp;hPa height on the 1.5° grid (<code>z500-&lt;model&gt;_</code>, ensemble means
         <code>ens-z500-</code> and members <code>ens-z500m-</code>), ERA5's (<code>era5-z500_</code>) and each run's
@@ -1686,6 +1717,82 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     render();
   }
 
+  // the ensembles' 24 hour rain over the globe against IMERG (scripts/verify/ens_rain_global.py): the window's scores
+  // by region and day with the heavy days of one threshold, and the maps of the database's newest year
+  function grainFigs(figs) {
+    const gr = figs.grain || {}, name = (gr.data || {})[W === "10" ? "30" : W], ver = figs.generated.replace(/\D/g, "");
+    if (name) figJson(name).then(d => {
+      if (!d) return;
+      const gg = $("gr-region"), gt = $("gr-thr"), us = d.days, ms = ordered(d.models), share = p => `${Math.round(100 * p)}%`;
+      fill(gg, d.regions.map(r => r.key), k => d.regions.find(r => r.key === k).label);
+      fill(gt, d.thresholds, t => `${t} mm`);
+      gt.value = d.thresholds.includes("25") ? "25" : d.thresholds[0];
+      const title = g => g[0].toUpperCase() + g.slice(1).replace("-", "–");
+      // a score along the days, each ensemble a line: its values, interval and, where it has one, test
+      const lines = pick => ms.filter(m => pick(d.scores[m][gg.value])).map(m => {
+        const s = pick(d.scores[m][gg.value]);
+        return { ...who(m), pts: points(us, s, s.p ? ["v", "lo", "hi", "p"] : ["v", "lo", "hi"]) };
+      });
+      const byDay = (name, pick, more) => ({ title: name, u: dayAxis(us), dodge: 5, ...more, series: lines(pick) });
+      const shown = spec => ({ ...spec, panels: spec.panels.filter(p => p.series.some(q => q.pts.some(x => x.v != null))) });
+      const render = () => {
+        const thr = gt.value, chance = share(d.warning);
+        $("gr-event-h").textContent = `Days of ${thr} mm or more`;
+        chart("gr-skill-fig", [name], () => shown({ height: 330, minWidth: 300, legend: ms.map(who), keys: [CI, zeroKey()], panels: [
+          byDay("CRPS skill against each cell's own climate", r => r.crpss, { refs: [{ v: 0, label: "no better than the climate" }] }),
+          byDay(`CRPS against ${esc(d.reference)} (%)`, r => r.pct, { refs: [{ v: 0 }] }),
+          byDay("Ensemble mean's rain over IMERG's", r => r.ratio, { refs: [{ v: 1, label: "equal" }] }),
+          byDay("Spread over the error of the mean", r => r.ssr, { refs: [{ v: 1, label: "spread matches error" }] })] }));
+        chart("gr-event-fig", [name], () => shown({ height: 330, minWidth: 300, legend: ms.map(who), keys: [CI, zeroKey()], panels: [
+          byDay("Brier skill against each cell's own frequency", r => r.events[thr].bss, { refs: [{ v: 0, label: "no better than the climate" }] }),
+          byDay("Area under the ROC curve", r => r.events[thr].roc, { refs: [{ v: 0.5, label: "no better than chance" }] }),
+          byDay(`Such days forecast with a ${chance} chance or more`, r => r.events[thr].hit, { v: { domain: [0, 1], fmt: share }, tipFmt: share }),
+          byDay(`Forecasts of ${chance} or more that had no such day`, r => r.events[thr].far, { v: { domain: [0, 1], fmt: share }, tipFmt: share })] }));
+        // reliability: how often the day came at each forecast probability, on the diagonal when reliable
+        chart("gr-rel-fig", [name], () => shown({ minWidth: 280, height: 330, legend: ms.map(who), data: false,
+          keys: ["how often the day came, against the diagonal of a reliable forecast"],
+          panels: d.lead_groups.map(g => ({ title: title(g), dodge: 3, band: false, v: { domain: [0, 1], fmt: share }, refs: [{ diag: true }],
+            u: { domain: [0, 1], ticks: [0, 0.2, 0.4, 0.6, 0.8, 1], fmt: share, label: "Forecast probability" }, tipHead: q => `Forecast ${share(q)}`, tipFmt: share,
+            series: ms.map(m => { const r = d.scores[m][gg.value].groups[g].reliability[thr];
+              return { ...who(m), pts: r.p.map((q, i) => ({ u: q, v: r.o[i] })).filter(q => q.u != null && q.v != null) }; }) })) }));
+        // the rank histograms: the share of days in each tenth of the members' ranks, flat when reliable
+        chart("gr-rank-fig", [name], () => {
+          const rank = (m, g) => d.scores[m][gg.value].groups[g].rank;
+          const top = Math.max(0.1, ...ms.flatMap(m => d.lead_groups.flatMap(g => rank(m, g).map(v => v || 0))));   // one scale across the panels
+          return { height: 290, legend: ms.map(who), data: false, panels: d.lead_groups.map(g => ({ title: title(g), dodge: 4, band: false,
+            v: { domain: [0, Math.ceil(top * 20) / 20] }, refs: [{ v: 0.1, label: "flat" }],
+            u: { ticks: days(10), domain: [1, 10], label: "Tenth of the members' ranks, lowest to highest" }, tipHead: x => `Tenth ${x}`,
+            series: ms.map(m => ({ ...who(m), pts: rank(m, g).map((v, i) => ({ u: i + 1, v })) })) })) };
+        });
+      };
+      [gg, gt].forEach(el => el.addEventListener("change", render));
+      const w = d.window;
+      $("gr-note").textContent = `The newest ${w.runs} runs of the verification database, ${ymd(w.first)} to ${ymd(w.last)} 00Z, every ensemble on the same runs and days, ` +
+        "each 00Z to 00Z day on 0.5° cells between 60°S and 60°N.";
+      $("grain-card").hidden = false;
+      render();
+    });
+    const maps = gr.maps || {};
+    if (Object.keys(maps).length) {
+      const gm = $("gr-map"), gp = $("gr-group"), gl = $("gr-model"), NAMES = { ratio: "Total rain", skill: "Skill" };
+      fill(gm, Object.keys(NAMES).filter(k => maps[`${k}_0`]), k => NAMES[k]);
+      fill(gp, gr.groups.map((_, k) => String(k)), k => gr.groups[+k].replace("days", "Days"));
+      fill(gl, gr.models || []);
+      const render = () => {
+        // the ensembles one above the other, or on a phone the picked ensemble's own map
+        const all = `${gm.value}_${gp.value}`, own = maps[`${all}_${gl.value}`], one = phone.matches && own;
+        $("gr-model-l").hidden = !own;
+        const what = gm.value === "ratio" ? "the ensemble mean's rain over IMERG's" : "CRPS skill against each cell's own climate";
+        figure($("gr-fig"), one || maps[all], ver, `${one ? `Map of ${gl.value}:` : "Maps of each ensemble:"} ${what}, ${gr.groups[+gp.value]}, significant cells coloured`);
+        figure($("gr-obs"), maps.obs, ver, "IMERG over the same days: mean 24 hour rain");
+        $("gm-note").textContent = `The ${gr.window.runs} 00Z runs from ${ymd(gr.window.first)} to ${ymd(gr.window.last)}. Below: IMERG over the same days.`;
+      };
+      [gm, gp, gl, phone].forEach(el => el.addEventListener("change", render));
+      $("grainmap-card").hidden = false;
+      render();
+    }
+  }
+
   // what the database holds: each model's runs, from the night's figures (figs.json)
   function dbCard(figs) {
     const db = figs.database || {}, rows = [...Object.entries(db.models || {}), ...Object.entries(db.ensembles || {})];
@@ -2333,6 +2440,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     leftOut("ensembles", card.window);
     figsP.then(f => { if (f) ensFigs(f, card); });
   }).catch(() => {});
+  figsP.then(f => { if (f) grainFigs(f); });
   Promise.all([singleP.catch(() => null), ensP]).then(([single, ens]) => { if (single || ens) overview(single, ens); });
   // the reader's own plots (assets/verification/vbuild.js, loaded deferred): a chart built from the score tables, and
   // the errors in a box drawn on a map, from the night's cells of the stations' errors (figs.json region)
@@ -2504,7 +2612,9 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     ["Days 1–15: ensembles", [
       ["ens", "Scorecard", "one ensemble against another", "ens-card", true],
       ["ensday", "Error, spread and probabilities", "CRPS by day, rank histograms, reliability",
-        [["enslead", "Error and spread", "enslead-card"], ["ensrel", "Probabilities", "ensrel-card"]], true]]],
+        [["enslead", "Error and spread", "enslead-card"], ["ensrel", "Probabilities", "ensrel-card"]], true],
+      ["grain", "Global rain", "against IMERG: skill, heavy days, too wet or too dry",
+        [["grainscores", "Scores", "grain-card"], ["grainmaps", "Maps", "grainmap-card"]], true]]],
     ["Weeks 1–5", [["weeks", "GEFS and GEPS", "weekly maps against ERA5", "weeks-card", true]]],
     ["Your own plots", [["builder", "Plot builder", "any score, variable, region and model", "builder-card", true]]],
     ["Data", [["database", "The database", "what is kept, how to get it", "db-card", true]]],
