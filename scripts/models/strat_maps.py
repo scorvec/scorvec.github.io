@@ -878,8 +878,10 @@ def summarise(checks):
 
 # ── plan / run ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def complete(model, cyc_dt):
-    """The run's last step is published: both GFS 0.5 deg files' .idx, or two of the GDPS's last files (the top and
-    the bottom of the column; they land together), answer a HEAD; the AIFS single's every step on the Google mirror."""
+    """The run's last step is published: both GFS 0.5 deg files' .idx, or two files (the top and the bottom of the
+    column; a step's files land together) of each of the GDPS's last three steps, answer a HEAD - +216 and +228 h land
+    minutes after +240 h, and a fetch of files not there yet gets the runner's connections reset for the next hour;
+    the AIFS single's every step on the Google mirror."""
     date, hh = cyc_dt.strftime("%Y%m%d"), cyc_dt.strftime("%H")
     last = steps_of(model, hh)[-1]
     if model == "gfs":
@@ -888,7 +890,11 @@ def complete(model, cyc_dt):
         return RF.cycle_complete(date, hh, "aifs-single", last_step=last, kind="fc")
     if model == "geos":
         return geos_complete(date, hh, last)
-    return all(DM.exists(gdps_url(date, hh, last, v)) for v in ("AirTemp_IsbL-0001", "WindV_IsbL-0400"))
+    return all(
+        DM.exists(gdps_url(date, hh, s, v))
+        for s in steps_of(model, hh)[-3:]
+        for v in ("AirTemp_IsbL-0001", "WindV_IsbL-0400")
+    )
 
 
 def load_manifest(path, model):
