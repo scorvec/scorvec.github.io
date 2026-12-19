@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-19T05:11Z",
+  "updated": "2026-12-19T06:26Z",
   "stations": {
     "NGTA": {
       "name": "Tarawa",
       "lat": 1.4,
       "lon": 173.0,
-      "time": "2026-12-19T04:00Z",
+      "time": "2026-12-19T06:00Z",
       "dir": 20,
       "spd_kt": 8,
       "u_ms": -1.4
