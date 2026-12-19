@@ -24,10 +24,8 @@ averaged onto the verification's common 0.5 deg grid between 60S and 60N, land a
 from __future__ import annotations
 
 import argparse
-import os
-import re
-import urllib.request
-from http.cookiejar import CookieJar
+import sys
+import time
 from pathlib import Path
 
 import mverify_scores as D
@@ -52,6 +50,7 @@ MAP_ROW, MAP_COL = np.arange(LAT.size) // 2, np.arange(LON.size) // 2  # the 1 d
 MAP_SHAPE = (int(MAP_ROW.max()) + 1, int(MAP_COL.max()) + 1)
 REG_STATS = ("n", "crps", "se", "sse", "svar", "sm", "so")
 CELL_STATS = ("n", "sm", "so", "crps")
+IMERG_TRIES = 4
 LAND = 50  # % land of a cell that counts as land (reference/land_0p5.npz)
 # (label, west, south, east, north, surface): boxes on the 0.5 deg cells; surface "land" or "ocean" keeps those cells
 REGIONS = {
@@ -77,24 +76,6 @@ FDR_Q = 0.10
 BOOT = 400  # resamples of the runs (in blocks) for the interval of the area under the ROC curve
 REAL_CHANCE = 0.20  # the forecast probability counted as a warning of a heavy day
 MIN_BIN = 200  # cases (area-weighted cells) a forecast probability needs for its point of a reliability curve
-
-GESDISC = "https://gpm1.gesdisc.eosdis.nasa.gov/data/GPM_L3/GPM_3IMERGDL.07"
-URS = "https://urs.earthdata.nasa.gov"
-
-
-# --------------------------------------------------------------------------- the analysis
-def _opener() -> urllib.request.OpenerDirector:
-    """Earthdata's login as NASA documents it for scripts: basic authentication at the login host, cookies kept."""
-    user, password = os.environ.get("EARTHDATA_USERNAME"), os.environ.get("EARTHDATA_PASSWORD")
-    if not (user and password):
-        raise SystemExit("EARTHDATA_USERNAME and EARTHDATA_PASSWORD are not set: IMERG cannot be read")
-    mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-    mgr.add_password(None, URS, user, password)
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPBasicAuthHandler(mgr), urllib.request.HTTPCookieProcessor(CookieJar())
-    )
-    opener.addheaders = [("User-Agent", D.UA)]
-    return opener
 
 
 def _axis(n_in: int, first: float, centres: np.ndarray, wrap: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -133,47 +114,49 @@ def grain_name(model: str, init: str) -> str:
     return f"ens-grain-{ENSEMBLES[model]}_{init}.npz"
 
 
-def read_imerg(path: Path) -> np.ndarray:
-    """The day's rain (mm) of an IMERG daily file on the cells scored. The file's field runs (time, lon, lat)."""
-    import h5py
-
-    with h5py.File(path, "r") as f:
-        v = f["precipitation"]
-        a = np.asarray(v[0], dtype=np.float64).T  # (lat, lon)
-        fill = v.attrs.get("_FillValue")
-        lat, lon = np.asarray(f["lat"], float), np.asarray(f["lon"], float)
-    a[(a < 0) | ((fill is not None) & (a == np.float64(fill)))] = np.nan
-    return to_common(a, lat, lon)
-
-
 def obs(a) -> None:
-    """IMERG's days from --start to --end (the days the database lacks) as imerg_<YYYYMMDD>.npz in --out. A day NASA
-    has not published yet is left for the next pass."""
+    """IMERG's days from --start to --end (the days the database lacks) as imerg_<YYYYMMDD>.npz in --out, read as the
+    tropical rain forecast reads them (scripts/precip_bias/imerg.py: the Earthdata login, the 60S-60N band at 0.1 deg).
+    A day NASA has not published yet, or one that fails its checks, is left for the next pass."""
     have = set(a.have.read_text().split()) if a.have and a.have.exists() else set()
     days = [d for d in pd.date_range(a.start, a.end, freq="1D") if imerg_name(d) not in have]
     if not days:
         print("IMERG: no day to add")
         return
-    opener = _opener()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "precip_bias"))
+    import grid
+    import imerg
+
+    urls = imerg.granule_urls("late", days[0].date(), days[-1].date())
+    lat = -89.95 + 0.1 * np.arange(grid.IM_LAT0, grid.IM_LAT1 + 1)
+    lon = -179.95 + 0.1 * np.arange(grid.IM_LON0, grid.IM_LON1 + 1)
+    w = cell_weights()
     a.out.mkdir(parents=True, exist_ok=True)
-    listing: dict[str, str] = {}
     for day in days:
-        folder = f"{GESDISC}/{day:%Y}/{day:%m}/"
-        if folder not in listing:  # a month's listing is open; a file's version letter is in its name
-            listing[folder] = D.get(folder).decode("utf-8", "replace")
-        m = re.search(rf"3B-DAY-L\.MS\.MRG\.3IMERG\.{day:%Y%m%d}-S000000-E235959\.V\w+\.nc4(?=\")", listing[folder])
-        if not m:
+        if day.date() not in urls:
             print(f"::warning::IMERG {day:%Y-%m-%d} is not published yet", flush=True)
             continue
-        raw = a.out / "imerg.nc4.part"
-        with opener.open(folder + m.group(0), timeout=300) as r:
-            raw.write_bytes(r.read())
-        rain = read_imerg(raw)
-        raw.unlink()
-        np.savez_compressed(a.out / imerg_name(day), rain=rain, lat=LAT, lon=LON, source=m.group(0))
-        print(
-            f"IMERG {day:%Y-%m-%d}: mean {np.nanmean(rain):.2f} mm, {np.isfinite(rain).mean():.1%} of cells", flush=True
-        )
+        full = False
+        for k in range(IMERG_TRIES):
+            try:
+                band, full = imerg.fetch_band(urls[day.date()], full)
+                rain = to_common(np.where(np.isfinite(band) & (band >= 0), band, np.nan).T.astype(np.float64), lat, lon)
+                ok = np.isfinite(rain)
+                mean = float(np.nansum(rain * w) / w[ok].sum())
+                if ok.mean() < 0.95 or not 0.8 < mean < 8.0 or np.nanmax(rain) > 1500:
+                    raise ValueError(f"implausible: {ok.mean():.1%} of cells, mean {mean:.2f} mm")
+                break
+            except Exception as ex:  # noqa: BLE001 - the day is left for the next pass
+                rain = None
+                if k == IMERG_TRIES - 1:
+                    print(f"::warning::IMERG {day:%Y-%m-%d} failed: {repr(ex)[:90]}", flush=True)
+                else:
+                    time.sleep(4 * (k + 1))
+        if rain is None:
+            continue
+        source = urls[day.date()][1].rsplit("/", 1)[-1]
+        np.savez_compressed(a.out / imerg_name(day), rain=rain.astype(np.float32), lat=LAT, lon=LON, source=source)
+        print(f"IMERG {day:%Y-%m-%d}: mean {mean:.2f} mm, {ok.mean():.1%} of cells", flush=True)
 
 
 class Truth:

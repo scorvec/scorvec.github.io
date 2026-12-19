@@ -105,30 +105,33 @@ def _read(content: bytes, subset: bool) -> np.ndarray:
     return a
 
 
-def fetch_day(urls, tries: int = 4):
-    """(NY, NX) mm/day, validated: domain mean 0.8-8 mm/day, >= 95 % valid cells, max < 1500 mm/day.
-    OPeNDAP subset first; on a 5xx or a timeout the whole daily file."""
+def fetch_band(urls, use_full: bool = False) -> tuple[np.ndarray, bool]:
+    """One day's 0.1° band (lon, lat; mm/day, fill values as stored) and whether the whole file was read: the OPeNDAP
+    subset first, and on a 5xx or a timeout the whole daily file, from then on (``use_full``)."""
     import requests
 
     dap, full = urls
+    if not use_full:
+        try:
+            r = _session().get(dap + ".nc4?" + QUERY, timeout=120)
+            r.raise_for_status()
+            return _read(r.content, subset=True), False
+        except (requests.HTTPError, requests.Timeout, requests.ConnectionError) as ex:
+            code = getattr(getattr(ex, "response", None), "status_code", None)
+            if code is not None and code < 500:
+                raise
+    r = _session().get(full, timeout=300)
+    r.raise_for_status()
+    return _read(r.content, subset=False), True
+
+
+def fetch_day(urls, tries: int = 4):
+    """(NY, NX) mm/day, validated: domain mean 0.8-8 mm/day, >= 95 % valid cells, max < 1500 mm/day."""
     w = G.area_weights()
     use_full = False
     for k in range(tries):
         try:
-            if not use_full:
-                try:
-                    r = _session().get(dap + ".nc4?" + QUERY, timeout=120)
-                    r.raise_for_status()
-                    a = _read(r.content, subset=True)
-                except (requests.HTTPError, requests.Timeout, requests.ConnectionError) as ex:
-                    code = getattr(getattr(ex, "response", None), "status_code", None)
-                    if code is not None and code < 500:
-                        raise
-                    use_full = True
-            if use_full:
-                r = _session().get(full, timeout=300)
-                r.raise_for_status()
-                a = _read(r.content, subset=False)
+            a, use_full = fetch_band(urls, use_full)
             g = G.imerg_to_1deg(a)
             ok = np.isfinite(g)
             mu = float(np.nansum(g * w) / (w * ok).sum())
@@ -138,7 +141,7 @@ def fetch_day(urls, tries: int = 4):
             return g
         except Exception as ex:  # noqa: BLE001
             if k == tries - 1:
-                print(f"  {full.rsplit('/', 1)[-1][:40]} failed: {repr(ex)[:90]}", flush=True)
+                print(f"  {urls[1].rsplit('/', 1)[-1][:40]} failed: {repr(ex)[:90]}", flush=True)
                 return None
             time.sleep(4 * (k + 1))
     return None
