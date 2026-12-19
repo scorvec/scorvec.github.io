@@ -470,15 +470,15 @@ window.STAGE = {
 #wcMap { touch-action: none; cursor: grab; } #wcMap.wc-dragging { cursor: grabbing; }
 #wcMap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wc-disc { fill: var(--panel); } .wc-rim { fill: none; stroke: var(--edge); }
-.wc-coast { fill: none; stroke: #aaa59b; stroke-width: 0.8; } .wc-grat { fill: none; stroke: var(--rule); stroke-dasharray: 3 3; }
+.wc-coast { fill: none; stroke: #8a857c; stroke-width: 1.1; } .wc-grat { fill: none; stroke: var(--rule); stroke-dasharray: 3 3; }
 .wc-warm { fill: var(--warm); } .wc-cool { fill: var(--cool); }
 .wc-normal { fill: none; stroke: #8a857c; stroke-width: 2.2; stroke-dasharray: 7 5; } .wc-total { fill: none; stroke: var(--ink); stroke-width: 2.8; }
 .wc-mark-normal { fill: var(--panel); stroke: #8a857c; stroke-width: 2.2; } .wc-mark-total { fill: var(--ink); stroke: var(--panel); stroke-width: 1.5; }
-.wc-member { stroke: var(--ink2); stroke-opacity: 0.4; }
+.wc-member { stroke: var(--ink2); stroke-width: 1.4; stroke-opacity: 0.45; }
 .wc-tick { font: 16px var(--f-sans); fill: var(--ink2); }   /* viewBox units: about 12 px on a phone */
 .wc-sum { font-size: var(--t-small); color: var(--ink2); margin: 0 0 0.3rem; } .wc-t-normal { color: #6f6a62; } .wc-t-anom { color: var(--warm); } .wc-t-total { color: var(--ink); }
 .wc-sum b { font-weight: 600; }
-.wc-gl { stroke: var(--rule); } .wc-usual { stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 5 4; }
+.wc-gl { stroke: var(--edge); } .wc-usual { stroke: var(--muted); stroke-width: 1.8; stroke-dasharray: 5 4; }
 .wc-bar { stroke: var(--ink2); stroke-width: 1.5; } .wc-bin { fill: var(--panel); stroke: var(--ink2); stroke-width: 1.8; }
 .wc-fit { fill: none; stroke: var(--warm); stroke-width: 2.2; } .wc-now { fill: var(--warm); stroke: var(--panel); stroke-width: 2; }
 .wc-v-normal { stroke: #8a857c; stroke-width: 3; } .wc-v-anom { stroke: var(--warm); stroke-width: 3; } .wc-v-total { stroke: var(--ink); stroke-width: 3.5; }
@@ -488,6 +488,11 @@ window.STAGE = {
 .wc-controls #wcDate { min-width: 6.5em; font-variant-numeric: tabular-nums; }
 .wc-run { font-size: var(--t-small); color: var(--muted); margin: 0.2rem 0 0; }   /* the run and how to use it, kept by the controls (a .note moves to the card's foot) */
 .wc-card .chip .v.wc-up { color: var(--warm); } .wc-card .chip .v.wc-down { color: var(--cool); }
+/* a wide screen: the figures take the room, so their labels (viewBox units) read near the body size */
+@media (min-width: 1400px) {
+  .wc-fig { max-width: 760px; } .wc-side { max-width: 700px; }
+  .wc-fig figcaption, .wc-sum, .wc-controls { font-size: 1rem; }
+}
 /* the C3S December vortex card */
 .vx-card .idx-note { font-size: 0.875rem; color: var(--ink, #1a1a1a); line-height: 1.6; }
 .vx-card .vx-skill { font-size: 0.875rem; }
