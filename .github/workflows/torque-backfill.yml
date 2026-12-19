@@ -131,7 +131,7 @@ jobs:
       - name: Dependencies
         run: pip install --quiet numpy pandas xarray netCDF4
       - name: Collect the jobs' runs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: tq-runs-*
           path: /tmp/tq

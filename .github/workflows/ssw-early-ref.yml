@@ -74,7 +74,7 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: pip install -r scripts/mjo/requirements-mjo.txt
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: ${{ inputs.also_run != '' }}
         with:
           pattern: sswearly-*
@@ -82,7 +82,7 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.also_run }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: sswearly-*
           path: parts
