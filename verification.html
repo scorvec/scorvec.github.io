@@ -52,7 +52,7 @@
   .vpanel { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
   .vtitle { font: 700 1rem/1.3 var(--sans); color: var(--ink); margin: 0.35rem 0 0.2rem; }
   .vtitle small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--ink2); }
-  .vpanel svg { display: block; max-width: 100%; height: auto; touch-action: pan-y; outline-offset: 2px; }
+  .vpanel svg { display: block; width: 100%; height: auto; touch-action: pan-y; outline-offset: 2px; }
   .vpanel svg text { font: 14px var(--sans); fill: var(--ink2); font-variant-numeric: tabular-nums; }
   .vpanel svg .vend { fill: var(--ink2); font-weight: 600; }
   .vpanel svg .vlab { fill: var(--ink); font-weight: 700; }
@@ -61,16 +61,16 @@
   .vgrid { stroke: var(--rule); stroke-width: 1; fill: none; }
   .vaxis, .vtick { stroke: var(--edge); stroke-width: 1; fill: none; }
   .vref { stroke: var(--ink2); stroke-width: 1.2; stroke-dasharray: 5 4; fill: none; }
-  .vline path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .vline path { fill: none; stroke-width: 2.3; stroke-linejoin: round; stroke-linecap: round; }
   .vwhisk path { stroke-width: 1.3; opacity: 0.5; }
   .vband path { fill-opacity: 0.12; stroke: none; }
   .vguide { stroke: var(--ink2); stroke-width: 1; }
   .vhover circle { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-  .vlegend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; align-items: center; font-size: 0.88rem; color: var(--ink2); margin: 0 0 0.3rem; }
+  .vlegend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; align-items: center; font-size: 1rem; color: var(--ink); margin: 0 0 0.4rem; }
   .vlegend span { white-space: nowrap; }
   .vlegend .vkey { color: var(--muted); white-space: normal; }
   .vlegend b { color: var(--ink); font-variant-numeric: tabular-nums; }
-  .vsw { width: 1.15rem; height: 1.15rem; vertical-align: -0.28rem; margin-right: 0.3rem; }
+  .vsw { width: 1.5rem; height: 1.5rem; vertical-align: -0.4rem; margin-right: 0.3rem; }
   .vkey .vsw { margin-right: 0.1rem; }
   .vtip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px;
           padding: 0.4rem 0.6rem; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12); font-size: 0.875rem; color: var(--ink); white-space: nowrap; }
@@ -110,6 +110,12 @@
   .vhead .vwin, .vhead .src { margin: 0; }
   .ss-layout { margin-top: 1rem; }
   @media (max-width: 1000px) { .ss-host > .vhead { order: 1; margin-bottom: 0.5rem; } }
+  @media (min-width: 1800px) {   /* a large monitor: the legend and panel titles keep pace with the charts' type */
+    .vlegend { font-size: 1.2rem; }
+    .vsw { width: 1.8rem; height: 1.8rem; vertical-align: -0.48rem; }
+    .vtitle { font-size: 1.2rem; }
+    .vtitle small, .vnone, .vdata { font-size: 1rem; }
+  }
   /* a view on the stage: what it answers in one line, then its controls and figure; a note keeps its place under
      its own figure */
   .what { color: var(--ink2); font-size: 0.95rem; max-width: 72rem; margin: 0 0 0.7rem; }
@@ -274,7 +280,7 @@ window.plotly = function () {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script src="/assets/verification/vcharts.js?v=180502b61a"></script>
+<script src="/assets/verification/vcharts.js?v=f893b4b9a0"></script>
 <script src="/assets/verification/vbuild.js?v=b6fce17093" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
@@ -803,8 +809,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
 <script>
 (function () {
   "use strict";
-  const COLORS = { GFS: "#3b88c4", IFS: "#1f4b6e", AIFS: "#b4541f", GDPS: "#2f7d4f" };   // the site's model colours, a centre's models alike (scripts/lib/house.py MODEL)
-  Object.assign(COLORS, { GEFS: COLORS.GFS, "IFS-ENS": COLORS.IFS, "AIFS-ENS": COLORS.AIFS, GEPS: COLORS.GDPS });   // an ensemble, its centre's
+  const COLORS = { GFS: "#3b88c4", IFS: "#1f4b6e", AIFS: "#b4541f", GDPS: "#6b4c9a", GEPS: "#2f7d4f" };   // the site's model colours (scripts/lib/palette.py MODEL); the GFS shares the GEFS's
+  Object.assign(COLORS, { GEFS: COLORS.GFS, "IFS-ENS": COLORS.IFS, "AIFS-ENS": COLORS.AIFS });   // an ensemble, its centre's
   const FALLBACK = ["#3b88c4", "#1f4b6e", "#b4541f", "#2f7d4f", "#8a6a1f"];
   // Surface first, then upper air by quantity and from the ground up (1000 to 100 hPa); precipitation has its own card.
   const SURFACE = ["t2m", "td2m", "msl", "ws10", "wind10", "u10", "v10"];

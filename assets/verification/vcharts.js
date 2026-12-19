@@ -278,7 +278,10 @@
   function render(host, spec) {
     const W = Math.floor(host.clientWidth), gapPx = 22;
     if (!W || !spec) return;
-    const min = spec.minWidth || 300;
+    // the site's chart type scale (assets/site.js "Chart type"): a panel is laid out k times smaller than it is shown,
+    // so its 14 px text reads 17 px from 1000 px wide and 19 px from 1800 px, its lines and markers growing alike
+    const k = innerWidth >= 1800 ? 19 / 14 : innerWidth >= 1000 ? 17 / 14 : 1;
+    const min = (spec.minWidth || 300) * k;
     const fit = Math.max(1, Math.min(spec.cols || spec.panels.length, Math.floor((W + gapPx) / (min + gapPx))));
     // as few columns as keep the same number of rows: four panels two by two, not three and one left alone
     const n = Math.ceil(spec.panels.length / Math.ceil(spec.panels.length / fit));
@@ -301,7 +304,7 @@
     const grid = el("div", "vgridrow");
     grid.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
     host.append(grid, tip);
-    for (const p of spec.panels) grid.append(panel(p, pw, H, host));
+    for (const p of spec.panels) grid.append(panel(p, Math.floor(pw / k), Math.round(H / k), host));
     // the saving line: the chart as a picture or its numbers as a table, and the file it was drawn from
     const save = el("p", "vdata", "Save this chart: ");
     [["PNG", () => toPng(host, spec)], ["SVG", () => toSvg(host, spec)], ["CSV", () => toCsv(host, spec)]].forEach(([name, f], k) => {
