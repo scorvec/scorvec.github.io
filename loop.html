@@ -14,34 +14,37 @@
          color: var(--ink); overflow: hidden; }
   #frame { display: block; width: 100%; height: auto; user-select: none;
            -webkit-user-drag: none; cursor: ew-resize; background: #fff; }
-  #bar { display: flex; align-items: center; gap: 10px; padding: 7px 12px;
+  #bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px;
          background: var(--bar); border-top: 1px solid var(--rule); }
   button { background: #fff; border: 1px solid var(--rule); color: var(--ink);
-           border-radius: 6px; font-size: 15px; line-height: 1; padding: 8px 11px;
-           cursor: pointer; font-family: inherit; }
+           border-radius: 8px; font-size: 17px; font-weight: 600; line-height: 1; min-width: 46px; height: 44px; padding: 0 10px;
+           cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  button svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.6;
+               stroke-linecap: round; stroke-linejoin: round; }
+  #play svg { fill: currentColor; stroke: none; }
   button:hover { border-color: var(--hover); color: var(--hover); }
   /* the player opens paused on frame 0 (frames load only once it plays): make Play the obvious control */
-  #play { background: var(--aqua); border-color: var(--aqua); color: #fff; font-weight: 600; min-width: 2.6rem; }
+  #play { background: var(--aqua); border-color: var(--aqua); color: #fff; min-width: 100px; }
   #play:hover { background: #1d3a60; border-color: #1d3a60; color: #fff; }
   button:focus-visible, select:focus-visible, #scrub:focus-visible { outline: 2px solid var(--hover); outline-offset: 2px; }
   /* prominent scrubber: thick filled track + large ringed thumb */
-  #scrub { flex: 1; height: 26px; cursor: pointer; -webkit-appearance: none;
+  #scrub { flex: 1; height: 44px; margin: 0 4px; cursor: pointer; touch-action: manipulation; -webkit-appearance: none;
            appearance: none; background: transparent; min-width: 120px; }
-  #scrub::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;
+  #scrub::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; border: 1px solid #b9b5ab;
     background: linear-gradient(to right, var(--aqua) 0%, var(--aqua) var(--fill, 0%),
-                #dcd9d1 var(--fill, 0%), #dcd9d1 100%); }
-  #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px;
+                #d9d6ce var(--fill, 0%), #d9d6ce 100%); }
+  #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px;
     border-radius: 50%; background: var(--aqua); border: 3px solid #fff;
-    box-shadow: 0 0 0 1px var(--aqua); margin-top: -5px; }
-  #scrub::-moz-range-track { height: 8px; border-radius: 4px;
-    background: #dcd9d1; }
-  #scrub::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--aqua); }
-  #scrub::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--aqua), 0 1px 4px rgba(0,0,0,0.35); margin-top: -9px; }
+  #scrub::-moz-range-track { height: 14px; border-radius: 7px;
+    background: #d9d6ce; border: 1px solid #b9b5ab; }
+  #scrub::-moz-range-progress { height: 14px; border-radius: 7px; background: var(--aqua); }
+  #scrub::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%;
     background: var(--aqua); border: 3px solid #fff;
-    box-shadow: 0 0 0 1px var(--aqua); }
+    box-shadow: 0 0 0 1px var(--aqua), 0 1px 4px rgba(0,0,0,0.35); }
   select { background: #fff; color: var(--ink); border: 1px solid var(--rule);
-           border-radius: 6px; font-size: 15px; padding: 6px 6px; }
-  #label { font-size: 15px; color: var(--ink); white-space: nowrap;
+           border-radius: 8px; font-size: 17px; height: 44px; padding: 0 6px; }
+  #label { font-size: 18px; font-weight: 600; color: var(--ink); white-space: nowrap;
            font-variant-numeric: tabular-nums; min-width: 11ch; text-align: right; }
   #load { position: absolute; inset: 0; display: flex; flex-direction: column;
           align-items: center; justify-content: center; gap: 10px;
@@ -63,9 +66,9 @@
   <div id="loadtxt">loading&hellip;</div></div>
 <img id="frame" alt="forecast loop frame">
 <div id="bar">
-  <button id="play" title="space" aria-label="Play or pause">&#9654;</button>
-  <button id="back" title="&larr;" aria-label="Previous frame">&#9198;</button>
-  <button id="fwd" title="&rarr;" aria-label="Next frame">&#9197;</button>
+  <button id="back" type="button" title="Previous frame (&larr;)" aria-label="Previous frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-8 7 8 7"/></svg></button>
+  <button id="play" type="button" title="Play or pause (Space)"></button>
+  <button id="fwd" type="button" title="Next frame (&rarr;)" aria-label="Next frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5l8 7-8 7"/></svg></button>
   <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Frame">
   <select id="speed" aria-label="Playback speed">
     <option value="600">slow</option>
@@ -135,13 +138,15 @@
   var dwell = 0;
   function setPlaying(p) {
     playing = p;
-    playBtn.innerHTML = p ? "&#9646;&#9646;" : "&#9654;";
+    playBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+      (p ? "M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" : "M8 4.5v15l11.5-7.5z") + '"/></svg>' + (p ? "Pause" : "Play");
     clearInterval(timer);
     if (p) { engage(); timer = setInterval(tick, +document.getElementById("speed").value); }
   }
   document.getElementById("speed").addEventListener("change", function () {
     if (playing) setPlaying(true);
   });
+  setPlaying(false);
   playBtn.addEventListener("click", function () { setPlaying(!playing); });
   document.getElementById("back").addEventListener("click", function () {
     setPlaying(false); show(cur - 1, false); engage(); });

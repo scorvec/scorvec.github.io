@@ -519,6 +519,19 @@ html :is(p, li, dd, figcaption) code { overflow-wrap: anywhere; }
    light greens set as text fall under 4.5:1). <b class="key" style="--key:#e8c04d">Indian Ocean Dipole</b> */
 .key::before{content:'';display:inline-block;width:.72em;height:.72em;margin-right:.3em;border-radius:2px;background:var(--key);vertical-align:-.02em}
 
+/* ── Sliders: one look on every page ─────────────────────────────────────────────────────────────────────────────────
+   A time or frame slider is a thick track with a large accent thumb, easy to see and to grab. :where() keeps this at
+   no specificity, so a page's own layout rules (width, flex) still apply. */
+:where(input[type=range]) { height: 2.6rem; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: manipulation; }
+:where(input[type=range])::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: #d9d6ce; border: 1px solid #b9b5ab; }
+:where(input[type=range])::-moz-range-track { height: 14px; border-radius: 7px; background: #d9d6ce; border: 1px solid #b9b5ab; }
+:where(input[type=range])::-moz-range-progress { height: 14px; border-radius: 7px; background: var(--accent); }
+:where(input[type=range])::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; margin-top: -9px;
+  border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--accent), 0 1px 4px rgba(0,0,0,0.35); }
+:where(input[type=range])::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); border: 3px solid #fff;
+  box-shadow: 0 0 0 1px var(--accent), 0 1px 4px rgba(0,0,0,0.35); }
+:where(input[type=range]):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+
 /* ── Option buttons: one look on every page ──────────────────────────────────────────────────────────────────────────
    A row of choices is a segmented control, as on the map viewers: the buttons joined in one outline, the chosen one
    filled with the accent. A row of .pill buttons, a .fig-toggle, a .pills or an .mm-seg group all draw this way; a

@@ -42,24 +42,27 @@
   .buffering.hidden { display: none; }
   .hostnote { font-size: 0.875rem; color: var(--muted); padding: 2px 6px; }
 
-  /* ONE slim row: transport · slider · pickers · date. It wraps on narrow
-     screens (slider takes its own line); the old two-row + separate date
-     layout wasted ~50 px under every animation on the site. */
+  /* One row under the picture: transport, a thick timeline, the frame's date, speed. On a phone the timeline takes
+     its own line. */
   .controls {
     width: 100%; max-width: 1280px; background: var(--surface);
     border: 1px solid var(--border); border-radius: 10px;
-    padding: 0.45rem 0.65rem;
-    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+    padding: 0.55rem 0.7rem;
+    display: flex; align-items: center; gap: 0.5rem 0.45rem; flex-wrap: wrap;
   }
   .btn {
-    border: 1px solid var(--border); background: transparent; color: var(--ink2);
-    border-radius: 8px; padding: 0.34rem 0.6rem; cursor: pointer;
-    font-size: 0.9rem; line-height: 1; transition: all 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    min-width: 2.9rem; height: 2.75rem; padding: 0 0.6rem; cursor: pointer;
+    border: 1px solid var(--edge); background: var(--surface); color: var(--ink);
+    border-radius: 8px; font: 600 1.05rem var(--sans); line-height: 1; transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
-  .btn:hover { color: var(--ink); border-color: rgba(148,184,225,0.45); }
-  .btn.play { background: var(--aqua); border-color: var(--aqua); color: #ffffff;
-              min-width: 2.7rem; font-weight: 600; }
-  .btn.play:hover { background: var(--aqua-deep); }
+  .btn svg { width: 1.3rem; height: 1.3rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.6;
+             stroke-linecap: round; stroke-linejoin: round; }
+  .btn:hover { color: var(--aqua); border-color: var(--aqua); background: #e8eef5; }
+  .btn:focus-visible, select:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px; }
+  .btn.play { background: var(--aqua); border-color: var(--aqua); color: #ffffff; min-width: 6.4rem; }
+  .btn.play svg { fill: currentColor; stroke: none; }
+  .btn.play:hover { background: var(--aqua-deep); border-color: var(--aqua-deep); color: #ffffff; }
   /* Region picker as visible buttons, not a dropdown: a <select> hides how many
      views exist and needs a click to reveal them. Matches the site's deck tabs. */
   .regbar {
@@ -79,32 +82,44 @@
   .regbtns button:hover { background: #e8eef5; color: var(--aqua); }
   .regbtns button.on { position: relative; z-index: 1; background: var(--aqua); border-color: var(--aqua); color: #fff; }
   select {
-    border: 1px solid var(--border); background: var(--surface); color: var(--ink2);
-    border-radius: 999px; padding: 0.3rem 0.55rem; font-size: 0.875rem;
-    font-family: var(--sans); cursor: pointer;
+    border: 1px solid var(--edge); background: var(--surface); color: var(--ink);
+    border-radius: 8px; height: 2.75rem; padding: 0 0.5rem; font: 500 1.05rem var(--sans); cursor: pointer;
   }
   label.ctl-label {
     font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.08em;
     color: var(--muted);
   }
-  .slider { flex: 1; min-width: 140px; accent-color: var(--aqua); }
+  /* the timeline: a thick track filled to the frame on show (--fill, set with the frame) and a large thumb */
+  .slider { flex: 1 1 12rem; min-width: 9rem; height: 2.75rem; margin: 0 0.25rem; background: transparent; cursor: pointer;
+            -webkit-appearance: none; appearance: none; touch-action: manipulation; }
+  .slider::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; border: 1px solid #b9b5ab;
+    background: linear-gradient(to right, var(--aqua) 0, var(--aqua) var(--fill, 0%), #d9d6ce var(--fill, 0%), #d9d6ce 100%); }
+  .slider::-moz-range-track { height: 14px; border-radius: 7px; background: #d9d6ce; border: 1px solid #b9b5ab; }
+  .slider::-moz-range-progress { height: 14px; border-radius: 7px; background: var(--aqua); }
+  .slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; margin-top: -9px;
+    border-radius: 50%; background: var(--aqua); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--aqua), 0 1px 4px rgba(0,0,0,0.35); }
+  .slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--aqua); border: 3px solid #fff;
+    box-shadow: 0 0 0 1px var(--aqua), 0 1px 4px rgba(0,0,0,0.35); }
+  .slider:focus-visible { outline: 2px solid var(--aqua); outline-offset: 4px; border-radius: 8px; }
   .frame-date {
-    font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums;
-    margin-left: auto; white-space: nowrap;
+    font-size: 1.15rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
+    white-space: nowrap; min-width: 8.5rem; text-align: center;
   }
   .hint { display: none; font-size: 0.875rem; color: var(--muted); width: 100%; }
   body:not(.embed) .hint { display: block; text-align: center; }
-  .speed { display: flex; align-items: center; gap: 0.3rem; }
   a.back {
     align-self: flex-start; font-size: 0.875rem; color: var(--aqua-deep);
     text-decoration: none; max-width: 1280px; width: 100%;
   }
   @media (max-width: 600px) {
-    select, .btn { font-size: 16px; }
-    .slider { flex-basis: 100%; order: 10; }
-    .frame-date { font-size: 0.8rem; }
-    .controls { gap: 0.45rem; }
+    .btn { min-width: 2.6rem; padding: 0 0.45rem; }
+    .btn.play { min-width: 5.6rem; }
+    .slider { flex-basis: 100%; order: 10; margin: 0; }
+    .frame-date { min-width: 0; margin-left: auto; text-align: right; font-size: 1.05rem; }
   }
+  /* a wide player (a desktop stage) takes larger controls, as the pages' own type does */
+  @media (min-width: 1000px) { html { font-size: 18px; } }
+  @media (min-width: 1500px) { html { font-size: 20px; } }
   /* nothing of the standalone page shows in an embed while its manifest loads */
   body.embed .back, body.embed .regbar:has(.regbtns:empty) { display: none; }
   #frame:not([src]) { visibility: hidden; }
@@ -114,7 +129,7 @@
      88% of the top window's height (capHeight()) so the whole animation always
      fits the monitor, like the site's still images. */
   body.embed .frame-wrap img {
-    width: auto; max-width: 100%; height: auto; margin: 0 auto;
+    width: auto; max-width: 100%; height: auto; margin: 0 auto;   /* capHeight() sets the width once the frame is in */
   }
   body.embed {
     padding: 0; gap: 0; min-height: 0; overflow: hidden;
@@ -127,7 +142,7 @@
   body.embed .controls {
     border: none; border-left: none; border-right: none; border-radius: 0;
     border-top: 1px solid var(--border); background: rgba(252,252,250,0.85);
-    padding: 0.35rem 0.55rem;
+    padding: 0.5rem 0.6rem;
   }
 </style>
 <meta name="robots" content="noindex">
@@ -149,21 +164,19 @@
 </div>
 
 <div class="controls">
-  <button class="btn" id="first" title="First (Home)">&#x23EE;</button>
-  <button class="btn" id="prev" title="Previous (&larr;)">&#x25C0;</button>
-  <button class="btn play" id="play" title="Play/Pause (Space)">&#x25B6;</button>
-  <button class="btn" id="next" title="Next (&rarr;)">&#x25B6;&#x25B6;</button>
-  <button class="btn" id="last" title="Last (End)">&#x23ED;</button>
+  <button class="btn" id="first" type="button" title="First frame (Home)" aria-label="First frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5l-8 7 8 7M6 5v14"/></svg></button>
+  <button class="btn" id="prev" type="button" title="Previous frame (&larr;)" aria-label="Previous frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-8 7 8 7"/></svg></button>
+  <button class="btn play" id="play" type="button" title="Play or pause (Space)"></button>
+  <button class="btn" id="next" type="button" title="Next frame (&rarr;)" aria-label="Next frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5l8 7-8 7"/></svg></button>
+  <button class="btn" id="last" type="button" title="Last frame (End)" aria-label="Last frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l8 7-8 7M18 5v14"/></svg></button>
   <input type="range" class="slider" id="slider" min="0" max="0" value="0" aria-label="Frame">
-  <span class="speed">
-    <select id="speed" title="playback speed">
-      <option value="0.5">0.5&times;</option>
-      <option value="1" selected>1&times;</option>
-      <option value="2">2&times;</option>
-      <option value="4">4&times;</option>
-    </select>
-  </span>
-  <span class="frame-date" id="date">&mdash;</span>
+  <span class="frame-date" id="date" aria-live="off">&mdash;</span>
+  <select id="speed" title="Playback speed" aria-label="Playback speed">
+    <option value="0.5">0.5&times;</option>
+    <option value="1" selected>1&times;</option>
+    <option value="2">2&times;</option>
+    <option value="4">4&times;</option>
+  </select>
   <span class="hint">Space play &middot; &larr; &rarr; step &middot; Home/End jump</span>
 </div>
 
@@ -267,6 +280,7 @@ const loadingEl = $("loading");
 // When embedded in a card iframe, tell the parent our exact content height so it can
 // size the iframe to the image + controls (no letterboxing). Fires on every frame
 // load and on resize (width change → image height changes since it scales to width).
+const UPSCALE = 1.5;
 function capHeight() {
   // keep image + controls within the top window's viewport (same-origin embed)
   try {
@@ -285,11 +299,17 @@ function capHeight() {
     // roughly half the width they had room for (fixed 2026-09-09).
     const mh = parseFloat(new URLSearchParams(location.search).get("maxh")) || 0;
     const lim = mh > 0 ? mh : window.top.innerHeight * 0.88;
-    imgEl.style.maxHeight = Math.max(240, Math.round(lim - extra)) + "px";
+    const capH = Math.max(240, Math.round(lim - extra));
+    imgEl.style.maxHeight = capH + "px";
+    // the picture spans the embed, up to UPSCALE times its own pixels and the height budget, so a frame drawn a little
+    // narrower than the stage does not sit in white margins
+    if (document.body.classList.contains("embed") && imgEl.naturalWidth && imgEl.naturalHeight)
+      imgEl.style.width = Math.floor(Math.min(wrap.clientWidth, UPSCALE * imgEl.naturalWidth,
+                                              capH * imgEl.naturalWidth / imgEl.naturalHeight)) + "px";
   } catch (e) {}
 }
 // Also post the width the frame would render at under the height cap. When the
-// 88vh cap (or native resolution) makes the image narrower than the iframe, the host
+// 88vh cap (or the upscale limit) makes the image narrower than the iframe, the host
 // pins the iframe to that width and centres it, so a portrait loop hugs its picture
 // instead of sitting small inside a full-width box. w = 0 means "don't pin". The
 // width is derived from the cap and the natural aspect, NOT measured from the
@@ -303,7 +323,7 @@ function postHeight() {
   let w = 0;
   if (imgEl.naturalWidth && imgEl.naturalHeight) {
     const capH = parseFloat(imgEl.style.maxHeight) || 0;
-    w = imgEl.naturalWidth;
+    w = Math.floor(UPSCALE * imgEl.naturalWidth);
     if (capH > 0) w = Math.min(w, Math.floor(capH * imgEl.naturalWidth / imgEl.naturalHeight));
   }
   if (h > 0) parent.postMessage({ type: "sstAnimHeight", h, w }, "*");
@@ -574,6 +594,7 @@ function showFrame(i) {
   frameSrc(imgEl, region, f, manifest.ver);          // the visible frame goes out first
   dateEl.textContent = f.label;
   slider.value = idx;
+  slider.style.setProperty("--fill", (frames.length > 1 ? 100 * idx / (frames.length - 1) : 0) + "%");
   if (loader) pump();                                // a scrub re-aims the queue at the new position
 }
 imgEl.addEventListener("load", () => {
@@ -596,12 +617,16 @@ function framesReady() {
   return n;
 }
 
+function playLabel(on) {
+  $("play").innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+    (on ? "M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" : "M8 4.5v15l11.5-7.5z") + '"/></svg>' + (on ? "Pause" : "Play");
+}
 function play() {
   if (playing) { stop(); return; }
   if (!frames.length) return;
   engage();                    // they want the loop: fetch the rest now, in play order
   playing = true;
-  $("play").innerHTML = "&#x23F8;";   // pause glyph
+  playLabel(true);
   let waited = 0;                // ms held on the current frame
   const tick = () => {
     if (!playing) return;
@@ -631,7 +656,7 @@ function play() {
 function stop() {
   playing = false;
   if (bufEl) bufEl.classList.add("hidden");
-  $("play").innerHTML = "&#x25B6;";
+  playLabel(false);
   if (timer) clearTimeout(timer);
 }
 
@@ -666,6 +691,7 @@ document.addEventListener("keydown", e => {
   else goTo(frames.length - 1);
 });
 
+playLabel(false);
 init();
 </script>
 </body>
