@@ -415,7 +415,7 @@ window.STAGE = {
           cap: function () { return "SEAS5, 51 members, against its own and the observed base rate."; }},
   vortex: {label: "Northern polar vortex", a: {label: "View", items: [["now","This run"],["temp","Temperature"],["members","Members"],["runs","Run to run"]]},
           b: function (a) { return a === "members" ? {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]} : null; },
-          img: function (a, b) { var f = a === "members" ? "vortex_members_" + (b || "aifs") : a === "runs" ? "nh_vortex_runs" : a === "temp" ? "nh_vortex_temp" : "nh_vortex"; return "assets/sst/" + f + ".webp?v=c820c995f3b7"; }, about: "about-vortex", fit: false,
+          img: function (a, b) { var f = a === "members" ? "vortex_members_" + (b || "aifs") : a === "runs" ? "nh_vortex_runs" : a === "temp" ? "nh_vortex_temp" : "nh_vortex"; return "assets/sst/" + f + ".webp?v=90c784f161e6"; }, about: "about-vortex", fit: false,
           cap: function (a, b) { if (a === "members") return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": every member; red, easterly at 10 hPa by day 15."; return a === "runs" ? "The last runs of each ensemble." : a === "temp" ? "Every model's newest run against the MERRA-2 percentile bands." : "Every model's newest run, labelled with its start, against the MERRA-2 percentile bands."; }},
   upperstrat: {label: "Upper stratosphere (GEFS, GFS, GEOS FP, GDPS)",
           a: {label: "Model", items: [["gefs","GEFS, 16–35 days"],["gfs","GFS, 16 days"],["geos","GEOS FP, 10 days"],["gdps","GDPS, 10 days"],["all","Compare all"]]},
