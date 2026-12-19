@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sudden-warming outlook, days 1-15 and weeks 3-5: one summary of every ensemble on the stratosphere page, for ssw.html.
+"""Sudden-warming outlook, days 1-15: one summary of every ensemble on the stratosphere page, for ssw.html.
 
     python ssw_summary.py      # reads the published JSON and the committed references -> assets/sst/data/ssw_summary.json
 
@@ -56,19 +56,6 @@ checklist and the warming under way:
            covers only partly is read against the past warmings over the same number of days.
            THE INDEX: the four median-member values, each in standard deviations of the record's quiet windows of
            the month, averaged (index_of); only for a run covering the whole window.
-  WEEKS 3-5 GEPS and GEFS, the two ensembles that run to day 35, over days 15-35: per week the members whose drift-
-           corrected u(60N, 10 hPa) first turns easterly then (ssw35_<model>.json, written with their vortex figures,
-           scripts/lib/vortex_members.py), and the members with a heat-flux week, the 100 hPa [v'T'] (45-75N) averaged
-           over the week at the checklist's flux threshold or more against the ERA5 day-of-year normal, the rule the
-           checklist tests on 7-day windows before the past warmings (shown only while that test passes). Member
-           counts, with how often a MERRA-2 sudden warming began in the same calendar days; for GEFS also the chance of
-           a heat-flux week from its share of members, by the GEFSv12 reforecast's logistic fit, in the weeks where
-           that calibrated chance has significant skill there (EXT_SKILL, ssw35_skill.py). Reversals stay counts.
-           Large pulses: the members whose weekly flux reaches the skill file's large-pulse level (about the top tenth
-           of November-March weeks), shown while its ERA5 test before past warmings passes; GEFS's calibrated chance
-           where that has skill. The vortex: every member's weekly mean 10 hPa wind anomaly (the figures' corrected
-           members less the normal), the members' sign test, a lean only for GEFS in weeks whose reforecast weekly mean
-           has significant skill, and the members in a weak-vortex week (the lowest third for the time of year).
 """
 
 from __future__ import annotations
@@ -87,11 +74,8 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "lib"))
 import build_ssw_checklist as CK
-import vortex_members as VM
 import heatflux100 as HF
 
-sys.path.insert(0, str(HERE.parent / "mjo" / "src"))
-from doycal import noleap_doy
 import reflection_index as RX
 import run_record as RR
 
@@ -125,12 +109,6 @@ WATCH_DAYS = (11, 15)
 WATCH_AGE = 2  # days behind the newest run at which a recorded descent watch is no longer shown
 WEST_GAP = 20  # westerly days after which a reversal is a new event (Charlton and Polvani 2007)
 EVENT_MIN = 2  # ensembles a day needs for the mean wind the warming under way is dated from
-EXTENDED = ("geps", "gefs")  # the ensembles that run to day 35
-EXT_FIRST = 15  # weeks 3-5 = forecast days 15-35
-EXT_WEEK = 7  # the checklist window length a heat-flux week is tested on
-EXT_AGE = 8  # days after its start a day-35 run is no longer shown (GEPS runs Mondays and Thursdays)
-EXT_SKILL = HERE / "reference" / "ssw35_skill.json"  # the weeks 3-5 counts scored in the GEFSv12 reforecast
-EXT_CHANCE = ("gefs",)  # the ensembles whose heat-flux share has a reforecast calibration (the share alone elsewhere)
 # ERA5 100 hPa wave-2 share of the wave-1 + wave-2 flux over days -10..-1 before the MERRA-2 sudden warmings since
 # 1990, splits against displacements (one-sided Mann-Whitney): why WAVES does not forecast the vortex's geometry
 SPLIT_TEST = {
@@ -222,8 +200,8 @@ def strength_part() -> dict:
     return {"models": out, "verdict": verdict, "anom_mean": _r(np.mean(anoms), 1) if anoms else None}
 
 
-def base_rate(init: pd.Timestamp, first: int = 1, last: int = WINDOW) -> dict:
-    """The share of MERRA-2 winters with a sudden warming beginning on calendar days first..last after `init`."""
+def base_rate(init: pd.Timestamp) -> dict:
+    """The share of MERRA-2 winters with a sudden warming beginning in the WINDOW calendar days after `init`."""
     ev = json.loads((REF / "strat_history_events.json").read_text())
     hits = 0
     for w in ev["winters"]:
@@ -231,132 +209,9 @@ def base_rate(init: pd.Timestamp, first: int = 1, last: int = WINDOW) -> dict:
         day = min(init.day, 28) if (init.month, init.day) == (2, 29) and y % 4 else init.day
         d0 = pd.Timestamp(year=y, month=init.month, day=day)
         on = pd.DatetimeIndex(w["ssw"])
-        hits += bool(((on >= d0 + pd.Timedelta(days=first)) & (on <= d0 + pd.Timedelta(days=last))).any())
+        hits += bool(((on >= d0 + pd.Timedelta(days=1)) & (on <= d0 + pd.Timedelta(days=WINDOW))).any())
     n = len(ev["winters"])
     return {"winters": n, "with_onset": hits, "share": _r(hits / n, 3), "period": ev["period"]}
-
-
-def extended_part(clim, now: pd.Timestamp) -> dict:
-    """Weeks 3-5 of GEPS and GEFS: first reversals, the 10 hPa wind and the 100 hPa heat flux per week, member by member
-    (see WEEKS 3-5)."""
-    weeks = [w for w in VM.WEEKS if w[0] >= EXT_FIRST]
-    fl = json.loads(CK.OUT.read_text())["items"]["flux"]
-    test = fl["by_days"].get(str(EXT_WEEK))
-    rule = {"threshold": fl["threshold"], "days": EXT_WEEK, **(test or {}),
-            "passes": bool(test and test["p"] < CK.ALPHA)}  # fmt: skip
-    try:
-        sk = json.loads(EXT_SKILL.read_text())
-    except (OSError, ValueError):
-        sk = {}
-    hs, vs = sk.get("heat_flux", {}), sk.get("vortex", {})
-    pulse = {"threshold": hs.get("large_sd"), **hs.get("pulse", {})}
-    pulse["passes"] = bool(pulse.get("passes"))
-    out = {}
-    for m in EXTENDED:
-        try:
-            rv = json.loads((REPO / "assets" / m / f"ssw35_{m}.json").read_text())
-        except (OSError, ValueError):
-            continue
-        init = pd.Timestamp(rv["init"].rstrip("Z"))
-        if now - init > pd.Timedelta(days=EXT_AGE):
-            continue
-        by = {w["days"][0]: w for w in rv["weeks"]}  # a model's last week can end a day short (GEFS: day 34)
-        n = rv["members"]
-        row = {
-            "init": f"{init:%Y-%m-%d %HZ}",
-            "members": n,
-            "first": [by[a]["first"] if a in by else None for a, _ in weeks],
-            "ends": [by[a]["days"][1] if a in by else None for a, _ in weeks],
-            "base_rate": base_rate(init, EXT_FIRST, weeks[-1][1]),
-            "window": [
-                f"{init + pd.Timedelta(days=EXT_FIRST):%Y-%m-%d}",
-                f"{init + pd.Timedelta(days=weeks[-1][1]):%Y-%m-%d}",
-            ],
-        }
-        if all(a in by and "anom" in by[a] for a, _ in weeks):
-            row.update(vortex_weeks(by, weeks, init, n, vs, m in EXT_CHANCE))
-        hf = _read_asset(m, f"data/{m}_heatflux100.json")
-        if hf:
-            v = pd.DatetimeIndex([x[:10] for x in hf["valid"]])
-            mem = np.array(hf["hemispheres"]["nh"]["tot"]["members"], float)  # member x day 1..35
-            z = (mem - HF.clim_at(clim, "nh", "tot", "mean", v)) / HF.clim_at(clim, "nh", "tot", "sd", v)
-            wz = [np.nanmean(z[:, a - 1 : b], 1) if z.shape[1] >= b else None for a, b in weeks]
-            h0, k = pd.Timestamp(hf["init"]), int(mem.shape[0])
-            row["heat_init"], row["heat_members"] = f"{h0:%Y-%m-%d %HZ}", k
-            row["flux_z"] = [None if x is None else [_r(float(y)) for y in x] for x in wz]
-            if rule["passes"]:
-                row["heat"] = [None if x is None else int((x >= rule["threshold"]).sum()) for x in wz]
-                if m in EXT_CHANCE:
-                    row["heat_chance"], row["heat_normal"] = calibrated(hs, "raw", row["heat"], k, weeks)
-            if pulse["passes"]:
-                row["large"] = [None if x is None else int((x >= pulse["threshold"]).sum()) for x in wz]
-                if m in EXT_CHANCE:
-                    row["large_chance"], row["large_normal"] = calibrated(hs, "large", row["large"], k, weeks)
-        out[m] = row
-    return {"weeks": [list(w) for w in weeks], "models": out, "flux_rule": rule, "pulse": pulse,
-            "weak_quantile": vs.get("weak_quantile")}  # fmt: skip
-
-
-def vortex_weeks(by: dict, weeks: list, init: pd.Timestamp, n: int, vs: dict, tested: bool) -> dict:
-    """The week's mean 10 hPa wind anomaly of every member, their mean with a sign test (a lean where the members agree
-    and, for a reforecast-tested model, the reforecast's weekly mean has significant skill), and the members with a
-    weak-vortex week (the reforecast's MERRA-2 threshold for the week's middle day), with the calibrated chance of one
-    where that has skill."""
-    from scipy import stats
-
-    thr = vs.get("threshold")
-    out = {"tested": tested, "anom": [], "anom_mean": [], "anom_p": [], "lean": [], "weak": [], "weak_thr": []}
-    for a, _b in weeks:
-        x = np.array(by[a]["anom"], float)
-        lo, hi = int((x < 0).sum()), int((x > 0).sum())
-        p = float(stats.binomtest(lo, lo + hi, 0.5).pvalue) if lo + hi else 1.0
-        w = _skill_week(vs, a)
-        lean = 0
-        if tested and w and w.get("passes") and p < CK.ALPHA:
-            lean = -1 if lo > hi else 1
-        out["anom"].append([_r(float(y), 1) for y in x])
-        out["anom_mean"].append(_r(float(x.mean()), 1))
-        out["anom_p"].append(float(f"{p:.3g}"))
-        out["lean"].append(lean)
-        if thr:
-            mid = init + pd.Timedelta(days=(a + by[a]["days"][1]) / 2)
-            t = float(thr[int(np.floor(noleap_doy(np.array([mid.to_datetime64()]))[0])) - 1])
-            out["weak_thr"].append(_r(t, 1))
-            out["weak"].append(int((x <= t).sum()))
-    if not thr:
-        del out["weak"], out["weak_thr"]
-    elif tested:
-        out["weak_chance"], out["weak_normal"] = calibrated(vs, "weak", out["weak"], n, weeks)
-    return out
-
-
-def _skill_week(part: dict, a: int):
-    return next((v for k, v in part.get("weeks", {}).items() if k.startswith(f"{a}-")), None)
-
-
-def calibrated(part: dict, key: str, counts: list, members: int, weeks: list) -> tuple[list, float | None]:
-    """The chance of an event from the share of members with it, by the reforecast's logistic fit (`key` of the skill
-    file's week), for the weeks whose calibrated chance has significant skill (None elsewhere); and the reforecast's
-    rate of the event."""
-    out, rate = [], None
-    for (a, _b), n in zip(weeks, counts):
-        w = _skill_week(part, a)
-        r = w and w.get(key)
-        flag = r and (r.get("chance") if key == "large" else w.get("chance"))  # the week's flag for raw and weak
-        fit = flag and r["recalibrated"].get("fit")
-        if not fit or n is None:
-            out.append(None)
-            continue
-        out.append(_r(1 / (1 + np.exp(-(fit[0] + fit[1] * n / members)))))
-        rate = _r(r["events"] / r["starts"])
-    return out, rate
-
-
-def _read_asset(model: str, name: str):
-    try:
-        return json.loads((REPO / "assets" / model / name).read_text())
-    except (OSError, ValueError):
-        return None
 
 
 def waves_part(hf: dict, clim) -> dict:
@@ -776,7 +631,6 @@ def main() -> int:
             "base_rate": base_rate(newest),
         },
         "strength": strength_part(),
-        "extended": extended_part(clim, newest),
         "waves": {
             "models": waves,
             "wave2_share_mean": _r(w2m),

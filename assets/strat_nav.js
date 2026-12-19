@@ -8,8 +8,7 @@
     ["checklist", "Precursor index", "", "precursors ingredients checklist index wave signals"],
     ["kind", "Event type: wave-1 or wave-2, bottom-up or top-down", "", "kind wave driving direction"],
     ["reflect", "Wave reflection or absorption", "", "reflecting absorbing reflection"],
-    ["surface", "Chance of a surface response", "", "surface imprint downward coupling ao nao"],
-    ["weeks35", "Weeks 3–5: GEFS and GEPS members", "", "extended range weak vortex"]]};
+    ["surface", "Chance of a surface response", "", "surface imprint downward coupling ao nao"]]};
   var HUB = [
     {label: "Polar vortex", items: [
       ["vortex","Vortex wind, height and temperature","","ssw sudden stratospheric warming polar vortex forecast u60 zonal wind weeks 3-5 verification skill error strength",

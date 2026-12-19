@@ -167,8 +167,6 @@ scripts/strat/*
 !scripts/strat/eddy_extract.py
 !scripts/strat/eddy_feedback.py
 !scripts/strat/eddy_feedback_gefs.py
-!scripts/strat/ssw35_skill.py
-!scripts/strat/gefs_vt100_extract.py
 !scripts/strat/gefs_eddy_extract.py
 # solar cycle, geomagnetic activity, ozone and the vortex (analysis only: solar-strat.yml)
 !scripts/strat/solar_strat.py
@@ -213,7 +211,6 @@ scripts/strat/*
 !scripts/strat/reference/cmip6_coupling_log.json
 !scripts/strat/reference/eddy_feedback.json
 !scripts/strat/reference/eddy_feedback_gefs.json
-!scripts/strat/reference/ssw35_skill.json
 
 # local archives, caches and runtime state
 local_archive/
