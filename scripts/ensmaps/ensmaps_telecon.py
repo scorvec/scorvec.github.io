@@ -51,6 +51,7 @@ import argparse
 import datetime as dt
 import json
 import sys
+import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -463,10 +464,10 @@ def run_label(r: dict) -> str:
 
 def date_ticks(ax, t0, t1, nc: int) -> None:
     """A tick every few days from t0, as many as a panel of an nc-column figure holds (a date label takes about
-    0.62 in): a calendar locator restarts at each month and puts 31 Oct beside 1 Nov."""
+    0.8 in at the house type scale): a calendar locator restarts at each month and puts 31 Oct beside 1 Nov."""
     import matplotlib.dates as mdates
 
-    step = max(int(np.ceil((pd.Timestamp(t1) - pd.Timestamp(t0)).days * 0.62 / (14.0 / nc))), 1)
+    step = max(int(np.ceil((pd.Timestamp(t1) - pd.Timestamp(t0)).days * 0.8 / (14.0 / nc))), 1)
     ax.set_xticks(pd.date_range(pd.Timestamp(t0).normalize(), t1, freq=f"{step}D"))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
 
@@ -488,6 +489,20 @@ def spans(t: pd.DatetimeIndex, bad: np.ndarray) -> list[tuple]:
 
 def blend_label(b: dict) -> str:
     return f"Blend: {', '.join(MODELS[k] for k in b['models'])} · {b['init']:%-d %b %HZ}"
+
+
+def panel_title(label: str, nc: int, width: int = 30) -> str:
+    """A panel's title on as many lines as a column of an nc-column figure holds: three columns take about ``width``
+    characters at the house type scale, so the label breaks at its " · " separators (a longer part at its spaces)."""
+    if nc < 3:
+        return label
+    lines = [""]
+    for part in label.split(" · "):
+        if lines[-1] and len(lines[-1]) + 3 + len(part) <= width:
+            lines[-1] += " · " + part
+        else:
+            lines += textwrap.wrap(part, width)
+    return "\n".join(lines[1:] if not lines[0] else lines)
 
 
 def grid(n: int) -> tuple[int, int, float]:
@@ -552,7 +567,7 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b:
         ax.plot(tl, ml, color=col, lw=3.0, zorder=4)
         observed(ax)
         ax.axvline(r["init"], color=house.MUTED, lw=1.0, ls=":", zorder=3)
-        ax.set_title(run_label(r), color=house.INK)
+        ax.set_title(panel_title(run_label(r), nc), color=house.INK)
         ax.grid(True, color=house.GRID, lw=0.8)
         ax.set_ylim(-top, top)
     if with_blend:
@@ -564,7 +579,7 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b:
                 zorder=4)  # fmt: skip
         observed(ax)
         ax.axvline(b["init"], color=house.MUTED, lw=1.0, ls=":", zorder=3)
-        ax.set_title(blend_label(b), color=house.INK)
+        ax.set_title(panel_title(blend_label(b), nc), color=house.INK)
         ax.grid(True, color=house.GRID, lw=0.8)
         ax.set_ylim(-top, top)
     for j in range(n, nr * nc):  # the panel above an empty one carries the dates
@@ -585,7 +600,7 @@ def plume(sid: str, k: int, runs: list[dict], ind: dict, cal: dict, obs, anl, b:
         Patch(facecolor=NEUTRAL, alpha=0.55, label=f"neutral, within ±{THR:g} sd"),
         *[Patch(facecolor="white", edgecolor=house.EDGE, hatch="//", label="no demonstrated skill")] * MASK,
     ]
-    fig.legend(handles=handles, loc="outside lower center", ncols=min(len(handles), 6), frameon=False)
+    fig.legend(handles=handles, loc="outside lower center", ncols=min(len(handles), 4), frameon=False)
     fig.suptitle(f"{name}: each member's index every day and the ensemble mean, days 1–15", x=0.01, ha="left")
     return VF.save(fig, path)
 
@@ -830,8 +845,6 @@ def evolution(sid: str, runs: list[dict], rec: dict, cal: dict, name: str, path:
 
 def note(name: str, text: str, path: Path):
     """A figure that only says why there is nothing to draw (never a stale figure under the same name)."""
-    import textwrap
-
     plt, VF = _plt()
     import house
 

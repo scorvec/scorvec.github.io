@@ -200,7 +200,11 @@ def main() -> int:
         # figure: rows = weeks, cols = ensemble mean + KC clusters
         proj = ccrs.LambertConformal(central_longitude=np.mean(spec["lon"]), standard_parallels=(35, 55))
         ncol = max(r["k"] for r in rows) + 1  # no empty columns
-        fig = plt.figure(figsize=(3.9 * ncol, 2.95 * len(rows) + 1.3))
+        # small panels and large type: the page shows the sheet at about half its pixels
+        # inches: a row (its map under three lines of title), the sheet's title above, the colour bar and note below
+        ROW, TOP, FOOT = 2.4, 0.75, 1.9
+        height = ROW * len(rows) + TOP + FOOT
+        fig = plt.figure(figsize=(3.1 * ncol, height))
         lim = float(np.nanpercentile(np.abs(np.stack([c["mean"] for r in rows for c in r["clusters"]])), 99))
         # a nice contour step (10, 15, 20 ... m) so the colour bar reads in round numbers (not -138.2, -92.1, 46.1)
         step = next((s for s in (5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100) if s * 10 >= lim), 100)
@@ -212,9 +216,13 @@ def main() -> int:
             ]
             for ci, (panel_ttl, fld, cl) in enumerate(panels):
                 ttl = panel_ttl
-                rh = 0.89 / len(rows)
                 ax = fig.add_axes(
-                    [0.01 + ci * (0.98 / ncol), 0.965 - (ri + 1) * rh + 0.012, 0.98 / ncol - 0.012, rh - 0.070],
+                    [
+                        0.01 + ci * (0.98 / ncol),
+                        (FOOT + (len(rows) - 1 - ri) * ROW + 0.1) / height,
+                        0.98 / ncol - 0.012,
+                        (ROW - 0.75) / height,
+                    ],
                     projection=proj,
                 )
                 ax.set_extent([spec["lon"][0], spec["lon"][1], spec["lat"][1], spec["lat"][0]], ccrs.PlateCarree())
@@ -228,20 +236,19 @@ def main() -> int:
                     for sp in ax.spines.values():
                         sp.set_edgecolor(col)
                         sp.set_linewidth(1.8 if cl["r"] >= 0.5 else 0.8)
-                    sub = f"nearest regime: {cl['regime_name']} (r {cl['r']:+.2f})"
+                    sub = f"{cl['regime_name']} (r {cl['r']:+.2f})"
                 else:
                     d0 = base + pd.Timedelta(days=r["w0"] - 1)
                     d1 = base + pd.Timedelta(days=r["w1"] - 1)
-                    ttl = f"week {r['week']} · {d0:%b %d} – {d1:%b %d} · ensemble mean"
+                    ttl = f"week {r['week']} · {d0:%b %d} – {d1:%b %d}\nensemble mean"
                     sub = (
-                        f"{r['k']} distinct scenarios: k={r['k']} explains {r['ratio'] * 100:.0f}% of spread, "
-                        f"null {r['thr'] * 100:.0f}%"
+                        f"{r['k']} scenarios · {r['ratio'] * 100:.0f}% of spread (null {r['thr'] * 100:.0f}%)"
                         if not r["noise"]
-                        else f"one scenario with spread (no k in {KS[0]}–{KS[-1]} beats its null)"
+                        else "one scenario with spread"
                     )
                 ax.set_title(
                     f"{ttl}\n{sub}",
-                    fontsize=7.6,
+                    fontsize=8.6,
                     fontweight="bold" if cl is None else "normal",
                     color=(
                         "#8a1d1d"
@@ -270,40 +277,40 @@ def main() -> int:
                         fontweight="bold",
                         zorder=6,
                     )
-        cax = fig.add_axes([0.32, 0.046, 0.36, 0.011])
+        cax = fig.add_axes([0.3, 1.45 / height, 0.4, 0.14 / height])
         cb = fig.colorbar(m, cax=cax, orientation="horizontal")
-        cb.set_label("500 hPa height anomaly (m)", fontsize=8.5)
-        cb.ax.tick_params(labelsize=7.5)
+        cb.set_label("500 hPa height anomaly (m)", fontsize=10)
+        cb.ax.tick_params(labelsize=9)
         fig.suptitle(
-            f"{spec['label']} — 500 hPa scenarios: k-means clusters of the 21 members' weekly patterns · "
-            f"GEPS init {base:%Y-%m-%d}",
+            f"{spec['label']} — 500 hPa scenarios · GEPS init {base:%Y-%m-%d}\n"
+            "k-means clusters of the 21 members' weekly patterns",
             fontsize=12,
             fontweight="bold",
-            y=0.995,
+            y=1 - 0.08 / height,
             va="top",
         )
         import textwrap  # one unwrapped line ran off both edges of the figure
 
         fig.text(
             0.5,
-            0.004,
+            0.06 / height,
             "\n".join(
                 textwrap.wrap(
                     f"k = {KS[0]}–{KS[-1]} tested per week against a null of {N_NULL} random rotations of the "
                     f"members (same covariance, no grouping), the largest k beating its {NULL_PCT}th percentile shown; "
                     f"groups closer than ~2 sd cannot be told from a continuum with 21 members; frame colour and "
-                    f"label = nearest weather regime",
-                    int(ncol * 54),
+                    f"label = nearest weather regime; a week with one scenario: no k beats its null",
+                    int(ncol * 36),
                 )
             ),
             ha="center",
             va="bottom",
-            fontsize=7.4,
+            fontsize=8.6,
             color="#5a5650",
         )
         for d in (FIGS, SITE):
             fig.savefig(
-                d / f"geps_clusters_{sk}.webp", dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6}
+                d / f"geps_clusters_{sk}.webp", dpi=132, facecolor="white", pil_kwargs={"quality": 88, "method": 6}
             )
         plt.close(fig)
         print(f"  geps_clusters_{sk}.webp")
