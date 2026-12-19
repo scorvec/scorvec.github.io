@@ -61,24 +61,23 @@
     border-radius: 7px; padding: 0.3rem 0.7rem; min-height: 36px; cursor: pointer; margin-left: 0.3rem; }
   .ao-all:hover { background: var(--accent); color: #fff; }
 
-  .ao-cards { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
+  .ao-reg { font-family: var(--f-serif, serif); font-weight: 500; font-size: var(--t-h2); margin: 1.6rem 0 0.6rem; }
+  .ao-cards { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
   .ao-card { text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
-    padding: 0.65rem 0.75rem 0.6rem; cursor: pointer; transition: border-color .12s, opacity .12s; min-width: 0; }
+    padding: 0.75rem 0.9rem 0.7rem; cursor: pointer; transition: border-color .12s, opacity .12s; min-width: 0; }
   .ao-card:hover { border-color: var(--accent); }
   .ao-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
   .ao-card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-  .ao-card.hov { border-color: var(--dot); }
   .ao-card .r1 { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; min-width: 0; }
   .ao-card .bds { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ao-card .sid { font-weight: 700; font-size: 1.02rem; display: inline-flex; align-items: center; gap: 0.4em; }
-  .ao-card .sid i { width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--dot); display: inline-block; }
-  .ao-card .bd { font-size: 0.875rem; color: var(--muted); white-space: nowrap; }
+  .ao-card .sid { font-weight: 700; font-size: 1.15rem; }
+  .ao-card .bd { font-size: 0.9rem; color: var(--muted); white-space: nowrap; }
   .ao-card .bd.hr, .ao-card .bd.sp { color: #8a4d17; border: 1px solid #e5c9a8; background: #fdf6ec; border-radius: 4px; padding: 0.05rem 0.3rem; }
-  .ao-card .nm { font-size: 0.875rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.05rem; }
-  .ao-card .now { font-family: var(--f-serif, serif); font-size: 1.6rem; line-height: 1.15; margin: 0.3rem 0 0.1rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-  .ao-card .now small { font-family: var(--f-sans, sans-serif); font-size: 0.875rem; color: var(--muted); }
-  .ao-card .now .g { font-family: var(--f-sans, sans-serif); font-size: 0.875rem; color: var(--gust); font-weight: 600; }
-  .ao-card .ln { font-size: 0.875rem; line-height: 1.45; display: grid; grid-template-columns: 2.7em 1fr 1fr; gap: 0.2rem; white-space: nowrap; }
+  .ao-card .nm { font-size: 0.95rem; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.05rem; }
+  .ao-card .now { font-family: var(--f-serif, serif); font-size: 2rem; line-height: 1.15; margin: 0.3rem 0 0.15rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+  .ao-card .now small { font-family: var(--f-sans, sans-serif); font-size: 0.95rem; color: var(--muted); }
+  .ao-card .now .g { font-family: var(--f-sans, sans-serif); font-size: 1rem; color: var(--gust); font-weight: 600; }
+  .ao-card .ln { font-size: 1rem; line-height: 1.5; display: grid; grid-template-columns: 3.2em 1fr 1fr; gap: 0.2rem; white-space: nowrap; }
   .ao-card .ln.one { grid-template-columns: 1fr; white-space: normal; }
   .ao-card .tg { color: var(--muted); }
   .ao-card .hi { color: var(--hot); font-weight: 600; }
@@ -86,6 +85,8 @@
   .ao-card .gu { color: var(--gust); font-weight: 600; }
   .ao-card .mu { color: var(--muted); }
   .ao-card svg { flex: none; }
+  /* the tile's own trace of the chosen variable over the chosen span */
+  .ao-card .sp { display: block; width: 100%; height: 84px; margin-top: 0.45rem; }
 
   .ao-detail { margin: 1rem 0 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.9rem 1rem;
     display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: flex-start; }
@@ -95,20 +96,19 @@
   .ao-detail h2 { font-family: var(--f-serif, serif); font-weight: 500; font-size: 1.2rem; margin: 0 0 0.3rem; }
   .ao-detail ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 
+  .ao-chart[hidden] { display: none; }
   .ao-chart { scroll-margin-top: 76px; position: relative; margin-top: 1rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.7rem 0.6rem 0.4rem; }
   .ao-ctitle { font-family: var(--f-serif, serif); font-weight: 500; font-size: 1.2rem; margin: 0 0 0.1rem 0.4rem; }
-  .ao-ckey { font-size: 0.9rem; color: var(--muted); margin: 0 0 0.4rem 0.4rem; }
+  .ao-ckey { font-size: 1rem; color: var(--ink2); margin: 0 0 0.4rem 0.4rem; }
   .ao-panel { position: relative; height: min(58vh, 560px); min-height: 300px; touch-action: pan-y; }
   .ao-panel--dir { height: min(30vh, 280px); min-height: 190px; margin-top: 0.3rem; }
   .ao-panel[hidden] { display: none; }
   .ao-panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .ao-ov { cursor: crosshair; }
   .ao-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 7px;
-    padding: 0.4rem 0.6rem; font-size: 0.9rem; line-height: 1.4; box-shadow: 0 2px 10px rgba(0,0,0,0.08); max-width: 340px; }
+    padding: 0.4rem 0.6rem; font-size: 1rem; line-height: 1.4; box-shadow: 0 2px 10px rgba(0,0,0,0.08); max-width: 340px; }
   .ao-tip[hidden] { display: none; }
   .ao-tip code { font-size: 0.875rem; white-space: pre-wrap; word-break: break-all; }
-  /* the station's series colour as a dot, as on the cards: most of the 22 colours are below 4.5:1 as text */
-  .ao-tip b i { width: 0.62em; height: 0.62em; border-radius: 50%; display: inline-block; margin-right: 0.3em; }
 
   .ao-src { font-size: 0.9rem; color: var(--muted); margin: 0.4rem 0 0.2rem 0.4rem; }
   .ao-src a { color: var(--accent); }
@@ -125,8 +125,11 @@
     #unitSeg button, #spanSeg button { padding: 0.55rem 0.5rem; }   /* units and span share one row */
     .ao-cards { gap: 0.45rem; }
     .ao-card { padding: 0.5rem 0.55rem 0.45rem; }
+    .ao-card .sid { font-size: 1.02rem; }
+    .ao-card .nm, .ao-card .bd { font-size: 0.875rem; }
     .ao-card .now { font-size: 1.3rem; margin: 0.15rem 0 0.05rem; }
-    .ao-card .ln { font-size: 0.82rem; line-height: 1.4; }
+    .ao-card .ln { font-size: 0.875rem; line-height: 1.4; grid-template-columns: 2.7em 1fr 1fr; }
+    .ao-card .sp { height: 56px; }
     .ao-panel { height: 52vh; }
   }
 </style>
@@ -317,18 +320,18 @@
     </div>
   </div>
 
-  <div class="ao-cards" id="cards"></div>
-
   <section class="ao-detail" id="detail" hidden></section>
 
-  <section class="ao-chart">
+  <section class="ao-chart" id="chart" hidden>
     <h2 class="ao-ctitle" id="ctitle"></h2>
     <p class="ao-ckey" id="ckey"></p>
-    <div class="ao-panel" id="p1"><canvas class="ao-cv" role="img" aria-label="Chart of the chosen variable at every station, each trace labelled with its station; the cards above give each station's latest value and today's extremes"></canvas><canvas class="ao-ov" aria-hidden="true"></canvas></div>
-    <div class="ao-panel ao-panel--dir" id="p2" hidden><canvas class="ao-cv" role="img" aria-label="Wind direction at every station, one dot per observation"></canvas><canvas class="ao-ov" aria-hidden="true"></canvas></div>
+    <div class="ao-panel" id="p1"><canvas class="ao-cv" role="img"></canvas><canvas class="ao-ov" aria-hidden="true"></canvas></div>
+    <div class="ao-panel ao-panel--dir" id="p2" hidden><canvas class="ao-cv" role="img" aria-label="Wind direction, one dot per observation"></canvas><canvas class="ao-ov" aria-hidden="true"></canvas></div>
     <div class="ao-tip" id="tip" hidden></div>
-    <p class="ao-src">Iowa State IEM, fetched in your browser; NWS API; NOAA/NWS MADIS. <a href="/guides/asos5.html">Methods</a></p>
   </section>
+
+  <div id="cards"></div>
+  <p class="ao-src">Iowa State IEM, fetched in your browser; NWS API; NOAA/NWS MADIS. <a href="/guides/asos5.html">Methods</a></p>
 
 </main>
 
@@ -340,8 +343,8 @@
    instead of building an Intl formatter for every point. */
 (function () {
   "use strict";
-  var COLORS = ["#1f77b4","#d62728","#2ca02c","#9467bd","#8c564b","#e377c2","#7f7f7f","#bcbd22","#17becf","#ff7f0e","#3b5b92",
-                "#a0522d","#2e8b74","#c44f9e","#5c6b1e","#e05c5c","#4f9ed9","#8f6bd0","#3aa76d","#d98f2b","#b05c85","#6b7f4f"];
+  var ACCENT = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#274b7a";   // every trace
+  var REGIONS = [["Northeast", 9], ["South and Midwest", 7], ["West", 6]];   // name, how many of STATIONS in order
   var STATIONS = [
     ["KBOS","Boston Logan Intl","America/New_York","MA_ASOS"], ["KLGA","New York LaGuardia","America/New_York","NY_ASOS"],
     ["KNYC","New York Central Park","America/New_York","NY_ASOS"], ["KEWR","Newark Liberty Intl","America/New_York","NJ_ASOS"],
@@ -354,13 +357,13 @@
     ["KPHX","Phoenix Sky Harbor Intl","America/Phoenix","AZ_ASOS"], ["KLAS","Las Vegas Harry Reid Intl","America/Los_Angeles","NV_ASOS"],
     ["KLAX","Los Angeles Intl","America/Los_Angeles","CA_ASOS"], ["KBUR","Burbank Hollywood","America/Los_Angeles","CA_ASOS"],
     ["KSEA","Seattle-Tacoma Intl","America/Los_Angeles","WA_ASOS"], ["KPDX","Portland Intl","America/Los_Angeles","OR_ASOS"]
-  ].map(function (a, i) { return { id: a[0], name: a[1], tz: a[2], net: a[3], i: i, color: COLORS[i % COLORS.length] }; });
+  ].map(function (a, i) { return { id: a[0], name: a[1], tz: a[2], net: a[3], i: i, color: ACCENT }; });
 
   // obs record = array: [epoch, tC, dC, dir, spdKt, visMi, ceilFt, wx, gustKt, isReport, varLo, varHi, isVRB, visBelow]
   // (visBelow: the visibility was a "less than" report, M1/4SM)
   var E = 0, T = 1, D = 2, DIR = 3, SPD = 4, VIS = 5, CIG = 6, WX = 7, GST = 8, REP = 9, VLO = 10, VHI = 11, VRB = 12, VLT = 13;
   var WINDOW_MAX_H = 36;
-  var state = { hl: null, unit: "F", vr: "t", wu: "kt", iso: null, spanH: 36, zoom: null, live: {}, branch: null, src: {}, data: null, failed: 0, cached: false };
+  var state = { unit: "F", vr: "t", wu: "kt", iso: null, spanH: 36, zoom: null, live: {}, branch: null, src: {}, data: null, failed: 0, cached: false };
 
   // ---------------------------------------------------------------- time (cheap)
   var fmtCache = {}, offCache = {};
@@ -710,20 +713,23 @@
   // ---------------------------------------------------------------- cards
   var cardEls = [];
   function initCards() {
-    var host = document.getElementById("cards");
+    var host = document.getElementById("cards"), grid = null, left = 0, reg = -1;
     STATIONS.forEach(function (s) {
-      var b = document.createElement("button"); b.type = "button"; b.className = "ao-card"; b.style.setProperty("--dot", s.color);
+      if (!left) {                                    // a heading and a grid of tiles per region
+        reg++; left = REGIONS[reg][1];
+        var h = document.createElement("h2"); h.className = "ao-reg"; h.textContent = REGIONS[reg][0]; host.appendChild(h);
+        grid = document.createElement("div"); grid.className = "ao-cards"; host.appendChild(grid);
+      }
+      left--;
+      var b = document.createElement("button"); b.type = "button"; b.className = "ao-card";
       b.setAttribute("aria-pressed", "false");
-      b.innerHTML = '<div class="r1"><span class="sid"><i></i>' + s.id + '</span><span class="bds"></span></div><div class="nm">' + s.name +
-        '</div><div class="now">–</div><div class="mm"></div>';
-      b.addEventListener("pointerenter", function (ev) { if (ev.pointerType === "mouse" && state.iso === null) { state.hl = s.i; renderChart(); } });
-      b.addEventListener("pointerleave", function () { if (state.hl === s.i) { state.hl = null; renderChart(); } });
+      b.innerHTML = '<div class="r1"><span class="sid">' + s.id + '</span><span class="bds"></span></div><div class="nm">' + s.name +
+        '</div><div class="now">–</div><div class="mm"></div><canvas class="sp" aria-hidden="true"></canvas>';
       b.addEventListener("click", function () {
         setIso(state.iso === s.i ? null : s.i);
-        // on a phone the chart sits below 11 rows of cards: bring it up
-        if (state.iso !== null && matchMedia("(max-width: 640px)").matches) document.querySelector(".ao-chart").scrollIntoView({ behavior: "smooth", block: "start" });
+        if (state.iso !== null) document.getElementById("chart").scrollIntoView({ behavior: "smooth", block: "start" });   // the chart sits above the tiles
       });
-      host.appendChild(b); cardEls.push(b);
+      grid.appendChild(b); cardEls.push(b);
     });
   }
   function setIso(i) {                        // the station shown on its own (null = all), kept in the address as #KBOS
@@ -804,7 +810,48 @@
       if (!st) { el.querySelector(".now").innerHTML = '<small>loading…</small>'; return; }
       var h = cardHTML(st);
       el.querySelector(".bds").innerHTML = h.bd; el.querySelector(".now").innerHTML = h.now; el.querySelector(".mm").innerHTML = h.mm;
+      drawSpark(el.querySelector(".sp"), st);
     });
+  }
+  // A tile's trace: the chosen variable over the chosen span on the station's own clock and its own scale, the range's
+  // ends written at the right; a dashed line at each local midnight, a dot on the newest value.
+  function sparkNum(v) { return Math.abs(v) >= 1000 ? +(v / 1000).toFixed(1) + "k" : String(+v.toFixed(Math.abs(v) < 10 ? 1 : 0)); }
+  function drawSpark(cv, st) {
+    var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2), W = r.width, H = r.height;
+    if (!W || !H) return;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    if (!st.obs.length) return;
+    var vr = state.vr, S = seriesFor(st, vr === "k" ? "spd" : vr), G = vr === "k" ? seriesFor(st, "gst") : null;
+    var x1 = lx(st.obs[st.obs.length - 1][E], st.s.tz) + 300, x0 = x1 - 300 - state.spanH * 3600;
+    var lo = Infinity, hi = -Infinity;
+    [S, G].forEach(function (Q) { if (Q) Q.y.forEach(function (y, k) { if (y == null || Q.x[k] < x0) return; lo = Math.min(lo, y); hi = Math.max(hi, y); }); });
+    if (vr === "w") { lo = -0.6; hi = 7.6; } else if (!isFinite(lo)) return;
+    if (vr === "k" || vr === "v" || vr === "c") lo = 0;
+    if (hi - lo < 1e-9) { hi += 1; lo -= vr === "t" || vr === "d" ? 1 : 0; }
+    var gut = vr === "w" ? 4 : 44, top = 9, bot = 9, pw = W - gut - 2, ph = H - top - bot;
+    var sx = function (x) { return 2 + (x - x0) / (x1 - x0) * pw; }, sy = function (y) { return top + (1 - (y - lo) / (hi - lo)) * ph; };
+    c.strokeStyle = "#c9a24a"; c.lineWidth = 1; c.setLineDash([3, 3]);
+    for (var t = Math.ceil(x0 / 86400) * 86400; t <= x1; t += 86400) { var X = Math.round(sx(t)) + 0.5; c.beginPath(); c.moveTo(X, 2); c.lineTo(X, H - 2); c.stroke(); }
+    c.setLineDash([]); c.strokeStyle = c.fillStyle = ACCENT; c.lineWidth = 1.8; c.lineJoin = "round";
+    var last = null, gap = vr === "v" || vr === "c" ? 3 * 3600 : 2.2 * 3600, pen = false, py = 0;
+    if (vr === "w") S.x.forEach(function (x, k) { if (x >= x0) { c.beginPath(); c.arc(sx(x), sy(S.y[k]), 2.4, 0, 6.283); c.fill(); } });
+    else {
+      c.beginPath();
+      S.x.forEach(function (x, k) {
+        var y = S.y[k]; if (y == null || x < x0) { pen = false; return; }
+        var X = sx(x), Y = sy(y);
+        if (pen && x - S.x[k - 1] > gap) pen = false;
+        if (!pen) { c.moveTo(X, Y); pen = true; } else if (vr === "v" || vr === "c") { c.lineTo(X, py); c.lineTo(X, Y); } else c.lineTo(X, Y);
+        py = Y; last = [X, Y];
+      });
+      c.stroke();
+      if (G) { c.fillStyle = getComputedStyle(cv).getPropertyValue("--gust").trim() || "#a05a12";
+        G.x.forEach(function (x, k) { if (x >= x0) c.fillRect(sx(x) - 1.5, sy(G.y[k]) - 1.5, 3, 3); }); c.fillStyle = ACCENT; }
+      if (last) { c.beginPath(); c.arc(last[0], last[1], 3.2, 0, 6.283); c.fill(); }
+      c.font = "14px " + getComputedStyle(document.body).fontFamily; c.textAlign = "right"; c.fillStyle = "#5f6660";
+      c.textBaseline = "top"; c.fillText(sparkNum(hi), W, 0); c.textBaseline = "bottom"; c.fillText(sparkNum(lo), W, H);
+    }
   }
 
   // ---------------------------------------------------------------- chart
@@ -818,35 +865,39 @@
     this.w = r.width; this.h = r.height; this.dpr = dpr;
     [this.cv, this.ov].forEach(function (c) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); });
   };
+  // the site's chart type scale (assets/site.js "Chart type"): 17 px text from 1000 px wide, 19 px from 1800 px, the
+  // chart's margins, lines and markers growing with it
+  function typeK() { return innerWidth >= 1800 ? 19 / 14 : innerWidth >= 1000 ? 17 / 14 : 1; }
   function niceStep(span, n) { var raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
     return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
   Panel.prototype.draw = function (spec) {
     this.spec = spec; this.size();
     var c = this.ctx, W = this.w, H = this.h, dpr = this.dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    var L = spec.left || 54, R = spec.labels || spec.labelRoom ? 48 : 12, Tp = 10, B = spec.bottom == null ? 34 : spec.bottom, pw = W - L - R, ph = H - Tp - B;
+    var K = typeK();
+    var L = (spec.left || 54) * K, R = 14, Tp = 10, B = (spec.bottom == null ? 34 : spec.bottom) * K, pw = W - L - R, ph = H - Tp - B;
     var x0 = spec.xr[0], x1 = spec.xr[1], y0 = spec.yr[0], y1 = spec.yr[1];
     var sx = function (x) { return L + (x - x0) / (x1 - x0) * pw; }, sy = function (y) { return Tp + (1 - (y - y0) / (y1 - y0)) * ph; };
     this.sx = sx; this.sy = sy; this.box = [L, Tp, pw, ph]; this.ix = function (px) { return x0 + (px - L) / pw * (x1 - x0); };
-    c.font = "14px " + getComputedStyle(document.body).fontFamily; c.textBaseline = "middle";
+    c.font = 14 * K + "px " + getComputedStyle(document.body).fontFamily; c.textBaseline = "middle";
     // y grid
-    c.strokeStyle = "#ecebe5"; c.lineWidth = 1; c.fillStyle = "#5f6660"; c.textAlign = "right";
+    c.strokeStyle = "#dddbd3"; c.lineWidth = 1; c.fillStyle = "#4a4744"; c.textAlign = "right";
     (spec.yticks || []).forEach(function (t) { var y = Math.round(sy(t[0])) + 0.5; c.beginPath(); c.moveTo(L, y); c.lineTo(L + pw, y); c.stroke(); c.fillText(t[1], L - 6, y); });
     // x grid: hours, local midnights
-    var stepH = [1, 2, 3, 6, 12].filter(function (h) { return pw / ((x1 - x0) / (h * 3600)) >= 64; })[0] || 12;
+    var stepH = [1, 2, 3, 6, 12].filter(function (h) { return pw / ((x1 - x0) / (h * 3600)) >= 64 * K; })[0] || 12;
     c.textAlign = "center";
     for (var t = Math.ceil(x0 / (stepH * 3600)) * stepH * 3600; t <= x1; t += stepH * 3600) {
       var x = Math.round(sx(t)) + 0.5, mid = t % 86400 === 0;
-      c.strokeStyle = mid ? "#c9a24a" : "#ecebe5"; c.setLineDash(mid ? [3, 3] : []); c.beginPath(); c.moveTo(x, Tp); c.lineTo(x, Tp + ph); c.stroke(); c.setLineDash([]);
-      if (B > 0) { c.fillStyle = mid ? "#7a5c1e" : "#5f6660"; var d = new Date(t * 1000);
-        c.fillText(mid ? DOW[d.getUTCDay()] + " " + d.getUTCDate() : hShort(t), x, Tp + ph + 15); }
+      c.strokeStyle = mid ? "#c9a24a" : "#dddbd3"; c.setLineDash(mid ? [3, 3] : []); c.beginPath(); c.moveTo(x, Tp); c.lineTo(x, Tp + ph); c.stroke(); c.setLineDash([]);
+      if (B > 0) { c.fillStyle = mid ? "#7a5c1e" : "#4a4744"; var d = new Date(t * 1000);
+        c.fillText(mid ? DOW[d.getUTCDay()] + " " + d.getUTCDate() : hShort(t), x, Tp + ph + 15 * K); }
     }
     c.save(); c.beginPath(); c.rect(L, Tp, pw, ph); c.clip();
     (spec.under || []).forEach(function (f) { f(c, sx, sy); });
     var pts = this.pts = [];
     spec.series.forEach(function (S) {
       var xs = S.x, ys = S.y, n = xs.length; if (!n) return;
-      c.globalAlpha = S.alpha == null ? 1 : S.alpha; c.strokeStyle = S.color; c.fillStyle = S.color; c.lineWidth = S.width || 1.5; c.lineJoin = "round";
+      c.globalAlpha = S.alpha == null ? 1 : S.alpha; c.strokeStyle = S.color; c.fillStyle = S.color; c.lineWidth = (S.width || 1.5) * K; c.lineJoin = "round";
       if (S.mode !== "points") {
         c.beginPath(); var pen = false, px = 0, py = 0;
         for (var k = 0; k < n; k++) {
@@ -856,10 +907,9 @@
           if (!pen) { c.moveTo(X, Y); pen = true; } else if (S.mode === "step") { c.lineTo(X, py); c.lineTo(X, Y); } else c.lineTo(X, Y);
           px = X; py = Y;
         }
-        if (S.halo) { c.save(); c.globalAlpha = 0.9; c.strokeStyle = PANEL; c.lineWidth = S.width + 3; c.stroke(); c.restore(); }
         c.stroke();
       }
-      var ms = S.marker || 0;
+      var ms = (S.marker || 0) * K;
       if (ms) for (var j = 0; j < n; j++) { var v = ys[j]; if (v == null || isNaN(v)) continue; var X2 = sx(xs[j]), Y2 = sy(v);
         if (S.glyph === "plus") { c.beginPath(); c.moveTo(X2 - ms, Y2); c.lineTo(X2 + ms, Y2); c.moveTo(X2, Y2 - ms); c.lineTo(X2, Y2 + ms); c.stroke(); }
         else { c.beginPath(); c.arc(X2, Y2, ms, 0, 6.283); c.fill(); } }
@@ -869,25 +919,7 @@
     (spec.over || []).forEach(function (f) { f(c, sx, sy, pts); });
     c.restore();
     c.strokeStyle = "#cfd3cc"; c.strokeRect(L + 0.5, Tp + 0.5, pw, ph);
-    if (spec.labels) {                     // station ids in the right margin, nudged 13 px apart, a leader to each trace end
-      var labs = [];
-      spec.series.forEach(function (S) {
-        if (!S.label || S.mode === "points") return;
-        for (var k = S.x.length - 1; k >= 0; k--) { var yl = S.y[k];
-          if (yl == null || isNaN(yl) || S.x[k] < x0 || S.x[k] > x1) continue;
-          labs.push({ t: S.label, col: S.color, x: Math.min(sx(S.x[k]), L + pw), y: Math.max(Tp, Math.min(Tp + ph, sy(yl))) }); break; }
-      });
-      var gapY = Math.min(13, ph / Math.max(1, labs.length - 1));
-      labs.sort(function (a, b) { return a.y - b.y; });
-      labs.forEach(function (a, i) { a.ly = i ? Math.max(a.y, labs[i - 1].ly + gapY) : a.y; });
-      for (var j = labs.length - 1; j >= 0; j--) labs[j].ly = Math.min(labs[j].ly, j === labs.length - 1 ? Tp + ph : labs[j + 1].ly - gapY);
-      c.font = "600 12.5px " + getComputedStyle(document.body).fontFamily; c.textAlign = "left"; c.textBaseline = "middle"; c.lineWidth = 1;
-      labs.forEach(function (a) {
-        c.strokeStyle = a.col; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(L + pw + 4, a.ly); c.stroke(); c.globalAlpha = 1;
-        c.fillStyle = a.col; c.fillText(a.t, L + pw + 6, a.ly);
-      });
-    }
-    if (spec.ylabel) { c.save(); c.translate(13, Tp + ph / 2); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.fillStyle = "#5f6660"; c.fillText(spec.ylabel, 0, 0); c.restore(); }
+    if (spec.ylabel) { c.save(); c.translate(13 * K, Tp + ph / 2); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.fillStyle = "#4a4744"; c.fillText(spec.ylabel, 0, 0); c.restore(); }
     pts.sort(function (a, b) { return a[0] - b[0]; });
     this.clearOverlay();
   };
@@ -899,7 +931,7 @@
     for (var k = lo; k < p.length && p[k][0] <= px + 28; k++) { var dx = p[k][0] - px, dy = p[k][1] - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p[k]; } }
     return best;
   };
-  var P1, P2, PANEL = getComputedStyle(document.documentElement).getPropertyValue("--panel").trim() || "#fff";
+  var P1, P2;
 
   function seriesFor(st, kind) {           // -> {x:[local secs], y:[...], extra}
     var tz = st.s.tz, xs = [], ys = [], ex = [];
@@ -920,29 +952,24 @@
   }
 
   function renderChart() {
-    var vr = state.vr, data = state.data.filter(Boolean);
-    if (!data.length) return;
-    var xmax = 0; data.forEach(function (st) { if (st.obs.length) xmax = Math.max(xmax, lx(st.obs[st.obs.length - 1][E], st.s.tz)); });
+    // the chosen station's chart; with none chosen the tiles' own traces are the page
+    var vr = state.vr, isoSt = state.iso != null && state.iso >= 0 ? state.data[state.iso] : null;
+    document.getElementById("chart").hidden = !isoSt;
+    if (!isoSt || !isoSt.obs.length) return;
+    var xmax = lx(isoSt.obs[isoSt.obs.length - 1][E], isoSt.s.tz);
     var xr = state.zoom || [xmax - state.spanH * 3600, xmax + 300];
-    var isoSt = state.iso != null && state.iso >= 0 ? state.data[state.iso] : null;
-    var series = [], ymin = Infinity, ymax = -Infinity, over = [];
-    var kinds = vr === "k" ? ["spd"] : [vr];
-    var hlSt = !isoSt && state.hl != null ? state.data[state.hl] : null;   // the trace of the card under the pointer
-    var shown = isoSt ? [isoSt] : hlSt ? data.filter(function (x) { return x !== hlSt; }).concat([hlSt]) : data;   // an isolated station on its own
+    var series = [], ymin = Infinity, ymax = -Infinity, over = [], shown = [isoSt];
     shown.forEach(function (st) {
-      var me = st === isoSt || st === hlSt;
-      kinds.forEach(function (kd) {
-        var S = seriesFor(st, kd);
-        S.color = st.s.color; S.width = me ? 2.6 : 1.5; S.halo = st === hlSt; S.st = st; S.kind = kd;
-        S.label = st.s.id; S.gap = kd === "v" || kd === "c" ? 3 * 3600 : 2.2 * 3600;
-        if (vr === "v" || vr === "c") S.mode = "step";
-        if (vr === "w") { S.mode = "points"; S.marker = me ? 6 : 4.5; }
-        else S.marker = st === isoSt ? 2.6 : 0;
-        series.push(S);
-        S.y.forEach(function (y, k) { if (y == null || S.x[k] < xr[0] || S.x[k] > xr[1]) return; if (y < ymin) ymin = y; if (y > ymax) ymax = y; });
-      });
+      var S = seriesFor(st, vr === "k" ? "spd" : vr);
+      S.color = st.s.color; S.width = 2.6; S.st = st; S.kind = vr === "k" ? "spd" : vr;
+      S.gap = vr === "v" || vr === "c" ? 3 * 3600 : 2.2 * 3600;
+      if (vr === "v" || vr === "c") S.mode = "step";
+      if (vr === "w") { S.mode = "points"; S.marker = 6; }
+      else S.marker = 2.6;
+      series.push(S);
+      S.y.forEach(function (y, k) { if (y == null || S.x[k] < xr[0] || S.x[k] > xr[1]) return; if (y < ymin) ymin = y; if (y > ymax) ymax = y; });
       if (vr === "k") {
-        var G = seriesFor(st, "gst"); G.mode = "points"; G.glyph = "plus"; G.marker = me ? 4 : 3; G.color = st.s.color; G.width = 1.2; G.st = st; G.kind = "gst";
+        var G = seriesFor(st, "gst"); G.mode = "points"; G.glyph = "plus"; G.marker = 4; G.color = st.s.color; G.width = 1.2; G.st = st; G.kind = "gst";
         series.push(G); G.y.forEach(function (y, k) { if (G.x[k] >= xr[0] && G.x[k] <= xr[1] && y > ymax) ymax = y; });
       }
     });
@@ -952,33 +979,32 @@
     else {
       if (vr === "k" || vr === "v" || vr === "c") ymin = 0;
       var pad = (ymax - ymin) * 0.06 || 1; yr = [ymin - (ymin === 0 ? 0 : pad), ymax + pad];
-      if (isoSt && vr === "k") yr[1] = ymax + (ymax - ymin) * 0.22 + 2;
+      if (vr === "k") yr[1] = ymax + (ymax - ymin) * 0.22 + 2;
       var st_ = niceStep(yr[1] - yr[0], 6); for (var t = Math.ceil(yr[0] / st_) * st_; t <= yr[1]; t += st_) yticks.push([t, (Math.abs(t) >= 1000 ? Math.round(t).toLocaleString() : +t.toFixed(2)) + ""]);
       ylabel = { t: "Temperature °" + state.unit, d: "Dewpoint °" + state.unit, k: "Wind " + WUL[state.wu] + " (line sustained, + gusts)",
         v: "Visibility " + (state.unit === "F" ? "mi" : "km"), c: "Ceiling " + (state.unit === "F" ? "ft" : "m") + " AGL (gaps = none)" }[vr];
     }
-    if (isoSt) over = overlays(isoSt, vr);
-    P1.draw({ xr: xr, yr: yr, yticks: yticks, ylabel: ylabel, left: left, series: series, over: over, labels: vr !== "w" });
-    var lbl = document.getElementById("ctitle").textContent + ": " + (isoSt ? isoSt.s.id + " on its own" : data.length + (data.length === 1 ? " station" : " stations, one line each")) +
-      ". The cards above give each station's latest reading and today's extremes.";
+    over = overlays(isoSt, vr);
+    P1.draw({ xr: xr, yr: yr, yticks: yticks, ylabel: ylabel, left: left, series: series, over: over });
+    var lbl = document.getElementById("ctitle").textContent + ". Its tile below gives the latest reading and today's extremes.";
     if (P1.cv.getAttribute("aria-label") !== lbl) P1.cv.setAttribute("aria-label", lbl);
     // direction panel
     if (vr === "k") {
       P2.el.hidden = false;
       var ds = [];
       shown.forEach(function (st) {
-        var S = seriesFor(st, "dir"); S.mode = "points"; S.marker = st === isoSt || st === hlSt ? 3.6 : 2.4; S.color = st.s.color; S.alpha = 0.9;
+        var S = seriesFor(st, "dir"); S.mode = "points"; S.marker = 3.6; S.color = st.s.color; S.alpha = 0.9;
         S.st = st; S.kind = "dir"; ds.push(S);
       });
       var dunder = [];
-      if (isoSt) dunder.push(function (c, sx, sy) {          // dddVddd variable ranges as bars
+      dunder.push(function (c, sx, sy) {          // dddVddd variable ranges as bars
         c.strokeStyle = isoSt.s.color; c.globalAlpha = 0.35; c.lineWidth = 3;
         isoSt.obs.forEach(function (o) { if (o[VLO] == null) return; var X = sx(lx(o[E], isoSt.s.tz)), a = o[VLO], b = o[VHI];
           var seg = function (p, q) { c.beginPath(); c.moveTo(X, sy(p)); c.lineTo(X, sy(q)); c.stroke(); };
           if (b >= a) seg(a, b); else { seg(a, 360); seg(0, b); } });
         c.globalAlpha = 1;
       });
-      P2.draw({ xr: xr, yr: [-8, 368], left: left, bottom: 26, labelRoom: true, ylabel: "Direction (from)", under: dunder,
+      P2.draw({ xr: xr, yr: [-8, 368], left: left, bottom: 26, ylabel: "Direction (from)", under: dunder,
         yticks: [[0, "N 0°"], [90, "E 90°"], [180, "S 180°"], [270, "W 270°"], [360, "N 360°"]], series: ds });
     } else P2.el.hidden = true;
   }
@@ -1010,8 +1036,8 @@
       if (st.day) {
         c.setLineDash([6, 4]); c.lineWidth = 1.2; c.strokeStyle = st.s.color; c.globalAlpha = 0.7;
         [st.day.max, st.day.min].forEach(function (v, k) { var Y = sy(cU(v)); c.beginPath(); c.moveTo(0, Y); c.lineTo(4000, Y); c.stroke();
-          c.globalAlpha = 1; c.fillStyle = "#1d211b"; c.textAlign = "left"; c.font = "14px " + getComputedStyle(document.body).fontFamily;
-          c.fillText("yesterday " + (k ? "low " : "high ") + fT(v) + state.unit + " (official)", 62, Y + (k ? 10 : -9)); c.globalAlpha = 0.7; });
+          c.globalAlpha = 1; c.fillStyle = "#1d211b"; c.textAlign = "left"; c.font = 14 * typeK() + "px " + getComputedStyle(document.body).fontFamily;
+          c.fillText("yesterday " + (k ? "low " : "high ") + fT(v) + state.unit + " (official)", P1.box[0] + 8, Y + (k ? 10 : -9) * typeK()); c.globalAlpha = 0.7; });
         c.setLineDash([]); c.globalAlpha = 1;
       }
     });
@@ -1041,15 +1067,13 @@
     if (S.rep) { var r = S.rep; return "<b>" + S.st.s.id + " " + r.type + "</b> · " + hm(lx(r.e, S.st.s.tz)) + "<br><code>" + r.raw.replace(/</g, "&lt;") + "</code>"; }
     if (S.ext) { var x = S.x; return "<b>Today's " + (S.ext === "hi" ? "high" : "low") + "</b> " + fT(x.v) + state.unit + (x.e != null ? " (sampled)" : " (official 6-hour group)"); }
     var st = S.st, o = S.o[q], tz = st.s.tz, when = hm(lx(o[E], tz)) + " " + md(lx(o[E], tz));
-    var head = "<b><i style=\"background:" + st.s.color + "\"></i>" + st.s.id + "</b> " + when + (o[REP] ? " <span style=\"color:#5f6660\">(report)</span>" : "") + "<br>";
+    var head = "<b>" + st.s.id + "</b> " + when + (o[REP] ? " <span style=\"color:#5f6660\">(report)</span>" : "") + "<br>";
     var wind = o[SPD] == null ? "" : (o[SPD] === 0 ? "calm" : (o[DIR] != null ? Math.round(o[DIR]) + "° " + dirName(o[DIR]) + " " : (o[VRB] ? "variable " : "")) + fW(o[SPD]) +
       (o[GST] != null ? " gusting " + fW(o[GST]) : "") + (o[VLO] != null ? " (varying " + o[VLO] + "°–" + o[VHI] + "°)" : ""));
     var t = o[T] != null ? fT(o[T]) + state.unit : "", d = o[D] != null ? " / dew " + fT(o[D]) + state.unit : "";
     var extra = [wind, o[VIS] != null ? "vis " + fV(o[VIS], o[VLT]) : "", o[CIG] != null ? "ceiling " + fG(o[CIG]) : "", o[WX] || ""].filter(Boolean).join(" · ");
     return head + (t + d ? t + d + "<br>" : "") + extra;
   }
-  var hovI = null;
-  function hovCard(i) { if (i === hovI) return; if (hovI != null) cardEls[hovI].classList.remove("hov"); if (i != null) cardEls[i].classList.add("hov"); hovI = i; }
   function attach(P) {
     var drag = null;
     function rel(ev) { var r = P.ov.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
@@ -1062,7 +1086,6 @@
       [P1, P2].forEach(function (Q) { if (!Q.spec || Q.el.hidden) return; var x = p[0], qo = Q.octx; qo.strokeStyle = "#b8bcb4"; qo.setLineDash([3, 3]);
         qo.beginPath(); qo.moveTo(x + 0.5, Q.box[1]); qo.lineTo(x + 0.5, Q.box[1] + Q.box[3]); qo.stroke(); qo.setLineDash([]); });
       var hit = P.nearest(p[0], p[1]);
-      hovCard(hit && hit[2].st && !hit[2].rep ? hit[2].st.s.i : null);
       if (!hit) { tip.hidden = true; return; }
       o.beginPath(); o.arc(hit[0], hit[1], 5, 0, 6.283); o.strokeStyle = "#1d211b"; o.lineWidth = 1.5; o.stroke();
       tip.innerHTML = tipFor(hit); tip.hidden = false;
@@ -1072,7 +1095,7 @@
       tip.style.left = Math.max(4, tx) + "px"; tip.style.top = ty + "px";
     }
     P.ov.addEventListener("pointermove", hoverAt);
-    P.ov.addEventListener("pointerleave", function () { tip.hidden = true; P.clearOverlay(); drag = null; hovCard(null); });
+    P.ov.addEventListener("pointerleave", function () { tip.hidden = true; P.clearOverlay(); drag = null; });
     P.ov.addEventListener("pointerdown", function (ev) { if (ev.pointerType === "mouse" && ev.button === 0) drag = rel(ev)[0]; else hoverAt(ev); });
     P.ov.addEventListener("pointerup", function (ev) {
       if (drag == null) return; var x2 = rel(ev)[0], a = Math.min(drag, x2), b = Math.max(drag, x2); drag = null;
@@ -1139,11 +1162,9 @@
       " — last " + (state.zoom ? "(zoomed)" : state.spanH + " hours");
     document.getElementById("ckey").innerHTML = (vr === "k" ? "Top: sustained wind (line) and gusts (+); bottom: the direction the wind blows <i>from</i>, one dot per observation. " : "") +
       (vr === "w" ? "Each dot is an observation with weather, on the lane of its most significant type. " : "") +
-      (iso ? (vr === "t" ? "▲▼ today’s high and low (open = from the official 6-hour group); dashed = yesterday’s official 24-hour max/min. " : "") +
-        (vr === "k" ? "Barbs along the top; bars on the direction panel = reported variable range. " : "") + "◇ official reports (orange = SPECI). " +
-        '<button type="button" class="ao-all">All stations</button>'
-      : "Tap a card to see that station on its own, with its reports" + (vr === "t" ? " and extremes" : vr === "k" ? ", wind barbs and a wind rose" : "") +
-        ". Drag across the chart to zoom, double-click to reset. Times are each station’s local clock.");
+      (vr === "t" ? "▲▼ today’s high and low (open = from the official 6-hour group); dashed = yesterday’s official 24-hour max/min. " : "") +
+      (vr === "k" ? "Barbs along the top; bars on the direction panel = reported variable range. " : "") + "◇ official reports (orange = SPECI). " +
+      '<button type="button" class="ao-all">Close</button>';
   }
 
   // ---------------------------------------------------------------- render loop
@@ -1164,11 +1185,11 @@
   seg("varSeg", "v", function (v) { state.vr = v; state.zoom = null; render(); });
   seg("unitSeg", "u", function (u) { state.unit = u; render(); });
   seg("wuSeg", "w", function (w) { state.wu = w; render(); });
-  seg("spanSeg", "h", function (h) { state.spanH = +h; state.zoom = null; renderText(); renderChart(); });
+  seg("spanSeg", "h", function (h) { state.spanH = +h; state.zoom = null; renderText(); renderCards(); renderChart(); });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && state.iso !== null) setIso(null); });
   document.getElementById("ckey").addEventListener("click", function (ev) { if (ev.target.closest(".ao-all")) setIso(null); });
   window.addEventListener("hashchange", function () { var i = isoFromHash(); if (i !== state.iso) { state.iso = i; state.zoom = null; render(); } });
-  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { renderChart(); }, 120); });
+  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { if (state.data) { renderCards(); renderChart(); } }, 120); });
 
   window.__asos5 = state;                       // console inspection
   state.iso = isoFromHash();
