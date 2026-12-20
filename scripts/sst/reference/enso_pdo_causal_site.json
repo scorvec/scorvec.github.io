@@ -1,0 +1,142 @@
+{
+ "rows": {
+  "covar_cmip6": {
+   "p": 6.462572021236087e-12,
+   "agree": "16/16",
+   "AL_box": -15.59,
+   "sig_frac": 0.706,
+   "pattern_r_vs_covar": 1.0
+  },
+  "covar_era5": {
+   "p": 9.24855750746011e-06,
+   "n": 67,
+   "span": [
+    1960,
+    2026
+   ],
+   "AL_box": -18.12,
+   "sig_frac": 0.106,
+   "pattern_r_vs_covar": 0.89
+  },
+  "lag": {
+   "p": 0.07536986659197326,
+   "agree": "11/16",
+   "range": [
+    -3.6361,
+    3.8286
+   ],
+   "AL_box": -0.89,
+   "sig_frac": 0.322,
+   "pattern_r_vs_covar": -0.162
+  },
+  "frank2": {
+   "p": 0.2682559248493082,
+   "agree": "10/16",
+   "tau3": 0.55,
+   "tau3_p": 0.4937997945794533,
+   "tau1": -4.0583,
+   "tau1_p": 3.3568105348407036e-06,
+   "AL_box": -0.69,
+   "sig_frac": 0.288,
+   "pattern_r_vs_covar": -0.223
+  },
+  "amip": {
+   "p": 0.01966076743233107,
+   "agree": "10/14",
+   "range": [
+    -13.37,
+    4.03
+   ],
+   "members": 26,
+   "models": 14,
+   "psl": {
+    "mean": 20.09,
+    "range": [
+     -72.68,
+     109.21
+    ],
+    "same_sign": 8,
+    "p": 0.1806297481200949
+   },
+   "AL_box": -3.45,
+   "sig_frac": 0.067,
+   "pattern_r_vs_covar": 0.175
+  },
+  "dcpp_ipsl": {
+   "p": 0.044,
+   "ci95": [
+    -25.4,
+    -0.4
+   ],
+   "imposed_pdo": 0.36,
+   "imposed_K": -0.206,
+   "members": [
+    10,
+    10
+   ],
+   "winters": [
+    90,
+    90
+   ],
+   "per_K": 22.55,
+   "AL_box": -12.91,
+   "sig_frac": 0.0,
+   "pattern_r_vs_covar": 0.474
+  },
+  "dcpp_hadgem": {
+   "p": 0.714,
+   "ci95": [
+    -20.1,
+    13.8
+   ],
+   "imposed_pdo": 0.223,
+   "imposed_K": -0.091,
+   "members": [
+    12,
+    11
+   ],
+   "winters": [
+    120,
+    110
+   ],
+   "per_K": 7.76,
+   "AL_box": -3.17,
+   "sig_frac": 0.093,
+   "pattern_r_vs_covar": 0.034
+  }
+ },
+ "granger": {
+  "p_to_al": {
+   "cv_gain_median": -0.0184,
+   "cv_negative": "14/16",
+   "members_p05": 0.05,
+   "era5": {
+    "F": 0.167,
+    "p": 0.6839,
+    "cv_gain": -0.022,
+    "coef": -1.86
+   }
+  },
+  "al_to_p": {
+   "coef": -0.0088,
+   "agree": "16/16",
+   "p": 4.4947898006266157e-07,
+   "cv_gain_median": 0.0085,
+   "cv_p": 0.07886316688748,
+   "members_p05": 0.367,
+   "members_p05_range": [
+    0.0,
+    0.9
+   ],
+   "era5": {
+    "F": 1.478,
+    "p": 0.2287,
+    "cv_gain": 0.003,
+    "coef": -0.0061
+   }
+  }
+ },
+ "K_per_sd": -0.4419,
+ "coupled_members": 147,
+ "coupled_models": 16
+}

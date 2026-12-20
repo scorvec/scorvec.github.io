@@ -1,0 +1,62 @@
+{
+ "as_of": "2026-12-19",
+ "merra2_end": "2026-09-01",
+ "geosfp_days": 150,
+ "rule": "first zero crossing of [u] (sigma 2 deg smoothing) scanning equatorward from the strongest 25-45 deg westerlies whose easterly region reaches 1 m/s; censored at 45 deg in the other hemisphere",
+ "levels": {
+  "70": {
+   "nh": -8.35,
+   "sh": -16.07,
+   "nh_flag": 0,
+   "nh_30d": -27.93
+  },
+  "50": {
+   "nh": -8.86,
+   "sh": -26.12,
+   "nh_flag": 0,
+   "nh_30d": -9.65
+  },
+  "30": {
+   "nh": -9.9,
+   "sh": null,
+   "nh_flag": 0,
+   "nh_30d": -10.67
+  },
+  "10": {
+   "nh": 19.79,
+   "sh": null,
+   "nh_flag": 0,
+   "nh_30d": 22.3
+  }
+ },
+ "forecasts": {
+  "aifs_50": {
+   "init": "2026-12-20 00Z",
+   "day15_p50": null,
+   "day15_p10": null,
+   "day15_p90": null,
+   "day15_across": 1.0
+  },
+  "ifs_50": {
+   "init": "2026-12-20 00Z",
+   "day15_p50": null,
+   "day15_p10": null,
+   "day15_p90": null,
+   "day15_across": 1.0
+  },
+  "aifs_10": {
+   "init": "2026-12-20 00Z",
+   "day15_p50": 19.81,
+   "day15_p10": 17.6,
+   "day15_p90": 28.25,
+   "day15_across": 0.0
+  },
+  "ifs_10": {
+   "init": "2026-12-20 00Z",
+   "day15_p50": 31.48,
+   "day15_p10": 27.11,
+   "day15_p90": 33.8,
+   "day15_across": 0.0
+  }
+ }
+}
