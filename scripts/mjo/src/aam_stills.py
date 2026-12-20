@@ -217,6 +217,9 @@ def whiskers(ax, x, y, lo, hi, colour: str, line: bool = True, lw: float = 2.2, 
     )
 
 
+RANGE_LS = (0, (2, 2))  # the record's lowest and highest: shorter dashes than the normal's
+
+
 # ── the winds' angular momentum ─────────────────────────────────────────────────────────────────────────────────────
 def aam(D: dict, out: Path) -> bool:
     A = D.get("absolute")
@@ -234,6 +237,7 @@ def aam(D: dict, out: Path) -> bool:
             band_key("members 10–90%", INK, 0.3),
             line_key("1991–2020 normal", INK, 1.3, (0, (5, 3))),
             band_key("±1σ of a single day", INK, 0.12),
+            line_key("lowest and highest, 1991–2020", INK, 1.1, RANGE_LS),
         ],
         right=2.6,
     )
@@ -244,6 +248,9 @@ def aam(D: dict, out: Path) -> bool:
         normal, sd, obs = arr(R["normal"]), arr(R["sd"]), arr(R["obs"])
         ax.fill_between(span, normal - sd, normal + sd, color=colour, alpha=0.12, lw=0)
         ax.plot(span, normal, color=colour, lw=1.3, ls=(0, (5, 3)))
+        for edge in ("low", "high"):
+            if edge in R:
+                ax.plot(span, arr(R[edge]), color=colour, lw=1.1, ls=RANGE_LS, alpha=0.8)
         ax.plot(obs_t, obs, color=colour, lw=LW)
         end = obs[np.isfinite(obs)][-1]
         if fc_t is not None and "fc" in R:

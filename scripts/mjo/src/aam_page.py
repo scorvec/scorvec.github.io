@@ -75,6 +75,7 @@ RANGES = {
     "ALP": "Alps/Europe",
 }
 NORMAL = (1991, 2020)  # the ERA5 normals
+RANGE_HALF = 7  # days either side of a calendar day that count towards its lowest and highest value
 LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
 OBS_DAYS = 120  # observed window of the budget and range charts
 ABS_DAYS = 365  # observed window of the chart of the angular momentum itself: one turn of the seasons
@@ -121,6 +122,24 @@ def seasonal_sd(dates, anom, fit_mask) -> callable:
     """1-sigma of a daily anomaly by time of year: a two-harmonic fit to its square over the normal years."""
     coef = harm_fit(dates[fit_mask], np.asarray(anom)[fit_mask] ** 2, k=2)
     return lambda d: np.sqrt(np.clip(harm_eval(coef, d), 0, None))
+
+
+def seasonal_range(dates, y, fit_mask, half: int = RANGE_HALF) -> callable:
+    """The lowest and highest daily value by time of year over the normal years, each calendar day taking the days
+    within `half` of it in every year."""
+    doy = np.asarray(noleap_doy(dates[fit_mask]), dtype=int) - 1
+    v = np.asarray(y, dtype=float)[fit_mask]
+    lo, hi = np.full(365, np.inf), np.full(365, -np.inf)
+    for shift in range(-half, half + 1):
+        at = (doy + shift) % 365
+        np.minimum.at(lo, at, v)
+        np.maximum.at(hi, at, v)
+
+    def at_dates(d):
+        i = np.asarray(noleap_doy(d), dtype=int) - 1
+        return lo[i], hi[i]
+
+    return at_dates
 
 
 def loclin(t: np.ndarray, y: np.ndarray, t_eval: np.ndarray, sigma: float) -> np.ndarray:
@@ -340,8 +359,8 @@ def budget(e: pd.DataFrame, fc: dict | None, tq: dict | None) -> tuple[dict, dic
 # ── the forecast in day length, and the run-to-run view ─────────────────────
 def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
     """The winds' angular momentum itself, not its anomaly, for the globe and each hemisphere: ERA5 over the last
-    ABS_DAYS days, the 1991-2020 normal and its 1-sigma of a single day by time of year (through the forecast's end),
-    and the IFS-ENS members' mean and 10-90 % range."""
+    ABS_DAYS days, the 1991-2020 normal, its 1-sigma of a single day and the lowest and highest daily value of
+    those years by time of year (through the forecast's end), and the IFS-ENS members' mean and 10-90 % range."""
     norm = in_years(e.index, NORMAL)
     win = e.index > e.index[-1] - pd.Timedelta(days=ABS_DAYS)
     end = pd.to_datetime(fc["valid"][-1]).normalize() if fc else e.index[-1]
@@ -352,10 +371,13 @@ def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
     for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
         y, coef = e[f"aam_{reg}"], aux[f"aam_{reg}"]
         an = (y - harm_eval(coef, e.index)).to_numpy()
+        low, high = seasonal_range(e.index, y, norm & np.isfinite(y.to_numpy()))(span)
         o = {
             "obs": r(y[win]),
             "normal": r(harm_eval(coef, span)),
             "sd": r(seasonal_sd(e.index, an, norm & np.isfinite(an))(span)),
+            "low": r(low),
+            "high": r(high),
         }
         if fc:
             mr = np.asarray(fc[key]["mr"], dtype=float)
