@@ -669,7 +669,7 @@ Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analy
   <p class="meta">Updated 2026-12-20 09:00Z</p>
 </main>
 <script>
-window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS on one diagram"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["chimap", "Maps of the MJO", "where its upper-level divergence is, in each ensemble"], ["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],
+window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS on one diagram"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["chimap", "MJO-filtered velocity potential anomalies", "where its upper-level divergence is, in each ensemble"], ["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],
   guide: "/guides/mjo.html",
   aliases: { "mjo-clean": "models", "clean": "models", "mjo-models": "models", "mjo-impacts": "mi" },
   products: {
@@ -680,7 +680,7 @@ window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "All ensemb
     chi: { label: "MJO time–longitude chart: 200 hPa velocity potential without the El Niño pattern", about: "about-chi",
            img: function () { return "assets/mjo/chi_hov.webp"; },
            ratio: function () { return "1150/1050"; }, bust: "hourly" },
-    chimap: { label: "Maps of the MJO: 200 hPa velocity potential in its band, El Niño removed", about: "about-chimap",
+    chimap: { label: "MJO-filtered velocity potential anomalies: 200 hPa, El Niño removed", about: "about-chimap",
            a: { label: "Ensemble", items: [["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"], ["gefs", "GEFS"], ["geps", "GEPS"]] },
            img: function (a) { return {"aifs": "assets/mjo/chi_map.webp", "ifs": "assets/mjo/chi_map_ifs.webp", "gefs": "assets/gefs/mjo_chi_map.webp", "geps": "assets/geps/mjo_chi_map.webp"}[a]; }, bust: "hourly" },
     models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },

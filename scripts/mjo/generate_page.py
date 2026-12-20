@@ -266,7 +266,14 @@ def main():
     fc_items = [["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]
     maps = [[k, lab, str(f)] for k, (lab, f) in CHI_MAPS.items() if f.exists()]
     if maps:
-        fc_items.insert(0, ["chimap", "Maps of the MJO", "where its upper-level divergence is, in each ensemble"])
+        fc_items.insert(
+            0,
+            [
+                "chimap",
+                "MJO-filtered velocity potential anomalies",
+                "where its upper-level divergence is, in each ensemble",
+            ],
+        )
     if CHI.exists():
         fc_items.insert(0, ["chi", "Time–longitude chart", "the MJO without the El Niño pattern, with its phase"])
     if models:
@@ -297,7 +304,7 @@ def main():
         '    chi: { label: "MJO time–longitude chart: 200 hPa velocity potential without the El Niño pattern", about: "about-chi",\n'
         '           img: function () { return "assets/mjo/chi_hov.webp"; },\n'
         '           ratio: function () { return "1150/1050"; }, bust: "hourly" },\n'
-        '    chimap: { label: "Maps of the MJO: 200 hPa velocity potential in its band, El Niño removed", about: "about-chimap",\n'
+        '    chimap: { label: "MJO-filtered velocity potential anomalies: 200 hPa, El Niño removed", about: "about-chimap",\n'
         '           a: { label: "Ensemble", items: ' + json.dumps([m[:2] for m in maps]) + " },\n"
         "           img: function (a) { return "
         + json.dumps({k: f for k, _, f in maps})
