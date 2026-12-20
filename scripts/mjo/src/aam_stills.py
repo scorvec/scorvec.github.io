@@ -36,7 +36,7 @@ INK, MUTED, GRID = house.INK, house.MUTED, "#d5d1c7"
 IFS, AIFS = house.MODEL["ifs"], house.MODEL["aifs"]
 NORMAL, ZERO = house.ROLE["normal"], house.ROLE["zero"]
 RAW, ATM, OCN, LAND = "#b3aea3", "#1b8a8f", "#2a6db0", "#c98500"
-MTN, FRIC, GWD = "#b4541f", "#2a6db0", "#7a8a1e"
+MTN, FRIC = "#b4541f", "#2a6db0"
 DMDT = "#6a3d9a"  # the momentum's rate of change beside the torques: not the ink of the momentum itself
 FC_LS = (0, (4, 2))  # a forecast continuing an analysed line in its colour, after the mark
 SD1, SD2 = "#e3dfd6", "#efece6"
@@ -767,9 +767,8 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
         above += [line_key("IFS-ENS mean", IFS), band_key("members 10–90%", IFS, 0.25)]
     below = [
         line_key("change in angular momentum", DMDT),
-        line_key("mountain torque", MTN, 2.0),
+        line_key("mountain torque with gravity-wave drag", MTN, 2.0),
         line_key("friction torque", FRIC, 2.0),
-        line_key("gravity-wave drag", GWD, 1.8),
     ]
     if n == 1:
         below.append(band_key("±1σ of a day’s net torque", SD1))
@@ -787,9 +786,9 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
     sd = arr(O["net_sd"])
     if n == 1:
         low.fill_between(x, -sd, sd, color=SD1, lw=0)
-    low.plot(x, roll(arr(O["gwd"]), n), color=GWD, lw=1.8)
     low.plot(x, roll(arr(O["fric"]), n), color=FRIC, lw=2.0)
-    low.plot(x, roll(arr(O["mtn"]), n), color=MTN, lw=2.0)
+    # one orographic torque: how it splits between the resolved terrain and the drag scheme is the grid's doing
+    low.plot(x, roll(arr(O["mtn"]) + arr(O["gwd"]), n), color=MTN, lw=2.0)
     low.plot(x, roll(arr(O["dmdt"]), n), color=DMDT, lw=LW)
     end = x[-1]
     if P:
