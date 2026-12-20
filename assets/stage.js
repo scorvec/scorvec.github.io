@@ -619,13 +619,14 @@
     updatePicker(groupOf(sel.p));   // the phone picker counts the same views
   }
   $("prevBtn").onclick = function () { step(-1); }; $("nextBtn").onclick = function () { step(1); };
-  // "Larger": hides the rail so the figure takes the whole content width; desktop only (phones already use it all),
+  $("prevBtn").textContent = "\u2190 Previous plot"; $("nextBtn").textContent = "Next plot \u2192";   // (one wording for every page)
+  // "Full width": hides the rail so the figure takes the whole content width; desktop only (phones already use it all),
   // remembered in this browser
   (function () {
     var nav = $("prevBtn").parentNode, lay = document.querySelector(".ss-layout"); if (!nav || !lay) return;
     var b = document.createElement("button"); b.type = "button"; b.className = "ss-widen";
     function set(on) {
-      lay.classList.toggle("ss-wide", on); b.textContent = on ? "Show the menu" : "Larger";
+      lay.classList.toggle("ss-wide", on); b.textContent = on ? "Show the list of plots" : "\u2922 Full width";
       b.title = on ? "Bring back the list of plots" : "Hide the list of plots and use the full width"; b.setAttribute("aria-pressed", on ? "true" : "false");
       try { localStorage.setItem("ss-wide", on ? "1" : "0"); } catch (e) {}
       fitStage(); setTimeout(fitStage, 60);
@@ -634,7 +635,7 @@
     nav.insertBefore(b, nav.firstChild);
     var saved = null; try { saved = localStorage.getItem("ss-wide"); } catch (e) {}
     if (saved === "1") set(true);
-    else { b.textContent = "Larger"; b.title = "Hide the list of plots and use the full width"; b.setAttribute("aria-pressed", "false"); }
+    else { b.textContent = "\u2922 Full width"; b.title = "Hide the list of plots and use the full width"; b.setAttribute("aria-pressed", "false"); }
   })();
   // Keys work the viewer only where the reader is working it: ← → step the deepest option row while the focus is on
   // the list of plots, the option pills, the prev/next bar or the figure; ↑ ↓ move through the list while the focus is
