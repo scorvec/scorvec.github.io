@@ -528,6 +528,11 @@ def main() -> int:
 
     # the checks made after a review of the published page (torque_enso_study.py --only review)
     RV = json.loads((D / "review.json").read_text())
+    # the Hadley circulation's part (torque_enso_hadley.py)
+    HD = json.loads((D / "hadley.json").read_text())
+    hk, hg, hwk = HD["months"]["per_K"], HD["months"]["aam_given_n34"], HD["weeks"]
+    hsl = lambda k, d=2: f"{num(hk[k]['slope'], d)} {ci(hk[k]['lo'], hk[k]['hi'], d)}"  # noqa: E731
+    hr = lambda k: f"{hwk['tests'][k]['r']:.2f}"  # noqa: E731
     e1, e2 = RV["era_split"]["1979-2001"], RV["era_split"]["2002-2025"]
     fr_share2 = abs(e2["fric_glob"]["est"] / e2["mtn_glob"]["est"])
     dsum = RV["torque_sum"]
@@ -564,7 +569,8 @@ def main() -> int:
     in all {int(cA.n)} climate models with daily data. Friction over the weaker trades offsets about
     {abs(cfr["median"] / cmt["median"]):.0%} of it in the models and {fr_share2:.0%} in ERA5 since 2002. The spin-up is the small
     difference, so the budget shows a near-balance, not which term drives. The individual east-side highs over the Andes are no
-    more frequent or stronger.</li>
+    more frequent or stronger. The stronger Hadley circulation is not the source: it moves momentum without adding any, and the
+    one torque through which it could add some, friction over the trades, falls in El Niño (section 1).</li>
     <li><b>2. ERA5's model loses westerly momentum, and the analysis puts part of it back.</b> ERA5's torques sum to a loss that
     its angular momentum does not show: about {abs(dsum["1980-1989"]["mean"]):.0f} Hadley in the 1980s,
     {abs(dsum["2000-2009"]["mean"]):.0f} in the 2000s and {abs(dsum["2021-2025"]["mean"]):.0f} since 2021. In 2025–26 the analysis
@@ -603,6 +609,19 @@ def main() -> int:
   (Figure {FN["slp"]}). Pressure stays higher on the east side of both ranges for months, so their mountain torque stays positive.
   Friction works the other way, because the weaker trades hand the atmosphere less westerly momentum. The rise is the small
   difference between the two (section 3).</p>
+  <p><b>Not the Hadley circulation.</b> A common account has El Niño spin the atmosphere up through a stronger Hadley
+  circulation. The overturning carries angular momentum upward and poleward, which is how it strengthens the subtropical jets,
+  but as much mass moves equatorward below as poleward above, so it cannot change the global total. Its one route to the total
+  is friction: stronger trades hand the air more westerly momentum. In ERA5 the two cells together do strengthen in El Niño, by
+  {hsl("both")} ×10¹⁰ kg s⁻¹ per kelvin of Niño-3.4. The tropical friction torque nevertheless falls, by {hsl("fric_trop")}
+  Hadley per kelvin, because the Pacific trades weaken, while the Andes torque rises by {hsl("mtn_AND")}. Once Niño-3.4 is
+  known, the cells' strength says nothing more about angular momentum (partial r = {num(hg["r_partial"], 2)}, {pval(hg["p"])},
+  {hg["n"]} months). Week to week the route does work: a week of strong overturning comes with a positive tropical friction
+  torque (r = {hr("r_fric_trop")}) and a positive Andes torque (r = {hr("r_mtn_AND")}), and global angular momentum peaks
+  {hwk["best_lag"]} days later (r = {hr("led")} {ci(hwk["tests"]["led"]["lo"], hwk["tests"]["led"]["hi"], 2)}; on the same days
+  r = {hr("same_day")}). So the Hadley route exists, and it is not the one El Niño uses. Whether the rise would happen with no
+  Andes cannot be read from observations: with the range gone the pressure pattern and the friction torque would both adjust,
+  and only a model run with the mountains removed can say.</p>
   <p><b>What the record shows.</b> GFZ Potsdam's record of angular momentum, computed from ECMWF's analyses independently of this
   study's ERA5 calculation, shows the rise (Figure {FN["gfz"]}). Since 1979 it has been above normal in
   {100 * go["share_EN_above"]:.0f}% of El Niño seasons and below normal in {100 * go["share_LN_below"]:.0f}% of La Niña seasons.
@@ -966,7 +985,9 @@ def main() -> int:
     <a href="{GH}.github/workflows/torque-cmip6.yml">torque-cmip6</a> workflow (the daily range torques are a run artifact).</li>
     <li>Analysis: <a href="{GH}scripts/mjo/src/torque_enso_study.py">torque_enso_study.py</a> and
     <a href="{GH}scripts/mjo/src/torque_budget_2026.py">torque_budget_2026.py</a>; GFZ by ENSO phase:
-    <a href="{GH}scripts/mjo/src/torque_gfz_enso.py">torque_gfz_enso.py</a>; results:
+    <a href="{GH}scripts/mjo/src/torque_gfz_enso.py">torque_gfz_enso.py</a>; the Hadley circulation's part:
+    <a href="{GH}scripts/mjo/src/torque_enso_hadley.py">torque_enso_hadley.py</a>, from ERA5's daily zonal-mean meridional wind
+    in the release <a href="https://github.com/scorvec/scorvec.github.io/releases/tag/hadley-history-v1">hadley-history-v1</a>; results:
     <a href="{GH}scripts/mjo/data/reference/torque_enso_study">torque_enso_study/</a>; figures
     <a href="{GH}scripts/mjo/src/torque_enso_figs.py">torque_enso_figs.py</a>; this page
     <a href="{GH}scripts/mjo/src/torque_enso_page.py">torque_enso_page.py</a>.</li>
@@ -1033,7 +1054,7 @@ def main() -> int:
   access, and the multiple funding agencies who support CMIP6 and ESGF. ONI and ERSSTv6 Niño-3.4: NOAA CPC and PSL. Effective angular momentum
   functions: ESMGFZ, GFZ Helmholtz Centre for Geosciences (Dobslaw and Dill 2018), via the IERS Global
   Geophysical Fluids Centre. About 400 GB of ERA5 and 450 GB of CMIP6 fields were read, in GitHub Actions.</p>
-  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 13 October 2026. Not updated since.</p>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 13 October 2026. Revised 20 December 2026 (the Hadley circulation's part, section 1).</p>
   <p class="ai-note"><b>Made with Claude Code.</b> This study is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
 </article>
 """
@@ -1046,7 +1067,7 @@ def main() -> int:
         "url": URL,
         "inLanguage": "en",
         "datePublished": "2026-10-13",
-        "dateModified": "2026-10-13",
+        "dateModified": "2026-12-20",
         "author": {"@id": "https://scorvec.com/#person"},
         "image": [f"https://scorvec.com{IMG}/q1_shift_vs_events.webp"],
         "keywords": "El Niño, ENSO, mountain torque, atmospheric angular momentum, length of day, analysis increments, orographic drag, Andes, Rockies, Himalaya, friction torque, ERA5, CMIP6",
