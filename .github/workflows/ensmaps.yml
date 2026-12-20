@@ -21,12 +21,13 @@ name: Global ensemble maps (data)
 # and its day-1 fields (ensmaps_tail_<model>.json) with the manifest.
 #
 # Then the four ensembles' main uncertainty (scripts/ensmaps/ensmaps_clusters.py): each model job leaves its members'
-# 2.5-deg 500 hPa height and sea-level pressure anomalies in the Actions cache (ensmaps-<model>-fields-<cycle>, their
-# drift archive in ensmaps-<model>-cdrift-<cycle>; the two newest of each kept; only 00 and 12Z runs leave them, the
-# starts all four share), and the `clusters` job - one at a time across the four callers - takes the four runs of the
-# newest start all four hold there, publishes each period's grids to the frames store and commits
-# assets/models/ensmaps_clusters.json. So the view updates once the last of a start's four runs lands, with no
-# download.
+# 2.5-deg 500 hPa height and sea-level pressure anomalies (and, over South America, their 2 m temperature anomaly) in
+# the Actions cache (ensmaps-<model>-fields-<cycle>, their drift archives in ensmaps-<model>-cdrift-<cycle>; the two
+# newest of each kept; only 00 and 12Z runs leave them, the starts all four share), and the `clusters` job - one at a
+# time across the four callers - takes the four runs of the newest start all four hold there, publishes each period's
+# grids to the frames store and commits assets/models/ensmaps_clusters.json. So the view updates once the last of a
+# start's four runs lands, with no download, and once more when IFS-ENS's second stage leaves that 2 m temperature
+# from its 0.1-deg files (ensmaps-ifs-tfield-<cycle>).
 #
 # And the days 1-15 teleconnections of circulation.html#telecon15 (scripts/ensmaps/ensmaps_telecon.py) the same way: a
 # 00 or 12Z run leaves each member's 500 hPa height and sea-level pressure at the run's own hour of each day in the
@@ -122,6 +123,7 @@ jobs:
     outputs:
       done: ${{ steps.run.outputs.done }}
       fields: ${{ steps.run.outputs.fields }}
+      tfield: ${{ steps.run.outputs.tfield }}
       telecon: ${{ steps.run.outputs.telecon }}
     env:
       MODEL: ${{ inputs.model }}
@@ -242,6 +244,7 @@ jobs:
           rm -rf "assets/models/data/ensmaps/$MODEL/$CYC"       # in the store now; keep the runner disk free
           echo "done=1" >> "$GITHUB_OUTPUT"
           if [ -s "clusterfields/$MODEL.npz" ]; then echo "fields=1" >> "$GITHUB_OUTPUT"; fi
+          if [ -s "clusterfields/${MODEL}_t2m.npz" ]; then echo "tfield=1" >> "$GITHUB_OUTPUT"; fi
           if [ -s "telecon/$MODEL.npz" ]; then echo "telecon=1" >> "$GITHUB_OUTPUT"; fi
       - name: Keep this run's statistics for the next runs
         if: steps.run.outcome == 'success'
@@ -268,6 +271,13 @@ jobs:
         with:
           path: clusterfields
           key: ensmaps-${{ inputs.model }}-fields-${{ steps.plan.outputs.cycle }}
+      # IFS-ENS's second stage: its 2 m temperature over South America again, from the 0.1-deg files
+      - name: Keep the members' finer 2 m temperature for the clusters
+        if: steps.run.outputs.tfield == '1'
+        uses: actions/cache/save@v6
+        with:
+          path: clusterfields
+          key: ensmaps-${{ inputs.model }}-tfield-${{ steps.plan.outputs.cycle }}
       - name: Keep the members' fields for the teleconnections
         if: steps.run.outputs.telecon == '1'
         uses: actions/cache/save@v6
@@ -289,7 +299,7 @@ jobs:
           FLOOR: ${{ steps.plan.outputs.floor }}
         run: |
           scripts/ensmaps/stats_store.sh prune "$MODEL" "$FLOOR"
-          for kind in fields cdrift telecon; do
+          for kind in fields tfield cdrift telecon; do
             gh cache list -R "$GITHUB_REPOSITORY" --key "ensmaps-$MODEL-$kind-" --limit 100 --json id,key -q '.[] | "\(.key) \(.id)"' \
               | sort -r | tail -n +3 \
               | while read -r k id; do
@@ -322,7 +332,7 @@ jobs:
 
   clusters:
     needs: run
-    if: ${{ !cancelled() && (inputs.clusters_only || needs.run.outputs.fields == '1') }}
+    if: ${{ !cancelled() && (inputs.clusters_only || needs.run.outputs.fields == '1' || needs.run.outputs.tfield == '1') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency:
@@ -342,6 +352,7 @@ jobs:
             /assets/models/ensmaps_clusters.json
       # the four runs pooled share one start: the newest 00 or 12Z cycle whose fields all four ensembles hold (a run
       # leaves fields at 00 and 12Z only); nothing to do while the newest start is incomplete or already published
+      # (published again once IFS-ENS's finer 2 m temperature of that start is in the cache)
       - name: The newest start all four ensembles hold
         id: start
         env:
@@ -356,9 +367,10 @@ jobs:
           done
           cycle=$(printf '%s\n' "$common" | grep -E '(00|12)$' | tail -n 1 || true)
           if [ -z "$cycle" ]; then echo "::notice::no start that all four ensembles hold yet: the published clusters stay"; exit 0; fi
+          finer=$(gh cache list -R "$GITHUB_REPOSITORY" --key "ensmaps-ifs-tfield-$cycle" --limit 1 --json key -q 'length')
           if [ -z "$FORCE" ] && timeout 60 git fetch -q --filter=blob:none --depth 1 origin main \
              && git show FETCH_HEAD:assets/models/ensmaps_clusters.json 2>/dev/null \
-                | python3 -c 'import json, sys; r = json.load(sys.stdin)["runs"]; sys.exit(0 if len(r) == 4 and {v["cycle"] for v in r.values()} == {sys.argv[1]} else 1)' "$cycle"; then
+                | python3 -c 'import json, sys; r = json.load(sys.stdin)["runs"]; sys.exit(0 if len(r) == 4 and {v["cycle"] for v in r.values()} == {sys.argv[1]} and (sys.argv[2] != "1" or r["ifs"].get("fine")) else 1)' "$cycle" "$finer"; then
             echo "clusters of the $cycle runs already published"; exit 0
           fi
           echo "clusters of the $cycle runs"
@@ -378,6 +390,12 @@ jobs:
         with:
           path: clusterfields
           key: ensmaps-ifs-fields-${{ steps.start.outputs.cycle }}
+      - name: The IFS-ENS finer 2 m temperature, once its second stage has run
+        if: steps.start.outputs.cycle
+        uses: actions/cache/restore@v6
+        with:
+          path: clusterfields
+          key: ensmaps-ifs-tfield-${{ steps.start.outputs.cycle }}
       - name: The AIFS-ENS fields
         if: steps.start.outputs.cycle
         uses: actions/cache/restore@v6

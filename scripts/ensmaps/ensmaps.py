@@ -1244,14 +1244,20 @@ def run(a) -> int:
     if "z500" in F and "msl" in F:
         regimes = ER.run(mod, key_c, init, days, Z25, F, high50, W, a.regimes_out, before)
     clusters_ok = "z500" in F and "msl" in F and full and hh in ("00", "12")
-    if a.fields_out and clusters_ok:  # the clusters' fields: full 00 and 12Z runs only
+    if a.fields_out and full and hh in ("00", "12"):  # the clusters' fields: full 00 and 12Z runs only
         # (the members' 2.5-deg anomalies for the four-ensemble clusters, ensmaps_clusters.py, which pool the four
-        # ensembles' runs from one start: GEPS and IFS-ENS run only 00 and 12Z)
+        # ensembles' runs from one start: GEPS and IFS-ENS run only 00 and 12Z; and their 2 m temperature anomaly over
+        # South America, which IFS-ENS's second stage writes again from its 0.1-deg files)
         import ensmaps_clusters as EC
 
-        ok = F["z500"].done & F["msl"].done
-        high25 = to25(F["msl"].high.astype(np.float32), grids["msl"].res) > 0.5
-        EC.save_fields(a.fields_out, mod, key_c, init, days, Z25, M25, ok, high25, a.cluster_drift)
+        ft = F.get("t2m")
+        T, ok_t = (EC.t_block(ft.S, ft.N50), ft.done) if ft is not None and ft.N50 is not None else (None, None)
+        if clusters_ok:
+            ok = F["z500"].done & F["msl"].done
+            high25 = to25(F["msl"].high.astype(np.float32), grids["msl"].res) > 0.5
+            EC.save_fields(a.fields_out, mod, key_c, init, days, Z25, M25, ok, high25, a.cluster_drift, T, ok_t)
+        elif a.merge and T is not None:
+            EC.save_t2m(a.fields_out.with_name(f"{a.fields_out.stem}_t2m.npz"), mod, key_c, days, T, ok_t)
     del Z25, M25
     if tele is not None:
         tele.save(a.telecon_out, mod.key, key_c, init)

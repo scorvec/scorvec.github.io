@@ -336,11 +336,15 @@ pooled on the same valid dates, each ensemble weighing the same, so 51 members c
 (days 3&ndash;5, 6&ndash;10, 11&ndash;15 as means, and each day to day 16) and each region, the view answers two
 questions: do the members' differences follow one pattern, and do they follow the ensemble a member comes from.</p>
 <ul>
-<li><b>Fields:</b> each member's 500&nbsp;hPa height and sea-level pressure anomaly, 20&ndash;90&deg;N on a 2.5&deg;
-grid, each divided by its climatological standard deviation for the period's length and time of year (ERA5
-1991&ndash;2020) and weighted by area. Once a model's drift with lead is known (from ten verified 00&nbsp;UTC runs per
-lead), it is removed first.</li>
-<li><b>Regions:</b> the two regime sectors and the whole hemisphere.</li>
+<li><b>Fields:</b> each member's 500&nbsp;hPa height and sea-level pressure anomaly on a 2.5&deg; grid, each divided
+by its climatological standard deviation for the period's length and time of year (ERA5 1991&ndash;2020) and weighted
+by area. Once a model's drift with lead is known (from ten verified 00&nbsp;UTC runs per lead), it is removed
+first.</li>
+<li><b>Regions:</b> the two regime sectors, the whole hemisphere north of 20&deg;N, and South America
+(15&deg;N&ndash;60&deg;S, 100&ndash;20&deg;W).</li>
+<li><b>2&nbsp;m temperature over South America:</b> drawn along the pattern but no part of it, so the pattern stays
+one of the circulation. It is each member's anomaly averaged over 0.5&deg; cells; IFS-ENS's comes from its 0.25&deg;
+files first and is replaced by the 0.1&deg; files' once they land, a few hours later.</li>
 </ul>
 </section>
 
@@ -349,8 +353,9 @@ lead), it is removed first.</li>
 <p>The pattern is the leading EOF of each member's departure from its own ensemble's mean: the single direction that
 holds the most of the spread inside the ensembles. The ensembles' offsets from one another are left out of it, because
 they are differences between models (below), and at short leads they would otherwise dominate. It is shown only when it stands apart from the next one, tested against 1,000 synthetic
-ensembles in which the first two directions hold the same variance. All of an update's tests (19 periods, three
-regions) are taken together at a false discovery rate of 10&nbsp;%. Where it fails, the members differ in many small
+ensembles in which the first two directions hold the same variance. All of an update's tests (19 periods, four
+regions) are taken together at a false discovery rate of 20&nbsp;%, so about one shown pattern in five may be no
+more distinct than the next. Where it fails, the members differ in many small
 ways and the map is the mean of all members. An earlier version of this view sorted the members into separate
 scenarios; in 570 tests they never formed separate groups, so the view now describes the spread as it is, a continuum
 with a main direction.</p>
@@ -358,10 +363,10 @@ with a main direction.</p>
 <li><b>A and B:</b> the forecast one member standard deviation either side of the mean along the pattern. About a
 third of the members lie beyond them. B is the end with the higher mean height over the region.</li>
 <li><b>B less A:</b> what the members disagree on. Its size is given as the two ends' distance in climatological
-standard deviations (root mean square over the region's two fields) and as the largest height and pressure differences
-inside the region.</li>
-<li><b>Nearest regime:</b> the regime whose pattern correlates best with the end's 500&nbsp;hPa anomaly (no regime below
-0.25).</li>
+standard deviations (root mean square over the region's two fields) and as the largest height, pressure and, over
+South America, temperature differences inside the region.</li>
+<li><b>Nearest regime:</b> in the regime sectors, the regime whose pattern correlates best with the end's 500&nbsp;hPa
+anomaly (no regime below 0.25).</li>
 <li><b>Each member's place:</b> its position along the pattern, in standard deviations of the members about their own
 ensemble's mean, a row per ensemble; the tick is the ensemble's mean, so an ensemble that sits apart shows.</li>
 </ul>

@@ -7,15 +7,18 @@ and `run` takes the runs of the start given (--cycle: the workflow passes the ne
 model's newest.
 
   fields    each member's daily-mean 500 hPa height and sea-level pressure anomaly against the ensmaps 1991-2020 normals,
-            on the 2.5-deg NCEP grid 20-90N (regime_core.box25); the pressure anomaly is 0 where the model's ground is
-            above 1500 m. A model's lead-dependent drift is removed by the regimes' rule (regimes_ecmwf), on these
+            on the 2.5-deg NCEP grid (regime_core.box25) in two blocks: 20-90N, and South America's box (15N-60S,
+            100-20W); the pressure anomaly is 0 where the model's ground is above 1500 m. Over South America also its
+            2 m temperature anomaly on the 0.5-deg cells (IFS-ENS: from its 0.25-deg files, then from the 0.1-deg ones
+            once they land, save_t2m), which is drawn along the pattern but is no part of it. A model's lead-dependent drift is removed by the regimes' rule (regimes_ecmwf), on these
             fields: the archive of its 00Z runs' ensemble-mean anomalies (DRIFT_KEEP runs, the Actions cache), lead-L
             forecast less the day-1 forecast of the run started on its valid day, shrunk n / (n + 10), at the leads with
             >= 10 verified runs
   periods   by VALID date from the newest run's first full day: the windows days 3-5, 6-10 and 11-15, each the mean over
             its days, cut to the days every model in it holds (a model holding fewer than 3 of them is left out of the
             window), and each day 1..DAYS_MAX, its daily mean, from the models holding it
-  domains   regime_core's two sector boxes (Euro-Atlantic, North America and Pacific) and the hemisphere 20-90N
+  domains   regime_core's two sector boxes (Euro-Atlantic, North America and Pacific), the hemisphere 20-90N and South
+            America's box
   vector    each field divided by its domain-mean climatological standard deviation for the window's length and time of
             year (SD_FILE: ERA5 1991-2020 from the store, +-15 days), weighted by sqrt(cos lat), the two concatenated
   weights   each model's members share 1/M of the weight (M models in the window), so 51 members count as much as 21
@@ -29,9 +32,9 @@ model's newest.
             the domain's mean height rises), each member's place on it (its ensemble's offset along the pattern
             included), its size (the distance between the members one within-ensemble standard deviation either side of
             the mean, RMS over the domain's two fields in climatological sd, and the
-            largest height and pressure differences inside the domain) and the regime nearest each of those two ends
-            (pattern correlation of the end's 500 hPa anomaly with regime_core's centroids of the season, "no regime"
-            below 0.25)
+            largest height, pressure and, over South America, 2 m temperature differences inside the domain) and, in
+            the regimes' sectors, the regime nearest each of those two ends (pattern correlation of the end's 500 hPa
+            anomaly with regime_core's centroids of the season, "no regime" below 0.25)
   between   the share of the members' whole spread (about the four-ensemble mean, in its own EOFs holding VAR_KEEP of
             it) that lies between the ensembles' means, against the
             same share with the members dealt to the ensembles at random (N_NULL deals: its mean, and p the share of
@@ -39,7 +42,8 @@ model's newest.
             ensemble's mean 500 hPa height less the four-ensemble mean, kept at the points where it differs (N_PERM
             random member sets of its size, Benjamini-Hochberg at FDR_Q over the points) and 0 elsewhere
   store     one file of 16-bit grids per period, drawn by the page: the four-ensemble mean of both fields, then what
-            passed (the manifest lists a file's layers); each update in DATA/<the newest run's cycle>/<update time>. The
+            passed, then South America's on its own grids (the manifest lists a file's layers, "<block>/<name>" for
+            those on a block of `blocks`); each update in DATA/<the newest run's cycle>/<update time>. The
             store keeps every update of the last ensmaps.RETAIN_MIN minutes and the newest older one, so a page holding
             an older manifest still finds its files
 
@@ -71,12 +75,28 @@ SD_FILE = HERE / "reference" / "ensmaps_cluster_sd.npz"
 LAT = np.arange(90.0, 19.99, -2.5)  # 29 rows, 90N..20N (the NCEP grid's)
 LON = np.arange(0.0, 360.0, 2.5)  # 144, from 0E (regime_core's order)
 NROW = LAT.size
+SA_LAT, SA_LON = (15.0, -60.0), (-100.0, -20.0)  # South America's box
+LAT_S = np.arange(SA_LAT[0], SA_LAT[1] - 0.01, -2.5)  # 31 rows
+LON_S = np.arange(SA_LON[0], SA_LON[1] + 0.01, 2.5)  # 33
+GRIDS = {"n": (LAT, LON), "s": (LAT_S, LON_S)}  # the fields' two blocks
+
+
+def sa_cut(res: float, west: float) -> tuple[slice, slice]:
+    """South America's rows and columns of a global grid at `res` deg (90N first, columns from `west`)."""
+    r0, c0 = round((90 - SA_LAT[0]) / res), round((SA_LON[0] - west) % 360 / res)
+    return slice(r0, r0 + round((SA_LAT[0] - SA_LAT[1]) / res) + 1), slice(
+        c0, c0 + round((SA_LON[1] - SA_LON[0]) / res) + 1
+    )
+
+
+CUT = {"n": (slice(0, NROW), slice(None)), "s": sa_cut(2.5, 0.0)}  # the blocks on the 2.5-deg grid from 0E
+T_CUT = sa_cut(0.5, -180.0)  # and the temperature's, on the 0.5-deg cells from 180W
 WINDOW_DAYS = (1, 3, 4, 5)  # the periods' lengths the SD table holds: a day, the windows
 HALF = 15  # +- days of the time of year
 WINDOWS = (("d3_5", 3, 5), ("d6_10", 6, 10), ("d11_15", 11, 15))
 DAYS_MAX = 16  # the days taken one by one (GEFS and GEPS hold the 16th)
 VAR_KEEP = 0.80  # the EOFs kept: this share of the members' spread
-P_EOF = 0.10  # the main difference's test of its leading EOF against the second, false discovery rate over an update
+P_EOF = 0.20  # the main difference's test of its leading EOF against the second, false discovery rate over an update
 P_MODELS = 0.05  # the between-ensemble share of the spread against random deals of the members, the same way
 N_NULL = 1000  # those two tests' Gaussian ensembles and deals: enough that a p near the cut holds from run to run
 N_PERM, FDR_Q = 500, 0.10  # where an ensemble's mean differs from the four's: random member sets, FDR over points
@@ -92,34 +112,38 @@ def log(*a):
 
 
 def domains() -> dict:
-    """{key: (label, row mask over LAT, column mask over LON)}: the regimes' sector boxes and the hemisphere."""
+    """{key: (label, block of GRIDS, row mask, column mask over the block)}: the regimes' sector boxes, the hemisphere
+    and South America."""
     import regime_core as RC
 
     lat, lon180 = LAT, (LON + 180) % 360 - 180
-    out = {"nh": ("Northern Hemisphere", np.ones(LAT.size, bool), np.ones(LON.size, bool))}
+    out = {"nh": ("Northern Hemisphere", "n", np.ones(LAT.size, bool), np.ones(LON.size, bool))}
     for sk, spec in RC.SECTORS.items():
         la = (lat <= spec["lat"][0] + 1e-6) & (lat >= spec["lat"][1] - 1e-6)
         lo = (lon180 >= spec["lon"][0] - 1e-6) & (lon180 <= spec["lon"][1] + 1e-6)
-        out[sk] = (spec["label"], la, lo)
+        out[sk] = (spec["label"], "n", la, lo)
+    out["sa"] = ("South America", "s", np.ones(LAT_S.size, bool), np.ones(LON_S.size, bool))
     return out
 
 
-def bilinear25(coef: np.ndarray) -> np.ndarray:
-    """(k, LATU, LONU) curves on the store's 1.5-deg grid (columns from 180W) -> (k, NROW, 144) on this grid."""
+def bilinear25(coef: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """(k, LATU, LONU) curves on the store's 1.5-deg grid (columns from 180W) -> (k, lat, lon) on a block."""
     from scipy.ndimage import map_coordinates
 
-    rows = np.broadcast_to(((R.LATU[0] - LAT) / 1.5)[:, None], (NROW, LON.size)).ravel()
-    cols = np.broadcast_to((((LON - R.LONU[0]) % 360) / 1.5)[None], (NROW, LON.size)).ravel()
-    out = np.empty((coef.shape[0], NROW, LON.size), np.float32)
+    shape = (lat.size, lon.size)
+    rows = np.broadcast_to(((R.LATU[0] - lat) / 1.5)[:, None], shape).ravel()
+    cols = np.broadcast_to((((lon - R.LONU[0]) % 360) / 1.5)[None], shape).ravel()
+    out = np.empty((coef.shape[0], *shape), np.float32)
     for k, c in enumerate(coef):
         w = np.concatenate([c, c[:, :1]], axis=1).astype(np.float64)
-        out[k] = map_coordinates(w, [rows, cols], order=1, mode="nearest").reshape(NROW, LON.size)
+        out[k] = map_coordinates(w, [rows, cols], order=1, mode="nearest").reshape(shape)
     return out
 
 
-def normals25(field: str) -> R.Normals:
+def normals25(field: str, block: str) -> R.Normals:
     N = R.Normals.upper(field)
-    return R.Normals(bilinear25(N.coef), LAT, LON, N.meta)
+    lat, lon = GRIDS[block]
+    return R.Normals(bilinear25(N.coef, lat, lon), lat, lon, N.meta)
 
 
 # ── the members' fields, written by each ensmaps job ──────────────────────────────────────────────────────────────────
@@ -154,21 +178,39 @@ def update_drift(path: Path | None, first: dt.date, cycle: str, mean: np.ndarray
     return drift, [L + 1 for L in use]
 
 
-def save_fields(out: Path, mod, cycle: str, init, days: list, Z25, M25, ok, high25, drift_path: Path | None) -> None:
-    """The members' 500 hPa height and sea-level pressure anomalies on the 2.5-deg grid 20-90N for the clusters, drift
-    removed where the rule allows; float16."""
+def t_block(S: np.ndarray, N50: np.ndarray) -> np.ndarray:
+    """The members' 2 m temperature anomaly over South America, (members, days, rows, columns) on the 0.5-deg cells,
+    from their daily means S and the days' normals N50 (ensmaps.Field)."""
+    rows, cols = T_CUT
+    return S[:, :, rows, cols] - N50[None, :, rows, cols]
+
+
+def save_fields(
+    out: Path, mod, cycle: str, init, days: list, Z25, M25, ok, high25, drift_path: Path | None, T=None, ok_t=None
+) -> None:
+    """The members' 500 hPa height and sea-level pressure anomalies on the 2.5-deg grid's two blocks for the clusters,
+    drift removed where the rule allows (an archive per block), and with T (t_block) their 2 m temperature anomaly
+    over South America; float16."""
     dates = [d for d, _ in days]
     t = [d + pd.Timedelta(hours=12) for d in dates]
-    Nz, Nm = normals25("z500"), normals25("msl")
-    z = Z25[:, :, :NROW] - np.stack([Nz.at([x])[0] for x in t])[None]
-    m = M25[:, :, :NROW] - np.stack([Nm.at([x])[0] for x in t])[None]
-    m[:, :, high25[:NROW]] = 0.0
     full = ok.all(1)
-    with np.errstate(invalid="ignore"):
-        mean = np.stack([np.nanmean(z[full], 0), np.nanmean(m[full], 0)], axis=1)  # (days, 2, rows, lon)
-    drift, used = update_drift(drift_path, dates[0].date(), cycle, mean)
-    z -= drift[None, :, 0]
-    m -= drift[None, :, 1]
+    res, used = {}, {}
+    for b, (rows, cols) in CUT.items():
+        Nz, Nm = normals25("z500", b), normals25("msl", b)
+        z = Z25[:, :, rows, cols] - np.stack([Nz.at([x])[0] for x in t])[None]
+        m = M25[:, :, rows, cols] - np.stack([Nm.at([x])[0] for x in t])[None]
+        m[:, :, high25[rows, cols]] = 0.0
+        with np.errstate(invalid="ignore"):
+            mean = np.stack([np.nanmean(z[full], 0), np.nanmean(m[full], 0)], axis=1)  # (days, 2, rows, lon)
+        own = drift_path if b == "n" or drift_path is None else drift_path.with_name(f"{drift_path.stem}_{b}.npz")
+        drift, used[b] = update_drift(own, dates[0].date(), cycle, mean)
+        z -= drift[None, :, 0]
+        m -= drift[None, :, 1]
+        e = "" if b == "n" else b  # the hemisphere's keys are bare
+        res |= {f"z{e}": z.astype(np.float16), f"m{e}": m.astype(np.float16), f"high{e}": high25[rows, cols]}
+        res[f"drift_days{e}"] = np.array(used[b], int)
+    if T is not None:
+        res |= {"ts": T.astype(np.float16), "ok_t": ok_t}
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         out,
@@ -176,31 +218,55 @@ def save_fields(out: Path, mod, cycle: str, init, days: list, Z25, M25, ok, high
         cycle=cycle,
         init=f"{init:%Y-%m-%dT%H}:00Z",
         valid=np.array([f"{d:%Y-%m-%d}" for d in dates]),
-        z=z.astype(np.float16),
-        m=m.astype(np.float16),
         ok=ok,
-        high=high25[:NROW],
-        drift_days=np.array(used, int),
+        **res,
     )
-    log(f"  cluster fields: {out} ({out.stat().st_size / 1e6:.1f} MB); drift removed on days {used or 'none yet'}")
+    log(
+        f"  cluster fields: {out} ({out.stat().st_size / 1e6:.1f} MB); drift removed on days {used['n'] or 'none yet'}"
+        f" (South America: {used['s'] or 'none yet'})"
+    )
+
+
+def save_t2m(out: Path, mod, cycle: str, days: list, T, ok_t) -> None:
+    """A run's finer 2 m temperature over South America (t_block), which replaces the one its fields hold (load)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        out,
+        model=mod.key,
+        cycle=cycle,
+        valid=np.array([f"{d:%Y-%m-%d}" for d, _ in days]),
+        ts=T.astype(np.float16),
+        ok_t=ok_t,
+    )
+    log(f"  cluster 2 m temperature: {out} ({out.stat().st_size / 1e6:.1f} MB)")
 
 
 # ── the main uncertainty ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def load(paths: list[Path], cycle: str | None = None) -> list[dict]:
     """Each model's run in the fields given: the newest, or the one from `cycle` (a file from another start is left
-    out, so the runs pooled share one start)."""
-    runs = {}
+    out, so the runs pooled share one start). A file of a run's finer 2 m temperature (save_t2m) replaces the one its
+    fields hold ("fine")."""
+    runs, finer = {}, {}
     for p in paths:
         with np.load(p) as z:
             r = {k: z[k] for k in z.files}
         key = str(r["model"])
-        r["key"], r["cycle"], r["init"] = key, str(r["cycle"]), str(r["init"])
+        r["key"], r["cycle"] = key, str(r["cycle"])
+        r["valid"] = [str(v) for v in r["valid"]]
+        if "z" not in r:
+            finer[key, r["cycle"]] = r
+            continue
+        r["init"] = str(r["init"])
         if cycle and r["cycle"] != cycle:
             log(f"  {LABEL[key]} {r['cycle']} left out: not from the {cycle} start")
             continue
-        r["valid"] = [str(v) for v in r["valid"]]
         if key not in runs or r["cycle"] > runs[key]["cycle"]:
             runs[key] = r
+    for key, r in runs.items():
+        f = finer.get((key, r["cycle"]))
+        r["fine"] = f is not None and f["valid"] == r["valid"] and f["ts"].shape[0] == r["ok"].shape[0]
+        if r["fine"]:
+            r["ts"], r["ok_t"] = f["ts"], f["ok_t"]
     return [runs[k] for k in MODEL_ORDER if k in runs]
 
 
@@ -211,23 +277,36 @@ def window_dates(models: list[dict], a: int, b: int) -> tuple[list[str], list[di
     want = [f"{t0 + dt.timedelta(days=d - 1):%Y-%m-%d}" for d in range(a, b + 1)]
     ins = [r for r in models if sum(d in r["valid"] for d in want) >= 3]
     dates = [d for d in want if all(d in r["valid"] for r in ins)]
-    if len(dates) < 3:
+    if len(dates) < 3 or not ins:
         return [], []
     return dates, ins
 
 
-def members(ins: list[dict], dates: list[str]):
-    """(model index, member index, z (N, NROW, 144), m, weights (N,)) of the members complete on every date."""
-    mi, ii, zs, ms, ws = [], [], [], [], []
+def members(ins: list[dict], dates: list[str]) -> dict:
+    """The members complete on every date: {mi (N,) their model's index, w their weights, z and m {block: (N, rows,
+    columns)}, and where every model holds it t (N, rows, columns), South America's 2 m temperature, with tok (N,)
+    the members holding it}. A block a model's fields lack is left out."""
+    blocks = [b for b in GRIDS if all(f"z{'' if b == 'n' else b}" in r for r in ins)]
+    temp = "s" in blocks and all("ts" in r for r in ins)
+    mi, ws, toks, ts = [], [], [], []
+    zs, ms = {b: [] for b in blocks}, {b: [] for b in blocks}
     for k, r in enumerate(ins):
         cols = [r["valid"].index(d) for d in dates]
         full = np.flatnonzero(r["ok"][:, cols].all(1))
         mi += [k] * full.size
-        ii += list(full)
-        zs.append(r["z"][full][:, cols].astype(np.float32).mean(1))
-        ms.append(r["m"][full][:, cols].astype(np.float32).mean(1))
+        for b in blocks:
+            e = "" if b == "n" else b
+            zs[b].append(r[f"z{e}"][full][:, cols].astype(np.float32).mean(1))
+            ms[b].append(r[f"m{e}"][full][:, cols].astype(np.float32).mean(1))
+        if temp:
+            toks.append(r["ok_t"][full][:, cols].all(1))
+            ts.append(r["ts"][full][:, cols].astype(np.float32).mean(1))
         ws.append(np.full(full.size, 1.0 / (len(ins) * max(full.size, 1))))
-    return np.array(mi), np.array(ii), np.concatenate(zs), np.concatenate(ms), np.concatenate(ws)
+    out = {"mi": np.array(mi), "w": np.concatenate(ws)}
+    out |= {"z": {b: np.concatenate(v) for b, v in zs.items()}, "m": {b: np.concatenate(v) for b, v in ms.items()}}
+    if temp and all(t.any() for t in toks):
+        out |= {"t": np.concatenate(ts), "tok": np.concatenate(toks)}
+    return out
 
 
 def sd_of(field: str, n: int, dk: str, dates: list[str]) -> float:
@@ -242,8 +321,8 @@ def sd_of(field: str, n: int, dk: str, dates: list[str]) -> float:
 
 def vectors(z, m, dk: str, dates: list[str]) -> np.ndarray:
     """(N, P): the domain's two fields over their climatological sd, weighted by sqrt(cos lat), concatenated."""
-    _, la, lo = domains()[dk]
-    w = np.sqrt(np.cos(np.deg2rad(LAT[la])))[:, None]
+    _, b, la, lo = domains()[dk]
+    w = np.sqrt(np.cos(np.deg2rad(GRIDS[b][0][la])))[:, None]
     n = len(dates)
     parts = [
         (f[:, la][:, :, lo] * w / sd_of(name, n, dk, dates)).reshape(f.shape[0], -1)
@@ -352,15 +431,16 @@ def between(Y: np.ndarray, mi: np.ndarray, nm: int, rng) -> dict | None:
 
 def solve(job: dict) -> dict:
     """One period in each domain (a worker process): {domain: the EOFs kept and their share, the main pattern (its
-    share, p, size, the two fields' change per member standard deviation along it and each member's place on it) and
+    share, p, size, the fields' change per member standard deviation along it and each member's place on it) and
     the between-ensemble share of the spread}."""
-    z, m, w, mi, dates, nm = (job[k] for k in ("z", "m", "w", "mi", "dates", "nm"))
+    w, mi, dates, nm = (job[k] for k in ("w", "mi", "dates", "nm"))
     W = w / w.sum()
     out = {}
     for d, dk in enumerate(job["doms"]):
         rng = np.random.default_rng([SEED, job["seed"], d])
-        _, la, lo = domains()[dk]
-        cos = np.cos(np.deg2rad(LAT[la]))
+        _, b, la, lo = domains()[dk]
+        z, m = job["z"][b], job["m"][b]
+        cos = np.cos(np.deg2rad(GRIDS[b][0][la]))
         X = vectors(z, m, dk, dates)
         own = np.stack([X[mi == i].mean(0) for i in range(nm)])  # each ensemble's mean: the models' part, kept apart
         Y, var, share = pca(X - own[mi], w)
@@ -370,11 +450,22 @@ def solve(job: dict) -> dict:
             ((W * pc)[:, None, None] * (f - np.stack([f[mi == i].mean(0) for i in range(nm)])[mi])).sum(0)
             for f in (z, m)
         )
+        rt = None
+        if dk == "sa" and "t" in job:  # the 2 m temperature's change along the pattern, from the members holding it
+            ok = job["tok"]
+            t, q, wt = job["t"][ok], pc[ok], W[ok]
+            for i in range(nm):
+                sel = mi[ok] == i
+                t[sel] -= t[sel].mean(0)
+                q[sel] -= q[sel].mean()
+            rt = ((wt * q)[:, None, None] * t).sum(0) / (wt * q**2).sum()
         # a member's place counts its ensemble's offset too: the ensemble's mean less the four's, along the pattern
         eof = (W * Y[:, 0]) @ (X - own[mi]) / var[0]
         pc = pc + ((own - own.mean(0)) @ eof / np.sqrt(var[0]))[mi]
         if (rz[la][:, lo] * cos[:, None]).sum() < 0:  # signed so the domain's mean height rises along it
-            pc, rz, rm = -pc, -rz, -rm
+            pc, rz, rm, rt = -pc, -rz, -rm, None if rt is None else -rt
+        if rt is not None:
+            pat |= {"t": float(2 * np.abs(rt).max()), "rt": rt}
         pat |= {
             "size": float(2 * np.sqrt(var[0] / (2 * cos.sum() * lo.sum()))),  # the two fields' squared weights
             "z": float(2 * np.abs(rz[la][:, lo]).max()),
@@ -422,15 +513,15 @@ def run(
     per = periods(models)
     jobs = []
     for pi, P in enumerate(per):
-        mi, _, z, m, w = members(P["ins"], P["dates"])
-        P.update(w=w, mi=mi, z=z, m=m)
-        jobs.append({"seed": pi, "z": z, "m": m, "w": w, "mi": mi, "dates": P["dates"], "nm": len(P["ins"]),
-                     "doms": list(doms)})  # fmt: skip
+        P.update(members(P["ins"], P["dates"]))
+        P["doms"] = [dk for dk, v in doms.items() if v[1] in P["z"]]
+        jobs.append({"seed": pi, "nm": len(P["ins"])} | {k: P[k] for k in ("z", "m", "w", "mi", "dates", "doms")}
+                    | {k: P[k] for k in ("t", "tok") if k in P})  # fmt: skip
     with ProcessPoolExecutor(max(1, min(workers, len(jobs)))) as ex:
         for P, sol in zip(per, ex.map(solve, jobs), strict=True):
             P["sol"] = sol
     # one update's tests together: the patterns', then the ensembles' shares of the spread
-    cells = [P["sol"][dk] for P in per for dk in doms]
+    cells = [P["sol"][dk] for P in per for dk in P["doms"]]
     for c, ok in zip(cells, benjamini_hochberg([c["pattern"]["p"] for c in cells], alpha=P_EOF), strict=True):
         c["pattern"]["shown"] = bool(ok)
     tested = [c["between"] for c in cells if c["between"]]
@@ -440,28 +531,41 @@ def run(
     ref = RC.Ref()
     result, nbytes = {}, 0
     for pi, P in enumerate(per):
-        ins, dates, z, w, mi = P["ins"], P["dates"], P["z"], P["w"], P["mi"]
+        ins, dates, w, mi = P["ins"], P["dates"], P["w"], P["mi"]
         season = RC.season_of_date(dt.date.fromisoformat(dates[len(dates) // 2]))
         W = w / w.sum()
-        gz, gm = (W[:, None, None] * z).sum(0), (W[:, None, None] * P["m"]).sum(0)
-        layers, grids = ["z", "m"], [gz, gm * 10]  # metres, tenths of a hectopascal
+        # a block's layers: the four-ensemble mean of both fields (metres, tenths of a hectopascal), then what passed;
+        # the hemisphere's first and bare, South America's after them as "sa/<name>"
+        mean = {b: [(W[:, None, None] * P[f][b]).sum(0) for f in ("z", "m")] for b in P["z"]}
+        lay = {b: (["z", "m"], [mean[b][0], mean[b][1] * 10]) for b in P["z"]}
+        temp = ([], [])  # South America's 2 m temperature, hundredths of a degree, on the 0.5-deg cells: "sat/<name>"
+        if "t" in P:
+            wt = W[P["tok"]] / W[P["tok"]].sum()
+            temp = (["t"], [(wt[:, None, None] * P["t"][P["tok"]]).sum(0) * 100])
         result[P["key"]] = {}
-        for dk in doms:
-            sol = P["sol"][dk]
+        for dk in P["doms"]:
+            sol, b = P["sol"][dk], doms[dk][1]
             pat, btw = sol["pattern"], sol["between"]
             res = {"members": len(w), "eofs": sol["eofs"], "explained": round(sol["share"], 3),
                    "pattern": {"explained": round(pat["explained"], 3), "p": round(pat["p"], 4), "shown": pat["shown"]}}  # fmt: skip
             if pat["shown"]:
-                sks = ["ea", "na"] if dk == "nh" else [dk]
+                sks = ["ea", "na"] if dk == "nh" else [dk] if dk in RC.SECTORS else []
                 res["pattern"] |= {
                     "size": round(pat["size"], 2),
                     "z": round(pat["z"]),
                     "m": round(pat["m"], 1),
-                    "ends": [nearest_regimes(ref, gz + s * pat["rz"], season, sks) for s in (-1, 1)],
                     "members": {r["key"]: np.round(pat["pc"][mi == i], 2).tolist() for i, r in enumerate(ins)},
                 }
-                layers += [f"{dk}.z", f"{dk}.m"]
-                grids += [pat["rz"], pat["rm"] * 10]
+                if sks:
+                    res["pattern"]["ends"] = [
+                        nearest_regimes(ref, mean[b][0] + e * pat["rz"], season, sks) for e in (-1, 1)
+                    ]
+                lay[b][0].extend([f"{dk}.z", f"{dk}.m"])
+                lay[b][1].extend([pat["rz"], pat["rm"] * 10])
+                if "rt" in pat:
+                    res["pattern"]["t"] = round(pat["t"], 1)
+                    temp[0].append(f"{dk}.t")
+                    temp[1].append(pat["rt"] * 100)
             if btw:
                 res["between"] = {"share": round(btw["share"], 3), "chance": round(btw["chance"], 3),
                                   "p": round(btw["p"], 4), "shown": btw["shown"]}  # fmt: skip
@@ -470,17 +574,27 @@ def run(
                 f"{pat['explained']:.0%} of the spread, p {pat['p']:.3f}{', ' + format(pat['size'], '.2f') + ' sd' if pat['shown'] else ' (not shown)'}"
                 + (f"; between the ensembles {btw['share']:.0%} (chance {btw['chance']:.0%}), p {btw['p']:.3f}"
                    f"{'' if btw['shown'] else ' (not shown)'}" if btw else ""))  # fmt: skip
-        if any(P["sol"][dk]["between"] and P["sol"][dk]["between"]["shown"] for dk in doms):
-            rng = np.random.default_rng([SEED, pi, len(doms)])
+        for bi, b in enumerate(P["z"]):  # each ensemble's own mean height less the four's, where it differs
+            if not any(
+                P["sol"][dk]["between"] and P["sol"][dk]["between"]["shown"] for dk in P["doms"] if doms[dk][1] == b
+            ):
+                continue
+            rng = np.random.default_rng([SEED, pi, len(doms) + bi])
+            z = P["z"][b]
             flat = z.reshape(len(w), -1)
-            for i, r in enumerate(ins):  # each ensemble's own mean height less the four's, where it differs
+            for i, r in enumerate(ins):
                 sel = mi == i
-                dz = (w[sel, None, None] * z[sel]).sum(0) / w[sel].sum() - gz
-                layers.append(f"{r['key']}.d")
-                grids.append(np.where(differs(flat, w, sel, rng).reshape(dz.shape), dz, 0.0))
+                dz = (w[sel, None, None] * z[sel]).sum(0) / w[sel].sum() - mean[b][0]
+                lay[b][0].append(f"{r['key']}.d")
+                lay[b][1].append(np.where(differs(flat, w, sel, rng).reshape(dz.shape), dz, 0.0))
+        layers, grids = list(lay["n"][0]), list(lay["n"][1])
+        for blk, (names, gs) in (("sa", lay.get("s", ([], []))), ("sat", temp)):
+            layers += [f"{blk}/{n}" for n in names]
+            grids += gs
         P["bin"], P["layers"] = f"{P['key']}.bin", layers
-        (outdir / P["bin"]).write_bytes(pack(*grids))
-        nbytes += 2 * gz.size * len(grids)
+        data = pack(*grids)
+        (outdir / P["bin"]).write_bytes(data)
+        nbytes += len(data)
     t_end = time.time()
     entry = {
         "version": 2,
@@ -488,6 +602,7 @@ def run(
         "made": f"{made:%Y-%m-%dT%H:%MZ}",
         "runs": {
             r["key"]: {"cycle": r["cycle"], "init": r["init"], "drift_days": [int(x) for x in r["drift_days"]]}
+            | ({"fine": True} if r["fine"] else {})  # its 2 m temperature is the finer one (save_t2m)
             for r in models
         },
         "windows": [
@@ -516,6 +631,14 @@ def run(
         ],
         "domains": {k: v[0] for k, v in doms.items()},
         "grid": [NROW, LON.size],
+        "blocks": {  # the grids of the layers named "<block>/...": rows from lat[0], columns from lon[0]
+            "sa": {"grid": [LAT_S.size, LON_S.size], "lat": SA_LAT, "lon": SA_LON},
+            "sat": {
+                "grid": [T_CUT[0].stop - T_CUT[0].start, T_CUT[1].stop - T_CUT[1].start],
+                "lat": SA_LAT,
+                "lon": SA_LON,
+            },
+        },
         "results": result,
         "files": files,
         "rules": {"var_keep": VAR_KEEP, "p_eof": P_EOF, "p_models": P_MODELS, "fdr_q": FDR_Q},
@@ -554,12 +677,12 @@ def build_sd(out: Path) -> None:
     within +-HALF days, area weighted (cos lat), on the store's 1.5-deg grid."""
     from scipy.ndimage import uniform_filter1d
 
-    north = R.LATU >= 19.9
-    lat15, lon15_0 = R.LATU[north], (R.LONU + 360) % 360
+    lat15, lon15_0 = R.LATU, (R.LONU + 360) % 360
     dom15 = {}
-    for k, (_, la, lo) in domains().items():  # the same boxes on the 1.5-deg grid
-        rows = (lat15 <= LAT[la].max() + 1e-6) & (lat15 >= LAT[la].min() - 1e-6)
-        cl, lsel = (lon15_0 + 180) % 360 - 180, (LON[lo] + 180) % 360 - 180
+    for k, (_, b, la, lo) in domains().items():  # the same boxes on the 1.5-deg grid
+        lat, lon = GRIDS[b]
+        rows = (lat15 <= lat[la].max() + 1e-6) & (lat15 >= lat[la].min() - 1e-6)
+        cl, lsel = (lon15_0 + 180) % 360 - 180, (lon[lo] + 180) % 360 - 180
         cols = (cl >= lsel.min() - 1e-6) & (cl <= lsel.max() + 1e-6) if k != "nh" else np.ones(R.LONU.size, bool)
         dom15[k] = (rows, cols)
     res = {}
@@ -567,7 +690,7 @@ def build_sd(out: Path) -> None:
         N = R.Normals.upper(field)
         parts, doys = [], []
         for a, t in R.store_years(var, scale):
-            parts.append((a[:, north] - N.at(t + pd.Timedelta(hours=12))[:, north]).astype(np.float32))
+            parts.append((a - N.at(t + pd.Timedelta(hours=12))).astype(np.float32))
             doys.append(np.array([d.dayofyear - (1 if d.is_leap_year and d.month > 2 else 0) for d in t]))
         an, doy = np.concatenate(parts), np.concatenate(doys)
         cw = np.cos(np.deg2rad(lat15))

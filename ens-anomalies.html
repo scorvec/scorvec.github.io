@@ -662,7 +662,7 @@
   var VIEWS = { anom: "Anomaly", change: "Change from an earlier run", spread: "Spread", storms: "Storms", ptype: "Precip type", stamps: "Every member", regimes: "Regimes", clusters: "Main uncertainty" },
     VIEW_ORDER = ["anom", "change", "spread", "storms", "stamps", "regimes", "clusters"];   // precipitation type is a view picked under Variable
   var PTYPES = { snow: "Snow", frzr: "Freezing rain", sleet: "Ice pellets", rain: "Rain" }, PT_ORDER = ["snow", "frzr", "sleet", "rain"];
-  var CDOMS = { na: "North America and Pacific", ea: "Euro-Atlantic", nh: "Northern Hemisphere" }, CDOM_ORDER = ["na", "ea", "nh"];
+  var CDOMS = { na: "North America and Pacific", ea: "Euro-Atlantic", nh: "Northern Hemisphere", sa: "South America" }, CDOM_ORDER = ["na", "ea", "nh", "sa"];
   var CWINS = { d3_5: "Days 3–5", d6_10: "Days 6–10", d11_15: "Days 11–15" };
   var SECTORS = { ea: "Euro-Atlantic", na: "North America and Pacific" };
   // the sectors' boxes (scripts/regimes/regime_core.py SECTORS): the scenario cards' maps
@@ -2808,7 +2808,7 @@
   // windows and each day), each tile the share of the members' spread that one pattern holds; then the period's maps,
   // drawn here from its file of 2.5-degree grids: the members at either end of the pattern and the difference between
   // them, every member's place along it by ensemble, and where the ensembles' own means differ ─────────────────────
-  var CL_R = { z: [RANGE.z500.anom[0], 1, "m"], m: [RANGE.msl.anom[0], 0.1, "hPa"] }, CL_D = 120, clGrids = {}, clLut = null;   // a field's colour range, its file units, its unit; the ensembles' departures' range, m
+  var CL_R = { z: [RANGE.z500.anom[0], 1, "m"], m: [RANGE.msl.anom[0], 0.1, "hPa"], t: [RANGE.t2m.anom[0], 0.01, "°C"] }, CL_F = { z: "500 hPa height", m: "Sea-level pressure", t: "2 m temperature" }, CL_D = 120, clGrids = {}, clLut = null;   // a field's colour range, its file units, its unit; the ensembles' departures' range, m
   function clOk() { return !!(CL && CL.version === 2); }
   function clPeriod() {                                            // the window or day shown, with its label
     if (st.cwin !== "day") {
@@ -2822,34 +2822,47 @@
   function clLayers(P) {                                           // a period's grids by layer name, once downloaded
     var rel = CL.files + "/" + P.bin;
     if (!clGrids[rel]) clGrids[rel] = getBytes(rel, "high").then(function (b) {
-      var a = new Int16Array(b), n = CL.grid[0] * CL.grid[1], out = {};
-      P.layers.forEach(function (name, i) { out[name] = a.subarray(i * n, (i + 1) * n); });
+      var a = new Int16Array(b), at = 0, out = {};
+      P.layers.forEach(function (name) {                           // "<block>/<name>": on that block's grid, not the hemisphere's
+        var cut = name.indexOf("/"), g = cut > 0 ? CL.blocks[name.slice(0, cut)].grid : CL.grid, n = g[0] * g[1];
+        out[name] = a.subarray(at, at + n); at += n;
+      });
       return out;
     });
     clGrids[rel].catch(function () { delete clGrids[rel]; });
     return clGrids[rel];
   }
-  // a polar stereographic map of one grid (rows 90N..20N, columns from 0E), turned to face the region and cut to its
-  // box; `val(i)` the value at a grid point as a fraction of the colour range, 0 where there is nothing to show
-  function clMap(cv, val, dk) {
-    var bx = SBOX[dk], lon0 = bx ? (bx[0] + bx[1]) / 2 : -100, D2R = Math.PI / 180, ny = CL.grid[0], nx = CL.grid[1], step = 360 / nx;
-    function xy(lon, lat) { var rho = 2 * Math.tan(Math.PI / 4 - lat * D2R / 2), lam = (lon - lon0) * D2R; return [rho * Math.sin(lam), rho * Math.cos(lam)]; }   // y down the page
+  // a stereographic map of one grid, `val(i)` the value at a grid point as a fraction of the colour range, 0 where
+  // there is nothing to show. The northern regions: the hemisphere's grid (rows 90N..20N, columns from 0E) about the
+  // pole, turned to face the region and cut to its box. South America: its block's grid (`fine`: the temperature's)
+  // about the box's centre, north up
+  function clMap(cv, val, dk, fine) {
+    var blk = dk === "sa" && CL.blocks ? CL.blocks[fine ? "sat" : "sa"] : null, grid = (blk || CL).grid, ny = grid[0], nx = grid[1], D2R = Math.PI / 180;
+    var step = blk ? (blk.lon[1] - blk.lon[0]) / (nx - 1) : 360 / nx, latN = blk ? blk.lat[0] : 90, latS = blk ? blk.lat[1] : 20, lonW = blk ? blk.lon[0] : 0, span = blk ? blk.lon[1] - blk.lon[0] : 360;
+    var bx = blk ? [blk.lon[0], blk.lon[1], latS, latN] : SBOX[dk], lon0 = bx ? (bx[0] + bx[1]) / 2 : -100, lat0 = blk ? (latS + latN) / 2 : 90, s0 = Math.sin(lat0 * D2R), c0 = Math.cos(lat0 * D2R);
+    function xy(lon, lat) {                                        // y down the page
+      var ph = lat * D2R, lam = (lon - lon0) * D2R, k = 2 / (1 + s0 * Math.sin(ph) + c0 * Math.cos(ph) * Math.cos(lam));
+      return [k * Math.cos(ph) * Math.sin(lam), k * (s0 * Math.cos(ph) * Math.cos(lam) - c0 * Math.sin(ph))];
+    }
     var r20 = xy(lon0, 20)[1], x0 = -r20, x1 = r20, y0 = -r20, y1 = r20, edge = [];
     if (bx) {                                                      // the box's outline, and the view around it
       for (var k = 0; k <= 40; k++) edge.push(xy(bx[0] + (bx[1] - bx[0]) * k / 40, bx[3]));
+      for (k = 0; k <= 40; k++) edge.push(xy(bx[1], bx[3] - (bx[3] - bx[2]) * k / 40));
       for (k = 0; k <= 40; k++) edge.push(xy(bx[1] - (bx[1] - bx[0]) * k / 40, bx[2]));
+      for (k = 0; k <= 40; k++) edge.push(xy(bx[0], bx[2] + (bx[3] - bx[2]) * k / 40));
       x0 = y0 = 1e9; x1 = y1 = -1e9;
       edge.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
-      var mx = 0.04 * (x1 - x0); x0 -= mx; x1 += mx; y0 -= mx; y1 += mx;
+      var mx = blk ? 0 : 0.04 * (x1 - x0); x0 -= mx; x1 += mx; y0 -= mx; y1 += mx;
     }
     var cw = cv.clientWidth || 300, ch = Math.round(cw * (y1 - y0) / (x1 - x0)), dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(cw * dpr), H = Math.round(ch * dpr);
     cv.style.height = ch + "px"; cv.width = W; cv.height = H;
     if (!clLut) { clLut = new Uint8Array(513 * 3); for (var c = 0; c <= 512; c++) { var col = interp(DIV, c / 256 - 1); clLut[3 * c] = col[0]; clLut[3 * c + 1] = col[1]; clLut[3 * c + 2] = col[2]; } }
     var ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), o = img.data, sx = (x1 - x0) / W, sy = (y1 - y0) / H;
     for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) {
-      var X = x0 + (i + 0.5) * sx, Y = y0 + (j + 0.5) * sy, lat = 90 - 2 * Math.atan(Math.hypot(X, Y) / 2) / D2R, p = 4 * (j * W + i);
-      if (lat < 20) { o[p] = o[p + 1] = 228; o[p + 2] = 223; o[p + 3] = 255; continue; }
-      var lon = ((lon0 + Math.atan2(X, Y) / D2R) % 360 + 360) % 360, fj = Math.min((90 - lat) / 2.5, ny - 1.001), fi = lon / step, j0 = Math.floor(fj), i0 = Math.floor(fi), i1 = (i0 + 1) % nx, ty = fj - j0, tx = fi - i0;
+      var X = x0 + (i + 0.5) * sx, Y = y0 + (j + 0.5) * sy, rho = Math.hypot(X, Y), c = 2 * Math.atan(rho / 2), sc = Math.sin(c), cc = Math.cos(c), p = 4 * (j * W + i);
+      var lat = rho ? Math.asin(Math.max(-1, Math.min(1, cc * s0 - Y * sc * c0 / rho))) / D2R : lat0, lon = ((lon0 + Math.atan2(X * sc, rho * c0 * cc + Y * s0 * sc) / D2R - lonW) % 360 + 360) % 360;
+      if (lat < latS || lat > latN || lon > span) { o[p] = o[p + 1] = 228; o[p + 2] = 223; o[p + 3] = 255; continue; }
+      var fj = Math.min((latN - lat) / step, ny - 1.001), fi = Math.min(lon / step, blk ? nx - 1.001 : nx), j0 = Math.floor(fj), i0 = Math.floor(fi), i1 = (i0 + 1) % nx, ty = fj - j0, tx = fi - i0;
       var v = (val(j0 * nx + i0) * (1 - tx) + val(j0 * nx + i1) * tx) * (1 - ty) + (val((j0 + 1) * nx + i0) * (1 - tx) + val((j0 + 1) * nx + i1) * tx) * ty;
       var q = 3 * Math.round(256 * (Math.max(-1, Math.min(1, v)) + 1));
       o[p] = clLut[q]; o[p + 1] = clLut[q + 1]; o[p + 2] = clLut[q + 2]; o[p + 3] = 255;
@@ -2857,7 +2870,7 @@
     ctx.putImageData(img, 0, 0);
     function px(p) { return [(p[0] - x0) / sx, (p[1] - y0) / sy]; }
     ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(111,107,100,0.75)"; ctx.lineWidth = 0.7 * dpr; ctx.setLineDash([3 * dpr, 3 * dpr]);
-    [40, 60, 80].forEach(function (la) { ctx.beginPath(); for (var t = 0; t <= 180; t++) { var a = px(xy(2 * t, la)); ctx[t ? "lineTo" : "moveTo"](a[0], a[1]); } ctx.stroke(); });
+    (blk ? [0, -20, -40] : [40, 60, 80]).forEach(function (la) { ctx.beginPath(); for (var t = 0; t <= 180; t++) { var a = px(xy(lonW + span * t / 180, la)); ctx[t ? "lineTo" : "moveTo"](a[0], a[1]); } ctx.stroke(); });
     ctx.setLineDash([]); ctx.strokeStyle = "rgba(28,30,28,0.8)"; ctx.lineWidth = 0.8 * dpr;
     var raw = geo.coast && (geo.coast.coarse || geo.coast.raw);
     if (raw) {
@@ -2865,19 +2878,19 @@
       for (var l = 0; l < raw.off.length; l++) {
         var end = l + 1 < raw.off.length ? raw.off[l + 1] : raw.xy.length / 2, pen = false;
         for (var n = raw.off[l]; n < end; n++) {
-          if (raw.xy[2 * n + 1] < 18) { pen = false; continue; }
+          if (raw.xy[2 * n + 1] < latS - 2 || raw.xy[2 * n + 1] > latN || ((raw.xy[2 * n] - lonW) % 360 + 360) % 360 > span) { pen = false; continue; }
           var b = px(xy(raw.xy[2 * n], raw.xy[2 * n + 1])); ctx[pen ? "lineTo" : "moveTo"](b[0], b[1]); pen = true;
         }
       }
       ctx.stroke();
     }
-    if (bx) { ctx.strokeStyle = "#1f261c"; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); edge.forEach(function (p, m) { var e = px(p); ctx[m ? "lineTo" : "moveTo"](e[0], e[1]); }); ctx.closePath(); ctx.stroke(); }
+    if (bx && !blk) { ctx.strokeStyle = "#1f261c"; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); edge.forEach(function (p, m) { var e = px(p); ctx[m ? "lineTo" : "moveTo"](e[0], e[1]); }); ctx.closePath(); ctx.stroke(); }
   }
-  function clFig(host, title, note, val, dk, alt) {
+  function clFig(host, title, note, val, dk, alt, fine) {
     var f = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
     f.className = "cl-card"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", alt || title);
     cap.innerHTML = "<b>" + escH(title) + "</b>" + (note ? "<span>" + escH(note) + "</span>" : "");
-    f.appendChild(cap); f.appendChild(cv); host.appendChild(f); clMap(cv, val, dk);
+    f.appendChild(cap); f.appendChild(cv); host.appendChild(f); clMap(cv, val, dk, fine);
   }
   function clScale(R, unit) {                                      // a colour bar for ±R, as markup
     var stops = []; for (var k = 0; k <= 16; k++) stops.push(rgbStr(interp(DIV, k / 8 - 1)));
@@ -2924,7 +2937,8 @@
     if (!on) return;
     var seq = ++clSeq;
     segButtons($("cdoms"), CDOM_ORDER, function (k) { return CDOMS[k]; }, st.cdom, function (k) { st.cdom = k; setButtons(); onChange(); });
-    segButtons($("cvar"), ["z", "m"], function (v) { return v === "z" ? "500 hPa height" : "Sea-level pressure"; }, st.cfld, function (v) { st.cfld = v; setButtons(); onChange(); });
+    function fields(keys, on) { segButtons($("cvar"), keys, function (v) { return CL_F[v]; }, on, function (v) { st.cfld = v; setButtons(); onChange(); }); }
+    fields(["z", "m"], st.cfld);
     ["clMaps", "clWins", "clDays", "clMem", "clEns", "clRuns"].forEach(function (id) { $(id).innerHTML = ""; });
     if (!clOk()) { $("clHead").textContent = "Not yet: this view starts with the next update of the four ensembles' runs."; $("clStrip").hidden = $("clKey").hidden = true; return; }
     var days = (CL.days || []).map(function (d) { return d.day; }), wins = CL.windows.map(function (w) { return w.key; });
@@ -2943,23 +2957,29 @@
     });
     $("clKey").innerHTML = "<span><i class=\"bar\"></i>share of the spread inside the ensembles that one pattern holds (none: no pattern stands out)</span>";
     var cur = clPeriod(), P = cur && cur.P, R = P && CL.results[P.key] && CL.results[P.key][st.cdom];
-    if (!R) { $("clHead").textContent = "Not every ensemble's run reaches this period."; return; }
-    var pat = R.pattern, btw = R.between, F = st.cfld, rng = CL_R[F], fname = F === "z" ? "500 hPa height" : "sea-level pressure", where = CDOMS[st.cdom] + ", " + cur.label + ": ";
+    var south = st.cdom === "sa", pre = south ? "sa/" : "";
+    if (!R) { $("clHead").textContent = south && P && CL.results[P.key] ? "South America joins with the next update of the four ensembles' runs." : "Not every ensemble's run reaches this period."; return; }
+    var temp = south && P.layers.indexOf("sat/t") >= 0, F = st.cfld === "t" && !temp ? "z" : st.cfld, fine = F === "t";   // the temperature: South America's only
+    if (fine) pre = "sat/";
+    fields(temp ? ["z", "m", "t"] : ["z", "m"], F);
+    var pat = R.pattern, btw = R.between, rng = CL_R[F], fname = CL_F[F].charAt(0).toLowerCase() + CL_F[F].slice(1), where = CDOMS[st.cdom] + ", " + cur.label + ": ";
     $("clHead").innerHTML = "<b>" + escH(where + (pat.shown ? "one pattern holds " + pct(pat.explained) + " of the spread inside the ensembles." : "no single pattern stands out.")) + "</b> " +
       escH(pat.shown ? "The forecasts one member standard deviation either side of the mean along it (A and B) are " + pat.size.toFixed(1) + " climatological standard deviations apart over the region, up to " +
-        pat.z + " m at 500 hPa and " + pat.m.toFixed(0) + " hPa at sea level."
+        pat.z + " m at 500 hPa" + (pat.t == null ? " and " : ", ") + pat.m.toFixed(0) + " hPa at sea level" + (pat.t == null ? "" : " and " + pat.t.toFixed(0) + " °C at 2 m") + "."
         : "The members differ in many small ways (the largest holds " + pct(pat.explained) + " of their spread, no more than the next), so the map is the mean of all " + R.members + ".");
     $("clRuns").textContent = R.members + " members, each ensemble weighing the same. Runs: " +
-      P.models.map(function (m) { var r = CL.runs[m]; return MODELS[m] + " " + shortDate(r.init.slice(0, 10)) + " " + r.init.slice(11, 13) + "Z"; }).join(" · ") + ".";
-    $("clMaps").classList.toggle("cl-maps--one", !pat.shown);
+      P.models.map(function (m) { var r = CL.runs[m]; return MODELS[m] + " " + shortDate(r.init.slice(0, 10)) + " " + r.init.slice(11, 13) + "Z"; }).join(" · ") + "." +
+      (temp ? " IFS-ENS 2 m temperature: from its 0.1° files" + (CL.runs.ifs && CL.runs.ifs.fine ? "." : " once they land, its 0.25° files until then.") : "");
     clLayers(P).then(function (L) {
       if (seq !== clSeq) return;
-      var g = L[F], r = L[st.cdom + "." + F], k = rng[1] / rng[0], host = $("clMaps");
+      var g = L[pre + F], r = L[pre + st.cdom + "." + F], k = rng[1] / rng[0], host = $("clMaps");
+      function end(e) { return pat.ends ? "nearest regime: " + clEnd(pat.ends[e]) : ""; }
+      host.classList.toggle("cl-maps--one", !(pat.shown && r));
       if (pat.shown && r) {
-        clFig(host, "A", "nearest regime: " + clEnd(pat.ends[0]), function (i) { return (g[i] - r[i]) * k; }, st.cdom, "End A: " + fname + " anomaly");
-        clFig(host, "B less A", "what the members disagree on", function (i) { return 2 * r[i] * k; }, st.cdom, "The difference between the two ends, " + fname);
-        clFig(host, "B", "nearest regime: " + clEnd(pat.ends[1]), function (i) { return (g[i] + r[i]) * k; }, st.cdom, "End B: " + fname + " anomaly");
-      } else clFig(host, "Mean of all members", "", function (i) { return g[i] * k; }, st.cdom, "The four-ensemble mean " + fname + " anomaly");
+        clFig(host, "A", end(0), function (i) { return (g[i] - r[i]) * k; }, st.cdom, "End A: " + fname + " anomaly", fine);
+        clFig(host, "B less A", "what the members disagree on", function (i) { return 2 * r[i] * k; }, st.cdom, "The difference between the two ends, " + fname, fine);
+        clFig(host, "B", end(1), function (i) { return (g[i] + r[i]) * k; }, st.cdom, "End B: " + fname + " anomaly", fine);
+      } else clFig(host, "Mean of all members", "", function (i) { return g[i] * k; }, st.cdom, "The four-ensemble mean " + fname + " anomaly", fine);
       host.insertAdjacentHTML("beforeend", "<p class=\"cl-note\">" + clScale(rng[0], rng[2]) + "<span>" + fname + " anomaly against 1991–2020" + (SBOX[st.cdom] ? " · box: the region" : "") + "</span></p>");
       if (pat.shown) {
         $("clMem").innerHTML = "<h3>Where each member sits between A and B</h3><canvas role=\"img\" aria-label=\"Every member's place along the pattern, by ensemble\"></canvas>" +
@@ -2969,7 +2989,7 @@
       if (btw && btw.shown) {
         $("clEns").innerHTML = "<h3>The ensembles differ: " + pct(btw.share) + " of all the members' spread lies between the ensembles' means (" + pct(btw.chance) + " by chance)</h3><div class=\"cl-four\"></div>" +
           "<p class=\"cl-note\">" + clScale(CL_D, "m") + "<span>each ensemble's mean 500 hPa height less the four-ensemble mean, coloured only where it differs</span></p>";
-        P.models.forEach(function (m) { var d = L[m + ".d"]; if (d) clFig($("clEns").querySelector(".cl-four"), MODELS[m], "", function (i) { return d[i] / CL_D; }, st.cdom, MODELS[m] + " less the four-ensemble mean"); });
+        P.models.forEach(function (m) { var d = L[(south ? "sa/" : "") + m + ".d"]; if (d) clFig($("clEns").querySelector(".cl-four"), MODELS[m], "", function (i) { return d[i] / CL_D; }, st.cdom, MODELS[m] + " less the four-ensemble mean"); });
       } else if (btw) $("clEns").innerHTML = "<p class=\"cl-note\"><span>The members' differences do not follow the ensemble they come from.</span></p>";
     }, function () { if (seq === clSeq) $("clHead").textContent = "This period's maps could not be downloaded; reload in a minute."; });
   }
@@ -3370,13 +3390,13 @@
   // #model/field/view/span, then in any order: F (deg F), s (standardized), pr / pc (the spread over the climate's sd / its change),
   // v6 to v48 (the change from 6-48 h earlier), r<model><cycle>
   // (a model's run other than its newest), the regimes' sector (ea, na) and regime (its family's number), the clusters'
-  // domain (c<domain>) and window or day, the precipitation type (snow, frzr, sleet, rain) and threshold (th0 to th2)
+  // domain (c<domain>), window or day and field (fm, ft: sea-level pressure, 2 m temperature), the precipitation type (snow, frzr, sleet, rain) and threshold (th0 to th2)
   function writeHash() {
     var x = [st.model, st.field, st.view, st.span];
     if (st.view === "regimes") { x.push(st.sector); if (st.regime !== null) x.push(String(st.regime)); }
     if (st.view === "ptype") x.push(st.ptype, "th" + st.thr);
     if (st.view === "stamps" && st.psReg) x.push("ps" + st.psReg + (st.psStep != null ? "-" + st.psStep : ""));
-    if (st.view === "clusters") x.push("c" + st.cdom, st.cwin === "day" ? "day" + ("0" + st.cday).slice(-2) : st.cwin);
+    if (st.view === "clusters") { x.push("c" + st.cdom, st.cwin === "day" ? "day" + ("0" + st.cday).slice(-2) : st.cwin); if (st.cfld !== "z") x.push("f" + st.cfld); }
     if (st.unit === "F") x.push("F");
     if (st.sigma) x.push("s");
     if (st.proj === "globe") x.push("g");
@@ -3393,7 +3413,7 @@
     if (FIELDS[p[1]]) st.field = p[1];
     if (VIEWS[p[2]]) st.view = p[2];
     if (/^(P[1-3]|D\d\d)$/.test(p[3] || "")) st.span = p[3];
-    p.slice(4).forEach(function (t) { var rm = /^r(ifs|aifs|gefs|geps|super)(\d{10})$/.exec(t); if (rm) st.run[rm[1]] = rm[2]; else if (/^v(6|18|24|36|48)$/.test(t)) st.vs = t.slice(1); else if (t === "F") st.unit = "F"; else if (t === "s") st.sigma = true; else if (t === "g") st.proj = "globe"; else if (PTYPES[t]) st.ptype = t; else if (/^th[0-2]$/.test(t)) st.thr = +t.slice(2); else if (/^day\d\d$/.test(t)) { st.cwin = "day"; st.cday = +t.slice(3); } else if (CWINS[t]) st.cwin = t; else if (t[0] === "c" && CDOMS[t.slice(1)]) st.cdom = t.slice(1); else if (/^ps[a-z]+(-\d+)?$/.test(t) && PS_REG[t.slice(2).split("-")[0]]) { st.psReg = t.slice(2).split("-")[0]; if (t.indexOf("-") > 0) st.psStep = +t.split("-")[1]; } else if (SECTORS[t]) st.sector = t; else if (/^\d$/.test(t)) st.regime = +t; });
+    p.slice(4).forEach(function (t) { var rm = /^r(ifs|aifs|gefs|geps|super)(\d{10})$/.exec(t); if (rm) st.run[rm[1]] = rm[2]; else if (/^v(6|18|24|36|48)$/.test(t)) st.vs = t.slice(1); else if (t === "F") st.unit = "F"; else if (t === "s") st.sigma = true; else if (t === "g") st.proj = "globe"; else if (PTYPES[t]) st.ptype = t; else if (/^th[0-2]$/.test(t)) st.thr = +t.slice(2); else if (/^day\d\d$/.test(t)) { st.cwin = "day"; st.cday = +t.slice(3); } else if (CWINS[t]) st.cwin = t; else if (t[0] === "c" && CDOMS[t.slice(1)]) st.cdom = t.slice(1); else if (/^f[mt]$/.test(t)) st.cfld = t[1]; else if (/^ps[a-z]+(-\d+)?$/.test(t) && PS_REG[t.slice(2).split("-")[0]]) { st.psReg = t.slice(2).split("-")[0]; if (t.indexOf("-") > 0) st.psStep = +t.split("-")[1]; } else if (SECTORS[t]) st.sector = t; else if (/^\d$/.test(t)) st.regime = +t; });
   }
   function showRuns() {
     $("runs").textContent = "Runs on the page now: " + MODEL_ORDER.filter(cycleOf).map(function (m) { var x = cycleOf(m); return MODELS[m] + " " + runLabel(x) + " (published " + x.made.replace("T", " ") + ")"; }).join(" · ") + ".";
