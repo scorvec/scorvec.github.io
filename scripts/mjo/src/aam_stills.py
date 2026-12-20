@@ -37,6 +37,8 @@ IFS, AIFS = house.MODEL["ifs"], house.MODEL["aifs"]
 NORMAL, ZERO = house.ROLE["normal"], house.ROLE["zero"]
 RAW, ATM, OCN, LAND = "#b3aea3", "#1b8a8f", "#2a6db0", "#c98500"
 MTN, FRIC, GWD = "#b4541f", "#2a6db0", "#7a8a1e"
+DMDT = "#6a3d9a"  # the momentum's rate of change beside the torques: not the ink of the momentum itself
+FC_LS = (0, (4, 2))  # a forecast continuing an analysed line in its colour, after the mark
 SD1, SD2 = "#e3dfd6", "#efece6"
 REGION = {"G": "Global", "NH": "Northern Hemisphere", "SH": "Southern Hemisphere"}
 REGION_COLOUR = {"G": INK, "NH": "#2a6db0", "SH": "#b4541f"}
@@ -148,6 +150,24 @@ class Fig:
     def save(self, path: Path) -> None:
         self.fig.savefig(path, dpi=DPI, facecolor="white", pil_kwargs={"quality": 84, "method": 6})
         plt.close(self.fig)
+
+
+def panel_key(ax, handles: list) -> None:
+    """A panel's own key on one row above it, for a figure whose panels show different quantities."""
+    ax.legend(
+        handles=handles,
+        loc="lower left",
+        bbox_to_anchor=(0, 1.03),
+        ncol=len(handles),
+        frameon=False,
+        borderaxespad=0,
+        borderpad=0,
+        handlelength=2.2,
+        columnspacing=1.6,
+        handletextpad=0.55,
+        fontsize=10,
+        labelcolor=INK,
+    )
 
 
 def date_axis(ax, t0, t1) -> None:
@@ -742,27 +762,26 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
     O, fc = B["obs"][reg], B.get("fc")
     P = fc[reg] if fc else None
     x = days([f"{d}T12:00" for d in B["obs"]["dates"]])
-    H = [line_key("angular momentum (winds), ERA5", INK), line_key("mass term, ERA5", NORMAL, 1.6, "--")]
+    above = [line_key("angular momentum (winds), ERA5", INK), line_key("mass term, ERA5", NORMAL, 1.6, "--")]
     if P:
-        H += [line_key("IFS-ENS mean", IFS), band_key("members 10–90%", IFS, 0.25)]
-    H += [
-        line_key("change in angular momentum", INK),
+        above += [line_key("IFS-ENS mean", IFS), band_key("members 10–90%", IFS, 0.25)]
+    below = [
+        line_key("change in angular momentum", DMDT),
         line_key("mountain torque", MTN, 2.0),
         line_key("friction torque", FRIC, 2.0),
+        line_key("gravity-wave drag", GWD, 1.8),
     ]
-    H.append(line_key("gravity-wave drag", GWD, 1.8))
     if n == 1:
-        H.append(band_key("±1σ of a day’s net torque", SD1))
-    if P:
-        H.append(line_key("forecast (dashed)", MUTED, 2.0, "--"))
+        below.append(band_key("±1σ of a day’s net torque", SD1))
     mean = "" if n == 1 else f", {n}-day means"
     F = Fig(
         f"{REGION[reg]} momentum budget against normal{mean} · ERA5{' and ' + run_name(D) if P else ''}",
         WIDTH,
         8.2,
-        H,
     )
-    top, low = F.axes(y0=0.66, h=0.34, bottom=0.62), F.axes(h=0.6)
+    top, low = F.axes(y0=0.68, h=0.32, bottom=0.62, top=0.3), F.axes(h=0.58, top=0.3)
+    panel_key(top, above)
+    panel_key(low, below)
     top.plot(x, roll(arr(O["aamm"]), n), color=NORMAL, lw=1.6, ls="--")
     top.plot(x, roll(arr(O["aam"]), n), color=INK, lw=LW)
     sd = arr(O["net_sd"])
@@ -771,7 +790,7 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
     low.plot(x, roll(arr(O["gwd"]), n), color=GWD, lw=1.8)
     low.plot(x, roll(arr(O["fric"]), n), color=FRIC, lw=2.0)
     low.plot(x, roll(arr(O["mtn"]), n), color=MTN, lw=2.0)
-    low.plot(x, roll(arr(O["dmdt"]), n), color=INK, lw=LW)
+    low.plot(x, roll(arr(O["dmdt"]), n), color=DMDT, lw=LW)
     end = x[-1]
     if P:
         valid, mid = days(fc["valid"]), days(fc["mid"])
@@ -780,12 +799,12 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
         top.plot(valid, arr(P["mr_anom"]["mean"]), color=IFS, lw=LW)
         for key, colour in (("fric", FRIC), ("mtn", MTN)):
             if P.get(key):
-                low.plot(tmid, arr(P[key]), color=colour, lw=2.0, ls="--")
-        low.plot(mid, arr(P["dmdt"]["anom"]), color=INK, lw=2.4, ls="--")
+                low.plot(tmid, arr(P[key]), color=colour, lw=2.0, ls=FC_LS)
+        low.plot(mid, arr(P["dmdt"]["anom"]), color=DMDT, lw=2.4, ls=FC_LS)
         end = valid[-1]
         init = np.datetime64(D["init"][:16])
         forecast_mark(top, init)
-        forecast_mark(low, init, label=False)
+        forecast_mark(low, init)
     for ax in (top, low):
         zero(ax)
         ax.set_xlim(x[0], end)
