@@ -7,6 +7,7 @@
     house.stipple(ax, lon, lat, skilful, transform=ccrs.PlateCarree())   # dots where a forecast map has skill
     house.legend_room(ax)              # once a panel is drawn: its lines pass clear of its legend
     house.spaced(cb.ax.xaxis)          # a colour bar's level labels thinned where they would run together
+    house.half(ax, x, y, colour)       # the ellipse holding half of an ensemble's members at one lead
     house.halo(label)                  # a label that lines or hatching cross: they stop short of its letters
     house.place(ax, "day 10", xy, spots, avoid)   # a point's label at the first spot clear of markers and labels
     house.clear(fig)                   # last, before saving: the figure's own text stays off its panels
@@ -23,6 +24,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import os
+import textwrap
 from pathlib import Path
 
 import matplotlib as mpl
@@ -155,6 +157,20 @@ def apply(scale: float | None = None) -> None:
     mpl.rcParams["mathtext.fontset"] = "dejavusans"
 
 
+def frame_lines(width: float, credit: str, sub: str) -> tuple:
+    """The text of a loop's frames ``width`` inches wide, sized for the type scale in force so that every frame of the
+    loop has one size: a 13.5 pt title 0.14 in from the top, a 9.4 pt subtitle under it, 11.5 pt panel titles and an
+    8.2 pt credit 0.06 in from the bottom. Returns the subtitle and the credit wrapped to the frame, the inches of
+    head and foot to leave around the panels, the subtitle's distance from the top and the room between two panels
+    with tick labels."""
+    k = _SCALE[0]
+    sub, credit = textwrap.fill(sub, int(width * 12.4 / k)), textwrap.fill(credit, int(width * 15.5 / k))
+    under = 0.14 + 0.3 * k
+    top = under + k * (0.16 * (sub.count("\n") + 1) + 0.34)
+    bot = 0.08 + k * (0.24 + 0.14 * (credit.count("\n") + 1))
+    return sub, credit, top, bot, under, 0.5 * k
+
+
 def type_scale() -> float:
     """The type scale of the figures made now (``apply``, ``scaled``): a line wrapped by its count of characters holds
     1 / scale as many of them."""
@@ -278,8 +294,9 @@ def labels(fig) -> None:
 
 def clear(fig, dpi: float | None = None, gap: float = 5.0) -> None:
     """Keep the text set on the figure itself (title, subtitle, footnote, source line) off its panels. Where a line above
-    the panels reaches a panel's title, or one below them reaches a tick label, an axis label or a colour bar's label,
-    the figure grows by the shortfall plus ``gap`` points and every panel keeps its size; a figure that is already clear
+    the panels reaches a panel's title, one below them reaches a tick label, an axis label or a colour bar's label, or
+    a footnote runs past the bottom edge, the figure grows by the shortfall plus ``gap`` points and every panel keeps
+    its size; a figure that is already clear
     is left as it is, and so is one laid out by an engine. Call it last, before saving, with the resolution it is saved
     at (hinted text is not the same height in points at every resolution); not on loop frames, which must keep one size
     from frame to frame."""
@@ -291,18 +308,23 @@ def clear(fig, dpi: float | None = None, gap: float = 5.0) -> None:
 
 
 def _fit(fig, r) -> bool:
-    """Wrap the left-aligned lines set on the figure that run past its right edge, at the margin they start from;
-    true when any was wrapped."""
+    """Wrap the left-aligned lines set on the figure that reach its right edge, at the margin they start from; true
+    when any was wrapped. A paragraph that came wrapped by a count of characters is run together first, so that it
+    fills its new lines."""
     wrapped = False
     for t in fig.texts:
         if not (t.get_visible() and t.get_text().strip()) or t.get_ha() != "left" or t.get_rotation():
             continue
         e = t.get_window_extent(r)
         room = fig.bbox.width - e.x0 - min(max(e.x0, 4.0), 0.03 * fig.bbox.width)
-        if e.x1 <= fig.bbox.width - 2 or room < 0.3 * fig.bbox.width:
+        if e.x1 <= 0.99 * fig.bbox.width or room < 0.15 * fig.bbox.width:
             continue
+        said = t.get_text().split("\n")
+        full = 0.7 * max(t._get_rendered_text_width(line) for line in said)
+        if all(t._get_rendered_text_width(line) >= full for line in said[:-1]):
+            said = [" ".join(said)]
         lines = []
-        for line in t.get_text().split("\n"):
+        for line in said:
             now = ""
             for word in line.split(" "):
                 if now and t._get_rendered_text_width(f"{now} {word}") > room:
@@ -361,15 +383,16 @@ def _clear(fig, gap: float) -> None:
         return need
 
     up, down = short(head, True), short(foot, False)
-    if up + down + max(drop.values(), default=0.0) < 0.5:
+    low = max([apart - e.y0 for t, e in texts if t in foot and e.y0 < 0] + [0.0])  # a footnote cut off at the bottom
+    if up + down + low + max(drop.values(), default=0.0) < 0.5:
         return
-    h2 = h + up + down
+    down, h2 = down + low, h + up + down + low
 
     for a in [*fig.texts, *fig.lines, *fig.patches, *fig.artists]:
         # (a patch's get_transform includes its own shape's, which set_transform does not take)
         base = a.get_data_transform() if isinstance(a, mpatches.Patch) else a.get_transform()
         if base.contains_branch(fig.transFigure):  # in figure fractions: the same pixels, dy higher
-            dy = 0 if a in foot else down + up - drop.get(a, 0.0) if a in head else down
+            dy = low if a in foot else down + up - drop.get(a, 0.0) if a in head else down
             a.set_transform(mtransforms.Affine2D().scale(1, h / h2).translate(0, dy / h2) + base)
     for leg in fig.legends:
         e = leg.get_window_extent(r)
@@ -443,6 +466,29 @@ def halo(*texts, colour: str = "white", width: float = 2.4) -> None:
     behind them stop short of the letters."""
     for t in texts:
         t.set_path_effects([patheffects.withStroke(linewidth=width, foreground=colour)])
+
+
+HALF = 1.1774  # Mahalanobis radius holding half of a bivariate normal: sqrt(2 ln 2)
+
+
+def half(ax, a, b, colour, zorder: float = 5) -> None:
+    """The ellipse holding half of an ensemble's members at the points (a, b): a bivariate normal's, from their
+    covariance, tinted and outlined in ``colour``."""
+    ok = np.isfinite(a) & np.isfinite(b)
+    if ok.sum() < 5:
+        return
+    w, v = np.linalg.eigh(np.cov(a[ok], b[ok]))
+    for kw in (dict(fc=colour, ec="none", alpha=0.10), dict(fc="none", ec=colour, alpha=0.55, lw=1.0)):
+        ax.add_patch(
+            mpatches.Ellipse(
+                (a[ok].mean(), b[ok].mean()),
+                2 * HALF * np.sqrt(max(w[1], 0)),
+                2 * HALF * np.sqrt(max(w[0], 0)),
+                angle=np.degrees(np.arctan2(v[1, 1], v[0, 1])),
+                zorder=zorder,
+                **kw,
+            )
+        )
 
 
 def boxes(ax, x, y, radius: float = 4.0) -> list:

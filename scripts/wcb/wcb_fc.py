@@ -44,7 +44,6 @@ import argparse
 import json
 import sys
 import tempfile
-import textwrap
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -517,12 +516,20 @@ def frame(pr, i, out, dpi=90):
     """One lead: the three stages' member shares where they are above the climatological frequency, with that
     frequency as contours."""
     import cartopy.crs as ccrs
+    import house
     from matplotlib.colors import BoundaryNorm, ListedColormap
 
     plt = mpl()
-    map_w, left, right, top, gap, bot = 11.4, 0.55, 1.05, 1.35, 0.5, 0.62
+    map_w, left, right = 11.4, 0.55, 1.05
     mh = map_w * (MAP_LAT[1] - MAP_LAT[0]) / 360.0
-    W, H = left + map_w + right, top + 3 * mh + 2 * gap + bot
+    W = left + map_w + right
+    sub, credit, top, bot, under, gap = house.frame_lines(
+        W,
+        CREDIT,
+        f"{pr['members'][i]} members. Shading: the share with that stage of a belt over the column, where it is above "
+        f"the usual frequency for the date (false discovery rate {100 * FDR:g} %). Contours: that usual frequency.",
+    )
+    H = top + 3 * mh + 2 * gap + bot
     fig = plt.figure(figsize=(W, H))
     cmap = ListedColormap(P_COL)
     v = pr["valid"][i]
@@ -545,21 +552,15 @@ def frame(pr, i, out, dpi=90):
     fig.text(
         left / W,
         1 - 0.14 / H,
-        f"Warm conveyor belts, day {int(pr['steps'][i]) / 24:g} (valid {v:%a %-d %b %HZ}) — {LABEL} "
-        f"{pr['members'][i]} members, init {pr['init']:%Y-%m-%d %HZ}",
+        f"Warm conveyor belts, day {int(pr['steps'][i]) / 24:g}, valid {v:%a %-d %b %HZ} — {LABEL} "
+        f"{pr['init']:%Y-%m-%d %HZ}",
         fontsize=13.5,
         fontweight="bold",
         va="top",
         color=INK,
     )
-    sub = (
-        "Shading: share of members with that stage of a warm conveyor belt over the column, where it is above the "
-        f"usual frequency for the date (binomial test, false discovery rate {100 * FDR:g} %). Contours: the usual "
-        "frequency, from the air-parcel trajectories the networks were trained on. The air of a belt rises from the "
-        "inflow through the ascent to the outflow within two days."
-    )
-    fig.text(left / W, 1 - 0.5 / H, textwrap.fill(sub, int(W * 12.4)), fontsize=9.4, va="top", color=MUTED)
-    fig.text(left / W, 0.06 / H, textwrap.fill(CREDIT, int(W * 15.5)), fontsize=8.2, va="bottom", color=MUTED)
+    fig.text(left / W, 1 - under / H, sub, fontsize=9.4, va="top", color=MUTED)
+    fig.text(left / W, 0.06 / H, credit, fontsize=8.2, va="bottom", color=MUTED)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=dpi, facecolor="white", pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
@@ -593,17 +594,28 @@ def frame_pv(pr, i, out, dpi=90):
     where the members agree on its sign, with that wind as arrows where they agree on it, the median member's
     tropopause there and the outflow's share."""
     import cartopy.crs as ccrs
+    import house
     from matplotlib.colors import from_levels_and_colors
 
     plt = mpl()
-    map_w, left, right, top, gap, bot = 11.4, 0.55, 1.05, 1.55, 0.5, 0.62
+    map_w, left, right = 11.4, 0.55, 1.05
     mh = map_w * (MAP_LAT[1] - MAP_LAT[0]) / 180.0
-    W, H = left + map_w + right, top + 2 * mh + gap + bot
+    W, lev = left + map_w + right, PV_LEVS[1]
+    sub, credit, top, bot, under, gap = house.frame_lines(
+        W,
+        CREDIT,
+        f"{pr['members'][i]} members. Shading: change of the {lev} hPa potential vorticity by the outflow "
+        "(irrotational) wind, where the members agree on its sign; orange lowers it, which builds the ridge. Arrows: "
+        f"that wind, where it is at least {CHI_MIN:g} m/s and the members agree on it. Black: the tropopause "
+        f"({TROPOPAUSE:g} PVU) in the median member. Red: {', '.join(map(str, BELT_LEV[:-1]))} and {BELT_LEV[-1]} % "
+        "of members with a belt’s outflow.",
+    )
+    H = top + 2 * mh + gap + bot
     fig = plt.figure(figsize=(W, H))
     shades = plt.get_cmap("PuOr")(np.linspace(0.06, 0.94, ADV_LEV.size + 1))
     shades[ADV_LEV.size // 2] = 1.0  # between the innermost levels: white
     cmap, norm = from_levels_and_colors(ADV_LEV, shades, extend="both")
-    k, lev, v = STAGE.index("outflow"), PV_LEVS[1], pr["valid"][i]
+    k, v = STAGE.index("outflow"), pr["valid"][i]
     adv, lon = cyclic(np.where(pr["sure"][i], pr["adv"][i], 0.0))
     trop, _ = cyclic(100 * pr["trop"][i])
     belt, _ = cyclic(100 * np.where(pr["shown"][i, k], pr["share"][i, k], 0.0))
@@ -648,24 +660,15 @@ def frame_pv(pr, i, out, dpi=90):
     fig.text(
         left / W,
         1 - 0.14 / H,
-        f"Belt outflow and the tropopause, day {int(pr['steps'][i]) / 24:g} (valid {v:%a %-d %b %HZ}) "
-        f"— {LABEL} {pr['members'][i]} members, init {pr['init']:%Y-%m-%d %HZ}",
+        f"Belt outflow and the tropopause, day {int(pr['steps'][i]) / 24:g}, valid {v:%a %-d %b %HZ} "
+        f"— {LABEL} {pr['init']:%Y-%m-%d %HZ}",
         fontsize=13.5,
         fontweight="bold",
         va="top",
         color=INK,
     )
-    sub = (
-        f"Shading: change of the {lev} hPa potential vorticity by the outflow (irrotational) wind, the members’ "
-        f"mean where they agree on its sign (sign test, false discovery rate {100 * FDR:g} %); orange lowers it, "
-        f"which builds the ridge. Arrows: that wind at {DIV[1]} hPa, the members’ mean where it is at least "
-        f"{CHI_MIN:g} m/s and they agree on it (Hotelling’s test, the same rate). "
-        f"Black line: the tropopause ({TROPOPAUSE:g} PVU) at {lev} hPa in the median member. "
-        f"Red contours: {', '.join(map(str, BELT_LEV[:-1]))} and {BELT_LEV[-1]} % of members with a belt’s "
-        "outflow, where that is above the usual frequency."
-    )
-    fig.text(left / W, 1 - 0.5 / H, textwrap.fill(sub, int(W * 12.4)), fontsize=9.4, va="top", color=MUTED)
-    fig.text(left / W, 0.06 / H, textwrap.fill(CREDIT, int(W * 15.5)), fontsize=8.2, va="bottom", color=MUTED)
+    fig.text(left / W, 1 - under / H, sub, fontsize=9.4, va="top", color=MUTED)
+    fig.text(left / W, 0.06 / H, credit, fontsize=8.2, va="bottom", color=MUTED)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=dpi, facecolor="white", pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)

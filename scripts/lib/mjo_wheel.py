@@ -37,7 +37,6 @@ REGIONS = [  # name, its two phases, the frame's side
     ("Western Pacific", (6, 7), "top"),
 ]
 SIDE = 21  # observed days on the right-hand panels
-HALF = 1.1774  # Mahalanobis radius holding half of a bivariate normal: sqrt(2 ln 2)
 
 
 def phase(r1, r2):
@@ -136,27 +135,6 @@ def _wheel(ax, lim: float) -> None:
     ax.text(-0.05, lim - 0.06, "RMM2", ha="right", va="top", fontsize=8.5, color=house.MUTED, rotation=90, zorder=2)
 
 
-def _ellipse(ax, a, b, colour) -> None:
-    """The ellipse holding half of the members (a bivariate normal's, from their covariance)."""
-    from matplotlib.patches import Ellipse
-
-    ok = np.isfinite(a) & np.isfinite(b)
-    if ok.sum() < 5:
-        return
-    w, v = np.linalg.eigh(np.cov(a[ok], b[ok]))
-    for kw in (dict(fc=colour, ec="none", alpha=0.10), dict(fc="none", ec=colour, alpha=0.55, lw=1.0)):
-        ax.add_patch(
-            Ellipse(
-                (a[ok].mean(), b[ok].mean()),
-                2 * HALF * np.sqrt(max(w[1], 0)),
-                2 * HALF * np.sqrt(max(w[0], 0)),
-                angle=np.degrees(np.arctan2(v[1, 1], v[0, 1])),
-                zorder=5,
-                **kw,
-            )
-        )
-
-
 def figure(title: str, obs, tracks: list[dict], out, footer=(), warn: str = "", dpi: int = 110, days: int = 40):
     """Draw the figure to ``out``. ``obs``: (dates, r1, r2), one point a day. ``tracks``: one dict per ensemble with
     ``key`` (palette.MODEL), ``label``, ``t`` (valid dates), ``m1``/``m2`` (member x lead), and optionally ``lead``
@@ -208,7 +186,7 @@ def figure(title: str, obs, tracks: list[dict], out, footer=(), warn: str = "", 
             x, y = np.r_[o1[-1], a], np.r_[o2[-1], b]
         marks = _marks(tr)
         for k in marks:
-            _ellipse(ax, m1[:, k], m2[:, k], colour)
+            house.half(ax, m1[:, k], m2[:, k], colour)
             if len(marks) <= 3:  # a short run's few beads: every member that day as well
                 ax.scatter(m1[:, k], m2[:, k], s=7, color=colour, alpha=0.4, lw=0, zorder=5)
         ax.plot(

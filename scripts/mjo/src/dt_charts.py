@@ -150,7 +150,7 @@ def pv_step(T, U, V, p_pa, lat, lon):
 # aspect, so any rect that is not itself square leaves the leftover as white margin. The rect below
 # is square by construction (MAP_S on both sides), so the title and colour bar get the only bands
 # that are not map.
-FIG_W, MAP_S, PAD_TOP, PAD_BOT = 9.6, 9.40, 0.26, 0.74  # PAD_BOT: the colour bar and its label
+FIG_W, MAP_S, PAD_TOP, PAD_BOT = 9.6, 9.40, 0.26, 0.90  # PAD_BOT: the colour bar and its label
 FIG_H = MAP_S + PAD_TOP + PAD_BOT
 
 
@@ -170,7 +170,7 @@ def _frame():
     theta = np.linspace(0, 2 * np.pi, 200)
     circle = mpath.Path(np.vstack([np.sin(theta), np.cos(theta)]).T * 0.5 + 0.5)
     ax.set_boundary(circle, transform=ax.transAxes)
-    cax = fig.add_axes([0.22, 0.36 / FIG_H, 0.56, 0.115 / FIG_H])
+    cax = fig.add_axes([0.22, 0.54 / FIG_H, 0.56, 0.115 / FIG_H])
     return fig, ax, cax
 
 

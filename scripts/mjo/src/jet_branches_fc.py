@@ -475,13 +475,28 @@ def outline(ax, share, colour):
 def frame(pr, i, out, dpi=90):
     """One lead: the three branches' neighbourhood shares with the ERA5 normal as contours, and the jets' outlines -
     each on its own map, both on the superposition's."""
+    import house
     from matplotlib.colors import BoundaryNorm, ListedColormap
     from matplotlib.lines import Line2D
 
     plt = mpl()
-    map_w, left, right, top, gap, bot = 11.4, 0.55, 1.05, 1.35, 0.5, 0.62
+    map_w, left, right = 11.4, 0.55, 1.05
     mh = map_w * (JB.LAT[-1] - JB.LAT[0]) / 360.0
-    W, H = left + map_w + right, top + 3 * mh + 2 * gap + bot
+    W = left + map_w + right
+    cal = pr["map_cal"][i].any()
+    shading = (
+        f"the chance of the branch within {JB.NEAR_KM:g} km (the members' share, recalibrated where that improved it)"
+        if cal
+        else f"share of members with the branch within {JB.NEAR_KM:g} km"
+    )
+    sub, credit, top, bot, under, gap = house.frame_lines(
+        W,
+        CREDIT,
+        f"{pr['members'][i]} members. Shading: {shading}. Coloured lines: the polar jet (blue) and the subtropical "
+        f"jet (red), where that {'chance' if cal else 'share'} reaches {OUTLINE} %. Black contours: how often ERA5 "
+        f"had the branch that near on this date, 1991–2020. Dashed boxes: the superposition regions.",
+    )
+    H = top + 3 * mh + 2 * gap + bot
     fig = plt.figure(figsize=(W, H))
     cmap = ListedColormap(P_COL)
     v = pr["valid"][i]
@@ -533,26 +548,14 @@ def frame(pr, i, out, dpi=90):
     fig.text(
         left / W,
         1 - 0.14 / H,
-        f"Jet branches, day {day:g} (valid {v:%a %-d %b %HZ}) — {LABEL} {pr['members'][i]} members, init "
-        f"{pr['init']:%Y-%m-%d %HZ}",
+        f"Jet branches, day {day:g}, valid {v:%a %-d %b %HZ} — {LABEL} {pr['init']:%Y-%m-%d %HZ}",
         fontsize=13.5,
         fontweight="bold",
         va="top",
         color=INK,
     )
-    shading = (
-        f"the chance of the branch within {JB.NEAR_KM:g} km (the members' share, recalibrated on archived runs where "
-        "that improved it)"
-        if pr["map_cal"][i].any()
-        else f"share of members with the branch within {JB.NEAR_KM:g} km"
-    )
-    sub = (
-        f"Shading: {shading}. Coloured lines: the polar jet (blue) and the subtropical jet (red), where that "
-        f"{'chance' if pr['map_cal'][i].any() else 'share'} reaches {OUTLINE} %. Black contours: how often ERA5 had "
-        f"the branch within {JB.NEAR_KM:g} km on this date, 1991–2020. Dashed boxes: the superposition regions."
-    )
-    fig.text(left / W, 1 - 0.5 / H, textwrap.fill(sub, int(W * 12.4)), fontsize=9.4, va="top", color=MUTED)
-    fig.text(left / W, 0.06 / H, textwrap.fill(CREDIT, int(W * 15.5)), fontsize=8.2, va="bottom", color=MUTED)
+    fig.text(left / W, 1 - under / H, sub, fontsize=9.4, va="top", color=MUTED)
+    fig.text(left / W, 0.06 / H, credit, fontsize=8.2, va="bottom", color=MUTED)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=dpi, facecolor="white", pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
@@ -598,7 +601,7 @@ def events_still(pr, out):
     if not pr["event_shown"].all():
         handles.append(plt.Rectangle((0, 0), 1, 1, color="#ececec", lw=0))
         labels.append("lead where the odds did not beat the ERA5 rate on the archived runs")
-    fig.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.06, 0.1), ncol=3, fontsize=9.5, frameon=False)
+    fig.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.06, 0.1), ncol=2, fontsize=9.5, frameon=False)
     fig.suptitle(
         f"Superposition events by region — {LABEL} {max(pr['members'])} members, init {pr['init']:%Y-%m-%d %HZ}",
         x=0.06,

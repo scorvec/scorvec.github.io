@@ -84,6 +84,7 @@ MCOL = palette.MODEL
 INK, MUTED = "#1a1a1a", "#6f6b64"
 NDAY = 16  # steps 0, 24, ..., 360 h
 TAIL = 20  # analysis days drawn before day 0
+BEADS = [5, 10, 15]  # the forecast days marked on the phase diagram
 SPD_LEV = np.arange(20, 91, 5)
 SPD_COL = [
     "#e8f1fa",
@@ -601,7 +602,12 @@ def season_label(ref):
 
 def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
     """Phase diagram + phase odds by day + measured skill; a season note when the basis month is out of season."""
+    import house
     import matplotlib.patheffects as pe
+    from matplotlib.collections import LineCollection
+    from matplotlib.colors import to_rgb
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
 
     plt = _mpl()
     in_season = bool(ref.in_season.sel(month=month))
@@ -669,7 +675,16 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
     W, H = 13.4, 8.2
     fig.set_size_inches(W, H)
     ax = fig.add_axes([0.05, 0.19, 0.64 * H / W, 0.64])
-    lim = float(np.clip(np.nanpercentile(np.abs(pcs), 99) + 0.4, 2.5, 4.5))
+    mean = pcs.mean(0)
+    _tdays, tpc = tail_pcs(month, init.normalize())
+    tail = np.vstack([tpc, mean[:1]]) if len(tpc) else mean[:1]
+    reach = max(
+        float(np.nanpercentile(np.abs(pcs[:, BEADS]), 90)),
+        float(np.abs(mean).max()),
+        float(np.abs(tail).max()),
+        float(np.abs(other["mean"]).max()) if other is not None else 0.0,
+    )
+    lim = float(np.clip(np.ceil(2 * (reach + 0.45)) / 2, 2.5, 4.5))
     th = np.linspace(0, 2 * np.pi, 200)
     ax.fill(np.cos(th), np.sin(th), color="#f2f2f2", zorder=0)
     ax.plot(np.cos(th), np.sin(th), color="#9e9e9e", lw=1)
@@ -696,73 +711,62 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
             zorder=8,
             bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.5),
         )
-    # above the member lines and dots (under them it is unreadable once the tracks cross the centre)
-    ax.text(
-        0,
-        0,
-        "neutral",
-        ha="center",
-        va="center",
-        fontsize=9.5,
-        color=MUTED,
-        zorder=8,
-        bbox=dict(facecolor="#f2f2f2", edgecolor="none", pad=1.0),
-    )
-    for i in range(nmem):
-        ax.plot(pcs[i, :, 0], pcs[i, :, 1], color=MCOL[model], lw=0.5, alpha=0.12, zorder=2)
-    for d, col in ((5, "#9ecae1"), (10, "#4292c6"), (15, "#08306b")):
-        ax.scatter(
-            pcs[:, d, 0], pcs[:, d, 1], s=16, color=col, edgecolor="white", lw=0.4, zorder=3, label=f"members, day {d}"
+    ax.text(0, -0.86, "neutral", ha="center", va="center", fontsize=9.5, color=MUTED, zorder=1)
+    # the analyses leading into day 0: ink, older days fainter
+    rgb = to_rgb(palette.ROLE["observed"])
+    if len(tail) > 1:
+        fade = np.linspace(0.15, 1.0, len(tail) - 1)
+        ax.add_collection(
+            LineCollection(
+                np.stack([tail[:-1], tail[1:]], axis=1),
+                colors=[(*rgb, f) for f in fade],
+                linewidths=0.9 + 1.0 * fade,
+                capstyle="round",
+                zorder=4,
+            )
         )
-    mean = pcs.mean(0)
-    _tdays, tpc = tail_pcs(month, init.normalize())
-    if len(tpc):
+    keys = [
+        Line2D(
+            [], [], color=rgb, lw=1.9, marker="o", ms=7.5, mec="white", label=f"analyses, last {len(tpc)} days to day 0"
+        )
+    ]
+    # where half of the members are on the marked days, then each ensemble's mean track with those days numbered
+    for d in BEADS:
+        house.half(ax, pcs[:, d, 0], pcs[:, d, 1], MCOL[model], zorder=3)
+    tracks = [(model, nmem, mean, 2.8, 230, 8.5, 1.0)]
+    if other is not None:  # the other ensemble's mean: lighter, under this one's
+        tracks.insert(0, (other["model"], other["n"], other["mean"], 1.3, 130, 7.0, 0.8))
+    for key, n, mu, lw, bead, size, alpha in tracks:
+        col = MCOL[key]
         ax.plot(
-            np.r_[tpc[:, 0], mean[0, 0]],
-            np.r_[tpc[:, 1], mean[0, 1]],
-            color="#222",
-            lw=1.6,
-            marker="o",
-            ms=3,
-            zorder=4,
-            label=f"analyses, last {len(tpc)} days",
+            mu[:, 0],
+            mu[:, 1],
+            color=col,
+            lw=lw,
+            alpha=alpha,
+            zorder=6,
+            solid_capstyle="round",
+            solid_joinstyle="round",
+            path_effects=[pe.Stroke(linewidth=lw + 1.8, foreground="white"), pe.Normal()],
         )
-    if other is not None:
-        ax.plot(
-            other["mean"][:, 0],
-            other["mean"][:, 1],
-            color=MCOL[other["model"]],
-            lw=2.0,
-            ls=(0, (4, 2)),
-            zorder=5,
-            label=f"{LABEL[other['model']]} mean ({other['n']} members)",
-        )
-    ax.plot(
-        mean[:, 0],
-        mean[:, 1],
-        color=MCOL[model],
-        lw=2.8,
-        marker="o",
-        ms=4,
-        zorder=6,
-        label=f"{LABEL[model]} ensemble mean",
+        ax.scatter(mu[BEADS, 0], mu[BEADS, 1], s=bead, color=col, ec="white", lw=1.2, zorder=7)
+        for d in BEADS:
+            ax.text(
+                mu[d, 0],
+                mu[d, 1],
+                str(d),
+                ha="center",
+                va="center_baseline",
+                fontsize=size,
+                fontweight="bold",
+                color="white",
+                zorder=8,
+            )
+        keys.append(Line2D([], [], color=col, lw=lw, label=f"{LABEL[key]} mean, {n} members"))
+    ax.scatter(*mean[0], s=110, color=rgb, ec="white", lw=1.4, zorder=9)
+    keys.append(
+        Patch(fc=(*to_rgb(MCOL[model]), 0.12), ec=(*to_rgb(MCOL[model]), 0.6), label="half of its members that day")
     )
-    for d in (0, 5, 10, 15):
-        along = mean[min(d + 1, len(mean) - 1)] - mean[max(d - 1, 0)]
-        side = np.array([-along[1], along[0]]) / max(float(np.hypot(*along)), 1e-9)  # beside the track, not along it
-        ax.annotate(
-            f"d{d}",
-            (mean[d, 0], mean[d, 1]),
-            xytext=tuple(11 * side),
-            textcoords="offset points",
-            ha="center",
-            va="center",
-            fontsize=10,
-            fontweight="bold",
-            color=MCOL[model],
-            zorder=9,
-            path_effects=[pe.withStroke(linewidth=2.6, foreground="white")],
-        )
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
     ax.set_aspect("equal")
@@ -770,7 +774,15 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
     ax.axvline(0, color="#ccc", lw=0.6, zorder=0)
     ax.set_xlabel("PC1 (σ): + extended, − retracted", fontsize=10.5)
     ax.set_ylabel("PC2 (σ): + poleward, − equatorward", fontsize=10.5)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3, fontsize=8.4, frameon=False, columnspacing=1.2)
+    ax.legend(
+        handles=keys[:1] + keys[:0:-1],
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.1),
+        ncol=2,
+        fontsize=8.8,
+        frameon=False,
+        columnspacing=1.6,
+    )
     ax.tick_params(labelsize=9.5)
     # phase odds by day
     ph = PC.phase_of(pcs[..., 0], pcs[..., 1])  # (m, day)
@@ -854,14 +866,15 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
         va="top",
         color=INK,
     )
+    days = f"{', '.join(map(str, BEADS[:-1]))} and {BEADS[-1]}"
     fig.text(
         0.045,
         0.935,
         textwrap.fill(
             f"250 hPa, {dlabel}. Axes: the two leading cold-season patterns of the 250 hPa wind over 10–80°N 100°E–120°W "
             f"(ERA5 1991–2020; Winters et al. 2019), in σ of the {mname} ± 1 month spread. Outside the grey circle a phase "
-            f"is named by the nearest axis. Faint lines: each member, days 0–15; dots: the members on days 5, 10 and 15; black: "
-            f"the analyses of the last {TAIL} days leading into day 0.",
+            f"is named by the nearest axis. Numbered: the ensemble mean on days {days}; "
+            f"ellipses: half of the members on those days; black: the analyses of the last {TAIL} days, older days fainter.",
             165,
         ),
         fontsize=9.5,
