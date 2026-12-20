@@ -1,43 +1,43 @@
 {
- "generated": "2026-12-19 11:51 UTC",
+ "generated": "2026-12-20 13:30 UTC",
  "acc": {
   "NH_30": {
    "window": {
     "left_out": {},
     "runs": 30,
-    "first": "2026110300",
-    "last": "2026120200"
+    "first": "2026110400",
+    "last": "2026120300"
    },
    "data": "acc_NH_30.json"
   },
   "NH_90": {
    "window": {
     "left_out": {},
-    "runs": 87,
+    "runs": 88,
     "first": "2026090700",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "data": "acc_NH_90.json"
   },
   "NH_180": {
    "window": {
     "left_out": {
-     "GDPS": 87
+     "GDPS": 88
     },
     "runs": 180,
-    "first": "2026060600",
-    "last": "2026120200"
+    "first": "2026060700",
+    "last": "2026120300"
    },
    "data": "acc_NH_180.json"
   },
   "NH_all": {
    "window": {
     "left_out": {
-     "GDPS": 87
+     "GDPS": 88
     },
-    "runs": 204,
+    "runs": 205,
     "first": "2026051300",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "data": "acc_NH_all.json"
   },
@@ -45,39 +45,39 @@
    "window": {
     "left_out": {},
     "runs": 30,
-    "first": "2026110300",
-    "last": "2026120200"
+    "first": "2026110400",
+    "last": "2026120300"
    },
    "data": "acc_SH_30.json"
   },
   "SH_90": {
    "window": {
     "left_out": {},
-    "runs": 87,
+    "runs": 88,
     "first": "2026090700",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "data": "acc_SH_90.json"
   },
   "SH_180": {
    "window": {
     "left_out": {
-     "GDPS": 87
+     "GDPS": 88
     },
     "runs": 180,
-    "first": "2026060600",
-    "last": "2026120200"
+    "first": "2026060700",
+    "last": "2026120300"
    },
    "data": "acc_SH_180.json"
   },
   "SH_all": {
    "window": {
     "left_out": {
-     "GDPS": 87
+     "GDPS": 88
     },
-    "runs": 204,
+    "runs": 205,
     "first": "2026051300",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "data": "acc_SH_all.json"
   }
@@ -342,6 +342,7 @@
    "data": "rainskill_365.json"
   }
  },
+ "grain": {},
  "bias": {
   "single": {
    "maps": {
@@ -350,23 +351,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_t2m_24_GFS.webp",
-       "mapped": 12445,
-       "significant": 8314
+       "mapped": 12476,
+       "significant": 8327
       },
       "IFS": {
        "file": "bias_single_t2m_24_IFS.webp",
-       "mapped": 12445,
-       "significant": 6069
+       "mapped": 12476,
+       "significant": 6156
       },
       "AIFS": {
        "file": "bias_single_t2m_24_AIFS.webp",
-       "mapped": 12445,
-       "significant": 7156
+       "mapped": 12476,
+       "significant": 7254
       },
       "GDPS": {
        "file": "bias_single_t2m_24_GDPS.webp",
-       "mapped": 12445,
-       "significant": 8996
+       "mapped": 12476,
+       "significant": 9079
       }
      }
     },
@@ -375,23 +376,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_t2m_72_GFS.webp",
-       "mapped": 12474,
-       "significant": 7728
+       "mapped": 12433,
+       "significant": 7667
       },
       "IFS": {
        "file": "bias_single_t2m_72_IFS.webp",
-       "mapped": 12474,
-       "significant": 5543
+       "mapped": 12433,
+       "significant": 5475
       },
       "AIFS": {
        "file": "bias_single_t2m_72_AIFS.webp",
-       "mapped": 12474,
-       "significant": 6407
+       "mapped": 12433,
+       "significant": 6308
       },
       "GDPS": {
        "file": "bias_single_t2m_72_GDPS.webp",
-       "mapped": 12474,
-       "significant": 9412
+       "mapped": 12433,
+       "significant": 9317
       }
      }
     },
@@ -400,23 +401,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_t2m_120_GFS.webp",
-       "mapped": 12413,
-       "significant": 6813
+       "mapped": 12432,
+       "significant": 6999
       },
       "IFS": {
        "file": "bias_single_t2m_120_IFS.webp",
-       "mapped": 12413,
-       "significant": 4907
+       "mapped": 12432,
+       "significant": 5222
       },
       "AIFS": {
        "file": "bias_single_t2m_120_AIFS.webp",
-       "mapped": 12413,
-       "significant": 5172
+       "mapped": 12432,
+       "significant": 5213
       },
       "GDPS": {
        "file": "bias_single_t2m_120_GDPS.webp",
-       "mapped": 12413,
-       "significant": 8800
+       "mapped": 12432,
+       "significant": 8905
       }
      }
     },
@@ -425,23 +426,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_t2m_168_GFS.webp",
-       "mapped": 12433,
-       "significant": 6159
+       "mapped": 12447,
+       "significant": 6233
       },
       "IFS": {
        "file": "bias_single_t2m_168_IFS.webp",
-       "mapped": 12433,
-       "significant": 4206
+       "mapped": 12447,
+       "significant": 4346
       },
       "AIFS": {
        "file": "bias_single_t2m_168_AIFS.webp",
-       "mapped": 12433,
-       "significant": 3704
+       "mapped": 12447,
+       "significant": 3809
       },
       "GDPS": {
        "file": "bias_single_t2m_168_GDPS.webp",
-       "mapped": 12433,
-       "significant": 7828
+       "mapped": 12447,
+       "significant": 7986
       }
      }
     },
@@ -450,23 +451,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_t2m_240_GFS.webp",
-       "mapped": 12445,
-       "significant": 4683
+       "mapped": 12444,
+       "significant": 4729
       },
       "IFS": {
        "file": "bias_single_t2m_240_IFS.webp",
-       "mapped": 12445,
-       "significant": 2386
+       "mapped": 12444,
+       "significant": 2249
       },
       "AIFS": {
        "file": "bias_single_t2m_240_AIFS.webp",
-       "mapped": 12445,
-       "significant": 2094
+       "mapped": 12444,
+       "significant": 2078
       },
       "GDPS": {
        "file": "bias_single_t2m_240_GDPS.webp",
-       "mapped": 12445,
-       "significant": 6125
+       "mapped": 12444,
+       "significant": 6178
       }
      }
     },
@@ -475,23 +476,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_td2m_24_GFS.webp",
-       "mapped": 12434,
-       "significant": 10653
+       "mapped": 12444,
+       "significant": 10704
       },
       "IFS": {
        "file": "bias_single_td2m_24_IFS.webp",
-       "mapped": 12434,
-       "significant": 7270
+       "mapped": 12444,
+       "significant": 7361
       },
       "AIFS": {
        "file": "bias_single_td2m_24_AIFS.webp",
-       "mapped": 12434,
-       "significant": 7218
+       "mapped": 12444,
+       "significant": 7286
       },
       "GDPS": {
        "file": "bias_single_td2m_24_GDPS.webp",
-       "mapped": 12434,
-       "significant": 10667
+       "mapped": 12444,
+       "significant": 10680
       }
      }
     },
@@ -500,23 +501,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_td2m_72_GFS.webp",
-       "mapped": 12448,
-       "significant": 10012
+       "mapped": 12427,
+       "significant": 9891
       },
       "IFS": {
        "file": "bias_single_td2m_72_IFS.webp",
-       "mapped": 12448,
-       "significant": 6245
+       "mapped": 12427,
+       "significant": 6074
       },
       "AIFS": {
        "file": "bias_single_td2m_72_AIFS.webp",
-       "mapped": 12448,
-       "significant": 6188
+       "mapped": 12427,
+       "significant": 6154
       },
       "GDPS": {
        "file": "bias_single_td2m_72_GDPS.webp",
-       "mapped": 12448,
-       "significant": 10248
+       "mapped": 12427,
+       "significant": 10100
       }
      }
     },
@@ -526,22 +527,22 @@
       "GFS": {
        "file": "bias_single_td2m_120_GFS.webp",
        "mapped": 12433,
-       "significant": 8271
+       "significant": 8451
       },
       "IFS": {
        "file": "bias_single_td2m_120_IFS.webp",
        "mapped": 12433,
-       "significant": 5096
+       "significant": 5277
       },
       "AIFS": {
        "file": "bias_single_td2m_120_AIFS.webp",
        "mapped": 12433,
-       "significant": 4193
+       "significant": 4354
       },
       "GDPS": {
        "file": "bias_single_td2m_120_GDPS.webp",
        "mapped": 12433,
-       "significant": 9413
+       "significant": 9506
       }
      }
     },
@@ -550,23 +551,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_td2m_168_GFS.webp",
-       "mapped": 12437,
-       "significant": 6453
+       "mapped": 12461,
+       "significant": 6387
       },
       "IFS": {
        "file": "bias_single_td2m_168_IFS.webp",
-       "mapped": 12437,
-       "significant": 4098
+       "mapped": 12461,
+       "significant": 4242
       },
       "AIFS": {
        "file": "bias_single_td2m_168_AIFS.webp",
-       "mapped": 12437,
-       "significant": 2996
+       "mapped": 12461,
+       "significant": 3023
       },
       "GDPS": {
        "file": "bias_single_td2m_168_GDPS.webp",
-       "mapped": 12437,
-       "significant": 7866
+       "mapped": 12461,
+       "significant": 7953
       }
      }
     },
@@ -575,23 +576,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_td2m_240_GFS.webp",
-       "mapped": 12429,
-       "significant": 4784
+       "mapped": 12442,
+       "significant": 4904
       },
       "IFS": {
        "file": "bias_single_td2m_240_IFS.webp",
-       "mapped": 12429,
-       "significant": 2351
+       "mapped": 12442,
+       "significant": 2033
       },
       "AIFS": {
        "file": "bias_single_td2m_240_AIFS.webp",
-       "mapped": 12429,
-       "significant": 1568
+       "mapped": 12442,
+       "significant": 1536
       },
       "GDPS": {
        "file": "bias_single_td2m_240_GDPS.webp",
-       "mapped": 12429,
-       "significant": 5632
+       "mapped": 12442,
+       "significant": 5414
       }
      }
     },
@@ -600,23 +601,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_msl_24_GFS.webp",
-       "mapped": 7267,
-       "significant": 3950
+       "mapped": 7278,
+       "significant": 3809
       },
       "IFS": {
        "file": "bias_single_msl_24_IFS.webp",
-       "mapped": 7267,
-       "significant": 4331
+       "mapped": 7278,
+       "significant": 4138
       },
       "AIFS": {
        "file": "bias_single_msl_24_AIFS.webp",
-       "mapped": 7267,
-       "significant": 3556
+       "mapped": 7278,
+       "significant": 3468
       },
       "GDPS": {
        "file": "bias_single_msl_24_GDPS.webp",
-       "mapped": 7267,
-       "significant": 2801
+       "mapped": 7278,
+       "significant": 2794
       }
      }
     },
@@ -625,23 +626,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_msl_72_GFS.webp",
-       "mapped": 7279,
-       "significant": 2549
+       "mapped": 7261,
+       "significant": 2545
       },
       "IFS": {
        "file": "bias_single_msl_72_IFS.webp",
-       "mapped": 7279,
-       "significant": 1869
+       "mapped": 7261,
+       "significant": 1932
       },
       "AIFS": {
        "file": "bias_single_msl_72_AIFS.webp",
-       "mapped": 7279,
-       "significant": 2559
+       "mapped": 7261,
+       "significant": 2562
       },
       "GDPS": {
        "file": "bias_single_msl_72_GDPS.webp",
-       "mapped": 7279,
-       "significant": 2326
+       "mapped": 7261,
+       "significant": 2114
       }
      }
     },
@@ -650,23 +651,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_msl_120_GFS.webp",
-       "mapped": 7263,
-       "significant": 1830
+       "mapped": 7264,
+       "significant": 1742
       },
       "IFS": {
        "file": "bias_single_msl_120_IFS.webp",
-       "mapped": 7263,
-       "significant": 1459
+       "mapped": 7264,
+       "significant": 1526
       },
       "AIFS": {
        "file": "bias_single_msl_120_AIFS.webp",
-       "mapped": 7263,
-       "significant": 1730
+       "mapped": 7264,
+       "significant": 1740
       },
       "GDPS": {
        "file": "bias_single_msl_120_GDPS.webp",
-       "mapped": 7263,
-       "significant": 1111
+       "mapped": 7264,
+       "significant": 1137
       }
      }
     },
@@ -675,23 +676,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_msl_168_GFS.webp",
-       "mapped": 7267,
-       "significant": 1671
+       "mapped": 7304,
+       "significant": 1670
       },
       "IFS": {
        "file": "bias_single_msl_168_IFS.webp",
-       "mapped": 7267,
-       "significant": 686
+       "mapped": 7304,
+       "significant": 732
       },
       "AIFS": {
        "file": "bias_single_msl_168_AIFS.webp",
-       "mapped": 7267,
-       "significant": 1382
+       "mapped": 7304,
+       "significant": 1462
       },
       "GDPS": {
        "file": "bias_single_msl_168_GDPS.webp",
-       "mapped": 7267,
-       "significant": 531
+       "mapped": 7304,
+       "significant": 488
       }
      }
     },
@@ -700,23 +701,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_msl_240_GFS.webp",
-       "mapped": 7255,
-       "significant": 1532
+       "mapped": 7281,
+       "significant": 1531
       },
       "IFS": {
        "file": "bias_single_msl_240_IFS.webp",
-       "mapped": 7255,
-       "significant": 295
+       "mapped": 7281,
+       "significant": 483
       },
       "AIFS": {
        "file": "bias_single_msl_240_AIFS.webp",
-       "mapped": 7255,
-       "significant": 438
+       "mapped": 7281,
+       "significant": 403
       },
       "GDPS": {
        "file": "bias_single_msl_240_GDPS.webp",
-       "mapped": 7255,
-       "significant": 256
+       "mapped": 7281,
+       "significant": 211
       }
      }
     },
@@ -725,23 +726,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_wind10_24_GFS.webp",
-       "mapped": 9872,
-       "significant": 6534
+       "mapped": 9889,
+       "significant": 6548
       },
       "IFS": {
        "file": "bias_single_wind10_24_IFS.webp",
-       "mapped": 9872,
-       "significant": 6533
+       "mapped": 9889,
+       "significant": 6648
       },
       "AIFS": {
        "file": "bias_single_wind10_24_AIFS.webp",
-       "mapped": 9872,
-       "significant": 6694
+       "mapped": 9889,
+       "significant": 6773
       },
       "GDPS": {
        "file": "bias_single_wind10_24_GDPS.webp",
-       "mapped": 9872,
-       "significant": 7258
+       "mapped": 9889,
+       "significant": 7304
       }
      }
     },
@@ -750,23 +751,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_wind10_72_GFS.webp",
-       "mapped": 9875,
-       "significant": 6133
+       "mapped": 9855,
+       "significant": 6046
       },
       "IFS": {
        "file": "bias_single_wind10_72_IFS.webp",
-       "mapped": 9875,
-       "significant": 6068
+       "mapped": 9855,
+       "significant": 6043
       },
       "AIFS": {
        "file": "bias_single_wind10_72_AIFS.webp",
-       "mapped": 9875,
-       "significant": 6376
+       "mapped": 9855,
+       "significant": 6353
       },
       "GDPS": {
        "file": "bias_single_wind10_72_GDPS.webp",
-       "mapped": 9875,
-       "significant": 6995
+       "mapped": 9855,
+       "significant": 6991
       }
      }
     },
@@ -775,23 +776,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_wind10_120_GFS.webp",
-       "mapped": 9881,
-       "significant": 5226
+       "mapped": 9888,
+       "significant": 5246
       },
       "IFS": {
        "file": "bias_single_wind10_120_IFS.webp",
-       "mapped": 9881,
-       "significant": 5529
+       "mapped": 9888,
+       "significant": 5576
       },
       "AIFS": {
        "file": "bias_single_wind10_120_AIFS.webp",
-       "mapped": 9881,
-       "significant": 5676
+       "mapped": 9888,
+       "significant": 5744
       },
       "GDPS": {
        "file": "bias_single_wind10_120_GDPS.webp",
-       "mapped": 9881,
-       "significant": 5953
+       "mapped": 9888,
+       "significant": 6064
       }
      }
     },
@@ -800,23 +801,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_wind10_168_GFS.webp",
-       "mapped": 9891,
-       "significant": 4547
+       "mapped": 9918,
+       "significant": 4577
       },
       "IFS": {
        "file": "bias_single_wind10_168_IFS.webp",
-       "mapped": 9891,
-       "significant": 5050
+       "mapped": 9918,
+       "significant": 5116
       },
       "AIFS": {
        "file": "bias_single_wind10_168_AIFS.webp",
-       "mapped": 9891,
-       "significant": 4632
+       "mapped": 9918,
+       "significant": 4708
       },
       "GDPS": {
        "file": "bias_single_wind10_168_GDPS.webp",
-       "mapped": 9891,
-       "significant": 5159
+       "mapped": 9918,
+       "significant": 5318
       }
      }
     },
@@ -825,23 +826,23 @@
      "models": {
       "GFS": {
        "file": "bias_single_wind10_240_GFS.webp",
-       "mapped": 9893,
-       "significant": 4224
+       "mapped": 9889,
+       "significant": 4246
       },
       "IFS": {
        "file": "bias_single_wind10_240_IFS.webp",
-       "mapped": 9893,
-       "significant": 3904
+       "mapped": 9889,
+       "significant": 3781
       },
       "AIFS": {
        "file": "bias_single_wind10_240_AIFS.webp",
-       "mapped": 9893,
-       "significant": 3808
+       "mapped": 9889,
+       "significant": 3837
       },
       "GDPS": {
        "file": "bias_single_wind10_240_GDPS.webp",
-       "mapped": 9893,
-       "significant": 4748
+       "mapped": 9889,
+       "significant": 4688
       }
      }
     }
@@ -879,8 +880,8 @@
    ],
    "window": {
     "runs": 30,
-    "first": "2026110600",
-    "last": "2026120500",
+    "first": "2026110700",
+    "last": "2026120600",
     "left_out": {}
    }
   },
@@ -892,22 +893,22 @@
       "GEFS": {
        "file": "bias_means_t2m_24_GEFS.webp",
        "mapped": 8723,
-       "significant": 5600
+       "significant": 5643
       },
       "IFS-ENS": {
        "file": "bias_means_t2m_24_IFSENS.webp",
        "mapped": 8723,
-       "significant": 4406
+       "significant": 4498
       },
       "AIFS-ENS": {
        "file": "bias_means_t2m_24_AIFSENS.webp",
        "mapped": 8723,
-       "significant": 4527
+       "significant": 4649
       },
       "GEPS": {
        "file": "bias_means_t2m_24_GEPS.webp",
        "mapped": 8723,
-       "significant": 6286
+       "significant": 6375
       }
      }
     },
@@ -916,23 +917,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_t2m_72_GEFS.webp",
-       "mapped": 8767,
-       "significant": 5132
+       "mapped": 8769,
+       "significant": 5097
       },
       "IFS-ENS": {
        "file": "bias_means_t2m_72_IFSENS.webp",
-       "mapped": 8767,
-       "significant": 3903
+       "mapped": 8769,
+       "significant": 3851
       },
       "AIFS-ENS": {
        "file": "bias_means_t2m_72_AIFSENS.webp",
-       "mapped": 8767,
-       "significant": 3656
+       "mapped": 8769,
+       "significant": 3715
       },
       "GEPS": {
        "file": "bias_means_t2m_72_GEPS.webp",
-       "mapped": 8767,
-       "significant": 6112
+       "mapped": 8769,
+       "significant": 6158
       }
      }
     },
@@ -941,23 +942,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_t2m_120_GEFS.webp",
-       "mapped": 8783,
-       "significant": 3844
+       "mapped": 8796,
+       "significant": 3948
       },
       "IFS-ENS": {
        "file": "bias_means_t2m_120_IFSENS.webp",
-       "mapped": 8783,
-       "significant": 3213
+       "mapped": 8796,
+       "significant": 3415
       },
       "AIFS-ENS": {
        "file": "bias_means_t2m_120_AIFSENS.webp",
-       "mapped": 8783,
-       "significant": 2886
+       "mapped": 8796,
+       "significant": 2944
       },
       "GEPS": {
        "file": "bias_means_t2m_120_GEPS.webp",
-       "mapped": 8783,
-       "significant": 5764
+       "mapped": 8796,
+       "significant": 5731
       }
      }
     },
@@ -966,23 +967,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_t2m_168_GEFS.webp",
-       "mapped": 8738,
-       "significant": 2891
+       "mapped": 8747,
+       "significant": 2955
       },
       "IFS-ENS": {
        "file": "bias_means_t2m_168_IFSENS.webp",
-       "mapped": 8738,
-       "significant": 2839
+       "mapped": 8747,
+       "significant": 2873
       },
       "AIFS-ENS": {
        "file": "bias_means_t2m_168_AIFSENS.webp",
-       "mapped": 8738,
-       "significant": 1708
+       "mapped": 8747,
+       "significant": 1803
       },
       "GEPS": {
        "file": "bias_means_t2m_168_GEPS.webp",
-       "mapped": 8738,
-       "significant": 4704
+       "mapped": 8747,
+       "significant": 4647
       }
      }
     },
@@ -991,23 +992,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_t2m_240_GEFS.webp",
-       "mapped": 8747,
-       "significant": 1942
+       "mapped": 8763,
+       "significant": 2134
       },
       "IFS-ENS": {
        "file": "bias_means_t2m_240_IFSENS.webp",
-       "mapped": 8747,
-       "significant": 2098
+       "mapped": 8763,
+       "significant": 2029
       },
       "AIFS-ENS": {
        "file": "bias_means_t2m_240_AIFSENS.webp",
-       "mapped": 8747,
-       "significant": 788
+       "mapped": 8763,
+       "significant": 870
       },
       "GEPS": {
        "file": "bias_means_t2m_240_GEPS.webp",
-       "mapped": 8747,
-       "significant": 3148
+       "mapped": 8763,
+       "significant": 3035
       }
      }
     },
@@ -1016,23 +1017,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_td2m_24_GEFS.webp",
-       "mapped": 8706,
-       "significant": 6237
+       "mapped": 8707,
+       "significant": 6151
       },
       "IFS-ENS": {
        "file": "bias_means_td2m_24_IFSENS.webp",
-       "mapped": 8706,
-       "significant": 5750
+       "mapped": 8707,
+       "significant": 5792
       },
       "AIFS-ENS": {
        "file": "bias_means_td2m_24_AIFSENS.webp",
-       "mapped": 8706,
-       "significant": 5435
+       "mapped": 8707,
+       "significant": 5460
       },
       "GEPS": {
        "file": "bias_means_td2m_24_GEPS.webp",
-       "mapped": 8706,
-       "significant": 6059
+       "mapped": 8707,
+       "significant": 6141
       }
      }
     },
@@ -1041,23 +1042,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_td2m_72_GEFS.webp",
-       "mapped": 8766,
-       "significant": 5691
+       "mapped": 8767,
+       "significant": 5636
       },
       "IFS-ENS": {
        "file": "bias_means_td2m_72_IFSENS.webp",
-       "mapped": 8766,
-       "significant": 5023
+       "mapped": 8767,
+       "significant": 5100
       },
       "AIFS-ENS": {
        "file": "bias_means_td2m_72_AIFSENS.webp",
-       "mapped": 8766,
-       "significant": 3186
+       "mapped": 8767,
+       "significant": 3335
       },
       "GEPS": {
        "file": "bias_means_td2m_72_GEPS.webp",
-       "mapped": 8766,
-       "significant": 5636
+       "mapped": 8767,
+       "significant": 5787
       }
      }
     },
@@ -1066,23 +1067,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_td2m_120_GEFS.webp",
-       "mapped": 8772,
-       "significant": 4552
+       "mapped": 8785,
+       "significant": 4590
       },
       "IFS-ENS": {
        "file": "bias_means_td2m_120_IFSENS.webp",
-       "mapped": 8772,
-       "significant": 3814
+       "mapped": 8785,
+       "significant": 3966
       },
       "AIFS-ENS": {
        "file": "bias_means_td2m_120_AIFSENS.webp",
-       "mapped": 8772,
-       "significant": 2196
+       "mapped": 8785,
+       "significant": 2074
       },
       "GEPS": {
        "file": "bias_means_td2m_120_GEPS.webp",
-       "mapped": 8772,
-       "significant": 5277
+       "mapped": 8785,
+       "significant": 5221
       }
      }
     },
@@ -1091,23 +1092,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_td2m_168_GEFS.webp",
-       "mapped": 8750,
-       "significant": 3559
+       "mapped": 8759,
+       "significant": 3487
       },
       "IFS-ENS": {
        "file": "bias_means_td2m_168_IFSENS.webp",
-       "mapped": 8750,
-       "significant": 3015
+       "mapped": 8759,
+       "significant": 3005
       },
       "AIFS-ENS": {
        "file": "bias_means_td2m_168_AIFSENS.webp",
-       "mapped": 8750,
-       "significant": 1035
+       "mapped": 8759,
+       "significant": 1184
       },
       "GEPS": {
        "file": "bias_means_td2m_168_GEPS.webp",
-       "mapped": 8750,
-       "significant": 4225
+       "mapped": 8759,
+       "significant": 4303
       }
      }
     },
@@ -1116,23 +1117,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_td2m_240_GEFS.webp",
-       "mapped": 8773,
-       "significant": 2427
+       "mapped": 8780,
+       "significant": 2477
       },
       "IFS-ENS": {
        "file": "bias_means_td2m_240_IFSENS.webp",
-       "mapped": 8773,
-       "significant": 2087
+       "mapped": 8780,
+       "significant": 2068
       },
       "AIFS-ENS": {
        "file": "bias_means_td2m_240_AIFSENS.webp",
-       "mapped": 8773,
-       "significant": 507
+       "mapped": 8780,
+       "significant": 579
       },
       "GEPS": {
        "file": "bias_means_td2m_240_GEPS.webp",
-       "mapped": 8773,
-       "significant": 2504
+       "mapped": 8780,
+       "significant": 2427
       }
      }
     },
@@ -1141,23 +1142,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_msl_24_GEFS.webp",
-       "mapped": 5217,
-       "significant": 1932
+       "mapped": 5208,
+       "significant": 1883
       },
       "IFS-ENS": {
        "file": "bias_means_msl_24_IFSENS.webp",
-       "mapped": 5217,
-       "significant": 2768
+       "mapped": 5208,
+       "significant": 2696
       },
       "AIFS-ENS": {
        "file": "bias_means_msl_24_AIFSENS.webp",
-       "mapped": 5217,
-       "significant": 2946
+       "mapped": 5208,
+       "significant": 2964
       },
       "GEPS": {
        "file": "bias_means_msl_24_GEPS.webp",
-       "mapped": 5217,
-       "significant": 1784
+       "mapped": 5208,
+       "significant": 1803
       }
      }
     },
@@ -1166,23 +1167,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_msl_72_GEFS.webp",
-       "mapped": 5270,
-       "significant": 1446
+       "mapped": 5281,
+       "significant": 1366
       },
       "IFS-ENS": {
        "file": "bias_means_msl_72_IFSENS.webp",
-       "mapped": 5270,
-       "significant": 1348
+       "mapped": 5281,
+       "significant": 1298
       },
       "AIFS-ENS": {
        "file": "bias_means_msl_72_AIFSENS.webp",
-       "mapped": 5270,
-       "significant": 2200
+       "mapped": 5281,
+       "significant": 2246
       },
       "GEPS": {
        "file": "bias_means_msl_72_GEPS.webp",
-       "mapped": 5270,
-       "significant": 1117
+       "mapped": 5281,
+       "significant": 1195
       }
      }
     },
@@ -1191,23 +1192,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_msl_120_GEFS.webp",
-       "mapped": 5292,
-       "significant": 947
+       "mapped": 5291,
+       "significant": 993
       },
       "IFS-ENS": {
        "file": "bias_means_msl_120_IFSENS.webp",
-       "mapped": 5292,
-       "significant": 508
+       "mapped": 5291,
+       "significant": 596
       },
       "AIFS-ENS": {
        "file": "bias_means_msl_120_AIFSENS.webp",
-       "mapped": 5292,
-       "significant": 1250
+       "mapped": 5291,
+       "significant": 1200
       },
       "GEPS": {
        "file": "bias_means_msl_120_GEPS.webp",
-       "mapped": 5292,
-       "significant": 796
+       "mapped": 5291,
+       "significant": 807
       }
      }
     },
@@ -1216,23 +1217,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_msl_168_GEFS.webp",
-       "mapped": 5254,
-       "significant": 804
+       "mapped": 5271,
+       "significant": 819
       },
       "IFS-ENS": {
        "file": "bias_means_msl_168_IFSENS.webp",
-       "mapped": 5254,
-       "significant": 172
+       "mapped": 5271,
+       "significant": 166
       },
       "AIFS-ENS": {
        "file": "bias_means_msl_168_AIFSENS.webp",
-       "mapped": 5254,
-       "significant": 960
+       "mapped": 5271,
+       "significant": 976
       },
       "GEPS": {
        "file": "bias_means_msl_168_GEPS.webp",
-       "mapped": 5254,
-       "significant": 429
+       "mapped": 5271,
+       "significant": 444
       }
      }
     },
@@ -1241,23 +1242,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_msl_240_GEFS.webp",
-       "mapped": 5280,
-       "significant": 592
+       "mapped": 5309,
+       "significant": 564
       },
       "IFS-ENS": {
        "file": "bias_means_msl_240_IFSENS.webp",
-       "mapped": 5280,
-       "significant": 136
+       "mapped": 5309,
+       "significant": 86
       },
       "AIFS-ENS": {
        "file": "bias_means_msl_240_AIFSENS.webp",
-       "mapped": 5280,
-       "significant": 431
+       "mapped": 5309,
+       "significant": 462
       },
       "GEPS": {
        "file": "bias_means_msl_240_GEPS.webp",
-       "mapped": 5280,
-       "significant": 207
+       "mapped": 5309,
+       "significant": 131
       }
      }
     },
@@ -1266,23 +1267,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_wind10_24_GEFS.webp",
-       "mapped": 7322,
-       "significant": 5999
+       "mapped": 7309,
+       "significant": 6030
       },
       "IFS-ENS": {
        "file": "bias_means_wind10_24_IFSENS.webp",
-       "mapped": 7322,
-       "significant": 4993
+       "mapped": 7309,
+       "significant": 5046
       },
       "AIFS-ENS": {
        "file": "bias_means_wind10_24_AIFSENS.webp",
-       "mapped": 7322,
-       "significant": 5348
+       "mapped": 7309,
+       "significant": 5405
       },
       "GEPS": {
        "file": "bias_means_wind10_24_GEPS.webp",
-       "mapped": 7322,
-       "significant": 5743
+       "mapped": 7309,
+       "significant": 5725
       }
      }
     },
@@ -1291,23 +1292,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_wind10_72_GEFS.webp",
-       "mapped": 7389,
-       "significant": 5829
+       "mapped": 7399,
+       "significant": 5869
       },
       "IFS-ENS": {
        "file": "bias_means_wind10_72_IFSENS.webp",
-       "mapped": 7389,
-       "significant": 4800
+       "mapped": 7399,
+       "significant": 4786
       },
       "AIFS-ENS": {
        "file": "bias_means_wind10_72_AIFSENS.webp",
-       "mapped": 7389,
-       "significant": 5116
+       "mapped": 7399,
+       "significant": 5163
       },
       "GEPS": {
        "file": "bias_means_wind10_72_GEPS.webp",
-       "mapped": 7389,
-       "significant": 5508
+       "mapped": 7399,
+       "significant": 5501
       }
      }
     },
@@ -1316,23 +1317,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_wind10_120_GEFS.webp",
-       "mapped": 7404,
-       "significant": 5229
+       "mapped": 7390,
+       "significant": 5148
       },
       "IFS-ENS": {
        "file": "bias_means_wind10_120_IFSENS.webp",
-       "mapped": 7404,
-       "significant": 3947
+       "mapped": 7390,
+       "significant": 3796
       },
       "AIFS-ENS": {
        "file": "bias_means_wind10_120_AIFSENS.webp",
-       "mapped": 7404,
-       "significant": 4462
+       "mapped": 7390,
+       "significant": 4358
       },
       "GEPS": {
        "file": "bias_means_wind10_120_GEPS.webp",
-       "mapped": 7404,
-       "significant": 4766
+       "mapped": 7390,
+       "significant": 4846
       }
      }
     },
@@ -1341,23 +1342,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_wind10_168_GEFS.webp",
-       "mapped": 7389,
-       "significant": 4599
+       "mapped": 7399,
+       "significant": 4573
       },
       "IFS-ENS": {
        "file": "bias_means_wind10_168_IFSENS.webp",
-       "mapped": 7389,
-       "significant": 3584
+       "mapped": 7399,
+       "significant": 3558
       },
       "AIFS-ENS": {
        "file": "bias_means_wind10_168_AIFSENS.webp",
-       "mapped": 7389,
-       "significant": 3586
+       "mapped": 7399,
+       "significant": 3600
       },
       "GEPS": {
        "file": "bias_means_wind10_168_GEPS.webp",
-       "mapped": 7389,
-       "significant": 4274
+       "mapped": 7399,
+       "significant": 4263
       }
      }
     },
@@ -1366,23 +1367,23 @@
      "models": {
       "GEFS": {
        "file": "bias_means_wind10_240_GEFS.webp",
-       "mapped": 7416,
-       "significant": 4085
+       "mapped": 7425,
+       "significant": 4147
       },
       "IFS-ENS": {
        "file": "bias_means_wind10_240_IFSENS.webp",
-       "mapped": 7416,
-       "significant": 3468
+       "mapped": 7425,
+       "significant": 3446
       },
       "AIFS-ENS": {
        "file": "bias_means_wind10_240_AIFSENS.webp",
-       "mapped": 7416,
-       "significant": 3596
+       "mapped": 7425,
+       "significant": 3470
       },
       "GEPS": {
        "file": "bias_means_wind10_240_GEPS.webp",
-       "mapped": 7416,
-       "significant": 3999
+       "mapped": 7425,
+       "significant": 4040
       }
      }
     }
@@ -1420,8 +1421,8 @@
    ],
    "window": {
     "runs": 30,
-    "first": "2026110300",
-    "last": "2026120200",
+    "first": "2026110400",
+    "last": "2026120300",
     "left_out": {}
    }
   }
@@ -1516,8 +1517,8 @@
   "10": {
    "window": {
     "runs": 10,
-    "first": "2026112600",
-    "last": "2026120500",
+    "first": "2026112700",
+    "last": "2026120600",
     "left_out": {}
    },
    "models": [
@@ -1642,8 +1643,8 @@
   "30": {
    "window": {
     "runs": 30,
-    "first": "2026110600",
-    "last": "2026120500",
+    "first": "2026110700",
+    "last": "2026120600",
     "left_out": {}
    },
    "models": [
@@ -1768,8 +1769,8 @@
   "90": {
    "window": {
     "runs": 90,
-    "first": "2026090700",
-    "last": "2026120500",
+    "first": "2026090800",
+    "last": "2026120600",
     "left_out": {}
    },
    "models": [
@@ -1894,10 +1895,10 @@
   "180": {
    "window": {
     "runs": 180,
-    "first": "2026060900",
-    "last": "2026120500",
+    "first": "2026061000",
+    "last": "2026120600",
     "left_out": {
-     "GDPS": 91
+     "GDPS": 92
     }
    },
    "models": [
@@ -1985,10 +1986,10 @@
   "365": {
    "window": {
     "runs": 365,
-    "first": "2025120600",
-    "last": "2026120500",
+    "first": "2025120700",
+    "last": "2026120600",
     "left_out": {
-     "GDPS": 91
+     "GDPS": 92
     }
    },
    "models": [
@@ -2075,11 +2076,11 @@
   },
   "all": {
    "window": {
-    "runs": 374,
+    "runs": 375,
     "first": "2025112700",
-    "last": "2026120500",
+    "last": "2026120600",
     "left_out": {
-     "GDPS": 91
+     "GDPS": 92
     }
    },
    "models": [
@@ -2169,8 +2170,8 @@
   "30": {
    "window": {
     "runs": 30,
-    "first": "2026110300",
-    "last": "2026120200",
+    "first": "2026110400",
+    "last": "2026120300",
     "left_out": {}
    },
    "models": [
@@ -2310,10 +2311,10 @@
   "90": {
    "window": {
     "runs": 90,
-    "first": "2026090400",
-    "last": "2026120200",
+    "first": "2026090500",
+    "last": "2026120300",
     "left_out": {
-     "GEPS": 84
+     "GEPS": 85
     }
    },
    "models": [
@@ -2410,10 +2411,10 @@
   "180": {
    "window": {
     "runs": 180,
-    "first": "2026060600",
-    "last": "2026120200",
+    "first": "2026060700",
+    "last": "2026120300",
     "left_out": {
-     "GEPS": 84
+     "GEPS": 85
     }
    },
    "models": [
@@ -2509,11 +2510,11 @@
   },
   "all": {
    "window": {
-    "runs": 204,
+    "runs": 205,
     "first": "2026051300",
-    "last": "2026120200",
+    "last": "2026120300",
     "left_out": {
-     "GEPS": 84
+     "GEPS": 85
     }
    },
    "models": [
@@ -2611,52 +2612,52 @@
  "database": {
   "models": {
    "AIFS": {
-    "runs": 374,
+    "runs": 375,
     "first": "2025112700",
-    "last": "2026120500"
+    "last": "2026120600"
    },
    "GDPS": {
-    "runs": 91,
+    "runs": 92,
     "first": "2026090600",
-    "last": "2026120500"
+    "last": "2026120600"
    },
    "GFS": {
-    "runs": 374,
+    "runs": 375,
     "first": "2025112700",
-    "last": "2026120500"
+    "last": "2026120600"
    },
    "IFS": {
-    "runs": 374,
+    "runs": 375,
     "first": "2025112700",
-    "last": "2026120500"
+    "last": "2026120600"
    }
   },
   "ensembles": {
    "IFS-ENS": {
-    "runs": 204,
+    "runs": 205,
     "first": "2026051300",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "AIFS-ENS": {
-    "runs": 204,
+    "runs": 205,
     "first": "2026051300",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "GEFS": {
-    "runs": 204,
+    "runs": 205,
     "first": "2026051300",
-    "last": "2026120200"
+    "last": "2026120300"
    },
    "GEPS": {
-    "runs": 84,
+    "runs": 85,
     "first": "2026091000",
-    "last": "2026120200"
+    "last": "2026120300"
    }
   },
   "z500": {
-   "runs": 1002,
+   "runs": 1003,
    "first": "2024030100",
-   "last": "2026112700"
+   "last": "2026112800"
   }
  }
 }
