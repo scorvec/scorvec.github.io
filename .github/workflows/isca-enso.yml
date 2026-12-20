@@ -69,6 +69,13 @@ jobs:
       - name: Install Isca's Python package
         shell: bash -l {0}
         run: python -m pip install -e model/src/extra/python netCDF4
+      - name: One registration of the surface stress
+        # this Isca commit registers and sends flux_u and flux_v twice, which stops any run that asks for them
+        run: |
+          f=model/src/atmos_spectral/driver/solo/idealized_moist_phys.F90
+          sed -i -E "/'flux (zonal|meridional) momentum', '\.'/d; /^ {10}if\(id_flux_[uv] > 0\) used = send_data/d" "$f"
+          [ "$(grep -c "register_diag_field(mod_name, 'flux_u'" "$f")" = 1 ]
+          [ "$(grep -c "send_data(id_flux_u" "$f")" = 1 ] || { echo "::error::the stress is not sent exactly once"; exit 1; }
       - name: The year before's restart
         if: inputs.year != '1'
         run: |
