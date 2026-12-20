@@ -30,7 +30,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-import xarray as xr
 
 import reduce
 
@@ -47,40 +46,43 @@ DAILY = (("dynamics", "ps"), ("dynamics", "ucomp"), ("dynamics", "vcomp"), ("atm
 STATIC = (("dynamics", "bk"), ("dynamics", "pk"), ("dynamics", "zsurf"))
 
 
-def field(ds: xr.Dataset, *names: str) -> str:
-    """The data variable holding a field, by any of its known names, else the only one on a lat-lon grid."""
-    for n in names:
-        if n in ds.data_vars:
-            return n
-    grids = [v for v in ds.data_vars if {"lat", "lon"} <= set(ds[v].dims)]
-    if len(grids) != 1:
-        raise KeyError(f"none of {names} in {list(ds.data_vars)}")
-    return grids[0]
+def edit(src: Path, dst: Path, names: tuple, change) -> None:
+    """A copy of an input file with one field changed in place, so every attribute the model reads stays as it was:
+    change(values, lat, lon) -> values, lat and lon broadcasting against the field's last two axes."""
+    import netCDF4
+
+    shutil.copy(src, dst)
+    with netCDF4.Dataset(dst, "r+") as nc:
+        grids = [n for n, v in nc.variables.items() if v.dimensions[-2:] == ("lat", "lon")]
+        name = next((n for n in names if n in nc.variables), grids[0] if len(grids) == 1 else None)
+        if name is None:
+            raise KeyError(f"none of {names} in {list(nc.variables)}")
+        lat, lon = nc["lat"][:].filled()[:, None], nc["lon"][:].filled()[None, :]
+        nc[name][:] = change(nc[name][:], lat, lon)
 
 
 def nino_sst(src: Path, dst: Path) -> None:
     """The climatological SST plus a steady warming on the equatorial Pacific: a cosine-squared bump in longitude and
     a Gaussian in latitude."""
-    ds = xr.open_dataset(src, decode_times=False).load()
-    v = field(ds, src.stem)
-    lon = (ds.lon - NINO_LON + 180.0) % 360.0 - 180.0
-    zonal = xr.where(abs(lon) < NINO_HALF_LON, np.cos(0.5 * np.pi * lon / NINO_HALF_LON) ** 2, 0.0)
-    ds[v] = (ds[v] + NINO_PEAK * zonal * np.exp(-((ds.lat / NINO_LAT) ** 2))).transpose(*ds[v].dims).astype(ds[v].dtype)
-    ds.to_netcdf(dst, format="NETCDF3_CLASSIC")
+
+    def warm(sst, lat, lon):
+        east = (lon - NINO_LON + 180.0) % 360.0 - 180.0
+        zonal = np.where(abs(east) < NINO_HALF_LON, np.cos(0.5 * np.pi * east / NINO_HALF_LON) ** 2, 0.0)
+        return sst + NINO_PEAK * zonal * np.exp(-((lat / NINO_LAT) ** 2))
+
+    edit(src, dst, (src.stem,), warm)
 
 
 def flat_andes(src: Path, dst: Path) -> None:
     """The land file with the surface height taken to zero in the Andes box, fading back over TAPER degrees."""
-    ds = xr.open_dataset(src, decode_times=False).load()
-    v = field(ds, "zsurf")
     west, east, south, north = ANDES
-    lon_c, lat_c = 0.5 * (west + east), 0.5 * (south + north)
-    ramp = lambda d, half: np.clip((abs(d) - half) / TAPER, 0.0, 1.0)  # noqa: E731
-    keep = np.maximum(
-        ramp((ds.lon - lon_c + 180.0) % 360.0 - 180.0, 0.5 * (east - west)), ramp(ds.lat - lat_c, 0.5 * (north - south))
-    )
-    ds[v] = (ds[v] * keep).transpose(*ds[v].dims).astype(ds[v].dtype)
-    ds.to_netcdf(dst, format="NETCDF3_CLASSIC")
+
+    def lower(height, lat, lon):
+        ramp = lambda d, half: np.clip((abs(d) - half) / TAPER, 0.0, 1.0)  # noqa: E731
+        across = ramp((lon - 0.5 * (west + east) + 180.0) % 360.0 - 180.0, 0.5 * (east - west))
+        return height * np.maximum(across, ramp(lat - 0.5 * (south + north), 0.5 * (north - south)))
+
+    edit(src, dst, ("zsurf",), lower)
 
 
 def experiment(name: str, work: Path):
