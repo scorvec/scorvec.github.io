@@ -82,8 +82,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      # requests: scripts/ecmwf/rangefetch.py; scipy: models.py imports the snow-band module, whose encoders this reuses
-      - run: pip install --quiet numpy pillow eccodes scipy requests
+      # requests: scripts/ecmwf/rangefetch.py; scipy: models.py imports the snow-band module, whose encoders this reuses;
+      # pandas: scripts/lib/harmonic_clim.py (the 2 m temperature normal's curve)
+      - run: pip install --quiet numpy pillow eccodes scipy requests pandas
       - name: Plan
         id: plan
         env:
@@ -119,6 +120,14 @@ jobs:
             echo "models_airports_sa.json is on main"; exit 0
           fi
           python scripts/models/build_airports.py --region sa || { rm -f data/models_airports_sa.json; echo "::warning::no airport list: no meteograms this run"; }
+      # the 2 m temperature anomaly maps' normals (the world ensemble maps'); without them the run leaves those maps out
+      - name: The 2 m temperature normals
+        if: steps.plan.outputs.n != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download ensmaps-ref-v1 -R "$GITHUB_REPOSITORY" -p ensmaps_t2m_normals.npz -D ref --clobber ||
+            echo "::warning::no 2 m temperature normals: no anomaly maps this run"
       - name: Build the ECAPE kernel
         if: steps.plan.outputs.n != '0'
         run: |
@@ -141,7 +150,7 @@ jobs:
             echo "::group::$m $cyc"
             L="$RUNNER_TEMP/lists_$cyc"
             python scripts/models/samerica.py run --model "$m" --cycle "$cyc" --site . --procs "$PROCS" --lists "$L" \
-              --manifest-in "assets/models/sa_$m.json"
+              --manifest-in "assets/models/sa_$m.json" --normals ref/ensmaps_t2m_normals.npz
             PR=$(tr '\n' ' ' < "$L/prune.txt")
             if [ ! -s "$L/publish.txt" ]; then echo "::warning::$m $cyc is older than the cycle on the page - not published"; continue; fi
             SRC=. PRUNE="$PR" PRUNE_OLDER="$(cat "$L/floor.txt")" scripts/models/publish_data.sh $(cat "$L/publish.txt") > /dev/null

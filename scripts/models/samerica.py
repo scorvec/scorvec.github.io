@@ -7,10 +7,14 @@ The IFS control is ECMWF's unperturbed 9 km forecast (open-data stream "oper"), 
 models.html (scripts/models/models.py), drawn by the page with WebGL. Nothing is rendered here.
 
 Fields (FIELDS below has the encodings; the page holds the same table):
-  surface   2 m temperature and dewpoint (deg C), sea-level pressure, 10 m wind, 100 m wind (IFS), gust, precipitation
+  surface   2 m temperature and dewpoint (deg C), the 2 m temperature's anomaly (t2ma: its mean over the 24 h ending at
+            the step less the 1991-2020 normal of those 24 h, the world ensemble maps' ERA5-Land / ERA5 normals at
+            0.1 deg; for the GDPS the normal is moved to its terrain at 6.5 K/km, t2m_anomaly), sea-level pressure, 10 m wind, 100 m wind (IFS), gust, precipitation
             rate with its type, accumulated precipitation and 10:1 snow, precipitable water, 925 and 850 hPa wind,
             850 hPa theta-e, and simulated IR (olr_tb: neither model publishes a simulated satellite band, so it is a
             window brightness temperature made from the outgoing longwave radiation)
+  500 hPa   the model's own height (z500, the lines of the vorticity map) and the relative vorticity of its 500 hPa
+            wind (vort500: the wind smoothed over 0.3 deg first, vorticity())
   convection ECAPE and CAPE for the most-unstable and the 100 hPa mixed-layer parcels, the 0-6 km bulk shear vector
             and the storm-relative helicity 0-1 and 0-3 km, all computed here on every column by the site's ECAPE
             kernel (scripts/ecape/ecape_grid.cpp: SHARPlib, the sounding explorer's code), from the surface and the
@@ -97,6 +101,10 @@ MISSING = -9999.0  # ecape_grid's missing value
 #   apcp     mm since the start of the run, 16-bit (R high byte, G low), 0.1 mm
 #   asnow    cm of snow at 10:1 from the snow water equivalent since the start, 16-bit, 0.1 cm
 #   pwat     mm, 0.5 mm steps
+#   t2ma     deg C, -25.4 + 0.2 * code: the 24 h mean 2 m temperature less its normal
+#   z500     m, 4740 + 5 * code: the model's 500 hPa height
+#   vort500  1e-5 /s, -50.8 + 0.4 * code: relative vorticity at 500 hPa (cyclonic is negative south of the equator); 255
+#            where the surface pressure is below 505 hPa
 #   the850   K, 270 + 0.5 * code; 255 where 850 hPa is within 10 hPa of the ground or below it
 #   ecape_mu, ecape_ml, mucape, mlcape, capem   J/kg, code = round(2.8 sqrt(J/kg)) (scripts/ecape/to_models.py)
 #   shr6     R, G = 0-6 km bulk shear vector u, v, earth-relative, -63.5 + 0.5 m/s
@@ -104,6 +112,7 @@ MISSING = -9999.0  # ecape_grid's missing value
 FIELDS = {
     "ir": dict(enc="lin", off=170.0, step=0.625),
     "t2m": dict(enc="linf"),
+    "t2ma": dict(enc="lin", off=-25.4, step=0.2),
     "td2m": dict(enc="linf"),
     "mslp": dict(enc="mslp", off=940.0, step=0.5),
     "wind10": dict(enc="lin2", off=-50.8, step=0.4),
@@ -116,6 +125,8 @@ FIELDS = {
     "asnow": dict(enc="acc16", unit=0.1),
     "pwat": dict(enc="lin", off=0.0, step=0.5),
     "the850": dict(enc="lin", off=270.0, step=0.5),
+    "z500": dict(enc="lin", off=4740.0, step=5.0),
+    "vort500": dict(enc="lin", off=-50.8, step=0.4),
     **{f: dict(enc="sqrt", k=EC.K) for f in ("ecape_mu", "ecape_ml", "mucape", "mlcape", "capem")},
     "shr6": dict(enc="lin2", off=-63.5, step=0.5),
     "srh1": dict(enc="lin", off=-250.0, step=5.0),
@@ -144,7 +155,9 @@ MODELS = {
         snd_d=3,  # 0.45 deg
     ),
 }
-QC_HOURS = (0, 120, 240)  # steps with the model's own 500/850 hPa heights (and the GDPS's own CAPE) fetched as a check
+QC_HOURS = (0, 120, 240)  # steps with the model's own 850 hPa height (and the GDPS's own CAPE) fetched as a check
+LAPSE = 6.5e-3  # K/m: the 2 m normal is moved to a model's terrain at this rate (the world ensemble maps' rule)
+VORT_SIGMA = 0.3  # deg: the 500 hPa wind is smoothed over this before its vorticity is taken
 METHOD = {
     "ifs": dict(
         ir="simulated IR: the window brightness temperature from the outgoing longwave radiation (top thermal radiation, ttr, its mean since the previous step: 3 h to +144 h, 6 h after), by the Ohring-Gruber relation",
@@ -154,6 +167,9 @@ METHOD = {
         pwat="tcwv, the model's total column water vapour",
         rate="tprate, instantaneous, coloured by ptype",
         capem="mucape, the most-unstable CAPE the IFS computes on its own model levels",
+        t2ma="the mean of the steps over the 24 h ending at this one (trapezoid) less the 1991-2020 normal of those 24 h (ERA5-Land over land, ERA5 over sea, 0.1 deg; mean + 3 annual harmonics)",
+        z500="gh, the model's own 500 hPa geopotential height",
+        vort500="relative vorticity of the 500 hPa wind, smoothed over 0.3 deg first; centred differences on the model's grid",
     ),
     "gdps": dict(
         ir="simulated IR: the window brightness temperature from the instantaneous outgoing longwave radiation at the top of the atmosphere, by the Ohring-Gruber relation",
@@ -162,6 +178,9 @@ METHOD = {
         asnow="10 x Snow-Accum, the snow water equivalent since the start of the run (10:1)",
         pwat="computed here from the surface and 20 pressure levels (SHARPlib)",
         rate="PrecipRate, instantaneous, coloured by PrecipType",
+        t2ma="the mean of the steps over the 24 h ending at this one (trapezoid) less the 1991-2020 normal of those 24 h (ERA5-Land over land, ERA5 over sea, 0.1 deg; mean + 3 annual harmonics); the normal moved from the IFS's terrain to the GDPS's at 6.5 K/km",
+        z500="GeopotentialHeight, the model's own at 500 hPa",
+        vort500="relative vorticity of the 500 hPa wind, smoothed over 0.3 deg first; centred differences on the model's grid",
     ),
 }
 
@@ -380,7 +399,8 @@ GDPS_TYPE_6H = 168
 
 
 def gdps_jobs(date, hh, hour, conv, qc):
-    """{key: url} for one GDPS hour: the surface set, the column on convective hours, the checks on QC hours."""
+    """{key: url} for one GDPS hour: the surface set, the column and the 500 hPa height on convective hours, the checks
+    on QC hours."""
     typed = hour <= GDPS_TYPE_6H or hour % 6 == 0
     jobs = {
         k: gdps_url(date, hh, hour, v)
@@ -393,9 +413,9 @@ def gdps_jobs(date, hh, hour, conv, qc):
         for p in MODELS["gdps"]["levels"]:
             for k, v in GDPS_COL.items():
                 jobs[(k, p)] = gdps_url(date, hh, hour, v.format(p))
+        jobs[("gh", 500)] = gdps_url(date, hh, hour, "GeopotentialHeight_IsbL-0500")
     if qc:
-        for p in (500, 850):
-            jobs[("gh", p)] = gdps_url(date, hh, hour, f"GeopotentialHeight_IsbL-{p:04d}")
+        jobs[("gh", 850)] = gdps_url(date, hh, hour, "GeopotentialHeight_IsbL-0850")
         jobs["capem"] = gdps_url(date, hh, hour, "CAPE_Sfc")
     return jobs
 
@@ -455,6 +475,24 @@ def theta_e(t, q, p):
     rg = 1000.0 * r
     th = t * (100000.0 / p) ** (0.2854 * (1.0 - 0.28e-3 * rg))
     return th * np.exp((3.376 / tl - 0.00254) * rg * (1.0 + 0.81e-3 * rg))
+
+
+def vorticity(u, v, lat, di):
+    """Relative vorticity (1e-5 /s) of a wind on the cropped lat-lon grid (rows south -> north, `di` deg), the wind
+    smoothed with a Gaussian of VORT_SIGMA deg first: centred differences, one-sided on the edges."""
+    from scipy.ndimage import gaussian_filter
+
+    u, v = (gaussian_filter(x.astype(np.float64), VORT_SIGMA / di, mode="nearest") for x in (u, v))
+    cos = np.cos(np.deg2rad(lat))[:, None]
+    d = np.deg2rad(di) * 6.371e6
+    return ((np.gradient(v, d, axis=1) - np.gradient(u * cos, d, axis=0)) / cos * 1e5).astype(np.float32)
+
+
+def upper500(dec, units, levs, ps, grid):
+    """The 500 hPa maps: the model's own height and its wind's vorticity, blank where the ground is above the level."""
+    lat, _lon, di = grid
+    z = metres(dec[("gh", 500)], units.get(("gh", 500), ""), ("median", 5700.0))
+    return {"z500": z, "vort500": np.where(ps >= 50500.0, vorticity(levs[500]["u"], levs[500]["v"], lat, di), np.nan)}
 
 
 def column(sfc, levs, plevs_hpa):
@@ -597,14 +635,14 @@ def _init(ctx):
 def ifs_want(step):
     """(surface parameters, pressure-level parameters, levels) one IFS step reads: the surface set (the accumulations,
     the gust and the top thermal radiation from +3 h; the terrain at step 0), t, q, u and v on every level of the
-    columns, and the 500 / 850 hPa heights on the check steps."""
+    columns with the 500 hPa height, and the 850 hPa height on the check steps."""
     sfc = {"2t", "2d", "sp", "msl", "10u", "10v", "100u", "100v", "tcwv", "ptype", "tprate", "mucape"}
     # the gust is 10fg3 (the last 3 h) on the 3-hourly steps and 10fg (since the previous step, 6 h) on the 6-hourly ones
     sfc |= {"10fg3", "10fg", "tp", "sf", "ttr"} if step else {"z"}
     conv = step in MODELS["ifs"]["conv_hours"]
-    pl = {"t", "q", "u", "v"} if conv else {("t", 850), ("q", 850)}
+    pl = {"t", "q", "u", "v", ("gh", 500)} if conv else {("t", 850), ("q", 850)}
     if step in QC_HOURS:
-        pl |= {("gh", 500), ("gh", 850)}
+        pl |= {("gh", 850)}
     return sfc, pl, MODELS["ifs"]["levels"] if conv else ()
 
 
@@ -655,6 +693,7 @@ def step_ifs(date, hh, step, outdir):
         sfc_col = dict(p=ps, z=zsfc, t=t2, q=q2, u=S("10u"), v=S("10v"))
         levs = {p: {k: dec[(k, p)] for k in ("t", "q", "u", "v")} for p in levels}
         phys.update(winds_aloft(ps, levs))
+        phys.update(upper500(dec, units, levs, ps, grid))
         k_out, kmeta = convective(sfc_col, levs, levels, lat, outdir)
         phys.update(k_out)
         checks["kernel"] = kmeta
@@ -709,11 +748,10 @@ def step_gdps(date, hh, hour, outdir):
             raise RuntimeError("GDPS specific humidity is not in kg/kg")
         phys["the850"] = np.where(ps >= 86000.0, theta_e(levs[850]["t"], levs[850]["q"], 85000.0), np.nan)
         phys.update(winds_aloft(ps, levs))
+        phys.update(upper500(dec, units, levs, ps, grid))
         sfc_col = dict(p=ps, z=zsfc, t=t2, q=q_from_td(td2, ps), u=dec["u10"], v=dec["v10"])
-        if hour == 0 and ("gh", 500) in dec:
-            zsfc = sfc_col["z"] = terrain_under(
-                sfc_col, levs, levels, metres(dec[("gh", 500)], units.get(("gh", 500), ""), ("median", 5700.0))
-            )
+        if hour == 0:
+            zsfc = sfc_col["z"] = terrain_under(sfc_col, levs, levels, phys["z500"])
         k_out, kmeta = convective(sfc_col, levs, levels, lat, outdir)
         phys.update(k_out)
         phys["pwat"] = k_out["_pwat"]
@@ -879,6 +917,7 @@ def process_step(model, date, hh, step, outdir):
             pts = sample_points(phys, smp)
     except Exception as e:  # noqa: BLE001
         print(f"::warning::{model} +{step:03d} h: point sampling failed ({e!r})", flush=True)
+    np.save(Path(outdir) / f"_t2m_{step:03d}.npy", phys["t2m"].astype(np.float32))  # for t2m_anomaly
     meta, nbytes = {}, 0
     for name, x in phys.items():
         if name.startswith("_") or name not in FIELDS:
@@ -972,6 +1011,85 @@ def ir_from_ttr(outdir, per_field, samples, grid):
     return nbytes
 
 
+def ifs_terrain(cyc_dt):
+    """(terrain height m, (lat, lon, di)) of the IFS at 0.1 deg over the domain: its surface geopotential at step 0 of
+    the newest 00/12Z run on the Google mirror before `cyc_dt` (it does not change)."""
+    import rangefetch as rf
+
+    for back in range(1, 7):
+        t = cyc_dt - dt.timedelta(hours=12 * back)
+        try:
+            blobs = ifs_fetch(f"{t:%Y%m%d}", f"{t:%H}", 0, {"z"}, set(), ())
+        except rf.IndexUnavailable:
+            continue
+        z, _units, grid = decode(blobs[("z", None)])
+        return z / G0, grid
+    raise RuntimeError("no IFS 0.1-deg run on the mirror in the last three days")
+
+
+def t2m_normal(path, grid, model, cyc_dt, zsfc):
+    """The 2 m temperature normal's curve (coefficients, K) on the model's grid, rows south -> north: the release
+    file's 0.1-deg curve cut to the domain (the IFS's grid), and for another grid interpolated bilinearly and moved
+    from the IFS's terrain to the model's at LAPSE."""
+    from scipy.ndimage import map_coordinates
+
+    lat, lon, _di = grid
+    with np.load(path) as z:
+        jj, ii, nlat, nlon = crop_index(
+            z["lon"].size, z["lat"].size, float(z["lat"][0]), float(z["lat"][-1]), float(z["lon"][0]), 0.1
+        )
+        coef = np.concatenate([z["mean"][None], z["harm"]])[:, jj][:, :, ii].astype(np.float32)
+    if model == "ifs":
+        if coef.shape[1:] != (lat.size, lon.size):
+            raise RuntimeError(f"the normals' crop {coef.shape[1:]} is not the IFS grid {(lat.size, lon.size)}")
+        return coef
+    z_ifs, _g = ifs_terrain(cyc_dt)
+    at = np.meshgrid((lat - nlat[0]) / 0.1, (lon - nlon[0]) / 0.1, indexing="ij")
+    out = np.stack([map_coordinates(c.astype(np.float64), at, order=1, mode="nearest") for c in coef]).astype(
+        np.float32
+    )
+    out[0] -= LAPSE * (zsfc - map_coordinates(z_ifs.astype(np.float64), at, order=1, mode="nearest"))
+    return out
+
+
+def t2m_anomaly(outdir, per_field, grid, model, cyc_dt, zsfc, normals):
+    """The 2 m temperature anomaly maps (t2ma) from the steps' temperatures (process_step leaves them): at each step
+    from +24 h, the mean over the 24 h ending there (trapezoid over the steps) less the normal curve's mean over the
+    same 24 h. -> bytes written"""
+    sys.path.insert(0, str(SCRIPTS / "lib"))
+    import harmonic_clim as HC
+
+    files = {int(f.stem[5:]): f for f in Path(outdir).glob("_t2m_*.npy")}
+    try:
+        if not normals or not Path(normals).exists():
+            raise RuntimeError(f"no normals file ({normals or 'not given'})")
+        coef = t2m_normal(normals, grid, model, cyc_dt, zsfc)
+        steps = sorted(files)
+        t = {s: np.load(files[s]) for s in steps}
+        nbytes = 0
+        for s in steps:
+            win = [x for x in steps if s - 24 <= x <= s]
+            if s < 24 or win[0] != s - 24:
+                continue
+            w = np.gradient(np.array(win, float))  # the trapezoid's weights: half a step at either end
+            w[[0, -1]] /= 2
+            mean = sum(wi * t[x] for wi, x in zip(w, win)) / w.sum()
+            times = [cyc_dt + dt.timedelta(hours=x) for x in win]
+            norm = np.tensordot(w / w.sum(), HC.evaluate(coef, HC.times_of(times)), axes=(0, 0)) - 273.15
+            _q, b = write_field(outdir, "t2ma", s, mean - norm)
+            per_field["t2ma"][s] = None
+            nbytes += b
+        return nbytes
+    except Exception as e:  # noqa: BLE001  the anomaly never fails the other maps
+        print(f"::warning::{model}: no 2 m temperature anomaly maps ({e!r})", flush=True)
+        shutil.rmtree(Path(outdir) / "t2ma", ignore_errors=True)
+        per_field["t2ma"] = {}
+        return 0
+    finally:
+        for f in files.values():
+            f.unlink()
+
+
 def cmd_run(a):
     model, key = a.model, a.cycle
     cyc_dt = dt.datetime.strptime(key, "%Y%m%d%H")
@@ -1032,6 +1150,7 @@ def cmd_run(a):
                 take(r)
     if model == "ifs":
         nbytes += ir_from_ttr(outdir, per_field, samples, grid)
+    nbytes += t2m_anomaly(outdir, per_field, grid, model, cyc_dt, ctx["zsfc"], a.normals)
     for p in outdir.glob("_k*"):
         shutil.rmtree(p, ignore_errors=True)
     extra = {}
@@ -1197,6 +1316,9 @@ def main():
     p.add_argument("--kernel", default=str(SCRIPTS / "ecape" / "ecape_grid"), help="the built ecape_grid")
     p.add_argument("--lists", default="")
     p.add_argument("--manifest-in", default="", help="the manifest to extend (main's CURRENT copy)")
+    p.add_argument(
+        "--normals", default="", help="the 2 m temperature normals (release ensmaps-ref-v1) for the anomaly maps"
+    )
     a = ap.parse_args()
     {"plan": cmd_plan, "run": cmd_run}[a.cmd](a)
 

@@ -547,6 +547,7 @@
     <div class="tbl"><table>
       <tr><th>Map</th><th>IFS control</th><th>GDPS</th></tr>
       <tr><td>Temperature, dewpoint</td><td colspan="2">2&nbsp;m above ground, &deg;C, stored to 0.5&nbsp;&deg;C; contours every 5&nbsp;&deg;C (0&nbsp;&deg;C in blue on the temperature map, 20&nbsp;&deg;C bold on the dewpoint map)</td></tr>
+      <tr><td>Temperature anomaly</td><td>The 2&nbsp;m temperature averaged over the 24&nbsp;hours ending at the map's time, less the 1991&ndash;2020 normal of those 24&nbsp;hours (ERA5-Land over land, ERA5 over sea, 0.1&deg;). From +24&nbsp;h; after +144&nbsp;h the average is of 6-hourly values</td><td>As the IFS, with the normal moved from the IFS's terrain height to the GDPS's at 6.5&nbsp;K per km</td></tr>
       <tr><td>Sea-level pressure</td><td>msl, in 4&nbsp;hPa classes, isobars every 2&nbsp;hPa (4&nbsp;hPa zoomed out), highs and lows; faded where the ground is above about 1,500&nbsp;m (surface pressure below 850&nbsp;hPa: the Andes, the Altiplano), where the reduction to sea level is unreliable and no H or L is placed</td><td>Pressure_MSL, as the IFS</td></tr>
       <tr><td>10&nbsp;m wind, gust</td><td>10u/10v in knots with barbs; gust = the largest gust since the previous step (10fg3 over 3&nbsp;h on the 3-hourly steps, 10fg over 6&nbsp;h on the 6-hourly ones); isobars on both</td><td>10&nbsp;m wind as the IFS; gust = WindGust, instantaneous at the valid time</td></tr>
       <tr><td>100&nbsp;m wind</td><td>100u/100v, m/s (the wind-energy convention), barbs in knots</td><td class="na">Not in the GDPS output (its wind levels are 10, 40, 80 and 120&nbsp;m)</td></tr>
@@ -555,6 +556,7 @@
       <tr><td>Precipitable water</td><td>tcwv, the model's total column water vapour, mm</td><td>Computed here from the surface and 20 pressure levels (SHARPlib), mm</td></tr>
       <tr><td>925 and 850&nbsp;hPa wind</td><td colspan="2">u/v on the pressure level, knots with barbs; white lines 30, 40 and 50&nbsp;kt; blank where the level is less than 5&nbsp;hPa above the ground (the rule the columns use). The GDPS's are on the IFS's steps</td></tr>
       <tr><td>850&nbsp;hPa &theta;<sub>e</sub></td><td colspan="2">Equivalent potential temperature at 850&nbsp;hPa from the level's temperature and specific humidity (Bolton 1980), K; blank where 850&nbsp;hPa is within 10&nbsp;hPa of the ground or below it</td></tr>
+      <tr><td>500&nbsp;hPa height and vorticity</td><td colspan="2">Lines: the model's own 500&nbsp;hPa height every 3&nbsp;dam (6&nbsp;dam zoomed out). Colours: the relative vorticity of the 500&nbsp;hPa wind, 10<sup>&minus;5</sup>/s, from the wind smoothed over 0.3&deg;; negative is cyclonic south of the equator; blank where the ground is above the level. On the steps of the convective maps</td></tr>
       <tr><td>Simulated IR</td><td>Made here from the outgoing longwave radiation, its mean since the previous step (3&nbsp;h to +144&nbsp;h, 6&nbsp;h after) from the accumulated top thermal radiation (<a href="#simir">how</a>)</td><td>As the IFS, from the instantaneous outgoing longwave radiation</td></tr>
       <tr><td>ECAPE and CAPE</td><td colspan="2">Computed here on every column (see below): the entraining CAPE of Peters et al. (2023) and the undiluted CAPE, for the most-unstable parcel and the 100&nbsp;hPa mixed-layer parcel; the ECAPE/CAPE ratio is shown where CAPE exceeds 100&nbsp;J/kg. Stored to within &plusmn;&radic;(J/kg)/2.8 (&plusmn;4&nbsp;J/kg at 100, &plusmn;11 at 1,000, &plusmn;20 at 3,000). The IFS's own most-unstable CAPE (mucape, from its model levels) is there for comparison</td></tr>
       <tr><td>0&ndash;6&nbsp;km shear</td><td colspan="2">The bulk shear vector from the 10&nbsp;m wind to the wind 6&nbsp;km above the ground, knots, barbs of the vector; blank below 20&nbsp;kt</td></tr>
@@ -604,6 +606,12 @@
                    S(42.9, "#d6001c"), S(43, "#a32bc4"), S(47, "#76169f"), S(52, "#4b0a6e")],
            ticks: [-30, -20, -10, 0, 10, 20, 30, 40, 50], range: [-40, 52],
            fmt: function (v) { return v.toFixed(1) + " °C  (" + (v * 1.8 + 32).toFixed(1) + " °F)"; } },
+    // the 24 h mean less the 1991-2020 normal: white within half a degree, full colour from 12 C
+    t2ma: { label: "Temperature anomaly", enc: "lin", off: -25.4, step: 0.2, unit: "°C",
+            stops: [S(-12, "#2a1a6e"), S(-9, "#2b4fb0"), S(-6, "#4f8fd6"), S(-3, "#a3cdea"), S(-0.5, "#f7f7f4"), S(0.5, "#f7f7f4"),
+                    S(3, "#f6c79f"), S(6, "#ea8a55"), S(9, "#cf3f2e"), S(12, "#7d1022")],
+            ticks: [-12, -9, -6, -3, 0, 3, 6, 9, 12], range: [-12, 12],
+            fmt: function (v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " °C  (" + (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 1.8).toFixed(1) + " °F)"; } },
     td2m: { label: "Dewpoint", enc: "linf", unit: "°C",
             stops: [S(-35, "#4d3b29"), S(-18, "#7b5e3d"), S(-7, "#a8875a"), S(-1, "#c9ae84"), S(4, "#e4d8b3"), S(7, "#d8e8bf"),
                     S(10, "#abd8a2"), S(13, "#70c07e"), S(16, "#3aa05d"), S(18, "#1f7f4a"), S(21, "#1b6f7a"), S(24, "#245199"), S(28, "#4a2f8a")],
@@ -633,12 +641,18 @@
               stops: [S(270, "#2a1f6b"), S(285, "#3456b8"), S(300, "#5aa2d8"), S(312, "#9fd3c4"), S(322, "#d7e8a0"), S(330, "#f5dc5a"),
                       S(338, "#f7a63a"), S(346, "#e5612b"), S(354, "#c22a3a"), S(362, "#8e1a6e"), S(372, "#4b0a6e")],
               ticks: [280, 300, 320, 330, 340, 350, 360, 370], range: [270, 375], fmt: function (v) { return v.toFixed(1) + " K"; } },
+    // relative vorticity: cyclonic south of the equator (negative) in the warm colours
+    vort500: { label: "500 hPa height + vorticity", enc: "lin", off: -50.8, step: 0.4, unit: "10⁻⁵/s",
+               stops: [S(-30, "#6e0f4f"), S(-22, "#b3222f"), S(-15, "#e2622b"), S(-9, "#f4a53c"), S(-4, "#f7e08a"), S(-1.5, "#f7f7f4"), S(1.5, "#f7f7f4"),
+                       S(4, "#cfe3f1"), S(9, "#8db9de"), S(15, "#4f7fc4"), S(22, "#3a4a9e"), S(30, "#2a1a6e")],
+               ticks: [-30, -20, -10, 0, 10, 20, 30], range: [-30, 30],
+               fmt: function (v) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " × 10⁻⁵/s"; } },
     ecape: { label: "ECAPE / CAPE", enc: "sqrt", unit: "J/kg" },
     shr6: { label: "0–6 km shear", enc: "lin2", off: -63.5, step: 0.5, unit: "kt", kt: true, smax: 45 },
     srh: { label: "Helicity", enc: "lin", off: -250, step: 5, unit: "m²/s²" }
   };
-  var FIELD_GROUPS = [["Surface", ["t2m", "td2m", "mslp", "wind10", "wind100", "gust"]],
-                      ["Low levels", ["wind925", "wind850", "the850"]],
+  var FIELD_GROUPS = [["Surface", ["t2m", "t2ma", "td2m", "mslp", "wind10", "wind100", "gust"]],
+                      ["Aloft", ["wind925", "wind850", "the850", "vort500"]],
                       ["Rain and moisture", ["rate", "acc", "pwat", "ir"]],
                       ["Convection", ["ecape", "shr6", "srh"]]];
   var MSLP_LEVELS = [900, 976, 980, 984, 988, 992, 996, 1000, 1004, 1008, 1012, 1016, 1020, 1024, 1028, 1032, 1036, 1040, 1044];
@@ -1636,6 +1650,10 @@
     if (field === "the850") { var lt = range(280, 380, 10);
       return Object.assign(base, { lut: lutLin(270, 0.5), nblur: true, levels: lt, values: lt, fmt: String,
         style: function (v) { return [dark, v === 340 ? 1.8 : 0.9]; }, gl: { reg: [280, 10, 280, 380], col: dark, w: 0.9, special: [[340, 1.8, dark]] } }); }
+    if (field === "vort500") { var lz = range(4800, 6000, 30);     // the model's 500 hPa height (its own frame), every 3 dam
+      return Object.assign(base, { src: "z500", rad2: 1, lut: lutLin(4740, 5), levels: lz, values: lz, fmt: function (v) { return String(v / 10); },
+        show: function (v) { return v % 60 === 0 || view.s < 4000; }, style: function (v) { return [dark, v % 120 ? 0.9 : 1.6]; },
+        gl: { reg: [4800, 30, 4800, 6000, 4, 1.6], col: dark, w: 0.9, zoomOut: [4000, [4800, 60, 4800, 6000, 2, 1.6]] } }); }
     if (field === "srh") return Object.assign(base, { lut: lutLin(-250, 5), nblur: true, levels: [100, 200, 300], values: [100, 200, 300], fmt: String,
         style: function (v) { return [dark, v === 200 ? 1.6 : 1.0]; }, gl: { list: [100, 300], col: dark, w: 1.0, special: [[200, 1.6, dark]] } });
     if (field === "ecape") { var Le = new Float32Array(256), K = (q && !q.join) ? q : 2.8, ce;
@@ -1954,7 +1972,9 @@
       cap = { ir: "Simulated IR: brightness temperature made from the outgoing longwave radiation, °C (cold, high cloud tops in colour)",
               wind925: "Wind speed at 925 hPa, knots · barbs in knots · white lines 30, 40, 50 kt · blank where 925 hPa is below the ground or within 5 hPa of it",
               wind850: "Wind speed at 850 hPa, knots · barbs in knots · white lines 30, 40, 50 kt · blank where 850 hPa is below the ground or within 5 hPa of it",
-              t2m: "Temperature 2 m above ground, °C · lines every 5 °C, 0 °C in blue", td2m: "Dewpoint 2 m above ground, °C · lines every 5 °C, 20 °C bold",
+              t2m: "Temperature 2 m above ground, °C · lines every 5 °C, 0 °C in blue",
+              t2ma: "2 m temperature anomaly, °C: the mean over the 24 hours ending at this time less its 1991–2020 normal",
+              vort500: "Relative vorticity at 500 hPa, 10⁻⁵/s (negative is cyclonic south of the equator) · lines: 500 hPa height every 3 dam (6 dam zoomed out), every 12 dam bold", td2m: "Dewpoint 2 m above ground, °C · lines every 5 °C, 20 °C bold",
               wind10: "Wind speed 10 m above ground, knots · barbs in knots · white lines 20, 30, 40 kt · black lines: isobars, H/L = highs and lows",
               wind100: "Wind speed 100 m above ground, m/s (the wind-energy convention) · barbs in knots · lines 10, 15, 20 m/s",
               gust: "Wind gust, knots · barbs: 10 m wind · white lines 30, 40, 50 kt · black lines: isobars",
@@ -2065,6 +2085,7 @@
     var nU = order.length, ahead = slow ? (st.playing ? 6 : 3) : hs.length, back = slow ? 1 : hs.length;
     for (var d = 1; d < hs.length; d++) { if (d <= ahead && i0 + d < hs.length) order.push(hs[i0 + d]); if (d <= back && i0 - d >= 0) order.push(hs[i0 - d]); }
     var rides = (st.field === "rate" || st.field === "wind10" || st.field === "gust") && $("cont").checked && c.fields.mslp ? ["mslp"] : [];
+    if (st.field === "vort500" && $("cont").checked && c.fields.z500) rides.push("z500");
     if (st.field === "gust" && c.fields.wind10) rides.push("wind10");
     order.forEach(function (h, i) {
       pfs.forEach(function (f) { list.push([st.model, c, f, h]); });
