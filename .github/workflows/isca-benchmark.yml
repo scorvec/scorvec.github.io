@@ -12,7 +12,7 @@ on:
 
 env:
   ISCA_SHA: d1321ac372698bcbe054da1cc5b4eef9f998a096
-  GFDL_BASE: ${{ github.workspace }}/isca
+  GFDL_BASE: ${{ github.workspace }}/model
   GFDL_ENV: ubuntu_conda
   GFDL_WORK: ${{ github.workspace }}/gfdl_work
   GFDL_DATA: ${{ github.workspace }}/gfdl_data
@@ -27,17 +27,17 @@ jobs:
         with:
           repository: ExeClim/Isca
           ref: ${{ env.ISCA_SHA }}
-          path: isca
+          path: model
       - uses: conda-incubator/setup-miniconda@v3
         with:
           python-version: '3.12'
-          environment-file: isca/ci/environment-py3.12_frozen.yml
+          environment-file: model/ci/environment-py3.12_frozen.yml
           miniforge-version: latest
           activate-environment: isca_env
           auto-activate-base: false
       - name: Install Isca's Python package
         shell: bash -l {0}
-        run: python -m pip install -e isca/src/extra/python
+        run: python -m pip install -e model/src/extra/python
       - name: Compile and run
         shell: bash -l {0}
         run: |
