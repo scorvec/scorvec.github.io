@@ -1,0 +1,59 @@
+name: Isca benchmark (idealised model timing)
+
+# Builds the Isca idealised general circulation model (ExeClim/Isca, pinned) with its own conda environment and times
+# one month of its realistic-continents, prescribed-SST case at T42 on a runner's four cores: the figure that sizes the
+# El Nino orography experiments. Nothing is kept.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Model days to run'
+        default: '30'
+
+env:
+  ISCA_SHA: d1321ac372698bcbe054da1cc5b4eef9f998a096
+  GFDL_BASE: ${{ github.workspace }}/isca
+  GFDL_ENV: ubuntu_conda
+  GFDL_WORK: ${{ github.workspace }}/gfdl_work
+  GFDL_DATA: ${{ github.workspace }}/gfdl_data
+  DAYS: ${{ inputs.days }}
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ExeClim/Isca
+          ref: ${{ env.ISCA_SHA }}
+          path: isca
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          python-version: '3.12'
+          environment-file: isca/ci/environment-py3.12_frozen.yml
+          miniforge-version: latest
+          activate-environment: isca_env
+          auto-activate-base: false
+      - name: Install Isca's Python package
+        shell: bash -l {0}
+        run: python -m pip install -e isca/src/extra/python
+      - name: Compile and run
+        shell: bash -l {0}
+        run: |
+          nproc; free -g | head -2
+          python - <<'EOF'
+          import os, runpy, time
+          case = os.path.join(os.environ["GFDL_BASE"], "exp/test_cases/realistic_continents/realistic_continents_fixed_sst_test_case.py")
+          ns = runpy.run_path(case)
+          exp, cb = ns["exp"], ns["cb"]
+          days = int(os.environ["DAYS"])
+          exp.update_namelist({"main_nml": {"days": days}})
+          print(exp.namelist)
+          t0 = time.time()
+          cb.compile()
+          t1 = time.time()
+          exp.run(1, use_restart=False, num_cores=4)
+          t2 = time.time()
+          print(f"compile {t1 - t0:.0f} s; {days} model days in {t2 - t1:.0f} s on 4 cores = {(t2 - t1) / days * 360 / 3600:.2f} h per 360-day year")
+          EOF
