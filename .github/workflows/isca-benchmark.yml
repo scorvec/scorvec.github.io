@@ -17,6 +17,7 @@ env:
   GFDL_WORK: ${{ github.workspace }}/gfdl_work
   GFDL_DATA: ${{ github.workspace }}/gfdl_data
   DAYS: ${{ inputs.days }}
+  OMPI_MCA_rmaps_base_oversubscribe: 1   # a runner's four CPUs are two cores' threads: Open MPI counts cores
 
 jobs:
   benchmark:
@@ -53,7 +54,11 @@ jobs:
           t0 = time.time()
           cb.compile()
           t1 = time.time()
-          exp.run(1, use_restart=False, num_cores=4)
+          try:
+              exp.run(1, use_restart=False, num_cores=4)
+          except Exception:
+              os.system(f"cd {exp.rundir}; cat run.sh; bash run.sh 2>&1 | tail -60")
+              raise
           t2 = time.time()
           print(f"compile {t1 - t0:.0f} s; {days} model days in {t2 - t1:.0f} s on 4 cores = {(t2 - t1) / days * 360 / 3600:.2f} h per 360-day year")
           EOF
