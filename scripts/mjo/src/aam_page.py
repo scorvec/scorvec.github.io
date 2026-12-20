@@ -126,7 +126,7 @@ def seasonal_sd(dates, anom, fit_mask) -> callable:
 
 def seasonal_range(dates, y, fit_mask, half: int = RANGE_HALF) -> callable:
     """The lowest and highest daily value by time of year over the normal years, each calendar day taking the days
-    within `half` of it in every year."""
+    within `half` of it in every year, then smoothed over the same span."""
     doy = np.asarray(noleap_doy(dates[fit_mask]), dtype=int) - 1
     v = np.asarray(y, dtype=float)[fit_mask]
     lo, hi = np.full(365, np.inf), np.full(365, -np.inf)
@@ -134,6 +134,10 @@ def seasonal_range(dates, y, fit_mask, half: int = RANGE_HALF) -> callable:
         at = (doy + shift) % 365
         np.minimum.at(lo, at, v)
         np.maximum.at(hi, at, v)
+    # the window leaves steps where one extreme day enters and leaves it: a running mean of the same length
+    lo, hi = (
+        np.convolve(np.r_[e[-half:], e, e[:half]], np.full(2 * half + 1, 1 / (2 * half + 1)), "valid") for e in (lo, hi)
+    )
 
     def at_dates(d):
         i = np.asarray(noleap_doy(d), dtype=int) - 1
