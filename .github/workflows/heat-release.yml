@@ -1,0 +1,90 @@
+name: heat-release
+# The El Niño heat-release view (enso.html): how much heat the tropical Pacific is giving the atmosphere, in charts
+# and maps. Every day: the new GDPS days (the 00Z run's first 24 hours, from ECCC's file server) join the table in
+# the release heat-release-v1, and the figures are drawn from it and the ERA5 tables heat-release-era5.yml keeps
+# there. The second firing is a backstop: it fetches only days still missing and commits only what changed.
+on:
+  schedule:
+  - cron: "50 6 * * *"
+  - cron: "50 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: heat-release
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # a first run fetches about fifty days; a daily run one
+    env:
+      MPLBACKEND: Agg
+      GH_TOKEN: ${{ github.token }}
+      HEAT_RELEASE_DIR: ${{ github.workspace }}/heat_release_store
+      TAG: heat-release-v1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/sst/
+            /scripts/lib/
+            /scripts/constraints.txt
+            /assets/sst/data/nino_history.json
+            /assets/sst/heat_release_*
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-heat-release-${{ runner.os }}-v1
+      - name: Install dependencies
+        run: pip install --quiet numpy pandas eccodes matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" scipy Pillow
+
+      - name: The tables so far
+        run: |
+          mkdir -p "$HEAT_RELEASE_DIR"
+          gh release download "$TAG" --pattern '*.npz' --dir "$HEAT_RELEASE_DIR" --repo "$GITHUB_REPOSITORY"
+          ls -l "$HEAT_RELEASE_DIR"
+
+      - name: New GDPS days
+        id: gdps
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python scripts/sst/heat_release_gdps.py | tee gdps.log
+
+      - name: Keep the GDPS table
+        run: |
+          if [ ! -f "$HEAT_RELEASE_DIR/gdps_daily.npz" ]; then echo "::warning::no GDPS table yet"; exit 0; fi
+          if grep -q "^0 new days" gdps.log; then echo "nothing new"; exit 0; fi
+          gh release upload "$TAG" "$HEAT_RELEASE_DIR/gdps_daily.npz" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Draw
+        run: python scripts/sst/heat_release.py
+
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Snapshot the outputs, then commit on a clean sync of origin/main each attempt, never a rebase
+          SNAP=$(mktemp -d)
+          cp assets/sst/heat_release_*.webp "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP"/heat_release_*.webp assets/sst/
+            git add assets/sst/heat_release_*.webp
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -m "data update: El Niño heat release $(date -u +%Y-%m-%d)"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

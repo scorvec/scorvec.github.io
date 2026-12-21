@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""How much heat the tropical Pacific is giving the atmosphere through this El Niño, against past events.
+
+data      heat_release_data's three files: ERA5 monthly means from 1979, ERA5 by day for the last months, and the
+          GDPS 00Z run's first 24 hours for the days ERA5 has not reached
+measures  heat to the air: latent + sensible heat leaving the surface; ocean's net loss: that plus the net
+          longwave leaving, less the solar absorbed. Anomalies against each calendar month's 1991-2020 mean
+          (between mid-months for a day)
+GDPS      its mean difference from ERA5, cell by cell and part by part over the days both hold (at least
+          MIN_OVERLAP), is taken off; with fewer shared days the GDPS days are left out
+regions   ocean cells of the equatorial Pacific (5°S-5°N, 160°E-80°W) and the tropical Pacific (20°S-20°N,
+          120°E-80°W), area-weighted
+events    the El Niños of nino_history.json since 1979 at moderate strength or more, by month from January of
+          the onset year; the running total starts on 1 June of that year
+maps      the last 30 days and the months since 1 June, coloured only where the mean lies outside the 10th-90th
+          percentile of the same months in 1979 to last year
+
+outputs   assets/sst: heat_release_event_{air,net}.webp, heat_release_parts.webp, heat_release_daily.webp,
+          heat_release_map_{30d,event}_{air,net}.webp
+
+  python scripts/sst/heat_release.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.dates
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import house
+import palette
+
+import heat_release_data as D
+import mapstyle as MS
+
+house.apply()
+
+HERE = Path(__file__).resolve().parent
+SITE_ROOT = Path(os.environ.get("SST_SITE_ROOT") or HERE.parents[1])
+ASSETS = SITE_ROOT / "assets" / "sst"
+BASE = (1991, 2020)
+MIN_OVERLAP = 20
+START_MONTH = 6  # the running total starts on the first of this month of the onset year
+SPAN = 24  # months drawn, from January of the onset year
+STRENGTHS = ("moderate", "strong", "very strong")
+REGIONS = {
+    "eq": ("Equatorial Pacific, 5°S–5°N, 160°E–80°W", (-5, 5), (160, 280)),
+    "trop": ("Tropical Pacific, 20°S–20°N, 120°E–80°W", (-20, 20), (120, 280)),
+}
+MEASURES = {"air": "Heat to the air (latent + sensible)", "net": "Ocean's net heat loss"}
+PART_NAMES = {
+    "latent": "latent heat",
+    "sensible": "sensible heat",
+    "longwave": "net longwave",
+    "solar": "less sun absorbed",
+}
+PART_COLOURS = {"latent": house.COOL, "sensible": "#8fb3c7", "longwave": house.WARM, "solar": "#d9b25f"}
+LEVELS = [-80, -60, -40, -30, -20, -10, 10, 20, 30, 40, 60, 80]
+EXTENT = [100, 300, -30, 30]
+EARTH = 6.371e6
+ZJ = 1e21
+
+
+def leaving(flux: np.ndarray) -> dict:
+    """flux (..., part, lat, lon), positive downward -> what leaves the surface by part and by measure, W/m²."""
+    out = {p: -flux[..., i, :, :] for i, p in enumerate(D.PARTS)}
+    out["air"] = out["latent"] + out["sensible"]
+    out["net"] = out["air"] + out["longwave"] + out["solar"]
+    return out
+
+
+def cell_area() -> np.ndarray:
+    lat = np.deg2rad(D.LAT)
+    return (EARTH**2 * np.cos(lat) * np.deg2rad(1.0) ** 2)[:, None] * np.ones(D.LON.size)
+
+
+def region_weights(ocean: np.ndarray) -> dict:
+    out = {}
+    lat, lon = D.LAT, D.LON
+    for key, (_, (s, n), (w, e)) in REGIONS.items():
+        box = ((lat >= s) & (lat <= n))[:, None] & ((lon >= w) & (lon <= e))[None, :]
+        out[key] = cell_area() * box * ocean
+    return out
+
+
+def normals(months: pd.PeriodIndex, fields: np.ndarray) -> np.ndarray:
+    """(12, lat, lon): each calendar month's mean over the base years."""
+    base = (months.year >= BASE[0]) & (months.year <= BASE[1])
+    return np.stack([fields[base & (months.month == m)].mean(0) for m in range(1, 13)])
+
+
+def normal_on(day: pd.Timestamp, clim: np.ndarray) -> np.ndarray:
+    """The normal for a day: between the two nearest mid-months."""
+    mid = day.to_period("M").start_time + pd.Timedelta(days=day.days_in_month / 2)
+    other = (day.to_period("M") + (1 if day >= mid else -1)).to_timestamp()
+    mid2 = other + pd.Timedelta(days=other.days_in_month / 2)
+    w = abs((day - mid) / (mid2 - mid))
+    return (1 - w) * clim[day.month - 1] + w * clim[other.month - 1]
+
+
+def load() -> dict | None:
+    md, mf, rest = D.read("era5_monthly")
+    if md.size < 12 * 40 or "land" not in rest:
+        return None
+    months = pd.PeriodIndex(md.astype("datetime64[M]"), freq="M")
+    ocean = (rest["land"] < 0.5).astype("float64")
+    monthly = leaving(mf)
+    clim = {k: normals(months, v) for k, v in monthly.items()}
+    ed, ef, _ = D.read("era5_daily")
+    gd, gf, _ = D.read("gdps_daily")
+    both = np.intersect1d(ed, gd)
+    days, fields, source = list(ed), list(ef), ["era5"] * ed.size
+    drift = None
+    if both.size >= MIN_OVERLAP:
+        drift = gf[np.isin(gd, both)].mean(0) - ef[np.isin(ed, both)].mean(0)
+        after = gd > (ed.max() if ed.size else gd.min() - 1)
+        days += list(gd[after])
+        fields += list(gf[after] - drift)
+        source += ["gdps"] * int(after.sum())
+    daily = leaving(np.array(fields)) if days else {}
+    when = pd.DatetimeIndex(np.array(days, "datetime64[D]"))
+    anom = {k: np.stack([v[i] - normal_on(t, clim[k]) for i, t in enumerate(when)]) for k, v in daily.items()}
+    return dict(
+        months=months,
+        monthly={k: v - clim[k][months.month - 1] for k, v in monthly.items()},
+        days=when,
+        daily=anom,
+        source=np.array(source),
+        overlap=int(both.size),
+        ocean=ocean,
+        weights=region_weights(ocean),
+    )
+
+
+def events() -> list[dict]:
+    hist = json.loads((ASSETS / "data" / "nino_history.json").read_text())
+    keep = [e for e in hist["events"] if e["onset"] >= 1979 and (e.get("current") or e["strength"] in STRENGTHS)]
+    return [dict(e, label=e["label"].replace(" (current)", "")) for e in keep]
+
+
+def mean_over(field: np.ndarray, w: np.ndarray) -> np.ndarray:
+    return (field * w).sum((-2, -1)) / w.sum()
+
+
+def month_table(d: dict, key: str, w: np.ndarray) -> tuple[pd.Series, pd.Series]:
+    """-> (the region's monthly anomaly, W/m²; the days behind each month): ERA5's monthly means, then the months
+    after them from the days held, kept when they run unbroken from the month's first day to its last or to the
+    newest day."""
+    s = pd.Series(mean_over(d["monthly"][key], w), index=d["months"])
+    n = pd.Series(d["months"].days_in_month, index=d["months"])
+    if len(d["days"]):
+        by_day = pd.Series(mean_over(d["daily"][key], w), index=d["days"])
+        for month, g in by_day.groupby(by_day.index.to_period("M")):
+            if month <= d["months"][-1]:
+                continue
+            end = min(month.end_time.normalize(), d["days"][-1])
+            if len(g) == (end - month.start_time).days + 1:
+                s[month], n[month] = g.mean(), len(g)
+    return s.sort_index(), n.sort_index()
+
+
+def tracks(d: dict, key: str, region: str, evs: list[dict]) -> list[dict]:
+    """Each event's monthly anomaly and running total (ZJ) by month from January of its onset year."""
+    w = d["weights"][region]
+    s, n = month_table(d, key, w)
+    out = []
+    for e in evs:
+        idx = pd.period_range(f"{e['onset']}-01", periods=SPAN, freq="M")
+        a = s.reindex(idx).to_numpy()
+        energy = a * w.sum() * n.reindex(idx).to_numpy() * 86400.0 / ZJ
+        total = np.full(SPAN, np.nan)
+        total[START_MONTH - 1 :] = np.cumsum(energy[START_MONTH - 1 :])
+        out.append(dict(e, anom=a, total=total, days=n.reindex(idx).to_numpy(), months=idx))
+    return out
+
+
+def event_colour(e: dict, k: int) -> str:
+    return [house.ACCENT, palette.MODEL["gdps"], house.COOL, "#5b8a3a"][k % 4]
+
+
+def event_figure(d: dict, key: str, evs: list[dict], out: Path) -> None:
+    fig, axes = plt.subplots(2, 2, figsize=(12.4, 8.2), sharex=True)
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.76, bottom=0.07, hspace=0.24, wspace=0.16)
+    x = np.arange(SPAN)
+    ticks = [
+        f"{m}\n{'onset year' if i == 0 else 'year after' if i == 12 else ''}" for i, m in enumerate("JFMAMJJASOND" * 2)
+    ]
+    said = {}
+    for r, region in enumerate(REGIONS):
+        rows = tracks(d, key, region, evs)
+        cur = next((e for e in rows if e.get("current")), None)
+        past = [e for e in rows if not e.get("current")]
+        for c, what in enumerate(("anom", "total")):
+            ax = axes[r, c]
+            k = 0
+            for e in past:
+                top = e.get("default")
+                colour = event_colour(e, k) if top else house.EDGE
+                k += bool(top)
+                ax.plot(
+                    x,
+                    e[what],
+                    color=colour,
+                    lw=1.8 if top else 1.0,
+                    zorder=3 if top else 2,
+                    label=e["label"] if top else None,
+                )
+            if past:
+                ax.plot([], [], color=house.EDGE, lw=1.0, label="other El Niños, moderate or stronger")
+            if cur is not None:
+                ok = np.isfinite(cur[what])
+                ax.plot(x[ok], cur[what][ok], color=house.WARM, lw=3.0, zorder=5, label=cur["label"])
+                if ok.any():
+                    ax.plot(x[ok][-1], cur[what][ok][-1], "o", ms=6, color=house.WARM, zorder=6)
+            ax.axhline(0, color=house.EDGE, lw=0.9, zorder=1)
+            ax.grid(color=house.GRID, lw=0.6)
+            ax.set_xlim(0, SPAN - 1)
+            ax.set_xticks(x, ticks)
+            ax.set_ylabel("W/m² against normal" if what == "anom" else "ZJ since 1 June, against normal")
+            head = "by month" if what == "anom" else "running total"
+            ax.set_title(f"{REGIONS[region][0]}: {head}", loc="left", fontsize=10.5)
+            ax.spines[["top", "right"]].set_visible(False)
+        if cur is not None and np.isfinite(cur["total"]).any():
+            last = int(np.flatnonzero(np.isfinite(cur["total"]))[-1])
+            at = [e["total"][last] for e in past if np.isfinite(e["total"][last])]
+            said[region] = (cur["total"][last], cur["months"][last], sum(v < cur["total"][last] for v in at), len(at))
+    handles, names = axes[0, 0].get_legend_handles_labels()
+    fig.legend(
+        handles, names, loc="upper left", bbox_to_anchor=(0.06, 0.855), ncol=len(names), frameon=False, fontsize=9.5
+    )
+    title = f"{MEASURES[key]} through El Niño events"
+    if "trop" in said:
+        total, month, below, n = said["trop"]
+        end = min(month.end_time, d["days"][-1]) if d["days"].size else month.end_time
+        title = (
+            f"{MEASURES[key]}: {total:+.1f} ZJ against normal from the tropical Pacific, 1 June to {end:%-d %B %Y},\n"
+            f"more than at this point of {below} of {n} past El Niños"
+        )
+    fig.text(0.012, 0.985, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
+    sub = "ERA5, anomalies against 1991–2020; ocean cells only. 1 ZJ = 10²¹ J."
+    if d["days"].size and (d["source"] == "gdps").any():
+        sub += " The newest days are the GDPS 00Z run's first 24 hours, its mean difference from ERA5 removed."
+    fig.text(0.012, 0.89, sub, fontsize=9.5, color=house.INK2)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
+    plt.close(fig)
+
+
+def parts_figure(d: dict, evs: list[dict], out: Path) -> None:
+    cur = next((e for e in evs if e.get("current")), None)
+    if cur is None:
+        return
+    idx = pd.period_range(f"{cur['onset']}-01", periods=SPAN, freq="M")
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 5.2), sharey=True)
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.7, bottom=0.11, wspace=0.06)
+    for ax, region in zip(axes, REGIONS):
+        w = d["weights"][region]
+        rows = {p: month_table(d, p, w)[0].reindex(idx) for p in PART_NAMES}
+        net = month_table(d, "net", w)[0].reindex(idx)
+        ok = np.flatnonzero(net.notna().to_numpy())
+        x = np.arange(SPAN)[ok]
+        up, down = np.zeros(ok.size), np.zeros(ok.size)
+        for p, name in PART_NAMES.items():
+            v = rows[p].to_numpy()[ok]
+            ax.bar(x, v, 0.72, bottom=np.where(v >= 0, up, down), color=PART_COLOURS[p], label=name, zorder=2)
+            up, down = up + np.clip(v, 0, None), down + np.clip(v, None, 0)
+        ax.plot(x, net.to_numpy()[ok], "o-", color=house.INK, lw=2.2, ms=4.5, label="ocean's net heat loss", zorder=4)
+        ax.axhline(0, color=house.EDGE, lw=0.9, zorder=1)
+        ax.grid(axis="y", color=house.GRID, lw=0.6)
+        ax.set_xticks(
+            x, [idx[i].strftime("%b\n%Y") if idx[i].month == 1 or i == ok[0] else idx[i].strftime("%b") for i in ok]
+        )
+        ax.set_title(REGIONS[region][0], loc="left", fontsize=10.5)
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[0].set_ylabel("W/m² against normal, leaving the ocean")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles, names, loc="upper left", bbox_to_anchor=(0.06, 0.845), ncol=len(names), frameon=False, fontsize=9.5
+    )
+    fig.text(
+        0.012,
+        0.95,
+        f"What the ocean's extra heat loss is made of, {cur['label']} El Niño",
+        fontsize=13,
+        fontweight="semibold",
+    )
+    fig.text(
+        0.012,
+        0.895,
+        "Each bar: one month's anomaly against 1991–2020, ocean cells only. A bar below zero keeps heat in the ocean.",
+        fontsize=9.5,
+        color=house.INK2,
+    )
+    fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
+    plt.close(fig)
+
+
+def daily_figure(d: dict, out: Path, last: int = 120) -> None:
+    if not d["days"].size:
+        return
+    fig, axes = plt.subplots(2, 1, figsize=(12.4, 7.4), sharex=True)
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.78, bottom=0.07, hspace=0.22)
+    on = d["days"] > d["days"][-1] - pd.Timedelta(days=last)
+    era, gdps = d["source"][on] == "era5", d["source"][on] == "gdps"
+    t = d["days"][on]
+    now = {}
+    for ax, region in zip(axes, REGIONS):
+        w = d["weights"][region]
+        for key, colour in (("air", house.INK), ("net", house.WARM)):
+            s = pd.Series(mean_over(d["daily"][key][on], w), index=t)
+            ax.plot(t, s, color=colour, lw=0.8, alpha=0.35, zorder=2)
+            week = s.rolling(7, min_periods=7).mean()
+            ax.plot(t[era], week[era], color=colour, lw=2.6, zorder=3, label=f"{MEASURES[key]}, 7-day mean")
+            if gdps.any():
+                join = np.flatnonzero(gdps)[0] - 1
+                span = slice(max(join, 0), None)
+                ax.plot(t[span], week.iloc[span], color=colour, lw=2.6, ls=(0, (2.2, 1.6)), zorder=3)
+            now[region, key] = float(week.iloc[-1])
+        ax.axhline(0, color=house.EDGE, lw=0.9, zorder=1)
+        ax.grid(color=house.GRID, lw=0.6)
+        ax.set_ylabel("W/m² against normal")
+        ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%-d %b"))
+        ax.set_title(REGIONS[region][0], loc="left", fontsize=10.5)
+        ax.spines[["top", "right"]].set_visible(False)
+    handles, names = axes[0].get_legend_handles_labels()
+    if gdps.any():
+        handles.append(plt.Line2D([], [], color=house.INK2, lw=2.6, ls=(0, (2.2, 1.6))))
+        names.append(f"GDPS days, from {t[gdps][0]:%-d %b}")
+    fig.legend(
+        handles, names, loc="upper left", bbox_to_anchor=(0.06, 0.885), ncol=len(names), frameon=False, fontsize=9.5
+    )
+    title = f"Week to {t[-1]:%-d %B %Y}: the tropical Pacific gives the air {now['trop', 'air']:+.0f} W/m² against normal, the equatorial Pacific {now['eq', 'air']:+.0f}"
+    fig.text(0.012, 0.965, title, fontsize=13, fontweight="semibold")
+    sub = "Thin: each day. Solid: ERA5. Anomalies against 1991–2020, ocean cells only."
+    if gdps.any():
+        sub += f" Dashed: the GDPS 00Z run's first 24 hours, less its mean difference from ERA5 over {d['overlap']} shared days."
+    fig.text(0.012, 0.925, sub, fontsize=9.5, color=house.INK2)
+    fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
+    plt.close(fig)
+
+
+def outside(now: np.ndarray, past: np.ndarray) -> np.ndarray:
+    """True where `now` lies outside the 10th-90th percentile of `past` (year, lat, lon)."""
+    lo, hi = np.percentile(past, [10, 90], axis=0)
+    return (now < lo) | (now > hi)
+
+
+def draw_map(field: np.ndarray, shown: np.ndarray, ocean: np.ndarray, title: str, sub: str, out: Path) -> None:
+    from matplotlib.colors import BoundaryNorm
+
+    fig, ax, H, pc = MS.open_map(extent=EXTENT, central=200)
+    cmap = plt.get_cmap("RdBu_r", len(LEVELS) + 1)
+    norm = BoundaryNorm(LEVELS, cmap.N, extend="both")
+    z = np.where(shown & (ocean > 0), field, np.nan)
+    cf = ax.pcolormesh(
+        D.LON, D.LAT, np.ma.masked_invalid(z), cmap=cmap, norm=norm, transform=pc, zorder=1, shading="nearest"
+    )
+    MS.features(ax, states=False)
+    for _, (s, n), (w, e) in REGIONS.values():
+        ax.plot([w, e, e, w, w], [s, s, n, n, s], color=house.INK, lw=1.0, transform=pc, zorder=5)
+    MS.heading(fig, H, title, sub)
+    MS.colorbar(fig, H, cf, "W/m² against normal, leaving the ocean").set_ticks(LEVELS)
+    MS.save(fig, out)
+
+
+def maps(d: dict, key: str, evs: list[dict]) -> None:
+    months, m = d["months"], d["monthly"][key]
+    past = months.year < months[-1].year
+    name = MEASURES[key]
+    tail = "Coloured: only where the mean lies outside the 10th–90th percentile of the same months in 1979 to last year. Red: more heat leaving the ocean than normal. Boxes: the two regions of the charts. ERA5"
+    if d["days"].size >= 30:
+        t = d["days"][-30:]
+        now = d["daily"][key][-30:].mean(0)
+        mid = t[15].month
+        shown = outside(now, m[past & (months.month == mid)])
+        src = " with GDPS for the newest days." if (d["source"][-30:] == "gdps").any() else "."
+        draw_map(
+            now,
+            shown,
+            d["ocean"],
+            f"{name}: {t[0]:%-d %B} to {t[-1]:%-d %B %Y}",
+            tail + src,
+            ASSETS / f"heat_release_map_30d_{key}.webp",
+        )
+    cur = next((e for e in evs if e.get("current")), None)
+    if cur is None:
+        return
+    span = months[(months >= pd.Period(f"{cur['onset']}-{START_MONTH:02d}", "M"))]
+    if not len(span):
+        return
+    calendar = [(p.year - cur["onset"], p.month) for p in span]
+    now = m[np.isin(months, span)].mean(0)
+    years = [y for y in range(1979, months[-1].year) if y != cur["onset"]]
+    same = []
+    for y in years:
+        idx = pd.PeriodIndex([pd.Period(f"{y + dy}-{mo:02d}", "M") for dy, mo in calendar])
+        if np.isin(idx, months[past]).all():
+            same.append(m[np.isin(months, idx)].mean(0))
+    shown = outside(now, np.stack(same))
+    draw_map(
+        now,
+        shown,
+        d["ocean"],
+        f"{name}: {span[0].strftime('%B')} to {span[-1].strftime('%B %Y')}, the {cur['label']} El Niño so far",
+        tail + ".",
+        ASSETS / f"heat_release_map_event_{key}.webp",
+    )
+
+
+def main() -> int:
+    d = load()
+    if d is None:
+        print("no ERA5 monthly table yet")
+        return 1
+    evs = events()
+    for key in MEASURES:
+        event_figure(d, key, evs, ASSETS / f"heat_release_event_{key}.webp")
+        maps(d, key, evs)
+    parts_figure(d, evs, ASSETS / "heat_release_parts.webp")
+    daily_figure(d, ASSETS / "heat_release_daily.webp")
+    last = f"{d['days'][-1]:%Y-%m-%d}" if d["days"].size else "none"
+    print(
+        f"months to {d['months'][-1]}, days to {last} ({int((d['source'] == 'gdps').sum())} from GDPS, {d['overlap']} shared days)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
