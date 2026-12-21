@@ -44,10 +44,13 @@
   /* subseasonal.html — page-specific rules on top of /assets/outlook.css (shared with seas5 and sfs). */
   /* the model switch: the first cell of the summary strip, two large buttons with whose model each is and how often it runs */
   .chip--model { background: var(--accent-light); }
+  /* three models: the switch takes three of seven columns, so the row stays on one line */
+  @media (min-width: 1000px) { .chips:has(> .chip--model) { grid-template-columns: repeat(7, minmax(0, 1fr)); } .chips > .chip--model { grid-column: span 3; } }
+  @media (max-width: 999px) { .chips > .chip--model { grid-column: 1 / -1; } }
+  .model-pick .pill small { white-space: normal; }
   .model-pick { display: flex; margin: 0.2rem 0 0; }
-  .model-pick .pill { flex: 1 1 0; font-size: 1.2rem; font-weight: 700; line-height: 1.15; padding: 0.4rem 0.9rem 0.45rem; min-height: 48px; white-space: nowrap; }
+  .model-pick .pill { flex: 1 1 0; font-size: 1.2rem; font-weight: 700; line-height: 1.15; padding: 0.4rem 0.3rem 0.45rem; min-width: 0; min-height: 48px; white-space: nowrap; }
   .model-pick .pill small { display: block; font-size: 0.875rem; font-weight: 500; opacity: 0.85; }
-  @media (max-width: 640px) { .chips > .chip--model { grid-column: 1 / -1; } }
   table.tele { width: 100%; border-collapse: collapse; margin: 0.9rem 0 0.3rem; font-size: 0.875rem; }
   table.tele th, table.tele td { padding: 0.35rem 0.4rem; text-align: center; border-bottom: 1px solid var(--rule); }
   table.tele thead th { font-weight: 600; color: var(--ink); }
@@ -270,7 +273,7 @@
   <div class="page-header">
     <p class="eyebrow" id="m-eyebrow">Days 1 to 35, from the ECCC GEPS extended ensemble, twice a week</p>
     <h1>Subseasonal outlook</h1>
-    <p class="sub">Each run against the <b>1991&ndash;2020 normal</b>, with the model&rsquo;s own drift removed first.</p>
+    <p class="sub">Each run against the <b>1991&ndash;2020 normal</b>, <span data-lede>with the model&rsquo;s own drift removed first</span>.</p>
     <div class="chips">
       <div class="chip chip--model"><div class="l">model</div>
         <div class="model-pick" role="group" aria-label="Model">
@@ -377,10 +380,10 @@ var MODELS = {
   // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change"], masks: false,
+    fields: FIELDS, products: ["weekly", "change"], masks: false, lede: "this model’s drift not yet removed",
     meta: "assets/aifssubs/data/aifssubs.json",
     eyebrow: "Days 1 to 35, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis",
-    base: "against ERA5 1991–2020, drift not removed", past: "hindcast", reliability: false,
+    base: "ERA5 normal, drift not removed", past: "hindcast", reliability: false,
     cap: {
       weekly: "Against the ERA5 1991–2020 normal; model drift not removed, not yet verified",
       change: "This run minus the previous run; week 5 partial."
@@ -601,6 +604,7 @@ function dress() {
   document.querySelectorAll("[data-members]").forEach(function (e) { e.textContent = Mt.members || M.members; });
   document.querySelectorAll("[data-ens]").forEach(function (e) { e.textContent = M.name + " extended"; });
   document.querySelectorAll("[data-base]").forEach(function (e) { e.textContent = M.base; });
+  document.querySelectorAll("[data-lede]").forEach(function (e) { e.textContent = M.lede || "with the model’s own drift removed first"; });
   document.querySelectorAll(".chart-sources[data-model]").forEach(function (e) { e.hidden = e.dataset.model !== MODEL; });
   document.querySelectorAll(".model-pick .pill").forEach(function (b) {
     var on = b.dataset.model === MODEL; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");

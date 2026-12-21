@@ -63,6 +63,8 @@ def load_prev(work: Path, base: dt.date, max_gap=7):
 
 def render(date: str, work: Path, site: Path) -> None:
     L.MODEL, L.PREFIX = NAME, PREFIX
+    # the global maps side by side: five stacked panels are several screens tall
+    L.DOMAINS["glb"] = {**L.DOMAINS["glb"], "stack": False}
     base = dt.date(int(date[:4]), int(date[4:6]), int(date[6:]))
     out = site / "assets" / PREFIX
     (out / "data").mkdir(parents=True, exist_ok=True)
