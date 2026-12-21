@@ -7,7 +7,7 @@
   groups    the members whose 10 hPa wind at 60N turns easterly at some lead of the run, and the others
   test      per week and regime, the difference between the groups' mean share of days in the regime, against the
             same difference with the members dealt to the groups at random (PERMS draws), Benjamini-Hochberg at Q
-            over every week, regime and sector of the run
+            over every week, regime and sector of the run in which the members differ at all
   outputs   assets/geps: geps_regimes_{ea,na}_ssw.webp; state/vortex_regimes/<cycle>.json, every member's reversal
             day, lowest wind, regimes and RMM, kept run after run for a test over many runs
 
@@ -95,11 +95,13 @@ def tested(share: np.ndarray, turned: np.ndarray, rng) -> np.ndarray:
     return (beyond + 1) / (PERMS + 1)
 
 
-def kept_at(p: np.ndarray, q: float) -> np.ndarray:
-    """Benjamini-Hochberg over every value of p: true where the difference is kept."""
-    flat = np.sort(p.ravel())
+def kept_at(p: np.ndarray, q: float, live: np.ndarray) -> np.ndarray:
+    """Benjamini-Hochberg over the values of p where `live`: true where the difference is kept. A week and regime
+    in which every member has the same share (the first weeks, when one regime holds in all of them) cannot differ
+    between any two groups, so it is not one of the tests."""
+    flat = np.sort(p[live])
     passing = flat[flat <= q * np.arange(1, flat.size + 1) / flat.size]
-    return p <= (passing.max() if passing.size else -1.0)
+    return live & (p <= (passing.max() if passing.size else -1.0))
 
 
 def largest(sk: str, ref, share, turned, p) -> str:
@@ -249,7 +251,8 @@ def main() -> int:
         share[sk] = shares(fam[sk], len(RC.FAMILIES[sk]))
         both = min(turned.sum(), (~turned).sum()) >= MIN_GROUP
         p[sk] = tested(share[sk], turned, rng) if both else np.ones(share[sk].shape[:2])
-    keep = kept_at(np.concatenate([p[sk].ravel() for sk in RC.SECTORS]), Q)
+    live = np.concatenate([(np.ptp(share[sk], axis=-1) > 0).ravel() for sk in RC.SECTORS])
+    keep = kept_at(np.concatenate([p[sk].ravel() for sk in RC.SECTORS]), Q, live)
     at = 0
     for sk in RC.SECTORS:
         k = keep[at : at + p[sk].size].reshape(p[sk].shape)
