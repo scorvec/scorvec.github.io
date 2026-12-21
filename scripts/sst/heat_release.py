@@ -18,8 +18,11 @@ maps      the last 30 days and the months since 1 June, coloured only where the 
 model     until the JRA-3Q tables exist the GDPS days are drawn on their own, as the fluxes themselves and not as
           anomalies: the daily chart and the 30-day maps
 
+world     the GDPS days' heat to the air from pole to pole, land and ice included, as the flux itself: where the
+          surface gains heat from the air instead
+
 outputs   assets/sst: heat_release_event_{air,net}.webp, heat_release_parts.webp, heat_release_daily.webp,
-          heat_release_map_{30d,event}_{air,net}.webp
+          heat_release_map_{30d,event}_{air,net}.webp, heat_release_map_global_air.webp
 
   python scripts/sst/heat_release.py
 """
@@ -420,6 +423,43 @@ def maps(d: dict, key: str, evs: list[dict]) -> None:
     )
 
 
+WORLD_LEVELS = [-60, -40, -20, -10, 0, 20, 40, 80, 120, 160, 200, 250, 300]
+
+
+def world_map() -> None:
+    """The last 30 GDPS days' heat to the air everywhere: blue where the surface gains heat from the air."""
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+
+    days, flux, _ = D.read("gdps_global", D.GLAT.size)
+    if days.size < 7:
+        print("worldwide map: fewer than seven GDPS days")
+        return
+    t, last = pd.DatetimeIndex(days), min(30, days.size)
+    field = leaving(flux[-last:])["air"].mean(0)
+    below = sum(x < 0 for x in WORLD_LEVELS) + 1  # classes under zero, with the one beyond the ladder
+    above = len(WORLD_LEVELS) + 1 - below
+    colours = np.vstack(
+        [plt.get_cmap("Blues_r")(np.linspace(0.15, 0.8, below)), plt.get_cmap("YlOrRd")(np.linspace(0.04, 1, above))]
+    )
+    cmap = ListedColormap(colours)
+    fig, ax, H, pc = MS.open_map(extent=[0, 360, -90, 90], central=200)
+    cf = ax.pcolormesh(
+        D.LON,
+        D.GLAT,
+        field,
+        cmap=cmap,
+        norm=BoundaryNorm(WORLD_LEVELS, cmap.N, extend="both"),
+        transform=pc,
+        zorder=1,
+        shading="nearest",
+    )
+    MS.features(ax, states=False)
+    sub = "Blue: the surface is gaining heat from the air. Land and ice included. The flux itself, not its departure from normal. GDPS 00Z runs, each one's first 24 hours."
+    MS.heading(fig, H, f"{MEASURES['air']}, worldwide: {t[-last]:%-d %B} to {t[-1]:%-d %B %Y}", sub)
+    MS.colorbar(fig, H, cf, "W/m² leaving the surface").set_ticks(WORLD_LEVELS)
+    MS.save(fig, ASSETS / "heat_release_map_global_air.webp")
+
+
 def model_only() -> int:
     """The GDPS days on their own: the fluxes themselves, by day and as 30-day maps."""
     days, flux, _ = D.read("gdps_daily")
@@ -485,6 +525,7 @@ def model_only() -> int:
 
 
 def main() -> int:
+    world_map()
     d = load()
     if d is None:
         return model_only()

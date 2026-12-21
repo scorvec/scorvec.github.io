@@ -84,11 +84,11 @@ jobs:
           set -o pipefail
           python scripts/sst/heat_release_gdps.py | tee gdps.log
 
-      - name: Keep the GDPS table
+      - name: Keep the GDPS tables
         run: |
           if [ ! -f "$HEAT_RELEASE_DIR/gdps_daily.npz" ]; then echo "::warning::no GDPS table yet"; exit 0; fi
           if grep -q "^0 new days" gdps.log; then echo "nothing new"; exit 0; fi
-          gh release upload "$TAG" "$HEAT_RELEASE_DIR/gdps_daily.npz" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "$HEAT_RELEASE_DIR"/gdps_*.npz --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Draw
         run: python scripts/sst/heat_release.py
