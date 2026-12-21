@@ -45,6 +45,7 @@ jobs:
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
           ls -la /tmp/subs
+          [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
       - name: Weekly maps and change maps
         env:
           D: ${{ inputs.date }}
