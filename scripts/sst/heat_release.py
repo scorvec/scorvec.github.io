@@ -56,6 +56,7 @@ HERE = Path(__file__).resolve().parent
 SITE_ROOT = Path(os.environ.get("SST_SITE_ROOT") or HERE.parents[1])
 ASSETS = SITE_ROOT / "assets" / "sst"
 MIN_OVERLAP = 20
+FIXED = (1991, 2020)  # the usual normal, quoted beside the one that follows the trend
 START_MONTH = 6  # the running total starts on the first of this month of the onset year
 SPAN = 24  # months drawn, from January of the onset year
 STRENGTHS = ("moderate", "strong", "very strong")
@@ -166,6 +167,7 @@ def load() -> dict | None:
         overlap=int(both.size),
         ocean=ocean,
         weights=weights,
+        lines=clim,
     )
 
 
@@ -209,6 +211,14 @@ def tracks(d: dict, key: str, region: str, evs: list[dict]) -> list[dict]:
         total[START_MONTH - 1 :] = np.cumsum(energy[START_MONTH - 1 :])
         out.append(dict(e, anom=a, total=total, days=n.reindex(idx).to_numpy(), months=idx))
     return out
+
+
+def fixed_shift(d: dict, key: str, region: str, months: pd.PeriodIndex) -> np.ndarray:
+    """The region's normal in each of the months less the same line's mean over FIXED, W/m²: what an anomaly gains
+    when it is taken against that fixed period instead."""
+    _, _, slope = d["lines"][key]
+    rise = mean_over(slope, d["weights"][region])
+    return rise[months.month - 1] * (months.year.to_numpy() - np.mean(FIXED))
 
 
 def event_colour(e: dict, k: int) -> str:
@@ -259,22 +269,24 @@ def event_figure(d: dict, key: str, evs: list[dict], out: Path) -> None:
             ax.spines[["top", "right"]].set_visible(False)
         if cur is not None and np.isfinite(cur["total"]).any():
             last = int(np.flatnonzero(np.isfinite(cur["total"]))[-1])
-            at = [e["total"][last] for e in past if np.isfinite(e["total"][last])]
-            said[region] = (cur["total"][last], cur["months"][last], sum(v < cur["total"][last] for v in at), len(at))
+            on = slice(START_MONTH - 1, last + 1)
+            shift = fixed_shift(d, key, region, cur["months"][on]) * cur["days"][on]
+            fixed = cur["total"][last] + (shift * d["weights"][region].sum() * 86400.0 / ZJ).sum()
+            said[region] = (cur["total"][last], cur["months"][last], fixed)
     handles, names = axes[0, 0].get_legend_handles_labels()
     fig.legend(
         handles, names, loc="upper left", bbox_to_anchor=(0.06, 0.855), ncol=len(names), frameon=False, fontsize=9.5
     )
     title = f"{MEASURES[key]} through El Niño events"
     if "trop" in said:
-        total, month, below, n = said["trop"]
+        total, month, fixed = said["trop"]
         end = min(month.end_time, d["days"][-1]) if d["days"].size else month.end_time
         title = (
-            f"{MEASURES[key]}: {total:+.1f} ZJ against normal from the tropical Pacific, 1 June to {end:%-d %B %Y},\n"
-            f"more than at this point of {below} of {n} past El Niños"
+            f"{MEASURES[key]}: {total:+.1f} ZJ from the tropical Pacific, 1 June to {end:%-d %B %Y},\n"
+            f"against a normal that follows the trend; {fixed:+.1f} against a fixed 1991–2020 one"
         )
     fig.text(0.012, 0.985, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
-    sub = "JRA-3Q, anomalies against a normal that follows the trend since 1979; ocean cells only. 1 ZJ = 10²¹ J."
+    sub = "JRA-3Q, anomalies against a normal that follows the trend since 1979, ocean cells only. 1 ZJ = 10²¹ J."
     if d["days"].size and (d["source"] == "gdps").any():
         sub += " The newest days are the GDPS 00Z run's first 24 hours, its mean difference from JRA-3Q removed."
     fig.text(0.012, 0.89, sub, fontsize=9.5, color=house.INK2)
