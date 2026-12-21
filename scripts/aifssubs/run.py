@@ -301,7 +301,7 @@ def main(a) -> int:
     t0 = time.time()
     fields = initial_fields(work, t)
     print(f"{t:%Y-%m-%d %HZ}: {len(fields)} fields x 2 times on O96 in {time.time() - t0:.0f} s", flush=True)
-    runner = SimpleRunner(a.checkpoint, device="cpu", allow_nans=True)
+    runner = SimpleRunner(a.checkpoint, device="cpu", precision=a.precision, allow_nans=True)
     print(f"graph blocks moved to the pyg backend: {to_pyg(runner.model)}", flush=True)
     save.mkdir(parents=True, exist_ok=True)
     for m in members:
@@ -354,4 +354,7 @@ if __name__ == "__main__":
     p.add_argument("--days", type=int, default=46)
     p.add_argument("--seed", type=int, default=1000)
     p.add_argument("--threads", type=int, default=0, help="CPU threads (default: PyTorch's)")
+    # 16-bit autocast, the checkpoint's default, is fast only on processors with native half-precision arithmetic
+    # (a model day took 10 s on one runner and 330 s on another); 32-bit runs at one speed everywhere
+    p.add_argument("--precision", default="32", choices=("16", "32"), help="autocast precision on the CPU")
     sys.exit(main(p.parse_args()))
