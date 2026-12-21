@@ -15,9 +15,11 @@ Days 1-15 are drawn by polarcap.py from the fields it holds. Days 1-35, the exte
 
     python member_sheets.py --model gefs --date 20261217 --npz WORK/gefs2_20261217.npz --out-dir assets/gefs/anim
     python member_sheets.py --model geps --date 20261217 --out-dir assets/geps/anim
+    python member_sheets.py --model aifssubs --date 20261221 --npz aifssubs_z10_20261221.npz --out-dir assets/aifssubs/anim
 
 GEFS from the daily means gefs_live.py keeps of each member (n_zg10), GEPS from the 00 UTC fields of the files the
-vortex loops and the dripping paint already hold (strat_maps.fetch); -> z10m35_<model>/ and its manifest. Raw model
+vortex loops and the dripping paint already hold (strat_maps.fetch), AIFS-SUBS from the packed 00 UTC states of its run
+(q, offset, members); -> z10m35_<model>/ and its manifest. Raw model
 output: no drift with lead is removed.
 """
 
@@ -185,8 +187,12 @@ def sheets(
 
 # ------------------------------------------------------------------------------------------- the extended runs
 GEPS_MEMBERS = 21
-CREDIT = {"gefs": "NOAA GEFS (AWS Open Data)", "geps": "ECCC GEPS (MSC Datamart)"}
-LABEL = {"gefs": "GEFS", "geps": "GEPS"}
+CREDIT = {
+    "gefs": "NOAA GEFS (AWS Open Data)",
+    "geps": "ECCC GEPS (MSC Datamart)",
+    "aifssubs": "AIFS-SUBS v0.1 (ECMWF, CC BY 4.0), run for this site from ECMWF open data",
+}
+LABEL = {"gefs": "GEFS", "geps": "GEPS", "aifssubs": "AIFS-SUBS"}
 
 
 def gefs_members(npz: Path):
@@ -194,12 +200,16 @@ def gefs_members(npz: Path):
     import polarcap as PC
 
     with np.load(npz) as f:
-        if "n_zg10" not in f.files:
+        if "n_zg10" in f.files:
+            z = f["n_zg10"]
+        elif "q" in f.files:  # packed: metres above an offset
+            z = f["q"] + float(f["offset"])
+        else:
             return None
-        z, ms = f["n_zg10"][:, :, ::-1].astype(np.float64), [str(m) for m in f["members"]]  # rows 90..19.5 N
+        z, ms = z[:, :, ::-1].astype(np.float64), [str(m) for m in f["members"]]  # rows 90..19.5 N
     if z.shape[2:] != (len(PC.CLAT), len(PC.CLON)):
         raise SystemExit(f"n_zg10 is not on the cells: {z.shape}")
-    names = ["Control" if m == "gec00" else str(int(m[3:])) for m in ms]
+    names = ["Control" if m == "gec00" else str(int(m[3:] if m.startswith("gep") else m[1:])) for m in ms]
     return names, [24 * d for d in range(1, z.shape[1] + 1)], z
 
 
@@ -234,7 +244,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=tuple(LABEL), required=True)
     ap.add_argument("--date", required=True)
-    ap.add_argument("--npz", help="GEFS: the run file gefs_live.py --stage fetch wrote")
+    ap.add_argument("--npz", help="GEFS: the run file gefs_live.py --stage fetch wrote; AIFS-SUBS: its packed heights")
     ap.add_argument("--out-dir", required=True, help="the model's loop folder (assets/<model>/anim)")
     a = ap.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -243,7 +253,7 @@ def main() -> int:
 
     init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:8]}")
     daily = a.model == "gefs"
-    got = gefs_members(Path(a.npz)) if daily else geps_members(a.date)
+    got = geps_members(a.date) if a.model == "geps" else gefs_members(Path(a.npz))
     if got is None:
         print(f"::warning::{LABEL[a.model]}: no member fields at 10 hPa for {a.date}: no member sheets", flush=True)
         return 0

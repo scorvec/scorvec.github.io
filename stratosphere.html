@@ -452,12 +452,12 @@ window.STAGE = {
                                    return "sst_anim.html?embed=1&manifest=" + (a === "hres" ? "t10_hres" : r) + "_manifest.json&region=" + r + "&regions=" + r; },
           ratio: function (a) { return a === "hres" ? "1259/700" : "1430/814"; }, about: "about-t10",
           cap: function (a) { var one = {hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[a]; return (one ? one + ", one run" : {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[a || "aifs"] + " ensemble mean, shaded where the members agree") + "; height in black."; }},
-  z10m: {label: "Every member's 10 hPa height", a: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
+  z10m: {label: "Every member's 10 hPa height", a: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"],["aifssubs","AIFS-SUBS"]]},
           b: function (a) { return a === "gefs" || a === "geps" ? {label: "Range", items: [["15","Days 1–15"],["35","Days 1–35"]]} : null; },
-          frame: function (a, b) { var m = a || "aifs", long = b === "35" && (m === "gefs" || m === "geps"), r = (long ? "z10m35_" : "z10m_") + m;
+          frame: function (a, b) { var m = a || "aifs", long = m === "aifssubs" || (b === "35" && (m === "gefs" || m === "geps")), r = (long ? "z10m35_" : "z10m_") + m;
                                    return "sst_anim.html?embed=1" + (long ? "&base=assets/" + m + "/anim" : "") + "&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r; },
-          ratio: function (a) { return a === "gefs" ? "1690/1130" : a === "geps" ? "1690/898" : "1690/1045"; }, about: "about-z10m",
-          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[a || "aifs"] + ": each member and the mean" + (b === "35" && a === "gefs" ? ", daily means" : "") + "; anomaly from ERA5 1991–2020."; }},
+          ratio: function (a) { return a === "gefs" ? "1690/1130" : a === "geps" ? "1690/898" : a === "aifssubs" ? "1690/1888" : "1690/1045"; }, about: "about-z10m",
+          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS, days 1–35"}[a || "aifs"] + ": each member and the mean" + (b === "35" && a === "gefs" ? ", daily means" : "") + "; anomaly from ERA5 1991–2020."; }},
   verify: {label: "How the recent runs verified", img: function () { return "assets/sst/runs/verify_strat.webp"; }, bust: "hourly", about: "about-verify", fit: false,
           cap: function () { return "00Z runs from 3 to 15 days ago; the analysis black."; }},
   vshape: {label: "Vortex shape: split or displaced", a: {label: "View", items: [["members","Members"],["all","All models"],["runs","Run to run"]]},
