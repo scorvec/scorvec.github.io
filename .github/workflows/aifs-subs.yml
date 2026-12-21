@@ -31,11 +31,16 @@ jobs:
           sparse-checkout: |
             scripts/gefs
             scripts/lib
+            scripts/strat
+            scripts/ecmwf
             assets/aifssubs
+            assets/sst/data
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - run: pip install --quiet numpy scipy eccodes matplotlib cartopy pandas
+      - run: |
+          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics, pinned to the tag
       - name: The run, its normals and the previous run's anomalies (release aifs-subs-run)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -43,6 +48,7 @@ jobs:
         run: |
           mkdir -p /tmp/subs
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_$D.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
           ls -la /tmp/subs
           [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
@@ -52,6 +58,14 @@ jobs:
         run: |
           set -o pipefail
           python scripts/gefs/aifs_subs.py --date "$D" --work /tmp/subs --site . | tee /tmp/subs/draw.log
+      - name: Stratosphere page, 100 hPa heat flux and dripping paint (from the members' reductions)
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          S="/tmp/subs/aifssubs_strat_$D.npz"
+          [ -s "$S" ] || exit 0
+          python scripts/strat/heatflux100_ext.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS heat flux failed: the previous figure stays"
+          python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
       - name: Keep this run's anomalies for the next run's change maps
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

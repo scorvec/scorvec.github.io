@@ -283,10 +283,10 @@ window.STAGE = {
           cap: function (a, b) { return a === "sec" ? "GEOS FP, 30-day mean; MERRA-2 normal in contours, shaded where significant." : "GEOS FP analyses to yesterday, then the 10-day forecast."; }},
   // split by range, so the medium-range models do not sit under weeks 3-5: fdrip keeps
   // the GEPS/GEFS days 1-35 drips (its old deep links fdrip/geps and fdrip/gefs still land), fdrip15 the AIFS-ENS/IFS-ENS ones
-  fdrip: {label: "Polar-cap height, 1000–10 hPa, days 1–35 (dripping paint)", a: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"]]},
-          img: function (a) { var m = a === "gefs" ? "gefs" : "geps"; return "assets/" + m + "/" + m + "_drip.webp"; },
+  fdrip: {label: "Polar-cap height, 1000–10 hPa, days 1–35 (dripping paint)", a: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"],["aifssubs","AIFS-SUBS"]]},
+          img: function (a) { var m = a === "gefs" || a === "aifssubs" ? a : "geps"; return "assets/" + m + "/" + m + "_drip.webp"; },
           bust: "hourly", about: "about-fdrip", fit: false,
-          cap: function (a) { return (a === "gefs" ? "GEFS" : "GEPS") + " ensemble mean after 60 days of GEOS FP."; }},
+          cap: function (a) { return (a === "gefs" ? "GEFS" : a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here)" : "GEPS") + " ensemble mean after 60 days of GEOS FP."; }},
   descent: {label: "Surface imprint index after a weak vortex", img: function () { return "assets/sst/ssw_imprint.webp"; }, bust: "hourly", about: "about-descent", fit: false,
           cap: function () { return "Every ensemble, November to April."; }},
   dwatch: {label: "Members with anomalies from 100 hPa down to 500 hPa", a: {label: "View", items: [["reach","How far down"],["ring","Ring or sector"],["link","Link to the stratosphere"],["absorb","Where the waves are absorbed"],["reachruns","How far down, run to run"],["ringruns","Westerlies, run to run"],["absorbruns","Wave driving, run to run"]]},
@@ -366,10 +366,10 @@ window.STAGE = {
                                     return c === "runs" ? "assets/sst/runs/heatflux_" + b + ".webp" : "assets/sst/" + (b === "aifs" ? "" : b + "_") + "heatflux100_" + h + ".webp"; }, bust: "hourly", about: "about-heatflux", fit: false,
           cap: function (a, b, c) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b]; return c === "runs" ? "The last runs, ensemble mean." : c === "map" ? m + "'s newest run; red poleward, grey where the members split." : m + (b === "geps" ? ", uncorrected" : ", members less the model's mean error") + "; against ERA5 1991–2020."; }},
   heatflux35: {label: "100 hPa eddy heat flux, days 1–35", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
-          b: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"]]},
-          img: function (a, b) { var h = a === "sh" ? "sh" : "nh";
-                                 return b === "gefs" ? "assets/gefs/gefs_heatflux100_" + h + ".webp" : "assets/geps/geps_heatflux100_" + h + ".webp"; }, bust: "hourly", about: "about-heatflux", fit: false,
-          cap: function (a, b) { return (b === "gefs" ? "GEFS, 31 members, less the model's mean error" : "GEPS, 21 members, uncorrected") + "; against ERA5 1991–2020."; }}
+          b: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"],["aifssubs","AIFS-SUBS"]]},
+          img: function (a, b) { var h = a === "sh" ? "sh" : "nh", m = b === "gefs" || b === "aifssubs" ? b : "geps";
+                                 return "assets/" + m + "/" + m + "_heatflux100_" + h + ".webp"; }, bust: "hourly", about: "about-heatflux", fit: false,
+          cap: function (a, b) { return (b === "gefs" ? "GEFS, 31 members, less the model's mean error" : b === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here), uncorrected, not yet verified" : "GEPS, 21 members, uncorrected") + "; against ERA5 1991–2020."; }}
 }
 };
 </script>

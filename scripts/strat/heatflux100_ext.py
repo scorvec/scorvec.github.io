@@ -17,6 +17,9 @@ Datamart keeps too few runs for that test, so GEPS is uncorrected.
         at 100 hPa (ifs_ens.py, Google Cloud mirror only), taken to 0.5 deg like GEPS and GEFS - wavenumbers 1-72 need
         no finer grid. The ensemble files carry no control at pressure levels; the control line is the IFS control from
         its own stream (ifs_ens.py ctrl_wind / ctrl_t100). Actions, in strat-ifs.yml.
+  aifssubs  ECMWF's AIFS-SUBS (beta), run off this repository: the members' fluxes arrive already reduced by the same
+        definitions (--npz, from release aifs-subs-run), their fields being too large to pass on. No control member and
+        no error correction: the model has no archive of runs to measure one on. Actions, in aifs-subs.yml.
   --days 15 (GEFS, GEPS): the days 1-15 product beside AIFS-ENS and IFS-ENS - the cycle strat-ifs.yml is on (00 or
         12Z; GEFS also 06 and 18Z), analysis to day 15, the members' fluxes from the shared fetch (strat_ens.py, part
         "flux"), the control first. GEFS keeps its measured error correction; GEPS stays uncorrected.
@@ -181,6 +184,14 @@ def shared(model: str, date: str, time: str):
     return SE.LAT, {k: d[f"flux_{k}"][keep] for k in ("tot", "k1", "k2")}, keep, reg
 
 
+def reduced(path: str):
+    """(lat, {tot, k1, k2}: (member, step, lat), {sib, can}: (member, step)) from a file of members' fluxes that were
+    reduced where the run was made."""
+    z = np.load(path)
+    f = {k: z[f"hf_{k}"].astype("float64") for k in ("tot", "k1", "k2")}
+    return z["hf_lat"], f, {k: z[f"hfr_{k}"].astype("float64") for k in HF.REGIONS}
+
+
 def fluxes_chunked(v, t, n: int = 10):
     """HF.fluxes over member chunks: the same numbers, a tenth of the peak memory (50 members x 16 steps of 0.5 deg
     fields go through a float64 FFT)."""
@@ -197,7 +208,7 @@ def regional_chunked(v, t, n: int = 10):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True, choices=("geps", "gefs", "ifs"))
+    ap.add_argument("--model", required=True, choices=("geps", "gefs", "ifs", "aifssubs"))
     ap.add_argument("--date", required=True)
     ap.add_argument(
         "--time",
@@ -208,6 +219,7 @@ def main() -> int:
         "--days", type=int, choices=(15, 35), help="GEPS/GEFS: 35 (default, the 00Z extended run) or 15 (any cycle)"
     )
     ap.add_argument("--map", action="store_true", help="days 1-15: also the maps every 12 hours (heatflux_map.py)")
+    ap.add_argument("--npz", help="aifssubs: the run's reduced fluxes")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--history", default=str(REPO / "assets" / "sst" / "data" / "heatflux100_history.json"))
     a = ap.parse_args()
@@ -219,12 +231,15 @@ def main() -> int:
     hour = int(a.time) if medium else 0
     init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:8]} {hour:02d}:00")
     leads = IFS_LEADS if medium else LEADS
-    name = {"geps": "GEPS", "gefs": "GEFS", "ifs": "IFS-ENS"}[a.model]
+    name = {"geps": "GEPS", "gefs": "GEFS", "ifs": "IFS-ENS", "aifssubs": "AIFS-SUBS"}[a.model]
     valid = pd.DatetimeIndex([init + pd.Timedelta(hours=L) for L in leads])
     if medium and a.model != "ifs":
         lat, f, kept, reg = shared(a.model, a.date, a.time)
         n = len(kept)
         has_cf = kept[0] == 0  # the control, when it arrived complete
+    elif a.model == "aifssubs":
+        lat, f, reg = reduced(a.npz)
+        n, has_cf = int(f["tot"].shape[0]), False
     else:
         v, t = {"geps": lambda: geps(a.date), "gefs": lambda: gefs(a.date), "ifs": lambda: ifs(a.date, a.time)}[
             a.model
@@ -293,7 +308,7 @@ def main() -> int:
             n,
             out / f"{a.model}_heatflux100_{hemi}.webp",
             HF.bias_note(tab, any(np.any(e != 0) for e in err.values())),
-            model=name if medium else f"{name} extended",
+            model=name if medium or a.model == "aifssubs" else f"{name} extended",
             warn=warn,
         )
         h = {

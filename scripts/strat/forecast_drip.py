@@ -3,6 +3,8 @@
 observed record of the last ~60 days, then the ensemble-mean forecast - for GEPS and GEFS (day 35, and with --days 15
 the days 1-15 product from any cycle, read from the shared strat_ens.py fetch), AIFS-ENS and IFS-ENS (day 15) - and the
 single runs of the AIFS-ENS control, AIFS single and the IFS control (day 15).
+AIFS-SUBS (ECMWF's beta sub-seasonal model, run off this repository) comes as --cache: its members' caps, reduced where
+the run was made, to day 35.
 
 Same scale as the MERRA-2 history drips (strat_history.py): every value is (cap height - the MERRA-2 harmonics+trend
 mean) / the MERRA-2 seasonal sd, from reference/drip_std.json (build_drip_ref.py, which reproduces the history
@@ -69,6 +71,7 @@ NAME = {
     "aifs1": "AIFS single",
     "ifs": "IFS-ENS",
     "hres": "IFS control",
+    "aifssubs": "AIFS-SUBS",
 }
 SOURCES = {
     "geps": "ECCC GEPS (MSC Datamart)",
@@ -79,6 +82,8 @@ SOURCES = {
     "ifs": "ECMWF IFS-ENS open data (CC BY 4.0), 50 perturbed members, 0.25°, Google Cloud mirror",
     "hres": "ECMWF open data (CC BY 4.0), the IFS control (ECMWF's unperturbed 9 km run, called HRES until May "
     "2026), 0.25°, Google Cloud mirror",
+    "aifssubs": "ECMWF AIFS-SUBS v0.1 (beta, weights CC BY 4.0), run for this site from ECMWF IFS open-data analyses; "
+    "not an ECMWF forecast",
 }
 G = 9.80665
 CAP_ROWS = tuple(range(101))  # 90-65N on the 0.25 deg grid: the rows an ECMWF cap mean needs
@@ -551,7 +556,8 @@ def main() -> int:
     elif cache and cache.exists():
         z = np.load(cache)
         C, leads = z["C"], [int(x) for x in z["leads"]]
-        lv = levels_of(a.model)
+        # a run reduced where it was made (AIFS-SUBS) names the levels it kept
+        lv = [float(x) for x in z["lev"]] if "lev" in z.files else levels_of(a.model)
     else:
         lv = levels_of(a.model)
         C, leads = {
@@ -633,7 +639,11 @@ def main() -> int:
     }
     (out / "data").mkdir(parents=True, exist_ok=True)
     (out / "data" / f"{a.model}_drip.json").write_text(json.dumps(doc, separators=(",", ":")))
-    if a.days == 15 or a.model not in ("geps", "gefs"):  # the days 1-15 drips: the ones the drip record holds
+    if a.days == 15 or a.model not in (
+        "geps",
+        "gefs",
+        "aifssubs",
+    ):  # the days 1-15 drips: the ones the drip record holds
         run = init + pd.Timedelta(hours=int(a.time))
         change(a.model, run, lv, days_f, mean, C.shape[0], out)
         import descent_watch as DW

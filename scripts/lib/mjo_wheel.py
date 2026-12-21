@@ -69,6 +69,17 @@ def _marks(tr) -> list[int]:
     return [int(np.argmin(np.abs(L - d))) for d in beads(L[-1])]
 
 
+def _bead_colours(tr, single: bool) -> list:
+    """A colour per bead: the model's on a figure of several ensembles; on a figure of one, a dark-to-light ramp by
+    lead, so that each day's ellipse can be told from the others and matched to its bead."""
+    k = len(_marks(tr))
+    if not single or k < 2:
+        return [MODEL[tr["key"]]] * k
+    import matplotlib.pyplot as plt
+
+    return [plt.matplotlib.colors.to_hex(c) for c in plt.get_cmap("plasma")(np.linspace(0.05, 0.8, k))]
+
+
 def _wheel(ax, lim: float) -> None:
     from matplotlib.patches import Circle, Polygon
 
@@ -185,10 +196,11 @@ def figure(title: str, obs, tracks: list[dict], out, footer=(), warn: str = "", 
         if tr.get("join", True) and len(ot):
             x, y = np.r_[o1[-1], a], np.r_[o2[-1], b]
         marks = _marks(tr)
-        for k in marks:
-            house.half(ax, m1[:, k], m2[:, k], colour)
+        bead = _bead_colours(tr, len(tracks) == 1)
+        for k, c in zip(marks, bead):
+            house.half(ax, m1[:, k], m2[:, k], c)
             if len(marks) <= 3:  # a short run's few beads: every member that day as well
-                ax.scatter(m1[:, k], m2[:, k], s=7, color=colour, alpha=0.4, lw=0, zorder=5)
+                ax.scatter(m1[:, k], m2[:, k], s=7, color=c, alpha=0.4, lw=0, zorder=5)
         ax.plot(
             x,
             y,
@@ -199,7 +211,7 @@ def figure(title: str, obs, tracks: list[dict], out, footer=(), warn: str = "", 
             solid_joinstyle="round",
             path_effects=[pe.Stroke(linewidth=4.6, foreground="white"), pe.Normal()],
         )
-        ax.scatter(a[marks], b[marks], s=285, color=colour, ec="white", lw=1.3, zorder=9)
+        ax.scatter(a[marks], b[marks], s=285, color=bead, ec="white", lw=1.3, zorder=9)
         for d, k in zip(beads(L[-1]), marks):
             ax.text(
                 a[k],
@@ -243,7 +255,7 @@ def figure(title: str, obs, tracks: list[dict], out, footer=(), warn: str = "", 
         top_a = max(top_a, float(np.nanmax(q[3])) + 0.25)
         axa.plot(tt, q[2], color=colour, lw=2.2, zorder=4, label=tr["label"])
         axa.scatter(
-            tt[_marks(tr)], q[2][_marks(tr)], s=34, color=colour, ec="white", lw=1.0, zorder=5
+            tt[_marks(tr)], q[2][_marks(tr)], s=34, color=_bead_colours(tr, n == 1), ec="white", lw=1.0, zorder=5
         )  # the beads' days
     axa.set_ylim(0, min(top_a, 4.5))
     axa.set_xlim(t0 - half, t1 + half)

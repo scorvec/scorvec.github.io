@@ -229,7 +229,7 @@ def render(date: str, work: Path, site: Path) -> None:
         work / f"{PREFIX}_run_{date}.npz", date=np.array(date), **{f"A_{t}": a.astype("float16") for t, a in A.items()}
     )
     for q in out.glob(f"{PREFIX}_*.webp"):  # a field or a change map this run did not draw
-        if q.name not in names:
+        if q.name.endswith(("_weekly.webp", "_change.webp")) and q.name not in names:
             q.unlink()
     meta = {
         "cycle": date,
