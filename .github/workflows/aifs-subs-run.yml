@@ -1,0 +1,62 @@
+name: AIFS-SUBS run (members)
+# Dispatch-only: run members of AIFS-SUBS v0.1 on the runner's CPU (scripts/aifssubs/run.py) and keep each member's
+# daily fields as an artifact. A run is split over dispatches by `first` and `members`: a member's seed is its index.
+on:
+  workflow_dispatch:
+    inputs:
+      cycle:
+        description: "cycle, YYYY-MM-DDTHH (00 UTC)"
+        required: true
+      first:
+        description: "index of the first member"
+        default: "0"
+      members:
+        description: "how many members"
+        default: "1"
+      days:
+        description: "days to run (46 = the model's range)"
+        default: "46"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aifs-subs-run-${{ inputs.cycle }}-${{ inputs.first }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/aifssubs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install --quiet torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet anemoi-inference==0.11.0 anemoi-models==0.9.6 anemoi-transform==0.4.1 anemoi-utils==0.5.6 \
+            earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 huggingface_hub scipy pandas
+      - name: Restore the checkpoint
+        id: ckpt
+        uses: actions/cache@v6
+        with:
+          path: /tmp/aifssubs/model
+          key: aifs-subs-crps-0.1
+      - name: Checkpoint (Hugging Face, ecmwf/aifs-subs-0.1, CC BY 4.0)
+        if: steps.ckpt.outputs.cache-hit != 'true'
+        run: |
+          python -c "from huggingface_hub import hf_hub_download as g; g('ecmwf/aifs-subs-0.1', 'aifs-subs-crps-0.1.ckpt', local_dir='/tmp/aifssubs/model')"
+      - name: Run
+        run: |
+          nproc; grep -m1 "model name" /proc/cpuinfo; free -g | sed -n 2p
+          python -W ignore scripts/aifssubs/run.py "${{ inputs.cycle }}" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
+            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ inputs.first }}" --members "${{ inputs.members }}" --days "${{ inputs.days }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aifs-subs-${{ inputs.cycle }}-m${{ inputs.first }}
+          path: /tmp/aifssubs/out/*.npz
+          retention-days: 3
