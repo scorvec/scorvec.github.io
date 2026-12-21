@@ -111,7 +111,7 @@ def month_field(blob: bytes) -> np.ndarray:
 
 
 def month_fields(month: pd.Period) -> np.ndarray | None:
-    m = f"{month:%Y%m}"
+    m = month.strftime("%Y%m")
     urls = [MONTH.format(m=m, code=code, name=name, last=month.days_in_month) for name, (code, _) in FIELDS.items()]
     with ThreadPoolExecutor(WORKERS) as pool:
         blobs = list(pool.map(get, urls))
@@ -167,7 +167,7 @@ def hour_fields(blob: bytes) -> np.ndarray:
         h = ec.codes_new_from_message(msg)
         try:
             key = tuple(ec.codes_get(h, k) for k in ("discipline", "parameterCategory", "parameterNumber"))
-            level = ec.codes_get(h, "typeOfFirstFixedSurface")
+            level = ec.codes_get(h, "typeOfFirstFixedSurface", int)
             seen.append((*key, level))
             if key not in want or level != SURFACE:
                 continue

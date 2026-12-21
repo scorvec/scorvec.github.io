@@ -13,7 +13,7 @@
 Every day still on the server and not yet in the file is fetched, oldest first; a day missing any of its files is
 left for a later run.
 
-    python scripts/sst/heat_release_gdps.py [--days 60]
+    python scripts/sst/heat_release_gdps.py [--days 40]
 """
 
 from __future__ import annotations
@@ -78,8 +78,11 @@ def day_fields(day: pd.Timestamp) -> np.ndarray | None:
     d = f"{day:%Y%m%d}"
     jobs = [(p, BASE.format(d=d, L=L, v=v)) for p, v in INSTANT.items() for L in HOURS]
     jobs += [(p, BASE.format(d=d, L=24, v=v)) for p, v in SUMMED.items()]
+    first = get(jobs[0][1])  # a day the server does not hold costs one request
+    if first is None:
+        return None
     with ThreadPoolExecutor(4) as pool:
-        blobs = list(pool.map(lambda job: get(job[1]), jobs))
+        blobs = [first, *pool.map(lambda job: get(job[1]), jobs[1:])]
     if any(b is None for b in blobs):
         return None
     got: dict[str, list] = {p: [] for p in D.PARTS}
@@ -99,7 +102,7 @@ def downward(fields: np.ndarray, ocean: np.ndarray) -> np.ndarray:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--days", type=int, default=60, help="how far back to look for days not yet held")
+    ap.add_argument("--days", type=int, default=40, help="how far back to look for days not yet held")
     a = ap.parse_args()
     ocean = D.ocean()
     have, _, _ = D.read("gdps_daily")
