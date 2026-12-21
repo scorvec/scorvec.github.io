@@ -69,7 +69,7 @@ CATS_BY_TAG = {"t2m": CATS, "pr": [("below", "YlOrBr"), ("near", "Greys"), ("abo
 DOMAINS = {
     "na": dict(label="North America", extent=(-132, -58, 22, 62), central=-97, proj="lambert"),
     "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
-    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=True),
+    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
 }
 Z3 = 0.4307272992954576  # the standard normal's upper tercile, Phi(Z3) = 2/3
 

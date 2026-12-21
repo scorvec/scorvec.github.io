@@ -74,7 +74,7 @@ DOMAINS = {
     # projection hides exactly that by wrapping the chain around the pole. Cut at
     # 70N/60S because Mercator's stretch is 1/cos(lat) and the map becomes
     # unreadable beyond that.
-    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=True),
+    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
 }
 # tag -> (title, units, colourmap, remove per-lead global mean, scale factor)
 # The global mean is removed only for height, where the 2001-2020-to-now climate

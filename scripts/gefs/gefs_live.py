@@ -328,7 +328,7 @@ MASKABLE = ("t2m", "pr", "zg500", "mslp")  # fields with a hindcast skill table
 DOMAINS = {
     "na": dict(label="North America", extent=(-168, -52, 12, 72), central=-110, proj="lambert"),
     "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
-    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=True),
+    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
 }
 SCALE_PCT = {"t2m": 99.3, "t850": 99.0, "zg500": 98.0, "mslp": 99.0}
 CONTOUR = {"mslp": (np.arange(880.0, 1084.0, 4.0), 0.6), "zg500": (np.arange(4680.0, 6121.0, 60.0), 0.5)}
