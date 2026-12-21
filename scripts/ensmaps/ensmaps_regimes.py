@@ -57,6 +57,7 @@ import regime_core as RC
 import regimes_ecmwf as RE
 
 RULE = "strong"  # the manifest's name for these labels: a run written under another rule is not compared with
+DRIFT_DAYS = 15  # lead days in the drift record: the leads every one of the page's models reaches
 LEAD_IN = 6  # days joined before day 1: PERSIST - 1 days of the 5-day mean, each needing two days before it
 TAIL_KEEP = 10  # days of day-1 means a model keeps for that
 MIN_MEMBERS = 10  # members complete on every day the labels need (as regimes_ecmwf)
@@ -113,7 +114,7 @@ def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, 
         with np.errstate(invalid="ignore"):
             mean = an.mean(1)
         arch["runs"][f"{first:%Y%m%d}"] = {
-            sk: np.round(RE.zonal_profile(mean[: RE.NDAYS["ifs"]], sk), 1).tolist() for sk in RC.SECTORS
+            sk: np.round(RE.zonal_profile(mean[:DRIFT_DAYS], sk), 1).tolist() for sk in RC.SECTORS
         }
         arch["runs"] = {k: arch["runs"][k] for k in sorted(arch["runs"])[-RE.DRIFT_KEEP :]}
         arch["note"] = (
@@ -123,7 +124,7 @@ def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, 
         arch_p.parent.mkdir(parents=True, exist_ok=True)
         arch_p.write_text(json.dumps(arch, separators=(",", ":")))
     # pairs verified before this run's first day only (a 12Z run's first day is the day after its start)
-    table = RE.drift_table(arch, first)
+    table = RE.drift_table(arch, first, DRIFT_DAYS)
     out, strong, applied, pre = {}, {}, {}, {}
     ref = RC.Ref()
     tail_p, tail = tail_archive(out_dir, mod.key)
