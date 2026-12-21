@@ -55,3 +55,17 @@ def merged(name: str, days: np.ndarray, flux: np.ndarray, keep_days: int | None 
         on = d > d.max() - np.timedelta64(keep_days, "D")
         d, f = d[on], f[on]
     write(name, d, f, **{**r0, **rest})
+
+
+def ocean() -> np.ndarray:
+    """(lat, lon) 1 over the sea, 0 over land: ERA5's land-sea mask once its file is there, until then the cells
+    whose centre lies outside Natural Earth's 1:110m land."""
+    _, _, rest = read("era5_monthly")
+    if "land" in rest:
+        return (rest["land"] < 0.5).astype("float64")
+    import cartopy.io.shapereader as shp
+    import shapely
+
+    land = shapely.union_all(list(shp.Reader(shp.natural_earth("110m", "physical", "land")).geometries()))
+    x, y = np.meshgrid(np.where(LON > 180, LON - 360, LON), LAT)
+    return (~shapely.contains_xy(land, x, y)).astype("float64")

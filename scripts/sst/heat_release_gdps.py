@@ -99,11 +99,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=60, help="how far back to look for days not yet held")
     a = ap.parse_args()
-    _, _, rest = D.read("era5_monthly")
-    if "land" not in rest:
-        print("no land-sea mask yet (the ERA5 file comes first)")
-        return 1
-    ocean = (rest["land"] < 0.5).astype("float64")
+    ocean = D.ocean()
     have, _, _ = D.read("gdps_daily")
     today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
     new = 0

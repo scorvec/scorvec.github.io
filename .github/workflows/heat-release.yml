@@ -2,7 +2,7 @@ name: heat-release
 # The El Niño heat-release view (enso.html): how much heat the tropical Pacific is giving the atmosphere, in charts
 # and maps. Every day: the new GDPS days (the 00Z run's first 24 hours, from ECCC's file server) join the table in
 # the release heat-release-v1, and the figures are drawn from it and the ERA5 tables heat-release-era5.yml keeps
-# there. The second firing is a backstop: it fetches only days still missing and commits only what changed.
+# there; until those exist the GDPS days are drawn on their own, as fluxes and not anomalies. The second firing is a backstop: it fetches only days still missing and commits only what changed.
 on:
   schedule:
   - cron: "50 6 * * *"
@@ -51,7 +51,11 @@ jobs:
       - name: The tables so far
         run: |
           mkdir -p "$HEAT_RELEASE_DIR"
-          gh release download "$TAG" --pattern '*.npz' --dir "$HEAT_RELEASE_DIR" --repo "$GITHUB_REPOSITORY"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "El Niño heat release: flux tables" \
+              --notes "Surface heat fluxes on a 1° tropical grid: ERA5 monthly and daily means (contains modified Copernicus Climate Change Service information) and daily means from ECCC's GDPS. Written by heat-release-era5.yml and heat-release.yml."
+          fi
+          gh release download "$TAG" --pattern '*.npz' --dir "$HEAT_RELEASE_DIR" --repo "$GITHUB_REPOSITORY" || echo "::warning::no tables in the release yet"
           ls -l "$HEAT_RELEASE_DIR"
 
       - name: New GDPS days

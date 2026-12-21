@@ -15,6 +15,9 @@ events    the El Niños of nino_history.json since 1979 at moderate strength or 
 maps      the last 30 days and the months since 1 June, coloured only where the mean lies outside the 10th-90th
           percentile of the same months in 1979 to last year
 
+model     until the ERA5 tables exist the GDPS days are drawn on their own, as the fluxes themselves and not as
+          anomalies: the daily chart and the 30-day maps
+
 outputs   assets/sst: heat_release_event_{air,net}.webp, heat_release_parts.webp, heat_release_daily.webp,
           heat_release_map_{30d,event}_{air,net}.webp
 
@@ -355,12 +358,12 @@ def outside(now: np.ndarray, past: np.ndarray) -> np.ndarray:
     return (now < lo) | (now > hi)
 
 
-def draw_map(field: np.ndarray, shown: np.ndarray, ocean: np.ndarray, title: str, sub: str, out: Path) -> None:
+def draw_map(field, shown, ocean, title: str, sub: str, out: Path, levels=LEVELS, colours="RdBu_r", label=None) -> None:
     from matplotlib.colors import BoundaryNorm
 
     fig, ax, H, pc = MS.open_map(extent=EXTENT, central=200)
-    cmap = plt.get_cmap("RdBu_r", len(LEVELS) + 1)
-    norm = BoundaryNorm(LEVELS, cmap.N, extend="both")
+    cmap = plt.get_cmap(colours, len(levels) + 1)
+    norm = BoundaryNorm(levels, cmap.N, extend="both")
     z = np.where(shown & (ocean > 0), field, np.nan)
     cf = ax.pcolormesh(
         D.LON, D.LAT, np.ma.masked_invalid(z), cmap=cmap, norm=norm, transform=pc, zorder=1, shading="nearest"
@@ -369,7 +372,7 @@ def draw_map(field: np.ndarray, shown: np.ndarray, ocean: np.ndarray, title: str
     for _, (s, n), (w, e) in REGIONS.values():
         ax.plot([w, e, e, w, w], [s, s, n, n, s], color=house.INK, lw=1.0, transform=pc, zorder=5)
     MS.heading(fig, H, title, sub)
-    MS.colorbar(fig, H, cf, "W/m² against normal, leaving the ocean").set_ticks(LEVELS)
+    MS.colorbar(fig, H, cf, label or "W/m² against normal, leaving the ocean").set_ticks(levels)
     MS.save(fig, out)
 
 
@@ -417,11 +420,74 @@ def maps(d: dict, key: str, evs: list[dict]) -> None:
     )
 
 
+def model_only() -> int:
+    """The GDPS days on their own: the fluxes themselves, by day and as 30-day maps."""
+    days, flux, _ = D.read("gdps_daily")
+    if days.size < 7:
+        print("no ERA5 monthly table and fewer than seven GDPS days")
+        return 1
+    t, ocean, got = pd.DatetimeIndex(days), D.ocean(), leaving(flux)
+    weights = region_weights(ocean)
+    fig, axes = plt.subplots(2, 1, figsize=(12.4, 7.4), sharex=True)
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.78, bottom=0.07, hspace=0.22)
+    now = {}
+    for ax, region in zip(axes, REGIONS):
+        for key, colour in (("air", house.INK), ("net", house.WARM)):
+            s = pd.Series(mean_over(got[key], weights[region]), index=t).asfreq("D")
+            ax.plot(s.index, s, color=colour, lw=0.8, alpha=0.35, zorder=2)
+            week = s.rolling(7, min_periods=7).mean()
+            ax.plot(week.index, week, color=colour, lw=2.6, zorder=3, label=f"{MEASURES[key]}, 7-day mean")
+            now[region, key] = float(week.dropna().iloc[-1]) if week.notna().any() else np.nan
+        ax.axhline(0, color=house.EDGE, lw=0.9, zorder=1)
+        ax.grid(color=house.GRID, lw=0.6)
+        ax.set_ylabel("W/m² leaving the ocean")
+        ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%-d %b"))
+        ax.set_title(REGIONS[region][0], loc="left", fontsize=10.5)
+        ax.spines[["top", "right"]].set_visible(False)
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles, names, loc="upper left", bbox_to_anchor=(0.06, 0.885), ncol=len(names), frameon=False, fontsize=9.5
+    )
+    title = f"Week to {t[-1]:%-d %B %Y}: the tropical Pacific gives the air {now['trop', 'air']:.0f} W/m², the equatorial Pacific {now['eq', 'air']:.0f}"
+    fig.text(0.012, 0.965, title, fontsize=13, fontweight="semibold")
+    sub = "GDPS 00Z runs, each one's first 24 hours; ocean cells only. The fluxes themselves, not departures from normal. Thin: each day."
+    fig.text(0.012, 0.925, sub, fontsize=9.5, color=house.INK2)
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    fig.savefig(ASSETS / "heat_release_daily.webp", dpi=150, pil_kwargs={"quality": 88, "method": 6})
+    plt.close(fig)
+    last = min(30, days.size)
+    span = f"{t[-last]:%-d %B} to {t[-1]:%-d %B %Y}"
+    tail = "Coloured: the mean flux itself, not its departure from normal. Boxes: the two regions of the chart. GDPS 00Z runs, each one's first 24 hours."
+    everywhere = np.ones_like(ocean, bool)
+    draw_map(
+        got["air"][-last:].mean(0),
+        everywhere,
+        ocean,
+        f"{MEASURES['air']}: {span}",
+        tail,
+        ASSETS / "heat_release_map_30d_air.webp",
+        levels=list(range(40, 261, 20)),
+        colours="YlOrRd",
+        label="W/m² leaving the ocean",
+    )
+    draw_map(
+        got["net"][-last:].mean(0),
+        everywhere,
+        ocean,
+        f"{MEASURES['net']}: {span}",
+        tail + " Blue: the ocean is gaining heat.",
+        ASSETS / "heat_release_map_30d_net.webp",
+        levels=[-200, -150, -100, -75, -50, -25, 25, 50, 75, 100, 150, 200],
+        label="W/m² leaving the ocean",
+    )
+    print(f"GDPS only: {days.size} days to {t[-1]:%Y-%m-%d}")
+    return 0
+
+
 def main() -> int:
     d = load()
     if d is None:
-        print("no ERA5 monthly table yet")
-        return 1
+        return model_only()
     evs = events()
     for key in MEASURES:
         event_figure(d, key, evs, ASSETS / f"heat_release_event_{key}.webp")
