@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """How much heat the tropical Pacific is giving the atmosphere through this El Niño, against past events.
 
-data      heat_release_data's three files: ERA5 monthly means from 1979, ERA5 by day for the last months, and the
-          GDPS 00Z run's first 24 hours for the days ERA5 has not reached
+data      heat_release_data's three files: JRA-3Q monthly means from 1979, JRA-3Q by day for the last months, and the
+          GDPS 00Z run's first 24 hours for the days JRA-3Q has not reached
 measures  heat to the air: latent + sensible heat leaving the surface; ocean's net loss: that plus the net
           longwave leaving, less the solar absorbed. Anomalies against each calendar month's 1991-2020 mean
           (between mid-months for a day)
-GDPS      its mean difference from ERA5, cell by cell and part by part over the days both hold (at least
+GDPS      its mean difference from JRA-3Q, cell by cell and part by part over the days both hold (at least
           MIN_OVERLAP), is taken off; with fewer shared days the GDPS days are left out
 regions   ocean cells of the equatorial Pacific (5°S-5°N, 160°E-80°W) and the tropical Pacific (20°S-20°N,
           120°E-80°W), area-weighted
@@ -15,7 +15,7 @@ events    the El Niños of nino_history.json since 1979 at moderate strength or 
 maps      the last 30 days and the months since 1 June, coloured only where the mean lies outside the 10th-90th
           percentile of the same months in 1979 to last year
 
-model     until the ERA5 tables exist the GDPS days are drawn on their own, as the fluxes themselves and not as
+model     until the JRA-3Q tables exist the GDPS days are drawn on their own, as the fluxes themselves and not as
           anomalies: the daily chart and the 30-day maps
 
 outputs   assets/sst: heat_release_event_{air,net}.webp, heat_release_parts.webp, heat_release_daily.webp,
@@ -112,17 +112,17 @@ def normal_on(day: pd.Timestamp, clim: np.ndarray) -> np.ndarray:
 
 
 def load() -> dict | None:
-    md, mf, rest = D.read("era5_monthly")
-    if md.size < 12 * 40 or "land" not in rest:
+    md, mf, _ = D.read("jra3q_monthly")
+    if md.size < 12 * 40:
         return None
     months = pd.PeriodIndex(md.astype("datetime64[M]"), freq="M")
-    ocean = (rest["land"] < 0.5).astype("float64")
+    ocean = D.ocean()
     monthly = leaving(mf)
     clim = {k: normals(months, v) for k, v in monthly.items()}
-    ed, ef, _ = D.read("era5_daily")
+    ed, ef, _ = D.read("jra3q_daily")
     gd, gf, _ = D.read("gdps_daily")
     both = np.intersect1d(ed, gd)
-    days, fields, source = list(ed), list(ef), ["era5"] * ed.size
+    days, fields, source = list(ed), list(ef), ["jra3q"] * ed.size
     drift = None
     if both.size >= MIN_OVERLAP:
         drift = gf[np.isin(gd, both)].mean(0) - ef[np.isin(ed, both)].mean(0)
@@ -156,7 +156,7 @@ def mean_over(field: np.ndarray, w: np.ndarray) -> np.ndarray:
 
 
 def month_table(d: dict, key: str, w: np.ndarray) -> tuple[pd.Series, pd.Series]:
-    """-> (the region's monthly anomaly, W/m²; the days behind each month): ERA5's monthly means, then the months
+    """-> (the region's monthly anomaly, W/m²; the days behind each month): JRA-3Q's monthly means, then the months
     after them from the days held, kept when they run unbroken from the month's first day to its last or to the
     newest day."""
     s = pd.Series(mean_over(d["monthly"][key], w), index=d["months"])
@@ -250,9 +250,9 @@ def event_figure(d: dict, key: str, evs: list[dict], out: Path) -> None:
             f"more than at this point of {below} of {n} past El Niños"
         )
     fig.text(0.012, 0.985, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
-    sub = "ERA5, anomalies against 1991–2020; ocean cells only. 1 ZJ = 10²¹ J."
+    sub = "JRA-3Q, anomalies against 1991–2020; ocean cells only. 1 ZJ = 10²¹ J."
     if d["days"].size and (d["source"] == "gdps").any():
-        sub += " The newest days are the GDPS 00Z run's first 24 hours, its mean difference from ERA5 removed."
+        sub += " The newest days are the GDPS 00Z run's first 24 hours, its mean difference from JRA-3Q removed."
     fig.text(0.012, 0.89, sub, fontsize=9.5, color=house.INK2)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
@@ -314,7 +314,7 @@ def daily_figure(d: dict, out: Path, last: int = 120) -> None:
     fig, axes = plt.subplots(2, 1, figsize=(12.4, 7.4), sharex=True)
     fig.subplots_adjust(left=0.065, right=0.985, top=0.78, bottom=0.07, hspace=0.22)
     on = d["days"] > d["days"][-1] - pd.Timedelta(days=last)
-    era, gdps = d["source"][on] == "era5", d["source"][on] == "gdps"
+    era, gdps = d["source"][on] == "jra3q", d["source"][on] == "gdps"
     t = d["days"][on]
     now = {}
     for ax, region in zip(axes, REGIONS):
@@ -344,9 +344,9 @@ def daily_figure(d: dict, out: Path, last: int = 120) -> None:
     )
     title = f"Week to {t[-1]:%-d %B %Y}: the tropical Pacific gives the air {now['trop', 'air']:+.0f} W/m² against normal, the equatorial Pacific {now['eq', 'air']:+.0f}"
     fig.text(0.012, 0.965, title, fontsize=13, fontweight="semibold")
-    sub = "Thin: each day. Solid: ERA5. Anomalies against 1991–2020, ocean cells only."
+    sub = "Thin: each day. Solid: JRA-3Q. Anomalies against 1991–2020, ocean cells only."
     if gdps.any():
-        sub += f" Dashed: the GDPS 00Z run's first 24 hours, less its mean difference from ERA5 over {d['overlap']} shared days."
+        sub += f" Dashed: the GDPS 00Z run's first 24 hours, less its mean difference from JRA-3Q over {d['overlap']} shared days."
     fig.text(0.012, 0.925, sub, fontsize=9.5, color=house.INK2)
     fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
@@ -380,7 +380,7 @@ def maps(d: dict, key: str, evs: list[dict]) -> None:
     months, m = d["months"], d["monthly"][key]
     past = months.year < months[-1].year
     name = MEASURES[key]
-    tail = "Coloured: only where the mean lies outside the 10th–90th percentile of the same months in 1979 to last year. Red: more heat leaving the ocean than normal. Boxes: the two regions of the charts. ERA5"
+    tail = "Coloured: only where the mean lies outside the 10th–90th percentile of the same months in 1979 to last year. Red: more heat leaving the ocean than normal. Boxes: the two regions of the charts. JRA-3Q"
     if d["days"].size >= 30:
         t = d["days"][-30:]
         now = d["daily"][key][-30:].mean(0)
@@ -424,7 +424,7 @@ def model_only() -> int:
     """The GDPS days on their own: the fluxes themselves, by day and as 30-day maps."""
     days, flux, _ = D.read("gdps_daily")
     if days.size < 7:
-        print("no ERA5 monthly table and fewer than seven GDPS days")
+        print("no JRA-3Q monthly table and fewer than seven GDPS days")
         return 1
     t, ocean, got = pd.DatetimeIndex(days), D.ocean(), leaving(flux)
     weights = region_weights(ocean)
