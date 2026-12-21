@@ -260,7 +260,7 @@
     <div class="chips">
       <div class="chip chip--model"><div class="l">model</div>
         <div class="model-pick" role="group" aria-label="Model">
-          <button type="button" class="pill on" data-model="geps" aria-pressed="true" title="Environment and Climate Change Canada">GEPS<small>Canada &middot; Mon, Thu</small></button><button type="button" class="pill" data-model="gefs" aria-pressed="false" title="NOAA">GEFS<small>NOAA &middot; daily</small></button>
+          <button type="button" class="pill on" data-model="geps" aria-pressed="true" title="Environment and Climate Change Canada">GEPS<small>Canada &middot; Mon, Thu</small></button><button type="button" class="pill" data-model="gefs" aria-pressed="false" title="NOAA">GEFS<small>NOAA &middot; daily</small></button><button type="button" class="pill" data-model="aifssubs" aria-pressed="false" title="ECMWF's machine-learning sub-seasonal model, run here from the IFS analysis">AIFS-SUBS<small>ECMWF beta &middot; self-run</small></button>
         </div></div>
       <div class="chip"><div class="l">cycle</div><div class="v" data-cycle>&ndash;</div><div class="s">extended run</div></div>
       <div class="chip"><div class="l">valid</div><div class="v"><b data-valid>&ndash;</b></div><div class="s">days 1&ndash;35</div></div>
@@ -289,6 +289,7 @@
       <div class="chart-card-footer">
         <span class="chart-sources" data-model="geps">Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a> &middot; GEPS8 hindcast 2001&ndash;2020 (ECCC, via the IRI Data Library) &middot; ECMWF AIFS-ENS and IFS-ENS open data (multi-model regimes): &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use &middot; ERA5: Copernicus Climate Change Service (C3S) / ECMWF, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of this information &middot; NCEP/NCAR Reanalysis 1, CPC teleconnection indices and CPC unified gauge precipitation (NOAA); EPO/WPO from ERA5 against the WeatherBench&nbsp;2 ERA5 climatology (Google Research); Long Paddock (Queensland Government) daily SOI &middot; NOAA GMGSI satellite OLR proxy</span>
         <span class="chart-sources" data-model="gefs" hidden>NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; ECMWF AIFS-ENS and IFS-ENS open data (multi-model regimes): &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use &middot; ERA5: Copernicus Climate Change Service (C3S) / ECMWF, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of this information &middot; NCEP/NCAR Reanalysis 1 and CPC indices and gauge precipitation (NOAA) &middot; EPO/WPO from ERA5 against the WeatherBench&nbsp;2 ERA5 climatology (Google Research)</span>
+        <span class="chart-sources" data-model="aifssubs" hidden>ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site and not an ECMWF forecast &middot; started from ECMWF IFS open-data analyses: &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, with the ECCC GDPS and NOAA GFS analyses above 50&nbsp;hPa &middot; normals: ERA5 1991&ndash;2020 (Copernicus Climate Change Service)</span>
         <span class="chart-updated" data-init>&ndash;</span>
       </div>
     </section>
@@ -357,19 +358,34 @@ var MODELS = {
     mjoCap: function (J) {
       return "GEFSv12 reforecast, 2000–2019 weekly starts, four-member ensemble mean, verified against the observed RMM (ERA5, the same arithmetic) on the valid date, ENSO removed from both. “now” is the starts within ±45 days of day-of-year " + J.doy_now + ". The dotted 31-member estimate in the figure (and cor_31_members_estimate in the data) is what the operational ensemble mean should reach.";
     }
+  },
+  // ECMWF's sub-seasonal machine-learning ensemble (v0.1, beta), run off the site from the IFS analysis: no hindcast
+  // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
+  aifssubs: {
+    name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
+    fields: FIELDS, products: ["weekly", "change"], masks: false,
+    meta: "assets/aifssubs/data/aifssubs.json",
+    eyebrow: "Days 1 to 35, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis",
+    base: "against ERA5 1991–2020, drift not removed", past: "hindcast", reliability: false,
+    cap: {
+      weekly: "Against the ERA5 1991–2020 normal; model drift not removed, not yet verified",
+      change: "This run minus the previous run; week 5 partial."
+    }
   }
 };
 var MODEL = new URLSearchParams(location.search).get("model");
 if (!MODELS[MODEL]) MODEL = "geps";
 var M = MODELS[MODEL];
-function D() { return M.dir + MODEL + "_"; }   // a figure's path up to its own name, e.g. assets/gefs/gefs_
+function D() { return M.dir + MODEL + "_"; }
+// the fields a model's run drew, where its metadata lists them (a field joins as its normal is built)
+function fieldsDrawn() { var F = META[MODEL] && META[MODEL].fields; return F ? M.fields.filter(function (f) { return F.indexOf(f[0]) >= 0; }) : M.fields; }   // a figure's path up to its own name, e.g. assets/gefs/gefs_
 var P = {
   mjo: {label: "MJO", a: {label:"View", items:[["phase","Phase diagram"],["hov","Propagation"],["skill","Hindcast skill"]]},
         img: function (a) { return D() + "mjo_" + (a==="skill" ? "skill" : a==="phase" ? "phase" : "hovmoller") + ".webp"; },
         cap: function (a) { return a==="phase" ? M.cap.phase : a==="hov" ? "OLR and 850 hPa wind, 15°S–15°N." : M.cap.skill; }},
   weekly: {label: "Weekly means, weeks 1–5", fit: false, a: DOMAINS,
-        b: function () { return {label:"Field", items: M.fields}; },
-        c: function (a,b) { return MASKABLE.indexOf(b) >= 0 ? {label:"Skill dots", items:[["off","Off"],["on","On"]]} : null; },
+        b: function () { return {label:"Field", items: fieldsDrawn()}; },
+        c: function (a,b) { return M.masks !== false && MASKABLE.indexOf(b) >= 0 ? {label:"Skill dots", items:[["off","Off"],["on","On"]]} : null; },
         img: function (a,b,c) { return D() + a + "_" + b + "_weekly" + (c==="on" ? "_masked" : "") + ".webp"; },
         cap: function (a,b,c) { return M.cap.weekly + (c==="on" ? "; dots where it has skill." : "."); }},
   probs: {label: "Weekly terciles — temperature & precipitation", fit: false, a: DOMAINS,
@@ -449,6 +465,12 @@ window.STAGE = {
   groups: GROUPS.map(function (g) { return { label: g[0], ico: g[1], items: g[2] }; }),
   guide: M.guide,
   products: P,
+  // a model's own product list, and no change maps until a run has an earlier one to compare with
+  allow: function (id) {
+    if (M.products && M.products.indexOf(id) < 0) return false;
+    var F = M.products && id === "change" && META[MODEL] && META[MODEL].figures;
+    return !F || F.some(function (f) { return f.indexOf("_change.webp") >= 0; });
+  },
   onRender: function (s) { sel = s; teleTable(s.p === "telecon"); mjoTable(s.p === "mjo" && s.a === "skill"); }
 };
 
@@ -613,7 +635,8 @@ document.querySelectorAll(".model-pick .pill").forEach(function (b) { b.addEvent
       return { cycle: j.cycle, init: j.init_date + " " + (j.init_hour || "00") + "Z", members: 21,
                valid: j.valid_from && j.valid_to ? md(j.valid_from) + " – " + md(j.valid_to) : null };
     },
-    gefs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures } : null; }
+    gefs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures } : null; },
+    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields } : null; }
   };
   dress();
   Object.keys(MODELS).forEach(function (m) {
@@ -658,6 +681,6 @@ document.querySelectorAll(".model-pick .pill").forEach(function (b) { b.addEvent
   </div>
 </footer>
 <!-- sf:end -->
-<script src="/assets/stage.js?v=13b7085f9f" defer></script>
+<script src="/assets/stage.js?v=4af1b5eff8" defer></script>
 </body>
 </html>

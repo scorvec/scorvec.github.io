@@ -450,7 +450,8 @@
   var titled = !!location.hash.replace(/^#/, "");
   // gated products: a page whose cards hide themselves when their data is missing
   // (seasonal.html) marks them gated; a hidden one drops out of the rail and is never put on the stage
-  function available(id) { var q = P[id]; if (!q || !q.gated || !q.dom) return !!q; var el = $(q.dom()); return !!el && !el.hidden; }
+  // STAGE.allow(id): a page whose products depend on a choice made on it (the model, on subseasonal.html)
+  function available(id) { var q = P[id]; if (q && S.allow && !S.allow(id)) return false; if (!q || !q.gated || !q.dom) return !!q; var el = $(q.dom()); return !!el && !el.hidden; }
   function firstAvailable() { for (var i = 0; i < ALL.length; i++) if (available(ALL[i])) return ALL[i]; return ORDER[0]; }
   // The control that had the focus is rebuilt by a render (the option pills, the figure); the focus goes to its
   // successor (the pressed pill of the same row, the selected plot in the list, the new figure), so a keyboard user
@@ -743,7 +744,7 @@
   addEventListener("hashchange", follow);
   addEventListener("popstate", follow);
   // a page whose products depend on data it loads after the first paint (a new run's key) redraws with this
-  S.refresh = function () { closeSheet(); render(); };
+  S.refresh = function () { closeSheet(); syncRail(); render(); };
   (function () {   // the family row's host, above the page's own option rows
     var oa = $("opts-a"); if (!oa || $("opts-f")) return;
     var hf = document.createElement("div"); hf.className = oa.className; hf.id = "opts-f"; oa.parentNode.insertBefore(hf, oa);

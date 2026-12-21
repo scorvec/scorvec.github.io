@@ -1,0 +1,92 @@
+name: AIFS-SUBS days 1-35
+
+# ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, beta), run off this repository from the IFS analysis:
+# ECMWF publishes the model's weights, not its forecasts. Each run arrives in release `aifs-subs-run` already reduced
+# to the GEFS page's run format; this workflow only draws the page's figures from it (scripts/gefs/aifs_subs.py).
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "run to draw, YYYYMMDD (its files must be in release aifs-subs-run)"
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: aifs-subs
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/gefs
+            scripts/lib
+            assets/aifssubs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet numpy scipy eccodes matplotlib cartopy pandas
+      - name: The run, its normals and the previous run's anomalies (release aifs-subs-run)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          mkdir -p /tmp/subs
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
+          ls -la /tmp/subs
+      - name: Weekly maps and change maps
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          set -o pipefail
+          python scripts/gefs/aifs_subs.py --date "$D" --work /tmp/subs --site . | tee /tmp/subs/draw.log
+      - name: Keep this run's anomalies for the next run's change maps
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          gh release upload aifs-subs-run "/tmp/subs/aifssubs_run_$D.npz" --clobber --repo "$GITHUB_REPOSITORY"
+          # a week of runs is enough for the change maps; the big run files go after two days
+          old=$(date -u -d "$D - 8 days" +%Y%m%d); big=$(date -u -d "$D - 2 days" +%Y%m%d)
+          gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | while read -r n; do
+            d=$(echo "$n" | grep -oE '[0-9]{8}' || true); [ -n "$d" ] || continue
+            case "$n" in
+              aifssubs_run_*) lim=$old ;;
+              *) lim=$big ;;
+            esac
+            if [ "$d" -lt "$lim" ]; then gh release delete-asset aifs-subs-run "$n" --yes --repo "$GITHUB_REPOSITORY" || echo "::warning::could not drop $n"; fi
+          done
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # snapshot + clean resync each attempt (the gefs.yml pattern)
+          SNAP=$(mktemp -d)
+          git add -A assets/aifssubs 2>/dev/null || true
+          git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
+          git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
+          git reset -q
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            tar xf "$SNAP/outs.tar" 2>/dev/null || true
+            while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
+            git add -A assets/aifssubs
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "aifs-subs: days 1-35 $(date -u +%Y-%m-%dT%H:%MZ)"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          exit 1

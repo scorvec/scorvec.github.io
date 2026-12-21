@@ -137,6 +137,26 @@ have been observed (ensemble mean, the control where none was archived; runs sta
 of one to two months before), and every product on the page has it removed. The largest terms can be polar: 500&nbsp;hPa height and
 sea-level pressure near the poles (about +100&nbsp;m and +10&nbsp;hPa at days 20&ndash;35 in the mid-October 2026 estimate); the figure
 gives the current values. Updated daily.</p>
+<h3>AIFS-SUBS: a model run for this page</h3>
+<p>AIFS-SUBS is ECMWF&rsquo;s machine-learning model for the sub-seasonal range (version 0.1, a beta): an ensemble that
+steps 24&nbsp;hours at a time to 46&nbsp;days on a grid of about 100&nbsp;km. ECMWF publishes the model itself and not
+its forecasts, so the forecasts shown here are made for this page, once a day when the machine that runs them is on:
+101 members from the 00Z ECMWF analysis and the one a day earlier. They are not ECMWF forecasts. Every member starts
+from the same analysis, and the spread comes from the noise the model draws at each step. The open ECMWF analysis
+stops at 10&nbsp;hPa and leaves out four of the model&rsquo;s levels; 30 and 5&nbsp;hPa are taken from the Canadian
+analysis and 70 and 2&nbsp;hPa from the American one.</p>
+<p>What differs from the other two models:</p>
+<ul>
+<li><strong>The reference.</strong> No hindcast of this model is held yet, so its anomalies are taken straight
+against the ERA5 1991&ndash;2020 normal and the model&rsquo;s drift with lead time is still in them. A model&rsquo;s
+drift usually grows with lead, so weeks 3 to 5 deserve more caution than on the other two.</li>
+<li><strong>The time of day.</strong> A day of this model is its state at 00Z, not a daily mean (rain and outgoing
+longwave radiation are the 24-hour totals). The normals are therefore of the 00Z state as well; against a daily-mean
+normal the daily cycle of temperature would appear as an anomaly.</li>
+<li><strong>What is shown.</strong> Weekly means and the change since the previous run, for days 1 to 35. The
+products that need a hindcast (skill dots, calibrated probabilities, the indices&rsquo; skill) are not drawn.</li>
+<li><strong>The record.</strong> None yet: the model has not been verified here.</li>
+</ul>
 </section>
 
 <h2>The figures</h2>
