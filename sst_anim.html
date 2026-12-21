@@ -344,14 +344,15 @@ if (imgEl.complete && imgEl.naturalWidth) postHeightSoon();
 addEventListener("load", postHeightSoon);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(postHeight);
 
-imgEl.addEventListener("click", () => {          // click → larger version
+imgEl.addEventListener("click", (ev) => {        // click → larger version
   // Embedded: ask the parent page to open its lightbox on the current frame
   // (lightbox.js listens for same-origin lb-show messages). Standalone or no
   // parent lightbox: open the raw frame, pinch-zoomable, in a new tab.
   if (document.body.classList.contains("embed")) {
     try {
       parent.postMessage({ type: "lb-show", src: imgEl.src,
-                           caption: dateEl ? dateEl.textContent : "" },
+                           caption: dateEl ? dateEl.textContent : "", frame: idx,
+                           x: ev.offsetX / imgEl.clientWidth, y: ev.offsetY / imgEl.clientHeight },
                          location.origin);
       return;
     } catch (e) { /* cross-origin parent — fall through */ }

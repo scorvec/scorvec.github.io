@@ -36,6 +36,7 @@ import pandas as pd
 
 LEVELS = np.arange(-1000, 1001, 100)  # m
 STEP = 480.0  # m: the height contours
+HEAD, FOOT = 0.82, 0.74  # inches: the title lines; the colour bar and the credit
 PITCH_X, PITCH_Y = 2.14, 2.42  # a stamp has radius 1; its name sits in the gap above
 WIDTH = 13.0  # inches
 INK, MUTED = "#1f1f1f", "#6f6b64"
@@ -69,6 +70,15 @@ def coast(south: float) -> tuple:
     return tuple(segs)
 
 
+def cells(n: int) -> dict:
+    """Where the stamps of a sheet of n sit, in fractions of its picture: columns, the first cell's left and top edge,
+    and a cell's width and height."""
+    cols = columns(n)
+    scale = WIDTH * 0.97 / (cols * PITCH_X)
+    H = HEAD + FOOT + -(-n // cols) * PITCH_Y * scale
+    return {"cols": cols, "x": 0.015, "y": HEAD / H, "w": 0.97 / cols, "h": PITCH_Y * scale / H}
+
+
 def demean(a: np.ndarray, lat: np.ndarray) -> np.ndarray:
     """a (..., lat, lon) less its own area mean."""
     w = np.cos(np.deg2rad(lat))[:, None] * np.ones(a.shape[-1])
@@ -89,7 +99,7 @@ def _sheet(title, sub, credit, stamps, lat, lon, out: Path) -> None:
     cols = columns(len(stamps))
     rows = -(-len(stamps) // cols)
     w, h = cols * PITCH_X, rows * PITCH_Y
-    head, foot = 0.82, 0.74  # inches: the title lines; the colour bar and the credit
+    head, foot = HEAD, FOOT
     scale = WIDTH * 0.97 / w  # inches per unit of the plane
     H = head + foot + h * scale
     with house.scaled(house.FRAME_TYPE):
@@ -154,12 +164,14 @@ def sheets(
 ) -> list:
     """A sheet per lead of z and anomaly (member, lead, lat, lon; m; lat rising to the pole) into out_dir/rid/, the
     members named `names`; states (member, lead) are vortex_shape's. daily: the fields are means of the day ending at
-    each lead, not the lead's own hour. -> the loop's frames, for its manifest."""
+    each lead, not the lead's own hour. The one-member view's files go beside the sheets (member_detail.py). -> the
+    loop's frames, for its manifest."""
+    import member_detail as MD
     import vortex_shape as VS
 
     d = out_dir / rid
     d.mkdir(parents=True, exist_ok=True)
-    for old in d.glob("*.webp"):
+    for old in (f for ext in ("webp", "bin", "json") for f in d.glob(f"*.{ext}")):
         old.unlink()
     a = demean(anomaly, lat)
     n = z.shape[0]
@@ -167,7 +179,7 @@ def sheets(
     sub = f"Run {init:%Y-%m-%d %HZ} · {n} members and their mean · shaded: anomaly, m · black every {STEP / 10:.0f} dam"
     if states is not None:
         sub += " · ringed: " + ", ".join(lab for _, lab in tag.values())
-    frames = []
+    frames, times = [], []
     for k, hr in enumerate(hours):
         valid = init + pd.Timedelta(hours=int(hr))
         stamps = [("Mean", z[:, k].mean(0), a[:, k].mean(0), None)]
@@ -181,6 +193,10 @@ def sheets(
         _sheet(f"{label} · every member's 10 hPa height: {when} (day {day})", sub + note, credit,
                stamps, lat, lon, d / f"D{day:02d}.webp")  # fmt: skip
         frames.append({"file": f"D{day:02d}.webp", "date": f"{valid:%Y-%m-%d}", "label": f"Day {day} · {when}"})
+        times.append(valid)
+    shapes = [[tag.get(int(s), (None, None))[1] for s in row] for row in states] if states is not None else [None] * n
+    MD.write(d, f"{init:%Y%m%d%H}", times, names, shapes, z, (z - anomaly).mean(0), lat, lon, cells(n + 1),
+             coast(float(lat[1])))  # fmt: skip
     print(f"  {len(frames)} member sheets -> {d}", flush=True)
     return frames
 
@@ -197,6 +213,7 @@ LABEL = {"gefs": "GEFS", "geps": "GEPS", "aifssubs": "AIFS-SUBS"}
 
 def gefs_members(npz: Path):
     """-> (names, hours, z (member, day, lat, lon)) on the cells from the run file's daily means, or None."""
+    import member_detail as MD
     import polarcap as PC
 
     with np.load(npz) as f:
@@ -209,8 +226,7 @@ def gefs_members(npz: Path):
         z, ms = z[:, :, ::-1].astype(np.float64), [str(m) for m in f["members"]]  # rows 90..19.5 N
     if z.shape[2:] != (len(PC.CLAT), len(PC.CLON)):
         raise SystemExit(f"n_zg10 is not on the cells: {z.shape}")
-    names = ["Control" if m == "gec00" else str(int(m[3:] if m.startswith("gep") else m[1:])) for m in ms]
-    return names, [24 * d for d in range(1, z.shape[1] + 1)], z
+    return MD.names_of(ms), [24 * d for d in range(1, z.shape[1] + 1)], z
 
 
 def geps_members(date: str):

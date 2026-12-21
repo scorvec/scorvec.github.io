@@ -1,0 +1,252 @@
+/* member_view.js - one member of an ensemble on its own, for the stratosphere page's "10 hPa height, every member"
+   (#z10m/<model>/<range, or nothing>/one/<member>): its 10 hPa height on a large polar map, a day at a time, and its zonal wind
+   at 10 hPa and heat flux at 100 hPa among the other members'.
+   The maps are drawn here from files the member sheets' step writes beside the sheets (scripts/lib/member_detail.py),
+   named after the run, so a file is never another run's. The wind and the flux come from files of their own: a member is
+   matched by name, and a series of another run is not drawn. */
+(function () {
+  "use strict";
+  var MODELS = {
+    aifs: { label: "AIFS-ENS", colour: "#b4541f", dir: "assets/sst/anim/", rid: "z10m_aifs", wind: "assets/sst/data/vortex_members_aifs.json", flux: "assets/sst/data/heatflux100.json" },
+    ifs: { label: "IFS-ENS", colour: "#1f4b6e", dir: "assets/sst/anim/", rid: "z10m_ifs", wind: "assets/sst/data/vortex_members_ifs.json", flux: "assets/sst/data/ifs_heatflux100.json" },
+    gefs: { label: "GEFS", colour: "#3b88c4", dir: "assets/sst/anim/", rid: "z10m_gefs", wind: "assets/sst/data/vortex_members_gefs.json", flux: "assets/sst/data/gefs_heatflux100.json" },
+    geps: { label: "GEPS", colour: "#2f7d4f", dir: "assets/sst/anim/", rid: "z10m_geps", wind: "assets/sst/data/vortex_members_geps.json", flux: "assets/sst/data/geps_heatflux100.json" }
+  };
+  [["gefs", "gefs35"], ["geps", "geps35"], ["aifssubs", "aifssubs"]].forEach(function (m) {
+    var base = MODELS[m[0]] || { label: "AIFS-SUBS", colour: "#b4541f" };
+    MODELS[m[1]] = { label: base.label, colour: base.colour, dir: "assets/" + m[0] + "/anim/", rid: "z10m35_" + m[0],
+                     wind: "assets/" + m[0] + "/data/" + m[0] + "_vortex_members.json", flux: "assets/" + m[0] + "/data/" + m[0] + "_heatflux100.json" };
+  });
+  var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r, below -1000 m to above 1000 m by 100
+  var STEP = 480, N = 660, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
+  var box = document.getElementById("z10-member"); if (!box) return;
+  var key = null, run = null, member = null, lead = 0, timer = null, token = 0, runs = {}, plane = null;
+
+  // ── files ────────────────────────────────────────────────────────────────────────────────────────────────────
+  function get(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status + " " + url); return r; }); }
+  function frameFile(path) {                              // the frames hosts in their order (frames_root.js), then here
+    var hosts = [window.FRAME_ROOT_STORE, window.FRAME_ROOT_CDN && window.FRAME_ROOT_CDN + "frames/", window.FRAME_ROOT_RAW, "/"].filter(Boolean);
+    return hosts.reduce(function (p, h) { return p.catch(function () { return get(h + path); }); }, Promise.reject());
+  }
+  function json(path) { return get(path + "?h=" + new Date().toISOString().slice(0, 13)).then(function (r) { return r.json(); }); }
+  function unpack(r) {
+    return r.arrayBuffer().then(function (b) {
+      var u = new Uint8Array(b);
+      if (u[0] !== 0x1f || u[1] !== 0x8b) return b;       // a host that already unpacked it
+      return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    });
+  }
+  function heights(R, name) {                             // name: a member's number in the list, or "normal"
+    return R.fields[name] || (R.fields[name] = frameFile(R.dir + "_" + name + ".bin").then(unpack).then(function (b) {
+      var q = new Int16Array(b), nx = R.doc.lon, z = new Float32Array(q.length), v = 0;
+      if (q.length !== R.doc.valid.length * R.doc.lat[2] * nx) throw new Error("size");
+      for (var i = 0; i < q.length; i++) { v = i % nx ? v + q[i] : q[i]; z[i] = v * R.doc.pack + R.doc.base; }
+      return z;
+    }).catch(function (e) { delete R.fields[name]; throw e; }));
+  }
+  function load(k) {
+    var M = MODELS[k];
+    if (runs[k]) return runs[k];
+    runs[k] = json(M.dir + M.rid + "_manifest.json").then(function (man) {
+      var dir = M.dir + M.rid + "/" + man.ver;
+      return Promise.all([
+        frameFile(dir + "_members.json").then(function (r) { return r.json(); }),
+        json(M.wind).catch(function () { return null; }), json(M.flux).catch(function () { return null; })
+      ]).then(function (x) {
+        var init = man.ver.slice(0, 4) + "-" + man.ver.slice(4, 6) + "-" + man.ver.slice(6, 8) + "T" + man.ver.slice(8, 10);
+        var R = { M: M, dir: dir, doc: x[0], init: init, fields: {} };
+        R.times = R.doc.valid.map(time);
+        R.wind = x[1] && x[1].names && sameRun(x[1], init) ? series(x[1], x[1].u6010) : null;
+        var h = x[2] && x[2].names && sameRun(x[2], init) ? x[2].hemispheres.nh : null;
+        R.flux = h ? series(x[2], h.tot.members, h.tot.control) : null;
+        return R;
+      });
+    });
+    runs[k].catch(function () { delete runs[k]; });
+    return runs[k];
+  }
+  function time(s) { return Date.parse(s.replace(" ", "T").slice(0, 16) + "Z"); }
+  function sameRun(j, init) { return j.init.slice(0, 13) === init; }
+  function series(j, rows, control) {
+    var by = {}; j.names.forEach(function (n, i) { by[n] = rows[i]; });
+    if (control && !by.Control) by.Control = control;
+    var names = Object.keys(by), mean = j.valid.map(function (_, k) {
+      var s = 0, n = 0; names.forEach(function (m) { var v = by[m][k]; if (v !== null) { s += v; n++; } }); return n ? s / n : null;
+    });
+    by.Mean = mean;
+    return { t: j.valid.map(time), by: by, names: names };
+  }
+
+  // ── the map ──────────────────────────────────────────────────────────────────────────────────────────────────
+  function grid(R) {                                      // each pixel's place among the cells
+    var la = R.doc.lat, nx = R.doc.lon, k = [la.join(), nx].join("/");
+    if (plane && plane.k === k) return plane;
+    var tan = Math.tan((90 - la[0]) * Math.PI / 360), dy = (la[1] - la[0]) / (la[2] - 1);
+    var fy = new Float32Array(N * N), fx = new Float32Array(N * N);
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      var x = 2 * (i + 0.5) / N - 1, y = 1 - 2 * (j + 0.5) / N, r = Math.hypot(x, y), n = j * N + i;
+      if (r > 1) { fy[n] = -1; continue; }
+      fy[n] = (90 - Math.atan(r * tan) * 360 / Math.PI - la[0]) / dy;
+      fx[n] = ((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1) * nx;
+    }
+    return (plane = { k: k, fy: fy, fx: fx });
+  }
+  function weights(t) { var s = t * t, c = s * t; return [(-c + 2 * s - t) / 2, (3 * c - 5 * s + 2) / 2, (-3 * c + 4 * s + t) / 2, (c - s) / 2]; }
+  function sample(z, at, ny, nx, G) {                     // cubic between the cells; rows past the pole come from across it
+    var out = new Float32Array(N * N);
+    function cell(r, c) { if (r > ny - 1) { r = 2 * (ny - 1) - r; c += nx / 2; } if (r < 0) r = 0; return z[at + r * nx + ((c % nx) + nx) % nx]; }
+    for (var n = 0; n < N * N; n++) {
+      if (G.fy[n] < 0) { out[n] = NaN; continue; }
+      var r0 = Math.floor(G.fy[n]), c0 = Math.floor(G.fx[n]), wr = weights(G.fy[n] - r0), wc = weights(G.fx[n] - c0), s = 0;
+      for (var a = 0; a < 4; a++) for (var b = 0; b < 4; b++) s += wr[a] * wc[b] * cell(r0 + a - 1, c0 + b - 1);
+      out[n] = s;
+    }
+    return out;
+  }
+  function contours(g, ctx) {                             // marching squares every fourth pixel
+    var D = 4, q = [];
+    ctx.beginPath();
+    for (var j = 0; j + D < N; j += D) for (var i = 0; i + D < N; i += D) {
+      var v = [g[j * N + i], g[j * N + i + D], g[(j + D) * N + i + D], g[(j + D) * N + i]];
+      if (v.some(isNaN)) continue;
+      var lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+      for (var L = Math.ceil(lo / STEP) * STEP; L <= hi; L += STEP) {
+        q.length = 0;
+        [[i, j, 0, 1, D, 0], [i + D, j, 1, 2, 0, D], [i + D, j + D, 2, 3, -D, 0], [i, j + D, 3, 0, 0, -D]].forEach(function (e) {
+          var a = v[e[2]], b = v[e[3]];
+          if ((a < L) !== (b < L)) { var t = (L - a) / (b - a); q.push([e[0] + t * e[4], e[1] + t * e[5]]); }
+        });
+        for (var k = 0; k + 1 < q.length; k += 2) { ctx.moveTo(q[k][0], q[k][1]); ctx.lineTo(q[k + 1][0], q[k + 1][1]); }
+      }
+    }
+    ctx.stroke();
+  }
+  function drawMap(R, z, normal) {
+    var ny = R.doc.lat[2], nx = R.doc.lon, at = lead * ny * nx, G = grid(R), la = R.doc.lat;
+    var a = new Float32Array(ny * nx), sum = 0, wt = 0;
+    for (var j = 0; j < ny; j++) {
+      var w = Math.cos((la[0] + j * (la[1] - la[0]) / (ny - 1)) * Math.PI / 180);
+      for (var i = 0; i < nx; i++) { var d = z[at + j * nx + i] - normal[at + j * nx + i]; a[j * nx + i] = d; sum += w * d; wt += w; }
+    }
+    for (i = 0; i < a.length; i++) a[i] -= sum / wt;      // as the sheets: less its own mean over the map
+    var shade = sample(a, 0, ny, nx, G), cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), im = ctx.createImageData(N, N);
+    for (i = 0; i < N * N; i++) {
+      if (isNaN(shade[i])) continue;
+      var c = RGB[Math.max(0, Math.min(21, Math.floor(shade[i] / 100) + 11))];
+      im.data[4 * i] = c[0]; im.data[4 * i + 1] = c[1]; im.data[4 * i + 2] = c[2]; im.data[4 * i + 3] = 255;
+    }
+    ctx.clearRect(0, 0, N, N); ctx.putImageData(im, 0, 0);
+    ctx.save(); ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.clip();
+    ctx.strokeStyle = "#5a5650"; ctx.lineWidth = 0.9; ctx.beginPath();
+    R.doc.coast.forEach(function (s) { s.forEach(function (p, k) { ctx[k ? "lineTo" : "moveTo"](N / 2 * (1 + p[0]), N / 2 * (1 - p[1])); }); });
+    ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.5; contours(sample(z, at, ny, nx, G), ctx);
+    ctx.restore();
+    ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.stroke();
+  }
+  var RGB = FILL.map(function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); });
+
+  // ── the two charts ───────────────────────────────────────────────────────────────────────────────────────────
+  function fmt(t, hour) {
+    var d = new Date(t), s = d.getUTCDate() + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getUTCMonth()];
+    return hour ? "Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getUTCDay()] + " " + s + " " + ("0" + d.getUTCHours()).slice(-2) + "Z" : s;
+  }
+  function chart(R, S, el, title, unit) {
+    var W = Math.max(320, Math.min(560, el.clientWidth || 560)), H = 250, L = 48, B = 30, T = 34, X1 = W - 8, mine = S && S.by[R.doc.names[member]];
+    if (!S || !mine) { el.innerHTML = '<p class="mv-none">' + title + ": " + (S ? "not available for this member." : "this run's values are not published yet.") + "</p>"; return; }
+    var t0 = Math.min(R.times[0], S.t[0]), t1 = Math.max(R.times[R.times.length - 1], S.t[S.t.length - 1]), lo = 0, hi = 0;
+    S.names.forEach(function (n) { S.by[n].forEach(function (v) { if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
+    var st = [5, 10, 20, 50, 100].filter(function (s) { return (hi - lo) / s <= 6; })[0] || 200;
+    lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+    function x(t) { return L + (t - t0) / (t1 - t0) * (X1 - L); }
+    function y(v) { return T + (hi - v) / (hi - lo) * (H - B - T); }
+    function path(row) { var up = true; return row.map(function (v, k) { if (v === null) { up = true; return ""; } var c = (up ? "M" : "L") + x(S.t[k]).toFixed(1) + " " + y(v).toFixed(1); up = false; return c; }).join(""); }
+    var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + title + '"><text x="' + L + '" y="18" class="mv-t">' + title + ", " + unit + "</text>";
+    for (var v = lo; v <= hi + 1e-6; v += st) s += '<line x1="' + L + '" x2="' + X1 + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (v === 0 ? "#8a8680" : "#e6e3dc") + '" stroke-width="' + (v === 0 ? 1.5 : 1) + '"/><text x="' + (L - 7) + '" y="' + (y(v) + 5) + '" text-anchor="end">' + String(v).replace("-", "\u2212") + "</text>";
+    var days = Math.round((t1 - t0) / DAY), every = (days > 20 ? 7 : 3) * (W < 430 ? 2 : 1);
+    for (var d = 0; d <= days; d += every) { var td = t0 + d * DAY; s += '<text x="' + Math.max(L + 14, Math.min(X1 - 20, x(td))) + '" y="' + (H - 8) + '" text-anchor="middle">' + fmt(td) + "</text>"; }
+    s += '<path d="' + S.names.map(function (n) { return path(S.by[n]); }).join("") + '" fill="none" stroke="' + OTHER + '" stroke-width="0.8" opacity="0.4"/>';
+    if (member) s += '<path d="' + path(S.by.Mean) + '" fill="none" stroke="' + INK + '" stroke-width="2" stroke-dasharray="6 4"/>';
+    s += '<path d="' + path(mine) + '" fill="none" stroke="' + R.M.colour + '" stroke-width="3.2"/>';
+    s += '<line class="mv-now" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="' + INK + '" stroke-width="1.4"/></svg>';
+    el.innerHTML = s; el._x = x;
+    el.firstChild.onclick = function (ev) {
+      var r = this.getBoundingClientRect(), at = t0 + ((ev.clientX - r.left) / r.width * W - L) / (X1 - L) * (t1 - t0), best = 0;
+      R.times.forEach(function (t, k) { if (Math.abs(t - at) < Math.abs(R.times[best] - at)) best = k; });
+      stop(); lead = best; paint();
+    };
+  }
+  function value(S, name, t) {                            // a series' value nearest the map's time, within half a day
+    if (!S || !S.by[name]) return null;
+    var k = 0; S.t.forEach(function (u, i) { if (Math.abs(u - t) < Math.abs(S.t[k] - t)) k = i; });
+    return Math.abs(S.t[k] - t) <= DAY / 2 ? S.by[name][k] : null;
+  }
+
+  // ── the block ────────────────────────────────────────────────────────────────────────────────────────────────
+  function $(q) { return box.querySelector(q); }
+  function build() {
+    box.innerHTML = '<div class="mv-bar"><label>Member <select class="mv-m"></select></label><button type="button" class="mv-prev" aria-label="Previous member">\u2190</button><button type="button" class="mv-next" aria-label="Next member">\u2192</button>' +
+      '<button type="button" class="mv-play">Play</button><input type="range" class="mv-day" min="0" value="0" aria-label="Day of the forecast"><b class="mv-when"></b></div>' +
+      '<div class="mv-cols"><figure><canvas width="' + N + '" height="' + N + '" role="img"></canvas><figcaption class="mv-key"><span>\u22121000</span><i></i><span>+1000 m</span></figcaption></figure>' +
+      '<div class="mv-charts"><p class="mv-now-text"></p><div class="mv-u"></div><div class="mv-f"></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p></div></div>';
+    $(".mv-key i").style.background = "linear-gradient(90deg," + FILL.map(function (c, i) { return c + " " + 100 * i / 22 + "% " + 100 * (i + 1) / 22 + "%"; }).join(",") + ")";
+    $(".mv-m").onchange = function () { pick(+this.value); };
+    $(".mv-prev").onclick = function () { pick((member + run.doc.names.length - 1) % run.doc.names.length); };
+    $(".mv-next").onclick = function () { pick((member + 1) % run.doc.names.length); };
+    $(".mv-day").oninput = function () { stop(); lead = +this.value; paint(); };
+    $(".mv-play").onclick = function () {
+      if (timer) { stop(); return; }
+      this.textContent = "Pause";
+      timer = setInterval(function () { if (!box.offsetParent) { stop(); return; } lead = (lead + 1) % run.times.length; paint(); }, 450);
+    };
+  }
+  function stop() { clearInterval(timer); timer = null; var b = $(".mv-play"); if (b) b.textContent = "Play"; }
+  function title(i) { var n = run.doc.names[i]; return i === 0 ? "Ensemble mean" : n === "Control" ? "Control" : "Member " + n; }
+  function pick(i) {
+    member = i; $(".mv-m").value = i;
+    history.replaceState(null, "", location.hash.replace(/(\/one)(\/.*)?$/, "$1/" + encodeURIComponent(run.doc.names[i])));
+    chart(run, run.wind, $(".mv-u"), "Zonal wind, 60\u00b0N, 10 hPa", "m/s");
+    chart(run, run.flux, $(".mv-f"), "Eddy heat flux, 45\u201375\u00b0N, 100 hPa", "K m/s");
+    $(".mv-c1").style.color = run.M.colour; $(".mv-name").textContent = title(i);
+    box.querySelectorAll(".mv-mean").forEach(function (e) { e.hidden = i === 0; });
+    paint();
+  }
+  function paint() {
+    var R = run, i = member, my = ++token, name = R.doc.names[i], t = R.times[lead];
+    $(".mv-day").value = lead;
+    $(".mv-when").textContent = fmt(t, R.M.rid !== "z10m35_gefs") + ", day " + Math.max(Math.round((t - time(R.init + ":00")) / DAY) + (R.M.rid === "z10m35_gefs" ? 1 : 0), 0);
+    var u = value(R.wind, name, t), f = value(R.flux, name, t), shape = R.doc.shapes[i] && R.doc.shapes[i][lead];
+    function n(v, d) { return v.toFixed(d).replace("-", "\u2212"); }
+    $(".mv-now-text").innerHTML = "<b>" + R.M.label + ", " + title(i).toLowerCase() + "</b>" + (shape ? " \u00b7 " + shape : "") + (u === null ? "" : " \u00b7 wind " + n(u, 0) + " m/s") + (f === null ? "" : " \u00b7 heat flux " + n(f, 0) + " K m/s");
+    box.querySelectorAll(".mv-u, .mv-f").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
+    $("canvas").setAttribute("aria-label", title(i) + ", 10 hPa height, " + fmt(t, true));
+    Promise.all([heights(R, i), heights(R, "normal")]).then(function (z) { if (my === token) drawMap(R, z[0], z[1]); },
+      function () { if (my === token) $(".mv-now-text").textContent = "This member's map could not be loaded; try again in a minute."; });
+  }
+  function modelKey(a, b) { return (a || "aifs") + (b === "35" && (a === "gefs" || a === "geps") ? "35" : ""); }
+
+  window.MemberView = {
+    // the stage shows the product: load the run (a click on a stamp needs its layout), and draw it when it is the view
+    show: function (a, b, one) {
+      var k = modelKey(a, b); stop();
+      if (one && key !== k) { box.innerHTML = '<p class="mv-none">Loading\u2026</p>'; key = null; }
+      load(k).then(function (R) {
+        if (!one) return;
+        if (key !== k) { build(); key = k; run = R; if (lead >= R.times.length) lead = 0;
+          $(".mv-day").max = R.times.length - 1;
+          $(".mv-m").innerHTML = R.doc.names.map(function (n, i) { return '<option value="' + i + '">' + (i ? n : "Ensemble mean") + "</option>"; }).join(""); }
+        var want = decodeURIComponent((/\/one\/([^/]+)$/.exec(location.hash) || [])[1] || ""), i = R.doc.names.indexOf(want);
+        pick(i >= 0 ? i : 1);
+      }).catch(function () { if (one) box.innerHTML = '<p class="mv-none">This run\u2019s members are not published yet; they appear after the next run.</p>'; });
+    },
+    // a click on a stamp: true when it opened that member
+    pick: function (a, b, x, y, frame) {
+      var k = modelKey(a, b); if (!runs[k] || !(x >= 0)) return false;
+      runs[k].then(function (r) { var c = r.doc.cells, i = Math.floor((y - c.y) / c.h) * c.cols + Math.floor((x - c.x) / c.w);
+        if (y < c.y || x < c.x || x >= c.x + c.cols * c.w || !r.doc.names[i]) return;
+        lead = Math.min(frame || 0, r.times.length - 1);
+        location.hash = "#z10m/" + (a || "aifs") + "/" + (a === "gefs" || a === "geps" ? b || "15" : "") + "/one/" + encodeURIComponent(r.doc.names[i]); });
+      return true;
+    }
+  };
+})();

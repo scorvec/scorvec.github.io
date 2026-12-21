@@ -18,6 +18,7 @@
   </div>
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder" id="dom-holder">
+    <div id="z10-member" hidden></div>
     <!-- the SEAS5 stratosphere cards (#stratCard, #sswCard); drawn
          by /assets/seas5-cards.js from the same JSON, loaded on the Season group's first visit -->
     <div id="dom-s5vortex" class="card s5card" hidden>
@@ -186,6 +187,8 @@
     }
     </script>
 <script src="/assets/strat_nav.js"></script>
+<script src="/assets/frames_root.js"></script>
+<script src="/assets/member_view.js"></script>
 <script>
 // old deep links to the drips' days 1-15 models, which moved when the drips were split by range
 (function () { var m = location.hash.match(/^#fdrip\/(aifs|ifs)(\/|$)/);
@@ -246,10 +249,14 @@ window.STAGE = {
           cap: function (a) { var one = {hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[a]; return (one ? one + ", one run" : {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[a || "aifs"] + " ensemble mean, shaded where the members agree") + "; height in black."; }},
   z10m: {label: "Every member's 10 hPa height", a: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"],["aifssubs","AIFS-SUBS"]]},
           b: function (a) { return a === "gefs" || a === "geps" ? {label: "Range", items: [["15","Days 1–15"],["35","Days 1–35"]]} : null; },
+          c: {label: "Show", items: [["all","Every member"],["one","One member"]]},
+          dom: function (a, b, c) { return c === "one" ? "z10-member" : null; }, ownHash: function (a, b, c) { return c === "one"; },
+          pick: function (a, b, c, x, y, frame) { return window.MemberView.pick(a, b, x, y, frame); },
           frame: function (a, b) { var m = a || "aifs", long = m === "aifssubs" || (b === "35" && (m === "gefs" || m === "geps")), r = (long ? "z10m35_" : "z10m_") + m;
                                    return "sst_anim.html?embed=1" + (long ? "&base=assets/" + m + "/anim" : "") + "&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r; },
           ratio: function (a) { return a === "gefs" ? "1690/1130" : a === "geps" ? "1690/898" : a === "aifssubs" ? "1690/1888" : "1690/1045"; }, about: "about-z10m",
-          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS, days 1–46"}[a || "aifs"] + ": each member and the mean" + (b === "35" && a === "gefs" ? ", daily means" : "") + "; anomaly from ERA5 1991–2020."; }},
+          cap: function (a, b, c) { if (c === "one") return "10 hPa height (black, every 48 dam) and its anomaly from ERA5 1991–2020 (shaded). Click a chart to move the map to that day.";
+                                    return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS, days 1–46"}[a || "aifs"] + ": click a member to open it" + (b === "35" && a === "gefs" ? ", daily means" : "") + "; anomaly from ERA5 1991–2020."; }},
   verify: {label: "How the recent runs verified", img: function () { return "assets/sst/runs/verify_strat.webp"; }, bust: "hourly", about: "about-verify", fit: false,
           cap: function () { return "00Z runs from 3 to 15 days ago; the analysis black."; }},
   vshape: {label: "Vortex shape: split or displaced", a: {label: "View", items: [["members","Members, days 1–15"],["ext","Members, extended range"],["all","All models"],["runs","Run to run"]]},
@@ -453,10 +460,30 @@ window.STAGE = {
     if (sel.p === "c3svdaily") startVX(true);
     if (sel.p === "fluxrec") drawFluxRec(sel);
     if (sel.p === "compass") startCompass(sel);
+    if (sel.p === "z10m") window.MemberView.show(sel.a, sel.b, sel.c === "one");
   };
 })();
 </script>
 <style>
+/* one member of the 10 hPa sheets (assets/member_view.js) */
+#z10-member .mv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; margin: 0 0 0.8rem; font-size: 1rem; }
+#z10-member .mv-bar select, #z10-member .mv-bar button { font: inherit; padding: 0.3rem 0.7rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+#z10-member .mv-day { flex: 1 1 180px; min-width: 120px; accent-color: var(--accent); }
+#z10-member .mv-when { min-width: 11.5em; font-weight: 600; }
+#z10-member .mv-cols { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+#z10-member figure { margin: 0; }
+#z10-member canvas { display: block; width: 100%; height: auto; }
+#z10-member .mv-key { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.95rem; color: var(--ink2); }
+#z10-member .mv-key i { width: 46%; height: 12px; border: 1px solid var(--edge); }
+#z10-member svg { display: block; width: 100%; height: auto; cursor: pointer; margin-bottom: 0.6rem; }
+#z10-member svg text { font: 15px var(--sans, inherit); fill: #3d3a35; }
+#z10-member svg .mv-t { font-weight: 600; font-size: 16px; fill: #1f1f1f; }
+#z10-member .mv-now-text { margin: 0 0 0.6rem; font-size: 1.05rem; }
+#z10-member .mv-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin: 0; font-size: 0.95rem; color: var(--ink2); }
+#z10-member .mv-legend i { width: 26px; display: inline-block; }
+#z10-member .mv-legend [hidden] { display: none; }
+#z10-member .mv-none { padding: 1.6rem 1rem; text-align: center; color: var(--muted); }
+@media (max-width: 860px) { #z10-member .mv-cols { grid-template-columns: minmax(0, 1fr); } }
 /* the wave compass */
 .wc-cols { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; align-items: flex-start; margin: 0.6rem 0 0.2rem; }
 .wc-fig { margin: 0; flex: 1 1 340px; max-width: 520px; min-width: 0; }

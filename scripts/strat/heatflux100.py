@@ -751,6 +751,7 @@ def main() -> int:
     doc = {
         "init": init.isoformat(),
         "members": int(v.sizes["number"]),
+        "names": [str(i + 1) for i in range(v.sizes["number"])],  # the perturbed members; the control is its own line
         "band": list(BAND),
         "k_max": K_MAX,
         "valid": [d.strftime("%Y-%m-%d %H:%M") for d in valid],

@@ -357,7 +357,7 @@ jobs:
           set -euo pipefail
           : > /tmp/winds.list
           for p in assets/sst/ifs_heatflux100_nh.webp assets/sst/ifs_heatflux100_sh.webp assets/sst/data/ifs_heatflux100.json \
-                   assets/sst/data/runs/vortex_{ifs,hres,gdps,geosfp}.json assets/sst/vortex_members_ifs.webp \
+                   assets/sst/data/runs/vortex_{ifs,hres,gdps,geosfp}.json assets/sst/vortex_members_ifs.webp assets/sst/data/vortex_members_ifs.json \
                    assets/sst/data/runs/heatflux_ifs.json assets/sst/runs/heatflux_ifs.webp \
                    assets/sst/anim/heatflux_map_ifs_manifest.json \
                    assets/sst/descent_ifs.webp assets/sst/descent_sectors_ifs.webp assets/sst/anim/descent_{ifs,hres}_manifest.json \
@@ -743,7 +743,7 @@ jobs:
                      assets/sst/telecon_${m}.webp assets/sst/nao_${m}.webp assets/sst/anim/z100_${m} assets/sst/anim/z100_${m}_manifest.json \
                      assets/sst/vshape_${m}.webp assets/sst/anim/t10_${m} assets/sst/anim/z10m_${m} assets/sst/anim/t10_${m}_manifest.json assets/sst/anim/z10m_${m}_manifest.json \
                      assets/sst/anim/heatflux_map_${m} assets/sst/anim/heatflux_map_${m}_manifest.json \
-                     assets/sst/descent_${m}.webp assets/sst/vortex_members_${m}.webp \
+                     assets/sst/descent_${m}.webp assets/sst/vortex_members_${m}.webp assets/sst/data/vortex_members_${m}.json \
                      assets/sst/dwatch_reach_${m}.webp assets/sst/dwatch_ring_${m}.webp assets/sst/data/dwatch_${m}.json \
                      assets/sst/data/runs/{vortex,heatflux,drip,waves,polarcap,telecon,nao,vshape,descent,reach,ring}_${m}.json \
                      assets/sst/runs/{heatflux,drip,waves,polarcap,telecon,nao,vshape,descent,reach,ring}_${m}.webp; do
@@ -1049,7 +1049,7 @@ jobs:
                    assets/sst/anim/t10_ifs_manifest.json assets/sst/anim/z10m_ifs_manifest.json assets/sst/anim/t10_gefs_manifest.json assets/sst/anim/z10m_gefs_manifest.json \
                    assets/sst/anim/t10_geps_manifest.json assets/sst/anim/z10m_geps_manifest.json assets/sst/anim/heatflux_map_{ifs,gefs,geps}_manifest.json \
                    assets/sst/descent_ifs.webp assets/sst/descent_sectors_ifs.webp assets/sst/descent_gefs.webp \
-                   assets/sst/anim/descent_{ifs,hres}_manifest.json assets/sst/vortex_members_{ifs,gefs,geps}.webp \
+                   assets/sst/anim/descent_{ifs,hres}_manifest.json assets/sst/vortex_members_{ifs,gefs,geps}.webp assets/sst/data/vortex_members_{ifs,gefs,geps}.json \
                    assets/regimes/data/regimes_members_ifs.json assets/regimes/data/regimes_drift_ifs.json \
                    assets/sst/qbo_zeroline_*.webp assets/sst/data/qbo_zeroline.json assets/sst/data/qbo_zeroline_ifs.json \
                    assets/sst/ssw_imprint.webp assets/sst/data/ssw_imprint.json assets/sst/data/ssw_imprint_history.json \

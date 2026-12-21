@@ -479,6 +479,15 @@ def main() -> int:
     if panels_out:
         save_series(a.hemi, date, a.cyc, panels_out)
     OUT.mkdir(parents=True, exist_ok=True)
+    if north and "u6010" in panels_out:  # the one-member view's wind; the file's order: perturbed, then the control
+        import json
+
+        import member_detail as MD
+
+        ft, M = panels_out["u6010"]
+        names = [*(str(i) for i in range(1, M.shape[1])), "Control"]
+        (OUT / "data").mkdir(exist_ok=True)
+        (OUT / "data" / "geps_vortex_members.json").write_text(json.dumps(MD.series(base, ft, names, "u6010", M.T)))
     p = OUT / f"strat_{a.hemi}_series.webp"
     fig.savefig(p, dpi=110, facecolor="white", pil_kwargs={"quality": 90, "method": 6})
     plt.close(fig)

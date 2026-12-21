@@ -49,6 +49,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import flux_records as FR
 import heatflux100 as HF
+import member_detail as MD
 
 LEADS = list(range(24, 841, 24))
 IFS_LEADS = list(range(0, 361, 24))  # as the AIFS product: analysis + days 1..15
@@ -87,8 +88,13 @@ def geps_step(date: str, L: int):
     return per["VGRD"], per["TMP"]
 
 
+def member_names(numbers) -> list[str]:
+    """The members' names on the page, by number: 0 is the control."""
+    return ["Control" if i == 0 else str(int(i)) for i in numbers]
+
+
 def geps(date: str):
-    """(v, t) from the cached GEPS allmbrs files; control = member 0."""
+    """(v, t, member names) from the cached GEPS allmbrs files; control = member 0."""
     V, T = [], []
     for L in LEADS:
         got = geps_step(date, L)
@@ -96,7 +102,8 @@ def geps(date: str):
             raise SystemExit(f"GEPS 100 hPa step {L} unavailable")
         V.append(got[0])
         T.append(got[1])
-    return np.stack(V, axis=1), np.stack(T, axis=1)  # (member, step, lat, lon)
+    V, T = np.stack(V, axis=1), np.stack(T, axis=1)  # (member, step, lat, lon)
+    return V, T, member_names(range(len(V)))
 
 
 def gefs_fields(date: str, mems, leads, workers: int = 32):
@@ -141,7 +148,7 @@ def gefs(date: str, workers: int = 32):
     ok = np.isfinite(V).all(axis=(1, 2, 3)) & np.isfinite(T).all(axis=(1, 2, 3))
     if ok.sum() < 16 or not ok[0]:
         raise SystemExit(f"only {int(ok.sum())} complete GEFS members (control {'ok' if ok[0] else 'missing'})")
-    return V[ok], T[ok]
+    return V[ok], T[ok], member_names(np.flatnonzero(ok))
 
 
 def ifs(date: str, time: str, control: bool = False):
@@ -235,17 +242,21 @@ def main() -> int:
     valid = pd.DatetimeIndex([init + pd.Timedelta(hours=L) for L in leads])
     if medium and a.model != "ifs":
         lat, f, kept, reg = shared(a.model, a.date, a.time)
-        n = len(kept)
+        n, names = len(kept), member_names(kept)
         has_cf = kept[0] == 0  # the control, when it arrived complete
     elif a.model == "aifssubs":
         lat, f, reg = reduced(a.npz)
         n, has_cf = int(f["tot"].shape[0]), False
+        with np.load(a.npz) as run:  # named as its member files are, m000 on
+            names = MD.names_of(run["members"] if "members" in run.files else range(n))
         leads = [24 * d for d in range(1, f["tot"].shape[1] + 1)]  # the run's own range (46 days)
         valid = pd.DatetimeIndex([init + pd.Timedelta(hours=L) for L in leads])
     else:
-        v, t = {"geps": lambda: geps(a.date), "gefs": lambda: gefs(a.date), "ifs": lambda: ifs(a.date, a.time)}[
-            a.model
-        ]()
+        if a.model == "ifs":
+            v, t = ifs(a.date, a.time)
+            names = member_names(range(1, len(v) + 1))
+        else:
+            v, t, names = geps(a.date) if a.model == "geps" else gefs(a.date)
         lat, f = fluxes_chunked(v, t)  # {tot,k1,k2}: (member, step, lat)
         reg = regional_chunked(v, t)
         n = int(v.shape[0])
@@ -266,6 +277,7 @@ def main() -> int:
         "model": name,
         "init": init.isoformat(),
         "members": n,
+        "names": names,
         "band": list(HF.BAND),
         "k_max": HF.K_MAX,
         "valid": [d.strftime("%Y-%m-%d %H:%M") for d in valid],
