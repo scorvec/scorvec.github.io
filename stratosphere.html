@@ -460,14 +460,16 @@ window.STAGE = {
           cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS, days 1–46"}[a || "aifs"] + ": each member and the mean" + (b === "35" && a === "gefs" ? ", daily means" : "") + "; anomaly from ERA5 1991–2020."; }},
   verify: {label: "How the recent runs verified", img: function () { return "assets/sst/runs/verify_strat.webp"; }, bust: "hourly", about: "about-verify", fit: false,
           cap: function () { return "00Z runs from 3 to 15 days ago; the analysis black."; }},
-  vshape: {label: "Vortex shape: split or displaced", a: {label: "View", items: [["members","Members"],["all","All models"],["runs","Run to run"]]},
+  vshape: {label: "Vortex shape: split or displaced", a: {label: "View", items: [["members","Members, days 1–15"],["ext","Members, extended range"],["all","All models"],["runs","Run to run"]]},
           b: function (a) { if (a === "all") return null;
+                            if (a === "ext") return {label: "Model", items: [["gefs","GEFS"],["geps","GEPS"],["aifssubs","AIFS-SUBS"]]};
                             var ms = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]];
                             return {label: "Model", items: a === "runs" ? ms.concat([["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["hres","IFS control"],["all","All"]]) : ms}; },
           img: function (a, b) { if (a === "all") return "assets/sst/vshape_models.webp";
+                                 if (a === "ext") { var x = b === "geps" || b === "aifssubs" ? b : "gefs"; return "assets/" + x + "/" + x + "_vshape.webp"; }
                                  return (a === "runs" ? "assets/sst/runs/vshape_" : "assets/sst/vshape_") + (b || "aifs") + ".webp"; },
           bust: "hourly", about: "about-vshape", fit: false,
-          cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b || "aifs"]; return a === "all" ? "Every model's newest run; single runs dashed." : a === "runs" ? m + ": the last runs." : m + ": every member, each day to day 15."; }},
+          cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b || "aifs"]; return a === "ext" ? (b === "geps" ? "GEPS, days 1–35" : b === "aifssubs" ? "AIFS-SUBS, days 1–46" : "GEFS, days 1–35, daily means") + ": every member, each day." : a === "all" ? "Every model's newest run; single runs dashed." : a === "runs" ? m + ": the last runs." : m + ": every member, each day to day 15."; }},
   epflux: {label: "E–P flux and wave driving", a: {label: "Model", items: [["gefs","GEFS"]]},
           frame: function () { return "sst_anim.html?embed=1&manifest=epflux_gefs_manifest.json&region=epflux_gefs"; }, about: "about-epflux",
           cap: function () { return "GEFS, control and 30 members, waves 1–3."; }},

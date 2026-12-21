@@ -264,8 +264,12 @@ def main() -> int:
     anomaly = z - np.stack([N.at("z10", t) for t in at])[None]
     rid = f"z10m35_{a.model}"
     out = Path(a.out_dir)
+    state = VS.shape(z, PC.CLAT, PC.CLON)["state"]
     frames = sheets(rid, LABEL[a.model], init, hours, z, anomaly, PC.CLAT, PC.CLON, CREDIT[a.model], out, names,
-                    VS.shape(z, PC.CLAT, PC.CLON)["state"], " · daily means" if daily else "", daily)  # fmt: skip
+                    state, " · daily means" if daily else "", daily)  # fmt: skip
+    if set(np.diff(hours)) == {24}:  # a column a day: the members' vortex shape over the whole run
+        VS.members(a.model, init, {"state": state}, None, CREDIT[a.model], out.parent / f"{a.model}_vshape.webp",
+                   label=LABEL[a.model], day0=hours[0] // 24)  # fmt: skip
     man = {"ver": f"{init:%Y%m%d%H}", "days": len(frames), "selectorLabel": "Model", "default": rid,
            "regions": {rid: {"label": f"Every member's 10 hPa height, {LABEL[a.model]}", "n_frames": len(frames),
                              "frames": [dict(f, idx=i) for i, f in enumerate(frames)]}}}  # fmt: skip

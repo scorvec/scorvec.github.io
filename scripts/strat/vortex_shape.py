@@ -122,14 +122,17 @@ def series(s: dict) -> dict:
     return {"split": 100.0 * (s["state"] == 2), "displaced": 100.0 * (s["state"] == 1), "clat": s["clat"]}
 
 
-def any_split(s: dict) -> float:
-    """The share of members whose vortex is split on any day 1-15."""
-    return float((s["state"][:, 1:] == 2).any(1).mean())
+def any_split(s: dict, day0: int = 0) -> float:
+    """The share of members whose vortex is split on any day from day 1 (the first column is day `day0`)."""
+    return float((s["state"][:, max(1 - day0, 0) :] == 2).any(1).mean())
 
 
-def members(model: str, init: pd.Timestamp, s: dict, ctrl: dict | None, credit: str, out: Path) -> Path:
+def members(
+    model: str, init: pd.Timestamp, s: dict, ctrl: dict | None, credit: str, out: Path, label: str = "", day0: int = 0
+) -> Path:
     """Every member's vortex each day (a row per member, the members ordered by the day their vortex first splits,
-    then is displaced), the control on its own row above, and the day's shares beneath."""
+    then is displaced), the control on its own row above, and the day's shares beneath. The first column is day
+    `day0` of the run (an extended run's sheets start at day 1); `label` names a model the run records do not."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -167,7 +170,7 @@ def members(model: str, init: pd.Timestamp, s: dict, ctrl: dict | None, credit: 
     for x in np.arange(-0.5, nl, 1):
         ax.axvline(x, color="white", lw=0.6)
     ax.set_title(f"Every member's vortex, each day · {n} members, sorted by when theirs first splits · split on some "
-                 f"day 1–15: {any_split(s):.0%}", fontsize=11, fontweight="bold", loc="left")  # fmt: skip
+                 f"day 1–{day0 + nl - 1}: {any_split(s, day0):.0%}", fontsize=11, fontweight="bold", loc="left")  # fmt: skip
     ax2 = fig.add_subplot(gs[1])
     days = np.arange(nl)
     bottom = np.zeros(nl)
@@ -178,9 +181,10 @@ def members(model: str, init: pd.Timestamp, s: dict, ctrl: dict | None, credit: 
     ax2.set_ylim(0, 100)
     ax2.set_xlim(-0.5, nl - 0.5)
     ax2.set_ylabel("% of members", fontsize=9)
-    valid = [init + pd.Timedelta(days=int(d)) for d in days]
+    valid = [init + pd.Timedelta(days=int(d) + day0) for d in days]
+    every = 2 if nl <= 20 else 5  # a date every other day to day 15, every fifth on an extended run
     ax2.set_xticks(days)
-    ax2.set_xticklabels([f"{v:%-d %b}" if d % 2 == 0 else "" for d, v in zip(days, valid)], fontsize=8.5)
+    ax2.set_xticklabels([f"{v:%-d %b}" if d % every == 0 else "" for d, v in zip(days, valid)], fontsize=8.5)
     ax2.grid(axis="y", alpha=0.22)
     ax2.bar([0], [0], color=STATE_COLOUR["centred"], label="one vortex, in place")  # the rows' grey, named
     ax2.legend(fontsize=8.5, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=4, frameon=False)
@@ -188,8 +192,7 @@ def members(model: str, init: pd.Timestamp, s: dict, ctrl: dict | None, credit: 
         quiet = {"ha": "center", "va": "center", "fontsize": 11, "color": "#3d3b37"}
         ax.text(0.5, 0.5, "Every member keeps one vortex in place on every day", transform=ax.transAxes, **quiet)
         ax2.text(0.5, 0.5, "No member's vortex splits, is displaced or vanishes", transform=ax2.transAxes, **quiet)
-    ax2.set_title("Share of members", fontsize=11, fontweight="bold", loc="left")
-    lab = RR.MODEL_LABEL[model]
+    lab = label or RR.MODEL_LABEL[model]
     fig.suptitle(f"{lab} · the polar vortex at 10 hPa, member by member · run {init:%Y-%m-%d %HZ}", fontsize=13.5,
                  fontweight="bold", x=0.07, ha="left", y=0.985)  # fmt: skip
     fig.text(0.07, 0.945, "split: two low centres; displaced: one, its centre south of 66°N; no vortex: nothing below "
