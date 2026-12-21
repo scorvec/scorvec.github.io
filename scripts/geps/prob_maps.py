@@ -193,6 +193,8 @@ def draw(tag, cycle, base, weeks, kind):
     }
     vmin, vmax = P_LO * 100 - 10, P_HI * 100 + 6
     for key, dom0 in rm.DOMAINS.items():
+        if dom0.get("proj") == "polar":
+            continue  # the tercile maps keep to the three regional and global views
         dom = DOMAIN_OVERRIDE.get(key, dom0)
         akey = key + ("_prob" if key in DOMAIN_OVERRIDE else "")
         asp = rm.aspect(akey, dom)

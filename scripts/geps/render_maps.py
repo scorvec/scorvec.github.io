@@ -43,6 +43,7 @@ import xarray as xr
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.path as mpath
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -75,7 +76,11 @@ DOMAINS = {
     # 70N/60S because Mercator's stretch is 1/cos(lat) and the map becomes
     # unreadable beyond that.
     "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
+    # The pole in the middle, 20°N at the rim, North America at the bottom: the view for the polar vortex and
+    # high-latitude blocking, which the Mercator view cuts off at 70°N. Three panels across, four past six panels.
+    "nh": dict(label="Northern Hemisphere", extent=(-180, 180, 20, 90), central=-100, proj="polar", cols=(3, 4)),
 }
+PANEL_W = {2: 5.8, 3: 4.4, 4: 3.4}  # inches, by the panels across a weekly sheet
 # tag -> (title, units, colourmap, remove per-lead global mean, scale factor)
 # The global mean is removed only for height, where the 2001-2020-to-now climate
 # trend would otherwise sit over every map as a uniform ridge. Everywhere else the
@@ -213,16 +218,26 @@ def _panel(ax, a, dom, lim, cmap, over=None, clev=None, clw=0.5):
         y0 = pr.transform_point(0.0, e[2], ccrs.PlateCarree())[1]
         y1 = pr.transform_point(0.0, e[3], ccrs.PlateCarree())[1]
         ax.set_ylim(y0, y1)
+    elif dom.get("proj") == "polar":
+        # a square box first: the round edge is laid out in the box's own coordinates, and in a box the map does
+        # not fill it clips the lines short of the rim
+        (fw, fh), (x, y, w, h) = ax.figure.get_size_inches(), ax.get_position().bounds
+        side = 0.95 * min(w * fw, h * fh)
+        ax.set_position([x + (w - side / fw) / 2, y + h - side / fh, side / fw, side / fh])  # room left below
+        ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
+        turn = np.linspace(0, 2 * np.pi, 180)
+        ax.set_boundary(mpath.Path(0.5 + 0.5 * np.c_[np.sin(turn), np.cos(turn)]), transform=ax.transAxes)
     else:
         ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
     lon = a.longitude.values.copy()
     v = a.values
     lon = np.where(lon > 180, lon - 360, lon)
     o = np.argsort(lon)
+    lo_m, vm = _wrap(lon[o], v[:, o]) if dom.get("proj") == "polar" else (lon[o], v[:, o])  # no gap at the seam
     m = ax.pcolormesh(
-        lon[o],
+        lo_m,
         a.latitude.values,
-        v[:, o],
+        vm,
         cmap=cmap,
         vmin=-lim,
         vmax=lim,
@@ -232,13 +247,19 @@ def _panel(ax, a, dom, lim, cmap, over=None, clev=None, clw=0.5):
     )
     if over is not None and clev is not None:
         lo_c, ov = _wrap(lon[o], np.asarray(over)[:, o])
-        cs = ax.contour(
-            lo_c, a.latitude.values, ov, levels=clev, colors="#1f1f1f", linewidths=clw, transform=ccrs.PlateCarree()
-        )
+        if dom.get("proj") == "polar":
+            # the points are projected before the lines are traced: lines projected after it stop short of the rim
+            xy = ax.projection.transform_points(ccrs.PlateCarree(), *np.meshgrid(lo_c, a.latitude.values))
+            cs = ax.contour(xy[..., 0], xy[..., 1], ov, levels=clev, colors="#1f1f1f", linewidths=clw)
+        else:
+            cs = ax.contour(
+                lo_c, a.latitude.values, ov, levels=clev, colors="#1f1f1f", linewidths=clw, transform=ccrs.PlateCarree()
+            )
         ax.clabel(cs, cs.levels[::2], inline=True, fontsize=6, fmt="%.0f")
     ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#3a3a3a")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#6a6a6a")
-    ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.18, edgecolor="#9a9a9a")
+    if dom.get("proj") != "polar":
+        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.18, edgecolor="#9a9a9a")
     return m
 
 
@@ -253,6 +274,8 @@ def projection(key, dom):
         return ccrs.Mercator(
             central_longitude=dom["central"], min_latitude=dom["extent"][2], max_latitude=dom["extent"][3]
         )
+    if k == "polar":
+        return ccrs.NorthPolarStereo(central_longitude=dom["central"])
     return ccrs.PlateCarree(central_longitude=dom["central"])
 
 
@@ -273,6 +296,8 @@ def aspect(key, dom) -> float:
 
         e = dom["extent"]
         _ASPECT[key] = (f_(e[3]) - f_(e[2])) / (2 * np.pi)
+    if key not in _ASPECT and dom.get("proj") == "polar":
+        _ASPECT[key] = 1.0  # a circle
     if key not in _ASPECT:
         f = plt.figure(figsize=(4, 4))
         a = f.add_subplot(1, 1, 1, projection=projection(key, dom))
@@ -313,13 +338,13 @@ def scale_for(a, pct=95):
     return float(np.nanpercentile(v, pct)) if v.size else 1.0
 
 
-def _grid(stack, asp, n=5):
+def _grid(stack, asp, n=5, cols=None):
     """Figure + per-panel axes rectangles for n weekly panels.
 
-    Returns (fig, rects, cax_rect, note_y, title_y). stack: five wide strips one
-    above the other (global Mercator); otherwise a 2 x 2 x 1 grid with the odd
-    panel centred. Explicit geometry: subplots_adjust and a colorbar attached to
-    `axes` fight each other, which left the maps squashed into the lower half."""
+    Returns (fig, rects, cax_rect, note_y, title_y). stack: wide strips one above the other (global Mercator);
+    otherwise a grid, two panels across unless the domain names its own count, with a short last row centred.
+    Explicit geometry: subplots_adjust and a colorbar attached to `axes` fight each other, which left the maps
+    squashed into the lower half."""
     if stack:
         panel_w, top_in, bot_in = 11.0, 0.72, 1.15
         map_h = panel_w * asp
@@ -327,27 +352,25 @@ def _grid(stack, asp, n=5):
         fig_h = n * (map_h + 0.30) + top_in + bot_in
         fig = plt.figure(figsize=(fig_w, fig_h))
         rects = [[0.015, 1.0 - (top_in + (i + 1) * (map_h + 0.30)) / fig_h, 0.968, map_h / fig_h] for i in range(n)]
-        cax = [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h]
-        note_y = 0.12 / fig_h
-    else:
-        panel_w, top_in, bot_in = 5.8, 0.92, 0.98
-        map_h = panel_w * asp
-        gap_y = 0.44
-        rows = (n + 1) // 2
-        fig_w = 2 * panel_w + 0.30
-        fig_h = rows * map_h + (rows - 1) * gap_y + top_in + bot_in
-        fig = plt.figure(figsize=(fig_w, fig_h))
-        w_frac = panel_w / fig_w
-        rects = []
-        for i in range(n):
-            row, col = divmod(i, 2)
-            y = 1.0 - (top_in + (row + 1) * map_h + row * gap_y) / fig_h
-            last_alone = i == n - 1 and n % 2 == 1
-            x = (1.0 - w_frac) / 2 if last_alone else 0.010 + col * (w_frac + 0.006)
-            rects.append([x, y, w_frac * 0.98, map_h / fig_h])
-        cax = [0.36, 0.44 / fig_h, 0.28, 0.15 / fig_h]
-        note_y = 0.06 / fig_h
-    return fig, rects, cax, note_y, 1.0 - 0.18 / fig_h
+        return fig, rects, [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h], 0.12 / fig_h, 1.0 - 0.18 / fig_h
+    cols = cols[n > 6] if cols else 2
+    panel_w, top_in, bot_in, gap_y = PANEL_W[cols], 0.92, 0.98, 0.44
+    map_h = panel_w * asp
+    rows = -(-n // cols)
+    fig_w = cols * panel_w + 0.30
+    fig_h = rows * map_h + (rows - 1) * gap_y + top_in + bot_in
+    fig = plt.figure(figsize=(fig_w, fig_h))
+    w_frac = panel_w / fig_w
+    last = n - (rows - 1) * cols  # panels in the last row, centred as a group
+    rects = []
+    for i in range(n):
+        row, col = divmod(i, cols)
+        y = 1.0 - (top_in + (row + 1) * map_h + row * gap_y) / fig_h
+        x = 0.010 + col * (w_frac + 0.006)
+        if row == rows - 1 and last < cols:
+            x += (cols - last) * (w_frac + 0.006) / 2
+        rects.append([x, y, w_frac * 0.98, map_h / fig_h])
+    return fig, rects, [0.36, 0.44 / fig_h, 0.28, 0.15 / fig_h], 0.06 / fig_h, 1.0 - 0.18 / fig_h
 
 
 def previous_cycle(tag: str, cycle: str) -> str | None:
@@ -408,7 +431,7 @@ def change(tag, cycle, base, base_kind="model", only=None, prev=None):
         asp = aspect(key, dom)
         proj = projection(key, dom)
         stack = dom.get("stack", False)
-        fig, rects, cax_rect, note_y, title_y = _grid(stack, asp, len(weeks))
+        fig, rects, cax_rect, note_y, title_y = _grid(stack, asp, len(weeks), dom.get("cols"))
         for i, ((w0, w1, nd, mn), rect) in enumerate(zip(weeks, rects)):
             ax = fig.add_axes(rect, projection=proj)
             mesh = _panel(ax, mn, dom, lim, cmap)
@@ -542,7 +565,7 @@ def weekly(tag, cycle, base, base_kind="model", only=None, masked=False):
         asp = aspect(key, dom)
         proj = projection(key, dom)
         stack = dom.get("stack", False)
-        fig, rects, cax_rect, note_y, title_y = _grid(stack, asp, len(WEEKS))
+        fig, rects, cax_rect, note_y, title_y = _grid(stack, asp, len(WEEKS), dom.get("cols"))
         for i, ((w0, w1), mn) in enumerate(zip(WEEKS, means)):
             ax = fig.add_axes(rects[i], projection=proj)
             clev, clw = CONTOUR.get(tag, (None, 0.5))

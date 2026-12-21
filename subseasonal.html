@@ -330,7 +330,8 @@
 var FIELDS = [["t2m","2 m temp"],["t850","850 hPa temp"],["pr","Precip"],["mslp","MSLP"],["zg500","500 hPa Z"],
               ["olr","OLR"],["u850","850 u"],["u200","200 u"],["v850","850 v"],
               ["v200","200 v"]];
-var DOMAINS = {label:"Domain", items:[["na","North America"],["sa","South America"],["glb","Global (Mercator)"]]};
+var DOMAINS = {label:"Domain", items:[["na","North America"],["sa","South America"],["glb","Global (Mercator)"],["nh","Northern Hemisphere (polar)"]]};
+var TERCILE_DOMAINS = {label:"Domain", items: DOMAINS.items.slice(0, 3)};  // the tercile maps have no polar view
 // each model's files, numbers and words; the products read the one picked (M). A third model is one more entry
 // here and one more button in .model-pick.
 var MODELS = {
@@ -405,7 +406,7 @@ var P = {
         c: function (a,b) { return M.masks !== false && MASKABLE.indexOf(b) >= 0 ? {label:"Skill dots", items:[["off","Off"],["on","On"]]} : null; },
         img: function (a,b,c) { return D() + a + "_" + b + "_weekly" + (c==="on" ? "_masked" : "") + ".webp"; },
         cap: function (a,b,c) { return M.cap.weekly + (c==="on" ? "; dots where it has skill." : "."); }},
-  probs: {label: "Weekly terciles — temperature & precipitation", fit: false, a: DOMAINS,
+  probs: {label: "Weekly terciles — temperature & precipitation", fit: false, a: TERCILE_DOMAINS,
         b: {label:"Field", items:[["t2m","2 m temp"],["pr","Precip"]]},
         c: {label:"Probability", items:[["raw","Raw members"],["cal","Hindcast-calibrated"]]},
         img: function (a,b,c) { return D() + a + "_" + b + "_prob_" + c + ".webp"; },
@@ -446,7 +447,7 @@ var P = {
         cap: function () { return "Scenarios only where they beat a random-rotation test; otherwise faded."; }},
   daily: {label: "Daily animation", a: DOMAINS,
         frame: function (a) { return "sst_anim.html?base=" + M.dir + "anim&manifest=" + MODEL + "_" + a + "_manifest.json&embed=1"; },
-        ratio: function (a) { return a==="na" ? "760/640" : (a==="sa" ? "760/1041" : M.globe); },
+        ratio: function (a) { return a==="na" ? "760/640" : (a==="sa" ? "760/1041" : (a==="nh" ? "760/888" : M.globe)); },
         cap: function () { return M.cap.daily; }},
   // GEFS only: the card is shown while GEFS is picked (gated, so it leaves the rail for the others)
   drift: {label: "Drift correction — operational GEFS vs its reforecast", dom: function () { return "dom-drift"; }, gated: true,
