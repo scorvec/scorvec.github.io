@@ -466,7 +466,7 @@ def lonlab(l):
 def render_map(a2d, lat, lon, day, crests, out: Path):
     import mapstyle as MS
 
-    fig, ax, H, pc = MS.open_map(extent=[120, 290, -15, 15], central=180, width=14.0, top=0.78, bot=0.95)
+    fig, ax, H, pc = MS.open_map(extent=[120, 290, -15, 15], central=180)
     lev = np.arange(-40, 41, 5)
     cf = ax.contourf(
         lon,
@@ -508,14 +508,11 @@ def render_map(a2d, lat, lon, day, crests, out: Path):
         fig,
         H,
         f"Equatorial Pacific sea level anomaly · {day:%a %d %b %Y}",
-        "NOAA CoastWatch blended altimetry, anomaly against its own 2017–2025 mean, trend and seasonal cycle · "
-        "K = Kelvin wave crest on the equator (red: downwelling/warm, blue: upwelling/cold)",
-        title_size=12.5,
-        sub_size=8.2,
-        wrap=190,
+        "Coloured: NOAA CoastWatch blended altimetry against its own 2017–2025 mean, trend and seasonal cycle. "
+        "K marks a Kelvin wave crest on the equator: red downwelling (warm), blue upwelling (cold).",
     )
     MS.colorbar(fig, H, cf, "sea level anomaly (cm)")
-    MS.save(fig, out, dpi=118)
+    MS.save(fig, out)
 
 
 # ---- main ------------------------------------------------------------------------------------ #

@@ -38,7 +38,7 @@ import house
 
 house.apply()
 import matplotlib.dates as mdates
-from matplotlib.colors import BoundaryNorm
+from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap
 
 HERE = Path(__file__).resolve().parent
 STORE = HERE / "metar" / "olr_hov.nc"
@@ -50,6 +50,24 @@ HOURS = (0, 6, 12, 18)  # representative hours averaged into each daily mean
 RECENT = 1  # recompute today + yesterday each run (catch late data)
 SIGMA = 5.67e-8
 OLR_LEV = list(range(100, 301, 10))  # W/m²
+# deep convection (low OLR) dark blue through green, near 240 W/m² pale, clear and dry air (high OLR) tan to brown:
+# the green-for-rain, brown-for-dry sense of the site's velocity potential and rain charts
+OLR_CMAP = LinearSegmentedColormap.from_list(
+    "olr",
+    [
+        "#1c1f6b",
+        "#1f5fa8",
+        "#17877a",
+        "#3fa860",
+        "#9fd69a",
+        "#e4f1dc",
+        "#f7f3e6",
+        "#f0deb4",
+        "#dcb078",
+        "#b9742f",
+        "#8a4a16",
+    ],
+)
 
 
 def _olr_lon(dt: datetime) -> pd.Series | None:
@@ -122,7 +140,7 @@ def render(da, out: Path):
     daily = da.dropna("time", how="all")
     t = pd.to_datetime(daily.time.values)
     lon = daily.lon.values
-    cmap = plt.get_cmap("Spectral")  # low OLR (deep convection) → yellow/orange/red, high OLR → blue
+    cmap = OLR_CMAP
     fig, ax = plt.subplots(figsize=(8.6, 9))
     pm = ax.contourf(lon, t, daily.values, levels=OLR_LEV, cmap=cmap, norm=BoundaryNorm(OLR_LEV, cmap.N), extend="both")
     ax.contour(lon, t, daily.values, levels=[180, 220], colors="k", linewidths=0.5, alpha=0.5)
@@ -130,8 +148,6 @@ def render(da, out: Path):
         ax.axvline(L, color="0.5", lw=0.5, ls=":")
         ax.text(L, 1.005, nm, transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=8, color="#6f6b64")
     ax.set_xlim(LON0, LON1)
-    ax.set_xlabel("longitude")
-    ax.set_ylabel("date")
     ax.invert_yaxis()
     ax.set_xticks([60, 90, 120, 150, 180, 210, 240, 270])
     ax.set_xticklabels(["60°E", "90°E", "120°E", "150°E", "180°", "150°W", "120°W", "90°W"])
@@ -139,7 +155,7 @@ def render(da, out: Path):
     ax.set_title(
         f"Synthetic OLR from GMGSI longwave IR (W m⁻²), 5°S–5°N — {t[0]:%-d %b} to {t[-1]:%-d %b %Y}\n"
         f"daily mean of the {'/'.join(f'{h:02d}' for h in HOURS)} UTC images · black contours: 180 and 220 W m⁻²\n"
-        "low OLR (yellow to red) = deep convection · slow eastward tilt = MJO",
+        "low OLR (green to dark blue) = deep convection · brown = clear and dry · slow eastward tilt = MJO",
         fontsize=9.5,
         pad=16,
     )

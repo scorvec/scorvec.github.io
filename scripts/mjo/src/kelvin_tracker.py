@@ -211,7 +211,7 @@ def crests(kf_eq: np.ndarray, lon: np.ndarray, thresh: float) -> list[float]:
 def render_map(kf, anom, lat, lon, day, tag, levels, init, out: Path, thresh):
     import mapstyle as MS
 
-    fig, ax, H, pc = MS.open_map(extent=[-180, 180, -LAT_MAP, LAT_MAP], central=180, width=15.0, top=0.80, bot=0.95)
+    fig, ax, H, pc = MS.open_map(extent=[-180, 180, -LAT_MAP, LAT_MAP], central=180)
     norm = BoundaryNorm(levels, VP_CMAP.N, extend="both")
     cf = ax.contourf(lon, lat, kf / 1e6, levels=levels, cmap=VP_CMAP, norm=norm, extend="both", transform=pc, zorder=1)
     st = max(1.0, float(np.ceil(np.nanpercentile(np.abs(anom), 95) / 1e6 / 4)))
@@ -250,16 +250,13 @@ def render_map(kf, anom, lat, lon, day, tag, levels, init, out: Path, thresh):
         fig,
         H,
         f"AIFS-ENS · Kelvin waves in 200 hPa velocity potential · {day:%a %d %b %Y} ({kind})",
-        f"shading: Kelvin-filtered χ200 anomaly (green = upper-level divergence over the ACTIVE, rainy phase; brown = suppressed) · "
-        f"K = active crest on the equator · grey contours: unfiltered χ200 anomaly every {st:g}×10⁶ m² s⁻¹ · init {init:%Y-%m-%d %H} UTC, ensemble mean",
-        title_size=12.5,
-        sub_size=8.2,
-        wrap=190,
+        "Coloured: the Kelvin-filtered χ200 anomaly, green where the wind aloft diverges over the active, rainy phase and brown "
+        f"where it is suppressed. K marks an active crest on the equator. Grey contours: the unfiltered anomaly every {st:g}×10⁶ m² s⁻¹. "
+        f"Run of {init:%Y-%m-%d %H} UTC, ensemble mean.",
     )
     cb = MS.colorbar(fig, H, cf, "Kelvin-filtered χ200 anomaly (10⁶ m² s⁻¹)")
     cb.set_ticks([x for x in levels if abs(x / (levels[-1] / 6)) >= 1 - 1e-6])
-    cb.ax.tick_params(labelsize=7.5)
-    MS.save(fig, out, dpi=118)
+    MS.save(fig, out)
 
 
 def render_hov(kf_eq, anom_eq, lon, days, init, levels, out: Path):
