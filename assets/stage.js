@@ -13,7 +13,8 @@
      returns a path in the frames store (assets/...), loaded through the hosts of frames_root.js (which the page loads).
      STAGE.version() -> the run's key (or null), appended to every other still as ?v= so a new run's figures, which keep
        their file names, never come from a browser cache; the page calls STAGE.refresh() when its key arrives.
-     An option row of more than MANY choices is one menu (a <select>) on narrow screens instead of a wall of pills.
+     An option row of more than MANY choices is one menu (a <select>) on narrow screens instead of a wall of pills;
+     STAGE.menuOver = n makes it one at any width past n choices.
      gated:true (dom) -> the block's own script shows/hides it and a hidden one leaves the rail;
      ownHash:true (dom) -> the block keeps its own state after "#id/" in the hash and the stage leaves it; a function of
        (a,b,c) does so for the views it is true for, after "#id/a/" (a product whose parts mount different blocks).
@@ -322,6 +323,8 @@
   //                                           one pill until it is pressed or one of them is the choice
   var ROWS = S.rows || [], STICKY = S.sticky || [], FOLD = S.fold || null, LAST = {}, unfolded = false;
   function keep(group, v) { if (STICKY.indexOf(group.label) >= 0) LAST[group.label] = v; }
+  // a row of many choices is one menu: past MANY on a narrow screen, and at any width past the page's STAGE.menuOver
+  function asMenu(n) { return (NARROW.matches && n > MANY) || n > (S.menuOver || Infinity); }
   function buttons(host, group, key) {
     host.innerHTML = ""; host.removeAttribute("role"); host.removeAttribute("aria-labelledby");
     host.style.order = "";
@@ -333,7 +336,7 @@
     // with no valid choice the group's `def` is pressed (when it names an item), else its first item
     var dflt = group.items.some(function (it) { return it[0] === group.def; }) ? group.def : group.items[0][0];
     if (!valid && group.items.some(function (it) { return it[0] === LAST[group.label]; })) dflt = LAST[group.label];
-    if (NARROW.matches && group.items.length > MANY) {
+    if (asMenu(group.items.length)) {
       var m = document.createElement("select"); m.className = "opt-menu";
       if (group.label) m.setAttribute("aria-labelledby", host.id + "-l");
       group.items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; m.appendChild(o); });
@@ -373,7 +376,7 @@
     host.setAttribute("role", "group");
     var l = document.createElement("span"); l.className = "seg-label"; l.textContent = fam.row.label || "Show"; l.id = host.id + "-l"; host.appendChild(l); host.setAttribute("aria-labelledby", l.id);
     function go(id) { wanted = null; sel = { p: id, a: sel.a, b: sel.b, c: sel.c }; render(); }
-    if (NARROW.matches && items.length > MANY) {
+    if (asMenu(items.length)) {
       var m = document.createElement("select"); m.className = "opt-menu"; m.setAttribute("aria-labelledby", l.id);
       items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; m.appendChild(o); });
       m.value = sel.p; m.onchange = function () { go(m.value); }; host.appendChild(m);
