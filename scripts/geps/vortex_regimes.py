@@ -46,7 +46,7 @@ SITE = paths.SITE_ASSETS
 SERIES = Path(os.environ.get("STRAT_SERIES_DIR", paths.STATE / "strat_series"))
 KEPT = paths.STATE / "vortex_regimes"
 MIN_GROUP, PERMS, Q = 4, 5000, 0.1
-WEEKS = [*RC.WEEKS, (36, 42), (43, 46)]  # past day 35: AIFS-SUBS only; a run's last, short span is still a column
+WEEKS = RC.LONG_WEEKS  # past day 35: AIFS-SUBS only; a run's last, short span is still a column
 NAME = {"geps": "GEPS", "gefs": "GEFS", "aifssubs": "AIFS-SUBS"}
 NONE_COLOR = "#c9c6bf"
 

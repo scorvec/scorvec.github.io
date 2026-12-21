@@ -44,6 +44,7 @@ jobs:
             scripts/regimes
             scripts/geps
             assets/aifssubs
+            assets/gefs/data
             assets/regimes/data
             assets/sst/data
       - uses: actions/setup-python@v7
@@ -99,6 +100,24 @@ jobs:
           # the same members' regimes, split by whether their 10 hPa wind at 60N turns easterly
           python scripts/geps/vortex_regimes.py --cycle "$D" --model aifssubs --members assets/regimes/data/regimes_members_aifssubs.json \
             --vortex assets/aifssubs/data/aifssubs_vortex_members.json --out assets/aifssubs || echo "::warning::AIFS-SUBS regimes by the vortex failed; the previous figures stay"
+      - name: The model's own regime forecast and 500 hPa scenarios
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          Z="/tmp/subs/aifssubs_z500_$D.npz"
+          [ -s "$Z" ] || exit 0
+          python scripts/regimes/regimes_aifssubs.py --date "$D" --npz "$Z" --out assets/aifssubs || echo "::warning::AIFS-SUBS regime forecast or scenarios failed: the previous figures stay"
+      # the observed MJO track: band means of 160 days of GEFS analyses; kept between runs, so a run fetches the new days
+      - name: Restore the analyses' band means
+        uses: actions/cache@v6
+        with:
+          path: /tmp/subs_mjo
+          key: aifs-subs-mjo-${{ inputs.date }}-${{ github.run_id }}
+          restore-keys: aifs-subs-mjo-
+      - name: The MJO in every member
+        env:
+          D: ${{ inputs.date }}
+        run: python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
       - name: Keep this run's anomalies for the next run's change maps
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

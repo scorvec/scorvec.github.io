@@ -76,7 +76,7 @@ def boot_combined(fls, F1, n_boot: int = 1000, seed: int = 17):
         return S / n[:, None, :]
 
 
-def weekly_vs_clim(P, C, CB, PB, members):
+def weekly_vs_clim(P, C, CB, PB, members, weeks=RC.WEEKS):
     """Per forecast week: the normal (R1 share over the week's valid days), the forecast minus normal, and its 95%
     interval from the two bootstraps (members within models; R1 years). sig = the interval excludes zero AND the
     departure exceeds 1.96 standard errors under the normal itself: each model's share with the normal's binomial
@@ -85,7 +85,7 @@ def weekly_vs_clim(P, C, CB, PB, members):
     is in a regime, which alone would mark every such week."""
     null = sum(1 / m for m in members) / len(members) ** 2
     out = []
-    for w in RC.weekly(P):
+    for w in RC.weekly(P, weeks):
         sl = np.arange(P.shape[1])[w["w0"] - 1 : w["w1"]]
         days = sl[np.isfinite(P[:, sl]).all(0)]
         c = C[:, days].mean(1)
@@ -104,6 +104,25 @@ def weekly_vs_clim(P, C, CB, PB, members):
             )
         )
     return out
+
+
+def observed_tail(records, ref, sk, d0):
+    """(days, family slots, source names) of the observed regime before d0, from the GEFS members file's analyses, the
+    days it lacks (its newest run may be a day older) filled from GEPS's; None when neither holds any."""
+    obs, src = {}, []
+    for key, j in sorted(records, key=lambda kj: kj[0]):  # gefs before geps
+        o = j["sectors"][sk].get("observed")
+        if not o:
+            continue
+        od = [RC.parse_date(t) for t in o["t"]]
+        fam = RC.family_of_labels(ref, sk, np.array(o["lab"])[:, None], od)[:, 0]
+        n0 = len(obs)
+        for d, f in zip(od, fam):
+            if d < d0 and d not in obs and f >= 0:
+                obs[d] = int(f)
+        if len(obs) > n0:
+            src.append(LABEL[key])
+    return (sorted(obs), [obs[d] for d in sorted(obs)], " / ".join(src)) if obs else None
 
 
 def load(issue: dt.date):
@@ -202,22 +221,7 @@ def main() -> int:
             P = np.nanmean(stack, 0)
         nmod = np.isfinite(stack[:, 0]).sum(0)
         P[:, nmod == 0] = np.nan
-        # observed tail: GEFS analyses, days GEFS lacks (its newest run is a day older) filled from GEPS analyses
-        obs, src = {}, []
-        for key in ("gefs", "geps"):
-            j = next((j for k, j in used if k == key), None)
-            if not j or "observed" not in j["sectors"][sk]:
-                continue
-            o = j["sectors"][sk]["observed"]
-            od = [RC.parse_date(t) for t in o["t"]]
-            fam = RC.family_of_labels(ref, sk, np.array(o["lab"])[:, None], od)[:, 0]
-            n0 = len(obs)
-            for d, f in zip(od, fam):
-                if d < d0 and d not in obs and f >= 0:
-                    obs[d] = int(f)
-            if len(obs) > n0:
-                src.append({"gefs": "GEFS", "geps": "GEPS"}[key])
-        obs = (sorted(obs), [obs[d] for d in sorted(obs)], " / ".join(src)) if obs else None
+        obs = observed_tail([(k, j) for k, j in used if k in ("gefs", "geps")], ref, sk, d0)
         prev = None
         if prev_issue and sk in hist.get(prev_issue, {}):
             h = hist[prev_issue][sk]

@@ -206,7 +206,7 @@ def channels_rmm_wind(ch: np.ndarray, ref: dict, pc_wind_std) -> tuple[np.ndarra
     return (comb @ e1) / float(pc_wind_std[0]), (comb @ e2) / float(pc_wind_std[1])
 
 
-def write_track(m1: np.ndarray, m2: np.ndarray, init: dt.date, out: Path, note: str) -> None:
+def write_track(m1: np.ndarray, m2: np.ndarray, init: dt.date, out: Path, note: str, label="GEFS") -> None:
     """One RMM track of the members in the layout of scripts/mjo/src/rmm_export.track: the ensemble mean, the members,
     lead days and valid times; the wind-only one for the MJO page (gefs_rmm_wind.json), the raw three-field one for
     the long-range forecast's Niño-3.4 model (gefs_rmm.json, scripts/monthly/enso_fc.py). GEFS day d is the UTC day
@@ -219,7 +219,7 @@ def write_track(m1: np.ndarray, m2: np.ndarray, init: dt.date, out: Path, note: 
     out.write_text(
         json.dumps(
             {
-                "label": "GEFS",
+                "label": label,
                 "init": f"{init:%Y-%m-%d} 00Z",
                 "n": int(m1.shape[0]),
                 "lead": list(range(1, n_lead + 1)),
@@ -453,10 +453,22 @@ def _plt():
     return plt
 
 
-def plot_phase(init, odates, or1, or2, m1, m2, n_members, out: Path, enso_note: str, warn: list[str] | None = None):
+def plot_phase(
+    init,
+    odates,
+    or1,
+    or2,
+    m1,
+    m2,
+    n_members,
+    out: Path,
+    enso_note: str,
+    warn: list[str] | None = None,
+    model=("gefs", "GEFS"),
+):
     """m1, m2: (members, 35) RMM per member; the bold track is the ensemble mean's (= the mean of the members' RMM,
     the projection being linear). enso_note: the footer's line on the ENSO removal. warn: track_check's lines, printed
-    under the footer."""
+    under the footer. model: (file prefix, name)."""
     _plt()
     import textwrap
 
@@ -464,11 +476,12 @@ def plot_phase(init, odates, or1, or2, m1, m2, n_members, out: Path, enso_note: 
     import pandas as pd
 
     r1, r2 = m1.mean(0), m2.mean(0)
-    p = out / "gefs_mjo_phase.webp"
+    key, label = model
+    p = out / f"{key}_mjo_phase.webp"
     mjo_wheel.figure(
-        f"GEFS MJO forecast (RMM), run of {init:%-d %b %Y} 00 UTC",
+        f"{label} MJO forecast (RMM), run of {init:%-d %b %Y} 00 UTC",
         (pd.DatetimeIndex(odates), or1, or2),
-        [{"key": "gefs", "label": "GEFS", "t": pd.date_range(init, periods=m1.shape[1] + 1)[1:], "m1": m1, "m2": m2}],
+        [{"key": key, "label": label, "t": pd.date_range(init, periods=m1.shape[1] + 1)[1:], "m1": m1, "m2": m2}],
         p,
         footer=[
             f"Three-field RMM (OLR + U850 + U200) · {n_members} members · observed track: GEFS's own analysis, each day "
@@ -480,7 +493,7 @@ def plot_phase(init, odates, or1, or2, m1, m2, n_members, out: Path, enso_note: 
     ma = np.hypot(m1, m2)
     print(
         f"  {p.name}  obs amp {np.hypot(or1[-1], or2[-1]):.2f} ({odates[-1]}), mean track day1 {amp[0]:.2f} -> "
-        f"day35 {amp[-1]:.2f}; members day35 p10-p90 {np.percentile(ma[:, -1], 10):.2f}-"
+        f"last day {amp[-1]:.2f}; members then p10-p90 {np.percentile(ma[:, -1], 10):.2f}-"
         f"{np.percentile(ma[:, -1], 90):.2f}",
         flush=True,
     )
@@ -512,20 +525,21 @@ def _hov_panel(ax, lon, L, F, cmap, lim, init, dates_on_right):
     if dates_on_right:
         ax2 = ax.twinx()
         ax2.set_ylim(ax.get_ylim())
-        ticks = [1, 7, 14, 21, 28, 35]
+        ticks = [1, *range(7, len(L) + 1, 7)]
         ax2.set_yticks(ticks)
         ax2.set_yticklabels([f"{init + dt.timedelta(days=t - 1):%b %d}" for t in ticks], fontsize=8.5)
     return m
 
 
-def plot_hovmoller(init, anom_mean, olr_offset, out: Path):
+def plot_hovmoller(init, anom_mean, olr_offset, out: Path, model=("gefs", "GEFS extended"), lon=R.LON, against=""):
     """Two filled panels, convection (OLR) and the 850 hPa zonal wind, as the GEPS figure: the MJO's signature is the
     phase relation between the two. anom_mean: (3, 35, 240) ensemble-mean F - M(L) at 1.5 deg; olr_offset: (35,)
-    uniform OLR offset removed per lead (the live run's global-mean OLR anomaly), as GEPS does."""
+    uniform OLR offset removed per lead (the live run's global-mean OLR anomaly), as GEPS does. model: (file prefix, name); lon: the
+    longitudes; against: what the anomalies are departures from, for the title."""
     plt = _plt()
     O = anom_mean[0] - olr_offset[:, None]
     U = anom_mean[2]  # m/s, as on every other figure of the site
-    lon, L = R.LON, np.arange(1, O.shape[0] + 1)
+    L = np.arange(1, O.shape[0] + 1)
     fig = plt.figure(figsize=(11.4, 9.2))
     left, right, bot, top = 0.062, 0.918, 0.128, 0.885
     gap = 0.055
@@ -547,13 +561,13 @@ def plot_hovmoller(init, anom_mean, olr_offset, out: Path):
         cb.set_label(lab, fontsize=9, labelpad=2)
         cb.ax.tick_params(labelsize=8, pad=1.5)
     fig.suptitle(
-        f"Tropical convection and low-level wind, 15°S–15°N\nGEFS extended · init {init:%Y-%m-%d}",
+        f"Tropical convection and low-level wind, 15°S–15°N\n{model[1]} · init {init:%Y-%m-%d}{against}",
         fontsize=13,
         fontweight="bold",
         y=0.972,
         va="top",
     )
-    p = out / "gefs_mjo_hovmoller.webp"
+    p = out / f"{model[0]}_mjo_hovmoller.webp"
     fig.savefig(p, dpi=110, facecolor="white", pil_kwargs={"quality": 90, "method": 6})
     plt.close(fig)
     print(f"  {p.name}  OLR ±{limO:.0f} W/m², u850 ±{limU:.1f} m/s", flush=True)

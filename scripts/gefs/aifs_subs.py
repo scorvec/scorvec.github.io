@@ -64,6 +64,9 @@ def anomalies(z, clim):
     for t in L.ANIM_ORDER:
         if f"d_{t}" not in clim.files:
             continue
+        if not np.isfinite(clim[f"d_{t}"]).all():
+            print(f"::warning::{t}: its normal has missing values, so it is not drawn", flush=True)
+            continue
         n = min(len(z[f"e_{t}"]), len(clim[f"d_{t}"]))
         a = z[f"e_{t}"][:n].astype("float64") - clim[f"d_{t}"][:n]
         if L.FIELDS[t][3]:
