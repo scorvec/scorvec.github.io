@@ -267,7 +267,6 @@ scripts/mjo/data/sla_raw/
 /status.json
 assets/gefs/anim/runs/
 scripts/site/.private_terms
-scripts/fci/data/
 
 # GEPS subseasonal pipeline (scripts/geps): reference set from the geps-ref release, state carried on the frames
 # branch, per-run scratch - none of it belongs on main

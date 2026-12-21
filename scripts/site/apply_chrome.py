@@ -439,14 +439,6 @@ PRODUCTS = [
                         "Monthly",
                         "Every county and month since 1895",
                     ),
-                    (
-                        "/fci.html",
-                        "US credit conditions",
-                        "One weekly number for how hard it is to borrow in the US, built from credit spreads, mortgage rates, the yield curve, the policy "
-                        "rate and corporate borrowing, with what is driving it this week.",
-                        "Weekly",
-                        "How tight borrowing is, in one index",
-                    ),
                 ],
             ),
         ],
@@ -454,10 +446,8 @@ PRODUCTS = [
 ]
 # Seasonal products left out of the menus and the homepage for now; their pages stay up.
 OFF_SEASON = {"/circulation.html#tc", "/recon.html"}  # tropical cyclones, until the next hurricane season
-# Products whose data source is out of reach, left out the same way.
-PAUSED = {"/fci.html"}  # its data source refuses the runners and its job is shut down; the page keeps its last numbers
 PRODUCTS = [
-    (title, blurb, [(sub, [item for item in items if item[0] not in OFF_SEASON | PAUSED]) for sub, items in columns])
+    (title, blurb, [(sub, [item for item in items if item[0] not in OFF_SEASON]) for sub, items in columns])
     for title, blurb, columns in PRODUCTS
 ]
 
@@ -570,7 +560,6 @@ PAGES = [
     dict(path="solar-strat.html", mode="after-body"),  # static study, scripts/strat/solar_strat_page.py
     dict(path="about.html", mode="after-body"),  # the person: bio, resume, publications, profiles
     dict(path="climate.html", mode="after-body"),
-    dict(path="fci.html", mode="after-body"),
     dict(
         path="research.html",
         mode="nav",
@@ -755,7 +744,7 @@ _GC_TAG = re.compile(r"[ \t]*<script\b[^>]*gc\.zgo\.at/count[^>]*>\s*</script>[ 
 # Subresource Integrity (sha384 of the exact file) for the pinned CDN files the pages load as tags: a <script> or
 # <link> with one of these URLs and no integrity attribute gets one, plus crossorigin, so the browser refuses a
 # changed copy. Code that loads one of them itself sets the same hash (assets/c3s-vortex-card.js, and the Plotly
-# loaders of ar, climate, enso, enso-forecasts, fci and stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
+# loaders of ar, climate, enso, enso-forecasts and stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
 SRI = {
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js": "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js": "sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk",
