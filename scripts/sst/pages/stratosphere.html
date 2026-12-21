@@ -161,7 +161,7 @@
 </template>
 </main>
 <template id="about-vortex35">
-<p class="chart-sources">NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart; Data Source: Environment and Climate Change Canada, <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) and the ECMWF S2S GEPS reforecasts &middot; ERA5 (Copernicus C3S) &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
+<p class="chart-sources">NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart; Data Source: Environment and Climate Change Canada, <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) and the ECMWF S2S GEPS reforecasts &middot; ECMWF AIFS-SUBS v0.1 (beta; weights CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF IFS open-data analyses (&copy;&nbsp;2026 ECMWF, <a href="https://www.ecmwf.int">www.ecmwf.int</a>, CC&nbsp;BY&nbsp;4.0), not an ECMWF forecast &middot; ERA5 (Copernicus C3S) &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
 </template>
 <template id="about-vloop35">
 <p class="chart-sources">NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart; Data Source: Environment and Climate Change Canada, <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) and the ECMWF S2S GEPS reforecasts &middot; ERA5 (Copernicus C3S) &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
@@ -201,11 +201,11 @@ window.STAGE = {
   fold: {label: "Model", items: ["aifsc", "aifs1", "hres"], name: "Single runs"},
   groups: STRAT_NAV.groups("hub"),
   products: {
-  vortex35: {label: "Polar vortex, days 1–35 (GEFS and GEPS)", a: {label: "Model", items: [["gefs","GEFS, daily"],["geps","GEPS, Mon/Thu"]]},
+  vortex35: {label: "Polar vortex, days 1–35 (GEFS, GEPS, AIFS-SUBS)", a: {label: "Model", items: [["gefs","GEFS, daily"],["geps","GEPS, Mon/Thu"],["aifssubs","AIFS-SUBS, self-run"]]},
           b: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
-          img: function (a, b) { var h = b === "sh" ? "sh" : "nh"; return a === "geps" ? "assets/geps/strat_" + h + "_series.webp" : "assets/gefs/gefs_strat_" + h + "_series.webp"; },
+          img: function (a, b) { var h = b === "sh" ? "sh" : "nh"; return a === "geps" ? "assets/geps/strat_" + h + "_series.webp" : "assets/" + (a === "aifssubs" ? "aifssubs/aifssubs" : "gefs/gefs") + "_strat_" + h + "_series.webp"; },
           bust: "hourly", about: "about-vortex35",
-          cap: function (a) { return a === "geps" ? "GEPS, 21 members; previous run's mean dashed." : "GEFS, 31 members, drift-corrected; previous run's mean dashed."; }},
+          cap: function (a) { return a === "geps" ? "GEPS, 21 members; previous run's mean dashed." : a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here from the IFS analysis); drift not removed, not yet verified." : "GEFS, 31 members, drift-corrected; previous run's mean dashed."; }},
   vloop35: {label: "Polar vortex loop, days 1–35 (GEFS and GEPS)", a: {label: "Model", items: [["gefs","GEFS"],["geps","GEPS"]]},
           frame: function (a) { var m = a === "geps" ? "geps" : "gefs"; return "sst_anim.html?base=assets/" + m + "/anim&manifest=" + m + "_strat_manifest.json&embed=1"; },
           ratio: function (a) { return a === "geps" ? "1189/555" : "1189/615"; }, about: "about-vloop35",

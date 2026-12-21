@@ -30,8 +30,10 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[0] / "lib")]
 import gefs_live as L
 import gefs_reforecast as R
+import palette
 
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
+MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 NOTE = "against the ERA5 1991–2020 normal; the model's drift with lead time is not removed"
 
 
@@ -59,6 +61,113 @@ def load_prev(work: Path, base: dt.date, max_gap=7):
         if p.exists():
             return g, np.load(p, allow_pickle=False)
     return None, None
+
+
+def vortex_series(z, base: dt.date, hemi: str, prev: dict, out: Path):
+    """The GEFS page's four vortex panels for this model, without a drift correction (no hindcast is held): every
+    member's 10 hPa wind at 60 degrees, the 100 hPa wind and the 100 hPa polar-cap temperature and height as
+    percentile bands. Winds are drawn with the ERA5 1991-2020 normal beside them; the cap panels are anomalies from
+    that normal, carried to the valid year along ERA5's trend as on the GEFS figure. -> (figure name, {panel: mean})."""
+    plt = L._plt()
+    import matplotlib.dates as mdates
+
+    vref = json.loads(L.VREF.read_text())
+    north = hemi == "nh"
+    H = "N" if north else "S"
+    names = [str(x) for x in z["scalars"]]
+    days = valid_days(base)
+    t = [dt.datetime.combine(d, dt.time(0)) for d in days]  # the model's days are its 00Z states
+    fig = plt.figure(figsize=(13.4, 8.4))
+    L0, R0, T0, B0 = 0.055, 0.988, 0.885, 0.070
+    PW, PH = (R0 - L0) / 2, (T0 - B0) / 2
+    means = {}
+    for pi, (kind, lev, title, unit, as_anom) in enumerate(L.PANELS):
+        name = f"{kind}{lev}{H}"
+        v = z["s"][:, names.index(name), :].astype("float64")  # members x days
+        normal = L._normal(vref, name, days)
+        if as_anom:
+            v = v - (normal + vref["trend_per_yr"][name] * (np.array([L._yearfrac(d) for d in days]) - 2005.5))[None]
+        means[name] = v.mean(0)
+        ax = fig.add_axes([L0 + (pi % 2) * PW + 0.042, T0 - (pi // 2 + 1) * PH + 0.070, PW * 0.895, PH * 0.735])
+        if (kind, lev) == ("u60", 10):  # every member, the ones turning easterly picked out
+            L.VM.draw_members(ax, t, v.T, north)
+        else:
+            for (lo, hi), alpha in (((10, 90), 0.16), ((25, 75), 0.28)):
+                ax.fill_between(
+                    t,
+                    np.percentile(v, lo, 0),
+                    np.percentile(v, hi, 0),
+                    color=MODEL_COLOUR,
+                    alpha=alpha,
+                    lw=0,
+                    label=f"p{lo}–p{hi}",
+                )
+        ax.plot(t, v.mean(0), color=MODEL_COLOUR, lw=2.2, label="ensemble mean")
+        if prev and name in prev.get("means", {}):
+            pt = [dt.datetime.fromisoformat(x) for x in prev["t"]]
+            keep = [i for i, x in enumerate(pt) if t[0] <= x <= t[-1]]
+            if keep:
+                ax.plot(
+                    [pt[i] for i in keep],
+                    [prev["means"][name][i] for i in keep],
+                    ls=(0, (4, 2)),
+                    color=MODEL_COLOUR,
+                    lw=1.7,
+                    label=f"previous run mean, init {dt.date.fromisoformat(prev['date']):%b %d}",
+                )
+        if as_anom:
+            ax.axhline(0, color=palette.ROLE["zero"], lw=0.9)
+        else:
+            ax.plot(t, normal, ls="--", color=palette.ROLE["normal"], lw=1.5, label="1991–2020 normal (ERA5)")
+            ax.axhline(0, color="k", lw=1.6)
+        if (kind, lev) == ("u60", 10) and north:
+            n_rev = int((L.VM.first_reversal(t, v.T, north) >= 0).sum())
+            ax.set_title(
+                f"{n_rev} of {v.shape[0]} members turn easterly within 35 days",
+                loc="right",
+                pad=4,
+                fontsize=8.5,
+                color="#a33",
+                style="italic",
+            )
+        ax.set_ylabel(unit, fontsize=9.5)
+        ax.set_title(title.format(h=H), fontsize=11, fontweight="bold", loc="left", pad=4)
+        ax.tick_params(labelsize=8.5)
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=10))
+        ax.grid(alpha=0.25, lw=0.5)
+        if pi == 0:  # the key goes above the panels: inside this one it would cover the members
+            fig.legend(
+                *ax.get_legend_handles_labels(),
+                loc="upper center",
+                bbox_to_anchor=(0.5, 0.957),
+                ncol=5,
+                fontsize=7.6,
+                frameon=False,
+                columnspacing=1.6,
+                handlelength=2.2,
+            )
+    fig.text(
+        0.5,
+        0.018,
+        "The model as it ran: its drift with lead time is not removed (no hindcast of it is held yet). The anomaly "
+        "panels are against the ERA5 1991–2020 normal, carried to the valid year along ERA5's trend.",
+        ha="center",
+        va="bottom",
+        fontsize=8.3,
+        color="#5c6b73",
+    )
+    fig.suptitle(
+        f"{'Northern' if north else 'Southern'} polar vortex · {NAME} · init {base:%Y-%m-%d} 00Z",
+        fontsize=13,
+        fontweight="bold",
+        y=0.985,
+        va="top",
+    )
+    p = out / f"{PREFIX}_strat_{hemi}_series.webp"
+    fig.savefig(p, dpi=110, facecolor="white", pil_kwargs={"quality": 90, "method": 6})
+    plt.close(fig)
+    return p.name, means
 
 
 def render(date: str, work: Path, site: Path) -> None:
@@ -104,6 +213,18 @@ def render(date: str, work: Path, site: Path) -> None:
                         f"{L.FIELDS[tag][0]}: this run minus the previous run ({L.FIELDS[tag][1]})",
                     )
                 )
+    # the vortex panels, with the previous run's means (kept beside the page's metadata) dashed
+    vfile = out / "data" / f"{PREFIX}_vortex.json"
+    vprev = json.loads(vfile.read_text()) if vfile.exists() else {}
+    vprev = vprev.get("prev", {}) if vprev.get("date") == base.isoformat() else vprev
+    vmeans = {}
+    for hemi in ("nh", "sh"):
+        name, m = vortex_series(z, base, hemi, vprev, out)
+        names.append(name)
+        vmeans.update({k: [round(float(x), 3) for x in v] for k, v in m.items()})
+    vt = [dt.datetime.combine(d, dt.time(0)).isoformat() for d in days]
+    keep = {k: vprev[k] for k in ("date", "t", "means") if k in vprev}
+    vfile.write_text(json.dumps({"date": base.isoformat(), "t": vt, "means": vmeans, "prev": keep}))
     np.savez_compressed(
         work / f"{PREFIX}_run_{date}.npz", date=np.array(date), **{f"A_{t}": a.astype("float16") for t, a in A.items()}
     )
