@@ -318,12 +318,12 @@ PRODUCTS = [
                 [
                     (
                         "/subseasonal.html",
-                        "GEPS and GEFS, to day 35",
-                        "Canada's GEPS and NOAA's GEFS extended ensembles to day 35, one switch between them: weekly anomalies against each model's own "
-                        "reforecast, terciles, the change since the previous run, teleconnections, regimes, scenarios and the MJO (their polar vortex is on "
-                        "the stratosphere page).",
-                        "GEFS daily, GEPS Mondays and Thursdays",
-                        "Two extended ensembles, one switch",
+                        "GEPS, GEFS and AIFS-SUBS, to day 35",
+                        "Canada's GEPS and NOAA's GEFS extended ensembles to day 35, and now ECMWF's AIFS-SUBS beta model run for this site, one switch "
+                        "between them: weekly anomalies, terciles, the change since the previous run, teleconnections, regimes, scenarios and the MJO "
+                        "(AIFS-SUBS: weekly maps so far; their polar vortex is on the stratosphere page).",
+                        "GEFS and AIFS-SUBS daily, GEPS Mondays and Thursdays",
+                        "Three extended ensembles, one switch, now with AIFS-SUBS",
                     )
                 ],
             ),
