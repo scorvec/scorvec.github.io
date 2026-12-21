@@ -707,6 +707,53 @@ def render_epflux(by_step, nmem, lat, S, base, model="gefs", waves="1-3"):
     print(f"wrote {len(frames)} {region} frames + manifest ({ncap} capped arrows in the loop)", flush=True)
 
 
+WEEKS = ((1, 7), (8, 14), (15, 21), (22, 28), (29, 35))
+
+
+def weekly_reduced(path):
+    """A run reduced where it was made (ep_*: the members' mean quadratics by day, level and latitude ring, day 1
+    first) -> ({(week, level): quadratics}, levels, latitudes south to north, members). A week's quadratics are the
+    mean of its days', so its flux is the week's mean flux over the week's mean stability."""
+    z = np.load(path)
+    order = np.argsort(z["ep_lat"])
+    acc = {}
+    for w, (d0, d1) in enumerate(WEEKS, 1):
+        if d1 > z["ep_u"].shape[0]:
+            break
+        for j, lev in enumerate(z["ep_lev"]):
+            acc[(w, float(lev))] = [
+                int(z["ep_n"]),
+                *(z[k][d0 - 1 : d1, j].mean(0)[order] for k in ("ep_uv", "ep_vth", "ep_th", "ep_u", "ep_bg")),
+            ]
+    return acc, [float(x) for x in z["ep_lev"]], z["ep_lat"][order].astype(float), int(z["ep_n"])
+
+
+def render_weekly(path, base, out: Path, name="AIFS-SUBS", prefix="aifssubs", credit=""):
+    """One still per week of a reduced run: <prefix>_epflux_w<k>.webp."""
+    from PIL import Image
+
+    acc, levs, lat, nmem = weekly_reduced(path)
+    weeks = sorted({w for w, _ in acc})
+    by_week, _ = _finish(acc, levs, lat, weeks)
+    out.mkdir(parents=True, exist_ok=True)
+    for w, fields in by_week.items():
+        d0, d1 = WEEKS[w - 1]
+        a, b = base + pd.Timedelta(days=d0), base + pd.Timedelta(days=d1)
+        png = out / f"{prefix}_epflux_w{w}.png"
+        render_frame(
+            fields,
+            lat,
+            png,
+            f"{name} · E–P flux and wave driving, wavenumbers 1–3: week {w}, {a:%-d %b} – {b:%-d %b}",
+            f"Run {base:%Y-%m-%d %HZ} · mean of {nmem} members' fluxes over days {d0}–{d1} · thick black: zero wind · "
+            "arrows: the flux · magenta: wave-1's wind limit",
+            credit,
+        )
+        Image.open(png).convert("RGB").save(png.with_suffix(".webp"), quality=86, method=6)
+        png.unlink()
+    print(f"wrote {len(by_week)} weekly {prefix} E-P flux figures ({nmem} members)", flush=True)
+
+
 # --------------------------------------------------------------------------------- zonal-mean u for the zero line ---
 def save_zmu(zmu, lat, steps, model, base):
     """{(step, lev): (member, lat)} -> data/zmu_members_<model>.npz for qbo_zeroline.py (best effort)."""
@@ -899,7 +946,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--epflux-only", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--strip-only", action="store_true", help=argparse.SUPPRESS)
-    ap.add_argument("--model", choices=("gefs", "aifs", "ifs"), default="gefs")
+    ap.add_argument("--model", choices=("gefs", "aifs", "ifs", "aifssubs"), default="gefs")
+    ap.add_argument("--npz", help="aifssubs: the run's reduced file (ep_* quadratics)")
+    ap.add_argument("--out-dir", help="aifssubs: where the weekly figures go")
     ap.add_argument("--date")
     ap.add_argument("--time")
     ap.add_argument("--days", type=int, default=15, help="GEFS: last day (15; 35 only on 00Z runs)")
@@ -913,6 +962,17 @@ def main():
     if args.model == "aifs":
         d, t = (args.date, args.time) if args.date and args.time else latest_cycle()
         aifs_zmu(d, t)
+        return
+    if args.model == "aifssubs":
+        if "ep_u" not in np.load(args.npz).files:
+            print("  this run carries no E-P flux reductions; nothing drawn")
+            return
+        render_weekly(
+            args.npz,
+            pd.Timestamp(args.date),
+            Path(args.out_dir),
+            credit="AIFS-SUBS v0.1 (ECMWF, CC BY 4.0), run for this site from ECMWF open data; ~1° Gaussian rings, 18 levels",
+        )
         return
     if args.model == "ifs":
         if not (args.date and args.time):

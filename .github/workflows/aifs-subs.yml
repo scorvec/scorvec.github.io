@@ -70,6 +70,7 @@ jobs:
           [ -s "$S" ] || exit 0
           python scripts/strat/heatflux100_ext.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS heat flux failed: the previous figure stays"
           python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
+          python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
       - name: Weather-regime labels of every member (the multi-model regime view reads them)
         env:
           D: ${{ inputs.date }}
