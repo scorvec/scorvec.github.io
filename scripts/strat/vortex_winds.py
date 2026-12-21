@@ -2,15 +2,16 @@
 """
 Stratospheric vortex winds: 10 and 100 hPa, each hemisphere on its own.
 
-One polar map per frame - a level and a hemisphere - showing wind SPEED (shaded, with thin speed contours) with
-WIND BARBS over it and the GEOPOTENTIAL HEIGHT contoured in black, from the AIFS-ENS ENSEMBLE MEAN (all 50 perturbed
-members and the control; the analysis frame is the control). Barbs, not streamlines: a streamline through the pole is integrated
-across a point where the grid's u and v have no fixed direction, and it tangled there; a barb is one vector, regridded
-onto the map with its direction rotated into the projection. The height lines are the flow's own contours (the wind
-runs along them), so a displaced or stretched vortex reads from them at a glance; the shading says how fast.
+One polar map per frame - a level and a hemisphere - showing wind SPEED (shaded) with the GEOPOTENTIAL HEIGHT
+contoured over it and a few ARROWS for the wind's direction where it is fast enough to shade, from the AIFS-ENS
+ENSEMBLE MEAN (all 50 perturbed members and the control; the analysis frame is the control). The height lines are the
+flow's own contours (the wind runs along them), so a displaced or stretched vortex reads from them at a glance; the
+shading says how fast, and the arrows only which way round. Arrows, not streamlines: a streamline through the pole
+is integrated across a point where the grid's u and v have no fixed direction, and it tangled there; an arrow is one
+vector, regridded onto the map with its direction rotated into the projection.
 
 The pole itself is left blank poleward of POLE_MASK_LAT: a lat-lon grid's pole row is one point repeated at every
-longitude, the regridding gives the shading a seam there and the barbs a knot, and nothing about the vortex is read
+longitude, the regridding gives the shading a seam there and the arrows a knot, and nothing about the vortex is read
 within four degrees of the pole.
 
 Why the mean and not member 0. Member 0 is one
@@ -22,7 +23,7 @@ the flow the members agree on. It is also SMOOTHER and WEAKER than any single
 member wherever they disagree, so a split carried by a few members appears as a
 stretched, slackened vortex rather than two centres - that is the honest
 reading of such an ensemble. u and v are averaged (linear), and the speed shaded
-is the speed of the mean wind, the same field the barbs show.
+is the speed of the mean wind, the same field the arrows show.
 
 Why these two levels, in this pairing:
 
@@ -30,7 +31,7 @@ Why these two levels, in this pairing:
            WMO diagnostic is a reversal of the zonal-mean zonal wind at 10 hPa,
            60 deg). A coherent ring of fast westerlies here is a strong,
            undisturbed vortex; a displaced or split circulation is visible
-           directly as the barbs stop circling the pole.
+           directly as the height lines stop circling the pole.
   100 hPa  is the level that decides whether any of that reaches the surface.
            Anomalies confined to 10 hPa routinely go nowhere; the ones that
            show at 100 hPa are the ones with a path to the troposphere. Putting
@@ -122,16 +123,13 @@ STEPS_12H = tuple(range(0, 361, 12))
 # flank in view, which is what you want for judging whether the 100 hPa flow is
 # connected to the troposphere rather than sitting on top of it.
 LAT_EDGE = 20.0
-# Barb input is coarsened to this stride (lat, lon) before cartopy regrids it onto the map - see panel().
-BARB_STRIDE = (4, 4)
-BARB_GRID = 26  # barbs across the map, each way
-# barbs in m/s, as the shading: half barb 5, full 10, pennant 50
-BARBS = dict(half=5, full=10, flag=50)
+# Arrow input is coarsened to about this spacing (degrees) before it is regridded onto the map - see panel().
+ARROW_INPUT_DEG = 1.0
+ARROW_GRID = 17  # arrows across the map, each way
 HEMIS = ("nh", "sh")
-# Speed shading, speed contours and barbs stop here: the grid's pole row has no direction (see the docstring).
+# Speed shading and arrows stop here: the grid's pole row has no direction (see the docstring).
 POLE_MASK_LAT = 86.0
-# Geopotential height contours (dam): the interval per level, chosen for seven or eight lines across a winter cap
-# (the 100 hPa map carries dense barbs as well, so its lines are the sparser).
+# Geopotential height contours (dam): the interval per level, chosen for seven or eight lines across a winter cap.
 HEIGHT_STEP = {10: 24, 100: 16}
 # The u = 0 vortex edge stops at this latitude. u is the eastward component, which has no fixed direction at the pole:
 # a flow across the pole changes the sign of u from one side of it to the other and draws a false ring around it.
@@ -145,12 +143,25 @@ EDGE_LAT_MAX = 80.0
 # blanking it makes the active hemisphere and the jet cores read immediately.
 # Thresholds are per level because 10 hPa runs far stronger than 100.
 SPEED = {
-    10: dict(levels=[20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120], label="10 hPa wind speed (m s$^{-1}$)"),
-    100: dict(levels=[10, 15, 20, 25, 30, 35, 40, 45, 50, 60], label="100 hPa wind speed (m s$^{-1}$)"),
+    10: dict(levels=[20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]),
+    100: dict(levels=[10, 15, 20, 25, 30, 35, 40, 45, 50, 60]),
 }
-# Sequential, perceptually ordered, and light at the bottom so the barbs
-# (dark) stay legible over weak flow where they matter most.
-CMAP = "YlGnBu"
+# One hue from pale to deep blue, never darker than the lines drawn over it, with violet for the classes past the
+# usual winter maximum so an exceptional core stands apart.
+RAMP = [
+    "#e6f0f7",
+    "#c3dcec",
+    "#9cc5e0",
+    "#72aad2",
+    "#4f8fc3",
+    "#3a74b0",
+    "#2f5b9a",
+    "#2d4684",
+    "#5a3f8f",
+    "#7d3f93",
+    "#a04a8f",
+]
+COAST, RING, ZERO, LINE = "#8c877d", "#55514a", "#b3122b", "#16222e"
 
 
 def at_step(da, step_h: int):
@@ -345,7 +356,10 @@ def circular_boundary(ax):
 
 
 def panel(ax, u, v, z, lev, hemi):
-    """One hemisphere at one level: speed shaded and contoured, barbs over, geopotential height in black."""
+    """One hemisphere at one level: speed shaded, geopotential height over it, arrows where the wind is shaded."""
+    from cartopy.vector_transform import vector_scalar_to_grid
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+
     lat = u.latitude.values
     lon = u.longitude.values
     north = hemi == "NH"
@@ -359,104 +373,96 @@ def panel(ax, u, v, z, lev, hemi):
 
     ax.set_extent([-180, 180, LAT_EDGE if north else -90, 90 if north else -LAT_EDGE], crs=PC)
     circular_boundary(ax)
+    ax.spines["geo"].set(edgecolor=house.EDGE, linewidth=1.0)
 
-    cfg = SPEED[lev]
-    # "min" extend would colour the sub-threshold band; leaving it unset means
-    # anything below levels[0] is simply not drawn, so the white page shows
-    # through - which is the point.
-    # the shading and the u = 0 line get a cyclic column: without it the last longitude and 360 deg are not joined,
-    # and a white seam runs from the edge to the pole
+    # Geography under everything, quiet: the land a shade off the page, the coast a thin grey line over the shading.
+    ax.add_feature(cfeature.LAND.with_scale("110m"), facecolor="#f3f1ec", edgecolor="none", zorder=0)
+
+    levels = SPEED[lev]["levels"]
+    colours = RAMP[: len(levels) - 1]
+    cmap = ListedColormap(colours).with_extremes(over=RAMP[len(levels) - 1])
+    # Speeds under the first level are not drawn, so calm air stays the colour of the page. The shading and the
+    # u = 0 line get a cyclic column: without it the last longitude and 360 deg are not joined, and a white seam
+    # runs from the edge to the pole.
     spd_c, lon_c = add_cyclic_point(spd, coord=lon)
-    cf = ax.contourf(lon_c, la, spd_c, levels=cfg["levels"], cmap=CMAP, extend="max", transform=PC, zorder=1)
-    # cartopy cuts the fill at 180 deg; stroking each piece in its own colour hides the hairline there
-    cf.set_edgecolor("face")
-    # the same speed levels as thin lines, so a core and its gradient read without comparing shades
-    ax.contour(
-        lon_c, la, spd_c, levels=cfg["levels"], colors="#1b3a4d", linewidths=0.35, alpha=0.4, transform=PC, zorder=2
+    cf = ax.contourf(
+        lon_c,
+        la,
+        spd_c,
+        levels=levels,
+        cmap=cmap,
+        norm=BoundaryNorm(levels, cmap.N),
+        extend="max",
+        transform=PC,
+        zorder=1,
     )
-    # geopotential height: the flow follows these, so the vortex's shape and centre read from them directly
+    cf.set_edgecolor("face")  # cartopy cuts the fill at 180 deg; stroking each piece in its colour hides the hairline
+    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor=COAST, linewidth=0.7, zorder=2)
+
+    # Latitude rings and meridians, faint; 60 deg dashed and named: the sudden-warming diagnostic is the zonal-mean
+    # zonal wind at 10 hPa there, so it is the latitude the reader is asked to judge.
+    sign = 1 if north else -1
+    gl = ax.gridlines(linewidth=0.5, color=COAST, alpha=0.35, zorder=2)
+    gl.ylocator = plt.FixedLocator([sign * x for x in (40, 80)])
+    gl.xlocator = plt.FixedLocator(range(-180, 180, 45))
+    ax.plot(
+        np.linspace(-180, 180, 361), np.full(361, sign * 60.0), transform=PC, color=RING, linewidth=1.1,
+        linestyle=(0, (4, 3)), zorder=3,
+    )  # fmt: skip
+    name = ax.text(
+        135 if north else 45, sign * 60.0, f"60°{'N' if north else 'S'}", transform=PC, fontsize=8, color=RING,
+        ha="center", va="center", zorder=8,
+    )  # fmt: skip
+    house.halo(name)
+
+    # Geopotential height: the flow follows these, so the vortex's shape and centre read from them directly. Every
+    # other line is labelled.
     step = HEIGHT_STEP[lev]
     Zc, _ = add_cyclic_point(Z, coord=lon)
     zlev = np.arange(np.floor(np.nanmin(Zc) / step) * step, np.nanmax(Zc) + step, step)
-    cz = ax.contour(lon_c, la, Zc, levels=zlev, colors="#111111", linewidths=0.7, transform=PC, zorder=5)
-    ax.clabel(cz, fontsize=7, fmt="%d", inline=True, inline_spacing=2)
+    cz = ax.contour(lon_c, la, Zc, levels=zlev, colors=LINE, linewidths=1.0, transform=PC, zorder=5)
+    house.halo(*ax.clabel(cz, levels=zlev[::2], fontsize=7.5, fmt="%d", inline=True, inline_spacing=3), width=2.0)
 
-    # Barbs from a coarsened grid. cartopy regrids the vectors onto a regular grid in map space (regrid_shape),
-    # rotating each into the projection, and that transform of every input point is the figure's cost: from the
-    # native 0.25 deg it is ~400k points, from 1 deg ~26k, and the regridded barbs look the same.
-    #
-    # Rows poleward of POLE_MASK_LAT are left out, as the shading is: the pole row is one point repeated at every
-    # longitude, each copy with its own u, v, so its vectors land on a single spot of the map pointing in different
-    # directions.
-    ys, xs = BARB_STRIDE
-    rows = np.flatnonzero(np.abs(la) <= POLE_MASK_LAT)[::ys]
-    ax.barbs(
-        lon[::xs],
-        la[rows],
-        U[rows, ::xs],
-        V[rows, ::xs],
-        transform=PC,
-        regrid_shape=BARB_GRID,
-        barb_increments=BARBS,
-        length=5.4,
-        linewidth=0.6,
-        color="#22303a",
-        flip_barb=not north,  # southern-hemisphere convention: the feathers on the other side
-        sizes=dict(emptybarb=0.0),  # calm points draw nothing: a summer hemisphere would be a field of circles
-        zorder=3,
+    # Arrows for direction only, one length, drawn where the wind is shaded. The vectors are regridded onto a
+    # regular grid in map space, each rotated into the projection, from a coarsened grid: the transform of every
+    # input point is the figure's cost and the arrows look the same. Rows poleward of POLE_MASK_LAT are left out:
+    # the pole row is one point repeated at every longitude, each copy with its own u, v.
+    k = max(1, round(ARROW_INPUT_DEG / abs(float(lat[1] - lat[0]))))
+    rows = np.flatnonzero(np.abs(la) <= POLE_MASK_LAT)[::k]
+    x, y, gu, gv, gs = vector_scalar_to_grid(
+        PC, ax.projection, ARROW_GRID, lon[::k], la[rows], U[rows, ::k], V[rows, ::k], spd[rows, ::k]
     )
+    fast = np.isfinite(gs) & (gs >= levels[0])
+    mag = np.where(fast, np.hypot(gu, gv), np.nan)
+    ax.quiver(
+        x[fast], y[fast], (gu / mag)[fast], (gv / mag)[fast], pivot="middle", scale=36, width=0.003, headwidth=4.6,
+        headlength=5.2, headaxislength=4.6, facecolor="white", edgecolor=LINE, linewidth=0.45, zorder=6,
+    )  # fmt: skip
 
-    # The u = 0 contour is the vortex edge in the zonal sense: inside it the
-    # flow is westerly and waves can propagate, outside it they cannot.
-    #
-    # Smoothed before contouring. The critical line is a planetary-scale
-    # feature, but in a summer hemisphere u sits near zero over the whole cap,
-    # so the raw contour shatters into hundreds of specks that carry no
-    # information and bury the flow underneath. sigma is small (~1 deg) and
-    # wraps in longitude so the dateline is not a seam.
+    # The u = 0 contour is the vortex edge in the zonal sense: inside it the flow is westerly and waves can
+    # propagate, outside it they cannot. Smoothed before contouring: in a summer hemisphere u sits near zero over
+    # the whole cap and the raw contour shatters into specks. sigma is about a degree and wraps in longitude.
     Us = gaussian_filter(U, sigma=(2, 4), mode=("nearest", "wrap"))
     Us[np.abs(la) > EDGE_LAT_MAX, :] = np.nan
-    ax.contour(lon_c, la, add_cyclic_point(Us), levels=[0], colors="#b3122b", linewidths=1.4, transform=PC, zorder=4)
-
-    # Geography reads FIRST: darker and heavier than the barbs (0.6) so the eye
-    # locates the vortex over the map rather than hunting for the coast among them.
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#0d0d0d", linewidth=1.05, zorder=6)
-    gl = ax.gridlines(linewidth=0.35, color="#8a8a8a", alpha=0.5, zorder=6)
-    gl.ylocator = plt.FixedLocator([20, 40, 60, 80] if north else [-80, -60, -40, -20])
-    # 60 deg gets its own heavier ring: the WMO sudden-stratospheric-warming
-    # diagnostic is the zonal-mean zonal wind at 10 hPa, 60 deg, so this is the
-    # latitude the reader is implicitly asked to judge.
-    lat60 = 60.0 if north else -60.0
-    ax.plot(
-        np.linspace(-180, 180, 361),
-        np.full(361, lat60),
-        transform=PC,
-        color="#1a1a1a",
-        linewidth=1.35,
-        linestyle=(0, (5, 3)),
-        zorder=7,
-    )
-
-    peak = float(np.nanmax(spd))
-    ax.set_title(f"max {peak:.0f} m s$^{{-1}}$", fontsize=10, loc="right", pad=4)
-    return cf
+    zero = ax.contour(lon_c, la, add_cyclic_point(Us), levels=[0], colors=ZERO, linewidths=2.0, transform=PC, zorder=7)
+    house.halo(zero, width=3.6)
+    return cf, float(np.nanmax(spd))
 
 
 def render(uv, lev, hemi, date, time, step_h, out_path: Path, source: str = "control", model: str = "aifs"):
-    """ONE level, ONE hemisphere: a single polar map and its colour bar (the animator's selector switches between the
-    level-and-hemisphere loops)."""
+    """ONE level, ONE hemisphere: a single polar map over its colour bar (the animator's selector switches between
+    the level-and-hemisphere loops)."""
     with house.scaled(house.FRAME_TYPE):
-        fig = plt.figure(figsize=(8.4, 8.0), dpi=125)
-    gs = fig.add_gridspec(1, 2, width_ratios=[1, 0.04], left=0.03, right=0.88, top=0.84, bottom=0.06, wspace=0.05)
+        fig = plt.figure(figsize=(8.0, 8.9), dpi=125)
     north = hemi == "NH"
     proj = ccrs.NorthPolarStereo(central_longitude=0) if north else ccrs.SouthPolarStereo(central_longitude=0)
-    ax = fig.add_subplot(gs[0, 0], projection=proj)
+    ax = fig.add_axes([0.05, 0.155, 0.9, 0.715], projection=proj)
     u, v, z = uv
-    cf = panel(ax, u, v, z, lev, hemi)
-    cax = fig.add_subplot(gs[0, 1])
-    cb = fig.colorbar(cf, cax=cax, extend="max")
-    cb.set_label(SPEED[lev]["label"], fontsize=9)
-    cb.ax.tick_params(labelsize=8)
+    cf, peak = panel(ax, u, v, z, lev, hemi)
+    cb = fig.colorbar(cf, cax=fig.add_axes([0.2, 0.112, 0.6, 0.016]), orientation="horizontal", extend="max")
+    cb.set_label("wind speed, m s$^{-1}$", fontsize=9)
+    cb.ax.tick_params(labelsize=8, length=0)
+    cb.outline.set_visible(False)
 
     init = pd.Timestamp(f"{date}T{time}:00")
     valid = init + pd.Timedelta(hours=step_h)
@@ -464,18 +470,18 @@ def render(uv, lev, hemi, date, time, step_h, out_path: Path, source: str = "con
     # the analysis is one state whatever the model: an ensemble's is its control's
     what = ("analysis" if single else "the control's analysis") if step_h == 0 else ("one run" if single else source)
     when = "analysis" if step_h == 0 else f"day {step_h / 24:g}"
-    fig.text(0.03, 0.962, f"{MODEL[model]} · {lev} hPa winds: {valid:%a %-d %b %HZ} ({when})", fontsize=14,
+    fig.text(0.04, 0.965, f"{MODEL[model]} · {lev} hPa wind: {valid:%a %-d %b %HZ} ({when})", fontsize=14,
              fontweight="bold")  # fmt: skip
     fig.text(
-        0.03,
-        0.895,
-        f"Run {init:%Y-%m-%d %HZ} · {'Northern' if north else 'Southern'} Hemisphere · {what}\n"
-        f"black: height every {HEIGHT_STEP[lev]} dam · red: zero zonal wind · dashed: 60°",
+        0.04,
+        0.9,
+        f"Run {init:%Y-%m-%d %HZ} · {what} · strongest wind {peak:.0f} m s$^{{-1}}$\n"
+        f"Dark lines: height every {HEIGHT_STEP[lev]} dam, the wind runs along them. Red: zero zonal wind.",
         fontsize=9.5,
-        color="#333",
+        color=house.INK2,
         linespacing=1.4,
     )
-    fig.text(0.03, 0.012, CREDIT[CENTRE[model]].format(MODEL[model]), fontsize=8, color="#6f6b64")
+    fig.text(0.04, 0.012, CREDIT[CENTRE[model]].format(MODEL[model]), fontsize=8, color=house.MUTED)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     # loop frames: WebP q65 method 6 (~30-35 % fewer bytes than q82; text, contours and colour bars unchanged at 1x)
