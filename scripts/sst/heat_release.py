@@ -140,6 +140,7 @@ def load() -> dict | None:
     monthly = leaving(mf)
     before = next((e["onset"] for e in events() if e.get("current")), months[-1].year)
     clim = {k: normals(months, v, before) for k, v in monthly.items()}
+    base = (months.year >= FIXED[0]) & (months.year <= FIXED[1])
     weights = region_weights(ocean)
     for k in MEASURES:
         rise = {r: 10 * float(mean_over(clim[k][2], w).mean()) for r, w in weights.items()}
@@ -168,6 +169,7 @@ def load() -> dict | None:
         ocean=ocean,
         weights=weights,
         lines=clim,
+        fixed={k: np.stack([monthly[k][base & (months.month == m)].mean(0) for m in range(1, 13)]) for k in MEASURES},
     )
 
 
@@ -214,11 +216,10 @@ def tracks(d: dict, key: str, region: str, evs: list[dict]) -> list[dict]:
 
 
 def fixed_shift(d: dict, key: str, region: str, months: pd.PeriodIndex) -> np.ndarray:
-    """The region's normal in each of the months less the same line's mean over FIXED, W/m²: what an anomaly gains
-    when it is taken against that fixed period instead."""
-    _, _, slope = d["lines"][key]
-    rise = mean_over(slope, d["weights"][region])
-    return rise[months.month - 1] * (months.year.to_numpy() - np.mean(FIXED))
+    """The region's normal in each of the months less its mean over FIXED in that calendar month, W/m²: what an
+    anomaly gains when it is taken against that fixed period instead."""
+    gap = [normal_of(p, d["lines"][key]) - d["fixed"][key][p.month - 1] for p in months]
+    return mean_over(np.stack(gap), d["weights"][region])
 
 
 def event_colour(e: dict, k: int) -> str:
@@ -452,7 +453,7 @@ def maps(d: dict, key: str, evs: list[dict]) -> None:
         now,
         shown,
         d["ocean"],
-        f"{name}: {span[0].strftime('%B')} to {span[-1].strftime('%B %Y')}, the {cur['label']} El Niño so far",
+        f"{name}: {span[0].strftime('%B')} to {span[-1].strftime('%B %Y')}, {cur['label']} El Niño",
         tail + ".",
         ASSETS / f"heat_release_map_event_{key}.webp",
     )
