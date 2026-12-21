@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""An AIFS-SUBS run (run.py's members) reduced to the files the site's figures are drawn from.
+
+    python reduce.py 2026-12-21 --runs RUNS --ref era5_00z_1991-2020.npz --out OUT
+
+Every field goes on the 0.5 deg grid and through gefs_daily.Acc, the reduction the GEFS page's own run file comes
+from, run here over the model's 46 days and the weeks of WEEKS (six, then days 43-46):
+  aifssubs2_full_<date>.npz  per-member weekly maps (w_), 2.5 deg dailies (m_), 10 hPa height north of 19.5 N (n_zg10),
+                             vortex scalars (s), the equatorial band of the MJO, and the ensemble-mean dailies (e_)
+  aifssubs2_<date>.npz       its small part: members, scalars, s, band and e_
+  aifssubs_clim_<date>.npz   d_<tag>: the ERA5 1991-2020 normal of the 00 UTC state on each valid day
+  aifssubs_strat_<date>.npz  every member's 100 hPa eddy heat flux by latitude (total, wave 1, wave 2), the two regional
+                             fluxes, the 65-90 N cap height by level, and the members' mean E-P flux quadratics
+  aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
+  aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
+Day d is the model's state at 00 UTC, d days after the start (rain and outgoing longwave radiation are summed over the
+24 h step), so the normals are of the 00 UTC state.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+G = 9.80665
+# tag of gefs_daily.TABLE -> (member field, scale)
+SRC = {
+    "t2m": ("2t", 1.0), "mslp": ("msl", 1.0), "zg500": ("z_500", 1 / G), "u850": ("u_850", 1.0), "v850": ("v_850", 1.0),
+    "u200": ("u_200", 1.0), "v200": ("v_200", 1.0), "pr": ("tp", 1000.0), "olr": ("ttr", -1 / 86400.0),
+    "zg100": ("z_100", 1 / G), "zg10": ("z_10", 1 / G), "t100": ("t_100", 1.0), "t10": ("t_10", 1.0),
+    "u100": ("u_100", 1.0), "u10": ("u_10", 1.0), "t850": ("t_850", 1.0), "v100": ("v_100", 1.0), "v10": ("v_10", 1.0),
+}  # fmt: skip
+
+
+DAYS = 46
+WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]
+# the small file's keys, with the ensemble-mean dailies: what the maps, the vortex panels and the lead-lag figure read
+SLIM = ("members", "scalars", "s", "band")
+
+
+def to_half(x):
+    """(days, O96 points) -> (days, 361, 720) on the 0.5 deg grid, 90 -> -90, from 0E."""
+    import earthkit.regrid as ekr
+
+    return np.stack([ekr.interpolate(v, {"grid": "O96"}, {"grid": (0.5, 0.5)}) for v in x])
+
+
+def member(path, GD):
+    d = np.load(path)
+    acc = GD.Acc(tuple(GD.TABLE))
+    for tag, (name, scale) in SRC.items():
+        h = to_half(d[name][: GD.DAYS].astype("float64") * scale)
+        for i in range(GD.DAYS):
+            acc.add(tag, i + 1, h[i])
+    return acc.finish()
+
+
+# the stratosphere page's reductions, as scripts/strat/heatflux100.py (fluxes, regional) and forecast_drip.py (cap_of)
+# define them on the 0.5 deg grid: the site's workflow draws from these, the member fields being too big to upload
+K_MAX = 72
+REGIONS = {"sib": (45.0, 75.0, 140.0, 200.0), "can": (45.0, 75.0, 230.0, 280.0)}
+DRIP = [1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10]
+LAT_H, LON_H = np.arange(90.0, -90.0 - 1e-6, -0.5), np.arange(0.0, 360.0 - 1e-6, 0.5)
+G0 = 9.80665
+
+
+def strat_member(path, days):
+    d = np.load(path)
+    v, t = to_half(d["v_100"][:days].astype("float64")), to_half(d["t_100"][:days].astype("float64"))
+    n = v.shape[-1]
+    V, T = np.fft.rfft(v, axis=-1)[..., : K_MAX + 1], np.fft.rfft(t, axis=-1)[..., : K_MAX + 1]
+    per_k = 2.0 * np.real(V * np.conj(T)) / n**2
+    out = {"hf_tot": per_k[..., 1:].sum(-1), "hf_k1": per_k[..., 1], "hf_k2": per_k[..., 2]}
+    prod = (v - v.mean(-1, keepdims=True)) * (t - t.mean(-1, keepdims=True))
+    for k, (la0, la1, lo0, lo1) in REGIONS.items():
+        mla, mlo = (la0 <= LAT_H) & (la1 >= LAT_H), (lo0 <= LON_H) & (lo1 >= LON_H)
+        w = np.cos(np.deg2rad(LAT_H[mla]))
+        out[f"hfr_{k}"] = (prod[..., mla, :][..., mlo].mean(-1) * w).sum(-1) / w.sum()
+    cap = LAT_H >= 65.0
+    w = np.cos(np.deg2rad(LAT_H[cap]))
+    levs = [L for L in DRIP if f"z_{L}" in d.files]
+    caps = [(to_half(d[f"z_{L}"][:days].astype("float64") / G0)[:, cap].mean(-1) * w).sum(-1) / w.sum() for L in levs]
+    out["C"] = np.stack(caps, axis=-1)  # (day, level) polar-cap height, m
+    # the run's own zonal-mean eddy quadratics (subs.ep_quadratics), for the members' mean E-P flux
+    ep = {
+        k: d[k].astype("float64") if k in ("ep_lev", "ep_lat") else d[k][:days].astype("float64")
+        for k in d.files
+        if k.startswith("ep_")
+    }
+    return out, levs, ep
+
+
+def strat(files, date, out, days=DAYS):
+    """aifssubs_strat_<date>.npz: every member's 100 hPa eddy heat flux by latitude (total, wave 1, wave 2), the two
+    regional fluxes, and the 65-90N cap height on the drip's levels the run saved."""
+    keep, levs, t0, eps, n_ep = {}, None, time.time(), {}, 0
+    for i, p in enumerate(files):
+        one, levs, ep = strat_member(p, days)
+        if ep:
+            n_ep += 1
+            for k, v in ep.items():
+                eps[k] = v if k in ("ep_lev", "ep_lat") else eps.get(k, 0) + v
+        for k, v in one.items():
+            keep.setdefault(k, []).append(v.astype("float32"))
+        if (i + 1) % 20 == 0:
+            print(f"  strat {i + 1} members ({time.time() - t0:.0f} s)", flush=True)
+    np.savez_compressed(
+        out / f"aifssubs_strat_{date}.npz",
+        hf_lat=LAT_H,
+        lev=np.array(levs, float),
+        leads=np.arange(1, days + 1) * 24,
+        **{k: np.stack(v) for k, v in keep.items()},
+        ep_n=n_ep,
+        **{k: (v if k in ("ep_lev", "ep_lat") else (v / n_ep).astype("float32")) for k, v in eps.items()},
+    )
+
+
+def z10(m, members, path):
+    """Every member's 10 hPa height north of 19.5 N, packed to 1 m: the stratosphere page's member sheets."""
+    np.savez_compressed(path, q=np.round(m - 30000.0).astype("int16"), offset=30000.0, members=members)
+
+
+def z500(m, path):
+    """Every member's 500 hPa height on the 2.5 deg grid, packed to 0.2 m: the site's regime labels read it."""
+    np.savez_compressed(path, q=np.round((m - 5500.0) * 5.0).astype("int16"), offset=5500.0, scale=5.0)
+
+
+def normals(base, GD, R, path):
+    """d_<tag> on the valid days, linear between the 5-day centres (common-year calendar)."""
+    ref = np.load(path)
+    centres = np.arange(1, 366, 5)
+    days = [base + pd.Timedelta(days=k) for k in range(1, GD.DAYS + 1)]
+    doy = R.noleap_doy(np.array(days, dtype="datetime64[D]")).astype(float)
+    out = {}
+    for key in ref.files:
+        n = ref[key].astype("float64")
+        k = np.floor((doy - 1) / 5).astype(int) % 73
+        w = ((doy - centres[k]) / 5.0)[:, None, None]
+        out["d_" + key[2:]] = ((1 - w) * n[k] + w * n[(k + 1) % 73]).astype("float32")
+    return out
+
+
+def main(a):
+    sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
+    import gefs_daily as GD
+    import gefs_reforecast as R
+
+    GD.DAYS, GD.WEEKS = DAYS, WEEKS  # the model's whole range, not the 35 days of GEFS
+
+    base = pd.Timestamp(a.cycle)
+    date = f"{base:%Y%m%d}"
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    if a.clim_only:
+        np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, a.ref))
+        return
+    files = sorted(Path(a.runs).glob(f"{date}00_m???.npz"))
+    if not files:
+        sys.exit(f"no members of {date} in {a.runs}")
+    strat(files, date, out)
+    if a.strat_only:
+        return
+    keep, esum, ms, t0 = {}, {}, [], time.time()
+    for p in files:
+        r = member(p, GD)
+        if r is None:
+            print(f"  {p.name}: incomplete, skipped")
+            continue
+        ms.append(p.stem[-4:])
+        one = {f"w_{t}": GD.weekly(r[f"d_{t}"]) for t in GD.MAPS}
+        one |= {f"m_{t}": r[f"m_{t}"] for t in GD.MEMBER25}
+        one |= {"n_zg10": r["d_zg10"][:, :48], "s": r["s"], "band": np.stack([GD.band(r[f"d_{t}"]) for t in GD.BANDF])}
+        for k, v in one.items():
+            keep.setdefault(k, []).append(v.astype("float32"))
+        for t in GD.TABLE:
+            esum[f"e_{t}"] = esum.get(f"e_{t}", 0) + r[f"d_{t}"]
+        if len(ms) % 10 == 0:
+            print(f"  {len(ms)} members ({time.time() - t0:.0f} s)", flush=True)
+    full = dict(
+        members=np.array(ms),
+        scalars=np.array([x[0] for x in GD.SCALARS]),
+        **{k: np.stack(v) for k, v in keep.items()},
+        **{k: (v / len(ms)).astype("float32") for k, v in esum.items()},
+    )
+    np.savez_compressed(out / f"aifssubs2_full_{date}.npz", **full)
+    np.savez_compressed(
+        out / f"aifssubs2_{date}.npz", **{k: v for k, v in full.items() if k in SLIM or k.startswith("e_")}
+    )
+    z500(full["m_zg500"], out / f"aifssubs_z500_{date}.npz")
+    z10(full["n_zg10"], full["members"], out / f"aifssubs_z10_{date}.npz")
+    np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, a.ref))
+    print(f"{date}: {len(ms)} members -> {out}", flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("cycle", help="YYYY-MM-DD")
+    p.add_argument("--runs", required=True, help="the directory of the cycle's member files")
+    p.add_argument("--ref", required=True, help="the ERA5 00 UTC normals (73 five-day centres per field)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--strat-only", action="store_true", help="write the stratosphere reductions only")
+    p.add_argument("--clim-only", action="store_true", help="rewrite the normals file only")
+    main(p.parse_args())

@@ -1,33 +1,60 @@
 name: AIFS-SUBS run (members)
-# Dispatch-only: run members of AIFS-SUBS v0.1 on the runner's CPU (scripts/aifssubs/run.py) and keep each member's
-# daily fields as an artifact. A run is split over dispatches by `first` and `members`: a member's seed is its index.
+# Dispatch-only: a run of AIFS-SUBS v0.1 on the runners' CPUs. The members are split over `parts` jobs
+# (scripts/aifssubs/run.py: a member's seed is its index, so the parts are independent), then one job reduces them
+# (scripts/aifssubs/reduce.py) to the files the figures are drawn from. With publish=true those go to release
+# aifs-subs-run and "AIFS-SUBS days 1-35" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
 on:
   workflow_dispatch:
     inputs:
       cycle:
-        description: "cycle, YYYY-MM-DDTHH (00 UTC)"
+        description: "cycle date, YYYY-MM-DD (00 UTC)"
         required: true
-      first:
-        description: "index of the first member"
-        default: "0"
       members:
-        description: "how many members"
-        default: "1"
+        description: "members in all"
+        default: "101"
+      parts:
+        description: "jobs the members are split over (a member takes about 8 minutes)"
+        default: "6"
       days:
         description: "days to run (46 = the model's range)"
         default: "46"
+      publish:
+        description: "true: upload the reduced run and draw the site's figures"
+        default: "false"
 
 permissions:
-  contents: read
+  contents: write          # the release assets
+  actions: write           # dispatching the drawing workflow
 
 concurrency:
-  group: aifs-subs-run-${{ inputs.cycle }}-${{ inputs.first }}
+  group: aifs-subs-run-${{ inputs.cycle }}
   cancel-in-progress: false
 
 jobs:
-  run:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.split.outputs.parts }}
+    steps:
+      - id: split
+        env:
+          N: ${{ inputs.members }}
+          P: ${{ inputs.parts }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          n, p = int(os.environ["N"]), int(os.environ["P"])
+          size = -(-n // p)
+          print("parts=" + json.dumps([{"first": a, "members": min(size, n - a)} for a in range(0, n, size)]))
+          PY
+  members:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,7 +69,7 @@ jobs:
             earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 huggingface_hub scipy pandas
       - name: Restore the checkpoint
         id: ckpt
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: /tmp/aifssubs/model
           key: aifs-subs-crps-0.1
@@ -52,11 +79,55 @@ jobs:
           python -c "from huggingface_hub import hf_hub_download as g; g('ecmwf/aifs-subs-0.1', 'aifs-subs-crps-0.1.ckpt', local_dir='/tmp/aifssubs/model')"
       - name: Run
         run: |
-          nproc; grep -m1 "model name" /proc/cpuinfo; free -g | sed -n 2p
-          python -W ignore scripts/aifssubs/run.py "${{ inputs.cycle }}" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
-            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ inputs.first }}" --members "${{ inputs.members }}" --days "${{ inputs.days }}"
+          python -W ignore scripts/aifssubs/run.py "${{ inputs.cycle }}T00" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
+            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ matrix.part.first }}" --members "${{ matrix.part.members }}" --days "${{ inputs.days }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: aifs-subs-${{ inputs.cycle }}-m${{ inputs.first }}
+          name: members-${{ matrix.part.first }}
           path: /tmp/aifssubs/out/*.npz
           retention-days: 3
+  reduce:
+    needs: members
+    if: ${{ !cancelled() }}          # a part that failed costs its members, not the run
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas scipy eccodes==2.47.0 earthkit-regrid==0.5.1
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: members-*
+          merge-multiple: true
+          path: /tmp/aifssubs/runs
+      - name: Reduce (normals from release aifs-subs-ref-v1)
+        id: reduce
+        env:
+          C: ${{ inputs.cycle }}
+        run: |
+          ls /tmp/aifssubs/runs | wc -l
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p era5_00z_1991-2020.npz -D /tmp/aifssubs/ref
+          python -W ignore scripts/aifssubs/reduce.py "$C" --runs /tmp/aifssubs/runs --ref /tmp/aifssubs/ref/era5_00z_1991-2020.npz --out /tmp/aifssubs/site
+          rm -f /tmp/aifssubs/site/aifssubs2_full_*.npz
+          echo "date=$(echo "$C" | tr -d -)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reduced-${{ inputs.cycle }}
+          path: /tmp/aifssubs/site/*.npz
+          retention-days: 5
+      - name: Publish and draw
+        if: inputs.publish == 'true'
+        env:
+          D: ${{ steps.reduce.outputs.date }}
+        run: |
+          gh release upload aifs-subs-run /tmp/aifssubs/site/*.npz --clobber --repo "$GITHUB_REPOSITORY"
+          gh workflow run aifs-subs.yml --repo "$GITHUB_REPOSITORY" -f date="$D"
