@@ -117,7 +117,8 @@ jobs:
       - name: The MJO in every member
         env:
           D: ${{ inputs.date }}
-        run: python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
+        run: |
+          python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
       - name: Keep this run's anomalies for the next run's change maps
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
