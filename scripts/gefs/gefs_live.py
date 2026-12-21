@@ -329,7 +329,11 @@ DOMAINS = {
     "na": dict(label="North America", extent=(-168, -52, 12, 72), central=-110, proj="lambert"),
     "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
     "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
+    # The pole in the middle, 20°N at the rim, North America at the bottom: the view for the polar vortex and
+    # high-latitude blocking, which the Mercator view cuts off at 70°N. Three panels across, four past six panels.
+    "nh": dict(label="Northern Hemisphere", extent=(-180, 180, 20, 90), central=-100, proj="polar", cols=(3, 4)),
 }
+PANEL_W = {2: 5.8, 3: 4.4, 4: 3.4}  # inches, by the panels across a weekly sheet
 SCALE_PCT = {"t2m": 99.3, "t850": 99.0, "zg500": 98.0, "mslp": 99.0}
 CONTOUR = {"mslp": (np.arange(880.0, 1084.0, 4.0), 0.6), "zg500": (np.arange(4680.0, 6121.0, 60.0), 0.5)}
 MUTED = "#6f6b64"
@@ -359,6 +363,8 @@ def projection(dom):
         return ccrs.Mercator(
             central_longitude=dom["central"], min_latitude=dom["extent"][2], max_latitude=dom["extent"][3]
         )
+    if k == "polar":
+        return ccrs.NorthPolarStereo(central_longitude=dom["central"])
     return ccrs.PlateCarree(central_longitude=dom["central"])
 
 
@@ -378,6 +384,8 @@ def aspect(key, dom):
 
         e = dom["extent"]
         _ASP[key] = (f_(e[3]) - f_(e[2])) / (2 * np.pi)
+    elif dom.get("proj") == "polar":
+        _ASP[key] = 1.0  # a circle
     else:
         f = plt.figure(figsize=(4, 4))
         a = f.add_subplot(1, 1, 1, projection=projection(dom))
@@ -388,7 +396,7 @@ def aspect(key, dom):
     return _ASP[key]
 
 
-def _grid(stack, asp, n=5):
+def _grid(stack, asp, n=5, cols=None):
     plt = _plt()
     if stack:
         panel_w, top_in, bot_in = 11.0, 0.72, 1.15
@@ -398,8 +406,8 @@ def _grid(stack, asp, n=5):
         fig = plt.figure(figsize=(fig_w, fig_h))
         rects = [[0.015, 1.0 - (top_in + (i + 1) * (map_h + 0.30)) / fig_h, 0.968, map_h / fig_h] for i in range(n)]
         return fig, rects, [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h], 0.12 / fig_h, 1.0 - 0.18 / fig_h
-    cols = 3 if n > 6 else 2  # a run of more than six weeks goes three across, so the sheet still fits a screen
-    panel_w, top_in, bot_in, gap_y = 5.8 if cols == 2 else 4.4, 0.92, 0.98, 0.44
+    cols = cols[n > 6] if cols else (3 if n > 6 else 2)  # more than six weeks go three across, to fit a screen
+    panel_w, top_in, bot_in, gap_y = PANEL_W[cols], 0.92, 0.98, 0.44
     map_h = panel_w * asp
     rows = -(-n // cols)
     fig_w = cols * panel_w + 0.30
@@ -421,7 +429,9 @@ def _grid(stack, asp, n=5):
 def _panel(ax, lat, lon, v, dom, lim, cmap, over=None, clev=None, clw=0.5):
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
+    import matplotlib.path as mpath
 
+    polar = dom.get("proj") == "polar"
     if dom.get("proj") == "merc":
         ax.set_global()
         pr = ax.projection
@@ -429,14 +439,23 @@ def _panel(ax, lat, lon, v, dom, lim, cmap, over=None, clev=None, clw=0.5):
         ax.set_ylim(
             pr.transform_point(0.0, e[2], ccrs.PlateCarree())[1], pr.transform_point(0.0, e[3], ccrs.PlateCarree())[1]
         )
+    elif polar:
+        # a square box first: the round edge is laid out in the box's own coordinates, and in a box the map does
+        # not fill it clips the lines short of the rim
+        (fw, fh), (x, y, w, h) = ax.figure.get_size_inches(), ax.get_position().bounds
+        side = 0.95 * min(w * fw, h * fh)
+        ax.set_position([x + (w - side / fw) / 2, y + h - side / fh, side / fw, side / fh])  # room left below
+        ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
+        turn = np.linspace(0, 2 * np.pi, 180)
+        ax.set_boundary(mpath.Path(0.5 + 0.5 * np.c_[np.sin(turn), np.cos(turn)]), transform=ax.transAxes)
     else:
         ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
     lo = np.where(lon > 180, lon - 360, lon)
     o = np.argsort(lo)
     m = ax.pcolormesh(
-        lo[o],
+        np.r_[lo[o], lo[o][0] + 360.0] if polar else lo[o],  # no gap at the seam
         lat,
-        v[:, o],
+        np.concatenate([v[:, o], v[:, o][:, :1]], axis=1) if polar else v[:, o],
         cmap=cmap,
         vmin=-lim,
         vmax=lim,
@@ -447,11 +466,17 @@ def _panel(ax, lat, lon, v, dom, lim, cmap, over=None, clev=None, clw=0.5):
     if over is not None and clev is not None:
         lo_c = np.r_[lo[o], lo[o][0] + 360.0]
         ov = np.concatenate([over[:, o], over[:, o][:, :1]], axis=1)
-        cs = ax.contour(lo_c, lat, ov, levels=clev, colors="#1f1f1f", linewidths=clw, transform=ccrs.PlateCarree())
+        if polar:
+            # the points are projected before the lines are traced: lines projected after it stop short of the rim
+            xy = ax.projection.transform_points(ccrs.PlateCarree(), *np.meshgrid(lo_c, lat))
+            cs = ax.contour(xy[..., 0], xy[..., 1], ov, levels=clev, colors="#1f1f1f", linewidths=clw)
+        else:
+            cs = ax.contour(lo_c, lat, ov, levels=clev, colors="#1f1f1f", linewidths=clw, transform=ccrs.PlateCarree())
         ax.clabel(cs, cs.levels[::2], inline=True, fontsize=6, fmt="%.0f")
     ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#3a3a3a")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#6a6a6a")
-    ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.18, edgecolor="#9a9a9a")
+    if not polar:
+        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.18, edgecolor="#9a9a9a")
     return m
 
 
@@ -488,7 +513,7 @@ def map_figure(
     means = [w[rows] * scale for w in weeks_anom]
     lim = max(scale_for(m, SCALE_PCT.get(tag, 95)) for m in means)
     stack = dom.get("stack", False)
-    fig, rects, cax_rect, note_y, title_y = _grid(stack, aspect(key, dom), len(means))
+    fig, rects, cax_rect, note_y, title_y = _grid(stack, aspect(key, dom), len(means), dom.get("cols"))
     clev, clw = CONTOUR.get(tag, (None, 0.5))
     for i, (mn, rect) in enumerate(zip(means, rects)):
         ax = fig.add_axes(rect, projection=projection(dom))
