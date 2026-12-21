@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""The data behind the stratosphere page's one-member view (assets/member_view.js): any member of an ensemble on a large
-10 hPa map, with its own zonal wind and heat flux.
+"""The data behind the stratosphere page's one-member view (assets/member_view.js): any member of an ensemble on large
+10 and 100 hPa maps, with its own zonal wind, heat flux and Arctic Oscillation.
 
 write() puts, beside a run's member sheets (member_sheets.py), files named after the run so that none is ever read with
 another run's:
-  <ver>_members.json   the members' names (the mean first), each member's vortex shape by lead, the leads' valid times,
-                       the grid, where each stamp sits on the sheet (a click on a stamp opens its member), the coastline
-  <ver>_<k>.bin        member k's 10 hPa height, gzipped int16 (lead, lat, lon): PACK m a unit from BASE, each row as its
-                       first value and the steps from one longitude to the next
-  <ver>_normal.bin     the normal of each lead, the same way
-The wind and the heat flux come from files other steps write: series() is their common form, the members by name.
+  <ver>_view.json            the members' names (the mean first), each member's vortex shape by lead, the leads' valid
+                             times, each level's grid and how it is drawn, where each stamp sits on the sheet (a click on
+                             a stamp opens its member), the coastline, and the AO by member where the caller has it
+  <ver>_<level>_<k>.bin      member k's height at the level, gzipped int16 (lead, lat, lon): the level's unit from its
+                             base, each row as its first value and the steps from one longitude to the next
+  <ver>_<level>_normal.bin   the normal of each lead, the same way
+The wind, the heat flux and the extended runs' AO come from files other steps write: series() is their common form, the
+members by name.
 """
 
 from __future__ import annotations
@@ -20,8 +22,13 @@ from pathlib import Path
 
 import numpy as np
 
-BASE, PACK = 30000.0, 5.0  # m
-THIN = 2  # every second row and column of the 1.5 degree cells: 3 degrees holds a field this smooth
+# how each level is packed and drawn, m: base and unit of the int16; the shading's step and the black lines'; demean, the
+# anomaly less its own mean over the map (at 10 hPa the whole surface moves with the QBO, the trend and a model's drift)
+LEVEL = {
+    10: {"base": 30000.0, "pack": 5.0, "shade": 100, "step": 480, "demean": True},
+    100: {"base": 16000.0, "pack": 4.0, "shade": 40, "step": 160, "demean": False},
+}
+THIN_BELOW = 2.0  # degrees: a grid finer than this keeps every second row and column, enough for fields this smooth
 
 
 def names_of(ids) -> list[str]:
@@ -42,31 +49,42 @@ def series(init, valid, names: list[str], key: str, values: np.ndarray, digits: 
     }
 
 
-def _pack(z: np.ndarray, path: Path) -> None:
-    q = np.round((z - BASE) / PACK).astype("<i2")
+def _pack(z: np.ndarray, how: dict, path: Path) -> None:
+    q = np.round((z - how["base"]) / how["pack"]).astype("<i2")
     q[..., 1:] = np.diff(q, axis=-1)  # steps along a row: half the size once packed
     path.write_bytes(gzip.compress(q.tobytes(), 6, mtime=0))
 
 
-def write(d: Path, ver: str, valid, names, shapes, z, normal, lat, lon, cells: dict, shore) -> None:
-    """The run's files into d. z (member, lead, lat, lon) and normal (lead, lat, lon) in m, lat rising to the pole;
-    names and shapes (a list by lead, None where there is none) of the members, without the mean."""
-    rows, cols = slice(1, None, THIN), slice(None, None, THIN)  # rows from the pole's down: the last row is the pole
-    if not np.isclose(lat[rows][-1], 90.0):
-        raise ValueError("the thinned rows miss the pole")
-    _pack(normal[:, rows, cols], d / f"{ver}_normal.bin")
-    _pack(z[:, :, rows, cols].mean(0), d / f"{ver}_0.bin")
-    for k in range(len(z)):
-        _pack(z[k][:, rows, cols], d / f"{ver}_{k + 1}.bin")
+def write(d: Path, ver: str, valid, names, shapes, fields: dict, cells: dict, shore, ao=None) -> None:
+    """The run's files into d. fields {level: (z (member, lead, lat, lon), normal (lead, lat, lon), lat, lon)} in m, lat
+    rising to the pole; names, shapes (a list by lead, None where there is none) and ao (member, lead) of the members,
+    without the mean."""
+    grids = {}
+    for lev, (z, normal, lat, lon) in fields.items():
+        thin = 2 if lat[1] - lat[0] < THIN_BELOW else 1
+        rows, cols = slice((len(lat) - 1) % thin, None, thin), slice(None, None, thin)  # the last row is the pole
+        if not np.isclose(lat[-1], 90.0):
+            raise ValueError(f"the {lev} hPa rows miss the pole")
+        how = LEVEL[lev]
+        _pack(normal[:, rows, cols], how, d / f"{ver}_{lev}_normal.bin")
+        _pack(z[:, :, rows, cols].mean(0), how, d / f"{ver}_{lev}_0.bin")
+        for k in range(len(z)):
+            _pack(z[k][:, rows, cols], how, d / f"{ver}_{lev}_{k + 1}.bin")
+        grids[str(lev)] = how | {"lat": [float(lat[rows][0]), 90.0, len(lat[rows])], "lon": len(lon[cols])}
     doc = {
         "names": ["Mean", *names],
         "shapes": [None, *shapes],
         "valid": [f"{t:%Y-%m-%dT%H:%M}" for t in valid],
-        "lat": [float(lat[rows][0]), float(lat[rows][-1]), len(lat[rows])],
-        "lon": len(lon[cols]),
-        "base": BASE,
-        "pack": PACK,
+        "levels": grids,
         "cells": cells,
+        "south": south_of(fields),
         "coast": [np.round(s, 3).tolist() for s in shore],
     }
-    (d / f"{ver}_members.json").write_text(json.dumps(doc, separators=(",", ":")))
+    if ao is not None:
+        doc["ao"] = [[round(float(x), 2) if np.isfinite(x) else None for x in row] for row in ao]
+    (d / f"{ver}_view.json").write_text(json.dumps(doc, separators=(",", ":")))
+
+
+def south_of(fields: dict) -> float:
+    """The latitude of the maps' rim: the first every level reaches, whole degrees."""
+    return float(np.ceil(max(f[2][0] for f in fields.values()) + 1.0))

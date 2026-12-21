@@ -62,6 +62,7 @@ jobs:
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_$D.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z500_$D.npz" || echo "::warning::no member 500 hPa heights for $D: the regime labels keep the previous run"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z10_$D.npz" || echo "::warning::no member 10 hPa heights for $D: the member sheets keep the previous run"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_low_$D.npz" || echo "::warning::no member 100 hPa heights for $D: the one-member view goes without"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
           ls -la /tmp/subs
           [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
@@ -81,7 +82,8 @@ jobs:
           python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
           Z10="/tmp/subs/aifssubs_z10_$D.npz"
           if [ -s "$Z10" ]; then
-            python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" --out-dir assets/aifssubs/anim || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
+            LOW="/tmp/subs/aifssubs_low_$D.npz"
+            python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") --out-dir assets/aifssubs/anim || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
           fi
           python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
       - name: Weather-regime labels of every member (the multi-model regime view reads them)

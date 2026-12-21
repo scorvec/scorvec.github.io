@@ -15,6 +15,7 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
                              fluxes, the 65-90 N cap height by level, and the members' mean E-P flux quadratics
   aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
   aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
+  aifssubs_low_<date>.npz    every member's 100 hPa height and sea-level pressure on the 2.5 deg grid, 90-20 N, packed
 Day d is the model's state at 00 UTC, d days after the start (rain and outgoing longwave radiation are summed over the
 24 h step), so the normals are of the 00 UTC state.
 """
@@ -123,6 +124,16 @@ def z10(m, members, path):
     np.savez_compressed(path, q=np.round(m - 30000.0).astype("int16"), offset=30000.0, members=members)
 
 
+def low(z100, mslp, path):
+    """Every member's 100 hPa height and sea-level pressure on the 2.5 deg grid, 90-20 N, packed to 1 m and 0.1 hPa: the
+    stratosphere page's one-member view (its 100 hPa map and its Arctic Oscillation)."""
+    np.savez_compressed(
+        path,
+        q100=np.round(z100[:, :, :29] - 16000.0).astype("int16"),
+        qmsl=np.round((mslp[:, :, :29] - 100000.0) / 10.0).astype("int16"),
+    )
+
+
 def z500(m, path):
     """Every member's 500 hPa height on the 2.5 deg grid, packed to 0.2 m: the site's regime labels read it."""
     np.savez_compressed(path, q=np.round((m - 5500.0) * 5.0).astype("int16"), offset=5500.0, scale=5.0)
@@ -192,6 +203,7 @@ def combine(paths, GD, R, base, ref, out):
     )
     z500(full["m_zg500"], out / f"aifssubs_z500_{date}.npz")
     z10(full["n_zg10"], full["members"], out / f"aifssubs_z10_{date}.npz")
+    low(full["m_zg100"], full["m_mslp"], out / f"aifssubs_low_{date}.npz")
     n_ep = int(sum(z["ep_n"] for z in parts))
     eps = [k for k in names if k.startswith("p_")]
     np.savez_compressed(

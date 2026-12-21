@@ -161,11 +161,14 @@ def sheets(
     states: np.ndarray | None = None,
     note: str = "",
     daily: bool = False,
+    low: tuple | None = None,
+    ao: np.ndarray | None = None,
 ) -> list:
     """A sheet per lead of z and anomaly (member, lead, lat, lon; m; lat rising to the pole) into out_dir/rid/, the
     members named `names`; states (member, lead) are vortex_shape's. daily: the fields are means of the day ending at
-    each lead, not the lead's own hour. The one-member view's files go beside the sheets (member_detail.py). -> the
-    loop's frames, for its manifest."""
+    each lead, not the lead's own hour. The one-member view's files go beside the sheets (member_detail.py), with
+    low, the 100 hPa height the same way (z, normal, lat, lon), and ao (member, lead) where there are any. -> the loop's
+    frames, for its manifest."""
     import member_detail as MD
     import vortex_shape as VS
 
@@ -195,8 +198,8 @@ def sheets(
         frames.append({"file": f"D{day:02d}.webp", "date": f"{valid:%Y-%m-%d}", "label": f"Day {day} · {when}"})
         times.append(valid)
     shapes = [[tag.get(int(s), (None, None))[1] for s in row] for row in states] if states is not None else [None] * n
-    MD.write(d, f"{init:%Y%m%d%H}", times, names, shapes, z, (z - anomaly).mean(0), lat, lon, cells(n + 1),
-             coast(float(lat[1])))  # fmt: skip
+    fields = {10: (z, (z - anomaly).mean(0), lat, lon)} | ({100: low} if low is not None else {})
+    MD.write(d, f"{init:%Y%m%d%H}", times, names, shapes, fields, cells(n + 1), coast(MD.south_of(fields)), ao)
     print(f"  {len(frames)} member sheets -> {d}", flush=True)
     return frames
 
@@ -229,14 +232,37 @@ def gefs_members(npz: Path):
     return MD.names_of(ms), [24 * d for d in range(1, z.shape[1] + 1)], z
 
 
-def geps_members(date: str):
-    """-> (names, hours, z) on the cells from the 00 UTC 10 hPa fields, the leads every member has."""
+def lower(npz: Path, at: list) -> tuple:
+    """The 100 hPa heights (z, normal, lat, lon) of a run held on the 2.5 degree grid, 20-90 N, and the members' AO
+    (member, lead) or None: GEFS from its run file (its AO is gefs_telecon.py's), AIFS-SUBS from its own file (q100, the
+    height less 16000 m; qmsl, the sea-level pressure less 1000 hPa in tenths). `at` = the normals' times."""
+    import polarcap as PC
+
+    N = PC.Normals()
+    with np.load(npz) as f:
+        north = PC.rows25()
+        if "m_zg100" in f.files:
+            z, msl = f["m_zg100"][:, :, north].astype(np.float64), None
+        else:
+            z, msl = f["q100"] + 16000.0, 1000.0 + f["qmsl"] / 10.0
+    normal = np.stack([PC.on25(N.at("z100", t)) for t in at])
+    ao = (
+        None
+        if msl is None
+        else PC.index25("ao", msl - np.stack([PC.on25(N.at("msl", t)) for t in at]), pd.DatetimeIndex(at))
+    )
+    lat, lon = PC.grid25()
+    return (z[:, :, ::-1], normal[:, ::-1], lat[::-1], lon), ao
+
+
+def geps_members(date: str, level: int = 10):
+    """-> (names, hours, z) on the cells from the 00 UTC height fields at `level` hPa, the leads every member has."""
     import polarcap as PC
     import strat_maps as sm
 
     hours, z = [], []
     for L in range(0, 841, 24):
-        f = sm.fetch(date, "00", "HGT", 10, L)
+        f = sm.fetch(date, "00", "HGT", level, L)
         if f is None:
             continue
         try:
@@ -261,6 +287,9 @@ def main() -> int:
     ap.add_argument("--model", choices=tuple(LABEL), required=True)
     ap.add_argument("--date", required=True)
     ap.add_argument("--npz", help="GEFS: the run file gefs_live.py --stage fetch wrote; AIFS-SUBS: its packed heights")
+    ap.add_argument(
+        "--low", help="AIFS-SUBS: the members' 100 hPa heights and sea-level pressure, for the one-member view"
+    )
     ap.add_argument("--out-dir", required=True, help="the model's loop folder (assets/<model>/anim)")
     a = ap.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -278,11 +307,21 @@ def main() -> int:
     # the normal at the lead's hour, or at the middle of the day a daily mean covers
     at = [init + pd.Timedelta(hours=h - (12 if daily else 0)) for h in hours]
     anomaly = z - np.stack([N.at("z10", t) for t in at])[None]
+    low = ao = None
+    try:  # the sheets stand whatever becomes of the lower level
+        if a.model == "geps":
+            _, h100, z100 = geps_members(a.date, 100) or (None, [], None)
+            if h100 == hours:
+                low = (z100, np.stack([N.at("z100", t) for t in at]), PC.CLAT, PC.CLON)
+        elif a.model == "gefs" or a.low:
+            low, ao = lower(Path(a.low or a.npz), at)
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::{LABEL[a.model]}: no 100 hPa maps in the one-member view ({e!r})", flush=True)
     rid = f"z10m35_{a.model}"
     out = Path(a.out_dir)
     state = VS.shape(z, PC.CLAT, PC.CLON)["state"]
     frames = sheets(rid, LABEL[a.model], init, hours, z, anomaly, PC.CLAT, PC.CLON, CREDIT[a.model], out, names,
-                    state, " · daily means" if daily else "", daily)  # fmt: skip
+                    state, " · daily means" if daily else "", daily, low, ao)  # fmt: skip
     if set(np.diff(hours)) == {24}:  # a column a day: the members' vortex shape over the whole run
         VS.members(a.model, init, {"state": state}, None, CREDIT[a.model], out.parent / f"{a.model}_vshape.webp",
                    label=LABEL[a.model], day0=hours[0] // 24)  # fmt: skip

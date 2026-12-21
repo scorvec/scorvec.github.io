@@ -62,6 +62,7 @@ sys.path.insert(0, str(HERE))
 sys.path.append(str(HERE.parent / "geps"))  # last, so none of the GEPS modules shadows a GEFS one
 import era5_epo_wpo
 import gefs_patterns as GP
+import member_detail as MD
 import gefs_reforecast as R  # (at_key: day-of-year lookups)
 
 SKILL_MIN = 0.25  # hindcast anomaly correlation below this = "no skill", hatched
@@ -718,6 +719,11 @@ def main() -> int:
         pdays = GP.valid_days(GP.parse_date(prev_date))
         pfc = {sid: (pdays, pz[sid].astype("float64")) for sid in pz.files if sid in ref.pat}
     print(f"cycle {a.date}, {n_members} members, previous {prev_date or 'none'}, {len(fc)} indices", flush=True)
+    if "ao" in fc:  # every member's AO, for the stratosphere page's one-member view
+        days, idx = fc["ao"]
+        times = [dt.datetime.combine(d, dt.time(12)) for d in days]  # daily means
+        js = MD.series(base, times, MD.names_of(z["members"]), "ao", idx.T, 2)
+        (data / "gefs_ao_members.json").write_text(json.dumps(js))
     obs = observed(ref, base, runs)
     GP.prune_tail(runs, base)
     cpc = published(ref, cache, base)

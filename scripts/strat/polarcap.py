@@ -80,6 +80,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(REPO / "scripts" / "lib"), str(REPO / "scripts" / "ecmwf")]
+sys.path.append(str(REPO / "scripts" / "gefs"))  # the teleconnection patterns; last, so it shadows nothing
 import cellmeans as CM
 import harmonic_clim as HC
 import run_record as RR
@@ -314,15 +315,47 @@ def caps(A: dict, N: Normals) -> dict:
     return {"msl": cap(A["msl"], N.orog < HIGH), "z500": cap(A["z500"])}
 
 
+def rows25() -> np.ndarray:
+    """The 2.5-deg rows whose cells the 1.5-deg cells cover: 20 N and north, from the pole down."""
+    lat25, _ = grid25(whole=True)
+    return lat25 - 2.5 / 2 >= CLAT[0] - CELL / 2
+
+
+def grid25(whole: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """(lat, lon) of the patterns' 2.5-deg grid, its rows25() only unless `whole`."""
+    import gefs_daily as GD
+
+    lat, lon = GD.LAT25, np.arange(0.0, 360.0, 2.5)
+    return (lat if whole else lat[rows25()]), lon
+
+
+def on25(a: np.ndarray) -> np.ndarray:
+    """A field on the cells (..., CLAT, CLON) as cell means on the 2.5-deg grid's rows25()."""
+    lat, lon = grid25()
+    return CM.coarsen(a, CLAT, CLON, CELL, lat, lon, 2.5, 360.0)
+
+
+def index25(sid: str, anom: np.ndarray, valid: pd.DatetimeIndex) -> np.ndarray:
+    """(member, lead) of one of TELE_FIELD's indices, as teleconnections(), from anomalies already on rows25()."""
+    import gefs_patterns as GP
+
+    ref = GP.Ref(GP.ref_path(GP.REF_NAME, TELE_REF))
+    n, L = anom.shape[:2]
+    full = np.full((n * L, GP.LAT25.size, GP.LON25.size), np.nan)
+    full[:, rows25()] = anom.reshape(n * L, *anom.shape[2:])
+    months = np.array([t.month for t in valid])
+    doys = np.array([GP.doy(t.date()) for t in valid])
+    return ref.index(sid, full, np.tile(months, n), np.tile(doys, n)).reshape(n, L)
+
+
 def teleconnections(A: dict, valid: pd.DatetimeIndex) -> dict:
     """{index: (member, lead)} of TELE_FIELD's indices in seasonal standard deviations of the daily index
     (gefs_patterns.Ref.index)."""
-    sys.path.insert(0, str(REPO / "scripts" / "gefs"))
     import gefs_patterns as GP
 
     ref = GP.Ref(GP.ref_path(GP.REF_NAME, TELE_REF))
     lat25 = GP.LAT25
-    rows = lat25 - 2.5 / 2 >= CLAT[0] - CELL / 2  # the 2.5-deg rows whose cells the 1.5-deg cells cover: 20 N and north
+    rows = rows25()
     months = np.array([t.month for t in valid])
     doys = np.array([GP.doy(t.date()) for t in valid])
     out = {}
@@ -670,7 +703,7 @@ def t10_maps(model: str, init: pd.Timestamp, at, z, shape: dict) -> None:
     print(f"  {len(frames)} 10 hPa frames -> {d}", flush=True)
 
 
-def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict) -> None:
+def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict, low, ao) -> None:
     """Each day 0-15: every member's 10 hPa height and its anomaly, a stamp each (member_sheets.py). `kept` are the
     rows of the model's members drawn: its control first, but for IFS-ENS, whose files hold the perturbed members only."""
     import member_sheets as MS
@@ -679,7 +712,7 @@ def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict) -> N
     names = ["Control" if i + first == 0 else str(i + first) for i in kept]
     rid = f"z10m_{model}"
     frames = MS.sheets(rid, RR.MODEL_LABEL[model], init, LEADS, z, az, CLAT, CLON, CREDIT[model], ANIM, names,
-                       shape["state"])  # fmt: skip
+                       shape["state"], low=low, ao=ao)  # fmt: skip
     manifest(rid, init, f"Every member's 10 hPa height, {RR.MODEL_LABEL[model]}", frames)
 
 
@@ -775,7 +808,10 @@ def run(model: str, date: str, hh: str, figures: bool = True) -> int:
                 t10_maps(m, init, A["t10"], fields["z10"], vs)
             if figures and m not in SINGLE:
                 try:  # the other figures stand whatever becomes of the sheets
-                    member_sheets(m, init, np.flatnonzero(full), fields["z10"], A["z10"], vs)
+                    low = None
+                    if "z100" in fields:
+                        low = (fields["z100"], (fields["z100"] - A["z100"]).mean(0), CLAT, CLON)
+                    member_sheets(m, init, np.flatnonzero(full), fields["z10"], A["z10"], vs, low, tc["ao"])
                 except Exception as e:  # noqa: BLE001
                     print(f"::warning::{m}: the member sheets failed ({e!r})", flush=True)
         if m in SINGLE:

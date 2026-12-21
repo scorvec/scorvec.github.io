@@ -114,6 +114,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+import member_detail as MD
 
 house.apply()
 import matplotlib.dates as mdates
@@ -1294,6 +1295,12 @@ def main() -> int:
             ),
             flush=True,
         )
+    if "ao" in fc:  # every member's AO, for the stratosphere page's one-member view; the perturbed, then the control
+        t, M = fc["ao"]
+        names = [*(str(i) for i in range(1, M.shape[1])), "Control"]
+        js = MD.series(base, t + pd.Timedelta(hours=12), names, "ao", M.T, 2)  # daily means
+        (SITE / "data").mkdir(parents=True, exist_ok=True)
+        (SITE / "data" / "geps_ao_members.json").write_text(json.dumps(js))
     plot_series(pat, a.cycle, fc, obs)
     plot_plumes(pat, a.cycle, prev_cycle, fc, pfc, obs, cpc)
     plot_probs(pat, a.cycle, prev_cycle, weeks)

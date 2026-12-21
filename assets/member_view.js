@@ -1,8 +1,8 @@
 /* member_view.js - one member of an ensemble on its own, for the stratosphere page's "10 hPa height, every member"
-   (#z10m/<model>/<range, or nothing>/one/<member>): its 10 hPa height on a large polar map, a day at a time, and its zonal wind
-   at 10 hPa and heat flux at 100 hPa among the other members'.
+   (#z10m/<model>/<range, or nothing>/one/<member>): its 10 and 100 hPa heights on large polar maps, a day at a time, and its
+   zonal wind at 10 hPa, heat flux at 100 hPa and Arctic Oscillation among the other members'.
    The maps are drawn here from files the member sheets' step writes beside the sheets (scripts/lib/member_detail.py),
-   named after the run, so a file is never another run's. The wind and the flux come from files of their own: a member is
+   named after the run, so a file is never another run's. The series come from files of their own: a member is
    matched by name, and a series of another run is not drawn. */
 (function () {
   "use strict";
@@ -15,12 +15,13 @@
   [["gefs", "gefs35"], ["geps", "geps35"], ["aifssubs", "aifssubs"]].forEach(function (m) {
     var base = MODELS[m[0]] || { label: "AIFS-SUBS", colour: "#b4541f" };
     MODELS[m[1]] = { label: base.label, colour: base.colour, dir: "assets/" + m[0] + "/anim/", rid: "z10m35_" + m[0],
-                     wind: "assets/" + m[0] + "/data/" + m[0] + "_vortex_members.json", flux: "assets/" + m[0] + "/data/" + m[0] + "_heatflux100.json" };
+                     wind: "assets/" + m[0] + "/data/" + m[0] + "_vortex_members.json", flux: "assets/" + m[0] + "/data/" + m[0] + "_heatflux100.json",
+                     ao: m[0] === "aifssubs" ? null : "assets/" + m[0] + "/data/" + m[0] + "_ao_members.json" };   // else in the run's own file
   });
-  var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r, below -1000 m to above 1000 m by 100
-  var STEP = 480, N = 660, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
+  var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r: ten steps each side of zero, and beyond
+  var N = 600, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
   var box = document.getElementById("z10-member"); if (!box) return;
-  var key = null, run = null, member = null, lead = 0, timer = null, token = 0, runs = {}, plane = null;
+  var key = null, run = null, member = null, lead = 0, timer = null, token = 0, runs = {}, planes = {};
 
   // ── files ────────────────────────────────────────────────────────────────────────────────────────────────────
   function get(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status + " " + url); return r; }); }
@@ -36,11 +37,12 @@
       return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     });
   }
-  function heights(R, name) {                             // name: a member's number in the list, or "normal"
+  function heights(R, level, name) {                      // name: a member's number in the list, or "normal"
+    var g = R.doc.levels[level]; name = level + "_" + name;
     return R.fields[name] || (R.fields[name] = frameFile(R.dir + "_" + name + ".bin").then(unpack).then(function (b) {
-      var q = new Int16Array(b), nx = R.doc.lon, z = new Float32Array(q.length), v = 0;
-      if (q.length !== R.doc.valid.length * R.doc.lat[2] * nx) throw new Error("size");
-      for (var i = 0; i < q.length; i++) { v = i % nx ? v + q[i] : q[i]; z[i] = v * R.doc.pack + R.doc.base; }
+      var q = new Int16Array(b), nx = g.lon, z = new Float32Array(q.length), v = 0;
+      if (q.length !== R.doc.valid.length * g.lat[2] * nx) throw new Error("size");
+      for (var i = 0; i < q.length; i++) { v = i % nx ? v + q[i] : q[i]; z[i] = v * g.pack + g.base; }
       return z;
     }).catch(function (e) { delete R.fields[name]; throw e; }));
   }
@@ -50,8 +52,9 @@
     runs[k] = json(M.dir + M.rid + "_manifest.json").then(function (man) {
       var dir = M.dir + M.rid + "/" + man.ver;
       return Promise.all([
-        frameFile(dir + "_members.json").then(function (r) { return r.json(); }),
-        json(M.wind).catch(function () { return null; }), json(M.flux).catch(function () { return null; })
+        frameFile(dir + "_view.json").then(function (r) { return r.json(); }),
+        json(M.wind).catch(function () { return null; }), json(M.flux).catch(function () { return null; }),
+        M.ao ? json(M.ao).catch(function () { return null; }) : null
       ]).then(function (x) {
         var init = man.ver.slice(0, 4) + "-" + man.ver.slice(4, 6) + "-" + man.ver.slice(6, 8) + "T" + man.ver.slice(8, 10);
         var R = { M: M, dir: dir, doc: x[0], init: init, fields: {} };
@@ -59,6 +62,8 @@
         R.wind = x[1] && x[1].names && sameRun(x[1], init) ? series(x[1], x[1].u6010) : null;
         var h = x[2] && x[2].names && sameRun(x[2], init) ? x[2].hemispheres.nh : null;
         R.flux = h ? series(x[2], h.tot.members, h.tot.control) : null;
+        R.ao = R.doc.ao ? series({ names: R.doc.names.slice(1), valid: R.doc.valid }, R.doc.ao)
+          : x[3] && sameRun(x[3], init) ? series(x[3], x[3].ao) : null;
         return R;
       });
     });
@@ -78,10 +83,10 @@
   }
 
   // ── the map ──────────────────────────────────────────────────────────────────────────────────────────────────
-  function grid(R) {                                      // each pixel's place among the cells
-    var la = R.doc.lat, nx = R.doc.lon, k = [la.join(), nx].join("/");
-    if (plane && plane.k === k) return plane;
-    var tan = Math.tan((90 - la[0]) * Math.PI / 360), dy = (la[1] - la[0]) / (la[2] - 1);
+  function grid(g, south) {                               // each pixel's place among a level's cells
+    var la = g.lat, nx = g.lon, k = [la.join(), nx, south].join("/");
+    if (planes[k]) return planes[k];
+    var tan = Math.tan((90 - south) * Math.PI / 360), dy = (la[1] - la[0]) / (la[2] - 1);
     var fy = new Float32Array(N * N), fx = new Float32Array(N * N);
     for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
       var x = 2 * (i + 0.5) / N - 1, y = 1 - 2 * (j + 0.5) / N, r = Math.hypot(x, y), n = j * N + i;
@@ -89,7 +94,7 @@
       fy[n] = (90 - Math.atan(r * tan) * 360 / Math.PI - la[0]) / dy;
       fx[n] = ((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1) * nx;
     }
-    return (plane = { k: k, fy: fy, fx: fx });
+    return (planes[k] = { fy: fy, fx: fx });
   }
   function weights(t) { var s = t * t, c = s * t; return [(-c + 2 * s - t) / 2, (3 * c - 5 * s + 2) / 2, (-3 * c + 4 * s + t) / 2, (c - s) / 2]; }
   function sample(z, at, ny, nx, G) {                     // cubic between the cells; rows past the pole come from across it
@@ -103,7 +108,7 @@
     }
     return out;
   }
-  function contours(g, ctx) {                             // marching squares every fourth pixel
+  function contours(g, STEP, ctx) {                             // marching squares every fourth pixel
     var D = 4, q = [];
     ctx.beginPath();
     for (var j = 0; j + D < N; j += D) for (var i = 0; i + D < N; i += D) {
@@ -121,18 +126,18 @@
     }
     ctx.stroke();
   }
-  function drawMap(R, z, normal) {
-    var ny = R.doc.lat[2], nx = R.doc.lon, at = lead * ny * nx, G = grid(R), la = R.doc.lat;
+  function drawMap(R, level, z, normal) {
+    var g = R.doc.levels[level], ny = g.lat[2], nx = g.lon, at = lead * ny * nx, G = grid(g, R.doc.south), la = g.lat;
     var a = new Float32Array(ny * nx), sum = 0, wt = 0;
     for (var j = 0; j < ny; j++) {
       var w = Math.cos((la[0] + j * (la[1] - la[0]) / (ny - 1)) * Math.PI / 180);
       for (var i = 0; i < nx; i++) { var d = z[at + j * nx + i] - normal[at + j * nx + i]; a[j * nx + i] = d; sum += w * d; wt += w; }
     }
-    for (i = 0; i < a.length; i++) a[i] -= sum / wt;      // as the sheets: less its own mean over the map
-    var shade = sample(a, 0, ny, nx, G), cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), im = ctx.createImageData(N, N);
+    if (g.demean) for (i = 0; i < a.length; i++) a[i] -= sum / wt;      // as the sheets: less its own mean over the map
+    var shade = sample(a, 0, ny, nx, G), cv = box.querySelector(".mv-" + level), ctx = cv.getContext("2d"), im = ctx.createImageData(N, N);
     for (i = 0; i < N * N; i++) {
       if (isNaN(shade[i])) continue;
-      var c = RGB[Math.max(0, Math.min(21, Math.floor(shade[i] / 100) + 11))];
+      var c = RGB[Math.max(0, Math.min(21, Math.floor(shade[i] / g.shade) + 11))];
       im.data[4 * i] = c[0]; im.data[4 * i + 1] = c[1]; im.data[4 * i + 2] = c[2]; im.data[4 * i + 3] = 255;
     }
     ctx.clearRect(0, 0, N, N); ctx.putImageData(im, 0, 0);
@@ -140,7 +145,7 @@
     ctx.strokeStyle = "#5a5650"; ctx.lineWidth = 0.9; ctx.beginPath();
     R.doc.coast.forEach(function (s) { s.forEach(function (p, k) { ctx[k ? "lineTo" : "moveTo"](N / 2 * (1 + p[0]), N / 2 * (1 - p[1])); }); });
     ctx.stroke();
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.5; contours(sample(z, at, ny, nx, G), ctx);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.5; contours(sample(z, at, ny, nx, G), g.step, ctx);
     ctx.restore();
     ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.stroke();
   }
@@ -156,12 +161,12 @@
     if (!S || !mine) { el.innerHTML = '<p class="mv-none">' + title + ": " + (S ? "not available for this member." : "this run's values are not published yet.") + "</p>"; return; }
     var t0 = Math.min(R.times[0], S.t[0]), t1 = Math.max(R.times[R.times.length - 1], S.t[S.t.length - 1]), lo = 0, hi = 0;
     S.names.forEach(function (n) { S.by[n].forEach(function (v) { if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
-    var st = [5, 10, 20, 50, 100].filter(function (s) { return (hi - lo) / s <= 6; })[0] || 200;
+    var st = [1, 2, 5, 10, 20, 50, 100].filter(function (s) { return (hi - lo) / s <= 6; })[0] || 200;
     lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
     function x(t) { return L + (t - t0) / (t1 - t0) * (X1 - L); }
     function y(v) { return T + (hi - v) / (hi - lo) * (H - B - T); }
     function path(row) { var up = true; return row.map(function (v, k) { if (v === null) { up = true; return ""; } var c = (up ? "M" : "L") + x(S.t[k]).toFixed(1) + " " + y(v).toFixed(1); up = false; return c; }).join(""); }
-    var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + title + '"><text x="' + L + '" y="18" class="mv-t">' + title + ", " + unit + "</text>";
+    var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + title + '"><text x="' + L + '" y="18" class="mv-t">' + title + (unit ? ", " + unit : "") + "</text>";
     for (var v = lo; v <= hi + 1e-6; v += st) s += '<line x1="' + L + '" x2="' + X1 + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (v === 0 ? "#8a8680" : "#e6e3dc") + '" stroke-width="' + (v === 0 ? 1.5 : 1) + '"/><text x="' + (L - 7) + '" y="' + (y(v) + 5) + '" text-anchor="end">' + String(v).replace("-", "\u2212") + "</text>";
     var days = Math.round((t1 - t0) / DAY), every = (days > 20 ? 7 : 3) * (W < 430 ? 2 : 1);
     for (var d = 0; d <= days; d += every) { var td = t0 + d * DAY; s += '<text x="' + Math.max(L + 14, Math.min(X1 - 20, x(td))) + '" y="' + (H - 8) + '" text-anchor="middle">' + fmt(td) + "</text>"; }
@@ -187,9 +192,10 @@
   function build() {
     box.innerHTML = '<div class="mv-bar"><label>Member <select class="mv-m"></select></label><button type="button" class="mv-prev" aria-label="Previous member">\u2190</button><button type="button" class="mv-next" aria-label="Next member">\u2192</button>' +
       '<button type="button" class="mv-play">Play</button><input type="range" class="mv-day" min="0" value="0" aria-label="Day of the forecast"><b class="mv-when"></b></div>' +
-      '<div class="mv-cols"><figure><canvas width="' + N + '" height="' + N + '" role="img"></canvas><figcaption class="mv-key"><span>\u22121000</span><i></i><span>+1000 m</span></figcaption></figure>' +
-      '<div class="mv-charts"><p class="mv-now-text"></p><div class="mv-u"></div><div class="mv-f"></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p></div></div>';
-    $(".mv-key i").style.background = "linear-gradient(90deg," + FILL.map(function (c, i) { return c + " " + 100 * i / 22 + "% " + 100 * (i + 1) / 22 + "%"; }).join(",") + ")";
+      '<p class="mv-now-text"></p><div class="mv-maps">' + [10, 100].map(function (l) {
+        return '<figure class="mv-map' + l + '"><b>' + l + ' hPa height anomaly</b><canvas class="mv-' + l + '" width="' + N + '" height="' + N + '" role="img"></canvas><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
+      '<div class="mv-charts"><div class="mv-u"></div><div class="mv-f"></div><div class="mv-a"></div></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p>';
+    box.querySelectorAll(".mv-key i").forEach(function (e) { e.style.background = "linear-gradient(90deg," + FILL.map(function (c, i) { return c + " " + 100 * i / 22 + "% " + 100 * (i + 1) / 22 + "%"; }).join(",") + ")"; });
     $(".mv-m").onchange = function () { pick(+this.value); };
     $(".mv-prev").onclick = function () { pick((member + run.doc.names.length - 1) % run.doc.names.length); };
     $(".mv-next").onclick = function () { pick((member + 1) % run.doc.names.length); };
@@ -206,7 +212,8 @@
     member = i; $(".mv-m").value = i;
     history.replaceState(null, "", location.hash.replace(/(\/one)(\/.*)?$/, "$1/" + encodeURIComponent(run.doc.names[i])));
     chart(run, run.wind, $(".mv-u"), "Zonal wind, 60\u00b0N, 10 hPa", "m/s");
-    chart(run, run.flux, $(".mv-f"), "Eddy heat flux, 45\u201375\u00b0N, 100 hPa", "K m/s");
+    chart(run, run.flux, $(".mv-f"), "Heat flux, 45\u201375\u00b0N, 100 hPa", "K m/s");
+    chart(run, run.ao, $(".mv-a"), "Arctic Oscillation", "sd");
     $(".mv-c1").style.color = run.M.colour; $(".mv-name").textContent = title(i);
     box.querySelectorAll(".mv-mean").forEach(function (e) { e.hidden = i === 0; });
     paint();
@@ -215,13 +222,15 @@
     var R = run, i = member, my = ++token, name = R.doc.names[i], t = R.times[lead];
     $(".mv-day").value = lead;
     $(".mv-when").textContent = fmt(t, R.M.rid !== "z10m35_gefs") + ", day " + Math.max(Math.round((t - time(R.init + ":00")) / DAY) + (R.M.rid === "z10m35_gefs" ? 1 : 0), 0);
-    var u = value(R.wind, name, t), f = value(R.flux, name, t), shape = R.doc.shapes[i] && R.doc.shapes[i][lead];
+    var u = value(R.wind, name, t), f = value(R.flux, name, t), ao = value(R.ao, name, t), shape = R.doc.shapes[i] && R.doc.shapes[i][lead];
     function n(v, d) { return v.toFixed(d).replace("-", "\u2212"); }
-    $(".mv-now-text").innerHTML = "<b>" + R.M.label + ", " + title(i).toLowerCase() + "</b>" + (shape ? " \u00b7 " + shape : "") + (u === null ? "" : " \u00b7 wind " + n(u, 0) + " m/s") + (f === null ? "" : " \u00b7 heat flux " + n(f, 0) + " K m/s");
-    box.querySelectorAll(".mv-u, .mv-f").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
-    $("canvas").setAttribute("aria-label", title(i) + ", 10 hPa height, " + fmt(t, true));
-    Promise.all([heights(R, i), heights(R, "normal")]).then(function (z) { if (my === token) drawMap(R, z[0], z[1]); },
-      function () { if (my === token) $(".mv-now-text").textContent = "This member's map could not be loaded; try again in a minute."; });
+    $(".mv-now-text").innerHTML = "<b>" + R.M.label + ", " + title(i).toLowerCase() + "</b>" + (shape ? " \u00b7 " + shape : "") + (u === null ? "" : " \u00b7 wind " + n(u, 0) + " m/s") + (f === null ? "" : " \u00b7 heat flux " + n(f, 0) + " K m/s") + (ao === null ? "" : " \u00b7 AO " + (ao > 0 ? "+" : "") + n(ao, 1));
+    box.querySelectorAll(".mv-u, .mv-f, .mv-a").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
+    Object.keys(R.doc.levels).forEach(function (level) {
+      $(".mv-" + level).setAttribute("aria-label", title(i) + ", " + level + " hPa height, " + fmt(t, true));
+      Promise.all([heights(R, level, i), heights(R, level, "normal")]).then(function (z) { if (my === token) drawMap(R, level, z[0], z[1]); },
+        function () { if (my === token) $(".mv-now-text").textContent = "This member's maps could not be loaded; try again in a minute."; });
+    });
   }
   function modelKey(a, b) { return (a || "aifs") + (b === "35" && (a === "gefs" || a === "geps") ? "35" : ""); }
 
@@ -234,6 +243,10 @@
         if (!one) return;
         if (key !== k) { build(); key = k; run = R; if (lead >= R.times.length) lead = 0;
           $(".mv-day").max = R.times.length - 1;
+          [10, 100].forEach(function (l) {                // a run without the lower level shows the one map
+            var g = R.doc.levels[l], fig = $(".mv-map" + l), end = g && fig.querySelectorAll(".mv-key span"); fig.hidden = !g; if (!g) return;
+            end[0].textContent = "\u2212" + 10 * g.shade; end[1].textContent = "+" + 10 * g.shade + " m";
+          });
           $(".mv-m").innerHTML = R.doc.names.map(function (n, i) { return '<option value="' + i + '">' + (i ? n : "Ensemble mean") + "</option>"; }).join(""); }
         var want = decodeURIComponent((/\/one\/([^/]+)$/.exec(location.hash) || [])[1] || ""), i = R.doc.names.indexOf(want);
         pick(i >= 0 ? i : 1);
