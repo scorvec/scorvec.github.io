@@ -32,91 +32,135 @@ REPO = Path(__file__).resolve().parents[2]
 # its label, note and `when`. One entry per product: the sections of a stage page (circulation.html#...,
 # stratosphere.html#...) that belong together share one entry, and the page's own section bar reaches the rest.
 PRODUCTS = [
-    # THEME-FIRST: Forecasts (the model maps and the days 1-15 weather) / Tropics / Stratosphere / Weeks to seasons /
-    # Studies and tools. The tropical-cyclone products are diagnostic only. Products only (the person lives in
-    # PERSONAL) and never a group called "Weather" or "Research".
+    # SUBJECT-FIRST: Models (the maps and how the models score) / Weather patterns (days 1-15 outside the tropics,
+    # and the global budgets) / Tropics / Stratosphere / Long range / Studies and data. Lead time and kind of page
+    # only split a menu into its columns. The tropical-cyclone products are diagnostic only. Products only (the
+    # person, the explainers and the methods live in PERSONAL) and never a group called "Weather" or "Research".
+    # One page with a model switch holds GEPS and GEFS (?model=gefs); stratosphere.html holds every stratosphere
+    # forecast, strat-record.html the QBO tracker, the analyses and the history.
     (
-        "Forecasts",
-        "The newest model runs and the next two weeks' weather",
+        "Models",
+        "The newest model runs on zoomable maps, and how the models score",
         [
             (
-                "Model maps",
+                "Maps",
                 [
                     (
                         "/models.html",
                         "North America, short range",
-                        "Zoomable maps of the newest HRRR, RRFS and RDPS runs for aviation, severe and winter weather and renewables: radar with precipitation type, accumulation, snow-band diagnostics (frontogenesis, EPV*, dendritic-zone lift), ceiling, visibility, temperature, dewpoint, wind, HRRR entraining CAPE (ECAPE), smoke and sunshine, with contours and hover values.",
+                        "Zoomable maps of the newest HRRR, RRFS and RDPS runs for aviation, severe and winter weather and renewables: radar with "
+                        "precipitation type, accumulation, snow-band diagnostics (frontogenesis, EPV*, dendritic-zone lift), ceiling, visibility, "
+                        "temperature, dewpoint, wind, HRRR entraining CAPE (ECAPE), smoke and sunshine, with contours and hover values.",
                         "Four times daily",
                         "HRRR, RRFS and RDPS: radar, snow, storms",
                     ),
                     (
                         "/samerica-models.html",
                         "South America, to day 10",
-                        "Zoomable maps of the newest IFS control (ECMWF's unperturbed 9 km run) and GDPS runs over South America to day 10: temperature, wind at the surface and at 925 and 850 hPa, rain and its type, accumulation, precipitable water, 850 hPa θe and simulated IR, with ECAPE, CAPE, shear and helicity computed on every column, airport meteograms, forecast soundings, contours and hover values.",
+                        "Zoomable maps of the newest IFS control (ECMWF's unperturbed 9 km run) and GDPS runs over South America to day 10: temperature, "
+                        "wind at the surface and at 925 and 850 hPa, rain and its type, accumulation, precipitable water, 850 hPa θe and simulated IR, with "
+                        "ECAPE, CAPE, shear and helicity computed on every column, airport meteograms, forecast soundings, contours and hover values.",
                         "Twice daily",
                         "IFS control and GDPS, with soundings",
                     ),
                     (
                         "/ens-anomalies.html",
                         "Global ensembles",
-                        "Zoomable world maps of the newest IFS-ENS, AIFS-ENS, GEFS and GEPS runs to day 15: 2 m temperature (the IFS-ENS on its 0.1° grid), 500 hPa height and sea-level pressure against the 1991–2020 normal where the members agree on the sign, and the significant changes from the previous run, for days 1–5, 6–10, 11–15 and each day, with contours and hover values; the strong cyclones (990 hPa or lower) tracked in every member, with each storm's share of the members and the chance of a centre passing nearby; each member's weather regime over the Euro-Atlantic and North America, with each regime's scenario maps.",
+                        "Zoomable world maps of the newest IFS-ENS, AIFS-ENS, GEFS and GEPS runs to day 15: 2 m temperature (the IFS-ENS on its 0.1° grid), "
+                        "500 hPa height and sea-level pressure against the 1991–2020 normal where the members agree on the sign, and the significant changes "
+                        "from the previous run, for days 1–5, 6–10, 11–15 and each day, with contours and hover values; the strong cyclones (990 hPa or "
+                        "lower) tracked in every member, with each storm's share of the members and the chance of a centre passing nearby; each member's "
+                        "weather regime over the Euro-Atlantic and North America, with each regime's scenario maps.",
                         "Twice daily",
                         "Four ensembles: anomalies and regimes",
                     ),
                 ],
             ),
             (
-                "Days 1–15",
+                "Verification",
                 [
-                    # snowbands.html is retired: its maps are the "Winter: snow bands" group of /models.html
                     (
-                        "/ar.html",
-                        "Atmospheric rivers",
-                        "Integrated vapour transport maps to day 7 from AIFS, IFS, GFS and GDPS; West Coast landfall and AR-scale ranks; AR probabilities to day 15 from four ensembles and their blend; GEFS weeks 3–5 AR-frequency anomalies where significant.",
-                        "Twice daily",
-                        "Moisture plumes, landfall and their odds",
-                    ),
+                        "/verification.html",
+                        "Model verification",
+                        "GFS, the IFS control, AIFS and Canada's GDPS to day 10 and four ensembles to day 15, scored on the same surface stations, "
+                        "radiosondes, Stage IV rain and ERA5, with the uncertainty of every score and a database of every run, and the AIFS single against "
+                        "member 0 of AIFS-ENS. Scored with mverify, an open-source verification package.",
+                        "Daily",
+                        "Scorecards, maps and the database",
+                    )
+                ],
+            ),
+        ],
+    ),
+    (
+        "Weather patterns",
+        "Days 1–15: the jets, the storms' airstreams, moisture and the patterns behind the weather",
+        [
+            (
+                "The flow aloft",
+                [
                     (
                         "/circulation.html#dt",
                         "Jet streams and tropopause",
-                        "The flow aloft: the 2-PVU dynamic tropopause and PV on the 330 and 350 K isentropes from the IFS control (ECMWF's unperturbed 9 km run), the North Pacific jet from every member with its extension and shift phases and what they usually bring downstream, the speed and latitude of each hemisphere's subtropical jet core in the AIFS ensemble against the normal with the zonal-mean wind through the 15-day forecast, and the Takaya–Nakamura wave activity flux at 250 hPa, the ensemble's quasi-stationary wave trains.",
+                        "The flow aloft: the 2-PVU dynamic tropopause and PV on the 330 and 350 K isentropes from the IFS control (ECMWF's unperturbed 9 km "
+                        "run), the North Pacific jet from every member with its extension and shift phases and what they usually bring downstream, the speed "
+                        "and latitude of each hemisphere's subtropical jet core in the AIFS ensemble against the normal with the zonal-mean wind through the "
+                        "15-day forecast, and the Takaya–Nakamura wave activity flux at 250 hPa, the ensemble's quasi-stationary wave trains.",
                         "Twice daily",
                         "Tropopause, Pacific and subtropical jets, wave trains",
                     ),
                     (
                         "/circulation.html#wcb",
                         "Warm conveyor belts",
-                        "The moist airstreams that rise through cyclones and build the ridges downstream: the share of the 50 IFS-ENS members with a belt's inflow, ascent and outflow over each point, 12-hourly to day 7, drawn where it is well above the usual frequency for the date, and how fast their outflow is pushing the tropopause back.",
+                        "The moist airstreams that rise through cyclones and build the ridges downstream: the share of the 50 IFS-ENS members with a belt's "
+                        "inflow, ascent and outflow over each point, 12-hourly to day 7, drawn where it is well above the usual frequency for the date, and "
+                        "how fast their outflow is pushing the tropopause back.",
                         "Daily",
                         "Inflow, ascent and outflow in 50 members",
                     ),
                     (
                         "/circulation.html#telecon15",
                         "Teleconnections",
-                        "The AO, NAO, PNA, EPO, WPO and seven more teleconnection patterns from every member of the IFS-ENS, AIFS-ENS, GEFS and GEPS runs, each ensemble calibrated against its own archived runs, with the chance of each phase only at the leads where it has shown skill and how the forecast has moved from run to run.",
+                        "The AO, NAO, PNA, EPO, WPO and seven more teleconnection patterns from every member of the IFS-ENS, AIFS-ENS, GEFS and GEPS runs, "
+                        "each ensemble calibrated against its own archived runs, with the chance of each phase only at the leads where it has shown skill "
+                        "and how the forecast has moved from run to run.",
                         "Twice daily",
                         "AO, NAO, PNA and more, calibrated",
                     ),
                     (
-                        "/circulation.html#tc",
-                        "Tropical cyclones",
-                        "Every storm ECMWF's two ensembles carry: where their 100 members take it, the chance it recurves by day 10 and when, when it becomes post-tropical and how deep it gets after; each storm on the IFS control's dynamic tropopause and in phase space; its shear and environment, profile, tilt and ventilation; and the track record of the odds against best tracks.",
-                        "Every 00Z and 12Z run; shear every 6 hours",
-                        "Tracks and recurvature from 100 members",
+                        "/aam.html",
+                        "Earth’s angular momentum and day length",
+                        "How long today is against normal and how much of that is the atmosphere: the measured length of day, the atmosphere's angular "
+                        "momentum and its budget by hemisphere, the mountain torques that change it, and the 15-day forecast in milliseconds of day length.",
+                        "Daily",
+                        "Day length, momentum budget, mountain torques",
+                    ),
+                ],
+            ),
+            (
+                "Moisture and rain",
+                [
+                    (
+                        "/ar.html",
+                        "Atmospheric rivers",
+                        "Integrated vapour transport maps to day 7 from AIFS, IFS, GFS and GDPS; West Coast landfall and AR-scale ranks; AR probabilities to "
+                        "day 15 from four ensembles and their blend; GEFS weeks 3–5 AR-frequency anomalies where significant.",
+                        "Twice daily",
+                        "Moisture plumes, landfall and their odds",
                     ),
                     (
-                        "/recon.html",
-                        "Hurricane reconnaissance",
-                        "Atlantic hurricane hunter flights decoded and mapped: the track by SFMR or flight-level wind, dropsonde skew-Ts, vortex fixes, best track and forecast, with the aircraft's quality flags respected.",
-                        "Live during flights",
-                        "Flights, dropsondes and vortex fixes",
+                        "/circulation.html#rainfc",
+                        "Rain forecast, weeks 1–2",
+                        "Bias-adjusted rain for weeks 1 and 2 from four ensembles (IFS-ENS, AIFS-ENS, GEFS, GEPS) and their verified blend over the tropics "
+                        "and the globe: corrected rain, its anomaly, the favoured tercile against the GPCP normal and the change since the previous day's "
+                        "runs, where significant.",
+                        "Daily",
+                        "Four ensembles, bias-adjusted, blended",
                     ),
                 ],
             ),
         ],
     ),
-    # ENSO now and its forecasts side by side; angular momentum with the tropical circulation (ENSO and the MJO drive
-    # most of its changes); the jets (one entry) sit with the flow aloft under Forecasts
     (
         "Tropics",
         "El Niño, the MJO, tropical waves and the tropical circulation",
@@ -141,14 +185,16 @@ PRODUCTS = [
                     (
                         "/mjo.html",
                         "MJO forecast",
-                        "Real-time multivariate MJO index from the AIFS-ENS, IFS-ENS, GEFS and GEPS ensembles on one phase diagram, standard or ENSO-removed, with the observed track and what each phase has meant for temperature and rain.",
+                        "Real-time multivariate MJO index from the AIFS-ENS, IFS-ENS, GEFS and GEPS ensembles on one phase diagram, standard or "
+                        "ENSO-removed, with the observed track and what each phase has meant for temperature and rain.",
                         "Twice daily",
                         "Four ensembles on one phase diagram",
                     ),
                     (
                         "/tropical-waves.html",
                         "Tropical waves",
-                        "Where the equatorial waves are now: Kelvin and Rossby wave trackers along the equator with the forecast, the OLR wave decomposition and ocean Kelvin waves.",
+                        "Where the equatorial waves are now: Kelvin and Rossby wave trackers along the equator with the forecast, the OLR wave decomposition "
+                        "and ocean Kelvin waves.",
                         "Daily",
                         "Kelvin and Rossby waves, now and ahead",
                     ),
@@ -160,44 +206,51 @@ PRODUCTS = [
                     (
                         "/circulation.html#walker",
                         "Walker and Hadley cells",
-                        "The tropical overturning: the Walker circulation and the Hadley cells in every analysed week since July 2025 and in the AIFS-ENS, IFS-ENS and GEFS forecasts to day 15 against ERA5, by ocean basin; the cells' outflow, descent and turnover; 200 hPa velocity potential and the GDPS 150 hPa outflow; and how much of it the rain itself explains (a Gill model forced by IMERG and AIFS-ENS rainfall).",
+                        "The tropical overturning: the Walker circulation and the Hadley cells in every analysed week since July 2025 and in the AIFS-ENS, "
+                        "IFS-ENS and GEFS forecasts to day 15 against ERA5, by ocean basin; the cells' outflow, descent and turnover; 200 hPa velocity "
+                        "potential and the GDPS 150 hPa outflow; and how much of it the rain itself explains (a Gill model forced by IMERG and AIFS-ENS "
+                        "rainfall).",
                         "Daily",
                         "The overturning, its outflow and descent",
                     ),
                     (
                         "/circulation.html#mslp",
                         "Tropical Pacific weather",
-                        "Sea-level pressure and 10 m wind over the tropical and subtropical Pacific to day 15 (the AIFS and IFS ensembles, separately and blended, and the AIFS, IFS and GDPS single runs), and Environment Canada's GDPS drawn as an infrared satellite loop, 3-hourly to day 10.",
+                        "Sea-level pressure and 10 m wind over the tropical and subtropical Pacific to day 15 (the AIFS and IFS ensembles, separately and "
+                        "blended, and the AIFS, IFS and GDPS single runs), and Environment Canada's GDPS drawn as an infrared satellite loop, 3-hourly to "
+                        "day 10.",
                         "Twice daily",
                         "Pressure, wind and simulated satellite, days 1–15",
                     ),
                     (
-                        "/circulation.html#rainfc",
-                        "Rain forecast, weeks 1–2",
-                        "Bias-adjusted rain for weeks 1 and 2 from four ensembles (IFS-ENS, AIFS-ENS, GEFS, GEPS) and their verified blend over the tropics and the globe: corrected rain, its anomaly, the favoured tercile against the GPCP normal and the change since the previous day's runs, where significant.",
-                        "Daily",
-                        "Four ensembles, bias-adjusted, blended",
-                    ),
-                    (
                         "/circulation.html#troughs",
                         "Convergence and monsoon troughs",
-                        "Low-level convergence and monsoon troughs across the tropics for each day of the latest IFS-ENS run to day 14: 850 hPa convergence where the 50 members agree on its sign, the 850 hPa wind and the trough axes, by sector.",
+                        "Low-level convergence and monsoon troughs across the tropics for each day of the latest IFS-ENS run to day 14: 850 hPa convergence "
+                        "where the 50 members agree on its sign, the 850 hPa wind and the trough axes, by sector.",
                         "Daily",
                         "Where the low-level wind converges, days 1–15",
                     ),
                     (
-                        "/aam.html",
-                        "Earth’s angular momentum and day length",
-                        "How long today is against normal and how much of that is the atmosphere: the measured length of day, the atmosphere's angular momentum and its budget by hemisphere, the mountain torques that change it, and the 15-day forecast in milliseconds of day length.",
-                        "Daily",
-                        "Day length, momentum budget, mountain torques",
+                        "/circulation.html#tc",
+                        "Tropical cyclones",
+                        "Every storm ECMWF's two ensembles carry: where their 100 members take it, the chance it recurves by day 10 and when, when it "
+                        "becomes post-tropical and how deep it gets after; each storm on the IFS control's dynamic tropopause and in phase space; its shear "
+                        "and environment, profile, tilt and ventilation; and the track record of the odds against best tracks.",
+                        "Every 00Z and 12Z run; shear every 6 hours",
+                        "Tracks and recurvature from 100 members",
+                    ),
+                    (
+                        "/recon.html",
+                        "Hurricane reconnaissance",
+                        "Atlantic hurricane hunter flights decoded and mapped: the track by SFMR or flight-level wind, dropsonde skew-Ts, vortex fixes, best "
+                        "track and forecast, with the aircraft's quality flags respected.",
+                        "Live during flights",
+                        "Flights, dropsondes and vortex fixes",
                     ),
                 ],
             ),
         ],
     ),
-    # stratosphere.html holds every stratosphere forecast (the GEPS/GEFS/SEAS5 vortex products among them), in the
-    # page's order with the days 1-15 sections as one; strat-record.html the QBO tracker, the analyses and the history
     (
         "Stratosphere",
         "The polar vortex and the waves going up into it, from today's analysis to the season, and the QBO",
@@ -208,7 +261,9 @@ PRODUCTS = [
                     (
                         "/ssw.html",
                         "Polar vortex and SSW outlook",
-                        "Is a sudden warming coming in the next 15 days, what kind of event it is and whether it will reach the surface, with every chart behind the answer: each model's vortex to day 15 and GEPS and GEFS to day 35, every member's 10 hPa height, the 100 hPa heat flux, waves 1 and 2, the E–P flux, the polar-cap height from the ground to 10 hPa, and the AO and NAO.",
+                        "Is a sudden warming coming in the next 15 days, what kind of event it is and whether it will reach the surface, with every chart "
+                        "behind the answer: each model's vortex to day 15 and GEPS and GEFS to day 35, every member's 10 hPa height, the 100 hPa heat flux, "
+                        "waves 1 and 2, the E–P flux, the polar-cap height from the ground to 10 hPa, and the AO and NAO.",
                         "Twice daily",
                         "Sudden-warming odds and the vortex, days 1–35",
                     ),
@@ -222,7 +277,10 @@ PRODUCTS = [
                     (
                         "/strat-models.html",
                         "Stratosphere model maps",
-                        "Zoomable polar maps of the newest GFS (to day 16, 100 to 0.4 hPa), GDPS (to day 10, 100 to 1 hPa), AIFS single (100, 50 and 10 hPa) and GEOS FP (100 to 0.4 hPa) runs at every stratospheric level they publish: temperature, height, wind speed and zonal wind, the GFS's smoothed vertical motion, and Ertel potential vorticity on isentropic surfaces from 350 to 1600 K (GFS) and GEOS FP's own, both hemispheres, with contours and hover values.",
+                        "Zoomable polar maps of the newest GFS (to day 16, 100 to 0.4 hPa), GDPS (to day 10, 100 to 1 hPa), AIFS single (100, 50 and 10 hPa) "
+                        "and GEOS FP (100 to 0.4 hPa) runs at every stratospheric level they publish: temperature, height, wind speed and zonal wind, the "
+                        "GFS's smoothed vertical motion, and Ertel potential vorticity on isentropic surfaces from 350 to 1600 K (GFS) and GEOS FP's own, "
+                        "both hemispheres, with contours and hover values.",
                         "Four times daily",
                         "Polar maps at every level, zoomable",
                     ),
@@ -234,14 +292,16 @@ PRODUCTS = [
                     (
                         "/strat-record.html#qbo",
                         "The QBO and today's analyses",
-                        "The QBO from radiosondes since the 1950s and its zero-wind line forecast, the Brewer–Dobson circulation, the water-vapour tape recorder and the age of air.",
+                        "The QBO from radiosondes since the 1950s and its zero-wind line forecast, the Brewer–Dobson circulation, the water-vapour tape "
+                        "recorder and the age of air.",
                         "Daily",
                         "The QBO and the Brewer–Dobson circulation",
                     ),
                     (
                         "/strat-record.html#shwinters",
                         "History and studies",
-                        "Every winter and sudden warming since 1980 in MERRA-2 and 15,000 more in CMIP6, with what followed at the surface, and this winter's odds from the QBO and ENSO.",
+                        "Every winter and sudden warming since 1980 in MERRA-2 and 15,000 more in CMIP6, with what followed at the surface, and this "
+                        "winter's odds from the QBO and ENSO.",
                         "Static",
                         "Every winter and warming since 1980",
                     ),
@@ -250,38 +310,42 @@ PRODUCTS = [
         ],
     ),
     (
-        "Weeks to seasons",
+        "Long range",
         "From weeks two to five out to the coming seasons",
         [
             (
                 "Extended range",
                 [
-                    # one page, a switch between the two models (?model=gefs); gefs.html redirects there
                     (
                         "/subseasonal.html",
                         "GEPS and GEFS, to day 35",
-                        "Canada's GEPS and NOAA's GEFS extended ensembles to day 35, one switch between them: weekly anomalies against each model's own reforecast, terciles, the change since the previous run, teleconnections, regimes, scenarios and the MJO (their polar vortex is on the stratosphere page).",
+                        "Canada's GEPS and NOAA's GEFS extended ensembles to day 35, one switch between them: weekly anomalies against each model's own "
+                        "reforecast, terciles, the change since the previous run, teleconnections, regimes, scenarios and the MJO (their polar vortex is on "
+                        "the stratosphere page).",
                         "GEFS daily, GEPS Mondays and Thursdays",
                         "Two extended ensembles, one switch",
-                    ),
+                    )
                 ],
             ),
             (
                 "Months and seasons",
                 [
-                    # Claude's statistical forecasts blended with C3S and GEFS (scripts/monthly, monthly-outlook.yml)
                     (
                         "/monthly-outlook.html",
                         "Claude's long-range forecast",
-                        "A forecast designed and run by Claude, issued on the 15th: next month and the next three seasons of 2 m temperature, precipitation and 500 hPa height over the Northern Hemisphere, as anomalies and tercile probabilities, and Niño-3.4 for twelve months from SST and the TAO moorings' heat content. Claude's statistical forecasts are blended with the C3S seasonal systems, GEFS and GEPS where the hindcast shows they help, dotted where it shows skill, with a running record against ERA5.",
+                        "A forecast designed and run by Claude, issued on the 15th: next month and the next three seasons of 2 m temperature, precipitation "
+                        "and 500 hPa height over the Northern Hemisphere, as anomalies and tercile probabilities, and Niño-3.4 for twelve months from SST "
+                        "and the TAO moorings' heat content. Claude's statistical forecasts are blended with the C3S seasonal systems, GEFS and GEPS where "
+                        "the hindcast shows they help, dotted where it shows skill, with a running record against ERA5.",
                         "Monthly, on the 15th",
                         "The month and three seasons ahead",
                     ),
-                    # the C3S systems, SEAS5 member by member and CanSIPS
                     (
                         "/seasonal.html",
                         "Seasonal model forecasts",
-                        "Seven C3S systems from six centres, Canada's CanSIPS among them: anomaly maps and tercile probabilities for every C3S model and their mean, the member-level ECMWF SEAS5 outlook (indices, teleconnections, impacts; its stratosphere is on the stratosphere page) and CanSIPS on to twelve months from Canada's own feed.",
+                        "Seven C3S systems from six centres, Canada's CanSIPS among them: anomaly maps and tercile probabilities for every C3S model and "
+                        "their mean, the member-level ECMWF SEAS5 outlook (indices, teleconnections, impacts; its stratosphere is on the stratosphere page) "
+                        "and CanSIPS on to twelve months from Canada's own feed.",
                         "Monthly",
                         "Seven C3S systems, CanSIPS to a year",
                     ),
@@ -290,8 +354,8 @@ PRODUCTS = [
         ],
     ),
     (
-        "Studies and tools",
-        "What the record and the models say, how the forecasts score, and the data to explore",
+        "Studies and data",
+        "What the record and the models say, and the observations to explore",
         [
             (
                 "Studies",
@@ -299,61 +363,49 @@ PRODUCTS = [
                     (
                         "/enso.html#imp_reg",
                         "ENSO impacts on the Americas",
-                        "Thousands of El Niño and La Niña events in 16 CMIP6 models against the observed record: regressions, composites, super and east-based El Niños, 500 hPa wave trains, and why the PDO mostly follows the atmosphere rather than driving it. Significant results only.",
+                        "Thousands of El Niño and La Niña events in 16 CMIP6 models against the observed record: regressions, composites, super and "
+                        "east-based El Niños, 500 hPa wave trains, and why the PDO mostly follows the atmosphere rather than driving it. Significant results "
+                        "only.",
                         "Static",
                         "CMIP6 and the observed record",
                     ),
                     (
                         "/mjo.html#mi",
                         "MJO impacts",
-                        "What each MJO phase has meant for temperature and rain, season by season, in CMIP6 models and the observed record. Significant results only.",
+                        "What each MJO phase has meant for temperature and rain, season by season, in CMIP6 models and the observed record. Significant "
+                        "results only.",
                         "Static",
                         "Each phase, season by season",
                     ),
                     (
                         "/aifs-aam-budget.html",
                         "AI models and conservation laws",
-                        "Do AI weather models obey the conservation laws? ECMWF's AI ensemble (AIFS-ENS), the single AIFS and the physics ensemble against angular momentum and its torques, dry-air mass, water and energy. Winter 2025–26, days 1–15.",
+                        "Do AI weather models obey the conservation laws? ECMWF's AI ensemble (AIFS-ENS), the single AIFS and the physics ensemble against "
+                        "angular momentum and its torques, dry-air mass, water and energy. Winter 2025–26, days 1–15.",
                         "Static",
                         "Does the AIFS keep the budgets?",
                     ),
                     (
                         "/torque-enso.html",
                         "El Niño and angular momentum",
-                        "Why the atmosphere spins up in El Niño: a standing shift in the Andes mountain torque adds angular momentum, friction takes most of it back, and ERA5's own budget closes only with help from its analysis increments. ERA5 1959–2026, 41 CMIP6 models, the 2026 budget hour by hour. Significant results only.",
+                        "Why the atmosphere spins up in El Niño: a standing shift in the Andes mountain torque adds angular momentum, friction takes most of "
+                        "it back, and ERA5's own budget closes only with help from its analysis increments. ERA5 1959–2026, 41 CMIP6 models, the 2026 budget "
+                        "hour by hour. Significant results only.",
                         "Static",
                         "Why the atmosphere spins up",
                     ),
                     (
                         "/solar-strat.html",
                         "The solar cycle and the stratosphere",
-                        "Does the Sun change the winter polar vortex? The three proposed routes tested on observations: ultraviolet and ozone, particle storms and polar ozone, and the solar cycle acting through the QBO. A small ozone signal, and nothing detectable in the vortex.",
+                        "Does the Sun change the winter polar vortex? The three proposed routes tested on observations: ultraviolet and ozone, particle "
+                        "storms and polar ozone, and the solar cycle acting through the QBO. A small ozone signal, and nothing detectable in the vortex.",
                         "Static",
                         "Three proposed routes, each tested",
                     ),
-                    (
-                        "/topics/",
-                        "Explainers",
-                        "How to read the products: the equations and the physics behind each diagnostic.",
-                        "As written",
-                        "The physics behind the products",
-                    ),
                 ],
             ),
             (
-                "Verification",
-                [
-                    (
-                        "/verification.html",
-                        "Model verification",
-                        "GFS, the IFS control, AIFS and Canada's GDPS to day 10 and four ensembles to day 15, scored on the same surface stations, radiosondes, Stage IV rain and ERA5, with the uncertainty of every score and a database of every run, and the AIFS single against member 0 of AIFS-ENS. Scored with mverify, an open-source verification package.",
-                        "Daily",
-                        "Scorecards, maps and the database",
-                    ),
-                ],
-            ),
-            (
-                "Tools",
+                "Observations",
                 [
                     (
                         "/skewt/",
@@ -365,28 +417,33 @@ PRODUCTS = [
                     (
                         "/asos5.html",
                         "Five-minute airport observations",
-                        "Five-minute ASOS observations at 22 major US airports: temperature, dewpoint, wind, visibility, ceiling and weather, with running daily highs and lows.",
+                        "Five-minute ASOS observations at 22 major US airports: temperature, dewpoint, wind, visibility, ceiling and weather, with running "
+                        "daily highs and lows.",
                         "Live",
                         "22 major US airports, live",
                     ),
                     (
                         "/snow.html",
                         "Snow cover and depth",
-                        "Today's snow against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side: where snow lies that rarely does and where ground is bare that is usually white, depth beyond its usual range, and each hemisphere's and continent's snow-covered area against its normal.",
+                        "Today's snow against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side: where snow lies that rarely does "
+                        "and where ground is bare that is usually white, depth beyond its usual range, and each hemisphere's and continent's snow-covered "
+                        "area against its normal.",
                         "Daily",
                         "IMS, ERA5 and SNODAS, against normal",
                     ),
                     (
                         "/climate.html",
                         "US climate trends",
-                        "Every US county and calendar month since 1895: temperature, precipitation and degree-day trends per decade with significance, the 1991–2020 normal and what normal is now.",
+                        "Every US county and calendar month since 1895: temperature, precipitation and degree-day trends per decade with significance, the "
+                        "1991–2020 normal and what normal is now.",
                         "Monthly",
                         "Every county and month since 1895",
                     ),
                     (
                         "/fci.html",
                         "US credit conditions",
-                        "One weekly number for how hard it is to borrow in the US, built from credit spreads, mortgage rates, the yield curve, the policy rate and corporate borrowing, with what is driving it this week.",
+                        "One weekly number for how hard it is to borrow in the US, built from credit spreads, mortgage rates, the yield curve, the policy "
+                        "rate and corporate borrowing, with what is driving it this week.",
                         "Weekly",
                         "How tight borrowing is, in one index",
                     ),
@@ -395,7 +452,6 @@ PRODUCTS = [
         ],
     ),
 ]
-
 # Seasonal products left out of the menus and the homepage for now; their pages stay up.
 OFF_SEASON = {"/circulation.html#tc", "/recon.html"}  # tropical cyclones, until the next hurricane season
 # Products whose data source is out of reach, left out the same way until their workflow runs again.
@@ -412,11 +468,12 @@ PROFILES = [
     ("https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en", "Google Scholar"),
     ("https://www.linkedin.com/in/shawn-corvec-35895b231/", "LinkedIn"),
 ]
-# the site's methods index (every product's Methods page) sits here too, with the pages about the site
+# the explainers and the site's methods index (every product's Methods page) sit here too
 PERSONAL = [
     ("/about.html", "About me"),
     ("/resume.html", "Resume"),
     ("/research.html", "Publications"),
+    ("/topics/", "Explainers"),
     ("/guides/", "Methods"),
     *PROFILES,
 ]
@@ -738,9 +795,9 @@ def _current(href: str, page: str) -> str:
 
 def _theme(page: str) -> int | None:
     """The menu a page belongs to: the one holding most of its entries (a page's views count, the first menu on a
-    tie), a guide with the page it explains, the sounding pages with the explorer, an explainer with their index."""
+    tie), a guide with the page it explains, the sounding pages with the explorer."""
     base = re.sub(r"^/guides/(?=.+\.html$)", "/", page)
-    base = next((d for d in ("/skewt/", "/topics/") if base.startswith(d)), base)
+    base = "/skewt/" if base.startswith("/skewt/") else base
     counts = [sum(it[0].split("#")[0] == base for it in group_items(columns)) for _title, _blurb, columns in PRODUCTS]
     return counts.index(max(counts)) if max(counts) else None
 
@@ -800,15 +857,23 @@ def header_html(page: str, skin: str, skip: bool = False) -> str:
 # The homepage shows each menu as a section of cards (homepage_rows). HOME_ACCENT: group title -> the section's
 # data-topic, its accent colour in index.html.
 HOME_ACCENT = {
-    "Forecasts": "weather",
+    "Models": "weather",
+    "Weather patterns": "patterns",
     "Tropics": "drivers",
     "Stratosphere": "circulation",
-    "Weeks to seasons": "outlooks",
-    "Studies and tools": "research",
+    "Long range": "outlooks",
+    "Studies and data": "research",
 }
 # One large card per theme, shown first in its section.
 # the card each theme starts with
-HOME_FIRST = {"/ens-anomalies.html", "/enso.html", "/ssw.html", "/monthly-outlook.html", "/verification.html"}
+HOME_FIRST = {
+    "/ens-anomalies.html",
+    "/circulation.html#dt",
+    "/enso.html",
+    "/ssw.html",
+    "/monthly-outlook.html",
+    "/skewt/",
+}
 # menu groups shown on the homepage as ONE card listing their pages, with the first page's picture
 HOME_GROUPS = {"Studies"}
 # Behind each card a faded still of its page's figure: assets/site/cards/<home_card(href)>.webp, a static picture
