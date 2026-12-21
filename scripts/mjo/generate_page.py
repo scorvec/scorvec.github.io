@@ -31,6 +31,11 @@ CHI_MAPS = {
     "gefs": ("GEFS", Path("assets/gefs/mjo_chi_map.webp")),
     "geps": ("GEPS", Path("assets/geps/mjo_chi_map.webp")),
 }
+# the extended runs' RMM wheels, drawn for the days 1-35 page by their own jobs
+EXTENDED = {
+    "geps": ("GEPS", Path("assets/geps/geps_mjo_phase.webp")),
+    "gefs": ("GEFS", Path("assets/gefs/gefs_mjo_phase.webp")),
+}
 RE = re.compile(r"rmm_(\d{8})_(\d{2})z\.(webp|png)$")
 
 NAV = """<nav>
@@ -264,6 +269,9 @@ def main():
         body = '<p class="empty">No forecasts yet — the first scheduled run will populate this page.</p>'
 
     fc_items = [["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]
+    ext = [[k, lab] for k, (lab, f) in EXTENDED.items() if f.exists()]
+    if ext:
+        fc_items.append(["ext", "Days 1–35", "the extended GEPS and GEFS runs, ENSO removed"])
     maps = [[k, lab, str(f)] for k, (lab, f) in CHI_MAPS.items() if f.exists()]
     if maps:
         fc_items.insert(
@@ -309,6 +317,13 @@ def main():
         "           img: function (a) { return "
         + json.dumps({k: f for k, _, f in maps})
         + '[a]; }, bust: "hourly" },\n'
+        '    ext: { label: "MJO forecast, days 1–35 (RMM, ENSO removed)", about: false,\n'
+        '           a: { label: "Model", items: ' + json.dumps(ext) + " },\n"
+        "           img: function (a) { return "
+        + json.dumps({k: str(f) for k, (_, f) in EXTENDED.items()})
+        + '[a]; }, bust: "hourly",\n'
+        '           cap: function () { return "From the extended runs on the <a href=\\"/subseasonal.html#mjo/phase\\">days 1–35 page</a>; '
+        "each ellipse holds half of the members on its bead's day.\"; } },\n"
         '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
         "  }\n};"
