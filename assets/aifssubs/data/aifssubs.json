@@ -1,0 +1,32 @@
+{
+ "cycle": "20261221",
+ "init": "2026-12-21 00Z",
+ "valid": "Dec 22 \u2013 Jan 25",
+ "members": 51,
+ "fields": [
+  "t2m",
+  "t850",
+  "mslp",
+  "zg500",
+  "u850"
+ ],
+ "change_vs": null,
+ "generated": "2026-12-21T17:19Z",
+ "figures": [
+  "aifssubs_na_t2m_weekly.webp",
+  "aifssubs_sa_t2m_weekly.webp",
+  "aifssubs_glb_t2m_weekly.webp",
+  "aifssubs_na_t850_weekly.webp",
+  "aifssubs_sa_t850_weekly.webp",
+  "aifssubs_glb_t850_weekly.webp",
+  "aifssubs_na_mslp_weekly.webp",
+  "aifssubs_sa_mslp_weekly.webp",
+  "aifssubs_glb_mslp_weekly.webp",
+  "aifssubs_na_zg500_weekly.webp",
+  "aifssubs_sa_zg500_weekly.webp",
+  "aifssubs_glb_zg500_weekly.webp",
+  "aifssubs_na_u850_weekly.webp",
+  "aifssubs_sa_u850_weekly.webp",
+  "aifssubs_glb_u850_weekly.webp"
+ ]
+}
