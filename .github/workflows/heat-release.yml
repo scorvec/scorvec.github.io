@@ -72,9 +72,11 @@ jobs:
       - name: Keep the JRA-3Q tables
         run: |
           if [ "${{ steps.jra3q.outcome }}" != "success" ]; then echo "::warning::the JRA-3Q fetch stopped early; what arrived is kept"; fi
-          files=$(ls "$HEAT_RELEASE_DIR"/jra3q_*.npz 2>/dev/null || true)
-          if [ -z "$files" ]; then echo "::warning::no JRA-3Q table yet"; exit 0; fi
-          if ! grep -q "months written\|^daily: [1-9][0-9]* new days" jra3q.log; then echo "nothing new"; exit 0; fi
+          # the monthly table is large and changes once a month
+          files=""
+          if grep -q "months written" jra3q.log; then files="$HEAT_RELEASE_DIR/jra3q_monthly.npz"; fi
+          if grep -q "^daily: 2" jra3q.log && [ -f "$HEAT_RELEASE_DIR/jra3q_daily.npz" ]; then files="$files $HEAT_RELEASE_DIR/jra3q_daily.npz"; fi
+          if [ -z "$files" ]; then echo "nothing new"; exit 0; fi
           gh release upload "$TAG" $files --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: New GDPS days

@@ -5,9 +5,9 @@
   parts   latent and sensible heat: the instantaneous fluxes at hours 3, 6 ... 24, averaged; net solar and net
           longwave: the energy accumulated to hour 24 over the day's seconds
   grid    the model's 0.15° fields averaged onto 1° cells from pole to pole; the view's table (heat_release_data)
-          keeps the tropical rows of every day, the worldwide table all rows of the last GLOBAL_DAYS days
+          keeps the rows of every day, the worldwide table all rows of the last GLOBAL_DAYS days
   sign    written positive downward like the reanalysis. The files' own convention is read from the fields: over
-          the tropical oceans evaporation takes heat from the surface, the sun adds it and longwave removes it, so
+          the oceans evaporation takes heat from the surface, the sun adds it and longwave removes it, so
           a part whose ocean mean has the other sign is turned round (the sensible flux turns with the latent)
 
 Every day still on the server and not yet in the file is fetched, oldest first; a day missing any of its files is
@@ -33,7 +33,7 @@ BASE = "https://hpfx.collab.science.gc.ca/{d}/WXO-DD/model_gdps/15km/00/{L:03d}/
 INSTANT = {"latent": "LatentHeatNetFlux_Sfc", "sensible": "SensibleHeatNetFlux_Sfc"}
 SUMMED = {"solar": "NetShortwaveRadiationFlux-Accum_Sfc", "longwave": "NetLongwaveRadiationFlux-Accum_Sfc"}
 HOURS = range(3, 25, 3)
-DOWNWARD = {"latent": -1, "solar": 1, "longwave": -1}  # the sign of each part's tropical-ocean mean, positive down
+DOWNWARD = {"latent": -1, "solar": 1, "longwave": -1}  # the sign of each part's ocean mean, positive down
 GLOBAL_DAYS = 35  # the worldwide table's length
 AGENT = {"User-Agent": "heat-release-build (GitHub Actions)"}
 
@@ -92,9 +92,9 @@ def day_fields(day: pd.Timestamp) -> np.ndarray | None:
 
 
 def downward(fields: np.ndarray, ocean: np.ndarray) -> np.ndarray:
-    """The day's parts with the reanalysis's sign, read from their tropical-ocean means."""
+    """The day's parts with the reanalysis's sign, read from their ocean means."""
     w = ocean * np.cos(np.deg2rad(D.LAT))[:, None]
-    mean = {p: float((fields[i, D.TROPICS] * w).sum() / w.sum()) for i, p in enumerate(D.PARTS)}
+    mean = {p: float((fields[i, D.ROWS] * w).sum() / w.sum()) for i, p in enumerate(D.PARTS)}
     turn = {p: 1.0 if mean[p] * DOWNWARD[p] > 0 else -1.0 for p in DOWNWARD}
     turn["sensible"] = turn["latent"]
     return fields * np.array([turn[p] for p in D.PARTS])[:, None, None]
@@ -106,7 +106,7 @@ def main() -> int:
     a = ap.parse_args()
     ocean = D.ocean()
     have, _, _ = D.read("gdps_daily")
-    whole, _, _ = D.read("gdps_global", D.GLAT.size)
+    whole, _, _ = D.read("gdps_global")
     today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
     new = 0
     for day in pd.date_range(today - pd.Timedelta(days=a.days), today, freq="D"):
@@ -119,15 +119,13 @@ def main() -> int:
             print(f"{day:%Y-%m-%d}: not complete on the server", flush=True)
             continue
         fields = downward(fields, ocean)
-        D.merged("gdps_daily", [stamp], fields[None, :, D.TROPICS], keep_days=420)
+        D.merged("gdps_daily", [stamp], fields[None, :, D.ROWS], keep_days=420)
         if recent:
             D.merged("gdps_global", [stamp], fields[None], keep_days=GLOBAL_DAYS)
         new += 1
         w = ocean * np.cos(np.deg2rad(D.LAT))[:, None]
-        means = "  ".join(
-            f"{p} {float((fields[i, D.TROPICS] * w).sum() / w.sum()):+.0f}" for i, p in enumerate(D.PARTS)
-        )
-        print(f"{day:%Y-%m-%d}: tropical-ocean means, W/m² downward: {means}", flush=True)
+        means = "  ".join(f"{p} {float((fields[i, D.ROWS] * w).sum() / w.sum()):+.0f}" for i, p in enumerate(D.PARTS))
+        print(f"{day:%Y-%m-%d}: ocean means, W/m² downward: {means}", flush=True)
     print(f"{new} new days")
     return 0
 

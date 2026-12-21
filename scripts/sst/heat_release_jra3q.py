@@ -5,7 +5,7 @@
             Exchange (CC BY-NC-SA 4.0): d640002 holds a file per field and month, d640001 the near-real-time
             hours, every field of an hour in one GRIB2 file, about two days behind
   parts     latent and sensible heat as given, upward; net solar and net longwave from the downward less the
-            upward flux at the surface. All written positive downward on the view's grid (heat_release_data),
+            upward flux at the surface; the net radiation at the top of the atmosphere. All written positive downward on the view's grid (heat_release_data),
             between the reanalysis's points
   monthly   every month from 1979 not yet held, oldest first, until one is not on the server
   daily     the hourly means of the last DAILY_DAYS days, averaged by UTC day; a day is kept only with all 24 hours
@@ -30,19 +30,22 @@ import heat_release_data as D
 HOST = "https://data.gdex.ucar.edu"
 MONTH = (
     HOST
-    + "/d640002/fcst_phy2m125/{m}/jra3q-ms-mn.fcst_phy2m125.{code}.{name}1have-sfc-fc-ll125-mn.{m}0100_{m}{last}23.nc"
+    + "/d640002/fcst_phy2m125/{m}/jra3q-ms-mn.fcst_phy2m125.{code}.{name}1have-{level}-fc-ll125-mn.{m}0100_{m}{last}23.nc"
 )
 HOUR = HOST + "/d640001/fcst_phy2m125/{m}/fcst_phy2m125.{h}"
-# field: (file name, GRIB2 discipline, category, number), all at the surface
+# field: (name in the archive, level, GRIB2 discipline, category, number)
 FIELDS = {
-    "lhtfl": ("0_0_10", (0, 0, 10)),
-    "shtfl": ("0_0_11", (0, 0, 11)),
-    "dswrf": ("0_4_7", (0, 4, 7)),
-    "uswrf": ("0_4_8", (0, 4, 8)),
-    "dlwrf": ("0_5_3", (0, 5, 3)),
-    "ulwrf": ("0_5_4", (0, 5, 4)),
+    "latent_up": ("lhtfl", "sfc", (0, 0, 10)),
+    "sensible_up": ("shtfl", "sfc", (0, 0, 11)),
+    "sun_down": ("dswrf", "sfc", (0, 4, 7)),
+    "sun_up": ("uswrf", "sfc", (0, 4, 8)),
+    "longwave_down": ("dlwrf", "sfc", (0, 5, 3)),
+    "longwave_up": ("ulwrf", "sfc", (0, 5, 4)),
+    "top_sun_down": ("dswrf", "toa", (0, 4, 7)),
+    "top_sun_up": ("uswrf", "toa", (0, 4, 8)),
+    "top_longwave_up": ("ulwrf", "toa", (0, 5, 4)),
 }
-SURFACE = 1  # GRIB2 type of first fixed surface: ground or water surface
+SURFACE = {"sfc": 1, "toa": 8}  # GRIB2 type of first fixed surface: the ground or sea, the top of the atmosphere
 FIRST = "1979-01"
 DAILY_DAYS = 90
 WORKERS = 3
@@ -79,14 +82,15 @@ def on_grid(v: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
 
 
 def downward(got: dict[str, np.ndarray]) -> np.ndarray:
-    """The six fields -> (part, lat, lon), positive downward."""
+    """The fields -> (part, lat, lon), positive downward."""
     parts = {
-        "latent": -got["lhtfl"],
-        "sensible": -got["shtfl"],
-        "solar": got["dswrf"] - got["uswrf"],
-        "longwave": got["dlwrf"] - got["ulwrf"],
+        "latent": -got["latent_up"],
+        "sensible": -got["sensible_up"],
+        "solar": got["sun_down"] - got["sun_up"],
+        "longwave": got["longwave_down"] - got["longwave_up"],
+        "top": got["top_sun_down"] - got["top_sun_up"] - got["top_longwave_up"],
     }
-    return np.stack([parts[p] for p in D.PARTS]).astype("float32")
+    return np.stack([parts[p] for p in D.WITH_TOP]).astype("float32")
 
 
 def month_field(blob: bytes) -> np.ndarray:
@@ -112,7 +116,10 @@ def month_field(blob: bytes) -> np.ndarray:
 
 def month_fields(month: pd.Period) -> np.ndarray | None:
     m = month.strftime("%Y%m")
-    urls = [MONTH.format(m=m, code=code, name=name, last=month.days_in_month) for name, (code, _) in FIELDS.items()]
+    urls = [
+        MONTH.format(m=m, code="_".join(map(str, number)), name=name, level=level, last=month.days_in_month)
+        for name, level, number in FIELDS.values()
+    ]
     with ThreadPoolExecutor(WORKERS) as pool:
         blobs = list(pool.map(get, urls))
     if any(b is None for b in blobs):
@@ -161,15 +168,17 @@ def hour_fields(blob: bytes) -> np.ndarray:
     """An hour's file -> (part, lat, lon), positive downward."""
     import eccodes as ec
 
-    want = {key: name for name, (_, key) in FIELDS.items()}
+    want = {(*number, SURFACE[level]): field for field, (_, level, number) in FIELDS.items()}
     got, seen = {}, []
     for msg in messages(blob):
         h = ec.codes_new_from_message(msg)
         try:
-            key = tuple(ec.codes_get(h, k) for k in ("discipline", "parameterCategory", "parameterNumber"))
-            level = ec.codes_get(h, "typeOfFirstFixedSurface", int)
-            seen.append((*key, level))
-            if key not in want or level != SURFACE:
+            key = (
+                *(ec.codes_get(h, k) for k in ("discipline", "parameterCategory", "parameterNumber")),
+                ec.codes_get(h, "typeOfFirstFixedSurface", int),
+            )
+            seen.append(key)
+            if key not in want:
                 continue
             ni, nj = ec.codes_get(h, "Ni"), ec.codes_get(h, "Nj")
             lat = np.linspace(
@@ -194,7 +203,7 @@ def day_fields(day: pd.Timestamp) -> np.ndarray | None:
         blobs = list(pool.map(get, urls))
     if any(b is None for b in blobs):
         return None
-    total = np.zeros((len(D.PARTS), D.LAT.size, D.LON.size))
+    total = np.zeros((len(D.WITH_TOP), D.LAT.size, D.LON.size))
     for blob in blobs:  # decoded one at a time
         total += hour_fields(blob)
     return total / 24.0
@@ -215,8 +224,8 @@ def daily(now: pd.Timestamp) -> None:
             continue
         D.merged("jra3q_daily", [np.datetime64(day, "D")], f[None], keep_days=DAILY_DAYS + 62)
         new += 1
-        means = "  ".join(f"{p} {float((f[i] * ocean).sum() / ocean.sum()):+.0f}" for i, p in enumerate(D.PARTS))
-        print(f"daily: {day:%Y-%m-%d}: tropical-ocean means, W/m² downward: {means}", flush=True)
+        means = "  ".join(f"{p} {float((f[i] * ocean).sum() / ocean.sum()):+.0f}" for i, p in enumerate(D.WITH_TOP))
+        print(f"daily: {day:%Y-%m-%d}: ocean means, W/m² downward: {means}", flush=True)
     print(f"daily: {new} new days")
 
 
