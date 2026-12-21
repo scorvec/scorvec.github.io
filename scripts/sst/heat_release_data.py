@@ -3,8 +3,8 @@
   grid    30°S-30°N, every degree; all longitudes from 0°E, every degree
   parts   latent heat, sensible heat, net solar and net longwave at the surface, W/m², positive downward (the
           reanalysis's convention) in the files; `upward` turns them into what leaves the surface
-  files   <store>/era5_monthly.npz  monthly means from 1979 (ERA5), with the land-sea mask
-          <store>/era5_daily.npz    daily means of the last months (ERA5)
+  files   <store>/jra3q_monthly.npz monthly means from 1979 (JRA-3Q)
+          <store>/jra3q_daily.npz   daily means of the last months (JRA-3Q)
           <store>/gdps_daily.npz    daily means from the GDPS 00Z run's first 24 hours
           each: `days` (ISO dates; the first of the month for a monthly mean) and `flux` (day, part, lat, lon),
           tenths of a W/m² as int16
@@ -58,11 +58,7 @@ def merged(name: str, days: np.ndarray, flux: np.ndarray, keep_days: int | None 
 
 
 def ocean() -> np.ndarray:
-    """(lat, lon) 1 over the sea, 0 over land: ERA5's land-sea mask once its file is there, until then the cells
-    whose centre lies outside Natural Earth's 1:110m land."""
-    _, _, rest = read("era5_monthly")
-    if "land" in rest:
-        return (rest["land"] < 0.5).astype("float64")
+    """(lat, lon) 1 over the sea, 0 over land: the cells whose centre lies outside Natural Earth's 1:110m land."""
     import cartopy.io.shapereader as shp
     import shapely
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daily surface heat fluxes from the Canadian global model (GDPS), for the days ERA5 has not reached.
+"""Daily surface heat fluxes from the Canadian global model (GDPS), for the days JRA-3Q has not reached.
 
   run     the 00Z run's first 24 hours stand for that UTC day
   parts   latent and sensible heat: the instantaneous fluxes at hours 3, 6 ... 24, averaged; net solar and net

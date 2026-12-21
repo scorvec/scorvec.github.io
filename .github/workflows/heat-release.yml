@@ -1,8 +1,10 @@
 name: heat-release
 # The El Niño heat-release view (enso.html): how much heat the tropical Pacific is giving the atmosphere, in charts
-# and maps. Every day: the new GDPS days (the 00Z run's first 24 hours, from ECCC's file server) join the table in
-# the release heat-release-v1, and the figures are drawn from it and the ERA5 tables heat-release-era5.yml keeps
-# there; until those exist the GDPS days are drawn on their own, as fluxes and not anomalies. The second firing is a backstop: it fetches only days still missing and commits only what changed.
+# and maps. Every day the tables in the release heat-release-v1 grow and the figures are drawn from them: JRA-3Q's
+# new months and days (NSF NCAR's Geoscience Data Exchange), then the GDPS days JRA-3Q has not reached (the 00Z
+# run's first 24 hours, from ECCC's file server). Until the JRA-3Q tables exist the GDPS days are drawn on their
+# own, as fluxes and not anomalies. The second firing is a backstop: it fetches only what is still missing and
+# commits only what changed.
 on:
   schedule:
   - cron: "50 6 * * *"
@@ -22,7 +24,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90   # a first run fetches about fifty days; a daily run one
+    timeout-minutes: 150   # a first run fetches every month from 1979 and ninety days; a daily run one day
     env:
       MPLBACKEND: Agg
       GH_TOKEN: ${{ github.token }}
@@ -46,17 +48,34 @@ jobs:
           path: ~/.cache/pip
           key: pip-heat-release-${{ runner.os }}-v1
       - name: Install dependencies
-        run: pip install --quiet numpy pandas eccodes matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" scipy Pillow
+        run: pip install --quiet numpy pandas eccodes netCDF4 matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" scipy Pillow
 
       - name: The tables so far
         run: |
           mkdir -p "$HEAT_RELEASE_DIR"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "El Niño heat release: flux tables" \
-              --notes "Surface heat fluxes on a 1° tropical grid: ERA5 monthly and daily means (contains modified Copernicus Climate Change Service information) and daily means from ECCC's GDPS. Written by heat-release-era5.yml and heat-release.yml."
+              --notes "Surface heat fluxes on a 1° tropical grid: JRA-3Q monthly and daily means (Japan Meteorological Agency, via NSF NCAR's Geoscience Data Exchange, CC BY-NC-SA 4.0) and daily means from ECCC's GDPS. Written by heat-release.yml."
           fi
           gh release download "$TAG" --pattern '*.npz' --dir "$HEAT_RELEASE_DIR" --repo "$GITHUB_REPOSITORY" || echo "::warning::no tables in the release yet"
           ls -l "$HEAT_RELEASE_DIR"
+
+      # Each table is written as it grows, so a fetch cut short keeps what arrived.
+      - name: New JRA-3Q months and days
+        id: jra3q
+        timeout-minutes: 100
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python scripts/sst/heat_release_jra3q.py | tee jra3q.log
+
+      - name: Keep the JRA-3Q tables
+        run: |
+          if [ "${{ steps.jra3q.outcome }}" != "success" ]; then echo "::warning::the JRA-3Q fetch stopped early; what arrived is kept"; fi
+          files=$(ls "$HEAT_RELEASE_DIR"/jra3q_*.npz 2>/dev/null || true)
+          if [ -z "$files" ]; then echo "::warning::no JRA-3Q table yet"; exit 0; fi
+          if ! grep -q "months written\|^daily: [1-9][0-9]* new days" jra3q.log; then echo "nothing new"; exit 0; fi
+          gh release upload "$TAG" $files --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: New GDPS days
         id: gdps
