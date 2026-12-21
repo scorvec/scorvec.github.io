@@ -5,11 +5,12 @@ Actions and served as a static site on GitHub Pages.
 
 | Theme | Products |
 |---|---|
-| Forecasts | short-range model viewer (HRRR, RRFS, RDPS), South America and stratosphere model maps, world ensemble maps, jets, atmospheric rivers, warm conveyor belts |
+| Models | short-range model viewer (HRRR, RRFS, RDPS), South America model maps, world ensemble maps, model verification |
+| Weather patterns | dynamic tropopause, warm conveyor belts, teleconnections, angular momentum, atmospheric rivers, tropical rain |
 | Tropics | ENSO monitor and forecasts, MJO, equatorial waves, Walker and Hadley circulations |
 | Stratosphere | polar vortex, E–P flux, 100 hPa heat flux, sudden-warming outlook, QBO, Brewer–Dobson circulation |
-| Weeks to seasons | GEPS and GEFS days 1–35, SEAS5 and the C3S seasonal systems, regimes, a long-range forecast |
-| Studies and tools | model verification, angular-momentum budgets, sounding explorer, airport observations, snow cover, US climate trends, a US credit conditions index |
+| Long range | GEPS, GEFS and AIFS-SUBS days 1–35, SEAS5 and the C3S seasonal systems, regimes, a long-range forecast |
+| Studies and data | studies, sounding explorer, airport observations, snow cover, US climate trends |
 
 Each page links to a guide under [guides/](guides/) with its method, data sources and caveats.
 
