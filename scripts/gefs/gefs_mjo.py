@@ -531,15 +531,14 @@ def _hov_panel(ax, lon, L, F, cmap, lim, init, dates_on_right):
     return m
 
 
-def plot_hovmoller(init, anom_mean, olr_offset, out: Path, model=("gefs", "GEFS extended"), lon=R.LON, against=""):
+def plot_hovmoller(init, anom_mean, olr_offset, out: Path, model=("gefs", "GEFS extended"), against=""):
     """Two filled panels, convection (OLR) and the 850 hPa zonal wind, as the GEPS figure: the MJO's signature is the
     phase relation between the two. anom_mean: (3, 35, 240) ensemble-mean F - M(L) at 1.5 deg; olr_offset: (35,)
-    uniform OLR offset removed per lead (the live run's global-mean OLR anomaly), as GEPS does. model: (file prefix, name); lon: the
-    longitudes; against: what the anomalies are departures from, for the title."""
+    uniform OLR offset removed per lead (the live run's global-mean OLR anomaly), as GEPS does. model: (file prefix, name); against: what the anomalies are departures from, for the title."""
     plt = _plt()
     O = anom_mean[0] - olr_offset[:, None]
     U = anom_mean[2]  # m/s, as on every other figure of the site
-    L = np.arange(1, O.shape[0] + 1)
+    lon, L = R.LON, np.arange(1, O.shape[0] + 1)
     fig = plt.figure(figsize=(11.4, 9.2))
     left, right, bot, top = 0.062, 0.918, 0.128, 0.885
     gap = 0.055

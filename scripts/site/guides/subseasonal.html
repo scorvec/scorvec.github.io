@@ -154,8 +154,20 @@ drift usually grows with lead, so weeks 3 to 5 deserve more caution than on the 
 longwave radiation are the 24-hour totals). The normals are therefore of the 00Z state as well; against a daily-mean
 normal the daily cycle of temperature would appear as an anomaly.</li>
 <li><strong>What is shown.</strong> Weekly means and the change since the previous run for the model&rsquo;s whole
-range, days 1 to 46: six weeks and a last panel of days 43 to 46. The products that need a hindcast (skill dots,
-calibrated probabilities, the indices&rsquo; skill) are not drawn.</li>
+range, days 1 to 46: six weeks and a last panel of days 43 to 46; the MJO in every member; the model&rsquo;s own regime
+forecast and its 500&nbsp;hPa scenarios. The products that need a hindcast (skill dots, calibrated probabilities, the
+indices&rsquo; skill) are not drawn.</li>
+<li><strong>Its MJO.</strong> The same index as the other two models (below), with one difference. They are put in the
+observations&rsquo; frame with their hindcast; this model has none, so its first day is tied to the newest complete
+GEFS analysis, that day&rsquo;s or the day before&rsquo;s, and every later day is read as a change from it. The offset
+the model starts with is gone, to within a day&rsquo;s change of the weather (a few tenths of the index); the drift it
+gathers afterwards is not, so a slow move of the whole plume in weeks 3 to 6, or a growing amplitude, may be drift and
+not the MJO. The propagation chart needs no such tie: it shows the ensemble mean less its own mean over the 46 days at
+each longitude, which leaves what moves and takes out the El Ni&ntilde;o&rsquo;s standing pattern.</li>
+<li><strong>Its regimes.</strong> The members are classified as the other models&rsquo; are, against the ERA5 normal. With
+no hindcast to say in which weeks they have skill, each weekly share is set beside how often that regime occurs at that
+time of year (1991&ndash;2020), and the difference is printed only where it is significant. That tells whether the
+members agree on something unusual, not whether they are right.</li>
 <li><strong>What leads what.</strong> With 101 members one run can be asked which of its features go together, and in
 what order. Three series are taken per member, each as its departure from the members&rsquo; mean and as 5-day means from
 day 8 on: the 10&nbsp;hPa wind at 60&deg;N, the 500&nbsp;hPa height over Greenland (60&ndash;80&deg;N,
@@ -511,6 +523,10 @@ k is chosen rather than fixed at three. Groups closer than about two standard de
 told from a continuum with 21 members, and the usual verdict is one or two scenarios. Each
 scenario mean is labelled with its nearest weather regime and the pattern correlation.</p>
 <p><b>GEFS.</b> The same test on 31 members.</p>
+<p><b>AIFS-SUBS.</b> The same test on 101 members, set more strictly: the 98th percentile of 300 rotations. Three
+numbers of clusters are tried each week, and at the 95th percentile 15&nbsp;% of synthetic ensembles with no groups in
+them passed on at least one; at the 98th, 4&nbsp;% did (200 ensembles each). The model&rsquo;s drift moves every scenario
+alike, so it can change which regime a scenario is nearest to but not how the members divide.</p>
 </section>
 
 <section id="daily">

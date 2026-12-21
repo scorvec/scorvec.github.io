@@ -9,11 +9,11 @@
             F the members, G the analysis, O the observed climatology on the valid day. The model's offset on day 1 is
             gone; the drift it gathers after that is not, and the figure says so
   ENSO      removed as on the GEFS chart (gefs_mjo.enso_removal)
-  chart     the ensemble mean of the same anomalies: departures from the 120 days before the start, so the El Nino's
-            standing pattern is mostly gone from it
+  chart     the ensemble mean less its own mean over the run, by longitude: what moves. The standing pattern (the El
+            Nino's, the model's bias) is out of it, and so is any part of the drift that does not change with lead
 
 The model's day d holds the 24 h of OLR that end, and the winds, at 00Z d days after the start; day 1 is matched with
-the calendar day of the start.
+the calendar day of the start, or the day before when that day's analyses are not complete.
 
     python aifs_mjo.py --date 20261221 --work DIR --site SITE --cache DIR [--ref DIR]
     -> assets/aifssubs/aifssubs_mjo_{phase,hovmoller}.webp, assets/aifssubs/data/aifssubs_rmm.json
@@ -35,7 +35,7 @@ import aifs_subs as S
 import gefs_mjo as M
 
 CAVEAT = (
-    "This model has no hindcast: its first day is tied to the analysis, and the drift it gathers after that is not "
+    "This model has no hindcast: its first day is tied to the newest analysis, and the drift it gathers after that is not "
     "removed. Its skill for the MJO is not known."
 )
 
@@ -71,8 +71,8 @@ def main() -> int:
     odates, or1, or2, map_now, anom, _ = M.observed(init, ref, cache / "mjo_anl")
     _, today = M.analysis_days(init, init, cache / "mjo_anl")
     start = M.to25(today[0]) - M.obs_clim(ref, M.dkey(init))
-    if not np.isfinite(start).all():  # its last cycle is not out yet: the day before stands in
-        print("::warning::no full analysis of the start day: tied to the day before", flush=True)
+    if not np.isfinite(start).all():  # drawn the same day, before its last cycle: the day before stands in
+        print("  tied to the analysis of the day before the start", flush=True)
         start = anom[-1]
     ch = in_frame(band, init, ref, start, map_now)
     m1, m2 = M.channels_rmm(ch, ref)
@@ -84,9 +84,9 @@ def main() -> int:
     M.plot_phase(
         init, odates, or1 - so[:, 0], or2 - so[:, 1], m1 - sf[0], m2 - sf[1], n, out, enso, [CAVEAT], model=model
     )
-    mean = (ch.mean(0) * ref["std"][None, :, None]).swapaxes(0, 1)  # (3, days, 144) in W/m2 and m/s
+    mean = band.mean(0) - band.mean((0, 2))[:, None]  # (3, days, 240)
     M.plot_hovmoller(
-        init, mean, np.zeros(mean.shape[1]), out, model=model, lon=M.LON25, against=", against the 120 days before it"
+        init, mean, np.zeros(mean.shape[1]), out, model=model, against=f", against its own {mean.shape[1]}-day mean"
     )
     return 0
 
