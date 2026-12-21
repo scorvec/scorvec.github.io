@@ -454,8 +454,8 @@ PRODUCTS = [
 ]
 # Seasonal products left out of the menus and the homepage for now; their pages stay up.
 OFF_SEASON = {"/circulation.html#tc", "/recon.html"}  # tropical cyclones, until the next hurricane season
-# Products whose data source is out of reach, left out the same way until their workflow runs again.
-PAUSED = {"/fci.html"}  # FRED refuses the runners' requests; back once fci.yml fetches with an API key
+# Products whose data source is out of reach, left out the same way.
+PAUSED = {"/fci.html"}  # its data source refuses the runners and its job is shut down; the page keeps its last numbers
 PRODUCTS = [
     (title, blurb, [(sub, [item for item in items if item[0] not in OFF_SEASON | PAUSED]) for sub, items in columns])
     for title, blurb, columns in PRODUCTS

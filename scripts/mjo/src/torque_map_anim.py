@@ -373,10 +373,10 @@ def main() -> int:
     for k, d in enumerate(days):
         hl = {"H": hl_centers(spaS[k], "H"), "L": hl_centers(spaS[k], "L")}
         fig = plt.figure(figsize=(9.6, 9.4))
-        # hspace 0.09 -> 0.2 and bottom 0.05 -> 0.075 (2026-10-08 sweep): the upper profile's tick labels ran into the
-        # lower profile's title, and the footnote into the lower profile's tick labels
+        # room between the rows for the upper profile's tick labels and the lower profile's title, under them for the
+        # footnote, and above them for the two-line title and the upper profile's
         gs = GridSpec(
-            2, 2, width_ratios=[7, 1], wspace=0.11, hspace=0.2, left=0.012, right=0.965, top=0.935, bottom=0.075
+            2, 2, width_ratios=[7, 1], wspace=0.11, hspace=0.2, left=0.012, right=0.965, top=0.88, bottom=0.075
         )
         for row, (arr, lim, zlim, ttl) in enumerate(
             [
@@ -512,7 +512,7 @@ def main() -> int:
             inset(fig.add_subplot(gs[row, 1]), np.nanmean(arr, axis=1)[mm] * cosw, zlim)
         valid = init + pd.Timedelta(days=d)
         fig.suptitle(
-            f"IFS-ENS (ensemble mean) · AAM surface-torque anomalies — "
+            f"IFS-ENS (ensemble mean) · AAM surface-torque anomalies\n"
             f"init {init:%Y-%m-%d %HZ} · forecast day {d}, the 24 h to {valid:%Y-%m-%d %HZ}",
             fontsize=12,
             fontweight="bold",

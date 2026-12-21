@@ -86,7 +86,7 @@ def frame(model: str, init: pd.Timestamp, hour: int, x: np.ndarray, out: Path) -
     valid = init + pd.Timedelta(hours=hour)
     mean, gate = PC.agreed(x)
     fig = plt.figure(figsize=(8.0, 8.5), dpi=110)
-    PC._panel(fig, [0.085, 0.155, 0.83, 0.745], None, mean, gate, LEVELS, None,
+    PC._panel(fig, [0.085, 0.2, 0.83, 0.7], None, mean, gate, LEVELS, None,
               "K m s$^{-1}$: red poleward, blue equatorward", "")  # fmt: skip
     fig.text(0.03, 0.966, f"{RR.MODEL_LABEL[model]} · 100 hPa eddy heat flux v*T*: {valid:%a %-d %b %HZ} (+{hour} h)",
              fontsize=14, fontweight="bold")  # fmt: skip
@@ -101,9 +101,8 @@ def frame(model: str, init: pd.Timestamp, hour: int, x: np.ndarray, out: Path) -
     fig.text(
         0.03,
         0.008,
-        "Grey: the members are split. v* and T* are the departures of the meridional wind and temperature from their "
-        "zonal means,\nhere on 1.5° cells at this hour; the mean of v*T* round a latitude circle is [v′T′], and the "
-        f"line chart is its average between\nthe 45° and 75°N circles drawn here. {PC.CREDIT[model]}.",
+        "Grey: the members are split. v* and T* are the wind's and temperature's departures from their zonal means on "
+        f"1.5° cells;\nthe line chart averages the flux between the 45° and 75°N circles drawn here. {PC.CREDIT[model]}.",
         fontsize=8,
         color="#6f6b64",
         linespacing=1.4,

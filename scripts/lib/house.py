@@ -122,8 +122,19 @@ def _hooks() -> None:
             clear(self, dpi if isinstance(dpi, (int, float)) else None)
         else:
             labels(self)
+        where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else None
+        frame = getattr(self, "_house_frame", False) or "/anim/" in str(name)
+        given = kw.get("bbox_inches", mpl.rcParams["savefig.bbox"])
+        if given is None and frame and where in _ROOM:  # a loop's later frames: the room its first one needed
+            kw["bbox_inches"] = _taking_in(self, _ROOM[where])
         out = save(self, *args, dpi=dpi, **kw)
-        audit(self, name, cropped=kw.get("bbox_inches", mpl.rcParams["savefig.bbox"]) == "tight")
+        found = audit(self, name, cropped=kw.get("bbox_inches", given) is not None)
+        if given is None and where and "bbox_inches" not in kw and any(f.endswith(OFF) for f in found):
+            # text past an edge: the picture is saved again with the room it needs, and every panel keeps its size
+            room = _past_edges(self)
+            if frame:
+                _ROOM[where] = room
+            out = save(self, *args, dpi=dpi, **{**kw, "bbox_inches": _taking_in(self, room)})
         return out
 
     Figure.__init__, Figure.savefig, Figure._house = __init__, savefig, True
@@ -208,6 +219,7 @@ def stipple(ax, lon, lat, mask, transform=None, zorder: float = 3.5, color: str 
 
 
 _AUDITED = set()  # the places a finding has been printed for (a loop's frames print one)
+_ROOM = {}  # per folder of loop frames: the inches (left, bottom, right, top) its text needs past the figure's edges
 
 
 def audit(fig, name=None, cropped: bool = False) -> list:
@@ -227,17 +239,18 @@ def audit(fig, name=None, cropped: bool = False) -> list:
     if cropped:
         found = [f for f in found if not f.endswith(OFF)]
     where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else "?"
-    if found and where not in _AUDITED:
+    over = [f for f in found if not f.endswith(OFF)]  # (text past an edge is given its room when the figure is saved)
+    if over and where not in _AUDITED:
         _AUDITED.add(where)
-        print(f"::warning::house audit, {name}: " + "; ".join(found[:6]), flush=True)
+        print(f"::warning::house audit, {name}: " + "; ".join(over[:6]), flush=True)
     return found
 
 
 OFF = "runs off the figure"
 
 
-def _findings(fig, r) -> list:
-    """The lines of text that run off the figure or over another, as the figure was last laid out."""
+def _lines(fig) -> list:
+    """(artist, kind) for the figure's own lines of text: its titles, axis labels, legends and the text set on it."""
     parts = [(t, "text") for t in fig.texts] + [(leg, "legend") for leg in fig.legends]
     for ax in fig.axes:
         if not ax.get_visible():
@@ -246,6 +259,43 @@ def _findings(fig, r) -> list:
         parts += [(a, "axis label") for a in (ax.xaxis.label, ax.yaxis.label)]
         if ax.get_legend() is not None:
             parts.append((ax.get_legend(), "legend"))
+    return parts
+
+
+def _past_edges(fig, gap: float = 4.0) -> tuple:
+    """The inches (left, bottom, right, top) by which the figure's text passes its edges, each with ``gap`` points
+    more; 0 on a side nothing passes."""
+    r = fig.canvas.get_renderer()
+    boxes = []
+    for a in [a for a, _ in _lines(fig)] + [
+        t for ax in fig.axes if ax.get_visible() for t in ax.texts if not t.get_clip_on()
+    ]:
+        if a.get_visible() and (not hasattr(a, "get_text") or a.get_text().strip()):
+            try:
+                e = a.get_window_extent(r)
+            except (RuntimeError, ValueError):
+                continue
+            if e.width > 0 and e.height > 0:
+                boxes.append(e)
+    w, h = fig.bbox.width, fig.bbox.height
+    past = (
+        max([-e.x0 for e in boxes] + [0.0]),
+        max([-e.y0 for e in boxes] + [0.0]),
+        max([e.x1 - w for e in boxes] + [0.0]),
+        max([e.y1 - h for e in boxes] + [0.0]),
+    )
+    return tuple((p + gap * fig.dpi / 72) / fig.dpi if p > 2 else 0.0 for p in past)
+
+
+def _taking_in(fig, room: tuple):
+    """The figure's box in inches, wider by ``room`` on each side: what a save takes with ``bbox_inches``."""
+    w, h = fig.get_size_inches()
+    return mtransforms.Bbox([[-room[0], -room[1]], [w + room[2], h + room[3]]])
+
+
+def _findings(fig, r) -> list:
+    """The lines of text that run off the figure or over another, as the figure was last laid out."""
+    parts = _lines(fig)
     found, seen = [], []
     for ax in fig.axes:  # a panel's own notes: only those drawn outside it can leave the figure
         for a in ax.texts if ax.get_visible() else ():
