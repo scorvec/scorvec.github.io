@@ -9,6 +9,7 @@ MODEL = {
     "hres": "#1f4b6e",
     "aifs": "#b4541f",
     "aifsc": "#b4541f",
+    "aifssubs": "#b4541f",
     "aifs1": "#af9000",
     "gefs": "#3b88c4",
     "gfs": "#5a6f2b",

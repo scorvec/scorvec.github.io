@@ -171,6 +171,25 @@ def drift_table(arch, init, nd):
     return out
 
 
+def member_anoms(z, days):
+    """(days, M, 73, 144) heights -> anomalies from the ERA5 normal; NaN south of the equator (unused)."""
+    an = np.full(z.shape, np.nan)
+    an[:, :, :37] = z[:, :, :37] - era5_clim(days)[:, None]  # (days, 37, 144) normal, 90N .. 0
+    return an
+
+
+def without_drift(sec, drift):
+    """A sector's anomalies (days, M, lat, lon) less its entry of drift_table, shrunk, at the leads with enough pairs
+    -> (anomalies, {leads corrected, pairs per lead} or None)."""
+    if drift is None:
+        return sec, None
+    d, n = drift
+    ok = n >= DRIFT_MIN
+    if ok.any():
+        sec = sec - ((n / (n + DRIFT_K))[:, None] * d * ok[:, None])[:, None, :, None]
+    return sec, {"leads_corrected": [int(i + 1) for i in np.flatnonzero(ok)], "pairs": [int(x) for x in n]}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, choices=tuple(LABEL))
@@ -190,8 +209,7 @@ def main() -> int:
     n_mem = z.shape[1]
     init = RC.parse_date(a.date)
     days = [init + dt.timedelta(days=d) for d in range(nd)]
-    an = np.full(z.shape, np.nan)
-    an[:, :, :37] = z[:, :, :37] - era5_clim(days)[:, None]  # (days, 37, 144) normal, 90N .. 0
+    an = member_anoms(z, days)
     del z
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -213,15 +231,9 @@ def main() -> int:
     applied = {}
     labs, strong = {}, {}
     for sk, spec in RC.SECTORS.items():
-        sec, _lat, _ = RC.sector_cut(an, spec)  # (15, M, lat, lon)
-        dr = table.get(sk)
-        if dr is not None:
-            drift, n = dr
-            ok = n >= DRIFT_MIN
-            if ok.any():
-                w = (n / (n + DRIFT_K))[:, None] * drift * ok[:, None]
-                sec = sec - w[:, None, :, None]
-            applied[sk] = {"leads_corrected": [int(i + 1) for i in np.flatnonzero(ok)], "pairs": [int(x) for x in n]}
+        sec, done = without_drift(RC.sector_cut(an, spec)[0], table.get(sk))  # (days, M, lat, lon)
+        if done is not None:
+            applied[sk] = done
         v = RC.running_partial(sec, RC.SMOOTH, axis=0)
         nd, nm = v.shape[:2]
         ref = RC.Ref()

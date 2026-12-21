@@ -381,13 +381,14 @@ var MODELS = {
   // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change", "regimes", "links"], masks: false, lede: "this model’s drift not yet removed",
+    fields: FIELDS, products: ["weekly", "change", "mjo", "regimes", "clusters", "links"], masks: false, lede: "this model’s drift not yet removed",
     meta: "assets/aifssubs/data/aifssubs.json",
     eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal, drift not removed", past: "hindcast", reliability: false,
     cap: {
       weekly: "Against the ERA5 1991–2020 normal; model drift not removed, not yet verified",
-      change: "This run minus the previous run; the last days partial."
+      change: "This run minus the previous run; the last days partial.",
+      phase: "AIFS-SUBS, 101 members, ENSO removed; later drift not removed, MJO skill not known."
     }
   }
 };
@@ -398,9 +399,9 @@ function D() { return M.dir + MODEL + "_"; }
 // the fields a model's run drew, where its metadata lists them (a field joins as its normal is built)
 function fieldsDrawn() { var F = META[MODEL] && META[MODEL].fields; return F ? M.fields.filter(function (f) { return F.indexOf(f[0]) >= 0; }) : M.fields; }   // a figure's path up to its own name, e.g. assets/gefs/gefs_
 var P = {
-  mjo: {label: "MJO", a: {label:"View", items:[["phase","Phase diagram"],["hov","Propagation"],["skill","Hindcast skill"]]},
+  mjo: {label: "MJO", a: function () { return {label:"View", items:[["phase","Phase diagram"],["hov","Propagation"]].concat(M.products ? [] : [["skill","Hindcast skill"]])}; },
         img: function (a) { return D() + "mjo_" + (a==="skill" ? "skill" : a==="phase" ? "phase" : "hovmoller") + ".webp"; },
-        cap: function (a) { return a==="phase" ? M.cap.phase : a==="hov" ? "OLR and 850 hPa wind, 15°S–15°N." : M.cap.skill; }},
+        cap: function (a) { return a==="phase" ? M.cap.phase : a==="hov" ? "OLR and 850 hPa wind, 15°S–15°N" + (M.products ? "; departures from the run's own mean." : ".") : M.cap.skill; }},
   weekly: {label: "Weekly means, weeks 1–5", fit: false, a: DOMAINS,
         b: function () { return {label:"Field", items: fieldsDrawn()}; },
         c: function (a,b) { return M.masks !== false && MASKABLE.indexOf(b) >= 0 ? {label:"Skill dots", items:[["off","Off"],["on","On"]]} : null; },
@@ -430,14 +431,14 @@ var P = {
         cap: function (a, b) { return a==="series" && (!b || b === "board") ? "Observed, then the ensemble mean; faded where the members disagree on the sign. One index: pick it in the menu." : a==="series" ? "Every member; " + M.name + " analyses, then the forecast; previous run dashed." : a==="probs" ? "Members (upper bar), calibrated (lower); hatched, no skill." : a==="reliability" ? "Cross-validated on the hindcast years." : "NCEP/NCAR R1 1991–2020, regressed on each index."; }},
   regimes: {label: "Weather regimes — Euro-Atlantic & North America", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
-        b: function () { return {label:"View", items:[["multi","Multi-model forecast"]].concat(M.products ? [] : [["fc", M.name + " forecast"]], [["vortex","By the polar vortex"],["centroids","Regime patterns"],["impacts","What each regime brings"]])}; },
+        b: function () { return {label:"View", items:[["multi","Multi-model forecast"], ["fc", M.name + " forecast"]].concat([["vortex","By the polar vortex"],["centroids","Regime patterns"],["impacts","What each regime brings"]])}; },
         c: function (a,b) { return b==="impacts" ? {label:"Season", items:[["cold","Oct–Mar set"],["warm","Apr–Sep set"]]} : null; },
         img: function (a,b,c) { return b==="multi" ? "assets/regimes/regimes_" + a + "_combined.webp"
                                    : (b==="vortex" ? D() + "regimes_" + a + "_ssw.webp"
                                    : (b==="fc" ? D() + "regimes_" + a + "_fc.webp"
                                    : (b==="impacts" ? "assets/geps/regimes_impacts_" + a + "_" + (c || "cold") + ".webp"
                                                     : "assets/geps/geps_regimes_" + a + ".webp"))); },
-        cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; hatched weeks lack " + M.past + " skill." : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
+        cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; " + (M.products ? "small numbers: against the 1991–2020 normal, where significant." : "hatched weeks lack " + M.past + " skill.") : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
   links: {label: "What leads what among the members: blocking, polar vortex, MJO",
         img: function () { return D() + "links.webp"; },
         cap: function () { return "Correlation across " + M.name + " members by lag; filled points pass the test. One run, one start date."; }},

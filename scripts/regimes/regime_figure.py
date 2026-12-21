@@ -76,11 +76,13 @@ def render(
     n_label: str = "% of members",
     dpi: int = 120,
     vs_clim=None,
+    weeks=RC.WEEKS,
 ):
     """P (F+1, N) family probabilities for forecast days 1..N (day d valid init + d - 1), NaN where missing.
     obs: (dates, family slots) observed tail; prev: (dates, P') previous run; models: [(label, Pm (F+1, N'))] for the
     agreement strip; skills: [hindcast_skill() dicts] (their sector entry is used); vs_clim: [{w0, clim, dev, sig}] per
-    week (regimes_combined.weekly_vs_clim) adds the forecast minus the normal to each weekly cell."""
+    week (regimes_combined.weekly_vs_clim) adds the forecast minus the normal to each weekly cell. weeks: the spans of
+    the weekly grid (regime_core.LONG_WEEKS for a 46-day run). Without skills the grid takes the hindcast panel's room."""
     plt = _mpl()
     import house
     from matplotlib.patches import Rectangle
@@ -251,15 +253,15 @@ def render(
                     alpha=0.85,
                     label=prev_label if j == 0 else None,
                 )
-    for w0, _ in RC.WEEKS[1:]:
+    for w0, _ in weeks[1:]:
         if w0 - 1 < N:
             ax.axvline(w0 - 1.5, color="white", lw=2.2, zorder=3)
-    for i, (w0, w1) in enumerate(RC.WEEKS):
+    for i, (w0, w1) in enumerate(weeks):
         if w0 - 1 < N:
             ax.text(
                 (w0 - 1 + min(w1, N) - 1) / 2,
                 1.5,
-                f"wk {i + 1}",
+                f"wk {i + 1}" if w1 - w0 == 6 else f"to {w1}",
                 ha="center",
                 va="bottom",
                 fontsize=FONT - 1.5,
@@ -349,7 +351,7 @@ def render(
                 a = float(np.clip(0.15 + 0.85 * (col[f] - 0.2) / 0.6, 0.15, 1.0))
                 axa.add_patch(Rectangle((i - 0.5, r + 0.08), 1, 0.84, facecolor=cols[f], alpha=a, lw=0))
             axa.text(x0 - 0.3, r + 0.5, lab, ha="right", va="center", fontsize=FONT - 0.5, color=RC.INK)
-        for w0, _ in RC.WEEKS[1:]:
+        for w0, _ in weeks[1:]:
             axa.axvline(w0 - 1.5, color="white", lw=2.2)
         if boundary is not None:
             axa.axvline((boundary - init).days - 0.5, color="#111", lw=1.1, ls=(0, (4, 2)))
@@ -359,9 +361,9 @@ def render(
     # ── weekly heat-grid ──────────────────────────────────────────────────────────────────────────────────────────
     top += 0.1
     y0, hh = yfrac(top, h_bottom)
-    axg = fig.add_axes([L_ + 0.35 / W, y0, 0.5 - L_ - 0.25 / W, hh])
-    wk = RC.weekly(P)
-    wk_models = [RC.weekly(Pm) for _, Pm in (models or [])]
+    axg = fig.add_axes([L_ + 0.35 / W, y0, (0.5 if skills else R_) - L_ - 0.25 / W, hh])
+    wk = RC.weekly(P, weeks)
+    wk_models = [RC.weekly(Pm, weeks) for _, Pm in (models or [])]
     rows = [f for f in present if f != F] + [F]
     nW = len(wk)
     axg.set_xlim(0, nW)
@@ -377,7 +379,7 @@ def render(
         axg.text(
             c + 0.5,
             0.14,
-            f"Week {c + 1}",
+            f"Week {c + 1}" if w["w1"] - w["w0"] == 6 else f"Days {w['w0']}–{w['w1']}",
             ha="center",
             va="bottom",
             fontsize=FONT - 1.5,
@@ -463,7 +465,7 @@ def render(
                 )
             if hatched:  # the hatching stops short of the cell's figures
                 house.halo(*axg.texts[n0:], colour=tuple(_blend(cols[f], a)), width=2.0)
-        foot = ("skill ✓" if skilful else "n.s.") if ok is not None else "no hindcast"
+        foot = ("skill ✓" if skilful else "n.s.") if ok is not None else ""
         if wk_models:
             tops = [int(np.argmax(m[c]["p"])) for m in wk_models if c < len(m) and m[c]["w0"] == w["w0"]]
             foot += f"\n{sum(t == best for t in tops)}/{len(tops)} agree"
@@ -491,8 +493,8 @@ def render(
     axg.text(-0.08, 0.95, hdr, ha="right", va="bottom", fontsize=FONT - 0.5, color=RC.INK, fontweight="bold")
 
     # ── hindcast skill strip ──────────────────────────────────────────────────────────────────────────────────────
-    axs = fig.add_axes([0.605, y0 + 0.32 / H, R_ - 0.605, hh - 0.62 / H])
     if skills:
+        axs = fig.add_axes([0.605, y0 + 0.32 / H, R_ - 0.605, hh - 0.62 / H])
         base = None
         for s in skills:
             e = s["sectors"][sk]
@@ -526,9 +528,6 @@ def render(
         for sp in ("top", "right"):
             axs.spines[sp].set_visible(False)
         axs.tick_params(labelsize=FONT - 1.5)
-    else:
-        axs.axis("off")
-        axs.text(0, 0.5, "no hindcast for this model", fontsize=FONT, color=RC.MUTED)
     if footer:
         fig.text(0.5 / W, 0.08 / H, body, fontsize=FONT - 2.5, color=RC.MUTED, va="bottom", ha="left")
     fig.savefig(out, dpi=dpi, facecolor="white", pil_kwargs={"quality": 90, "method": 6})

@@ -54,6 +54,7 @@ SEASONS = {"cold": (10, 11, 12, 1, 2, 3), "warm": (4, 5, 6, 7, 8, 9)}
 LAT25 = np.arange(90.0, -90.0 - 1e-6, -2.5)  # the NCEP R1 grid, 73
 LON25 = np.arange(0.0, 360.0, 2.5)  # 144
 WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35)]
+LONG_WEEKS = [*WEEKS, (36, 42), (43, 46)]  # a 46-day run; the last is short
 NONE_COLOR = "#cfcbc4"
 INK, MUTED = "#2f2c28", "#5a5650"  # both pass WCAG AA (4.5:1) on white
 FAMILY_MIN_R = 0.6
@@ -326,10 +327,10 @@ def box25(field, res):
 
 
 # ── summaries ─────────────────────────────────────────────────────────────────────────────────────────────────────
-def weekly(P, days=None):
+def weekly(P, weeks=WEEKS):
     """(F+1, N) daily probabilities -> list of {w0, w1, ndays, p[F+1]} over the days of each week that exist."""
     rows = []
-    for w0, w1 in WEEKS:
+    for w0, w1 in weeks:
         v = P[:, w0 - 1 : w1]
         if v.shape[1] == 0:
             continue
