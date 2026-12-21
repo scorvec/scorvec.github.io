@@ -1,7 +1,8 @@
 name: AIFS-SUBS run (members)
 # Dispatch-only: a run of AIFS-SUBS v0.1 on the runners' CPUs. The members are split over `parts` jobs
-# (scripts/aifssubs/run.py: a member's seed is its index, so the parts are independent), then one job reduces them
-# (scripts/aifssubs/reduce.py) to the files the figures are drawn from. With publish=true those go to release
+# (scripts/aifssubs/run.py: a member's seed is its index, so the parts are independent), each reducing its own
+# members (scripts/aifssubs/reduce.py); one job then joins the parts into the files the figures are drawn from. A
+# member takes 8 to 20 minutes, by the runner's processor. With publish=true the files go to release
 # aifs-subs-run and "AIFS-SUBS days 1-35" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
 on:
   workflow_dispatch:
@@ -13,8 +14,8 @@ on:
         description: "members in all"
         default: "101"
       parts:
-        description: "jobs the members are split over (a member takes about 8 minutes)"
-        default: "6"
+        description: "jobs the members are split over"
+        default: "10"
       days:
         description: "days to run (46 = the model's range)"
         default: "46"
@@ -58,7 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/aifssubs
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -81,16 +85,23 @@ jobs:
         run: |
           python -W ignore scripts/aifssubs/run.py "${{ inputs.cycle }}T00" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
             --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ matrix.part.first }}" --members "${{ matrix.part.members }}" --days "${{ inputs.days }}"
+      - name: Reduce the part's members
+        env:
+          C: ${{ inputs.cycle }}
+          FIRST: ${{ matrix.part.first }}
+        run: |
+          python -W ignore scripts/aifssubs/reduce.py "$C" --runs /tmp/aifssubs/out --out "$(printf '/tmp/aifssubs/part_%03d.npz' "$FIRST")"
       - uses: actions/upload-artifact@v7
         with:
-          name: members-${{ matrix.part.first }}
-          path: /tmp/aifssubs/out/*.npz
+          name: part-${{ matrix.part.first }}
+          path: /tmp/aifssubs/part_*.npz
           retention-days: 3
+          compression-level: 0
   reduce:
     needs: members
     if: ${{ !cancelled() }}          # a part that failed costs its members, not the run
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -103,20 +114,20 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install --quiet numpy pandas scipy eccodes==2.47.0 earthkit-regrid==0.5.1
+      - run: pip install --quiet numpy pandas
       - uses: actions/download-artifact@v7
         with:
-          pattern: members-*
+          pattern: part-*
           merge-multiple: true
-          path: /tmp/aifssubs/runs
-      - name: Reduce (normals from release aifs-subs-ref-v1)
+          path: /tmp/aifssubs/parts
+      - name: Join the parts (normals from release aifs-subs-ref-v1)
         id: reduce
         env:
           C: ${{ inputs.cycle }}
         run: |
-          ls /tmp/aifssubs/runs | wc -l
+          ls -l /tmp/aifssubs/parts
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p era5_00z_1991-2020.npz -D /tmp/aifssubs/ref
-          python -W ignore scripts/aifssubs/reduce.py "$C" --runs /tmp/aifssubs/runs --ref /tmp/aifssubs/ref/era5_00z_1991-2020.npz --out /tmp/aifssubs/site
+          python -W ignore scripts/aifssubs/reduce.py "$C" --parts /tmp/aifssubs/parts --ref /tmp/aifssubs/ref/era5_00z_1991-2020.npz --out /tmp/aifssubs/site
           rm -f /tmp/aifssubs/site/aifssubs2_full_*.npz
           echo "date=$(echo "$C" | tr -d -)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7

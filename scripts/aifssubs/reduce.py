@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """An AIFS-SUBS run (run.py's members) reduced to the files the site's figures are drawn from.
 
-    python reduce.py 2026-12-21 --runs RUNS --ref era5_00z_1991-2020.npz --out OUT
+    python reduce.py 2026-12-21 --runs RUNS --out part_000.npz          one job's members -> a part
+    python reduce.py 2026-12-21 --parts PARTS --ref era5_00z_1991-2020.npz --out OUT
 
 Every field goes on the 0.5 deg grid and through gefs_daily.Acc, the reduction the GEFS page's own run file comes
-from, run here over the model's 46 days and the weeks of WEEKS (six, then days 43-46):
+from, run here over the model's 46 days and the weeks of WEEKS (six, then days 43-46). The member files are too big
+to gather in one job (about 170 MB each), so each job that runs members reduces its own, and the parts are joined:
   aifssubs2_full_<date>.npz  per-member weekly maps (w_), 2.5 deg dailies (m_), 10 hPa height north of 19.5 N (n_zg10),
                              vortex scalars (s), the equatorial band of the MJO, and the ensemble-mean dailies (e_)
   aifssubs2_<date>.npz       its small part: members, scalars, s, band and e_
@@ -68,6 +70,7 @@ REGIONS = {"sib": (45.0, 75.0, 140.0, 200.0), "can": (45.0, 75.0, 230.0, 280.0)}
 DRIP = [1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10]
 LAT_H, LON_H = np.arange(90.0, -90.0 - 1e-6, -0.5), np.arange(0.0, 360.0 - 1e-6, 0.5)
 G0 = 9.80665
+EP_AXES = ("ep_lev", "ep_lat")
 
 
 def strat_member(path, days):
@@ -89,35 +92,29 @@ def strat_member(path, days):
     out["C"] = np.stack(caps, axis=-1)  # (day, level) polar-cap height, m
     # the run's own zonal-mean eddy quadratics (subs.ep_quadratics), for the members' mean E-P flux
     ep = {
-        k: d[k].astype("float64") if k in ("ep_lev", "ep_lat") else d[k][:days].astype("float64")
+        k: d[k].astype("float64") if k in EP_AXES else d[k][:days].astype("float64")
         for k in d.files
         if k.startswith("ep_")
     }
     return out, levs, ep
 
 
-def strat(files, date, out, days=DAYS):
-    """aifssubs_strat_<date>.npz: every member's 100 hPa eddy heat flux by latitude (total, wave 1, wave 2), the two
-    regional fluxes, and the 65-90N cap height on the drip's levels the run saved."""
-    keep, levs, t0, eps, n_ep = {}, None, time.time(), {}, 0
-    for i, p in enumerate(files):
+def strat(files, days=DAYS):
+    """A part's stratosphere reductions: s_<key> stacked over its members, p_<key> the E-P quadratics summed over
+    them, with the levels and the count."""
+    keep, levs, eps, n_ep = {}, None, {}, 0
+    for p in files:
         one, levs, ep = strat_member(p, days)
         if ep:
             n_ep += 1
             for k, v in ep.items():
-                eps[k] = v if k in ("ep_lev", "ep_lat") else eps.get(k, 0) + v
+                eps[k] = v if k in EP_AXES else eps.get(k, 0) + v
         for k, v in one.items():
             keep.setdefault(k, []).append(v.astype("float32"))
-        if (i + 1) % 20 == 0:
-            print(f"  strat {i + 1} members ({time.time() - t0:.0f} s)", flush=True)
-    np.savez_compressed(
-        out / f"aifssubs_strat_{date}.npz",
-        hf_lat=LAT_H,
-        lev=np.array(levs, float),
-        leads=np.arange(1, days + 1) * 24,
-        **{k: np.stack(v) for k, v in keep.items()},
-        ep_n=n_ep,
-        **{k: (v if k in ("ep_lev", "ep_lat") else (v / n_ep).astype("float32")) for k, v in eps.items()},
+    return (
+        {"lev": np.array(levs, float), "ep_n": n_ep}
+        | {f"s_{k}": np.stack(v) for k, v in keep.items()}
+        | {f"p_{k}": v for k, v in eps.items()}
     )
 
 
@@ -146,26 +143,9 @@ def normals(base, GD, R, path):
     return out
 
 
-def main(a):
-    sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
-    import gefs_daily as GD
-    import gefs_reforecast as R
-
-    GD.DAYS, GD.WEEKS = DAYS, WEEKS  # the model's whole range, not the 35 days of GEFS
-
-    base = pd.Timestamp(a.cycle)
-    date = f"{base:%Y%m%d}"
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
-    if a.clim_only:
-        np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, a.ref))
-        return
-    files = sorted(Path(a.runs).glob(f"{date}00_m???.npz"))
-    if not files:
-        sys.exit(f"no members of {date} in {a.runs}")
-    strat(files, date, out)
-    if a.strat_only:
-        return
+def part(files, GD, path):
+    """One job's members reduced to a file: every member's maps, dailies and scalars stacked, the 1.5 deg dailies
+    summed for the ensemble mean, and the stratosphere reductions. `combine` joins the parts."""
     keep, esum, ms, t0 = {}, {}, [], time.time()
     for p in files:
         r = member(p, GD)
@@ -180,13 +160,31 @@ def main(a):
             keep.setdefault(k, []).append(v.astype("float32"))
         for t in GD.TABLE:
             esum[f"e_{t}"] = esum.get(f"e_{t}", 0) + r[f"d_{t}"]
-        if len(ms) % 10 == 0:
-            print(f"  {len(ms)} members ({time.time() - t0:.0f} s)", flush=True)
+        print(f"  {len(ms)} members ({time.time() - t0:.0f} s)", flush=True)
+    done = [p for p in files if p.stem[-4:] in ms]
+    np.savez_compressed(
+        path, members=np.array(ms), **{k: np.stack(v) for k, v in keep.items()}, **esum, **strat(done, GD.DAYS)
+    )
+
+
+def combine(paths, GD, R, base, ref, out):
+    """The run's files from its parts."""
+    date = f"{base:%Y%m%d}"
+    parts = [np.load(p) for p in paths]
+    n = sum(len(z["members"]) for z in parts)
+    names = parts[0].files
+
+    def stack(k):
+        return np.concatenate([z[k] for z in parts])
+
+    def total(k):
+        return sum(z[k].astype("float64") for z in parts)
+
     full = dict(
-        members=np.array(ms),
+        members=stack("members"),
         scalars=np.array([x[0] for x in GD.SCALARS]),
-        **{k: np.stack(v) for k, v in keep.items()},
-        **{k: (v / len(ms)).astype("float32") for k, v in esum.items()},
+        **{k: stack(k) for k in names if k[:2] in ("w_", "m_") or k in ("n_zg10", "s", "band")},
+        **{k: (total(k) / n).astype("float32") for k in names if k.startswith("e_")},
     )
     np.savez_compressed(out / f"aifssubs2_full_{date}.npz", **full)
     np.savez_compressed(
@@ -194,16 +192,49 @@ def main(a):
     )
     z500(full["m_zg500"], out / f"aifssubs_z500_{date}.npz")
     z10(full["n_zg10"], full["members"], out / f"aifssubs_z10_{date}.npz")
-    np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, a.ref))
-    print(f"{date}: {len(ms)} members -> {out}", flush=True)
+    n_ep = int(sum(z["ep_n"] for z in parts))
+    eps = [k for k in names if k.startswith("p_")]
+    np.savez_compressed(
+        out / f"aifssubs_strat_{date}.npz",
+        hf_lat=LAT_H,
+        lev=parts[0]["lev"],
+        leads=np.arange(1, GD.DAYS + 1) * 24,
+        **{k[2:]: stack(k) for k in names if k.startswith("s_")},
+        ep_n=n_ep,
+        **{k[2:]: parts[0][k] if k[2:] in EP_AXES else (total(k) / n_ep).astype("float32") for k in eps},
+    )
+    np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, ref))
+    print(f"{date}: {n} members -> {out}", flush=True)
+
+
+def main(a):
+    sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
+    import gefs_daily as GD
+    import gefs_reforecast as R
+
+    GD.DAYS, GD.WEEKS = DAYS, WEEKS  # the model's whole range, not the 35 days of GEFS
+    base = pd.Timestamp(a.cycle)
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if a.runs:
+        files = sorted(Path(a.runs).glob(f"{base:%Y%m%d}00_m???.npz"))
+        if not files:
+            sys.exit(f"no members of {a.cycle} in {a.runs}")
+        part(files, GD, out)
+        return
+    paths = sorted(Path(a.parts).glob("part_*.npz"))
+    if not paths:
+        sys.exit(f"no parts in {a.parts}")
+    out.mkdir(exist_ok=True)
+    combine(paths, GD, R, base, a.ref, out)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("cycle", help="YYYY-MM-DD")
-    p.add_argument("--runs", required=True, help="the directory of the cycle's member files")
-    p.add_argument("--ref", required=True, help="the ERA5 00 UTC normals (73 five-day centres per field)")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--runs", help="a directory of member files: reduce them to the part file --out")
+    g.add_argument("--parts", help="a directory of part files: join them into the run's files in the directory --out")
+    p.add_argument("--ref", help="with --parts: the ERA5 00 UTC normals (73 five-day centres per field)")
     p.add_argument("--out", required=True)
-    p.add_argument("--strat-only", action="store_true", help="write the stratosphere reductions only")
-    p.add_argument("--clim-only", action="store_true", help="rewrite the normals file only")
     main(p.parse_args())
