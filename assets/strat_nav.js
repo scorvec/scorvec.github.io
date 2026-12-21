@@ -10,7 +10,7 @@
     ["reflect", "Wave reflection or absorption", "", "reflecting absorbing reflection"],
     ["surface", "Chance of a surface response", "", "surface imprint downward coupling ao nao"]]};
   // listed with the outlook, drawn on the hub page
-  var DRIP = ["fdrip15","Polar-cap height, 1000–10 hPa (dripping paint)","","dripping paint descent downward coupling polar cap height",
+  var DRIP = ["fdrip15","Polar-cap height by level (dripping paint)","","dripping paint descent downward coupling polar cap height",
     {label: "Show", items: [["fdrip15","Days 1–15"],["fdrip","Extended range"]]}];
   var HUB = [
     {label: "Polar vortex", items: [

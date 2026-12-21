@@ -67,7 +67,7 @@ def member(path, GD):
 # define them on the 0.5 deg grid: the site's workflow draws from these, the member fields being too big to upload
 K_MAX = 72
 REGIONS = {"sib": (45.0, 75.0, 140.0, 200.0), "can": (45.0, 75.0, 230.0, 280.0)}
-DRIP = [1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10]
+DRIP = [1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10, 5, 2]
 LAT_H, LON_H = np.arange(90.0, -90.0 - 1e-6, -0.5), np.arange(0.0, 360.0 - 1e-6, 0.5)
 G0 = 9.80665
 EP_AXES = ("ep_lev", "ep_lat")
