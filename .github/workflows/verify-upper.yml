@@ -132,8 +132,8 @@ jobs:
 
   maps:
     needs: [fields, truth]
-    # also when there was nothing to fetch; not after a failed ERA5 pass
-    if: ${{ !cancelled() && needs.truth.result == 'success' && needs.fields.result != 'cancelled' && inputs.maps != false }}
+    # also when there was nothing to fetch; not after a failed ERA5 pass. A scheduled run has no inputs: it draws them
+    if: ${{ !cancelled() && needs.truth.result == 'success' && needs.fields.result != 'cancelled' && (github.event_name != 'workflow_dispatch' || inputs.maps) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:

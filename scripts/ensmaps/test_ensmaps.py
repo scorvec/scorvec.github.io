@@ -462,7 +462,7 @@ def clusters():
         rz = grids[W["layers"].index("ea.z")].astype(float)
         check(pat["shown"] and np.corrcoef(rz.ravel(), wave.ravel())[0, 1] ** 2 > 0.95,
               f"the planted pattern is the main difference ({pat['explained']:.0%} of the spread, p {pat['p']})")  # fmt: skip
-        _, dla, dlo = EC.domains()["ea"]
+        _, _, dla, dlo = EC.domains()["ea"]
         check(
             (rz[dla][:, dlo] * np.cos(np.deg2rad(EC.LAT[dla]))[:, None]).sum() > 0,
             "signed so the domain's mean height rises",
