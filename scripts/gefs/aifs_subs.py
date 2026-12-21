@@ -29,6 +29,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[0] / "lib")]
 import gefs_live as L
+import member_detail as MD
 import palette
 
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
@@ -242,10 +243,11 @@ def render(date: str, work: Path, site: Path) -> None:
         vmeans.update({k: [round(float(x), 3) for x in v] for k, v in m.items()})
     # every member's 10 hPa wind at 60N, for the regimes split by what the vortex does (scripts/geps/vortex_regimes.py)
     u10 = z["s"][:, [str(x) for x in z["scalars"]].index("u6010N"), :]
+    times = [dt.datetime.combine(d, dt.time(0)) for d in days]
     (out / "data" / f"{PREFIX}_vortex_members.json").write_text(
-        json.dumps({"init": base.isoformat(), "u6010": np.round(u10.astype(float), 2).tolist()})
+        json.dumps(MD.series(base, times, MD.names_of(z["members"]), "u6010", u10, 2))
     )
-    vt = [dt.datetime.combine(d, dt.time(0)).isoformat() for d in days]
+    vt = [t.isoformat() for t in times]
     keep = {k: vprev[k] for k in ("date", "t", "means") if k in vprev}
     vfile.write_text(json.dumps({"date": base.isoformat(), "t": vt, "means": vmeans, "prev": keep}))
     np.savez_compressed(

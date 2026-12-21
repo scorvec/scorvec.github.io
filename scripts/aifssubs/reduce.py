@@ -196,6 +196,7 @@ def combine(paths, GD, R, base, ref, out):
     eps = [k for k in names if k.startswith("p_")]
     np.savez_compressed(
         out / f"aifssubs_strat_{date}.npz",
+        members=full["members"],
         hf_lat=LAT_H,
         lev=parts[0]["lev"],
         leads=np.arange(1, GD.DAYS + 1) * 24,

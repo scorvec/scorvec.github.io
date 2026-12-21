@@ -18,6 +18,8 @@
      gated:true (dom) -> the block's own script shows/hides it and a hidden one leaves the rail;
      ownHash:true (dom) -> the block keeps its own state after "#id/" in the hash and the stage leaves it; a function of
        (a,b,c) does so for the views it is true for, after "#id/a/" (a product whose parts mount different blocks).
+     pick(a,b,c,x,y,frame) (frame) -> takes a click on the loop's picture (x, y as fractions of it) instead of the
+       enlarged view when it returns true.
    STAGE.aliases maps old ids to products, or to a product and its options ("product/a"); an old link's own state after
    the id (#oldid/x/y) follows it (#product/a/x/y). An alias to a URL ("/page.html#view") sends the old link to the
    page the product moved to. STAGE.onRender(sel) runs after each render. An optional #stage-stamp element shows the
@@ -674,6 +676,8 @@
     // the loop on stage asks for its frame enlarged (sst_anim.html): the stage's own lightbox, unless the page runs
     // lightbox.js, which answers the same message
     if (x.type === "lb-show") {
+      // a product may take a click on its loop for itself: pick(a, b, c, x, y, frame), x and y as fractions of the picture
+      if (f && f.contentWindow === e.source && e.origin === location.origin && P[sel.p].pick && P[sel.p].pick(sel.a, sel.b, sel.c, x.x, x.y, x.frame)) return;
       if (!window.LB_show && f && f.contentWindow === e.source && e.origin === location.origin && typeof x.src === "string")
         lbOpen(x.src, P[sel.p].label + (typeof x.caption === "string" && x.caption ? ", " + x.caption : ""), f);
       return;

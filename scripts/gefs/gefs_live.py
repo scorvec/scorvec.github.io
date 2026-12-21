@@ -45,6 +45,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gefs_reforecast as R  # (decode, grid, weeks, v1 packing)
 import gefs_daily as G  # (the shared daily reduction)
+import member_detail as MD
 import vortex_members as VM
 
 S3 = "https://noaa-gefs-pds.s3.amazonaws.com"
@@ -743,7 +744,7 @@ def vortex_series(z, C2, base, hemi, prev, tail, out: Path, Dr=None):
             if north:  # kept for the regimes split by what the vortex does (scripts/geps/vortex_regimes.py)
                 (out / "data").mkdir(parents=True, exist_ok=True)
                 (out / "data" / "gefs_vortex_members.json").write_text(
-                    json.dumps({"init": base.isoformat(), "u6010": np.round(corr, 2).tolist()})
+                    json.dumps(MD.series(base, t, MD.names_of(z["members"]), "u6010", corr, 2))
                 )
         else:
             ax.fill_between(

@@ -849,6 +849,17 @@ EAST = "#b8322a"  # members easterly at 10 hPa by day SSW_DAYS
 MEMBER = "#8f8a80"  # the other members: neutral, so the highlight reads against every model's colour
 
 
+def member_series(m: str, u10: pd.DataFrame, init: pd.Timestamp, out: Path) -> None:
+    """Every member's u60 at 10 hPa by name, for the one-member view (member_detail.py). GEFS and GEPS columns are the
+    members' numbers, 0 the control; AIFS-ENS and IFS-ENS columns count the perturbed members from 0."""
+    import member_detail as MD
+
+    first = 1 if m in ("aifs", "ifs") else 0
+    names = ["Control" if c == CONTROL_COLUMN.get(m) else str(int(c) + first) for c in u10.columns]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(MD.series(init, u10.index, names, "u6010", u10.to_numpy().T)))
+
+
 def draw_members(m: str, fc: dict, clim: dict, obs: dict, out: Path) -> bool:
     """One ensemble's run member by member: u60 at 10 and 100 hPa of every member (thin), the members' mean (bold), the
     control (dashed), against the MERRA-2 day-of-year 10-90 % and the GEOS FP analysis tail. The members easterly at
@@ -1203,7 +1214,9 @@ def main() -> int:
         obs = analysis()
         for m in MEMBER_MODELS:
             if m in fc:
-                draw_members(m, fc, clim, obs, Path(str(MEMBERS_OUT).format(m=m)))
+                out = Path(str(MEMBERS_OUT).format(m=m))
+                if draw_members(m, fc, clim, obs, out):
+                    member_series(m, fc[m]["u10"], base, out.parent / "data" / f"{out.stem}.json")
     return 0 if a.record_only else render(Path(a.out), Path(a.out_temp))
 
 

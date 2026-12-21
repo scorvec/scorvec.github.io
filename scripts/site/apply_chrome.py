@@ -698,6 +698,7 @@ VERSIONED = (
     "outlook.css",
     "outlook-charts.js",
     "frames_root.js",
+    "member_view.js",
     "lightbox.css",
     "lightbox.js",
     "seas5-cards.js",
