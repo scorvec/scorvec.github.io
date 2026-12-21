@@ -418,6 +418,17 @@ def main() -> int:
                 label="1991–2020 normal",
             )
             ax.axhline(0, color="k", lw=1.6)  # the SSW threshold itself
+        if (kind, lev) == ("u60", 10) and north:
+            n_rev = int((VM.first_reversal(ft, M, north) >= 0).sum())
+            # beside the panel title, clear of the lines (the GEFS figure's wording and place)
+            ax.set_title(
+                f"{n_rev} of {M.shape[1]} members turn easterly within {(ft[-1] - ft[0]).days} days",
+                loc="right",
+                pad=4,
+                fontsize=8.5,
+                color="#a33",
+                style="italic",
+            )
         ax.axvline(base, color="#8a8680", lw=0.8, ls=":")
         ax.set_ylabel(unit, fontsize=9.5)
         ax.set_title(title.format(h="N" if north else "S"), fontsize=11, fontweight="bold", loc="left", pad=4)
@@ -425,8 +436,17 @@ def main() -> int:
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
         ax.xaxis.set_major_locator(mdates.DayLocator(interval=10))
         ax.grid(alpha=0.25, lw=0.5)
-        if pi == 0:
-            ax.legend(fontsize=7.2, ncol=2, loc="best", framealpha=0.9)  # "upper left" sits on the rising mean
+        if pi == 0:  # the key goes above the panels: inside this one it covered the members
+            fig.legend(
+                *ax.get_legend_handles_labels(),
+                loc="upper center",
+                bbox_to_anchor=(0.5, 0.957),
+                ncol=4,
+                fontsize=7.6,
+                frameon=False,
+                columnspacing=1.6,
+                handlelength=2.2,
+            )
         print(
             f"  {title.format(h='N' if north else 'S'):38s} "
             f"day35 mean {M.mean(1)[-1]:+8.2f} {unit}  "
@@ -450,7 +470,7 @@ def main() -> int:
             linespacing=1.35,
         )
     fig.suptitle(
-        f"{'Northern' if north else 'Southern'} polar vortex\nGEPS extended ensemble · init {base:%Y-%m-%d %H}Z",
+        f"{'Northern' if north else 'Southern'} polar vortex · GEPS extended ensemble · init {base:%Y-%m-%d %H}Z",
         fontsize=13,
         fontweight="bold",
         y=0.985,
