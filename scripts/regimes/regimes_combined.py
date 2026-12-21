@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """The multi-model weather-regime view for subseasonal.html (2026-09-28): GEPS (21 members, days 1-35), GEFS (31, days
-1-35), AIFS-ENS (51, days 1-15) and IFS-ENS (50, days 1-15), from the per-model member files every producer writes in
+1-35), AIFS-ENS (51, days 1-15), IFS-ENS (50, days 1-15) and AIFS-SUBS (ECMWF's beta model run off this repository,
+days 1-35), from the per-model member files every producer writes in
 one format (regime_core.members_record):
 
   geps  assets/geps/regimes_members.json                 geps.yml (run_geps.sh), Mon/Thu
   gefs  assets/gefs/data/gefs_regimes_members.json       gefs.yml, daily
   aifs  assets/regimes/data/regimes_members_aifs.json    strat.yml (00Z), daily
   ifs   assets/regimes/data/regimes_members_ifs.json     strat-ifs.yml (00Z), daily
+  aifssubs  assets/regimes/data/regimes_members_aifssubs.json   aifs-subs.yml, a run a day when one is made (days 1-35)
 
 COMBINING. Each model's newest run is used if it is no older than its `max_age_days` (GEPS 5, GEFS 3, ECMWF 2) -
 otherwise it is left out and the figure says so. The axis starts at the newest init; a model whose run is older
@@ -14,7 +16,8 @@ contributes the same valid DATES (at its own, longer leads). The combined probab
 EQUAL-WEIGHT mean of the models that cover that date: skill weighting would need hindcasts of all four models, and
 AIFS-ENS and IFS-ENS have none in open data; GEPS and GEFS, which do, are within each other's 95% intervals at nearly
 every lead (overlapping 95% intervals in 827 of 840 month x sector x lead combinations at mid-month inits; GEPS is
-higher at the exceptions at days 1-4, GEFS at those after day 13). Days 16-35 are GEPS and GEFS only; the axis ends at the last date two models cover.
+higher at the exceptions at days 1-4, GEFS at those after day 13). Days 16-35 are the
+extended runs only (GEPS, GEFS, AIFS-SUBS); the axis ends at the last date two models cover.
 
 Observed tail: GEFS analyses (daily; GEPS's when the GEFS file is missing). Previous issue: the combined view of the
 previous day, kept in regimes_combined_history.json (10 issues).
@@ -46,8 +49,10 @@ SOURCES = [
     ("gefs", REPO / "assets/gefs/data/gefs_regimes_members.json"),
     ("aifs", REPO / "assets/regimes/data/regimes_members_aifs.json"),
     ("ifs", REPO / "assets/regimes/data/regimes_members_ifs.json"),
+    ("aifssubs", REPO / "assets/regimes/data/regimes_members_aifssubs.json"),
 ]
-MAX_AGE = {"geps": 5, "gefs": 3, "aifs": 2, "ifs": 2}
+MAX_AGE = {"geps": 5, "gefs": 3, "aifs": 2, "ifs": 2, "aifssubs": 3}
+LABEL = {"geps": "GEPS", "gefs": "GEFS", "aifs": "AIFS-ENS", "ifs": "IFS-ENS", "aifssubs": "AIFS-SUBS"}
 OUT = REPO / "assets" / "regimes"
 MAXDAYS = 35
 KEEP_HISTORY = 10
@@ -152,7 +157,7 @@ def main() -> int:
     N = min(MAXDAYS, (last - d0).days + 1)
     dates = [d0 + dt.timedelta(days=i) for i in range(N)]
     iso = [d.isoformat() for d in dates]
-    order = ["geps", "gefs", "aifs", "ifs"]
+    order = list(LABEL)
     used.sort(key=lambda kj: order.index(kj[0]))
     skills = [s for s in (RC.hindcast_skill("geps", d0), RC.hindcast_skill("gefs", d0)) if s]
     hist_p = data / "regimes_combined_history.json"
@@ -224,24 +229,15 @@ def main() -> int:
         C, CB = RC.climatology(ref, sk, dates)
         vs = weekly_vs_clim(P, C, CB, boot_combined(fls, F + 1), [fl.shape[1] for fl in fls])
         mlabel = " + ".join(f"{j['label']} {j['n_members']}" for _, j, _ in per)
-        sk_note = (
-            (
-                "  Left out: "
-                + "; ".join(
-                    f"{dict(geps='GEPS', gefs='GEFS', aifs='AIFS-ENS', ifs='IFS-ENS')[k]} ({w})" for k, w in skipped
-                )
-            )
-            if skipped
-            else ""
-        )
+        sk_note = ("  Left out: " + "; ".join(f"{LABEL[k]} ({w})" for k, w in skipped)) if skipped else ""
         foot = (
             "Combined = equal-weight mean of the models covering each date (skill weighting would need hindcasts of "
-            "every model; AIFS-ENS and IFS-ENS have none, and the GEPS and GEFS hindcast hit rates have overlapping 95% "
+            "every model; the ECMWF models have none, and the GEPS and GEFS hindcast hit rates have overlapping 95% "
             "intervals at 98% of month × lead × sector combinations). "
             "Each model: members' 5-day-mean 500 hPa anomalies\nassigned to k-means regimes (NCEP/NCAR R1 1991–2020; "
             "cold set Oct–Mar, warm Apr–Sep, each day in its own season's set; 'no regime' below pattern correlation "
-            "0.25). GEPS/GEFS de-drifted with their hindcasts; AIFS-ENS/IFS-ENS against ERA5 1991–2020 "
-            "(drift correction accruing).\nHatched weeks: neither hindcast beats the better of persistence and "
+            "0.25). GEPS/GEFS de-drifted with their hindcasts; AIFS-ENS, IFS-ENS and AIFS-SUBS (ECMWF's beta "
+            "sub-seasonal model, run for this site) against ERA5 1991–2020 (drift correction accruing).\nHatched weeks: neither hindcast beats the better of persistence and "
             "climatology significantly (year-block bootstrap, 95%)" + sk_note + ".\n"
             "Second small number: the forecast minus the normal (NCEP R1 1991–2020 share of days in that regime within "
             "±15 days of each date, each day in its own season's set), in percentage points, printed where its 95% "
@@ -255,7 +251,9 @@ def main() -> int:
             d0,
             P,
             title=f"{spec['label']} weather regimes — multi-model, from {d0:%b %-d}",
-            subtitle=f"{mlabel} members, each model weighted equally; days 16–35 from GEPS and GEFS only"
+            subtitle=f"{mlabel} members, each model weighted equally; days 16–35 from "
+            + " and ".join(j["label"] for _, j, _ in per if len(j["valid"]) > 15)
+            + " only"
             + (f"; outline: the {RC.parse_date(prev_issue):%b %-d} issue" if prev else ""),
             obs=(obs[0], obs[1]) if obs else None,
             obs_label=f"observed ({obs[2]} analyses)" if obs else "observed",

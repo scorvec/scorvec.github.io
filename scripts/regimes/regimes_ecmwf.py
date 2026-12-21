@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Weather-regime labels from AIFS-ENS and IFS-ENS members, days 1-15 - the ECMWF half of the multi-model regime view
+"""Weather-regime labels from AIFS-ENS and IFS-ENS members, days 1-15, and AIFS-SUBS members, days 1-35 - the ECMWF half of the multi-model regime view
 (2026-09-28). NO NEW DOWNLOADS: it reads the 500 hPa height files the stratosphere jobs already fetch from the
 Google mirror into the shared store cache, and does nothing if they are not there.
 
@@ -21,7 +21,13 @@ the leads with >= 10 verified pairs. Until then the members are used as they com
 Then the same classification as every other model (regime_core: 5-day running mean along the lead, the set of each
 valid day's season, "no regime" below pattern correlation 0.25) -> assets/regimes/data/regimes_members_<model>.json.
 
+  aifssubs  ECMWF's AIFS-SUBS (beta), run off this repository to day 35: the members' 500 hPa heights arrive already
+         on the 2.5 deg grid (--npz, from release aifs-subs-run; aifs-subs.yml). The model's days are its 00Z states
+         from day 1 on, so day d is the mean of the states that bound it and day 1, which would need the analysis, is
+         the state at its end.
+
     python scripts/regimes/regimes_ecmwf.py --model aifs --date 20260928 --time 00
+    python scripts/regimes/regimes_ecmwf.py --model aifssubs --date 20261221 --npz aifssubs_z500_20261221.npz
 """
 
 from __future__ import annotations
@@ -41,10 +47,11 @@ sys.path.insert(0, str(REPO / "scripts" / "ecmwf"))
 import regime_core as RC
 
 G0 = 9.80665
-NDAYS = 15
+NDAYS = {"aifs": 15, "ifs": 15, "aifssubs": 35}
+MAX_AGE = {"aifs": 2, "ifs": 2, "aifssubs": 3}  # days a run stays in the multi-model view
 OUT = REPO / "assets" / "regimes" / "data"
 DRIFT_MIN, DRIFT_K, DRIFT_KEEP = 10, 10.0, 60
-LABEL = {"aifs": "AIFS-ENS", "ifs": "IFS-ENS"}
+LABEL = {"aifs": "AIFS-ENS", "ifs": "IFS-ENS", "aifssubs": "AIFS-SUBS"}
 
 
 def files(model, date, time):
@@ -92,6 +99,35 @@ def read_z500(paths):
     return out
 
 
+def daily_grib(model, date, time, nd):
+    """(nd, members, 73, 144) daily-mean height from the cycle's cached files, each day the mean of the 00Z fields
+    that bound it; None (with a warning) when the files or enough complete members are missing."""
+    paths = files(model, date, time)
+    if not paths:
+        print(f"::warning::{LABEL[model]} {date} {time}Z: no cached 500 hPa member file - regimes skipped")
+        return None
+    fields = read_z500(paths)
+    steps = [24 * k for k in range(nd + 1)]
+    members = [m for m in sorted({m for m, _ in fields}) if all((m, s) in fields for s in steps)]
+    if len(members) < 10:
+        print(f"::warning::{LABEL[model]}: only {len(members)} complete members - regimes skipped")
+        return None
+    z = np.full((nd, len(members), 73, 144), np.nan)
+    for j, m in enumerate(members):
+        b = np.stack([fields[(m, s)] for s in steps])  # (nd + 1, 73, 144)
+        z[:, j] = 0.5 * (b[:-1] + b[1:])
+    return z
+
+
+def daily_reduced(path, nd):
+    """(nd, members, 73, 144) from a file of members' 00Z heights on the 2.5 deg grid at days 1..nd (packed:
+    z = offset + q / scale)."""
+    f = np.load(path)
+    b = float(f["offset"]) + f["q"][:, :nd].astype("float64") / float(f["scale"])  # (members, nd, 73, 144)
+    z = np.concatenate([b[:, :1], 0.5 * (b[:, :-1] + b[:, 1:])], axis=1)
+    return z.transpose(1, 0, 2, 3)
+
+
 def era5_clim(dates):
     z = np.load(RC.DATA / "era5_z500_clim.npz")
     c, nh = z["coef"].astype("float64"), int(z["nharm"])
@@ -112,12 +148,12 @@ def zonal_profile(anom_mean, sk):
     return sec.mean(-1)
 
 
-def drift_table(arch, init):
+def drift_table(arch, init, nd):
     """{sk: (drift (days, lat), n (days,))} from the archived runs verified by later runs' day 1."""
     runs = arch.get("runs", {})
     out = {}
     for sk in RC.SECTORS:
-        acc, n = None, np.zeros(NDAYS)
+        acc, n = None, np.zeros(nd)
         for d0, r in runs.items():
             if sk not in r:
                 continue
@@ -127,7 +163,7 @@ def drift_table(arch, init):
                 if v >= init.strftime("%Y%m%d") or v not in runs or sk not in runs[v]:
                     continue
                 if acc is None:
-                    acc = np.zeros((NDAYS, f.shape[1]))
+                    acc = np.zeros((nd, f.shape[1]))
                 acc[L] += f[L] - np.array(runs[v][sk], dtype="float64")[0]
                 n[L] += 1
         if acc is not None:
@@ -137,33 +173,25 @@ def drift_table(arch, init):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True, choices=("aifs", "ifs"))
+    ap.add_argument("--model", required=True, choices=tuple(LABEL))
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
+    ap.add_argument("--npz", help="aifssubs: the run's members, reduced where it was made")
     ap.add_argument("--out", default=str(OUT))
     a = ap.parse_args()
     if a.time != "00":
         print(f"  {a.time}Z cycle: regimes use the 00Z cycles only (whole UTC days) - skipped")
         return 0
-    paths = files(a.model, a.date, a.time)
-    if not paths:
-        print(f"::warning::{LABEL[a.model]} {a.date} {a.time}Z: no cached 500 hPa member file - regimes skipped")
+    nd = NDAYS[a.model]
+    z = daily_reduced(a.npz, nd) if a.model == "aifssubs" else daily_grib(a.model, a.date, a.time, nd)
+    if z is None:
         return 0
-    fields = read_z500(paths)
-    members = sorted({m for m, _ in fields})
-    steps = [24 * k for k in range(NDAYS + 1)]
-    members = [m for m in members if all((m, s) in fields for s in steps)]
-    if len(members) < 10:
-        print(f"::warning::{LABEL[a.model]}: only {len(members)} complete members - regimes skipped")
-        return 0
+    n_mem = z.shape[1]
     init = RC.parse_date(a.date)
-    days = [init + dt.timedelta(days=d) for d in range(NDAYS)]
-    clim = era5_clim(days)  # (15, 37, 144)
-    an = np.full((NDAYS, len(members), 73, 144), np.nan)
-    for j, m in enumerate(members):
-        b = np.stack([fields[(m, s)] for s in steps])  # (16, 73, 144)
-        an[:, j, :37] = 0.5 * (b[:-1, :37] + b[1:, :37]) - clim
-    del fields
+    days = [init + dt.timedelta(days=d) for d in range(nd)]
+    an = np.full(z.shape, np.nan)
+    an[:, :, :37] = z[:, :, :37] - era5_clim(days)[:, None]  # (days, 37, 144) normal, 90N .. 0
+    del z
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     arch_p = out / f"regimes_drift_{a.model}.json"
@@ -180,7 +208,7 @@ def main() -> int:
         "per 00Z run: ensemble-mean 500 hPa anomaly (m, vs ERA5 1991-2020) averaged over each regime sector's "
         "longitudes, by lead day (rows, day 1 first) and latitude (80N -> 20N, 2.5 deg); regimes_ecmwf.py"
     )
-    table = drift_table(arch, init)
+    table = drift_table(arch, init, nd)
     applied = {}
     labs, strong = {}, {}
     for sk, spec in RC.SECTORS.items():
@@ -209,11 +237,16 @@ def main() -> int:
         a.model,
         LABEL[a.model],
         init,
-        len(members),
+        n_mem,
         days,
         labs,
-        notes=f"ECMWF {LABEL[a.model]} open data (Google Cloud mirror), 00Z; anomalies vs ERA5 1991-2020; {drift_note}",
-        max_age_days=2,
+        notes=(
+            "ECMWF AIFS-SUBS v0.1 (beta), run for this site from ECMWF IFS open-data analyses, 00Z; not an ECMWF forecast"
+            if a.model == "aifssubs"
+            else f"ECMWF {LABEL[a.model]} open data (Google Cloud mirror), 00Z"
+        )
+        + f"; anomalies vs ERA5 1991-2020; {drift_note}",
+        max_age_days=MAX_AGE[a.model],
         strong_by_sector=strong,
     )
     rec["drift"] = {"applied": applied, "note": drift_note}
@@ -223,7 +256,7 @@ def main() -> int:
     for sk in RC.SECTORS:
         P = RC.family_probs(ref, sk, labs[sk], days)
         print(
-            f"  {LABEL[a.model]} {sk}: {len(members)} members; "
+            f"  {LABEL[a.model]} {sk}: {n_mem} members; "
             + "  ".join(f"wk{w['w0'] // 7 + 1} " + "/".join(f"{p * 100:.0f}" for p in w["p"]) for w in RC.weekly(P))
         )
     print(f"  -> {out / f'regimes_members_{a.model}.json'}; {drift_note}")

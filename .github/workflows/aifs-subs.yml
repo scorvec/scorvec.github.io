@@ -33,7 +33,9 @@ jobs:
             scripts/lib
             scripts/strat
             scripts/ecmwf
+            scripts/regimes
             assets/aifssubs
+            assets/regimes/data
             assets/sst/data
       - uses: actions/setup-python@v7
         with:
@@ -49,6 +51,7 @@ jobs:
           mkdir -p /tmp/subs
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_$D.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z500_$D.npz" || echo "::warning::no member 500 hPa heights for $D: the regime labels keep the previous run"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
           ls -la /tmp/subs
           [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
@@ -66,6 +69,13 @@ jobs:
           [ -s "$S" ] || exit 0
           python scripts/strat/heatflux100_ext.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS heat flux failed: the previous figure stays"
           python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
+      - name: Weather-regime labels of every member (the multi-model regime view reads them)
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          Z="/tmp/subs/aifssubs_z500_$D.npz"
+          [ -s "$Z" ] || exit 0
+          python scripts/regimes/regimes_ecmwf.py --model aifssubs --date "$D" --npz "$Z" || echo "::warning::AIFS-SUBS regimes failed: the previous members stay"
       - name: Keep this run's anomalies for the next run's change maps
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -83,12 +93,14 @@ jobs:
             if [ "$d" -lt "$lim" ]; then gh release delete-asset aifs-subs-run "$n" --yes --repo "$GITHUB_REPOSITORY" || echo "::warning::could not drop $n"; fi
           done
       - name: Commit & push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # snapshot + clean resync each attempt (the gefs.yml pattern)
           SNAP=$(mktemp -d)
-          git add -A assets/aifssubs 2>/dev/null || true
+          git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/regimes/data/regimes_drift_aifssubs.json 2>/dev/null || true
           git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
           git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
           git reset -q
@@ -97,10 +109,14 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
-            git add -A assets/aifssubs
+            git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/regimes/data/regimes_drift_aifssubs.json 2>/dev/null || true
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -q -m "aifs-subs: days 1-35 $(date -u +%Y-%m-%dT%H:%MZ)"
-            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            if timeout 180 git push; then
+              echo "Pushed on attempt $i."
+              gh workflow run regimes.yml --repo "$GITHUB_REPOSITORY" || echo "::warning::regimes dispatch failed"
+              exit 0
+            fi
             echo "Push $i rejected; resyncing and retrying…"
             sleep 5
           done
