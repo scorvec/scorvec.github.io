@@ -711,6 +711,11 @@ def vortex_series(z, C2, base, hemi, prev, tail, out: Path, Dr=None):
         ax = fig.add_axes([L0 + col * PW + 0.042, T0 - (row + 1) * PH + 0.070, PW * 0.895, PH * 0.735])
         if (kind, lev) == ("u60", 10):  # every member, the ones turning easterly picked out
             VM.draw_members(ax, t, corr.T, north)
+            if north:  # kept for the regimes split by what the vortex does (scripts/geps/vortex_regimes.py)
+                (out / "data").mkdir(parents=True, exist_ok=True)
+                (out / "data" / "gefs_vortex_members.json").write_text(
+                    json.dumps({"init": base.isoformat(), "u6010": np.round(corr, 2).tolist()})
+                )
         else:
             ax.fill_between(
                 t,

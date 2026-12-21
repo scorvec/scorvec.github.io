@@ -322,7 +322,10 @@ plots carry the previous run&rsquo;s ensemble mean as a dashed line on the same 
 
 <section id="telecon">
 <h3>Teleconnections</h3>
-<p><b>The views.</b> <i>Plumes</i>: every member projected on the loading patterns below, the tail GEPS&rsquo;s own day-0 analyses on
+<p><b>The views.</b> <i>All indices</i>: one row an index, one column a day, in seasonal standard deviations: the model&rsquo;s
+own analyses of the last 30 days, then the ensemble mean of the forecast. A forecast day is drawn at full strength only where
+the members agree on the sign of the index (two-sided sign test, 5&nbsp;%) and faded elsewhere, where the mean is an average of
+members pulling both ways. <i>Plumes</i>: every member projected on the loading patterns below, the tail GEPS&rsquo;s own day-0 analyses on
 the same projection, the published daily index as crosses, the previous run dashed; units are seasonal standard deviations of the
 daily index. <i>Probabilities</i>: the upper bar is the member fraction of the weekly-mean index at or beyond &plusmn;0.5; the thin
 lower bar the calibrated probability, with the hindcast skill for that index and week; hatched cells are weeks without significant
@@ -425,13 +428,15 @@ the last 14 observed days running into the forecast, the previous run as a thin 
 interval. <i>Four models</i>: GEPS, GEFS, AIFS-ENS and IFS-ENS together; the strip under the chart gives each model&rsquo;s most likely
 regime by day and the heat-grid the model range and agreement; a model whose newest run is too old is left out and named in the
 footnote. <i>Impacts</i> and <i>The regimes</i>: the composites and the patterns, below.</p>
-<p><b>By the polar vortex</b> (GEPS). The run&rsquo;s 21 members are split in two: those whose 10&nbsp;hPa zonal wind at 60&deg;N
+<p><b>By the polar vortex</b> (GEPS, GEFS and AIFS-SUBS, each on its own members). The run&rsquo;s members are split in two: those whose 10&nbsp;hPa zonal wind at 60&deg;N
 turns easterly at some lead of the run, and those that keep westerlies. For each week the left bar is the first group&rsquo;s share
 of member-days in each regime and the right bar the second&rsquo;s. A regime is outlined in a week only where the two shares differ
 by more than members dealt to the groups at random would give (5,000 draws, a 10&nbsp;% false-discovery rate over every week,
-regime and sector of the run). With 21 members only a large difference can pass, and a difference in the same week as the
+regime and sector of the run). Where nothing is outlined the figure names the widest gap and the p value it has on its own:
+bars can differ visibly and still be what a random deal of the members gives, above all with GEPS&rsquo;s 21 members, where
+only a large difference can pass; the 101 members of AIFS-SUBS resolve much smaller ones. A difference in the same week as the
 reversals is not a response to them: a warming takes one to three weeks to reach the troposphere. With fewer than four members
-on either side the bars give way to a note. Every run&rsquo;s split is kept, for a test over many runs.</p>
+on either side the bars give way to a note. Every GEPS run&rsquo;s split is kept, for a test over many runs.</p>
 <p><b>Weather regimes.</b> The Euro-Atlantic and North American sectors each get four
 regimes from k-means on 5-day-mean 500&nbsp;hPa anomalies (NCEP/NCAR R1, 1991&ndash;2020, the
 leading 14 EOFs, 30 restarts), separately for the cold half-year (October&ndash;March) and the

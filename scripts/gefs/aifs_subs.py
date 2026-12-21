@@ -220,6 +220,11 @@ def render(date: str, work: Path, site: Path) -> None:
         name, m = vortex_series(z, base, hemi, vprev, out)
         names.append(name)
         vmeans.update({k: [round(float(x), 3) for x in v] for k, v in m.items()})
+    # every member's 10 hPa wind at 60N, for the regimes split by what the vortex does (scripts/geps/vortex_regimes.py)
+    u10 = z["s"][:, [str(x) for x in z["scalars"]].index("u6010N"), :]
+    (out / "data" / f"{PREFIX}_vortex_members.json").write_text(
+        json.dumps({"init": base.isoformat(), "u6010": np.round(u10.astype(float), 2).tolist()})
+    )
     vt = [dt.datetime.combine(d, dt.time(0)).isoformat() for d in days]
     keep = {k: vprev[k] for k in ("date", "t", "means") if k in vprev}
     vfile.write_text(json.dumps({"date": base.isoformat(), "t": vt, "means": vmeans, "prev": keep}))

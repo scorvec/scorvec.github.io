@@ -34,6 +34,7 @@ jobs:
             scripts/strat
             scripts/ecmwf
             scripts/regimes
+            scripts/geps
             assets/aifssubs
             assets/regimes/data
             assets/sst/data
@@ -76,6 +77,9 @@ jobs:
           Z="/tmp/subs/aifssubs_z500_$D.npz"
           [ -s "$Z" ] || exit 0
           python scripts/regimes/regimes_ecmwf.py --model aifssubs --date "$D" --npz "$Z" || echo "::warning::AIFS-SUBS regimes failed: the previous members stay"
+          # the same members' regimes, split by whether their 10 hPa wind at 60N turns easterly
+          python scripts/geps/vortex_regimes.py --cycle "$D" --model aifssubs --members assets/regimes/data/regimes_members_aifssubs.json \
+            --vortex assets/aifssubs/data/aifssubs_vortex_members.json --out assets/aifssubs || echo "::warning::AIFS-SUBS regimes by the vortex failed; the previous figures stay"
       - name: Keep this run's anomalies for the next run's change maps
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -905,65 +905,38 @@ def plot_plumes(pat, cycle, prev_cycle, fc, pfc, obs, cpc):
     print(f"  geps_telecon_plume_*.webp ({sum(1 for i in pat.ids if i in fc)})")
 
 
-def plot_series(pat, cycle, prev_cycle, fc, pfc, obs, cpc):
+def plot_series(pat, cycle, fc, obs):
+    """The board: every main index on one chart (scripts/lib/telecon_board.py)."""
+    import textwrap
+
+    import telecon_board
+
     base = pd.Timestamp(cycle)
     ids = [i for i in pat.ids if i in fc and i not in NAO_FLAVOURS]
-    ncol = 4
-    nrow = (len(ids) + ncol - 1) // ncol
-    fig = plt.figure(figsize=(17.0, 3.15 * nrow + 0.9))
-    L0, R0, T0, B0 = 0.038, 0.995, 0.905, 0.06
-    PW = (R0 - L0) / ncol
-    PH = (T0 - B0) / nrow
-    for i, sid in enumerate(ids):
-        col, row = i % ncol, i // ncol
-        ax = fig.add_axes([L0 + col * PW + 0.028, T0 - (row + 1) * PH + 0.055, PW * 0.86, PH * 0.74])
-        _plume_panel(ax, pat, sid, base, prev_cycle, fc, pfc, obs, cpc)
-        if i == 0:
-            lh, ll = ax.get_legend_handles_labels()
-    # one figure-level legend under the title (inside the AO panel it sat on the plume's lower half)
-    fig.legend(
-        lh,
-        ll,
-        loc="upper center",
-        bbox_to_anchor=(0.5, 0.958),
-        ncol=len(ll),
-        fontsize=8.2,
-        frameon=False,
-        handlelength=2.2,
-        columnspacing=1.6,
+    note = "\n".join(
+        textwrap.wrap(
+            "seasonal standard deviations of the daily index (1991–2020, within ±15 d of the date); forecast de-drifted "
+            "against the lead-matched GEPS hindcast climatology (NAM 100: plain anomaly, no 100 hPa hindcast); "
+            "observed: GEPS 00Z analyses, anomalised the same way",
+            150,
+        )
     )
-    fig.suptitle(
-        f"Teleconnection indices — GEPS extended ensemble, 21 members · "
-        f"init {base:%Y-%m-%d} 00Z"
-        f"{'  ·  dashed: previous run ' + pd.Timestamp(prev_cycle).strftime('%b %d') if prev_cycle else ''}",
-        fontsize=13.5,
-        fontweight="bold",
-        y=0.985,
-        va="top",
-    )
-    import textwrap  # one unwrapped line ran off both edges of the figure
-
-    fig.text(
-        0.5,
-        0.008,
-        "\n".join(
-            textwrap.wrap(
-                "seasonal standard deviations of the daily index (std within ±15 d of the date, 1991–2020; NCEP/NCAR R1, CPC-style "
-                "patterns); shaded band ±0.5 sd = neutral; forecast anomalies are de-drifted against the "
-                "lead-matched GEPS hindcast climatology (NAM 100: plain anomaly vs NCEP, no 100 hPa hindcast)",
-                230,
-            )
-        ),
-        ha="center",
-        va="bottom",
-        fontsize=8.2,
-        color=MUTED,
+    rows = [
+        (
+            telecon_board.short(sid),
+            pat.meta[sid]["name"],
+            (list(obs[sid].index), obs[sid].values) if sid in obs and len(obs[sid]) else None,
+            fc[sid],
+        )
+        for sid in ids
+    ]
+    fig = telecon_board.figure(
+        f"Teleconnection indices · GEPS extended ensemble, 21 members · init {base:%Y-%m-%d} 00Z", rows, base, note
     )
     for d in (FIGS, SITE):
         d.mkdir(parents=True, exist_ok=True)
         fig.savefig(d / "geps_telecon_series.webp", dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
-    print("  geps_telecon_series.webp")
 
 
 def has_hindcast(row):
@@ -1321,7 +1294,7 @@ def main() -> int:
             ),
             flush=True,
         )
-    plot_series(pat, a.cycle, prev_cycle, fc, pfc, obs, cpc)
+    plot_series(pat, a.cycle, fc, obs)
     plot_plumes(pat, a.cycle, prev_cycle, fc, pfc, obs, cpc)
     plot_probs(pat, a.cycle, prev_cycle, weeks)
     plot_probs(pat, a.cycle, prev_cycle, weeks, nao=True)

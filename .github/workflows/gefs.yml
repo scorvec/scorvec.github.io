@@ -136,6 +136,9 @@ jobs:
           par "GEFS MJO velocity potential" "the previous VPM track and maps stay" \
             python scripts/mjo/src/vpm_forecast.py --gefs "$NPZ" --date "$D" --cache /tmp/gefs_work/clim
           par_wait
+          # the regimes split by what each member's vortex does: needs the regimes and the vortex panels above
+          python scripts/geps/vortex_regimes.py --cycle "$D" --model gefs --members assets/gefs/data/gefs_regimes_members.json \
+            --vortex assets/gefs/data/gefs_vortex_members.json --out assets/gefs || echo "::warning::GEFS regimes by the vortex failed; the previous figures stay"
       # the cache lives outside the workspace, where hashFiles() cannot see it
       - name: Fingerprint the run cache
         id: gefs_fp

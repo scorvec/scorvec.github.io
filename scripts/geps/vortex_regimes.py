@@ -11,9 +11,16 @@
   outputs   assets/geps: geps_regimes_{ea,na}_ssw.webp; state/vortex_regimes/<cycle>.json, every member's reversal
             day, lowest wind, regimes and RMM, kept run after run for a test over many runs
 
-A sector with fewer than MIN_GROUP members in either group gets a note in place of the bars.
+A sector with fewer than MIN_GROUP members in either group gets a note in place of the bars. When no difference is
+kept the figure names the largest one and its own p value, so that a visible gap between the bars is not left
+unexplained.
+
+GEFS and AIFS-SUBS: the same figure from the files their own jobs write (--model, --members, --vortex: the member
+regimes, and {"init", "u6010": [member][day]} with day 1 first), members in one order in both.
 
     python vortex_regimes.py --cycle 20261221
+    python vortex_regimes.py --cycle 20261221 --model gefs --members assets/gefs/data/gefs_regimes_members.json \
+        --vortex assets/gefs/data/gefs_vortex_members.json --out assets/gefs
 """
 
 from __future__ import annotations
@@ -22,6 +29,7 @@ import argparse
 import json
 import os
 import sys
+import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +46,7 @@ SITE = paths.SITE_ASSETS
 SERIES = Path(os.environ.get("STRAT_SERIES_DIR", paths.STATE / "strat_series"))
 KEPT = paths.STATE / "vortex_regimes"
 MIN_GROUP, PERMS, Q = 4, 5000, 0.1
+NAME = {"geps": "GEPS", "gefs": "GEFS", "aifssubs": "AIFS-SUBS"}
 NONE_COLOR = "#c9c6bf"
 
 
@@ -54,6 +63,16 @@ def load(cycle: str):
     rmm = json.loads(track.read_text()) if track.exists() else {}
     same = rmm.get("init", "")[:10].replace("-", "") == cycle
     return mem, u, *((np.array(rmm["m1"], float).T, np.array(rmm["m2"], float).T) if same else (None, None))
+
+
+def load_files(cycle: str, members: Path, vortex: Path):
+    """The same pieces from another model's files: -> (members record, u[day, member], first lead's day number)."""
+    if not (members.exists() and vortex.exists()):
+        return None
+    mem, vx = json.loads(members.read_text()), json.loads(vortex.read_text())
+    if mem["init"].replace("-", "") != cycle or vx["init"].replace("-", "")[:8] != cycle:
+        return None
+    return mem, np.array(vx["u6010"], float).T
 
 
 def shares(fam: np.ndarray, n_fam: int) -> np.ndarray:
@@ -82,7 +101,18 @@ def kept_at(p: np.ndarray, q: float) -> np.ndarray:
     return p <= (passing.max() if passing.size else -1.0)
 
 
-def figure(sk: str, ref, cycle: str, share, turned, first, keep, out: Path) -> None:
+def largest(sk: str, ref, share, turned, p) -> str:
+    """The widest gap between the groups and its own p value, in words."""
+    gap = share[..., turned].mean(-1) - share[..., ~turned].mean(-1)  # (weeks, families)
+    w, f = np.unravel_index(np.abs(gap).argmax(), gap.shape)
+    name = ref.family_name(sk, f) if f < len(RC.FAMILIES[sk]) else "no regime"
+    a, b = 100 * share[w, f, turned].mean(), 100 * share[w, f, ~turned].mean()
+    return f"{name} in week {w + 1}, {a:.0f} against {b:.0f} % (p = {p[w, f]:.2f} on its own)"
+
+
+def figure(
+    sk: str, ref, cycle: str, share, turned, first, keep, out: Path, model: str = "GEPS", wide: str = ""
+) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -96,7 +126,7 @@ def figure(sk: str, ref, cycle: str, share, turned, first, keep, out: Path) -> N
     order = [len(fams), *range(len(fams))]  # "no regime" at the bottom, as on the forecast chart
     n_turn, n_rest = int(turned.sum()), int((~turned).sum())
     fig, ax = plt.subplots(figsize=(11.0, 5.6))
-    fig.subplots_adjust(left=0.07, right=0.76, top=0.84, bottom=0.12)
+    fig.subplots_adjust(left=0.07, right=0.76, top=0.79, bottom=0.12)
     if min(n_turn, n_rest) < MIN_GROUP:
         ax.axis("off")
         few = f"{n_turn} of the {turned.size} members turn the 10 hPa wind at 60°N easterly in this run"
@@ -156,7 +186,7 @@ def figure(sk: str, ref, cycle: str, share, turned, first, keep, out: Path) -> N
     fig.text(
         0.02,
         0.955,
-        f"{RC.SECTORS[sk]['label']} regimes by what the polar vortex does — GEPS, init {init:%Y-%m-%d} 00Z",
+        f"{RC.SECTORS[sk]['label']} regimes by what the polar vortex does — {model}, init {init:%Y-%m-%d} 00Z",
         fontsize=13.5,
         fontweight="semibold",
     )
@@ -164,12 +194,21 @@ def figure(sk: str, ref, cycle: str, share, turned, first, keep, out: Path) -> N
     found = (
         "Outlined: the two groups differ beyond chance."
         if keep.any()
-        else "No regime's share differs between the groups beyond chance."
+        else f"Widest gap: {wide}; no gap passes the test over every week and regime (false discovery rate 10 %)."
+        if wide
+        else ""
     )
     fig.text(
         0.02,
-        0.9,
-        f"Left bars: the {n_turn} members whose 10 hPa wind at 60°N turns easterly in the run{when}. Right bars: the {n_rest} that keep westerlies. {found}",
+        0.928,
+        "\n".join(
+            textwrap.wrap(
+                f"Left bars: the {n_turn} members whose 10 hPa wind at 60°N turns easterly in the run{when}. Right "
+                f"bars: the {n_rest} that keep westerlies. {found}",
+                150,
+            )
+        ),
+        va="top",
         fontsize=10,
         color=house.INK2,
     )
@@ -181,16 +220,23 @@ def figure(sk: str, ref, cycle: str, share, turned, first, keep, out: Path) -> N
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cycle", required=True)
+    ap.add_argument("--model", default="geps", choices=tuple(NAME))
+    ap.add_argument("--members", help="another model's member regimes (regime_core.members_record)")
+    ap.add_argument("--vortex", help="another model's members' 10 hPa wind at 60N, day 1 first")
+    ap.add_argument("--out", help="another model's figure directory")
     a = ap.parse_args()
-    got = load(a.cycle)
+    own = a.model == "geps"
+    got = load(a.cycle) if own else load_files(a.cycle, Path(a.members), Path(a.vortex))
     if got is None:
         print("  no vortex series or member regimes for this cycle")
         return 1
-    mem, u, r1, r2 = got
+    mem, u, r1, r2 = got if own else (*got, None, None)
     ref = RC.Ref()
     days = [RC.parse_date(d) for d in mem["valid"]]
     turned = (u < 0).any(0)
-    first = np.where(turned, (u < 0).argmax(0), -1)  # the series starts at the analysis: its index is the day
+    # the GEPS series starts at the analysis, so its index is the day; the other models' at day 1
+    first = np.where(turned, (u < 0).argmax(0) + (0 if own else 1), -1)
+    site = SITE if own else Path(a.out)
     rng = np.random.default_rng(int(a.cycle))
     fam, share, p = {}, {}, {}
     for sk in RC.SECTORS:
@@ -203,10 +249,24 @@ def main() -> int:
     for sk in RC.SECTORS:
         k = keep[at : at + p[sk].size].reshape(p[sk].shape)
         at += p[sk].size
-        figure(sk, ref, a.cycle, share[sk], turned, first, k, SITE / f"geps_regimes_{sk}_ssw.webp")
-        print(
-            f"  geps_regimes_{sk}_ssw.webp: {int(turned.sum())} of {turned.size} members turn, {int(k.sum())} differences kept, least p {p[sk].min():.3f}"
+        wide = largest(sk, ref, share[sk], turned, p[sk]) if both else ""
+        figure(
+            sk,
+            ref,
+            a.cycle,
+            share[sk],
+            turned,
+            first,
+            k,
+            site / f"{a.model}_regimes_{sk}_ssw.webp",
+            NAME[a.model],
+            wide,
         )
+        print(
+            f"  {a.model}_regimes_{sk}_ssw.webp: {int(turned.sum())} of {turned.size} members turn, {int(k.sum())} differences kept, least p {p[sk].min():.3f}"
+        )
+    if not own:  # GEPS keeps every run's members for a test over many runs; the other models' jobs hold no such state
+        return 0
     KEPT.mkdir(parents=True, exist_ok=True)
     record = {
         "cycle": a.cycle,

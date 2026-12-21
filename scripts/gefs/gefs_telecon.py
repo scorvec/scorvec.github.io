@@ -506,47 +506,26 @@ def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path):
     )
 
 
-def plot_series(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path):
+def plot_series(ref, base, fc, obs, n_members, out: Path):
+    """The board: every main index on one chart (scripts/lib/telecon_board.py)."""
+    import telecon_board
+
     plt = _plt()
     ids = [i for i in ref.ids if i in fc and i not in GP.NAO_FLAVOURS]
-    ncol = 4
-    nrow = (len(ids) + ncol - 1) // ncol
-    fig = plt.figure(figsize=(17.0, 3.15 * nrow + 0.9))
-    L0, R0, T0, B0 = 0.038, 0.995, 0.905, 0.06
-    PW, PH = (R0 - L0) / ncol, (T0 - B0) / nrow
-    for i, sid in enumerate(ids):
-        col, row = i % ncol, i // ncol
-        ax = fig.add_axes([L0 + col * PW + 0.028, T0 - (row + 1) * PH + 0.055, PW * 0.86, PH * 0.74])
-        _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members)
-        if i == 0:
-            lh, ll = ax.get_legend_handles_labels()
-    # one figure-level legend under the title (inside the AO panel it sat on the plume's lower half)
-    fig.legend(
-        lh,
-        ll,
-        loc="upper center",
-        bbox_to_anchor=(0.5, 0.958),
-        ncol=len(ll),
-        fontsize=8.2,
-        frameon=False,
-        handlelength=2.2,
-        columnspacing=1.6,
+    note = "\n".join(
+        textwrap.wrap(
+            "seasonal standard deviations of the daily index (1991–2020, within ±15 d of the date); " + BASIS + "; "
+            "observed: GEFS control analyses, anomalised the same way",
+            150,
+        )
     )
-    fig.suptitle(
-        f"Teleconnection indices — GEFS extended ensemble, {n_members} members · init {base:%Y-%m-%d} 00Z"
-        + (f"  ·  dashed: previous run {GP.parse_date(prev_date):%b %d}" if prev_date else "")
+    fig = telecon_board.figure(
+        f"Teleconnection indices · GEFS extended ensemble, {n_members} members · init {base:%Y-%m-%d} 00Z"
         + GP.TEST_NOTE,
-        fontsize=13.5,
-        fontweight="bold",
-        y=0.985,
-        va="top",
+        [(telecon_board.short(sid), ref.pat[sid]["name"], obs.get(sid), fc[sid]) for sid in ids],
+        base,
+        note,
     )
-    note = (
-        "seasonal standard deviations of the daily index (std within ±15 d of the date, 1991–2020; NCEP/NCAR R1, "
-        "CPC-style patterns); shaded band ±0.5 sd = neutral; " + BASIS + " (NAM 100 included); tail: GEFS control "
-        "analyses, each day the 12Z + next 00Z pair, anomalised the same way"
-    )
-    fig.text(0.5, 0.008, "\n".join(textwrap.wrap(note, 230)), ha="center", va="bottom", fontsize=8.2, color=GP.MUTED)
     GP.save_webp(fig, out / "gefs_telecon_series.webp")
     plt.close(fig)
     print("  gefs_telecon_series.webp", flush=True)
@@ -760,7 +739,7 @@ def main() -> int:
             ),
             flush=True,
         )
-    plot_series(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out)
+    plot_series(ref, base, fc, obs, n_members, out)
     plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out)
     plot_probs(ref, base, prev_date, weeks, n_members, out)
     plot_probs(ref, base, prev_date, weeks, n_members, out, nao=True)
