@@ -1,10 +1,10 @@
 {
- "cycle": "20261221",
- "init": "2026-12-21 00Z",
- "valid": "Dec 21 \u2013 Jan 24",
- "members": 16,
- "change_vs": "20261220",
- "generated": "2026-12-21T19:05Z",
+ "cycle": "20261220",
+ "init": "2026-12-20 00Z",
+ "valid": "Dec 20 \u2013 Jan 23",
+ "members": 31,
+ "change_vs": "20261219",
+ "generated": "2026-12-21T19:20Z",
  "figures": [
   "gefs_na_t2m_weekly.webp",
   "gefs_sa_t2m_weekly.webp",
