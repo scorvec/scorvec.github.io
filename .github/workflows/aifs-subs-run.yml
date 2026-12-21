@@ -3,7 +3,7 @@ name: AIFS-SUBS run (members)
 # (scripts/aifssubs/run.py: a member's seed is its index, so the parts are independent), each reducing its own
 # members (scripts/aifssubs/reduce.py); one job then joins the parts into the files the figures are drawn from. A
 # member takes 8 to 20 minutes, by the runner's processor. With publish=true the files go to release
-# aifs-subs-run and "AIFS-SUBS days 1-35" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
+# aifs-subs-run and "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
 on:
   workflow_dispatch:
     inputs:

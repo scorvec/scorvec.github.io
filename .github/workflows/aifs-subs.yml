@@ -1,4 +1,4 @@
-name: AIFS-SUBS days 1-35
+name: AIFS-SUBS days 1-46
 
 # ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, beta), run off this repository from the IFS analysis:
 # ECMWF publishes the model's weights, not its forecasts. Each run arrives in release `aifs-subs-run` already reduced
@@ -141,7 +141,7 @@ jobs:
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
             git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/regimes/data/regimes_drift_aifssubs.json 2>/dev/null || true
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
-            git commit -q -m "aifs-subs: days 1-35 $(date -u +%Y-%m-%dT%H:%MZ)"
+            git commit -q -m "aifs-subs: days 1-46 $(date -u +%Y-%m-%dT%H:%MZ)"
             if timeout 180 git push; then
               echo "Pushed on attempt $i."
               gh workflow run regimes.yml --repo "$GITHUB_REPOSITORY" || echo "::warning::regimes dispatch failed"
