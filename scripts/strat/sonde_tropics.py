@@ -53,9 +53,12 @@ def stations() -> list:
     """(id, name, lat, lon) of the stations kept, from the archive's fixed-width list."""
     out = []
     for ln in get(IGRA + "igra2-station-list.txt").decode().splitlines():
-        if len(ln) < 88:
+        try:
+            lat, lon, first, last, n = (
+                float(ln[12:20]), float(ln[21:30]), int(ln[72:76]), int(ln[77:81]), int(ln[82:88])
+            )  # fmt: skip
+        except ValueError:  # a short line, or a station without a position
             continue
-        lat, lon, first, last, n = float(ln[12:20]), float(ln[21:30]), int(ln[72:76]), int(ln[77:81]), int(ln[82:88])
         if abs(lat) <= LAT_MAX and first <= FIRST and last >= LAST and n >= MIN_OBS:
             out.append((ln[:11], ln[41:71].strip(), lat, lon))
     return out
