@@ -11,7 +11,7 @@
   "u850"
  ],
  "change_vs": null,
- "generated": "2026-12-21T17:57Z",
+ "generated": "2026-12-21T18:00Z",
  "figures": [
   "aifssubs_na_t2m_weekly.webp",
   "aifssubs_sa_t2m_weekly.webp",
@@ -27,6 +27,8 @@
   "aifssubs_glb_zg500_weekly.webp",
   "aifssubs_na_u850_weekly.webp",
   "aifssubs_sa_u850_weekly.webp",
-  "aifssubs_glb_u850_weekly.webp"
+  "aifssubs_glb_u850_weekly.webp",
+  "aifssubs_strat_nh_series.webp",
+  "aifssubs_strat_sh_series.webp"
  ]
 }
