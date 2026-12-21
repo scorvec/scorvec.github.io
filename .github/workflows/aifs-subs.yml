@@ -87,10 +87,15 @@ jobs:
       - name: Weather-regime labels of every member (the multi-model regime view reads them)
         env:
           D: ${{ inputs.date }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           Z="/tmp/subs/aifssubs_z500_$D.npz"
           [ -s "$Z" ] || exit 0
           python scripts/regimes/regimes_ecmwf.py --model aifssubs --date "$D" --npz "$Z" || echo "::warning::AIFS-SUBS regimes failed: the previous members stay"
+          # what leads what among the members: blocking, vortex and MJO at every lag (the RMM patterns: gefs-ref-v1)
+          gh release download gefs-ref-v1 --repo "$GITHUB_REPOSITORY" -p gefs_mjo_ref.npz -D /tmp/subs --clobber \
+            && python scripts/gefs/aifs_links.py --date "$D" --npz "/tmp/subs/aifssubs2_$D.npz" --z500 "$Z" --ref /tmp/subs/gefs_mjo_ref.npz --out assets/aifssubs \
+            || echo "::warning::AIFS-SUBS lead-lag figure failed: the previous figure stays"
           # the same members' regimes, split by whether their 10 hPa wind at 60N turns easterly
           python scripts/geps/vortex_regimes.py --cycle "$D" --model aifssubs --members assets/regimes/data/regimes_members_aifssubs.json \
             --vortex assets/aifssubs/data/aifssubs_vortex_members.json --out assets/aifssubs || echo "::warning::AIFS-SUBS regimes by the vortex failed; the previous figures stay"

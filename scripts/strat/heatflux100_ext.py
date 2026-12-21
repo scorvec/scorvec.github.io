@@ -240,6 +240,8 @@ def main() -> int:
     elif a.model == "aifssubs":
         lat, f, reg = reduced(a.npz)
         n, has_cf = int(f["tot"].shape[0]), False
+        leads = [24 * d for d in range(1, f["tot"].shape[1] + 1)]  # the run's own range (46 days)
+        valid = pd.DatetimeIndex([init + pd.Timedelta(hours=L) for L in leads])
     else:
         v, t = {"geps": lambda: geps(a.date), "gefs": lambda: gefs(a.date), "ifs": lambda: ifs(a.date, a.time)}[
             a.model

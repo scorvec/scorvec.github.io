@@ -46,6 +46,7 @@ SITE = paths.SITE_ASSETS
 SERIES = Path(os.environ.get("STRAT_SERIES_DIR", paths.STATE / "strat_series"))
 KEPT = paths.STATE / "vortex_regimes"
 MIN_GROUP, PERMS, Q = 4, 5000, 0.1
+WEEKS = [*RC.WEEKS, (36, 42), (43, 46)]  # past day 35: AIFS-SUBS only; a run's last, short span is still a column
 NAME = {"geps": "GEPS", "gefs": "GEFS", "aifssubs": "AIFS-SUBS"}
 NONE_COLOR = "#c9c6bf"
 
@@ -78,7 +79,7 @@ def load_files(cycle: str, members: Path, vortex: Path):
 def shares(fam: np.ndarray, n_fam: int) -> np.ndarray:
     """fam (days, members) family slots -> (weeks, families + 1, members): each member's share of the week's days."""
     out = []
-    for w0, w1 in RC.WEEKS:
+    for w0, w1 in WEEKS:
         days = fam[w0 - 1 : w1]
         out.append(np.stack([(days == f).mean(0) for f in range(n_fam + 1)]) if len(days) else None)
     return np.stack([x for x in out if x is not None])
@@ -107,7 +108,8 @@ def largest(sk: str, ref, share, turned, p) -> str:
     w, f = np.unravel_index(np.abs(gap).argmax(), gap.shape)
     name = ref.family_name(sk, f) if f < len(RC.FAMILIES[sk]) else "no regime"
     a, b = 100 * share[w, f, turned].mean(), 100 * share[w, f, ~turned].mean()
-    return f"{name} in week {w + 1}, {a:.0f} against {b:.0f} % (p = {p[w, f]:.2f} on its own)"
+    span = f"week {w + 1}" if WEEKS[w][1] - WEEKS[w][0] == 6 else f"days {WEEKS[w][0]}–{WEEKS[w][1]}"
+    return f"{name} in {span}, {a:.0f} against {b:.0f} % (p = {p[w, f]:.3f} on its own)"
 
 
 def figure(
@@ -166,7 +168,10 @@ def figure(
             ax.text(w + 0.2, 101.5, "holds", ha="center", fontsize=9, color=house.INK2)
         ax.set_xticks(
             range(share.shape[0]),
-            [f"Week {w + 1}\ndays {a}–{b}" for w, (a, b) in enumerate(RC.WEEKS[: share.shape[0]])],
+            [
+                f"{f'Week {w + 1}' if b - a == 6 else 'Last days'}\ndays {a}–{b}"
+                for w, (a, b) in enumerate(WEEKS[: share.shape[0]])
+            ],
         )
         ax.set_ylim(0, 108)
         ax.set_yticks(range(0, 101, 20))

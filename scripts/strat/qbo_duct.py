@@ -707,7 +707,7 @@ def render_epflux(by_step, nmem, lat, S, base, model="gefs", waves="1-3"):
     print(f"wrote {len(frames)} {region} frames + manifest ({ncap} capped arrows in the loop)", flush=True)
 
 
-WEEKS = ((1, 7), (8, 14), (15, 21), (22, 28), (29, 35))
+WEEKS = ((1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46))
 
 
 def weekly_reduced(path):
@@ -744,7 +744,7 @@ def render_weekly(path, base, out: Path, name="AIFS-SUBS", prefix="aifssubs", cr
             fields,
             lat,
             png,
-            f"{name} · E–P flux and wave driving, wavenumbers 1–3: week {w}, {a:%-d %b} – {b:%-d %b}",
+            f"{name} · E–P flux and wave driving, wavenumbers 1–3: {f'week {w}' if d1 - d0 == 6 else 'last days'}, {a:%-d %b} – {b:%-d %b}",
             f"Run {base:%Y-%m-%d %HZ} · mean of {nmem} members' fluxes over days {d0}–{d1} · thick black: zero wind · "
             "arrows: the flux · magenta: wave-1's wind limit",
             credit,

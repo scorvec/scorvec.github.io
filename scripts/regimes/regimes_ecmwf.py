@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Weather-regime labels from AIFS-ENS and IFS-ENS members, days 1-15, and AIFS-SUBS members, days 1-35 - the ECMWF half of the multi-model regime view
+"""Weather-regime labels from AIFS-ENS and IFS-ENS members, days 1-15, and AIFS-SUBS members, days 1-46 - the ECMWF half of the multi-model regime view
 (2026-09-28). NO NEW DOWNLOADS: it reads the 500 hPa height files the stratosphere jobs already fetch from the
 Google mirror into the shared store cache, and does nothing if they are not there.
 
@@ -21,7 +21,7 @@ the leads with >= 10 verified pairs. Until then the members are used as they com
 Then the same classification as every other model (regime_core: 5-day running mean along the lead, the set of each
 valid day's season, "no regime" below pattern correlation 0.25) -> assets/regimes/data/regimes_members_<model>.json.
 
-  aifssubs  ECMWF's AIFS-SUBS (beta), run off this repository to day 35: the members' 500 hPa heights arrive already
+  aifssubs  ECMWF's AIFS-SUBS (beta), run off this repository to day 46: the members' 500 hPa heights arrive already
          on the 2.5 deg grid (--npz, from release aifs-subs-run; aifs-subs.yml). The model's days are its 00Z states
          from day 1 on, so day d is the mean of the states that bound it and day 1, which would need the analysis, is
          the state at its end.
@@ -47,7 +47,7 @@ sys.path.insert(0, str(REPO / "scripts" / "ecmwf"))
 import regime_core as RC
 
 G0 = 9.80665
-NDAYS = {"aifs": 15, "ifs": 15, "aifssubs": 35}
+NDAYS = {"aifs": 15, "ifs": 15, "aifssubs": 46}
 MAX_AGE = {"aifs": 2, "ifs": 2, "aifssubs": 3}  # days a run stays in the multi-model view
 OUT = REPO / "assets" / "regimes" / "data"
 DRIFT_MIN, DRIFT_K, DRIFT_KEEP = 10, 10.0, 60
@@ -186,6 +186,7 @@ def main() -> int:
     z = daily_reduced(a.npz, nd) if a.model == "aifssubs" else daily_grib(a.model, a.date, a.time, nd)
     if z is None:
         return 0
+    nd = len(z)  # a reduced run may hold fewer days
     n_mem = z.shape[1]
     init = RC.parse_date(a.date)
     days = [init + dt.timedelta(days=d) for d in range(nd)]

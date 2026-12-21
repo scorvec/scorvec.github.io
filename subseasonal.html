@@ -205,7 +205,7 @@
               <div>
                 <h3>Extended range</h3>
                 <ul>
-                  <li><a href="/subseasonal.html" aria-current="page"><span class="sh-t">GEPS, GEFS and AIFS-SUBS, to day 35</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                  <li><a href="/subseasonal.html" aria-current="page"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
                 </ul>
               </div>
             </div>
@@ -280,7 +280,7 @@
           <button type="button" class="pill on" data-model="geps" aria-pressed="true" title="Environment and Climate Change Canada">GEPS<small>Canada &middot; Mon, Thu</small></button><button type="button" class="pill" data-model="gefs" aria-pressed="false" title="NOAA">GEFS<small>NOAA &middot; daily</small></button><button type="button" class="pill" data-model="aifssubs" aria-pressed="false" title="ECMWF's machine-learning sub-seasonal model, run here from the IFS analysis">AIFS-SUBS<small>ECMWF beta &middot; self-run</small></button>
         </div></div>
       <div class="chip"><div class="l">cycle</div><div class="v" data-cycle>&ndash;</div><div class="s">extended run</div></div>
-      <div class="chip"><div class="l">valid</div><div class="v"><b data-valid>&ndash;</b></div><div class="s">days 1&ndash;35</div></div>
+      <div class="chip"><div class="l">valid</div><div class="v"><b data-valid>&ndash;</b></div><div class="s" data-days>days 1&ndash;35</div></div>
       <div class="chip"><div class="l">members</div><div class="v" data-members>21</div><div class="s" data-ens>GEPS extended</div></div>
       <div class="chip"><div class="l">anomaly base</div><div class="v">1991&ndash;2020</div><div class="s" data-base>via the 2001&ndash;2020 GEPS8 hindcast</div></div>
     </div>
@@ -380,13 +380,13 @@ var MODELS = {
   // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change", "regimes"], masks: false, lede: "this model’s drift not yet removed",
+    fields: FIELDS, products: ["weekly", "change", "regimes", "links"], masks: false, lede: "this model’s drift not yet removed",
     meta: "assets/aifssubs/data/aifssubs.json",
-    eyebrow: "Days 1 to 35, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis",
+    eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal, drift not removed", past: "hindcast", reliability: false,
     cap: {
       weekly: "Against the ERA5 1991–2020 normal; model drift not removed, not yet verified",
-      change: "This run minus the previous run; week 5 partial."
+      change: "This run minus the previous run; the last days partial."
     }
   }
 };
@@ -437,6 +437,9 @@ var P = {
                                    : (b==="impacts" ? "assets/geps/regimes_impacts_" + a + "_" + (c || "cold") + ".webp"
                                                     : "assets/geps/geps_regimes_" + a + ".webp"))); },
         cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; hatched weeks lack " + M.past + " skill." : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
+  links: {label: "What leads what among the members: blocking, polar vortex, MJO",
+        img: function () { return D() + "links.webp"; },
+        cap: function () { return "Correlation across " + M.name + " members by lag; filled points pass the test. One run, one start date."; }},
   clusters: {label: "500 hPa scenarios — ensemble clusters by week", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
         img: function (a) { return D() + "clusters_" + a + ".webp"; },
@@ -469,7 +472,7 @@ function naoFlavours() {
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
 var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
-              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"]]],
+              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","What leads what","blocking, vortex and MJO"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
 // One viewer for the site (assets/stage.js): the selection lives in the #product/a/b/c hash, also followed on
@@ -486,7 +489,7 @@ window.STAGE = {
   products: P,
   // a model's own product list, and no change maps until a run has an earlier one to compare with
   allow: function (id) {
-    if (M.products && M.products.indexOf(id) < 0) return false;
+    if (M.products ? M.products.indexOf(id) < 0 : id === "links") return false;
     var F = M.products && id === "change" && META[MODEL] && META[MODEL].figures;
     return !F || F.some(function (f) { return f.indexOf("_change.webp") >= 0; });
   },
@@ -600,6 +603,7 @@ var WEEKS = null;   // the weeks 1-5 track record (verification.html#weeks, scri
 function dress() {
   var Mt = META[MODEL] || {};
   $("m-eyebrow").textContent = M.eyebrow;
+  document.querySelector("[data-days]").textContent = "days 1–" + (M.days || 35);
   document.querySelectorAll("[data-cycle]").forEach(function (e) { e.textContent = Mt.init || "–"; });
   document.querySelectorAll("[data-init]").forEach(function (e) { e.textContent = Mt.init ? "init " + Mt.init : "–"; });
   document.querySelectorAll("[data-valid]").forEach(function (e) { e.textContent = Mt.valid || "–"; });

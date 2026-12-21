@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIFS-SUBS on the days 1-35 page: weekly-mean maps and the change since the previous run, drawn by the GEFS page's
+"""AIFS-SUBS on the extended-range page, days 1-46: weekly-mean maps and the change since the previous run, drawn by the GEFS page's
 own map code (gefs_live.map_figure) from a run file in the GEFS format.
 
 The model is ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, a beta: 46 days at a 24 h step, about
@@ -29,7 +29,6 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[0] / "lib")]
 import gefs_live as L
-import gefs_reforecast as R
 import palette
 
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
@@ -37,18 +36,36 @@ MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 NOTE = "against the ERA5 1991–2020 normal; the model's drift with lead time is not removed"
 
 
-def valid_days(base: dt.date):
-    """Day d (1..35) is the model's state at 00Z, d days after the start."""
-    return [base + dt.timedelta(days=d) for d in range(1, 36)]
+WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]  # the model's 46 days; the last is short
+
+
+def valid_days(base: dt.date, n: int):
+    """Day d (1..n) is the model's state at 00Z, d days after the start."""
+    return [base + dt.timedelta(days=d) for d in range(1, n + 1)]
+
+
+def weeks(n: int) -> list:
+    """The weeks a run of n days holds."""
+    return [(a, b) for a, b in WEEKS if b <= n]
+
+
+def span(i: int, w: tuple, days: list) -> str:
+    a, b = w
+    return f"{'Week ' + str(i + 1) if b - a == 6 else f'Days {a}–{b}'}   {days[a - 1]:%b %d} – {days[b - 1]:%b %d}"
+
+
+def weekly_of(a, n: int):
+    return np.stack([a[w0 - 1 : w1].mean(0) for w0, w1 in weeks(n)])
 
 
 def anomalies(z, clim):
-    """Daily ensemble-mean anomalies of the fields that have a normal, (35, lat, lon) each."""
+    """Daily ensemble-mean anomalies of the fields that have a normal, (days, lat, lon) each."""
     A = {}
     for t in L.ANIM_ORDER:
         if f"d_{t}" not in clim.files:
             continue
-        a = z[f"e_{t}"].astype("float64") - clim[f"d_{t}"]
+        n = min(len(z[f"e_{t}"]), len(clim[f"d_{t}"]))
+        a = z[f"e_{t}"][:n].astype("float64") - clim[f"d_{t}"][:n]
         if L.FIELDS[t][3]:
             a = a - np.array([L.global_mean(x) for x in a])[:, None, None]
         A[t] = a
@@ -75,7 +92,7 @@ def vortex_series(z, base: dt.date, hemi: str, prev: dict, out: Path):
     north = hemi == "nh"
     H = "N" if north else "S"
     names = [str(x) for x in z["scalars"]]
-    days = valid_days(base)
+    days = valid_days(base, z["s"].shape[-1])
     t = [dt.datetime.combine(d, dt.time(0)) for d in days]  # the model's days are its 00Z states
     fig = plt.figure(figsize=(13.4, 8.4))
     L0, R0, T0, B0 = 0.055, 0.988, 0.885, 0.070
@@ -123,7 +140,7 @@ def vortex_series(z, base: dt.date, hemi: str, prev: dict, out: Path):
         if (kind, lev) == ("u60", 10) and north:
             n_rev = int((L.VM.first_reversal(t, v.T, north) >= 0).sum())
             ax.set_title(
-                f"{n_rev} of {v.shape[0]} members turn easterly within 35 days",
+                f"{n_rev} of {v.shape[0]} members turn easterly within {len(days)} days",
                 loc="right",
                 pad=4,
                 fontsize=8.5,
@@ -177,23 +194,26 @@ def render(date: str, work: Path, site: Path) -> None:
     (out / "data").mkdir(parents=True, exist_ok=True)
     z = np.load(work / f"{PREFIX}2_{date}.npz")
     A = anomalies(z, np.load(work / f"{PREFIX}_clim_{date}.npz"))
-    days = valid_days(base)
-    titles = [f"Week {i + 1}   {days[a - 1]:%b %d} – {days[b - 1]:%b %d}" for i, (a, b) in enumerate(R.WEEKS)]
+    nd = z["s"].shape[-1]
+    days = valid_days(base, nd)
+    titles = [span(i, w, days) for i, w in enumerate(weeks(nd))]
     gap, prev = load_prev(work, base)
     names = []
     for tag, a in A.items():
-        wk = L.weekly_of(a)
-        fc = L.weekly_of(z[f"e_{tag}"].astype("float64"))
+        wk = weekly_of(a, len(a))
+        fc = weekly_of(z[f"e_{tag}"].astype("float64"), len(a))
         note = NOTE + ("   ·   global mean removed per day" if L.FIELDS[tag][3] else "")
         for key, dom in L.DOMAINS.items():
             names.append(L.map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         if prev is not None and f"A_{tag}" in prev.files:
             pa = prev[f"A_{tag}"].astype("float64")
             diffs, ttl = [], []
-            for i, (w0, w1) in enumerate(R.WEEKS):
-                com = [d for d in range(w0, w1 + 1) if d + gap <= 35]
+            for i, (w0, w1) in enumerate(weeks(len(a))):
+                com = [d for d in range(w0, w1 + 1) if d + gap <= len(pa)]
+                if not com:  # the previous run stopped short of this week
+                    continue
                 diffs.append(np.mean([a[d - 1] - pa[d + gap - 1] for d in com], axis=0))
-                ttl.append(titles[i] + ("" if len(com) == 7 else f" ({len(com)} common days)"))
+                ttl.append(titles[i] + ("" if len(com) == w1 - w0 + 1 else f" ({len(com)} common days)"))
             for key, dom in L.DOMAINS.items():
                 names.append(
                     L.map_figure(
