@@ -367,7 +367,7 @@ def regimes():
         "the record is regime_core's format",
     )
     check(
-        list(arch["runs"]) == ["20261025"] and len(arch["runs"]["20261025"]["ea"]) == RE.NDAYS,
+        list(arch["runs"]) == ["20261025"] and len(arch["runs"]["20261025"]["ea"]) == RE.NDAYS["ifs"],
         "the 00Z run joins the drift archive",
     )
     check("strong" in rec["sectors"]["ea"] and np.shape(rec["sectors"]["ea"]["strong"]) == (nd, nm),

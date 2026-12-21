@@ -113,7 +113,7 @@ def labels(mod, cycle: str, init, dates: list, Z25: np.ndarray, ok: np.ndarray, 
         with np.errstate(invalid="ignore"):
             mean = an.mean(1)
         arch["runs"][f"{first:%Y%m%d}"] = {
-            sk: np.round(RE.zonal_profile(mean[: RE.NDAYS], sk), 1).tolist() for sk in RC.SECTORS
+            sk: np.round(RE.zonal_profile(mean[: RE.NDAYS["ifs"]], sk), 1).tolist() for sk in RC.SECTORS
         }
         arch["runs"] = {k: arch["runs"][k] for k in sorted(arch["runs"])[-RE.DRIFT_KEEP :]}
         arch["note"] = (
