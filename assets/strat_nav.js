@@ -9,6 +9,9 @@
     ["kind", "Event type: wave-1 or wave-2, bottom-up or top-down", "", "kind wave driving direction"],
     ["reflect", "Wave reflection or absorption", "", "reflecting absorbing reflection"],
     ["surface", "Chance of a surface response", "", "surface imprint downward coupling ao nao"]]};
+  // listed with the outlook, drawn on the hub page
+  var DRIP = ["fdrip15","Polar-cap height, 1000–10 hPa (dripping paint)","","dripping paint descent downward coupling polar cap height",
+    {label: "Show", items: [["fdrip15","Days 1–15"],["fdrip","Extended range"]]}];
   var HUB = [
     {label: "Polar vortex", items: [
       ["vortex","Vortex wind, height and temperature","","ssw sudden stratospheric warming polar vortex forecast u60 zonal wind weeks 3-5 verification skill error strength",
@@ -25,8 +28,6 @@
       ["epflux","E–P flux and momentum budget","","ep flux eliassen palm waveguide reflection refractive torque momentum budget",
         {label: "Show", items: [["epflux","E–P flux"],["refract","Refractive index"],["reflect","Reflection index"],["mbudget","Momentum budget"]]}]]},
     {label: "Coupling to the surface", items: [
-      ["fdrip15","Polar-cap height, 1000–10 hPa","","dripping paint descent downward coupling polar cap height",
-        {label: "Show", items: [["fdrip15","Days 1–15"],["fdrip","Days 1–35"]]}],
       ["descent","Downward propagation and descent","","downward coupling surface imprint residual tem descent watch",
         {label: "Show", items: [["descent","Surface imprint index"],["dwatch","Members with anomalies down to 500 hPa"],["pdescent","Vertical motion over the polar cap"]]}],
       ["telecon","AO, NAO and polar-cap pressure","","ao nao arctic oscillation north atlantic oscillation surface sea level pressure arctic high blocking",
@@ -56,11 +57,14 @@
     groups: function (page) {
       if (page === "record")
         return [RECORD, {label: "Forecasts", items: [
-          ["/ssw.html", "Sudden-warming outlook and polar vortex forecasts", "", words(OUTLOOK) + " " + HUB.map(words).join(" ")]]}];
+          ["/ssw.html", "Sudden-warming outlook and polar vortex forecasts", "", words(OUTLOOK) + " " + words({items: [DRIP]}) + " " + HUB.map(words).join(" ")]]}];
       var record = {label: RECORD.label, items: [
         ["/strat-record.html", "QBO, Brewer–Dobson circulation, past winters", "", words(RECORD)]]};
-      if (page === "hub") return [linked(OUTLOOK, "/ssw.html")].concat(HUB, [record]);
-      return [OUTLOOK].concat(HUB.map(function (g) { return linked(g, "/stratosphere.html"); }), [record]);
+      var there = linked({items: [DRIP]}, "/stratosphere.html").items;
+      if (page === "hub")
+        return [{label: OUTLOOK.label, items: linked(OUTLOOK, "/ssw.html").items.concat([DRIP])}].concat(HUB, [record]);
+      return [{label: OUTLOOK.label, items: OUTLOOK.items.concat(there)}]
+        .concat(HUB.map(function (g) { return linked(g, "/stratosphere.html"); }), [record]);
     }
   };
 })();
