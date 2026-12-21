@@ -429,13 +429,14 @@ var P = {
         cap: function (a) { return a==="series" ? "Every member; " + M.name + " analyses, then the forecast; previous run dashed." : a==="probs" ? "Members (upper bar), calibrated (lower); hatched, no skill." : a==="reliability" ? "Cross-validated on the hindcast years." : "NCEP/NCAR R1 1991–2020, regressed on each index."; }},
   regimes: {label: "Weather regimes — Euro-Atlantic & North America", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
-        b: function () { return {label:"View", items:[["multi","Multi-model forecast"],["fc", M.name + " forecast"],["centroids","Regime patterns"],["impacts","What each regime brings"]]}; },
+        b: function () { return {label:"View", items:[["multi","Multi-model forecast"],["fc", M.name + " forecast"]].concat(MODEL === "geps" ? [["vortex","By the polar vortex"]] : [], [["centroids","Regime patterns"],["impacts","What each regime brings"]])}; },
         c: function (a,b) { return b==="impacts" ? {label:"Season", items:[["cold","Oct–Mar set"],["warm","Apr–Sep set"]]} : null; },
         img: function (a,b,c) { return b==="multi" ? "assets/regimes/regimes_" + a + "_combined.webp"
+                                   : (b==="vortex" ? "assets/geps/geps_regimes_" + a + "_ssw.webp"
                                    : (b==="fc" ? D() + "regimes_" + a + "_fc.webp"
                                    : (b==="impacts" ? "assets/geps/regimes_impacts_" + a + "_" + (c || "cold") + ".webp"
-                                                    : "assets/geps/geps_regimes_" + a + ".webp")); },
-        cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; hatched weeks lack " + M.past + " skill." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
+                                                    : "assets/geps/geps_regimes_" + a + ".webp"))); },
+        cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; hatched weeks lack " + M.past + " skill." : b==="vortex" ? "Members whose 10 hPa wind reverses against the rest; outlined where they differ." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
   clusters: {label: "500 hPa scenarios — ensemble clusters by week", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
         img: function (a) { return D() + "clusters_" + a + ".webp"; },

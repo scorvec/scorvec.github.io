@@ -94,6 +94,8 @@ par "MJO phase + Hovmoller" "the previous MJO figures stay" bash -c "cd '$SITE/s
 par "MJO velocity-potential index and maps" "the previous VPM track and maps stay" bash -c "cd '$SITE/scripts/mjo' && '$PY' src/vpm_forecast.py --geps '$CYCLE'"
 par "100 hPa heat flux" "the previous figure stays" bash -c "cd '$SITE' && '$PY' scripts/strat/heatflux100_ext.py --model geps --date '$CYCLE' --out-dir '$OUTROOT/assets/geps'"
 par_wait
+# reads this run's vortex series, member regimes and RMM track, so after them
+step "regimes by the vortex" "$PY" vortex_regimes.py --cycle "$CYCLE" || echo "::warning::regimes by the vortex failed; the previous figures stay"
 
 # into the site: static figures + manifests on main, frames (gitignored on main) to the frames branch
 FIGS="$GEPS_WORK/figs"
