@@ -4,8 +4,9 @@
 data      heat_release_data's three files: JRA-3Q monthly means from 1979, JRA-3Q by day for the last months, and the
           GDPS 00Z run's first 24 hours for the days JRA-3Q has not reached
 measures  heat to the air: latent + sensible heat leaving the surface; ocean's net loss: that plus the net
-          longwave leaving, less the solar absorbed. Anomalies against each calendar month's 1991-2020 mean
-          (between mid-months for a day)
+          longwave leaving, less the solar absorbed. Anomalies are against each calendar month's straight
+          line through 1979 to the year before the current event (between mid-months for a day): the reanalysis's
+          fluxes rise through the record, and against a fixed normal every early event would sit below it
 GDPS      its mean difference from JRA-3Q, cell by cell and part by part over the days both hold (at least
           MIN_OVERLAP), is taken off; with fewer shared days the GDPS days are left out
 regions   ocean cells of the equatorial Pacific (5°S-5°N, 160°E-80°W) and the tropical Pacific (20°S-20°N,
@@ -54,7 +55,6 @@ house.apply()
 HERE = Path(__file__).resolve().parent
 SITE_ROOT = Path(os.environ.get("SST_SITE_ROOT") or HERE.parents[1])
 ASSETS = SITE_ROOT / "assets" / "sst"
-BASE = (1991, 2020)
 MIN_OVERLAP = 20
 START_MONTH = 6  # the running total starts on the first of this month of the onset year
 SPAN = 24  # months drawn, from January of the onset year
@@ -99,19 +99,35 @@ def region_weights(ocean: np.ndarray) -> dict:
     return out
 
 
-def normals(months: pd.PeriodIndex, fields: np.ndarray) -> np.ndarray:
-    """(12, lat, lon): each calendar month's mean over the base years."""
-    base = (months.year >= BASE[0]) & (months.year <= BASE[1])
-    return np.stack([fields[base & (months.month == m)].mean(0) for m in range(1, 13)])
+def normals(months: pd.PeriodIndex, fields: np.ndarray, before: int) -> tuple:
+    """Each calendar month's straight line through the years before `before` -> (mean year, level (12, lat,
+    lon) in that year, change per year)."""
+    past = months.year < before
+    year = months.year.to_numpy().astype("float64")
+    mid = year[past].mean()
+    level, slope = [], []
+    for m in range(1, 13):
+        on = past & (months.month == m)
+        t, f = year[on] - mid, fields[on]
+        b = np.tensordot(t - t.mean(), f, 1) / ((t - t.mean()) ** 2).sum()
+        slope.append(b)
+        level.append(f.mean(0) - b * t.mean())
+    return mid, np.stack(level), np.stack(slope)
 
 
-def normal_on(day: pd.Timestamp, clim: np.ndarray) -> np.ndarray:
+def normal_of(month: pd.Period, line: tuple) -> np.ndarray:
+    mid, level, slope = line
+    return level[month.month - 1] + slope[month.month - 1] * (month.year - mid)
+
+
+def normal_on(day: pd.Timestamp, line: tuple) -> np.ndarray:
     """The normal for a day: between the two nearest mid-months."""
-    mid = day.to_period("M").start_time + pd.Timedelta(days=day.days_in_month / 2)
-    other = (day.to_period("M") + (1 if day >= mid else -1)).to_timestamp()
-    mid2 = other + pd.Timedelta(days=other.days_in_month / 2)
+    here = day.to_period("M")
+    mid = here.start_time + pd.Timedelta(days=day.days_in_month / 2)
+    other = here + (1 if day >= mid else -1)
+    mid2 = other.start_time + pd.Timedelta(days=other.days_in_month / 2)
     w = abs((day - mid) / (mid2 - mid))
-    return (1 - w) * clim[day.month - 1] + w * clim[other.month - 1]
+    return (1 - w) * normal_of(here, line) + w * normal_of(other, line)
 
 
 def load() -> dict | None:
@@ -121,7 +137,12 @@ def load() -> dict | None:
     months = pd.PeriodIndex(md.astype("datetime64[M]"), freq="M")
     ocean = D.ocean()
     monthly = leaving(mf)
-    clim = {k: normals(months, v) for k, v in monthly.items()}
+    before = next((e["onset"] for e in events() if e.get("current")), months[-1].year)
+    clim = {k: normals(months, v, before) for k, v in monthly.items()}
+    weights = region_weights(ocean)
+    for k in MEASURES:
+        rise = {r: 10 * float(mean_over(clim[k][2], w).mean()) for r, w in weights.items()}
+        print(f"trend removed, {k}: " + ", ".join(f"{r} {v:+.1f} W/m² a decade" for r, v in rise.items()))
     ed, ef, _ = D.read("jra3q_daily")
     gd, gf, _ = D.read("gdps_daily")
     both = np.intersect1d(ed, gd)
@@ -138,13 +159,13 @@ def load() -> dict | None:
     anom = {k: np.stack([v[i] - normal_on(t, clim[k]) for i, t in enumerate(when)]) for k, v in daily.items()}
     return dict(
         months=months,
-        monthly={k: v - clim[k][months.month - 1] for k, v in monthly.items()},
+        monthly={k: v - np.stack([normal_of(p, clim[k]) for p in months]) for k, v in monthly.items()},
         days=when,
         daily=anom,
         source=np.array(source),
         overlap=int(both.size),
         ocean=ocean,
-        weights=region_weights(ocean),
+        weights=weights,
     )
 
 
@@ -253,7 +274,7 @@ def event_figure(d: dict, key: str, evs: list[dict], out: Path) -> None:
             f"more than at this point of {below} of {n} past El Niños"
         )
     fig.text(0.012, 0.985, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
-    sub = "JRA-3Q, anomalies against 1991–2020; ocean cells only. 1 ZJ = 10²¹ J."
+    sub = "JRA-3Q, anomalies against a normal that follows the trend since 1979; ocean cells only. 1 ZJ = 10²¹ J."
     if d["days"].size and (d["source"] == "gdps").any():
         sub += " The newest days are the GDPS 00Z run's first 24 hours, its mean difference from JRA-3Q removed."
     fig.text(0.012, 0.89, sub, fontsize=9.5, color=house.INK2)
@@ -288,7 +309,7 @@ def parts_figure(d: dict, evs: list[dict], out: Path) -> None:
         )
         ax.set_title(REGIONS[region][0], loc="left", fontsize=10.5)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("W/m² against normal, leaving the ocean")
+    axes[0].set_ylabel("W/m² against normal")
     handles, names = axes[0].get_legend_handles_labels()
     fig.legend(
         handles, names, loc="upper left", bbox_to_anchor=(0.06, 0.845), ncol=len(names), frameon=False, fontsize=9.5
@@ -303,7 +324,7 @@ def parts_figure(d: dict, evs: list[dict], out: Path) -> None:
     fig.text(
         0.012,
         0.895,
-        "Each bar: one month's anomaly against 1991–2020, ocean cells only. A bar below zero keeps heat in the ocean.",
+        "Each bar: one month's anomaly against a normal that follows the trend since 1979, ocean cells only. A bar below zero keeps heat in the ocean.",
         fontsize=9.5,
         color=house.INK2,
     )
@@ -347,7 +368,9 @@ def daily_figure(d: dict, out: Path, last: int = 120) -> None:
     )
     title = f"Week to {t[-1]:%-d %B %Y}: the tropical Pacific gives the air {now['trop', 'air']:+.0f} W/m² against normal, the equatorial Pacific {now['eq', 'air']:+.0f}"
     fig.text(0.012, 0.965, title, fontsize=13, fontweight="semibold")
-    sub = "Thin: each day. Solid: JRA-3Q. Anomalies against 1991–2020, ocean cells only."
+    sub = (
+        "Thin: each day. Solid: JRA-3Q. Anomalies against a normal that follows the trend since 1979, ocean cells only."
+    )
     if gdps.any():
         sub += f" Dashed: the GDPS 00Z run's first 24 hours, less its mean difference from JRA-3Q over {d['overlap']} shared days."
     fig.text(0.012, 0.925, sub, fontsize=9.5, color=house.INK2)
