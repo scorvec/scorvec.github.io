@@ -398,18 +398,22 @@ def _grid(stack, asp, n=5):
         fig = plt.figure(figsize=(fig_w, fig_h))
         rects = [[0.015, 1.0 - (top_in + (i + 1) * (map_h + 0.30)) / fig_h, 0.968, map_h / fig_h] for i in range(n)]
         return fig, rects, [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h], 0.12 / fig_h, 1.0 - 0.18 / fig_h
-    panel_w, top_in, bot_in, gap_y = 5.8, 0.92, 0.98, 0.44
+    cols = 3 if n > 6 else 2  # a run of more than six weeks goes three across, so the sheet still fits a screen
+    panel_w, top_in, bot_in, gap_y = 5.8 if cols == 2 else 4.4, 0.92, 0.98, 0.44
     map_h = panel_w * asp
-    rows = (n + 1) // 2
-    fig_w = 2 * panel_w + 0.30
+    rows = -(-n // cols)
+    fig_w = cols * panel_w + 0.30
     fig_h = rows * map_h + (rows - 1) * gap_y + top_in + bot_in
     fig = plt.figure(figsize=(fig_w, fig_h))
     w_frac = panel_w / fig_w
+    last = n - (rows - 1) * cols  # panels in the last row, centred as a group
     rects = []
     for i in range(n):
-        row, col = divmod(i, 2)
+        row, col = divmod(i, cols)
         y = 1.0 - (top_in + (row + 1) * map_h + row * gap_y) / fig_h
-        x = (1.0 - w_frac) / 2 if (i == n - 1 and n % 2 == 1) else 0.010 + col * (w_frac + 0.006)
+        x = 0.010 + col * (w_frac + 0.006)
+        if row == rows - 1 and last < cols:
+            x += (cols - last) * (w_frac + 0.006) / 2
         rects.append([x, y, w_frac * 0.98, map_h / fig_h])
     return fig, rects, [0.36, 0.44 / fig_h, 0.28, 0.15 / fig_h], 0.06 / fig_h, 1.0 - 0.18 / fig_h
 
