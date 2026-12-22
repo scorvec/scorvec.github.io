@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.special import ndtr
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
@@ -53,9 +54,19 @@ def weights():
     return pd.DataFrame(out)
 
 
-def national(t, w):
-    """CPC's national GWHDD and PWCDD from division temperatures (..., division), F."""
-    return np.maximum(65.0 - t, 0) @ np.asarray(w["gwhdd"]), np.maximum(t - 65.0, 0) @ np.asarray(w["pwcdd"])
+def national(t, w, sd=None):
+    """CPC's national GWHDD and PWCDD from division temperatures (..., division), F. With sd, the fit's residual spread
+    per division, the expected degree days: a mean near 65 F still holds days on either side of it, which the degree
+    day of the mean would leave out."""
+    below = 65.0 - t
+    if sd is None:
+        heat, cool = np.maximum(below, 0), np.maximum(-below, 0)
+    else:
+        z = below / sd
+        density = sd * np.exp(-0.5 * z**2) / np.sqrt(2 * np.pi)
+        heat = below * ndtr(z) + density
+        cool = heat - below
+    return heat @ np.asarray(w["gwhdd"]), cool @ np.asarray(w["pwcdd"])
 
 
 def divisions(years, index):
@@ -129,13 +140,24 @@ def main(a):
     cell = r.argmax(1)
     print(f"correlation at the chosen cells: median {np.median(r.max(1)):.3f}, lowest {r.max(1).min():.3f}")
     x0, x1 = x0[:, cell], x1[:, cell]
-    left_out = np.empty_like(y)
+    left_out, sd = np.empty_like(y), np.empty_like(y)
     for one in sorted(set(winter)):
         m = winter == one
-        left_out[m] = apply(solve(x0[~m], x1[~m], y[~m], days[~m]), x0[m], x1[m], days[m])
-    truth, plain, fitted = (national(v, w) for v in (y, (x0 + x1) / 2, left_out))
+        c = solve(x0[~m], x1[~m], y[~m], days[~m])
+        left_out[m] = apply(c, x0[m], x1[m], days[m])
+        sd[m] = (y[~m] - apply(c, x0[~m], x1[~m], days[~m])).std(0)
+    truth, plain, mean, fitted = (
+        national(y, w),
+        national((x0 + x1) / 2, w),
+        national(left_out, w),
+        national(left_out, w, sd),
+    )
     for k, name in enumerate(("GWHDD", "PWCDD")):
-        for label, v in (("00 UTC as it is", plain), ("fitted, winter left out", fitted)):
+        for label, v in (
+            ("00 UTC as it is", plain),
+            ("fitted mean, left out", mean),
+            ("with its spread, left out", fitted),
+        ):
             e = v[k] - truth[k]
             rows = [
                 f"{mon}: {e[days.month == m].mean():+.2f}/{np.abs(e[days.month == m]).mean():.2f}"
@@ -146,9 +168,11 @@ def main(a):
                 f"{name} {label:24s} mean error {e.mean():+.2f}, MAE {np.abs(e).mean():.2f}, weekly MAE {weekly.abs().mean():.2f} (mean {truth[k].mean():.1f})  "
                 + "  ".join(rows)
             )
+    coef = solve(x0, x1, y, days)
     np.savez_compressed(
         a.out,
-        coef=solve(x0, x1, y, days),
+        coef=coef,
+        sd=(y - apply(coef, x0, x1, days)).std(0),
         cell=cell,
         division=w.index.to_numpy(),
         gwhdd=w["gwhdd"],

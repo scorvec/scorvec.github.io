@@ -7,7 +7,7 @@ cooling (PWCDD) of the contiguous US, days 1-45, every member.
                more, smoothed over SMOOTH lead days
   daily mean   CPC's mean of the day's extremes in each of its 344 climate divisions, by regression on the 00 UTC
                temperatures that open and close the day (scripts/aifssubs/degdays_fit.py)
-  degree days  base 65 F per division and member, weighted to the nation with CPC's 2010 weights, then averaged
+  degree days  base 65 F per division and member, allowing for the regression's own scatter, weighted to the nation with CPC's 2010 weights, then averaged
   normal       CPC's own national values of the winters 1991/92-2020/21 by calendar day, smoothed over 15 days
 
 The hindcast starts from 22 December to 23 February: a run further than a week outside that has no drift to take off,
@@ -176,7 +176,7 @@ def main() -> int:
     t = (GD.unpack("t2m", np.load(work / f"aifssubs_t2m_{a.date}.npz")["q"]) - 273.15) * 1.8 + 32.0 - drift
     t = t.reshape(*t.shape[:2], -1)[..., fit["cell"]]  # (member, lead day, division)
     days = pd.date_range(init + pd.Timedelta(days=1), periods=t.shape[1] - 1)  # a day needs the 00 UTC that closes it
-    members = F.national(F.apply(fit["coef"], t[:, :-1], t[:, 1:], days), fit)
+    members = F.national(F.apply(fit["coef"], t[:, :-1], t[:, 1:], days), fit, fit["sd"])
     norm = normal(fit, days)
     weeks = []
     for first in range(1, len(days) + 1, 7):
