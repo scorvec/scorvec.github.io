@@ -16,9 +16,11 @@ Two sources, because CPC publishes them differently:
         build_nino_history.py reads from ersst5.nino.mth.91-20.ascii. The two
         differ: MJJ 2026 is +1.39 official against +1.17 on the fixed base.
 
-  RONI  the HTML table on the RONI product page. There is no ascii endpoint.
+  RONI  the HTML table on the RONI product page, to one decimal: the values CPC grades events on.
         Rows are year x season and the CURRENT year is SHORT — parsing that
         assumed 12 columns and silently dropped 2026 entirely.
+        data/indices/RONI.ascii.txt gives the same seasons to two decimals (SEAS YR ANOM), for
+        display and for measuring how far an estimate runs from it (roni_2dp).
 
 CPC adopted RONI as its official ENSO index in February 2026, so the RONI row
 is the one that now carries the official designation; ONI is kept for the
@@ -51,6 +53,7 @@ OUT = SITE_ROOT / "assets" / "sst" / "data" / "cpc_official.json"
 
 ONI_URL = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
 RONI_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/"
+RONI_2DP_URL = "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
 SEAS = ["DJF", "JFM", "FMA", "MAM", "AMJ", "MJJ", "JJA", "JAS", "ASO", "SON", "OND", "NDJ"]
 # the month a centred season is centred on (DJF -> Jan, JJA -> Jul, NDJ -> Dec)
 CENTRE = {s: i + 1 for i, s in enumerate(SEAS)}
@@ -62,18 +65,19 @@ def fetch_oni() -> dict:
 
 
 def parse_oni(text: str) -> dict:
-    """{'YYYY-MM': anom} keyed by the season's CENTRE month, from the text of oni.ascii.txt."""
+    """{'YYYY-MM': anom} keyed by the season's CENTRE month, from the text of oni.ascii.txt or RONI.ascii.txt: the
+    season, the year, and the anomaly last."""
     out = {}
     for ln in text.splitlines()[1:]:
         f = ln.split()
-        if len(f) != 4 or f[0] not in CENTRE:
+        if len(f) not in (3, 4) or f[0] not in CENTRE:
             continue
         yr, seas = int(f[1]), f[0]
         # CPC labels a season by the year of its LATER months: "DJF 1950" is
         # Dec 1949 + Jan/Feb 1950, centred January 1950. So the centre month's
         # year is the row's year for every season, DJF included.
         with contextlib.suppress(ValueError):
-            out[f"{yr}-{CENTRE[seas]:02d}"] = float(f[3])
+            out[f"{yr}-{CENTRE[seas]:02d}"] = float(f[-1])
     return out
 
 
@@ -104,6 +108,16 @@ def fetch_roni() -> dict:
     return out
 
 
+def fetch_roni_2dp(roni: dict) -> dict:
+    """RONI to two decimals, for the seasons where it rounds to the value CPC displays; empty if it cannot be read."""
+    try:
+        fine = parse_oni(get_text(RONI_2DP_URL))
+    except OSError as e:
+        print(f"::warning::RONI to two decimals not read ({e})")
+        return {}
+    return {k: v for k, v in fine.items() if k in roni and abs(v - roni[k]) < 0.0501}
+
+
 def main():
     oni, roni = fetch_oni(), fetch_roni()
     if not oni or not roni:
@@ -116,9 +130,10 @@ def main():
             "base periods; RONI is ERSSTv6 on 1991-2020 and has been CPC's "
             "official ENSO index since February 2026."
         ),
-        "sources": {"oni": ONI_URL, "roni": RONI_URL},
+        "sources": {"oni": ONI_URL, "roni": RONI_URL, "roni_2dp": RONI_2DP_URL},
         "oni": oni,
         "roni": roni,
+        "roni_2dp": fetch_roni_2dp(roni),
         "latest": {"oni": max(oni), "roni": max(roni)},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -691,9 +691,10 @@
       const k = Object.keys(O.roni).sort().pop();
       if (k) {
         const v = O.roni[k], pill = document.getElementById('en-pill');
-        $set('en-ronid', `our estimate from OISST; CPC's official ${sg(v)} for ${season(k)}`);
+        const shown = O.roni_2dp && O.roni_2dp[k] != null ? O.roni_2dp[k] : v;   // two decimals where CPC gives them; graded on its one
+        $set('en-ronid', `our estimate from OISST; CPC's official ${sg(shown)} for ${season(k)}`);
         pill.textContent = Math.abs(v) < 0.5 ? 'ENSO-neutral' : `${strength(v)} ${v > 0 ? 'El Niño' : 'La Niña'}`;
-        pill.title = `CPC's official RONI for ${season(k)}: ${sg(v)} °C`;
+        pill.title = `CPC's official RONI for ${season(k)}: ${sg(shown)} °C`;
         pill.className = 'en-pill' + (Math.abs(v) < 0.5 ? ' neutral' : v < 0 ? ' cool' : '');
         pill.hidden = false;
       }

@@ -655,11 +655,13 @@ window.loadPlotly = function () {
   // Our OISST estimate minus CPC's published value over the last three seasons both have, per index, from the two
   // files the page already loads (enso_daily.json monthly, cpc_official.json): how far the estimate has been running
   // from the official number, measured rather than assumed.
+  // RONI to two decimals where the file has it: CPC displays one
+  function fine(O) { return O.roni_2dp && Object.keys(O.roni_2dp).length ? O.roni_2dp : null; }
   function estOffset(M, O) {
     if (!M || !M.months || !O) return null;
     var out = {};
     ["oni", "roni"].forEach(function (k) {
-      var pub = O[k] || {}, est = M[k] || [], rows = [];
+      var pub = (k === "roni" && fine(O)) || O[k] || {}, est = M[k] || [], rows = [];
       M.months.forEach(function (m, i) { if (pub[m] != null && est[i] != null) rows.push({ m: m, d: est[i] - pub[m] }); });
       rows = rows.slice(-3);
       if (!rows.length) return;
@@ -706,7 +708,7 @@ window.loadPlotly = function () {
     var O = window.CPCOFF, EO = estOffset(state.data && state.data.monthly, O);
     if (O && O.roni) {
       var mk = Object.keys(O.roni).sort().pop();
-      if (mk) chips.push({ l: "CPC RONI · " + season(mk), v: fmt(O.roni[mk]) + " °C",
+      if (mk) chips.push({ l: "CPC RONI · " + season(mk), v: ((fine(O) || {})[mk] != null ? fmt(fine(O)[mk]) : (O.roni[mk] > 0 ? "+" : "") + O.roni[mk].toFixed(1)) + " °C",
         s: "CPC's official index" + (O.oni && O.oni[mk] != null
             ? " · ONI " + fmt(O.oni[mk]) : "") + " · " + strengthName(O.roni[mk]),
         cls: tone(O.roni[mk]), strength: strengthClass(O.roni[mk]) });
