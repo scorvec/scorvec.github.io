@@ -263,10 +263,10 @@ PRODUCTS = [
                         "/ssw.html",
                         "Polar vortex and SSW outlook",
                         "Is a sudden warming coming in the next 15 days, what kind of event it is and whether it will reach the surface, with every chart "
-                        "behind the answer: each model's vortex to day 15 and GEPS and GEFS to day 35, every member's 10 hPa height, the 100 hPa heat flux, "
+                        "behind the answer: each model's vortex to day 15, GEPS and GEFS to day 35 and AIFS-SUBS to day 46, every member's 10 hPa height, the 100 hPa heat flux, "
                         "waves 1 and 2, the E–P flux, the polar-cap height from the ground to 10 hPa, and the AO and NAO.",
                         "Twice daily",
-                        "Sudden-warming odds and the vortex, days 1–35",
+                        "Sudden-warming odds and the vortex, days 1–46",
                     ),
                     (
                         "/stratosphere.html#c3svortex",
@@ -322,7 +322,7 @@ PRODUCTS = [
                         "GEPS, GEFS and AIFS-SUBS",
                         "Canada's GEPS and NOAA's GEFS extended ensembles to day 35, and now ECMWF's AIFS-SUBS beta model run for this site to day 46, one switch "
                         "between them: weekly anomalies, terciles, the change since the previous run, teleconnections, regimes, scenarios and the MJO "
-                        "(AIFS-SUBS: weekly maps so far; their polar vortex is on the stratosphere page).",
+                        "(AIFS-SUBS: no terciles or teleconnections yet; the polar vortex is on the stratosphere page).",
                         "GEFS and AIFS-SUBS daily, GEPS Mondays and Thursdays",
                         "Three extended ensembles, one switch, now with AIFS-SUBS",
                     )

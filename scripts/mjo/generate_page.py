@@ -322,7 +322,7 @@ def main():
         "           img: function (a) { return "
         + json.dumps({k: str(f) for k, (_, f) in EXTENDED.items()})
         + '[a]; }, bust: "hourly",\n'
-        '           cap: function () { return "From the extended runs on the <a href=\\"/subseasonal.html#mjo/phase\\">days 1–35 page</a>; '
+        '           cap: function () { return "From the extended runs on the <a href=\\"/subseasonal.html#mjo/phase\\">extended-range page</a>; '
         "each ellipse holds half of the members on its bead's day.\"; } },\n"
         '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'

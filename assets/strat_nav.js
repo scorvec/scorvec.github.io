@@ -15,14 +15,14 @@
   var HUB = [
     {label: "Polar vortex", items: [
       ["vortex","Vortex wind, height and temperature","","ssw sudden stratospheric warming polar vortex forecast u60 zonal wind weeks 3-5 verification skill error strength",
-        {label: "Show", items: [["vortex","Days 1–15"],["vortex35","Days 1–35"],["verify","Verification of recent runs"]]}],
+        {label: "Show", items: [["vortex","Days 1–15"],["vortex35","Extended range"],["verify","Verification of recent runs"]]}],
       ["t10","Maps: temperature, wind and height","","map maps temperature warming loop geopotential 1 hpa stratopause mesosphere",
         {label: "Show", items: [["t10","10 hPa temperature"],["vwinds","Winds, days 1–15"],["vloop35","Winds, days 1–35"],["z100","100 hPa height"],["upperstrat","Upper stratosphere"]]}],
       ["z10m","10 hPa height, every member","","members stamps postage 10 hpa height anomaly ensemble"],
       ["vshape","Vortex split or displaced, by member","","split displacement displaced shape"]]},
     {label: "Wave driving", items: [
       ["heatflux","100 hPa eddy heat flux","","vt eddy heat flux warning meter wave driving record",
-        {label: "Show", items: [["heatflux","Days 1–15"],["heatflux35","Days 1–35"],["fluxrec","Percentile in the record"]]}],
+        {label: "Show", items: [["heatflux","Days 1–15"],["heatflux35","Extended range"],["fluxrec","Percentile in the record"]]}],
       ["waves","Planetary waves 1 and 2","","wave1 wave2 planetary compass",
         {label: "Show", items: [["waves","Maps"],["compass","Wave phase and heat flux"]]}],
       ["epflux","E–P flux and momentum budget","","ep flux eliassen palm waveguide reflection refractive torque momentum budget",

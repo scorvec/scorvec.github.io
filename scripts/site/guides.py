@@ -93,8 +93,8 @@ GUIDES = [
     dict(
         slug="subseasonal",
         page="/subseasonal.html",
-        name="days 1–35 outlook",
-        desc="How the GEPS and GEFS days 1 to 35 outlooks are built and what each figure shows: the 1991-2020 "
+        name="extended-range outlook, days 1–46",
+        desc="How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 "
         "reference, each model's reforecast climatology and drift correction, the MJO, weekly maps and terciles, the "
         "change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.",
     ),

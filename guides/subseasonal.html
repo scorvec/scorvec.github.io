@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Methods: the days 1–35 outlook · Shawn Corvec</title>
-<meta name="description" content="How the GEPS and GEFS days 1 to 35 outlooks are built and what each figure shows: the 1991-2020 reference, each model&#x27;s reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.">
+<title>Methods: the extended-range outlook, days 1–46 · Shawn Corvec</title>
+<meta name="description" content="How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 reference, each model&#x27;s reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.">
 <link rel="canonical" href="https://scorvec.com/guides/subseasonal.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Methods: the days 1–35 outlook">
-<meta property="og:description" content="How the GEPS and GEFS days 1 to 35 outlooks are built and what each figure shows: the 1991-2020 reference, each model&#x27;s reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.">
+<meta property="og:title" content="Methods: the extended-range outlook, days 1–46">
+<meta property="og:description" content="How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 reference, each model&#x27;s reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.">
 <meta property="og:url" content="https://scorvec.com/guides/subseasonal.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -19,8 +19,8 @@
 {
  "@context": "https://schema.org",
  "@type": "TechArticle",
- "headline": "Methods: the days 1–35 outlook",
- "description": "How the GEPS and GEFS days 1 to 35 outlooks are built and what each figure shows: the 1991-2020 reference, each model's reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.",
+ "headline": "Methods: the extended-range outlook, days 1–46",
+ "description": "How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 reference, each model's reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.",
  "url": "https://scorvec.com/guides/subseasonal.html",
  "inLanguage": "en",
  "author": {
@@ -178,7 +178,7 @@
               <div>
                 <h3>Forecasts</h3>
                 <ul>
-                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–35</span></a></li>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–46</span></a></li>
                   <li><a href="/stratosphere.html#c3svortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex from C3S and SEAS5</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
@@ -267,18 +267,19 @@
 <!-- sh:end -->
 <main id="main">
 <article class="topic guide">
-  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Days 1–35 outlook</p>
-  <h1>Methods: the days 1–35 outlook</h1>
-  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/subseasonal.html">Open the days 1–35 outlook</a></p>
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Extended-range outlook, days 1–46</p>
+  <h1>Methods: the extended-range outlook, days 1–46</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/subseasonal.html">Open the extended-range outlook, days 1–46</a></p>
 <nav class="toc" aria-label="Figures"><dl><dt>How every figure is built</dt><dd><a href="#reference">The reference period</a><a href="#climatology">The model climatology and its corrections</a><a href="#caveats">Caveats and data</a><a href="#gefsbuild">GEFS: the reforecast and today&rsquo;s drift</a><a href="#drift">GEFS: the drift correction figure</a></dd><dt>The figures</dt><dd><a href="#mjo">MJO</a><a href="#weekly">Weekly means, weeks 1&ndash;5</a><a href="#probs">Weekly terciles</a><a href="#change">Change against the previous run</a><a href="#telecon">Teleconnections</a><a href="#regimes">Weather regimes</a><a href="#clusters">500&nbsp;hPa scenarios</a><a href="#daily">Daily animation</a><a href="#stratlink">The stratosphere</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
-<p>Days 1 to 35 from two ensembles behind one switch: ECCC&rsquo;s <b>GEPS</b> (21 members, Monday and Thursday runs) and
+<p>The extended range from three ensembles behind one switch. Two run to day 35: ECCC&rsquo;s <b>GEPS</b> (21 members, Monday and Thursday runs) and
 NOAA&rsquo;s <a href="/subseasonal.html?model=gefs"><b>GEFS</b></a> (31 members, every day&rsquo;s 00Z run). Both are read
 against the 1991&ndash;2020 normal with the model&rsquo;s own drift removed first, and every calibrated panel &mdash;
 teleconnections, tercile maps, regimes, scenarios and the MJO &mdash; is scored on the model&rsquo;s own reforecast: the
 2001&ndash;2020 GEPS8 hindcast for GEPS, the 2000&ndash;2019 GEFSv12 reforecast for GEFS. This guide describes GEPS in
-full; a paragraph headed <b>GEFS</b> under each figure says where that model&rsquo;s view differs.</p>
+full; a paragraph headed <b>GEFS</b> under each figure says where that model&rsquo;s view differs. The third, ECMWF&rsquo;s
+<a href="/subseasonal.html?model=aifssubs"><b>AIFS-SUBS</b></a> beta model, runs to day 46 and has its own section below.</p>
 </section>
 
 <h2>How every figure is built</h2>
