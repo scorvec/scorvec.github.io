@@ -537,6 +537,12 @@ levels, GEFS and AIFS-ENS agree: on the 30 September analysis their [v&prime;&th
 correlates at 0.98&ndash;1.00 with amplitudes within 10&nbsp;%. <b>No GEPS:</b> ECCC&rsquo;s Datamart publishes GEPS
 winds and temperatures above 100&nbsp;hPa only at 50 and 10&nbsp;hPa, too few levels to resolve the flux&rsquo;s
 divergence in the stratosphere.</p>
+<p><b>AIFS-SUBS, days 1 to 46.</b> The same calculation for every member of ECMWF&rsquo;s sub-seasonal machine-learning
+model, which this site runs once a day, shown as weekly means: the flux is computed in each member and each day, then
+averaged. The model has 18 levels, the top five at 50, 30, 10, 5 and 2&nbsp;hPa, so the
+stratosphere is coarser than in GEFS and the hatched one-sided layer is 2&ndash;5&nbsp;hPa. ECMWF&rsquo;s open data does
+not hold the 70, 30, 5 and 2&nbsp;hPa levels, so the run&rsquo;s starting state takes them from the GFS and Canadian
+analyses. The model&rsquo;s drift is not removed and its flux has not been verified.</p>
 <p><b>How it is computed.</b> F<sub>&phi;</sub>&nbsp;=&nbsp;&minus;a&nbsp;cos&phi;&nbsp;[u&prime;v&prime;] and
 F<sub>p</sub>&nbsp;=&nbsp;a&nbsp;cos&phi;&nbsp;f&nbsp;[v&prime;&theta;&prime;]/[&theta;]<sub>p</sub>, with the
 zonal-mean static stability [&theta;]<sub>p</sub> at each latitude and level; the eddies are zonal wavenumbers 1&ndash;3. Vertical
@@ -563,7 +569,7 @@ the shading. One fixed scale serves every frame and every run, so arrow lengths 
 from day to day; the rare arrow longer than the frame can hold is drawn at the maximum length in red.
 The dashed magenta line is where the zonal-mean wind equals the wave-1 Charney&ndash;Drazin critical
 velocity: wave 1 propagates upward only where 0&nbsp;&lt;&nbsp;&#363;&nbsp;&lt;&nbsp;U<sub>c</sub>.</p>
-<p class="src"><b>Sources.</b> NOAA GEFS (Global Ensemble Forecast System), control + 30 perturbed members, 0.5&deg;, u, v and T at 31 levels 1000&ndash;1&nbsp;hPa from NOAA&rsquo;s open data on AWS (noaa-gefs-pds; public domain) &middot; per-member fluxes averaged &middot; QG E&ndash;P flux, wavenumbers 1&ndash;3, zonal-mean static stability, below-ground levels masked from surface pressure &middot; analysis plus daily steps to day&nbsp;15 &middot; updated each 00/12Z cycle &middot; Edmon, Hoskins &amp; McIntyre 1980, <i>J. Atmos. Sci.</i> 37, 2600&ndash;2616 &middot; Jucker 2021, <i>Atmos. Sci. Lett.</i> 22, e1020 &middot; Charney &amp; Drazin 1961, <i>J. Geophys. Res.</i> 66, 83&ndash;109 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+<p class="src"><b>Sources.</b> NOAA GEFS (Global Ensemble Forecast System), control + 30 perturbed members, 0.5&deg;, u, v and T at 31 levels 1000&ndash;1&nbsp;hPa from NOAA&rsquo;s open data on AWS (noaa-gefs-pds; public domain) &middot; per-member fluxes averaged &middot; QG E&ndash;P flux, wavenumbers 1&ndash;3, zonal-mean static stability, below-ground levels masked from surface pressure &middot; analysis plus daily steps to day&nbsp;15 &middot; updated each 00/12Z cycle &middot; ECMWF AIFS-SUBS v0.1 (beta, weights CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open data, 18 levels 1000&ndash;2&nbsp;hPa, weekly means, updated daily &middot; Edmon, Hoskins &amp; McIntyre 1980, <i>J. Atmos. Sci.</i> 37, 2600&ndash;2616 &middot; Jucker 2021, <i>Atmos. Sci. Lett.</i> 22, e1020 &middot; Charney &amp; Drazin 1961, <i>J. Geophys. Res.</i> 66, 83&ndash;109 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
 </section>
 
 <section id="refract">
