@@ -1,0 +1,44 @@
+name: SACZ outlook reference
+# Dispatch-only: the ingredients' normals, the weights and the held-out skill of the SACZ outlook, from ERA5 and NOAA's
+# OLR record, 1991-2020 (scripts/mjo/src/build_sacz_ref.py). Commits scripts/mjo/data/reference/sacz_ref.json.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sacz-ref
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/lib
+            scripts/mjo/src
+            scripts/mjo/data/reference
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas xarray "zarr<3" gcsfs dask netCDF4
+      - run: python scripts/mjo/src/build_sacz_ref.py --work /tmp/sacz
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/mjo/data/reference/sacz_ref.json
+          cp "$F" /tmp/sacz_ref.json
+          for i in 1 2 3 4 5; do
+            git fetch --filter=blob:none origin main && git reset --hard origin/main || { sleep 5; continue; }
+            cp /tmp/sacz_ref.json "$F"; git add -f "$F"
+            if git diff --staged --quiet; then echo "unchanged"; exit 0; fi
+            git commit -q -m "SACZ outlook reference"
+            if git push; then exit 0; fi
+            sleep 5
+          done
+          exit 1
