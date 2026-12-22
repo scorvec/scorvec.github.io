@@ -396,24 +396,33 @@ def parts_figure(d: dict, evs: list[dict], out: Path, key: str, parts: dict, hea
     plt.close(fig)
 
 
-def balance(d: dict, evs: list[dict]) -> list[dict]:
-    """The equatorial Pacific's upper-ocean heat against its surface, by event, in ZJ since the heat content's peak:
-    what the top 300 m lost (CPC's 160°E-80°W index, the flux region's own box) and what of it the surface's extra loss
-    accounts for. Both run from mid-month to mid-month. The current event's last point is the mooring index's latest
-    15-day mean, as a change from its own last full month."""
-    hc = WD.cpc_heat_content()
-    w = d["weights"]["eq"]
-    s, n = month_table(d, "net", w)
-    energy = s * n * 86400.0 * w.sum() / ZJ
+def heat_peaks(evs: list[dict], hc: pd.Series) -> list[dict]:
+    """The events with the month their equatorial heat content peaked (top). Two warm winters in a row behind one peak
+    are one event."""
     out = []
     for e in evs:
         span = hc[pd.Period(f"{e['onset']}-01", "M") : pd.Period(f"{e['onset'] + 1}-03", "M")]
         if span.empty:
             continue
         top = span.idxmax()
-        if out and out[-1]["top"] == top:  # one peak behind two warm winters in a row: one event
+        if out and out[-1]["top"] == top:
             out[-1]["label"] = out[-1]["label"][:4] + "–" + e["label"][-2:]
             continue
+        out.append(dict(e, top=top))
+    return out
+
+
+def balance(d: dict, evs: list[dict], hc: pd.Series) -> list[dict]:
+    """The equatorial Pacific's upper-ocean heat against its surface, by event, in ZJ since the heat content's peak:
+    what the top 300 m lost (CPC's 160°E-80°W index, the flux region's own box) and what of it the surface's extra loss
+    accounts for. Both run from mid-month to mid-month. The current event's last point is the mooring index's latest
+    15-day mean, as a change from its own last full month."""
+    w = d["weights"]["eq"]
+    s, n = month_table(d, "net", w)
+    energy = s * n * 86400.0 * w.sum() / ZJ
+    out = []
+    for e in heat_peaks(evs, hc):
+        top = e["top"]
         months = pd.period_range(top, top + AFTER, freq="M")
         lost = ((hc[top] - hc.reindex(months)) * COLUMN * w.sum() / ZJ).to_numpy()
         flux = energy.reindex(months).to_numpy()
@@ -422,7 +431,7 @@ def balance(d: dict, evs: list[dict]) -> list[dict]:
         x, lost, up = np.arange(AFTER + 1.0)[ok], lost[ok], up[ok]
         if e.get("current"):
             x, lost, up = latest_point(d, x, lost, up, top, w)
-        out.append(dict(e, top=top, x=x, lost=lost, up=up))
+        out.append(dict(e, x=x, lost=lost, up=up))
     return out
 
 
@@ -446,8 +455,8 @@ def latest_point(d: dict, x, lost, up, top: pd.Period, w: np.ndarray) -> tuple:
     )
 
 
-def balance_figure(d: dict, evs: list[dict], out: Path) -> None:
-    rows = balance(d, evs)
+def balance_figure(d: dict, evs: list[dict], hc: pd.Series, out: Path) -> None:
+    rows = balance(d, evs, hc)
     cur = next((r for r in rows if r.get("current") and len(r["x"]) > 1), None)
     if cur is None:
         return
@@ -538,7 +547,7 @@ def band_change(ocean: tuple, a: pd.Period, b: pd.Period) -> np.ndarray:
     return np.array([(change * w).sum() for w in share])
 
 
-def where_figures(evs: list[dict], out: Path, out_map: Path) -> None:
+def where_figures(evs: list[dict], hc: pd.Series, out: Path, out_map: Path) -> None:
     """Where the equatorial Pacific's heat went after its peak: by latitude through this event, by band against past
     events at the same stage, and the map of the change."""
     ocean = ocean_heat()
@@ -549,11 +558,10 @@ def where_figures(evs: list[dict], out: Path, out_map: Path) -> None:
     months, heat, area = ocean
     box = area * region_weights(np.ones_like(area))["eq"].astype(bool)
     eq = pd.Series((heat * box).sum((1, 2)) / box.sum() * 1e9 / COLUMN, index=months)
-    peaks = {}
-    for e in evs:
-        span = eq[pd.Period(f"{e['onset']}-01", "M") : pd.Period(f"{e['onset'] + 1}-03", "M")]
-        if len(span) and span.idxmax() not in peaks.values():
-            peaks[e["label"]] = span.idxmax()
+    both = pd.concat([eq, hc], axis=1).dropna()
+    print(f"GODAS table against CPC's index, its box: r {both.corr().iloc[0, 1]:.3f} over {len(both)} months")
+    evs = heat_peaks(evs, hc)
+    peaks = {e["label"]: e["top"] for e in evs}
     top, last = peaks[cur["label"]], months[-1]
     stage = (last - top).n
     if stage < 1:
@@ -910,11 +918,12 @@ def main() -> int:
         f"{against} Radiated away: longwave lost by the air, up and down, less the sunlight it absorbs.",
     )
     daily_figure(d, ASSETS / "heat_release_daily.webp")
-    where_figures(evs, ASSETS / "heat_release_where.webp", ASSETS / "heat_release_where_map.webp")
     try:
-        balance_figure(d, evs, ASSETS / "heat_release_balance.webp")
+        hc = WD.cpc_heat_content()
+        where_figures(evs, hc, ASSETS / "heat_release_where.webp", ASSETS / "heat_release_where_map.webp")
+        balance_figure(d, evs, hc, ASSETS / "heat_release_balance.webp")
     except (OSError, RuntimeError) as e:  # CPC's table not reachable
-        print(f"::warning::heat balance not drawn ({e}); the previous figure stays")
+        print(f"::warning::heat balance not drawn ({e}); the previous figures stay")
     last = f"{d['days'][-1]:%Y-%m-%d}" if d["days"].size else "none"
     print(
         f"months to {d['months'][-1]}, days to {last} ({int((d['source'] == 'gdps').sum())} from GDPS, {d['overlap']} shared days)"
