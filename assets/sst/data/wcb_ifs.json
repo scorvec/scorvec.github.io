@@ -163,8 +163,8 @@
   "bytes": 9948687073,
   "wire": 6266431728,
   "steps": 17,
-  "identify_s": 557.8,
-  "wall_s": 496.7,
+  "identify_s": 695.0,
+  "wall_s": 541.6,
   "workers": 3
  }
 }
