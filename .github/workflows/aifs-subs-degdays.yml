@@ -2,19 +2,47 @@ name: AIFS-SUBS degree-day tables
 # Dispatch-only: the two tables of the AIFS-SUBS degree days (scripts/gefs/aifs_degdays.py), into release
 # aifs-subs-ref-v1: the model's 2 m temperature drift from the start dates whose hindcast normals exist
 # (scripts/aifssubs/hindcast.py drift; run it again when more do), and with fit=true the regression from the 00 UTC
-# temperature to CPC's daily mean per climate division (scripts/aifssubs/degdays_fit.py).
+# temperature to CPC's daily mean per climate division (scripts/aifssubs/degdays_fit.py). With series=true it only
+# gathers the equatorial bands and the divisions' temperatures of every hindcast (scripts/aifssubs/mjo_degdays.py).
 on:
   workflow_dispatch:
     inputs:
       fit:
         description: "true: fit the regression again as well"
         default: "false"
+      series:
+        description: "true: only gather the hindcast series of the MJO comparison"
+        default: "false"
 permissions:
   contents: write
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 jobs:
+  series:
+    if: inputs.series == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install --quiet -c scripts/constraints.txt numpy pandas pyproj eccodes
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - run: |
+          mkdir -p /tmp/dd
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -D /tmp/dd
+          gh release download rmm-era5-v1 --repo "$GITHUB_REPOSITORY" -p era5_rmm_bands.npz -D /tmp/dd
+          python scripts/aifssubs/mjo_degdays.py --fit /tmp/dd/aifssubs_degdays_fit.npz --bands /tmp/dd/era5_rmm_bands.npz --out aifssubs_hcseries.npz
+          gh release upload aifs-subs-ref-v1 aifssubs_hcseries.npz --clobber --repo "$GITHUB_REPOSITORY"
   tables:
+    if: inputs.series != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
