@@ -108,3 +108,39 @@ jobs:
             sleep $((60 * i))
           done
           echo "::error::$ID was run but not kept"; exit 1
+  normals:
+    needs: [plan, start]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}      # a start date with all its years held gets its normals
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas scipy
+      - name: Normals of each start date that is complete and has none yet
+        env:
+          STARTS: ${{ inputs.starts || '1222,1229,0105,0112,0119,0126,0202,0209,0216,0223' }}
+        run: |
+          mkdir -p /tmp/hc/ref; cd /tmp/hc
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p era5_00z_1991-2020.npz -D ref
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
+          gh release view aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > made.txt
+          fail=0
+          for md in ${STARTS//,/ }; do
+            grep -q "aifssubs_hcnormal_$md.npz" made.txt && continue
+            n=$(grep -c "^hc_${md}_" held.txt || true)
+            if [ "$n" -lt 20 ]; then echo "::notice::$md: $n of 20 years held, no normals yet"; continue; fi
+            gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" -p "hc_${md}_*.npz" -D held
+            python "$GITHUB_WORKSPACE/scripts/aifssubs/hindcast.py" normals "$md" --held held --ref ref/era5_00z_1991-2020.npz \
+              --out "aifssubs_hcnormal_$md.npz" \
+              && gh release upload aifs-subs-ref-v1 "aifssubs_hcnormal_$md.npz" --clobber --repo "$GITHUB_REPOSITORY" || fail=1
+            rm -rf held
+          done
+          exit $fail

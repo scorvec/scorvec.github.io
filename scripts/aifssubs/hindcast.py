@@ -3,6 +3,7 @@
 
     python hindcast.py plan --held HELD.txt                    the starts still to run, as a job matrix
     python hindcast.py pack part.npz --out hc_1222_1991.npz    a start's members (reduce.py --runs) packed to keep
+    python hindcast.py normals 1222 --held DIR --ref era5_00z_1991-2020.npz --out OUT    one start date's normals
 
 Ten weekly starts, 22 December to 23 February, in each of YEARS, two members a start. The years are 20 of the 30 of the
 1991-2020 normal, placed evenly about its middle, so that the hindcast's mean and the ERA5 normal stand at the same point
@@ -17,6 +18,11 @@ A packed file (release aifs-subs-hindcast-v1) holds, for days 1-46 as reduce.py 
   s, band, sacz, s_*   every member's vortex scalars, equatorial band, convergence-zone ingredients and heat fluxes
   p_*            the members' summed E-P flux quadratics (ep_n members)
 The fields are int16, gefs_daily.unpack(tag, q) giving the value.
+
+A start date's normals (aifssubs_hcnormal_<MMDD>.npz, release aifs-subs-ref-v1) are the means over its twenty years by
+lead day, under the same names, with the spread of the yearly means of the scalars (s_sd) and of the weekly fields
+(sd_<tag>). `normals` also prints the drift: the weekly hindcast mean less the ERA5 normal of the same days, beside the
+size that twenty years' sampling alone would give it.
 """
 
 from __future__ import annotations
@@ -73,6 +79,59 @@ def pack(a):
     print(f"{a.out}: {n} members, {Path(a.out).stat().st_size / 1e6:.0f} MB")
 
 
+def normals(a):
+    import pandas as pd
+    import reduce
+
+    GD, R = reduce.modules()
+    files = [Path(a.held) / f"hc_{a.start}_{y}.npz" for y in YEARS]
+    if missing := [f.name for f in files if not f.exists()]:
+        sys.exit(f"{a.start}: not held: {', '.join(missing)}")
+    fields = {f"d_{t}": t for t in GD.TABLE} | {f"m_{t}": t for t in GD.MEMBER25} | {"n_zg10": "zg10"}
+    total, weeks, scalars, plain = {}, {t: [] for t in GD.TABLE}, [], {}
+    for f in files:
+        z = np.load(f)
+        for k, t in fields.items():
+            x = GD.unpack(t, z[k])
+            x = x if k[0] == "d" else x.mean(0)
+            total[k] = total.get(k, 0) + x / len(files)
+            if k[0] == "d":
+                weeks[t].append(GD.weekly(x))
+        scalars.append(z["s"].mean(0))
+        for k in z.files:
+            if k == "band" or k == "sacz" or k.startswith("s_"):
+                plain[k] = plain.get(k, 0) + z[k].mean(0) / len(files)
+            elif k.startswith("p_") and k[2:] not in reduce.EP_AXES:
+                plain[k] = plain.get(k, 0) + z[k] / (int(z["ep_n"]) * len(files))
+    sd = {t: np.std(w, axis=0, ddof=1) for t, w in weeks.items()}
+    np.savez_compressed(
+        a.out,
+        years=np.array(YEARS),
+        scalars=z["scalars"],
+        lev=z["lev"],
+        **{k: z[k] for k in z.files if k[2:] in reduce.EP_AXES},
+        s=np.mean(scalars, 0),
+        s_sd=np.std(scalars, axis=0, ddof=1),
+        **{k: GD.pack(fields[k], v) for k, v in total.items()},
+        **{f"sd_{t}": v.astype("float32") for t, v in sd.items()},
+        **{k: v.astype("float32") for k, v in plain.items()},
+    )
+    # a leap start year and a common one place the same start on one common-year day: any of them dates the normal
+    era5 = reduce.normals(pd.Timestamp(f"2001-{a.start[:2]}-{a.start[2:]}"), GD, R, a.ref)
+    w = np.cos(np.deg2rad(R.LAT))[:, None]
+    print(f"{a.start}: hindcast mean less the ERA5 1991-2020 normal: global mean / RMS (RMS from sampling alone)")
+    for t in GD.TABLE:
+        if f"d_{t}" not in era5 or not np.isfinite(era5[f"d_{t}"]).all():
+            print(f"  {t:6s} no ERA5 normal")
+            continue
+        diff = GD.weekly(total[f"d_{t}"]) - GD.weekly(era5[f"d_{t}"])
+        rows = []
+        for d, s in zip(diff, sd[t]):
+            mean, rms, noise = ((x * w).sum() / (w.sum() * d.shape[1]) for x in (d, d**2, s**2 / len(files)))
+            rows.append(f"{mean:+.2f}/{rms**0.5:.2f} ({noise**0.5:.2f})")
+        print(f"  {t:6s} " + "  ".join(rows))
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -86,5 +145,11 @@ if __name__ == "__main__":
     q.add_argument("--members", type=int, default=2, help="members the start must hold")
     q.add_argument("--out", required=True)
     q.set_defaults(run=pack)
+    q = sub.add_parser("normals")
+    q.add_argument("start", help="MMDD")
+    q.add_argument("--held", required=True, help="the directory of packed files")
+    q.add_argument("--ref", required=True, help="the ERA5 00 UTC normals the drift is measured against")
+    q.add_argument("--out", required=True)
+    q.set_defaults(run=normals)
     a = p.parse_args()
     a.run(a)
