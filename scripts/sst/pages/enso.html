@@ -463,7 +463,6 @@ window.loadPlotly = function () {
     });
     return out.oni || out.roni ? out : null;
   }
-  function offTag(o, name) { return o ? " · ran " + fmt(o.last) + " vs CPC's " + name + " in " + season(o.m1).slice(0, 3) : ""; }
   function offRange(o) { return o.lo === o.hi ? fmt(o.lo) : fmt(o.lo) + " to " + fmt(o.hi); }
   // ±0.13 °C (1σ): the scatter of OISST against CPC's ERSSTv6 on a matched base, the estimate's stated uncertainty
   function offSentence(E) {
@@ -478,8 +477,17 @@ window.loadPlotly = function () {
                 : "Over " + when + ", " + parts.join(" and ") + ".";
   }
 
+  // an estimate on CPC's scale: less what it ran above CPC's in the newest season both have
+  function onCpc(v, o) { return v == null || !o ? v : v - o.last; }
+  function estNote(v, o, name) {
+    return o ? "on CPC's scale: our OISST " + fmt(v) + " less the " + fmt(o.last) + " it ran against CPC's " + name + " in " + season(o.m1).slice(0, 3)
+             : "3-mo convention · OISST, not CPC official";
+  }
+
   function buildChips(L) {
-    var st = ensoState(L.oni, L.roni);
+    var O = window.CPCOFF, EO = estOffset(state.data && state.data.monthly, O);
+    var oniE = onCpc(L.oni, EO && EO.oni), roniE = onCpc(L.roni, EO && EO.roni);
+    var st = ensoState(oniE, roniE);
     // CPC's thresholds on |index|: 0.5 weak, 1.0 moderate, 1.5 strong, 2.0 very strong.
     // The official chip is shaded by the strength of the event, not just its sign, because
     // that is the number a reader anchors on.
@@ -497,7 +505,6 @@ window.loadPlotly = function () {
     }
     var chips = [];
     // CPC's own latest, first: the official record, ahead of our estimate of it.
-    var O = window.CPCOFF, EO = estOffset(state.data && state.data.monthly, O);
     if (O && O.roni) {
       var mk = Object.keys(O.roni).sort().pop();
       if (mk) chips.push({ l: "CPC RONI · " + season(mk), v: ((fine(O) || {})[mk] != null ? fmt(fine(O)[mk]) : (O.roni[mk] > 0 ? "+" : "") + O.roni[mk].toFixed(1)) + " °C",
@@ -510,7 +517,7 @@ window.loadPlotly = function () {
       // ENSO index in Feb 2026, so the grading follows CPC -- what is unofficial
       // here is the DATASET (OISST, not CPC's ERSST) and the unclosed month.
       { l: "ENSO state · " + season(L.oni_month), v: st.name, s: st.sub + " (estimates)",
-        cls: tone(L.roni), prelim: true, txt: true },
+        cls: tone(roniE), prelim: true, txt: true },
       { l: "Daily Niño-3.4", v: fmt(L.nino34) + " °C", s: "single day, " + L.date, wk: arrow(L.nino34_d7),
         cls: tone(L.nino34) },
       { l: "Daily RONI", v: fmt(L.roni_d) + " °C", s: "single day, σ-scaled relative Niño-3.4", wk: arrow(L.roni_d_d7),
@@ -522,12 +529,12 @@ window.loadPlotly = function () {
       // OISST v2.1 on a fixed 1991-2020 base, so it can differ from the official
       // number. It is also PRELIMINARY: the convention is a CENTRED 3-month mean,
       // so the month shown is built partly from the current, incomplete month.
-      { l: "ONI est. · " + season(L.oni_month), v: fmt(L.oni) + " °C",
-        s: "3-mo convention · OISST, not CPC official · preliminary" + offTag(EO && EO.oni, "ONI"),
-        cls: tone(L.oni), prelim: true },
-      { l: "RONI est. · " + season(L.oni_month), v: fmt(L.roni) + " °C",
-        s: "3-mo, σ-scaled · OISST, not CPC official · preliminary" + offTag(EO && EO.roni, "RONI"),
-        cls: tone(L.roni), prelim: true },
+      { l: "ONI est. · " + season(L.oni_month), v: fmt(oniE) + " °C",
+        s: estNote(L.oni, EO && EO.oni, "ONI"),
+        cls: tone(oniE), prelim: true },
+      { l: "RONI est. · " + season(L.oni_month), v: fmt(roniE) + " °C",
+        s: estNote(L.roni, EO && EO.roni, "RONI"),
+        cls: tone(roniE), prelim: true },
       { l: "Tropical mean 20S–20N", v: fmt(L.trop) + " °C", s: "the warming background", wk: arrow(L.trop_d7),
         cls: "neut" },
     ]);

@@ -683,7 +683,10 @@
                       (D.final_through && L.date > D.final_through ? ', preliminary' : ''));
       // a centred season is still open until its last month has closed
       if (L.roni != null) {
-        $set('en-roni', sg(L.roni));
+        // on CPC's scale: less what the estimate ran above CPC's value in the newest season both have
+        const pub = (O && (O.roni_2dp || O.roni)) || {}, M = D.monthly || { months: [], roni: [] };
+        const both = M.months.map((m, i) => [m, M.roni[i]]).filter(([m, x]) => x != null && pub[m] != null).pop();
+        $set('en-roni', sg(L.roni - (both ? both[1] - pub[both[0]] : 0)));
         $set('en-ronil', `RONI, ${season(L.oni_month)}${L.date.slice(0, 7) <= nextMonth(L.oni_month) ? ' so far' : ''}`);
       }
     }
@@ -691,10 +694,9 @@
       const k = Object.keys(O.roni).sort().pop();
       if (k) {
         const v = O.roni[k], pill = document.getElementById('en-pill');
-        const shown = O.roni_2dp && O.roni_2dp[k] != null ? O.roni_2dp[k] : v;   // two decimals where CPC gives them; graded on its one
-        $set('en-ronid', `our estimate from OISST; CPC's official ${sg(shown)} for ${season(k)}`);
+        $set('en-ronid', `our estimate on CPC's scale; CPC's official ${sg(v)} for ${season(k)}`);
         pill.textContent = Math.abs(v) < 0.5 ? 'ENSO-neutral' : `${strength(v)} ${v > 0 ? 'El Niño' : 'La Niña'}`;
-        pill.title = `CPC's official RONI for ${season(k)}: ${sg(shown)} °C`;
+        pill.title = `CPC's official RONI for ${season(k)}: ${sg(v)} °C`;
         pill.className = 'en-pill' + (Math.abs(v) < 0.5 ? ' neutral' : v < 0 ? ' cool' : '');
         pill.hidden = false;
       }
