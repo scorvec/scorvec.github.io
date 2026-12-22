@@ -1,21 +1,22 @@
 name: AIFS-SUBS run (members)
-# Dispatch-only: a run of AIFS-SUBS v0.1 on the runners' CPUs. The members are split over `parts` jobs
-# (scripts/aifssubs/run.py: a member's seed is its index, so the parts are independent), each reducing its own
+# A run of AIFS-SUBS v0.1 on the runners' CPUs, for a day whose run has not reached release aifs-subs-run by other
+# means: with publish=true it does nothing when the release already holds the cycle. The members are split over `parts`
+# jobs (scripts/aifssubs/run.py: a member's seed is its index, so the parts are independent), each reducing its own
 # members (scripts/aifssubs/reduce.py); one job then joins the parts into the files the figures are drawn from. A
-# member takes 10 to 45 minutes, by the processor the job lands on. With publish=true the files go to release
-# aifs-subs-run and "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
+# member takes about 15 minutes on an ARM runner. With publish=true the files go to release aifs-subs-run and
+# "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
 on:
   workflow_dispatch:
     inputs:
       cycle:
-        description: "cycle date, YYYY-MM-DD (00 UTC)"
-        required: true
+        description: "cycle date, YYYY-MM-DD (00 UTC; empty: today)"
+        default: ""
       members:
         description: "members in all"
-        default: "101"
+        default: "51"
       parts:
         description: "jobs the members are split over"
-        default: "10"
+        default: "17"
       days:
         description: "days to run (46 = the model's range)"
         default: "46"
@@ -28,20 +29,34 @@ permissions:
   actions: write           # dispatching the drawing workflow
 
 concurrency:
-  group: aifs-subs-run-${{ inputs.cycle }}
+  group: aifs-subs-run
   cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  DAYS: ${{ inputs.days || '46' }}
+  PUBLISH: ${{ inputs.publish || 'true' }}      # a scheduled run has no inputs and publishes
 
 jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
       parts: ${{ steps.split.outputs.parts }}
+      cycle: ${{ steps.split.outputs.cycle }}
     steps:
       - id: split
         env:
-          N: ${{ inputs.members }}
-          P: ${{ inputs.parts }}
+          CYCLE: ${{ inputs.cycle }}
+          N: ${{ inputs.members || '51' }}
+          P: ${{ inputs.parts || '17' }}
         run: |
+          CYCLE="${CYCLE:-$(date -u +%F)}"
+          echo "cycle=$CYCLE" >> "$GITHUB_OUTPUT"
+          gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
+          if [ "$PUBLISH" = true ] && grep -qx "aifssubs2_${CYCLE//-/}.npz" held.txt; then
+            echo "::notice::the $CYCLE run is already published"
+            echo "parts=[]" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           n, p = int(os.environ["N"]), int(os.environ["P"])
@@ -50,10 +65,12 @@ jobs:
           PY
   members:
     needs: plan
-    runs-on: ubuntu-latest
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-24.04-arm      # every one has fast bfloat16; the x86 runners are a mix
     timeout-minutes: 355
     strategy:
       fail-fast: false
+      max-parallel: 16
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
@@ -68,7 +85,7 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: |
-          pip install --quiet torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet anemoi-inference==0.11.0 anemoi-models==0.9.6 anemoi-transform==0.4.1 anemoi-utils==0.5.6 \
             earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 huggingface_hub scipy pandas
       - name: Restore the checkpoint
@@ -83,11 +100,11 @@ jobs:
           python -c "from huggingface_hub import hf_hub_download as g; g('ecmwf/aifs-subs-0.1', 'aifs-subs-crps-0.1.ckpt', local_dir='/tmp/aifssubs/model')"
       - name: Run
         run: |
-          python -W ignore scripts/aifssubs/run.py "${{ inputs.cycle }}T00" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
-            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ matrix.part.first }}" --members "${{ matrix.part.members }}" --days "${{ inputs.days }}"
+          python -W ignore scripts/aifssubs/run.py "${{ needs.plan.outputs.cycle }}T00" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
+            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ matrix.part.first }}" --members "${{ matrix.part.members }}" --days "$DAYS"
       - name: Reduce the part's members
         env:
-          C: ${{ inputs.cycle }}
+          C: ${{ needs.plan.outputs.cycle }}
           FIRST: ${{ matrix.part.first }}
         run: |
           python -W ignore scripts/aifssubs/reduce.py "$C" --runs /tmp/aifssubs/out --out "$(printf '/tmp/aifssubs/part_%03d.npz' "$FIRST")"
@@ -98,12 +115,10 @@ jobs:
           retention-days: 3
           compression-level: 0
   reduce:
-    needs: members
-    if: ${{ !cancelled() }}          # a part that failed costs its members, not the run
+    needs: [plan, members]
+    if: ${{ !cancelled() && needs.members.result != 'skipped' }}      # a part that failed costs its members, not the run
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -123,22 +138,27 @@ jobs:
       - name: Join the parts (normals from release aifs-subs-ref-v1)
         id: reduce
         env:
-          C: ${{ inputs.cycle }}
+          C: ${{ needs.plan.outputs.cycle }}
+          WANT: ${{ inputs.members || '51' }}
         run: |
           ls -l /tmp/aifssubs/parts
+          n=$(python -c "import glob, numpy as np; print(sum(len(np.load(p)['members']) for p in glob.glob('/tmp/aifssubs/parts/*.npz')))")
+          [ $((4 * n)) -ge $((3 * WANT)) ] || { echo "::error::$n of $WANT members: too few to publish"; exit 1; }
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p era5_00z_1991-2020.npz -D /tmp/aifssubs/ref
           python -W ignore scripts/aifssubs/reduce.py "$C" --parts /tmp/aifssubs/parts --ref /tmp/aifssubs/ref/era5_00z_1991-2020.npz --out /tmp/aifssubs/site
           rm -f /tmp/aifssubs/site/aifssubs2_full_*.npz
           echo "date=$(echo "$C" | tr -d -)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
-          name: reduced-${{ inputs.cycle }}
+          name: reduced-${{ needs.plan.outputs.cycle }}
           path: /tmp/aifssubs/site/*.npz
           retention-days: 5
       - name: Publish and draw
-        if: inputs.publish == 'true'
+        if: env.PUBLISH == 'true'
         env:
           D: ${{ steps.reduce.outputs.date }}
         run: |
+          gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
+          if grep -qx "aifssubs2_$D.npz" held.txt; then echo "::notice::the $D run was published meanwhile: it stays"; exit 0; fi
           gh release upload aifs-subs-run /tmp/aifssubs/site/*.npz --clobber --repo "$GITHUB_REPOSITORY"
           gh workflow run aifs-subs.yml --repo "$GITHUB_REPOSITORY" -f date="$D"

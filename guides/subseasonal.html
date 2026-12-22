@@ -413,8 +413,9 @@ gives the current values. Updated daily.</p>
 <h3>AIFS-SUBS: a model run for this page</h3>
 <p>AIFS-SUBS is ECMWF&rsquo;s machine-learning model for the sub-seasonal range (version 0.1, a beta): an ensemble that
 steps 24&nbsp;hours at a time to 46&nbsp;days on a grid of about 100&nbsp;km. ECMWF publishes the model itself and not
-its forecasts, so the forecasts shown here are made for this page, once a day when the machine that runs them is on:
-101 members from the 00Z ECMWF analysis and the one a day earlier. They are not ECMWF forecasts. Every member starts
+its forecasts, so the forecasts shown here are made for this page once a day, from the 00Z ECMWF analysis and the one a
+day earlier: 101 members, or 51 on a day when the backup machines make the run. The weekly maps of 51 members and of 101
+are nearly the same (their correlation is 0.97 or more in every week); probabilities are a few points noisier. They are not ECMWF forecasts. Every member starts
 from the same analysis, and the spread comes from the noise the model draws at each step. The open ECMWF analysis
 stops at 10&nbsp;hPa and leaves out four of the model&rsquo;s levels; 30 and 5&nbsp;hPa are taken from the Canadian
 analysis and 70 and 2&nbsp;hPa from the American one.</p>
@@ -441,7 +442,7 @@ each longitude, which leaves what moves and takes out the El Ni&ntilde;o&rsquo;s
 no hindcast to say in which weeks they have skill, each weekly share is set beside how often that regime occurs at that
 time of year (1991&ndash;2020), and the difference is printed only where it is significant. That tells whether the
 members agree on something unusual, not whether they are right.</li>
-<li><strong>What leads what.</strong> With 101 members one run can be asked which of its features go together, and in
+<li><strong>What leads what.</strong> With this many members one run can be asked which of its features go together, and in
 what order. Three series are taken per member, each as its departure from the members&rsquo; mean and as 5-day means from
 day 8 on: the 10&nbsp;hPa wind at 60&deg;N, the 500&nbsp;hPa height over Greenland (60&ndash;80&deg;N,
 80&ndash;20&deg;W), and the two RMM components of the MJO. For a lag of L days the left panel is the correlation across
