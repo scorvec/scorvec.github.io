@@ -440,10 +440,13 @@ def latest_point(d: dict, x, lost, up, top: pd.Period, w: np.ndarray) -> tuple:
     tao = json.loads((ASSETS / "data" / "subsurface_hc.json").read_text())
     last = top + int(x[-1])
     held = dict(zip(tao["monthly"]["months"], tao["monthly"]["anom"]))
-    day = pd.Timestamp(tao["last_day"]) - pd.Timedelta(days=7)  # the middle of the 15 days
+    newest = [r for r in tao["recent"][-15:] if r["raw"] is not None]
+    if len(newest) < 10:
+        return x, lost, up
+    day = pd.Timestamp(newest[len(newest) // 2]["date"])  # the middle of the 15 days
     if str(last) not in held or day <= last.end_time:
         return x, lost, up
-    fall = float(np.mean(np.array(held[str(last)], float)) - tao["value_15d"])
+    fall = float(np.mean(np.array(held[str(last)], float)) - np.mean([r["raw"] for r in newest]))
     daily = pd.Series(mean_over(d["daily"]["net"], w), index=d["days"])[last.start_time + pd.Timedelta(days=15) : day]
     if not len(daily) or not np.isfinite(fall):
         return x, lost, up
@@ -468,14 +471,14 @@ def balance_figure(d: dict, evs: list[dict], hc: pd.Series, out: Path) -> None:
         name = bool(r.get("default")) and not r.get("current")
         colour = house.WARM if r is cur else event_colour(r, k) if name else house.EDGE
         k += name
-        ax.plot(
-            r["x"], r["lost"], color=colour, lw=3.0 if r is cur else 1.8 if name else 1.0, zorder=5 if r is cur else 3
-        )
-        r["colour"] = colour
+        width = 3.0 if r is cur else 1.8 if name else 1.0
+        whole = len(r["x"]) - int(r["x"][-1] % 1 > 0)  # whole months; the moorings' point after them is provisional
+        ax.plot(r["x"][:whole], r["lost"][:whole], color=colour, lw=width, zorder=5 if r is cur else 3)
+        ax.plot(r["x"][whole - 1 :], r["lost"][whole - 1 :], color=colour, lw=width, ls=(0, (2, 1.2)), zorder=5)
         if name or r is cur:
             ax.plot([], [], color=colour, lw=3.0 if r is cur else 1.8, label=r["label"])
     ax.plot([], [], color=house.EDGE, lw=1.0, label="other El Niños")
-    ax.plot(now, cur["lost"][-1], "o", ms=7, color=house.WARM, zorder=6)
+    ax.plot(now, cur["lost"][-1], "o", ms=8, mfc="white", mec=house.WARM, mew=2, zorder=6)
     ax.axhline(0, color=house.EDGE, lw=0.9, zorder=1)
     ax.grid(color=house.GRID, lw=0.6)
     ax.set_xlim(0, AFTER)
@@ -509,7 +512,7 @@ def balance_figure(d: dict, evs: list[dict], hc: pd.Series, out: Path) -> None:
         f"the surface took {cur['up'][-1]:.1f} ZJ of that and the ocean's currents carried the rest away"
     )
     fig.text(0.012, 0.98, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
-    sub = "5°S–5°N, 160°E–80°W. Ocean: NOAA CPC's 0–300 m index, the last point from the TAO moorings. Surface: JRA-3Q's net heat loss against normal."
+    sub = "5°S–5°N, 160°E–80°W. Ocean: NOAA CPC's 0–300 m index, dashed: provisional, from the TAO moorings. Surface: JRA-3Q's net heat loss against normal."
     fig.text(0.012, 0.86, sub, fontsize=9.5, color=house.INK2)
     fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
