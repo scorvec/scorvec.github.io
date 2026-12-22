@@ -666,7 +666,7 @@ document.querySelectorAll(".model-pick .pill").forEach(function (b) { b.addEvent
                valid: j.valid_from && j.valid_to ? md(j.valid_from) + " – " + md(j.valid_to) : null };
     },
     gefs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures } : null; },
-    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields } : null; }
+    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields, degdays: j.degdays } : null; }
   };
   dress();
   Object.keys(MODELS).forEach(function (m) {
