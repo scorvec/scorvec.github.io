@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import types
@@ -83,7 +84,7 @@ KEEP = (
     + ["q_850", "w_500"]
 )
 EP_KMAX, KAPPA = 3, 0.2854  # planetary waves 1-3, theta = T (1000/p)^kappa (qbo_duct.py)
-BLOCK = 1024  # attention query block
+BLOCK, HALF_BLOCK = 1024, 512  # attention query block, at 32 bits and in bfloat16
 
 
 # ------------------------------------------------------------------------------------------------- fetching
@@ -255,19 +256,22 @@ def initial_fields(work: Path, t, analysis: str) -> dict:
 def native_half() -> bool:
     """Whether the processor has bfloat16 arithmetic, the precision the model was trained in."""
     try:
-        flags = Path("/proc/cpuinfo").read_text()
+        flags = set(Path("/proc/cpuinfo").read_text().split())
     except OSError:
         return False
-    return "avx512_bf16" in flags or "amx_bf16" in flags
+    return bool(flags & {"avx512_bf16", "amx_bf16", "bf16"})  # x86, x86, ARM
 
 
 # ------------------------------------------------------------------------------- the checkpoint off its GPU kernels
 def window_attention(q, k, v, causal=False, window_size=(-1, -1), dropout_p=0.0, softcap=None, alibi_slopes=None):
     """The contract of the attention kernel the checkpoint names, (batch, seq, heads, dim) in and out, as query blocks
-    against their key window."""
+    against their key window. In bfloat16 the products are matrix multiplications with the softmax at 32 bits: PyTorch's own
+    routine has no fast bfloat16 version on ARM (146 s of a 159 s model day there, against about 5 s this way)."""
     assert not causal and not dropout_p and not softcap and alibi_slopes is None
     q, k, v = (x.transpose(1, 2) for x in (q, k, v))
     n, w = q.shape[2], window_size[0]
+    if q.dtype == torch.bfloat16:
+        return half_attention(q, k, v, n if w < 0 else w).transpose(1, 2)
     if w < 0 or w >= n:
         return F.scaled_dot_product_attention(q, k, v).transpose(1, 2)
     pos = torch.arange(n, device=q.device)
@@ -278,6 +282,21 @@ def window_attention(q, k, v, causal=False, window_size=(-1, -1), dropout_p=0.0,
         mask = (pos[i0:i1, None] - pos[None, j0:j1]).abs() <= w
         out.append(F.scaled_dot_product_attention(q[:, :, i0:i1], k[:, :, j0:j1], v[:, :, j0:j1], attn_mask=mask))
     return torch.cat(out, dim=2).transpose(1, 2)
+
+
+def half_attention(q, k, v, w):
+    """Attention of (batch, heads, seq, dim) within w positions, in bfloat16 products and a 32-bit softmax."""
+    n, pos, out = q.shape[2], torch.arange(q.shape[2], device=q.device), []
+    q = q * q.shape[-1] ** -0.5
+    with torch.autocast(q.device.type, enabled=False):
+        for i0 in range(0, n, HALF_BLOCK):
+            i1 = min(n, i0 + HALF_BLOCK)
+            j0, j1 = max(0, i0 - w), min(n, i1 + w)
+            score = (q[:, :, i0:i1] @ k[:, :, j0:j1].transpose(-1, -2)).float()
+            if w < n:
+                score.masked_fill_((pos[i0:i1, None] - pos[None, j0:j1]).abs() > w, float("-inf"))
+            out.append(score.softmax(-1).to(v.dtype) @ v[:, :, j0:j1])
+    return torch.cat(out, dim=2)
 
 
 def stub_kernels() -> None:
@@ -346,8 +365,7 @@ def main(a) -> int:
 
     load = torch.load  # the checkpoint is pickled for CUDA: load it on the CPU
     torch.load = lambda *args, **kw: load(*args, **(kw | {"map_location": "cpu"}))
-    if a.threads:
-        torch.set_num_threads(a.threads)
+    torch.set_num_threads(a.threads or os.cpu_count())
     t = pd.Timestamp(a.cycle)
     work, save = Path(a.work), Path(a.save)
     members = [m for m in range(a.first, a.first + a.members) if not (save / f"{t:%Y%m%d%H}_m{m:03d}.npz").exists()]
@@ -411,7 +429,7 @@ if __name__ == "__main__":
     p.add_argument("--first", type=int, default=0, help="index of the first member (its seed is --seed + index)")
     p.add_argument("--days", type=int, default=46)
     p.add_argument("--seed", type=int, default=1000)
-    p.add_argument("--threads", type=int, default=0, help="CPU threads (default: PyTorch's)")
+    p.add_argument("--threads", type=int, default=0, help="CPU threads (default: every processor)")
     # bfloat16, the checkpoint's own precision, is fast only on processors with that arithmetic; emulated, a model day
     # took 330 s on a runner that does one in about 60 s at 32 bits
     p.add_argument("--precision", default="auto", choices=("auto", "bf16", "32"), help="autocast precision on the CPU")
