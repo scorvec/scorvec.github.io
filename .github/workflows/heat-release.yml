@@ -56,7 +56,7 @@ jobs:
           mkdir -p "$HEAT_RELEASE_DIR"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "El Niño heat release: flux tables" \
-              --notes "Surface heat fluxes on a 1° tropical grid: JRA-3Q monthly and daily means (Japan Meteorological Agency, via NSF NCAR's Geoscience Data Exchange, CC BY-NC-SA 4.0) and daily means from ECCC's GDPS. Written by heat-release.yml."
+              --notes "Surface heat fluxes on a 1° tropical grid: JRA-3Q monthly and daily means (Japan Meteorological Agency, via NSF NCAR's Geoscience Data Exchange, CC BY-NC-SA 4.0) daily means from ECCC's GDPS, and the 0-300 m mean temperature from NCEP's GODAS (NOAA PSL). Written by heat-release.yml."
           fi
           gh release download "$TAG" --pattern '*.npz' --dir "$HEAT_RELEASE_DIR" --repo "$GITHUB_REPOSITORY" || echo "::warning::no tables in the release yet"
           ls -l "$HEAT_RELEASE_DIR"
@@ -92,6 +92,20 @@ jobs:
           if [ ! -f "$HEAT_RELEASE_DIR/gdps_daily.npz" ]; then echo "::warning::no GDPS table yet"; exit 0; fi
           if grep -q "^0 new days" gdps.log; then echo "nothing new"; exit 0; fi
           gh release upload "$TAG" "$HEAT_RELEASE_DIR"/gdps_*.npz --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: New ocean months
+        id: godas
+        timeout-minutes: 60   # a first run fetches 47 years, about 95 MB each; later ones the current year once a month
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python scripts/sst/heat_release_ocean.py | tee godas.log
+
+      - name: Keep the ocean table
+        run: |
+          if [ "${{ steps.godas.outcome }}" != "success" ]; then echo "::warning::the GODAS fetch stopped early; what arrived is kept"; fi
+          if ! grep -q "^godas: [0-9]*, to" godas.log; then echo "nothing new"; exit 0; fi
+          gh release upload "$TAG" "$HEAT_RELEASE_DIR/godas_monthly.npz" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Draw
         run: python scripts/sst/heat_release.py

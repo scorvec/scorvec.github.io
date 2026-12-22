@@ -1,12 +1,12 @@
 """The surface heat flux tables behind the El Niño heat-release view: one grid, one file layout.
 
-  grid    60°S-60°N, every degree; all longitudes from 0°E, every degree
+  grid    pole to pole, every degree; all longitudes from 0°E, every degree
   parts   latent heat, sensible heat, net solar and net longwave at the surface, W/m², positive downward (the
           reanalysis's convention) in the files; `upward` turns them into what leaves the surface
   files   <store>/jra3q_monthly.npz monthly means from 1979 (JRA-3Q)
           <store>/jra3q_daily.npz   daily means of the last months (JRA-3Q)
           <store>/gdps_daily.npz    daily means from the GDPS 00Z run's first 24 hours
-          <store>/gdps_global.npz   the same days' fields from pole to pole (GLAT), the newest weeks only
+          <store>/godas_monthly.npz the 0-300 m mean temperature, monthly from 1980 (GODAS), hundredths of a °C
           each: `days` (ISO dates; the first of the month for a monthly mean) and `flux` (day, part, lat, lon),
           tenths of a W/m² as int16
 
@@ -20,10 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-LAT = np.arange(-60.0, 60.5, 1.0)
+LAT = np.arange(-90.0, 90.5, 1.0)
 LON = np.arange(0.0, 360.0, 1.0)
-GLAT = np.arange(-90.0, 90.5, 1.0)  # the worldwide table's latitudes
-ROWS = slice(int(LAT[0] - GLAT[0]), int(LAT[-1] - GLAT[0]) + 1)  # the view's rows among them
 PARTS = ("latent", "sensible", "solar", "longwave")
 WITH_TOP = (*PARTS, "top")  # JRA-3Q's tables: also the net radiation at the top of the atmosphere, positive downward
 SCALE = 10.0
@@ -31,7 +29,7 @@ LAYOUT = {  # each table's (parts, latitudes)
     "jra3q_monthly": (len(WITH_TOP), LAT.size),
     "jra3q_daily": (len(WITH_TOP), LAT.size),
     "gdps_daily": (len(PARTS), LAT.size),
-    "gdps_global": (len(PARTS), GLAT.size),
+    "godas_monthly": (1, LAT.size),
 }
 STORE = Path(os.environ.get("HEAT_RELEASE_DIR") or Path(__file__).resolve().parent / "data" / "heat_release")
 

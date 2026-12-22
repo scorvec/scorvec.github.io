@@ -15,8 +15,10 @@ regions   ocean cells of the equatorial Pacific (5°S-5°N, 160°E-80°W), the t
           120°E-80°W) and the whole Pacific (60°S-60°N, PACIFIC), area-weighted
 events    the El Niños of nino_history.json since 1979 at moderate strength or more, by month from January of
           the onset year; the running total starts on 1 June of that year
-maps      the last 30 days and the months since 1 June, coloured only where the mean lies outside the 10th-90th
-          percentile of the same months in 1979 to last year
+maps      the last 30 days' mean and the anomaly added up since 1 June, over the tropical Pacific and the globe,
+          coloured only where they lie outside the 10th-90th percentile of the same months in 1979 to last year
+where     GODAS's 0-300 m heat (heat_release_ocean): the Pacific by latitude through the event, and what each band of
+          latitudes gained after the equatorial heat's peak, against past events
 
 model     until the JRA-3Q tables exist the GDPS days are drawn on their own, as the fluxes themselves and not as
           anomalies: the daily chart and the 30-day maps
@@ -27,7 +29,8 @@ world     the GDPS days' heat to the air from pole to pole, land and ice include
           surface gains heat from the air instead
 
 outputs   assets/sst: heat_release_event_{air,net,atm}.webp, heat_release_parts.webp, heat_release_daily.webp,
-          heat_release_parts_atm.webp, heat_release_map_{30d,event}_{air,net,atm}.webp, heat_release_map_global_air.webp, heat_release_balance.webp
+          heat_release_parts_atm.webp, heat_release_map_{30d,sum}_{air,net,atm}_{pac,glob}.webp, heat_release_map_global_air.webp, heat_release_balance.webp,
+          heat_release_where.webp, heat_release_where_map.webp
 
   python scripts/sst/heat_release.py
 """
@@ -97,7 +100,12 @@ PART_COLOURS = {
     "solar": "#d9b25f",
 }
 LEVELS = [-80, -60, -40, -30, -20, -10, 10, 20, 30, 40, 60, 80]
-EXTENT = [100, 300, -30, 30]
+AREAS = {
+    "pac": [100, 300, -30, 30],
+    "glob": [0, 360, -80, 80],
+    "basin": [100, 300, -40, 40],
+}  # what a map shows, °E and °N
+SUM_LEVELS = [-1.5, -1, -0.75, -0.5, -0.3, -0.2, -0.1, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5]  # GJ/m²
 EARTH = 6.371e6
 ZJ = 1e21
 COLUMN = 4.09e6 * 300  # J/m² that warm the top 300 m of sea water by 1 °C
@@ -178,6 +186,7 @@ def load() -> dict | None:
     months = pd.PeriodIndex(md.astype("datetime64[M]"), freq="M")
     ocean = D.ocean()
     monthly = leaving(mf)
+    del mf
     before = next((e["onset"] for e in events() if e.get("current")), months[-1].year)
     clim = {k: normals(months, v, before) for k, v in monthly.items()}
     base = (months.year >= FIXED[0]) & (months.year <= FIXED[1])
@@ -202,7 +211,9 @@ def load() -> dict | None:
     anom = {k: np.stack([v[i] - normal_on(t, clim[k]) for i, t in enumerate(when)]) for k, v in daily.items()}
     return dict(
         months=months,
-        monthly={k: v - np.stack([normal_of(p, clim[k]) for p in months]) for k, v in monthly.items()},
+        monthly={
+            k: (v - np.stack([normal_of(p, clim[k]) for p in months])).astype("float32") for k, v in monthly.items()
+        },
         days=when,
         daily=anom,
         source=np.array(source),
@@ -503,6 +514,128 @@ def balance_figure(d: dict, evs: list[dict], out: Path) -> None:
         )
 
 
+BANDS = [(-60, -20), (-20, -5), (-5, 5), (5, 20), (20, 60)]  # °N, of the Pacific
+
+
+def ocean_heat() -> tuple | None:
+    """GODAS -> (months, the Pacific's 0-300 m heat anomaly (month, lat, lon) in GJ/m², its cells' area in m²)."""
+    days, flux, rest = D.read("godas_monthly")
+    if days.size < 12 * 30:
+        return None
+    months = pd.PeriodIndex(days.astype("datetime64[M]"), freq="M")
+    before = next((e["onset"] for e in events() if e.get("current")), months[-1].year)
+    t = flux[:, 0] / 100.0
+    line = normals(months, t, before)
+    heat = (t - np.stack([normal_of(p, line) for p in months])) * COLUMN / 1e9
+    return months, heat.astype("float32"), region_weights(rest["wet"].astype("float64"))["pac"]
+
+
+def band_change(ocean: tuple, a: pd.Period, b: pd.Period) -> np.ndarray:
+    """What each of BANDS gained between two months, ZJ; a band's edge rows shared between its neighbours."""
+    months, heat, area = ocean
+    change = ((heat[months.get_loc(b)] - heat[months.get_loc(a)]) * area).sum(1) * 1e9 / ZJ
+    share = [np.clip(np.minimum(D.LAT - s, n - D.LAT) + 0.5, 0, 1) for s, n in BANDS]
+    return np.array([(change * w).sum() for w in share])
+
+
+def where_figures(evs: list[dict], out: Path, out_map: Path) -> None:
+    """Where the equatorial Pacific's heat went after its peak: by latitude through this event, by band against past
+    events at the same stage, and the map of the change."""
+    ocean = ocean_heat()
+    cur = next((e for e in evs if e.get("current")), None)
+    if ocean is None or cur is None:
+        print("where the heat went: no GODAS table or no current event")
+        return
+    months, heat, area = ocean
+    box = area * region_weights(np.ones_like(area))["eq"].astype(bool)
+    eq = pd.Series((heat * box).sum((1, 2)) / box.sum() * 1e9 / COLUMN, index=months)
+    peaks = {}
+    for e in evs:
+        span = eq[pd.Period(f"{e['onset']}-01", "M") : pd.Period(f"{e['onset'] + 1}-03", "M")]
+        if len(span) and span.idxmax() not in peaks.values():
+            peaks[e["label"]] = span.idxmax()
+    top, last = peaks[cur["label"]], months[-1]
+    stage = (last - top).n
+    if stage < 1:
+        print("where the heat went: the heat content has not peaked")
+        return
+
+    fig = plt.figure(figsize=(12.4, 7.2))
+    ax = fig.add_axes([0.065, 0.17, 0.4, 0.58])
+    on = months >= pd.Period(f"{cur['onset']}-01", "M")
+    rows = (heat[on] * area).sum(2) * 1e9 / ZJ  # ZJ in each 1° of latitude
+    shown = np.abs(D.LAT) <= 40
+    lim = float(np.percentile(np.abs(rows[:, shown]), 99))
+    mesh = ax.pcolormesh(np.arange(on.sum()), D.LAT[shown], rows.T[shown], cmap="RdBu_r", vmin=-lim, vmax=lim)
+    ax.axvline((top - months[on][0]).n, color=house.INK, lw=1.4, ls=(0, (4, 2)))
+    for edge in (-20, -5, 5, 20):
+        ax.axhline(edge, color=house.INK2, lw=0.7)
+    ax.set_xticks(np.arange(on.sum()), [p.strftime("%b")[0] for p in months[on]])
+    ax.set_yticks([-40, -20, -5, 5, 20, 40], ["40°S", "20°S", "5°S", "5°N", "20°N", "40°N"])
+    ax.set_title(f"Pacific heat by latitude, {cur['onset']}; dashed: the peak", loc="left", fontsize=10.5)
+    cax = fig.add_axes([0.115, 0.085, 0.3, 0.018])
+    fig.colorbar(mesh, cax=cax, orientation="horizontal", extend="both").set_label("ZJ against normal, each degree")
+
+    names = ["60–20°S", "20–5°S", "5°S–5°N", "5–20°N", "20–60°N"]
+    past = {k: band_change(ocean, p, p + stage) for k, p in peaks.items() if p + stage in months}
+    ax = fig.add_axes([0.56, 0.17, 0.425, 0.58])
+    k = 0
+    for e in evs:
+        if e["label"] not in past or not (e.get("default") or e.get("current")):
+            continue
+        now = bool(e.get("current"))
+        colour = house.WARM if now else event_colour(e, k)
+        k += not now
+        shift = 0.0 if now else (k - 2.5) * 0.16 + (0.08 if k > 2 else -0.08)
+        ax.bar(np.arange(5) + shift, past[e["label"]], 0.15, color=colour, label=e["label"], zorder=3)
+    ax.axhline(0, color=house.EDGE, lw=0.9)
+    ax.grid(axis="y", color=house.GRID, lw=0.6)
+    ax.set_xticks(range(5), names)
+    ax.set_ylabel("ZJ gained since the peak")
+    ax.set_title(
+        f"Change in the {stage} month{'s' if stage > 1 else ''} after each event's peak", loc="left", fontsize=10.5
+    )
+    ax.legend(loc="best", fontsize=9, frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    mine = past[cur["label"]]
+    title = (
+        f"{top.strftime('%B')} to {last.strftime('%B %Y')}: the Pacific's equatorial strip lost {-mine[2]:.0f} ZJ; "
+        f"5–20°N changed by {mine[3]:+.0f}, 5–20°S by {mine[1]:+.0f},\nand the whole Pacific, 60°S–60°N, by {mine.sum():+.0f}"
+    )
+    fig.text(0.012, 0.98, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
+    sub = "Heat in the top 300 m, coast to coast, against a normal that follows the trend since 1980. NCEP GODAS."
+    fig.text(0.012, 0.865, sub, fontsize=9.5, color=house.INK2)
+    fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
+    plt.close(fig)
+    for label, v in past.items():
+        print(
+            f"where {label}: peak {peaks[label]}, {stage} months on, "
+            + ", ".join(f"{n} {x:+.1f}" for n, x in zip(names, v))
+            + f", all {v.sum():+.1f}"
+        )
+
+    change = heat[-1] - heat[months.get_loc(top)]
+    usual = np.stack(
+        [
+            heat[k + stage] - heat[k]
+            for k in range(len(months) - stage)
+            if months[k].month == top.month and months[k] < top
+        ]
+    )
+    _, _, rest = D.read("godas_monthly")
+    draw_map(
+        change,
+        outside(change, usual),
+        rest["wet"].astype("float64"),
+        f"Change in the upper ocean's heat, {top.strftime('%B')} to {last.strftime('%B %Y')}",
+        "Coloured: only where it lies outside the 10th–90th percentile of the same months' change since 1980. Top 300 m, against normal. NCEP GODAS.",
+        out_map,
+        levels=[-4, -3, -2, -1.5, -1, -0.5, -0.25, 0.25, 0.5, 1, 1.5, 2, 3, 4],
+        label="GJ/m² gained since the peak",
+        area="basin",
+    )
+
+
 def daily_figure(d: dict, out: Path, last: int = 120) -> None:
     if not d["days"].size:
         return
@@ -557,10 +690,12 @@ def outside(now: np.ndarray, past: np.ndarray) -> np.ndarray:
     return (now < lo) | (now > hi)
 
 
-def draw_map(field, shown, ocean, title: str, sub: str, out: Path, levels=LEVELS, colours="RdBu_r", label=None) -> None:
+def draw_map(
+    field, shown, ocean, title: str, sub: str, out: Path, levels=LEVELS, colours="RdBu_r", label=None, area="pac"
+) -> None:
     from matplotlib.colors import BoundaryNorm
 
-    fig, ax, H, pc = MS.open_map(extent=EXTENT, central=200)
+    fig, ax, H, pc = MS.open_map(extent=AREAS[area], central=200)
     cmap = plt.get_cmap(colours, len(levels) + 1)
     norm = BoundaryNorm(levels, cmap.N, extend="both")
     z = np.where(shown & (ocean > 0), field, np.nan)
@@ -569,7 +704,7 @@ def draw_map(field, shown, ocean, title: str, sub: str, out: Path, levels=LEVELS
     )
     MS.features(ax, states=False)
     for _, rows, columns in REGIONS.values():
-        if not rows:
+        if not rows or area == "glob":
             continue
         (s, n), (w, e) = rows, columns
         ax.plot([w, e, e, w, w], [s, s, n, n, s], color=house.INK, lw=1.0, transform=pc, zorder=5)
@@ -578,52 +713,71 @@ def draw_map(field, shown, ocean, title: str, sub: str, out: Path, levels=LEVELS
     MS.save(fig, out)
 
 
+def since(d: dict, key: str, start: pd.Period) -> tuple:
+    """The anomaly added up since the start of a month, GJ/m² -> (field, last day, the months and their days that went
+    into it): the monthly means, then the days after them."""
+    months, per_day = d["months"], 86400.0 / 1e9
+    on = months >= start
+    total = np.tensordot(months[on].days_in_month.to_numpy().astype("float64"), d["monthly"][key][on], 1) * per_day
+    spans, end = [(p, p.days_in_month) for p in months[on]], months[-1].end_time.normalize()
+    if d["days"].size:
+        held = np.isfinite(d["daily"][key]).all((1, 2)) & (d["days"] > end)
+        after = d["days"][held]
+        if len(after) and (after[-1] - end).days == len(after):  # unbroken from the last monthly mean
+            total = total + d["daily"][key][held].sum(0) * per_day
+            end = after[-1]
+            spans += [(p, int((after.to_period("M") == p).sum())) for p in after.to_period("M").unique()]
+    return total, end, spans
+
+
 def maps(d: dict, key: str, evs: list[dict]) -> None:
     months, m = d["months"], d["monthly"][key]
     past = months.year < months[-1].year
     name = MEASURES[key]
-    tail = "Coloured: only where the mean lies outside the 10th–90th percentile of the same months in 1979 to last year. Boxes: two of the charts' regions. JRA-3Q"
-    label = f"W/m² against normal, {GOES[key]}"
+    tail = (
+        "Coloured: only where it lies outside the 10th–90th percentile of the same months in 1979 to last year. JRA-3Q"
+    )
+    boxes = " Boxes: two of the charts' regions."
     held = np.isfinite(d["daily"][key]).all((1, 2)) if d["days"].size else np.zeros(0, bool)
     if held.sum() >= 30:
         t = d["days"][held][-30:]
         now = d["daily"][key][held][-30:].mean(0)
-        mid = t[15].month
-        shown = outside(now, m[past & (months.month == mid)])
+        shown = outside(now, m[past & (months.month == t[15].month)])
         src = " with GDPS for the newest days." if (d["source"][held][-30:] == "gdps").any() else "."
+        for area in ("pac", "glob"):
+            draw_map(
+                now,
+                shown,
+                d["ocean"],
+                f"{name}: {t[0]:%-d %B} to {t[-1]:%-d %B %Y}",
+                tail + src + (boxes if area == "pac" else ""),
+                ASSETS / f"heat_release_map_30d_{key}_{area}.webp",
+                label=f"W/m² against normal, {GOES[key]}",
+                area=area,
+            )
+    cur = next((e for e in evs if e.get("current")), None)
+    start = pd.Period(f"{cur['onset']}-{START_MONTH:02d}", "M") if cur else None
+    if cur is None or months[-1] < start:
+        return
+    now, end, spans = since(d, key, start)
+    same = []
+    for y in range(1979, months[-1].year):
+        idx = [months.get_indexer([p + 12 * (y - cur["onset"])])[0] for p, _ in spans]
+        if y != cur["onset"] and min(idx) >= 0 and past[idx].all():
+            same.append(sum(m[k] * (n * 86400.0 / 1e9) for k, (_, n) in zip(idx, spans)))
+    shown = outside(now, np.stack(same))
+    for area in ("pac", "glob"):
         draw_map(
             now,
             shown,
             d["ocean"],
-            f"{name}: {t[0]:%-d %B} to {t[-1]:%-d %B %Y}",
-            tail + src,
-            ASSETS / f"heat_release_map_30d_{key}.webp",
-            label=label,
+            f"{name}, added up from 1 {start.strftime('%B')} to {end:%-d %B %Y}",
+            tail + "." + (boxes if area == "pac" else ""),
+            ASSETS / f"heat_release_map_sum_{key}_{area}.webp",
+            levels=SUM_LEVELS,
+            label=f"GJ/m² against normal, {GOES[key]}",
+            area=area,
         )
-    cur = next((e for e in evs if e.get("current")), None)
-    if cur is None:
-        return
-    span = months[(months >= pd.Period(f"{cur['onset']}-{START_MONTH:02d}", "M"))]
-    if not len(span):
-        return
-    calendar = [(p.year - cur["onset"], p.month) for p in span]
-    now = m[np.isin(months, span)].mean(0)
-    years = [y for y in range(1979, months[-1].year) if y != cur["onset"]]
-    same = []
-    for y in years:
-        idx = pd.PeriodIndex([pd.Period(f"{y + dy}-{mo:02d}", "M") for dy, mo in calendar])
-        if np.isin(idx, months[past]).all():
-            same.append(m[np.isin(months, idx)].mean(0))
-    shown = outside(now, np.stack(same))
-    draw_map(
-        now,
-        shown,
-        d["ocean"],
-        f"{name}: {span[0].strftime('%B')} to {span[-1].strftime('%B %Y')}, {cur['label']} El Niño",
-        tail + ".",
-        ASSETS / f"heat_release_map_event_{key}.webp",
-        label=label,
-    )
 
 
 WORLD_LEVELS = [-60, -40, -20, -10, 0, 20, 40, 80, 120, 160, 200, 250, 300]
@@ -633,7 +787,7 @@ def world_map() -> None:
     """The last 30 GDPS days' heat to the air everywhere: blue where the surface gains heat from the air."""
     from matplotlib.colors import BoundaryNorm, ListedColormap
 
-    days, flux, _ = D.read("gdps_global")
+    days, flux, _ = D.read("gdps_daily")
     if days.size < 7:
         print("worldwide map: fewer than seven GDPS days")
         return
@@ -648,7 +802,7 @@ def world_map() -> None:
     fig, ax, H, pc = MS.open_map(extent=[0, 360, -90, 90], central=200)
     cf = ax.pcolormesh(
         D.LON,
-        D.GLAT,
+        D.LAT,
         field,
         cmap=cmap,
         norm=BoundaryNorm(WORLD_LEVELS, cmap.N, extend="both"),
@@ -756,6 +910,7 @@ def main() -> int:
         f"{against} Radiated away: longwave lost by the air, up and down, less the sunlight it absorbs.",
     )
     daily_figure(d, ASSETS / "heat_release_daily.webp")
+    where_figures(evs, ASSETS / "heat_release_where.webp", ASSETS / "heat_release_where_map.webp")
     try:
         balance_figure(d, evs, ASSETS / "heat_release_balance.webp")
     except (OSError, RuntimeError) as e:  # CPC's table not reachable
