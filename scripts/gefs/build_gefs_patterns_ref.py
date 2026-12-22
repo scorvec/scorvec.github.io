@@ -21,7 +21,8 @@ Everything the daily job needs that does not depend on the GEFS reforecast:
   Height shifts are stored for rows 90N -> 0 only (every z500/z100 product is northern) and all shifts as float16.
 
     python build_gefs_patterns_ref.py [--out DIR] [--extend OLD_REF]
-Release gefs-ref-v2 is v1's file extended with the NAO flavours and the Greenland Blocking Index (--extend).
+Release gefs-ref-v2 is v1's file extended with the NAO flavours and the Greenland Blocking Index (--extend);
+gefs-ref-v3 is a full rebuild, each index's seasonal sd from monthly patterns blended by the day of the month.
 """
 
 from __future__ import annotations

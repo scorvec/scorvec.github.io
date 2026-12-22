@@ -123,6 +123,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "scripts" / "lib")]
 import paths
 import archive
+import month_blend
 import refpack
 import render_maps as rm  # (reref)
 import forecast as fcmod  # (_grab, coarsen25)
@@ -259,21 +260,15 @@ class Patterns:
         Returns the daily index in SEASONAL standard deviations (the std of
         the 1991-2020 daily projection within +-15 days of that day of year)."""
         m = self.meta[sid]
-        mo = np.asarray(months) - 1
-        sig = refpack.at_key(self.ds.sigma_doy.sel(index=sid).values, doys)
-        P = self.ds.projector.sel(index=sid).values[mo]  # (n, lat, lon), valid month
         a = np.asarray(anom, dtype="float64")
-        if m["standardize"]:
-            sd = self.ds.std_month_z500.values[mo]  # (n, lat, lon)
-            sd = np.where(sd > 0, sd, np.nan)
-            a = a / sd
         if m.get("demean"):
             lat = self.ds.lat.values
             cosw = (np.cos(np.deg2rad(lat)) * (lat >= 20))[:, None] * np.ones((1, self.ds.lon.size))
             a = a - (np.nan_to_num(a) * cosw).sum(axis=(-2, -1), keepdims=True) / cosw.sum()
-        z = np.nan_to_num(a * self.w)
-        raw = np.einsum("nij,nij->n", z, P)
-        out = raw / sig
+        P = self.ds.projector.sel(index=sid).values.astype("float64")  # (month, lat, lon)
+        std = self.ds.std_month_z500.values.astype("float64") if m["standardize"] else None
+        raw = month_blend.project(np.nan_to_num(a * self.w), doys, months, P, std, self.defined[sid])
+        out = raw / refpack.at_key(self.ds.sigma_doy.sel(index=sid).values, doys)
         undefined = ~np.isin(np.asarray(months), sorted(self.defined[sid]))
         out[undefined] = np.nan
         return out

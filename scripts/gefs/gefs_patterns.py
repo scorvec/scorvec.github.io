@@ -49,17 +49,18 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
 import gefs_reforecast as R  # (get, index, decode, the climatology release)
+import month_blend
 import gefs_daily as G  # (to_half, box, pack/unpack, grids)
 
 S3 = "https://noaa-gefs-pds.s3.amazonaws.com"
 REF_URL = "https://github.com/scorvec/scorvec.github.io/releases/download/gefs-ref-v1/{name}"
 REF_NAME = "gefs_patterns_ref.npz"  # projectors, sigmas, regime centroids, ERA5 shifts (climatology-independent)
 CALIB_NAME = "gefs_patterns_calib.npz"  # hindcast fits, regime hindcast labels, day-1 climatology (gefs_hind2)
-# the two files above come from gefs-ref-v2: v1's, extended with the NAO flavours and the GBI (build_gefs_patterns_ref
+# the two files above come from gefs-ref-v3: v1's, extended with the NAO flavours and the GBI (build_gefs_patterns_ref
 # --extend; build_gefs_patterns_hindcast --make-truth --extend), every other index verbatim
-PATTERNS_URL = "https://github.com/scorvec/scorvec.github.io/releases/download/gefs-ref-v2/{name}"
+PATTERNS_URL = "https://github.com/scorvec/scorvec.github.io/releases/download/gefs-ref-v3/{name}"
 CENTRES = list(range(1, 366, 5))
 TAGS = ("zg500", "mslp", "zg100")
 FIELD = {"zg500": "z500", "mslp": "slp", "zg100": "z100"}  # the pattern file's field names
@@ -150,7 +151,7 @@ def cached(url: str, p: Path) -> Path:
 
 
 def ref_path(name: str, cache: Path, local: Path | None = None) -> Path:
-    """A reference file: the local directory if it has it (--ref), else its release (gefs-ref-v2 for the pattern
+    """A reference file: the local directory if it has it (--ref), else its release (gefs-ref-v3 for the pattern
     reference and calibration, gefs-ref-v1 for the rest) into the cache."""
     if local is not None and (Path(local) / name).exists():
         return Path(local) / name
@@ -231,19 +232,14 @@ class Ref:
         -> daily index in SEASONAL sd (std of the 1991-2020 daily projection within +-15 d of that day of year);
         NaN in calendar months where CPC does not define the pattern."""
         m = self.pat[sid]
-        mo = np.asarray(months) - 1
-        sig = R.at_key(self.sigma_doy[sid], doys)
-        P = self.P[sid][mo]
         a = np.asarray(anom, dtype="float64")
-        if m["standardize"]:
-            sd = self.std[mo]
-            a = a / np.where(sd > 0, sd, np.nan)
         if m.get("demean"):
             cosw = (np.cos(np.deg2rad(LAT25)) * (LAT25 >= 20))[:, None] * np.ones((1, LON25.size))
             a = a - (np.nan_to_num(a) * cosw).sum(axis=(-2, -1), keepdims=True) / cosw.sum()
-        z = np.nan_to_num(a * self.w)
+        std = self.std if m["standardize"] else None
+        raw = month_blend.project(np.nan_to_num(a * self.w), doys, months, self.P[sid], std, self.defined[sid])
         with np.errstate(invalid="ignore", divide="ignore"):  # sigma is NaN where CPC defines no pattern
-            out = np.einsum("nij,nij->n", z, P) / sig
+            out = raw / R.at_key(self.sigma_doy[sid], doys)
         out[~np.isin(np.asarray(months), sorted(self.defined[sid]))] = np.nan
         return out
 

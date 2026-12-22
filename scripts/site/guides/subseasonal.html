@@ -389,7 +389,8 @@ CPC&rsquo;s published monthly index over the months within one of that calendar 
 the nine maps of a month combined into a least-squares projector so each index is read with
 the others accounted for. Month-by-month matters: CPC derives its modes separately for every
 calendar month and the PNA in particular changes shape with season, so a single all-year
-rotated PCA reproduced CPC&rsquo;s PNA at only r&nbsp;0.54, the seasonal regression at 0.74.
+rotated PCA reproduced CPC&rsquo;s PNA at only r&nbsp;0.54, the seasonal regression at 0.74. A day takes the patterns of
+the two months whose middles bracket it, weighted by how near each is, so no index jumps at the first of a month.
 Fidelity is scored <b>out of sample</b> &mdash; patterns fitted on 1991&ndash;2005, scored on
 2006&ndash;2020 against CPC&rsquo;s monthly indices for every pattern and against its daily
 NAO and PNA &mdash; and those are the correlations in the table; the operational projector is

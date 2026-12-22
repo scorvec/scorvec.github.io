@@ -128,6 +128,7 @@ HERE = Path(__file__).resolve().parent
 
 _sys.path[:0] = [str(HERE), str(HERE.parent)]
 from paths import local_store  # offline-build inputs/outputs
+import month_blend
 from refpack import noleap_doy, at_doy  # the climatologies' day-of-year key
 
 Y0, Y1 = 1991, 2020
@@ -278,15 +279,6 @@ def sigma_by_doy(raw, times, half=15):
     return out
 
 
-def project_by_month(anom, months, P):
-    """Each day's anomaly (time, lat, lon) dotted with its calendar month's projector P (12, lat, lon) -> (time,)."""
-    out = np.empty(anom.shape[0])
-    for m in range(1, 13):
-        k = months == m
-        out[k] = np.tensordot(anom[k], P[m - 1], axes=([1, 2], [0, 1]))
-    return out
-
-
 def svd_safe(Z):
     """Thin SVD via the time-time eigenproblem. numpy's LAPACK SVD failed to
     converge on the 360 x 4176 standardized-anomaly matrix;
@@ -350,10 +342,16 @@ def main() -> int:
     clim_d = doy_clim(zd)
     ad = doy_anom(zd, clim_d)
     dmon = zd.time.dt.month.values
-    sd = std_m.sel(month=zd.time.dt.month).values
-    Zd = ((ad.values / sd) * w).reshape(zd.sizes["time"], -1)
+    dkey = noleap_doy(zd.time.values)
+    adw = ad.values * w
+
+    def daily_index(k, P, defined):
+        """The daily series of CPC's k-th pattern from its monthly projectors {month: (point, pattern)}, blended."""
+        cube = np.stack([P[m][:, k].reshape(lat.size, lon.size) for m in range(1, 13)])
+        return month_blend.project(adw, dkey, dmon, cube, std_m.values, defined)
+
     dyr = zd.time.dt.year.values
-    Tdv = np.array([Zd[i] @ Pv[dmon[i]] for i in range(len(dmon))])
+    published = {n: {m for m in range(1, 13) if cpc[n].notna().values[mons == m].sum() >= 15} for n in names}
     r_daily = {}
     for n in names:
         sid = CPC_NAMES[n][0]
@@ -361,17 +359,14 @@ def main() -> int:
         if cd is None:
             continue
         k = names.index(n)
-        dv = pd.Series(Tdv[:, k], index=zd.time.values)[dyr > SPLIT]
+        dv = pd.Series(daily_index(k, Pv, published[n]), index=zd.time.values)[dyr > SPLIT]
         j = dv.index.intersection(cd.index)
         r_daily[n] = float(np.corrcoef(dv.loc[j], cd.loc[j])[0, 1])
     # operational projector: all 30 years
     Pm = {m: fit_month(m, np.ones_like(train, bool))[1] for m in range(1, 13)}
-    Td = np.array([Zd[i] @ Pm[dmon[i]] for i in range(len(dmon))])
-    sig = Td.std(0)
-    sig_doy = {}
     for k, n in enumerate(names):
         sid, long = CPC_NAMES[n]
-        sig_doy[sid] = sigma_by_doy(Td[:, k], zd.time.values)
+        series = daily_index(k, Pm, published[n])
         proj = np.zeros((12, 73, 144), dtype="float32")
         for m in range(1, 13):
             proj[m - 1, : lat.size] = Pm[m][:, k].reshape(lat.size, lon.size)
@@ -387,9 +382,9 @@ def main() -> int:
             val["r_daily"] = round(r_daily[n], 3)
         validation[sid] = val
         out_attrs[sid] = dict(
-            name=long, field="z500", standardize=1, demean=0, sigma_daily=float(sig[k]), hemisphere="nh"
+            name=long, field="z500", standardize=1, demean=0, sigma_daily=float(series.std()), hemisphere="nh"
         )
-        out_sigdoy[sid] = sig_doy[sid]
+        out_sigdoy[sid] = sigma_by_doy(series, zd.time.values)
         print(
             f"  {sid:5s} {long:35s} r_month {r_month[n]:+.2f}"
             + (f"  r_daily {r_daily[n]:+.2f}" if n in r_daily else "")
@@ -567,7 +562,7 @@ def main() -> int:
         P = np.stack([Wp / sp[m] - Wn / sn[m] for m in range(12)])  # (month, lat, lon)
         with np.errstate(divide="ignore", invalid="ignore"):
             Pw = np.where(wg[None] > 0, P / wg[None], 0.0).astype("float32")
-        raw = project_by_month(ad_slp.values, months_slp, P)
+        raw = month_blend.project(ad_slp.values, noleap_doy(tm_slp.values), months_slp, P)
         sig = float(raw.std())
         out_sigdoy[sid] = sigma_by_doy(raw, tm_slp.values)
         mi = pd.Series(raw / sig, index=tm_slp).resample("MS").mean()
@@ -613,7 +608,7 @@ def main() -> int:
             e = -e
         P[m - 1] = e
         expl.append(float(s[0] ** 2 / (s**2).sum() * 100))
-    raw = project_by_month(ad_slp.values, months_slp, P * wg[None])
+    raw = month_blend.project(ad_slp.values, noleap_doy(tm_slp.values), months_slp, P * wg[None])
     sig = float(raw.std())
     out_sigdoy["nao_pc"] = sigma_by_doy(raw, tm_slp.values)
     mi = pd.Series(raw / sig, index=tm_slp).resample("MS").mean()

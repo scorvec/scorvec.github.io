@@ -524,7 +524,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FRAMES_BRANCH: "off"
-          TC_REF: telecon15-ref-v4   # telecon15.REF_TAG
+          TC_REF: telecon15-ref-v5   # telecon15.REF_TAG
           ECMWF_SOURCES: google
           ECMWF_MULTISOURCE: "0"
           ECMWF_CACHE: ${{ runner.temp }}/ecmwf

@@ -60,10 +60,11 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[0] / "lib"))
+import month_blend
 from latlon import G15, G25N, remap, slot366
 
-REF_TAG = "telecon15-ref-v4"  # v1: the PNA, EPO and WPO only; v2: the eleven 500 hPa patterns; v3: + the AO
-PATTERNS_TAG = "gefs-ref-v2"  # the projectors: v1's, with the NAO flavours and the Greenland Blocking Index
+REF_TAG = "telecon15-ref-v5"  # v1: the PNA, EPO and WPO only; v2: the eleven 500 hPa patterns; v3: + the AO
+PATTERNS_TAG = "gefs-ref-v3"  # the projectors, their seasonal sd scaled for months blended by the day
 MSL_TAG = "telecon15-ref-v3"  # the release that keeps the sea-level pressure normal (clim_msl_1p5.npz)
 REF_NAME = "telecon15_ref.npz"
 IDS = (
@@ -129,13 +130,18 @@ class Ref:
         """(n, index) in seasonal sd of the daily index, of anomalies {field: (n, row, col)} valid at `times`; NaN for
         an index whose field is not given."""
         mo, s = times.month.to_numpy() - 1, slot366(times)
+        key = np.where(
+            s < 59, s + 1.0, np.where(s == 59, 59.5, s)
+        )  # the common-year day; 29 Feb between its neighbours
         out = np.full((len(times), len(self.ids)), np.nan)
         for k, f in enumerate(self.field):
             if f not in anom:
                 continue
-            a = anom[f] / self.std[mo] if self.standardize[k] else anom[f]
+            std = self.std if self.standardize[k] else None
+            on = np.flatnonzero(self.defined[k]) + 1
+            raw = month_blend.project(np.asarray(anom[f], np.float64), key, mo + 1, self.P[k], std, on)
             with np.errstate(invalid="ignore", divide="ignore"):  # sigma is NaN where CPC defines no pattern
-                out[:, k] = np.einsum("nij,nij->n", a, self.P[k][mo]) / self.sigma[k, s]
+                out[:, k] = raw / self.sigma[k, s]
             out[~self.defined[k, mo], k] = np.nan
         return out
 

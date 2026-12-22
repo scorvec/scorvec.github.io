@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Calibration file of the GEFS pattern products: gefs_patterns_calib.npz for release gefs-ref-v2, built in Actions
+"""Calibration file of the GEFS pattern products: gefs_patterns_calib.npz for release gefs-ref-v3, built in Actions
 (gefs-calib.yml). The GEPS page's teleconnection and regime hindcasts (telecon_hindcast.py,
 scripts/regimes/build_regime_hindcast.py) ported to the GEFSv12 reforecast.
 

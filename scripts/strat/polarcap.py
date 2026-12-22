@@ -28,7 +28,7 @@ drift-corrected and standardised).
              extrapolation each model makes its own way; the maps leave it unshaded above MAP_HIGH.
   AO, NAO    each member's anomalies projected on the site's teleconnection patterns (the GEPS and GEFS pages' CPC-style
              projectors on NCEP/NCAR R1 1991-2020: the AO the leading sea-level pressure EOF, the NAO the rotated 500
-             hPa mode; gefs_patterns.Ref, release gefs-ref-v2), the cells' anomalies averaged onto the patterns' 2.5 deg
+             hPa mode; gefs_patterns.Ref, release gefs-ref-v3), the cells' anomalies averaged onto the patterns' 2.5 deg
              grid first; in standard deviations of the daily index at that time of year. The NAO also by its other
              definitions (Hurrell's and Jones's station pairs, Hurrell's principal component) with the Greenland
              Blocking Index, a set of its own (NAO_PANELS).
@@ -130,7 +130,7 @@ NAO_PANELS = (
     ("gbi", "Greenland Blocking Index", "sd"),
 )
 TELE_FIELD = {"ao": "msl", "nao": "z500", "nao_hurrell": "msl", "nao_pc": "msl", "nao_jones": "msl", "gbi": "z500"}
-TELE_REF = HERE / "data" / "telecon_ref"  # gefs_patterns_ref.npz, fetched from release gefs-ref-v2 once per job
+TELE_REF = HERE / "data" / "telecon_ref"  # gefs_patterns_ref.npz, fetched from release gefs-ref-v3 once per job
 
 
 # ── the grid, the normals, the cap ───────────────────────────────────────────────────────────────────────────────

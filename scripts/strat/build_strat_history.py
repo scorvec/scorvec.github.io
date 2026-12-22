@@ -364,7 +364,7 @@ FLAVOURS = ("nao_hurrell", "nao_pc", "nao_jones", "gbi")
 
 def era5_daily_indices(y0: int = 1979, y1: int = 2026) -> dict:
     """{index: daily Series} of the site's daily teleconnection indices (polarcap.teleconnections: the GEPS/GEFS pages'
-    projectors, release gefs-ref-v2) from the ERA5 daily store's 0-90N sea-level pressure and 500 hPa height (1.5 deg,
+    projectors, release gefs-ref-v3) from the ERA5 daily store's 0-90N sea-level pressure and 500 hPa height (1.5 deg,
     daily means): anomalies against the store's own 1991-2020 calendar (366 slots, its first three harmonics), in
     standard deviations of the daily index at that time of year."""
     from quantmet.degdays import doy366

@@ -29,11 +29,13 @@ files), and the gridpoint skill maps, the regime hit rates (scripts/regimes/data
 and the MJO hindcast rebuilt on them, the first two leave-one-year-out like the indices. geps-ref-v4 (2026-11) is an
 overlay of the three OVERLAY files with the NAO's other definitions and the Greenland Blocking Index added, every other
 index verbatim (a new full set would also have replaced mjo_hindcast.nc, which mjo-hindcast-truth.yml updates in the
-published v3 archive):
+published v3 archive). geps-ref-v5 (2026-12) is the overlay with every index's seasonal sd and hindcast on monthly
+patterns blended by the day of the month (scripts/lib/month_blend.py):
 
-    python scripts/geps/make_reference.py --out REF4 --only telecon --extend-from REF3   # REF4: era5_shift.nc from REF3
-    GEPS_REF=REF4: build/telecon_hindcast.py --ids nao_hurrell,nao_pc,nao_jones,gbi --merge
-    python scripts/geps/make_reference.py --out REF4 --only skill --overlay
+    build/build_telecon_patterns.py
+    python scripts/geps/make_reference.py --out REF5 --only telecon   # REF5: era5_shift.nc from REF3
+    GEPS_REF=REF5: build/telecon_hindcast.py
+    python scripts/geps/make_reference.py --out REF5 --only skill --overlay
 
 A full rebuild, in order (the hindcast scoring reads the new shift and patterns from the set being built):
 
@@ -71,8 +73,8 @@ import build_clim  # the pool rules the climatology files must state
 
 SRC = paths.local_store()
 TAG = "geps-ref-v3"  # the release the archive is published as
-# geps-ref-v4 is an overlay on it (geps_ref_v4_telecon.tar, laid over v3 by geps.yml): v3's telecon/patterns.nc,
-# validation.json and hindcast_indices.nc with the NAO's other definitions and the GBI added (--extend-from)
+# geps-ref-v5 is an overlay on it (geps_ref_v5_telecon.tar, laid over v3 by geps.yml): the teleconnection patterns,
+# their validation and their hindcast
 OVERLAY = ("telecon/patterns.nc", "telecon/validation.json", "telecon/hindcast_indices.nc")
 
 # scripts/strat/data is gitignored: its copy lives outside this tree (STRAT_LOCAL_DATA)
@@ -330,7 +332,7 @@ def main() -> int:
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--tar", action="store_true")
-    ap.add_argument("--overlay", action="store_true", help="+ geps_ref_v4_telecon.tar (the OVERLAY files) beside it")
+    ap.add_argument("--overlay", action="store_true", help="+ geps_ref_v5_telecon.tar (the OVERLAY files) beside it")
     ap.add_argument(
         "--extend-from",
         metavar="DIR",
@@ -380,7 +382,7 @@ def main() -> int:
                 tf.add(p, arcname=str(p.relative_to(out)), filter=anonymous)
         print(f"  {tp}  {tp.stat().st_size / 1e6:.1f} MB")
     if a.overlay:
-        tp = out.parent / "geps_ref_v4_telecon.tar"
+        tp = out.parent / "geps_ref_v5_telecon.tar"
         with tarfile.open(tp, "w") as tf:
             for f in OVERLAY:
                 tf.add(out / f, arcname=f, filter=anonymous)
