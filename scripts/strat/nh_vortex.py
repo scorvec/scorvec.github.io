@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""NH polar vortex FORECAST monitor -- AIFS-ENS, IFS-ENS, the IFS control, AIFS single, GEFS, GEPS, GDPS and GEOS FP.
+"""NH polar vortex FORECAST monitor -- AIFS-ENS, IFS-ENS, the IFS control, AIFS single, GEFS, GEPS, GDPS,
+GEOS FP and AIFS-SUBS.
 
 Two figures, forecast-first (a short analysis tail for context, then every
 model that publishes the stratosphere). nh_vortex.webp, the wind and the height:
@@ -51,6 +52,8 @@ Models (probed 2026-08-28, GEFS 2026-10-20; every one publishes u, height and te
                   file its vortex-wind maps read (aifs_single.py, 12-hourly; nothing fetched when they have run),
                   and the 90-60N rows of t at 10 hPa; recorded by its own workflow (strat-aifs1.yml) and drawn
                   dashed.
+  aifssubs AIFS-SUBS  ECMWF's subseasonal AIFS (beta, 100 members + control), days 1-46 from 00Z: u at 10/100 hPa and
+                  the 100 hPa cap height from the run's reduced files (--subs), recorded by aifs-subs.yml.
 
 DETRENDING (the reason the reference is built the way it is)
 ------------------------------------------------------------
@@ -186,6 +189,7 @@ STYLE = {
         ("geps", "GEPS"),
         ("gdps", "GDPS"),
         ("geosfp", "GEOS FP"),
+        ("aifssubs", "AIFS-SUBS"),
     )
 }
 
@@ -759,11 +763,26 @@ SSW_DAYS = 15
 MAX_AGE_DAYS = 2  # a model's newest recorded run older than this against the newest of all is left off the figure
 
 
+def load_subs(folder: Path, base: pd.Timestamp) -> dict:
+    """The AIFS-SUBS run's members from its reduced files (scripts/aifssubs/reduce.py): the 00Z states of days 1-46."""
+    with (
+        np.load(folder / f"aifssubs2_{base:%Y%m%d}.npz") as f,
+        np.load(folder / f"aifssubs_strat_{base:%Y%m%d}.npz") as g,
+    ):
+        if list(f["members"]) != list(g["members"]):
+            raise RuntimeError("the run's two files do not hold the same members")
+        s, names = f["s"], [str(x) for x in f["scalars"]]
+        cap = g["C"][:, :, int(np.flatnonzero(g["lev"] == 100)[0])]
+        x = {"u10": s[:, names.index("u6010N")], "u100": s[:, names.index("u60100N")], "zcap": cap}
+        t = base + pd.to_timedelta(np.arange(1, s.shape[2] + 1), unit="D")
+        return {k: pd.DataFrame(v.T.astype(float), index=t, columns=f["members"]) for k, v in x.items()}
+
+
 def _onset_window(u10: pd.DataFrame, init: pd.Timestamp) -> tuple[pd.DataFrame, pd.Series]:
     """(days 1 to SSW_DAYS of the run, the members westerly at its start). A warming BEGINS in the window, as in the
     record's base rate: a member already easterly at the start is in a warming under way, not a new one."""
     start = u10[u10.index <= init]
-    west = ~(start.iloc[-1] < 0) if len(start) else pd.Series(True, index=u10.columns)
+    west = ~((start.iloc[-1] if len(start) else u10.iloc[0]) < 0)  # AIFS-SUBS holds no start state: its first day
     return u10[(u10.index > init) & (u10.index <= init + pd.Timedelta(days=SSW_DAYS))], west
 
 
@@ -785,17 +804,17 @@ def wmo_chance(u10: pd.DataFrame, dt10: pd.DataFrame, init: pd.Timestamp) -> flo
     return float((((u < 0) & (t > 0)).any() & west)[have].mean()) if have.any() else None
 
 
-def record_runs(fc: dict, med: dict) -> None:
+def record_runs(fc: dict, med: dict, starts: dict) -> None:
     """Each model's run into its own record (run_record.py): u60 at 10 and 100 hPa, the 10 hPa gradient, and the
     cap-height and 10 hPa cap-temperature anomalies against the detrended MERRA-2 median (med: {ANOM key: day-of-year
     median}), the members' mean and 10-90 %, and an ensemble's sudden-warming chances: easterly at 10 hPa (ssw) and
     the WMO definition, easterly with the gradient reversed (wmo). A run is filed under its own start (its first valid
-    time: GEOS FP's newest 00Z run, a GEFS run that fell back a cycle)."""
+    time: GEOS FP's newest 00Z run, a GEFS run that fell back a cycle), or `starts`' where it holds no start state."""
     for m, d in fc.items():
         u = d.get("u10")
         if u is None or not len(u):
             continue
-        init = u.index[0]
+        init = starts.get(m, u.index[0])
         frames = {k: d.get(k) for k in PANELS}
         for k, s in med.items():
             if frames[k] is not None:
@@ -1050,8 +1069,12 @@ def _figure(keys: tuple, title: str, footer: str, out: Path, height: float, ctx:
     )  # fmt: skip
     footer = "\n".join(textwrap.fill(line, 215) for line in footer.split("\n"))
     fig.text(0.5, 0.004, footer, ha="center", va="bottom", fontsize=8, color="#6f6b64", linespacing=1.5)
-    base, span = ctx["base"].normalize(), ctx["span"]  # a date every four days, counted from the newest start
-    axes[-1].set_xticks([d for d in span if (d.normalize() - base).days % 4 == 0])
+    base, span = (
+        ctx["base"].normalize(),
+        ctx["span"],
+    )  # a date every four days (every week of a long run), counted from the newest start
+    step = 4 if len(span) <= 45 else 7
+    axes[-1].set_xticks([d for d in span if (d.normalize() - base).days % step == 0])
     axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
     foot = 0.15 * (footer.count("\n") + 1) + 0.12  # inches: the footer's lines under the dates
     fig.tight_layout(rect=(0, foot / h_in, 1, 1 - (0.22 + 0.19 * rows) / h_in))
@@ -1085,7 +1108,8 @@ def render(out: Path, out_t: Path) -> int:
         "Shading is each ensemble's 10th–90th member percentile, the solid line its mean; dashed = deterministic or "
         "control-only. Each model is its newest run (start in the legend, day/hour UTC).\n"
         "AIFS-ENS (50 members + control), IFS-ENS (50 perturbed members), the IFS control and AIFS single to day 15, "
-        "GEFS (30 + control) and GEPS (20 + control) to day 16, GDPS and GEOS FP (00Z run, NASA GMAO) to day 10.\n"
+        "GEFS (30 + control) and GEPS (20 + control) to day 16, GDPS and GEOS FP (00Z run, NASA GMAO) to day 10, AIFS-SUBS (100 + "
+        "control, beta) to day 46.\n"
         f"Reference: MERRA-2 {y0}–{y1} day-of-year percentiles; "
     )
     _figure(
@@ -1125,6 +1149,7 @@ def main() -> int:
         "--ifs-members", type=int, default=50, help="IFS-ENS perturbed members (all 50 by default; the control is hres)"
     )
     ap.add_argument("--cycle")
+    ap.add_argument("--subs", type=Path, help="aifssubs: the folder of the run's reduced files")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--out-temp", default=str(OUT_T), help="the 10 hPa temperature figure")
     mode = ap.add_mutually_exclusive_group()
@@ -1200,6 +1225,8 @@ def main() -> int:
         fc["hres"] = load_hres(date, cyc, list(range(0, 361, 24)))
     if "geosfp" in want:
         fc["geosfp"] = load_geosfp(base)
+    if "aifssubs" in want:
+        fc["aifssubs"] = load_subs(a.subs, base)
     fc = {k: v for k, v in fc.items() if v}
     if not fc:
         print("no model data available")
@@ -1209,7 +1236,7 @@ def main() -> int:
             f"  {STYLE[k][1]}: " + ", ".join(f"{p}={v[p].shape[1]}m x{len(v[p])}" for p in v if v[p] is not None),
             flush=True,
         )
-    record_runs(fc, {k: clim_doy(clim[k])[1] for k in ANOM})
+    record_runs(fc, {k: clim_doy(clim[k])[1] for k in ANOM}, {"aifssubs": base})
     if a.members:
         obs = analysis()
         for m in MEMBER_MODELS:
