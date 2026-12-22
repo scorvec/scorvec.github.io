@@ -14,6 +14,8 @@ name: Hadley and Walker loops, Hadley outflow and descent forecasts (AIFS-ENS, I
 #   (hbranch_drift.npz in release hbranch-ref-v1, from hbranch-ref.yml) in trailing 7-day windows led in by the analysed
 #   days (release hbranch-hres, hbranch.yml), cut to the windows whose skill passed;
 # * convergence: the IFS-ENS maps of low-level convergence and monsoon troughs, a day at a time (tropconv.py).
+# * sacz: the South Atlantic Convergence Zone outlook (sacz_fc.py), November to March, from the winds the overturning
+#   forecasts read: drawn with them.
 # A product whose page already shows the run is left out of the fetch and not redrawn. IFS-ENS day 15 reaches the Google
 # mirror around 08:50 UTC: the dispatcher fires this at 09:40 (backstop 11:40).
 on:
@@ -342,6 +344,48 @@ jobs:
             git commit -m "Convergence and monsoon troughs: ${{ needs.which.outputs.date }}"
             if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
             echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1
+
+  # --------------------------------------------------------------- sacz ---
+  sacz:
+    needs: [which, members]
+    if: ${{ !cancelled() && needs.which.outputs.fc_overturn == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: hadley-members-*
+          merge-multiple: true
+          path: runs
+      - name: Outlook
+        run: |
+          ls runs/sacz_*.npz || { echo "::warning::no ensemble's SACZ ingredients: the previous outlook stays"; exit 0; }
+          python scripts/mjo/src/sacz_fc.py runs/sacz_*.npz --out assets/sst/sacz.webp
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT="assets/sst/sacz.webp assets/sst/data/sacz.json"
+          [ -s assets/sst/sacz.webp ] || { echo "nothing drawn"; exit 0; }
+          SNAP=$(mktemp -d); tar cf "$SNAP/outs.tar" $OUT
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            git add -f $OUT
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "SACZ outlook: ${{ needs.which.outputs.date }}"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
             sleep 5
           done
           echo "ERROR: could not push after 5 attempts." >&2

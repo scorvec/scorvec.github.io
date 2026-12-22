@@ -34,7 +34,10 @@ _SUBNAV_KEYS = ["A_OVERVIEW", "A_SUBSURFACE", "A_FORECASTS", "A_ATMOSPHERE"]
 # Seasonal products a page leaves out for now. A page fragment marks what belongs to one with
 # <!-- season:name --> ... <!-- /season:name --> (/* season:name */ ... /* /season:name */ inside a script).
 # SEASONS: products shown only in their months, left out automatically outside them.
-SEASONS = {"kwtrig": (5, 6, 7, 8, 9)}  # Kelvin wave triggers: the South Pacific route works in austral winter
+SEASONS = {
+    "kwtrig": (5, 6, 7, 8, 9),  # Kelvin wave triggers: the South Pacific route works in austral winter
+    "sacz": (11, 12, 1, 2, 3),  # the South Atlantic Convergence Zone: a feature of the wet season
+}
 OFF_SEASON = {"tc"} | {k for k, months in SEASONS.items() if datetime.now(UTC).month not in months}  # tc: by hand
 _SEASON = re.compile(
     r"(?:^[ \t]*)?(?:<!--|/\*) season:(\w+) (?:-->|\*/).*?(?:<!--|/\*) /season:\1 (?:-->|\*/)\n?", re.S | re.M

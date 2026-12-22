@@ -327,7 +327,7 @@ def main(a) -> int:
                 kept[k].append(np.asarray(f[k], np.float32))
             ep.append(ep_quadratics(f, rings))
         out = save / f"{t:%Y%m%d%H}_m{m:03d}.npz"
-        np.savez_compressed(
+        np.savez(
             out.with_suffix(".tmp.npz"),
             days=np.array(days),
             lat=coords[0],

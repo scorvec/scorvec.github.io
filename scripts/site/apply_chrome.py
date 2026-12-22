@@ -226,7 +226,8 @@ PRODUCTS = [
                         "/circulation.html#troughs",
                         "Convergence and monsoon troughs",
                         "Low-level convergence and monsoon troughs across the tropics for each day of the latest IFS-ENS run to day 14: 850 hPa convergence "
-                        "where the 50 members agree on its sign, the 850 hPa wind and the trough axes, by sector.",
+                        "where the 50 members agree on its sign, the 850 hPa wind and the trough axes, by sector. From November to March also the outlook "
+                        "for the South Atlantic Convergence Zone: the chance of a SACZ day to day 46 and the ingredients behind it.",
                         "Daily",
                         "Where the low-level wind converges, days 1–15",
                     ),
