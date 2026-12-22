@@ -456,22 +456,22 @@ def observed_anoms(base: dt.date, ref: Ref, runs: Path, days: int = TAIL_DAYS):
 
 
 # ── run archive (previous-run overlays) ───────────────────────────────────────────────────────────────────────
-def previous_run(runs: Path, product: str, date: str, max_gap: int = 7):
+def previous_run(runs: Path, product: str, date: str, max_gap: int = 7, prefix: str = "gefs"):
     """The most recent earlier archived run of a product within max_gap days -> (date string, npz) or (None, None)."""
     base = parse_date(date)
     for k in range(1, max_gap + 1):
         d = (base - dt.timedelta(days=k)).strftime("%Y%m%d")
-        p = Path(runs) / f"gefs_{product}_{d}.npz"
+        p = Path(runs) / f"{prefix}_{product}_{d}.npz"
         if p.exists():
             return d, np.load(p, allow_pickle=False)
     return None, None
 
 
-def prune_runs(runs: Path, product: str, base: dt.date, keep_days: int = 14):
+def prune_runs(runs: Path, product: str, base: dt.date, keep_days: int = 14, prefix: str = "gefs"):
     cut = (base - dt.timedelta(days=keep_days)).strftime("%Y%m%d")
-    for q in Path(runs).glob(f"gefs_{product}_*.npz"):
+    for q in Path(runs).glob(f"{prefix}_{product}_*.npz"):
         s = q.stem.split("_")[-1]
-        if q.stem == f"gefs_{product}_{s}" and len(s) == 8 and s.isdigit() and s < cut:  # not the _ana_ tail files
+        if q.stem == f"{prefix}_{product}_{s}" and len(s) == 8 and s.isdigit() and s < cut:  # not the _ana_ tail files
             q.unlink(missing_ok=True)
 
 

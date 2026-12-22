@@ -1,4 +1,4 @@
-"""The teleconnection board of the days 1-35 page: every index on one chart, a row an index and a column a day - the
+"""The teleconnection board of the extended-range page: every index on one chart, a row an index and a column a day - the
 observed days, then the forecast's ensemble mean - in seasonal standard deviations.
 
 A forecast day is drawn at full strength only where the members agree on the sign of the index (a two-sided sign test
@@ -78,7 +78,8 @@ def figure(title: str, rows: list, base, note: str, tail_days: int = 30):
         ax.axhline(i - 0.5, color="white", lw=1.6)
     x0 = tail_days - 0.5
     ax.axvline(x0, color=house.INK, lw=1.6)
-    for w in range(1, 5):
+    ahead = nd - tail_days  # forecast days
+    for w in range(1, (ahead - 1) // 7 + 1):
         ax.axvline(x0 + 7 * w, color="white", lw=1.2)
     ax.set_yticks(range(n))
     ax.set_yticklabels([r[0] for r in rows], fontweight="bold", color=house.INK)
@@ -94,10 +95,11 @@ def figure(title: str, rows: list, base, note: str, tail_days: int = 30):
     for sp in ax.spines.values():
         sp.set_visible(False)
     ax.text(x0 - 0.6, -0.72, "observed", ha="right", va="bottom", fontsize=9.5, color=house.INK2)
-    for w in range(5):
-        if x0 + 7 * w + 3.5 < nd:
+    for w in range((ahead - 1) // 7 + 1):
+        width = min(7, ahead - 7 * w)
+        if width > 3:
             ax.text(
-                x0 + 7 * w + 3.5,
+                x0 + 7 * w + width / 2,
                 -0.72,
                 f"week {w + 1}",
                 ha="center",

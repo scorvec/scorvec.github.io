@@ -244,7 +244,7 @@ def lower(npz: Path, at: list) -> tuple:
         if "m_zg100" in f.files:
             z, msl = f["m_zg100"][:, :, north].astype(np.float64), None
         else:
-            z, msl = f["q100"] + 16000.0, 1000.0 + f["qmsl"] / 10.0
+            z, msl = f["q100"] + 16000.0, 1000.0 + f["qmsl"][:, :, : f["q100"].shape[2]] / 10.0
     normal = np.stack([PC.on25(N.at("z100", t)) for t in at])
     ao = (
         None

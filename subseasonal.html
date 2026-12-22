@@ -381,15 +381,16 @@ var MODELS = {
   // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "regimes", "clusters", "links"], masks: false, lede: "this model’s drift not yet removed",
-    meta: "assets/aifssubs/data/aifssubs.json",
+    fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "telecon", "regimes", "clusters", "links"], masks: false, lede: "this model’s drift not yet removed",
+    meta: "assets/aifssubs/data/aifssubs.json", tele: "assets/aifssubs/data/aifssubs_telecon.json",
     eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal, drift not removed", past: "hindcast", reliability: false,
     cap: {
       weekly: "Against the ERA5 1991–2020 normal; model drift not removed, not yet verified",
       change: "This run minus the previous run; the last days partial.",
       phase: "AIFS-SUBS, every member, ENSO removed; later drift not removed, MJO skill not known."
-    }
+    },
+    teleCap: function () { return "Hatched cells: the members do not agree on the sign. Model drift is not removed and the skill is not known. "; }
   }
 };
 var MODEL = new URLSearchParams(location.search).get("model");
@@ -428,7 +429,7 @@ var P = {
         img: function (a,b,c) { return a === "patterns" ? "assets/geps/geps_telecon_patterns.webp"
           : a === "series" && b && b !== "board" ? D() + "telecon_plume_" + (b === "nao" && c ? c : b) + ".webp"
           : D() + "telecon_" + a + (a === "probs" && b === "nao" ? "_nao" : "") + ".webp"; },
-        cap: function (a, b) { return a==="series" && (!b || b === "board") ? "Observed, then the ensemble mean; faded where the members disagree on the sign. One index: pick it in the menu." : a==="series" ? "Every member; " + M.name + " analyses, then the forecast; previous run dashed." : a==="probs" ? "Members (upper bar), calibrated (lower); hatched, no skill." : a==="reliability" ? "Cross-validated on the hindcast years." : "NCEP/NCAR R1 1991–2020, regressed on each index."; }},
+        cap: function (a, b) { return a==="series" && (!b || b === "board") ? "Observed, then the ensemble mean; faded where the members disagree on the sign. One index: pick it in the menu." : a==="series" ? "Every member; " + M.name + " analyses, then the forecast; previous run dashed." : a==="probs" ? (M.products ? "Share of members; faded where they do not agree on the sign. Drift not removed, not yet verified." : "Members (upper bar), calibrated (lower); hatched, no skill.") : a==="reliability" ? "Cross-validated on the hindcast years." : "NCEP/NCAR R1 1991–2020, regressed on each index."; }},
   regimes: {label: "Weather regimes — Euro-Atlantic & North America", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
         b: function () { return {label:"View", items:[["multi","Multi-model forecast"], ["fc", M.name + " forecast"]].concat([["vortex","By the polar vortex"],["centroids","Regime patterns"],["impacts","What each regime brings"]])}; },
@@ -552,8 +553,8 @@ function teleTable(show) {
       var d = ("prev_mean" in w) ? " <i>Δ" + (w.mean - w.prev_mean >= 0 ? "+" : "") + (w.mean - w.prev_mean).toFixed(1) + "</i>" : "";
       var off = w.cal_cv && (w.cal_cv.miscal_bias || w.cal_cv.miscal_spread) ? " †" : "";
       var cal = ("skill_r" in w) ? "<span>cal " + Math.round(w.cal_p_neg * 100) + "% / " + Math.round(w.cal_p_pos * 100) + "%" + off + "</span><span>skill r " + w.skill_r.toFixed(2) + "</span>"
-                                 : (x.has_hindcast ? "" : "<span><i>no hindcast</i></span>");
-      var cls = w.no_skill ? ' class="wk noskill"' : ' class="wk"';
+                                 : (x.has_hindcast || !T.hindcast ? "" : "<span><i>no hindcast</i></span>");
+      var cls = w.no_skill || (!T.hindcast && w.split) ? ' class="wk noskill"' : ' class="wk"';
       h += '<td' + cls + ' style="background:' + bg + '"><b>' + Math.round(w.p_neg * 100) + "% / " + Math.round(w.p_pos * 100) + "%</b><span>mean " + (w.mean >= 0 ? "+" : "") + w.mean.toFixed(1) + d + "</span>" + cal + "</td>";
     });
     var src = x.reference && x.reference !== "CPC" ? ", " + x.reference : "";

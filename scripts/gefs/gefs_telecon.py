@@ -52,6 +52,7 @@ import re
 import sys
 import textwrap
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -63,8 +64,31 @@ sys.path.append(str(HERE.parent / "geps"))  # last, so none of the GEPS modules 
 import era5_epo_wpo
 import gefs_patterns as GP
 import member_detail as MD
+import telecon_board
 import gefs_reforecast as R  # (at_key: day-of-year lookups)
 
+
+class Model(NamedTuple):
+    """What the figures say of the ensemble they draw, and its files' prefix."""
+
+    prefix: str
+    name: str
+    long: str
+    basis: str  # how its anomalies are made
+    lead0: int  # days from the start to the first valid day (`base` in the functions below is that day)
+
+    def init(self, base: dt.date) -> str:
+        return f"{base - dt.timedelta(days=self.lead0):%Y-%m-%d}"
+
+
+GEFS = Model(
+    "gefs",
+    "GEFS",
+    "GEFS extended ensemble",
+    "forecast de-drifted against the lead-matched GEFSv12 reforecast climatology (2000–2019), re-based to "
+    "1991–2020 with the ERA5 2001–2020 → 1991–2020 shift",
+    0,
+)
 SKILL_MIN = 0.25  # hindcast anomaly correlation below this = "no skill", hatched
 P_MAX = 0.05  # ... and so is a correlation not significant at this level
 FDR_Q = 0.10  # ... or one that fails Benjamini-Hochberg at this rate over every index x week cell of the init
@@ -174,8 +198,9 @@ def _std_9120(t, v):
     return float(np.std(v[sel]))
 
 
-def published(ref: GP.Ref, cache: Path, base: dt.date):
-    """{sid: (dates, values)} daily published indices and {sid_monthly: [(month start, value)]}, in seasonal sd."""
+def published(ref: GP.Ref, cache: Path, base: dt.date, era5: bool = True):
+    """{sid: (dates, values)} daily published indices and {sid_monthly: [(month start, value)]}, in seasonal sd; the
+    EPO and WPO are read from ERA5's global fields (`era5`)."""
     cpc = {}
     d = Path(cache) / "published"
     for sid, u in CPC_URL.items():
@@ -183,7 +208,7 @@ def published(ref: GP.Ref, cache: Path, base: dt.date):
         if c is not None and sid in ref.pat:  # CPC publishes annually standardized values
             cpc[sid] = (c[0], c[1] * ref.to_seasonal(sid, _doys(c[0])))
     first = base - dt.timedelta(days=TAIL_DAYS)
-    for sid, s in era5_epo_wpo.refresh(Path(cache), first).items():
+    for sid, s in (era5_epo_wpo.refresh(Path(cache), first) if era5 else {}).items():
         if sid in ref.pat and len(s):  # metres: the projector's annual sd, then seasonal
             t = s.index.values.astype("datetime64[D]")
             cpc[sid] = (t, s.values / ref.pat[sid]["sigma_daily"] * ref.to_seasonal(sid, _doys(t)))
@@ -206,9 +231,9 @@ def published(ref: GP.Ref, cache: Path, base: dt.date):
 
 
 # ── forecast, previous run, observed, calibration ─────────────────────────────────────────────────────────────
-def observed(ref: GP.Ref, base: dt.date, runs: Path):
+def observed(ref: GP.Ref, base: dt.date, runs: Path, days: int = TAIL_DAYS):
     """{sid: (dates, values)} daily indices of the analysis tail."""
-    fields, ts = GP.observed_anoms(base, ref, runs)
+    fields, ts = GP.observed_anoms(base, ref, runs, days)
     if not ts:
         return {}
     mo = np.array([d.month for d in ts])
@@ -292,6 +317,7 @@ def weekly_stats(t, M, base, prev=None, cal=None):
             p_pos=round(float((wm >= THR).mean()), 3),
             p_strong_neg=round(float((wm <= -1.0).mean()), 3),
             p_strong_pos=round(float((wm >= 1.0).mean()), 3),
+            split=not bool(telecon_board.agree(wm[None])[0]),
         )
         if prev is not None:
             pt, pM = prev
@@ -437,17 +463,11 @@ def _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members, bi
     ax.tick_params(labelsize=8 * fs)
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
     # every 14 days on the 4-column board: at 10 the last label ran into the next panel's first (2026-10-08)
-    ax.xaxis.set_major_locator(mdates.DayLocator(interval=14 if not big else 5))
+    ax.xaxis.set_major_locator(mdates.DayLocator(interval=14 if not big else 5 if len(t) <= 35 else 7))
     ax.grid(alpha=0.25, lw=0.5)
 
 
-BASIS = (
-    "forecast de-drifted against the lead-matched GEFSv12 reforecast climatology (2000–2019), re-based to "
-    "1991–2020 with the ERA5 2001–2020 → 1991–2020 shift"
-)
-
-
-def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path):
+def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path, model=GEFS):
     plt = _plt()
     for sid in [i for i in ref.ids if i in fc]:
         fig = plt.figure(figsize=(12.4, 5.6))
@@ -455,7 +475,7 @@ def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path):
         _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members, big=True)
         ax.legend(fontsize=8, ncol=3, loc="lower left", framealpha=0.92)
         fig.suptitle(
-            f"GEFS extended ensemble, {n_members} members · init {base:%Y-%m-%d} 00Z"
+            f"{model.long}, {n_members} members · init {model.init(base)} 00Z"
             + (f" · dashed: previous run {GP.parse_date(prev_date):%b %d}" if prev_date else "")
             + GP.TEST_NOTE,
             fontsize=10.5,
@@ -466,11 +486,15 @@ def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path):
         note = (
             "seasonal standard deviations of the daily index (std within ±15 d of the date, 1991–2020); shaded band "
             "±0.5 sd = neutral; "
-            + BASIS
-            + (" (100 hPa: shift built the same way from ERA5)" if ref.pat[sid]["field"] == "z100" else "")
+            + model.basis
+            + (
+                " (100 hPa: shift built the same way from ERA5)"
+                if model is GEFS and ref.pat[sid]["field"] == "z100"
+                else ""
+            )
         )
         fig.text(0.5, 0.012, "\n".join(textwrap.wrap(note, 190)), ha="center", va="bottom", fontsize=8, color=GP.MUTED)
-        GP.save_webp(fig, out / f"gefs_telecon_plume_{sid}.webp")
+        GP.save_webp(fig, out / f"{model.prefix}_telecon_plume_{sid}.webp")
         plt.close(fig)
     months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     for sid in [i for i in ref.ids if i not in fc]:  # out of season: say so, never leave a stale plume
@@ -492,47 +516,46 @@ def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path):
             transform=ax.transAxes,
         )
         fig.suptitle(
-            f"GEFS extended ensemble, {n_members} members · init {base:%Y-%m-%d} 00Z" + GP.TEST_NOTE,
+            f"{model.long}, {n_members} members · init {model.init(base)} 00Z" + GP.TEST_NOTE,
             fontsize=10.5,
             y=0.985,
             va="top",
             color=GP.INK,
         )
-        GP.save_webp(fig, out / f"gefs_telecon_plume_{sid}.webp")
+        GP.save_webp(fig, out / f"{model.prefix}_telecon_plume_{sid}.webp")
         plt.close(fig)
     print(
-        f"  gefs_telecon_plume_*.webp ({sum(1 for i in ref.ids if i in fc)} indices, "
+        f"  {model.prefix}_telecon_plume_*.webp ({sum(1 for i in ref.ids if i in fc)} indices, "
         f"{sum(1 for i in ref.ids if i not in fc)} out of season)",
         flush=True,
     )
 
 
-def plot_series(ref, base, fc, obs, n_members, out: Path):
+def plot_series(ref, base, fc, obs, n_members, out: Path, model=GEFS):
     """The board: every main index on one chart (scripts/lib/telecon_board.py)."""
-    import telecon_board
-
     plt = _plt()
     ids = [i for i in ref.ids if i in fc and i not in GP.NAO_FLAVOURS]
     note = "\n".join(
         textwrap.wrap(
-            "seasonal standard deviations of the daily index (1991–2020, within ±15 d of the date); " + BASIS + "; "
-            "observed: GEFS control analyses, anomalised the same way",
+            "seasonal standard deviations of the daily index (1991–2020, within ±15 d of the date); "
+            + model.basis
+            + "; "
+            "observed: GEFS control analyses" + (", anomalised the same way" if model is GEFS else ""),
             150,
         )
     )
     fig = telecon_board.figure(
-        f"Teleconnection indices · GEFS extended ensemble, {n_members} members · init {base:%Y-%m-%d} 00Z"
-        + GP.TEST_NOTE,
+        f"Teleconnection indices · {model.long}, {n_members} members · init {model.init(base)} 00Z" + GP.TEST_NOTE,
         [(telecon_board.short(sid), ref.pat[sid]["name"], obs.get(sid), fc[sid]) for sid in ids],
         base,
         note,
     )
-    GP.save_webp(fig, out / "gefs_telecon_series.webp")
+    GP.save_webp(fig, out / f"{model.prefix}_telecon_series.webp")
     plt.close(fig)
-    print("  gefs_telecon_series.webp", flush=True)
+    print(f"  {model.prefix}_telecon_series.webp", flush=True)
 
 
-def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
+def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False, model=GEFS):
     """The weekly phase probabilities of the main indices, or (nao) of the NAO's definitions and the GBI."""
     plt = _plt()
     from matplotlib.patches import Patch, Rectangle
@@ -545,14 +568,14 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
     ax = fig.add_axes([0.205, 1.15 / H, 0.765, 1.0 - 2.75 / H])
     W, bw = len(GP.WEEKS), 0.78
 
-    def bar(y, h, pn, pp, x0, txt=True):
+    def bar(y, h, pn, pp, x0, txt=True, alpha=1.0):
         pz = max(0.0, 1.0 - pn - pp)
-        ax.barh(y, pn * bw, left=x0, height=h, color="#2c5fa8", lw=0)
-        ax.barh(y, pz * bw, left=x0 + pn * bw, height=h, color="#d9d6d0", lw=0)
-        ax.barh(y, pp * bw, left=x0 + (pn + pz) * bw, height=h, color="#b4453c", lw=0)
+        ax.barh(y, pn * bw, left=x0, height=h, color="#2c5fa8", lw=0, alpha=alpha)
+        ax.barh(y, pz * bw, left=x0 + pn * bw, height=h, color="#d9d6d0", lw=0, alpha=alpha)
+        ax.barh(y, pp * bw, left=x0 + (pn + pz) * bw, height=h, color="#b4453c", lw=0, alpha=alpha)
         if txt:
             for frac, off in ((pn, pn / 2), (pp, pn + pz + pp / 2)):
-                if frac >= 0.15:
+                if frac >= 0.03 * W:
                     ax.text(
                         x0 + off * bw,
                         y,
@@ -560,7 +583,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
                         ha="center",
                         va="center",
                         fontsize=7.4,
-                        color="white",
+                        color="white" if alpha == 1 else GP.INK,
                         fontweight="bold",
                     )
 
@@ -569,7 +592,16 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
         for row in weeks[sid]:
             x = row["week"] - 1
             x0 = x - bw / 2
-            bar(y + 0.10, 0.44, row["p_neg"], row["p_pos"], x0, txt=not row.get("no_skill"))
+            split = not has_cal and row["split"]
+            bar(
+                y + 0.10,
+                0.44,
+                row["p_neg"],
+                row["p_pos"],
+                x0,
+                txt=not row.get("no_skill"),
+                alpha=0.35 if split else 1.0,
+            )
             dm = f"  Δ{row['mean'] - row['prev_mean']:+.1f}" if "prev_mean" in row else ""
             line = f"mean {row['mean']:+.1f}{dm}"
             if "skill_r" in row:
@@ -610,7 +642,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
                         zorder=6,
                         bbox=dict(facecolor="white", edgecolor="none", pad=1.0),
                     )
-            else:
+            elif has_cal:
                 ax.text(
                     x0 + bw / 2,
                     y - 0.24,
@@ -621,7 +653,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
                     color=GP.MUTED,
                     style="italic",
                 )
-            ax.text(x, y - 0.45, line, ha="center", va="center", fontsize=7.3, color=GP.INK)
+            ax.text(x, y - (0.45 if has_cal else 0.28), line, ha="center", va="center", fontsize=7.3, color=GP.INK)
     ax.set_xlim(-0.5, W - 0.5)
     ax.set_ylim(-0.7, n - 0.4)
     ax.set_yticks(range(n))
@@ -637,7 +669,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
     ax.set_xticks(range(W))
     ax.set_xticklabels(
         [
-            f"Week {k + 1}\n{base + dt.timedelta(days=w0 - 1):%b %d} – {base + dt.timedelta(days=w1 - 1):%b %d}"
+            f"{f'Week {k + 1}' if w1 - w0 == 6 else f'Days {w0}–{w1}'}\n{base + dt.timedelta(days=w0 - 1):%b %d} – {base + dt.timedelta(days=w1 - 1):%b %d}"
             for k, (w0, w1) in enumerate(GP.WEEKS)
         ],
         fontsize=8.8,
@@ -660,7 +692,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
     )
     fig.suptitle(
         ("NAO definitions and Greenland blocking" if nao else "Teleconnection phase probabilities")
-        + f" by week — GEFS {n_members} members · init {base:%Y-%m-%d}"
+        + f" by week — {model.name} {n_members} members · init {model.init(base)}"
         + (f"  ·  Δ = change in weekly mean vs the {GP.parse_date(prev_date):%b %d} run" if prev_date else "")
         + GP.TEST_NOTE,
         fontsize=12.5,
@@ -670,7 +702,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
     )
     step = 100.0 / n_members
     note = (
-        f"upper bar: raw member fractions ({n_members} members → {step:.1f}% steps; 0% = no member, not certainty); "
+        f"{'upper bar' if has_cal else 'bars'}: raw member fractions ({n_members} members → {step:.1f}% steps; 0% = no member, not certainty); "
         "index in seasonal sd for the time of year"
         + (
             "\nthin lower bar: hindcast-calibrated probabilities — observed weekly index (NCEP/NCAR R1) regressed on the "
@@ -680,11 +712,11 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
             f"hatched = r below {SKILL_MIN} or not significant at 5% (t-test on the effective sample size of "
             f"consecutive weekly starts, false discovery rate {FDR_Q:.0%} over all cells): no usable skill"
             if has_cal
-            else ""
+            else f"\nfaded: the members' weekly means do not agree on the sign (sign test, 5 %); {model.basis}"
         )
     )
     fig.text(0.5, 0.09 / H, note, ha="center", va="bottom", fontsize=7.8, color=GP.MUTED)
-    name = "gefs_telecon_probs_nao.webp" if nao else "gefs_telecon_probs.webp"
+    name = f"{model.prefix}_telecon_probs{'_nao' if nao else ''}.webp"
     GP.save_webp(fig, out / name)
     plt.close(fig)
     print(f"  {name}", flush=True)
@@ -693,6 +725,40 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False):
 def _finite(v):
     """Rounded list with None where a day has no value (a pattern CPC does not define in that month): JSON has no NaN."""
     return [round(float(x), 2) if np.isfinite(x) else None for x in v]
+
+
+def records(ref, fc, weeks, obs) -> dict:
+    """{index: its record in the page's file}."""
+    out = {}
+    for sid in [i for i in ref.ids if i in fc]:
+        t, M = fc[sid]
+        m = ref.pat[sid]
+        rec = {
+            "name": m["name"],
+            "set": "nao" if sid in GP.NAO_FLAVOURS else "main",
+            "cpc": m.get("cpc"),
+            "field": m["field"],
+            "reference": m.get("reference", "CPC" if m.get("cpc") else None),
+            "has_hindcast": any("skill_r" in r for r in weeks[sid]),
+            "defined_months": sorted(ref.defined[sid]),
+            "r_daily": m.get("r_daily"),
+            "r_monthly": m.get("r_monthly"),
+            "r_daily_ref": m.get("r_daily_ref"),
+            "daily_reference": m.get("daily_reference"),
+            "weeks": weeks[sid],
+            "daily": {
+                "t": [x.isoformat() for x in t],
+                "mean": _finite(np.nanmean(M, 1)),
+                "p10": _finite(np.nanpercentile(M, 10, 1)),
+                "p90": _finite(np.nanpercentile(M, 90, 1)),
+            },
+        }
+        if sid in obs:
+            ot, ov = obs[sid]
+            ok = np.isfinite(ov)
+            rec["obs"] = {"t": [x.isoformat() for x, k in zip(ot, ok) if k], "v": np.round(ov[ok], 2).tolist()}
+        out[sid] = rec
+    return out
 
 
 # ── main ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -765,36 +831,8 @@ def main() -> int:
         if cal
         else None,
         "test": bool(GP.TEST_NOTE),
-        "indices": {},
+        "indices": records(ref, fc, weeks, obs),
     }
-    for sid in [i for i in ref.ids if i in fc]:
-        t, M = fc[sid]
-        m = ref.pat[sid]
-        rec = {
-            "name": m["name"],
-            "set": "nao" if sid in GP.NAO_FLAVOURS else "main",
-            "cpc": m.get("cpc"),
-            "field": m["field"],
-            "reference": m.get("reference", "CPC" if m.get("cpc") else None),
-            "has_hindcast": any("skill_r" in r for r in weeks[sid]),
-            "defined_months": sorted(ref.defined[sid]),
-            "r_daily": m.get("r_daily"),
-            "r_monthly": m.get("r_monthly"),
-            "r_daily_ref": m.get("r_daily_ref"),
-            "daily_reference": m.get("daily_reference"),
-            "weeks": weeks[sid],
-            "daily": {
-                "t": [x.isoformat() for x in t],
-                "mean": _finite(np.nanmean(M, 1)),
-                "p10": _finite(np.nanpercentile(M, 10, 1)),
-                "p90": _finite(np.nanpercentile(M, 90, 1)),
-            },
-        }
-        if sid in obs:
-            ot, ov = obs[sid]
-            ok = np.isfinite(ov)
-            rec["obs"] = {"t": [x.isoformat() for x, k in zip(ot, ok) if k], "v": np.round(ov[ok], 2).tolist()}
-        js["indices"][sid] = rec
     (data / "gefs_telecon.json").write_text(json.dumps(js, allow_nan=False))
     print("  data/gefs_telecon.json", flush=True)
     np.savez_compressed(runs / f"gefs_telecon_{a.date}.npz", **{sid: M.astype("float16") for sid, (t, M) in fc.items()})
