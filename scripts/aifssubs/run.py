@@ -8,7 +8,8 @@ regridded to O96. The open data stops short of the model's 18 levels: 70, 30, 5 
 30 and 5 hPa come from the Canadian GDPS analysis valid at the same time, 70 and 2 hPa, which it does not publish,
 from the GFS analysis. Temperature and wind are taken as they are; geopotential is moved onto the IFS by the
 IFS-minus-donor difference at the levels both hold, interpolated in ln p between the bracketing levels (100/50 for 70,
-50/10 for 30) and the 10 hPa difference for 5 and 2 hPa.
+50/10 for 30) and the 10 hPa difference for 5 and 2 hPa. With --analysis era5 (the hindcasts) every level and field is
+ERA5's instead, from Google's public ARCO-ERA5 store.
 
 Every member starts from the one state; the model's noise alone spreads them (seed + member index), so a run can be
 split over several jobs, each with its own --first and --members. A member writes <OUT>/<cycle>_m<NNN>.npz: the daily
@@ -37,6 +38,7 @@ import torch.nn.functional as F
 MIRROR = "https://storage.googleapis.com/ecmwf-open-data"
 NOAA = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 HPFX = "https://hpfx.collab.science.gc.ca"
+ARCO = "https://storage.googleapis.com/gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
 UA = {"User-Agent": "scorvec.com research (+https://scorvec.com)"}
 G = 9.80665
 D1 = pd.Timedelta(hours=24)
@@ -49,6 +51,27 @@ DONOR = {70: "gfs", 30: "gdps", 5: "gdps", 2: "gfs"}
 GFS_LEVELS = sorted({lev for lev, d in DONOR.items() if d == "gfs"} | {100, 50, 10})
 GDPS_NAMES = {"z": "GeopotentialHeight", "t": "AirTemp", "u": "WindU", "v": "WindV"}
 GFS_VARS = {"HGT": "z", "TMP": "t", "UGRD": "u", "VGRD": "v"}
+ERA5_PL = {
+    "z": "geopotential",
+    "t": "temperature",
+    "u": "u_component_of_wind",
+    "v": "v_component_of_wind",
+    "q": "specific_humidity",
+}
+ERA5_SFC = {
+    "10u": "10m_u_component_of_wind",
+    "10v": "10m_v_component_of_wind",
+    "2d": "2m_dewpoint_temperature",
+    "2t": "2m_temperature",
+    "msl": "mean_sea_level_pressure",
+    "skt": "skin_temperature",
+    "sp": "surface_pressure",
+    "tcw": "total_column_water",
+    "lsm": "land_sea_mask",
+    "z": "geopotential_at_surface",
+    "slor": "slope_of_sub_gridscale_orography",
+    "sdor": "standard_deviation_of_orography",
+}
 WANT = len(SFC) + 4 * len(LEVELS) + len(Q_LEVELS)
 OD_LAT, OD_LON = np.arange(90, -90.01, -0.25), np.arange(-180, 180, 0.25)  # the open-data grid
 # What a member keeps, daily: enough for the vortex, the teleconnections, tropical convection and surface weather.
@@ -197,12 +220,45 @@ def state(work: Path, t) -> dict:
     }
 
 
-def initial_fields(work: Path, t) -> dict:
-    early, late = state(work, t - D1), state(work, t)
+def era5_chunk(path: str, dtype: str):
+    """One chunk of the ARCO-ERA5 store, flat."""
+    from numcodecs import Blosc
+
+    return np.frombuffer(Blosc().decode(get(f"{ARCO}/{path}")), dtype)
+
+
+def era5_state(_work: Path, t) -> dict:
+    """The model's fields at one time from ERA5 at 0.25 deg (90 N to 90 S from 0 E), on O96."""
+    import earthkit.regrid as ekr
+
+    hour = int((t - pd.Timestamp("1900-01-01")) / pd.Timedelta(hours=1))  # the store's time axis is hourly from 1900
+    levels = era5_chunk("level/0", "<i8").tolist()
+    raw = {p: era5_chunk(f"{name}/{hour}.0.0", "<f4").reshape(721, 1440) for p, name in ERA5_SFC.items()}
+    for p, name in ERA5_PL.items():
+        x = era5_chunk(f"{name}/{hour}.0.0.0", "<f4").reshape(len(levels), 721, 1440)
+        for lev in Q_LEVELS if p == "q" else LEVELS:
+            raw[f"{p}_{lev}"] = x[levels.index(lev)].copy()
+    if bad := [k for k, x in raw.items() if not np.isfinite(x).all()]:
+        sys.exit(f"ERA5 at {t}: missing values in {bad}")
+    return {k: ekr.interpolate(x, {"grid": (0.25, 0.25)}, {"grid": "O96"}) for k, x in raw.items()}
+
+
+def initial_fields(work: Path, t, analysis: str) -> dict:
+    at = {"open": state, "era5": era5_state}[analysis]
+    early, late = at(work, t - D1), at(work, t)
     short = sorted(set(early) ^ set(late))
     if len(late) != WANT or short:
         sys.exit(f"inputs incomplete: {len(early)} / {len(late)} of {WANT} fields; not at both times: {short}")
     return {k: np.stack([early[k], late[k]]) for k in late}
+
+
+def native_half() -> bool:
+    """Whether the processor has bfloat16 arithmetic, the precision the model was trained in."""
+    try:
+        flags = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return False
+    return "avx512_bf16" in flags or "amx_bf16" in flags
 
 
 # ------------------------------------------------------------------------------- the checkpoint off its GPU kernels
@@ -299,9 +355,11 @@ def main(a) -> int:
         print(f"{t:%Y-%m-%d %HZ}: every member held")
         return 0
     t0 = time.time()
-    fields = initial_fields(work, t)
+    fields = initial_fields(work, t, a.analysis)
     print(f"{t:%Y-%m-%d %HZ}: {len(fields)} fields x 2 times on O96 in {time.time() - t0:.0f} s", flush=True)
-    runner = SimpleRunner(a.checkpoint, device="cpu", precision=a.precision, allow_nans=True)
+    precision = a.precision if a.precision != "auto" else "bf16" if native_half() else "32"
+    print(f"precision: {precision}", flush=True)
+    runner = SimpleRunner(a.checkpoint, device="cpu", precision=precision, allow_nans=True)
     print(f"graph blocks moved to the pyg backend: {to_pyg(runner.model)}", flush=True)
     save.mkdir(parents=True, exist_ok=True)
     for m in members:
@@ -354,7 +412,8 @@ if __name__ == "__main__":
     p.add_argument("--days", type=int, default=46)
     p.add_argument("--seed", type=int, default=1000)
     p.add_argument("--threads", type=int, default=0, help="CPU threads (default: PyTorch's)")
-    # 16-bit autocast, the checkpoint's default, is fast only on processors with native half-precision arithmetic
-    # (a model day took 10 s on one runner and 330 s on another); 32-bit runs at one speed everywhere
-    p.add_argument("--precision", default="32", choices=("16", "32"), help="autocast precision on the CPU")
+    # bfloat16, the checkpoint's own precision, is fast only on processors with that arithmetic; emulated, a model day
+    # took 330 s on a runner that does one in about 60 s at 32 bits
+    p.add_argument("--precision", default="auto", choices=("auto", "bf16", "32"), help="autocast precision on the CPU")
+    p.add_argument("--analysis", default="open", choices=("open", "era5"), help="where the two input times come from")
     sys.exit(main(p.parse_args()))

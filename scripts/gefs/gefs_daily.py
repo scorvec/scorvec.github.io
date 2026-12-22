@@ -99,6 +99,8 @@ SCALE = {
     "u100": (0.0, 100.0),
     "u10": (0.0, 100.0),
     "t850": (273.15, 100.0),
+    "v100": (0.0, 100.0),
+    "v10": (0.0, 100.0),
 }
 # vortex scalars: (name, source tag, reduction, hemisphere)
 SCALARS = [

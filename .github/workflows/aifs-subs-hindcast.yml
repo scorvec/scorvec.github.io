@@ -1,0 +1,110 @@
+name: AIFS-SUBS hindcast
+# Dispatch-only: AIFS-SUBS v0.1 run from past ERA5 states, for the model's own normals by lead time
+# (scripts/aifssubs/hindcast.py says which starts). One job a start: both members run on the runner's CPU, reduced and
+# packed into release aifs-subs-hindcast-v1. A start the release already holds is skipped, so a run that stopped short
+# is finished by dispatching it again.
+on:
+  workflow_dispatch:
+    inputs:
+      starts:
+        description: "start dates, MMDD,MMDD (empty: all ten)"
+        default: ""
+      years:
+        description: "years, YYYY,YYYY (empty: all twenty)"
+        default: ""
+      parallel:
+        description: "jobs at once"
+        default: "8"
+
+permissions:
+  contents: write          # the release assets
+
+concurrency:
+  group: aifs-subs-hindcast
+  cancel-in-progress: false
+
+env:
+  RELEASE: aifs-subs-hindcast-v1
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      starts: ${{ steps.plan.outputs.starts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/aifssubs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy huggingface_hub
+      - name: Starts still to run
+        id: plan
+        env:
+          STARTS: ${{ inputs.starts }}
+          YEARS: ${{ inputs.years }}
+        run: |
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
+          python scripts/aifssubs/hindcast.py plan --held held.txt --starts "$STARTS" --years "$YEARS" > plan.json
+          echo "starts=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < held.txt) starts held, $(jq length plan.json) to run" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkpoint (Hugging Face, ecmwf/aifs-subs-0.1, CC BY 4.0), fetched once for every job
+        run: |
+          python -c "from huggingface_hub import hf_hub_download as g; g('ecmwf/aifs-subs-0.1', 'aifs-subs-crps-0.1.ckpt', local_dir='model')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checkpoint
+          path: model/aifs-subs-crps-0.1.ckpt
+          retention-days: 10
+          compression-level: 0
+  start:
+    needs: plan
+    if: needs.plan.outputs.starts != '[]'
+    name: ${{ matrix.start.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        start: ${{ fromJSON(needs.plan.outputs.starts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install --quiet torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet anemoi-inference==0.11.0 anemoi-models==0.9.6 anemoi-transform==0.4.1 anemoi-utils==0.5.6 \
+            earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 numcodecs==0.15.1 scipy pandas
+      - uses: actions/download-artifact@v7
+        with:
+          name: checkpoint
+          path: /tmp/aifssubs/model
+      - name: Run both members from ERA5
+        env:
+          DATE: ${{ matrix.start.date }}
+          YEAR: ${{ matrix.start.year }}
+        run: |
+          python -W ignore scripts/aifssubs/run.py "${DATE}T00" --analysis era5 --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
+            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --members 2 --seed "${YEAR}00"
+      - name: Reduce, pack and keep
+        env:
+          DATE: ${{ matrix.start.date }}
+          ID: ${{ matrix.start.id }}
+        run: |
+          python -W ignore scripts/aifssubs/reduce.py "$DATE" --runs /tmp/aifssubs/out --out /tmp/aifssubs/part_000.npz
+          python scripts/aifssubs/hindcast.py pack /tmp/aifssubs/part_000.npz --out "/tmp/aifssubs/hc_$ID.npz"
+          for i in 1 2 3; do
+            gh release upload "$RELEASE" "/tmp/aifssubs/hc_$ID.npz" --clobber --repo "$GITHUB_REPOSITORY" && exit 0
+            sleep $((60 * i))
+          done
+          echo "::error::$ID was run but not kept"; exit 1

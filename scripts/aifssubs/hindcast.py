@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""The AIFS-SUBS hindcast: the model run from past ERA5 states, for its normals by lead time.
+
+    python hindcast.py plan --held HELD.txt                    the starts still to run, as a job matrix
+    python hindcast.py pack part.npz --out hc_1222_1991.npz    a start's members (reduce.py --runs) packed to keep
+
+Ten weekly starts, 22 December to 23 February, in each of YEARS, two members a start. The years are 20 of the 30 of the
+1991-2020 normal, placed evenly about its middle, so that the hindcast's mean and the ERA5 normal stand at the same point
+of the warming trend and differ by the model's drift. 2007-2011, the model's validation years, are all among them; the
+model has seen most of the others in training, so skill measured on those flatters it.
+
+A packed file (release aifs-subs-hindcast-v1) holds, for days 1-46 as reduce.py defines them:
+  d_<tag>        the members' mean daily field at 1.5 deg
+  w_<tag>        every member's weekly means at 1.5 deg
+  m_<tag>        every member's daily 500 and 100 hPa height and sea-level pressure at 2.5 deg
+  n_zg10         every member's daily 10 hPa height north of 19.5 N
+  s, band, sacz, s_*   every member's vortex scalars, equatorial band, convergence-zone ingredients and heat fluxes
+  p_*            the members' summed E-P flux quadratics (ep_n members)
+The fields are int16, gefs_daily.unpack(tag, q) giving the value.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
+STARTS = ("1222", "1229", "0105", "0112", "0119", "0126", "0202", "0209", "0216", "0223")
+YEARS = (1991, 1993, 1995, 1997, *range(1999, 2005), *range(2007, 2013), 2014, 2016, 2018, 2020)
+
+
+def plan(a):
+    """Every start not among the held files, one start date after another."""
+    held = set(Path(a.held).read_text().split()) if a.held else set()
+    starts = a.starts.split(",") if a.starts else STARTS
+    years = [int(y) for y in a.years.split(",")] if a.years else YEARS
+    todo = [
+        {"id": f"{md}_{y}", "date": f"{y}-{md[:2]}-{md[2:]}", "year": y}
+        for md in starts
+        for y in years
+        if f"hc_{md}_{y}.npz" not in held
+    ]
+    print(json.dumps(todo))
+
+
+def pack(a):
+    import gefs_daily as GD
+
+    part = np.load(a.part)
+    n = len(part["members"])
+    if n < a.members:
+        sys.exit(f"{n} of {a.members} members")
+    out = {}
+    for k in part.files:
+        x = part[k]
+        if x.dtype.kind == "f" and not np.isfinite(x).all():
+            sys.exit(f"{k}: missing values")
+        head, _, tag = k.partition("_")
+        if head == "e":
+            out[f"d_{tag}"] = GD.pack(tag, x / n)
+        elif head in ("w", "m"):
+            out[k] = GD.pack(tag, x)
+        elif k == "n_zg10":
+            out[k] = GD.pack("zg10", x)
+        else:
+            out[k] = x.astype("float32") if x.dtype == np.float64 else x
+    np.savez_compressed(a.out, scalars=np.array([s[0] for s in GD.SCALARS]), **out)
+    print(f"{a.out}: {n} members, {Path(a.out).stat().st_size / 1e6:.0f} MB")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="cmd", required=True)
+    q = sub.add_parser("plan")
+    q.add_argument("--held", help="a file naming the packed files already held")
+    q.add_argument("--starts", default="", help="only these start dates, MMDD,MMDD (default: all ten)")
+    q.add_argument("--years", default="", help="only these years (default: all twenty)")
+    q.set_defaults(run=plan)
+    q = sub.add_parser("pack")
+    q.add_argument("part")
+    q.add_argument("--members", type=int, default=2, help="members the start must hold")
+    q.add_argument("--out", required=True)
+    q.set_defaults(run=pack)
+    a = p.parse_args()
+    a.run(a)
