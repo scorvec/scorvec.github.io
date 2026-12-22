@@ -443,9 +443,9 @@ var P = {
   degdays: {label: "US degree days (GWHDD, PWCDD)", fit: false,
         img: function () { return D() + "degdays.webp"; },
         cap: function () { return "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
-  links: {label: "What leads what among the members: blocking, polar vortex, MJO",
+  links: {label: "Greenland blocking and the polar vortex",
         img: function () { return D() + "links.webp"; },
-        cap: function () { return "Correlation across " + M.name + " members by lag; filled points pass the test. One run, one start date."; }},
+        cap: function () { return "What this one run\u2019s members do; not a general rule."; }},
   clusters: {label: "500 hPa scenarios — ensemble clusters by week", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
         img: function (a) { return D() + "clusters_" + a + ".webp"; },
@@ -478,7 +478,7 @@ function naoFlavours() {
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
 var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["degdays","US degree days","gas-weighted heating, population-weighted cooling"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
-              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","What leads what","blocking, vortex and MJO"]]],
+              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","Blocking and the vortex","does one lead the other?"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
 // One viewer for the site (assets/stage.js): the selection lives in the #product/a/b/c hash, also followed on
