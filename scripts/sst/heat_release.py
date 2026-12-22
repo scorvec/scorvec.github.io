@@ -21,11 +21,13 @@ maps      the last 30 days and the months since 1 June, coloured only where the 
 model     until the JRA-3Q tables exist the GDPS days are drawn on their own, as the fluxes themselves and not as
           anomalies: the daily chart and the 30-day maps
 
+balance   the equatorial Pacific's upper-ocean heat lost since its peak (CPC's 0-300 m index) against its surface's
+          extra loss: the remainder is what the currents carried out of the box
 world     the GDPS days' heat to the air from pole to pole, land and ice included, as the flux itself: where the
           surface gains heat from the air instead
 
 outputs   assets/sst: heat_release_event_{air,net,atm}.webp, heat_release_parts.webp, heat_release_daily.webp,
-          heat_release_parts_atm.webp, heat_release_map_{30d,event}_{air,net,atm}.webp, heat_release_map_global_air.webp
+          heat_release_parts_atm.webp, heat_release_map_{30d,event}_{air,net,atm}.webp, heat_release_map_global_air.webp, heat_release_balance.webp
 
   python scripts/sst/heat_release.py
 """
@@ -49,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
 import palette
 
+import enso_winddown as WD
 import heat_release_data as D
 import mapstyle as MS
 
@@ -97,6 +100,8 @@ LEVELS = [-80, -60, -40, -30, -20, -10, 10, 20, 30, 40, 60, 80]
 EXTENT = [100, 300, -30, 30]
 EARTH = 6.371e6
 ZJ = 1e21
+COLUMN = 4.09e6 * 300  # J/m² that warm the top 300 m of sea water by 1 °C
+AFTER = 12  # months past the heat-content peak the balance follows
 
 
 def leaving(flux: np.ndarray) -> dict:
@@ -125,7 +130,10 @@ def region_weights(ocean: np.ndarray) -> dict:
     for key, (_, rows, columns) in REGIONS.items():
         if rows:
             (s, n), (w, e) = rows, columns
-            inside = ((lat >= s) & (lat <= n))[:, None] & ((lon >= w) & (lon <= e))[None, :]
+            # the share of each 1° cell within the box: half for the cells centred on its edges
+            inside = np.outer(
+                np.clip(np.minimum(lat - s, n - lat) + 0.5, 0, 1), np.clip(np.minimum(lon - w, e - lon) + 0.5, 0, 1)
+            )
         else:
             inside = shapely.contains_xy(shapely.Polygon(PACIFIC), *np.meshgrid(lon, lat))
         out[key] = cell_area() * inside * ocean
@@ -375,6 +383,124 @@ def parts_figure(d: dict, evs: list[dict], out: Path, key: str, parts: dict, hea
     fig.text(0.012, 0.895, sub, fontsize=9.5, color=house.INK2)
     fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
+
+
+def balance(d: dict, evs: list[dict]) -> list[dict]:
+    """The equatorial Pacific's upper-ocean heat against its surface, by event, in ZJ since the heat content's peak:
+    what the top 300 m lost (CPC's 160°E-80°W index, the flux region's own box) and what of it the surface's extra loss
+    accounts for. Both run from mid-month to mid-month. The current event's last point is the mooring index's latest
+    15-day mean, as a change from its own last full month."""
+    hc = WD.cpc_heat_content()
+    w = d["weights"]["eq"]
+    s, n = month_table(d, "net", w)
+    energy = s * n * 86400.0 * w.sum() / ZJ
+    out = []
+    for e in evs:
+        span = hc[pd.Period(f"{e['onset']}-01", "M") : pd.Period(f"{e['onset'] + 1}-03", "M")]
+        if span.empty:
+            continue
+        top = span.idxmax()
+        if out and out[-1]["top"] == top:  # one peak behind two warm winters in a row: one event
+            out[-1]["label"] = out[-1]["label"][:4] + "–" + e["label"][-2:]
+            continue
+        months = pd.period_range(top, top + AFTER, freq="M")
+        lost = ((hc[top] - hc.reindex(months)) * COLUMN * w.sum() / ZJ).to_numpy()
+        flux = energy.reindex(months).to_numpy()
+        up = np.r_[0.0, np.cumsum((flux[1:] + flux[:-1]) / 2)]
+        ok = np.isfinite(lost) & np.isfinite(up)
+        x, lost, up = np.arange(AFTER + 1.0)[ok], lost[ok], up[ok]
+        if e.get("current"):
+            x, lost, up = latest_point(d, x, lost, up, top, w)
+        out.append(dict(e, top=top, x=x, lost=lost, up=up))
+    return out
+
+
+def latest_point(d: dict, x, lost, up, top: pd.Period, w: np.ndarray) -> tuple:
+    """The current event's curves with the newest 15 days added, where the moorings run past the last CPC month."""
+    tao = json.loads((ASSETS / "data" / "subsurface_hc.json").read_text())
+    last = top + int(x[-1])
+    held = dict(zip(tao["monthly"]["months"], tao["monthly"]["anom"]))
+    day = pd.Timestamp(tao["last_day"]) - pd.Timedelta(days=7)  # the middle of the 15 days
+    if str(last) not in held or day <= last.end_time:
+        return x, lost, up
+    fall = float(np.mean(np.array(held[str(last)], float)) - tao["value_15d"])
+    daily = pd.Series(mean_over(d["daily"]["net"], w), index=d["days"])[last.start_time + pd.Timedelta(days=15) : day]
+    if not len(daily) or not np.isfinite(fall):
+        return x, lost, up
+    gone = daily.mean() * (day - last.start_time - pd.Timedelta(days=15)).days * 86400.0 * w.sum() / ZJ
+    return (
+        np.r_[x, (day - top.start_time).days / 30.44 - 0.5],
+        np.r_[lost, lost[-1] + fall * COLUMN * w.sum() / ZJ],
+        np.r_[up, up[-1] + gone],
+    )
+
+
+def balance_figure(d: dict, evs: list[dict], out: Path) -> None:
+    rows = balance(d, evs)
+    cur = next((r for r in rows if r.get("current") and len(r["x"]) > 1), None)
+    if cur is None:
+        return
+    now = cur["x"][-1]
+    fig = plt.figure(figsize=(12.4, 6.4))
+    ax = fig.add_axes([0.065, 0.11, 0.38, 0.6])
+    k = 0
+    for r in rows:
+        name = bool(r.get("default")) and not r.get("current")
+        colour = house.WARM if r is cur else event_colour(r, k) if name else house.EDGE
+        k += name
+        ax.plot(
+            r["x"], r["lost"], color=colour, lw=3.0 if r is cur else 1.8 if name else 1.0, zorder=5 if r is cur else 3
+        )
+        r["colour"] = colour
+        if name or r is cur:
+            ax.plot([], [], color=colour, lw=3.0 if r is cur else 1.8, label=r["label"])
+    ax.plot([], [], color=house.EDGE, lw=1.0, label="other El Niños")
+    ax.plot(now, cur["lost"][-1], "o", ms=7, color=house.WARM, zorder=6)
+    ax.axhline(0, color=house.EDGE, lw=0.9, zorder=1)
+    ax.grid(color=house.GRID, lw=0.6)
+    ax.set_xlim(0, AFTER)
+    ax.set_xticks(range(0, AFTER + 1, 3))
+    ax.set_xlabel("months since the heat content peaked")
+    ax.set_ylabel("ZJ lost since the peak")
+    ax.set_title("Heat lost by the top 300 m", loc="left", fontsize=10.5)
+    ax.legend(loc="upper left", fontsize=9, frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    for left, at, head in ((0.545, now, f"{now:.0f} months after the peak"), (0.79, AFTER, f"{AFTER} months after")):
+        b = fig.add_axes([left, 0.11, 0.195, 0.6])
+        got = [r for r in rows if r["x"][-1] >= at - 1e-6]
+        for y, r in enumerate(got):
+            lost, up = np.interp(at, r["x"], r["lost"]), np.interp(at, r["x"], r["up"])
+            b.barh(y, lost, 0.7, color="#c9d6de", zorder=2, label="lost by the upper ocean" if y == 0 else None)
+            b.barh(y, up, 0.34, color=house.WARM, zorder=3, label="through the surface" if y == 0 else None)
+            r[f"at_{at:.0f}"] = (lost, up)
+        b.axvline(0, color=house.EDGE, lw=0.9, zorder=1)
+        b.grid(axis="x", color=house.GRID, lw=0.6)
+        b.set_yticks(range(len(got)), [r["label"] for r in got])
+        for t, r in zip(b.get_yticklabels(), got):
+            t.set_fontweight("bold" if r is cur else "normal")
+        b.invert_yaxis()
+        b.set_xlabel("ZJ")
+        b.set_title(head, loc="left", fontsize=10.5)
+        b.spines[["top", "right"]].set_visible(False)
+    handles, names = b.get_legend_handles_labels()
+    fig.legend(handles, names, loc="upper left", bbox_to_anchor=(0.54, 0.83), ncol=2, frameon=False, fontsize=9.5)
+    title = (
+        f"Since {cur['top'].strftime('%B')} the equatorial Pacific's upper ocean has lost {cur['lost'][-1]:.0f} ZJ of its extra heat;\n"
+        f"the surface took {cur['up'][-1]:.1f} ZJ of that and the ocean's currents carried the rest away"
+    )
+    fig.text(0.012, 0.98, title, fontsize=13, fontweight="semibold", va="top", linespacing=1.25)
+    sub = "5°S–5°N, 160°E–80°W. Ocean: NOAA CPC's 0–300 m index, the last point from the TAO moorings. Surface: JRA-3Q's net heat loss against normal."
+    fig.text(0.012, 0.86, sub, fontsize=9.5, color=house.INK2)
+    fig.savefig(out, dpi=150, pil_kwargs={"quality": 88, "method": 6})
+    plt.close(fig)
+    for r in rows:
+        print(
+            f"balance {r['label']}: peak {r['top']}, lost "
+            + ", ".join(
+                f"{x:.1f} mo {a:.1f} (surface {b:+.1f})" for x, a, b in list(zip(r["x"], r["lost"], r["up"]))[-1:]
+            )
+            + "".join(f"; {q} {v[0]:.1f}/{v[1]:+.1f}" for q, v in r.items() if q.startswith("at_"))
+        )
 
 
 def daily_figure(d: dict, out: Path, last: int = 120) -> None:
@@ -630,6 +756,10 @@ def main() -> int:
         f"{against} Radiated away: longwave lost by the air, up and down, less the sunlight it absorbs.",
     )
     daily_figure(d, ASSETS / "heat_release_daily.webp")
+    try:
+        balance_figure(d, evs, ASSETS / "heat_release_balance.webp")
+    except (OSError, RuntimeError) as e:  # CPC's table not reachable
+        print(f"::warning::heat balance not drawn ({e}); the previous figure stays")
     last = f"{d['days'][-1]:%Y-%m-%d}" if d["days"].size else "none"
     print(
         f"months to {d['months'][-1]}, days to {last} ({int((d['source'] == 'gdps').sum())} from GDPS, {d['overlap']} shared days)"

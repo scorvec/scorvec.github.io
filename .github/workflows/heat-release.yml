@@ -39,6 +39,7 @@ jobs:
             /scripts/lib/
             /scripts/constraints.txt
             /assets/sst/data/nino_history.json
+            /assets/sst/data/subsurface_hc.json
             /assets/sst/heat_release_*
       - uses: actions/setup-python@v7
         with:
