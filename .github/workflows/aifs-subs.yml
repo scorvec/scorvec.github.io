@@ -99,6 +99,9 @@ jobs:
           D: ${{ inputs.date }}
         run: |
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_t2m_$D.npz" || { echo "::warning::no member temperatures for $D: the degree days are left off the page"; exit 0; }
+          for back in 1 2 3; do  # the run before it, for the change
+            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_t2m_$(date -u -d "$D - $back day" +%Y%m%d).npz" 2>/dev/null && break
+          done || true
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_degdays_fit.npz -p aifssubs_drift_t2m.npz \
             && python scripts/gefs/aifs_degdays.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS degree days failed: left off the page"
       - name: South Atlantic Convergence Zone outlook (November to March)
