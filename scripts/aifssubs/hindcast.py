@@ -4,6 +4,7 @@
     python hindcast.py plan --held HELD.txt                    the starts still to run, as a job matrix
     python hindcast.py pack part.npz --out hc_1222_1991.npz    a start's members (reduce.py --runs) packed to keep
     python hindcast.py normals 1222 --held DIR --ref era5_00z_1991-2020.npz --out OUT    one start date's normals
+    python hindcast.py drift --normals DIR --ref era5_00z_1991-2020.npz --out aifssubs_drift_t2m.npz
 
 Ten weekly starts, 22 December to 23 February, in each of YEARS, two members a start. The years are 20 of the 30 of the
 1991-2020 normal, placed evenly about its middle, so that the hindcast's mean and the ERA5 normal stand at the same point
@@ -22,7 +23,8 @@ The fields are int16, gefs_daily.unpack(tag, q) giving the value.
 A start date's normals (aifssubs_hcnormal_<MMDD>.npz, release aifs-subs-ref-v1) are the means over its twenty years by
 lead day, under the same names, with the spread of the yearly means of the scalars (s_sd) and of the weekly fields
 (sd_<tag>). `normals` also prints the drift: the weekly hindcast mean less the ERA5 normal of the same days, beside the
-size that twenty years' sampling alone would give it.
+size that twenty years' sampling alone would give it. `drift` keeps that difference for the 2 m temperature over the
+contiguous US, by start date and lead day, for the degree days.
 """
 
 from __future__ import annotations
@@ -132,6 +134,27 @@ def normals(a):
         print(f"  {t:6s} " + "  ".join(rows))
 
 
+def drift(a):
+    """The hindcast mean 2 m temperature less the ERA5 normal, K, on reduce.US_BOX: (start, lead day, lat, lon)."""
+    import pandas as pd
+    import reduce
+
+    GD, R = reduce.modules()
+    starts, out = [], []
+    for md in STARTS:
+        f = Path(a.normals) / f"aifssubs_hcnormal_{md}.npz"
+        if not f.exists():
+            continue
+        era5 = reduce.normals(pd.Timestamp(f"2001-{md[:2]}-{md[2:]}"), GD, R, a.ref)["d_t2m"]
+        d = GD.unpack("t2m", np.load(f)["d_t2m"]) - era5
+        starts.append(md)
+        out.append(d[:, *reduce.US_BOX])
+    if not starts:
+        sys.exit(f"no normals in {a.normals}")
+    np.savez_compressed(a.out, starts=np.array(starts), drift=np.stack(out).astype("float32"))
+    print(f"{a.out}: {', '.join(starts)}")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -151,5 +174,10 @@ if __name__ == "__main__":
     q.add_argument("--ref", required=True, help="the ERA5 00 UTC normals the drift is measured against")
     q.add_argument("--out", required=True)
     q.set_defaults(run=normals)
+    q = sub.add_parser("drift")
+    q.add_argument("--normals", required=True, help="the directory of start dates' normals")
+    q.add_argument("--ref", required=True, help="the ERA5 00 UTC normals")
+    q.add_argument("--out", required=True)
+    q.set_defaults(run=drift)
     a = p.parse_args()
     a.run(a)

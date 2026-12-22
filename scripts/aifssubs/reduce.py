@@ -16,6 +16,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
   aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
   aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
   aifssubs_low_<date>.npz    every member's 100 hPa height and sea-level pressure on the 2.5 deg grid, 90-20 N, packed
+  aifssubs_t2m_<date>.npz    every member's 2 m temperature over the contiguous US (US_BOX of the 1.5 deg grid), packed:
+                             what the degree days are computed from (scripts/gefs/aifs_degdays.py)
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
 Day d is the model's state at 00 UTC, d days after the start (rain and outgoing longwave radiation are summed over the
 24 h step), so the normals are of the 00 UTC state.
@@ -46,6 +48,7 @@ SRC = {
 
 DAYS = 46
 WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]
+US_BOX = (slice(24, 48), slice(154, 198))  # 54-19.5 N, 129-64.5 W of the 1.5 deg grid
 # the small file's keys, with the ensemble-mean dailies: what the maps, the vortex panels and the lead-lag figure read
 SLIM = ("members", "scalars", "s", "band")
 
@@ -168,6 +171,7 @@ def reduced(path):
     one = {f"w_{t}": GD.weekly(r[f"d_{t}"]) for t in GD.MAPS}
     one |= {f"m_{t}": r[f"m_{t}"] for t in GD.MEMBER25}
     one |= {"n_zg10": r["d_zg10"][:, :48], "s": r["s"], "band": np.stack([GD.band(r[f"d_{t}"]) for t in GD.BANDF])}
+    one["us_t2m"] = r["d_t2m"][:, *US_BOX]
     one["sacz"] = sacz.ingredients(r["d_u850"], r["d_v850"], r["d_u200"])
     st, levs, ep = strat_member(path, GD.DAYS)
     one |= {f"s_{k}": v for k, v in st.items()}
@@ -237,6 +241,7 @@ def combine(paths, GD, R, base, ref, out):
         ep_n=n_ep,
         **{k[2:]: parts[0][k] if k[2:] in EP_AXES else (total(k) / n_ep).astype("float32") for k in eps},
     )
+    np.savez_compressed(out / f"aifssubs_t2m_{date}.npz", q=GD.pack("t2m", stack("us_t2m")), members=full["members"])
     np.savez_compressed(
         out / f"aifssubs_sacz_{date}.npz", model="aifssubs", init=f"{base:%Y-%m-%dT%H}", first=1, x=stack("sacz")
     )

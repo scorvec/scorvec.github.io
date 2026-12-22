@@ -32,7 +32,6 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
 CPC = "https://ftp.cpc.ncep.noaa.gov/htdocs/degree_days/weighted/daily_data"
 WINTERS = range(1991, 2026)  # the winter of December of the year
 FIRST, LAST = "12-15", "04-20"
-BOX = (slice(24, 48), slice(154, 198))  # 54-19.5 N, 129-63.5 W of the 1.5 deg grid
 
 
 def cpc(path, skip=3):
@@ -56,7 +55,7 @@ def weights():
 
 def national(t, w):
     """CPC's national GWHDD and PWCDD from division temperatures (..., division), F."""
-    return np.maximum(65.0 - t, 0) @ w["gwhdd"].to_numpy(), np.maximum(t - 65.0, 0) @ w["pwcdd"].to_numpy()
+    return np.maximum(65.0 - t, 0) @ np.asarray(w["gwhdd"]), np.maximum(t - 65.0, 0) @ np.asarray(w["pwcdd"])
 
 
 def divisions(years, index):
@@ -71,16 +70,17 @@ def divisions(years, index):
 
 
 def era5_00z(days, path):
-    """ERA5 2 m temperature at 00 UTC on BOX of the 1.5 deg grid, F: (day, lat, lon)."""
+    """ERA5 2 m temperature at 00 UTC on US_BOX of the 1.5 deg grid, F: (day, lat, lon)."""
     if path.exists():
         return np.load(path)["t"]
     import gefs_daily as GD
+    from reduce import US_BOX
     from run import ERA5_SFC, era5_chunk
 
     def one(day):
         hour = int((day - pd.Timestamp("1900-01-01")) / pd.Timedelta(hours=1))
         x = era5_chunk(f"{ERA5_SFC['2t']}/{hour}.0.0", "<f4").reshape(721, 1440)
-        return GD.box(GD.to_half(x).astype("float64"), 3)[BOX]
+        return GD.box(GD.to_half(x).astype("float64"), 3)[US_BOX]
 
     with ThreadPoolExecutor(12) as pool:
         t = np.stack(list(pool.map(one, days)))
