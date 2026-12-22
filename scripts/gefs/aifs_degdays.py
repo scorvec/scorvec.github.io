@@ -72,6 +72,11 @@ def normal(fit, days) -> np.ndarray:
     ].to_numpy()
 
 
+def signed(x: float, places: int) -> str:
+    x = round(x, places)
+    return f"{x:+.{places}f}".replace("-", "\u2212") if x else "0"
+
+
 def figure(init, days, members, norm, weeks, out):
     house.apply()
     import matplotlib.dates as mdates
@@ -79,7 +84,7 @@ def figure(init, days, members, norm, weeks, out):
 
     colour = palette.MODEL["aifssubs"]
     fig, axes = plt.subplots(
-        2, 1, figsize=(13.4, 9.6), sharex=True, gridspec_kw={"height_ratios": [1.5, 1], "hspace": 0.32}
+        2, 1, figsize=(13.4, 9.6), sharex=True, gridspec_kw={"height_ratios": [1.5, 1], "hspace": 0.36}
     )
     fig.subplots_adjust(left=0.065, right=0.985, top=0.86, bottom=0.085)
     for k, (ax, (name, words)) in enumerate(zip(axes, NAMES)):
@@ -119,7 +124,7 @@ def figure(init, days, members, norm, weeks, out):
             ax.text(
                 x,
                 0.875,
-                f"{r['total'] - r['normal']:+.{k}f}",
+                signed(r["total"] - r["normal"], k),
                 transform=ax.get_xaxis_transform(),
                 ha="center",
                 va="top",
@@ -127,14 +132,14 @@ def figure(init, days, members, norm, weeks, out):
                 color=house.INK if r["sure"] else house.MUTED,
             )
         ax.set_title(f"{name}: {words}", loc="left")
-        ax.legend(loc="upper right", bbox_to_anchor=(1.0, 1.13), ncol=4, frameon=False, fontsize=9)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="center", bbox_to_anchor=(0.525, 0.437), ncol=4, frameon=False)
     axes[1].xaxis.set_major_locator(mdates.WeekdayLocator(interval=1, byweekday=days[0].weekday()))
     axes[1].xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
     axes[1].set_xlim(days[0] - pd.Timedelta(hours=12), days[-1] + pd.Timedelta(hours=12))
     fig.text(
         0.065,
         0.955,
-        f"AIFS-SUBS: US degree days, {days[0]:%-d %b} to {days[-1]:%-d %b %Y}",
+        f"AIFS-SUBS: US degree days, {days[0]:%-d %b %Y} to {days[-1]:%-d %b %Y}",
         fontsize=17,
         fontweight="semibold",
         color=house.INK,
@@ -166,11 +171,16 @@ def main() -> int:
     init, work = pd.Timestamp(a.date), Path(a.work)
     out = Path(a.site) / "assets" / "aifssubs"
     (out / "data").mkdir(parents=True, exist_ok=True)
+    page = (
+        out / "data" / "aifssubs.json"
+    )  # the page's own list of what the run drew: it offers the figure when there is one
+    meta = json.loads(page.read_text()) if page.exists() else {}
     fit = np.load(work / "aifssubs_degdays_fit.npz")
     drift = drift_at(init, np.load(work / "aifssubs_drift_t2m.npz"))
     if drift is None:
         for f in (out / "aifssubs_degdays.webp", out / "data" / "aifssubs_degdays.json"):
             f.unlink(missing_ok=True)
+        page.write_text(json.dumps(meta | {"degdays": False}, indent=1))
         print("no hindcast start near this date: no degree days")
         return 0
     t = (GD.unpack("t2m", np.load(work / f"aifssubs_t2m_{a.date}.npz")["q"]) - 273.15) * 1.8 + 32.0 - drift
@@ -216,6 +226,8 @@ def main() -> int:
             }
         )
     )
+    meta["degdays"] = True
+    page.write_text(json.dumps(meta, indent=1))
     for w in weeks:
         print(w["from"], w["to"], {n: (w[n]["total"], w[n]["normal"], w[n]["above"]) for n, _ in NAMES})
     return 0

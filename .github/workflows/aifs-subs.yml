@@ -38,6 +38,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/gefs
+            scripts/aifssubs
             scripts/lib
             scripts/strat
             scripts/ecmwf
@@ -90,6 +91,14 @@ jobs:
             python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") --out-dir assets/aifssubs/anim || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
           fi
           python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
+      - name: US degree days by CPC's method (for start dates the winter hindcast covers)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_t2m_$D.npz" || { echo "::warning::no member temperatures for $D: the degree days are left off the page"; exit 0; }
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_degdays_fit.npz -p aifssubs_drift_t2m.npz \
+            && python scripts/gefs/aifs_degdays.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS degree days failed: left off the page"
       - name: South Atlantic Convergence Zone outlook (November to March)
         env:
           D: ${{ inputs.date }}

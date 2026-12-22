@@ -381,7 +381,7 @@ var MODELS = {
   // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change", "mjo", "regimes", "clusters", "links"], masks: false, lede: "this model’s drift not yet removed",
+    fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "regimes", "clusters", "links"], masks: false, lede: "this model’s drift not yet removed",
     meta: "assets/aifssubs/data/aifssubs.json",
     eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal, drift not removed", past: "hindcast", reliability: false,
@@ -439,6 +439,9 @@ var P = {
                                    : (b==="impacts" ? "assets/geps/regimes_impacts_" + a + "_" + (c || "cold") + ".webp"
                                                     : "assets/geps/geps_regimes_" + a + ".webp"))); },
         cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; " + (M.products ? "small numbers: against the 1991–2020 normal, where significant." : "hatched weeks lack " + M.past + " skill.") : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
+  degdays: {label: "US degree days (GWHDD, PWCDD)", fit: false,
+        img: function () { return D() + "degdays.webp"; },
+        cap: function () { return "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
   links: {label: "What leads what among the members: blocking, polar vortex, MJO",
         img: function () { return D() + "links.webp"; },
         cap: function () { return "Correlation across " + M.name + " members by lag; filled points pass the test. One run, one start date."; }},
@@ -473,7 +476,7 @@ function naoFlavours() {
   var T = TELE[MODEL]; if (!T) return NAO_FLAVOURS;
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
-var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
+var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["degdays","US degree days","gas-weighted heating, population-weighted cooling"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
               ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","What leads what","blocking, vortex and MJO"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
@@ -491,7 +494,8 @@ window.STAGE = {
   products: P,
   // a model's own product list, and no change maps until a run has an earlier one to compare with
   allow: function (id) {
-    if (M.products ? M.products.indexOf(id) < 0 : id === "links") return false;
+    if (M.products ? M.products.indexOf(id) < 0 : id === "links" || id === "degdays") return false;
+    if (id === "degdays" && META[MODEL]) return !!META[MODEL].degdays;
     var F = M.products && id === "change" && META[MODEL] && META[MODEL].figures;
     return !F || F.some(function (f) { return f.indexOf("_change.webp") >= 0; });
   },

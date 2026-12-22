@@ -432,6 +432,16 @@ normal the daily cycle of temperature would appear as an anomaly.</li>
 range, days 1 to 46: six weeks and a last panel of days 43 to 46; the MJO in every member; the model&rsquo;s own regime
 forecast and its 500&nbsp;hPa scenarios. The products that need a hindcast (skill dots, calibrated probabilities, the
 indices&rsquo; skill) are not drawn.</li>
+<li><strong>US degree days.</strong> National gas-weighted heating (GWHDD) and population-weighted cooling (PWCDD)
+degree days for days 1 to 45, by the Climate Prediction Center&rsquo;s method: base 65&nbsp;&deg;F in each of 344 climate
+divisions, weighted by the 2010 Census population within a state and by the homes that heat with utility gas (2010
+American Community Survey) or by population between states. The model gives the temperature at 00Z only, evening in the East and afternoon in the
+West, so each division&rsquo;s daily mean is estimated from the 00Z temperatures that open and close the day, by a
+regression of CPC&rsquo;s own values on ERA5 over 35 winters. On winters left out of the fit that step misses CPC&rsquo;s national
+GWHDD by 0.8 a day on average (of 24.5) and PWCDD by 0.1 (of 0.4). The model&rsquo;s temperature drift at each lead is removed first, with
+its hindcast: starts from 22 December to 23 February in 20 years of 1991&ndash;2020, so the figure is drawn only for runs near those
+dates. Degree days are taken for each member and then averaged. The normal is the mean of CPC&rsquo;s published values over the winters
+1991/92 to 2020/21. The forecast itself has not been verified yet.</li>
 <li><strong>Its MJO.</strong> The same index as the other two models (below), with one difference. They are put in the
 observations&rsquo; frame with their hindcast; this model has none, so its first day is tied to the newest complete
 GEFS analysis, that day&rsquo;s or the day before&rsquo;s, and every later day is read as a change from it. The offset
