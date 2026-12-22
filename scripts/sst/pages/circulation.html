@@ -411,9 +411,9 @@ window.STAGE = {
           frame: function (a) { return "sst_anim.html?embed=1&manifest=tropconv_manifest.json&region=tropconv_" + a + "&regions=tropconv_" + a + "&start=0"; },
           about: "about-troughs", cap: function () { return "IFS-ENS 00Z; shaded where the members agree, trough axes drawn."; }},
   /* season:sacz */
-  sacz: {label: "South Atlantic Convergence Zone outlook", a: {label: "Range", items: [["15","Days 1–15, three ensembles"],["46","Days 1–46, AIFS-SUBS"]]},
-          img: function (a) { return a === "46" ? "assets/aifssubs/aifssubs_sacz.webp" : "assets/sst/sacz.webp"; }, bust: "hourly", fit: false,
-          about: "about-sacz", cap: function (a) { return "Chance of a SACZ day against 1991–2020, and what favours or opposes it" + (a === "46" ? "; the model's drift is not removed." : "."); }},
+  sacz: {label: "South Atlantic Convergence Zone outlook", a: {label: "Show", items: [["15","Days 1–15, three ensembles"],["46","Days 1–46, AIFS-SUBS"],["map","Typical circulation"]]},
+          img: function (a) { return a === "map" ? "assets/sst/sacz_pattern.webp" : a === "46" ? "assets/aifssubs/aifssubs_sacz.webp" : "assets/sst/sacz.webp"; }, bust: "hourly", fit: false,
+          about: "about-sacz", cap: function (a) { return a === "map" ? "Mean of past SACZ spells and of dry spells in the same band; departures shaded where significant." : "Chance of a SACZ day against 1991–2020, and what favours or opposes it" + (a === "46" ? "; the model's drift is not removed." : "."); }},
   /* /season:sacz */
   gillrain: {label: "Rain-forced circulation (Gill model)", img: function () { return "assets/sst/gill_rain.webp?v=__CACHE__"; }, fit: false,
           about: "about-gillrain", cap: function () { return "Gill model forced by IMERG rain and AIFS-ENS weeks 1–2."; }},
