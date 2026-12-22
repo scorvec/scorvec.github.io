@@ -480,7 +480,9 @@ def common_args(ap):
     ap.add_argument("--date", required=True)
     ap.add_argument("--site", required=True)
     ap.add_argument("--cache", required=True, help="download cache (climatology, reference, CPC files)")
-    ap.add_argument("--ref", help="local directory holding the reference files (else releases gefs-ref-v1/v2)")
+    ap.add_argument(
+        "--ref", help="local directory holding the reference files (else releases gefs-ref-v1 and gefs-ref-v3)"
+    )
     ap.add_argument("--runs", help="run archive (default SITE/assets/gefs/anim/runs, the frames-branch archive)")
     ap.add_argument("--test-clim", help="TEST ONLY: a stand-in c25 climatology npz; stamps every figure")
     return ap
