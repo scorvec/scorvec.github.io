@@ -236,6 +236,9 @@
 <template id="about-troughs">
 <p class="chart-sources">ECMWF IFS-ENS, 50 members: 850&nbsp;hPa wind at 00 and 12&nbsp;UTC, surface pressure (open data, CC BY 4.0; Google Cloud mirror) &middot; daily means on 1&deg; boxes &middot; updated daily</p>
 </template>
+<template id="about-sacz">
+<p class="chart-sources">ECMWF IFS-ENS and AIFS-ENS (open data, CC BY 4.0; Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECMWF AIFS-SUBS v0.1 (CC BY 4.0), run for this site &middot; reference: ERA5 (Copernicus C3S; WeatherBench2) and NOAA daily OLR climate data record (NCEI), 1991&ndash;2020</p>
+</template>
 <template id="about-gillrain">
 <p class="chart-sources">NASA GPM IMERG V07 Late daily (GES DISC) &middot; ECMWF AIFS-ENS open data (CC&nbsp;BY&nbsp;4.0): 0-h analyses, 50&nbsp;+&nbsp;1 member rain and 200&nbsp;hPa wind &middot; calibration: ERA5 (Copernicus C3S) 2001&ndash;2020 weekly and 1991&ndash;2020 monthly, GPCP v2.3 monthly (NOAA PSL) &middot; Gill, A.&nbsp;E. (1980), <i>Q.&nbsp;J.&nbsp;R. Meteorol. Soc.</i> 106, 447&ndash;462 &middot; updated each 00/12Z cycle</p>
 </template>
@@ -430,7 +433,7 @@ window.STAGE = {
   groups: [
   {label: "Tropical Pacific", ico: "\u{1F30A}", items: [["mslp","MSLP and 10 m wind","ensembles and single runs, to day 15"],["gdps_ir","GDPS simulated IR","forecast satellite loop"]]},
   {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","250 hPa maps, jet axis, phases"],["waf","Wave activity flux","Rossby packets, 250 hPa"],["wcb","Warm conveyor belts","inflow, ascent and outflow, days 1–7"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
-  {label: "Tropical circulation", ico: "\u{1F327}", items: [["walker","Walker circulation","analysis, forecasts, by basin"],["hadley","Hadley cells","the cells, outflow and descent, turnover, sea-level pressure"],["vpot","Velocity potential","200 hPa, irrotational wind"],["gdps150","GDPS 150 hPa","outflow layer, wind and height"],["gillrain","Rain-forced circulation","Gill model vs the observed χ200"],["rainfc","Rain forecast, weeks 1–2","bias-adjusted, four ensembles and their blend"],["troughs","Convergence and monsoon troughs","850 hPa convergence and trough axes, days 1–15"]]},
+  {label: "Tropical circulation", ico: "\u{1F327}", items: [["walker","Walker circulation","analysis, forecasts, by basin"],["hadley","Hadley cells","the cells, outflow and descent, turnover, sea-level pressure"],["vpot","Velocity potential","200 hPa, irrotational wind"],["gdps150","GDPS 150 hPa","outflow layer, wind and height"],["gillrain","Rain-forced circulation","Gill model vs the observed χ200"],["rainfc","Rain forecast, weeks 1–2","bias-adjusted, four ensembles and their blend"],["troughs","Convergence and monsoon troughs","850 hPa convergence and trough axes, days 1–15"],["sacz","South Atlantic Convergence Zone","chance and ingredients, days 1–46"]]},
   {label: "Jets", ico: "\u2696", items: [["jets","Subtropical jets","strength and position"]]}
 ],
   products: {
@@ -451,6 +454,9 @@ window.STAGE = {
           a: {label: "Sector", items: [["atl","Atlantic, South America"],["afr","Africa, Indian Ocean"],["wpac","West Pacific, Australia"],["epac","East Pacific, Americas"]]},
           frame: function (a) { return "sst_anim.html?embed=1&manifest=tropconv_manifest.json&region=tropconv_" + a + "&regions=tropconv_" + a + "&start=0"; },
           about: "about-troughs", cap: function () { return "IFS-ENS 00Z; shaded where the members agree, trough axes drawn."; }},
+  sacz: {label: "South Atlantic Convergence Zone outlook", a: {label: "Range", items: [["15","Days 1–15, three ensembles"],["46","Days 1–46, AIFS-SUBS"]]},
+          img: function (a) { return a === "46" ? "assets/aifssubs/aifssubs_sacz.webp" : "assets/sst/sacz.webp"; }, bust: "hourly", fit: false,
+          about: "about-sacz", cap: function (a) { return "Chance of a SACZ day against 1991–2020, and what favours or opposes it" + (a === "46" ? "; the model's drift is not removed." : "."); }},
   gillrain: {label: "Rain-forced circulation (Gill model)", img: function () { return "assets/sst/gill_rain.webp?v=23d2aa41f969"; }, fit: false,
           about: "about-gillrain", cap: function () { return "Gill model forced by IMERG rain and AIFS-ENS weeks 1–2."; }},
   mslp: {label: "MSLP and 10 m wind", a: {label: "Model", items: [["mslp_wind","Blend (AIFS-ENS + IFS-ENS)"],["mslp_wind_aifs","AIFS-ENS mean"],["mslp_wind_ifs","IFS-ENS mean"],["mslp_wind_aifs0","AIFS-ENS member 0"],["mslp_wind_aifs1","AIFS single"],["mslp_wind_hres","IFS control"],["mslp_wind_gdps","GDPS"]]},

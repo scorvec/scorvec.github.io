@@ -13,9 +13,12 @@ The low-level convergence maps (tropconv.py, IFS-ENS alone) read the members' u 
 lead days 0..14: the 00 UTC state from the file above when the day fetches it, the rest (12 UTC, or both states) as a
 one-level file of its own.
 
+The SACZ outlook (sacz_fc.py) takes its ingredients from the overturning's winds, whenever those are read.
+
     python src/hadley_members.py --model ifs --date 20261023 --out runs [--products overturn hbranch conv]
         -> runs/overturn_ifs.npz (vbar, ud: member x lead day x level), runs/hbranch_ifs.npz (hadley_branch_fc's
-           reduction; none when the ensemble is not drawn there) and runs/tropconv_ifs.npz (tropconv's reduction)
+           reduction; none when the ensemble is not drawn there), runs/tropconv_ifs.npz (tropconv's reduction) and
+           runs/sacz_ifs.npz (the SACZ ingredients: member x lead day x ingredient)
 """
 
 from __future__ import annotations
@@ -37,7 +40,9 @@ import hadley_branch_fc as HF
 import hadley_branch_ref as H
 import hadley_branches as HB
 import overturn as O
+import sacz_fc as SF
 import tropconv as TC
+import sacz
 from mmsf import LEVELS
 
 LEADS = H.LEADS  # lead days 0..15, the 00 UTC state of each (overturn_fc.LEADS too)
@@ -59,6 +64,23 @@ def _arrays(n_ov: int, n_hb: int):
     return vb, ud, x
 
 
+def _sacz_file(p: Path, members, step: int) -> np.ndarray:
+    """(member, ingredient) of the SACZ ingredients from a u/v file; NaN for a member it lacks."""
+    idx, out = O.index_grib(p), np.full((len(members), len(sacz.NAMES)), np.nan)
+    for i, m in enumerate(members):
+        keys = [(c, m, lev, step) for c, lev in (("u", 850), ("v", 850), ("u", 200))]
+        if all(k in idx for k in keys):
+            out[i] = sacz.ingredients(*(HB.coarse15(*O.read_at(p, idx[k])) for k in keys))
+    return out
+
+
+def _sacz_gefs(msgs: list[bytes]) -> np.ndarray:
+    """The SACZ ingredients of one GEFS member-step's messages; NaN where one is missing."""
+    f = {(short, lev): x for short, lev, _, _, x in map(H.decode, msgs)}
+    keys = (("u", 850), ("v", 850), ("u", 200))
+    return sacz.ingredients(*(f[k] for k in keys)) if all(k in f for k in keys) else np.full(len(sacz.NAMES), np.nan)
+
+
 def _conv_day(cfg: dict, cyc, L: int, uv: Path | None):
     """tropconv's reduction of one lead day. uv: the members' 00 UTC u and v already on disk, or None; what it lacks
     is fetched on tropconv's level and deleted."""
@@ -74,8 +96,8 @@ def _conv_day(cfg: dict, cyc, L: int, uv: Path | None):
 
 
 def _ecmwf_day(job):
-    """One lead day of an ECMWF ensemble: (j, vbar, ud, fields, convergence), the first three with the members first;
-    None where not wanted."""
+    """One lead day of an ECMWF ensemble: (j, vbar, ud, fields, convergence, SACZ ingredients), the arrays with the
+    members first; None where not wanted."""
     import store as ecmwf
 
     model, init, j, overturn, hbranch, conv = job
@@ -86,6 +108,7 @@ def _ecmwf_day(job):
     want = list(range(1, H.MODELS[model]["members"] + 1))
     vb, ud, x = _arrays(len(members) if overturn else 0, len(want) if hbranch else 0)
     vb, ud, x = vb[:, :1], ud[:, :1], x[:, :1]  # this day alone
+    z = np.full((len(members), len(sacz.NAMES)), np.nan)
     conv = conv and L in TC.LEADS
     uv = c = None  # the members' u/v file on overturn's levels, which are hbranch's and hold tropconv's
     if overturn:
@@ -95,6 +118,7 @@ def _ecmwf_day(job):
             v, u = O.reduce_file(p, mem, s)
             rows = [members.index(m) for m in mem]
             vb[rows, 0], ud[rows, 0] = v[:, 0], u[:, 0]
+            z[rows] = _sacz_file(p, mem, s[0])
             if typ == "cf":
                 p.unlink(missing_ok=True)
             else:
@@ -118,12 +142,12 @@ def _ecmwf_day(job):
         f"  {cfg['label']} day {L}: {n_o} members (overturning), {n_h} (outflow and descent), {n_c} (convergence)",
         flush=True,
     )
-    return j, vb[:, 0], ud[:, 0], x[:, 0], c
+    return j, vb[:, 0], ud[:, 0], x[:, 0], c, z
 
 
 def ecmwf_members(model: str, init: pd.Timestamp, overturn: bool, hbranch: bool, conv: bool = False):
-    """(vbar, ud) for overturn (None when not wanted), the hbranch members' fields (None when not wanted) and
-    tropconv's reduction of each lead day (None for a day not read). The lead days run DAY_PROCS at a time in forked
+    """(vbar, ud, SACZ ingredients) for overturn (None when not wanted), the hbranch members' fields (None when not
+    wanted) and tropconv's reduction of each lead day (None for a day not read). The lead days run DAY_PROCS at a time in forked
     processes, each fetching its own day (one request budget, the store's per-file locks) while the others reduce
     theirs."""
     import multiprocessing as mp
@@ -133,16 +157,17 @@ def ecmwf_members(model: str, init: pd.Timestamp, overturn: bool, hbranch: bool,
     cfg = O.MODELS[model]
     members = ([0] if cfg["cf"] else []) + list(range(1, ecmwf.PF_MEMBERS + 1))
     vb, ud, x = _arrays(len(members) if overturn else 0, H.MODELS[model]["members"] if hbranch else 0)
+    z = np.full((len(members), len(LEADS), len(sacz.NAMES)), np.nan)
     days = [None] * len(TC.LEADS)
     jobs = [
         (model, init, j, overturn, hbranch, conv) for j, L in enumerate(LEADS) if overturn or hbranch or L in TC.LEADS
     ]
     with mp.get_context("fork").Pool(DAY_PROCS) as pool:
-        for j, v, u, f, c in pool.imap_unordered(_ecmwf_day, jobs):
-            vb[:, j], ud[:, j], x[:, j] = v, u, f
+        for j, v, u, f, c, w in pool.imap_unordered(_ecmwf_day, jobs):
+            vb[:, j], ud[:, j], x[:, j], z[:, j] = v, u, f, w
             if c is not None:
                 days[TC.LEADS.index(LEADS[j])] = c
-    return ((vb, ud) if overturn else None), (x if hbranch else None), days
+    return ((vb, ud, z) if overturn else None), (x if hbranch else None), days
 
 
 def conv_ground(init: pd.Timestamp) -> np.ndarray:
@@ -165,6 +190,8 @@ def gefs_members(init: pd.Timestamp, overturn: bool, hbranch: bool):
     want = list(range(1, H.MODELS["gefs"]["members"] + 1))
     vb, ud, x = _arrays(len(members) if overturn else 0, len(want) if hbranch else 0)
 
+    z = np.full((len(members), len(LEADS), len(sacz.NAMES)), np.nan)
+
     def wants(m: int) -> set:
         return (GEFS_UV if overturn else set()) | (H.GEFS_WANT if hbranch and m in want else set())
 
@@ -185,6 +212,7 @@ def gefs_members(init: pd.Timestamp, overturn: bool, hbranch: bool):
                 continue
             if overturn:
                 vb[i, j], ud[i, j] = O.gefs_reduce(msgs)  # takes u and v on its levels, passes over the rest
+                z[i, j] = _sacz_gefs(msgs)
             if hbranch and m in want:
                 st: dict = {}
                 for g in msgs:
@@ -197,7 +225,7 @@ def gefs_members(init: pd.Timestamp, overturn: bool, hbranch: bool):
         n_o = int(np.isfinite(vb[:, j, 0, 0]).sum()) if overturn else "-"
         n_h = int(np.isfinite(x[:, j, 0, 0, 0]).sum()) if hbranch else "-"
         print(f"  GEFS day {L}: {n_o} members (overturning), {n_h} (outflow and descent)", flush=True)
-    return ((vb, ud) if overturn else None), (x if hbranch else None)
+    return ((vb, ud, z) if overturn else None), (x if hbranch else None)
 
 
 def main() -> int:
@@ -230,6 +258,8 @@ def main() -> int:
     if ov is not None:
         np.savez_compressed(a.out / f"overturn_{a.model}.npz", vb=ov[0], ud=ov[1])
         print(f"wrote {a.out / f'overturn_{a.model}.npz'}", flush=True)
+        if SF.save(a.out / f"sacz_{a.model}.npz", a.model, init, LEADS[0], ov[2]):
+            print(f"wrote {a.out / f'sacz_{a.model}.npz'}", flush=True)
     if x is not None and HF.save_run(a.model, init, x, a.out / f"hbranch_{a.model}.npz"):
         print(f"wrote {a.out / f'hbranch_{a.model}.npz'}", flush=True)
     return 0

@@ -16,6 +16,7 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
   aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
   aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
   aifssubs_low_<date>.npz    every member's 100 hPa height and sea-level pressure on the 2.5 deg grid, 90-20 N, packed
+  aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
 Day d is the model's state at 00 UTC, d days after the start (rain and outgoing longwave radiation are summed over the
 24 h step), so the normals are of the 00 UTC state.
 """
@@ -23,8 +24,10 @@ Day d is the model's state at 00 UTC, d days after the start (rain and outgoing 
 from __future__ import annotations
 
 import argparse
+import functools
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -47,11 +50,19 @@ WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]
 SLIM = ("members", "scalars", "s", "band")
 
 
+@functools.cache
+def to_half_weights():
+    """The O96 to 0.5 deg interpolation as a sparse matrix, read once: the library reads its file on every call."""
+    from earthkit.regrid.db import find
+
+    weights, shape = find({"grid": "O96"}, {"grid": (0.5, 0.5)}, "linear")
+    return weights, shape
+
+
 def to_half(x):
     """(days, O96 points) -> (days, 361, 720) on the 0.5 deg grid, 90 -> -90, from 0E."""
-    import earthkit.regrid as ekr
-
-    return np.stack([ekr.interpolate(v, {"grid": "O96"}, {"grid": (0.5, 0.5)}) for v in x])
+    weights, shape = to_half_weights()
+    return (weights @ x.T).T.reshape(len(x), *shape)
 
 
 def member(path, GD):
@@ -100,25 +111,6 @@ def strat_member(path, days):
     return out, levs, ep
 
 
-def strat(files, days=DAYS):
-    """A part's stratosphere reductions: s_<key> stacked over its members, p_<key> the E-P quadratics summed over
-    them, with the levels and the count."""
-    keep, levs, eps, n_ep = {}, None, {}, 0
-    for p in files:
-        one, levs, ep = strat_member(p, days)
-        if ep:
-            n_ep += 1
-            for k, v in ep.items():
-                eps[k] = v if k in EP_AXES else eps.get(k, 0) + v
-        for k, v in one.items():
-            keep.setdefault(k, []).append(v.astype("float32"))
-    return (
-        {"lev": np.array(levs, float), "ep_n": n_ep}
-        | {f"s_{k}": np.stack(v) for k, v in keep.items()}
-        | {f"p_{k}": v for k, v in eps.items()}
-    )
-
-
 def z10(m, members, path):
     """Every member's 10 hPa height north of 19.5 N, packed to 1 m: the stratosphere page's member sheets."""
     np.savez_compressed(path, q=np.round(m - 30000.0).astype("int16"), offset=30000.0, members=members)
@@ -154,27 +146,56 @@ def normals(base, GD, R, path):
     return out
 
 
-def part(files, GD, path):
-    """One job's members reduced to a file: every member's maps, dailies and scalars stacked, the 1.5 deg dailies
-    summed for the ensemble mean, and the stratosphere reductions. `combine` joins the parts."""
-    keep, esum, ms, t0 = {}, {}, [], time.time()
-    for p in files:
-        r = member(p, GD)
-        if r is None:
-            print(f"  {p.name}: incomplete, skipped")
-            continue
-        ms.append(p.stem[-4:])
-        one = {f"w_{t}": GD.weekly(r[f"d_{t}"]) for t in GD.MAPS}
-        one |= {f"m_{t}": r[f"m_{t}"] for t in GD.MEMBER25}
-        one |= {"n_zg10": r["d_zg10"][:, :48], "s": r["s"], "band": np.stack([GD.band(r[f"d_{t}"]) for t in GD.BANDF])}
-        for k, v in one.items():
-            keep.setdefault(k, []).append(v.astype("float32"))
-        for t in GD.TABLE:
-            esum[f"e_{t}"] = esum.get(f"e_{t}", 0) + r[f"d_{t}"]
-        print(f"  {len(ms)} members ({time.time() - t0:.0f} s)", flush=True)
-    done = [p for p in files if p.stem[-4:] in ms]
+def modules():
+    """The GEFS reduction on the model's whole range, not the 35 days of GEFS."""
+    sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
+    import gefs_daily as GD
+    import gefs_reforecast as R
+
+    GD.DAYS, GD.WEEKS = DAYS, WEEKS
+    return GD, R
+
+
+def reduced(path):
+    """One member: (the keys stacked over members, the 1.5 deg dailies to sum, the cap heights' levels, the E-P
+    quadratics to sum); None when it is incomplete."""
+    GD, _ = modules()
+    import sacz
+
+    r = member(path, GD)
+    if r is None:
+        return None
+    one = {f"w_{t}": GD.weekly(r[f"d_{t}"]) for t in GD.MAPS}
+    one |= {f"m_{t}": r[f"m_{t}"] for t in GD.MEMBER25}
+    one |= {"n_zg10": r["d_zg10"][:, :48], "s": r["s"], "band": np.stack([GD.band(r[f"d_{t}"]) for t in GD.BANDF])}
+    one["sacz"] = sacz.ingredients(r["d_u850"], r["d_v850"], r["d_u200"])
+    st, levs, ep = strat_member(path, GD.DAYS)
+    one |= {f"s_{k}": v for k, v in st.items()}
+    return {k: v.astype("float32") for k, v in one.items()}, {t: r[f"d_{t}"] for t in GD.TABLE}, levs, ep
+
+
+def part(files, path, workers):
+    """One job's members reduced to a file: every member's maps, dailies, scalars and stratosphere reductions stacked,
+    the 1.5 deg dailies and the E-P quadratics summed over the members. `combine` joins the parts."""
+    keep, esum, eps, ms, levs, t0 = {}, {}, {}, [], [], time.time()
+    with ProcessPoolExecutor(workers) as pool:
+        for p, got in zip(files, pool.map(reduced, files)):
+            if got is None:
+                print(f"  {p.name}: incomplete, skipped")
+                continue
+            one, daily, levs, ep = got
+            ms.append(p.stem[-4:])
+            for k, v in one.items():
+                keep.setdefault(k, []).append(v)
+            for t, v in daily.items():
+                esum[f"e_{t}"] = esum.get(f"e_{t}", 0) + v
+            for k, v in ep.items():
+                eps[f"p_{k}"] = v if k in EP_AXES else eps.get(f"p_{k}", 0) + v
+            if len(ms) % 10 == 0 or len(ms) == len(files):
+                print(f"  {len(ms)} members ({time.time() - t0:.0f} s)", flush=True)
+    stacked = {k: np.stack(v) for k, v in keep.items()}
     np.savez_compressed(
-        path, members=np.array(ms), **{k: np.stack(v) for k, v in keep.items()}, **esum, **strat(done, GD.DAYS)
+        path, members=np.array(ms), lev=np.array(levs, float), ep_n=len(ms) if eps else 0, **stacked, **esum, **eps
     )
 
 
@@ -216,16 +237,14 @@ def combine(paths, GD, R, base, ref, out):
         ep_n=n_ep,
         **{k[2:]: parts[0][k] if k[2:] in EP_AXES else (total(k) / n_ep).astype("float32") for k in eps},
     )
+    np.savez_compressed(
+        out / f"aifssubs_sacz_{date}.npz", model="aifssubs", init=f"{base:%Y-%m-%dT%H}", first=1, x=stack("sacz")
+    )
     np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, ref))
     print(f"{date}: {n} members -> {out}", flush=True)
 
 
 def main(a):
-    sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
-    import gefs_daily as GD
-    import gefs_reforecast as R
-
-    GD.DAYS, GD.WEEKS = DAYS, WEEKS  # the model's whole range, not the 35 days of GEFS
     base = pd.Timestamp(a.cycle)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -233,12 +252,13 @@ def main(a):
         files = sorted(Path(a.runs).glob(f"{base:%Y%m%d}00_m???.npz"))
         if not files:
             sys.exit(f"no members of {a.cycle} in {a.runs}")
-        part(files, GD, out)
+        part(files, out, a.workers)
         return
     paths = sorted(Path(a.parts).glob("part_*.npz"))
     if not paths:
         sys.exit(f"no parts in {a.parts}")
     out.mkdir(exist_ok=True)
+    GD, R = modules()
     combine(paths, GD, R, base, a.ref, out)
 
 
@@ -248,6 +268,7 @@ if __name__ == "__main__":
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--runs", help="a directory of member files: reduce them to the part file --out")
     g.add_argument("--parts", help="a directory of part files: join them into the run's files in the directory --out")
+    p.add_argument("--workers", type=int, default=2, help="with --runs: members reduced at once (about 1.5 GB each)")
     p.add_argument("--ref", help="with --parts: the ERA5 00 UTC normals (73 five-day centres per field)")
     p.add_argument("--out", required=True)
     main(p.parse_args())
