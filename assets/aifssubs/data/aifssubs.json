@@ -15,7 +15,7 @@
   "v200"
  ],
  "change_vs": "20261221",
- "generated": "2026-12-22T09:33Z",
+ "generated": "2026-12-22T18:21Z",
  "figures": [
   "aifssubs_na_t2m_weekly.webp",
   "aifssubs_sa_t2m_weekly.webp",
@@ -91,5 +91,6 @@
   "aifssubs_nh_v200_change.webp",
   "aifssubs_strat_nh_series.webp",
   "aifssubs_strat_sh_series.webp"
- ]
+ ],
+ "degdays": true
 }
