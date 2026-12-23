@@ -89,27 +89,45 @@
   .page-header { margin-bottom: 1rem; }
   .stage section h2 { margin-top: 0.2rem; }
 
-  .mp { position: relative; }
-  .mp canvas { display: block; margin: 0 auto; max-width: 100%; touch-action: pan-y; }
-  .mp-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.3rem; align-items: center; margin: 0 0 0.7rem; font-size: 0.92rem; color: var(--muted); }
-  .mp-row > span { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .mp-models { gap: 0.5rem; }
-  .mp-tog { display: inline-flex; align-items: center; gap: 0.5rem; width: 8.6rem; padding: 0.3rem 0.6rem; text-align: left;
-            font: 600 0.9rem/1.25 var(--sans); color: var(--muted); background: #fff; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
-  .mp-tog i { flex: none; width: 0.85rem; height: 0.85rem; border-radius: 3px; border: 2px solid var(--c); }
-  .mp-tog.on { color: var(--ink); border-color: var(--c); }
+  .mp { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; gap: 0.7rem 1.6rem; grid-template-rows: auto 1fr auto; }
+  .mp-plot { position: relative; grid-column: 1; }
+  .mp canvas { display: block; margin: 0 auto; touch-action: pan-y; }
+  .mp-side { grid-column: 2; grid-row: 1 / 4; display: grid; gap: 0.85rem; align-content: start; font-size: 0.92rem; color: var(--muted); }
+  .mp-models { display: grid; gap: 0.4rem; }
+  .mp-tog { display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.65rem; text-align: left; font: 600 0.95rem/1.25 var(--sans);
+            color: var(--muted); background: #fff; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
+  .mp-tog i { flex: none; width: 0.95rem; height: 0.95rem; border-radius: 3px; border: 2px solid var(--c); }
+  .mp-tog.on { color: var(--ink); }
   .mp-tog.on i { background: var(--c); }
-  .mp-tog small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .mp-run { flex-wrap: nowrap; gap: 0.5rem; }
-  .mp-run button { flex: none; font: 600 0.9rem var(--sans); color: var(--ink2); background: #fff; border: 1px solid var(--edge); border-radius: 6px; padding: 0.35rem 0.7rem; cursor: pointer; }
+  .mp-tog span { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 0.5rem; }
+  .mp-tog small { font-weight: 400; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mp-opt b { display: block; margin-bottom: 0.25rem; font-weight: 400; }
+  .mp-opt .mm-seg { display: flex; flex-wrap: nowrap; }
+  .mp-opt .mm-seg button { flex: 1 1 auto; padding-inline: 0.5rem; }
+  .mp[data-view="dates"] .mp-wheel { display: none; }
+  .mp-run { grid-column: 1; display: flex; align-items: center; gap: 0.5rem; }
+  .mp-run button { flex: none; font: 600 0.92rem var(--sans); color: var(--ink2); background: #fff; border: 1px solid var(--edge); border-radius: 6px; padding: 0.4rem 0.75rem; cursor: pointer; }
   .mp-run button:disabled { opacity: 0.4; cursor: default; }
-  .mp-play { width: 4.4rem; }
+  .mp-run .mp-play { width: 4.6rem; }
   .mp-run input { flex: 1 1 auto; min-width: 4rem; accent-color: var(--accent); }
   .mp-when { flex: none; width: 10.2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .mp-tip { position: absolute; pointer-events: none; background: rgba(28,28,26,0.92); color: #fff; font-size: 0.9rem; line-height: 1.35; padding: 0.3rem 0.5rem; border-radius: 4px; white-space: nowrap; }
-  .mp-verdict { margin: 0 0 0.7rem; }
-  .mp-note { color: var(--muted); font-size: 0.92rem; margin: 0.7rem 0 0; }
-  @media (max-width: 640px) { .mp-tog { width: calc(50% - 0.25rem); } .mp-seg button { padding-inline: 0.5rem; } .mp-run { flex-wrap: wrap; } .mp-run input { order: 5; flex-basis: 100%; } }
+  .mp-tip { position: absolute; z-index: 2; pointer-events: none; background: rgba(28,28,26,0.92); color: #fff; font-size: 0.9rem; line-height: 1.35; padding: 0.3rem 0.5rem; border-radius: 4px; white-space: nowrap; }
+  .mp-verdict { margin: 0 0 0.8rem; }
+  .mp-note { grid-column: 1; color: var(--muted); font-size: 0.92rem; margin: 0; }
+  @media (max-width: 860px) {
+    .mp { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .mp-side { display: contents; }
+    .mp-view { order: 1; } .mp-plot { order: 2; } .mp-run { order: 3; } .mp-models { order: 4; } .mp-note { order: 5; } .mp-more { order: 6; }
+    .mp-run { display: grid; grid-template-columns: 3rem 1fr 3rem; }
+    .mp-run button { min-height: 2.75rem; }
+    .mp-prev { grid-area: 1 / 1; } .mp-next { grid-area: 1 / 3; } .mp-run input { grid-area: 1 / 2; min-height: 2.75rem; margin: 0; }
+    .mp-when { grid-area: 2 / 1 / 3 / 3; width: auto; } .mp-run .mp-play { grid-area: 2 / 3; width: auto; padding: 0; }
+    .mp-models { grid-template-columns: 1fr 1fr; }
+    .mp-tog { min-height: 2.9rem; } .mp-tog span { display: block; } .mp-tog small { display: block; }
+    .mp-opt .mm-seg button { min-height: 2.75rem; }
+    .mp-view b { display: none; }
+  }
+  .mp-more { display: grid; gap: 0.85rem; }
 
 </style>
 <link rel="stylesheet" href="/assets/stage.css?v=845f1976f5">
@@ -317,21 +335,27 @@
   <section id="mjo-models">
   <p class="mp-verdict"><b>No coherent MJO in the ENSO- and IOD-removed forecast:</b> 8&nbsp;% of members hold one (amplitude 1 or more and moving east); the median member's amplitude is 0.8.</p>
   <div class="mp" id="mp" data-clean="0">
-    <div class="mp-row mp-models"></div>
-    <div class="mp-row">
-      <span>Index <span class="mm-seg mp-seg" data-k="ix"><button type="button" data-v="rmm">winds (RMM)</button><button type="button" data-v="vpm">velocity potential (VPM)</button></span></span>
-      <span>Signal <span class="mm-seg mp-seg" data-k="clean"><button type="button" data-v="0">standard</button><button type="button" data-v="1">ENSO + IOD removed</button></span></span>
-      <span>Days <span class="mm-seg mp-seg" data-k="horizon"><button type="button" data-v="15">15</button><button type="button" data-v="35">35</button><button type="button" data-v="46">46</button></span></span>
-      <span>Spread <span class="mm-seg mp-seg" data-k="spread"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span></span>
-    </div>
-    <div class="mp-row mp-run">
+    <div class="mp-run">
       <button type="button" class="mp-prev" aria-label="Earlier run">&larr;</button><button type="button" class="mp-next" aria-label="Later run">&rarr;</button>
       <button type="button" class="mp-play">Play</button>
       <input type="range" min="0" max="0" value="0" aria-label="Forecast run"><b class="mp-when"></b>
     </div>
-    <canvas role="img" aria-label="MJO phase diagram: the observed track, each ensemble's mean forecast track, the members' amplitude and the share of them in each phase"></canvas>
-    <div class="mp-tip" hidden></div>
-    <p class="mp-note">Black: observed; dashed: what followed the run. Beads: days after the run. Grey: no MJO (amplitude below 1).</p>
+    <div class="mp-plot">
+      <canvas role="img" aria-label="MJO forecast of every ensemble: the observed track and each ensemble's mean on the phase wheel, or by date the members' amplitude and their share in each phase"></canvas>
+      <div class="mp-tip" hidden></div>
+    </div>
+    <p class="mp-note"><span class="mp-wheel">Numbers on a track: days after the run. </span>Black: observed; dashed: what followed the run.</p>
+    <div class="mp-side">
+      <div class="mp-opt mp-view"><b>View</b><span class="mm-seg mp-seg" data-k="view"><button type="button" data-v="wheel">phase wheel</button><button type="button" data-v="dates">by date</button></span></div>
+      <div class="mp-models"></div>
+      <div class="mp-more">
+        <div class="mp-opt mp-wheel"><b>Zoom</b><span class="mm-seg mp-seg" data-k="close"><button type="button" data-v="0">whole wheel</button><button type="button" data-v="1">close-up</button></span></div>
+        <div class="mp-opt"><b>Forecast days</b><span class="mm-seg mp-seg" data-k="horizon"><button type="button" data-v="15">15</button><button type="button" data-v="35">35</button><button type="button" data-v="46">46</button></span></div>
+        <div class="mp-opt mp-wheel"><b>Members' spread</b><span class="mm-seg mp-seg" data-k="spread"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span></div>
+        <div class="mp-opt"><b>Index</b><span class="mm-seg mp-seg" data-k="ix"><button type="button" data-v="rmm">winds</button><button type="button" data-v="vpm">velocity potential</button></span></div>
+        <div class="mp-opt"><b>ENSO and IOD signal</b><span class="mm-seg mp-seg" data-k="clean"><button type="button" data-v="0">included</button><button type="button" data-v="1">removed</button></span></div>
+      </div>
+    </div>
   </div>
   <template id="about-models">
   <p class="chart-sources">ECMWF AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 ECMWF,
@@ -441,21 +465,21 @@ Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analy
   </script>
   </div>
   <template id="about-chi">
-  <p class="chart-sources">Updated 2026-12-23 22:02Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated 2026-12-23 22:21Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
   </template>
   <template id="about-chimap">
-  <p class="chart-sources">Updated 2026-12-23 22:02Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated 2026-12-23 22:21Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>, and its GEPS8 hindcast 2001&ndash;2020; NOAA GEFSv12 and its reforecast 2000&ndash;2019 (NOAA Open Data Dissemination).
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
   </template>
-  <p class="meta">Updated 2026-12-23 22:02Z</p>
+  <p class="meta">Updated 2026-12-23 22:21Z</p>
 </main>
 <script>
 window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "Phase diagram", "every ensemble, run by run"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["chimap", "MJO-filtered velocity potential anomalies", "where its upper-level divergence is, in each ensemble"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],

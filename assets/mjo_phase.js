@@ -1,5 +1,5 @@
-/* The MJO page's phase diagram: every ensemble, run by run. Left, the Wheeler-Hendon wheel with the observed track and
-   each ensemble's mean; right, against the date, the members' amplitude and the share of them in each phase. Reads
+/* The MJO page's phase diagram: every ensemble, run by run. Two views of a run: the Wheeler-Hendon wheel with the
+   observed track and each ensemble's mean, and, by date, the members' amplitude and their share in each phase. Reads
    assets/mjo/runs_<index>.json (scripts/mjo/src/phase_runs.py). Every scale is set by the whole archive and not by the
    run on show, and every block has a fixed size, so stepping through the runs moves the tracks and nothing else. */
 (function () {
@@ -25,12 +25,12 @@
   ];
   var INK = "#1c1c1a", MUTED = "#6f6b64", QUIET = "#d9d6cf", GRID = "#e6e3dc";
   var AXES = { rmm: ["RMM1", "RMM2"], vpm: ["VPM1", "VPM2"] };
-  var DAY = 864e5, TRACK = 40;   // observed days on the wheel
-  var S = { ix: "rmm", clean: root.dataset.clean === "1", horizon: 15, spread: false, at: -1, on: {} };
+  var DAY = 864e5, TRACK = 20, CLOSE = 1.8;   // observed days on the wheel; the amplitude at the close-up's edge
+  var S = { ix: "rmm", clean: root.dataset.clean === "1", horizon: 15, spread: false, view: "wheel", close: false, at: -1, on: {} };
   MODELS.forEach(function (m) { S.on[m[0]] = true; });
   var ARC = {}, A = null, cycles = [], pts = [], timer = null;
   var $ = function (s) { return root.querySelector(s); };
-  var cv = $("canvas"), x = cv.getContext("2d"), tip = $(".mp-tip"), slider = $("input[type=range]");
+  var cv = $("canvas"), box = $(".mp-plot"), x = cv.getContext("2d"), tip = $(".mp-tip"), slider = $("input[type=range]");
 
   function ms(t) { return Date.parse(t + ":00Z"); }
   function date(v, o) { return new Date(v).toLocaleDateString("en-GB", Object.assign({ timeZone: "UTC", day: "numeric", month: "short" }, o)); }
@@ -99,7 +99,7 @@
     var p, a, far = 2 * R;
     for (p = 1; p <= 8; p++) {
       a = Math.PI + (p - 1) * Math.PI / 4;
-      x.fillStyle = rgba(TINT[p], 0.17);
+      x.fillStyle = rgba(TINT[p], 0.13);
       path([[c, c], [c + far * Math.cos(a), c - far * Math.sin(a)], [c + far * Math.cos(a + Math.PI / 4), c - far * Math.sin(a + Math.PI / 4)]]); x.fill();
     }
     x.strokeStyle = "#fff"; x.lineWidth = 2;
@@ -107,18 +107,19 @@
     x.lineWidth = 1.5;
     for (p = 2; p < 1.42 * lim; p++) { x.beginPath(); x.arc(c, c, p * k, 0, 2 * Math.PI); x.stroke(); }
     x.beginPath(); x.arc(c, c, k, 0, 2 * Math.PI); x.fillStyle = "#fff"; x.fill(); x.strokeStyle = MUTED; x.lineWidth = 1.2; x.stroke();
-    font(700, Math.round(16 * fs));
-    for (p = 1; p <= 8; p++) {
+    font(600, Math.round(15 * fs));
+    for (p = 1; p <= 8; p++) {   // named in words along the edge: a number on the wheel is a day of the forecast
       a = Math.PI + (p - 0.5) * Math.PI / 4;
-      var bx = c + 0.88 * R * Math.cos(a), by = c - 0.88 * R * Math.sin(a);
-      disc(bx, by, 13 * fs, TINT[p]); text(p, bx, by + 1, "center", "middle", p % 2 ? "#fff" : INK);
+      var side = Math.abs(Math.cos(a)) > 0.8 ? Math.sign(Math.cos(a)) : 0;
+      if (side) text("Phase " + p, c + side * (R - 9), c - 0.94 * R * Math.sin(a), side > 0 ? "right" : "left", "middle", MUTED);
+      else text("Phase " + p, c + 0.94 * R * Math.cos(a), c - Math.sign(Math.sin(a)) * (R - 20), "center", "middle", MUTED);
     }
     font(400, 14);
     for (p = 1; p < lim - 0.2; p++) text(p, c + p * k + 3, c - 2, "left", "bottom", MUTED);
     text(AXES[S.ix][0], c + R - 5, c + 4, "right", "top", MUTED);
     x.save(); x.translate(c - 4, band + 5); x.rotate(-Math.PI / 2); text(AXES[S.ix][1], 0, 0, "right", "bottom", MUTED); x.restore();
     x.restore();
-    return { X: function (v) { return c + v * k; }, Y: function (v) { return c - v * k; }, k: k, band: band, R: R, bead: 9.5 * Math.max(0.95, fs) };
+    return { X: function (v) { return c + v * k; }, Y: function (v) { return c - v * k; }, k: k, band: band, R: R };
   }
 
   function tracks(W, at) {
@@ -158,13 +159,26 @@
       x.strokeStyle = "#fff"; x.lineWidth = 5; x.stroke(); x.strokeStyle = m[2]; x.lineWidth = 2.8; x.stroke();
     });
     beads.sort(function (p, q) { return p[2] - q[2]; });
-    if (S.spread) beads.forEach(function (b) { ellipse(W, b); });
-    beads.forEach(function (b) {
-      disc(b[0], b[1], W.bead, b[3], 1.5);
-      font(700, 14); text(b[2], b[0], b[1] + 1, "center", "middle", "#fff");
-    });
+    if (S.spread === true) beads.forEach(function (b) { ellipse(W, b); });
+    beads.forEach(function (b) { disc(b[0], b[1], 4.5, b[3], 1.5); });
+    days(W, beads);
     if (past.length) { var o = past[past.length - 1]; disc(W.X(o.a), W.Y(o.b), 6.5, INK, 1.6); }
     x.restore();
+  }
+  function days(W, beads) {   // the day beside each dot, on the first side that is free; left out where none is
+    var taken = beads.map(function (b) { return [b[0] - 5, b[1] - 5, b[0] + 5, b[1] + 5]; });
+    font(700, 15); x.lineJoin = "round";
+    beads.forEach(function (b) {
+      var w = x.measureText(b[2]).width, h = 13;
+      [[8, -h / 2], [-8 - w, -h / 2], [-w / 2, -8 - h], [-w / 2, 8], [6, -7 - h], [-6 - w, -7 - h], [6, 7], [-6 - w, 7]].some(function (o) {
+        var q = [b[0] + o[0], b[1] + o[1], b[0] + o[0] + w, b[1] + o[1] + h];
+        if (taken.some(function (t) { return q[0] < t[2] && q[2] > t[0] && q[1] < t[3] && q[3] > t[1]; })) return false;
+        taken.push(q);
+        x.textAlign = "left"; x.textBaseline = "middle"; x.strokeStyle = "#fff"; x.lineWidth = 4; x.strokeText(b[2], q[0], q[1] + h / 2 + 1);
+        x.fillStyle = b[3]; x.fillText(b[2], q[0], q[1] + h / 2 + 1);
+        return true;
+      });
+    });
   }
   function ellipse(W, b) {   // holds half of the members, as of a bivariate normal with their covariance
     var c = b[4].cov, i = b[5], xx = c[0][i] / 100, yy = c[1][i] / 100, xy = c[2][i] / 100;
@@ -177,7 +191,7 @@
     var back = Math.max(11, 0.36 * S.horizon), t0 = at - back * DAY, t1 = at + (S.horizon + 0.5) * DAY;
     var X = function (t) { return L + 26 + (w - 26) * (t - t0) / (t1 - t0); }, left = L + 26, right = L + w;
     var shown = MODELS.filter(function (m) { return S.on[m[0]]; }), obs = observed().filter(function (o) { return o.t >= t0 && o.t <= t1; });
-    var foot = 22, strip = 20, ha = Math.round((h - foot) * 0.36), y0 = T + 22, y1 = T + ha - 8;
+    var foot = 22 + key(L, T + h, w), strip = 20, ha = Math.round((h - foot) * 0.36), y0 = T + 22, y1 = T + ha - 8;
     var Y = function (v) { return y1 - (y1 - y0) * Math.min(v, top) / top; };
     // the members' amplitude
     font(600, 15); text("Amplitude", left, T, "left", "top", INK);
@@ -252,14 +266,26 @@
       if (X(t) > left + 20 && X(t) < right - 18) text(date(t), X(t), base + 6, "center", "top", MUTED);
     }
   }
+  function key(L, foot, w) {   // the phases' colours, by region, along the foot; returns the height it takes
+    var cols = w > 640 ? 4 : 2, row = 24, rows = 4 / cols, names = [[8, 1, REGION[0][0]], [2, 3, REGION[1][0]], [4, 5, REGION[2][0]], [6, 7, REGION[3][0]]];
+    if (cols === 2) names[0][2] = "W. Hem. and Africa";
+    var wide = names.map(function (n) { font(400, 14); return 50 + x.measureText(n[2]).width; });
+    var gap = cols === 4 ? (w - wide.reduce(function (a, b) { return a + b; })) / 3 : 0, at = L;
+    names.forEach(function (n, i) {
+      var px = cols === 4 ? at : L + (i % 2) * w / 2, py = foot - row * (rows - Math.floor(i / cols)) + 4;
+      at += wide[i] + gap;
+      [0, 1].forEach(function (j) { x.fillStyle = TINT[n[j]]; x.fillRect(px + 21 * j, py, 20, 18); number(n[j], px + 21 * j + 10, py + 9); });
+      font(400, 14); text(n[2], px + 47, py + 10, "left", "middle", MUTED);
+    });
+    return row * rows + 10;
+  }
   function number(p, px, py) { font(700, 14); text(p, px, py + 1, "center", "middle", p % 2 ? "#fff" : INK); }
 
   function draw() {
-    var full = root.clientWidth;
-    if (!full || !A || !cycles.length) return;
-    var wide = full >= 820, tall = Math.max(540, Math.min(860, window.innerHeight - 250)), size, w, h, pane;
-    if (wide) { size = Math.round(Math.min(tall, 0.57 * full)); pane = Math.round(Math.min(full - size - 26, 1.05 * size)); w = size + 26 + pane; h = size; }
-    else { size = w = full; pane = full; h = size + 20 + 620; }
+    var w = box.clientWidth;
+    if (!w || !A || !cycles.length) return;
+    var phone = root.clientWidth < 640, h = Math.max(phone ? 560 : 480, Math.min(820, window.innerHeight - 190)), wheels = S.view === "wheel";
+    if (wheels) h = w = Math.min(w, h);
     var dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px";
@@ -268,8 +294,7 @@
     x.fillStyle = "#fff"; x.fillRect(0, 0, w, h);
     var at = cycles[S.at], sc = scales();
     pts = [];
-    tracks(wheel(size, sc.lim), at);
-    if (wide) panels(size + 26, 0, pane, h, at, sc.top); else panels(0, size + 20, pane, 620, at, sc.top);
+    if (wheels) tracks(wheel(w, S.close ? CLOSE : sc.lim), at); else panels(0, 0, w, h, at, sc.top);
   }
 
   // ---- controls ------------------------------------------------------------------------------------------------- //
@@ -308,10 +333,10 @@
     $(".mp-models").appendChild(b);
   });
   root.querySelectorAll(".mp-seg").forEach(function (g) {
-    var key = g.dataset.k, bs = g.querySelectorAll("button");
-    var val = function (b) { return key === "ix" ? b.dataset.v : key === "horizon" ? +b.dataset.v : b.dataset.v === "1"; };
-    var mark = function () { bs.forEach(function (b) { b.classList.toggle("on", val(b) === S[key]); b.setAttribute("aria-pressed", val(b) === S[key]); }); };
-    bs.forEach(function (b) { b.onclick = function () { S[key] = val(b); mark(); if (key === "ix") { stop(); use(S.ix); } else if (A) { labels(); draw(); } }; });
+    var name = g.dataset.k, bs = g.querySelectorAll("button");
+    var val = function (b) { return name === "ix" || name === "view" ? b.dataset.v : name === "horizon" ? +b.dataset.v : b.dataset.v === "1"; };
+    var mark = function () { bs.forEach(function (b) { b.classList.toggle("on", val(b) === S[name]); b.setAttribute("aria-pressed", val(b) === S[name]); }); root.dataset.view = S.view; };
+    bs.forEach(function (b) { b.onclick = function () { S[name] = val(b); mark(); tip.hidden = true; if (name === "ix") { stop(); use(S.ix); } else if (A) { labels(); draw(); } }; });
     mark();
   });
   slider.oninput = function () { stop(); go(+slider.value); };
@@ -323,16 +348,17 @@
     $(".mp-play").textContent = "Pause";
     timer = setInterval(function () { if (!root.clientWidth || S.at >= cycles.length - 1) return stop(); go(S.at + 1); }, 450);
   };
-  cv.addEventListener("pointermove", function (e) {
-    var b = cv.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top, best = null, near = 144;
+  function point(e) {
+    var b = cv.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top, best = null, near = e.pointerType === "touch" ? 700 : 144;
     pts.forEach(function (p) { var d = (p[0] - mx) * (p[0] - mx) + (p[1] - my) * (p[1] - my); if (d < near) { near = d; best = p; } });
     if (!best) { tip.hidden = true; return; }
     var ph = phase(best[3], best[4]);
     tip.textContent = best[2] + ": amplitude " + Math.hypot(best[3], best[4]).toFixed(2) + (ph ? ", phase " + ph : ", no MJO");
     tip.hidden = false;
     tip.style.left = cv.offsetLeft + Math.min(mx + 12, b.width - tip.offsetWidth - 4) + "px"; tip.style.top = cv.offsetTop + my + 14 + "px";
-  });
-  cv.addEventListener("pointerleave", function () { tip.hidden = true; });
+  }
+  cv.addEventListener("pointermove", point); cv.addEventListener("pointerdown", point);
+  cv.addEventListener("pointerleave", function (e) { if (e.pointerType !== "touch") tip.hidden = true; });
   if (window.ResizeObserver) new ResizeObserver(draw).observe(root); else addEventListener("resize", draw);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
   use("rmm");
