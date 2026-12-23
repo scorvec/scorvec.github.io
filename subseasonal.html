@@ -381,13 +381,15 @@ var MODELS = {
   // products built for it are listed (`products`)
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "telecon", "regimes", "clusters", "links", "vortexao"], masks: false, lede: "with this model’s drift removed where that improves it",
+    fields: FIELDS, products: ["weekly", "change", "trend", "daily", "degdays", "mjo", "telecon", "regimes", "clusters", "links", "vortexao"], masks: false, lede: "with this model’s drift removed where that improves it",
     meta: "assets/aifssubs/data/aifssubs.json", tele: "assets/aifssubs/data/aifssubs_telecon.json",
     eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal", past: "hindcast", reliability: false,
     cap: {
       weekly: "Temperature, precipitation and OLR against the model’s own hindcast climatology, the rest against the ERA5 1991–2020 normal; not yet verified",
       change: "This run minus the previous run; the last days partial.",
+      trend: "One week as each run of the last days forecast it, and the change from the oldest run to the newest.",
+      daily: "Mean of the members at 00Z each day, against the ERA5 1991–2020 normal.",
       phase: "AIFS-SUBS, every member, ENSO and the model's drift removed; skill to about week 4 in its hindcast."
     },
     teleCap: function () { return "Hatched cells: the members do not agree on the sign. The skill is not known. "; }
@@ -419,6 +421,14 @@ var P = {
           return {label:"Field", items: M.fields.filter(function (f) { return !F || F.indexOf(MODEL + "_" + a + "_" + f[0] + "_change.webp") >= 0; })}; },
         img: function (a,b) { return D() + a + "_" + b + "_change.webp"; },
         cap: function () { return M.cap.change; }},
+  trend: {label: "Trend over the last runs, week by week", fit: false,
+        a: {label:"Area", items:[["na","North America"],["nh","N Hemisphere"]]},
+        b: {label:"Field", items:[["t2m","2 m temp"],["pr","Precip"],["zg500","500 hPa height"]]},
+        c: function (a,b) { var F = META[MODEL] && META[MODEL].figures;
+          return {label:"Week", items: [1,2,3,4,5,6].filter(function (w) { return !F || F.indexOf(MODEL + "_" + a + "_" + b + "_trend_w" + w + ".webp") >= 0; })
+            .map(function (w) { return ["w" + w, "Week " + w]; })}; },
+        img: function (a,b,c) { return D() + a + "_" + b + "_trend_" + (c || "w2") + ".webp"; },
+        cap: function () { return M.cap.trend; }},
   telecon: {label: "Teleconnections — AO, NAO, PNA, EPO, WPO, NAM …", fit: false,
         a: function () { return {label:"View", items: [["series","Index plumes"],["probs","Weekly probabilities"]]
           .concat(M.reliability ? [["reliability","Calibration check"]] : [], [["patterns","Loading patterns"]])}; },
@@ -441,8 +451,10 @@ var P = {
                                                     : "assets/geps/geps_regimes_" + a + ".webp"))); },
         cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; " + (M.products ? "small numbers: against the 1991–2020 normal, where significant." : "hatched weeks lack " + M.past + " skill.") : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
   degdays: {label: "US degree days (GWHDD, PWCDD)", fit: false,
-        img: function () { return D() + "degdays.webp"; },
-        cap: function () { return "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
+        a: function () { return META[MODEL] && META[MODEL].ddtail ? {label:"View", items:[["fc","Forecast"],["tail","Tail risk"]]} : null; },
+        img: function (a) { return D() + (a==="tail" ? "ddtail" : "degdays") + ".webp"; },
+        cap: function (a) { return a==="tail" ? "GWHDD: the chance of a day at least 2 standard deviations from normal, and its change since the previous run; not yet verified."
+          : "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
   links: {label: "Greenland blocking and the polar vortex",
         img: function () { return D() + "links.webp"; },
         cap: function () { return "What this one run\u2019s members do; not a general rule."; }},
@@ -455,7 +467,7 @@ var P = {
         cap: function () { return "Scenarios only where they beat a random-rotation test; otherwise faded."; }},
   daily: {label: "Daily animation", a: DOMAINS,
         frame: function (a) { return "sst_anim.html?base=" + M.dir + "anim&manifest=" + MODEL + "_" + a + "_manifest.json&embed=1"; },
-        ratio: function (a) { return a==="na" ? "760/640" : (a==="sa" ? "760/1041" : (a==="nh" ? "760/888" : M.globe)); },
+        ratio: function (a) { return a==="na" ? "760/798" : (a==="sa" ? "760/1041" : (a==="nh" ? "760/888" : M.globe)); },
         cap: function () { return M.cap.daily; }},
   // GEFS only: the card is shown while GEFS is picked (gated, so it leaves the rail for the others)
   drift: {label: "Drift correction — operational GEFS vs its reforecast", dom: function () { return "dom-drift"; }, gated: true,
@@ -480,7 +492,7 @@ function naoFlavours() {
   var T = TELE[MODEL]; if (!T) return NAO_FLAVOURS;
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
-var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["degdays","US degree days","gas-weighted heating, population-weighted cooling"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
+var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["trend","Trend over the last runs","one week, run after run"],["degdays","US degree days","GWHDD, PWCDD and the tail risk"],["daily","Daily animation","one map per day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
               ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","Blocking and the vortex","does one lead the other?"],["vortexao","Warmings and the AO","does a stronger one lower it?"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
@@ -498,7 +510,8 @@ window.STAGE = {
   products: P,
   // a model's own product list, and no change maps until a run has an earlier one to compare with
   allow: function (id) {
-    if (M.products ? M.products.indexOf(id) < 0 : id === "links" || id === "vortexao" || id === "degdays") return false;
+    if (M.products ? M.products.indexOf(id) < 0 : id === "links" || id === "vortexao" || id === "degdays" || id === "trend") return false;
+    if (id === "trend" && META[MODEL] && META[MODEL].figures) return META[MODEL].figures.some(function (f) { return f.indexOf("_trend_w") > 0; });
     if (id === "degdays" && META[MODEL]) return !!META[MODEL].degdays;
     var F = M.products && id === "change" && META[MODEL] && META[MODEL].figures;
     return !F || F.some(function (f) { return f.indexOf("_change.webp") >= 0; });
@@ -670,7 +683,7 @@ document.querySelectorAll(".model-pick .pill").forEach(function (b) { b.addEvent
                valid: j.valid_from && j.valid_to ? md(j.valid_from) + " – " + md(j.valid_to) : null };
     },
     gefs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures } : null; },
-    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields, degdays: j.degdays } : null; }
+    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields, degdays: j.degdays, ddtail: j.ddtail } : null; }
   };
   dress();
   Object.keys(MODELS).forEach(function (m) {
