@@ -1,6 +1,6 @@
 /* member_view.js - one member of an ensemble on its own, for the stratosphere page's "10 hPa height, every member"
    (#z10m/<model>/<range, or nothing>/one/<member>): its 10, 100 and 500 hPa heights, sea-level pressure and 2 m temperature on
-   large polar maps, a day at a time, its dripping paint (the polar-cap height at every level against time), and its zonal wind at 10 hPa,
+   polar maps, a day at a time (a click on one enlarges it), its dripping paint (the polar-cap height at every level against time), and its zonal wind at 10 hPa,
    heat flux at 100 hPa and Arctic Oscillation among the other members'.
    The maps are drawn here from files the member sheets' step writes beside the sheets (scripts/lib/member_detail.py),
    named after the run, so a file is never another run's. The series come from files of their own: a member is
@@ -22,9 +22,9 @@
   Object.keys(MODELS).forEach(function (k) { MODELS[k].drip = MODELS[k].wind.replace(/[^/]+$/, k.replace("35", "") + "_drip_members.json"); });
   var LEVELS = [["10", "10 hPa height anomaly"], ["100", "100 hPa height anomaly"], ["500", "500 hPa height anomaly"], ["msl", "Sea-level pressure anomaly"], ["t2m", "2 m temperature anomaly"]];
   var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r: ten steps each side of zero, and beyond
-  var N = 600, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
+  var SMALL = 600, LARGE = 1200, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
   var box = document.getElementById("z10-member"); if (!box) return;
-  var key = null, run = null, member = null, lead = 0, timer = null, token = 0, runs = {}, planes = {};
+  var key = null, run = null, member = null, lead = 0, timer = null, token = 0, big = null, runs = {}, planes = {};
 
   // ── files ────────────────────────────────────────────────────────────────────────────────────────────────────
   function get(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status + " " + url); return r; }); }
@@ -95,8 +95,8 @@
   }
 
   // ── the map ──────────────────────────────────────────────────────────────────────────────────────────────────
-  function grid(g, south) {                               // each pixel's place among a level's cells
-    var la = g.lat, nx = g.lon, k = [la.join(), nx, south].join("/");
+  function grid(g, south, N) {                            // each pixel's place among a level's cells
+    var la = g.lat, nx = g.lon, k = [la.join(), nx, south, N].join("/");
     if (planes[k]) return planes[k];
     var tan = Math.tan((90 - south) * Math.PI / 360), dy = (la[1] - la[0]) / (la[2] - 1);
     var fy = new Float32Array(N * N), fx = new Float32Array(N * N);
@@ -108,25 +108,31 @@
     }
     return (planes[k] = { fy: fy, fx: fx });
   }
-  function weights(t) { var s = t * t, c = s * t; return [(-c + 2 * s - t) / 2, (3 * c - 5 * s + 2) / 2, (-3 * c + 4 * s + t) / 2, (c - s) / 2]; }
   function sample(z, at, ny, nx, G) {                     // cubic between the cells; rows past the pole come from across it
-    var out = new Float32Array(N * N);
-    function cell(r, c) { if (r > ny - 1) { r = 2 * (ny - 1) - r; c += nx / 2; } if (r < 0) r = 0; return z[at + r * nx + ((c % nx) + nx) % nx]; }
-    for (var n = 0; n < N * N; n++) {
-      if (G.fy[n] < 0) { out[n] = NaN; continue; }
-      var r0 = Math.floor(G.fy[n]), c0 = Math.floor(G.fx[n]), wr = weights(G.fy[n] - r0), wc = weights(G.fx[n] - c0), s = 0;
-      for (var a = 0; a < 4; a++) for (var b = 0; b < 4; b++) s += wr[a] * wc[b] * cell(r0 + a - 1, c0 + b - 1);
-      out[n] = s;
+    var N2 = G.fy.length, out = new Float32Array(N2), P = 3, wx = nx + 2 * P, pad = new Float32Array((ny + 2 * P) * wx);
+    for (var r = -P; r < ny + P; r++) for (var c = -P; c < nx + P; c++) {
+      var q = r < 0 ? 0 : r > ny - 1 ? 2 * (ny - 1) - r : r, m = r > ny - 1 ? c + nx / 2 : c;
+      pad[(r + P) * wx + c + P] = z[at + q * nx + (m + 2 * nx) % nx];
+    }
+    for (var n = 0; n < N2; n++) {
+      var y = G.fy[n], x = G.fx[n]; if (y < 0) { out[n] = NaN; continue; }
+      var r0 = Math.floor(y), c0 = Math.floor(x), t = y - r0, u = x - c0, o = (r0 - 1 + P) * wx + c0 - 1 + P, s = 0;
+      var u0 = ((2 - u) * u - 1) * u / 2, u1 = ((3 * u - 5) * u * u + 2) / 2, u2 = ((4 - 3 * u) * u + 1) * u / 2, u3 = (u - 1) * u * u / 2;
+      var t0 = ((2 - t) * t - 1) * t / 2, t1 = ((3 * t - 5) * t * t + 2) / 2, t2 = ((4 - 3 * t) * t + 1) * t / 2, t3 = (t - 1) * t * t / 2;
+      s += t0 * (u0 * pad[o] + u1 * pad[o + 1] + u2 * pad[o + 2] + u3 * pad[o + 3]); o += wx;
+      s += t1 * (u0 * pad[o] + u1 * pad[o + 1] + u2 * pad[o + 2] + u3 * pad[o + 3]); o += wx;
+      s += t2 * (u0 * pad[o] + u1 * pad[o + 1] + u2 * pad[o + 2] + u3 * pad[o + 3]); o += wx;
+      out[n] = s + t3 * (u0 * pad[o] + u1 * pad[o + 1] + u2 * pad[o + 2] + u3 * pad[o + 3]);
     }
     return out;
   }
-  function contours(g, STEP, ctx) {                             // marching squares every fourth pixel
-    var D = 4, q = [];
+  function contours(g, STEP, ctx, N) {                    // marching squares every few pixels
+    var D = N > SMALL ? 6 : 4, q = [];
     ctx.beginPath();
     for (var j = 0; j + D < N; j += D) for (var i = 0; i + D < N; i += D) {
       var v = [g[j * N + i], g[j * N + i + D], g[(j + D) * N + i + D], g[(j + D) * N + i]];
-      if (v.some(isNaN)) continue;
-      var lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+      if (isNaN(v[0] + v[1] + v[2] + v[3])) continue;
+      var lo = Math.min(v[0], v[1], v[2], v[3]), hi = Math.max(v[0], v[1], v[2], v[3]);
       for (var L = Math.ceil(lo / STEP) * STEP; L <= hi; L += STEP) {
         q.length = 0;
         [[i, j, 0, 1, D, 0], [i + D, j, 1, 2, 0, D], [i + D, j + D, 2, 3, -D, 0], [i, j + D, 3, 0, 0, -D]].forEach(function (e) {
@@ -139,14 +145,15 @@
     ctx.stroke();
   }
   function drawMap(R, level, z, normal) {
-    var g = R.doc.levels[level], ny = g.lat[2], nx = g.lon, at = lead * ny * nx, G = grid(g, R.doc.south), la = g.lat;
+    var g = R.doc.levels[level], ny = g.lat[2], nx = g.lon, at = lead * ny * nx, la = g.lat, cv = $(".mv-" + level), N = level === big ? LARGE : SMALL, G = grid(g, R.doc.south, N), fine = Math.sqrt(N / SMALL);
     var a = new Float32Array(ny * nx), sum = 0, wt = 0;
     for (var j = 0; j < ny; j++) {
       var w = Math.cos((la[0] + j * (la[1] - la[0]) / (ny - 1)) * Math.PI / 180);
       for (var i = 0; i < nx; i++) { var d = z[at + j * nx + i] - normal[at + j * nx + i]; a[j * nx + i] = d; sum += w * d; wt += w; }
     }
     if (g.demean) for (i = 0; i < a.length; i++) a[i] -= sum / wt;      // as the sheets: less its own mean over the map
-    var shade = sample(a, 0, ny, nx, G), cv = box.querySelector(".mv-" + level), ctx = cv.getContext("2d"), im = ctx.createImageData(N, N);
+    var shade = sample(a, 0, ny, nx, G), ctx = cv.getContext("2d"), im = ctx.createImageData(N, N);
+    if (cv.width !== N) cv.width = cv.height = N;
     for (i = 0; i < N * N; i++) {
       if (isNaN(shade[i])) continue;
       var c = RGB[Math.max(0, Math.min(21, Math.floor(shade[i] / g.shade) + 11))];
@@ -157,12 +164,12 @@
     }
     ctx.clearRect(0, 0, N, N); ctx.putImageData(im, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.clip();
-    ctx.strokeStyle = "#5a5650"; ctx.lineWidth = 0.9; ctx.beginPath();
+    ctx.strokeStyle = "#5a5650"; ctx.lineWidth = 0.9 * fine; ctx.beginPath();
     R.doc.coast.forEach(function (s) { s.forEach(function (p, k) { ctx[k ? "lineTo" : "moveTo"](N / 2 * (1 + p[0]), N / 2 * (1 - p[1])); }); });
     ctx.stroke();
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.5; contours(sample(z, at, ny, nx, G), g.step, ctx);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.5 * fine; contours(sample(z, at, ny, nx, G), g.step, ctx, N);
     ctx.restore();
-    ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.5 * fine; ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.stroke();
   }
   var RGB = FILL.map(function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); });
 
@@ -242,10 +249,11 @@
     box.innerHTML = '<div class="mv-bar"><label>Member <select class="mv-m"></select></label><button type="button" class="mv-prev" aria-label="Previous member">\u2190</button><button type="button" class="mv-next" aria-label="Next member">\u2192</button>' +
       '<button type="button" class="mv-play">Play</button><input type="range" class="mv-day" min="0" value="0" aria-label="Day of the forecast"><b class="mv-when"></b></div>' +
       '<p class="mv-now-text"></p><div class="mv-maps">' + LEVELS.map(function (l) {
-        return '<figure class="mv-map' + l[0] + '"><b>' + l[1] + '</b><canvas class="mv-' + l[0] + '" width="' + N + '" height="' + N + '" role="img"></canvas><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
+        return '<figure class="mv-map' + l[0] + '"><b>' + l[1] + '</b><button type="button" class="mv-open" data-level="' + l[0] + '"><canvas class="mv-' + l[0] + '" width="' + SMALL + '" height="' + SMALL + '" role="img"></canvas></button><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
       '<div class="mv-drip"></div><p class="mv-key mv-dkey"><span>\u22123</span><i></i><span>+3 standard deviations; red, a weak vortex</span></p>' +
       '<div class="mv-charts"><div class="mv-u"></div><div class="mv-f"></div><div class="mv-a"></div></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p>';
     box.querySelectorAll(".mv-key i").forEach(function (e) { e.style.background = "linear-gradient(90deg," + FILL.map(function (c, i) { return c + " " + 100 * i / 22 + "% " + 100 * (i + 1) / 22 + "%"; }).join(",") + ")"; });
+    box.querySelectorAll(".mv-open").forEach(function (b) { b.onclick = function () { enlarge(b.dataset.level === big ? null : b.dataset.level); }; });
     $(".mv-m").onchange = function () { pick(+this.value); };
     $(".mv-prev").onclick = function () { pick((member + run.doc.names.length - 1) % run.doc.names.length); };
     $(".mv-next").onclick = function () { pick((member + 1) % run.doc.names.length); };
@@ -256,6 +264,18 @@
       timer = setInterval(function () { if (!box.offsetParent) { stop(); return; } lead = (lead + 1) % run.times.length; paint(); }, 450);
     };
   }
+  function enlarge(level) {                               // one map at the size of the window, the others under it; null: all alike
+    big = level; layout(); paint();
+    if (level) $(".mv-bar").scrollIntoView({ block: "start" });
+  }
+  function layout() {
+    $(".mv-maps").classList.toggle("mv-one", !!big);
+    box.querySelectorAll(".mv-open").forEach(function (b) {
+      var on = b.dataset.level === big; b.closest("figure").classList.toggle("mv-big", on);
+      b.setAttribute("aria-expanded", on ? "true" : "false"); b.title = on ? "Back to the small map" : "Enlarge";
+    });
+  }
+  box.addEventListener("keydown", function (e) { if (e.key === "Escape" && big) { e.stopPropagation(); enlarge(null); } });
   function stop() { clearInterval(timer); timer = null; var b = $(".mv-play"); if (b) b.textContent = "Play"; }
   function title(i) { var n = run.doc.names[i]; return i === 0 ? "Ensemble mean" : n === "Control" ? "Control" : "Member " + n; }
   function pick(i) {
@@ -304,6 +324,8 @@
             var g = R.doc.levels[l[0]], fig = $(".mv-map" + l[0]), end = g && fig.querySelectorAll(".mv-key span"); fig.hidden = !g; if (!g) return;
             end[0].textContent = "\u2212" + 10 * g.shade; end[1].textContent = "+" + 10 * g.shade + " " + (g.unit || "m");
           });
+          if (big && !R.doc.levels[big]) big = null;
+          layout();
           $(".mv-m").innerHTML = R.doc.names.map(function (n, i) { return '<option value="' + i + '">' + (i ? n : "Ensemble mean") + "</option>"; }).join(""); }
         var want = decodeURIComponent((/\/one\/([^/]+)$/.exec(location.hash) || [])[1] || ""), i = R.doc.names.indexOf(want);
         pick(i >= 0 ? i : 1);
