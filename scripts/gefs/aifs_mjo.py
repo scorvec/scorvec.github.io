@@ -4,10 +4,12 @@
   index     the three-field RMM (15S-15N OLR, 850 and 200 hPa zonal wind on the Wheeler and Hendon patterns), the
             arithmetic of the GEFS chart (gefs_mjo)
   observed  GEFS's own analyses with their trailing 120-day filter, the track of the GEFS chart
-  frame     the model has no hindcast to take its climate from, so its first day is tied to the analysis of that day:
+  frame     the ensemble's first day is tied to the analysis of that day:
                 A(L) = [F(L) - mean F(1)] - [O(L) - O(1)] + [G(1) - O(1) - filter]
-            F the members, G the analysis, O the observed climatology on the valid day. The model's offset on day 1 is
-            gone; the drift it gathers after that is not, and the figure says so
+            F the members, G the analysis, O the observed climatology on the valid day. The model's offset on day 1 is gone
+  drift     what the index gathers after that in the model's hindcast is taken off every member of the phase diagram
+            (scripts/aifssubs/mjo_drift.py; hindcast start dates near the run's). A run more than a week outside the
+            hindcast's season, 22 December to 23 February, keeps its drift, and the figure says which it is
   ENSO      removed as on the GEFS chart (gefs_mjo.enso_removal)
   chart     the ensemble mean less its own mean over the run, by longitude: what moves. The standing pattern (the El
             Nino's, the model's bias) is out of it, and so is any part of the drift that does not change with lead
@@ -28,16 +30,33 @@ from pathlib import Path
 
 import pyproj  # noqa: F401  (load pyproj's libproj before eccodes)
 import numpy as np
+import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "lib"), str(HERE.parent / "aifssubs")]
 import aifs_subs as S
 import gefs_mjo as M
+from hindcast import start_weights
 
-CAVEAT = (
-    "This model has no hindcast: its first day is tied to the newest analysis, and the drift it gathers after that is not "
-    "removed. Its skill for the MJO is not known."
-)
+DRIFT = "aifssubs_rmm_drift.npz"
+
+
+def drift_of(init: dt.date, table) -> tuple[np.ndarray, str]:
+    """(the index's drift for this run (days, 2), the figure's line on it and on the model's skill)."""
+    day, _, _ = table["day"]
+    held, lo, hi = table["day_held_out"]
+    skill = (
+        f"In its hindcast (20 winters, 2 members) the forecast index follows the observed one to about day {day:.0f} "
+        f"(correlation 0.5), to about day {held:.0f} ({lo:.0f}–{hi:.0f}) in the five winters it was not trained on."
+    )
+    w = start_weights(pd.Timestamp(init), table["starts"])
+    if w is None:
+        return np.zeros(
+            table["drift"].shape[1:]
+        ), f"Drift not removed: the hindcast does not cover this start date. {skill}"
+    return np.tensordot(
+        w, table["drift"].astype("float64"), 1
+    ), f"The drift measured in its own hindcast is removed. {skill}"
 
 
 def in_frame(band: np.ndarray, init: dt.date, ref: dict, start: np.ndarray, map_now: np.ndarray) -> np.ndarray:
@@ -54,7 +73,7 @@ def in_frame(band: np.ndarray, init: dt.date, ref: dict, start: np.ndarray, map_
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True)
-    ap.add_argument("--work", required=True, help="directory holding the run file of the release")
+    ap.add_argument("--work", required=True, help=f"directory holding the run file of the release and {DRIFT}")
     ap.add_argument("--site", default=str(HERE.parents[1]))
     ap.add_argument("--cache", required=True, help="where the analyses' band means are kept between runs")
     ap.add_argument("--ref", help="directory holding gefs_mjo_ref.npz (else release gefs-ref-v1)")
@@ -75,14 +94,16 @@ def main() -> int:
         print("  tied to the analysis of the day before the start", flush=True)
         start = anom[-1]
     ch = in_frame(band, init, ref, start, map_now)
-    m1, m2 = M.channels_rmm(ch, ref)
+    drift, note = drift_of(init, np.load(work / DRIFT))
+    m1, m2 = (m - drift[:, i] for i, m in enumerate(M.channels_rmm(ch, ref)))
+    print(f"  {note}\n  drift at days 10, 20, 30, 40: {drift[[9, 19, 29, 39]].round(2).tolist()}", flush=True)
     M.write_track(
         m1, m2, init, out / "data" / f"{S.PREFIX}_rmm.json", "three-field RMM, ENSO not removed", label=S.NAME
     )
     _, so, sf, _, enso = M.enso_removal(ref, site, init, odates)
     model = (S.PREFIX, S.NAME)
     M.plot_phase(
-        init, odates, or1 - so[:, 0], or2 - so[:, 1], m1 - sf[0], m2 - sf[1], n, out, enso, [CAVEAT], model=model
+        init, odates, or1 - so[:, 0], or2 - so[:, 1], m1 - sf[0], m2 - sf[1], n, out, enso, [note], model=model
     )
     mean = band.mean(0) - band.mean((0, 2))[:, None]  # (3, days, 240)
     M.plot_hovmoller(

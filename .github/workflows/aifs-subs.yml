@@ -142,7 +142,9 @@ jobs:
       - name: The MJO in every member
         env:
           D: ${{ inputs.date }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_rmm_drift.npz || { echo "::warning::no MJO drift table: the previous figures stay"; exit 0; }
           python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
       - name: Teleconnection indices of every member
         env:

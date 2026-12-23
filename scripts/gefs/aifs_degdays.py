@@ -3,8 +3,8 @@
 cooling (PWCDD) of the contiguous US, days 1-45, every member.
 
   temperature  each member's 00 UTC 2 m temperature less the model's drift at that lead, taken from its hindcast
-               (scripts/aifssubs/hindcast.py drift): start dates within REACH days of the run's, nearer ones weighing
-               more, smoothed over SMOOTH lead days
+               (scripts/aifssubs/hindcast.py drift): start dates near the run's, nearer ones weighing more
+               (hindcast.start_weights), smoothed over SMOOTH lead days
   daily mean   CPC's mean of the day's extremes in each of its 344 climate divisions, by regression on the 00 UTC
                temperatures that open and close the day (scripts/aifssubs/degdays_fit.py)
   degree days  base 65 F per division and member, allowing for the regression's own scatter, weighted to the nation with CPC's 2010 weights, then averaged
@@ -37,8 +37,9 @@ import degdays_fit as F
 import gefs_daily as GD
 import house
 import palette
+from hindcast import start_weights
 
-REACH, SMOOTH = 21, 5
+SMOOTH = 5
 PREVIOUS = 3  # days back the run compared with may have started
 NAMES = (("GWHDD", "gas-weighted heating degree days"), ("PWCDD", "population-weighted cooling degree days"))
 SURE = 0.75  # share of the members on one side of the normal for a week's departure to be printed in full ink
@@ -46,17 +47,10 @@ SURE = 0.75  # share of the members on one side of the normal for a week's depar
 
 def drift_at(init: pd.Timestamp, table) -> np.ndarray | None:
     """The drift of a run's start date, F: (lead day, lat, lon); None where no hindcast start is within a week."""
-    starts = [
-        min(
-            (pd.Timestamp(f"{y}-{s[:2]}-{s[2:]}") - init for y in (init.year - 1, init.year, init.year + 1)), key=abs
-        ).days
-        for s in map(str, table["starts"])
-    ]
-    gap = np.abs(starts)
-    if gap.min() > 7:
+    w = start_weights(init, table["starts"])
+    if w is None:
         return None
-    w = np.clip(1 - gap / REACH, 0, None)
-    d = np.tensordot(w / w.sum(), table["drift"].astype("float64"), 1)
+    d = np.tensordot(w, table["drift"].astype("float64"), 1)
     pad = np.pad(d, ((SMOOTH // 2,) * 2, (0, 0), (0, 0)), mode="edge")
     return 1.8 * np.stack([pad[i : i + SMOOTH].mean(0) for i in range(len(d))])
 

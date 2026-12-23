@@ -178,13 +178,20 @@ over the dates both runs cover: the figure over each week is that week&rsquo;s c
 the grey band, which is how far two sets of members with this spread would differ from sampling alone (95&nbsp;%).
 The normal is the mean of CPC&rsquo;s published values over the winters
 1991/92 to 2020/21. The forecast itself has not been verified yet.</li>
-<li><strong>Its MJO.</strong> The same index as the other two models (below), with one difference. They are put in the
-observations&rsquo; frame with their hindcast; this model has none, so its first day is tied to the newest complete
-GEFS analysis, that day&rsquo;s or the day before&rsquo;s, and every later day is read as a change from it. The offset
-the model starts with is gone, to within a day&rsquo;s change of the weather (a few tenths of the index); the drift it
-gathers afterwards is not, so a slow move of the whole plume in weeks 3 to 6, or a growing amplitude, may be drift and
-not the MJO. The propagation chart needs no such tie: it shows the ensemble mean less its own mean over the 46 days at
-each longitude, which leaves what moves and takes out the El Ni&ntilde;o&rsquo;s standing pattern.</li>
+<li><strong>Its MJO.</strong> The same index as the other two models (below), tied to the observations differently: the
+ensemble&rsquo;s first day is set to the newest complete GEFS analysis, that day&rsquo;s or the day before&rsquo;s, and every
+later day is read as a change from it. The drift the index gathers after that is measured in the model&rsquo;s own hindcast
+(ten start dates from 22 December to 23 February in 20 years, two members each) and removed from every member. It is small
+before week 4, then pulls the index toward phases 6 and 7 by 0.2 to 0.8, more for later start dates. Twenty years give a noisy
+estimate of it, and subtracting that as it stands made weeks 2 and 3 worse, so it is smoothed over 11 days, taken as a straight line in
+the start date, and reduced where it is no larger than chance. On years left out of the estimate this lowers the error by
+2&nbsp;% in week 3, 3&nbsp;% in week 4 and 4&nbsp;% after that. Runs more than a week outside those dates keep their drift, and the figure
+says so.<br>
+In the hindcast the forecast index keeps a correlation of 0.5 with the observed one to about day 31 (95&nbsp;% range 27 to
+38), and to about day 26 (18 to 29) in 2007&ndash;2011, the winters the model was not trained on, which are the fairer guide. The model moves the MJO
+east a little too slowly, by about 0.8&deg; of phase a day in the first two weeks, and makes it 10 to 20&nbsp;% too strong from week
+4. Neither is corrected. The propagation chart shows the ensemble mean less its own mean over the 46 days at
+each longitude, which leaves what moves and takes out the El Ni&ntilde;o&rsquo;s standing pattern; drift is not removed from it.</li>
 <li><strong>Its regimes.</strong> The members are classified as the other models&rsquo; are, against the ERA5 normal. With
 no hindcast to say in which weeks they have skill, each weekly share is set beside how often that regime occurs at that
 time of year (1991&ndash;2020), and the difference is printed only where it is significant. That tells whether the

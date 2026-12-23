@@ -39,7 +39,23 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
 STARTS = ("1222", "1229", "0105", "0112", "0119", "0126", "0202", "0209", "0216", "0223")
+REACH = 21  # days: a hindcast start date this far from a run's no longer counts for it
 YEARS = (1991, 1993, 1995, 1997, *range(1999, 2005), *range(2007, 2013), 2014, 2016, 2018, 2020)
+
+
+def start_weights(init, starts):
+    """The weight of each hindcast start date (MMDD) for a run started on init: nearer ones weigh more, none past REACH
+    days; None where the nearest is more than a week away. The weights sum to one."""
+    import pandas as pd
+
+    gap = [
+        min(abs((pd.Timestamp(f"{y}-{s[:2]}-{s[2:]}") - init).days) for y in (init.year - 1, init.year, init.year + 1))
+        for s in map(str, starts)
+    ]
+    if min(gap) > 7:
+        return None
+    w = np.clip(1 - np.array(gap) / REACH, 0, None)
+    return w / w.sum()
 
 
 def plan(a):

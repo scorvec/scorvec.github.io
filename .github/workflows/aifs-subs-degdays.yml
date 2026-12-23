@@ -3,7 +3,8 @@ name: AIFS-SUBS degree-day tables
 # aifs-subs-ref-v1: the model's 2 m temperature drift from the start dates whose hindcast normals exist
 # (scripts/aifssubs/hindcast.py drift; run it again when more do), and with fit=true the regression from the 00 UTC
 # temperature to CPC's daily mean per climate division (scripts/aifssubs/degdays_fit.py). With series=true it only
-# gathers the equatorial bands and the divisions' temperatures of every hindcast (scripts/aifssubs/mjo_degdays.py).
+# gathers the equatorial bands and the divisions' temperatures of every hindcast (scripts/aifssubs/mjo_degdays.py), and
+# from them the drift of the MJO index and the model's skill for it (scripts/aifssubs/mjo_drift.py).
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +12,7 @@ on:
         description: "true: fit the regression again as well"
         default: "false"
       series:
-        description: "true: only gather the hindcast series of the MJO comparison"
+        description: "true: only the hindcast series and the MJO index's drift"
         default: "false"
 permissions:
   contents: write
@@ -29,18 +30,21 @@ jobs:
             scripts/aifssubs
             scripts/gefs
             scripts/lib
+            scripts/mjo/data/reference
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: |
-          pip install --quiet -c scripts/constraints.txt numpy pandas pyproj eccodes
+          pip install --quiet -c scripts/constraints.txt numpy pandas pyproj eccodes xarray netCDF4
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
       - run: |
           mkdir -p /tmp/dd
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -D /tmp/dd
           gh release download rmm-era5-v1 --repo "$GITHUB_REPOSITORY" -p era5_rmm_bands.npz -D /tmp/dd
           python scripts/aifssubs/mjo_degdays.py --fit /tmp/dd/aifssubs_degdays_fit.npz --bands /tmp/dd/era5_rmm_bands.npz --out aifssubs_hcseries.npz
-          gh release upload aifs-subs-ref-v1 aifssubs_hcseries.npz --clobber --repo "$GITHUB_REPOSITORY"
+          gh release download gefs-ref-v1 --repo "$GITHUB_REPOSITORY" -p gefs_mjo_ref.npz -D /tmp/dd
+          python scripts/aifssubs/mjo_drift.py --series aifssubs_hcseries.npz --ref /tmp/dd --out aifssubs_rmm_drift.npz
+          gh release upload aifs-subs-ref-v1 aifssubs_hcseries.npz aifssubs_rmm_drift.npz --clobber --repo "$GITHUB_REPOSITORY"
   tables:
     if: inputs.series != 'true'
     runs-on: ubuntu-latest
