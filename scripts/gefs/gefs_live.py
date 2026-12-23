@@ -144,7 +144,7 @@ def member(date: str, mem: str):
         return None
     out = {f"w_{t}": G.weekly(r[f"d_{t}"]).astype("float32") for t in G.MAPS}
     out.update({f"e_{t}": r[f"d_{t}"].astype("float32") for t in G.TABLE})
-    out.update({f"m_{t}": r[f"m_{t}"].astype("float32") for t in G.MEMBER25})
+    out.update({f"m_{t}": r[f"m_{t}"].astype("float32") for t in G.MEMBER_VIEW})
     out["n_zg10"] = r["d_zg10"][:, :Z10_ROWS].astype("float32")
     out["s"] = r["s"].astype("float32")
     out["band"] = np.stack([G.band(r[f"d_{t}"]) for t in G.BANDF]).astype("float32")

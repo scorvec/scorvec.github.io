@@ -80,6 +80,7 @@ TABLE = {**D2, **LIVE_EXTRA}
 assert all(D2[t][:4] == R.FIELDS[t] for t in R.FIELDS), "gefs_reforecast.FIELDS must be messages of D2"
 MAPS = ("t2m", "pr", "mslp", "zg500", "olr", "u850", "u200", "v850", "v200")  # the fields with per-member weeks
 MEMBER25 = ("zg500", "mslp", "zg100")  # per-member, 2.5 deg
+MEMBER_VIEW = (*MEMBER25, "t2m")  # with what only the one-member view draws (lib/member_detail.py)
 BANDF = ("olr", "u200", "u850")  # MJO band, as v1
 # int16 storage: q = round((value - offset) * factor)
 SCALE = {
@@ -163,13 +164,13 @@ def scalar(h, kind, hemi):
 
 
 class Acc:
-    """Daily accumulation of one member: fields at 1.5 deg, MEMBER25 at 2.5 deg, vortex scalars."""
+    """Daily accumulation of one member: fields at 1.5 deg, MEMBER_VIEW at 2.5 deg, vortex scalars."""
 
     def __init__(self, tags=tuple(D2)):
         self.tags = tuple(tags)
         self.d = {t: np.zeros((DAYS, len(R.LAT), len(R.LON))) for t in self.tags}
         self.n = {t: np.zeros(DAYS) for t in self.tags}
-        self.m = {t: np.zeros((DAYS, len(LAT25), len(LON25))) for t in MEMBER25 if t in self.tags}
+        self.m = {t: np.zeros((DAYS, len(LAT25), len(LON25))) for t in MEMBER_VIEW if t in self.tags}
         self.s = np.zeros((len(SCALARS), DAYS))
         self.sn = np.zeros((len(SCALARS), DAYS))
 

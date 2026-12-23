@@ -16,7 +16,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
                              (t10, on t10_lat), and the members' mean E-P flux quadratics
   aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
   aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
-  aifssubs_low_<date>.npz    every member's 100 hPa height (90-20 N) and sea-level pressure on the 2.5 deg grid, packed
+  aifssubs_low_<date>.npz    every member's 100 hPa height and 2 m temperature (90-20 N) and sea-level pressure on the
+                             2.5 deg grid, packed
   aifssubs_t2m_<date>.npz    every member's 2 m temperature over the contiguous US (US_BOX of the 1.5 deg grid), packed:
                              what the degree days are computed from (scripts/gefs/aifs_degdays.py)
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
@@ -127,13 +128,14 @@ def z10(m, members, path):
     np.savez_compressed(path, q=np.round(m - 30000.0).astype("int16"), offset=30000.0, members=members)
 
 
-def low(z100, mslp, path):
-    """Every member's 100 hPa height (90-20 N) and sea-level pressure (the globe) on the 2.5 deg grid, packed to 1 m and
-    0.1 hPa: the stratosphere page's one-member view and the teleconnection indices (scripts/gefs/aifs_telecon.py)."""
+def low(z100, mslp, t2m, path):
+    """Every member's 100 hPa height and 2 m temperature (90-20 N) and sea-level pressure (the globe) on the 2.5 deg grid,
+    packed to 1 m, 0.1 K and 0.1 hPa: the stratosphere page's one-member view and the teleconnection indices (scripts/gefs/aifs_telecon.py)."""
     np.savez_compressed(
         path,
         q100=np.round(z100[:, :, :29] - 16000.0).astype("int16"),
         qmsl=np.round((mslp - 100000.0) / 10.0).astype("int16"),
+        qt2m=np.round((t2m[:, :, :29] - 273.15) * 10.0).astype("int16"),
     )
 
 
@@ -177,7 +179,7 @@ def reduced(path):
     if r is None:
         return None
     one = {f"w_{t}": GD.weekly(r[f"d_{t}"]) for t in GD.MAPS}
-    one |= {f"m_{t}": r[f"m_{t}"] for t in GD.MEMBER25}
+    one |= {f"m_{t}": r[f"m_{t}"] for t in GD.MEMBER_VIEW}
     one |= {"n_zg10": r["d_zg10"][:, :48], "s": r["s"], "band": np.stack([GD.band(r[f"d_{t}"]) for t in GD.BANDF])}
     one["us_t2m"] = r["d_t2m"][:, *US_BOX]
     one["sacz"] = sacz.ingredients(r["d_u850"], r["d_v850"], r["d_u200"])
@@ -236,7 +238,7 @@ def combine(paths, GD, R, base, ref, out):
     )
     z500(full["m_zg500"], out / f"aifssubs_z500_{date}.npz")
     z10(full["n_zg10"], full["members"], out / f"aifssubs_z10_{date}.npz")
-    low(full["m_zg100"], full["m_mslp"], out / f"aifssubs_low_{date}.npz")
+    low(full["m_zg100"], full["m_mslp"], full["m_t2m"], out / f"aifssubs_low_{date}.npz")
     n_ep = int(sum(z["ep_n"] for z in parts))
     eps = [k for k in names if k.startswith("p_")]
     np.savez_compressed(

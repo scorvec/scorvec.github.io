@@ -381,7 +381,7 @@ var MODELS = {
   // products built for it are listed (`products`)
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
-    fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "telecon", "regimes", "clusters", "links"], masks: false, lede: "with this model’s drift removed where that improves it",
+    fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "telecon", "regimes", "clusters", "links", "vortexao"], masks: false, lede: "with this model’s drift removed where that improves it",
     meta: "assets/aifssubs/data/aifssubs.json", tele: "assets/aifssubs/data/aifssubs_telecon.json",
     eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal", past: "hindcast", reliability: false,
@@ -446,6 +446,9 @@ var P = {
   links: {label: "Greenland blocking and the polar vortex",
         img: function () { return D() + "links.webp"; },
         cap: function () { return "What this one run\u2019s members do; not a general rule."; }},
+  vortexao: {label: "Stratospheric warming and the Arctic Oscillation",
+        img: function () { return D() + "vortex_ao.webp"; },
+        cap: function () { return "A dot per member; a line only where the link is significant."; }},
   clusters: {label: "500 hPa scenarios — ensemble clusters by week", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
         img: function (a) { return D() + "clusters_" + a + ".webp"; },
@@ -478,7 +481,7 @@ function naoFlavours() {
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
 var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["degdays","US degree days","gas-weighted heating, population-weighted cooling"],["daily","Daily animation","every field, day by day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
-              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","Blocking and the vortex","does one lead the other?"]]],
+              ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","Blocking and the vortex","does one lead the other?"],["vortexao","Warmings and the AO","does a stronger one lower it?"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
 // One viewer for the site (assets/stage.js): the selection lives in the #product/a/b/c hash, also followed on
@@ -495,7 +498,7 @@ window.STAGE = {
   products: P,
   // a model's own product list, and no change maps until a run has an earlier one to compare with
   allow: function (id) {
-    if (M.products ? M.products.indexOf(id) < 0 : id === "links" || id === "degdays") return false;
+    if (M.products ? M.products.indexOf(id) < 0 : id === "links" || id === "vortexao" || id === "degdays") return false;
     if (id === "degdays" && META[MODEL]) return !!META[MODEL].degdays;
     var F = M.products && id === "change" && META[MODEL] && META[MODEL].figures;
     return !F || F.some(function (f) { return f.indexOf("_change.webp") >= 0; });

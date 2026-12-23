@@ -472,7 +472,8 @@ window.STAGE = {
 #z10-member .mv-bar select, #z10-member .mv-bar button { font: inherit; padding: 0.3rem 0.7rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
 #z10-member .mv-day { flex: 1 1 180px; min-width: 120px; accent-color: var(--accent); }
 #z10-member .mv-when { min-width: 11.5em; font-weight: 600; }
-#z10-member .mv-maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1rem 1.2rem; margin-bottom: 1.1rem; }
+#z10-member .mv-maps { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 1.2rem; margin-bottom: 1.1rem; }
+#z10-member .mv-maps figure { flex: 1 1 215px; max-width: 340px; }
 #z10-member figure { margin: 0; min-width: 0; text-align: center; }
 #z10-member figure[hidden] { display: none; }
 #z10-member .mv-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0.6rem 1.1rem; }

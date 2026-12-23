@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The data behind the stratosphere page's one-member view (assets/member_view.js): any member of an ensemble on large
-maps (10, 100 and 500 hPa height, sea-level pressure), with its own dripping paint, zonal wind, heat flux and Arctic
+maps (10, 100 and 500 hPa height, sea-level pressure, 2 m temperature), with its own dripping paint, zonal wind, heat flux and Arctic
 Oscillation.
 
 write() puts, beside a run's member sheets (member_sheets.py), files named after the run so that none is ever read with
@@ -8,8 +8,8 @@ another run's:
   <ver>_view.json            the members' names (the mean first), each member's vortex shape by lead, the leads' valid
                              times, each level's grid and how it is drawn, where each stamp sits on the sheet (a click on
                              a stamp opens its member), the coastline, and the AO by member where the caller has it
-  <ver>_<level>_<k>.bin      member k's height at the level, or its sea-level pressure ("msl"), gzipped int16 (lead, lat,
-                             lon): the level's unit from its base, each row as its first value and the steps from one
+  <ver>_<level>_<k>.bin      member k's height at the level, its sea-level pressure ("msl") or 2 m temperature ("t2m"), gzipped
+                             int16 (lead, lat, lon): the level's unit from its base, each row as its first value and the steps from one
                              longitude to the next
   <ver>_<level>_normal.bin   the normal of each lead, the same way
 The wind, the heat flux and the extended runs' AO come from files other steps write: series() is their common form, the
@@ -24,14 +24,15 @@ from pathlib import Path
 
 import numpy as np
 
-# how each level is packed and drawn, m (sea-level pressure hPa): base and unit of the int16; the shading's step and the
-# black lines'; demean, the anomaly less its own mean over the map (at 10 hPa the whole surface moves with the QBO, the
-# trend and a model's drift); fine, every row and column kept, for the smaller systems at sea level
+# how each level is packed and drawn, m (sea-level pressure hPa, temperature deg C): base and unit of the int16; the shading's step and the
+# black lines' (at 2 m the freezing line alone); demean, the anomaly less its own mean over the map (at 10 hPa the whole surface moves with the QBO, the
+# trend and a model's drift); fine, every row and column kept, for the smaller systems near the ground
 LEVEL = {
     10: {"base": 30000.0, "pack": 5.0, "shade": 100, "step": 480, "demean": True},
     100: {"base": 16000.0, "pack": 4.0, "shade": 40, "step": 160, "demean": False},
     500: {"base": 5500.0, "pack": 2.0, "shade": 40, "step": 80, "demean": False},
     "msl": {"base": 1000.0, "pack": 0.1, "shade": 4, "step": 8, "demean": False, "fine": True, "unit": "hPa"},
+    "t2m": {"base": 0.0, "pack": 0.1, "shade": 2, "step": 1000, "demean": False, "fine": True, "unit": "\u00b0C"},
 }
 THIN_BELOW = 2.0  # degrees: a grid finer than this keeps every second row and column, enough for fields this smooth
 
@@ -84,7 +85,7 @@ def _pack(z: np.ndarray, how: dict, path: Path) -> None:
 
 def write(d: Path, ver: str, valid, names, shapes, fields: dict, cells: dict, shore, ao=None) -> None:
     """The run's files into d. fields {level: (z (member, lead, lat, lon), normal (lead, lat, lon), lat, lon)} in m
-    (hPa at sea level), lat rising to the pole, and where given a fifth entry (lat, lon), true where the map is left
+    (hPa at sea level, deg C at 2 m), lat rising to the pole, and where given a fifth entry (lat, lon), true where the map is left
     unshaded; names, shapes (a list by lead, None where there is none) and ao (member, lead) of the members,
     without the mean."""
     grids = {}

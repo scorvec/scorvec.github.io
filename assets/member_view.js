@@ -1,6 +1,6 @@
 /* member_view.js - one member of an ensemble on its own, for the stratosphere page's "10 hPa height, every member"
-   (#z10m/<model>/<range, or nothing>/one/<member>): its 10, 100 and 500 hPa heights and sea-level pressure on large polar maps,
-   a day at a time, its dripping paint (the polar-cap height at every level against time), and its zonal wind at 10 hPa,
+   (#z10m/<model>/<range, or nothing>/one/<member>): its 10, 100 and 500 hPa heights, sea-level pressure and 2 m temperature on
+   large polar maps, a day at a time, its dripping paint (the polar-cap height at every level against time), and its zonal wind at 10 hPa,
    heat flux at 100 hPa and Arctic Oscillation among the other members'.
    The maps are drawn here from files the member sheets' step writes beside the sheets (scripts/lib/member_detail.py),
    named after the run, so a file is never another run's. The series come from files of their own: a member is
@@ -20,7 +20,7 @@
                      ao: m[0] === "aifssubs" ? null : "assets/" + m[0] + "/data/" + m[0] + "_ao_members.json" };   // else in the run's own file
   });
   Object.keys(MODELS).forEach(function (k) { MODELS[k].drip = MODELS[k].wind.replace(/[^/]+$/, k.replace("35", "") + "_drip_members.json"); });
-  var LEVELS = [["10", "10 hPa height anomaly"], ["100", "100 hPa height anomaly"], ["500", "500 hPa height anomaly"], ["msl", "Sea-level pressure anomaly"]];
+  var LEVELS = [["10", "10 hPa height anomaly"], ["100", "100 hPa height anomaly"], ["500", "500 hPa height anomaly"], ["msl", "Sea-level pressure anomaly"], ["t2m", "2 m temperature anomaly"]];
   var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r: ten steps each side of zero, and beyond
   var N = 600, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
   var box = document.getElementById("z10-member"); if (!box) return;

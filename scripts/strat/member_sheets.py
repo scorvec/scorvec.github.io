@@ -167,7 +167,7 @@ def sheets(
     """A sheet per lead of z and anomaly (member, lead, lat, lon; m; lat rising to the pole) into out_dir/rid/, the
     members named `names`; states (member, lead) are vortex_shape's. daily: the fields are means of the day ending at
     each lead, not the lead's own hour. The one-member view's files go beside the sheets (member_detail.py), with
-    lower, the 100 and 500 hPa heights and the sea-level pressure (MD.write's fields), and ao (member, lead) where there
+    lower, the 100 and 500 hPa heights, the sea-level pressure and the 2 m temperature (MD.write's fields), and ao (member, lead) where there
     are any. -> the loop's
     frames, for its manifest."""
     import member_detail as MD
@@ -207,6 +207,7 @@ def sheets(
 
 # ------------------------------------------------------------------------------------------- the extended runs
 GEPS_MEMBERS = 21
+SURFACE = ("msl", "t2m")  # the one-member view's fields near the ground, with a normal for each hour
 CREDIT = {
     "gefs": "NOAA GEFS (AWS Open Data)",
     "geps": "ECCC GEPS (MSC Datamart)",
@@ -233,11 +234,27 @@ def gefs_members(npz: Path):
     return MD.names_of(ms), [24 * d for d in range(1, z.shape[1] + 1)], z
 
 
-def lower(npz: Path, z500: Path | None, at: list, daily: bool) -> tuple[dict, np.ndarray | None]:
+def subs_drift(init: pd.Timestamp, table: Path) -> np.ndarray | None:
+    """AIFS-SUBS's 2 m temperature drift for a start on init, (lead, CLAT, CLON), or None outside the hindcast's season
+    (scripts/aifssubs/drift_test.py)."""
+    import polarcap as PC
+
+    sys.path.append(str(PC.REPO / "scripts" / "aifssubs"))
+    from hindcast import drift_at
+
+    with np.load(table) as f:
+        d = drift_at(init, f, "t2m")
+    return None if d is None else d[:, len(PC.CLAT) - 1 :: -1]  # its rows run from the pole
+
+
+def lower(
+    npz: Path, z500: Path | None, at: list, daily: bool, drift: np.ndarray | None = None
+) -> tuple[dict, np.ndarray | None]:
     """The one-member view's lower levels ({level: MD.write's fields}) of a run held on the 2.5 degree grid, and the
     members' AO (member, lead) or None: GEFS from its run file (its AO is gefs_telecon.py's), AIFS-SUBS from its own
-    files (q100, the height less 16000 m; qmsl, the sea-level pressure less 1000 hPa in tenths; z500, its packed 500 hPa
-    heights). `at` = the normals' times, the middle of the day where `daily`."""
+    files (q100, the height less 16000 m; qmsl, the sea-level pressure less 1000 hPa in tenths; qt2m, the 2 m temperature
+    in tenths of a degree C; z500, its packed 500 hPa heights). drift: the model's own at 2 m (lead, CLAT, CLON), put into
+    the normal, so that the anomaly is without it. `at` = the normals' times, the middle of the day where `daily`."""
     import polarcap as PC
 
     N = PC.Normals()
@@ -250,19 +267,25 @@ def lower(npz: Path, z500: Path | None, at: list, daily: bool) -> tuple[dict, np
                 100: f["m_zg100"][:, :, north],
                 500: f["m_zg500"][:, :, north],
                 "msl": f["m_mslp"][:, :, north] / 100.0,
+                "t2m": f["m_t2m"][:, :, north] - 273.15,
             }
         else:
             raw = {100: f["q100"] + 16000.0, "msl": 1000.0 + f["qmsl"][:, :, north] / 10.0}
+            if "qt2m" in f.files:
+                raw["t2m"] = f["qt2m"] / 10.0
     if z500 is not None:
         with np.load(z500) as f:
             raw[500] = f["offset"] + f["q"][:, :, north] / f["scale"]
     lat, lon = PC.grid25()
     out = {}
     for lev, x in raw.items():
-        # the pressure has a daily cycle: a GEFS day is the mean of its 12 and 24 UTC fields, so its normal is too
-        hours = (0, 12) if daily and lev == "msl" else (0,)
-        name = lev if lev == "msl" else f"z{lev}"
-        normal = np.stack([PC.on25(np.mean([N.at(name, t + pd.Timedelta(hours=h)) for h in hours], 0)) for t in at])
+        # these have a daily cycle: a GEFS day is the mean of its 12 and 24 UTC fields, so its normal is too
+        hours = (0, 12) if daily and lev in SURFACE else (0,)
+        name = lev if lev in SURFACE else f"z{lev}"
+        normal = [np.mean([N.at(name, t + pd.Timedelta(hours=h)) for h in hours], 0) for t in at]
+        if lev == "t2m" and drift is not None:
+            normal = normal + drift[: len(at)]
+        normal = np.stack([PC.on25(x) for x in normal])
         out[lev] = (x[:, :, ::-1].astype(np.float64), normal[:, ::-1], lat[::-1], lon)
         if lev == "msl":
             out[lev] += (PC.on25(N.orog)[::-1] > PC.MAP_HIGH,)
@@ -273,14 +296,16 @@ def lower(npz: Path, z500: Path | None, at: list, daily: bool) -> tuple[dict, np
 
 def geps_members(date: str, level: int | str = 10):
     """-> (names, hours, z) on the cells from the 00 UTC height fields at `level` hPa (m), or the sea-level pressure
-    ("msl", hPa), the leads every member has."""
+    ("msl", hPa) or 2 m temperature ("t2m", deg C), the leads every member has."""
     import polarcap as PC
     import strat_maps as sm
 
     hours, z = [], []
-    var, scale = ("PRMSL", 0.01) if level == "msl" else ("HGT", 1.0)
+    var, lev, scale, base = {"msl": ("PRMSL", "msl", 0.01, 0.0), "t2m": ("TMP", "2m", 1.0, 273.15)}.get(
+        level, ("HGT", level, 1.0, 0.0)
+    )
     for L in range(0, 841, 24):
-        f = sm.fetch(date, "00", var, level, L)
+        f = sm.fetch(date, "00", var, lev, L)
         if f is None:
             continue
         try:
@@ -293,7 +318,7 @@ def geps_members(date: str, level: int | str = 10):
         v = np.roll(
             m.values.astype(np.float64), 1, axis=0
         )  # the file's order is the perturbed members, then the control
-        z.append(scale * PC.coarse(v, m.latitude.values, m.longitude.values))
+        z.append(scale * PC.coarse(v, m.latitude.values, m.longitude.values) - base)
         hours.append(L)
     if not hours:
         return None
@@ -308,6 +333,7 @@ def main() -> int:
     ap.add_argument(
         "--low", help="AIFS-SUBS: the members' 100 hPa heights and sea-level pressure, for the one-member view"
     )
+    ap.add_argument("--drift", help="AIFS-SUBS: the table of its 2 m temperature's drift, taken off that map")
     ap.add_argument("--z500", help="AIFS-SUBS: the members' packed 500 hPa heights, for the one-member view")
     ap.add_argument("--out-dir", required=True, help="the model's loop folder (assets/<model>/anim)")
     a = ap.parse_args()
@@ -329,15 +355,16 @@ def main() -> int:
     low, ao = {}, None
     try:  # the sheets stand whatever becomes of the lower levels
         if a.model == "geps":
-            for lev in (100, 500, "msl"):
+            for lev in (100, 500, *SURFACE):
                 _, h, x = geps_members(a.date, lev) or (None, [], None)
                 if h == hours:
-                    normal = np.stack([N.at(lev if lev == "msl" else f"z{lev}", t) for t in at])
+                    normal = np.stack([N.at(lev if lev in SURFACE else f"z{lev}", t) for t in at])
                     low[lev] = (x, normal, PC.CLAT, PC.CLON, *([N.orog > PC.MAP_HIGH] if lev == "msl" else []))
                 else:
                     print(f"::warning::GEPS: no {lev} map in the one-member view, leads missing", flush=True)
         elif a.model == "gefs" or a.low:
-            low, ao = lower(Path(a.low or a.npz), Path(a.z500) if a.z500 else None, at, daily)
+            drift = subs_drift(init, Path(a.drift)) if a.drift else None
+            low, ao = lower(Path(a.low or a.npz), Path(a.z500) if a.z500 else None, at, daily, drift)
     except Exception as e:  # noqa: BLE001
         print(f"::warning::{LABEL[a.model]}: lower levels missing from the one-member view ({e!r})", flush=True)
     rid = f"z10m35_{a.model}"

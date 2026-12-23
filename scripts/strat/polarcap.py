@@ -93,8 +93,8 @@ HIGH = 500.0  # m: the sea-level pressure cap leaves out cells whose ERA5 surfac
 MAP_HIGH = 1500.0  # m: the maps leave sea-level pressure anomalies unshaded above this
 LEADS = tuple(range(0, 361, 24))
 WINDOWS = ((1, 5), (6, 10), (11, 15))
-FIELDS = ("msl", "z500", "z100", "z10", "t10")  # each member's, on the cells
-NORMALS = ("msl", "z500", "z100", "z10", "t10")  # the fields with an ERA5 normal (anomalies)
+FIELDS = ("msl", "t2m", "z500", "z100", "z10", "t10")  # each member's, on the cells
+NORMALS = FIELDS  # the fields with an ERA5 normal (anomalies)
 ROWS = tuple(range(round((90.0 - (CLAT[0] - CELL)) / 0.25) + 1))  # 90-18N: the ECMWF 0.25 deg rows the cells need
 G = 9.80665
 OUT = REPO / "assets" / "sst"
@@ -142,8 +142,8 @@ def coarse(f: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
 
 
 class Normals:
-    """ERA5 1991-2020 on the cells: sea-level pressure (hPa) at 00, 06, 12 and 18 UTC, 500, 100 and 10 hPa height
-    (m), 10 hPa temperature (K), the surface height (m)."""
+    """ERA5 1991-2020 on the cells: sea-level pressure (hPa) and 2 m temperature (deg C) at 00, 06, 12 and 18 UTC, 500,
+    100 and 10 hPa height (m), 10 hPa temperature (K), the surface height (m)."""
 
     def __init__(self):
         import xarray as xr
@@ -151,13 +151,14 @@ class Normals:
         self.coef = {}
         with xr.open_dataset(HERE / "reference" / "t10_clim.nc") as d:  # 1 deg (t10_maps.py's): averaged onto the cells
             self.coef["t10"] = coarse(d["coef"].values.astype(np.float64), d.latitude.values, d.longitude.values)
-        for f in ("msl", "z500", "z100", "z10"):  # on the cells already (build_polarcap_clim.py)
+        for f in ("msl", "t2m", "z500", "z100", "z10"):  # on the cells already (build_polarcap_clim.py)
             with xr.open_dataset(HERE / "reference" / f"{f}_clim.nc") as d:
                 if not (np.allclose(d.latitude, CLAT) and np.allclose(d.longitude, CLON)):
                     raise SystemExit(f"{f}_clim.nc is not on the cells CLAT x CLON")
-                if f == "msl":
+                if "hour" in d.dims:
                     self.coef[f] = {int(h): d["coef"].sel(hour=h).values.astype(np.float64) for h in d.hour.values}
-                    self.orog = d["orog"].values.astype(np.float64)
+                    if "orog" in d:
+                        self.orog = d["orog"].values.astype(np.float64)
                 else:
                     self.coef[f] = d["coef"].values.astype(np.float64)
 
@@ -230,7 +231,9 @@ def read_rows(cyc, spec, scale: float = 1.0) -> dict:
 
     a, mems, steps, levs = E.load_rows(E.ensure_rows(cyc, spec, ROWS, reduce=_cells, tag="cells"))
     return {
-        (L or None): {(m, s): a[i, j, k] * scale for i, m in enumerate(mems) for j, s in enumerate(steps) if s in LEADS}
+        (None if spec.levtype == "sfc" else L): {
+            (m, s): a[i, j, k] * scale for i, m in enumerate(mems) for j, s in enumerate(steps) if s in LEADS
+        }
         for k, L in enumerate(levs)
     }
 
@@ -245,6 +248,10 @@ def stack(*parts: dict) -> np.ndarray:
     return a
 
 
+def celsius(got: dict) -> dict:
+    return {k: v - 273.15 for k, v in got.items()}
+
+
 def load_aifs(date: str, hh: str) -> dict:
     import store as E
     import wave_maps as WM
@@ -253,6 +260,7 @@ def load_aifs(date: str, hh: str) -> dict:
     got = {f: [] for f in FIELDS}
     for kind in ("cf", "pf"):
         got["msl"].append(read_rows(cyc, E.Spec("aifs-ens", kind, "msl", "sfc", (), steps), 0.01)[None])
+        got["t2m"].append(celsius(read_rows(cyc, E.Spec("aifs-ens", kind, "2t", "sfc", (), steps))[None]))
         z = read_grib(E.ensure(cyc, E.Spec("aifs-ens", kind, "z", "pl", WM.LEVELS, steps)), "z", (500, 100, 10), 1 / G)
         for lev in (500, 100, 10):  # the wave maps' file
             got[f"z{lev}"].append(z[lev])
@@ -277,8 +285,9 @@ def load_aifs1(date: str, hh: str) -> dict:
 
 
 def load_ifs(date: str, hh: str) -> dict:
-    """IFS-ENS (when complete on the mirror) and the IFS control, from the shared files. The control has no 10 hPa
-    temperature here: its own maps of it (t10_maps.py) are 12-hourly and in both hemispheres."""
+    """IFS-ENS (when complete on the mirror) and the IFS control, from the shared files. The control has no temperatures
+    here: its own maps at 10 hPa (t10_maps.py) are 12-hourly and in both hemispheres, and the 2 m one is for the
+    one-member view."""
     import ifs_ens as IE
 
     cyc, out = IE.E.Cycle(date, hh), {}
@@ -292,6 +301,7 @@ def load_ifs(date: str, hh: str) -> dict:
                       **{f"z{lev}": stack(z[lev]) for lev in (500, 100, 10)}}  # fmt: skip
             if t10 is not None:
                 out[m]["t10"] = stack(read_grib(IE.ensure(cyc, t10()), "t", (10,))[10])
+                out[m]["t2m"] = stack(celsius(read_grib(IE.ensure(cyc, IE.spec_t2m()), "2t")[None]))
     return out
 
 
@@ -809,7 +819,7 @@ def run(model: str, date: str, hh: str, figures: bool = True) -> int:
             if figures and m not in SINGLE:
                 try:  # the other figures stand whatever becomes of the sheets
                     lower = {lev: (fields[f], (fields[f] - A[f]).mean(0), CLAT, CLON)
-                             for lev, f in ((100, "z100"), (500, "z500"), ("msl", "msl")) if f in fields}  # fmt: skip
+                             for lev, f in ((100, "z100"), (500, "z500"), ("msl", "msl"), ("t2m", "t2m")) if f in fields}  # fmt: skip
                     lower["msl"] += (N.orog > MAP_HIGH,)
                     member_sheets(m, init, np.flatnonzero(full), fields["z10"], A["z10"], vs, lower, tc["ao"])
                 except Exception as e:  # noqa: BLE001

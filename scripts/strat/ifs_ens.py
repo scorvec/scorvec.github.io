@@ -121,6 +121,10 @@ def spec_msl() -> E.Spec:
     return E.Spec("ifs", "pf", "msl", "sfc", (), STEPS)
 
 
+def spec_t2m() -> E.Spec:
+    return E.Spec("ifs", "pf", "2t", "sfc", (), STEPS)
+
+
 def spec_ctrl_gh() -> E.Spec:
     return E.Spec("ifs", "fc", "gh", "pl", LEV_GH, STEPS)
 
@@ -213,6 +217,7 @@ SHARED = {
     "t100": spec_t100,
     "t10": spec_t10,
     "msl": spec_msl,
+    "t2m": spec_t2m,
     "ctrl_gh": spec_ctrl_gh,
     "ctrl_wind": spec_ctrl_wind,
     "ctrl_t100": spec_ctrl_t100,

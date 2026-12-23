@@ -30,8 +30,8 @@ THE PARTS (fetch only what the caller needs; the job that runs every product fet
   waves   daily 0-360 h      HGT 500/100/10           zwave (member, lead, level, lat, lon) on 1 deg       wave_maps
   winds   12-hourly 0-360 h  UGRD, VGRD, HGT 10/100   wind (lead, level, u|v|gh, lat, lon) ensemble mean, 0.5 deg,
                                                        step 0 the CONTROL (the analysis)                 vortex_winds
-  polarcap daily 0-360 h     PRMSL, HGT 500, 100, 10, pc_msl (hPa), pc_z500, pc_z100, pc_z10, pc_t10 (K) (member,
-                             TMP 10                   lead, lat, lon) on polarcap.py's 1.5 deg cells, 19.5-90N (cell
+  polarcap daily 0-360 h     PRMSL, HGT 500, 100, 10, pc_msl (hPa), pc_z500, pc_z100, pc_z10, pc_t10 (K), pc_t2m (deg C)
+                             TMP 10, TMP 2 m          (member, lead, lat, lon) on polarcap.py's 1.5 deg cells, 19.5-90N (cell
                                                        means)                                             polarcap
   omega   daily 0-360 h      VGRD, TMP at 17 levels   om_cap, om_res (member, lead, level) the polar cap's Eulerian
           (GEFS only)        850..1 hPa               descent from continuity and its residual descent, from v and T
@@ -89,7 +89,7 @@ PART_KEYS = {
     "fluxmap": ("flux_map",),
     "waves": ("zwave",),
     "winds": ("wind_n", "wind"),
-    "polarcap": ("pc_msl", "pc_z100", "pc_z10", "pc_t10", "pc_z500"),
+    "polarcap": ("pc_msl", "pc_t2m", "pc_z100", "pc_z10", "pc_t10", "pc_z500"),
     "omega": ("om_n", "om_res", "om_cap"),
 }
 FLOOR = {"gefs": 16, "geps": 11}  # of 31 and 21
@@ -100,8 +100,8 @@ GEFS_S3 = "https://noaa-gefs-pds.s3.amazonaws.com"
 GEFS_MEMBERS = ["gec00"] + [f"gep{i:02d}" for i in range(1, 31)]
 
 
-def need(parts, L: int, model: str) -> set[tuple[str, int]]:
-    """{(variable, level hPa)} the given parts read at lead L hours."""
+def need(parts, L: int, model: str) -> set[tuple[str, int | str]]:
+    """{(variable, level hPa, or "msl" or "2m")} the given parts read at lead L hours."""
     out = set()
     if "vortex" in parts and L in LEADS_VORTEX:
         out |= {("UGRD", 10), ("UGRD", 100), ("HGT", 100), ("TMP", 10)}
@@ -116,7 +116,7 @@ def need(parts, L: int, model: str) -> set[tuple[str, int]]:
     if "winds" in parts and L in LEADS_12H:
         out |= {(v, lev) for v in ("UGRD", "VGRD", "HGT") for lev in LEV_WIND}
     if "polarcap" in parts and L in LEADS_DAILY:
-        out |= {("PRMSL", "msl"), ("HGT", 500), ("HGT", 100), ("HGT", 10), ("TMP", 10)}
+        out |= {("PRMSL", "msl"), ("TMP", "2m"), ("HGT", 500), ("HGT", 100), ("HGT", 10), ("TMP", 10)}
     if "omega" in parts and L in LEADS_DAILY:
         out |= {(v, lev) for v in ("VGRD", "TMP") for lev in PD.LEVELS_GEFS}
     return out
@@ -153,7 +153,7 @@ def gefs_ready(date: str, hh: str, last_h: int = 384) -> bool:
 
 
 def gefs_step(date: str, hh: str, L: int, want: set, workers: int = 32) -> dict:
-    """{member index: {(var, lev): (lat, lon) float32}} for one lead (lev in hPa, or "msl"), each field from the pgrb2a
+    """{member index: {(var, lev): (lat, lon) float32}} for one lead (lev as need()'s), each field from the pgrb2a
     file, or the pgrb2b file when the a file has not got it; a member missing any field is left out."""
     R = _gefs_lib()
     step = "anl" if L == 0 else f"{L} hour fcst"
@@ -162,7 +162,7 @@ def gefs_step(date: str, hh: str, L: int, want: set, workers: int = 32) -> dict:
         idx = {}
         out = {}
         for var, lev in sorted(want, key=str):
-            level = "mean sea level" if lev == "msl" else f"{lev} mb"
+            level = {"msl": "mean sea level", "2m": "2 m above ground"}.get(lev, f"{lev} mb")
             for ab in ("a", "b"):
                 url = gefs_url(date, hh, GEFS_MEMBERS[mi], L, ab)
                 if ab not in idx:
@@ -229,7 +229,7 @@ def geps_step(date: str, hh: str, L: int, want: set) -> dict:
 
     per = {}
     with ThreadPoolExecutor(sm.datamart.WORKERS) as ex:  # polite: the Datamart is a shared public service
-        for vl, msgs in ex.map(one, sorted(want)):
+        for vl, msgs in ex.map(one, sorted(want, key=str)):
             if msgs is None:
                 return {}
             for num, v in msgs.items():
@@ -263,6 +263,7 @@ def _empty(key: str, nmem: int, model: str) -> np.ndarray:
         "wind": (len(LEADS_12H), len(LEV_WIND), 3, LAT.size, LON.size),
         "flux_map": (nmem, len(LEADS_12H), PC.CLAT.size, PC.CLON.size),
         "pc_msl": (nmem, len(LEADS_DAILY), PC.CLAT.size, PC.CLON.size),
+        "pc_t2m": (nmem, len(LEADS_DAILY), PC.CLAT.size, PC.CLON.size),
         "pc_z500": (nmem, len(LEADS_DAILY), PC.CLAT.size, PC.CLON.size),
         "pc_z100": (nmem, len(LEADS_DAILY), PC.CLAT.size, PC.CLON.size),
         "pc_z10": (nmem, len(LEADS_DAILY), PC.CLAT.size, PC.CLON.size),
@@ -318,6 +319,7 @@ def fetch(model: str, date: str, hh: str, parts=PARTS, workers: int = 32) -> Pat
             if "polarcap" in todo:
                 for m in ms:
                     acc["pc_msl"][m, i] = PC.coarse(got[m][("PRMSL", "msl")] / 100.0, LAT, LON)
+                    acc["pc_t2m"][m, i] = PC.coarse(got[m][("TMP", "2m")] - 273.15, LAT, LON)
                     acc["pc_z500"][m, i] = PC.coarse(got[m][("HGT", 500)], LAT, LON)
                     acc["pc_z100"][m, i] = PC.coarse(got[m][("HGT", 100)], LAT, LON)
                     acc["pc_z10"][m, i] = PC.coarse(got[m][("HGT", 10)], LAT, LON)

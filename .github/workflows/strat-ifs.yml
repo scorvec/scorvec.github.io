@@ -444,7 +444,7 @@ jobs:
           source scripts/lib/parallel.sh
           if [ "$READY" = "true" ]; then
             par "IFS-ENS as it lands" "the IFS-ENS products keep their previous version" \
-              bash -c 'python scripts/strat/ifs_ens.py land --date "$D" --time "$T" --wait-min 100 --names gh,msl \
+              bash -c 'python scripts/strat/ifs_ens.py land --date "$D" --time "$T" --wait-min 100 --names gh,msl,t2m \
                 && touch /tmp/ifs-ens.landed'
           fi
           python scripts/strat/ifs_ens.py land --date "$D" --time "$T" --wait-min 30 --names ctrl_gh,ctrl_msl \
