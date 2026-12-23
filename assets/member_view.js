@@ -284,6 +284,11 @@
         function () { if (my === token) $(".mv-now-text").textContent = "This member's maps could not be loaded; try again in a minute."; });
     });
   }
+  var wide = 0, later = null;                             // the charts are drawn to the width they have
+  window.addEventListener("resize", function () {
+    clearTimeout(later);
+    later = setTimeout(function () { if (key && box.offsetParent && member !== null && box.clientWidth !== wide) { wide = box.clientWidth; pick(member); } }, 200);
+  });
   function modelKey(a, b) { return (a || "aifs") + (b === "35" && (a === "gefs" || a === "geps") ? "35" : ""); }
 
   window.MemberView = {
