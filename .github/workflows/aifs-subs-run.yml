@@ -5,17 +5,14 @@ name: AIFS-SUBS run (members)
 # members (scripts/aifssubs/reduce.py); one job then joins the parts into the files the figures are drawn from. A
 # member takes about 15 minutes on an ARM runner. With publish=true the files go to release aifs-subs-run and
 # "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
-# The schedule makes the 12Z run (51 members; its analyses are on the mirror by 19:40 UTC) and is the backup for the 00Z
-# one: a slot makes the newest cycle due that the release does not hold (`plan`).
+# The schedule is the backup for the 00Z run: a slot makes the newest cycle due that the release does not hold (`plan`).
+# The 12Z run (51 members; its analyses are on the mirror by 19:40 UTC) is by dispatch until its drift is checked.
 on:
   schedule:
     - cron: "30 10 * * *"
     - cron: "10 11 * * *"
     - cron: "50 11 * * *"
     - cron: "30 12 * * *"
-    - cron: "10 22 * * *"
-    - cron: "50 22 * * *"
-    - cron: "30 23 * * *"
   workflow_dispatch:
     inputs:
       cycle:
