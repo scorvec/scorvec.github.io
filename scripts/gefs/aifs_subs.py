@@ -28,6 +28,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -388,6 +389,7 @@ def render(date: str, work: Path, site: Path) -> None:
         )
         for key, dom in SM.DOMAINS.items():
             names.append(L.map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
+        names += L.week_maps(tag, wk, fc, base, titles, out)
         pa = on_days_of(base, len(a), *runs[0], tag, drift, work) if runs else None
         if pa is not None:
             diffs, ttl = [], []
@@ -427,7 +429,7 @@ def render(date: str, work: Path, site: Path) -> None:
         **{f"A_{t}": a.astype("float16") for t, a in A.items()},
     )
     for q in out.glob(f"{PREFIX}_*.webp"):  # a field, a change map or a trend this run did not draw
-        if (q.name.endswith(("_weekly.webp", "_change.webp")) or "_trend_w" in q.name) and q.name not in names:
+        if re.search(r"_(weekly|change|w\d)\.webp$", q.name) and q.name not in names:
             q.unlink()
     meta = {
         "cycle": date,

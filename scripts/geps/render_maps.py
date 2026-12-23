@@ -425,6 +425,24 @@ def weekly(tag, cycle, base, base_kind="model", only=None, masked=False):
         p = FIGS / f"geps_{key}_{tag}_weekly{'_masked' if mask is not None else ''}.webp"
         fig.savefig(p, dpi=dom.get("dpi", SM.DPI), facecolor="white", pil_kwargs={"quality": 82, "method": 6})
         plt.close(fig)
+        if dom.get("single") and mask is None:
+            clev, clw = SM.CONTOUR.get(tag, (None, 0.5))
+            for i, ((w0, w1), mn) in enumerate(zip(WEEKS, means)):
+                d0, d1 = (base + pd.Timedelta(days=w - 1) for w in (w0, w1))
+                SM.week_map(
+                    dom,
+                    mn.latitude.values,
+                    mn.longitude.values,
+                    mn.values,
+                    levels,
+                    cmap,
+                    f"{dom['label']} — {title} anomaly, GEPS init {base:%Y-%m-%d}\nWeek {i + 1}, {d0:%b %d} – {d1:%b %d}",
+                    SM.loop_label(tag, unit),
+                    FIGS / f"geps_{key}_{tag}_w{i + 1}.webp",
+                    over=fcm[i] if fcm else None,
+                    clev=clev,
+                    clw=clw,
+                )
         out.append(p.name)
         print(f"  {p.name}")
     return out

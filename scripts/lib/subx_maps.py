@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 # `extent`: west, east, south, north. `box`: the view's edges in its own projection (km: left, right, bottom, top), for
-# a frame the map fills to its corners. `cols`: panels across a weekly sheet, up to six panels and past six.
+# a frame the map fills to its corners. `cols`: panels across a weekly sheet, up to six panels and past six. `single`:
+# each week is drawn on its own too (week_map).
 DOMAINS = {
     # Alaska to Newfoundland and central Mexico to the Arctic coast: the open Pacific is in the hemispheric views
     "na": dict(
@@ -18,8 +19,9 @@ DOMAINS = {
         box=(-3650, 3650, -2050, 3750),
         central=-100,
         proj="lambert",
-        cols=(2, 2),
-        dpi=170,
+        cols=(3, 3),
+        single=True,
+        dpi=150,
         loop_dpi=165,
     ),
     "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
@@ -38,7 +40,8 @@ PROB_DOMAINS = {
         extent=(-132, -58, 22, 62),
         central=-97,
         proj="lambert",
-        dpi=170,
+        cols=(3, 3),
+        dpi=150,
     ),
     "sa": DOMAINS["sa"],
     "glb": DOMAINS["glb"],
@@ -189,6 +192,18 @@ def loop_figure(dom):
     fig = plt.figure(figsize=(fw, fig_h))
     ax = fig.add_axes([0.0, bot_in / fig_h, 1.0, map_h / fig_h], projection=projection(dom))
     return fig, ax, fig.add_axes([0.14, 0.27 / fig_h, 0.72, 0.14 / fig_h])
+
+
+def week_map(dom, lat, lon, v, levels, cmap, title: str, label: str, path, over=None, clev=None, clw=0.5) -> str:
+    """One week on its own, as large as the page shows a figure, on the colour bands of the week's sheet -> file name."""
+    plt = _plt()
+    fig, ax, cax = loop_figure(dom)
+    mesh = panel(ax, lat, lon, v, dom, levels, cmap, over=over, clev=clev, clw=clw)
+    ax.set_title(title, fontsize=11, fontweight="bold", loc="left", pad=5)
+    colorbar(fig, mesh, cax, label, 9.0)
+    fig.savefig(path, dpi=200, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
+    plt.close(fig)
+    return path.name
 
 
 def limit(fields, lat, lon, dom, tag: str) -> float:

@@ -410,6 +410,38 @@ def map_figure(
     return p.name
 
 
+def week_maps(tag, weeks_anom, weeks_fc, base, titles, out: Path) -> list:
+    """Every week on its own in the views that have single maps, on the colours of the week's sheet."""
+    title, unit, cmap, _demean, scale = FIELDS[tag]
+    names = []
+    for key, dom in SM.DOMAINS.items():
+        if not dom.get("single"):
+            continue
+        rows = SM.in_view(R.LAT, dom)
+        lat = R.LAT[rows]
+        means = [w[rows] * scale for w in weeks_anom]
+        levels = SM.bands(SM.limit(means, lat, R.LON, dom, tag))
+        clev, clw = SM.CONTOUR.get(tag, (None, 0.5))
+        for i, mean in enumerate(means):
+            names.append(
+                SM.week_map(
+                    dom,
+                    lat,
+                    R.LON,
+                    mean,
+                    levels,
+                    cmap,
+                    f"{dom['label']} — {title} anomaly, {MODEL} init {run_name(base)}\n{titles[i].replace('   ', ', ', 1)}",
+                    SM.loop_label(tag, unit),
+                    out / f"{PREFIX}_{key}_{tag}_w{i + 1}.webp",
+                    over=weeks_fc[i][rows] * scale if clev is not None else None,
+                    clev=clev,
+                    clw=clw,
+                )
+            )
+    return names
+
+
 COSW = np.cos(np.deg2rad(R.LAT))[:, None] * np.ones((1, len(R.LON)))
 
 
@@ -1017,6 +1049,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
         note = "global mean removed per day" if FIELDS[tag][3] else ""
         for key, dom in SM.DOMAINS.items():
             names.append(map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
+        names += week_maps(tag, wk, fc, base, titles, out)
         if SK is not None and tag in MASKABLE:
             try:
                 rdir = (
