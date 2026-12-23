@@ -2,9 +2,9 @@
 """National degree days of an AIFS-SUBS run by CPC's method: gas-weighted heating (GWHDD) and population-weighted
 cooling (PWCDD) of the contiguous US, days 1-45, every member.
 
-  temperature  each member's 00 UTC 2 m temperature less the model's drift at that lead, taken from its hindcast
-               (scripts/aifssubs/hindcast.py drift): start dates near the run's, nearer ones weighing more
-               (hindcast.start_weights), smoothed over SMOOTH lead days
+  temperature  each member's 00 UTC 2 m temperature less the model's drift at that lead, measured in its hindcast
+               (scripts/aifssubs/drift_test.py), start dates near the run's, nearer ones weighing more
+               (hindcast.start_weights)
   daily mean   CPC's mean of the day's extremes in each of its 344 climate divisions, by regression on the 00 UTC
                temperatures that open and close the day (scripts/aifssubs/degdays_fit.py)
   degree days  base 65 F per division and member, allowing for the regression's own scatter, weighted to the nation with CPC's 2010 weights, then averaged
@@ -37,22 +37,12 @@ import degdays_fit as F
 import gefs_daily as GD
 import house
 import palette
-from hindcast import start_weights
+from hindcast import drift_at
+from reduce import US_BOX
 
-SMOOTH = 5
 PREVIOUS = 3  # days back the run compared with may have started
 NAMES = (("GWHDD", "gas-weighted heating degree days"), ("PWCDD", "population-weighted cooling degree days"))
 SURE = 0.75  # share of the members on one side of the normal for a week's departure to be printed in full ink
-
-
-def drift_at(init: pd.Timestamp, table) -> np.ndarray | None:
-    """The drift of a run's start date, F: (lead day, lat, lon); None where no hindcast start is within a week."""
-    w = start_weights(init, table["starts"])
-    if w is None:
-        return None
-    d = np.tensordot(w, table["drift"].astype("float64"), 1)
-    pad = np.pad(d, ((SMOOTH // 2,) * 2, (0, 0), (0, 0)), mode="edge")
-    return 1.8 * np.stack([pad[i : i + SMOOTH].mean(0) for i in range(len(d))])
 
 
 def normal(fit, days) -> np.ndarray:
@@ -78,10 +68,10 @@ def signed(x: float, places: int) -> str:
 def forecast(date: str, work: Path, fit, table) -> tuple | None:
     """(days, [GWHDD, PWCDD] each (member, day)) of a run; None where the hindcast has no drift for its start date."""
     init = pd.Timestamp(date)
-    drift = drift_at(init, table)
+    drift = drift_at(init, table, "t2m")
     if drift is None:
         return None
-    t = (GD.unpack("t2m", np.load(work / f"aifssubs_t2m_{date}.npz")["q"]) - 273.15) * 1.8 + 32.0 - drift
+    t = (GD.unpack("t2m", np.load(work / f"aifssubs_t2m_{date}.npz")["q"]) - drift[:, *US_BOX] - 273.15) * 1.8 + 32.0
     t = t.reshape(*t.shape[:2], -1)[..., fit["cell"]]  # (member, lead day, division)
     days = pd.date_range(init + pd.Timedelta(days=1), periods=t.shape[1] - 1)  # a day needs the 00 UTC that closes it
     return days, F.national(F.apply(fit["coef"], t[:, :-1], t[:, 1:], days), fit, fit["sd"])

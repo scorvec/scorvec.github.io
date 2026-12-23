@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "lib"), str(HERE.parent / "aifssubs")]
 import aifs_subs as S
 import gefs_mjo as M
-from hindcast import start_weights
+from hindcast import drift_at
 
 DRIFT = "aifssubs_rmm_drift.npz"
 
@@ -50,14 +50,12 @@ def drift_of(init: dt.date, table) -> tuple[np.ndarray, str]:
         f"In its hindcast (20 winters, 2 members) the forecast index follows the observed one to about day {day:.0f} "
         f"(correlation 0.5), to about day {held:.0f} ({lo:.0f}–{hi:.0f}) in the five winters it was not trained on."
     )
-    w = start_weights(pd.Timestamp(init), table["starts"])
-    if w is None:
+    drift = drift_at(pd.Timestamp(init), table, "drift")
+    if drift is None:
         return np.zeros(
             table["drift"].shape[1:]
         ), f"Drift not removed: the hindcast does not cover this start date. {skill}"
-    return np.tensordot(
-        w, table["drift"].astype("float64"), 1
-    ), f"The drift measured in its own hindcast is removed. {skill}"
+    return drift, f"The drift measured in its own hindcast is removed. {skill}"
 
 
 def in_frame(band: np.ndarray, init: dt.date, ref: dict, start: np.ndarray, map_now: np.ndarray) -> np.ndarray:

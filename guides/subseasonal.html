@@ -422,12 +422,17 @@ stops at 10&nbsp;hPa and leaves out four of the model&rsquo;s levels; 30 and 5&n
 analysis and 70 and 2&nbsp;hPa from the American one.</p>
 <p>What differs from the other two models:</p>
 <ul>
-<li><strong>The reference.</strong> Most of its weekly maps are taken straight against the ERA5 1991&ndash;2020 normal, with
-the model&rsquo;s drift with lead time still in them. A model&rsquo;s drift usually grows with lead, so weeks 3 to 6 deserve more
-caution than on the other two. A hindcast was run for this site: ten weekly start dates from 22 December to 23 February in
-20 years of 1991&ndash;2020, two members each. Its drift is removed from the US degree days and the MJO index. The outgoing
-longwave radiation maps use the hindcast&rsquo;s own mean at the same lead as their normal, which removes the drift as well;
-they are drawn only for runs near those start dates.</li>
+<li><strong>The reference.</strong> A hindcast was run for this site: ten weekly start dates from 22 December to 23 February in
+20 years of 1991&ndash;2020, two members each. It shows how far the model&rsquo;s own climate drifts from ERA5&rsquo;s with lead time, and each
+chart was tested with that drift taken off, on years left out of the estimate. It helped 2&nbsp;m temperature: the error of the weekly
+means falls by 10&nbsp;% in week 1, 2&nbsp;% in week 2 and 1&nbsp;% after that over the globe, and by 5 to 10&nbsp;% in the tropics from week 2 on. It helped
+precipitation, by 0.5&nbsp;% in week 1 and 0.1 to 0.3&nbsp;% in the tropics to week 5, and the MJO index. So temperature and precipitation maps are drawn against the
+hindcast climatology at the same lead, not the ERA5 normal. Twenty years of two members leave noise in that climatology, and
+used raw it made the precipitation maps 2&nbsp;% worse; the version used is smoothed over 11 days and drawn toward ERA5 where the
+two differ by no more than chance. The outgoing longwave radiation maps use the hindcast&rsquo;s own mean, smoothed the same way, and are drawn only for runs near those
+start dates; more than a week outside them the temperature and precipitation maps go back to the ERA5 normal, and say so.
+Winds, 500&nbsp;hPa height, sea-level pressure, the teleconnection indices and the regimes gained nothing from it and stay against ERA5&rsquo;s
+1991&ndash;2020 normal.</li>
 <li><strong>The time of day.</strong> A day of this model is its state at 00Z, not a daily mean (rain and outgoing
 longwave radiation are the 24-hour totals). The normals are therefore of the 00Z state as well; against a daily-mean
 normal the daily cycle of temperature would appear as an anomaly.</li>

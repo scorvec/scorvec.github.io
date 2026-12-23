@@ -12,7 +12,7 @@ Google mirror into the shared store cache, and does nothing if they are not ther
 is a whole UTC day, as the GEPS/GEFS days are). Each field is box-averaged to the 2.5 deg NCEP grid (regime_core.box25)
 and taken as an anomaly against the ERA5 1991-2020 day-of-year climatology (data/era5_z500_clim.npz) - the base the
 regimes are defined on (NCEP R1 1991-2020 anomalies; the two reanalyses' anomalies agree far more closely than their
-means do). Neither model has an open reforecast, so the drift cannot be removed the GEPS/GEFS way. Instead each run
+means do). Neither of the two has an open reforecast, so the drift cannot be removed the GEPS/GEFS way. Instead each run
 archives its ensemble-mean zonal-mean anomaly by latitude and lead in each sector
 (assets/regimes/data/regimes_drift_<model>.json); the lead-dependent drift is the mean over past runs of [lead-L
 forecast - the day-1 forecast of the run started on that valid day], and it is subtracted, shrunk by n / (n + 10), at
@@ -24,7 +24,7 @@ valid day's season, "no regime" below pattern correlation 0.25) -> assets/regime
   aifssubs  ECMWF's AIFS-SUBS (beta), run off this repository to day 46: the members' 500 hPa heights arrive already
          on the 2.5 deg grid (--npz, from release aifs-subs-run; aifs-subs.yml). The model's days are its 00Z states
          from day 1 on, so day d is the mean of the states that bound it and day 1, which would need the analysis, is
-         the state at its end.
+         the state at its end. Its drift is not removed: in its own hindcast that did not help.
 
     python scripts/regimes/regimes_ecmwf.py --model aifs --date 20260928 --time 00
     python scripts/regimes/regimes_ecmwf.py --model aifssubs --date 20261221 --npz aifssubs_z500_20261221.npz
@@ -190,6 +190,26 @@ def without_drift(sec, drift):
     return sec, {"leads_corrected": [int(i + 1) for i in np.flatnonzero(ok)], "pairs": [int(x) for x in n]}
 
 
+def archived_drift(model, date, an, out):
+    """This run's ensemble-mean profiles added to the model's archive -> (drift_table of the runs in it, their number)."""
+    arch_p = out / f"regimes_drift_{model}.json"
+    try:
+        arch = json.loads(arch_p.read_text())
+    except Exception:  # noqa: BLE001
+        arch = {"runs": {}}
+    with np.errstate(invalid="ignore"):
+        mean = an.mean(1)  # SH rows stay NaN (unused)
+    arch["runs"][date] = {sk: np.round(zonal_profile(mean, sk), 1).tolist() for sk in RC.SECTORS}
+    keep = sorted(arch["runs"])[-DRIFT_KEEP:]
+    arch["runs"] = {k: arch["runs"][k] for k in keep}
+    arch["note"] = (
+        "per 00Z run: ensemble-mean 500 hPa anomaly (m, vs ERA5 1991-2020) averaged over each regime sector's "
+        "longitudes, by lead day (rows, day 1 first) and latitude (80N -> 20N, 2.5 deg); regimes_ecmwf.py"
+    )
+    arch_p.write_text(json.dumps(arch, separators=(",", ":")))
+    return drift_table(arch, RC.parse_date(date), len(an)), len(keep)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, choices=tuple(LABEL))
@@ -213,21 +233,9 @@ def main() -> int:
     del z
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    arch_p = out / f"regimes_drift_{a.model}.json"
-    try:
-        arch = json.loads(arch_p.read_text())
-    except Exception:  # noqa: BLE001
-        arch = {"runs": {}}
-    with np.errstate(invalid="ignore"):
-        mean = an.mean(1)  # SH rows stay NaN (unused)
-    arch["runs"][a.date] = {sk: np.round(zonal_profile(mean, sk), 1).tolist() for sk in RC.SECTORS}
-    keep = sorted(arch["runs"])[-DRIFT_KEEP:]
-    arch["runs"] = {k: arch["runs"][k] for k in keep}
-    arch["note"] = (
-        "per 00Z run: ensemble-mean 500 hPa anomaly (m, vs ERA5 1991-2020) averaged over each regime sector's "
-        "longitudes, by lead day (rows, day 1 first) and latitude (80N -> 20N, 2.5 deg); regimes_ecmwf.py"
-    )
-    table = drift_table(arch, init, nd)
+    # AIFS-SUBS has a hindcast (scripts/aifssubs/drift_test.py): taking its 500 hPa drift off did not improve the years
+    # left out of it, so nothing is removed
+    table, held = ({}, 0) if a.model == "aifssubs" else archived_drift(a.model, a.date, an, out)
     applied = {}
     labs, strong = {}, {}
     for sk, spec in RC.SECTORS.items():
@@ -244,7 +252,9 @@ def main() -> int:
         "lead-dependent drift removed (zonal mean by latitude, shrunk n/(n+10)) at the leads with >= 10 verified "
         "runs: " + "; ".join(f"{sk} days {v['leads_corrected']}" for sk, v in applied.items() if v["leads_corrected"])
         if any(v["leads_corrected"] for v in applied.values())
-        else f"no drift correction yet (accruing: {len(arch['runs'])} archived runs, needs 10 verified pairs per lead)"
+        else "model drift not removed: removing it did not improve its hindcast"
+        if a.model == "aifssubs"
+        else f"no drift correction yet (accruing: {held} archived runs, needs 10 verified pairs per lead)"
     )
     rec = RC.members_record(
         a.model,
@@ -264,7 +274,6 @@ def main() -> int:
     )
     rec["drift"] = {"applied": applied, "note": drift_note}
     (out / f"regimes_members_{a.model}.json").write_text(json.dumps(rec))
-    arch_p.write_text(json.dumps(arch, separators=(",", ":")))
     ref = RC.Ref()
     for sk in RC.SECTORS:
         P = RC.family_probs(ref, sk, labs[sk], days)

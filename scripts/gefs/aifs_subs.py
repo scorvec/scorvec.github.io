@@ -8,8 +8,11 @@ The model is ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, a b
 normals the anomalies are taken against (aifssubs_clim_<date>.npz).
 
 Anomalies are against the ERA5 1991-2020 normal of the 00Z state on each valid day (the model's daily output is its
-00Z state; rain and outgoing longwave radiation are 24 h totals). The model's drift with lead time is NOT removed from
-these and no skill mask is drawn; 500 hPa height has its daily global mean removed, as on the GEFS and GEPS maps.
+00Z state; rain and outgoing longwave radiation are 24 h totals). No skill mask is drawn; 500 hPa height has its daily
+global mean removed, as on the GEFS and GEPS maps. The fields of DRIFTING are taken against the model's own hindcast
+climatology at the same lead: the ERA5 normal plus the model's drift, scaled down where twenty years cannot tell it from
+sampling noise. That made them better in hindcast years left out of the drift (scripts/aifssubs/drift_test.py), the raw
+climatology made rain worse, and on the other fields the drift did nothing or harm, so it is left in.
 Outgoing longwave radiation is the exception: its normal is the model's own hindcast mean at the same lead
 (scripts/aifssubs/hindcast.py normals), which takes the drift out with it, between the two weekly start dates about the
 run's. A run more than a week outside the hindcast's season has no OLR maps.
@@ -35,11 +38,18 @@ import gefs_daily as GD
 import gefs_live as L
 import member_detail as MD
 import palette
-from hindcast import STARTS
+import pandas as pd
+from hindcast import STARTS, drift_at
+from mjo_drift import smooth
 
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
 MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
-NOTE = "against the ERA5 1991–2020 normal; the model's drift with lead time is not removed"
+DRIFTING = ("t2m", "pr")
+NOTE = "against the ERA5 1991–2020 normal"
+NOTE_DRIFT = (
+    "against the model's hindcast climatology at the same lead (20 winters), drawn toward the ERA5 1991–2020 normal "
+    "where the two differ by no more than chance"
+)
 NOTE_OLR = "against the model's own hindcast of 20 winters in 1991–2020 at the same lead, so its drift is removed"
 NORMALS = "https://github.com/scorvec/scorvec.github.io/releases/download/aifs-subs-ref-v1/aifssubs_hcnormal_{}.npz"
 
@@ -68,7 +78,8 @@ def weekly_of(a, n: int):
 
 def olr_normal(base: dt.date, work: Path):
     """The hindcast's mean outgoing longwave radiation by lead day for a start on base, (days, lat, lon): linear between
-    the weekly start dates either side, the nearest one alone up to a week outside them, None beyond."""
+    the weekly start dates either side, the nearest one alone up to a week outside them, None beyond. It is smoothed over
+    lead days as the drifts are (mjo_drift.smooth): twenty years leave weather in a single day's mean."""
     first = base.year if base.month > 6 else base.year - 1  # the winter's December
     dates = [dt.date(first + (md[0] == "0"), int(md[:2]), int(md[2:])) for md in STARTS]
     gap = {md: abs((d - base).days) for md, d in zip(STARTS, dates)}
@@ -84,7 +95,19 @@ def olr_normal(base: dt.date, work: Path):
         w = 1 - gap[md] / 7 if inside else 1.0
         with np.load(p) as f:
             out = out + w * GD.unpack("olr", f["d_olr"])
-    return out
+    return smooth(out.reshape(len(out), -1)).reshape(out.shape)
+
+
+def drift_of(base: dt.date, work: Path) -> dict:
+    """{tag: (days, lat, lon)}: the drift of the fields of DRIFTING for a start on base; empty out of season."""
+    got = {}
+    for tag in DRIFTING:
+        p = work / f"aifssubs_drift_{tag}.npz"
+        if not p.exists():
+            print(f"::warning::{tag}: no drift table, so its drift is left in", flush=True)
+        elif (d := drift_at(pd.Timestamp(base), np.load(p), tag)) is not None:
+            got[tag] = d
+    return got
 
 
 def anomalies(z, clim):
@@ -229,6 +252,9 @@ def render(date: str, work: Path, site: Path) -> None:
         clim = {k: f[k] for k in f.files if k != "d_olr"}
     if (olr := olr_normal(base, work)) is not None:
         clim["d_olr"] = olr
+    drift = drift_of(base, work)
+    for tag, d in drift.items():
+        clim[f"d_{tag}"] = clim[f"d_{tag}"] + d
     A = anomalies(z, clim)
     nd = z["s"].shape[-1]
     days = valid_days(base, nd)
@@ -238,11 +264,18 @@ def render(date: str, work: Path, site: Path) -> None:
     for tag, a in A.items():
         wk = weekly_of(a, len(a))
         fc = weekly_of(z[f"e_{tag}"].astype("float64"), len(a))
-        note = (NOTE_OLR if tag == "olr" else NOTE) + ("   ·   global mean removed per day" if L.FIELDS[tag][3] else "")
+        note = (NOTE_OLR if tag == "olr" else NOTE_DRIFT if tag in drift else NOTE) + (
+            "   ·   global mean removed per day" if L.FIELDS[tag][3] else ""
+        )
         for key, dom in L.DOMAINS.items():
             names.append(L.map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         if prev is not None and f"A_{tag}" in prev.files:
             pa = prev[f"A_{tag}"].astype("float64")
+            held = tag in prev["drift"] if "drift" in prev.files else False
+            if tag in drift and not held:  # the runs are compared with the drift off both, or off neither
+                pa -= drift[tag][: len(pa)]
+            elif held and tag not in drift:
+                pa += drift_of(base - dt.timedelta(days=gap), work)[tag][: len(pa)]
             diffs, ttl = [], []
             for i, (w0, w1) in enumerate(weeks(len(a))):
                 com = [d for d in range(w0, w1 + 1) if d + gap <= len(pa)]
@@ -286,7 +319,10 @@ def render(date: str, work: Path, site: Path) -> None:
     keep = {k: vprev[k] for k in ("date", "t", "means") if k in vprev}
     vfile.write_text(json.dumps({"date": base.isoformat(), "t": vt, "means": vmeans, "prev": keep}))
     np.savez_compressed(
-        work / f"{PREFIX}_run_{date}.npz", date=np.array(date), **{f"A_{t}": a.astype("float16") for t, a in A.items()}
+        work / f"{PREFIX}_run_{date}.npz",
+        date=np.array(date),
+        drift=np.array(list(drift), "U8"),
+        **{f"A_{t}": a.astype("float16") for t, a in A.items()},
     )
     for q in out.glob(f"{PREFIX}_*.webp"):  # a field or a change map this run did not draw
         if q.name.endswith(("_weekly.webp", "_change.webp")) and q.name not in names:

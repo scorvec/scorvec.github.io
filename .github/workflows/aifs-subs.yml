@@ -69,6 +69,7 @@ jobs:
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_low_$D.npz" || echo "::warning::no member 100 hPa heights for $D: the one-member view goes without"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_sacz_$D.npz" || echo "::warning::no SACZ ingredients for $D: the outlook keeps the previous run"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_drift_*.npz" || echo "::warning::no drift tables: the temperature and rain maps keep the model's drift"
           ls -la /tmp/subs
           [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
       - name: Weekly maps and change maps
@@ -102,7 +103,7 @@ jobs:
           for back in 1 2 3; do  # the run before it, for the change
             gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_t2m_$(date -u -d "$D - $back day" +%Y%m%d).npz" 2>/dev/null && break
           done || true
-          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_degdays_fit.npz -p aifssubs_drift_t2m.npz \
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_degdays_fit.npz \
             && python scripts/gefs/aifs_degdays.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS degree days failed: left off the page"
       - name: South Atlantic Convergence Zone outlook (November to March)
         env:
@@ -182,7 +183,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # snapshot + clean resync each attempt (the gefs.yml pattern)
           SNAP=$(mktemp -d)
-          git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/regimes/data/regimes_drift_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+          git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
           git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
           git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
           git reset -q
@@ -191,7 +192,7 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
-            git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/regimes/data/regimes_drift_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+            git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -q -m "aifs-subs: days 1-46 $(date -u +%Y-%m-%dT%H:%MZ)"
             if timeout 180 git push; then

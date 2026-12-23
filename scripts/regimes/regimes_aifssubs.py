@@ -43,7 +43,8 @@ FOOT = (
     "Apr–Sep; every day is classified with the set of its own season. A member-day with pattern correlation below 0.25 "
     "to its nearest centroid is 'no regime'. Small numbers: the forecast minus the normal (the 1991–2020 share of days "
     "in that regime within ±15 days of the date) in percentage points, printed where its 95% interval excludes zero, "
-    "else 'n.s.': a significant departure is the members' agreement, not a verified skill, which has not been measured"
+    "else 'n.s.': a significant departure is the members' agreement, not a verified skill, which has not been measured. "
+    "The model's drift is not removed: that did not improve its hindcast."
 )
 
 
@@ -52,11 +53,6 @@ def forecast(rec: dict, ref: RC.Ref, base: dt.date, prev: dict, out: Path) -> di
     days = [RC.parse_date(t) for t in rec["valid"]]
     weeks = [(a, min(b, len(days))) for a, b in RC.LONG_WEEKS if a <= len(days)]
     gefs = json.loads(GEFS_MEMBERS.read_text()) if GEFS_MEMBERS.exists() else None
-    drift = "; its drift with lead time is " + (
-        "removed at the leads with enough past runs"
-        if any(v["leads_corrected"] for v in rec["drift"]["applied"].values())
-        else "not yet removed"
-    )
     kept = {}
     for sk, spec in RC.SECTORS.items():
         lab = np.array(rec["sectors"][sk]["lab"])
@@ -84,7 +80,7 @@ def forecast(rec: dict, ref: RC.Ref, base: dt.date, prev: dict, out: Path) -> di
             obs_label="observed",
             prev=pv,
             prev_label=f"previous run ({RC.parse_date(prev['date']):%b %-d})" if pv else None,
-            footer=FOOT + drift + ".",
+            footer=FOOT,
             n_label=f"% of {fam.shape[1]} members",
             vs_clim=vs,
             weeks=weeks,
@@ -100,13 +96,11 @@ def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
     days = [base + dt.timedelta(days=d) for d in range(len(z))]
     an = RE.member_anoms(z, days)
     del z
-    table = RE.drift_table(json.loads((RE.OUT / f"regimes_drift_{MODEL}.json").read_text()), base, len(days))
     weeks = [(a, min(b, len(days))) for a, b in RC.LONG_WEEKS if a <= len(days)]
     members = [str(m) for m in range(an.shape[1])]
     js = {}
     for sk, spec in RC.SECTORS.items():
         sec, lat, lon = RC.sector_cut(an, spec)
-        sec, done = RE.without_drift(sec, table.get(sk))
 
         def regimes_on(w0, w1, sk=sk):
             season = RC.season_of_date(days[(w0 + w1) // 2 - 1])
@@ -114,7 +108,6 @@ def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
             return cent, [ref.name(sk, season, k) for k in range(len(cent))]
 
         rows = GC.scenarios(sec, lat, lon, members, weeks, regimes_on, sk, NULL)
-        corrected = bool(done and done["leads_corrected"])
         GC.draw(
             rows,
             spec,
@@ -123,9 +116,8 @@ def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
             base,
             out / f"{MODEL}_clusters_{sk}.webp",
             LABEL,
-            "anomalies against the ERA5 1991–2020 normal, the model's drift with lead time "
-            + ("removed at the leads with enough past runs" if corrected else "not removed")
-            + " (it shifts every scenario alike and not the split between them)",
+            "anomalies against the ERA5 1991–2020 normal, the model's drift with lead time not removed"
+            " (it shifts every scenario alike and not the split between them)",
             null=NULL,
         )
         js[sk] = GC.record(rows, spec)

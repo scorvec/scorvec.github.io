@@ -5,7 +5,8 @@ probabilities, by the projections and figures of the GEFS ones (gefs_telecon.py,
   members    500 hPa height, sea-level pressure and 100 hPa height at 00 UTC on the 2.5 deg grid (scripts/aifssubs/
              reduce.py); day d is valid d days after the start
   anomaly    against the ERA5 1991-2020 normal of the 00 UTC state on the valid day, so the tides at that hour, which
-             would shift the Southern Oscillation indices, are in both and cancel; the model's drift is not removed
+             would shift the Southern Oscillation indices, are in both and cancel; the model's drift
+             is not removed: that did not improve the hindcast years left out of it (scripts/aifssubs/drift_test.py)
   observed   the GEFS page's analysis tail (its telecon file), with the days since then added from the same analyses
   no skill   figures: there is no scored hindcast, so a week whose members do not agree on the sign is faded
 

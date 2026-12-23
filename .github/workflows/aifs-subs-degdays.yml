@@ -1,18 +1,13 @@
 name: AIFS-SUBS degree-day tables
-# Dispatch-only: the two tables of the AIFS-SUBS degree days (scripts/gefs/aifs_degdays.py), into release
-# aifs-subs-ref-v1: the model's 2 m temperature drift from the start dates whose hindcast normals exist
-# (scripts/aifssubs/hindcast.py drift; run it again when more do), and with fit=true the regression from the 00 UTC
-# temperature to CPC's daily mean per climate division (scripts/aifssubs/degdays_fit.py). With series=true it only
-# gathers the equatorial bands and the divisions' temperatures of every hindcast (scripts/aifssubs/mjo_degdays.py), and
-# from them the drift of the MJO index and the model's skill for it (scripts/aifssubs/mjo_drift.py).
+# Dispatch-only, into release aifs-subs-ref-v1: the regression from the 00 UTC temperature to CPC's daily mean per climate
+# division behind the AIFS-SUBS degree days (scripts/aifssubs/degdays_fit.py); or, with series=true, the equatorial bands
+# and the divisions' temperatures of every hindcast (scripts/aifssubs/mjo_degdays.py), and from them the drift of the MJO
+# index and the model's skill for it (scripts/aifssubs/mjo_drift.py). The temperature's drift is aifs-subs-drift.yml's.
 on:
   workflow_dispatch:
     inputs:
-      fit:
-        description: "true: fit the regression again as well"
-        default: "false"
       series:
-        description: "true: only the hindcast series and the MJO index's drift"
+        description: "true: the hindcast series and the MJO index's drift instead of the fit"
         default: "false"
 permissions:
   contents: write
@@ -45,7 +40,7 @@ jobs:
           gh release download gefs-ref-v1 --repo "$GITHUB_REPOSITORY" -p gefs_mjo_ref.npz -D /tmp/dd
           python scripts/aifssubs/mjo_drift.py --series aifssubs_hcseries.npz --ref /tmp/dd --out aifssubs_rmm_drift.npz
           gh release upload aifs-subs-ref-v1 aifssubs_hcseries.npz aifssubs_rmm_drift.npz --clobber --repo "$GITHUB_REPOSITORY"
-  tables:
+  fit:
     if: inputs.series != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -59,16 +54,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install --quiet numpy pandas scipy numcodecs==0.15.1
-      - name: Drift of the 2 m temperature
-        run: |
-          mkdir -p /tmp/dd
-          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p "aifssubs_hcnormal_*.npz" -p era5_00z_1991-2020.npz -D /tmp/dd
-          python scripts/aifssubs/hindcast.py drift --normals /tmp/dd --ref /tmp/dd/era5_00z_1991-2020.npz --out aifssubs_drift_t2m.npz
-          gh release upload aifs-subs-ref-v1 aifssubs_drift_t2m.npz --clobber --repo "$GITHUB_REPOSITORY"
-      - name: Fit to CPC's daily mean
-        if: inputs.fit == 'true'
-        run: |
+      - run: |
+          pip install --quiet numpy pandas scipy numcodecs==0.15.1
           pip install --quiet torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu      # run.py, whose ERA5 reader the fit uses
+      - name: Fit to CPC's daily mean
+        run: |
           python scripts/aifssubs/degdays_fit.py --work /tmp/dd --out aifssubs_degdays_fit.npz
           gh release upload aifs-subs-ref-v1 aifssubs_degdays_fit.npz --clobber --repo "$GITHUB_REPOSITORY"
