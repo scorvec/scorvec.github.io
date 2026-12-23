@@ -1,6 +1,7 @@
 /* member_view.js - one member of an ensemble on its own, for the stratosphere page's "10 hPa height, every member"
-   (#z10m/<model>/<range, or nothing>/one/<member>): its 10 and 100 hPa heights on large polar maps, a day at a time, and its
-   zonal wind at 10 hPa, heat flux at 100 hPa and Arctic Oscillation among the other members'.
+   (#z10m/<model>/<range, or nothing>/one/<member>): its 10, 100 and 500 hPa heights and sea-level pressure on large polar maps,
+   a day at a time, its dripping paint (the polar-cap height at every level against time), and its zonal wind at 10 hPa,
+   heat flux at 100 hPa and Arctic Oscillation among the other members'.
    The maps are drawn here from files the member sheets' step writes beside the sheets (scripts/lib/member_detail.py),
    named after the run, so a file is never another run's. The series come from files of their own: a member is
    matched by name, and a series of another run is not drawn. */
@@ -18,6 +19,8 @@
                      wind: "assets/" + m[0] + "/data/" + m[0] + "_vortex_members.json", flux: "assets/" + m[0] + "/data/" + m[0] + "_heatflux100.json",
                      ao: m[0] === "aifssubs" ? null : "assets/" + m[0] + "/data/" + m[0] + "_ao_members.json" };   // else in the run's own file
   });
+  Object.keys(MODELS).forEach(function (k) { MODELS[k].drip = MODELS[k].wind.replace(/[^/]+$/, k.replace("35", "") + "_drip_members.json"); });
+  var LEVELS = [["10", "10 hPa height anomaly"], ["100", "100 hPa height anomaly"], ["500", "500 hPa height anomaly"], ["msl", "Sea-level pressure anomaly"]];
   var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r: ten steps each side of zero, and beyond
   var N = 600, INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
   var box = document.getElementById("z10-member"); if (!box) return;
@@ -54,7 +57,7 @@
       return Promise.all([
         frameFile(dir + "_view.json").then(function (r) { return r.json(); }),
         json(M.wind).catch(function () { return null; }), json(M.flux).catch(function () { return null; }),
-        M.ao ? json(M.ao).catch(function () { return null; }) : null
+        M.ao ? json(M.ao).catch(function () { return null; }) : null, json(M.drip).catch(function () { return null; })
       ]).then(function (x) {
         var init = man.ver.slice(0, 4) + "-" + man.ver.slice(4, 6) + "-" + man.ver.slice(6, 8) + "T" + man.ver.slice(8, 10);
         var R = { M: M, dir: dir, doc: x[0], init: init, fields: {} };
@@ -64,6 +67,7 @@
         R.flux = h ? series(x[2], h.tot.members, h.tot.control) : null;
         R.ao = R.doc.ao ? series({ names: R.doc.names.slice(1), valid: R.doc.valid }, R.doc.ao)
           : x[3] && sameRun(x[3], init) ? series(x[3], x[3].ao) : null;
+        R.drip = x[4] && sameRun(x[4], init) ? paintOf(x[4]) : null;
         return R;
       });
     });
@@ -80,6 +84,14 @@
     });
     by.Mean = mean;
     return { t: j.valid.map(time), by: by, names: names };
+  }
+
+  function paintOf(j) {                                   // the dripping paint: each member's days after the observed ones
+    var by = {}, lev = j.levels.map(function (_, l) { return l; });
+    j.names.forEach(function (n, i) { by[n] = j.tail.concat(j.sd[i]); });
+    by.Mean = j.tail.concat(j.valid.map(function (_, k) { return lev.map(function (l) {
+      var s = 0, n = 0; j.sd.forEach(function (m) { if (m[k][l] !== null) { s += m[k][l]; n++; } }); return n ? s / n : null; }); }));
+    return { t: j.tail_valid.concat(j.valid).map(time), start: time(j.init), levels: j.levels, by: by };
   }
 
   // ── the map ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -140,6 +152,9 @@
       var c = RGB[Math.max(0, Math.min(21, Math.floor(shade[i] / g.shade) + 11))];
       im.data[4 * i] = c[0]; im.data[4 * i + 1] = c[1]; im.data[4 * i + 2] = c[2]; im.data[4 * i + 3] = 255;
     }
+    if (g.hide) for (i = 0; i < N * N; i++) {              // high ground: no sea-level pressure to speak of
+      if (G.fy[i] >= 0 && g.hide[Math.min(ny - 1, Math.max(0, Math.round(G.fy[i]))) * nx + Math.round(G.fx[i]) % nx] === "1") { im.data[4 * i] = 217; im.data[4 * i + 1] = 214; im.data[4 * i + 2] = 208; }
+    }
     ctx.clearRect(0, 0, N, N); ctx.putImageData(im, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.clip();
     ctx.strokeStyle = "#5a5650"; ctx.lineWidth = 0.9; ctx.beginPath();
@@ -151,7 +166,7 @@
   }
   var RGB = FILL.map(function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); });
 
-  // ── the two charts ───────────────────────────────────────────────────────────────────────────────────────────
+  // ── the charts ───────────────────────────────────────────────────────────────────────────────────────────
   function fmt(t, hour) {
     var d = new Date(t), s = d.getUTCDate() + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getUTCMonth()];
     return hour ? "Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getUTCDay()] + " " + s + " " + ("0" + d.getUTCHours()).slice(-2) + "Z" : s;
@@ -174,10 +189,44 @@
     if (member) s += '<path d="' + path(S.by.Mean) + '" fill="none" stroke="' + INK + '" stroke-width="2" stroke-dasharray="6 4"/>';
     s += '<path d="' + path(mine) + '" fill="none" stroke="' + R.M.colour + '" stroke-width="3.2"/>';
     s += '<line class="mv-now" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="' + INK + '" stroke-width="1.4"/></svg>';
-    el.innerHTML = s; el._x = x;
+    el.innerHTML = s; el._x = x; seek(R, el, W, function (px) { return t0 + (px - L) / (X1 - L) * (t1 - t0); });
+  }
+  function drip(R, el) {                                  // time across, pressure down on a log scale; shaded every 0.3 sd
+    var D = R.drip, z = D && D.by[R.doc.names[member]], title = "Dripping paint: polar-cap height, 65\u201390\u00b0N";
+    if (!z) { el.innerHTML = '<p class="mv-none">' + title + ": " + (D ? "not available for this member." : "this run's values are not published yet.") + "</p>"; return; }
+    var W = Math.max(320, Math.min(1180, el.clientWidth || 1180)), H = W < 600 ? 300 : 340, L = 58, B = 30, T = 34, X1 = W - 8, w = Math.round(X1 - L), h = H - B - T;
+    var t0 = D.t[0], t1 = D.t[D.t.length - 1], P = D.levels.map(Math.log), n = P.length, top = P[n - 1], cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+    function x(t) { return L + (t - t0) / (t1 - t0) * (X1 - L); }
+    function y(p) { return T + (Math.log(p) - top) / (P[0] - top) * h; }
+    cv.width = w; cv.height = h;
+    var im = ctx.createImageData(w, h);
+    for (var i = 0, k = 0; i < w; i++) {
+      var t = t0 + (i + 0.5) / w * (t1 - t0); while (k < D.t.length - 2 && D.t[k + 1] < t) k++;
+      var a = (t - D.t[k]) / (D.t[k + 1] - D.t[k]);
+      for (var j = 0, l = n - 2; j < h; j++) {
+        var q = top + (j + 0.5) / h * (P[0] - top); while (l > 0 && P[l] < q) l--;
+        var b = (P[l] - q) / (P[l] - P[l + 1]), v = [z[k][l], z[k + 1][l], z[k][l + 1], z[k + 1][l + 1]];
+        if (v.indexOf(null) >= 0) continue;
+        var s = ((1 - b) * ((1 - a) * v[0] + a * v[1]) + b * ((1 - a) * v[2] + a * v[3])) / 100;
+        var c = RGB[Math.max(0, Math.min(21, Math.floor(s / 0.3) + 11))], o = 4 * (j * w + i);
+        im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    var g = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + title + '"><text x="' + L + '" y="18" class="mv-t">' + title + "</text>" +
+      '<image x="' + L + '" y="' + T + '" width="' + (X1 - L) + '" height="' + h + '" preserveAspectRatio="none" href="' + cv.toDataURL() + '"/>';
+    [925, 500, 200, 100, 50, 20, 10, 5, 2, 1].forEach(function (p) { if (Math.log(p) >= top - 1e-6) g += '<line x1="' + (L - 5) + '" x2="' + L + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="' + MUTED + '"/><text x="' + (L - 9) + '" y="' + (y(p) + 5) + '" text-anchor="end">' + p + "</text>"; });
+    var days = Math.round((t1 - t0) / DAY), every = W < 600 ? 14 : 7;
+    for (var d = 0; d <= days; d += every) g += '<text x="' + Math.max(L + 14, Math.min(X1 - 20, x(t0 + d * DAY))) + '" y="' + (H - 8) + '" text-anchor="middle">' + fmt(t0 + d * DAY) + "</text>";
+    g += '<line x1="' + x(D.start) + '" x2="' + x(D.start) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + INK + '" stroke-width="2.2"/>' +
+      '<text class="mv-on" x="' + (x(D.start) - 7) + '" y="' + (T + 18) + '" text-anchor="end">observed</text><text class="mv-on" x="' + (x(D.start) + 7) + '" y="' + (T + 18) + '">forecast</text>' +
+      '<line class="mv-now" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="' + INK + '" stroke-width="1.6" stroke-dasharray="5 4"/></svg>';
+    el.innerHTML = g; el._x = x; seek(R, el, W, function (px) { return t0 + (px - L) / (X1 - L) * (t1 - t0); });
+  }
+  function seek(R, el, W, at) {                           // a click on a chart moves the maps to the day nearest it
     el.firstChild.onclick = function (ev) {
-      var r = this.getBoundingClientRect(), at = t0 + ((ev.clientX - r.left) / r.width * W - L) / (X1 - L) * (t1 - t0), best = 0;
-      R.times.forEach(function (t, k) { if (Math.abs(t - at) < Math.abs(R.times[best] - at)) best = k; });
+      var r = this.getBoundingClientRect(), t = at((ev.clientX - r.left) / r.width * W), best = 0;
+      R.times.forEach(function (u, k) { if (Math.abs(u - t) < Math.abs(R.times[best] - t)) best = k; });
       stop(); lead = best; paint();
     };
   }
@@ -192,8 +241,9 @@
   function build() {
     box.innerHTML = '<div class="mv-bar"><label>Member <select class="mv-m"></select></label><button type="button" class="mv-prev" aria-label="Previous member">\u2190</button><button type="button" class="mv-next" aria-label="Next member">\u2192</button>' +
       '<button type="button" class="mv-play">Play</button><input type="range" class="mv-day" min="0" value="0" aria-label="Day of the forecast"><b class="mv-when"></b></div>' +
-      '<p class="mv-now-text"></p><div class="mv-maps">' + [10, 100].map(function (l) {
-        return '<figure class="mv-map' + l + '"><b>' + l + ' hPa height anomaly</b><canvas class="mv-' + l + '" width="' + N + '" height="' + N + '" role="img"></canvas><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
+      '<p class="mv-now-text"></p><div class="mv-maps">' + LEVELS.map(function (l) {
+        return '<figure class="mv-map' + l[0] + '"><b>' + l[1] + '</b><canvas class="mv-' + l[0] + '" width="' + N + '" height="' + N + '" role="img"></canvas><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
+      '<div class="mv-drip"></div><p class="mv-key mv-dkey"><span>\u22123</span><i></i><span>+3 standard deviations; red, a weak vortex</span></p>' +
       '<div class="mv-charts"><div class="mv-u"></div><div class="mv-f"></div><div class="mv-a"></div></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p>';
     box.querySelectorAll(".mv-key i").forEach(function (e) { e.style.background = "linear-gradient(90deg," + FILL.map(function (c, i) { return c + " " + 100 * i / 22 + "% " + 100 * (i + 1) / 22 + "%"; }).join(",") + ")"; });
     $(".mv-m").onchange = function () { pick(+this.value); };
@@ -211,6 +261,7 @@
   function pick(i) {
     member = i; $(".mv-m").value = i;
     history.replaceState(null, "", location.hash.replace(/(\/one)(\/.*)?$/, "$1/" + encodeURIComponent(run.doc.names[i])));
+    drip(run, $(".mv-drip")); $(".mv-dkey").hidden = !$(".mv-drip svg");
     chart(run, run.wind, $(".mv-u"), "Zonal wind, 60\u00b0N, 10 hPa", "m/s");
     chart(run, run.flux, $(".mv-f"), "Heat flux, 45\u201375\u00b0N, 100 hPa", "K m/s");
     chart(run, run.ao, $(".mv-a"), "Arctic Oscillation", "sd");
@@ -225,9 +276,10 @@
     var u = value(R.wind, name, t), f = value(R.flux, name, t), ao = value(R.ao, name, t), shape = R.doc.shapes[i] && R.doc.shapes[i][lead];
     function n(v, d) { return v.toFixed(d).replace("-", "\u2212"); }
     $(".mv-now-text").innerHTML = "<b>" + R.M.label + ", " + title(i).toLowerCase() + "</b>" + (shape ? " \u00b7 " + shape : "") + (u === null ? "" : " \u00b7 wind " + n(u, 0) + " m/s") + (f === null ? "" : " \u00b7 heat flux " + n(f, 0) + " K m/s") + (ao === null ? "" : " \u00b7 AO " + (ao > 0 ? "+" : "") + n(ao, 1));
-    box.querySelectorAll(".mv-u, .mv-f, .mv-a").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
-    Object.keys(R.doc.levels).forEach(function (level) {
-      $(".mv-" + level).setAttribute("aria-label", title(i) + ", " + level + " hPa height, " + fmt(t, true));
+    box.querySelectorAll(".mv-drip, .mv-u, .mv-f, .mv-a").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
+    LEVELS.forEach(function (l) {
+      var level = l[0]; if (!R.doc.levels[level]) return;
+      $(".mv-" + level).setAttribute("aria-label", title(i) + ", " + l[1] + ", " + fmt(t, true));
       Promise.all([heights(R, level, i), heights(R, level, "normal")]).then(function (z) { if (my === token) drawMap(R, level, z[0], z[1]); },
         function () { if (my === token) $(".mv-now-text").textContent = "This member's maps could not be loaded; try again in a minute."; });
     });
@@ -243,9 +295,9 @@
         if (!one) return;
         if (key !== k) { build(); key = k; run = R; if (lead >= R.times.length) lead = 0;
           $(".mv-day").max = R.times.length - 1;
-          [10, 100].forEach(function (l) {                // a run without the lower level shows the one map
-            var g = R.doc.levels[l], fig = $(".mv-map" + l), end = g && fig.querySelectorAll(".mv-key span"); fig.hidden = !g; if (!g) return;
-            end[0].textContent = "\u2212" + 10 * g.shade; end[1].textContent = "+" + 10 * g.shade + " m";
+          LEVELS.forEach(function (l) {                   // a run without a level shows the other maps
+            var g = R.doc.levels[l[0]], fig = $(".mv-map" + l[0]), end = g && fig.querySelectorAll(".mv-key span"); fig.hidden = !g; if (!g) return;
+            end[0].textContent = "\u2212" + 10 * g.shade; end[1].textContent = "+" + 10 * g.shade + " " + (g.unit || "m");
           });
           $(".mv-m").innerHTML = R.doc.names.map(function (n, i) { return '<option value="' + i + '">' + (i ? n : "Ensemble mean") + "</option>"; }).join(""); }
         var want = decodeURIComponent((/\/one\/([^/]+)$/.exec(location.hash) || [])[1] || ""), i = R.doc.names.indexOf(want);

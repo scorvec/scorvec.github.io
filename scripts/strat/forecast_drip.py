@@ -30,6 +30,8 @@ negative AO) and the share of members with the 100 hPa cap >= +1 sd. A days 1-15
 descent watch (descent_watch.reach: how far down each member's anomaly runs unbroken from 100 hPa ->
 dwatch_reach_{model}.webp and the reach record).
 
+Every ensemble's members one by one go to data/{model}_drip_members.json (the page's one-member view).
+
     python forecast_drip.py --model geps --date 20260924 --out-dir assets/geps
     python forecast_drip.py --model gefs --date 20260926 --out-dir assets/gefs
     python forecast_drip.py --model aifs --date 20260927 --time 00 --out-dir assets/sst
@@ -60,6 +62,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from build_drip_ref import Ref
 import geosfp_cap as FP
+import member_detail as MD
 
 LEVELS = FP.LEVELS  # 1000 ... 1 hPa (16): GEFS
 LEVELS_10 = [L for L in LEVELS if L >= 10.0]  # 1000 ... 10 hPa (11): what ECMWF open data and GEPS carry
@@ -197,10 +200,10 @@ def gefs(date: str, workers: int = 32):
         for mi, li, o in ex.map(one, [(mi, li, L) for mi in range(len(mems)) for li, L in enumerate(leads)]):
             if o:
                 C[mi, li] = [o[lev] for lev in LEVELS]
-    ok = np.isfinite(C[:, 1:]).all(axis=(1, 2))
-    if ok.sum() < 16:
-        raise SystemExit(f"only {int(ok.sum())} complete GEFS members")
-    return C[ok], leads
+    n = int(np.isfinite(C[:, 1:]).all(axis=(1, 2)).sum())
+    if n < 16:
+        raise SystemExit(f"only {n} complete GEFS members")
+    return C, leads
 
 
 def caps_rows(cyc, spec) -> np.ndarray:
@@ -547,17 +550,19 @@ def main() -> int:
     init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:8]}")
     ref = Ref()
     cache = Path(a.cache) if a.cache else None
+    names = None
     if a.days == 15 and a.model in ("geps", "gefs"):
         import strat_ens as SE
 
         d = SE.load(a.model, a.date, f"{int(a.time):02d}", ("drip",))
-        C, leads = d["caps"][SE.complete_members(d, "caps")].astype(float), list(SE.LEADS_DAILY)
+        C, leads = d["caps"].astype(float), list(SE.LEADS_DAILY)
         lv = [float(x) for x in d["lev_drip"]]
     elif cache and cache.exists():
         z = np.load(cache)
         C, leads = z["C"], [int(x) for x in z["leads"]]
         # a run reduced where it was made (AIFS-SUBS) names the levels it kept
         lv = [float(x) for x in z["lev"]] if "lev" in z.files else levels_of(a.model)
+        names = MD.names_of(z["members"]) if "members" in z.files else None
     else:
         lv = levels_of(a.model)
         C, leads = {
@@ -574,7 +579,11 @@ def main() -> int:
     if a.fetch_only:
         print(f"  fetched {C.shape} -> {cache}")
         return 0
-    C = C[np.isfinite(C[:, 1:, :]).all(axis=(1, 2))]
+    if names is None:  # by number, 0 the control; IFS-ENS has the perturbed members only
+        first = 1 if a.model == "ifs" else 0
+        names = ["Control" if i + first == 0 else str(i + first) for i in range(len(C))]
+    full = np.isfinite(C[:, 1:, :]).all(axis=(1, 2))
+    C, names = C[full], [n for n, ok in zip(names, full) if ok]
     # observed tail first: it also measures each model's ANALYSIS offset from GEOS FP (hence from MERRA-2), which is
     # removed at every level. The 1000 hPa cap is the case that needs it: models
     # extrapolate heights below ground (Greenland) where GEOS FP and MERRA-2 leave the points out of the zonal mean, so
@@ -639,12 +648,19 @@ def main() -> int:
     }
     (out / "data").mkdir(parents=True, exist_ok=True)
     (out / "data" / f"{a.model}_drip.json").write_text(json.dumps(doc, separators=(",", ":")))
+    run = init + pd.Timedelta(hours=int(a.time))
+    if C.shape[0] > 1:
+        # each member's own, for the stratosphere page's one-member view, from 925 hPa up: at 1000 hPa the models'
+        # caps and GEOS FP's differ by up to a standard deviation or two from day to day (ground below that surface)
+        up = [k for k, L in enumerate(lv) if L < 1000.0]
+        valid = [run + pd.Timedelta(hours=h) for h in leads_f]
+        paint = MD.paint(run, valid, names, [lv[k] for k in up], Zf[:, :, up], H.index[-30:], Zt[-30:][:, up])
+        (out / "data" / f"{a.model}_drip_members.json").write_text(json.dumps(paint, separators=(",", ":")))
     if a.days == 15 or a.model not in (
         "geps",
         "gefs",
         "aifssubs",
     ):  # the days 1-15 drips: the ones the drip record holds
-        run = init + pd.Timedelta(hours=int(a.time))
         change(a.model, run, lv, days_f, mean, C.shape[0], out)
         import descent_watch as DW
 

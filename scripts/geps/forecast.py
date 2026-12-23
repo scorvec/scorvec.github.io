@@ -220,7 +220,8 @@ def fetch_var(date: str, tag: str, workers: int, keep: bool = False):
     want = sorted({24 * d for d in DAYS} | {24}) if accum else sorted({24 * d + s for d in DAYS for s in SUBSTEPS})
 
     def grab(L):
-        save = (STRAT_DL / f"geps_{date}00_HGT500_{L:03d}.grib2") if (tag == "zg500" and L % 24 == 0) else None
+        name = {"zg500": "HGT500", "mslp": "PRMSLmsl"}.get(tag) if L % 24 == 0 else None
+        save = STRAT_DL / f"geps_{date}00_{name}_{L:03d}.grib2" if name else None
         ana = tag if (tag == "mslp" and L in (6, 12, 18)) else None
         return _grab(date, var, L, keep, step, band=band, save_as=save, ana_tag=ana)
 
