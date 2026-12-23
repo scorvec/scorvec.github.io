@@ -43,12 +43,12 @@ import xarray as xr
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.path as mpath
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 import house
+import subx_maps as SM
 
 house.apply()
 import cartopy.crs as ccrs
@@ -66,21 +66,7 @@ import refpack  # (noleap_doy: the day-of-year key)
 LIVE = paths.LIVE
 FIGS = paths.FIGS
 
-DOMAINS = {
-    "na": dict(label="North America", extent=(-168, -52, 12, 72), central=-110, proj="lambert"),
-    "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
-    # Full longitude circle on Mercator, both hemispheres, centred on the Pacific:
-    # the view for Rossby wave trains, where what matters is the zonal chain of
-    # alternating highs and lows and how far downstream it reaches. A polar
-    # projection hides exactly that by wrapping the chain around the pole. Cut at
-    # 70N/60S because Mercator's stretch is 1/cos(lat) and the map becomes
-    # unreadable beyond that.
-    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
-    # The pole in the middle, 20°N at the rim, North America at the bottom: the view for the polar vortex and
-    # high-latitude blocking, which the Mercator view cuts off at 70°N. Three panels across, four past six panels.
-    "nh": dict(label="Northern Hemisphere", extent=(-180, 180, 20, 90), central=-100, proj="polar", cols=(3, 4)),
-}
-PANEL_W = {2: 5.8, 3: 4.4, 4: 3.4}  # inches, by the panels across a weekly sheet
+DOMAINS = dict(SM.DOMAINS)
 # tag -> (title, units, colourmap, remove per-lead global mean, scale factor)
 # The global mean is removed only for height, where the 2001-2020-to-now climate
 # trend would otherwise sit over every map as a uniform ridge. Everywhere else the
@@ -178,7 +164,7 @@ def reref(tag: str, a, base: pd.Timestamp):
 def load_fc(tag: str, cycle: str):
     """The ensemble-mean field itself, for contouring over the anomaly."""
     p = LIVE / f"geps_live_{tag}_{cycle}.nc"
-    if not p.exists() or tag not in CONTOUR:
+    if not p.exists() or tag not in SM.CONTOUR:
         return None
     d = xr.open_dataset(p)
     return d[f"{tag}_fc"] * FIELDS[tag][4]
@@ -206,171 +192,13 @@ def load(tag: str, cycle: str, base_kind: str = "model", base=None):
     return a * scale
 
 
-def _panel(ax, a, dom, lim, cmap, over=None, clev=None, clw=0.5):
-    if dom.get("proj") == "merc":
-        # set_extent(-180, 180) is degenerate on a Mercator centred on 180 —
-        # those bounds ARE the seam, so the x range collapses and the panel
-        # renders as a bare vertical line. Take the full globe and clip in
-        # projection coordinates instead.
-        ax.set_global()
-        pr = ax.projection
-        e = dom["extent"]
-        y0 = pr.transform_point(0.0, e[2], ccrs.PlateCarree())[1]
-        y1 = pr.transform_point(0.0, e[3], ccrs.PlateCarree())[1]
-        ax.set_ylim(y0, y1)
-    elif dom.get("proj") == "polar":
-        # a square box first: the round edge is laid out in the box's own coordinates, and in a box the map does
-        # not fill it clips the lines short of the rim
-        (fw, fh), (x, y, w, h) = ax.figure.get_size_inches(), ax.get_position().bounds
-        side = 0.95 * min(w * fw, h * fh)
-        ax.set_position([x + (w - side / fw) / 2, y + h - side / fh, side / fw, side / fh])  # room left below
-        ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-        turn = np.linspace(0, 2 * np.pi, 180)
-        ax.set_boundary(mpath.Path(0.5 + 0.5 * np.c_[np.sin(turn), np.cos(turn)]), transform=ax.transAxes)
-    else:
-        ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-    lon = a.longitude.values.copy()
-    v = a.values
-    lon = np.where(lon > 180, lon - 360, lon)
-    o = np.argsort(lon)
-    lo_m, vm = _wrap(lon[o], v[:, o]) if dom.get("proj") == "polar" else (lon[o], v[:, o])  # no gap at the seam
-    m = ax.pcolormesh(
-        lo_m,
-        a.latitude.values,
-        vm,
-        cmap=cmap,
-        vmin=-lim,
-        vmax=lim,
-        shading="auto",
-        transform=ccrs.PlateCarree(),
-        rasterized=True,
-    )
-    if over is not None and clev is not None:
-        lo_c, ov = _wrap(lon[o], np.asarray(over)[:, o])
-        if dom.get("proj") == "polar":
-            # the points are projected before the lines are traced: lines projected after it stop short of the rim
-            xy = ax.projection.transform_points(ccrs.PlateCarree(), *np.meshgrid(lo_c, a.latitude.values))
-            cs = ax.contour(xy[..., 0], xy[..., 1], ov, levels=clev, colors="#1f1f1f", linewidths=clw)
-        else:
-            cs = ax.contour(
-                lo_c, a.latitude.values, ov, levels=clev, colors="#1f1f1f", linewidths=clw, transform=ccrs.PlateCarree()
-            )
-        ax.clabel(cs, cs.levels[::2], inline=True, fontsize=6, fmt="%.0f")
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#3a3a3a")
-    ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#6a6a6a")
-    if dom.get("proj") != "polar":
-        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.18, edgecolor="#9a9a9a")
-    return m
+def _panel(ax, a, dom, levels, cmap, over=None, clev=None, clw=0.5):
+    return SM.panel(ax, a.latitude.values, a.longitude.values, a.values, dom, levels, cmap, over, clev, clw)
 
 
-_ASPECT: dict[str, float] = {}
-
-
-def projection(key, dom):
-    k = dom.get("proj", "plate")
-    if k == "lambert":
-        return ccrs.LambertConformal(central_longitude=dom["central"], standard_parallels=(33, 45))
-    if k == "merc":
-        return ccrs.Mercator(
-            central_longitude=dom["central"], min_latitude=dom["extent"][2], max_latitude=dom["extent"][3]
-        )
-    if k == "polar":
-        return ccrs.NorthPolarStereo(central_longitude=dom["central"])
-    return ccrs.PlateCarree(central_longitude=dom["central"])
-
-
-def aspect(key, dom) -> float:
-    """Height/width of the domain IN THE PROJECTION, measured once.
-
-    Sizing a figure from the lon/lat extent is wrong for Lambert Conformal: the
-    projected box is a different shape, so cartopy pads the axes to preserve the
-    equal aspect and the panel ends up with a band of dead space above the map.
-    Measuring the projected extent removes the guesswork — and the whitespace."""
-    if key not in _ASPECT and dom.get("proj") == "merc":
-        # Analytic, not measured: cartopy's get_extent on a latitude-clipped
-        # Mercator returns a degenerate y range and the figure height came out
-        # as 7e17 pixels. Mercator y is log(tan(45 + lat/2)) and x spans 2*pi
-        # for the full circle, so the ratio is exact.
-        def f_(d):
-            return np.log(np.tan(np.pi / 4 + np.deg2rad(d) / 2))
-
-        e = dom["extent"]
-        _ASPECT[key] = (f_(e[3]) - f_(e[2])) / (2 * np.pi)
-    if key not in _ASPECT and dom.get("proj") == "polar":
-        _ASPECT[key] = 1.0  # a circle
-    if key not in _ASPECT:
-        f = plt.figure(figsize=(4, 4))
-        a = f.add_subplot(1, 1, 1, projection=projection(key, dom))
-        a.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-        x0, x1, y0, y1 = a.get_extent(projection(key, dom))
-        _ASPECT[key] = abs((y1 - y0) / (x1 - x0))
-        plt.close(f)
-    return _ASPECT[key]
-
-
-# Per-field percentile for the colour limit. 95 is right for fields whose
-# extremes are small-scale noise, but temperature anomalies have a long, MEANINGFUL
-# tail — the deep cold pool and the ridge are the story — and clipping at the 95th
-# left large areas flat at the end colour. Higher percentile, wider scale.
-SCALE_PCT = {"t2m": 99.3, "zg500": 98.0, "mslp": 99.0}
-
-# Fields that get the ensemble-mean FIELD contoured over the anomaly fill. For
-# pressure and height the anomaly says how unusual, and the contours say what the
-# pattern actually is — where the ridge and trough sit, whether a low is closed.
-# Standard intervals: 4 hPa and 60 m.
-CONTOUR = {"mslp": (np.arange(880.0, 1084.0, 4.0), 0.6), "zg500": (np.arange(4680.0, 6121.0, 60.0), 0.5)}
-
-
-def _wrap(lon, *fields):
-    """Append the 0 deg column at 360 so contours close across the seam."""
-    if lon[-1] - lon[0] < 350:  # regional domain, nothing to wrap
-        return (lon, *fields)
-    lo = np.r_[lon, lon[0] + 360.0]
-    return (lo, *tuple(np.concatenate([f, f[:, :1]], axis=1) for f in fields))
-
-
-def scale_for(a, pct=95):
-    """Robust symmetric limit: the pct-th percentile of |anomaly|.
-
-    (The first version took a percentile OF a percentile, which inflated the
-    range to +-250 m and washed every map out.)"""
-    v = np.abs(a.values[np.isfinite(a.values)])
-    return float(np.nanpercentile(v, pct)) if v.size else 1.0
-
-
-def _grid(stack, asp, n=5, cols=None):
-    """Figure + per-panel axes rectangles for n weekly panels.
-
-    Returns (fig, rects, cax_rect, note_y, title_y). stack: wide strips one above the other (global Mercator);
-    otherwise a grid, two panels across unless the domain names its own count, with a short last row centred.
-    Explicit geometry: subplots_adjust and a colorbar attached to `axes` fight each other, which left the maps
-    squashed into the lower half."""
-    if stack:
-        panel_w, top_in, bot_in = 11.0, 0.72, 1.15
-        map_h = panel_w * asp
-        fig_w = panel_w + 0.35
-        fig_h = n * (map_h + 0.30) + top_in + bot_in
-        fig = plt.figure(figsize=(fig_w, fig_h))
-        rects = [[0.015, 1.0 - (top_in + (i + 1) * (map_h + 0.30)) / fig_h, 0.968, map_h / fig_h] for i in range(n)]
-        return fig, rects, [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h], 0.12 / fig_h, 1.0 - 0.18 / fig_h
-    cols = cols[n > 6] if cols else 2
-    panel_w, top_in, bot_in, gap_y = PANEL_W[cols], 0.92, 0.98, 0.44
-    map_h = panel_w * asp
-    rows = -(-n // cols)
-    fig_w = cols * panel_w + 0.30
-    fig_h = rows * map_h + (rows - 1) * gap_y + top_in + bot_in
-    fig = plt.figure(figsize=(fig_w, fig_h))
-    w_frac = panel_w / fig_w
-    last = n - (rows - 1) * cols  # panels in the last row, centred as a group
-    rects = []
-    for i in range(n):
-        row, col = divmod(i, cols)
-        y = 1.0 - (top_in + (row + 1) * map_h + row * gap_y) / fig_h
-        x = 0.010 + col * (w_frac + 0.006)
-        if row == rows - 1 and last < cols:
-            x += (cols - last) * (w_frac + 0.006) / 2
-        rects.append([x, y, w_frac * 0.98, map_h / fig_h])
-    return fig, rects, [0.36, 0.44 / fig_h, 0.28, 0.15 / fig_h], 0.06 / fig_h, 1.0 - 0.18 / fig_h
+def in_view(a, dom):
+    """The rows of a the view needs."""
+    return a.isel(latitude=SM.in_view(a.latitude.values, dom))
 
 
 def previous_cycle(tag: str, cycle: str) -> str | None:
@@ -416,25 +244,20 @@ def change(tag, cycle, base, base_kind="model", only=None, prev=None):
     for key, dom in DOMAINS.items():
         if only and key != only:
             continue
-        sub = (
-            d.sel(latitude=slice(dom["extent"][3], dom["extent"][2]))
-            if d.latitude[0] > d.latitude[-1]
-            else d.sel(latitude=slice(dom["extent"][2], dom["extent"][3]))
-        )
+        sub = in_view(d, dom)
         weeks = []
         for w0, w1 in WEEKS:
             days = [L for L in common if w0 <= L <= w1]
             if not days:
                 continue
             weeks.append((w0, days[-1], len(days), sub.sel(L=days).mean("L")))
-        lim = max(scale_for(m, SCALE_PCT.get(tag, 95)) for *_, m in weeks)
-        asp = aspect(key, dom)
-        proj = projection(key, dom)
+        levels = SM.bands(SM.limit([m.values for *_, m in weeks], sub.latitude, sub.longitude, dom, tag))
+        proj = SM.projection(dom)
         stack = dom.get("stack", False)
-        fig, rects, cax_rect, note_y, title_y = _grid(stack, asp, len(weeks), dom.get("cols"))
+        fig, rects, cax_rect, note_y, title_y = SM.weekly_grid(dom, len(weeks))
         for i, ((w0, w1, nd, mn), rect) in enumerate(zip(weeks, rects)):
             ax = fig.add_axes(rect, projection=proj)
-            mesh = _panel(ax, mn, dom, lim, cmap)
+            mesh = _panel(ax, mn, dom, levels, cmap)
             d0 = base + pd.Timedelta(days=w0 - 1)
             d1 = base + pd.Timedelta(days=w1 - 1)
             part = f" ({nd} common days)" if nd < 7 else ""
@@ -449,11 +272,7 @@ def change(tag, cycle, base, base_kind="model", only=None, prev=None):
                 pad=4,
                 loc="left" if stack else "center",
             )
-        cax = fig.add_axes(cax_rect)
-        cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", extend="both")
-        cb.ax.xaxis.set_label_position("top")
-        cb.set_label(f"{title}: this run minus previous run ({unit})", fontsize=10, labelpad=4)
-        cb.ax.tick_params(labelsize=8.5, pad=1.5)
+        SM.colorbar(fig, mesh, fig.add_axes(cax_rect), f"{title}: this run minus previous run ({unit})")
         fig.suptitle(
             f"{dom['label']} — {title}, change vs previous run · GEPS init {base:%Y-%m-%d} minus {pbase:%Y-%m-%d}",
             fontsize=13.5,
@@ -473,7 +292,7 @@ def change(tag, cycle, base, base_kind="model", only=None, prev=None):
         )
         FIGS.mkdir(parents=True, exist_ok=True)
         p = FIGS / f"geps_{key}_{tag}_change.webp"
-        fig.savefig(p, dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+        fig.savefig(p, dpi=dom.get("dpi", SM.DPI), facecolor="white", pil_kwargs={"quality": 82, "method": 6})
         plt.close(fig)
         out.append(p.name)
         print(f"  {p.name}")
@@ -550,26 +369,20 @@ def weekly(tag, cycle, base, base_kind="model", only=None, masked=False):
     for key, dom in DOMAINS.items():
         if only and key != only:
             continue
-        sub = (
-            a.sel(latitude=slice(dom["extent"][3], dom["extent"][2]))
-            if a.latitude[0] > a.latitude[-1]
-            else a.sel(latitude=slice(dom["extent"][2], dom["extent"][3]))
-        )
+        sub = in_view(a, dom)
         means = [sub.sel(L=slice(w0, w1)).mean("L") for w0, w1 in WEEKS]
         fcm = None
         if fc is not None:
             fsub = fc.sel(latitude=sub.latitude)
             fcm = [fsub.sel(L=slice(w0, w1)).mean("L").values for w0, w1 in WEEKS]
-        pct = SCALE_PCT.get(tag, 95)
-        lim = max(scale_for(m, pct) for m in means)
-        asp = aspect(key, dom)
-        proj = projection(key, dom)
+        levels = SM.bands(SM.limit([m.values for m in means], sub.latitude, sub.longitude, dom, tag))
+        proj = SM.projection(dom)
         stack = dom.get("stack", False)
-        fig, rects, cax_rect, note_y, title_y = _grid(stack, asp, len(WEEKS), dom.get("cols"))
+        fig, rects, cax_rect, note_y, title_y = SM.weekly_grid(dom, len(WEEKS))
         for i, ((w0, w1), mn) in enumerate(zip(WEEKS, means)):
             ax = fig.add_axes(rects[i], projection=proj)
-            clev, clw = CONTOUR.get(tag, (None, 0.5))
-            mesh = _panel(ax, mn, dom, lim, cmap, over=(fcm[i] if fcm else None), clev=clev, clw=clw)
+            clev, clw = SM.CONTOUR.get(tag, (None, 0.5))
+            mesh = _panel(ax, mn, dom, levels, cmap, over=(fcm[i] if fcm else None), clev=clev, clw=clw)
             if mask is not None:
                 mark_skill(ax, mask, i)
             d0 = base + pd.Timedelta(days=w0 - 1)
@@ -581,16 +394,13 @@ def weekly(tag, cycle, base, base_kind="model", only=None, masked=False):
                 pad=4,
                 loc="left" if stack else "center",
             )
-        cax = fig.add_axes(cax_rect)
-        cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", extend="both")
-        cb.ax.xaxis.set_label_position("top")
-        cb.set_label(
+        SM.colorbar(
+            fig,
+            mesh,
+            fig.add_axes(cax_rect),
             f"{title} anomaly vs 1991\u20132020 ({unit})"
-            + ("   ·   contours: ensemble mean" if tag in CONTOUR else ""),
-            fontsize=10,
-            labelpad=4,
+            + ("   ·   contours: ensemble mean" if tag in SM.CONTOUR else ""),
         )
-        cb.ax.tick_params(labelsize=8.5, pad=1.5)
         # Only note the thing a reader cannot infer from the colourbar. The
         # colourbar already says "anomaly"; what the anomaly is measured against
         # belongs on the page, not repeated on every figure. The global-mean
@@ -613,7 +423,7 @@ def weekly(tag, cycle, base, base_kind="model", only=None, masked=False):
             fig.text(0.5, note_y, note, ha="center", va="bottom", fontsize=8.5, color="#6f6b64")
         FIGS.mkdir(parents=True, exist_ok=True)
         p = FIGS / f"geps_{key}_{tag}_weekly{'_masked' if mask is not None else ''}.webp"
-        fig.savefig(p, dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+        fig.savefig(p, dpi=dom.get("dpi", SM.DPI), facecolor="white", pil_kwargs={"quality": 82, "method": 6})
         plt.close(fig)
         out.append(p.name)
         print(f"  {p.name}")
@@ -630,23 +440,10 @@ def daily(tag, cycle, base, base_kind="model", only=None):
     for key, dom in DOMAINS.items():
         if only and key != only:
             continue
-        sub = (
-            a.sel(latitude=slice(dom["extent"][3], dom["extent"][2]))
-            if a.latitude[0] > a.latitude[-1]
-            else a.sel(latitude=slice(dom["extent"][2], dom["extent"][3]))
-        )
+        sub = in_view(a, dom)
         fsub = fc.sel(latitude=sub.latitude) if fc is not None else None
-        clev, clw = CONTOUR.get(tag, (None, 0.5))
-        lim = scale_for(sub, SCALE_PCT.get(tag, 95))
-        # Fixed geometry, NOT bbox_inches="tight": tight crops to the drawn
-        # content, so every frame comes out a slightly different pixel size and
-        # the loop jitters. Explicit add_axes gives identical frames, and the
-        # margins below are sized in INCHES so the title and colorbar always fit.
-        asp = aspect(key, dom)
-        proj = projection(key, dom)
-        fw, top_in, bot_in = 7.6, 0.62, 0.66
-        map_h = fw * asp
-        fig_h = map_h + top_in + bot_in
+        clev, clw = SM.CONTOUR.get(tag, (None, 0.5))
+        levels = SM.bands(SM.limit(sub.values, sub.latitude, sub.longitude, dom, tag))
         # flat "<domain>_<field>" directories, not nested: the site's frame player
         # only routes a base ending in /anim to the frames branch, so the region id
         # has to carry the domain (see sst_anim.html ON_FRAMES_BRANCH)
@@ -654,13 +451,12 @@ def daily(tag, cycle, base, base_kind="model", only=None):
         d.mkdir(parents=True, exist_ok=True)
         frames = []
         for i, L in enumerate(sub.L.values):
-            fig = plt.figure(figsize=(fw, fig_h))
-            ax = fig.add_axes([0.0, bot_in / fig_h, 1.0, map_h / fig_h], projection=proj)
+            fig, ax, cax = SM.loop_figure(dom)
             mesh = _panel(
                 ax,
                 sub.sel(L=L),
                 dom,
-                lim,
+                levels,
                 cmap,
                 over=(fsub.sel(L=L).values if fsub is not None else None),
                 clev=clev,
@@ -673,19 +469,18 @@ def daily(tag, cycle, base, base_kind="model", only=None):
                 fontweight="bold",
                 pad=6,
             )
-            cax = fig.add_axes([0.30, 0.34 / fig_h, 0.40, 0.14 / fig_h])
-            cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", extend="both")
-            cb.ax.xaxis.set_label_position("top")
-            cb.set_label(
-                f"{title} anomaly vs 1991\u20132020 ({unit})"
-                + ("   ·   contours: ensemble mean" if tag in CONTOUR else ""),
-                fontsize=9,
-                labelpad=3,
+            SM.colorbar(
+                fig,
+                mesh,
+                cax,
+                SM.loop_label(tag, unit),
+                9,
             )
-            cb.ax.tick_params(labelsize=8, pad=1.5)
             f = d / f"F{i:02d}.webp"
             # loop frames: WebP q65 method 6 (2026-10-05 encode study: ~30-35 % fewer bytes than q82, text/contours/colour bars unchanged at 1x)
-            fig.savefig(f, dpi=100, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+            fig.savefig(
+                f, dpi=dom.get("loop_dpi", SM.LOOP_DPI), facecolor="white", pil_kwargs={"quality": 65, "method": 6}
+            )
             plt.close(fig)
             frames.append(
                 {"idx": i, "file": f.name, "date": valid.strftime("%Y-%m-%d"), "label": f"day {int(L)} · {valid:%b %d}"}

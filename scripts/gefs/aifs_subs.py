@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""AIFS-SUBS on the extended-range page, days 1-46: weekly-mean maps and the change since the previous run, drawn by the GEFS page's
-own map code (gefs_live.map_figure) from a run file in the GEFS format.
+"""AIFS-SUBS on the extended-range page, days 1-46: weekly-mean maps, the change since the previous run and the daily
+loop of the fields in LOOPS, drawn by the GEFS page's own map code (gefs_live.map_figure, daily_loops) from a run file in the GEFS format.
 
 The model is ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, a beta: 46 days at a 24 h step, about
 100 km), run here from the IFS analysis because ECMWF publishes the weights and not the forecasts. Release
@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -39,12 +40,14 @@ import gefs_live as L
 import member_detail as MD
 import palette
 import pandas as pd
+import subx_maps as SM
 from hindcast import STARTS, drift_at
 from mjo_drift import smooth
 
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
 MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 DRIFTING = ("t2m", "pr")
+LOOPS = ("zg500",)  # the fields with a daily loop
 NOTE = "against the ERA5 1991–2020 normal"
 NOTE_DRIFT = (
     "against the model's hindcast climatology at the same lead (20 winters), drawn toward the ERA5 1991–2020 normal "
@@ -267,7 +270,7 @@ def render(date: str, work: Path, site: Path) -> None:
         note = (NOTE_OLR if tag == "olr" else NOTE_DRIFT if tag in drift else NOTE) + (
             "   ·   global mean removed per day" if L.FIELDS[tag][3] else ""
         )
-        for key, dom in L.DOMAINS.items():
+        for key, dom in SM.DOMAINS.items():
             names.append(L.map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         if prev is not None and f"A_{tag}" in prev.files:
             pa = prev[f"A_{tag}"].astype("float64")
@@ -283,7 +286,7 @@ def render(date: str, work: Path, site: Path) -> None:
                     continue
                 diffs.append(np.mean([a[d - 1] - pa[d + gap - 1] for d in com], axis=0))
                 ttl.append(titles[i] + ("" if len(com) == w1 - w0 + 1 else f" ({len(com)} common days)"))
-            for key, dom in L.DOMAINS.items():
+            for key, dom in SM.DOMAINS.items():
                 names.append(
                     L.map_figure(
                         tag,
@@ -300,6 +303,9 @@ def render(date: str, work: Path, site: Path) -> None:
                         f"{L.FIELDS[tag][0]}: this run minus the previous run ({L.FIELDS[tag][1]})",
                     )
                 )
+    anim = out / "anim"
+    anim.mkdir(exist_ok=True)
+    n_frames = L.daily_loops({t: A[t] for t in LOOPS if t in A}, z, base, anim, os.cpu_count() or 2, days[0])
     # the vortex panels, with the previous run's means (kept beside the page's metadata) dashed
     vfile = out / "data" / f"{PREFIX}_vortex.json"
     vprev = json.loads(vfile.read_text()) if vfile.exists() else {}
@@ -338,7 +344,10 @@ def render(date: str, work: Path, site: Path) -> None:
         "figures": names,
     }
     (out / "data" / f"{PREFIX}.json").write_text(json.dumps(meta, indent=1))
-    print(f"{len(names)} figures, {len(A)} fields; change maps vs {meta['change_vs'] or 'none'}", flush=True)
+    print(
+        f"{len(names)} figures, {len(A)} fields, {n_frames} loop frames; change maps vs {meta['change_vs'] or 'none'}",
+        flush=True,
+    )
 
 
 def main() -> int:

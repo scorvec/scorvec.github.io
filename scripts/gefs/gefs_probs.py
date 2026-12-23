@@ -53,6 +53,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import subx_maps as SM
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -65,12 +66,6 @@ P_LO, P_HI = 0.33, 0.70  # colour ramp of the most likely tercile
 TAGS = {"t2m": "2 m temperature", "pr": "Precipitation"}
 CATS = [("below", "Blues"), ("near", "Greys"), ("above", "Reds")]
 CATS_BY_TAG = {"t2m": CATS, "pr": [("below", "YlOrBr"), ("near", "Greys"), ("above", "Greens")]}
-# GEPS's domains (render_maps.DOMAINS) with its tighter North America window for the tercile maps
-DOMAINS = {
-    "na": dict(label="North America", extent=(-132, -58, 22, 62), central=-97, proj="lambert"),
-    "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
-    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
-}
 Z3 = 0.4307272992954576  # the standard normal's upper tercile, Phi(Z3) = 2/3
 
 
@@ -178,72 +173,6 @@ def _plt():
     return plt
 
 
-def projection(dom):
-    import cartopy.crs as ccrs
-
-    k = dom.get("proj", "plate")
-    if k == "lambert":
-        return ccrs.LambertConformal(central_longitude=dom["central"], standard_parallels=(33, 45))
-    if k == "merc":
-        return ccrs.Mercator(
-            central_longitude=dom["central"], min_latitude=dom["extent"][2], max_latitude=dom["extent"][3]
-        )
-    return ccrs.PlateCarree(central_longitude=dom["central"])
-
-
-_ASP: dict = {}
-
-
-def aspect(key, dom):
-    """Height/width of the domain in the projection (render_maps.aspect; Mercator analytic)."""
-    import cartopy.crs as ccrs
-
-    plt = _plt()
-    if key not in _ASP:
-        if dom.get("proj") == "merc":
-
-            def f_(d):
-                return np.log(np.tan(np.pi / 4 + np.deg2rad(d) / 2))
-
-            e = dom["extent"]
-            _ASP[key] = (f_(e[3]) - f_(e[2])) / (2 * np.pi)
-        else:
-            f = plt.figure(figsize=(4, 4))
-            a = f.add_subplot(1, 1, 1, projection=projection(dom))
-            a.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-            x0, x1, y0, y1 = a.get_extent(projection(dom))
-            _ASP[key] = abs((y1 - y0) / (x1 - x0))
-            plt.close(f)
-    return _ASP[key]
-
-
-def _grid(stack, asp, n=5):
-    """render_maps._grid: (fig, rects, cax_rect, note_y, title_y) for n weekly panels."""
-    plt = _plt()
-    if stack:
-        panel_w, top_in, bot_in = 11.0, 0.72, 1.15
-        map_h = panel_w * asp
-        fig_w = panel_w + 0.35
-        fig_h = n * (map_h + 0.30) + top_in + bot_in
-        fig = plt.figure(figsize=(fig_w, fig_h))
-        rects = [[0.015, 1.0 - (top_in + (i + 1) * (map_h + 0.30)) / fig_h, 0.968, map_h / fig_h] for i in range(n)]
-        return fig, rects, [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h], 0.12 / fig_h, 1.0 - 0.18 / fig_h
-    panel_w, top_in, bot_in, gap_y = 5.8, 0.92, 0.98, 0.44
-    map_h = panel_w * asp
-    rows = (n + 1) // 2
-    fig_w = 2 * panel_w + 0.30
-    fig_h = rows * map_h + (rows - 1) * gap_y + top_in + bot_in
-    fig = plt.figure(figsize=(fig_w, fig_h))
-    w_frac = panel_w / fig_w
-    rects = []
-    for i in range(n):
-        row, col = divmod(i, 2)
-        y = 1.0 - (top_in + (row + 1) * map_h + row * gap_y) / fig_h
-        x = (1.0 - w_frac) / 2 if (i == n - 1 and n % 2 == 1) else 0.010 + col * (w_frac + 0.006)
-        rects.append([x, y, w_frac * 0.98, map_h / fig_h])
-    return fig, rects, [0.36, 0.44 / fig_h, 0.28, 0.15 / fig_h], 0.06 / fig_h, 1.0 - 0.18 / fig_h
-
-
 # Label, file prefix and the tercile notes.
 MODEL, PREFIX = "GEFS", "gefs"
 TERC_NOTE = "2016–2025 terciles"
@@ -271,22 +200,16 @@ def draw(tag, base, weeks, kind, n_members, out: Path):
     }
     vmin, vmax = P_LO * 100 - 10, P_HI * 100 + 6
     names = []
-    for key, dom in DOMAINS.items():
-        proj = projection(dom)
+    for key, dom in SM.PROB_DOMAINS.items():
+        proj = SM.projection(dom)
         stack = dom.get("stack", False)
-        fig, rects, cax_rect, _note_y, title_y = _grid(stack, aspect(key + "_prob", dom), len(weeks))
+        fig, rects, cax_rect, _note_y, title_y = SM.weekly_grid(dom, len(weeks))
         for _i, (wk, rect) in enumerate(zip(weeks, rects)):
             ax = fig.add_axes(rect, projection=proj)
-            if dom.get("proj") == "merc":
-                ax.set_global()
-                e = dom["extent"]
-                ax.set_ylim(
-                    proj.transform_point(0.0, e[2], ccrs.PlateCarree())[1],
-                    proj.transform_point(0.0, e[3], ccrs.PlateCarree())[1],
-                )
-            else:
-                ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-            P = wrap(wk[kind])  # (3, lat, lon+1)
+            SM.frame(ax, dom)
+            lat, lon, *P = SM.finer(LAT, LON, *wk[kind], order=1)
+            lon = np.r_[lon, lon[0] + 360.0]
+            P = wrap(np.stack(P))  # (3, lat, lon+1)
             fin = np.isfinite(P).all(0)
             # most likely category; a tie that includes near normal goes to near - an exact three-way tie (the
             # calibration's one third each where r <= 0) would otherwise paint every no-skill cell "below"
@@ -295,8 +218,8 @@ def draw(tag, base, weeks, kind, n_members, out: Path):
             for ci, (cat, _) in enumerate(cats):
                 layer = np.where((best == ci) & fin, pmax * 100.0, np.nan)
                 ax.pcolormesh(
-                    lon_w,
-                    LAT,
+                    lon,
+                    lat,
                     np.ma.masked_invalid(layer),
                     cmap=cmaps[cat],
                     vmin=vmin,
@@ -365,7 +288,7 @@ def draw(tag, base, weeks, kind, n_members, out: Path):
         )
         fig.text(0.5, 0.004, note, ha="center", va="bottom", fontsize=7.0, color="#5a5650")
         p = out / f"{PREFIX}_{key}_{tag}_prob_{kind}.webp"
-        fig.savefig(p, dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+        fig.savefig(p, dpi=dom.get("dpi", SM.DPI), facecolor="white", pil_kwargs={"quality": 82, "method": 6})
         plt.close(fig)
         names.append(p.name)
         print(f"  {p.name}", flush=True)

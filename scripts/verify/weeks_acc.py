@@ -62,6 +62,7 @@ sys.path.insert(0, str(HERE.parent / "lib"))
 sys.path.insert(0, str(HERE.parent / "gefs"))
 import gefs_daily as G  # (the daily reduction, int16 packing)
 import gefs_reforecast as R  # (weeks, .idx reads, GRIB decoding)
+import subx_maps as SM
 import webget
 from latlon import G15, remap, slot366
 
@@ -462,15 +463,13 @@ def geps(a) -> None:
 # --------------------------------------------------------------------------- scores
 def regions(land: np.ndarray) -> dict[str, tuple[str, dict[str, np.ndarray]]]:
     """{region: (label, {field: weights})}: cos(latitude) in the region, over land only for 2 m temperature. North and
-    South America are the pages' map extents (gefs_live.DOMAINS)."""
-    import gefs_live as L
-
+    South America are the pages' map extents (subx_maps.DOMAINS)."""
     lat, lon = G15.lat[:, None], G15.lon[None, :]
     lon180 = np.where(lon > 180, lon - 360, lon)
     box = {"nh": ("Extratropics, 20–90°N", lat >= 20), "tropics": ("Tropics, 20°S–20°N", np.abs(lat) <= 20)}
     for key in ("na", "sa"):
-        w, e, s, n = L.DOMAINS[key]["extent"]
-        box[key] = (L.DOMAINS[key]["label"], (lat >= s) & (lat <= n) & (lon180 >= w) & (lon180 <= e))
+        w, e, s, n = SM.DOMAINS[key]["extent"]
+        box[key] = (SM.DOMAINS[key]["label"], (lat >= s) & (lat <= n) & (lon180 >= w) & (lon180 <= e))
     cos = np.cos(np.radians(lat))
     return {
         r: (label, {t: np.where(m & (land if t == "t2m" else True), cos, 0.0) * np.ones(G15.shape) for t in TAGS})

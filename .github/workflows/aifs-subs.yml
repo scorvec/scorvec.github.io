@@ -72,7 +72,7 @@ jobs:
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_drift_*.npz" || echo "::warning::no drift tables: the temperature and rain maps keep the model's drift"
           ls -la /tmp/subs
           [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
-      - name: Weekly maps and change maps
+      - name: Weekly maps, change maps and the daily loop
         env:
           D: ${{ inputs.date }}
         run: |
@@ -176,13 +176,13 @@ jobs:
             esac
             if [ "$d" -lt "$lim" ]; then gh release delete-asset aifs-subs-run "$n" --yes --repo "$GITHUB_REPOSITORY" || echo "::warning::could not drop $n"; fi
           done
-      - name: Publish the member sheets (frames branch)
+      - name: Publish the member sheets and the daily loops (frames branch)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -d assets/aifssubs/anim/z10m35_aifssubs ]; then
-            scripts/lib/publish_frames_ci.sh assets/aifssubs/anim/z10m35_aifssubs
-          fi
+          dirs=$(find assets/aifssubs/anim -mindepth 1 -maxdepth 1 -type d | sort | tr '\n' ' ')
+          echo "publishing: $dirs"
+          [ -z "$dirs" ] || scripts/lib/publish_frames_ci.sh $dirs
       - name: Commit & push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -46,6 +46,7 @@ sys.path.insert(0, str(HERE))
 import gefs_reforecast as R  # (decode, grid, weeks, v1 packing)
 import gefs_daily as G  # (the shared daily reduction)
 import member_detail as MD
+import subx_maps as SM
 import vortex_members as VM
 
 S3 = "https://noaa-gefs-pds.s3.amazonaws.com"
@@ -326,17 +327,6 @@ FIELDS = {
 # loops and the page's field list follow it
 ANIM_ORDER = ["t2m", "t850", "pr", "mslp", "zg500", "olr", "u850", "u200", "v850", "v200"]
 MASKABLE = ("t2m", "pr", "zg500", "mslp")  # fields with a hindcast skill table
-DOMAINS = {
-    "na": dict(label="North America", extent=(-168, -52, 12, 72), central=-110, proj="lambert"),
-    "sa": dict(label="South America", extent=(-95, -30, -58, 15), central=-62, proj="plate"),
-    "glb": dict(label="Global", extent=(-180, 180, -60, 70), central=180, proj="merc", stack=False),
-    # The pole in the middle, 20°N at the rim, North America at the bottom: the view for the polar vortex and
-    # high-latitude blocking, which the Mercator view cuts off at 70°N. Three panels across, four past six panels.
-    "nh": dict(label="Northern Hemisphere", extent=(-180, 180, 20, 90), central=-100, proj="polar", cols=(3, 4)),
-}
-PANEL_W = {2: 5.8, 3: 4.4, 4: 3.4}  # inches, by the panels across a weekly sheet
-SCALE_PCT = {"t2m": 99.3, "t850": 99.0, "zg500": 98.0, "mslp": 99.0}
-CONTOUR = {"mslp": (np.arange(880.0, 1084.0, 4.0), 0.6), "zg500": (np.arange(4680.0, 6121.0, 60.0), 0.5)}
 MUTED = "#6f6b64"
 # The model named in titles and file names.
 MODEL, PREFIX = "GEFS", "gefs"
@@ -352,143 +342,6 @@ def _plt():
     house.apply()
 
     return plt
-
-
-def projection(dom):
-    import cartopy.crs as ccrs
-
-    k = dom.get("proj", "plate")
-    if k == "lambert":
-        return ccrs.LambertConformal(central_longitude=dom["central"], standard_parallels=(33, 45))
-    if k == "merc":
-        return ccrs.Mercator(
-            central_longitude=dom["central"], min_latitude=dom["extent"][2], max_latitude=dom["extent"][3]
-        )
-    if k == "polar":
-        return ccrs.NorthPolarStereo(central_longitude=dom["central"])
-    return ccrs.PlateCarree(central_longitude=dom["central"])
-
-
-_ASP = {}
-
-
-def aspect(key, dom):
-    import cartopy.crs as ccrs
-
-    plt = _plt()
-    if key in _ASP:
-        return _ASP[key]
-    if dom.get("proj") == "merc":
-
-        def f_(d):
-            return np.log(np.tan(np.pi / 4 + np.deg2rad(d) / 2))
-
-        e = dom["extent"]
-        _ASP[key] = (f_(e[3]) - f_(e[2])) / (2 * np.pi)
-    elif dom.get("proj") == "polar":
-        _ASP[key] = 1.0  # a circle
-    else:
-        f = plt.figure(figsize=(4, 4))
-        a = f.add_subplot(1, 1, 1, projection=projection(dom))
-        a.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-        x0, x1, y0, y1 = a.get_extent(projection(dom))
-        _ASP[key] = abs((y1 - y0) / (x1 - x0))
-        plt.close(f)
-    return _ASP[key]
-
-
-def _grid(stack, asp, n=5, cols=None):
-    plt = _plt()
-    if stack:
-        panel_w, top_in, bot_in = 11.0, 0.72, 1.15
-        map_h = panel_w * asp
-        fig_w = panel_w + 0.35
-        fig_h = n * (map_h + 0.30) + top_in + bot_in
-        fig = plt.figure(figsize=(fig_w, fig_h))
-        rects = [[0.015, 1.0 - (top_in + (i + 1) * (map_h + 0.30)) / fig_h, 0.968, map_h / fig_h] for i in range(n)]
-        return fig, rects, [0.36, 0.62 / fig_h, 0.28, 0.13 / fig_h], 0.12 / fig_h, 1.0 - 0.18 / fig_h
-    cols = cols[n > 6] if cols else (3 if n > 6 else 2)  # more than six weeks go three across, to fit a screen
-    panel_w, top_in, bot_in, gap_y = PANEL_W[cols], 0.92, 0.98, 0.44
-    map_h = panel_w * asp
-    rows = -(-n // cols)
-    fig_w = cols * panel_w + 0.30
-    fig_h = rows * map_h + (rows - 1) * gap_y + top_in + bot_in
-    fig = plt.figure(figsize=(fig_w, fig_h))
-    w_frac = panel_w / fig_w
-    last = n - (rows - 1) * cols  # panels in the last row, centred as a group
-    rects = []
-    for i in range(n):
-        row, col = divmod(i, cols)
-        y = 1.0 - (top_in + (row + 1) * map_h + row * gap_y) / fig_h
-        x = 0.010 + col * (w_frac + 0.006)
-        if row == rows - 1 and last < cols:
-            x += (cols - last) * (w_frac + 0.006) / 2
-        rects.append([x, y, w_frac * 0.98, map_h / fig_h])
-    return fig, rects, [0.36, 0.44 / fig_h, 0.28, 0.15 / fig_h], 0.06 / fig_h, 1.0 - 0.18 / fig_h
-
-
-def _panel(ax, lat, lon, v, dom, lim, cmap, over=None, clev=None, clw=0.5):
-    import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
-    import matplotlib.path as mpath
-
-    polar = dom.get("proj") == "polar"
-    if dom.get("proj") == "merc":
-        ax.set_global()
-        pr = ax.projection
-        e = dom["extent"]
-        ax.set_ylim(
-            pr.transform_point(0.0, e[2], ccrs.PlateCarree())[1], pr.transform_point(0.0, e[3], ccrs.PlateCarree())[1]
-        )
-    elif polar:
-        # a square box first: the round edge is laid out in the box's own coordinates, and in a box the map does
-        # not fill it clips the lines short of the rim
-        (fw, fh), (x, y, w, h) = ax.figure.get_size_inches(), ax.get_position().bounds
-        side = 0.95 * min(w * fw, h * fh)
-        ax.set_position([x + (w - side / fw) / 2, y + h - side / fh, side / fw, side / fh])  # room left below
-        ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-        turn = np.linspace(0, 2 * np.pi, 180)
-        ax.set_boundary(mpath.Path(0.5 + 0.5 * np.c_[np.sin(turn), np.cos(turn)]), transform=ax.transAxes)
-    else:
-        ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-    lo = np.where(lon > 180, lon - 360, lon)
-    o = np.argsort(lo)
-    m = ax.pcolormesh(
-        np.r_[lo[o], lo[o][0] + 360.0] if polar else lo[o],  # no gap at the seam
-        lat,
-        np.concatenate([v[:, o], v[:, o][:, :1]], axis=1) if polar else v[:, o],
-        cmap=cmap,
-        vmin=-lim,
-        vmax=lim,
-        shading="auto",
-        transform=ccrs.PlateCarree(),
-        rasterized=True,
-    )
-    if over is not None and clev is not None:
-        lo_c = np.r_[lo[o], lo[o][0] + 360.0]
-        ov = np.concatenate([over[:, o], over[:, o][:, :1]], axis=1)
-        if polar:
-            # the points are projected before the lines are traced: lines projected after it stop short of the rim
-            xy = ax.projection.transform_points(ccrs.PlateCarree(), *np.meshgrid(lo_c, lat))
-            cs = ax.contour(xy[..., 0], xy[..., 1], ov, levels=clev, colors="#1f1f1f", linewidths=clw)
-        else:
-            cs = ax.contour(lo_c, lat, ov, levels=clev, colors="#1f1f1f", linewidths=clw, transform=ccrs.PlateCarree())
-        ax.clabel(cs, cs.levels[::2], inline=True, fontsize=6, fmt="%.0f")
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#3a3a3a")
-    ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#6a6a6a")
-    if not polar:
-        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.18, edgecolor="#9a9a9a")
-    return m
-
-
-def scale_for(v, pct=95):
-    v = np.abs(v[np.isfinite(v)])
-    return float(np.nanpercentile(v, pct)) if v.size else 1.0
-
-
-def domain_rows(dom):
-    e = dom["extent"]
-    return (R.LAT >= e[2] - 3) & (R.LAT <= e[3] + 3)  # noqa: SIM300  coordinate array R.LAT, not a constant
 
 
 def map_figure(
@@ -509,17 +362,17 @@ def map_figure(
     """One weekly figure, the GEPS page's geometry. `hatcher(ax, i)` marks panel i's skill (the `_masked` variant)."""
     plt = _plt()
     title, unit, cmap, _demean, scale = FIELDS[tag]
-    rows = domain_rows(dom)
+    rows = SM.in_view(R.LAT, dom)
     lat = R.LAT[rows]
     means = [w[rows] * scale for w in weeks_anom]
-    lim = max(scale_for(m, SCALE_PCT.get(tag, 95)) for m in means)
+    levels = SM.bands(SM.limit(means, lat, R.LON, dom, tag))
     stack = dom.get("stack", False)
-    fig, rects, cax_rect, note_y, title_y = _grid(stack, aspect(key, dom), len(means), dom.get("cols"))
-    clev, clw = CONTOUR.get(tag, (None, 0.5))
+    fig, rects, cax_rect, note_y, title_y = SM.weekly_grid(dom, len(means))
+    clev, clw = SM.CONTOUR.get(tag, (None, 0.5))
     for i, (mn, rect) in enumerate(zip(means, rects)):
-        ax = fig.add_axes(rect, projection=projection(dom))
+        ax = fig.add_axes(rect, projection=SM.projection(dom))
         over = (weeks_fc[i][rows] * scale) if (weeks_fc is not None and kind == "weekly") else None
-        mesh = _panel(ax, lat, R.LON, mn, dom, lim, cmap, over=over, clev=clev, clw=clw)
+        mesh = SM.panel(ax, lat, R.LON, mn, dom, levels, cmap, over=over, clev=clev, clw=clw)
         if hatcher is not None:
             hatcher(ax, i)
         ax.set_title(
@@ -529,16 +382,13 @@ def map_figure(
             pad=4,
             loc="left" if stack else "center",
         )
-    cax = fig.add_axes(cax_rect)
-    cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", extend="both")
-    cb.ax.xaxis.set_label_position("top")
-    cb.set_label(
+    SM.colorbar(
+        fig,
+        mesh,
+        fig.add_axes(cax_rect),
         cb_label
-        or (f"{title} anomaly vs 1991–2020 ({unit})" + ("   ·   contours: ensemble mean" if tag in CONTOUR else "")),
-        fontsize=10,
-        labelpad=4,
+        or (f"{title} anomaly vs 1991–2020 ({unit})" + ("   ·   contours: ensemble mean" if tag in SM.CONTOUR else "")),
     )
-    cb.ax.tick_params(labelsize=8.5, pad=1.5)
     head = "weekly means" if kind == "weekly" else "change vs previous run"
     fig.suptitle(
         f"{dom['label']} — {title}, {head} · {MODEL} init {base:%Y-%m-%d}",
@@ -550,7 +400,7 @@ def map_figure(
     if note:
         fig.text(0.5, note_y, note, ha="center", va="bottom", fontsize=8.5, color=MUTED)
     p = out / f"{PREFIX}_{key}_{tag}_{kind}{suffix}.webp"
-    fig.savefig(p, dpi=105, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+    fig.savefig(p, dpi=dom.get("dpi", SM.DPI), facecolor="white", pil_kwargs={"quality": 82, "method": 6})
     plt.close(fig)
     return p.name
 
@@ -585,50 +435,42 @@ def weekly_of(a):
 
 # ── daily animation: one frame per forecast day, the GEPS page's render_maps.daily() geometry ──────────────────
 def _frames_job(spec):
-    tag, key, dom, a, fc, base_iso, outdir = spec
+    tag, key, dom, a, fc, model, base, day1, outdir = spec
     plt = _plt()
-    base = dt.date.fromisoformat(base_iso)
     title, unit, cmap, _demean, scale = FIELDS[tag]
-    rows = domain_rows(dom)
+    rows = SM.in_view(R.LAT, dom)
     lat = R.LAT[rows]
     sub = a[:, rows] * scale
     fsub = fc[:, rows] * scale if fc is not None else None
-    clev, clw = CONTOUR.get(tag, (None, 0.5))
-    lim = scale_for(sub, SCALE_PCT.get(tag, 95))
-    asp = aspect(key, dom)
-    fw, top_in, bot_in = 7.6, 0.62, 0.66
-    map_h = fw * asp
-    fig_h = map_h + top_in + bot_in
+    clev, clw = SM.CONTOUR.get(tag, (None, 0.5))
+    levels = SM.bands(SM.limit(sub, lat, R.LON, dom, tag))
     d = Path(outdir) / f"{key}_{tag}"
     d.mkdir(parents=True, exist_ok=True)
     for old in d.glob("F*.webp"):
         old.unlink()
     frames = []
     for i in range(sub.shape[0]):
-        fig = plt.figure(figsize=(fw, fig_h))
-        ax = fig.add_axes([0.0, bot_in / fig_h, 1.0, map_h / fig_h], projection=projection(dom))
-        mesh = _panel(
-            ax, lat, R.LON, sub[i], dom, lim, cmap, over=(fsub[i] if fsub is not None else None), clev=clev, clw=clw
+        fig, ax, cax = SM.loop_figure(dom)
+        mesh = SM.panel(
+            ax, lat, R.LON, sub[i], dom, levels, cmap, over=(fsub[i] if fsub is not None else None), clev=clev, clw=clw
         )
-        valid = base + dt.timedelta(days=i)
+        valid = day1 + dt.timedelta(days=i)
         ax.set_title(
-            f"{dom['label']} — {title} anomaly\n{MODEL} init {base:%b %d} · day {i + 1}, valid {valid:%a %d %b}",
+            f"{dom['label']} — {title} anomaly\n{model} init {base:%b %d} · day {i + 1}, valid {valid:%a %d %b}",
             fontsize=11,
             fontweight="bold",
             pad=6,
         )
-        cax = fig.add_axes([0.30, 0.34 / fig_h, 0.40, 0.14 / fig_h])
-        cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", extend="both")
-        cb.ax.xaxis.set_label_position("top")
-        cb.set_label(
-            f"{title} anomaly vs 1991–2020 ({unit})" + ("   ·   contours: ensemble mean" if tag in CONTOUR else ""),
-            fontsize=9,
-            labelpad=3,
+        SM.colorbar(
+            fig,
+            mesh,
+            cax,
+            SM.loop_label(tag, unit),
+            9,
         )
-        cb.ax.tick_params(labelsize=8, pad=1.5)
         f = d / f"F{i:02d}.webp"
         # loop frames: WebP q65 method 6 (~30-35 % fewer bytes than q82; text, contours and colour bars unchanged at 1x)
-        fig.savefig(f, dpi=100, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+        fig.savefig(f, dpi=dom.get("loop_dpi", SM.LOOP_DPI), facecolor="white", pil_kwargs={"quality": 65, "method": 6})
         plt.close(fig)
         frames.append({"idx": i, "file": f.name, "date": valid.isoformat(), "label": f"day {i + 1} · {valid:%b %d}"})
     return f"{key}_{tag}", title, frames
@@ -649,8 +491,9 @@ def fetch_features() -> None:
         next(iter(feature.with_scale(scale).geometries()), None)
 
 
-def daily_loops(A, z, base, anim: Path, procs: int):
-    """The daily loops of the fields in A, every domain, and each domain's manifest (fields in ANIM_ORDER)."""
+def daily_loops(A, z, base, anim: Path, procs: int, day1: dt.date | None = None):
+    """The daily loops of the fields in A, every domain, and each domain's manifest (fields in ANIM_ORDER). day1 is the
+    valid date of the first day, the start date unless given."""
     from concurrent.futures import ProcessPoolExecutor
 
     specs = [
@@ -659,22 +502,31 @@ def daily_loops(A, z, base, anim: Path, procs: int):
             k,
             dom,
             A[t].astype("float32"),
-            (z[f"e_{t}"] if t in CONTOUR else None),
-            base.isoformat(),
+            (z[f"e_{t}"] if t in SM.CONTOUR else None),
+            MODEL,
+            base,
+            day1 or base,
             str(anim),
         )
-        for k, dom in DOMAINS.items()
+        for k, dom in SM.DOMAINS.items()
         for t in ANIM_ORDER
         if t in A
     ]
-    regions = {k: {} for k in DOMAINS}
+    regions = {k: {} for k in SM.DOMAINS}
     with ProcessPoolExecutor(procs) as ex:
         for rid, title, frames in ex.map(_frames_job, specs):
             regions[rid.split("_")[0]][rid] = {"label": title, "frames": frames}
-    for k in DOMAINS:
+    for k in SM.DOMAINS:
         ordered = {f"{k}_{t}": regions[k][f"{k}_{t}"] for t in ANIM_ORDER if f"{k}_{t}" in regions[k]}
         (anim / f"{PREFIX}_{k}_manifest.json").write_text(
-            json.dumps({"ver": int(time.time()), "selectorLabel": "Field", "regions": ordered, "default": f"{k}_t2m"})
+            json.dumps(
+                {
+                    "ver": int(time.time()),
+                    "selectorLabel": "Field",
+                    "regions": ordered,
+                    "default": next(iter(ordered), None),
+                }
+            )
         )
     return sum(len(r["frames"]) for k in regions for r in regions[k].values())
 
@@ -1158,7 +1010,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
         wk = weekly_of(A[tag])
         fc = weekly_of(z[f"e_{tag}"].astype("float64"))
         note = "global mean removed per day" if FIELDS[tag][3] else ""
-        for key, dom in DOMAINS.items():
+        for key, dom in SM.DOMAINS.items():
             names.append(map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         if SK is not None and tag in MASKABLE:
             try:
@@ -1176,7 +1028,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                     return SK.marks(ax, R.LAT, R.LON, m[0][i], m[1][i], ccrs.PlateCarree())
 
                 mnote = (note + "   ·   " if note else "") + SK.MASK_NOTE[tag]
-                for key, dom in DOMAINS.items():
+                for key, dom in SM.DOMAINS.items():
                     names.append(
                         map_figure(
                             tag, wk, fc, base, key, dom, out, "weekly", titles, mnote, hatcher=hat, suffix="_masked"
@@ -1192,7 +1044,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                 diffs.append(np.mean([A[tag][d - 1] - pa[d + gap - 1] for d in com], axis=0))
                 ttl.append(titles[i] + ("" if len(com) == 7 else f" ({len(com)} common days)"))
             pdate = base - dt.timedelta(days=gap)
-            for key, dom in DOMAINS.items():
+            for key, dom in SM.DOMAINS.items():
                 names.append(
                     map_figure(
                         tag,

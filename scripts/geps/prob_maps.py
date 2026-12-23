@@ -55,6 +55,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+import subx_maps as SM
 
 house.apply()
 import cartopy.crs as ccrs
@@ -88,10 +89,6 @@ TAGS = {"t2m": ("2 m temperature", 1.0), "pr": ("Precipitation", 86400.0)}
 CATS = [("below", "Blues"), ("near", "Greys"), ("above", "Reds")]
 # precipitation reads dry/wet, not cold/warm: brown below, green above
 CATS_BY_TAG = {"t2m": CATS, "pr": [("below", "YlOrBr"), ("near", "Greys"), ("above", "Greens")]}
-# the tercile maps are read for the populated part of the continent: a tighter
-# North America window than the anomaly maps use (which keep the Arctic and
-# the Pacific for the circulation)
-DOMAIN_OVERRIDE = {"na": dict(label="North America", extent=(-132, -58, 22, 62), central=-97, proj="lambert")}
 phi = np.vectorize(lambda x: 0.5 * (1.0 + erf(x / sqrt(2.0))))
 
 
@@ -192,34 +189,24 @@ def draw(tag, cycle, base, weeks, kind):
         for c, cm in cats
     }
     vmin, vmax = P_LO * 100 - 10, P_HI * 100 + 6
-    for key, dom0 in rm.DOMAINS.items():
-        if dom0.get("proj") == "polar":
-            continue  # the tercile maps keep to the three regional and global views
-        dom = DOMAIN_OVERRIDE.get(key, dom0)
-        akey = key + ("_prob" if key in DOMAIN_OVERRIDE else "")
-        asp = rm.aspect(akey, dom)
-        proj = rm.projection(akey, dom)
+    for key, dom in SM.PROB_DOMAINS.items():
+        proj = SM.projection(dom)
         stack = dom.get("stack", False)
-        fig, rects, cax_rect, _note_y, title_y = rm._grid(stack, asp, len(weeks))
+        fig, rects, cax_rect, _note_y, title_y = SM.weekly_grid(dom, len(weeks))
         for i, (wk, rect) in enumerate(zip(weeks, rects)):
             ax = fig.add_axes(rect, projection=proj)
-            if dom.get("proj") == "merc":
-                ax.set_global()
-                e = dom["extent"]
-                y0 = proj.transform_point(0.0, e[2], ccrs.PlateCarree())[1]
-                y1 = proj.transform_point(0.0, e[3], ccrs.PlateCarree())[1]
-                ax.set_ylim(y0, y1)
-            else:
-                ax.set_extent(dom["extent"], crs=ccrs.PlateCarree())
-            P = wrap(wk[kind])  # (3, lat, lon+1)
+            SM.frame(ax, dom)
+            flat, flon, *P = SM.finer(lat, lon, *wk[kind], order=1)
+            flon = np.r_[flon, flon[0] + 360.0]
+            P = wrap(np.stack(P))  # (3, lat, lon+1)
             fin = np.isfinite(P).all(0)
             best = most_likely(P)
             pmax = np.max(np.where(np.isfinite(P), P, -1), axis=0)
             for ci, (cat, _) in enumerate(cats):
                 layer = np.where((best == ci) & fin, pmax * 100.0, np.nan)
                 ax.pcolormesh(
-                    lon_w,
-                    lat,
+                    flon,
+                    flat,
                     np.ma.masked_invalid(layer),
                     cmap=cmaps[cat],
                     vmin=vmin,
@@ -289,9 +276,9 @@ def draw(tag, cycle, base, weeks, kind):
         for d in (FIGS, SITE):
             fig.savefig(
                 d / f"geps_{key}_{tag}_prob_{kind}.webp",
-                dpi=105,
+                dpi=dom.get("dpi", SM.DPI),
                 facecolor="white",
-                pil_kwargs={"quality": 88, "method": 6},
+                pil_kwargs={"quality": 82, "method": 6},
             )
         plt.close(fig)
         print(f"  geps_{key}_{tag}_prob_{kind}.webp")
