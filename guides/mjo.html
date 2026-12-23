@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Methods: the MJO forecast page · Shawn Corvec</title>
-<meta name="description" content="What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the MJO with the El Niño pattern taken out and its phase reading, and the successive ECMWF RMM forecasts.">
+<meta name="description" content="What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the MJO with the El Niño pattern taken out and its phase reading, and the phase diagram of every ensemble, run by run.">
 <link rel="canonical" href="https://scorvec.com/guides/mjo.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Methods: the MJO forecast page">
-<meta property="og:description" content="What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the MJO with the El Niño pattern taken out and its phase reading, and the successive ECMWF RMM forecasts.">
+<meta property="og:description" content="What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the MJO with the El Niño pattern taken out and its phase reading, and the phase diagram of every ensemble, run by run.">
 <meta property="og:url" content="https://scorvec.com/guides/mjo.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -20,7 +20,7 @@
  "@context": "https://schema.org",
  "@type": "TechArticle",
  "headline": "Methods: the MJO forecast page",
- "description": "What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the MJO with the El Niño pattern taken out and its phase reading, and the successive ECMWF RMM forecasts.",
+ "description": "What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the MJO with the El Niño pattern taken out and its phase reading, and the phase diagram of every ensemble, run by run.",
  "url": "https://scorvec.com/guides/mjo.html",
  "inLanguage": "en",
  "author": {
@@ -271,12 +271,12 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › MJO forecast page</p>
   <h1>Methods: the MJO forecast page</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/mjo.html">Open the MJO forecast page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Forecast</dt><dd><a href="#models">All ensembles</a><a href="#chi">Time&ndash;longitude chart</a><a href="#chimap">MJO-filtered velocity potential anomalies</a><a href="#rmm">ECMWF successive runs</a></dd><dt>Impacts</dt><dd><a href="#mi">Impacts by phase and season</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Forecast</dt><dd><a href="#models">Phase diagram</a><a href="#chi">Time&ndash;longitude chart</a><a href="#chimap">MJO-filtered velocity potential anomalies</a></dd><dt>Impacts</dt><dd><a href="#mi">Impacts by phase and season</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
-<p>The Madden&ndash;Julian Oscillation in the global ensembles: every model's forecast on one phase diagram (AIFS-ENS,
+<p>The Madden&ndash;Julian Oscillation in the global ensembles: every ensemble's forecast, run by run, on one phase diagram (AIFS-ENS,
 IFS-ENS, GEFS, GEPS and AIFS-SUBS, standard or ENSO-removed index), a time&ndash;longitude chart of the MJO with the El&nbsp;Ni&ntilde;o
-pattern taken out, the ECMWF runs one after another, and what each phase has meant for temperature, rain and the flow.
+pattern taken out, and what each phase has meant for temperature, rain and the flow.
 The waves around the MJO
 are on the <a href="/tropical-waves.html">tropical waves page</a>.</p>
 </section>
@@ -284,13 +284,23 @@ are on the <a href="/tropical-waves.html">tropical waves page</a>.</p>
 <h2>Forecast</h2>
 
 <section id="models">
-<h3>All ensembles</h3>
+<h3>Phase diagram</h3>
 <p class="open"><a href="/mjo.html#models">Open this figure</a></p>
-<p>The Wheeler&ndash;Hendon phase diagram with the observed track of the last 40 days and the ensemble-mean forecast of each
-model, a numbered bead every five days, every seven on the longer horizons. Each of the eight phases has its own colour, the
-frame names the region where the MJO&rsquo;s rain is, and inside the white disc the amplitude is below 1 and there is no
-MJO. Members are off by default and faint when on. ECMWF&rsquo;s ensembles reach day 15, GEFS and GEPS day 35 and
-AIFS-SUBS day 46.</p>
+<p>The slider steps through the ECMWF runs of the last 30 days, two a day. Beside each stands the newest run of the other
+ensembles at that time; the date under a name is that run&rsquo;s start, and pressing the name takes the ensemble off or
+puts it back. An ensemble with no run recent enough (two and a half days for GEFS and AIFS-SUBS, four and a half for GEPS, which
+runs twice a week) is left out. The archive starts on 4 December 2026 for the winds, on 9 December for the velocity potential,
+and on 23 December for AIFS-SUBS. The scales are set by the whole archive, so from one run to the next only the tracks move.</p>
+<p><b>The wheel.</b> The observed track of the 40 days before the run in black, fainter with age, and each ensemble&rsquo;s
+mean with a numbered bead every five days, every seven on the longer horizons. For an older run the dashed black line is what
+was observed afterwards. Each of the eight phases has its own colour, the frame names the region where the MJO&rsquo;s rain is,
+and inside the white disc the amplitude is below 1 and there is no MJO. With the spread on, the ellipse around a bead holds half
+of the members that day (from their covariance, as for a bivariate normal).</p>
+<p><b>The panels.</b> The same runs against the date: the members&rsquo; amplitude (the line is their median, the band
+holds the middle half), the phase observed each day, and for each ensemble the share of members in each phase, in the
+wheel&rsquo;s colours, grey for members below amplitude 1. The mean of the members has a smaller amplitude than a typical
+member once they spread, so a track can sit inside the disc while most members are outside it; the shares are the ones to
+read for how many members keep an MJO. ECMWF&rsquo;s ensembles reach day 15, GEFS and GEPS day 35 and AIFS-SUBS day 46.</p>
 <p>Every model is projected the same way: the 15&deg;S&ndash;15&deg;N band means of the 850 and 200&nbsp;hPa zonal wind, anomalies
 against the 1979&ndash;2001 reference climatology with the previous 120-day mean removed, projected onto the wind parts of the Wheeler &amp;
 Hendon (2004) EOFs and normalised to unit variance. OLR is left out because AIFS-ENS does not output it; the GEFS and GEPS pages
@@ -307,8 +317,8 @@ same 120-day window, and c is the regression of the 120-day-filtered equatorial 
 projected onto the MJO patterns, fitted on ERA5 (ARCO) 2003&ndash;2024 with ERSST&nbsp;v6 Ni&ntilde;o-3.4. Checked on the observed RMM (computed here from ERA5) over 1980&ndash;2002, years the fit did not use (8,401 days): the wind-only index&rsquo;s correlation with the Ni&ntilde;o-3.4 change falls from -0.19 to +0.03 (RMM1), and the cleaned index follows the full three-field index, cleaned the same way, at r&nbsp;0.99/0.99 (RMM1/RMM2). While an El Ni&ntilde;o grows, the correction changes the share of &ldquo;active&rdquo; days: JAS 2009 0.40 &rarr; 0.49; JAS 2015 0.34 &rarr; 0.28; JAS 2023 0.38 &rarr; 0.28.
 From June to December the cleaned index also subtracts &Delta;DMI&nbsp;&times;&nbsp;d: &Delta;DMI is the Indian Ocean Dipole index (western minus south-eastern tropical Indian Ocean, Saji et al. 1999; NOAA OISST, 31-day mean) minus its mean over the same window, and d is the slope of the ENSO-corrected index on it, fitted on the observed RMM 2003&ndash;2024 with the ERSST&nbsp;v6 DMI (-0.30 per &deg;C on RMM1; its RMM2 part is not significant and is not applied). A growing positive IOD&rsquo;s easterlies over the equatorial Indian Ocean otherwise hold the index in phases 8&ndash;1&ndash;2, as in the autumns of 1982, 1997 and 2026. Over 1980&ndash;2002 the term removes RMM1&rsquo;s correlation with the DMI change (-0.08 &rarr; +0.00), and the slope refitted on those years alone is -0.32. The forecast holds both indices at their latest values, since they change little in 15 days; past that, on the longer runs, the correction is a rougher guide. The corrections are linear, so they remove
 part of a growing El Ni&ntilde;o&rsquo;s projection, not all of it; the status line therefore also quotes NOAA&rsquo;s OLR-based
-real-time OMI (ROMI), which removes the previous 40 days and so is far less sensitive to slow signals. ECMWF&rsquo;s 12Z runs are
-offset-corrected onto the 00Z family as in the successive-runs view.</p>
+real-time OMI (ROMI), which removes the previous 40 days and so is far less sensitive to slow signals. At the same valid time the ECMWF 12&nbsp;UTC runs
+sit off the 00&nbsp;UTC runs by an amount that grows with lead, so each has the mean difference of the last seven AIFS-ENS pairs removed, lead by lead.</p>
 <p>The <b>velocity-potential index</b> (VPM) is the method of Ventrice et al. (2013): the same diagram with OLR replaced by the 200&nbsp;hPa velocity potential: the 15&deg;S&ndash;15&deg;N means of velocity potential and of the 850 and 200&nbsp;hPa zonal winds, each less its annual cycle and its previous 120-day mean, projected on their two leading joint patterns and scaled so an amplitude of 1 means what it means for the RMM. Ventrice et al. fitted the patterns on ERA-Interim; here they are refitted on ERA5 1991&ndash;2020. Velocity potential is smooth and planetary in scale, so it carries the MJO&rsquo;s divergent circulation across the Maritime Continent and the Pacific, where cloud is patchy. Against the observed RMM, with the patterns refitted on years left out, it correlates at r&nbsp;0.90/0.91 and is within one phase of it on 99.9&nbsp;% of the days both are active. Its ENSO slope is -0.39 per &deg;C of &Delta;N34 on VPM1 (95&nbsp;% -0.45 to -0.31); VPM2&rsquo;s is not significant and is not applied. Every ensemble carries it; GEPS, GEFS and AIFS-SUBS less their hindcast drift; the ECMWF members are not corrected for drift. The observed track is the AIFS-ENS control at 0&nbsp;h, with ERA5 winds before 10 December 2026.</p>
 <p class="src"><b>Sources.</b> ECMWF AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 ECMWF,
   source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>,
@@ -316,7 +326,7 @@ offset-corrected onto the 00Z family as in the successive-runs view.</p>
   arising from their use. ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF
   open-data analyses and not an ECMWF forecast. NOAA GEFS (AWS open data). ECCC GEPS (MSC Datamart; Data Source: Environment and Climate Change Canada).
   ERA5 (ARCO), contains modified Copernicus Climate Change Service information 2026; NOAA OISST v2.1 and ERSST v6 (NOAA NCEI /
-  PSL); ROMI (NOAA PSL / CPC OLR); the observed RMM, computed here from ERA5 (ARCO and WeatherBench2).
+  PSL); the observed RMM, computed here from ERA5 (ARCO and WeatherBench2).
   Methods: RMM, Wheeler &amp; Hendon (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932,
   <a href="https://doi.org/10.1175/1520-0493(2004)132%3C1917:AARMMI%3E2.0.CO;2">doi:10.1175/1520-0493(2004)132&lt;1917:AARMMI&gt;2.0.CO;2</a>);
   VPM, Ventrice, Wheeler, Hendon, Schreck, Thorncroft &amp; Kiladis (2013, <i>Mon. Wea. Rev.</i> 141, 4197&ndash;4210,
@@ -383,7 +393,7 @@ wave, and two or three green bands around the equator at once are too short a wa
 
 <p><b>Reading it with care.</b> Velocity potential is a smooth field made mostly of the largest scales, so it shows a
 weak MJO's circulation more readily than its rain: a contour here is not a promise of rain under it.</p>
-<p class="src"><b>Sources.</b> Updated 2026-12-23 21:22Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+<p class="src"><b>Sources.</b> Updated 2026-12-23 21:56Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
@@ -423,7 +433,7 @@ a little stronger.</p>
 what the record and the early forecast days were doing, so the band there moves more smoothly than a real MJO might.
 The maps are the MJO's band only; a burst of convection that does not move east, however large, shows weakly or not at
 all.</p>
-<p class="src"><b>Sources.</b> Updated 2026-12-23 21:22Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+<p class="src"><b>Sources.</b> Updated 2026-12-23 21:56Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>, and its GEPS8 hindcast 2001&ndash;2020; NOAA GEFSv12 and its reforecast 2000&ndash;2019 (NOAA Open Data Dissemination).
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
@@ -431,28 +441,6 @@ all.</p>
   Wheeler &amp; Kiladis (1999).</p>
 </section>
 
-<section id="rmm">
-<h3>ECMWF successive runs</h3>
-<p class="open"><a href="/mjo.html#rmm">Open this figure</a></p>
-<p>The Real-time Multivariate MJO (RMM) phase diagram of Wheeler and Hendon (2004) for the ECMWF <b>AIFS-ENS</b>
-ensemble, 51 members to day 15, one run after another. The projection uses three fields: the 850 and 200&nbsp;hPa zonal
-winds and a stand-in for outgoing longwave radiation built from the standardised tropical precipitation with its sign
-reversed (rain and OLR are closely anticorrelated); a run whose precipitation has not arrived is projected on the
-winds alone. The physics-based <b>IFS-ENS</b> (50 members) from the same start is drawn in navy by the same method
-once its data has landed, an hour or two later, so the two can be compared directly.</p>
-<p><b>Reading the figure.</b> Left, the phase wheel: each of the eight phases has its own colour, the frame names the region where the MJO's rain is, and the white disc in the middle is an amplitude below 1, where there is no MJO. The black line is the observed track, fainter with age and dated every ten days; the coloured line is the mean of the members, with a numbered bead on the lead days marked. Around each bead the ellipse holds half of the members that day (from their covariance, as for a bivariate normal); on these 15-day runs every member is also a dot. Right, the same forecast against the date: the members' amplitude (the line is their median, the darker band holds half of them and the lighter band four fifths), and under it the share of members in each phase on each day, in the wheel's colours, grey for members below amplitude 1. An observed day fills its column with the one phase it was in. The mean of the members has a smaller amplitude than a typical member once they spread, so the wheel's coloured line can sit inside the disc while most members are outside it; the share panel is the one to read for how many members keep an MJO.</p>
-<p>At the same valid time the AIFS-ENS 12&nbsp;UTC runs
-sit off the 00&nbsp;UTC runs by an amount that grows with lead, so each 12&nbsp;UTC run has the mean difference of the
-last seven pairs removed, lead by lead. The observed track is ERA5 up to mid-July 2026 and, since then, the AIFS-ENS
-control at step 0 of each run (winds only; from 30 May to 12 October 2026 its phase sat within a median 5&deg; of the
-ERA5 RMM's on active days).</p>
-<p>This index keeps a changing El&nbsp;Ni&ntilde;o in it, so the caption under the figure opens with what the same
-forecast shows once ENSO is removed.</p>
-<p class="src"><b>Sources.</b> Updated 2026-12-23 21:22Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
-  Methodology: NOAA CPC / Wheeler &amp; Hendon (2004), EOFs from NOAA OLR +
-  NCEP wind with the 120-day low-frequency filter removed; pseudo-OLR from
-  &minus;standardized daily precip vs an ERA5 1991&ndash;2020 band climatology.</p>
-</section>
 
 <h2>Impacts</h2>
 

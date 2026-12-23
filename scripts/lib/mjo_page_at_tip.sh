@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild mjo.html on main's CURRENT tip inside a workflow commit loop (2026-10-08).
 #
-# Call after `git reset --hard origin/main` + restoring the run's snapshot (and after the frame pruning), before
+# Call after `git reset --hard origin/main` + restoring the run's snapshot before
 # `git add`. mjo.html is generated (scripts/mjo/generate_page.py, which also stamps the site chrome), and the
 # snapshot carries the copy this run generated from ITS checkout. If the generator, the chrome or the page itself
 # changed on main while the run was going, restoring that copy would put the old page back (the geps.yml / sst.yml

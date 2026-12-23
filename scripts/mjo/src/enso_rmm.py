@@ -177,7 +177,7 @@ def daily_terms(t: pd.DatetimeIndex, n34: pd.Series, dmi: pd.Series | None) -> t
 
 
 def clean_forecast(rmm: xr.Dataset, dn: float, c: np.ndarray, label: str, dd: float = 0.0, d=(0.0, 0.0)) -> xr.Dataset:
-    """The cleaned wind-only forecast in the shape plot.plot_rmm expects (rmm1/rmm2 over member x lead_day)."""
+    """The cleaned wind-only forecast as rmm1/rmm2 over member x lead_day."""
     s = dn * np.asarray(c) + dd * np.asarray(d)
     out = xr.Dataset({"rmm1": rmm["rmm1_wind"] - s[0], "rmm2": rmm["rmm2_wind"] - s[1]}, attrs=dict(rmm.attrs))
     out.attrs.update(
@@ -322,28 +322,6 @@ def _removed(st: dict) -> tuple[str, str, str]:
             terms + f", &Delta;DMI {st['ddmi']:+.2f}&nbsp;&deg;C",
         )
     return "the ENSO signal", "ENSO-removed", terms
-
-
-def raw_caption(st: dict) -> str:
-    """The lead sentence of the raw RMM view: the cleaned index's verdict, so the standard index is never shown without
-    it. Names no phase (the cleaned view's status line does, under the amplitude rule)."""
-    fc, dn = st["forecast"], st["dn34"]
-    what, name, terms = _removed(st)
-    head = f"<b>{'ENSO and IOD' if st.get('ddmi') else 'ENSO'} not removed.</b> "
-    if st["coherent_mjo_forecast"]:
-        return head + (
-            f"With {what} taken out ({terms}) the forecast still shows an MJO in {100 * fc['members_mjo']:.0f}&nbsp;% of "
-            f"members: ensemble-mean amplitude {fc['amp_mean']:.1f}, turning through the diagram at about {fc['speed']:+.0f}&deg; of phase a day "
-            f"(see the {name} index)."
-        )
-    s = head + (
-        f"With {what} taken out ({terms}) there is no coherent MJO in this forecast: {100 * fc['members_mjo']:.0f}&nbsp;% "
-        f"of members hold one (the median member's amplitude {fc['amp_members']:.1f}), and the ensemble mean turns through "
-        f"the diagram at {fc['speed']:+.1f}&deg; of phase a day, where a real MJO turns about +7&deg; (a circuit in 50 days)."
-    )
-    if abs(dn) >= ENSO_STRONG_DN34:
-        s += " A large or slow track in this diagram is most likely the ENSO change projecting onto the index, not an MJO."
-    return s
 
 
 def status_sentence(st: dict) -> tuple[str, str]:

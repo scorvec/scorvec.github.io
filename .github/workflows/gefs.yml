@@ -54,6 +54,7 @@ jobs:
             scripts/regimes
             scripts/lib
             assets/gefs
+            assets/mjo
             scripts/strat
             scripts/mjo
             assets/sst/data
@@ -178,6 +179,9 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             git add -A assets/gefs
+            # the run joins the MJO page's phase diagram, whose archive every ensemble's job adds to
+            python scripts/mjo/src/phase_runs.py && git add assets/mjo/runs_rmm.json assets/mjo/runs_vpm.json \
+              || echo "::warning::the MJO phase diagram goes without this run"
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -q -m "gefs: extended outlook $(date -u +%Y-%m-%dT%H:%MZ)"
             if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi

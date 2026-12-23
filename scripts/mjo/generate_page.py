@@ -1,13 +1,12 @@
 """
-Regenerate /mjo.html: the multi-model phase diagram (models_section.py), the ECMWF successive-runs animator from the
-archived RMM plots in assets/mjo/, and the impacts composites, on the shared stage viewer.
+Regenerate /mjo.html: the phase diagram of every ensemble (models_section.py), the velocity-potential figures and the
+impacts composites, on the shared stage viewer.
 
 Run from the repo root (the GitHub Action does this after each forecast):
     python scripts/mjo/generate_page.py
 """
 
 import json
-import re
 from datetime import datetime, UTC
 from pathlib import Path
 
@@ -16,13 +15,11 @@ import sys as _sys
 _sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "src")]
 from models_section import (
     CSS as MODELS_CSS,
-    load_status,
     models_section,
-)  # the multi-model diagram and the ENSO-removed diagnosis
+)
 
 ASSETS = Path("assets/mjo")
 OUT = Path("mjo.html")
-MANIFEST = ASSETS / "rmm_manifest.json"
 # the time-longitude chart (src/mjo_chi.py; AIFS-SUBS by src/vpm_forecast.py)
 CHI = {
     "aifs": ("AIFS-ENS, 15 days", ASSETS / "chi_hov.webp"),
@@ -36,14 +33,6 @@ CHI_MAPS = {
     "geps": ("GEPS", Path("assets/geps/mjo_chi_map.webp")),
     "aifssubs": ("AIFS-SUBS", Path("assets/aifssubs/aifssubs_mjo_chi_map.webp")),
 }
-# the extended runs' RMM wheels, drawn for the extended-range page by their own jobs
-EXTENDED = {
-    "geps": ("GEPS", Path("assets/geps/geps_mjo_phase.webp")),
-    "gefs": ("GEFS", Path("assets/gefs/gefs_mjo_phase.webp")),
-    "aifssubs": ("AIFS-SUBS", Path("assets/aifssubs/aifssubs_mjo_phase.webp")),
-}
-RE = re.compile(r"rmm_(\d{8})_(\d{2})z\.(webp|png)$")
-
 NAV = """<nav>
   <a href="index.html" class="nav-name">Shawn Corvec</a>
   <ul class="nav-links">
@@ -53,39 +42,6 @@ NAV = """<nav>
     <li><a href="mjo.html" class="active">MJO</a></li>
   </ul>
 </nav>"""
-
-
-def discover():
-    """(date, hour, path) per cycle, newest first. Frames are WebP since 2026-10-16; a cycle still held as PNG is
-    shown from that until it ages out, and the WebP wins where a re-plot left both."""
-    by = {}
-    for p in sorted(ASSETS.glob("rmm_*z.*"), key=lambda q: q.suffix != ".webp"):
-        m = RE.search(p.name)
-        if m:
-            by.setdefault((m.group(1), m.group(2)), p)
-    return [(d, h, p) for (d, h), p in sorted(by.items(), reverse=True)]
-
-
-def label(date, hh):
-    return f"{date[:4]}-{date[4:6]}-{date[6:8]} {hh}Z"
-
-
-def write_manifest(items):
-    """Animator manifest for the sst_anim viewer: successive RMM runs, oldest→newest
-    (the slider then defaults to the latest). Frames live in assets/mjo/ → base=assets,
-    region=mjo, so the viewer loads assets/mjo/<file>."""
-    frames = [
-        {"idx": i, "file": p.name, "date": f"{d[:4]}-{d[4:6]}-{d[6:8]}", "label": label(d, h)}
-        for i, (d, h, p) in enumerate(reversed(items))
-    ]
-    manifest = {
-        "ver": int(datetime.now(UTC).timestamp()),
-        "days": len(frames),
-        "regions": {
-            "mjo": {"label": "AIFS-ENS RMM — successive forecast runs", "n_frames": len(frames), "frames": frames}
-        },
-    }
-    MANIFEST.write_text(json.dumps(manifest))
 
 
 IMPACTS_REF = Path("scripts/mjo/data/reference/mjo_impacts_site.json")
@@ -245,39 +201,14 @@ Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analy
 
 
 def main():
-    items = discover()
     updated = datetime.now(UTC).strftime("%Y-%m-%d %H:%MZ")
 
-    # One figure at a time on the shared stage viewer (assets/stage.js): the successive-runs animator is a frame
-    # product, the time-longitude chart an image; the multi-model diagram and the impacts sections mount whole, with
-    # their own controls (the impacts keep their #mi/f/d/m/l/v hash: ownHash); every
-    # figure's explanation is in the page's guide (scripts/site/guides/mjo.html). The old
-    # anchors #mjo-clean / #mjo-impacts are kept as aliases.
+    # One figure at a time on the shared stage viewer (assets/stage.js): the velocity-potential figures are images; the
+    # phase diagram and the impacts mount whole, with their own controls (the impacts keep their #mi/f/d/m/l/v hash:
+    # ownHash). Every figure's explanation is in the page's guide (scripts/site/guides/mjo.html). The anchors of views
+    # folded into the diagram are kept as aliases.
     models, impacts = models_section(), impacts_section()
-    # The standard RMM keeps a changing ENSO in it, so the successive-runs view opens with the ENSO-removed verdict.
-    st = load_status() if models else None
-    verdict = ""
-    if st:
-        try:
-            from enso_rmm import raw_caption
-
-            verdict = raw_caption(st) + " "
-        except Exception as e:  # noqa: BLE001
-            print(f"  WARNING: no ENSO-removed verdict ({type(e).__name__}: {e})", flush=True)
-
-    if items:
-        d, h, _p = items[0]
-        write_manifest(items)
-        # Animator only (with the slider) — no separate static hero image. The iframe auto-sizes
-        # to fit the plot + slider via the sstAnimHeight postMessage listener below.
-        body = f'  <p class="sub">Latest ECMWF init: <strong>{label(d, h)}</strong>.</p>\n'
-    else:
-        body = '<p class="empty">No forecasts yet — the first scheduled run will populate this page.</p>'
-
-    fc_items = [["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]
-    ext = [[k, lab] for k, (lab, f) in EXTENDED.items() if f.exists()]
-    if ext:
-        fc_items.append(["ext", "Extended runs", "GEPS and GEFS to day 35, AIFS-SUBS to day 46"])
+    fc_items = []
     maps = [[k, lab, str(f)] for k, (lab, f) in CHI_MAPS.items() if f.exists()]
     if maps:
         fc_items.insert(
@@ -292,7 +223,7 @@ def main():
     if charts:
         fc_items.insert(0, ["chi", "Time–longitude chart", "the MJO without the El Niño pattern, with its phase"])
     if models:
-        fc_items.insert(0, ["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS on one diagram"])
+        fc_items.insert(0, ["models", "Phase diagram", "every ensemble, run by run"])
     groups = [{"label": "Forecast", "items": fc_items}]
     if impacts:
         groups.append(
@@ -304,18 +235,8 @@ def main():
     stage_spec = (
         "window.STAGE = { groups: " + json.dumps(groups) + ",\n"
         '  guide: "/guides/mjo.html",\n'
-        '  aliases: { "mjo-clean": "models", "clean": "models", "mjo-models": "models", "mjo-impacts": "mi" },\n'
+        '  aliases: { "mjo-clean": "models", "clean": "models", "mjo-models": "models", "rmm": "models", "ext": "models", "mjo-impacts": "mi" },\n'
         "  products: {\n"
-        '    rmm: { label: "AIFS-ENS and IFS-ENS RMM forecast (ENSO not removed), successive runs", about: "about-rmm",\n'
-        '           frame: function () { return "sst_anim.html?embed=1&base=assets&manifest=mjo/rmm_manifest.json&region=mjo"; },\n'
-        '           ratio: function () { return "1259/1210"; },\n'
-        "           cap: function () { return "
-        + json.dumps(
-            verdict
-            + "Drag the slider to step through successive forecast runs (oldest to latest) and watch the predicted"
-            " MJO track evolve."
-        )
-        + "; } },\n"
         '    chi: { label: "MJO time–longitude chart: 200 hPa velocity potential without the El Niño pattern", about: "about-chi",\n'
         '           a: { label: "Ensemble", items: ' + json.dumps([c[:2] for c in charts]) + " },\n"
         "           img: function (a) { return "
@@ -326,13 +247,6 @@ def main():
         "           img: function (a) { return "
         + json.dumps({k: f for k, _, f in maps})
         + '[a]; }, bust: "hourly" },\n'
-        '    ext: { label: "MJO forecast from the extended runs (RMM, ENSO removed)", about: false,\n'
-        '           a: { label: "Model", items: ' + json.dumps(ext) + " },\n"
-        "           img: function (a) { return "
-        + json.dumps({k: str(f) for k, (_, f) in EXTENDED.items()})
-        + '[a]; }, bust: "hourly",\n'
-        '           cap: function () { return "From the extended runs on the <a href=\\"/subseasonal.html#mjo/phase\\">extended-range page</a>; '
-        "each ellipse holds half of the members on its bead's day.\"; } },\n"
         '    models: { label: "MJO forecasts from the global ensembles", about: "about-models", dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
         "  }\n};"
@@ -433,7 +347,6 @@ def main():
 <main>
   <div class="page-header">
   <h1>MJO forecasts from the global ensembles</h1>
-  {body}
   </div>
   <div class="ss-layout">
     <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
@@ -451,12 +364,6 @@ def main():
 {models}
 {impacts}
   </div>
-  <template id="about-rmm">
-  <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
-  Methodology: NOAA CPC / Wheeler &amp; Hendon (2004), EOFs from NOAA OLR +
-  NCEP wind with the 120-day low-frequency filter removed; pseudo-OLR from
-  &minus;standardized daily precip vs an ERA5 1991&ndash;2020 band climatology.</p>
-  </template>
   <template id="about-chi">
   <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
@@ -500,7 +407,7 @@ def main():
 </html>
 """
     OUT.write_text(html)
-    print(f"wrote {OUT} ({len(items)} plot(s); latest {label(*[items[0][0], items[0][1]]) if items else 'none'})")
+    print(f"wrote {OUT}")
     # The template above carries a placeholder nav; the shared header/tabs/footer live in
     # scripts/site/apply_chrome.py and must be stamped after every regeneration, or the
     # page ships with the stale nav.

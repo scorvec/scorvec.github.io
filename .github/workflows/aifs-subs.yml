@@ -51,6 +51,7 @@ jobs:
             scripts/mjo/src
             scripts/mjo/data/reference
             assets/aifssubs
+            assets/mjo
             assets/site/cards
             assets/gefs/data
             assets/regimes/data
@@ -229,6 +230,9 @@ jobs:
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
             git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+            # the run joins the MJO page's phase diagram, whose archive every ensemble's job adds to
+            python scripts/mjo/src/phase_runs.py && git add assets/mjo/runs_rmm.json assets/mjo/runs_vpm.json \
+              || echo "::warning::the MJO phase diagram goes without this run"
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -q -m "aifs-subs: days 1-46 $(date -u +%Y-%m-%dT%H:%MZ)"
             if timeout 180 git push; then

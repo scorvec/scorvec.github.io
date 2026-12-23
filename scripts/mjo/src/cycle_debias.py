@@ -7,7 +7,7 @@ state whose wind-RMM is systematically offset from 00Z-initialised runs — abou
 (verified Jul 2026 over 85 runs / 408 same-valid-time ensemble-mean pairs; the
 offset is identical whether the runs are compared at 00Z or 12Z valid times, so
 it is a property of the published fields, not of our sampling or projection).
-Alternating 00Z/12Z frames therefore rocked back and forth in the animation.
+Alternating 00Z/12Z runs therefore rock back and forth when stepped through.
 
 Fix: treat the 00Z family as the reference (obs history and the CPC convention
 are 00Z-anchored) and subtract from each 12Z run the trailing-window mean
@@ -116,45 +116,3 @@ def offset_for(
     off1 = np.array([np.mean([d[0] for d in diffs[g]]) for g in grid])
     off2 = np.array([np.mean([d[1] for d in diffs[g]]) for g in grid])
     return np.interp(leads, grid, off1), np.interp(leads, grid, off2)
-
-
-RAIN_DAYS = 120  # the low-frequency window of Wheeler & Hendon (2004), as the winds' map (refresh_map120.py)
-RAIN_MIN_RUNS = 20  # 00Z runs needed before the rain channel's mean is removed
-
-
-def rain_channel_mean(date: str, time: str, leads, ratio, path: Path = ARCHIVE) -> tuple[np.ndarray, np.ndarray]:
-    """(m1, m2) to SUBTRACT from the three-channel RMM at the given leads: the mean, over the 00Z runs of the last
-    RAIN_DAYS days before this run, of what the rain (pseudo-OLR) channel adds to the index at each lead,
-    rmm - ratio x rmm_wind (ratio: pc_wind_std / pc_std for the two modes, which puts the wind-only value on the
-    three-channel scale).
-
-    Wheeler & Hendon remove the previous 120-day mean from every field. The winds have it removed as a map; the
-    rain is a model accumulation against an observed normal, so its 120-day mean is not ENSO alone but the model's
-    own rain bias too, lead by lead, and left in it is a standing offset of the whole forecast (about -0.23 in RMM1
-    in autumn 2026) that the wind-only analysed track does not have. A projection is linear, so the mean of the
-    channel's part of the index is the part of the channel's mean. Zeros until RAIN_MIN_RUNS runs are archived."""
-    leads = np.asarray(leads, dtype=float)
-    zero = (np.zeros_like(leads), np.zeros_like(leads))
-    if not path.exists():
-        return zero
-    hist = json.loads(path.read_text())
-    init = _init_ts(f"{date}_{time}z")
-    rows = [
-        e
-        for k, e in hist.items()
-        if k[9:11] == "00"
-        and pd.Timedelta(0) < init - _init_ts(k) <= pd.Timedelta(days=RAIN_DAYS)
-        and e.get("v") == INDEX_V
-        and "rmm1_wind" in e
-    ]
-    if len(rows) < RAIN_MIN_RUNS:
-        return zero
-    grid = np.array(sorted({round(ld, 3) for e in rows for ld in e["leads"]}))
-    part = []
-    for a, b, r in (("rmm1", "rmm1_wind", ratio[0]), ("rmm2", "rmm2_wind", ratio[1])):
-        by = {g: [] for g in grid}
-        for e in rows:
-            for ld, x, w in zip(e["leads"], e[a], e[b], strict=True):
-                by[round(ld, 3)].append(x - r * w)
-        part.append(np.interp(leads, grid, [np.mean(by[g]) for g in grid]))
-    return part[0], part[1]

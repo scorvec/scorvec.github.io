@@ -73,7 +73,7 @@ GUIDES = [
         page="/mjo.html",
         name="MJO forecast page",
         desc="What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the "
-        "MJO with the El Niño pattern taken out and its phase reading, and the successive ECMWF RMM forecasts.",
+        "MJO with the El Niño pattern taken out and its phase reading, and the phase diagram of every ensemble, run by run.",
     ),
     dict(
         slug="ar",

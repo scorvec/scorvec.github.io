@@ -1,7 +1,7 @@
 name: MJO RMM (AIFS-ENS)
 
-# The scheduled RMM builder. The "check" job skips a cycle whose RMM figure
-# already exists, so a repeated trigger cannot double-publish; a cycle plotted before its IFS-ENS landed is
+# The scheduled RMM builder. The "check" job skips a cycle whose RMM tracks
+# are already published, so a repeated trigger cannot double-publish; a cycle plotted before its IFS-ENS landed is
 # rebuilt once that is complete. `force=true` rebuilds regardless.
 on:
   # backstop crons: the dispatcher fires this on time; these only matter when
@@ -35,7 +35,7 @@ on:
         required: false
         default: 'false'
       rmm_only:
-        description: 'Rebuild only the RMM plots + MJO page for this cycle (re-plotting a past cycle; skips every map/loop product)'
+        description: 'Rebuild only the RMM tracks + MJO page for this cycle (re-plotting a past cycle; skips every map/loop product)'
         type: string
         required: false
         default: 'false'
@@ -54,7 +54,7 @@ on:
         required: false
         default: 'false'
       rmm_only:
-        description: 'Rebuild only the RMM plots + MJO page for this cycle (re-plotting a past cycle; skips every map/loop product)'
+        description: 'Rebuild only the RMM tracks + MJO page for this cycle (re-plotting a past cycle; skips every map/loop product)'
         required: false
         default: 'false'
 
@@ -122,7 +122,7 @@ jobs:
           if [ "${{ inputs.force }}" = "true" ]; then
             echo "force=true — rebuilding ${COMPACT} regardless."
             echo "should_run=true" >> "$GITHUB_OUTPUT"
-          elif [ -f "assets/mjo/rmm_${COMPACT}.webp" ] || [ -f "assets/mjo/rmm_${COMPACT}.png" ]; then
+          elif jq -e --arg i "${DATE:0:4}-${DATE:4:2}-${DATE:6:2} ${TIME}Z" '.init >= $i' assets/mjo/rmm_models.json > /dev/null 2>&1; then
             # A trigger between the two ensembles' landings plots the cycle from AIFS-ENS alone. That cycle is
             # rebuilt once, by the first trigger that finds its IFS-ENS complete on the mirror.
             INIT="${DATE:0:4}-${DATE:4:2}-${DATE:6:2} ${TIME}Z"
@@ -131,7 +131,7 @@ jobs:
               echo "Plotted without IFS-ENS, which has landed since — rebuilding ${COMPACT}."
               echo "should_run=true" >> "$GITHUB_OUTPUT"
             else
-              echo "Already plotted (assets/mjo/rmm_${COMPACT}) — skipping."
+              echo "Already plotted (${COMPACT}) — skipping."
               echo "should_run=false" >> "$GITHUB_OUTPUT"
             fi
           else
@@ -200,30 +200,26 @@ jobs:
           fi
           exit "$rc"
 
-      - name: Run RMM pipeline (computes + plots from the cached cycle)
+      - name: Run RMM pipeline (from the cached cycle)
         working-directory: scripts/mjo
         run: |
           python run_rmm.py --skip-download \
                             --date "${{ needs.check.outputs.date }}" \
                             --time "${{ needs.check.outputs.time }}"
 
-      - name: Publish plot to assets/mjo
+      - name: Publish the tracks to assets/mjo
         run: |
           mkdir -p assets/mjo
-          cp "scripts/mjo/plots/rmm_${{ needs.check.outputs.compact }}.webp" \
-             "assets/mjo/rmm_${{ needs.check.outputs.compact }}.webp"
-          # frames are WebP since 2026-10-16: a re-plotted PNG-era cycle keeps one file
-          rm -f "assets/mjo/rmm_${{ needs.check.outputs.compact }}.png"
-          # the multi-model phase diagram's data (src/rmm_export.py) and the ENSO-removed diagnosis (src/enso_rmm.py),
-          # when those best-effort stages ran
-          [ -f scripts/mjo/plots/rmm_models.json ] && cp scripts/mjo/plots/rmm_models.json assets/mjo/
+          # the ECMWF pair's tracks (src/rmm_export.py) and, when that best-effort stage ran, the ENSO-removed diagnosis
+          # (src/enso_rmm.py)
+          cp scripts/mjo/plots/rmm_models.json assets/mjo/
           [ -f scripts/mjo/plots/rmm_clean_status.json ] && cp scripts/mjo/plots/rmm_clean_status.json assets/mjo/ \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "ENSO-removed RMM status" "the homepage keeps the previous status line"
-          # the ENSO-removed frames retired 2026-10-17 (the diagram above draws that index live)
-          rm -f assets/mjo/rmmclean_*z.webp assets/mjo/rmmclean_*z.png assets/mjo/rmmclean_manifest.json
-          # keep the most recent 60 archived plots, by cycle name (either format): checkout mtimes tie, and `ls -t`'s
-          # name tie-break would prune the newest cycles
-          ls assets/mjo/rmm_*z.webp assets/mjo/rmm_*z.png 2>/dev/null | sort -r | tail -n +61 | xargs -r rm
+          # the archive the phase diagram draws: every ensemble's newest run joins it
+          for ix in rmm vpm; do
+            [ -f assets/mjo/runs_$ix.json ] || cp scripts/mjo/data/reference/phase_runs_$ix.json assets/mjo/runs_$ix.json
+          done
+          python scripts/mjo/src/phase_runs.py
 
       - name: Regenerate MJO page
         run: python scripts/mjo/generate_page.py
@@ -241,8 +237,7 @@ jobs:
             if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi   # falling through would hit "No changes" and fake success
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar"
-            ls assets/mjo/rmm_*z.webp assets/mjo/rmm_*z.png 2>/dev/null | sort -r | tail -n +61 | xargs -r rm
-            rm -f assets/mjo/rmmclean_*z.webp assets/mjo/rmmclean_*z.png assets/mjo/rmmclean_manifest.json
+            python scripts/mjo/src/phase_runs.py   # another ensemble's run may have landed since the checkout
             scripts/lib/mjo_page_at_tip.sh "$GITHUB_SHA"   # never restore a page built from a stale generator
             git add $OUT
             if git diff --staged --quiet; then echo "No changes."; exit 0; fi
@@ -482,7 +477,7 @@ jobs:
             perl -0pi -e "s/((?:kelvin_hov|ocean_kelvin)\.webp)\?v=\w+/\${1}?v=$CB/g" enso.html
             perl -0pi -e "s/((?:kelvin_hov|ocean_kelvin|kelvin_trigger)\.webp)\?v=\w+/\${1}?v=$CB/g" tropical-waves.html
             git add enso.html circulation.html tropical-waves.html
-            ls assets/mjo/rmm_*z.webp assets/mjo/rmm_*z.png 2>/dev/null | sort -r | tail -n +61 | xargs -r rm   # re-apply pruning
+            python scripts/mjo/src/phase_runs.py   # the velocity-potential tracks, and any run landed since the checkout
             scripts/lib/mjo_page_at_tip.sh "$GITHUB_SHA"   # never restore a page built from a stale generator
             for f in $OUT; do [ -e "$f" ] && git add "$f"; done
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
