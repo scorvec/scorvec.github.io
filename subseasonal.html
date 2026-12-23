@@ -407,8 +407,12 @@ var P = {
         cap: function (a) { return a==="phase" ? M.cap.phase : a==="hov" ? "OLR and 850 hPa wind, 15°S–15°N" + (M.products ? "; departures from the run's own mean." : ".") : M.cap.skill; }},
   weekly: {label: "Weekly means, weeks 1–5", fit: false, a: DOMAINS,
         b: function () { return {label:"Field", items: fieldsDrawn()}; },
-        c: function (a,b) { return M.masks !== false && MASKABLE.indexOf(b) >= 0 ? {label:"Skill dots", items:[["off","Off"],["on","On"]]} : null; },
-        img: function (a,b,c) { return D() + a + "_" + b + "_weekly" + (c==="on" ? "_masked" : "") + ".webp"; },
+        // North America has every week on its own too, at the size of the stage
+        c: function (a,b) {
+          var dots = M.masks !== false && MASKABLE.indexOf(b) >= 0, items = [["off","All weeks"]].concat(dots ? [["on","With skill dots"]] : []);
+          if (a === "na") for (var w = 1; w <= Math.ceil((M.days || 35) / 7); w++) items.push(["w" + w, w < 7 ? "Week " + w : "Days 43–46"]);
+          return items.length > 1 ? {label:"Show", items: items} : null; },
+        img: function (a,b,c) { return D() + a + "_" + b + (/^w\d$/.test(c || "") ? "_" + c : "_weekly" + (c==="on" ? "_masked" : "")) + ".webp"; },
         cap: function (a,b,c) { return M.cap.weekly + (c==="on" ? "; dots where it has skill." : "."); }},
   probs: {label: "Weekly terciles — temperature & precipitation", fit: false, a: TERCILE_DOMAINS,
         b: {label:"Field", items:[["t2m","2 m temp"],["pr","Precip"]]},
@@ -451,7 +455,7 @@ var P = {
                                                     : "assets/geps/geps_regimes_" + a + ".webp"))); },
         cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; " + (M.products ? "small numbers: against the 1991–2020 normal, where significant." : "hatched weeks lack " + M.past + " skill.") : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
   degdays: {label: "US degree days (GWHDD, PWCDD)", fit: false,
-        a: function () { return META[MODEL] && META[MODEL].ddtail ? {label:"View", items:[["fc","Forecast"],["tail","Tail risk"]]} : null; },
+        a: function () { return !META[MODEL] || META[MODEL].ddtail ? {label:"View", items:[["fc","Forecast"],["tail","Tail risk"]]} : null; },
         img: function (a) { return D() + (a==="tail" ? "ddtail" : "degdays") + ".webp"; },
         cap: function (a) { return a==="tail" ? "GWHDD: the chance of a day at least 2 standard deviations from normal, and its change since the previous run; not yet verified."
           : "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
