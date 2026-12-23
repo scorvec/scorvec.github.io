@@ -50,6 +50,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "mjo" / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "ecmwf"))
 import gill_model as GM
 import imerg_tropics as IT
+from doycal import by_month
 
 SITE = Path(os.environ.get("SST_SITE_ROOT", ROOT))
 ASSETS = SITE / "assets" / "sst"
@@ -96,14 +97,14 @@ def to_gill(p1: np.ndarray) -> np.ndarray:
 
 
 def chi_anom(chi: np.ndarray, times: pd.DatetimeIndex, clim: xr.Dataset) -> np.ndarray:
-    """χ200 anomaly: minus the ERA5 1991–2020 harmonic climatology and that month's 1991–2020 trend (the same
+    """χ200 anomaly: minus the ERA5 1991–2020 harmonic climatology and the 1991–2020 trend of the time of year (the same
     convention as walker_chi_weekly.chi_anomalies)."""
     times = pd.DatetimeIndex(times)
     ang = 2 * np.pi * harmonic_day(times) / 365.25
     B = np.stack([np.ones_like(ang), np.cos(ang), np.sin(ang), np.cos(2 * ang), np.sin(2 * ang)], -1)
     c = clim.chi_coef.sel(level=200).values
     yr = times.year.values + (times.dayofyear.values - 1) / 365.25
-    sl = clim.chi_slope.sel(level=200).values[times.month.values - 1]
+    sl = by_month(clim.chi_slope.sel(level=200).values, times)
     return chi - np.einsum("th,hij->tij", B, c) - sl * (yr - 2005.5)[:, None, None]
 
 

@@ -378,7 +378,7 @@ def rmm_like(mjo: np.ndarray, lon: np.ndarray):
 
 
 # ---- rendering ------------------------------------------------------------------------------- #
-def render(days, n_an, lon, shade, mjo, kel, amp, phase, centre, init, n34, nmem, out: Path):
+def render(days, n_an, lon, shade, mjo, kel, amp, phase, centre, init, n34, nmem, out: Path, label: str):
     """shade, mjo, kel: masked (day, lon) fields in 10⁶ m² s⁻¹, the first n_an rows analyses. amp, phase: the RMM-like
     amplitude of each day and its phase (0: none given). n34: Niño-3.4 now, for the footer."""
     lon_p = np.r_[lon, lon[0] + 360]
@@ -501,7 +501,7 @@ def render(days, n_an, lon, shade, mjo, kel, amp, phase, centre, init, n34, nmem
     fig.text(
         0.075,
         0.982,
-        f"MJO in the 200 hPa velocity potential, 15°S–15°N · AIFS-ENS, run of {init:%-d %b %Y %H} UTC",
+        f"MJO in the 200 hPa velocity potential, 15°S–15°N · {label}, run of {init:%-d %b %Y %H} UTC",
         fontsize=13,
         fontweight="bold",
         va="top",
@@ -542,6 +542,69 @@ def render(days, n_an, lon, shade, mjo, kel, amp, phase, centre, init, n34, nmem
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=118, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
     plt.close(fig)
+
+
+def chart(label, init, days, day, fdays, fc, sst, clim, lat, lon, out: Path) -> None:
+    """One model's chart: day (time, lon), the record's days, and fc (lead, member, lon), the members at the valid days
+    `fdays` with the model's drift and the 00 UTC offset already off, both band means in 10⁶ m² s⁻¹. A run past day 15
+    shows as many record days fewer, so that every chart is as tall."""
+    # what is left of each day once the normal and the El Niño part are out, analyses then members
+    coefs = enso_coefs(clim, lat, lon.size)
+    enso_o, n34, lag = enso_part(days, sst, coefs)
+    r_obs = day - band_mean(K.chi_normal(days, clim, lat, lon), lat) - enso_o
+    r_fc = fc - (band_mean(K.chi_normal(fdays, clim, lat, lon), lat) + enso_part(fdays, sst, coefs)[0])[:, None]
+    left = r_obs.mean(0)
+    nmem = fc.shape[1]
+    x = np.concatenate([np.repeat((r_obs - left)[:, None], nmem, 1), r_fc - left], 0)
+    alld = days.append(fdays)
+    n_an = len(days)
+    if days[-1] < fdays[0] - pd.Timedelta(days=1):  # the run day's analysis is missing: halfway between its neighbours
+        x = np.insert(x, n_an, (x[n_an - 1] + x[n_an]) / 2, 0)
+        alld = alld.insert(n_an, days[-1] + pd.Timedelta(days=1))
+    mjo = K.wave_filter(x, mjo_mask, PAD, RAMP)
+    kel = K.wave_filter(x, K.kelvin_mask, PAD, RAMP)
+
+    t0 = max(0, n_an - TEST_BACK)
+    ok_s = np.ones(x.shape[::2], bool)
+    ok_s[n_an:] = agreed(x[n_an:])
+    ok_m, ok_k = ok_s.copy(), ok_s.copy()
+    for ok, f in ((ok_m, mjo), (ok_k, kel)):
+        ok[n_an:] = agreed(f[n_an:])
+        if n_an > t0:
+            ok[t0:n_an] = agreed(f[t0:n_an])
+    amp, phase, centre = rmm_like(mjo, lon)
+    first = max(n_an - SHOW + max(0, len(fdays) - 15), 2, int(0.1 * len(alld)))  # past the filter's soft start
+    print(
+        f"  mjo_chi: {label}, {n_an} analysis days {days[0]:%Y-%m-%d}..{days[-1]:%Y-%m-%d} + {len(alld) - n_an} forecast days, "
+        f"{nmem} members; Niño-3.4 {n34[-1]:+.2f} °C, {lag[-1]:+.2f} °C three months ago; record mean left rms "
+        f"{np.sqrt((left**2).mean()):.2f}; forecast cells drawn: shading {100 * ok_s[n_an:].mean():.0f} %, MJO band "
+        f"{100 * ok_m[n_an:].mean():.0f} %, Kelvin {100 * ok_k[n_an:].mean():.0f} %; MJO band rms "
+        f"{np.sqrt((mjo.mean(1)[first:] ** 2).mean()):.2f}, Kelvin {np.sqrt((kel.mean(1)[first:] ** 2).mean()):.2f}; "
+        f"on {alld[n_an - 1]:%Y-%m-%d} amplitude {amp[n_an - 1]:.2f}, phase {phase[n_an - 1] or 'none'}; phase given on "
+        f"{(phase[n_an:] > 0).sum()} of {len(alld) - n_an} forecast days",
+        flush=True,
+    )
+
+    def shown(f, ok):
+        return np.ma.masked_where(~ok[first:], f.mean(1)[first:])
+
+    render(
+        alld[first:],
+        n_an - first,
+        lon,
+        shown(x, ok_s),
+        shown(mjo, ok_m),
+        shown(kel, ok_k),
+        amp[first:],
+        phase[first:],
+        centre,
+        init,
+        n34[-1],
+        nmem,
+        out,
+        label,
+    )
+    print(f"  mjo_chi: wrote {out.name}", flush=True)
 
 
 def main() -> int:
@@ -586,71 +649,13 @@ def main() -> int:
     if sst.index[-1] < init.normalize() - pd.Timedelta(days=SST_STALE):
         raise SystemExit(f"mjo_chi: the SST record ends {sst.index[-1]:%Y-%m-%d}; the previous figure stays")
 
-    # what is left of each day once the normal and the El Niño part are out, analyses then members
     clim = xr.open_dataset(K.CLIM)
-    coefs = enso_coefs(clim, lat, lon.size)
     fdays = pd.DatetimeIndex(init + pd.to_timedelta(hours, "h"))
-    enso_o, n34, lag = enso_part(days, sst, coefs)
-    r_obs = day - band_mean(K.chi_normal(days, clim, lat, lon), lat) - enso_o
-    r_fc = (
-        fc
-        - (drift + doff + band_mean(K.chi_normal(fdays, clim, lat, lon), lat) + enso_part(fdays, sst, coefs)[0])[
-            :, None
-        ]
-    )
-    left = r_obs.mean(0)
-    nmem = fc.shape[1]
-    x = np.concatenate([np.repeat((r_obs - left)[:, None], nmem, 1), r_fc - left], 0)
-    alld = days.append(fdays)
-    n_an = len(days)
-    if days[-1] < fdays[0] - pd.Timedelta(days=1):  # the run day's analysis is missing: halfway between its neighbours
-        x = np.insert(x, n_an, (x[n_an - 1] + x[n_an]) / 2, 0)
-        alld = alld.insert(n_an, days[-1] + pd.Timedelta(days=1))
-    mjo = K.wave_filter(x, mjo_mask, PAD, RAMP)
-    kel = K.wave_filter(x, K.kelvin_mask, PAD, RAMP)
-
-    t0 = max(0, n_an - TEST_BACK)
-    ok_s = np.ones(x.shape[::2], bool)
-    ok_s[n_an:] = agreed(x[n_an:])
-    ok_m, ok_k = ok_s.copy(), ok_s.copy()
-    for ok, f in ((ok_m, mjo), (ok_k, kel)):
-        ok[n_an:] = agreed(f[n_an:])
-        if n_an > t0:
-            ok[t0:n_an] = agreed(f[t0:n_an])
-    amp, phase, centre = rmm_like(mjo, lon)
-    first = max(n_an - SHOW, 2, int(0.1 * len(alld)))  # past the filter's soft start
     print(
-        f"  mjo_chi: {n_an} analysis days {days[0]:%Y-%m-%d}..{days[-1]:%Y-%m-%d} + {len(alld) - n_an} forecast days, "
-        f"{nmem} members; drift from {runs} runs ({deep} to day 14), rms {np.sqrt((drift[-1] ** 2).mean()):.2f} at "
-        f"+{hours[-1]} h; Niño-3.4 {n34[-1]:+.2f} °C, {lag[-1]:+.2f} °C three months ago; record mean left rms "
-        f"{np.sqrt((left**2).mean()):.2f}; forecast cells drawn: shading {100 * ok_s[n_an:].mean():.0f} %, MJO band "
-        f"{100 * ok_m[n_an:].mean():.0f} %, Kelvin {100 * ok_k[n_an:].mean():.0f} %; MJO band rms "
-        f"{np.sqrt((mjo.mean(1)[first:] ** 2).mean()):.2f}, Kelvin {np.sqrt((kel.mean(1)[first:] ** 2).mean()):.2f}; "
-        f"on {alld[n_an - 1]:%Y-%m-%d} amplitude {amp[n_an - 1]:.2f}, phase {phase[n_an - 1] or 'none'}; phase given on "
-        f"{(phase[n_an:] > 0).sum()} of {len(alld) - n_an} forecast days",
+        f"  mjo_chi: drift from {runs} runs ({deep} to day 14), rms {np.sqrt((drift[-1] ** 2).mean()):.2f} at +{hours[-1]} h",
         flush=True,
     )
-
-    def shown(f, ok):
-        return np.ma.masked_where(~ok[first:], f.mean(1)[first:])
-
-    render(
-        alld[first:],
-        n_an - first,
-        lon,
-        shown(x, ok_s),
-        shown(mjo, ok_m),
-        shown(kel, ok_k),
-        amp[first:],
-        phase[first:],
-        centre,
-        init,
-        n34[-1],
-        nmem,
-        Path(a.out),
-    )
-    print(f"  mjo_chi: wrote {Path(a.out).name}", flush=True)
-    del x, mjo, kel
+    chart("AIFS-ENS", init, days, day, fdays, fc - (drift + doff)[:, None], sst, clim, lat, lon, Path(a.out))
     import mjo_chi_map  # the maps: the same members, filtered at every latitude
 
     try:

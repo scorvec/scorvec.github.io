@@ -9,6 +9,10 @@ on:
       date:
         description: "run to draw, YYYYMMDD or YYYYMMDD12 (its files must be in release aifs-subs-run); a 12Z run draws the maps alone"
         required: true
+      card:
+        description: "also redraw the homepage card picture of the every-member maps"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,6 +51,7 @@ jobs:
             scripts/mjo/src
             scripts/mjo/data/reference
             assets/aifssubs
+            assets/site/cards
             assets/gefs/data
             assets/regimes/data
             assets/sst/data
@@ -54,7 +59,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: |
-          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4
+          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4 pyshtools
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics, pinned to the tag
       - name: The run, its normals and the previous run's anomalies (release aifs-subs-run)
         env:
@@ -96,7 +101,7 @@ jobs:
           if [ -s "$Z10" ]; then
             LOW="/tmp/subs/aifssubs_low_$D.npz"
             Z500="/tmp/subs/aifssubs_z500_$D.npz"
-            python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") $([ -s "$Z500" ] && echo --z500 "$Z500") $([ -s /tmp/subs/aifssubs_drift_t2m.npz ] && echo --drift /tmp/subs/aifssubs_drift_t2m.npz) --out-dir assets/aifssubs/anim || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
+            python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") $([ -s "$Z500" ] && echo --z500 "$Z500") $([ -s /tmp/subs/aifssubs_drift_t2m.npz ] && echo --drift /tmp/subs/aifssubs_drift_t2m.npz) --out-dir assets/aifssubs/anim ${{ inputs.card && '--card assets/site/cards/stratosphere_members.webp' || '' }} || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
           fi
           python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
       - name: US degree days by CPC's method (for start dates the winter hindcast covers)
@@ -157,8 +162,18 @@ jobs:
           D: ${{ inputs.date }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_rmm_drift.npz || { echo "::warning::no MJO drift table: the previous figures stay"; exit 0; }
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_rmm_drift.npz -p aifssubs_chi_drift.npz || { echo "::warning::no MJO drift table: the previous figures stay"; exit 0; }
           python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
+      - name: The MJO in the members' velocity potential (VPM index, maps and time-longitude chart of the MJO page)
+        if: env.FULL == '1'
+        env:
+          D: ${{ inputs.date }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -s /tmp/subs/aifssubs_chi_drift.npz ] || exit 0
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_chi_$D.npz" || { echo "::warning::no member velocity potential for $D: the previous figures stay"; exit 0; }
+          scripts/lib/fetch_frames_ci.sh assets/sst/anim/walker || true  # the analyses since August (published by mjo.yml)
+          python scripts/mjo/src/vpm_forecast.py --aifssubs /tmp/subs --date "$D" || echo "::warning::AIFS-SUBS velocity potential failed: the previous figures stay"
       - name: Teleconnection indices of every member
         if: env.FULL == '1'
         env:
@@ -204,7 +219,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # snapshot + clean resync each attempt (the gefs.yml pattern)
           SNAP=$(mktemp -d)
-          git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+          git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
           git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
           git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
           git reset -q
@@ -213,7 +228,7 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
-            git add -A assets/aifssubs assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+            git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -q -m "aifs-subs: days 1-46 $(date -u +%Y-%m-%dT%H:%MZ)"
             if timeout 180 git push; then

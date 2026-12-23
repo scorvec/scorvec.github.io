@@ -269,6 +269,15 @@ PRODUCTS = [
                         "Sudden-warming odds and the vortex, days 1–46",
                     ),
                     (
+                        "/stratosphere.html#z10m/aifssubs//one/1",
+                        "Every ensemble member",
+                        "Step through the members of AIFS-SUBS, AIFS-ENS, IFS-ENS, GEFS and GEPS one at a time: maps of the 10, 100 and 500 hPa "
+                        "height, sea-level pressure and 2 m temperature, any of them enlarged with a click, with the member's dripping paint, 10 hPa "
+                        "wind, heat flux and Arctic Oscillation; or every member's 10 hPa height side by side.",
+                        "Daily",
+                        "One member at a time, from 10 hPa to the ground",
+                    ),
+                    (
                         "/stratosphere.html#c3svortex",
                         "The season ahead",
                         "The C3S multi-model December vortex calibrated on its hindcasts, and SEAS5's vortex, QBO, annular mode and sudden-warming risk.",
@@ -872,8 +881,9 @@ HOME_GROUPS = {"Studies"}
 HOME_CARDS = REPO / "assets/site/cards"
 
 
-# an entry whose href moved keeps its picture's file name
+# pictures not named after their href: a view several switches deep, or an entry whose href moved
 CARD_STEMS = {
+    "/stratosphere.html#z10m/aifssubs//one/1": "stratosphere_members",
     "/stratosphere.html#c3svortex": "stratosphere_vortex35",
     "/strat-record.html#qbo": "stratosphere_qbo",
     "/strat-record.html#shwinters": "stratosphere_shwinters",

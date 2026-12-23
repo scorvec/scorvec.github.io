@@ -18,13 +18,14 @@ The model's day d holds the 24 h of OLR that end, and the winds, at 00Z d days a
 the calendar day of the start, or the day before when that day's analyses are not complete.
 
     python aifs_mjo.py --date 20261221 --work DIR --site SITE --cache DIR [--ref DIR]
-    -> assets/aifssubs/aifssubs_mjo_{phase,hovmoller}.webp, assets/aifssubs/data/aifssubs_rmm.json
+    -> assets/aifssubs/aifssubs_mjo_{phase,hovmoller}.webp, assets/aifssubs/data/aifssubs_rmm.json, aifssubs_rmm_wind.json
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import sys
 import textwrap
 from pathlib import Path
@@ -40,6 +41,7 @@ import gefs_mjo as M
 from hindcast import drift_at
 
 DRIFT = "aifssubs_rmm_drift.npz"
+CHI_DRIFT = "aifssubs_chi_drift.npz"  # scripts/aifssubs/chi_drift.py
 
 
 def drift_of(init: dt.date, table) -> tuple[np.ndarray, str]:
@@ -99,6 +101,14 @@ def main() -> int:
     M.write_track(
         m1, m2, init, out / "data" / f"{S.PREFIX}_rmm.json", "three-field RMM, ENSO not removed", label=S.NAME
     )
+    chi_drift = work / CHI_DRIFT
+    if chi_drift.exists():  # the wind-only index, for the MJO page's diagram of every ensemble
+        wind = drift_at(pd.Timestamp(init), np.load(chi_drift), "rmm_wind")
+        std = json.loads((HERE / "data" / "mjo_wind_norm.json").read_text())["pc_wind_std"]
+        w1, w2 = M.channels_rmm_wind(ch, ref, std)
+        if wind is not None:
+            w1, w2 = w1 - wind[:, 0], w2 - wind[:, 1]
+        M.write_track(w1, w2, init, out / "data" / f"{S.PREFIX}_rmm_wind.json", "wind-only RMM (U850 + U200)", S.NAME)
     _, so, sf, _, enso = M.enso_removal(ref, site, init, odates)
     model = (S.PREFIX, S.NAME)
     M.plot_phase(

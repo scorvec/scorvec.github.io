@@ -55,7 +55,7 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "scripts" / "sst"))
 sys.path.insert(0, str(REPO / "scripts" / "ecmwf"))
-from doycal import noleap_doy
+from doycal import by_month, noleap_doy
 
 G, A_EARTH, DAY = 9.81, 6.371e6, 86400.0
 KMIN, KMAX, PMIN, PMAX, HMIN, HMAX = 1, 14, 2.5, 20.0, 8.0, 90.0
@@ -146,7 +146,7 @@ def chi_normal(times: pd.DatetimeIndex, clim: xr.Dataset, lat, lon) -> np.ndarra
     B = np.stack([np.ones_like(ang), np.cos(ang), np.sin(ang), np.cos(2 * ang), np.sin(2 * ang)], -1)
     cl = np.einsum("th,hij->tij", B, coef)
     yr = times.year.values + (doy - 1) / 365.25  # trend coordinate in average years (365.25 d)
-    return cl + slope[times.month.values - 1] * (yr - 2005.5)[:, None, None]
+    return cl + by_month(slope, times) * (yr - 2005.5)[:, None, None]
 
 
 def chi_anomaly(chi: np.ndarray, times: pd.DatetimeIndex, clim: xr.Dataset, lat, lon) -> np.ndarray:

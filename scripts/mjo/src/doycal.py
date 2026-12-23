@@ -11,6 +11,8 @@ noleap_doy(dates)   day of the 365-day common-year calendar, 1..365, with 29 Feb
                     reference files with a 'dayofyear' 1..366 coordinate, whose slots 1..365 are common-year days.
 sel_doy(da, dates)  a 'dayofyear'-keyed climatology at those dates: slot x for a common-year day, the mean of slots
                     59 and 60 (28 Feb, 1 March) for 29 Feb.
+by_month(t, dates)  a table of twelve monthly values at those dates, straight between the middles of the months: a
+                    trend fitted month by month, carried decades past its centre, would otherwise jump on the 1st.
 """
 
 from __future__ import annotations
@@ -41,3 +43,15 @@ def sel_doy(da, dates, dim: str = "dayofyear") -> np.ndarray:
     lo = da.sel({dim: np.floor(x).astype(int)}).transpose(dim, ...).values
     hi = da.sel({dim: np.ceil(x).astype(int)}).transpose(dim, ...).values
     return 0.5 * (lo + hi)
+
+
+def by_month(table: np.ndarray, dates) -> np.ndarray:
+    """The (12, ...) monthly `table` at `dates` (a leading axis of dates), linear between mid-months."""
+    d = np.atleast_1d(np.asarray(dates, dtype="datetime64[D]"))
+    m = d.astype("datetime64[M]")
+    first, after = m.astype("datetime64[D]"), (m + 1).astype("datetime64[D]")
+    # months from the middle of this one, -0.5 .. 0.5
+    x = ((d - first).astype(float) + 0.5) / (after - first).astype(float) - 0.5
+    k = m.astype(int) % 12
+    w = np.abs(x).reshape(-1, *[1] * (np.ndim(table) - 1))
+    return (1 - w) * table[k] + w * table[(k + np.where(x < 0, -1, 1)) % 12]

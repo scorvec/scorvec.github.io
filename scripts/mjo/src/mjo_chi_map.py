@@ -23,12 +23,14 @@ forecast still shapes).
 The other ensembles go through the same record, filter and test (model_maps), from vpm_forecast.py, which solves their
 members' χ for the VPM index anyway:
   IFS-ENS    the 50 perturbed members at 00 UTC to day 15, not corrected for drift, as AIFS-ENS
+  AIFS-SUBS  the 101 members at 00 UTC to day 46, less the drift measured in its own hindcast
   GEPS/GEFS  daily means to day 35 (21 and 31 members), each less its hindcast (GEPS) or reforecast (GEFS) climatology
              at its lead and the run's day of year, plus that climatology at day 1 on the valid day: the drift of a
              20-year hindcast, which is stable where a few weeks of runs are not
 
 Output: assets/mjo/chi_map.webp (called from mjo_chi.py after the chart, on the members it loaded),
-assets/mjo/chi_map_ifs.webp, assets/geps/mjo_chi_map.webp, assets/gefs/mjo_chi_map.webp.
+assets/mjo/chi_map_ifs.webp, assets/geps/mjo_chi_map.webp, assets/gefs/mjo_chi_map.webp,
+assets/aifssubs/aifssubs_mjo_chi_map.webp.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ import walker_chi as wc
 
 import matplotlib.pyplot as plt
 import cartopy.crs as ccrs
+import cartopy.feature as cfeature
 from matplotlib.colors import BoundaryNorm
 
 import house
@@ -54,6 +57,17 @@ MAP_SEED = M.REF / "mjo_chi_drift_map_seed.nc"
 COEF = np.arange(2 * (M.DRIFT_KMAX + 1))  # the archive's zonal wavenumbers 0..DRIFT_KMAX, real parts then imaginary
 SHOW_DAYS = (0, 3, 6, 9, 12, 15)  # forecast days drawn; 0 is the last analysis
 SHOW_EXT = (0, 6, 12, 18, 24, 30)  # the same for the 35-day GEPS and GEFS
+SHOW_SUBS = (*SHOW_EXT, 36, 42)  # and for the 46-day AIFS-SUBS
+EDGE = 20  # degrees of latitude drawn either side of the equator
+BASINS = (
+    (22, "Africa"),
+    (75, "Indian Ocean"),
+    (120, "Maritime Continent"),
+    (175, "W Pacific"),
+    (235, "E Pacific"),
+    (300, "Americas"),
+    (338, "Atlantic"),
+)
 HISTORY = M.REPO / "assets/sst/anim/walker" / wc.HIST_NAME
 ENSO = M.REPO / "assets/sst/data/enso_daily.json"
 LAT_ROWS = 8  # latitude rows filtered at once (memory: all the members of the whole record)
@@ -198,54 +212,69 @@ def draw(label, init, days, day, fdays, fc, sst, clim, lat, lon, show, out: Path
 
 
 def render(label, days, n_an, lat, lon, mean, init, nmem, show, out: Path) -> None:
+    """One map under another on the time-longitude chart's axis, 0° to 0°, so that the MJO's eastward progress reads
+    down the page: the day in the margin, the basins over the first map, the longitudes under the last."""
+    from matplotlib.patches import Patch
+
     rows = [n_an - 1 + d for d in show if n_an - 1 + d < len(days)]
-    proj = ccrs.PlateCarree(central_longitude=180)
-    # two maps a row, each at its true shape (360° by 60°), read left to right: a landscape figure that fits a screen
-    fw, left, mid, right = 16.0, 0.55, 0.5, 0.15
-    pw = (fw - left - mid - right) / 2
-    ph, gap, top, bottom = pw / 6, 0.42, 0.55, 1.2
-    fh = top + -(-len(rows) // 2) * (ph + gap) + bottom
+    fw, left, right = 12.0, 1.45, 0.2
+    pw = fw - left - right
+    ph, gap, top, bottom = pw * 2 * EDGE / 360, 0.1, 1.25, 1.12
+    fh = top + len(rows) * (ph + gap) + bottom
     fig = plt.figure(figsize=(fw, fh))
-    axs = [
-        fig.add_axes(
-            [(left + (i % 2) * (pw + mid)) / fw, (fh - top - (i // 2 + 1) * (ph + gap) + gap) / fh, pw / fw, ph / fh],
-            projection=proj,
-        )
-        for i in range(len(rows))
-    ]
     norm = BoundaryNorm(SHADE, K.VP_CMAP.N, extend="both")
     lon_p = np.r_[lon, lon[0] + 360]
-    for ax, k in zip(axs, rows, strict=True):
+    for i, k in enumerate(rows):
+        y = fh - top - (i + 1) * (ph + gap) + gap
+        ax = fig.add_axes([left / fw, y / fh, pw / fw, ph / fh], projection=ccrs.PlateCarree(central_longitude=180))
         z = np.ma.concatenate([mean[k], mean[k][:, :1]], -1)
+        ax.add_feature(cfeature.LAND.with_scale("110m"), facecolor="#efede8", edgecolor="none", zorder=0)
         ax.contourf(lon_p, lat, z, levels=SHADE, cmap=K.VP_CMAP, norm=norm, extend="both", transform=ccrs.PlateCarree())
-        ax.coastlines(lw=0.45, color="#5a5a5a")
-        ax.set_extent([0, 359.99, -30, 30], ccrs.PlateCarree())
-        ax.set_xticks(np.arange(0, 360, 60), crs=ccrs.PlateCarree())
-        ax.set_xticklabels(
-            [f"{v}°E" if 0 < v < 180 else (f"{360 - v}°W" if v > 180 else f"{v}°") for v in range(0, 360, 60)],
-            fontsize=8,
-        )
-        ax.set_yticks([-20, 0, 20], crs=ccrs.PlateCarree())
-        ax.set_yticklabels(["20°S", "0°", "20°N"], fontsize=8)
+        ax.coastlines("110m", lw=0.7, color="#4a4744")
+        ax.set_extent([0, 359.99, -EDGE, EDGE], ccrs.PlateCarree())
+        ax.plot([0, 359.99], [0, 0], color=house.MUTED, lw=0.5, ls=(0, (4, 4)), transform=ccrs.PlateCarree())
+        ax.spines["geo"].set(edgecolor=house.RULE, linewidth=0.8)
         d = k - (n_an - 1)
-        ax.set_title(
-            f"{days[k]:%a %d %b}  ·  {'last analysis' if d == 0 else f'day {d}'}", loc="left", fontsize=10, pad=3
+        mid = y + ph / 2
+        fig.text(
+            0.12 / fw, (mid + 0.02) / fh, f"Day {d}" if d else "Analysis", fontsize=12, fontweight="bold", va="bottom"
         )
-    fig.suptitle(
-        f"{label} {init:%d %b %H}Z: 200 hPa velocity potential in the MJO's band, El Niño removed "
-        f"(mean of {nmem} members, drawn where they agree)",
-        fontsize=11.5,
-        x=left / fw,
-        y=1 - 0.12 / fh,
-        ha="left",
+        fig.text(0.12 / fw, (mid - 0.03) / fh, f"{days[k]:%a %-d %b}", fontsize=10.5, color=house.MUTED, va="top")
+        if i == 0:
+            for at, name in BASINS:
+                ax.text(at - 180, EDGE + 2, name, ha="center", va="bottom", fontsize=10.5, color=house.MUTED)
+    ax.set_xticks(np.arange(0, 360, 60), crs=ccrs.PlateCarree())
+    ax.set_xticklabels(["0°", "60°E", "120°E", "180°", "120°W", "60°W"], fontsize=10.5)
+    ax.tick_params(length=3)
+
+    fig.text(
+        0.12 / fw,
+        1 - 0.14 / fh,
+        f"MJO in the 200 hPa velocity potential · {label}, run of {init:%-d %b %Y %H} UTC",
+        fontsize=15,
+        fontweight="bold",
         va="top",
     )
-    cax = fig.add_axes([0.32, 0.8 / fh, 0.36, 0.13 / fh])
+    fig.legend(
+        handles=[
+            Patch(fc=K.VP_CMAP(0.12), label="rising air (rain)"),
+            Patch(fc=K.VP_CMAP(0.88), label="sinking air (dry)"),
+            Patch(fc="white", ec=house.RULE, label=f"the {nmem} members do not agree"),
+        ],
+        loc="upper left",
+        bbox_to_anchor=(0.02 / fw, 1 - 0.46 / fh),
+        ncol=3,
+        fontsize=11,
+        frameon=False,
+        handlelength=1.8,
+        columnspacing=1.8,
+    )
+    cax = fig.add_axes([(left + 0.2 * pw) / fw, 0.6 / fh, 0.6 * pw / fw, 0.15 / fh])
     cb = fig.colorbar(plt.cm.ScalarMappable(norm, K.VP_CMAP), cax=cax, orientation="horizontal", ticks=SHADE)
-    cb.set_label("10⁶ m² s⁻¹\ngreen: upper-level divergence (active)  ·  brown: convergence (suppressed)", fontsize=9)
-    cb.ax.tick_params(labelsize=8)
-    house.clear(fig, 100)
+    cb.set_label("El Niño's pattern removed, 10⁶ m² s⁻¹", fontsize=10.5)
+    cb.ax.tick_params(labelsize=10)
+    house.clear(fig, 110)
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=100, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
+    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
     print(f"  mjo_chi_map: wrote {out}", flush=True)

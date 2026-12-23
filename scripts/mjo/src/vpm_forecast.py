@@ -21,6 +21,7 @@ GEFS; the AIFS-ENS maps come from mjo_chi.py.
     python src/vpm_forecast.py --date 20261209 --time 00
     python src/vpm_forecast.py --geps 20261207          # in geps.yml, after forecast.py
     python src/vpm_forecast.py --gefs gefs2_20261209.npz --date 20261209 --cache CLIM   # in gefs.yml, after the fetch
+    python src/vpm_forecast.py --aifssubs DIR --date 20261223 --history FILE   # in aifs-subs.yml
 """
 
 from __future__ import annotations
@@ -214,12 +215,14 @@ def write_record(rec: xr.Dataset | None, days: pd.DatetimeIndex, x: dict[str, np
 
 
 # ---- the forecast ---------------------------------------------------------------------------- #
-def maps(label: str, init: pd.Timestamp, valid, chi: np.ndarray, out: Path, extended: bool) -> None:
-    """The model's maps of the MJO (mjo_chi_map.model_maps) from its members' χ200 strips (lead, member, lat, lon);
-    a failure leaves the previous maps and the index stands."""
+def maps(label: str, init: pd.Timestamp, valid, chi: np.ndarray, out: Path, extended=False, show=None) -> None:
+    """The model's maps of the MJO (mjo_chi_map.model_maps) from its members' χ200 strips (lead, member, lat, lon):
+    `extended` for the 35-day runs of daily means, `show` for other days than the model's usual ones; a failure leaves
+    the previous maps and the index stands."""
     import mjo_chi_map
 
-    show, at00 = (mjo_chi_map.SHOW_EXT, False) if extended else (mjo_chi_map.SHOW_DAYS, True)
+    usual, at00 = (mjo_chi_map.SHOW_EXT, False) if extended else (mjo_chi_map.SHOW_DAYS, True)
+    show = show or usual
     try:
         mjo_chi_map.model_maps(label, init, valid, chi, out, show=show, at00=at00)
     except SystemExit as ex:
@@ -380,6 +383,72 @@ def gefs(npz: Path, date: str, cache: Path, site: Path = REPO) -> int:
     return 0
 
 
+# ---- AIFS-SUBS ------------------------------------------------------------------------------- #
+def aifssubs(date: str, work: Path, history: Path, site: Path = REPO) -> int:
+    """AIFS-SUBS (daily 00Z, days 1-46, 101 members) -> assets/aifssubs/data/aifssubs_vpm.json, its maps and its
+    time-longitude chart. Its fields are 00 UTC states as the ECMWF runs' are, less the drift measured in its own hindcast
+    (scripts/aifssubs/chi_drift.py) where that covers the start date. `work` holds the run's aifssubs_chi_<date>.npz and
+    aifssubs2_<date>.npz (release aifs-subs-run) and aifssubs_chi_drift.npz (release aifs-subs-ref-v1)."""
+    sys.path.insert(0, str(REPO / "scripts" / "aifssubs"))
+    import hindcast
+    import mjo_chi
+    import mjo_chi_map
+
+    init = pd.Timestamp(date)
+    z, table = np.load(work / f"aifssubs_chi_{date}.npz"), np.load(work / "aifssubs_chi_drift.npz")
+    chi = (z["q"] / float(z["scale"])).transpose(1, 0, 2, 3).astype("float32")  # (lead, member, lat, lon)
+    band = np.load(work / f"aifssubs2_{date}.npz")["band"].astype(float)  # (member, [olr, u200, u850], lead, lon)
+    wind = vpm.to_grid(band[:, [2, 1]], np.arange(0, 360, 1.5)).transpose(
+        2, 0, 1, 3
+    )  # (lead, member, [u850, u200], lon)
+    label = "AIFS-SUBS"
+    drift = {k: hindcast.drift_at(init, table, k) for k in ("chi", "wind")}
+    if drift["chi"] is None:
+        label += " (drift not removed)"
+        print("  vpm_forecast: the AIFS-SUBS hindcast does not cover this start date: its drift stays in", flush=True)
+    else:
+        chi -= mjo_chi_map.from_coef(drift["chi"], chi.shape[-1])[:, None].astype("float32")
+        wind -= drift["wind"][:, None]
+    leads = np.arange(1, chi.shape[0] + 1)
+    valid = pd.DatetimeIndex(init + pd.to_timedelta(leads, "D"))
+
+    rec, hist = read_record(), wc.load_history(history)
+    if rec is None or hist is None:
+        raise SystemExit("vpm_forecast: no analysis record or no χ history; the previous AIFS-SUBS files stay")
+    hist = hist.isel(longitude=slice(0, chi.shape[-1]))
+    lat, lon = hist.latitude.values, hist.longitude.values
+    if chi.shape[2:] != (lat.size, lon.size):
+        raise SystemExit(
+            f"vpm_forecast: AIFS-SUBS χ {chi.shape[2:]} is not on the history's strip {lat.size, lon.size}"
+        )
+    ref = vpm.load()
+    days = pd.date_range(init - pd.Timedelta(days=vpm.WINDOW + 10), init)
+    mean = window_mean(ref, days, series(rec, days, history), len(days) - 1)
+    if mean is None:
+        raise SystemExit("vpm_forecast: fewer than MIN_WINDOW analysis days before the AIFS-SUBS run")
+    b = np.concatenate([vpm.to_grid(vpm.band(chi, lat), lon)[:, :, None], wind], 2)
+    t = track(ref, valid, b, init, mean, "AIFS-SUBS") | {"note": INDEX_NOTE}
+    out = site / "assets/aifssubs"
+    (out / "data").mkdir(parents=True, exist_ok=True)
+    (out / "data" / "aifssubs_vpm.json").write_text(json.dumps(t, separators=(",", ":")))
+    print(
+        f"  vpm_forecast: AIFS-SUBS {date}, {chi.shape[1]} members, day 1 amplitude {np.hypot(t['r1'][0], t['r2'][0]):.2f}, "
+        f"day {leads[-1]} {np.hypot(t['r1'][-1], t['r2'][-1]):.2f}",
+        flush=True,
+    )
+    maps(label, init, valid, chi, out / "aifssubs_mjo_chi_map.webp", show=mjo_chi_map.SHOW_SUBS)
+
+    try:
+        d, day, _, doff = mjo_chi.observed(hist, init)
+    except LookupError as ex:
+        raise SystemExit(f"vpm_forecast: {ex}; the previous AIFS-SUBS chart stays") from None
+    sst = mjo_chi.nino34(mjo_chi_map.ENSO, xr.open_dataset(vpm.REF / "walker_basins_clim.nc"))
+    fc = mjo_chi.band_mean(chi * 1e6, lat) - doff
+    clim = xr.open_dataset(mjo_chi.K.CLIM)
+    mjo_chi.chart(label, init, d, day, valid, fc, sst, clim, lat, lon, out / "aifssubs_mjo_chi_hov.webp")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="run date, YYYYMMDD")
@@ -390,10 +459,13 @@ def main() -> int:
     ap.add_argument("--map-ifs", default=str(REPO / "assets/mjo/chi_map_ifs.webp"), help="the IFS-ENS maps")
     ap.add_argument("--geps", metavar="CYCLE", help="the GEPS cycle (YYYYMMDD) instead of the ECMWF run")
     ap.add_argument("--gefs", metavar="NPZ", help="the GEFS run's members (gefs_live.py --stage fetch) instead")
+    ap.add_argument("--aifssubs", metavar="DIR", help="the directory of an AIFS-SUBS run's files instead")
     ap.add_argument("--cache", help="with --gefs: the reforecast climatology's cache (gefs_live.py's)")
     a = ap.parse_args()
     if a.geps:
         return geps(a.geps)
+    if a.aifssubs:
+        return aifssubs(a.date, Path(a.aifssubs), Path(a.history))
     if a.gefs:
         return gefs(Path(a.gefs), a.date, Path(a.cache))
     init = pd.Timestamp(f"{a.date[:4]}-{a.date[4:6]}-{a.date[6:]}T{int(a.time):02d}:00")
@@ -449,7 +521,7 @@ def main() -> int:
     }
     Path(a.out).write_text(json.dumps(out, separators=(",", ":")))
     if not a.no_ifs and ichi is not None:
-        maps("IFS-ENS", init, iv, ichi, Path(a.map_ifs), extended=False)
+        maps("IFS-ENS", init, iv, ichi, Path(a.map_ifs))
     last = o.iloc[-1] if len(o) else None
     print(
         f"  vpm_forecast: {len(o)} observed days"

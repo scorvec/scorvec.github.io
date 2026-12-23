@@ -91,30 +91,11 @@ def demean(a: np.ndarray, lat: np.ndarray) -> np.ndarray:
     return a - ((a * w).sum((-2, -1)) / w.sum())[..., None, None]
 
 
-def _sheet(title, sub, credit, stamps, lat, lon, out: Path) -> None:
-    """One sheet: stamps = [(name, height, anomaly, colour or None), ...] on (lat, lon), lat rising to the pole."""
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import house
-    import matplotlib.pyplot as plt
+def _stamps(ax, stamps, lat, lon, cols: int):
+    """The members' maps on ax, `cols` a row from the top left; the filled contours, for a colour bar."""
     from matplotlib.collections import LineCollection
     from matplotlib.patches import Circle
 
-    house.apply()
-    cols = columns(len(stamps))
-    rows = -(-len(stamps) // cols)
-    w, h = cols * PITCH_X, rows * PITCH_Y
-    head, foot = HEAD, FOOT
-    scale = WIDTH * 0.97 / w  # inches per unit of the plane
-    H = head + foot + h * scale
-    with house.scaled(house.FRAME_TYPE):
-        fig = plt.figure(figsize=(WIDTH, H), dpi=130)
-    ax = fig.add_axes([0.015, foot / H, 0.97, h * scale / H])
-    ax.set_xlim(0, w)
-    ax.set_ylim(-h, 0)
-    ax.set_aspect("equal")
-    ax.axis("off")
     south = float(lat[0])
     lonc = np.append(lon, lon[0] + 360.0)
     X, Y = plane(*np.meshgrid(lat, lonc, indexing="ij"), south, MERIDIAN)
@@ -140,6 +121,32 @@ def _sheet(title, sub, credit, stamps, lat, lon, out: Path) -> None:
         ax.add_collection(lc)
         ax.text(cx, cy + 1.07, name, ha="center", va="bottom", fontsize=8.5, color=colour or INK,
                 fontweight="bold" if colour or i == 0 else "normal")  # fmt: skip
+    return cf
+
+
+def _sheet(title, sub, credit, stamps, lat, lon, out: Path) -> None:
+    """One sheet: stamps = [(name, height, anomaly, colour or None), ...] on (lat, lon), lat rising to the pole."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import house
+    import matplotlib.pyplot as plt
+
+    house.apply()
+    cols = columns(len(stamps))
+    rows = -(-len(stamps) // cols)
+    w, h = cols * PITCH_X, rows * PITCH_Y
+    head, foot = HEAD, FOOT
+    scale = WIDTH * 0.97 / w  # inches per unit of the plane
+    H = head + foot + h * scale
+    with house.scaled(house.FRAME_TYPE):
+        fig = plt.figure(figsize=(WIDTH, H), dpi=130)
+    ax = fig.add_axes([0.015, foot / H, 0.97, h * scale / H])
+    ax.set_xlim(0, w)
+    ax.set_ylim(-h, 0)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    cf = _stamps(ax, stamps, lat, lon, cols)
     fig.text(0.015, 1 - 0.14 / H, title, fontsize=14, fontweight="bold", va="top")
     fig.text(0.015, 1 - 0.50 / H, sub, fontsize=9.5, color="#333", va="top")
     cax = fig.add_axes([0.30, 0.40 / H, 0.40, 0.13 / H])
@@ -331,6 +338,25 @@ def geps_members(date: str, level: int | str = 10):
     return ["Control", *(str(i) for i in range(1, GEPS_MEMBERS))], hours, np.stack(z, axis=1)
 
 
+def card(z, anomaly, lat, lon, out: Path) -> None:
+    """The homepage card's picture: nine members' maps on one day, without words."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure(figsize=(4.8, 4.8), dpi=100)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 3 * PITCH_X)
+    ax.set_ylim(-3 * PITCH_Y, 0)
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.axis("off")
+    _stamps(ax, [("", z[m], anomaly[m], None) for m in range(1, 10)], lat, lon, 3)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=100, facecolor="white", pil_kwargs={"quality": 82, "method": 6})
+    plt.close(fig)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=tuple(LABEL), required=True)
@@ -342,6 +368,7 @@ def main() -> int:
     ap.add_argument("--drift", help="AIFS-SUBS: the table of its 2 m temperature's drift, taken off that map")
     ap.add_argument("--z500", help="AIFS-SUBS: the members' packed 500 hPa heights, for the one-member view")
     ap.add_argument("--out-dir", required=True, help="the model's loop folder (assets/<model>/anim)")
+    ap.add_argument("--card", type=Path, help="also draw the homepage card's picture, to this file")
     a = ap.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import polarcap as PC
@@ -378,6 +405,9 @@ def main() -> int:
     state = VS.shape(z, PC.CLAT, PC.CLON)["state"]
     frames = sheets(rid, LABEL[a.model], init, hours, z, anomaly, PC.CLAT, PC.CLON, CREDIT[a.model], out, names,
                     state, " · daily means" if daily else "", daily, low, ao)  # fmt: skip
+    if a.card:
+        k = min(20, len(hours) - 1)  # three weeks in, where the members have parted
+        card(z[:, k], anomaly[:, k], PC.CLAT, PC.CLON, a.card)
     if set(np.diff(hours)) == {24}:  # a column a day: the members' vortex shape over the whole run
         VS.members(a.model, init, {"state": state}, None, CREDIT[a.model], out.parent / f"{a.model}_vshape.webp",
                    label=LABEL[a.model], day0=hours[0] // 24)  # fmt: skip

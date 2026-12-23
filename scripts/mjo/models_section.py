@@ -1,9 +1,10 @@
 """The 'MJO forecast, all ensembles' block of mjo.html: one phase diagram drawn in the browser from
 assets/mjo/rmm_models.json (AIFS-ENS and IFS-ENS, src/rmm_export.py), assets/gefs/data/gefs_rmm_wind.json and
-assets/geps/data/geps_rmm_wind.json (the GEFS and GEPS pages' wind-only tracks), with the models, their members, the
+assets/geps/data/geps_rmm_wind.json and assets/aifssubs/data/aifssubs_rmm_wind.json (the extended runs' wind-only tracks), with the models, their members, the
 horizon and the raw / cleaned index (ENSO removed, and the IOD from June to December) switchable. A second index, the
 velocity-potential VPM (src/vpm.py), reads assets/mjo/vpm_models.json (src/vpm_forecast.py) and
-assets/geps/data/geps_vpm.json and assets/gefs/data/gefs_vpm.json. Called by
+the extended runs' *_vpm.json beside them. How the indices are made and checked is in
+the page's guide (scripts/site/guides/mjo.html #models): refit a correction or the VPM's patterns, update it. Called by
 generate_page.py; returns "" until the first data file exists, so the page never shows an empty block."""
 
 import json
@@ -13,9 +14,6 @@ from pathlib import Path
 ASSETS = Path("assets/mjo")
 DATA = ASSETS / "rmm_models.json"
 STATUS = ASSETS / "rmm_clean_status.json"
-CORR = Path("scripts/mjo/data/reference/enso_rmm_correction.json")
-CORR_IOD = Path("scripts/mjo/data/reference/iod_rmm_correction.json")
-VPM_REF = Path("scripts/mjo/data/reference/vpm_ref.nc")
 
 
 def load_status() -> dict | None:
@@ -28,88 +26,6 @@ def _active_change(gr) -> str:
     return "lowers" if all(v < 0 for v in d) else "raises" if all(v > 0 for v in d) else "changes"
 
 
-def _validation_text() -> str:
-    """The correction's check on the observed RMM (build_enso_rmm3.py validation): the years before the fit."""
-    v = json.loads(CORR.read_text()) if CORR.exists() else {}
-    val = v.get("validation", {})
-    key = next((k for k in val if k.startswith("era5_rmm_") and k.endswith("_out_of_sample")), "")
-    a = val.get(key, {})
-    g = val.get("winters_and_growth_phases", {})
-    if not (a.get("raw") and a.get("clean")):
-        return ""
-    r, c = a["raw"], a["clean"]
-    y0, y1 = key.split("_")[2:4]
-    out = (
-        f"Checked on the observed RMM (computed here from ERA5) over {y0}&ndash;{y1}, years the fit did not use "
-        f"({r['n']:,} days): the wind-only index&rsquo;s correlation with the Ni&ntilde;o-3.4 change falls from "
-        f"{r['corr_dn34_r1']:+.2f} to {c['corr_dn34_r1']:+.2f} (RMM1), and the cleaned index follows the full "
-        f"three-field index, cleaned the same way, at r&nbsp;{c['r1']:.2f}/{c['r2']:.2f} (RMM1/RMM2)."
-    )
-    gr = [(k, x) for k, x in g.items() if "growth" in k]
-    if gr:
-        out += (
-            f" While an El Ni&ntilde;o grows, the correction {_active_change(gr)} the share of &ldquo;active&rdquo; days: "
-            + "; ".join(
-                f"{k.replace(' (growth)', '')} {x['raw']['active']:.2f} &rarr; {x['clean']['active']:.2f}"
-                for k, x in gr
-            )
-            + "."
-        )
-    return out
-
-
-def _iod_text() -> str:
-    """The IOD term's fit and its check on the years before the fit (build_iod_rmm.py)."""
-    v = json.loads(CORR_IOD.read_text()) if CORR_IOD.exists() else {}
-    val = v.get("validation", {})
-    key = next((k for k in val if k.startswith("era5_rmm_") and k.endswith("_out_of_sample")), "")
-    a, d = val.get(key), v.get("applied")
-    if not (a and d):
-        return ""
-    y0, y1 = key.split("_")[2:4]
-    r2 = "" if d["rmm2"] else "; its RMM2 part is not significant and is not applied"
-    return (
-        "From June to December the cleaned index also subtracts &Delta;DMI&nbsp;&times;&nbsp;d: &Delta;DMI is the Indian Ocean "
-        "Dipole index (western minus south-eastern tropical Indian Ocean, Saji et al. 1999; NOAA OISST, 31-day mean) minus "
-        "its mean over the same window, and d is the slope of the ENSO-corrected index on it, fitted on the observed RMM "
-        f"2003&ndash;2024 with the ERSST&nbsp;v6 DMI ({d['rmm1']:+.2f} per &deg;C on RMM1{r2}). A growing positive IOD&rsquo;s "
-        "easterlies over the equatorial Indian Ocean otherwise hold the index in phases 8&ndash;1&ndash;2, as in the autumns "
-        f"of 1982, 1997 and 2026. Over {y0}&ndash;{y1} the term removes RMM1&rsquo;s correlation with the DMI change "
-        f"({a['corr_ddmi_r1']['enso']:+.2f} &rarr; {round(a['corr_ddmi_r1']['enso_iod'], 2) + 0.0:+.2f}), and the slope "
-        f"refitted on those years alone is {a['refit_d_rmm1']:+.2f}."
-    )
-
-
-def _vpm_text() -> str:
-    """The velocity-potential index: what it is and its check on the observed RMM (build_vpm.py, vpm_ref.nc)."""
-    if not VPM_REF.exists():
-        return ""
-    import xarray as xr
-
-    with xr.open_dataset(VPM_REF) as r:
-        sk, en, c = json.loads(r.attrs["skill"]), json.loads(r.attrs["enso"]), r.enso_c.values
-    r1, r2 = sk["r_rmm"]
-    ens = (
-        f"Its ENSO slope is {c[0]:+.2f} per &deg;C of &Delta;N34 on VPM1 (95&nbsp;% {en['lo'][0]:+.2f} to {en['hi'][0]:+.2f}); "
-        "VPM2&rsquo;s is not significant and is not applied."
-        if c[0] and not c[1]
-        else ""
-    )
-    return (
-        "<p>The <b>velocity-potential index</b> (VPM) is the method of Ventrice et al. (2013): the same diagram with OLR replaced by "
-        "the 200&nbsp;hPa velocity potential: the 15&deg;S&ndash;15&deg;N means of velocity potential and of the 850 and "
-        "200&nbsp;hPa zonal winds, each less its annual cycle and its previous 120-day mean, projected on their two "
-        "leading joint patterns and scaled so an amplitude of 1 means what it means for the RMM. Ventrice et al. fitted the "
-        "patterns on ERA-Interim; here they are refitted on ERA5 1991&ndash;2020. "
-        "Velocity potential is smooth and planetary in scale, so it carries the MJO&rsquo;s divergent circulation across "
-        "the Maritime Continent and the Pacific, where cloud is patchy. Against the observed RMM, with the patterns "
-        f"refitted on years left out, it correlates at r&nbsp;{r1:.2f}/{r2:.2f} and is within one phase of it on "
-        f"{100 * sk['all']['within_one']:.1f}&nbsp;% of the days both are active. {ens} All four ensembles carry "
-        "it; GEPS and GEFS less their hindcast drift, as for their RMM; the ECMWF members are not corrected for drift. The observed "
-        "track is the AIFS-ENS control at 0&nbsp;h, with ERA5 winds before 10 December 2026.</p>"
-    )
-
-
 SCRIPT = r"""
 (function () {
   var box = document.getElementById('mm-box'), cv = document.getElementById('mm-cv'), tip = document.getElementById('mm-tip');
@@ -119,14 +35,17 @@ SCRIPT = r"""
     ['aifs', 'AIFS-ENS', '#b4541f', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
     ['ifs',  'IFS-ENS',  '#1f4b6e', { rmm: '/assets/mjo/rmm_models.json', vpm: '/assets/mjo/vpm_models.json' }],
     ['gefs', 'GEFS',     '#3b88c4', { rmm: '/assets/gefs/data/gefs_rmm_wind.json', vpm: '/assets/gefs/data/gefs_vpm.json' }],
-    ['geps', 'GEPS',     '#2f7d4f', { rmm: '/assets/geps/data/geps_rmm_wind.json', vpm: '/assets/geps/data/geps_vpm.json' }]
+    ['geps', 'GEPS',     '#2f7d4f', { rmm: '/assets/geps/data/geps_rmm_wind.json', vpm: '/assets/geps/data/geps_vpm.json' }],
+    ['aifssubs', 'AIFS-SUBS', '#e07b00', { rmm: '/assets/aifssubs/data/aifssubs_rmm_wind.json', vpm: '/assets/aifssubs/data/aifssubs_vpm.json' }]
   ];
   function empty() { return { obs: null, dn34: null, c: null, ddmi: null, d: null, models: {} }; }
   var DS = { rmm: empty(), vpm: empty() }, D = DS.rmm;
-  var S = { on: { aifs: true, ifs: true, gefs: true, geps: true }, members: false, clean: box.dataset.clean === '1', horizon: 15, obsDays: 40, idx: 'rmm' };
+  var S = { on: { aifs: true, ifs: true, gefs: true, geps: true, aifssubs: true }, members: false, clean: box.dataset.clean === '1', horizon: 15, obsDays: 40, idx: 'rmm' };
   var AX = { rmm: ['RMM1', 'RMM2'], vpm: ['VPM1', 'VPM2'] };
-  var REGION = [['West. Hem. and Africa', -0.89, 0, -Math.PI / 2], ['Indian Ocean', 0, -0.89, 0], ['Maritime Continent', 0.89, 0, Math.PI / 2], ['Western Pacific', 0, 0.89, 0]];   // name, place (share of the wheel's reach), turn
-  var PHASE = { 1: 202.5, 2: 247.5, 3: 292.5, 4: 337.5, 5: 22.5, 6: 67.5, 7: 112.5, 8: 157.5 };
+  // the wheel's colours, those of the static wheels (scripts/lib/mjo_wheel.py): a hue per region, the lighter shade for
+  // the phase the MJO enters it by, and the frame's side that names it
+  var TINT = { 1: '#7d5fb0', 2: '#86b8e2', 3: '#2f76b8', 4: '#86c9a6', 5: '#2e8f62', 6: '#f1ba68', 7: '#d9822b', 8: '#b9a3d8' };
+  var REGION = [['Western Hemisphere and Africa', '#6a4f9c', Math.PI], ['Indian Ocean', '#2a6aa6', -Math.PI / 2], ['Maritime Continent', '#2a7f58', 0], ['Western Pacific', '#bf6f1f', Math.PI / 2]];   // name, colour, side
   var pts = [];   // hover targets
   var labs = [], dots = [];   // the labels to place, and the markers they keep clear of
 
@@ -142,34 +61,47 @@ SCRIPT = r"""
     cv.style.width = size + 'px'; cv.style.height = size + 'px';
     cv.width = Math.round(size * dpr); cv.height = Math.round(size * dpr);
     var x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // narrow screens: the wheel ends just past the first ring beyond the furthest point on show, so the tracks keep their room
-    var lim = size < 520 ? Math.min(4.2, Math.max(2.2, Math.ceil(reach()) + 0.2)) : 4.2;
-    var fs = Math.max(0.85, size / 700), pad = Math.round(38 * fs), R = (size - 2 * pad) / 2, cx = pad + R, cy = pad + R, k = R / lim;
+    // the wheel ends just past the furthest point on show, so the tracks keep their room
+    var lim = Math.min(4.2, Math.max(2.2, reach() + 0.3));
+    var fs = Math.max(0.85, size / 700), band = Math.round(28 * fs), R = size / 2 - band, cx = size / 2, cy = cx, k = R / lim;
     var X = function (v) { return cx + v * k; }, Y = function (v) { return cy - v * k; };
-    pts = []; labs = []; dots = [];
+    pts = []; labs = []; dots = []; var beads = [];
     x.clearRect(0, 0, size, size);
     x.fillStyle = '#fff'; x.fillRect(0, 0, size, size);
-    x.save(); x.beginPath(); x.rect(pad, pad, 2 * R, 2 * R); x.clip();
-    // the wheel: unit circle filled, octant lines, rings
-    x.fillStyle = '#f2f1ec'; x.beginPath(); x.arc(cx, cy, k, 0, 2 * Math.PI); x.fill();
-    x.lineWidth = 1; x.strokeStyle = '#bdb9b0';
-    [[0, 1], [1, 0], [1, 1], [1, -1]].forEach(function (d) {
-      var n = Math.hypot(d[0], d[1]), ux = d[0] / n, uy = d[1] / n;
-      x.beginPath(); x.moveTo(X(ux), Y(uy)); x.lineTo(X(ux * lim * 1.5), Y(uy * lim * 1.5)); x.moveTo(X(-ux), Y(-uy)); x.lineTo(X(-ux * lim * 1.5), Y(-uy * lim * 1.5)); x.stroke();
+    var face = function (weight, px) { x.font = weight + ' ' + Math.round(px * fs) + 'px "Source Sans 3", sans-serif'; };
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    // the frame: a side per region, cut on the diagonals
+    REGION.forEach(function (r) {
+      x.save(); x.translate(cx, cy); x.rotate(-r[2]);
+      x.fillStyle = r[1]; x.beginPath(); x.moveTo(R, -R); x.lineTo(size / 2, -size / 2); x.lineTo(size / 2, size / 2); x.lineTo(R, R); x.fill();
+      x.translate(R + band / 2, 0); x.rotate(r[2] < 0 ? -Math.PI / 2 : Math.PI / 2);   // read upright along the foot
+      x.fillStyle = '#fff'; face('600', 15); x.fillText(r[0], 0, 1); x.restore();
     });
-    x.setLineDash([4, 4]); x.strokeStyle = '#cfcbc2';
-    [2, 3, 4].forEach(function (r) { if (r > lim) return; x.beginPath(); x.arc(cx, cy, r * k, 0, 2 * Math.PI); x.stroke(); });
-    x.setLineDash([]);
-    x.strokeStyle = '#8a857c'; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, k, 0, 2 * Math.PI); x.stroke();
-    x.font = '600 ' + Math.round(17 * fs) + 'px "Source Sans 3", sans-serif'; x.fillStyle = '#8a857c'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    Object.keys(PHASE).forEach(function (p) { var a = PHASE[p] * Math.PI / 180; x.fillText(p, X(0.74 * lim * Math.cos(a)), Y(0.74 * lim * Math.sin(a))); });
-    x.font = '400 ' + Math.round(13 * fs) + 'px "Source Sans 3", sans-serif'; x.fillStyle = '#6f6b64';
-    [1, 2, 3, 4].forEach(function (r) { if (r > lim) return; var a = -Math.PI / 4; x.lineWidth = 3; x.strokeStyle = 'rgba(255,255,255,0.9)'; x.strokeText(r, X(r * Math.cos(a)) + 10, Y(r * Math.sin(a)) + 10); x.fillText(r, X(r * Math.cos(a)) + 10, Y(r * Math.sin(a)) + 10); });
-    x.font = 'italic ' + Math.round(14 * fs) + 'px "Source Sans 3", sans-serif'; x.fillStyle = '#7a756c';
-    REGION.forEach(function (r) { x.save(); x.translate(X(r[1] * lim), Y(r[2] * lim)); x.rotate(r[3]); x.fillText(r[0], 0, 0); x.restore(); });
+    x.save(); x.beginPath(); x.rect(band, band, 2 * R, 2 * R); x.clip();
+    // the octants, their borders and the rings in white, the disc of no MJO
+    Object.keys(TINT).forEach(function (p) {
+      var a = Math.PI + (p - 1) * Math.PI / 4, far = 2 * R;
+      x.fillStyle = hexa(TINT[p], 0.17); x.beginPath(); x.moveTo(cx, cy);
+      x.lineTo(cx + far * Math.cos(a), cy - far * Math.sin(a)); x.lineTo(cx + far * Math.cos(a + Math.PI / 4), cy - far * Math.sin(a + Math.PI / 4)); x.fill();
+    });
+    x.strokeStyle = '#fff'; x.lineWidth = 2.2;
+    for (var oct = 0; oct < 4; oct++) { var oa = oct * Math.PI / 4, ox2 = 2 * R * Math.cos(oa), oy2 = 2 * R * Math.sin(oa); x.beginPath(); x.moveTo(cx - ox2, cy - oy2); x.lineTo(cx + ox2, cy + oy2); x.stroke(); }
+    x.lineWidth = 1.6;
+    for (var ring = 2; ring < 1.42 * lim; ring++) { x.beginPath(); x.arc(cx, cy, ring * k, 0, 2 * Math.PI); x.stroke(); }
+    x.fillStyle = '#fff'; x.strokeStyle = '#6f6b64'; x.lineWidth = 1.3; x.beginPath(); x.arc(cx, cy, k, 0, 2 * Math.PI); x.fill(); x.stroke();
+    // the phases on their badges
+    face('700', 17);
+    Object.keys(TINT).forEach(function (p) {
+      var a = Math.PI + (p - 0.5) * Math.PI / 4, bx = X(0.87 * lim * Math.cos(a)), by = Y(0.87 * lim * Math.sin(a));
+      x.fillStyle = TINT[p]; x.beginPath(); x.arc(bx, by, 14 * fs, 0, 2 * Math.PI); x.fill();
+      x.fillStyle = p % 2 ? '#fff' : '#1c1c1a'; x.fillText(p, bx, by + 1);
+    });
+    face('400', 14); x.fillStyle = '#6f6b64'; x.textAlign = 'left'; x.textBaseline = 'bottom';
+    for (var am = 1; am < lim; am++) x.fillText(am, X(am) + 3, cy - 2);
+    x.textAlign = 'right'; x.textBaseline = 'top'; x.fillText(AX[S.idx][0], cx + R - 5, cy + 4);
+    x.save(); x.translate(cx - 4, band + 5); x.rotate(-Math.PI / 2); x.textBaseline = 'bottom'; x.fillText(AX[S.idx][1], 0, 0); x.restore();
     x.restore();
-    x.font = '500 ' + Math.round(14 * fs) + 'px "Source Sans 3", sans-serif'; x.fillStyle = '#4a4744'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(AX[S.idx][0], cx, size - 12); x.save(); x.translate(12, cy); x.rotate(-Math.PI / 2); x.fillText(AX[S.idx][1], 0, 0); x.restore();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
 
     // the observed track: the daily 00Z values of the last obsDays days (the archive is 12-hourly; the 12Z points
     // zigzag about the daily path), older points fainter, a label at each month's first point
@@ -198,7 +130,8 @@ SCRIPT = r"""
       }
     }
 
-    // the models: members faint under the means; a marker every 5 days on the mean, the end point squared
+    // the models: members faint under the means; a numbered bead every 5 days on the mean, every 7 past day 15
+    var step = S.horizon > 15 ? 7 : 5;
     MODELS.forEach(function (M) {
       var key = M[0], col = M[2], m = D.models[key]; if (!m || !S.on[key]) return;
       var dn = D.dn34, dd = D.ddmi, L = m.lead.length, last = L - 1;
@@ -217,15 +150,18 @@ SCRIPT = r"""
       for (var li3 = 0; li3 <= last; li3++) {
         var ld = m.lead[li3], px2 = X(clean1(m.r1[li3], dn, dd)), py2 = Y(clean2(m.r2[li3], dn, dd));
         pts.push({ x: px2, y: py2, s: m.label + ' day ' + Math.round(ld) + ' · ' + fmtDate(m.t[li3]), r1: clean1(m.r1[li3], dn, dd), r2: clean2(m.r2[li3], dn, dd) });
-        var five = Math.abs(ld / 5 - Math.round(ld / 5)) < 0.01 && ld > 0.01;
-        if (five || li3 === last) {
-          x.fillStyle = col; x.strokeStyle = '#fff'; x.lineWidth = 1.4; x.beginPath();
-          if (li3 === last) x.rect(px2 - 4.5, py2 - 4.5, 9, 9); else x.arc(px2, py2, 3.6, 0, 2 * Math.PI);
-          x.fill(); x.stroke();
-          dots.push([px2, py2, 4.5]);
-          if (five) labs.push({ x: px2, y: py2, s: String(Math.round(ld)), col: col, dy: 10 });
-        }
+        // a run whose days fall at half leads (12 UTC) carries the bead on the first one past it
+        var bd = Math.floor(ld + 0.01);
+        if (bd && bd % step === 0 && (!li3 || Math.floor(m.lead[li3 - 1] + 0.01) < bd)) beads.push([px2, py2, String(bd), col]);
+        else if (li3 === last) { x.fillStyle = col; x.beginPath(); x.arc(px2, py2, 4, 0, 2 * Math.PI); x.fill(); }
       }
+    });
+    // the beads over every track, the latest day on top
+    beads.sort(function (a, b) { return a[2] - b[2]; });
+    beads.forEach(function (b) {
+      var r = 9.5 * fs; dots.push([b[0], b[1], r]);
+      x.fillStyle = b[3]; x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.beginPath(); x.arc(b[0], b[1], r, 0, 2 * Math.PI); x.fill(); x.stroke();
+      face('700', 14); x.fillStyle = '#fff'; x.fillText(b[2], b[0], b[1] + 1);
     });
     place(x, fs);
   }
@@ -244,7 +180,7 @@ SCRIPT = r"""
   // opposite one, beside, the corners, then a step further out) that is clear of the markers and of the labels placed
   // before it, or the spot that overlaps them least
   function place(x, fs) {
-    var h = Math.round(13 * fs), boxes = dots.map(function (d) { return [d[0] - d[2], d[1] - d[2], 2 * d[2], 2 * d[2]]; });
+    var h = Math.round(14 * fs), boxes = dots.map(function (d) { return [d[0] - d[2], d[1] - d[2], 2 * d[2], 2 * d[2]]; });
     x.font = '600 ' + h + 'px "Source Sans 3", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.lineWidth = 3; x.strokeStyle = 'rgba(255,255,255,0.9)';
     labs.forEach(function (l) {
@@ -348,7 +284,6 @@ CSS = """
 def models_section() -> str:
     if not DATA.exists():
         return ""
-    data = json.loads(DATA.read_text())
     sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
     head = detail = ""
     try:
@@ -362,7 +297,6 @@ def models_section() -> str:
         print(f"models_section: no status line ({type(e).__name__}: {e})", file=sys.stderr)
         st, clean_first = None, False
     clean_label = "ENSO + IOD removed" if st and st.get("ddmi") else "ENSO removed"
-    inits = ", ".join(f"{m['label']} {m['init']}" for m in data.get("models", {}).values())
     return f"""
   <section id="mjo-models">
   {f'<p style="font-size:0.95rem;line-height:1.55;margin:0.4rem 0 0.6rem">{head}</p>' if head else ""}
@@ -370,44 +304,25 @@ def models_section() -> str:
   <div class="mm-ctl">
     <span>Index <span class="mm-seg" id="mm-idx-pick"><button type="button" data-v="rmm">winds (RMM)</button><button type="button" data-v="vpm">velocity potential (VPM)</button></span></span>
     <span>Signal <span class="mm-seg" id="mm-clean"><button type="button" data-v="0">standard</button><button type="button" data-v="1">{clean_label}</button></span></span>
-    <span>Horizon <span class="mm-seg" id="mm-horizon"><button type="button" data-v="15">15 days</button><button type="button" data-v="35">35 days</button></span></span>
+    <span>Horizon <span class="mm-seg" id="mm-horizon"><button type="button" data-v="15">15 days</button><button type="button" data-v="35">35 days</button><button type="button" data-v="46">46 days</button></span></span>
     <span>Members <span class="mm-seg" id="mm-members"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span></span>
   </div>
   <div class="mm-box" id="mm-box" data-clean="{1 if clean_first else 0}"><canvas id="mm-cv" role="img" aria-label="MJO phase diagram: observed track and the ensembles' forecast tracks"></canvas><div class="mm-tip" id="mm-tip" hidden></div></div>
   <p class="mm-idx" id="mm-idx"></p>
-  <p style="color:var(--muted);font-size:0.95rem;line-height:1.55;margin:0.6rem 0 0">{detail} Latest inits: {inits}.</p>
-  <details style="margin-top:1rem;font-size:0.92rem"><summary style="cursor:pointer;color:var(--accent)">About this diagram and the ENSO and IOD removal</summary>
-  <p>The Wheeler&ndash;Hendon phase diagram with the observed track of the last 40 days and the ensemble-mean forecast of each
-  model, one marker every five days and a square at the horizon. Members are off by default and faint when on. ECMWF&rsquo;s
-  ensembles reach day 15; GEFS and GEPS reach day 35.</p>
-  <p>Every model is projected the same way: the 15&deg;S&ndash;15&deg;N band means of the 850 and 200&nbsp;hPa zonal wind, anomalies
-  against the 1979&ndash;2001 reference climatology with the previous 120-day mean removed, projected onto the wind parts of the Wheeler &amp;
-  Hendon (2004) EOFs and normalised to unit variance. OLR is left out because AIFS-ENS does not output it; the GEFS and GEPS pages
-  also carry their full three-field RMM. The GEFS track uses its own analyses for the 120-day filter; the others use the site&rsquo;s
-  ERA5 filter map. The observed track is ERA5 up to mid-July 2026 and the AIFS-ENS analysis since. ECMWF&rsquo;s day 0 is the
-  analysis; GEFS and GEPS day 1 is the first forecast day, so their tracks start a day in.</p>
-  <p>The standard index removes only the previous 120-day mean (Wheeler &amp; Hendon first took out an ENSO regression as well);
-  while an El Ni&ntilde;o grows, the 120-day mean trails the warming and the
-  standing convection over the central Pacific projects onto phases 6&ndash;8, which reads as a stalled MJO. The ENSO-removed index
-  subtracts &Delta;N34&nbsp;&times;&nbsp;c, where &Delta;N34 is Ni&ntilde;o-3.4 (NOAA OISST, 31-day mean) minus its mean over the
-  same 120-day window, and c is the regression of the 120-day-filtered equatorial winds on &Delta;N34, longitude by longitude,
-  projected onto the MJO patterns, fitted on ERA5 (ARCO) 2003&ndash;2024 with ERSST&nbsp;v6 Ni&ntilde;o-3.4. {_validation_text()}
-  {_iod_text()} The forecast holds both indices at their latest values, since they change little in 15 days. The corrections are linear, so they remove
-  part of a growing El Ni&ntilde;o&rsquo;s projection, not all of it; the status line therefore also quotes NOAA&rsquo;s OLR-based
-  real-time OMI (ROMI), which removes the previous 40 days and so is far less sensitive to slow signals. ECMWF&rsquo;s 12Z runs are
-  offset-corrected onto the 00Z family as in the successive-runs view.</p>
-  {_vpm_text()}
-  <p class="meta" style="margin-top:0.6rem;padding-top:0.6rem">Data: ECMWF AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 ECMWF,
+  <p style="color:var(--muted);font-size:0.95rem;line-height:1.55;margin:0.6rem 0 0">{detail}</p>
+  <template id="about-models">
+  <p class="chart-sources"> ECMWF AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 ECMWF,
   source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>,
   modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage
-  arising from their use. NOAA GEFS (AWS open data). ECCC GEPS (MSC Datamart; Data Source: Environment and Climate Change Canada).
+  arising from their use. ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF
+  open-data analyses and not an ECMWF forecast. NOAA GEFS (AWS open data). ECCC GEPS (MSC Datamart; Data Source: Environment and Climate Change Canada).
   ERA5 (ARCO), contains modified Copernicus Climate Change Service information 2026; NOAA OISST v2.1 and ERSST v6 (NOAA NCEI /
   PSL); ROMI (NOAA PSL / CPC OLR); the observed RMM, computed here from ERA5 (ARCO and WeatherBench2).
   Methods: RMM, Wheeler &amp; Hendon (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932,
   <a href="https://doi.org/10.1175/1520-0493(2004)132%3C1917:AARMMI%3E2.0.CO;2">doi:10.1175/1520-0493(2004)132&lt;1917:AARMMI&gt;2.0.CO;2</a>);
   VPM, Ventrice, Wheeler, Hendon, Schreck, Thorncroft &amp; Kiladis (2013, <i>Mon. Wea. Rev.</i> 141, 4197&ndash;4210,
   <a href="https://doi.org/10.1175/MWR-D-12-00327.1">doi:10.1175/MWR-D-12-00327.1</a>).</p>
-  </details>
+  </template>
   <script>{SCRIPT}</script>
   </section>
 """

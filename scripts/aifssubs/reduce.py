@@ -20,6 +20,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
                              2.5 deg grid, packed
   aifssubs_t2m_<date>.npz    every member's 2 m temperature over the contiguous US (US_BOX of the 1.5 deg grid), packed:
                              what the degree days are computed from (scripts/gefs/aifs_degdays.py)
+  aifssubs_chi_<date>.npz    every member's 200 hPa velocity potential in the tropics (scripts/lib/chi_strip.py), packed:
+                             the MJO page's index, maps and time-longitude chart (scripts/mjo/src/vpm_forecast.py)
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
 A cycle is YYYY-MM-DD for 00 UTC or YYYY-MM-DDT12, whose files are named <date>12. Day d is the model's state at the
 start's hour, d days after it (rain and outgoing longwave radiation are summed over the 24 h step), so the normals are
@@ -50,6 +52,7 @@ SRC = {
 
 
 DAYS = 46
+CHI_PACK = 500.0  # per 1e6 m2 s-1
 WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]
 US_BOX = (slice(24, 48), slice(154, 198))  # 54-19.5 N, 129-64.5 W of the 1.5 deg grid
 # the small file's keys, with the ensemble-mean dailies: what the maps, the vortex panels and the lead-lag figure read
@@ -179,6 +182,7 @@ def reduced(path):
     """One member: (the keys stacked over members, the 1.5 deg dailies to sum, the cap heights' levels, the E-P
     quadratics to sum); None when it is incomplete."""
     GD, _ = modules()
+    import chi_strip
     import sacz
 
     r = member(path, GD)
@@ -189,6 +193,7 @@ def reduced(path):
     one |= {"n_zg10": r["d_zg10"][:, :48], "s": r["s"], "band": np.stack([GD.band(r[f"d_{t}"]) for t in GD.BANDF])}
     one["us_t2m"] = r["d_t2m"][:, *US_BOX]
     one["sacz"] = sacz.ingredients(r["d_u850"], r["d_v850"], r["d_u200"])
+    one["chi"] = chi_strip.strip(r["d_u200"], r["d_v200"])
     st, levs, ep = strat_member(path, GD.DAYS)
     one |= {f"s_{k}": v for k, v in st.items()}
     return {k: v.astype("float32") for k, v in one.items()}, {t: r[f"d_{t}"] for t in GD.TABLE}, levs, ep
@@ -262,6 +267,8 @@ def combine(paths, GD, R, base, ref, out):
     np.savez_compressed(
         out / f"aifssubs_sacz_{date}.npz", model="aifssubs", init=f"{base:%Y-%m-%dT%H}", first=1, x=stack("sacz")
     )
+    chi = {"q": np.round(stack("chi") * CHI_PACK).astype("int16"), "scale": CHI_PACK}
+    np.savez_compressed(out / f"aifssubs_chi_{date}.npz", members=full["members"], **chi)
     np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, ref))
     print(f"{date}: {n} members -> {out}", flush=True)
 

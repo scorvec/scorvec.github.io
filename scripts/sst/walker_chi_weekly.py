@@ -42,6 +42,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "lib"))
 sys.path.insert(0, str(HERE.parents[1] / "scripts" / "mjo" / "src"))
 import oisst9120
+from doycal import by_month
 from gill_model import LAT2, LON2, A_EARTH, basin_mask, gill_response, heating_from_ssta
 from walker_basins import n34_lag3
 import walker_chi as wc
@@ -123,7 +124,7 @@ def chi_anomalies(h: xr.DataArray, clim: xr.Dataset) -> xr.DataArray:
     c = clim.chi_coef.sel(level=200).values  # (5, lat, lon)
     cl = np.einsum("th,hij->tij", B, c)
     yr = t.year.values + (t.dayofyear.values - 1) / 365.25
-    sl = clim.chi_slope.sel(level=200).values[t.month.values - 1]  # (t, lat, lon)
+    sl = by_month(clim.chi_slope.sel(level=200).values, t)  # (t, lat, lon)
     a = h.sel(level=200).values - cl - sl * (yr - 2005.5)[:, None, None]
     return xr.DataArray(
         a,

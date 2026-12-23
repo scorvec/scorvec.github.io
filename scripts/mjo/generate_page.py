@@ -23,18 +23,24 @@ from models_section import (
 ASSETS = Path("assets/mjo")
 OUT = Path("mjo.html")
 MANIFEST = ASSETS / "rmm_manifest.json"
-CHI = ASSETS / "chi_hov.webp"  # the time-longitude chart (src/mjo_chi.py)
-# its MJO band at every latitude, one figure an ensemble (src/mjo_chi_map.py; GEPS and GEFS by their own jobs)
+# the time-longitude chart (src/mjo_chi.py; AIFS-SUBS by src/vpm_forecast.py)
+CHI = {
+    "aifs": ("AIFS-ENS, 15 days", ASSETS / "chi_hov.webp"),
+    "aifssubs": ("AIFS-SUBS, 46 days", Path("assets/aifssubs/aifssubs_mjo_chi_hov.webp")),
+}
+# its MJO band at every latitude, one figure an ensemble (src/mjo_chi_map.py; the extended runs by their own jobs)
 CHI_MAPS = {
     "aifs": ("AIFS-ENS", ASSETS / "chi_map.webp"),
     "ifs": ("IFS-ENS", ASSETS / "chi_map_ifs.webp"),
     "gefs": ("GEFS", Path("assets/gefs/mjo_chi_map.webp")),
     "geps": ("GEPS", Path("assets/geps/mjo_chi_map.webp")),
+    "aifssubs": ("AIFS-SUBS", Path("assets/aifssubs/aifssubs_mjo_chi_map.webp")),
 }
-# the extended runs' RMM wheels, drawn for the days 1-35 page by their own jobs
+# the extended runs' RMM wheels, drawn for the extended-range page by their own jobs
 EXTENDED = {
     "geps": ("GEPS", Path("assets/geps/geps_mjo_phase.webp")),
     "gefs": ("GEFS", Path("assets/gefs/gefs_mjo_phase.webp")),
+    "aifssubs": ("AIFS-SUBS", Path("assets/aifssubs/aifssubs_mjo_phase.webp")),
 }
 RE = re.compile(r"rmm_(\d{8})_(\d{2})z\.(webp|png)$")
 
@@ -244,8 +250,8 @@ def main():
 
     # One figure at a time on the shared stage viewer (assets/stage.js): the successive-runs animator is a frame
     # product, the time-longitude chart an image; the multi-model diagram and the impacts sections mount whole, with
-    # their own controls (the impacts keep their #mi/f/d/m/l/v hash: ownHash); the diagram explains itself (about:
-    # false), every other figure's explanation is in the page's guide (scripts/site/guides/mjo.html). The old
+    # their own controls (the impacts keep their #mi/f/d/m/l/v hash: ownHash); every
+    # figure's explanation is in the page's guide (scripts/site/guides/mjo.html). The old
     # anchors #mjo-clean / #mjo-impacts are kept as aliases.
     models, impacts = models_section(), impacts_section()
     # The standard RMM keeps a changing ENSO in it, so the successive-runs view opens with the ENSO-removed verdict.
@@ -271,7 +277,7 @@ def main():
     fc_items = [["rmm", "ECMWF successive runs", "AIFS-ENS and IFS-ENS, run by run"]]
     ext = [[k, lab] for k, (lab, f) in EXTENDED.items() if f.exists()]
     if ext:
-        fc_items.append(["ext", "Days 1–35", "the extended GEPS and GEFS runs, ENSO removed"])
+        fc_items.append(["ext", "Extended runs", "GEPS and GEFS to day 35, AIFS-SUBS to day 46"])
     maps = [[k, lab, str(f)] for k, (lab, f) in CHI_MAPS.items() if f.exists()]
     if maps:
         fc_items.insert(
@@ -282,10 +288,11 @@ def main():
                 "where its upper-level divergence is, in each ensemble",
             ],
         )
-    if CHI.exists():
+    charts = [[k, lab, str(f)] for k, (lab, f) in CHI.items() if f.exists()]
+    if charts:
         fc_items.insert(0, ["chi", "Time–longitude chart", "the MJO without the El Niño pattern, with its phase"])
     if models:
-        fc_items.insert(0, ["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS on one diagram"])
+        fc_items.insert(0, ["models", "All ensembles", "AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS on one diagram"])
     groups = [{"label": "Forecast", "items": fc_items}]
     if impacts:
         groups.append(
@@ -310,21 +317,23 @@ def main():
         )
         + "; } },\n"
         '    chi: { label: "MJO time–longitude chart: 200 hPa velocity potential without the El Niño pattern", about: "about-chi",\n'
-        '           img: function () { return "assets/mjo/chi_hov.webp"; },\n'
-        '           ratio: function () { return "1150/1050"; }, bust: "hourly" },\n'
+        '           a: { label: "Ensemble", items: ' + json.dumps([c[:2] for c in charts]) + " },\n"
+        "           img: function (a) { return "
+        + json.dumps({k: f for k, _, f in charts})
+        + '[a]; }, bust: "hourly" },\n'
         '    chimap: { label: "MJO-filtered velocity potential anomalies: 200 hPa, El Niño removed", about: "about-chimap",\n'
         '           a: { label: "Ensemble", items: ' + json.dumps([m[:2] for m in maps]) + " },\n"
         "           img: function (a) { return "
         + json.dumps({k: f for k, _, f in maps})
         + '[a]; }, bust: "hourly" },\n'
-        '    ext: { label: "MJO forecast, days 1–35 (RMM, ENSO removed)", about: false,\n'
+        '    ext: { label: "MJO forecast from the extended runs (RMM, ENSO removed)", about: false,\n'
         '           a: { label: "Model", items: ' + json.dumps(ext) + " },\n"
         "           img: function (a) { return "
         + json.dumps({k: str(f) for k, (_, f) in EXTENDED.items()})
         + '[a]; }, bust: "hourly",\n'
         '           cap: function () { return "From the extended runs on the <a href=\\"/subseasonal.html#mjo/phase\\">extended-range page</a>; '
         "each ellipse holds half of the members on its bead's day.\"; } },\n"
-        '    models: { label: "MJO forecasts from the global ensembles", about: false, dom: function () { return "mjo-models"; } },\n'
+        '    models: { label: "MJO forecasts from the global ensembles", about: "about-models", dom: function () { return "mjo-models"; } },\n'
         '    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }\n'
         "  }\n};"
     )
@@ -334,11 +343,11 @@ def main():
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MJO Forecast — AIFS-ENS, IFS-ENS, GEFS and GEPS RMM | Shawn Corvec</title>
-<meta name="description" content="MJO (RMM) forecasts from the AIFS-ENS, IFS-ENS, GEFS and GEPS ensembles on one phase diagram, standard or ENSO-removed, after Wheeler &amp; Hendon (2004).">
+<title>MJO Forecast — AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS | Shawn Corvec</title>
+<meta name="description" content="MJO (RMM) forecasts from the AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS ensembles on one phase diagram, standard or ENSO-removed, after Wheeler &amp; Hendon (2004).">
 <meta name="robots" content="index, follow">
-<meta property="og:title" content="MJO Forecast — four global ensembles">
-<meta property="og:description" content="Real-time MJO (RMM) phase-space forecasts from the AIFS-ENS, IFS-ENS, GEFS and GEPS ensembles.">
+<meta property="og:title" content="MJO Forecast — five global ensembles">
+<meta property="og:description" content="Real-time MJO (RMM) phase-space forecasts from the AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS ensembles.">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://scorvec.com/mjo.html">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta property="og:url" content="https://scorvec.com/mjo.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
@@ -349,7 +358,7 @@ def main():
  "@type": "WebPage",
  "name": "MJO forecasts from the global ensembles",
  "url": "https://scorvec.com/mjo.html",
- "description": "Real-time Multivariate MJO (RMM) forecasts from the ECMWF AIFS-ENS and IFS-ENS, NOAA GEFS and ECCC GEPS ensembles on one phase diagram, after Wheeler & Hendon (2004).",
+ "description": "Real-time Multivariate MJO (RMM) forecasts from the ECMWF AIFS-ENS and IFS-ENS, NOAA GEFS, ECCC GEPS and AIFS-SUBS ensembles on one phase diagram, after Wheeler & Hendon (2004).",
  "isPartOf": {{
   "@type": "WebSite",
   "name": "Shawn Corvec",
@@ -450,6 +459,7 @@ def main():
   </template>
   <template id="about-chi">
   <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
@@ -457,6 +467,7 @@ def main():
   <template id="about-chimap">
   <p class="chart-sources">Updated {updated} · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>, and its GEPS8 hindcast 2001&ndash;2020; NOAA GEFSv12 and its reforecast 2000&ndash;2019 (NOAA Open Data Dissemination).
+  ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>

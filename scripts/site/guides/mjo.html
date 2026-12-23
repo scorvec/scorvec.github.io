@@ -1,13 +1,41 @@
 <section id="about">
 <h2>The page</h2>
 <p>The Madden&ndash;Julian Oscillation in the global ensembles: every model's forecast on one phase diagram (AIFS-ENS,
-IFS-ENS, GEFS and GEPS, standard or ENSO-removed index), a time&ndash;longitude chart of the MJO with the El&nbsp;Ni&ntilde;o
+IFS-ENS, GEFS, GEPS and AIFS-SUBS, standard or ENSO-removed index), a time&ndash;longitude chart of the MJO with the El&nbsp;Ni&ntilde;o
 pattern taken out, the ECMWF runs one after another, and what each phase has meant for temperature, rain and the flow.
-The phase diagram explains itself on the page, under its own figure. The waves around the MJO
+The waves around the MJO
 are on the <a href="/tropical-waves.html">tropical waves page</a>.</p>
 </section>
 
 <h2>Forecast</h2>
+
+<section id="models">
+<h3>All ensembles</h3>
+<p>The Wheeler&ndash;Hendon phase diagram with the observed track of the last 40 days and the ensemble-mean forecast of each
+model, a numbered bead every five days, every seven on the longer horizons. Each of the eight phases has its own colour, the
+frame names the region where the MJO&rsquo;s rain is, and inside the white disc the amplitude is below 1 and there is no
+MJO. Members are off by default and faint when on. ECMWF&rsquo;s ensembles reach day 15, GEFS and GEPS day 35 and
+AIFS-SUBS day 46.</p>
+<p>Every model is projected the same way: the 15&deg;S&ndash;15&deg;N band means of the 850 and 200&nbsp;hPa zonal wind, anomalies
+against the 1979&ndash;2001 reference climatology with the previous 120-day mean removed, projected onto the wind parts of the Wheeler &amp;
+Hendon (2004) EOFs and normalised to unit variance. OLR is left out because AIFS-ENS does not output it; the GEFS and GEPS pages
+also carry their full three-field RMM. The GEFS track uses its own analyses for the 120-day filter; the others use the site&rsquo;s
+ERA5 filter map. The AIFS-SUBS tracks have the model&rsquo;s drift removed, measured in its own ten-year hindcast, for
+start dates the hindcast covers. On the years left out, that lowers the error of the wind index by 3&nbsp;% in week 4
+and by 5&nbsp;% in weeks 5 to 7, both significant; before day 22 it changes nothing measurable. The observed track is ERA5 up to mid-July 2026 and the AIFS-ENS analysis since. ECMWF&rsquo;s day 0 is the
+analysis; for the others day 1 is the first forecast day, so their tracks start a day in.</p>
+<p>The standard index removes only the previous 120-day mean (Wheeler &amp; Hendon first took out an ENSO regression as well);
+while an El Ni&ntilde;o grows, the 120-day mean trails the warming and the
+standing convection over the central Pacific projects onto phases 6&ndash;8, which reads as a stalled MJO. The ENSO-removed index
+subtracts &Delta;N34&nbsp;&times;&nbsp;c, where &Delta;N34 is Ni&ntilde;o-3.4 (NOAA OISST, 31-day mean) minus its mean over the
+same 120-day window, and c is the regression of the 120-day-filtered equatorial winds on &Delta;N34, longitude by longitude,
+projected onto the MJO patterns, fitted on ERA5 (ARCO) 2003&ndash;2024 with ERSST&nbsp;v6 Ni&ntilde;o-3.4. Checked on the observed RMM (computed here from ERA5) over 1980&ndash;2002, years the fit did not use (8,401 days): the wind-only index&rsquo;s correlation with the Ni&ntilde;o-3.4 change falls from -0.19 to +0.03 (RMM1), and the cleaned index follows the full three-field index, cleaned the same way, at r&nbsp;0.99/0.99 (RMM1/RMM2). While an El Ni&ntilde;o grows, the correction changes the share of &ldquo;active&rdquo; days: JAS 2009 0.40 &rarr; 0.49; JAS 2015 0.34 &rarr; 0.28; JAS 2023 0.38 &rarr; 0.28.
+From June to December the cleaned index also subtracts &Delta;DMI&nbsp;&times;&nbsp;d: &Delta;DMI is the Indian Ocean Dipole index (western minus south-eastern tropical Indian Ocean, Saji et al. 1999; NOAA OISST, 31-day mean) minus its mean over the same window, and d is the slope of the ENSO-corrected index on it, fitted on the observed RMM 2003&ndash;2024 with the ERSST&nbsp;v6 DMI (-0.30 per &deg;C on RMM1; its RMM2 part is not significant and is not applied). A growing positive IOD&rsquo;s easterlies over the equatorial Indian Ocean otherwise hold the index in phases 8&ndash;1&ndash;2, as in the autumns of 1982, 1997 and 2026. Over 1980&ndash;2002 the term removes RMM1&rsquo;s correlation with the DMI change (-0.08 &rarr; +0.00), and the slope refitted on those years alone is -0.32. The forecast holds both indices at their latest values, since they change little in 15 days; past that, on the longer runs, the correction is a rougher guide. The corrections are linear, so they remove
+part of a growing El Ni&ntilde;o&rsquo;s projection, not all of it; the status line therefore also quotes NOAA&rsquo;s OLR-based
+real-time OMI (ROMI), which removes the previous 40 days and so is far less sensitive to slow signals. ECMWF&rsquo;s 12Z runs are
+offset-corrected onto the 00Z family as in the successive-runs view.</p>
+<p>The <b>velocity-potential index</b> (VPM) is the method of Ventrice et al. (2013): the same diagram with OLR replaced by the 200&nbsp;hPa velocity potential: the 15&deg;S&ndash;15&deg;N means of velocity potential and of the 850 and 200&nbsp;hPa zonal winds, each less its annual cycle and its previous 120-day mean, projected on their two leading joint patterns and scaled so an amplitude of 1 means what it means for the RMM. Ventrice et al. fitted the patterns on ERA-Interim; here they are refitted on ERA5 1991&ndash;2020. Velocity potential is smooth and planetary in scale, so it carries the MJO&rsquo;s divergent circulation across the Maritime Continent and the Pacific, where cloud is patchy. Against the observed RMM, with the patterns refitted on years left out, it correlates at r&nbsp;0.90/0.91 and is within one phase of it on 99.9&nbsp;% of the days both are active. Its ENSO slope is -0.39 per &deg;C of &Delta;N34 on VPM1 (95&nbsp;% -0.45 to -0.31); VPM2&rsquo;s is not significant and is not applied. Every ensemble carries it; GEPS, GEFS and AIFS-SUBS less their hindcast drift; the ECMWF members are not corrected for drift. The observed track is the AIFS-ENS control at 0&nbsp;h, with ERA5 winds before 10 December 2026.</p>
+</section>
 
 <section id="chi">
 <h3>Time&ndash;longitude chart</h3>
@@ -16,7 +44,8 @@ about 5&nbsp;m&nbsp;s<sup>&minus;1</sup>, a Kelvin wave three times as fast. The
 potential averaged 15&deg;S&ndash;15&deg;N. <span style="color:#2e7d32">Green is upper-level divergence</span>, the air
 spreading out above deep convection; <span style="color:#b4541f">brown is convergence</span>, above sinking and dry air.
 The last 110 days are analyses (the AIFS-ENS control at 0&nbsp;h, the 00 and 12&nbsp;UTC runs averaged); below the
-line is the AIFS-ENS forecast to day 15, the mean of the control and the 50 members.</p>
+line is the forecast: AIFS-ENS to day 15, the mean of the control and the 50 members, or AIFS-SUBS to day 46, the mean of
+its 101 (its chart starts that much later in the record).</p>
 
 <p><b>What was taken out.</b> A strong El&nbsp;Ni&ntilde;o holds rising air over the central and eastern Pacific and
 sinking air over the Maritime Continent for months. Indices that remove only a running mean, as the RMM does with the
@@ -38,7 +67,9 @@ analyses joined to that member, and the contours are the mean.</p>
 
 <p><b>The forecast.</b> Each member has the model's drift removed first: the mean error of the last 60 days of runs
 against the analyses, by longitude and lead time. It is not small, about 3 &times; 10<sup>6</sup>&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>
-by day 15, as large as the signal itself. Below the line, shading and contours are drawn only where the members agree on
+by day 15, as large as the signal itself. AIFS-SUBS has a hindcast of its own, ten years of starts on dates around this
+one, and its drift against ERA5 comes from that; it is much smaller, below 1 &times; 10<sup>6</sup>&nbsp;m<sup>2</sup>&nbsp;s<sup>&minus;1</sup>
+at every lead, and only the part that stands out from ten years' chance is removed. Below the line, shading and contours are drawn only where the members agree on
 the sign (a two-sided sign test with the false discovery rate held at 5&nbsp;%); blank areas are where they do not. The
 filtered contours of the last 30 analysis days are tested the same way, because the forecast still shapes them.</p>
 
@@ -69,9 +100,10 @@ weak MJO's circulation more readily than its rain: a contour here is not a promi
 
 <section id="chimap">
 <h3>MJO-filtered velocity potential anomalies</h3>
-<p>The time&ndash;longitude chart's MJO band drawn as maps, 30&deg;S to 30&deg;N, for each ensemble: the last analysis
+<p>The time&ndash;longitude chart's MJO band drawn as maps, 20&deg;S to 20&deg;N, for each ensemble: the last analysis
 day and days 3, 6, 9, 12 and 15 of the AIFS-ENS (51 members) and IFS-ENS (50) forecasts, and days 6 to 30 of the GEPS
-(21) and GEFS (31) forecasts, whose day 1 is the day they start. <span style="color:#2e7d32">Green is upper-level divergence</span>, the MJO's
+(21) and GEFS (31) forecasts, whose day 1 is the day they start, and days 6 to 42 of AIFS-SUBS (101). They read down the
+page on one longitude axis, so an MJO moving east steps to the right from map to map. <span style="color:#2e7d32">Green is upper-level divergence</span>, the MJO's
 active side; <span style="color:#b4541f">brown is convergence</span>, its suppressed side. Where the chart can only say
 at which longitude the MJO is, the maps show its shape: whether the divergence sits on the equator, leans into one
 hemisphere or takes the southern route around the Maritime Continent, and how far its suppressed side reaches.</p>
@@ -80,13 +112,14 @@ hemisphere or takes the southern route around the Maritime Continent, and how fa
 15&deg;S&ndash;15&deg;N mean: the same analyses, the same normal and El&nbsp;Ni&ntilde;o regression (each taken at its own
 latitude), the same filter (eastward wavenumbers 1 to 5, periods of 30 to 96 days), run once per member on the analyses
 joined to that member's forecast, then averaged. Every ensemble is joined to the same AIFS-ENS analyses, so the
-four differ only in their forecasts. A cell is shaded only where the members agree on its sign (two-sided
+five differ only in their forecasts. A cell is shaded only where the members agree on its sign (two-sided
 sign test, false discovery rate 5&nbsp;% over the cells of the forecast days, and separately over the last 30 analysis
 days, which the forecast still shapes).</p>
 
 <p><b>Drift.</b> GEPS and GEFS have twenty-year hindcasts, so each of their members is less the hindcast mean at its
 lead on the start's day of year and plus that mean at day 1 on the valid day: the model's drift away from its own
-first day comes out, as it does for their RMM and velocity-potential tracks. The AIFS-ENS and IFS-ENS maps are, unlike
+first day comes out, as it does for their RMM and velocity-potential tracks. AIFS-SUBS is less the drift of its hindcast against ERA5, as in the
+chart. The AIFS-ENS and IFS-ENS maps are, unlike
 the chart, not corrected for drift. Fitted at every latitude from recent runs, the drift is not stable from one set of runs to the next: from two halves of eleven 51-member AIFS-ENS runs
 (27 October to 24 November 2026), the two estimates agree at r&nbsp;0.54 at day 5 and 0.21 at day 15, and they differ by
 more than the drift itself, so taking it out would add about as much error as it removes. Each run is archived and the
