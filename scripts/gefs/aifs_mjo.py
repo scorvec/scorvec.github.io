@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import sys
+import textwrap
 from pathlib import Path
 
 import pyproj  # noqa: F401  (load pyproj's libproj before eccodes)
@@ -103,7 +104,16 @@ def main() -> int:
     _, so, sf, _, enso = M.enso_removal(ref, site, init, odates)
     model = (S.PREFIX, S.NAME)
     M.plot_phase(
-        init, odates, or1 - so[:, 0], or2 - so[:, 1], m1 - sf[0], m2 - sf[1], n, out, enso, [note], model=model
+        init,
+        odates,
+        or1 - so[:, 0],
+        or2 - so[:, 1],
+        m1 - sf[0],
+        m2 - sf[1],
+        n,
+        out,
+        f"{enso}\n{textwrap.fill(note, 150)}",
+        model=model,
     )
     mean = band.mean(0) - band.mean((0, 2))[:, None]  # (3, days, 240)
     M.plot_hovmoller(
