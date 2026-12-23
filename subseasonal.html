@@ -377,8 +377,8 @@ var MODELS = {
       return "GEFSv12 reforecast, 2000–2019 weekly starts, four-member ensemble mean, verified against the observed RMM (ERA5, the same arithmetic) on the valid date, ENSO removed from both. “now” is the starts within ±45 days of day-of-year " + J.doy_now + ". The dotted 31-member estimate in the figure (and cor_31_members_estimate in the data) is what the operational ensemble mean should reach.";
     }
   },
-  // ECMWF's sub-seasonal machine-learning ensemble (v0.1, beta), run off the site from the IFS analysis: no hindcast
-  // of it is held yet, so only the products that need none are listed (`products`), against ERA5 normals
+  // ECMWF's sub-seasonal machine-learning ensemble (v0.1, beta), run off the site from the IFS analysis: only the
+  // products built for it are listed (`products`)
   aifssubs: {
     name: "AIFS-SUBS", dir: "assets/aifssubs/", members: 101, globe: "760/557", guide: "/guides/subseasonal.html",
     fields: FIELDS, products: ["weekly", "change", "degdays", "mjo", "telecon", "regimes", "clusters", "links"], masks: false, lede: "this model’s drift not yet removed",
@@ -386,7 +386,7 @@ var MODELS = {
     eyebrow: "Days 1 to 46, from ECMWF's AIFS-SUBS beta model, run here from the IFS analysis", days: 46,
     base: "ERA5 normal, drift not removed", past: "hindcast", reliability: false,
     cap: {
-      weekly: "Against the ERA5 1991–2020 normal; model drift not removed, not yet verified",
+      weekly: "Against the ERA5 1991–2020 normal, model drift not removed (OLR: against its own hindcast, drift removed); not yet verified",
       change: "This run minus the previous run; the last days partial.",
       phase: "AIFS-SUBS, every member, ENSO and the model's drift removed; skill to about week 4 in its hindcast."
     },

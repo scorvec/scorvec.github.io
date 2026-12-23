@@ -8,9 +8,11 @@ The model is ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, a b
 normals the anomalies are taken against (aifssubs_clim_<date>.npz).
 
 Anomalies are against the ERA5 1991-2020 normal of the 00Z state on each valid day (the model's daily output is its
-00Z state; rain and outgoing longwave radiation are 24 h totals). No hindcast of the model is held yet, so its drift
-with lead time is NOT removed and no skill mask is drawn; 500 hPa height has its daily global mean removed, as on the
-GEFS and GEPS maps.
+00Z state; rain and outgoing longwave radiation are 24 h totals). The model's drift with lead time is NOT removed from
+these and no skill mask is drawn; 500 hPa height has its daily global mean removed, as on the GEFS and GEPS maps.
+Outgoing longwave radiation is the exception: its normal is the model's own hindcast mean at the same lead
+(scripts/aifssubs/hindcast.py normals), which takes the drift out with it, between the two weekly start dates about the
+run's. A run more than a week outside the hindcast's season has no OLR maps.
 
     python aifs_subs.py --date YYYYMMDD --work DIR --site SITE
 """
@@ -21,20 +23,25 @@ import argparse
 import datetime as dt
 import json
 import sys
+import urllib.request
 from pathlib import Path
 
 import pyproj  # noqa: F401  (load pyproj's libproj before eccodes)
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[0] / "lib")]
+sys.path[:0] = [str(HERE), str(HERE.parents[0] / "lib"), str(HERE.parents[0] / "aifssubs")]
+import gefs_daily as GD
 import gefs_live as L
 import member_detail as MD
 import palette
+from hindcast import STARTS
 
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
 MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 NOTE = "against the ERA5 1991–2020 normal; the model's drift with lead time is not removed"
+NOTE_OLR = "against the model's own hindcast of 20 winters in 1991–2020 at the same lead, so its drift is removed"
+NORMALS = "https://github.com/scorvec/scorvec.github.io/releases/download/aifs-subs-ref-v1/aifssubs_hcnormal_{}.npz"
 
 
 WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]  # the model's 46 days; the last is short
@@ -59,11 +66,32 @@ def weekly_of(a, n: int):
     return np.stack([a[w0 - 1 : w1].mean(0) for w0, w1 in weeks(n)])
 
 
+def olr_normal(base: dt.date, work: Path):
+    """The hindcast's mean outgoing longwave radiation by lead day for a start on base, (days, lat, lon): linear between
+    the weekly start dates either side, the nearest one alone up to a week outside them, None beyond."""
+    first = base.year if base.month > 6 else base.year - 1  # the winter's December
+    dates = [dt.date(first + (md[0] == "0"), int(md[:2]), int(md[2:])) for md in STARTS]
+    gap = {md: abs((d - base).days) for md, d in zip(STARTS, dates)}
+    out = 0
+    if min(gap.values()) > 7:
+        return None
+    inside = dates[0] <= base <= dates[-1]
+    near = [md for md in STARTS if gap[md] < 7] if inside else [min(gap, key=gap.get)]
+    for md in near:
+        p = work / f"aifssubs_hcnormal_{md}.npz"
+        if not p.exists():
+            urllib.request.urlretrieve(NORMALS.format(md), p)
+        w = 1 - gap[md] / 7 if inside else 1.0
+        with np.load(p) as f:
+            out = out + w * GD.unpack("olr", f["d_olr"])
+    return out
+
+
 def anomalies(z, clim):
     """Daily ensemble-mean anomalies of the fields that have a normal, (days, lat, lon) each."""
     A = {}
     for t in L.ANIM_ORDER:
-        if f"d_{t}" not in clim.files:
+        if f"d_{t}" not in clim:
             continue
         if not np.isfinite(clim[f"d_{t}"]).all():
             print(f"::warning::{t}: its normal has missing values, so it is not drawn", flush=True)
@@ -85,7 +113,7 @@ def load_prev(work: Path, base: dt.date, max_gap=7):
 
 
 def vortex_series(z, base: dt.date, hemi: str, prev: dict, out: Path):
-    """The GEFS page's four vortex panels for this model, without a drift correction (no hindcast is held): every
+    """The GEFS page's four vortex panels for this model, without a drift correction: every
     member's 10 hPa wind at 60 degrees, the 100 hPa wind and the 100 hPa polar-cap temperature and height as
     percentile bands. Winds are drawn with the ERA5 1991-2020 normal beside them; the cap panels are anomalies from
     that normal, carried to the valid year along ERA5's trend as on the GEFS figure. -> (figure name, {panel: mean})."""
@@ -171,7 +199,7 @@ def vortex_series(z, base: dt.date, hemi: str, prev: dict, out: Path):
     fig.text(
         0.5,
         0.018,
-        "The model as it ran: its drift with lead time is not removed (no hindcast of it is held yet). The anomaly "
+        "The model as it ran: its drift with lead time is not removed. The anomaly "
         "panels are against the ERA5 1991–2020 normal, carried to the valid year along ERA5's trend.",
         ha="center",
         va="bottom",
@@ -197,7 +225,11 @@ def render(date: str, work: Path, site: Path) -> None:
     out = site / "assets" / PREFIX
     (out / "data").mkdir(parents=True, exist_ok=True)
     z = np.load(work / f"{PREFIX}2_{date}.npz")
-    A = anomalies(z, np.load(work / f"{PREFIX}_clim_{date}.npz"))
+    with np.load(work / f"{PREFIX}_clim_{date}.npz") as f:
+        clim = {k: f[k] for k in f.files if k != "d_olr"}
+    if (olr := olr_normal(base, work)) is not None:
+        clim["d_olr"] = olr
+    A = anomalies(z, clim)
     nd = z["s"].shape[-1]
     days = valid_days(base, nd)
     titles = [span(i, w, days) for i, w in enumerate(weeks(nd))]
@@ -206,7 +238,7 @@ def render(date: str, work: Path, site: Path) -> None:
     for tag, a in A.items():
         wk = weekly_of(a, len(a))
         fc = weekly_of(z[f"e_{tag}"].astype("float64"), len(a))
-        note = NOTE + ("   ·   global mean removed per day" if L.FIELDS[tag][3] else "")
+        note = (NOTE_OLR if tag == "olr" else NOTE) + ("   ·   global mean removed per day" if L.FIELDS[tag][3] else "")
         for key, dom in L.DOMAINS.items():
             names.append(L.map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         if prev is not None and f"A_{tag}" in prev.files:

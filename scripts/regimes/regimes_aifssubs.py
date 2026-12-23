@@ -3,7 +3,7 @@
 
 forecast   the members' regime labels regimes_ecmwf.py wrote for this run: the daily share of members in each regime
            and, by week, how far it lies from the 1991-2020 normal where that departure is significant
-           (regimes_combined.weekly_vs_clim). The model has no hindcast, so nothing here says how good it is.
+           (regimes_combined.weekly_vs_clim). Its regimes have not been scored on its hindcast, so nothing here says how good it is.
            The observed regimes of the last days are GEFS's analyses, as in the multi-model view.
 scenarios  each week's member patterns clustered as on the GEFS page (gefs_clusters: k-means, the number of clusters
            tested against random rotations, more strictly: NULL), matched with the regimes of the season most of the week falls in
@@ -43,7 +43,7 @@ FOOT = (
     "Apr–Sep; every day is classified with the set of its own season. A member-day with pattern correlation below 0.25 "
     "to its nearest centroid is 'no regime'. Small numbers: the forecast minus the normal (the 1991–2020 share of days "
     "in that regime within ±15 days of the date) in percentage points, printed where its 95% interval excludes zero, "
-    "else 'n.s.': a significant departure is the members' agreement, not a verified skill. This model has no hindcast"
+    "else 'n.s.': a significant departure is the members' agreement, not a verified skill, which has not been measured"
 )
 
 

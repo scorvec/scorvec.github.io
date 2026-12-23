@@ -5,7 +5,13 @@ name: AIFS-SUBS run (members)
 # members (scripts/aifssubs/reduce.py); one job then joins the parts into the files the figures are drawn from. A
 # member takes about 15 minutes on an ARM runner. With publish=true the files go to release aifs-subs-run and
 # "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
+# The schedule is the backup: the first slot that finds today's cycle missing from the release makes it, with 51 members.
 on:
+  schedule:
+    - cron: "30 10 * * *"
+    - cron: "10 11 * * *"
+    - cron: "50 11 * * *"
+    - cron: "30 12 * * *"
   workflow_dispatch:
     inputs:
       cycle:
