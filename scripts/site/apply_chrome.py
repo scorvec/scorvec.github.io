@@ -709,6 +709,7 @@ VERSIONED = (
     "outlook-charts.js",
     "frames_root.js",
     "member_view.js",
+    "mjo_phase.js",
     "lightbox.css",
     "lightbox.js",
     "seas5-cards.js",
