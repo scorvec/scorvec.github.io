@@ -441,7 +441,7 @@ def render(date: str, work: Path, site: Path) -> None:
     }
     page = out / "data" / f"{PREFIX}.json"
     if base.hour and page.exists():  # the degree days on the page are still the 00Z run's
-        meta |= {k: v for k, v in json.loads(page.read_text()).items() if k == "degdays"}
+        meta |= {k: v for k, v in json.loads(page.read_text()).items() if k in ("degdays", "ddtail")}
     page.write_text(json.dumps(meta, indent=1))
     print(
         f"{len(names)} figures, {len(A)} fields, {n_frames} loop frames; change maps vs {meta['change_vs'] or 'none'}",
