@@ -216,9 +216,6 @@ jobs:
           [ -f scripts/mjo/plots/rmm_clean_status.json ] && cp scripts/mjo/plots/rmm_clean_status.json assets/mjo/ \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "ENSO-removed RMM status" "the homepage keeps the previous status line"
           # the archive the phase diagram draws: every ensemble's newest run joins it
-          for ix in rmm vpm; do
-            [ -f assets/mjo/runs_$ix.json ] || cp scripts/mjo/data/reference/phase_runs_$ix.json assets/mjo/runs_$ix.json
-          done
           python scripts/mjo/src/phase_runs.py
 
       - name: Regenerate MJO page
