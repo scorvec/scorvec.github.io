@@ -86,7 +86,8 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 16
+      # the 12Z run shares the evening with the other models' jobs: five at a time, about an hour and a half
+      max-parallel: ${{ endsWith(needs.plan.outputs.cycle, 'T12') && 5 || 16 }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
