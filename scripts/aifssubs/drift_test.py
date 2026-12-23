@@ -380,16 +380,12 @@ def strat(days, at):
         label.append(f"cap height {p}")
         err.append(fc["C"][..., i] - (cap(zonal["z", p]) / G0)[at])
 
-    v, t = (
-        wb2(
-            UPPER[k],
-            [100],
-            days,
-            lambda x: np.fft.rfft(x[..., (LAT >= 45) & (LAT <= 75), :], axis=-1).view("f8")[..., :146],
-        )
-        for k in "vt"
-    )
-    v, t = (np.ascontiguousarray(x[:, 0].astype("f8")).view("c16") for x in (v, t))
+    def waves(x):
+        c = np.fft.rfft(x[..., (LAT >= 45) & (LAT <= 75), :], axis=-1)[..., :73]
+        return np.stack([c.real, c.imag])
+
+    v, t = (np.moveaxis(wb2(UPPER[k], [100], days, waves)[:, :, 0].astype("float64"), 1, 0) for k in "vt")
+    v, t = v[0] + 1j * v[1], t[0] + 1j * t[1]
     each = 2 * np.real(v * np.conj(t)) / len(LON) ** 2
     for i, x in enumerate((each[..., 1:].sum(-1), each[..., 1], each[..., 2])):
         label.append(f"heat flux {('total', 'wave 1', 'wave 2')[i]}")
