@@ -95,6 +95,7 @@
   }
 
   // ── the map ──────────────────────────────────────────────────────────────────────────────────────────────────
+  var TURN = -100 * Math.PI / 180, COS = Math.cos(TURN), SIN = Math.sin(TURN);   // the meridian at the foot of the map, 100 W; the coast's file has 0 E there
   function grid(g, south, N) {                            // each pixel's place among a level's cells
     var la = g.lat, nx = g.lon, k = [la.join(), nx, south, N].join("/");
     if (planes[k]) return planes[k];
@@ -104,7 +105,7 @@
       var x = 2 * (i + 0.5) / N - 1, y = 1 - 2 * (j + 0.5) / N, r = Math.hypot(x, y), n = j * N + i;
       if (r > 1) { fy[n] = -1; continue; }
       fy[n] = (90 - Math.atan(r * tan) * 360 / Math.PI - la[0]) / dy;
-      fx[n] = ((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1) * nx;
+      fx[n] = (((Math.atan2(x, -y) + TURN) / (2 * Math.PI) + 2) % 1) * nx;
     }
     return (planes[k] = { fy: fy, fx: fx });
   }
@@ -165,7 +166,7 @@
     ctx.clearRect(0, 0, N, N); ctx.putImageData(im, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 1, 0, 7); ctx.clip();
     ctx.strokeStyle = "#5a5650"; ctx.lineWidth = 0.9 * fine; ctx.beginPath();
-    R.doc.coast.forEach(function (s) { s.forEach(function (p, k) { ctx[k ? "lineTo" : "moveTo"](N / 2 * (1 + p[0]), N / 2 * (1 - p[1])); }); });
+    R.doc.coast.forEach(function (s) { s.forEach(function (p, k) { ctx[k ? "lineTo" : "moveTo"](N / 2 * (1 + p[0] * COS + p[1] * SIN), N / 2 * (1 - p[1] * COS + p[0] * SIN)); }); });
     ctx.stroke();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5 * fine; contours(sample(z, at, ny, nx, G), g.step, ctx, N);
     ctx.restore();

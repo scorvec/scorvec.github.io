@@ -48,15 +48,19 @@ def columns(n: int) -> int:
     return 11 if n > 40 else min(max(n, 1), 8)
 
 
-def plane(lat: np.ndarray, lon: np.ndarray, south: float) -> tuple[np.ndarray, np.ndarray]:
-    """Polar stereographic x, y of (lat, lon) in degrees, the circle of latitude `south` at radius 1, 0 E downwards."""
+MERIDIAN = -100.0  # the meridian at the foot of a sheet's maps: North America upright, as in assets/member_view.js
+
+
+def plane(lat: np.ndarray, lon: np.ndarray, south: float, foot: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+    """Polar stereographic x, y of (lat, lon) in degrees, the circle of latitude `south` at radius 1, the meridian
+    `foot` downwards."""
     r = np.tan(np.deg2rad(90.0 - lat) / 2.0) / np.tan(np.deg2rad(90.0 - south) / 2.0)
-    a = np.deg2rad(lon)
+    a = np.deg2rad(lon - foot)
     return r * np.sin(a), -r * np.cos(a)
 
 
 @cache
-def coast(south: float) -> tuple:
+def coast(south: float, foot: float = 0.0) -> tuple:
     """The 110 m coastline north of `south` as line segments in the stamp's plane."""
     import cartopy.feature as cfeature
 
@@ -66,7 +70,9 @@ def coast(south: float) -> tuple:
             xy = np.asarray(line.coords)
             keep = xy[:, 1] >= south
             runs = np.split(np.arange(len(xy)), np.flatnonzero(np.diff(keep.astype(int))) + 1)
-            segs.extend(np.column_stack(plane(xy[r, 1], xy[r, 0], south)) for r in runs if keep[r[0]] and len(r) > 1)
+            segs.extend(
+                np.column_stack(plane(xy[r, 1], xy[r, 0], south, foot)) for r in runs if keep[r[0]] and len(r) > 1
+            )
     return tuple(segs)
 
 
@@ -111,8 +117,8 @@ def _sheet(title, sub, credit, stamps, lat, lon, out: Path) -> None:
     ax.axis("off")
     south = float(lat[0])
     lonc = np.append(lon, lon[0] + 360.0)
-    X, Y = plane(*np.meshgrid(lat, lonc, indexing="ij"), south)
-    shore = coast(south)
+    X, Y = plane(*np.meshgrid(lat, lonc, indexing="ij"), south, MERIDIAN)
+    shore = coast(south, MERIDIAN)
     cf = None
     for i, (name, z, a, colour) in enumerate(stamps):
         cx, cy = (i % cols + 0.5) * PITCH_X, -(i // cols) * PITCH_Y - PITCH_Y + 1.06
