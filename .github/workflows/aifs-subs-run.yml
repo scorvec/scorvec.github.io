@@ -5,9 +5,8 @@ name: AIFS-SUBS run (members)
 # members (scripts/aifssubs/reduce.py); one job then joins the parts into the files the figures are drawn from. A
 # member takes about 15 minutes on an ARM runner. With publish=true the files go to release aifs-subs-run and
 # "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
-# The schedule is the backup for the 00Z run: a slot makes the newest cycle due that the release does not hold (`plan`).
-# The 12Z run (51 members; its analyses are on the mirror by 19:40 UTC) is by dispatch, unpublished: its
-# temperature over land and its tropical rain are off by more than the 00Z hindcast's drift accounts for.
+# The schedule is the backup: a slot makes the newest run due that the release does not hold (`plan`). The runs start at
+# 00 UTC alone, the hour of the hindcast their drift is measured in.
 on:
   schedule:
     - cron: "30 10 * * *"
@@ -17,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       cycle:
-        description: "cycle, YYYY-MM-DD (00 UTC) or YYYY-MM-DDT12 (empty: the newest one due)"
+        description: "cycle, YYYY-MM-DD at 00 UTC (empty: the newest one due)"
         default: ""
       members:
         description: "members in all"
@@ -50,8 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       parts: ${{ steps.split.outputs.parts }}
-      cycle: ${{ steps.split.outputs.cycle }}      # YYYY-MM-DD or YYYY-MM-DDT12
-      date: ${{ steps.split.outputs.date }}        # YYYYMMDD or YYYYMMDD12, the name of its files
+      cycle: ${{ steps.split.outputs.cycle }}      # YYYY-MM-DD
+      date: ${{ steps.split.outputs.date }}        # YYYYMMDD, the name of its files
     steps:
       - id: split
         env:
@@ -59,11 +58,8 @@ jobs:
           N: ${{ inputs.members || '51' }}
           P: ${{ inputs.parts || '17' }}
         run: |
-          if [ -z "$CYCLE" ]; then  # 00Z is due from 10 UTC, after the run made elsewhere; 12Z from 20 UTC until then
-            h=$(date -u +%-H)
-            if [ "$h" -ge 20 ]; then CYCLE="$(date -u +%F)T12"; elif [ "$h" -ge 10 ]; then CYCLE=$(date -u +%F); else CYCLE="$(date -u -d yesterday +%F)T12"; fi
-          fi
-          D=$(echo "$CYCLE" | tr -d 'T-')
+          [ -n "$CYCLE" ] || CYCLE=$(date -u -d "10 hours ago" +%F)  # a day's run is due from 10 UTC, after the one made elsewhere
+          D=$(echo "$CYCLE" | tr -d '-')
           echo "cycle=$CYCLE" >> "$GITHUB_OUTPUT"
           echo "date=$D" >> "$GITHUB_OUTPUT"
           gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
@@ -84,8 +80,7 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      # the 12Z run shares the evening with the other models' jobs: five at a time, about an hour and a half
-      max-parallel: ${{ endsWith(needs.plan.outputs.cycle, 'T12') && 5 || 16 }}
+      max-parallel: 16
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
@@ -117,8 +112,7 @@ jobs:
         env:
           C: ${{ needs.plan.outputs.cycle }}
         run: |
-          case "$C" in *T*) ;; *) C="${C}T00" ;; esac
-          python -W ignore scripts/aifssubs/run.py "$C" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
+          python -W ignore scripts/aifssubs/run.py "${C}T00" --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
             --work /tmp/aifssubs/work --save /tmp/aifssubs/out --first "${{ matrix.part.first }}" --members "${{ matrix.part.members }}" --days "$DAYS"
       - name: Reduce the part's members
         env:
@@ -161,7 +155,7 @@ jobs:
           ls -l /tmp/aifssubs/parts
           n=$(python -c "import glob, numpy as np; print(sum(len(np.load(p)['members']) for p in glob.glob('/tmp/aifssubs/parts/*.npz')))")
           [ $((4 * n)) -ge $((3 * WANT)) ] || { echo "::error::$n of $WANT members: too few to publish"; exit 1; }
-          case "$C" in *T12) REF=era5_12z_1991-2020.npz ;; *) REF=era5_00z_1991-2020.npz ;; esac
+          REF=era5_00z_1991-2020.npz
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p "$REF" -D /tmp/aifssubs/ref
           python -W ignore scripts/aifssubs/reduce.py "$C" --parts /tmp/aifssubs/parts --ref "/tmp/aifssubs/ref/$REF" --out /tmp/aifssubs/site
           rm -f /tmp/aifssubs/site/aifssubs2_full_*.npz
@@ -177,9 +171,8 @@ jobs:
         run: |
           gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
           if grep -qx "aifssubs2_$D.npz" held.txt; then echo "::notice::the $D run was published meanwhile: it stays"; exit 0; fi
-          # names compared with the hour written out (YYYYMMDDHH): a late run does not replace a newer one on the page
-          newest=$(sed -nE 's/^aifssubs2_([0-9]{8})([0-9]{2})?\.npz$/\1\2/p' held.txt | sed -E 's/^([0-9]{8})$/\100/' | sort | tail -1)
-          case "$D" in ??????????) this=$D ;; *) this=${D}00 ;; esac
-          if [ "$this" -lt "${newest:-0}" ]; then echo "::notice::$newest is already published: the older $D run is not drawn"; exit 0; fi
+          # a late run does not replace a newer one on the page
+          newest=$(sed -nE 's/^aifssubs2_([0-9]{8})\.npz$/\1/p' held.txt | sort | tail -1)
+          if [ "$D" -lt "${newest:-0}" ]; then echo "::notice::$newest is already published: the older $D run is not drawn"; exit 0; fi
           gh release upload aifs-subs-run /tmp/aifssubs/site/*.npz --clobber --repo "$GITHUB_REPOSITORY"
           gh workflow run aifs-subs.yml --repo "$GITHUB_REPOSITORY" -f date="$D"

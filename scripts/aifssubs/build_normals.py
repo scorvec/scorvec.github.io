@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""ERA5 1991-2020 normals of the state at one hour of the day, for AIFS-SUBS anomalies: the model's daily output is the
-state at its start hour, and a daily-mean normal would leave the diurnal cycle of 2 m temperature and the pressure tides
+"""ERA5 1991-2020 normals of the state at 00 UTC, for AIFS-SUBS anomalies: the model's daily output is the
+state at that hour, and a daily-mean normal would leave the diurnal cycle of 2 m temperature and the pressure tides
 on every map.
 
-WeatherBench2's 1.5 deg 6-hourly ERA5, the samples of that hour only (every sample for ALL_HOURS), pooled within +-7 days of each 5-day centre on the
-common-year calendar: the recipe and grid of the site's other normals (scripts/gefs/build_era5_normal.py).
--> era5_<HH>z_1991-2020.npz (release aifs-subs-ref-v1): n_<tag> (73, 121, 240) float32, lat 90 -> -90, lon from 0E.
+WeatherBench2's 1.5 deg 6-hourly ERA5, the samples of 00 UTC only (every sample for ALL_HOURS), pooled within +-7 days of
+each 5-day centre on the common-year calendar: the recipe and grid of the site's other normals (scripts/gefs/build_era5_normal.py).
+-> era5_00z_1991-2020.npz (release aifs-subs-ref-v1): n_<tag> (73, 121, 240) float32, lat 90 -> -90, lon from 0E.
 A field already in the file is skipped.
 
-    python build_normals.py --hour 12 --out DIR
+    python build_normals.py --out DIR
 """
 
 from __future__ import annotations
@@ -47,10 +47,9 @@ CENTRES, HALF, YEARS = np.arange(1, 366, 5), 7, range(1991, 2021)
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--hour", type=int, required=True, choices=(0, 6, 12, 18))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    out = Path(a.out) / f"era5_{a.hour:02d}z_1991-2020.npz"
+    out = Path(a.out) / "era5_00z_1991-2020.npz"
     have = dict(np.load(out)) if out.exists() else {}
     ds = xr.open_zarr(WB2, storage_options={"token": "anon"})
     for tag, (var, level, scale) in FIELDS.items():
@@ -58,7 +57,7 @@ def main() -> int:
             continue
         da = ds[var] if level is None else ds[var].sel(level=level)
         if tag not in ALL_HOURS:
-            da = da.sel(time=da.time.dt.hour == a.hour)
+            da = da.sel(time=da.time.dt.hour == 0)
         tot, cnt, t0 = np.zeros((len(CENTRES), 121, 240)), np.zeros(len(CENTRES)), time.time()
         for y in YEARS:
             d = da.sel(time=slice(f"{y}-01-01", f"{y}-12-31")).transpose("time", "latitude", "longitude")

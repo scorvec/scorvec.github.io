@@ -23,9 +23,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
   aifssubs_chi_<date>.npz    every member's 200 hPa velocity potential in the tropics (scripts/lib/chi_strip.py), packed:
                              the MJO page's index, maps and time-longitude chart (scripts/mjo/src/vpm_forecast.py)
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
-A cycle is YYYY-MM-DD for 00 UTC or YYYY-MM-DDT12, whose files are named <date>12. Day d is the model's state at the
-start's hour, d days after it (rain and outgoing longwave radiation are summed over the 24 h step), so the normals are
-of that hour.
+The runs start at 00 UTC. Day d is the model's state d days later (rain and outgoing longwave radiation are summed over
+the 24 h step), so the normals are of that hour.
 """
 
 from __future__ import annotations
@@ -127,11 +126,6 @@ def strat_member(path, days):
     return out, levs, ep
 
 
-def stamp(base) -> str:
-    """The run's name in its files: its date, with the hour after it when that is not 00 UTC."""
-    return f"{base:%Y%m%d}" + (f"{base:%H}" if base.hour else "")
-
-
 def z10(m, members, path):
     """Every member's 10 hPa height north of 19.5 N, packed to 1 m: the stratosphere page's member sheets."""
     np.savez_compressed(path, q=np.round(m - 30000.0).astype("int16"), offset=30000.0, members=members)
@@ -226,7 +220,7 @@ def part(files, path, workers):
 
 def combine(paths, GD, R, base, ref, out):
     """The run's files from its parts."""
-    date = stamp(base)
+    date = f"{base:%Y%m%d}"
     parts = [np.load(p) for p in paths]
     n = sum(len(z["members"]) for z in parts)
     names = parts[0].files
@@ -293,11 +287,11 @@ def main(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("cycle", help="YYYY-MM-DD, or YYYY-MM-DDT12")
+    p.add_argument("cycle", help="YYYY-MM-DD")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--runs", help="a directory of member files: reduce them to the part file --out")
     g.add_argument("--parts", help="a directory of part files: join them into the run's files in the directory --out")
     p.add_argument("--workers", type=int, default=2, help="with --runs: members reduced at once (about 1.5 GB each)")
-    p.add_argument("--ref", help="with --parts: the ERA5 normals of the start's hour (build_normals.py)")
+    p.add_argument("--ref", help="with --parts: the ERA5 normals of 00 UTC (build_normals.py)")
     p.add_argument("--out", required=True)
     main(p.parse_args())

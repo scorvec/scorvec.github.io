@@ -7,7 +7,7 @@ The model is ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, a b
 `aifs-subs-run` holds, per run, the members reduced as gefs_daily.Acc reduces GEFS (aifssubs2_<date>.npz) and the
 normals the anomalies are taken against (aifssubs_clim_<date>.npz).
 
-Anomalies are against the ERA5 1991-2020 normal of the start's hour on each valid day (the model's daily output is its
+Anomalies are against the ERA5 1991-2020 normal of 00 UTC on each valid day (the model's daily output is its
 state at that hour; rain and outgoing longwave radiation are 24 h totals). No skill mask is drawn; 500 hPa height has its daily
 global mean removed, as on the GEFS and GEPS maps. The fields of DRIFTING are taken against the model's own hindcast
 climatology at the same lead: the ERA5 normal plus the model's drift, scaled down where twenty years cannot tell it from
@@ -17,9 +17,7 @@ Outgoing longwave radiation is the exception: its normal is the model's own hind
 (scripts/aifssubs/hindcast.py normals), which takes the drift out with it, between the two weekly start dates about the
 run's. A run more than a week outside the hindcast's season has no OLR maps.
 
-A 12Z run (YYYYMMDD12) draws the maps alone: everything else on the page is made from the 00Z members.
-
-    python aifs_subs.py --date YYYYMMDD[12] --work DIR --site SITE
+    python aifs_subs.py --date YYYYMMDD --work DIR --site SITE
 """
 
 from __future__ import annotations
@@ -51,7 +49,7 @@ NAME, PREFIX = "AIFS-SUBS", "aifssubs"
 MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 DRIFTING = ("t2m", "pr")
 LOOPS = ("zg500",)  # the fields with a daily loop
-# the trend figures: fields, views, and how many runs, a day or more apart (the archive holds a week of them)
+# the trend figures: fields, views, and how many runs (the archive holds a week of them)
 TREND, TREND_VIEWS, TREND_RUNS = ("t2m", "pr", "zg500"), ("na", "nh"), 5
 NOTE = "against the ERA5 1991–2020 normal"
 NOTE_DRIFT = (
@@ -66,12 +64,12 @@ WEEKS = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46)]  # t
 
 
 def start_of(stamp: str) -> dt.datetime:
-    """The start of the run named YYYYMMDD (00Z) or YYYYMMDDHH."""
-    return dt.datetime.strptime(stamp.ljust(10, "0"), "%Y%m%d%H")
+    """The start, 00 UTC, of the run named YYYYMMDD."""
+    return dt.datetime.strptime(stamp, "%Y%m%d")
 
 
 def valid_days(base: dt.date, n: int):
-    """Day d (1..n) is the model's state d days after the start, at its hour."""
+    """Day d (1..n) is the model's state d days after the start."""
     return [base + dt.timedelta(days=d) for d in range(1, n + 1)]
 
 
@@ -118,7 +116,7 @@ def drift_of(base: dt.date, work: Path) -> dict:
         p = work / f"aifssubs_drift_{tag}.npz"
         if not p.exists():
             print(f"::warning::{tag}: no drift table, so its drift is left in", flush=True)
-        elif (d := drift_at(pd.Timestamp(base).normalize(), np.load(p), tag)) is not None:
+        elif (d := drift_at(pd.Timestamp(base), np.load(p), tag)) is not None:
             got[tag] = d
     return got
 
@@ -148,8 +146,7 @@ def past_runs(work: Path, base: dt.datetime) -> list:
 
 def on_days_of(base: dt.datetime, n: int, start: dt.datetime, f, tag: str, drift: dict, work: Path):
     """The anomalies of the run f started at `start` on the n valid days of the run started at base, (n, lat, lon), NaN
-    where it does not reach: linear between its days when the two start at different hours. Its drift is taken off or
-    left in as this run's is, so that the two are compared alike; None if it does not hold the field."""
+    where it does not reach. Its drift is taken off or left in as this run's is, so that the two are compared alike; None if it does not hold the field."""
     if f"A_{tag}" not in f.files:
         return None
     a = f[f"A_{tag}"].astype("float64")
@@ -158,23 +155,10 @@ def on_days_of(base: dt.datetime, n: int, start: dt.datetime, f, tag: str, drift
         a -= drift_of(start, work)[tag][: len(a)]
     elif held and tag not in drift:
         a += drift_of(start, work)[tag][: len(a)]
-    at = np.arange(n) + (base - start) / dt.timedelta(days=1)  # this run's days on the other's, counted from 0
-    i = np.floor(at).astype(int)
-    w = (at - i)[:, None, None]
+    a = a[(base - start).days :][:n]
     out = np.full((n, *a.shape[1:]), np.nan)
-    ok = np.ceil(at).astype(int) < len(a)
-    out[ok] = (1 - w[ok]) * a[i[ok]] + w[ok] * a[np.ceil(at[ok]).astype(int)]
+    out[: len(a)] = a
     return out
-
-
-def trend_runs(runs: list, base: dt.datetime) -> list:
-    """The runs of a trend figure from the earlier ones held: at least a day apart, newest first."""
-    got, last = [], base
-    for t, f in runs:
-        if last - t >= dt.timedelta(days=1) and len(got) < TREND_RUNS - 1:
-            got.append((t, f))
-            last = t
-    return got
 
 
 def trend_figure(tag, maps, key, period: str, week: int, out: Path) -> str:
@@ -218,7 +202,7 @@ def trends(A: dict, base: dt.datetime, runs: list, drift: dict, work: Path, out:
     names = []
     for tag in (t for t in TREND if t in A):
         n = len(A[tag])
-        held = [(t, on_days_of(base, n, t, f, tag, drift, work)) for t, f in trend_runs(runs, base)]
+        held = [(t, on_days_of(base, n, t, f, tag, drift, work)) for t, f in runs[: TREND_RUNS - 1]]
         held = [(base, A[tag]), *((t, a) for t, a in held if a is not None)][::-1]
         for k, (d0, d1) in enumerate(weeks(n), 1):
             maps = [(t, a[d0 - 1 : d1].mean(0)) for t, a in held]
@@ -420,8 +404,7 @@ def render(date: str, work: Path, site: Path) -> None:
     anim.mkdir(exist_ok=True)
     n_frames = L.daily_loops({t: A[t] for t in LOOPS if t in A}, z, base, anim, os.cpu_count() or 2, days[0])
     names += trends(A, base, runs, drift, work, out)
-    if not base.hour:
-        names += vortex(z, base.date(), out)
+    names += vortex(z, base.date(), out)
     np.savez_compressed(
         work / f"{PREFIX}_run_{date}.npz",
         date=np.array(date),
@@ -441,10 +424,7 @@ def render(date: str, work: Path, site: Path) -> None:
         "generated": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%MZ"),
         "figures": names,
     }
-    page = out / "data" / f"{PREFIX}.json"
-    if base.hour and page.exists():  # the degree days on the page are still the 00Z run's
-        meta |= {k: v for k, v in json.loads(page.read_text()).items() if k in ("degdays", "ddtail")}
-    page.write_text(json.dumps(meta, indent=1))
+    (out / "data" / f"{PREFIX}.json").write_text(json.dumps(meta, indent=1))
     print(
         f"{len(names)} figures, {len(A)} fields, {n_frames} loop frames; change maps vs {meta['change_vs'] or 'none'}",
         flush=True,

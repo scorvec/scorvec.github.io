@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "run to draw, YYYYMMDD or YYYYMMDD12 (its files must be in release aifs-subs-run); a 12Z run draws the maps alone"
+        description: "run to draw, YYYYMMDD (its files must be in release aifs-subs-run)"
         required: true
       card:
         description: "also redraw the homepage card picture of the every-member maps"
@@ -69,14 +69,11 @@ jobs:
         run: |
           mkdir -p /tmp/subs
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
-          if [ ${#D} -eq 8 ]; then  # a 00Z run: every product; a 12Z run (YYYYMMDD12) draws the maps alone
-            echo "FULL=1" >> "$GITHUB_ENV"
-            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_$D.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
-            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z500_$D.npz" || echo "::warning::no member 500 hPa heights for $D: the regime labels keep the previous run"
-            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z10_$D.npz" || echo "::warning::no member 10 hPa heights for $D: the member sheets keep the previous run"
-            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_low_$D.npz" || echo "::warning::no member 100 hPa heights for $D: the one-member view goes without"
-            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_sacz_$D.npz" || echo "::warning::no SACZ ingredients for $D: the outlook keeps the previous run"
-          fi
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_$D.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z500_$D.npz" || echo "::warning::no member 500 hPa heights for $D: the regime labels keep the previous run"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z10_$D.npz" || echo "::warning::no member 10 hPa heights for $D: the member sheets keep the previous run"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_low_$D.npz" || echo "::warning::no member 100 hPa heights for $D: the one-member view goes without"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_sacz_$D.npz" || echo "::warning::no SACZ ingredients for $D: the outlook keeps the previous run"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_drift_*.npz" || echo "::warning::no drift tables: the temperature and rain maps keep the model's drift"
           ls -la /tmp/subs
@@ -88,7 +85,6 @@ jobs:
           set -o pipefail
           python scripts/gefs/aifs_subs.py --date "$D" --work /tmp/subs --site . | tee /tmp/subs/draw.log
       - name: Stratosphere page, 100 hPa heat flux and dripping paint (from the members' reductions)
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
         run: |
@@ -106,7 +102,6 @@ jobs:
           fi
           python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
       - name: US degree days by CPC's method (for start dates the winter hindcast covers)
-        if: env.FULL == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           D: ${{ inputs.date }}
@@ -119,7 +114,6 @@ jobs:
             && python scripts/gefs/aifs_degdays.py --date "$D" --work /tmp/subs --site . || { echo "::warning::AIFS-SUBS degree days failed: left off the page"; exit 0; }
           python scripts/gefs/aifs_ddtail.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS tail risk failed: left off the page"
       - name: South Atlantic Convergence Zone outlook (November to March)
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
         run: |
@@ -127,7 +121,6 @@ jobs:
           [ -s "$Z" ] || exit 0
           python scripts/mjo/src/sacz_fc.py "$Z" --out assets/aifssubs/aifssubs_sacz.webp || echo "::warning::AIFS-SUBS SACZ outlook failed: the previous figure stays"
       - name: Weather-regime labels of every member (the multi-model regime view reads them)
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -141,7 +134,6 @@ jobs:
           python scripts/geps/vortex_regimes.py --cycle "$D" --model aifssubs --members assets/regimes/data/regimes_members_aifssubs.json \
             --vortex assets/aifssubs/data/aifssubs_vortex_members.json --out assets/aifssubs || echo "::warning::AIFS-SUBS regimes by the vortex failed; the previous figures stay"
       - name: The model's own regime forecast and 500 hPa scenarios
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
         run: |
@@ -151,14 +143,12 @@ jobs:
       # the observed MJO track (band means of 160 days of GEFS analyses) and the teleconnections' references and past runs:
       # kept between runs, so a run fetches the new days
       - name: Restore the analyses' band means and the teleconnection files
-        if: env.FULL == '1'
         uses: actions/cache@v6
         with:
           path: /tmp/subs_mjo
           key: aifs-subs-mjo-${{ inputs.date }}-${{ github.run_id }}
           restore-keys: aifs-subs-mjo-
       - name: The MJO in every member
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -166,7 +156,6 @@ jobs:
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_rmm_drift.npz -p aifssubs_chi_drift.npz || { echo "::warning::no MJO drift table: the previous figures stay"; exit 0; }
           python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
       - name: The MJO in the members' velocity potential (VPM index, maps and time-longitude chart of the MJO page)
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -176,13 +165,11 @@ jobs:
           scripts/lib/fetch_frames_ci.sh assets/sst/anim/walker || true  # the analyses since August (published by mjo.yml)
           python scripts/mjo/src/vpm_forecast.py --aifssubs /tmp/subs --date "$D" || echo "::warning::AIFS-SUBS velocity potential failed: the previous figures stay"
       - name: Teleconnection indices of every member
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
         run: |
           python scripts/gefs/aifs_telecon.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS teleconnections failed: the previous figures stay"
       - name: Stratospheric warming against the Arctic Oscillation, member by member (from the indices just made)
-        if: env.FULL == '1'
         env:
           D: ${{ inputs.date }}
         run: |
@@ -196,7 +183,7 @@ jobs:
         run: |
           gh release upload aifs-subs-run "/tmp/subs/aifssubs_run_$D.npz" --clobber --repo "$GITHUB_REPOSITORY"
           # a week of runs is enough for the change maps; the big run files go after two days
-          old=$(date -u -d "${D:0:8} - 8 days" +%Y%m%d); big=$(date -u -d "${D:0:8} - 2 days" +%Y%m%d)
+          old=$(date -u -d "$D - 8 days" +%Y%m%d); big=$(date -u -d "$D - 2 days" +%Y%m%d)
           gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | while read -r n; do
             d=$(echo "$n" | grep -oE '[0-9]{8}' || true); [ -n "$d" ] || continue
             case "$n" in
