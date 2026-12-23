@@ -1,0 +1,45 @@
+name: AIFS-SUBS drift test
+# Dispatch-only: whether taking the hindcast's drift off the AIFS-SUBS charts makes them better, tested on years left out
+# (scripts/aifssubs/drift_test.py). One job per group of fields; each keeps its test and the drift itself as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: "groups to test, as a JSON list"
+        default: '["t2m", "mslp", "pr", "height", "u", "v", "strat", "telecon"]'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(inputs.groups) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs matplotlib
+      - name: Test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          mkdir -p ref
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -D ref
+          gh release download gefs-ref-v3 --repo "$GITHUB_REPOSITORY" -p gefs_patterns_ref.npz -D ref
+          python -u scripts/aifssubs/drift_test.py "$GROUP" --fit ref/aifssubs_degdays_fit.npz --patterns ref --out "aifssubs_drift_$GROUP"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aifs-subs-drift-${{ matrix.group }}
+          path: aifssubs_drift_*
+          retention-days: 30
