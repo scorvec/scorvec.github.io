@@ -344,6 +344,11 @@ def _plt():
     return plt
 
 
+def run_name(base: dt.date, fmt: str = "%Y-%m-%d") -> str:
+    """A run's start as the figures print it: with its hour where the model has more than one run a day."""
+    return f"{base:{fmt}}" + (f" {base:%H}Z" if isinstance(base, dt.datetime) else "")
+
+
 def map_figure(
     tag,
     weeks_anom,
@@ -391,7 +396,7 @@ def map_figure(
     )
     head = "weekly means" if kind == "weekly" else "change vs previous run"
     fig.suptitle(
-        f"{dom['label']} — {title}, {head} · {MODEL} init {base:%Y-%m-%d}",
+        f"{dom['label']} — {title}, {head} · {MODEL} init {run_name(base)}",
         fontsize=15,
         fontweight="bold",
         y=title_y,
@@ -456,7 +461,7 @@ def _frames_job(spec):
         )
         valid = day1 + dt.timedelta(days=i)
         ax.set_title(
-            f"{dom['label']} — {title} anomaly\n{model} init {base:%b %d} · day {i + 1}, valid {valid:%a %d %b}",
+            f"{dom['label']} — {title} anomaly\n{model} init {run_name(base, '%b %d')} · day {i + 1}, valid {valid:%a %d %b}",
             fontsize=11,
             fontweight="bold",
             pad=6,
@@ -472,7 +477,7 @@ def _frames_job(spec):
         # loop frames: WebP q65 method 6 (~30-35 % fewer bytes than q82; text, contours and colour bars unchanged at 1x)
         fig.savefig(f, dpi=dom.get("loop_dpi", SM.LOOP_DPI), facecolor="white", pil_kwargs={"quality": 65, "method": 6})
         plt.close(fig)
-        frames.append({"idx": i, "file": f.name, "date": valid.isoformat(), "label": f"day {i + 1} · {valid:%b %d}"})
+        frames.append({"idx": i, "file": f.name, "date": f"{valid:%Y-%m-%d}", "label": f"day {i + 1} · {valid:%b %d}"})
     return f"{key}_{tag}", title, frames
 
 

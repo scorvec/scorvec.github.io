@@ -21,8 +21,9 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
   aifssubs_t2m_<date>.npz    every member's 2 m temperature over the contiguous US (US_BOX of the 1.5 deg grid), packed:
                              what the degree days are computed from (scripts/gefs/aifs_degdays.py)
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
-Day d is the model's state at 00 UTC, d days after the start (rain and outgoing longwave radiation are summed over the
-24 h step), so the normals are of the 00 UTC state.
+A cycle is YYYY-MM-DD for 00 UTC or YYYY-MM-DDT12, whose files are named <date>12. Day d is the model's state at the
+start's hour, d days after it (rain and outgoing longwave radiation are summed over the 24 h step), so the normals are
+of that hour.
 """
 
 from __future__ import annotations
@@ -123,6 +124,11 @@ def strat_member(path, days):
     return out, levs, ep
 
 
+def stamp(base) -> str:
+    """The run's name in its files: its date, with the hour after it when that is not 00 UTC."""
+    return f"{base:%Y%m%d}" + (f"{base:%H}" if base.hour else "")
+
+
 def z10(m, members, path):
     """Every member's 10 hPa height north of 19.5 N, packed to 1 m: the stratosphere page's member sheets."""
     np.savez_compressed(path, q=np.round(m - 30000.0).astype("int16"), offset=30000.0, members=members)
@@ -215,7 +221,7 @@ def part(files, path, workers):
 
 def combine(paths, GD, R, base, ref, out):
     """The run's files from its parts."""
-    date = f"{base:%Y%m%d}"
+    date = stamp(base)
     parts = [np.load(p) for p in paths]
     n = sum(len(z["members"]) for z in parts)
     names = parts[0].files
@@ -265,7 +271,7 @@ def main(a):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if a.runs:
-        files = sorted(Path(a.runs).glob(f"{base:%Y%m%d}00_m???.npz"))
+        files = sorted(Path(a.runs).glob(f"{base:%Y%m%d%H}_m???.npz"))
         if not files:
             sys.exit(f"no members of {a.cycle} in {a.runs}")
         part(files, out, a.workers)
@@ -280,11 +286,11 @@ def main(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("cycle", help="YYYY-MM-DD")
+    p.add_argument("cycle", help="YYYY-MM-DD, or YYYY-MM-DDT12")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--runs", help="a directory of member files: reduce them to the part file --out")
     g.add_argument("--parts", help="a directory of part files: join them into the run's files in the directory --out")
     p.add_argument("--workers", type=int, default=2, help="with --runs: members reduced at once (about 1.5 GB each)")
-    p.add_argument("--ref", help="with --parts: the ERA5 00 UTC normals (73 five-day centres per field)")
+    p.add_argument("--ref", help="with --parts: the ERA5 normals of the start's hour (build_normals.py)")
     p.add_argument("--out", required=True)
     main(p.parse_args())

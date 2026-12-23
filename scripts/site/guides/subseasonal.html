@@ -164,7 +164,7 @@ dependable from it, so nothing is taken off them, nor off the regimes, which are
 longwave radiation are the 24-hour totals). The normals are therefore of the 00Z state as well; against a daily-mean
 normal the daily cycle of temperature would appear as an anomaly.</li>
 <li><strong>What is shown.</strong> Weekly means and the change since the previous run for the model&rsquo;s whole
-range, days 1 to 46: six weeks and a last panel of days 43 to 46; the MJO in every member; the model&rsquo;s own regime
+range, days 1 to 46: six weeks and a last panel of days 43 to 46; a daily animation of 500&nbsp;hPa height; the MJO in every member; the model&rsquo;s own regime
 forecast and its 500&nbsp;hPa scenarios. Skill dots, calibrated probabilities and the
 indices&rsquo; skill are not drawn.</li>
 <li><strong>Its teleconnections.</strong> The same indices, projected on the same patterns as for the other two models, from
@@ -329,6 +329,9 @@ cells are dotted where the hindcast&rsquo;s anomaly correlation for this week an
 above zero (one-sided 5&nbsp;% test on the 20 years, false-discovery rate 10&nbsp;% across the map), and cross-hatched where there is
 no verification data. How the skill is scored is under the terciles, next.</p>
 <p><b>GEFS.</b> The anomaly is taken through the lead-matched GEFSv12 reforecast, and the dots mark where the 2000&ndash;2019 reforecast&rsquo;s anomaly correlation for the week and season is significantly above zero (one-sided 5&nbsp;% test on 20 years, false-discovery rate 10&nbsp;% across the map).</p>
+<p><b>Reading the colours.</b> Each figure sets its own colour scale from the area it shows, one scale for all its weeks; the arrows at the
+ends of the bar mean larger values than the last band. GEFS and AIFS-SUBS fields are on a 1.5&deg; grid and are smoothed to half a degree
+for drawing, so the bands look finer than the forecast is.</p>
 </section>
 
 <section id="probs">
@@ -578,6 +581,8 @@ alike, so it can change which regime a scenario is nearest to but not how the me
 <h3>Daily animation</h3>
 <p>One frame per forecast day, nine fields, 24-hour means, anomalies on the same rule as the weekly maps.</p>
 <p><b>GEFS.</b> Ten fields; a day is the mean of the 12Z and following 00Z fields (precipitation summed and outgoing longwave averaged over the four six-hour windows), so day 1 is the start date itself.</p>
+<p><b>AIFS-SUBS.</b> 500&nbsp;hPa height only, days 1 to 46: the mean of the members at 00Z, so day 1 is the day after the start. The members part
+after about two weeks, and their mean then keeps only the slow, large-scale part of the pattern: a weak anomaly late in the loop does not mean quiet weather.</p>
 </section>
 
 <section id="stratlink">
