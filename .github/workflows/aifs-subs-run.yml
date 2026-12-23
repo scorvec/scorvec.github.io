@@ -6,7 +6,8 @@ name: AIFS-SUBS run (members)
 # member takes about 15 minutes on an ARM runner. With publish=true the files go to release aifs-subs-run and
 # "AIFS-SUBS days 1-46" (aifs-subs.yml) is dispatched to draw; otherwise they stay an artifact.
 # The schedule is the backup for the 00Z run: a slot makes the newest cycle due that the release does not hold (`plan`).
-# The 12Z run (51 members; its analyses are on the mirror by 19:40 UTC) is by dispatch until its drift is checked.
+# The 12Z run (51 members; its analyses are on the mirror by 19:40 UTC) is by dispatch, unpublished: its
+# temperature over land and its tropical rain are off by more than the 00Z hindcast's drift accounts for.
 on:
   schedule:
     - cron: "30 10 * * *"
