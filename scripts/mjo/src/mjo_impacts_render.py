@@ -176,6 +176,9 @@ REGION = {
 MUTED = "#6f6b64"
 
 
+FINE = 6  # drawn cells to a grid cell each way
+
+
 def _ref():
     z = np.load(REF / "mjo_impacts_site.npz")
     meta = json.loads((REF / "mjo_impacts_site.json").read_text())
@@ -270,6 +273,33 @@ def panel_title(meta, mode, p, short):
     return (f"Phase {p + 1}" if short else f"Phase {p + 1} · {PHASE_WHERE[p + 1]}"), f"{p + 1}"
 
 
+def _fine(lat, lon, F, lon_0):
+    """F on a grid FINE times finer, with its edges in the frame of a plate carrée centred on lon_0: straight between
+    neighbours, each weighted by whether it is drawn, so a value is never pulled towards a blank cell; blank where less
+    than half the weight is drawn."""
+    from scipy.ndimage import map_coordinates
+
+    d = lon[1] - lon[0]
+    globe = len(lon) * d > 359
+    F = np.pad(F, ((0, 0), (1, 1)), mode="wrap" if globe else "edge")
+    i = (np.arange(len(lat) * FINE) + 0.5) / FINE - 0.5
+    j = (np.arange(len(lon) * FINE) + 0.5) / FINE - 0.5
+    on = np.isfinite(F)
+    where = np.meshgrid(i, j + 1, indexing="ij")
+    w = map_coordinates(on.astype("float32"), where, order=1, mode="nearest")
+    v = map_coordinates(np.where(on, F, 0.0).astype("float32"), where, order=1, mode="nearest")
+    v = np.ma.masked_where(w < 0.5, v / np.maximum(w, 0.5))
+    x = lon[0] + j * d - lon_0
+    if globe:  # from the frame's left edge: an image that runs past the date line is reprojected, slowly
+        x = (x + 180) % 360 - 180
+        v, x = v[:, np.argsort(x)], np.sort(x)
+    dy = lat[1] - lat[0]
+    y = lat[0] + i * dy
+    v, y = v[np.abs(y) < 90], y[np.abs(y) < 90]  # the half cell past a pole
+    hx, hy = d / FINE / 2, dy / FINE / 2
+    return v, (max(x[0] - hx, -180), min(x[-1] + hx, 180), max(y[0] - hy, -90), min(y[-1] + hy, 90))
+
+
 def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
     """One map; lw scales the coast, border and state lines (the small maps of the strip take thinner ones)."""
     import matplotlib.pyplot as plt
@@ -291,7 +321,17 @@ def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
     order = np.argsort(lo)
     lo = lo[order]
     F = F[:, order]
-    m = ax.pcolormesh(lo, lat, np.ma.masked_invalid(F), cmap=cmap, norm=norm, transform=crs, shading="nearest")
+    fine, edges = _fine(lat, lo, F, ax.projection.proj4_params["lon_0"])
+    m = ax.imshow(
+        fine,
+        extent=edges,
+        origin="lower",
+        cmap=cmap,
+        norm=norm,
+        transform=ax.projection,
+        interpolation="nearest",
+        aspect="auto",
+    )
     ax.add_feature(cf.COASTLINE.with_scale("110m"), lw=0.6 * lw, edgecolor="#333")
     if spec["grid"] in ("na", "sa"):
         ax.add_feature(cf.BORDERS.with_scale("110m"), lw=0.35 * lw, edgecolor="#555")
@@ -379,7 +419,7 @@ def render_one(job):
             0.15 / W,
             1 - 0.38 / H,
             f"{spec['var'].capitalize()} anomaly · " + note,
-            fontsize=8.2,
+            fontsize=9.5,
             color=MUTED,
             va="top",
             wrap=True,
@@ -416,10 +456,12 @@ def render_one(job):
     for phone in (False, True):
         if phone:
             cols, rows = {"na": (2, 4)}.get(g, (4, 2) if g == "sa" else (1, 8))
-            fs = {"title": 11.5, "note": 7.5, "phase": 9, "num": 12, "cb": 8, "cbl": 8, "flag": 8}
+            fs = {"title": 11.5, "note": 7.5, "phase": 7.8 if g == "na" else 9, "num": 12, "cb": 8, "cbl": 8, "flag": 8}
         else:
             cols, rows = {"nh": (2, 4), "trop": (2, 4), "band": (1, 8)}.get(g, (4, 2))
-            fs = {"title": 10.5, "note": 6.5, "phase": 8, "num": 11, "cb": 6.5, "cbl": 7, "flag": 7.5}
+            if g == "na":  # the colour bar in the ninth place
+                cols, rows = 3, 3
+            fs = {"title": 11.5, "note": 7.6, "phase": 9, "num": 11, "cb": 7.6, "cbl": 8, "flag": 8.5}
         num = cols == 1  # one column: each panel's label in the margin on its left (no title row)
         # narrow maps (4 a row on a phone; the regional maps' "Phases a-b-c"): no region in the title
         short = (phone and g == "sa") or (mode == "three" and g in ("na", "sa"))
@@ -428,11 +470,11 @@ def render_one(job):
         if phone:
             pw = (3.9 - left - 0.08 - (cols - 1) * gx) / cols
         else:
-            pw = {"na": 2.25, "sa": 1.62, "nh": 3.5, "trop": 3.5, "band": 8.6}[g]
+            pw = {"na": 2.9, "sa": 1.95, "nh": 3.5, "trop": 3.5, "band": 8.6}[g]
         ph_ = pw / asp
-        tit = 0.0 if num else (0.24 if phone else 0.2)  # inches: a map's title row
-        head = 0.9 if phone else 0.5  # inches: the header (two title lines and the note on a phone)
-        foot = 0.66 if phone else 0.6  # inches: the colour bar
+        tit = 0.0 if num else 0.24  # inches: a map's title row
+        head = 0.9 if phone else 0.62  # inches: the header (two title lines and the note on a phone)
+        foot = 0.74 if phone else 0.1 if g == "na" else 0.76  # inches: the colour bar
         SW = cols * pw + (cols - 1) * gx + left + 0.08
         SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
         so = ANIM / (rid(name, data, per, lag, strip=True, mode=mode, base=li) + ("p" if phone else ""))
@@ -462,6 +504,8 @@ def render_one(job):
                     bbox=dict(fc="white", ec="none", alpha=0.85),
                 )
             title, margin = panel_title(meta, mode, p, short)
+            if phone or g == "sa":  # narrow maps
+                title = title.replace("W. Hemisphere", "W. Hem.")
             if num and mode == "phase":
                 ax.text(
                     -0.012,
@@ -495,15 +539,19 @@ def render_one(job):
             fig.text(
                 0.08 / SW, 1 - 0.07 / SH, f"{head_txt}: {var_txt}", fontsize=fs["title"], fontweight="bold", va="top"
             )
-            fig.text(0.08 / SW, 1 - 0.3 / SH, note, fontsize=fs["note"], color=MUTED, va="top", wrap=True)
+            fig.text(0.08 / SW, 1 - 0.34 / SH, note, fontsize=fs["note"], color=MUTED, va="top", wrap=True)
         cw = min(5.4, 0.92 * SW) / SW  # 14 ticks need ~5.4 in; a phone labels every other one
-        cax = fig.add_axes([(1 - cw) / 2, 0.36 / SH, cw, 0.1 / SH])
+        box = [(1 - cw) / 2, 0.44 / SH, cw, 0.1 / SH]
+        beside = g == "na" and not phone
+        if beside:
+            box = [(left + 2 * (pw + gx) + 0.12) / SW, (foot + 0.55 * ph_) / SH, (pw - 0.24) / SW, 0.13 / SH]
+        cax = fig.add_axes(box)
         cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=spec["lv"])
         cb.set_label(cbar_label(spec), fontsize=fs["cbl"], labelpad=1)
         lab = [f"{v:g}".replace("-", "−") for v in spec["lv"]]
-        if phone:  # every other label, outward from the first colour step either side of zero
+        if phone or beside:  # every other label, outward from the second step (the two inner ones touch)
             mid = len(lab) // 2
-            lab = [t if (i - mid if i >= mid else mid - 1 - i) % 2 == 0 else "" for i, t in enumerate(lab)]
+            lab = [t if (i - mid if i >= mid else mid - 1 - i) % 2 else "" for i, t in enumerate(lab)]
         cb.ax.set_xticklabels(lab)
         cb.ax.tick_params(labelsize=fs["cb"], pad=1, length=2)
         cb.outline.set_linewidth(0.5)
