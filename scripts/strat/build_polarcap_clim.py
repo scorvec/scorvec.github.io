@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The normals the polar-cap sea-level pressure and 500 hPa height forecasts (polarcap.py) are measured against.
+"""The normals the polar-cap forecasts and the one-member view (polarcap.py, member_sheets.py) are measured against.
 
 ERA5 1991-2020 on WeatherBench 2's 1.5-deg cells (conservative cell means of ERA5, 240 x 121 with the poles), the
 Northern Hemisphere from 19.5 N. Per cell a smooth curve through the twelve monthly means, every day of a month weighted
@@ -17,11 +17,13 @@ alike (scripts/lib/harmonic_clim.py: the mean and NHARM annual harmonics whose m
         normal would leave in the anomaly of a forecast valid at a fixed hour.
         -> reference/msl_clim.nc, coef (hour, term, latitude, longitude) in hPa, with each cell's surface height orog
         (m, geopotential_at_surface / g: the polar cap's sea-level pressure leaves out the high cells).
+  t2m   the 2 m temperature the same way, for the one-member view's map -> reference/t2m_clim.nc, coef in deg C.
 
     python scripts/strat/build_polarcap_clim.py z500
     python scripts/strat/build_polarcap_clim.py z100
     python scripts/strat/build_polarcap_clim.py z10 --strat-clim PATH/strat_clim_1991-2020.nc
     python scripts/strat/build_polarcap_clim.py msl
+    python scripts/strat/build_polarcap_clim.py t2m
 """
 
 from __future__ import annotations
@@ -133,40 +135,49 @@ def z10(strat_clim: Path) -> None:
     )
 
 
-def msl() -> None:
+# WeatherBench 2 name, what it is, unit, and the value in that unit from the store's
+HOURLY = {
+    "msl": ("mean_sea_level_pressure", "mean sea-level pressure", "hPa", lambda x: x / 100.0),
+    "t2m": ("2m_temperature", "2 m temperature", "degC", lambda x: x - 273.15),
+}
+
+
+def hourly(var: str) -> None:
+    """A surface field's normal at each of HOURS."""
+    name, what, unit, scale = HOURLY[var]
     ds = xr.open_zarr(WB2, storage_options={"token": "anon"}, chunks=None)
-    p = ds["mean_sea_level_pressure"]
+    p = ds[name]
     s, n = np.zeros((12, len(HOURS), LAT.size, LON.size)), np.zeros(12)
     for y in range(YEARS[0], YEARS[1] + 1):
         t = pd.DatetimeIndex(p.time.sel(time=str(y)).values)
         keep = t[t.hour.isin(HOURS)]
-        v = on_grid(p.sel(time=keep)).load() / 100.0  # Pa -> hPa
+        v = scale(on_grid(p.sel(time=keep)).load())
         hours = v.time.dt.hour.values
         month = v.time.dt.month.values
         for m in range(12):
             for k, h in enumerate(HOURS):
                 s[m, k] += v.values[(month == m + 1) & (hours == h)].sum(0)
             n[m] += ((month == m + 1) & (hours == HOURS[0])).sum()
-        print(f"  {y}: {len(keep)} fields, mean {float(v.mean()):.1f} hPa", flush=True)
-    coef = fit(s, n, "msl")  # (term, hour, lat, lon)
-    orog = on_grid(ds["geopotential_at_surface"]).load().values / G
+        print(f"  {y}: {len(keep)} fields, mean {float(v.mean()):.1f} {unit}", flush=True)
+    coef = fit(s, n, var)  # (term, hour, lat, lon)
     tide = np.abs(coef[0, HOURS.index(12)] - coef[0, HOURS.index(0)]).mean(1)  # annual means' 12 - 00 UTC, by latitude
     print(
-        "  |12 - 00 UTC| (hPa) at "
+        f"  |12 - 00 UTC| ({unit}) at "
         + ", ".join(f"{la} N {tide[np.searchsorted(LAT, la)]:.2f}" for la in (19.5, 45, 70.5))
     )
+    out = {"coef": (("hour", "term", "latitude", "longitude"), coef.transpose(1, 0, 2, 3).astype("float32"))}
+    if var == "msl":
+        orog = on_grid(ds["geopotential_at_surface"]).load().values / G
+        out["orog"] = (("latitude", "longitude"), orog.astype("float32"))
     save(
-        REF / "msl_clim.nc",
+        REF / f"{var}_clim.nc",
         xr.Dataset(
-            {
-                "coef": (("hour", "term", "latitude", "longitude"), coef.transpose(1, 0, 2, 3).astype("float32")),
-                "orog": (("latitude", "longitude"), orog.astype("float32")),
-            },
+            out,
             coords={"hour": list(HOURS), "term": np.arange(coef.shape[0]), "latitude": LAT, "longitude": LON},
             attrs={
-                "source": f"ERA5 mean sea-level pressure at 00, 06, 12 and 18 UTC, {YEARS[0]}-{YEARS[1]} (WeatherBench 2, 1.5 deg)",
+                "source": f"ERA5 {what} at 00, 06, 12 and 18 UTC, {YEARS[0]}-{YEARS[1]} (WeatherBench 2, 1.5 deg)",
                 "method": f"mean + {HC.NHARM} annual harmonics fitted to the month means (scripts/lib/harmonic_clim.py)",
-                "units": "hPa; orog m",
+                "units": unit + ("; orog m" if "orog" in out else ""),
             },
         ),
     )
@@ -174,7 +185,7 @@ def msl() -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("var", choices=(*HEIGHTS, "z10", "msl"))
+    ap.add_argument("var", choices=(*HEIGHTS, "z10", *HOURLY))
     ap.add_argument("--strat-clim", type=Path, help="z10: the ERA5 10/100 hPa day-of-year climatology")
     a = ap.parse_args()
     if a.var == "z10":
@@ -182,7 +193,7 @@ def main() -> int:
             ap.error("z10 needs --strat-clim")
         z10(a.strat_clim)
     else:
-        msl() if a.var == "msl" else height(a.var)
+        hourly(a.var) if a.var in HOURLY else height(a.var)
     return 0
 
 

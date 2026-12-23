@@ -1,11 +1,16 @@
-name: Polar-cap sea-level pressure normal (ERA5 1991-2020 at 00, 06, 12 and 18 UTC, for polarcap.py)
+name: Polar-cap surface normals (ERA5 1991-2020 at 00, 06, 12 and 18 UTC, for polarcap.py)
 
-# scripts/strat/build_polarcap_clim.py msl: ERA5 mean sea-level pressure at 00, 06, 12 and 18 UTC, 1991-2020, from
+# scripts/strat/build_polarcap_clim.py msl | t2m: ERA5 mean sea-level pressure or 2 m temperature at 00, 06, 12 and 18 UTC, 1991-2020, from
 # WeatherBench 2's public 1.5-deg zarr (one pass, ~3.5 GB), fitted to a smooth daily curve per cell and hour; commits
-# scripts/strat/reference/msl_clim.nc. The 500 hPa normal (z500_clim.nc) is built offline from the ERA5 store. Dispatch
+# scripts/strat/reference/<field>_clim.nc. The 500 hPa normal (z500_clim.nc) is built offline from the ERA5 store. Dispatch
 # only (once, or after a change to the fit).
 on:
   workflow_dispatch:
+    inputs:
+      field:
+        description: "the field"
+        type: choice
+        options: [msl, t2m]
 
 permissions:
   contents: write
@@ -17,6 +22,7 @@ concurrency:
 env:
   PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
   PYTHONUNBUFFERED: '1'
+  FIELD: ${{ inputs.field }}
 
 jobs:
   build:
@@ -30,20 +36,20 @@ jobs:
       - name: Python dependencies
         run: pip install --quiet numpy pandas xarray zarr gcsfs netCDF4
       - name: Build
-        run: python scripts/strat/build_polarcap_clim.py msl
+        run: python scripts/strat/build_polarcap_clim.py "$FIELD"
       - name: Commit & push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          F=scripts/strat/reference/msl_clim.nc
+          F="scripts/strat/reference/${FIELD}_clim.nc"
           SNAP=$(mktemp -d); cp "$F" "$SNAP"/
           for i in 1 2 3 4 5; do
             if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
             git reset -q --hard origin/main
-            cp "$SNAP/msl_clim.nc" "$F"
+            cp "$SNAP/${FIELD}_clim.nc" "$F"
             git add -f "$F"
             if git diff --staged --quiet; then echo "no changes"; exit 0; fi
-            git commit -q -m "polar-cap sea-level pressure normal (ERA5 1991-2020, 00/06/12/18 UTC)"
+            git commit -q -m "polar-cap ${FIELD} normal (ERA5 1991-2020, 00/06/12/18 UTC)"
             if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
             echo "push $i rejected; resyncing"; sleep 5
           done
