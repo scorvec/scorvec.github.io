@@ -52,8 +52,8 @@ Models (probed 2026-08-28, GEFS 2026-10-20; every one publishes u, height and te
                   file its vortex-wind maps read (aifs_single.py, 12-hourly; nothing fetched when they have run),
                   and the 90-60N rows of t at 10 hPa; recorded by its own workflow (strat-aifs1.yml) and drawn
                   dashed.
-  aifssubs AIFS-SUBS  ECMWF's subseasonal AIFS (beta, 100 members + control), days 1-46 from 00Z: u at 10/100 hPa and
-                  the 100 hPa cap height from the run's reduced files (--subs), recorded by aifs-subs.yml.
+  aifssubs AIFS-SUBS  ECMWF's subseasonal AIFS (beta, 100 members + control), days 1-46 from 00Z: u at 10/100 hPa, the
+                  100 hPa cap height and the 10 hPa temperature from the run's reduced files (--subs), recorded by aifs-subs.yml.
 
 DETRENDING (the reason the reference is built the way it is)
 ------------------------------------------------------------
@@ -774,6 +774,8 @@ def load_subs(folder: Path, base: pd.Timestamp) -> dict:
         s, names = f["s"], [str(x) for x in f["scalars"]]
         cap = g["C"][:, :, int(np.flatnonzero(g["lev"] == 100)[0])]
         x = {"u10": s[:, names.index("u6010N")], "u100": s[:, names.index("u60100N")], "zcap": cap}
+        if "t10" in g:  # a run reduced before the file carried the temperature is recorded without the two
+            x |= dict(zip(TKEYS, np.moveaxis(polar_t(g["t10"], g["t10_lat"]), -1, 0)))
         t = base + pd.to_timedelta(np.arange(1, s.shape[2] + 1), unit="D")
         return {k: pd.DataFrame(v.T.astype(float), index=t, columns=f["members"]) for k, v in x.items()}
 

@@ -12,7 +12,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
   aifssubs2_<date>.npz       its small part: members, scalars, s, band and e_
   aifssubs_clim_<date>.npz   d_<tag>: the ERA5 1991-2020 normal of the 00 UTC state on each valid day
   aifssubs_strat_<date>.npz  every member's 100 hPa eddy heat flux by latitude (total, wave 1, wave 2), the two regional
-                             fluxes, the 65-90 N cap height by level, and the members' mean E-P flux quadratics
+                             fluxes, the 65-90 N cap height by level, the zonal-mean 10 hPa temperature north of 60 N
+                             (t10, on t10_lat), and the members' mean E-P flux quadratics
   aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
   aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
   aifssubs_low_<date>.npz    every member's 100 hPa height (90-20 N) and sea-level pressure on the 2.5 deg grid, packed
@@ -86,6 +87,12 @@ DRIP = [1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10, 5, 2]
 LAT_H, LON_H = np.arange(90.0, -90.0 - 1e-6, -0.5), np.arange(0.0, 360.0 - 1e-6, 0.5)
 G0 = 9.80665
 EP_AXES = ("ep_lev", "ep_lat")
+T10_ROWS = LAT_H >= 60.0
+
+
+def t10_zonal(d, days):
+    """(day, latitude of T10_ROWS): a member's zonal-mean 10 hPa temperature, what nh_vortex.polar_t reads."""
+    return to_half(d["t_10"][:days].astype("float64"))[:, T10_ROWS].mean(-1)
 
 
 def strat_member(path, days):
@@ -105,6 +112,7 @@ def strat_member(path, days):
     levs = [L for L in DRIP if f"z_{L}" in d.files]
     caps = [(to_half(d[f"z_{L}"][:days].astype("float64") / G0)[:, cap].mean(-1) * w).sum(-1) / w.sum() for L in levs]
     out["C"] = np.stack(caps, axis=-1)  # (day, level) polar-cap height, m
+    out["t10"] = t10_zonal(d, days)
     # the run's own zonal-mean eddy quadratics (subs.ep_quadratics), for the members' mean E-P flux
     ep = {
         k: d[k].astype("float64") if k in EP_AXES else d[k][:days].astype("float64")
@@ -235,6 +243,7 @@ def combine(paths, GD, R, base, ref, out):
         out / f"aifssubs_strat_{date}.npz",
         members=full["members"],
         hf_lat=LAT_H,
+        t10_lat=LAT_H[T10_ROWS],
         lev=parts[0]["lev"],
         leads=np.arange(1, GD.DAYS + 1) * 24,
         **{k[2:]: stack(k) for k in names if k.startswith("s_")},
