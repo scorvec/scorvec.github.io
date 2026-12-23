@@ -54,10 +54,16 @@
   table.rec td.shade small { color: inherit; }
   table.rec td.hot { color: #fff; }
   /* the precursor index (#card-checklist): the index row first, then the four parts it is the mean of */
-  table.rec.check td:first-child { white-space: normal; min-width: 16rem; }
+  table.rec.check td:first-child { white-space: normal; }
   table.rec.check tbody tr:first-child td { font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid var(--edge); }
   table.rec.check tbody tr:first-child td small { font-size: 0.875rem; font-weight: 400; }
-  @media (min-width: 1400px) { table.rec small.nw { white-space: nowrap; } }
+  /* it always fits its card: the columns share the width and every cell wraps */
+  @media (min-width: 701px) {
+    table.rec.check { width: 100%; table-layout: fixed; }
+    table.rec.check th:first-child { width: 31%; }
+    table.rec.check th:nth-child(2) { width: 18%; }
+    table.rec.check td { white-space: normal; }
+  }
 
   /* phones: no sideways scrolling - a model's row becomes a card of label: value lines, and the run-by-run grid shrinks
      to the screen with its headers wrapped */
@@ -93,7 +99,6 @@
   @media (max-width: 600px) { .vx-line { margin: 0.4rem 0.6rem 0; } }
   @media (max-width: 1000px) {
     .ss-pick-t { font-size: 1.05rem; }
-    table.rec.check td:first-child { min-width: 11rem; }
   }
 </style>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
@@ -480,19 +485,19 @@
         var n = z == null ? 0 : LV.filter(function (l) { return z >= l; }).length;
         return n ? { h: h, v: SHADE[Math.min(n, SHADE.length) - 1] } : h;
       }
-      var rows = [["<b>Precursor index</b><small>the mean of the four parts below</small>",
-        sg(KI.onset_median, 2) + '<small class="nw">median of ' + KI.onsets + " warmings</small>"].concat(km.map(function (m) {
+      var rows = [["<b>Precursor index</b><small>mean of the four parts; %: winter windows it is above</small>",
+        sg(KI.onset_median, 2)].concat(km.map(function (m) {
           var x = K.models[m];
-          return x.index == null ? "–<small>run too short</small>" : warm(x.index, sg(x.index, 2) + '<small class="nw">above ' + pct(x.pct) + " of winter windows</small>");
+          return x.index == null ? "–<small>run too short</small>" : warm(x.index, sg(x.index, 2) + "<small>above " + pct(x.pct) + "</small>");
         }))];
       Object.keys(PART).forEach(function (k) {
-        rows.push(["<b>" + PART[k][0] + "</b><small>" + PART[k][1] + "</small>", sg(KI.parts[k].onset_median, 2) + " sd"].concat(km.map(function (m) {
+        rows.push(["<b>" + PART[k][0] + "</b><small>" + PART[k][1] + "</small>", sg(KI.parts[k].onset_median, 2)].concat(km.map(function (m) {
           var x = K.models[m], it = x.items[k];
           if (!it || it.value == null) return "–<small>not in this run</small>";
-          return warm(x.parts && x.parts[k], x.parts ? sg(x.parts[k], 2) + " sd" : "–");
+          return warm(x.parts && x.parts[k], x.parts ? sg(x.parts[k], 2) : "–");
         })));
       });
-      table("t_check", ["in sd of quiet winter stretches", "before past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
+      table("t_check", ["standard deviations from a quiet winter stretch", "median of " + KI.onsets + " past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
       var lv = KI.levels.filter(function (l) { return l.level === 1 && l.above_base_ci95[0] > 0; })[0];
       set("check_line", lv ? "At +1.0 or more a warming began within " + KI.horizon + " days " + pct(lv.followed) + " of the time, against " + pct(KI.base) + " for any winter day."
         : "Zero is a typical quiet winter stretch.");
