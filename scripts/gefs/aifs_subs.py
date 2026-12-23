@@ -222,7 +222,7 @@ def vortex_series(z, base: dt.date, hemi: str, prev: dict, out: Path):
     fig.text(
         0.5,
         0.018,
-        "The model as it ran: its drift with lead time is not removed. The anomaly "
+        "The model as it ran: removing its drift did not improve its hindcast, so none is removed. The anomaly "
         "panels are against the ERA5 1991–2020 normal, carried to the valid year along ERA5's trend.",
         ha="center",
         va="bottom",
