@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FORECAST dripping paint: standardised polar-cap (65-90N) geopotential height from 1000 to 10 hPa against time - the
+"""FORECAST dripping paint: standardised polar-cap (65-90N) geopotential height from 925 to 10 hPa against time - the
 observed record of the last ~60 days, then the ensemble-mean forecast - for GEPS and GEFS (day 35, and with --days 15
 the days 1-15 product from any cycle, read from the shared strat_ens.py fetch), AIFS-ENS and IFS-ENS (day 15) - and the
 single runs of the AIFS-ENS control, AIFS single and the IFS control (day 15).
@@ -13,11 +13,11 @@ standardisation exactly).
 Observed tail: GEOS FP analyses (geosfp_cap.py; same system as MERRA-2, daily mean of 00/06/12/18Z, the measured
 GEOS FP - MERRA-2 offset removed per level, reference/geosfp_cap_offset.json).
 
-The models' own output, with one adjustment: at each level the model's offset from GEOS FP over the analysis and day 1
-is removed, so that the forecast starts on the observed tail. The 1000 hPa cap needs it most: models extrapolate heights
-below ground where GEOS FP and MERRA-2 leave those points out (in summer whole rows near the pole are underground and
-the observed 1000 hPa cap is undefined), so a model's 1000 hPa cap reads ~30-40 m (about 1 sd) low at analysis time.
-No drift with lead is removed: a change along the forecast can be the model sliding towards its own climate.
+The models' own output, nothing removed: neither an offset from GEOS FP (over a month of day-1 forecasts it is within
+about 0.1 sd at these levels, but for GEFS at 500 and 100 hPa, 0.3 and 0.2 sd low) nor a drift with lead, so a change
+along the forecast can be the model sliding towards its own climate. The levels start at 925 hPa: 1000 hPa lies below
+ground over much of the Arctic's land, where models extrapolate and GEOS FP and MERRA-2 leave the points out, and the
+two ways of averaging differ by up to a standard deviation or two from day to day.
   GEPS, GEFS   the control and every member (days 1-35 from the extended runs, days 1-15 from strat_ens.py).
   AIFS-ENS     the control and 50 members; its control alone as --model aifsc.
   IFS-ENS      all 50 perturbed members (no control in the ensemble files at pressure levels), 0.25 deg, from the
@@ -25,7 +25,7 @@ No drift with lead is removed: a change along the forecast can be the model slid
                own open-data stream (ifs_ens.py ctrl_gh). One run has no spread and no member share.
   AIFS single  (--model aifs1) ECMWF's deterministic AIFS run: 500, 100 and 10 hPa from the whole fields its maps read
                (aifs_single.py), the other levels from the 90-65N rows of each message.
-Ensemble mean of the members' standardised anomalies; the lower panels are the 1000 hPa cap (an AO proxy: high cap =
+Ensemble mean of the members' standardised anomalies; the lower panels are the 925 hPa cap (an AO proxy: high cap =
 negative AO) and the share of members with the 100 hPa cap >= +1 sd. A days 1-15 ensemble's members also go to the
 descent watch (descent_watch.reach: how far down each member's anomaly runs unbroken from 100 hPa ->
 dwatch_reach_{model}.webp and the reach record).
@@ -64,8 +64,8 @@ from build_drip_ref import Ref
 import geosfp_cap as FP
 import member_detail as MD
 
-LEVELS = FP.LEVELS  # 1000 ... 1 hPa (16): GEFS
-LEVELS_10 = [L for L in LEVELS if L >= 10.0]  # 1000 ... 10 hPa (11): what ECMWF open data and GEPS carry
+LEVELS = [L for L in FP.LEVELS if L < 1000.0]  # 925 ... 1 hPa (15): GEFS
+LEVELS_10 = [L for L in LEVELS if L >= 10.0]  # 925 ... 10 hPa (10): what ECMWF open data and GEPS carry
 NAME = {
     "geps": "GEPS",
     "gefs": "GEFS",
@@ -306,13 +306,13 @@ def hres(date: str, time: str):
 
 
 # ---------------------------------------------------------------------------------------------------------- figure
-PTICKS = (1000, 700, 500, 300, 200, 100, 50, 30, 10, 5, 2, 1)
+PTICKS = (925, 700, 500, 300, 200, 100, 50, 30, 10, 5, 2, 1)
 
 
 def _paxis(ax, levels) -> None:
-    """Log-pressure axis from 1000 hPa to the model's top level."""
+    """Log-pressure axis from the lowest level to the model's top."""
     ax.set_yscale("log")
-    ax.set_ylim(1000, min(levels))
+    ax.set_ylim(max(levels), min(levels))
     t = [x for x in PTICKS if x >= min(levels)]
     ax.set_yticks(t)
     ax.set_yticklabels([str(x) for x in t])
@@ -387,17 +387,17 @@ def render(
     cb = fig.colorbar(cf, cax=cax)
     cb.set_label("standard deviations (red = high cap = weak vortex)", fontsize=9)
     cb.ax.tick_params(labelsize=8)
-    # 1000 hPa strip and the member share at 100 hPa
+    # 925 hPa strip and the member share at 100 hPa
     ax2 = fig.add_axes([0.07, 0.07, 0.84, 0.26])
-    k1000 = levels.index(1000.0)
+    k925 = levels.index(925.0)
     xf = np.array(leads) / 24.0
-    ax2.plot((tail_days - init).days.values, Zt[:, k1000], color=INK, lw=1.4, label="1000 hPa cap, observed (GEOS FP)")
+    ax2.plot((tail_days - init).days.values, Zt[:, k925], color=INK, lw=1.4, label="925 hPa cap, observed (GEOS FP)")
     if not single:
-        q10, q90 = np.nanpercentile(Zf[:, :, k1000], [10, 90], axis=0)
+        q10, q90 = np.nanpercentile(Zf[:, :, k925], [10, 90], axis=0)
         ax2.fill_between(xf, q10, q90, color="#b3122b", alpha=0.15, lw=0, label="members 10–90 %")
     ax2.plot(
         xf,
-        np.nanmean(Zf[:, :, k1000], 0),
+        np.nanmean(Zf[:, :, k925], 0),
         color="#b3122b",
         lw=1.6,
         label=name if single else "ensemble mean",
@@ -423,7 +423,7 @@ def render(
     h2, l2 = top.get_legend_handles_labels() if top is not ax2 else ([], [])
     top.legend(h1 + h2, l1 + l2, fontsize=8.3, frameon=True, framealpha=0.9, edgecolor="none", ncol=4, loc="upper left")
     ax2.set_title(
-        "Near the surface: the 1000 hPa polar cap (an Arctic Oscillation proxy)"
+        "Near the surface: the 925 hPa polar cap (an Arctic Oscillation proxy)"
         + ("" if single else " and the lower stratosphere's weak-vortex share"),
         loc="left",
         fontsize=10.2,
@@ -501,7 +501,7 @@ def change(model: str, init_t: pd.Timestamp, levels, days_f, mean, nmem: int, ou
     cb.set_label(f"change since {t0:%d %b %HZ}, sd (red = weaker vortex)", fontsize=9)
     cb.ax.tick_params(labelsize=8)
     ax2 = fig.add_axes([0.07, 0.08, 0.84, 0.25])
-    for L, c in ((1.0, "#6b4c9a"), (10.0, "#b3122b"), (100.0, "#1f4b6e"), (1000.0, INK)):
+    for L, c in ((1.0, "#6b4c9a"), (10.0, "#b3122b"), (100.0, "#1f4b6e"), (925.0, INK)):
         if L in levs:
             ax2.plot(x, D[:, levs.index(L)], color=c, lw=1.8, label=f"{L:g} hPa")
     ax2.axhline(0, color="#555", lw=0.8)
@@ -523,8 +523,7 @@ def change(model: str, init_t: pd.Timestamp, levels, days_f, mean, nmem: int, ou
 
 
 def _js(a, nd):
-    """Rounded nested list with NaN -> null (the observed 1000 hPa cap is undefined on days the surface is underground
-    across a whole latitude row, as in MERRA-2)."""
+    """Rounded nested list with NaN -> null (a day missing from the observed tail)."""
     a = np.asarray(a, float)
     return np.where(np.isfinite(a), np.round(a, nd), None).tolist()
 
@@ -579,41 +578,28 @@ def main() -> int:
     if a.fetch_only:
         print(f"  fetched {C.shape} -> {cache}")
         return 0
+    low = [k for k, L in enumerate(lv) if L in LEVELS]  # a run reduced elsewhere may hold levels not drawn
+    C, lv = C[:, :, low], [lv[k] for k in low]
     if names is None:  # by number, 0 the control; IFS-ENS has the perturbed members only
         first = 1 if a.model == "ifs" else 0
         names = ["Control" if i + first == 0 else str(i + first) for i in range(len(C))]
     full = np.isfinite(C[:, 1:, :]).all(axis=(1, 2))
     C, names = C[full], [n for n, ok in zip(names, full) if ok]
-    # observed tail first: it also measures each model's ANALYSIS offset from GEOS FP (hence from MERRA-2), which is
-    # removed at every level. The 1000 hPa cap is the case that needs it: models
-    # extrapolate heights below ground (Greenland) where GEOS FP and MERRA-2 leave the points out of the zonal mean, so
-    # a model's 1000 hPa cap reads ~40 m (about 1 sd) low at analysis time - a definition, not a forecast.
-    H = FP.load_history(Path(a.history))
-    Hraw = H.copy()
-    offsets = {}
-    for L in lv:
-        diffs = []
-        for li, h in enumerate(leads[:2]):  # the analysis and day 1
-            v = init + pd.Timedelta(hours=h)
-            if v in Hraw.index and np.isfinite(Hraw.loc[v, L]):
-                o = FP.offset_at(pd.DatetimeIndex([v]))[0, LEVELS.index(L)]
-                diffs.append(np.nanmean(C[:, li, lv.index(L)]) - (Hraw.loc[v, L] - o))
-        if diffs:
-            offsets[L] = float(np.mean(diffs))
     days_f = pd.DatetimeIndex([init + pd.Timedelta(hours=h) for h in leads]).normalize()
-    # forecast: drop lead 0 (the analysis is the observed tail), standardise per member after removing the offset
+    # forecast: drop lead 0 (the analysis is the observed tail), standardise per member
     keep = np.array(leads) > 0
     leads_f = [h for h, k in zip(leads, keep) if k]
     days_f = days_f[keep]
     Zf = np.full((C.shape[0], len(leads_f), len(lv)), np.nan)
     for k, L in enumerate(lv):
-        Zf[:, :, k] = (C[:, keep, k] - offsets.get(L, 0.0) - ref.mean(days_f, L)) / ref.sd(days_f, L)
+        Zf[:, :, k] = (C[:, keep, k] - ref.mean(days_f, L)) / ref.sd(days_f, L)
     # observed tail
+    H = FP.load_history(Path(a.history))
     H = H[(H.index < init) & (H.index >= init - pd.Timedelta(days=TAIL))]
     if len(H) < 20:
         raise SystemExit(f"GEOS FP tail too short ({len(H)} days)")
     H = H.asfreq("D").interpolate(limit=3)
-    raw = H[lv].values - FP.offset_at(H.index)[:, [LEVELS.index(L) for L in lv]]
+    raw = H[lv].values - FP.offset_at(H.index)[:, [FP.LEVELS.index(L) for L in lv]]
     Zt = np.column_stack([(raw[:, k] - ref.mean(H.index, L)) / ref.sd(H.index, L) for k, L in enumerate(lv)])
     frac100 = np.nanmean(Zf[:, :, lv.index(100.0)] >= 1.0, 0)
     name = NAME[a.model]
@@ -638,7 +624,6 @@ def main() -> int:
         "init": f"{init:%Y-%m-%d} {a.time}Z",
         "members": int(C.shape[0]),
         "levels": lv,
-        "analysis_offset_m": {str(L): round(v, 1) for L, v in offsets.items()},
         "lead_h": leads_f,
         "forecast_mean_sd": _js(mean, 2),
         "member_sd": None if C.shape[0] == 1 else _js(np.nanstd(Zf, 0), 2),  # the spread (ssw_imprint's outlook)
@@ -650,11 +635,9 @@ def main() -> int:
     (out / "data" / f"{a.model}_drip.json").write_text(json.dumps(doc, separators=(",", ":")))
     run = init + pd.Timedelta(hours=int(a.time))
     if C.shape[0] > 1:
-        # each member's own, for the stratosphere page's one-member view, from 925 hPa up: at 1000 hPa the models'
-        # caps and GEOS FP's differ by up to a standard deviation or two from day to day (ground below that surface)
-        up = [k for k, L in enumerate(lv) if L < 1000.0]
+        # each member's own, for the stratosphere page's one-member view
         valid = [run + pd.Timedelta(hours=h) for h in leads_f]
-        paint = MD.paint(run, valid, names, [lv[k] for k in up], Zf[:, :, up], H.index[-30:], Zt[-30:][:, up])
+        paint = MD.paint(run, valid, names, lv, Zf, H.index[-30:], Zt[-30:])
         (out / "data" / f"{a.model}_drip_members.json").write_text(json.dumps(paint, separators=(",", ":")))
     if a.days == 15 or a.model not in (
         "geps",
@@ -670,17 +653,15 @@ def main() -> int:
                 DW.reach(a.model, run, lv, Zf, valid, SOURCES[a.model], out / f"dwatch_reach_{a.model}.webp")
             except Exception as e:  # noqa: BLE001
                 print(f"::warning::{name}: the descent watch's reach failed ({e!r})", flush=True)
-    k10, k100, k1000 = lv.index(10.0), lv.index(100.0), lv.index(1000.0)
+    k10, k100, k925 = lv.index(10.0), lv.index(100.0), lv.index(925.0)
     for d0, d1 in ((1, 7), (8, 14), (15, 21), (22, 35)):
         m = (np.array(leads_f) / 24 >= d0) & (np.array(leads_f) / 24 <= d1)
         if m.any():
             print(
-                f"  {name} days {d0}-{d1}: cap 10/100/1000 hPa {np.nanmean(mean[m, k10]):+.2f}/{np.nanmean(mean[m, k100]):+.2f}/"
-                f"{np.nanmean(mean[m, k1000]):+.2f} sd"
+                f"  {name} days {d0}-{d1}: cap 10/100/925 hPa {np.nanmean(mean[m, k10]):+.2f}/{np.nanmean(mean[m, k100]):+.2f}/"
+                f"{np.nanmean(mean[m, k925]):+.2f} sd"
                 + ("" if C.shape[0] == 1 else f"; 100 hPa >= +1 sd in {100 * np.nanmean(frac100[m]):.0f} % of members")
             )
-    if offsets:
-        print("  analysis offset removed: " + ", ".join(f"{L:.0f} hPa {v:+.0f} m" for L, v in sorted(offsets.items())))
     return 0
 
 

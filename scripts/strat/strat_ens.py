@@ -69,8 +69,11 @@ import polarcap as PC
 
 DATA = HERE / "data" / "strat_ens"
 MODELS = {"gefs": "GEFS", "geps": "GEPS"}
-# the drip's levels: GEFS 1000 ... 1 hPa (16; above 10 hPa from its pgrb2b files), GEPS 1000 ... 10 hPa (11)
-LEV_DRIP = {"gefs": tuple(int(x) for x in FP.LEVELS), "geps": tuple(int(x) for x in FP.LEVELS if x >= 10)}
+# the drip's levels: GEFS 925 ... 1 hPa (15; above 10 hPa from its pgrb2b files), GEPS 925 ... 10 hPa (10)
+LEV_DRIP = {
+    "gefs": tuple(int(x) for x in FP.LEVELS if x < 1000),
+    "geps": tuple(int(x) for x in FP.LEVELS if 10 <= x < 1000),
+}
 LEV_WAVE = (500, 100, 10)  # wave_maps.LEVELS
 LEV_WIND = (10, 100)  # vortex_winds.LEVELS
 LEADS_DAILY = tuple(range(0, 361, 24))  # the days 1-15 products: analysis + 15 days
