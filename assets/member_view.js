@@ -192,7 +192,7 @@
     el.innerHTML = s; el._x = x; seek(R, el, W, function (px) { return t0 + (px - L) / (X1 - L) * (t1 - t0); });
   }
   function drip(R, el) {                                  // time across, pressure down on a log scale; shaded every 0.3 sd
-    var D = R.drip, z = D && D.by[R.doc.names[member]], title = "Dripping paint: polar-cap height, 65\u201390\u00b0N";
+    var D = R.drip, z = D && D.by[R.doc.names[member]], title = "Dripping paint: " + (el.clientWidth < 600 ? "" : "polar-cap ") + "height, 65\u201390\u00b0N";
     if (!z) { el.innerHTML = '<p class="mv-none">' + title + ": " + (D ? "not available for this member." : "this run's values are not published yet.") + "</p>"; return; }
     var W = Math.max(320, Math.min(1180, el.clientWidth || 1180)), H = W < 600 ? 300 : 340, L = 58, B = 30, T = 34, X1 = W - 8, w = Math.round(X1 - L), h = H - B - T;
     var t0 = D.t[0], t1 = D.t[D.t.length - 1], P = D.levels.map(Math.log), n = P.length, top = P[n - 1], cv = document.createElement("canvas"), ctx = cv.getContext("2d");
@@ -216,7 +216,7 @@
     var g = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + title + '"><text x="' + L + '" y="18" class="mv-t">' + title + "</text>" +
       '<image x="' + L + '" y="' + T + '" width="' + (X1 - L) + '" height="' + h + '" preserveAspectRatio="none" href="' + cv.toDataURL() + '"/>';
     [925, 500, 200, 100, 50, 20, 10, 5, 2, 1].forEach(function (p) { if (Math.log(p) >= top - 1e-6) g += '<line x1="' + (L - 5) + '" x2="' + L + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="' + MUTED + '"/><text x="' + (L - 9) + '" y="' + (y(p) + 5) + '" text-anchor="end">' + p + "</text>"; });
-    var days = Math.round((t1 - t0) / DAY), every = W < 600 ? 14 : 7;
+    var days = Math.round((t1 - t0) / DAY), every = W < 600 ? (days > 50 ? 21 : 14) : 7;
     for (var d = 0; d <= days; d += every) g += '<text x="' + Math.max(L + 14, Math.min(X1 - 20, x(t0 + d * DAY))) + '" y="' + (H - 8) + '" text-anchor="middle">' + fmt(t0 + d * DAY) + "</text>";
     g += '<line x1="' + x(D.start) + '" x2="' + x(D.start) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + INK + '" stroke-width="2.2"/>' +
       '<text class="mv-on" x="' + (x(D.start) - 7) + '" y="' + (T + 18) + '" text-anchor="end">observed</text><text class="mv-on" x="' + (x(D.start) + 7) + '" y="' + (T + 18) + '">forecast</text>' +
