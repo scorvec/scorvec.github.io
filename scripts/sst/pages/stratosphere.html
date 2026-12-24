@@ -206,9 +206,10 @@ window.STAGE = {
   products: {
   vortex35: {label: "Polar vortex, days 1–35 (GEFS, GEPS) and 1–46 (AIFS-SUBS)", a: {label: "Model", items: [["gefs","GEFS, daily"],["geps","GEPS, Mon/Thu"],["aifssubs","AIFS-SUBS, self-run"]]},
           b: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
-          img: function (a, b) { var h = b === "sh" ? "sh" : "nh"; return a === "geps" ? "assets/geps/strat_" + h + "_series.webp" : "assets/" + (a === "aifssubs" ? "aifssubs/aifssubs" : "gefs/gefs") + "_strat_" + h + "_series.webp"; },
+          c: function (a, b) { return a === "aifssubs" && b !== "sh" ? {label: "View", items: [["now","This run"],["runs","Run to run"]]} : null; },
+          img: function (a, b, c) { if (c === "runs") return "assets/sst/runs/vortex_aifssubs.webp"; var h = b === "sh" ? "sh" : "nh"; return a === "geps" ? "assets/geps/strat_" + h + "_series.webp" : "assets/" + (a === "aifssubs" ? "aifssubs/aifssubs" : "gefs/gefs") + "_strat_" + h + "_series.webp"; },
           bust: "hourly", about: "about-vortex35",
-          cap: function (a) { return a === "geps" ? "GEPS, 21 members; previous run's mean dashed." : a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here from the IFS analysis); drift not removed, not yet verified." : "GEFS, 31 members, drift-corrected; previous run's mean dashed."; }},
+          cap: function (a, b, c) { return c === "runs" ? "AIFS-SUBS: the last runs, ensemble means." : a === "geps" ? "GEPS, 21 members; previous run's mean dashed." : a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here from the IFS analysis); drift not removed, not yet verified." : "GEFS, 31 members, drift-corrected; previous run's mean dashed."; }},
   vloop35: {label: "Polar vortex loop, days 1–35 (GEFS and GEPS)", a: {label: "Model", items: [["gefs","GEFS"],["geps","GEPS"]]},
           frame: function (a) { var m = a === "geps" ? "geps" : "gefs"; return "sst_anim.html?base=assets/" + m + "/anim&manifest=" + m + "_strat_manifest.json&embed=1"; },
           ratio: function (a) { return a === "geps" ? "1189/555" : "1189/615"; }, about: "about-vloop35",

@@ -334,8 +334,11 @@
     <section class="chart-card" id="card-ssw">
       <div class="chart-card-header"><h2>Is a sudden warming forecast?</h2>
         <p data-k="ssw_line">&ndash;</p></div>
-      <div class="img-wrap"><a href="/stratosphere.html#vortex"><img src="/assets/sst/nh_vortex.webp" alt="u at 60N at 10 and 100 hPa and the polar-cap height, every model, days 1-15" loading="lazy"></a></div>
-      <div class="img-wrap"><a href="/stratosphere.html#vortex/temp"><img src="/assets/sst/nh_vortex_temp.webp" alt="10 hPa polar-cap temperature anomaly and the pole-minus-60N temperature gradient, every model, days 1-15" loading="lazy"></a></div>
+      <div class="hfx-opts">
+        <span class="hfx-row"><span class="seg-label" id="vtxShowL">Show</span><span class="pills" id="vtxShow" role="group" aria-labelledby="vtxShowL"></span></span>
+        <span class="hfx-row" id="vtxModelRow"><span class="seg-label" id="vtxModelL">Model</span><span class="pills" id="vtxModel" role="group" aria-labelledby="vtxModelL"></span></span>
+      </div>
+      <div class="img-wrap hfx-wrap" id="vtxWrap"><a href="/stratosphere.html#vortex"><img src="/assets/sst/nh_vortex.webp" alt="u at 60N at 10 and 100 hPa and the polar-cap height, every model, days 1-15" loading="lazy"></a></div>
       <div class="tblwrap"><table class="rec" id="t_ssw"></table></div>
       <p class="runs-h">Run by run: members easterly at 10&nbsp;hPa in each ensemble&rsquo;s last runs, and those meeting the WMO definition</p>
       <div class="tblwrap"><table class="rec" id="t_runs"></table></div>
@@ -616,7 +619,7 @@
 // a view's charts behind two rows of buttons: what to show, then the models that have it. A show is
 // [id, label, models, kind ("img" | "frame"), path(model), hub view(model), aspect ratio of a frame]
 (function () {
-  var NAME = { aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS" }, FOUR = ["aifs", "ifs", "gefs", "geps"];
+  var NAME = { aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS", all: "Days 1–15, four ensembles" }, FOUR = ["aifs", "ifs", "gefs", "geps"];
   function loop(r, regions) { return "/sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + (regions ? "&regions=" + r + "&start=0" : ""); }
   function charts(pre, shows) {
     var sel = { s: shows[0][0], m: null }, wrap = document.getElementById(pre + "Wrap");
@@ -645,6 +648,12 @@
     document.getElementById(pre + "Show").hidden = shows.length < 2;
     draw();
   }
+  charts("vtx", [
+    ["now", "Every model", null, "img", function () { return "/assets/sst/nh_vortex.webp"; }, function () { return "vortex"; }],
+    ["members", "Model by model", FOUR, "img", function (m) { return "/assets/sst/vortex_members_" + m + ".webp"; }, function (m) { return "vortex/members/" + m; }],
+    ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + (m === "geps" ? "" : m + "_") + "strat_nh_series.webp"; }, function (m) { return "vortex35/" + m + "/nh"; }],
+    ["runs", "Run to run", ["aifssubs", "all"], "img", function (m) { return m === "all" ? "/assets/sst/nh_vortex_runs.webp" : "/assets/sst/runs/vortex_" + m + ".webp"; }, function (m) { return m === "all" ? "vortex/runs" : "vortex35/" + m + "/nh/runs"; }],
+    ["temp", "Temperature", null, "img", function () { return "/assets/sst/nh_vortex_temp.webp"; }, function () { return "vortex/temp"; }]]);
   charts("hfx", [
     ["now", "Days 1–15", FOUR, "img", function (m) { return "/assets/sst/" + (m === "aifs" ? "" : m + "_") + "heatflux100_nh.webp"; }, function (m) { return "heatflux/nh/" + m; }],
     ["map", "Maps every 12 h", FOUR, "frame", function (m) { return loop("heatflux_map_" + m, true); }, null, "880/935"],
