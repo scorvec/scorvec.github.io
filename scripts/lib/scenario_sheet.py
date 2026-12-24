@@ -29,7 +29,7 @@ def _span(row, base) -> str:
     return f"{name}  ·  {d0:%b %d} – {d1:%b %d}"
 
 
-def _rows(weeks, base, colours) -> list:
+def _rows(weeks, base) -> list:
     """The sheet's rows: (heading, [(label, field, frame colour, frame width)])."""
     out = []
     for r in (r for r in weeks if not r["noise"]):
@@ -37,7 +37,7 @@ def _rows(weeks, base, colours) -> list:
             (
                 f"{c['n']} of {len(r['lab'])} members ({c['n'] / len(r['lab']):.0%})\n{c['regime_name']} (r {c['r']:+.2f})",
                 c["mean"],
-                colours[c["regime"]],
+                c["colour"],
                 3.0 if c["r"] >= STRONG else 1.0,
             )
             for c in r["clusters"]
@@ -51,8 +51,8 @@ def _rows(weeks, base, colours) -> list:
     return out + [("" if i else head, single[i : i + ncol]) for i in range(0, len(single), ncol)]
 
 
-def draw(weeks: list, spec: dict, lat, lon, base, model: str, reference: str, colours: list, note: str = ""):
-    """The sheet of one sector -> the figure. weeks: gefs_clusters.scenarios' rows; colours: one per regime."""
+def draw(weeks: list, spec: dict, lat, lon, base, model: str, reference: str, note: str = ""):
+    """The sheet of one sector -> the figure. weeks: gefs_clusters.scenarios' rows, each cluster with its regime's colour."""
     import matplotlib as mpl
 
     mpl.use("Agg")
@@ -64,7 +64,7 @@ def draw(weeks: list, spec: dict, lat, lon, base, model: str, reference: str, co
 
     proj, data = ccrs.LambertConformal(np.mean(spec["lon"]), standard_parallels=(35, 55)), ccrs.PlateCarree()
     xlim, ylim = _limits(proj, spec)
-    rows = _rows(weeks, base, colours)
+    rows = _rows(weeks, base)
     ncol = max(3, *(len(p) for _, p in rows))
     w = (WIDTH - 2 * SIDE - (ncol - 1) * GAP) / ncol
     h = w * (ylim[1] - ylim[0]) / (xlim[1] - xlim[0])

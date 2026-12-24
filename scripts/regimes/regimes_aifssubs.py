@@ -90,7 +90,7 @@ def forecast(rec: dict, ref: RC.Ref, base: dt.date, prev: dict, out: Path) -> di
     return kept
 
 
-def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
+def scenarios(npz: Path, base: dt.date, out: Path) -> dict:
     """The scenario sheets of both sectors -> their record."""
     z = RE.daily_reduced(npz, RE.NDAYS[MODEL])
     days = [base + dt.timedelta(days=d) for d in range(len(z))]
@@ -101,13 +101,7 @@ def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
     js = {}
     for sk, spec in RC.SECTORS.items():
         sec, lat, lon = RC.sector_cut(an, spec)
-
-        def regimes_on(w0, w1, sk=sk):
-            season = RC.season_of_date(days[(w0 + w1) // 2 - 1])
-            cent = ref.centroids(sk, season)[0]
-            return cent, [ref.name(sk, season, k) for k in range(len(cent))]
-
-        rows = GC.scenarios(sec, lat, lon, members, weeks, regimes_on, days, sk, NULL)
+        rows = GC.scenarios(sec, lat, lon, members, weeks, days, sk, NULL)
         GC.draw(
             rows,
             spec,
@@ -141,7 +135,7 @@ def main() -> int:
     prev = {k: prev[k] for k in ("date", "sectors") if k in prev}
     ref = RC.Ref()
     js = {"date": base.isoformat(), "sectors": forecast(rec, ref, base, prev, out)}
-    js["scenarios"] = scenarios(Path(a.npz), ref, base, out)
+    js["scenarios"] = scenarios(Path(a.npz), base, out)
     kept.write_text(json.dumps({**js, "prev": prev}))
     return 0
 

@@ -48,7 +48,6 @@ KS = (2, 3, 4)
 N_NULL = 100
 NULL_PCT = 95
 RESTARTS = 12
-COLORS = ["#b4453c", "#2c5fa8", "#3f9b6a", "#c8781e"]  # regimes 1-4 (GEPS)
 
 
 def _kmeans_ratio(Z, k, rng, restarts):
@@ -89,15 +88,17 @@ def cluster_week(X, w, seed=11, null=(N_NULL, NULL_PCT)):
     return len(order), np.array([remap[x] for x in lab]), significant, {**tests, "shown": k_show}
 
 
-def scenarios(sec, lat, lon, members, weeks, regimes_on, days, tag="", null=(N_NULL, NULL_PCT)):
-    """The clusters of each week. sec: a sector's daily member anomalies (days, M, lat, lon); regimes_on(w0, w1): the
-    centroids and their names the week's scenarios are matched with, without the warming to `days`, each day's date
+def scenarios(sec, lat, lon, members, weeks, days, sk, null=(N_NULL, NULL_PCT)):
+    """The clusters of each week. sec: sector sk's daily member anomalies (days, M, lat, lon), each day's date in `days`.
+    A week's scenarios are matched with the regimes of the season its middle day falls in, without the warming
     (regime_core.Ref.circulation); the maps keep it, as anomalies against 1991-2020."""
-    circulation = RC.Ref().circulation(sec, days)
+    ref = RC.Ref()
+    circulation = ref.circulation(sec, days)
     w = np.sqrt(np.cos(np.deg2rad(lat)))[:, None] * np.ones((1, lon.size))
     rows = []
     for wi, (w0, w1) in enumerate(weeks):
-        cent, names = regimes_on(w0, w1)
+        season = RC.season_of_date(days[(w0 + w1) // 2 - 1])
+        cent = ref.centroids(sk, season)[0]
         X = sec[w0 - 1 : w1].mean(0)  # (M, lat, lon)
         kc, lab, significant, tests = cluster_week(X, w, null=null)
         ratio, thr = tests[tests.pop("shown")]  # the tested k (kc < it only if a cluster emptied)
@@ -117,7 +118,8 @@ def scenarios(sec, lat, lon, members, weeks, regimes_on, days, tag="", null=(N_N
                     n=int((lab == c).sum()),
                     mean=m,
                     regime=kb,
-                    regime_name=names[kb],
+                    regime_name=ref.name(sk, season, kb),
+                    colour=ref.family_colors(sk)[ref.family_index(sk, season, kb)],
                     r=cors[kb],
                     members=[str(x) for x in np.asarray(members)[lab == c]],
                 )
@@ -138,7 +140,7 @@ def scenarios(sec, lat, lon, members, weeks, regimes_on, days, tag="", null=(N_N
             )
         )
         print(
-            f"  {tag} week {wi + 1}: k={kc} sizes "
+            f"  {sk} week {wi + 1}: k={kc} sizes "
             + "/".join(str(c["n"]) for c in clusters)
             + " · "
             + " ".join(f"k{k}:{t[0] * 100:.0f}%/{t[1] * 100:.0f}%" for k, t in tests.items())
@@ -151,7 +153,7 @@ def scenarios(sec, lat, lon, members, weeks, regimes_on, days, tag="", null=(N_N
 
 
 def draw(rows, spec, lat, lon, base, out: Path, model: str, reference: str) -> None:
-    GP.save_webp(scenario_sheet.draw(rows, spec, lat, lon, base, model, reference, COLORS, GP.TEST_NOTE), out)
+    GP.save_webp(scenario_sheet.draw(rows, spec, lat, lon, base, model, reference, GP.TEST_NOTE), out)
     print(f"  {out.name}", flush=True)
 
 
@@ -202,9 +204,7 @@ def main() -> int:
     }
     for sk, spec in GP.SECTORS.items():
         sec, lat, lon = GP.sector_cut(z500, spec)
-        cent, _, _ = ref.centroids(sk, season)
-        names = [ref.regime_name(sk, season, k) for k in range(GP.K)]
-        rows = scenarios(sec, lat, lon, z["members"], GP.WEEKS, lambda _w0, _w1, c=cent, n=names: (c, n), days, sk)
+        rows = scenarios(sec, lat, lon, z["members"], GP.WEEKS, days, sk)
         draw(
             rows,
             spec,

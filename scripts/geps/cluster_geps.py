@@ -162,6 +162,7 @@ def main() -> int:
                         mean=m,
                         regime=kbest,
                         regime_name=names[kbest],
+                        colour=colors[kbest],
                         r=cors[kbest],
                         members=np.where(lab == c)[0].tolist(),
                     )
@@ -199,7 +200,6 @@ def main() -> int:
             base,
             "GEPS",
             "Anomalies against the model's reforecasts at the same lead, carried to 1991–2020.",
-            colors,
         )
         for d in (FIGS, SITE):
             fig.savefig(
