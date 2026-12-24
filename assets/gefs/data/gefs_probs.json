@@ -1,6 +1,6 @@
 {
- "cycle": "20261222",
- "init": "2026-12-22 00Z",
+ "cycle": "20261223",
+ "init": "2026-12-23 00Z",
  "members": 31,
  "skill_test": {
   "alpha": 0.05,
@@ -14,114 +14,114 @@
   "t2m": [
    {
     "week": 1,
-    "valid": "2026-12-22/2026-12-28",
+    "valid": "2026-12-23/2026-12-29",
     "skill_r_median": 0.829,
     "share_skilful": 0.986,
     "most_likely_cal": {
-     "below": 0.267,
-     "near": 0.289,
-     "above": 0.443
+     "below": 0.268,
+     "near": 0.294,
+     "above": 0.438
     }
    },
    {
     "week": 2,
-    "valid": "2026-12-29/2027-01-04",
+    "valid": "2026-12-30/2027-01-05",
     "skill_r_median": 0.572,
     "share_skilful": 0.886,
     "most_likely_cal": {
-     "below": 0.244,
-     "near": 0.223,
-     "above": 0.534
+     "below": 0.259,
+     "near": 0.214,
+     "above": 0.527
     }
    },
    {
     "week": 3,
-    "valid": "2027-01-05/2027-01-11",
+    "valid": "2027-01-06/2027-01-12",
     "skill_r_median": 0.321,
     "share_skilful": 0.362,
     "most_likely_cal": {
-     "below": 0.236,
-     "near": 0.115,
-     "above": 0.649
+     "below": 0.249,
+     "near": 0.119,
+     "above": 0.632
     }
    },
    {
     "week": 4,
-    "valid": "2027-01-12/2027-01-18",
+    "valid": "2027-01-13/2027-01-19",
     "skill_r_median": 0.217,
     "share_skilful": 0.161,
     "most_likely_cal": {
-     "below": 0.243,
-     "near": 0.134,
-     "above": 0.622
+     "below": 0.277,
+     "near": 0.13,
+     "above": 0.594
     }
    },
    {
     "week": 5,
-    "valid": "2027-01-19/2027-01-25",
+    "valid": "2027-01-20/2027-01-26",
     "skill_r_median": 0.177,
     "share_skilful": 0.072,
     "most_likely_cal": {
-     "below": 0.27,
-     "near": 0.18,
-     "above": 0.55
+     "below": 0.277,
+     "near": 0.184,
+     "above": 0.539
     }
    }
   ],
   "pr": [
    {
     "week": 1,
-    "valid": "2026-12-22/2026-12-28",
+    "valid": "2026-12-23/2026-12-29",
     "skill_r_median": 0.457,
     "share_skilful": 0.555,
     "most_likely_cal": {
-     "below": 0.335,
-     "near": 0.32,
-     "above": 0.345
+     "below": 0.351,
+     "near": 0.312,
+     "above": 0.337
     }
    },
    {
     "week": 2,
-    "valid": "2026-12-29/2027-01-04",
+    "valid": "2026-12-30/2027-01-05",
     "skill_r_median": 0.169,
     "share_skilful": 0.001,
     "most_likely_cal": {
      "below": 0.355,
-     "near": 0.233,
-     "above": 0.412
+     "near": 0.226,
+     "above": 0.419
     }
    },
    {
     "week": 3,
-    "valid": "2027-01-05/2027-01-11",
+    "valid": "2027-01-06/2027-01-12",
     "skill_r_median": 0.047,
     "share_skilful": 0.0,
     "most_likely_cal": {
-     "below": 0.32,
-     "near": 0.259,
-     "above": 0.421
+     "below": 0.353,
+     "near": 0.251,
+     "above": 0.396
     }
    },
    {
     "week": 4,
-    "valid": "2027-01-12/2027-01-18",
+    "valid": "2027-01-13/2027-01-19",
     "skill_r_median": 0.009,
     "share_skilful": 0.0,
     "most_likely_cal": {
-     "below": 0.262,
-     "near": 0.406,
-     "above": 0.332
+     "below": 0.264,
+     "near": 0.413,
+     "above": 0.323
     }
    },
    {
     "week": 5,
-    "valid": "2027-01-19/2027-01-25",
+    "valid": "2027-01-20/2027-01-26",
     "skill_r_median": -0.007,
     "share_skilful": 0.0,
     "most_likely_cal": {
-     "below": 0.18,
+     "below": 0.197,
      "near": 0.55,
-     "above": 0.27
+     "above": 0.254
     }
    }
   ]
