@@ -117,7 +117,7 @@ PAGES = [
         out="satellite.html",
         active="A_ATMOSPHERE",
         layout="stage",
-        title="Infrared Satellite Loops &mdash; Tropical Pacific, South America &middot; Shawn Corvec",
+        title="Satellite Imagery &mdash; Infrared Loops, Tropical Pacific, South America &middot; Shawn Corvec",
         desc="Hourly infrared satellite loops of the last three days: the tropical Pacific, and South and Central "
         "America, with the coldest cloud tops in colour.",
         canonical="https://scorvec.com/satellite.html",

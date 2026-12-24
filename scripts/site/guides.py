@@ -33,7 +33,7 @@ GUIDES = [
         slug="satellite",
         title="How to read an infrared satellite loop",
         page="/satellite.html",
-        name="satellite loops",
+        name="satellite imagery",
         desc="What the infrared satellite loops show and how they are made: the NOAA mosaic of the geostationary "
         "satellites, the two regions, and what the colours say about how high the clouds reach.",
     ),

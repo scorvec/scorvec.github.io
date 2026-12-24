@@ -372,7 +372,7 @@ PRODUCTS = [
                 [
                     (
                         "/satellite.html",
-                        "Satellite loops",
+                        "Satellite imagery",
                         "Hourly infrared loops of the last three days over the tropical Pacific and over South and Central America, from NOAA's "
                         "mosaic of the geostationary satellites, with the coldest cloud tops in colour.",
                         "Six times daily",

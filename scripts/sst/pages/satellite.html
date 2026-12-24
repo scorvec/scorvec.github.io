@@ -1,7 +1,7 @@
 <main>
   <div class="page-header">
     <p class="eyebrow">Hourly images, the last three days</p>
-    <h1>Satellite loops</h1>
+    <h1>Satellite imagery</h1>
     <p class="sub">Infrared cloud images of the tropical Pacific and of South and Central America. Colour marks the highest, coldest cloud tops.</p>
   </div>
   <div class="ss-layout">
@@ -52,7 +52,8 @@ function irKey() {
 window.STAGE = {
   guide: "/guides/satellite.html",
   groups: [
-  {label: "Infrared", ico: "\u{1F6F0}", items: [["pacsat","Tropical Pacific","hourly, last three days"],["samsat","South & Central America","hourly, last three days"]]}
+  {label: "Infrared", ico: "\u{1F6F0}", items: [["pacsat","Tropical Pacific","hourly, last three days"],["samsat","South & Central America","hourly, last three days"]]},
+  {label: "True colour", items: [["/goes.html","GOES-East full disc and lightning","every 10 minutes, zoom to 0.5 km"]]}
 ],
   products: {
   pacsat: {label: "Tropical Pacific", frame: function () { return "sst_anim.html?embed=1&manifest=pacsat_manifest.json&region=pacsat"; },
