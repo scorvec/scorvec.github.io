@@ -70,7 +70,6 @@ from urllib.parse import urlparse
 CREDENTIALS = ("FRAMES_S3_BUCKET", "FRAMES_S3_ENDPOINT", "FRAMES_S3_ACCESS_KEY_ID", "FRAMES_S3_SECRET_ACCESS_KEY")
 WORKERS = int(os.environ.get("FRAMES_WORKERS", "16"))
 CONTENT_TYPES = {
-    ".avif": "image/avif",
     ".webp": "image/webp",
     ".png": "image/png",
     ".json": "application/json",

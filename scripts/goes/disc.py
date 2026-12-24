@@ -11,6 +11,7 @@ WHAT KEEPS THE TILES SMALL
   - AVIF with 4:2:0 chroma: only band 2 is 0.5 km, so the colour planes at half the resolution lose nothing measured.
   - Tiles off the Earth are never written, and tiles wholly in the night (infrared, 2 km) stop at the 2 km level. The
     manifest carries one bit per tile, so the page asks for no file that does not exist.
+The tiles are named .bin: the store's pull zone lets other sites read that extension, and not .avif.
 
 THE COLOUR. Reflectance over the cosine of the solar zenith angle; a single-scattering Rayleigh term removed (less of it
 over bright cloud, which has little air above); ABI has no green band, so green = 0.45 red + 0.10 near-infrared + 0.45
@@ -195,7 +196,7 @@ def write_tiles(a: np.ndarray, z: int, y: int, x: int, out: Path, quality: int, 
             if want is not None and not want[j, i]:
                 continue
             body = encode(a[j * TILE : (j + 1) * TILE, i * TILE : (i + 1) * TILE], quality)
-            (out / f"{z}-{y + j}-{x + i}.avif").write_bytes(body)
+            (out / f"{z}-{y + j}-{x + i}.bin").write_bytes(body)
             done.append((z, y + j, x + i, len(body)))
     return done
 
