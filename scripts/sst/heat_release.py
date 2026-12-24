@@ -274,8 +274,8 @@ def fixed_shift(d: dict, key: str, region: str, months: pd.PeriodIndex) -> np.nd
     return mean_over(np.stack(gap), d["weights"][region])
 
 
-def event_colour(e: dict, k: int) -> str:
-    return [house.ACCENT, palette.MODEL["gdps"], house.COOL, "#5b8a3a"][k % 4]
+def event_colour(e: dict) -> str:
+    return palette.EVENT.get(int(e["label"][:4]), house.MUTED)
 
 
 def event_figure(d: dict, key: str, evs: list[dict], out: Path) -> None:
@@ -296,7 +296,7 @@ def event_figure(d: dict, key: str, evs: list[dict], out: Path) -> None:
             k = 0
             for e in past:
                 top = e.get("default")
-                colour = event_colour(e, k) if top else house.EDGE
+                colour = event_colour(e) if top else house.EDGE
                 k += bool(top)
                 ax.plot(
                     x,
@@ -469,7 +469,7 @@ def balance_figure(d: dict, evs: list[dict], hc: pd.Series, out: Path) -> None:
     k = 0
     for r in rows:
         name = bool(r.get("default")) and not r.get("current")
-        colour = house.WARM if r is cur else event_colour(r, k) if name else house.EDGE
+        colour = house.WARM if r is cur else event_colour(r) if name else house.EDGE
         k += name
         width = 3.0 if r is cur else 1.8 if name else 1.0
         whole = len(r["x"]) - int(r["x"][-1] % 1 > 0)  # whole months; the moorings' point after them is provisional
@@ -595,7 +595,7 @@ def where_figures(evs: list[dict], hc: pd.Series, out: Path, out_map: Path) -> N
         if e["label"] not in past or not (e.get("default") or e.get("current")):
             continue
         now = bool(e.get("current"))
-        colour = house.WARM if now else event_colour(e, k)
+        colour = house.WARM if now else event_colour(e)
         k += not now
         shift = 0.0 if now else (k - 2.5) * 0.16 + (0.08 if k > 2 else -0.08)
         ax.bar(np.arange(5) + shift, past[e["label"]], 0.15, color=colour, label=e["label"], zorder=3)

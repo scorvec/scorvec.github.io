@@ -129,8 +129,6 @@ def render(ds: xr.Dataset, out: Path) -> None:
     ax.axvline(190, color="0.5", lw=0.3, ls=":")
     ax.axvline(240, color="0.5", lw=0.3, ls=":")
     ax.yaxis.set_major_formatter(DateFormatter("%d %b"))
-    ax.set_xlabel("longitude")
-    ax.set_ylabel("date")
     ax.set_title(
         "Equatorial Pacific surface zonal current (2°S–2°N)\n"
         "red = eastward (El Niño-favorable) · blue = westward (trade-driven SEC)",

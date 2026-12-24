@@ -42,6 +42,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import house
+from palette import EVENT, EVENT_NOW
 
 house.apply()
 import matplotlib.dates as mdates
@@ -325,7 +326,7 @@ def plot(info, daily: pd.DataFrame, years: list[int], fname="mei_nowcast.webp", 
         alpha=0.12,
         lw=0,
         zorder=1,
-        label=f"±CV-RMSE of a 30-day nowcast ({band:.2f})",
+        label=f"typical error of a 30-day nowcast (±{band:.2f})",
     )
     ax.plot(d.index, d["mei30"], color="#d62728", lw=2.0, label="nowcast · 30-day", zorder=4)
     ax.plot(d.index, d["mei14"], color="#ff7f0e", lw=1.2, alpha=0.85, label="nowcast · 14-day (fast)", zorder=4)
@@ -351,8 +352,7 @@ def plot(info, daily: pd.DataFrame, years: list[int], fname="mei_nowcast.webp", 
     ax.set_ylabel("MEI.v2 (std units)")
     head = "MEI.v2 daily nowcast" if live else f"MEI.v2 nowcast vs the {years[0]}–{years[-1]} El Niño"
     ax.set_title(
-        f"{head}  ·  regression on Niño3.4 · SOI · eq-u850  "
-        f"(R={info['R']:.2f}, CV-RMSE {info.get('cv_rmse', info['RMSE']):.2f} vs official)",
+        f"{head}  ·  from Niño-3.4, the SOI and the equatorial 850 hPa wind",
         fontsize=11,
     )
     ax.legend(loc="upper left", fontsize=9, framealpha=0.9)
@@ -364,7 +364,7 @@ def plot(info, daily: pd.DataFrame, years: list[int], fname="mei_nowcast.webp", 
     print(f"  saved {p}", flush=True)
 
 
-ANALOGS = {1982: "#e41a1c", 1997: "#ff7f00", 2015: "#4daf4a", 2023: "#984ea3"}
+ANALOGS = {y: EVENT[y] for y in (1982, 1997, 2015, 2023)}
 
 
 def render_analogs(info, daily, cur_year):
@@ -401,8 +401,8 @@ def render_analogs(info, daily, cur_year):
     d = d[(d.index.year >= cur_year) & (d.index < pd.Timestamp(cur_year + 1, 7, 1))]
     xn = [12 * (t.year - cur_year) + t.month + (t.day - 1) / 30.4 for t in d.index]
     band = info.get("cv_rmse_30", info.get("cv_rmse", info["RMSE"]))
-    ax.fill_between(xn, d["mei30"] - band, d["mei30"] + band, color="k", alpha=0.10, lw=0, zorder=4)
-    ax.plot(xn, d["mei30"].values, color="k", lw=2.8, zorder=5, label=f"{cur_year} nowcast")
+    ax.fill_between(xn, d["mei30"] - band, d["mei30"] + band, color=EVENT_NOW, alpha=0.12, lw=0, zorder=4)
+    ax.plot(xn, d["mei30"].values, color=EVENT_NOW, lw=2.8, zorder=5, label=f"{cur_year} nowcast")
     ax.axvline(12.5, color="0.6", lw=0.8, ls="--")
     ax.axhline(0, color="0.6", lw=0.7)
     ax.axhline(0.5, color="#d62728", lw=0.6, ls=":")

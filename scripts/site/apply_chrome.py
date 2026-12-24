@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parents[2]
 # stratosphere.html#...) that belong together share one entry, and the page's own section bar reaches the rest.
 PRODUCTS = [
     # SUBJECT-FIRST: Models (the maps and how the models score) / Weather patterns (days 1-15 outside the tropics,
-    # and the global budgets) / Tropics / Stratosphere / Long range / Studies and data. Lead time and kind of page
+    # and the global budgets) / Tropics / Stratosphere / Long range / Observations / Studies. Lead time and kind of page
     # only split a menu into its columns. The tropical-cyclone products are diagnostic only. Products only (the
     # person, the explainers and the methods live in PERSONAL) and never a group called "Weather" or "Research".
     # One page with a model switch holds GEPS and GEFS (?model=gefs); stratosphere.html holds every stratosphere
@@ -364,8 +364,64 @@ PRODUCTS = [
         ],
     ),
     (
-        "Studies and data",
-        "What the record and the models say, and the observations to explore",
+        "Observations",
+        "What the satellites, balloons and stations are measuring now, and how it compares with the record",
+        [
+            (
+                "Now",
+                [
+                    (
+                        "/satellite.html",
+                        "Satellite loops",
+                        "Hourly infrared loops of the last three days over the tropical Pacific and over South and Central America, from NOAA's "
+                        "mosaic of the geostationary satellites, with the coldest cloud tops in colour.",
+                        "Six times daily",
+                        "Infrared, the Pacific and South America",
+                    ),
+                    (
+                        "/skewt/",
+                        "Sounding explorer",
+                        "Real-time and archived radiosondes worldwide, drawn and analysed in the browser, with launch history and record rings.",
+                        "Hourly mirror",
+                        "Radiosondes worldwide, live",
+                    ),
+                    (
+                        "/asos5.html",
+                        "Five-minute airport observations",
+                        "Five-minute ASOS observations at 22 major US airports: temperature, dewpoint, wind, visibility, ceiling and weather, with running "
+                        "daily highs and lows.",
+                        "Live",
+                        "22 major US airports, live",
+                    ),
+                ],
+            ),
+            (
+                "Against normal",
+                [
+                    (
+                        "/snow.html",
+                        "Snow cover and depth",
+                        "Today's snow against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side: where snow lies that rarely does "
+                        "and where ground is bare that is usually white, depth beyond its usual range, and each hemisphere's and continent's snow-covered "
+                        "area against its normal.",
+                        "Daily",
+                        "IMS, ERA5 and SNODAS, against normal",
+                    ),
+                    (
+                        "/climate.html",
+                        "US climate trends",
+                        "Every US county and calendar month since 1895: temperature, precipitation and degree-day trends per decade with significance, the "
+                        "1991–2020 normal and what normal is now.",
+                        "Monthly",
+                        "Every county and month since 1895",
+                    ),
+                ],
+            ),
+        ],
+    ),
+    (
+        "Studies",
+        "What the record and the models say about El Niño, the MJO, the Sun and the forecasts themselves",
         [
             (
                 "Studies",
@@ -411,43 +467,6 @@ PRODUCTS = [
                         "storms and polar ozone, and the solar cycle acting through the QBO. A small ozone signal, and nothing detectable in the vortex.",
                         "Static",
                         "Three proposed routes, each tested",
-                    ),
-                ],
-            ),
-            (
-                "Observations",
-                [
-                    (
-                        "/skewt/",
-                        "Sounding explorer",
-                        "Real-time and archived radiosondes worldwide, drawn and analysed in the browser, with launch history and record rings.",
-                        "Hourly mirror",
-                        "Radiosondes worldwide, live",
-                    ),
-                    (
-                        "/asos5.html",
-                        "Five-minute airport observations",
-                        "Five-minute ASOS observations at 22 major US airports: temperature, dewpoint, wind, visibility, ceiling and weather, with running "
-                        "daily highs and lows.",
-                        "Live",
-                        "22 major US airports, live",
-                    ),
-                    (
-                        "/snow.html",
-                        "Snow cover and depth",
-                        "Today's snow against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side: where snow lies that rarely does "
-                        "and where ground is bare that is usually white, depth beyond its usual range, and each hemisphere's and continent's snow-covered "
-                        "area against its normal.",
-                        "Daily",
-                        "IMS, ERA5 and SNODAS, against normal",
-                    ),
-                    (
-                        "/climate.html",
-                        "US climate trends",
-                        "Every US county and calendar month since 1895: temperature, precipitation and degree-day trends per decade with significance, the "
-                        "1991–2020 normal and what normal is now.",
-                        "Monthly",
-                        "Every county and month since 1895",
                     ),
                 ],
             ),
@@ -544,6 +563,7 @@ PAGES = [
     dict(path="ssw.html", mode="site-header"),  # the days 1-15 sudden-warming summary (scripts/strat/ssw_summary.py)
     dict(path="aam.html", mode="site-header"),  # angular momentum and the length of day (scripts/mjo/src/aam_page.py)
     dict(path="tropical-waves.html", mode="after-body", tabs="enso"),  # every tropical-wave product
+    dict(path="satellite.html", mode="after-body"),  # the infrared loops (scripts/sst/pacific_satellite.py)
     dict(
         path="subseasonal.html", mode="site-header", fixes=[]
     ),  # styled by /assets/outlook.css; no padding patches needed
@@ -863,7 +883,8 @@ HOME_ACCENT = {
     "Tropics": "drivers",
     "Stratosphere": "circulation",
     "Long range": "outlooks",
-    "Studies and data": "research",
+    "Observations": "observations",
+    "Studies": "research",
 }
 # One large card per theme, shown first in its section.
 # the card each theme starts with
@@ -873,17 +894,21 @@ HOME_FIRST = {
     "/enso.html",
     "/ssw.html",
     "/monthly-outlook.html",
-    "/skewt/",
+    "/satellite.html",
+    "/enso.html#imp_reg",
 }
-# menu groups shown on the homepage as ONE card listing their pages, with the first page's picture
-HOME_GROUPS = {"Studies"}
 # Behind each card a faded still of its page's figure: assets/site/cards/<home_card(href)>.webp, a static picture
 # refreshed by hand (a card without one shows the text alone).
 HOME_CARDS = REPO / "assets/site/cards"
 
 
-# pictures not named after their href: a view several switches deep, or an entry whose href moved
+# pictures not named after their href: a view several switches deep, an entry whose href moved, a study borrowing its
+# subject's
 CARD_STEMS = {
+    "/mjo.html#mi": "mjo",
+    "/aifs-aam-budget.html": "verification",
+    "/torque-enso.html": "aam",
+    "/solar-strat.html": "stratosphere_shwinters",
     "/stratosphere.html#z10m/aifssubs//one/1": "stratosphere_members",
     "/stratosphere.html#c3svortex": "stratosphere_vortex35",
     "/strat-record.html#qbo": "stratosphere_qbo",
@@ -905,32 +930,17 @@ def _card_img(href: str) -> str:
     return f'<img src="/assets/site/cards/{stem}.webp" alt="" loading="lazy" decoding="async">'
 
 
-def _group_card(sub: str, col: list) -> str:
-    """One card for a whole menu group: its name over a link per page."""
-    links = "".join(f'<li><a href="{href}">{label}</a></li>' for href, label, *_ in col)
-    return (
-        f'        <div class="card group">{_card_img(col[0][0])}<span class="c-name">{sub}</span>'
-        f'<ul class="c-list">{links}</ul></div>'
-    )
-
-
 def homepage_rows() -> str:
     """The homepage theme sections (index.html, between <!-- hp:start --> and <!-- hp:end -->), from PRODUCTS: per
-    menu its title and blurb, then a card per item, the HOME_FIRST card first and a HOME_GROUPS group as one card
-    after it. Every card is the same small square, as many columns as fit."""
+    menu its title and blurb, then a card per item, the HOME_FIRST card first. Every card is the same small square, as many columns as fit."""
 
     out = ["<!-- hp:start -->"]
     for title, blurb, columns in PRODUCTS:
-        items = sorted(
-            (it for sub, col in columns if sub not in HOME_GROUPS for it in col), key=lambda it: it[0] not in HOME_FIRST
-        )
-        groups = [(sub, col) for sub, col in columns if sub in HOME_GROUPS]
+        items = sorted(group_items(columns), key=lambda it: it[0] not in HOME_FIRST)
         out.append(f'    <section class="th" data-topic="{HOME_ACCENT.get(title, "")}">')
         out.append(f'      <header class="th-head"><h3>{title}</h3><p>{blurb}</p></header>')
         out.append('      <div class="cards">')
-        for k, (href, label, _what, when, note) in enumerate(items):
-            if k == sum(it[0] in HOME_FIRST for it in items):  # the group cards after the first card
-                out.extend(_group_card(sub, col) for sub, col in groups)
+        for href, label, _what, when, note in items:
             out.append(
                 f'        <a class="card" href="{href}">{_card_img(href)}<span class="c-name">{label}</span>'
                 f'<span class="c-note">{note}</span><span class="c-when">{when}</span></a>'

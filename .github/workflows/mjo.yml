@@ -262,6 +262,7 @@ jobs:
         if: ${{ inputs.rmm_only != 'true' }}
         run: |
           scripts/lib/fetch_frames_ci.sh assets/sst/anim/walker assets/sst/anim/waf assets/sst/anim/gillrain \
+            scripts/sst/data/cmems/eq_uwind_store.nc \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Frame seeds (Walker, WAF, Gill rain)" "the loops rebuild what they do not find"
 
       # The products of the data the steps above pulled, all at once (scripts/lib/parallel.sh); every builder
@@ -270,7 +271,8 @@ jobs:
       #   mslp_wind_anim  MSLP + 10 m wind loops (blend, AIFS-ENS, IFS-ENS, and the single runs AIFS-ENS m0, AIFS
       #                   single, IFS control); waits up to 20 min for IFS-ENS day 15 on the Google mirror (never
       #                   another), else AIFS-ENS only, said so in the title
-      #   ocean_kelvin    altimetry sea level (NOAA CoastWatch ERDDAP) + the equatorial 10 m wind the heavy pass fetched
+      #   ocean_kelvin    altimetry sea level (NOAA CoastWatch ERDDAP) + the scatterometer wind strip sst.yml keeps (seeded
+      #                   above) + the equatorial 10 m wind the heavy pass fetched
       #   wind200_vpot    200 hPa velocity potential (u@200 from the RMM pull, v@200 fetched)
       #   waf             wave-activity flux (u and v at 250 hPa; clim committed; basic-state history seeded above)
       #   eq_hovmoller, soi_forecast, eqsoi_forecast, soi_history  the El Niño page's wind and SOI products

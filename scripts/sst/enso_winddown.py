@@ -43,6 +43,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+from palette import EVENT
 
 house.apply()
 
@@ -73,7 +74,7 @@ ATMOS = (
 PROFILE = HERE / "reference" / "u850_cpac_profile.csv"  # month x latitude, 160°E-150°W mean u at 850 hPa
 CLIM = ("1991-01", "2020-12")
 SHIFT_LAT = 10  # the south and north boxes reach this far from the equator
-ANALOG = {"1982–83": "#8c564b", "1997–98": "#1f77b4", "2014–16": "#2ca02c", "2023–24": "#9467bd"}
+ANALOG = {"1982–83": EVENT[1982], "1997–98": EVENT[1997], "2014–16": EVENT[2015], "2023–24": EVENT[2023]}
 
 
 def _get(url: str) -> str:
@@ -273,8 +274,11 @@ def _fmt(month: pd.Period, how: str) -> str:
     return month.strftime(how)
 
 
-def _months(top: pd.Period, lo: int, hi: int) -> str:
+def _months(top: pd.Period, lo: int, hi: int, today: pd.Timestamp | None = None) -> str:
+    """The months from `lo` to `hi` after the peak; "by <the last>" when the first of them is already past."""
     a, b = top + lo, top + hi
+    if today is not None and a < today.to_period("M") <= b:
+        return f"by {_fmt(b, '%b %Y')}"
     if a == b:
         return f"{_fmt(a, '%b %Y')}"
     return f"{_fmt(a, '%b')}–{_fmt(b, '%b %Y')}" if a.year == b.year else f"{_fmt(a, '%b %Y')}–{_fmt(b, '%b %Y')}"
@@ -297,7 +301,7 @@ def headline(cur: dict | None, sp: dict) -> tuple[str, str]:
     else:
         ahead = next(k for k in STEPS if k not in st)
         lo, _, hi = sp["steps"][ahead]
-        title = f"Heat content peaked in {_fmt(top, '%B %Y')}; next, {NAMES[ahead].split(':')[0]}: {_months(top, lo, hi)} in past strong events"
+        title = f"Heat content peaked in {_fmt(top, '%B %Y')}; next, {NAMES[ahead].split(':')[0]}: {_months(top, lo, hi, cur['today'])}, going by past strong events"
     sub = (
         f"Heat content (0–300 m, eight TAO moorings): {cur['hc_now']:+.2f} °C over the 30 days to {cur['today']:%-d %b}, "
         f"high {cur['hc_high']:+.2f} in {_fmt(top, '%b %Y')}.  Niño-3.4: {cur['sst_high'] - cur['sst_drop']:+.2f} °C, "
@@ -347,7 +351,7 @@ def draw(events: list[dict], sp: dict, cur: dict | None, out: Path) -> None:
             a, mid, b = sp["steps"][k]
             ax.barh(y, b - a, left=a, height=0.5, color=COLOUR[k], alpha=0.3 if cur["hc_passed"] else 0.14, zorder=2)
             ax.plot([mid, mid], [y - 0.25, y + 0.25], color=COLOUR[k], lw=1.6, zorder=3)
-            ax.text(b + 0.2, y, _months(cur["top"], a, b), va="center", fontsize=8.5, color=house.INK2)
+            ax.text(b + 0.2, y, _months(cur["top"], a, b, cur["today"]), va="center", fontsize=8.5, color=house.INK2)
             labels.append(NAMES[k].split(":")[-1].strip() if k == "end" else NAMES[k])
         y = n - 1
         for k, x in {"hc_peak": 0, **cur["steps"]}.items():

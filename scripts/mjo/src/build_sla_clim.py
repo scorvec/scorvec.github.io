@@ -38,7 +38,7 @@ NHARM = 3
 
 
 # CoastWatch's ERDDAP sits behind a proxy that answers 502 to any request running longer than ~10 s
-# (measured 2026-10-09: 205 days of SLA or NBS wind = 502 every time, 30 days of SLA 7 s, 15 days 2-4 s), so
+# (measured 2026-10-09: 205 days of SLA = 502 every time, 30 days of SLA 7 s, 15 days 2-4 s), so
 # every read is cut into CHUNK_DAYS pieces with explicit end dates.
 CHUNK_DAYS = 15
 
@@ -48,9 +48,15 @@ def last_time(dataset_nc: str) -> pd.Timestamp:
     import urllib.request
 
     base = dataset_nc.rsplit(".", 1)[0]
-    with urllib.request.urlopen(f"{base}.csv?time%5B(last)%5D", timeout=60) as r:
-        rows = r.read().decode().split()
-    return pd.Timestamp(rows[-1]).tz_localize(None).normalize()
+    for wait in (30, 60, 120, 240, None):  # the server answers 404 or hangs up for some minutes while it reloads
+        try:
+            with urllib.request.urlopen(f"{base}.csv?time%5B(last)%5D", timeout=60) as r:
+                return pd.Timestamp(r.read().decode().split()[-1]).tz_localize(None).normalize()
+        except OSError as e:
+            if wait is None:
+                raise
+            print(f"    newest day of {base.rsplit('/', 1)[1]}: {str(e)[:60]}; again in {wait} s", flush=True)
+            time.sleep(wait)
 
 
 def time_chunks(t0, t1, days: int = CHUNK_DAYS) -> list[tuple[pd.Timestamp, pd.Timestamp]]:

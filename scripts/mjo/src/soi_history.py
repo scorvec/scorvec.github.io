@@ -139,11 +139,11 @@ def main() -> int:
                 )
 
     def troup_lines(ax):
-        """The dashed ±8 lines, labelled in every panel: the classic Troup threshold for a sustained event (the
-        Bureau of Meteorology now uses ±7, as the forecast view does)."""
+        """The dashed ±7 lines, labelled in every panel: the Bureau of Meteorology's threshold for a sustained event,
+        as on the hourly and forecast views."""
         for y, lab in (
-            (8, "+8, classic Troup threshold: sustained above ⇒ La Niña"),
-            (-8, "−8, classic Troup threshold: sustained below ⇒ El Niño"),
+            (7, "+7: sustained above ⇒ La Niña"),
+            (-7, "−7: sustained below ⇒ El Niño"),
         ):
             ax.axhline(y, color="0.65", lw=0.8, ls="--")
             ax.annotate(

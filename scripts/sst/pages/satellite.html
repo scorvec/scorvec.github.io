@@ -1,0 +1,64 @@
+<main>
+  <div class="page-header">
+    <p class="eyebrow">Hourly images, the last three days</p>
+    <h1>Satellite loops</h1>
+    <p class="sub">Infrared cloud images of the tropical Pacific and of South and Central America. Colour marks the highest, coldest cloud tops.</p>
+  </div>
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (&larr;)">&larr; prev</button><button type="button" id="nextBtn" title="next (&rarr;)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+      <div class="chart-card-footer"><span class="chart-sources">NOAA GMGSI global infrared mosaic (GOES-East, GOES-West, Himawari, Meteosat)</span></div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+  <div class="dom-holder" id="dom-holder"></div>
+<template id="about-ir">
+<p class="chart-sources">NOAA GMGSI longwave-IR global mosaic (GOES-E/W + Himawari + Meteosat) &middot; McIDAS brightness-temperature calibration &middot; hourly, rolling 72&nbsp;h</p>
+</template>
+</main>
+<style>
+  /* the key to the loops' colours: scripts/sst/pacific_satellite.py IR_NODES, 180 to 300 K */
+  .ir-key { max-width: 34rem; }
+  .ir-key i { display: block; height: 0.9rem; border: 1px solid var(--edge); background: linear-gradient(90deg, #ffffff 0%, #7a0030 8.5%, #d11500 15%, #f08a00 21.7%, #e6e60a 28.3%, #19b34d 35%, #1d6fd6 41.7%, #39c6ff 49.9%, #ffffff 50%, #9a9a9a 60.8%, #000000 100%); }
+  .ir-key span { position: relative; display: block; height: 1.5rem; }
+  .ir-key b { position: absolute; transform: translateX(-50%); font-weight: 400; white-space: nowrap; }
+  .ir-key b:first-child { transform: none; }
+  .ir-key b:last-child { transform: translateX(-100%); }
+</style>
+<script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "Infrared satellite loops: tropical Pacific, South and Central America",
+      "url": "https://scorvec.com/satellite.html",
+      "description": "Hourly infrared satellite loops of the last three days over the tropical Pacific and over South and Central America, from NOAA's global mosaic of the geostationary satellites.",
+      "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec", "url": "https://scorvec.com/"},
+      "author": {"@id": "https://scorvec.com/#person"}
+    }
+    </script>
+<script>
+// cloud-top temperature under the loop: the scale runs from -93 to +27 °C
+function irKey() {
+  return '<span class="ir-key" style="display:block"><i></i><span>' + [-90, -70, -50, -33, 0, 25].map(function (t) {
+    return '<b style="left:' + ((t + 93.15) / 1.2).toFixed(1) + '%">' + (t < 0 ? "\u2212" : "") + Math.abs(t) + (t === 25 ? " °C" : "") + "</b>";
+  }).join("") + "</span></span>Cloud-top temperature: colour, below \u221233 °C, is high cloud.";
+}
+window.STAGE = {
+  guide: "/guides/satellite.html",
+  groups: [
+  {label: "Infrared", ico: "\u{1F6F0}", items: [["pacsat","Tropical Pacific","hourly, last three days"],["samsat","South & Central America","hourly, last three days"]]}
+],
+  products: {
+  pacsat: {label: "Tropical Pacific", frame: function () { return "sst_anim.html?embed=1&manifest=pacsat_manifest.json&region=pacsat"; },
+          ratio: function () { return "1259/700"; }, about: "about-ir", cap: irKey},
+  samsat: {label: "South & Central America", frame: function () { return "sst_anim.html?embed=1&manifest=samsat_manifest.json&region=samsat"; },
+          ratio: function () { return "1454/1587"; }, about: "about-ir", cap: irKey}
+}
+};
+</script>

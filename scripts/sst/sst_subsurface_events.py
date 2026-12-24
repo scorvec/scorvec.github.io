@@ -35,6 +35,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+from palette import EVENT, EVENT_NOW
 
 house.apply()
 import matplotlib.colors as mcolors
@@ -50,7 +51,6 @@ DATA = HERE / "data"
 EVDIR = DATA / "subsurface_events"
 
 ANALOGS = [1997, 2015, 2023]
-ANALOG_COLORS = {1997: "#1f77b4", 2015: "#2ca02c", 2023: "#9467bd"}
 XSEC_WIN = 14  # days averaged for the matching-phase cross-section
 HC_SMOOTH = 15  # days, heat-content running mean
 
@@ -188,7 +188,7 @@ CAT_LABELS = [
 RA_CSV = REF / "reanalysis_hc_monthly.csv"
 RA_VALIDATION = REF / "reanalysis_hc_validation.json"
 RA_EVENTS = [1982]
-RA_COLOR = "#8c564b"
+RA_COLOR = EVENT[1982]
 
 
 def _meta() -> dict:
@@ -421,7 +421,7 @@ def heat_content(
     order = [cur_year, *ANALOGS]
     for yr in order:
         ix = window(frames[yr], yr)
-        col = "#d62728" if yr == cur_year else ANALOG_COLORS[yr]
+        col = EVENT_NOW if yr == cur_year else EVENT[yr]
         lw = 3.0 if yr == cur_year else 1.8
         lab = f"{yr}–{str(yr + 1)[2:]}" + (" (current)" if yr == cur_year else "")
         x = devdays(ix.index, yr)
@@ -441,7 +441,7 @@ def heat_content(
                     "o",
                     ms=4.5,
                     mfc="white",
-                    mec="#d62728",
+                    mec=EVENT_NOW,
                     mew=1.4,
                     zorder=6,
                     label=f"{yr}: a silent mooring carried (≤{H.PERSIST_DAYS} d)",

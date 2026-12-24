@@ -43,6 +43,7 @@ import pandas as pd
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -825,81 +826,6 @@ def render_daily_three_metrics(n34, trop, out_path):
     print(f"  wrote {out_path.name}")
 
 
-def render_nino_region_series(a_ser, b_ser, out_path):
-    """Recent daily series for the four CPC Niño regions from precomputed box
-    series: a_ser = anomaly (vs 1991-2020), b_ser = absolute SST (or None).
-    Two stacked panels sharing a date axis; colours match the map boxes."""
-    ndays = len(a_ser["nino34"])
-
-    npanel = 2 if b_ser is not None else 1
-    fig, axes = plt.subplots(npanel, 1, figsize=(12, 3.1 * npanel + 1.0), dpi=100, sharex=True, squeeze=False)
-    axes = list(axes[:, 0])
-
-    if b_ser is not None:
-        axA = axes.pop(0)
-        for k, r in NINO_REGIONS.items():
-            s = b_ser[k]
-            axA.plot(s.index, s.values, color=r["color"], lw=1.6, label=r["label"])
-        axA.set_ylabel("Absolute SST (°C)", fontsize=11)
-        axA.grid(axis="y", alpha=0.2)
-        axA.margins(x=0.01)
-        axA.legend(loc="lower left", fontsize=8, framealpha=0.85, ncols=4)
-        axA.set_title(f"Niño-region sea-surface temperature — last {ndays} days", fontsize=12, loc="left", pad=8)
-
-    axN = axes[0]
-    for k, r in NINO_REGIONS.items():
-        s = a_ser[k]
-        axN.plot(s.index, s.values, color=r["color"], lw=1.6, label=r["label"])
-    for y in (0.5, -0.5):
-        axN.axhline(y, color="#6f6b64", lw=0.8, ls="--", alpha=0.6)
-    axN.axhline(0, color="#333", lw=0.8)
-    axN.set_ylabel("SST anomaly (°C)", fontsize=11)
-    axN.grid(axis="y", alpha=0.2)
-    axN.margins(x=0.01)
-    if b_ser is None:
-        axN.legend(loc="upper left", fontsize=8, framealpha=0.85, ncols=4)
-        axN.set_title(f"Niño-region SST anomaly — last {ndays} days", fontsize=12, loc="left", pad=8)
-
-    readout = "   ".join(f"{NINO_REGIONS[k]['label']} {a_ser[k].iloc[-1]:+.1f}" for k in NINO_REGIONS)
-    axN.text(
-        0.005,
-        0.04,
-        f"latest anomaly:  {readout}  °C",
-        transform=axN.transAxes,
-        fontsize=8,
-        va="bottom",
-        ha="left",
-        zorder=6,
-        family="monospace",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#bbb", alpha=0.85),
-    )
-
-    fig.autofmt_xdate()
-    fig.text(
-        0.005,
-        0.005,
-        "Daily cosine-weighted box means from NOAA OISST v2.1 (anomalies vs 1991–2020). "
-        "Niño-4 160°E–150°W · 3.4 170–120°W · "
-        "3 150–90°W · 1+2 90–80°W, 0–10°S · "
-        "daily values (noisier than 3-month indices).",
-        fontsize=8,
-        color="#6f6b64",
-    )
-    for _a in (axA, axN):
-        mark_prelim(_a, label=(_a is axA))
-    fig.savefig(
-        out_path,
-        dpi=100,
-        facecolor="white",
-        edgecolor="none",
-        bbox_inches="tight",
-        pad_inches=0.1,
-        pil_kwargs={"quality": 85, "method": 6},
-    )
-    plt.close(fig)
-    print(f"  wrote {out_path.name}")
-
-
 # ----------------------------------------------------------------------
 # Beyond-ENSO daily modes: PDO projection, IOD, South Atlantic boxes
 # ----------------------------------------------------------------------
@@ -988,6 +914,37 @@ def _style_mode_axes(ax, t):
     ax.grid(axis="y", alpha=0.2)
     ax.margins(x=0.01)
     ax.set_xlim(t[0], t[-1])
+    ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+
+
+def latest_box(ax, text):
+    """The newest values in the lower right corner, the y floor lowered until no line passes under the box."""
+    box = ax.text(
+        0.995,
+        0.04,
+        text.replace("-", "−"),
+        transform=ax.transAxes,
+        fontsize=8,
+        va="bottom",
+        ha="right",
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#bbb", alpha=0.85),
+        zorder=6,
+    )
+    for _ in range(3):
+        ax.figure.canvas.draw()
+        (bx0, _), (_, by1) = box.get_window_extent().transformed(ax.transAxes.inverted()).get_points()
+        y0, y1 = ax.get_ylim()
+        x0, x1 = ax.get_xlim()
+        low = min(
+            float(np.nanmin(np.asarray(ln.get_ydata(), float)[mdates.date2num(ln.get_xdata()) >= x0 + bx0 * (x1 - x0)]))
+            for ln in ax.get_lines()
+            if len(ln.get_xdata()) > 2
+        )
+        top = by1 + 0.05
+        if y0 + top * (y1 - y0) <= low:
+            return
+        ax.set_ylim((low - top * y1) / (1 - top), y1)
 
 
 _MODE_FOOTNOTE_KW = dict(fontsize=8, color="#6f6b64")
@@ -1016,18 +973,7 @@ def render_pdo_daily(pdo, out_path):
     span = f"{t[0]:%b %Y} – {t[-1]:%b %d, %Y}"
     ax.set_title(f"Daily Pacific Decadal Oscillation — {span}", fontsize=11, loc="left", pad=8)
     legend_headroom(ax, ax.legend(loc="upper left", fontsize=8, framealpha=0.85, ncols=2))
-    ax.text(
-        0.995,
-        0.04,
-        f"latest daily {pdo.iloc[-1]:+.2f}   31-day {sm.dropna().iloc[-1]:+.2f}",
-        transform=ax.transAxes,
-        fontsize=8,
-        va="bottom",
-        ha="right",
-        family="monospace",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#bbb", alpha=0.85),
-    )
-    fig.autofmt_xdate()
+    latest_box(ax, f"latest daily {pdo.iloc[-1]:+.2f}   31-day {sm.dropna().iloc[-1]:+.2f}")
     fig.text(
         0.005,
         0.005,
@@ -1059,18 +1005,7 @@ def render_iod_daily(w_ser, e_ser, out_path):
     span = f"{t[0]:%b %Y} – {t[-1]:%b %d, %Y}"
     ax.set_title(f"Daily Indian Ocean Dipole — {span}", fontsize=11, loc="left", pad=8)
     legend_headroom(ax, ax.legend(loc="upper left", fontsize=8, framealpha=0.85, ncols=3))
-    ax.text(
-        0.995,
-        0.04,
-        f"latest DMI {dmi.iloc[-1]:+.2f} °C",
-        transform=ax.transAxes,
-        fontsize=8,
-        va="bottom",
-        ha="right",
-        family="monospace",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#bbb", alpha=0.85),
-    )
-    fig.autofmt_xdate()
+    latest_box(ax, f"latest DMI {dmi.iloc[-1]:+.2f} °C")
     fig.text(
         0.005,
         0.005,
@@ -1103,18 +1038,7 @@ def render_satl_daily(atl3, tsa, sasd, tna, out_path):
         f"latest  ATL3 {atl3.iloc[-1]:+.2f}   TSA {tsa.iloc[-1]:+.2f}   "
         f"SASD {sasd.iloc[-1]:+.2f}   TNA {tna.iloc[-1]:+.2f}  °C"
     )
-    ax.text(
-        0.995,
-        0.04,
-        readout,
-        transform=ax.transAxes,
-        fontsize=8,
-        va="bottom",
-        ha="right",
-        family="monospace",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#bbb", alpha=0.85),
-    )
-    fig.autofmt_xdate()
+    latest_box(ax, readout)
     fig.text(
         0.005,
         0.005,
@@ -1143,15 +1067,13 @@ def _cpc_official():
     try:
         p = ASSETS / "data" / "cpc_official.json"
         d = json.loads(p.read_text())
-        return {"oni": d.get("oni", {}), "roni": d.get("roni", {})}
+        return {"oni": d.get("oni", {}), "roni": d.get("roni", {}) | d.get("roni_2dp", {})}
     except Exception as e:  # noqa: BLE001
         print(f"  no CPC official cache ({repr(e)[:60]}); drawing estimates only")
         return {}
 
 
-def render_roni(
-    df: pd.DataFrame, out_path: Path, latest_oni=None, latest_roni=None, latest_month=None, last_partial=True
-):
+def render_roni(df: pd.DataFrame, out_path: Path):
     """RONI and ONI by season: CPC's published values, then our OISST estimate.
 
     CPC's own numbers are drawn wherever CPC has published them, in solid
@@ -1177,16 +1099,17 @@ def render_roni(
     # Everything past CPC's last published season is ours, and is labelled so.
     first_est = int(np.argmax(~has_off)) if (~has_off).any() else n
 
-    # How far the estimate has run from CPC over the last three seasons both have. The whisker on each hatched bar is
-    # +-1 sigma: the RMS of that difference, or EST_SIGMA if larger.
-    def recent_diff(est, pub):
+    # The estimate goes on CPC's scale, as in the page's headline: less what it ran above CPC in the newest season both
+    # have. The whisker is +-1 sigma: the RMS departure of the last three seasons' gaps from that one, or EST_SIGMA.
+    def on_cpc(est, pub):
         k = np.flatnonzero(np.isfinite(est) & np.isfinite(pub))[-3:]
-        return est[k] - pub[k]
+        if not k.size:
+            return est, EST_SIGMA
+        gap = est[k] - pub[k]
+        return est - gap[-1], max(EST_SIGMA, float(np.sqrt(np.mean((gap - gap[-1]) ** 2))))
 
-    d_oni, d_roni = recent_diff(est_oni, o_oni), recent_diff(est_roni, o_roni)
-    sig_oni, sig_roni = (
-        max(EST_SIGMA, float(np.sqrt(np.mean(d**2)))) if d.size else EST_SIGMA for d in (d_oni, d_roni)
-    )
+    est_oni, sig_oni = on_cpc(est_oni, o_oni)
+    est_roni, sig_roni = on_cpc(est_roni, o_roni)
 
     def bar_color(v):
         if not np.isfinite(v):
@@ -1219,24 +1142,15 @@ def render_roni(
     from matplotlib.patches import Patch
 
     handles = [
-        Patch(facecolor=GOLD, edgecolor="#fff", label="ONI — CPC published"),
-        Patch(facecolor="#d9402a", edgecolor="#fff", label="RONI — CPC published (official index)"),
-        Patch(
-            facecolor=GOLD, edgecolor="#3a3a38", hatch="///", alpha=0.85, label="ONI — our OISST estimate (unofficial)"
-        ),
-        Patch(
-            facecolor="#d9402a",
-            edgecolor="#3a3a38",
-            hatch="///",
-            alpha=0.85,
-            label="RONI — our OISST estimate (unofficial)",
-        ),
+        Patch(facecolor="#d9402a", edgecolor="#fff", label="RONI, CPC's official index"),
+        Patch(facecolor=GOLD, edgecolor="#fff", label="ONI, the older index"),
+        Patch(facecolor="white", edgecolor="#3a3a38", hatch="///", label="our estimate, next season"),
     ]
     ax.legend(
         handles=handles,
         loc="upper left",
-        fontsize=7.8,
-        ncol=2,
+        fontsize=8.6,
+        ncol=3,
         framealpha=0.92,
         borderpad=0.45,
         columnspacing=1.0,
@@ -1249,122 +1163,37 @@ def render_roni(
     for lv, c in ((0.5, "#d9402a"), (-0.5, "#2b6fd6")):
         ax.axhline(lv, color=c, lw=0.8, ls=(0, (5, 4)), alpha=0.55, zorder=1)
 
-    lab = [f"{m:%b}\n{SEASONS[m.month - 1]}" if m.month != 1 else f"{m:%b %Y}\n{SEASONS[m.month - 1]}" for m in months]
+    lab = [
+        f"{m:%b}\n{SEASONS[m.month - 1]}" + (f"\n{m:%Y}" if m.month == 1 or i == 0 else "")
+        for i, m in enumerate(months)
+    ]
     ax.set_xticks(x)
     ax.set_xticklabels(lab, fontsize=8.2)
     ax.set_xlim(-0.7, n - 0.3)
     vals = np.concatenate([v[np.isfinite(v)] for v in (o_roni, o_oni, est_roni, est_oni)])
     y_top = max(vals.max(), 0.6) + 0.42
-    if first_est < n:
-        # the two-line "not yet published" label sits at the top of the estimate band: keep the
-        # band's own bars below it (a large estimate would otherwise run into the label)
-        est_vals = np.concatenate(
-            [v[first_est:][np.isfinite(v[first_est:])] + s for v, s in ((est_roni, sig_roni), (est_oni, sig_oni))]
-        )
-        if est_vals.size:
-            y_top = max(y_top, est_vals.max() + 0.16 * (y_top - min(vals.min(), -0.6) + 0.22) + 0.25)
     ax.set_ylim(min(vals.min(), -0.6) - 0.22, y_top)
     ax.set_ylabel("°C", fontsize=11)
     ax.grid(axis="y", alpha=0.18)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
 
+    # the numbers people quote, under the bars: CPC's newest season, then ours
+    def quote(who, i, roni, oni):
+        m = months[i]
+        span = f"{m - pd.DateOffset(months=1):%b}–{m + pd.DateOffset(months=1):%b %Y}"
+        return f"{who}, {span}:  RONI {roni[i]:+.2f}   ONI {oni[i]:+.2f} °C".replace("-", "−")
+
+    lines = [quote("CPC", first_est - 1, o_roni, o_oni)] if first_est else []
     if first_est < n:
-        # Short, and inside the band: a longer label collides with the legend
-        # whenever CPC is only one season behind (the usual case).
-        ax.annotate(
-            "not yet\npublished",
-            xy=((first_est + n - 1) / 2, ax.get_ylim()[1]),
-            xytext=(0, -8),
-            textcoords="offset points",
-            ha="center",
-            va="top",
-            fontsize=7.6,
-            color="#6b6862",
-            linespacing=1.25,
-            zorder=6,
-        )
-
-    # the two numbers people actually quote, side by side, official first
-    lastk = keys[-1]
-    lo_ = off.get("oni", {})
-    lr_ = off.get("roni", {})
-    ok = max(lr_) if lr_ else None
-    box = []
-
-    def sname(k):  # centred-month key -> CPC's season name, "2026-08" -> "JAS 2026"
-        return f"{SEASONS[int(k[5:7]) - 1]} {k[:4]}"
-
-    if ok:
-        box.append(f"CPC official  {sname(ok)}  RONI {lr_[ok]:+.2f}  ONI {lo_.get(ok, float('nan')):+.2f}")
-    if latest_roni is not None:
-        box.append(
-            f"OISST est.    {sname(lastk)}  RONI {latest_roni:+.2f}"
-            + (f"  ONI {latest_oni:+.2f}" if latest_oni is not None else "")
-        )
-        if d_roni.size and d_oni.size:
-            box.append(
-                f"est. − CPC, last {d_roni.size}  RONI {d_roni.min():+.2f}…{d_roni.max():+.2f}"
-                f"  ONI {d_oni.min():+.2f}…{d_oni.max():+.2f}"
-            )
-    if box:
-        # kept short deliberately: a wider box reaches left over the bars
-        box.append("both still subject to revision")
-        tb = ax.text(
-            0.988,
-            0.045,
-            "\n".join(box),
-            transform=ax.transAxes,
-            fontsize=8.6,
-            va="bottom",
-            ha="right",
-            family="monospace",
-            zorder=7,
-            bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#bbb", alpha=0.94),
-        )
-        # The box can cover negative bars under it: lower the floor until the
-        # lowest bar in the box's span ends above the box.
-        fig.canvas.draw()
-        bb = tb.get_bbox_patch().get_window_extent().transformed(ax.transAxes.inverted())
-        (bx0, _by0), (bx1, by1) = bb.get_points()
-        y0, y1 = ax.get_ylim()
-        xs0, xs1 = (ax.get_xlim()[0] + f * (ax.get_xlim()[1] - ax.get_xlim()[0]) for f in (bx0, bx1))
-        lows = [
-            min(0.0, np.nanmin([a[i], b[i]]) if np.isfinite([a[i], b[i]]).any() else 0.0)
-            for i in range(n)
-            if xs0 - 0.4 <= i <= xs1 + 0.4
-            for a, b in [((o_roni if has_off[i] else est_roni), (o_oni if has_off[i] else est_oni))]
-        ]
-        if lows:
-            m = min(lows) - 0.06 * (y1 - y0)  # a clear gap above the box
-            if y0 + by1 * (y1 - y0) > m:
-                ax.set_ylim((m - by1 * y1) / (1 - by1), y1)
-
-    ax.set_title(
-        "RONI — CPC's official ENSO index since February 2026 — against the older ONI\n"
-        "Solid = CPC's published values.  Hatched on grey = our unofficial OISST estimate, "
-        "for seasons CPC has not reached.",
-        fontsize=10.5,
-        loc="left",
-        pad=8,
-    )
+        lines.append(quote("Our estimate", n - 1, est_roni, est_oni))
     fig.text(
-        0.005,
-        0.012,
-        "CPC ONI is ERSSTv6 on CENTRED 30-YEAR BASES THAT SHIFT EVERY 5 YEARS; CPC RONI is ERSSTv6 on "
-        "a fixed 1991–2020, updated by the 5th of each month. Ours is OISST v2.1 vs 1991–2020.\n"
-        "NOTHING on this chart is final. CPC revises its own ONI for up to TWO MONTHS after first "
-        "posting; our newest season leans on a month that has not closed; and OISST daily is itself\n"
-        "preliminary for about two weeks before it is archived as final. "
-        "RONI = (Niño-3.4 − tropical-mean 20°S–20°N) anomaly rescaled to ONI's variance. "
-        "Red >+0.5, blue <−0.5, grey neutral; each bar is a centred season (Jul = JJA).\n"
-        "Whiskers on our bars: ±1σ, the RMS of our estimate minus CPC over the last three published seasons, at least "
-        f"{EST_SIGMA:.2f} °C (OISST vs ERSSTv6 on a matched base): ONI ±{sig_oni:.2f}, RONI ±{sig_roni:.2f} °C.",
-        fontsize=8,
-        color="#6f6b64",
+        0.125, 0.075, "\n".join(lines), fontsize=10, fontweight="semibold", color="#1c1c1a", linespacing=1.5, va="top"
     )
 
-    fig.subplots_adjust(bottom=0.20, top=0.86)
+    ax.set_title("RONI and ONI by season: CPC's values, then our estimate", fontsize=11, loc="left", pad=8)
+
+    fig.subplots_adjust(bottom=0.20, top=0.90)
     fig.savefig(
         out_path,
         dpi=100,
@@ -1375,7 +1204,10 @@ def render_roni(
         pil_kwargs={"quality": 85, "method": 6},
     )
     plt.close(fig)
-    print(f"  wrote {out_path.name}" + (f"  (official through {max(lr_)})" if lr_ else "  (no official cache)"))
+    print(
+        f"  wrote {out_path.name}"
+        + (f"  (official through {keys[first_est - 1]})" if first_est else "  (no official cache)")
+    )
 
 
 # ----------------------------------------------------------------------
@@ -1584,17 +1416,7 @@ def main(argv=None) -> int:
     )
 
     # --- RONI time series chart ---
-    # Is the newest bar's season still accumulating days? True unless the daily
-    # file already covers through the end of the latest data month.
-    last_partial = (valid + pd.Timedelta(days=1)).month == valid.month
-    render_roni(
-        idx,
-        ASSETS / "roni.webp",
-        latest_oni=latest_oni,
-        latest_roni=latest_roni,
-        latest_month=latest_month,
-        last_partial=last_partial,
-    )
+    render_roni(idx, ASSETS / "roni.webp")
     latest_roni_month = latest_month
 
     # --- Daily index JSON feed (drives the interactive overview charts) ---
@@ -1626,13 +1448,6 @@ def main(argv=None) -> int:
         f"  daily PDO {pdo.iloc[-1]:+.2f}, DMI {dmi.iloc[-1]:+.2f} degC, "
         f"ATL3 {atl3.iloc[-1]:+.2f} degC, TNA {tna.iloc[-1]:+.2f} degC"
     )
-
-    # --- Ni\u00f1o-region recent series: absolute SST + anomaly, all four boxes ---
-    print("Ni\u00f1o-region recent series (absolute + anomaly):")
-    reg_win = _last_days(mean_fields, 120)
-    a_ser = {k: oisst9120.box_anom_series(reg_win, la, lo, r["lat"], r["lon"]) for k, r in NINO_REGIONS.items()}
-    b_ser = {k: oisst9120.box_mean_series(reg_win, la, lo, r["lat"], r["lon"]) for k, r in NINO_REGIONS.items()}
-    render_nino_region_series(a_ser, b_ser, ASSETS / "nino_regions.webp")
 
     # --- Two-panel animated products: anomaly, absolute, relative ---
     print(f"Two-panel animations (last {ANIM_DAYS} days):")
@@ -1712,7 +1527,6 @@ def main(argv=None) -> int:
             "tropical": "tropical_sst_anom.webp",
             "roni": "roni.webp",
             "daily_indices": "daily_indices.webp",
-            "nino_regions": "nino_regions.webp",
             "pdo": "pdo_daily.webp",
             "iod": "iod_daily.webp",
             "satl": "satl_daily.webp",

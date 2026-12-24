@@ -31,6 +31,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+from palette import EVENT, EVENT_NOW
 
 house.apply()
 import matplotlib.dates as mdates
@@ -38,7 +39,7 @@ import matplotlib.dates as mdates
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / "metar" / "kiribati_history_daily.csv"
 SMOOTH = 7  # running-mean window (days) for the overlaid time series
-ANALOGS = {2015: "#4daf4a", 2023: "#984ea3"}  # onset years with usable Tarawa data (+ current)
+ANALOGS = (2015, 2023)  # onset years with usable Tarawa data (+ current)
 IEM = (
     "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?"
     "station=NGTT&station=NGTA&data=drct&data=sknt&"
@@ -129,7 +130,7 @@ def plot(tab: pd.DataFrame, out: Path):
         if sub.empty:
             continue
         x = pd.to_datetime(dict(year=cur, month=sub.dt.dt.month, day=sub.dt.dt.day))
-        c = "#111" if y == cur else ANALOGS.get(y, "#999")
+        c = EVENT_NOW if y == cur else EVENT[y]
         lw = 2.8 if y == cur else 1.8
         lab = f"{y} (now)" if y == cur else f"{y}–{str(y + 1)[2:]}"
         for ax, col in zip(axes, ("u_mean", "west_frac")):

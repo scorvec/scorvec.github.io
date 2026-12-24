@@ -11,7 +11,7 @@ surges launch the cold, UPWELLING mirror image.
   sea level   NOAA CoastWatch blended altimetry SLA (daily, 0.5 deg sampling), anomaly against its own
               2017-2025 mean + trend + annual harmonics (build_sla_clim.py); averaged 2S-2N
   wind        10 m zonal wind anomaly, 5S-5N, against the ERA5 1991-2020 climatology the equatorial wind
-              Hovmoller uses: NCEI Blended Sea Winds (observed, ~2-3 weeks behind), then the AIFS-ENS
+              Hovmoller uses: Copernicus Marine scatterometer winds (observed, to yesterday), then the AIFS-ENS
               0-h analyses (kept daily in eq_u10_analysis_history.nc), then the AIFS-ENS ensemble-mean
               forecast to day 15; the analyses and forecasts are 00/12 UTC fields, each moved onto its
               day's mean by ERA5's offset for that hour (eq_u10_hour_offset.nc)
@@ -61,7 +61,7 @@ SLA_CLIM = REF / "sla_clim.nc"
 U_CLIM = REF / "eq_u10_clim.nc"
 U_HOUR = REF / "eq_u10_hour_offset.nc"
 U_HIST = REF / "eq_u10_analysis_history.nc"
-NBS = "https://coastwatch.noaa.gov/erddap/griddap/noaacwBlendedWindsDaily.nc"
+U_OBS = REPO / "scripts/sst/data/cmems/eq_uwind_store.nc"  # seeded from the frames branch
 M_PER_DEG, DAY = 111320.0, 86400.0
 C_MIN, C_MAX, P_MIN, P_MAX = 1.5, 3.5, 15.0, 150.0
 FILT_LON = (130.0, 280.0)  # Pacific interior used by the filter
@@ -210,39 +210,13 @@ def u_clim(days) -> np.ndarray:
     return eval_clim(xr.open_dataarray(U_CLIM).values, noleap_doy(days))  # (t, 360) on 0..359
 
 
-def nbs_band(t0: pd.Timestamp) -> xr.DataArray:
-    """NCEI Blended Sea Winds 10 m u, 5S-5N cos-weighted, 1 deg, from t0 to the newest day published.
-
-    One request for the whole window now draws a 502 from CoastWatch's proxy (~10 s limit), so the window is read
-    in 10-day pieces, NEWEST first; a piece that still fails after its retries ends the read and the panel keeps
-    the contiguous stretch up to the newest day (older days show as 'no wind data before ...')."""
-    from build_sla_clim import last_time, time_chunks, get_nc
-
-    t1 = last_time(NBS)
-    if t1 < t0:
-        raise RuntimeError(f"NBS ends {t1:%Y-%m-%d}, before the window starts {t0:%Y-%m-%d}")
-    parts = []
-    for a, b in reversed(time_chunks(t0, t1, 10)):  # 10-day pieces: 15-day ones still draw the odd 502
-        q = (
-            f"{NBS}?u_wind%5B({a:%Y-%m-%d}T00:00:00Z):1:({b:%Y-%m-%d}T00:00:00Z)%5D%5B(10.0)%5D"
-            f"%5B(-{U_LAT}):4:({U_LAT})%5D%5B(0.0):4:(359.75)%5D"
-        )
-        try:
-            parts.append(get_nc(q, what=f"NBS {a:%Y-%m-%d}")["u_wind"])
-        except Exception as e:  # noqa: BLE001
-            if not parts:
-                raise
-            print(
-                f"  NBS: stopped at {a:%Y-%m-%d}..{b:%Y-%m-%d} ({type(e).__name__}); keeping "
-                f"{pd.Timestamp(parts[-1].time.values[0]):%Y-%m-%d}..{t1:%Y-%m-%d}",
-                flush=True,
-            )
-            break
-    u = xr.concat(parts[::-1], "time").squeeze("zlev", drop=True)
-    w = np.cos(np.deg2rad(u.latitude))
-    b = u.weighted(w).mean("latitude")
-    b = b.assign_coords(time=pd.DatetimeIndex(b.time.values).normalize()).interp(longitude=np.arange(360.0))
-    return b
+def ascat_band() -> xr.DataArray:
+    """Observed daily-mean 10 m u, 5S-5N, on the 1-degree grid (empty outside the Pacific): the scatterometer strip the
+    El Niño page's wind Hovmöller keeps (scripts/sst/eq_uwind_hovmoller.py), to about yesterday."""
+    u = xr.open_dataset(U_OBS)["u"].load()
+    u = u.groupby(u.longitude.round()).mean()
+    u = u.assign_coords(time=pd.DatetimeIndex(u.time.values).normalize())
+    return u.transpose("time", "longitude").reindex(longitude=np.arange(360.0))
 
 
 def aifs_step0_band(date: str, hh: str) -> np.ndarray:
@@ -298,7 +272,7 @@ def render_hov(
     axL = fig.add_axes([0.06, 0.235, 0.52, 0.63])
     axR = fig.add_axes([0.66, 0.235, 0.27, 0.63], sharey=axL)
     y = mdates(days)
-    lev = np.arange(-40, 41, 5)
+    lev = np.arange(-60, 61, 5)
     cf = axL.contourf(
         lon, y, sla_eq * 100, levels=lev, cmap="RdBu_r", norm=BoundaryNorm(lev, 256, extend="both"), extend="both"
     )
@@ -367,11 +341,13 @@ def render_hov(
     )
     axR.text(278, mdates([today])[0] + 2, "▼ AIFS-ENS forecast", ha="right", va="top", **lab)
     for e, name in u_src_edges:
+        if today - e < pd.Timedelta(days=10):
+            continue  # a strip too thin to name
         axR.axhline(mdates([e])[0], color="#6f6b64", lw=0.8, ls=":")
         house.halo(axR.text(131, mdates([e])[0] - 0.8, name, fontsize=7.5, color=house.INK2, va="bottom", zorder=6))
     if len(wdays) and wdays[0] > days[0] + pd.Timedelta(days=10):
         # the observed-wind leg failed on this run: say so in the empty part of the panel instead of leaving it blank
-        why = "" if u_src_edges else "NCEI Blended Sea Winds unavailable on this run;\n"
+        why = "" if u_src_edges else "observed winds unavailable on this run;\n"
         axR.text(
             205,
             (y[0] + mdates([wdays[0]])[0]) / 2,
@@ -390,7 +366,7 @@ def render_hov(
     )
     axR.set_title("10 m zonal wind anomaly, 5°S–5°N (m/s)", loc="left", fontsize=10, fontweight="bold")
     c1 = fig.add_axes([0.06, 0.18, 0.52, 0.013])
-    fig.colorbar(cf, cax=c1, orientation="horizontal").set_label("sea level anomaly (cm)", fontsize=8.5)
+    fig.colorbar(cf, cax=c1, orientation="horizontal", ticks=lev[::4]).set_label("sea level anomaly (cm)", fontsize=8.5)
     c2 = fig.add_axes([0.66, 0.18, 0.27, 0.013])
     fig.colorbar(cu, cax=c2, orientation="horizontal").set_label(
         "westerly (+) / easterly (−) anomaly (m/s)", fontsize=8.5
@@ -436,9 +412,9 @@ def render_hov(
         textwrap.fill(
             "Sea level: NOAA CoastWatch blended altimetry, anomaly vs its own 2017–2025 mean, trend and seasonal cycle. "
             + (
-                "Wind: NCEI Blended Sea Winds, then AIFS-ENS 0-h analyses, then the AIFS-ENS ensemble-mean forecast; "
+                "Wind: Copernicus Marine scatterometer winds, then AIFS-ENS 0-h analyses, then the AIFS-ENS ensemble-mean forecast; "
                 if u_src_edges
-                else "Wind: AIFS-ENS 0-h analyses (NCEI Blended Sea Winds unavailable on this run), then the AIFS-ENS ensemble-mean forecast; "
+                else "Wind: AIFS-ENS 0-h analyses (observed winds unavailable on this run), then the AIFS-ENS ensemble-mean forecast; "
             )
             + "anomalies vs ERA5 1991–2020. "
             "Kelvin band: eastward, 1.5–3.5 m/s, 15–150 days.",
@@ -467,7 +443,7 @@ def render_map(a2d, lat, lon, day, crests, out: Path):
     import mapstyle as MS
 
     fig, ax, H, pc = MS.open_map(extent=[120, 290, -15, 15], central=180)
-    lev = np.arange(-40, 41, 5)
+    lev = np.arange(-60, 61, 5)
     cf = ax.contourf(
         lon,
         lat,
@@ -542,7 +518,7 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001
                     print(f"  {d:%Y-%m-%d} {hh}Z: {type(e).__name__} {str(e)[:60]}", flush=True)
         return 0
-    # the AIFS 0-h wind archive is appended FIRST, so a sea-level or NBS failure later in the run cannot cost it a
+    # the AIFS 0-h wind archive is appended FIRST, so a sea-level failure later in the run cannot cost it a
     # cycle (an upstream 502 would otherwise leave a hole in it)
     try:
         hist = update_u_history(a.date, a.time)
@@ -591,15 +567,15 @@ def main() -> int:
         ),
         flush=True,
     )
-    # ---- wind: observed (NBS), AIFS analyses, AIFS forecast
+    # ---- wind: observed (scatterometer), AIFS analyses, AIFS forecast
     edges = []
     try:
-        nb = nbs_band(full[0])
+        nb = ascat_band().sel(time=slice(full[0], None))
         nb_days = pd.DatetimeIndex(nb.time.values)
         nb_anom = nb.values - u_clim(nb_days)
         edges.append((nb_days[-1] + pd.Timedelta(days=1), "↓ AIFS-ENS 0-h analyses"))
     except Exception as e:  # noqa: BLE001
-        print(f"  NBS winds unavailable ({type(e).__name__}: {str(e)[:60]})", flush=True)
+        print(f"  scatterometer winds unavailable ({type(e).__name__}: {str(e)[:60]})", flush=True)
         nb_days, nb_anom = pd.DatetimeIndex([]), np.zeros((0, 360))
     from build_eq_wind_clim import eval_hour_offset
 

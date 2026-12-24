@@ -299,6 +299,7 @@
   .th[data-topic="drivers"] { --acc: #9a3f14; }
   .th[data-topic="circulation"] { --acc: #5b4a8a; }
   .th[data-topic="outlooks"] { --acc: #3f6b3a; }
+  .th[data-topic="observations"] { --acc: #8a6a1c; }
   .th[data-topic="research"] { --acc: #4f5d65; }
   .th-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 1.1rem;
              padding-bottom: 0.55rem; margin-bottom: 0.9rem; border-bottom: 2px solid var(--acc); }
@@ -322,13 +323,7 @@
             font-variation-settings: 'opsz' 24; color: var(--acc); }
   .c-note { max-width: 19ch; margin-top: 0.35rem; font-size: 0.92rem; line-height: 1.35; color: var(--ink2); }
   .c-when { margin-top: auto; font-size: 0.875rem; color: var(--muted); }
-  .c-name, .c-note, .c-when, .c-list { text-shadow: 0 0 6px #fff, 0 0 2px #fff; }
-  /* a menu group as one card: a link per page */
-  .c-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.15rem; }
-  .c-list a { font-size: clamp(0.875rem, 6.4cqi, 1rem); line-height: 1.2; color: var(--ink2); text-decoration: none; }  /* by the card's width */
-  .c-list a:hover, .c-list a:focus-visible { color: var(--acc); text-decoration: underline; text-underline-offset: 0.18em; }
-  .group img { opacity: 0.3; }
-  .group.card { padding-top: 0.75rem; padding-bottom: 0.7rem; grid-column: span 2; aspect-ratio: auto; }  /* two cards wide: room for its list at the reading size */
+  .c-name, .c-note, .c-when { text-shadow: 0 0 6px #fff, 0 0 2px #fff; }
   /* small squares (phones): the name only */
   @container (max-width: 11.5rem) {
     .c-name { max-width: none; font-size: 1.02rem; }
@@ -337,7 +332,6 @@
   @media (max-width: 640px) {
     .now, .cards { --gap: 0.6rem; }
     .card { padding: 0.75rem 0.8rem 0.7rem; }
-    .group.card { grid-column: span 2; grid-row: span 2; }  /* phones: the group one full-width square */
   }
   @media (prefers-reduced-motion: reduce) { .card img { transition: none; } }
   details.src { margin-top: 1.5rem; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
@@ -488,8 +482,32 @@
           </div>
         </li>
         <li class="sh-item sh-has-menu">
-          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Studies and data</button>
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
           <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite loops</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Studies</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g6">
             <div class="sh-col">
               <div>
                 <h3>Studies</h3>
@@ -499,17 +517,6 @@
                   <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
                   <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
                   <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
-                </ul>
-              </div>
-            </div>
-            <div class="sh-col">
-              <div>
-                <h3>Observations</h3>
-                <ul>
-                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
-                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
-                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
-                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
                 </ul>
               </div>
             </div>
@@ -638,14 +645,24 @@
         <a class="card" href="/seasonal.html"><img src="/assets/site/cards/seasonal.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Seasonal model forecasts</span><span class="c-note">Seven C3S systems, CanSIPS to a year</span><span class="c-when">Monthly</span></a>
       </div>
     </section>
-    <section class="th" data-topic="research">
-      <header class="th-head"><h3>Studies and data</h3><p>What the record and the models say, and the observations to explore</p></header>
+    <section class="th" data-topic="observations">
+      <header class="th-head"><h3>Observations</h3><p>What the satellites, balloons and stations are measuring now, and how it compares with the record</p></header>
       <div class="cards">
+        <a class="card" href="/satellite.html"><span class="c-name">Satellite loops</span><span class="c-note">Infrared, the Pacific and South America</span><span class="c-when">Six times daily</span></a>
         <a class="card" href="/skewt/"><img src="/assets/site/cards/skewt.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Sounding explorer</span><span class="c-note">Radiosondes worldwide, live</span><span class="c-when">Hourly mirror</span></a>
-        <div class="card group"><img src="/assets/site/cards/enso_imp_reg.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Studies</span><ul class="c-list"><li><a href="/enso.html#imp_reg">ENSO impacts on the Americas</a></li><li><a href="/mjo.html#mi">MJO impacts</a></li><li><a href="/aifs-aam-budget.html">AI models and conservation laws</a></li><li><a href="/torque-enso.html">El Niño and angular momentum</a></li><li><a href="/solar-strat.html">The solar cycle and the stratosphere</a></li></ul></div>
         <a class="card" href="/asos5.html"><img src="/assets/site/cards/asos5.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Five-minute airport observations</span><span class="c-note">22 major US airports, live</span><span class="c-when">Live</span></a>
         <a class="card" href="/snow.html"><img src="/assets/site/cards/snow.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Snow cover and depth</span><span class="c-note">IMS, ERA5 and SNODAS, against normal</span><span class="c-when">Daily</span></a>
         <a class="card" href="/climate.html"><img src="/assets/site/cards/climate.webp" alt="" loading="lazy" decoding="async"><span class="c-name">US climate trends</span><span class="c-note">Every county and month since 1895</span><span class="c-when">Monthly</span></a>
+      </div>
+    </section>
+    <section class="th" data-topic="research">
+      <header class="th-head"><h3>Studies</h3><p>What the record and the models say about El Niño, the MJO, the Sun and the forecasts themselves</p></header>
+      <div class="cards">
+        <a class="card" href="/enso.html#imp_reg"><img src="/assets/site/cards/enso_imp_reg.webp" alt="" loading="lazy" decoding="async"><span class="c-name">ENSO impacts on the Americas</span><span class="c-note">CMIP6 and the observed record</span><span class="c-when">Static</span></a>
+        <a class="card" href="/mjo.html#mi"><img src="/assets/site/cards/mjo.webp" alt="" loading="lazy" decoding="async"><span class="c-name">MJO impacts</span><span class="c-note">Each phase, season by season</span><span class="c-when">Static</span></a>
+        <a class="card" href="/aifs-aam-budget.html"><img src="/assets/site/cards/verification.webp" alt="" loading="lazy" decoding="async"><span class="c-name">AI models and conservation laws</span><span class="c-note">Does the AIFS keep the budgets?</span><span class="c-when">Static</span></a>
+        <a class="card" href="/torque-enso.html"><img src="/assets/site/cards/aam.webp" alt="" loading="lazy" decoding="async"><span class="c-name">El Niño and angular momentum</span><span class="c-note">Why the atmosphere spins up</span><span class="c-when">Static</span></a>
+        <a class="card" href="/solar-strat.html"><img src="/assets/site/cards/stratosphere_shwinters.webp" alt="" loading="lazy" decoding="async"><span class="c-name">The solar cycle and the stratosphere</span><span class="c-note">Three proposed routes, each tested</span><span class="c-when">Static</span></a>
       </div>
     </section>
     <!-- hp:end -->

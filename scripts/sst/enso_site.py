@@ -111,6 +111,18 @@ PAGES = [
         canonical="https://scorvec.com/tropical-waves.html",
         image="https://scorvec.com/assets/sst/wave_tracker.webp",
     ),
+    # the infrared loops (Observations menu)
+    dict(
+        slug="satellite",
+        out="satellite.html",
+        active="A_ATMOSPHERE",
+        layout="stage",
+        title="Infrared Satellite Loops &mdash; Tropical Pacific, South America &middot; Shawn Corvec",
+        desc="Hourly infrared satellite loops of the last three days: the tropical Pacific, and South and Central "
+        "America, with the coldest cloud tops in colour.",
+        canonical="https://scorvec.com/satellite.html",
+        image="https://scorvec.com/assets/site/cards/satellite.webp",
+    ),
 ]
 
 

@@ -24,3 +24,15 @@ MODEL = {
 # or analysed series the page's ink, solid; the normal (a climatological mean or median) the muted grey, dashed; a
 # zero or reference line the rule grey. A previous run is its model's colour, dashed and thinner.
 ROLE = {"observed": "#1c1c1a", "normal": "#6f6b64", "zero": "#8a8680"}
+
+# One colour per past El Niño, by the year it began, on every figure and page that lays events over one another; the
+# current one is the house's warm accent, drawn thicker. Told apart under the common colour-vision deficiencies.
+EVENT = {
+    1972: "#5a6f2b",
+    1982: "#c79a00",
+    1997: "#5e3590",
+    2009: "#b0306a",
+    2015: "#1f77b4",
+    2023: "#2fa89a",
+}
+EVENT_NOW = "#b4541f"

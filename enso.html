@@ -160,8 +160,32 @@
           </div>
         </li>
         <li class="sh-item sh-has-menu">
-          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Studies and data</button>
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
           <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite loops</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Studies</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g6">
             <div class="sh-col">
               <div>
                 <h3>Studies</h3>
@@ -171,17 +195,6 @@
                   <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
                   <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
                   <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
-                </ul>
-              </div>
-            </div>
-            <div class="sh-col">
-              <div>
-                <h3>Observations</h3>
-                <ul>
-                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
-                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
-                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
-                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
                 </ul>
               </div>
             </div>
@@ -323,9 +336,6 @@
 <template id="about-mur34">
 <p class="chart-sources">NASA JPL MUR v4.1 (GHRSST L4) via NOAA CoastWatch ERDDAP &middot; 5&deg;S&ndash;5&deg;N, 170&deg;W&ndash;120&deg;W, cos-lat weighted &middot; ~2-day latency</p>
 </template>
-<template id="about-ir">
-<p class="chart-sources">NOAA GMGSI longwave-IR global mosaic (GOES-E/W + Himawari + Meteosat) &middot; McIDAS brightness-temperature calibration &middot; hourly, rolling 72&nbsp;h</p>
-</template>
 <template id="about-soirec">
 <p class="chart-sources">Source: Queensland Government, LongPaddock (CC&nbsp;BY&nbsp;4.0) &middot; monthly and daily Troup SOI &middot; fixed 1887&ndash;1989 base &middot; updated each cycle</p>
 </template>
@@ -333,7 +343,7 @@
 <p class="chart-sources">Regression on NOAA OISST Ni&ntilde;o-3.4 &middot; SOI (Queensland Government LongPaddock, CC BY 4.0) &middot; ERA5 eq-u850 &middot; target: NOAA PSL MEI.v2</p>
 </template>
 <template id="about-okelvin">
-<p class="chart-sources">Sea level: NOAA CoastWatch blended altimetry (Sentinel-3A/B, CryoSat-2, Jason-3, SARAL), daily, sampled at 0.5&deg;, anomaly against its own 2017&ndash;2025 mean, trend and seasonal cycle (the blended product is continuous only from February 2017) &middot; wind: NCEI Blended Sea Winds v2, then AIFS-ENS 0-h analyses, then the AIFS-ENS 50-member mean forecast (ECMWF open data, CC&nbsp;BY&nbsp;4.0); anomalies against ERA5 1991&ndash;2020 &middot; updated each 00/12Z cycle; altimetry runs one to two days behind</p>
+<p class="chart-sources">Sea level: NOAA CoastWatch blended altimetry (Sentinel-3A/B, CryoSat-2, Jason-3, SARAL), daily, sampled at 0.5&deg;, anomaly against its own 2017&ndash;2025 mean, trend and seasonal cycle (the blended product is continuous only from February 2017) &middot; wind: Copernicus Marine L4 scatterometer (generated using E.U. Copernicus Marine Service Information), then AIFS-ENS 0-h analyses, then the AIFS-ENS 50-member mean forecast (ECMWF open data, CC&nbsp;BY&nbsp;4.0); anomalies against ERA5 1991&ndash;2020 &middot; updated each 00/12Z cycle; altimetry runs one to two days behind</p>
 </template>
 <template id="about-ascat">
 <p class="chart-sources">Copernicus Marine WIND_GLO_PHY_L4_NRT (scatterometer / ASCAT; generated using E.U. Copernicus Marine Service Information) &middot; ~1&ndash;2 day latency &middot; updated daily &middot; drag the slider for recent days</p>
@@ -470,11 +480,12 @@ var IMP_V = {label: "Variable", items: [["tas","Temperature"],["pr","Precipitati
 window.STAGE = {
   guide: "/guides/enso.html",
   aliases: {imp_pdo: "imp_pdocause", imp_pdoph: "imp_pdocause",     // old same-season PDO views: the causal view replaces them
+            ir: "/satellite.html#pacsat",
             // the convection and wave views live on the tropical waves page
             olr: "/tropical-waves.html#olr", waves: "/tropical-waves.html#waves", trackers: "/tropical-waves.html#trackers", kelvin: "/tropical-waves.html#kelvin"},
   groups: [
   {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, RONI, ONI estimate"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["beyond","PDO, IOD, South Atlantic","daily, beyond ENSO"]]},
-  {label: "Satellite views", ico: "\u{1F6F0}", items: [["mur","1 km satellite SST loop","cold tongue since onset"],["mur34","1 km satellite Niño-3.4","against OISST"],["ir","Infrared loops","Pacific · South & Central America"]]},
+  {label: "1 km satellite SST", ico: "\u{1F6F0}", items: [["mur","1 km satellite SST loop","cold tongue since onset"],["mur34","1 km satellite Niño-3.4","against OISST"]]},
   {label: "Atmospheric response", ico: "\u{1F32C}", items: [["soi","Southern Oscillation Index","hourly, forecast, equatorial"],["soirec","SOI against the record","monthly and daily records"],["soi_seas","Seasonal SOI outlook","SEAS5, SOI and Equatorial SOI"],["mei","MEI.v2 nowcast","daily, analogs, history"],["ascat","ASCAT wind map","scatterometer, daily"],["eqwind","Zonal wind Hovmöller","equatorial strip, since 1 March"],["wwb","Westerly wind bursts","Tarawa monitor, past onsets"],["wind10","10 m wind forecast","ensembles and single runs, to day 15"],["heatrel","Heat given to the atmosphere","surface heat fluxes, against past El Niños"]]},
   {label: "Subsurface", ico: "\u{1F30A}", items: [["subtemp","Temperature section","TAO/TRITON, raw and detrended"],["hc","Heat content vs analogs","0–300 m, 1997 · 2015 · 2023"],["winddown","El Niño wind-down clock","peak, discharge, end against past events"],["okelvin","Ocean Kelvin waves","sea level, arrival dates"],["xsec","Cross-section vs analogs","same week of each event"],["cur_map","Surface currents","tropical Pacific"],["cur_sec","Undercurrent section","zonal current with depth"],["cur_hov","Current Hovmöller","equatorial strip"]]},
   {label: "Impacts on the Americas", ico: "\u{1F30E}", items: [["imp_reg","Regression on Niño-3.4","CMIP6 and observed, per K"],["imp_comp","Composites by event class","CMIP6, El Niño to strong La Niña"],["imp_obs","Observed composites","ERA5 and GPCP"],["imp_super","Super El Niño","lifecycle, beyond linear, by month"],["imp_asym","Asymmetry","what does not flip sign"],["imp_ovm","Observed vs the models","where the real world differs"],["imp_regions","By region","20 regions, significant values only"],["imp_ec","East-based vs central","one rule with the forecasts page, DJF"],["imp_wave","Wave train position","500 hPa, models vs observed"],["imp_pdocause","The PDO: driven by the atmosphere","its own effect is small"],["imp_pdomonth","PDO: small effects by month","only coastal warming is robust"]]}
@@ -486,7 +497,7 @@ window.STAGE = {
   indices: {label: "Daily ENSO indices", dom: function () { return "dom-indices"; }, about: "about-indices",
           cap: function () { return "Box means against 1991–2020: daily from NOAA OISST v2.1, monthly from ERSSTv6 with CPC’s ONI and RONI."; }},
   onironi: {label: "ONI vs RONI", img: function () { return "assets/sst/roni.webp?v=29fd4f4a1cd4"; }, about: "about-onironi", fit: false,
-          cap: function () { return "CPC solid; our OISST estimate hatched, for seasons CPC has not reached. " + '<span class="estoff">' + (window.ENSO_EST_OFF || "") + "</span>"; }},
+          cap: function () { return "CPC’s values solid; hatched, our OISST estimate put on CPC’s scale."; }},
   beyond: {label: "Beyond ENSO", a: {label: "Index", items: [["pdo","PDO"],["iod","Indian Ocean Dipole"],["satl","Atlantic indices"]]},
           img: function (a) { return "assets/sst/" + a + "_daily.webp?v=29fd4f4a1cd4"; }, about: "about-beyond",
           cap: function (a) { return {pdo: "Daily, OISST on the ERSST pattern.", iod: "Daily, Saji boxes.", satl: "Daily ATL3, TSA, TNA and the South Atlantic dipole."}[a]; }},
@@ -494,15 +505,11 @@ window.STAGE = {
           cap: function () { return "NASA JPL MUR, 1 km, one frame a day since the onset."; }},
   mur34: {label: "1 km satellite Niño-3.4 against OISST", img: function () { return "assets/sst/mur_nino34.webp?v=29fd4f4a1cd4"; }, about: "about-mur34", fit: false,
           cap: function () { return "MUR against OISST."; }},
-  ir: {label: "Infrared satellite loop", a: {label: "Region", items: [["pacsat","Tropical Pacific"],["samsat","South & Central America"]]},
-          frame: function (a) { return "sst_anim.html?embed=1&manifest=" + a + "_manifest.json&region=" + a; },
-          ratio: function (a) { return a === "samsat" ? "1454/1587" : "1259/700"; }, about: "about-ir",
-          cap: function (a) { return "Hourly infrared composite."; }},
   soirec: {label: "SOI against the record", img: function () { return "assets/sst/soi_history.webp?v=29fd4f4a1cd4"; }, about: "about-soirec", fit: false,
           cap: function () { return "LongPaddock monthly and daily SOI, 1887–1989 base."; }},
   mei: {label: "MEI.v2 daily nowcast", a: {label: "View", items: [["nowcast","Nowcast"],["analogs","Analogs"],["history","History"],["validation","Validation"]]},
           img: function (a) { return "assets/sst/mei/mei_" + a + ".webp?v=29fd4f4a1cd4"; }, about: "about-mei", fit: false,
-          cap: function (a) { return {nowcast: "Daily estimate of NOAA's MEI.v2.", analogs: "Past events with the closest MEI path.", history: "Against the full MEI record.", validation: "Against each published value."}[a]; }},
+          cap: function (a) { return {nowcast: "Daily estimate of NOAA's MEI.v2.", analogs: "Past events with the closest MEI path.", history: "Against the full MEI record.", validation: "The same nowcast run over 2015–16, against the official values."}[a]; }},
   okelvin: {label: "Ocean Kelvin waves", a: {label: "View", items: [["hov","Along the equator, with arrivals"],["map","Map, since March"]]},
           frame: function (a) { return a === "map" ? "sst_anim.html?embed=1&manifest=okelvin_manifest.json&region=okelvin" : null; },
           img: function () { return "assets/sst/ocean_kelvin.webp?v=29fd4f4a1cd4"; }, ratio: function () { return "1652/560"; },
@@ -664,20 +671,6 @@ window.loadPlotly = function () {
     });
     return out.oni || out.roni ? out : null;
   }
-  function offRange(o) { return o.lo === o.hi ? fmt(o.lo) : fmt(o.lo) + " to " + fmt(o.hi); }
-  // ±0.13 °C (1σ): the scatter of OISST against CPC's ERSSTv6 on a matched base, the estimate's stated uncertainty
-  function offSentence(E) {
-    if (!E) return "";
-    var o = E.oni, r = E.roni, span = (o || r), parts = [];
-    if (o) parts.push("our ONI estimate ran " + offRange(o) + " °C against CPC's ONI");
-    if (r) parts.push("our RONI estimate " + offRange(r) + " °C against CPC's RONI");
-    var wide = o && Math.max(Math.abs(o.lo), Math.abs(o.hi)) > 0.26;
-    // one line: the gap over the last three seasons CPC has published (its size against the ±0.13 °C scatter is in the guide)
-    var when = season(span.m0).slice(0, 3) + "–" + season(span.m1);
-    return wide ? "Our ONI estimate ran " + offRange(o) + " °C against CPC's over " + when + ": it runs " + (o.hi > 0 ? "high" : "low") + "; quote CPC's."
-                : "Over " + when + ", " + parts.join(" and ") + ".";
-  }
-
   // an estimate on CPC's scale: less what it ran above CPC's in the newest season both have
   function onCpc(v, o) { return v == null || !o ? v : v - o.last; }
   function buildChips(L) {
@@ -721,8 +714,6 @@ window.loadPlotly = function () {
     chips.push(
       { l: "Niño-3.4 · " + day, v: deg(L.nino34), s: "sea surface against normal", wk: arrow(L.nino34_d7), cls: tone(L.nino34), more: true },
       { l: "All the tropics · " + day, v: deg(L.trop), s: "the shared warmth RONI takes out", wk: arrow(L.trop_d7), cls: "neut", more: true });
-    window.ENSO_EST_OFF = offSentence(EO);
-    document.querySelectorAll(".estoff").forEach(function (el) { el.innerHTML = window.ENSO_EST_OFF; });
     var box = document.getElementById("chips");   // its rows are balanced by site.js
     box.innerHTML = chips.map(function (c) {
       return '<div class="chip' + 

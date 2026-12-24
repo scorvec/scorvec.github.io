@@ -30,6 +30,14 @@ OUT = T.REPO / "guides"
 # slug (the fragment's and the page's file name), the product page, its name, and the guide's description
 GUIDES = [
     dict(
+        slug="satellite",
+        title="How to read an infrared satellite loop",
+        page="/satellite.html",
+        name="satellite loops",
+        desc="What the infrared satellite loops show and how they are made: the NOAA mosaic of the geostationary "
+        "satellites, the two regions, and what the colours say about how high the clouds reach.",
+    ),
+    dict(
         slug="enso",
         title="How the El Niño monitor works: daily ONI, RONI and Niño-3.4",
         page="/enso.html",

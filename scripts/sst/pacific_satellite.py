@@ -68,6 +68,7 @@ IR_NORM = Normalize(vmin=180, vmax=300)
 
 HERE = Path(__file__).resolve().parent
 ANIM_ROOT = HERE.parent.parent / "assets" / "sst" / "anim"
+CARD = HERE.parent.parent / "assets" / "site" / "cards" / "satellite.webp"  # the homepage card, drawn with --card
 S3 = "https://noaa-gmgsi-pds.s3.amazonaws.com"
 KEEP_H = 72  # rolling loop length (hours) — 3-day progression
 
@@ -229,6 +230,7 @@ def main(argv=None) -> int:
         "--region", choices=sorted(REGIONS), default="pacsat", help="region preset (default: pacsat = tropical Pacific)"
     )
     ap.add_argument("--hours", type=int, default=KEEP_H, help="ensure frames for the last N hours")
+    ap.add_argument("--card", action="store_true", help="also cut the homepage card's picture from the newest frame")
     args = ap.parse_args(argv)
     cfg = REGIONS[args.region]
     anim = ANIM_ROOT / args.region
@@ -260,6 +262,16 @@ def main(argv=None) -> int:
         )
     )
     print(f"wrote {len(entries)} frames + {manifest.name}", flush=True)
+    if args.card and entries:
+        from PIL import Image
+
+        with Image.open(anim / entries[-1]["file"]) as im:
+            w, h = im.size
+            side = int(0.55 * min(w, h))  # a square of the map's middle, clear of the title and the axis labels
+            box = ((w - side) // 2, (h - side) // 2)
+            im.convert("RGB").crop((*box, box[0] + side, box[1] + side)).resize((480, 480), Image.LANCZOS).save(
+                CARD, quality=80, method=6
+            )
     return 0
 
 

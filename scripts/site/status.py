@@ -35,6 +35,7 @@ SITE = Path(__file__).resolve().parents[2]
 PRODUCTS = {
     "/enso.html": {"stamp": ("assets/sst/data/enso_daily.json", "generated")},
     "/skewt/": {"branch": "skewt-data"},
+    "/satellite.html": {"stamp": ("assets/sst/anim/pacsat_manifest.json", "ver")},
     "/climate.html": {"json": "assets/climate/anim/data/meta.json", "field": "generated"},
     "/ar.html": {"stamp": ("assets/ar/anim/ar_det_manifest.json", "generated")},
     "/mjo.html": {"stamp": ("assets/mjo/runs_rmm.json", "ver")},

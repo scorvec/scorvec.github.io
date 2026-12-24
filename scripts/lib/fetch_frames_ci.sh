@@ -63,6 +63,11 @@ seed_one() {
 }
 
 for d in "$@"; do
+  if [ -f "$TMP/f/$d" ]; then   # a single file: a store another job keeps
+    mkdir -p "$(dirname "$d")" && cp -n "$TMP/f/$d" "$d"
+    echo "  $d: seeded"
+    continue
+  fi
   if [ ! -d "$TMP/f/$d" ]; then
     echo "  $d: not on $BRANCH yet"
     continue
