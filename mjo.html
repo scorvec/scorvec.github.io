@@ -118,10 +118,10 @@
     .mp { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     .mp-side { display: contents; }
     .mp-view { order: 1; } .mp-plot { order: 2; } .mp-run { order: 3; } .mp-models { order: 4; } .mp-note { order: 5; } .mp-more { order: 6; }
-    .mp-run { display: grid; grid-template-columns: 2.5rem 3.6rem 1fr 2.5rem; gap: 0.1rem 0.4rem; }
-    .mp-run button { min-height: 2.5rem; padding: 0; }
-    .mp-prev { grid-area: 1 / 1; } .mp-run .mp-play { grid-area: 1 / 2; width: auto; } .mp-run input { grid-area: 1 / 3; min-height: 2.5rem; margin: 0; } .mp-next { grid-area: 1 / 4; }
-    .mp-when { grid-area: 2 / 1 / 3 / 5; width: auto; }
+    .mp-run { display: grid; grid-template-columns: 3rem 1fr 3rem; }
+    .mp-run button { min-height: 2.75rem; }
+    .mp-prev { grid-area: 1 / 1; } .mp-next { grid-area: 1 / 3; } .mp-run input { grid-area: 1 / 2; min-height: 2.75rem; margin: 0; }
+    .mp-when { grid-area: 2 / 1 / 3 / 3; width: auto; } .mp-run .mp-play { grid-area: 2 / 3; width: auto; padding: 0; }
     .mp-models { grid-template-columns: 1fr 1fr; }
     .mp-tog { min-height: 2.9rem; } .mp-tog span { display: block; } .mp-tog small { display: block; }
     .mp-opt .mm-seg button { min-height: 2.75rem; }
@@ -348,7 +348,7 @@
   <div class="dom-holder">
 
   <section id="mjo-models">
-  <p class="mp-verdict"><b>No coherent MJO in the ENSO- and IOD-removed forecast:</b> 41&nbsp;% of members hold one (amplitude 1 or more and moving east); the median member's amplitude is 1.0.</p>
+  <p class="mp-verdict"><b>No coherent MJO in the ENSO- and IOD-removed forecast:</b> 4&nbsp;% of members hold one (amplitude 1 or more and moving east); the median member's amplitude is 0.8.</p>
   <div class="mp" id="mp" data-clean="0">
     <div class="mp-run">
       <button type="button" class="mp-prev" aria-label="Earlier run">&larr;</button><button type="button" class="mp-next" aria-label="Later run">&rarr;</button>
@@ -480,21 +480,21 @@ Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analy
   </script>
   </div>
   <template id="about-chi">
-  <p class="chart-sources">Updated 2026-12-24 09:07Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated 2026-12-24 20:34Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
   </template>
   <template id="about-chimap">
-  <p class="chart-sources">Updated 2026-12-24 09:07Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  <p class="chart-sources">Updated 2026-12-24 20:34Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
   Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>, and its GEPS8 hindcast 2001&ndash;2020; NOAA GEFSv12 and its reforecast 2000&ndash;2019 (NOAA Open Data Dissemination).
   ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
   ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
   the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
   Wheeler &amp; Kiladis (1999).</p>
   </template>
-  <p class="meta">Updated 2026-12-24 09:07Z</p>
+  <p class="meta">Updated 2026-12-24 20:34Z</p>
 </main>
 <script>
 window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "Phase diagram", "every ensemble, run by run"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["chimap", "MJO-filtered velocity potential anomalies", "where its upper-level divergence is, in each ensemble"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],
