@@ -12,10 +12,9 @@ lacks one of its products' maps (a product added since, or maps of an older look
 assets/snow/anim/maps (published to the frames branch; --keep days kept):
 
   ims      IMS snow cover against its 2005-2024 frequency for the date
-  imsf     IMS snow fraction (the share of the 24 km cell's land with snow) against its 2005-2024 mean, coloured only
-           outside the 10th-90th percentiles
+  imsf     IMS snow fraction (the share of the 24 km cell's land with snow) less its 2005-2024 mean
   era5c    ERA5 snow cover (depth >= 5 cm) against its 1991-2020 frequency
-  era5d    ERA5 snow depth against its 1991-2020 median, coloured only outside the 10th-90th percentiles
+  era5d    ERA5 snow depth less its 1991-2020 median
   snodasc  SNODAS snow cover (half the 0.1-degree block's 1 km cells with an inch) against its 2005-2024 frequency
   snodasd  SNODAS snow depth against its 2005-2024 median, as for ERA5
   snodasf  SNODAS snow fraction (the share of the block's 1 km cells with an inch) against its 2005-2024 mean, as imsf
@@ -26,8 +25,9 @@ picture (assets/site/cards/snow.webp) from the run's latest ERA5 depth map of No
 The extent series also carry NOAA's weekly snow cover record (the Climate Data Record behind the Rutgers series,
 1966 on; AWS open data), read again whenever a new file is posted, with its 1991-2020 bands.
 
-A cell's snow is unusual when it was snow-covered on at most 10 % of the normal's days within a week of the date,
-its bare ground when it was snow-covered on at least 90 % of them.
+A cover map marks snow where the cell was bare on most of the normal's days within a week of the date, and bare ground
+where it was snow-covered on at least half of them; the departure maps show every departure past a small floor
+(SHARE_MIN, DEPTH_MIN_CM), whether or not it is outside the usual range.
 """
 
 from __future__ import annotations
@@ -80,23 +80,23 @@ TITLE = {
     "snodasf": "SNODAS snow fraction",
 }
 SERIES_REGIONS = {"ims": ("nh", "na", "us", "eu"), "era5": S.REGIONS, "snodas": ("us",)}
-UNUSUAL_LO, UNUSUAL_HI = 10, 90  # % of the normal's days snow-covered
+USUAL = 50  # % of the normal's days snow-covered from which snow is the usual state
 DEPTH_MIN_CM = 2.0  # smaller departures from the median are not drawn
 DEPTH_LV = [-100, -50, -20, -10, -5, -2, 2, 5, 10, 20, 50, 100]
 SHARE_MIN = 10  # percentage points: smaller departures of the snow share from its mean are not drawn
 SHARE_LV = [-80, -60, -40, -20, -10, 10, 20, 40, 60, 80]
-# categories: 0 no data, 1 bare, 2 snow, 3 unusual snow, 4 unusual bare ground
+# categories: 0 no data, 1 bare, 2 snow, 3 snow where usually bare, 4 bare where usually snow
 CAT_COLOURS = ["#d3d0c9", "#e7dfcf", "#ffffff", "#274b7a", "#b4541f"]
-CAT_LABELS = ["No data", "Bare ground", "Snow", "Snow where it is rare", "Bare where snow is usual"]
+CAT_LABELS = ["No data", "Bare ground", "Snow", "Snow, usually bare", "Bare, usually snow"]
 OCEAN = "#dfe6ec"
-LAND = "#fbfaf7"  # under the departures, which are drawn only outside the usual range
-STYLE = 2  # the maps' look: a run that finds maps of another style draws every kept day again
+LAND = "#fbfaf7"  # under the departures
+STYLE = 3  # the maps' look: a run that finds maps of another style draws every kept day again
 
 
 def categories(snow: np.ndarray, freq: np.ndarray) -> np.ndarray:
     c = np.where(snow, 2, 1).astype(np.uint8)
-    c[snow & (freq <= UNUSUAL_LO)] = 3
-    c[~snow & (freq >= UNUSUAL_HI)] = 4
+    c[snow & (freq < USUAL)] = 3
+    c[~snow & (freq >= USUAL)] = 4
     return c
 
 
@@ -324,24 +324,20 @@ def cdr_bands(cdr: dict) -> dict:
 
 
 def _depth_grid(depth, q, cells, size):
-    """A day's depth departure from the median on the full grid, NaN unless outside the 10th-90th percentiles by
-    DEPTH_MIN_CM or more."""
-    p10, p50, p90 = q.astype(np.float32)
-    anom = depth - p50
-    show = ((depth < p10) | (depth > p90)) & (np.abs(anom) >= DEPTH_MIN_CM)
+    """A day's depth departure from the median on the full grid, NaN where it is under DEPTH_MIN_CM."""
+    anom = depth - q[1].astype(np.float32)
+    show = np.abs(anom) >= DEPTH_MIN_CM
     grid = np.full(size, np.nan, np.float32)
     grid[cells[show]] = anom[show]
     return grid
 
 
 def _share_grid(sh, fq, cells, size):
-    """A day's snow share departure from the normal's mean (percentage points) on the full grid, NaN unless the share
-    is outside the normal's 10th-90th percentiles and SHARE_MIN or more from the mean."""
-    p10, mean, p90 = fq.astype(np.float32)
-    x = sh.astype(np.float32)
-    anom = x - mean
+    """A day's snow share departure from the normal's mean (percentage points) on the full grid, NaN where it is
+    under SHARE_MIN."""
+    anom = sh.astype(np.float32) - fq[1].astype(np.float32)
     ok = (sh != S.NOT_LAND) & (fq[0] != S.NOT_LAND)
-    show = ok & ((x < p10) | (x > p90)) & (np.abs(anom) >= SHARE_MIN)
+    show = ok & (np.abs(anom) >= SHARE_MIN)
     grid = np.full(size, np.nan, np.float32)
     grid[cells[show]] = anom[show]
     return grid
@@ -383,7 +379,7 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
     today = pd.Timestamp(datetime.now(UTC).date())
     first = today - pd.Timedelta(days=days)
     jobs = []
-    usual = "Coloured where outside the 10th–90th percentiles of {}–{} for the date"
+    normal = "Against the {} of {}–{} within a week of the date"
 
     # IMS
     _, lat, lon, area = S.ims_grid()
@@ -405,10 +401,10 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         cat[cells] = categories(snow, ref["ims_freq"][S.doy366([day])[0]])
         cat[cells[sh == S.NOT_LAND]] = 0
         _append(series, "ims", day, {r: a[m & snow].sum() for r, m in masks.items() if r != "sh"})
-        note = f"Against how often each cell had snow in {y0}–{y1}"
+        note = f"Against each cell's usual state for the date in {y0}–{y1}"
         jobs += [("ims", region, day, note, cat.reshape(S.IMS_M, S.IMS_M)) for region in PRODUCTS["ims"]]
         grid = _share_grid(sh, ims_fq[S.doy366([day])[0]], cells, S.IMS_M * S.IMS_M)
-        note = "Share of each 24 km cell's land with snow. " + usual.format(y0, y1)
+        note = "Share of each 24 km cell's land with snow. " + normal.format("mean", y0, y1)
         payload = (grid.reshape(S.IMS_M, S.IMS_M), ims_land.reshape(S.IMS_M, S.IMS_M))
         jobs += [("imsf", region, day, note, payload) for region in PRODUCTS["imsf"]]
         print(f"IMS {day:%Y-%m-%d}: {snow.mean():.1%} of the land snow-covered")
@@ -434,9 +430,15 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         card_job = ("era5d", "na", day, "", (grid.reshape(360, 720), land), CARD)
         for region in PRODUCTS["era5c"]:
             jobs.append(
-                ("era5c", region, day, f"Depth of 5 cm or more, against how often in {e0}–{e1}", cat.reshape(360, 720))
+                (
+                    "era5c",
+                    region,
+                    day,
+                    f"Depth of 5 cm or more, against the usual state in {e0}–{e1}",
+                    cat.reshape(360, 720),
+                )
             )
-            jobs.append(("era5d", region, day, usual.format(e0, e1), (grid.reshape(360, 720), land)))
+            jobs.append(("era5d", region, day, normal.format("median", e0, e1), (grid.reshape(360, 720), land)))
         print(f"ERA5 {day:%Y-%m-%d}: {snow.mean():.1%} of the kept land snow-covered")
 
     # SNODAS
@@ -460,10 +462,12 @@ def run(refdir: str, days: int, keep: int, card: bool = False) -> None:
         cat[scells[sh == S.NOT_LAND]] = 0
         grid = _depth_grid(depth, ref["snodas_q"][s], scells, nsize)
         shape = (S.SNODAS_MY, S.SNODAS_MX)
-        jobs.append(("snodasc", "us", day, f"An inch or more, against how often in {n0}–{n1}", cat.reshape(shape)))
-        jobs.append(("snodasd", "us", day, usual.format(n0, n1), (grid.reshape(shape), us_valid)))
+        jobs.append(
+            ("snodasc", "us", day, f"An inch or more, against the usual state in {n0}–{n1}", cat.reshape(shape))
+        )
+        jobs.append(("snodasd", "us", day, normal.format("median", n0, n1), (grid.reshape(shape), us_valid)))
         fgrid = _share_grid(sh, snodas_fq[s], scells, nsize)
-        note = "Share of each 0.1° block's 1 km cells with an inch. " + usual.format(n0, n1)
+        note = "Share of each 0.1° block's 1 km cells with an inch. " + normal.format("mean", n0, n1)
         jobs.append(("snodasf", "us", day, note, (fgrid.reshape(shape), us_valid)))
         print(f"SNODAS {day:%Y-%m-%d}: {snow.mean():.1%} of the contiguous US snow-covered")
     if card:
