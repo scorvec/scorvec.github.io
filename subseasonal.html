@@ -402,7 +402,7 @@ var MODELS = {
     cap: {
       weekly: "Temperature, precipitation and OLR against the model’s own hindcast climatology, the rest against the ERA5 1991–2020 normal; not yet verified",
       change: "This run minus the previous run; the last days partial.",
-      trend: "One week as each run of the last days forecast it, and the change from the oldest run to the newest.",
+      trend: "One week as each run of the last 72 hours forecast it, and the linear trend fitted through those runs, per day.",
       daily: "Mean of the members at 00Z each day, against the ERA5 1991–2020 normal.",
       phase: "AIFS-SUBS, every member, ENSO and the model's drift removed; skill to about week 4 in its hindcast."
     },
@@ -439,7 +439,7 @@ var P = {
           return {label:"Field", items: M.fields.filter(function (f) { return !F || F.indexOf(MODEL + "_" + a + "_" + f[0] + "_change.webp") >= 0; })}; },
         img: function (a,b) { return D() + a + "_" + b + "_change.webp"; },
         cap: function () { return M.cap.change; }},
-  trend: {label: "Trend over the last runs, week by week", fit: false,
+  trend: {label: "Trend over the last 72 hours of runs, week by week", fit: false,
         a: {label:"Area", items:[["na","North America"],["nh","N Hemisphere"]]},
         b: {label:"Field", items:[["t2m","2 m temp"],["pr","Precip"],["zg500","500 hPa height"]]},
         c: function (a,b) { var F = META[MODEL] && META[MODEL].figures;
@@ -508,7 +508,7 @@ function naoFlavours() {
   var T = TELE[MODEL]; if (!T) return NAO_FLAVOURS;
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
-var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["trend","Trend over the last runs","one week, run after run"],["degdays","US degree days","GWHDD and PWCDD"],["daily","Daily animation","one map per day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
+var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["trend","Trend over the last 72 hours","one week, linear fit of the runs"],["degdays","US degree days","GWHDD and PWCDD"],["daily","Daily animation","one map per day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
               ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","Blocking and the vortex","does one lead the other?"],["vortexao","Warmings and the AO","does a stronger one lower it?"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
