@@ -13,7 +13,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=10d3f43c81">
 <style>
-  .gv { position: relative; height: calc(100vh - 64px); height: calc(100dvh - 64px); min-height: 420px; background: #000; overflow: hidden; }
+  .gvw { display: flex; flex-direction: column; height: calc(100vh - var(--top, 64px) - 12px); height: calc(100dvh - var(--top, 64px) - 12px); min-height: 400px; }
+  .gv { position: relative; flex: 1 1 0; min-height: 0; background: #000; overflow: hidden; }
   .gv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #gl { touch-action: none; cursor: grab; }
   #gl.drag { cursor: grabbing; }
@@ -24,13 +25,21 @@
   .gv-title h1 { font-size: var(--t-h1-compact); font-weight: 600; margin: 0; color: #fff; line-height: 1.25; }
   .gv-title p { margin: 2px 0 0; font-size: 1rem; color: #d5dbe5; font-variant-numeric: tabular-nums; }
   .gv-zoom { right: 12px; top: 12px; display: grid; }
-  .gv-show { left: 12px; bottom: 12px; padding: 4px 14px; display: flex; flex-wrap: wrap; gap: 0 18px; max-width: calc(100% - 24px); }
+  .gv-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--edge); color: var(--ink); font-size: 1rem; }
+  .gv-play { display: flex; align-items: center; gap: 8px; flex: 1 1 30rem; min-width: 0; }
+  .gv-play input { flex: 1; min-width: 60px; height: 40px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .gv-bar button, .gv-bar select { height: 40px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: var(--ink); font: 600 1rem/1 var(--sans); padding: 0 10px; cursor: pointer; }
+  .gv-bar button:hover, .gv-bar select:hover { border-color: var(--accent); color: var(--accent); }
+  .gv-bar #play { min-width: 84px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  .gv-bar #play:hover { background: var(--accent-hi); color: #fff; }
+  .gv-bar button:disabled, .gv-bar select:disabled { opacity: .45; cursor: default; }
+  .gv-show { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
   .gv button { width: 44px; height: 44px; border: 0; background: none; color: #fff; font: 600 24px/1 var(--sans); cursor: pointer; }
   .gv button:hover { color: #9cc3f5; }
   .gv button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: middle; }
-  .gv label { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 1rem; cursor: pointer; }
-  .gv input { width: 18px; height: 18px; accent-color: #7fb0ef; }
-  .gv-age { display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #fffbd0, #ffd23c 30%, #ff7a1c 70%, #c22a10); }
+  .gv-bar label { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 1rem; cursor: pointer; }
+  .gv-show input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .gv-age { display: inline-block; width: 64px; height: 10px; border: 1px solid var(--edge); border-radius: 4px; background: linear-gradient(90deg, #fffbd0, #ffd23c 30%, #ff7a1c 70%, #c22a10); }
 </style>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
 <script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
@@ -227,8 +236,9 @@
 </header>
 <!-- sh:end -->
 <main id="main">
+  <div class="gvw" id="gvw">
   <div class="gv" id="gv">
-    <canvas id="gl" tabindex="0" aria-label="Full disc of GOES-East. Drag to pan, scroll or pinch to zoom; arrow keys, plus and minus also work."></canvas>
+    <canvas id="gl" tabindex="0" aria-label="Full disc of GOES-East. Drag to pan, scroll or pinch to zoom; arrow keys, plus and minus also work; space plays the loop, comma and full stop step through it."></canvas>
     <canvas id="names" aria-hidden="true"></canvas>
     <div class="gv-panel gv-title"><h1>GOES-East true colour and lightning</h1><p id="when" role="status">Loading&hellip;</p></div>
     <div class="gv-panel gv-zoom">
@@ -236,11 +246,23 @@
       <button type="button" id="out" aria-label="Zoom out">&minus;</button>
       <button type="button" id="home" aria-label="Whole disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></button>
     </div>
-    <div class="gv-panel gv-show">
-      <label><input type="checkbox" id="s-glm" checked> Lightning, last 10 min <span class="gv-age" title="new to ten minutes old"></span></label>
+  </div>
+  <div class="gv-bar">
+    <div class="gv-play" role="group" aria-label="Time">
+      <button type="button" id="play" disabled>Play</button>
+      <button type="button" id="prev" aria-label="Previous image" disabled>&lsaquo;</button>
+      <input type="range" id="time" min="0" max="0" value="0" aria-label="Image time" disabled>
+      <button type="button" id="next" aria-label="Next image" disabled>&rsaquo;</button>
+      <select id="span" aria-label="Length of the loop" disabled><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select>
+    </div>
+    <div class="gv-show">
+      <label><input type="checkbox" id="s-glm" checked> Lightning</label>
+      <span>new <span class="gv-age"></span> 10 min old</span>
       <label><input type="checkbox" id="s-map" checked> Borders</label>
       <label><input type="checkbox" id="s-names" checked> Names</label>
+      <span id="detail"></span>
     </div>
+  </div>
   </div>
 </main>
 <script>
@@ -249,14 +271,17 @@
   // The satellite's own fixed grid is the map (scripts/goes/grid.py): x, y in 0.5 km pixels, N across, so nothing is
   // projected here. Level z of the picture is 2^z tiles across; level 5 is the full resolution.
   var ROOT = "https://scorvec-store.b-cdn.net/assets/goes/", N = 21696, Z = 5, CELLS = 8;
-  var MAP = "?v=2";   // raised when the map is rebuilt: its files are kept by the browser
+  var MAP = "?v=3";   // raised when the map is rebuilt: its files are kept by the browser
   var $ = function (id) { return document.getElementById(id); };
   var box = $("gv"), cv = $("gl"), nm = $("names"), ctx = nm.getContext("2d");
   var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
   if (!gl) { $("when").textContent = "This page needs WebGL 2, which this browser does not offer."; return; }
   var W = 0, H = 0, dpr = 1, view = { x: N / 2, y: N / 2, s: 0 }, goal = null, fitted = true;   // s: device px per 0.5 km pixel
-  var frame = null, bits = [], tiles = new Map(), live = 0, tick = 0, ready = [], dirty = false;
-  var KEEP = Math.min(navigator.deviceMemory || 4, 8) >= 8 ? 260 : 130, AT_ONCE = 12;
+  var frames = [], earth = [], byId = new Map(), at = -1, shown = -1;   // at: the image asked for; shown: the one drawn
+  var loop = [], timed = false, playing = false, head = 0, clock = 0;    // loop: the indexes the slider runs over
+  var tiles = new Map(), live = 0, tick = 0, ready = [], dirty = false;
+  var KEEP = (navigator.deviceMemory || 4) >= 8 ? 320 : 130, AT_ONCE = 12;   // textures held, 1.8 MB each
+  var STEP = { 3: 1, 6: 1, 12: 2, 24: 3, 48: 6 }, HOLD = 90, REST = 800;     // ten-minute steps per image; ms per image and at the end
   var stats = window.GOES = { t0: performance.now(), bytes: 0, tiles: 0 };
 
   function program(vs, fs) {
@@ -301,21 +326,39 @@
   function draw() { if (!dirty) { dirty = true; requestAnimationFrame(paint); } }
 
   // ── the picture ────────────────────────────────────────────────────────────────────────────────────────────────
-  function exists(z, y, x) { var i = (y << z) + x, b = bits[z]; return !!(b[i >> 3] & (128 >> (i & 7))); }
-  function key(z, y, x) { return z + "-" + y + "-" + x; }
+  // the finest tile there is at or above (z, y, x): the night side stops at level 3, space has none
+  function finest(f, z, y, x) {
+    for (; z >= 0; z--, y >>= 1, x >>= 1) {
+      var i = (y << z) + x, b = f.bits[z];
+      if (b[i >> 3] & (128 >> (i & 7))) return [z, y, x];
+      if (z <= 3) return null;
+    }
+  }
+  function key(f, z, y, x) { return f.id + "/" + z + "-" + y + "-" + x; }
   function span() { return [view.x - W / 2 / view.s, view.y - H / 2 / view.s, view.x + W / 2 / view.s, view.y + H / 2 / view.s]; }
   function level() { return Math.max(0, Math.min(Z, Math.ceil(Z + Math.log2(view.s) - 0.35))); }
-  function covering(z, margin) {   // the tiles of level z in view that exist, nearest the middle first
-    var r = span(), t = N / (1 << z), top = (1 << z) - 1, out = [], lim = function (v) { return Math.max(0, Math.min(top, Math.floor(v))); };
+  function covering(f, z, margin) {   // the tiles that show the view at level z, nearest the middle first
+    var r = span(), t = N / (1 << z), top = (1 << z) - 1, out = [], have = {}, lim = function (v) { return Math.max(0, Math.min(top, Math.floor(v))); };
     if (r[2] < 0 || r[3] < 0 || r[0] > N || r[1] > N) return out;
     for (var y = lim(r[1] / t - margin); y <= lim(r[3] / t + margin); y++) for (var x = lim(r[0] / t - margin); x <= lim(r[2] / t + margin); x++)
-      if (exists(z, y, x)) out.push([z, y, x, Math.hypot((x + .5) * t - view.x, (y + .5) * t - view.y)]);
-    return out.sort(function (a, b) { return a[3] - b[3]; });
+    {
+      var q = finest(f, z, y, x), id = q && key(f, q[0], q[1], q[2]);
+      if (!q || have[id]) continue;
+      have[id] = 1; out.push({ f: f, id: id, d: Math.hypot((x + .5) * t - view.x, (y + .5) * t - view.y) });
+    }
+    return out.sort(function (a, b) { return a.d - b.d; });
   }
-  function request(q) {
-    var id = key(q[0], q[1], q[2]), stop = new AbortController(), e = { stop: stop, tex: null, used: tick };
+  // the loop's level: sharp at the page's own pixels, less where that many images of it would not fit in memory
+  function loopLevel() {
+    var z = Math.max(0, Math.min(level(), Math.ceil(Z + Math.log2(view.s / dpr) - .1))), f = frames[shown < 0 ? at : shown];
+    while (z > 0 && covering(f, z, 0).length * loop.length > KEEP * .8) z--;
+    return z;
+  }
+  function has(f, z) { return covering(f, z, 0).every(function (q) { var e = tiles.get(q.id); return e && e.tex; }); }
+  function request(id) {
+    var stop = new AbortController(), e = { stop: stop, tex: null, used: tick };
     tiles.set(id, e); live++;
-    fetch(ROOT + frame.id + "/" + id + ".bin", { cache: "force-cache", signal: stop.signal })
+    fetch(ROOT + id + ".bin", { cache: "force-cache", signal: stop.signal })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then(function (b) { stats.bytes += b.byteLength; return createImageBitmap(new Blob([b], { type: "image/avif" }), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); })
       .then(function (im) { ready.push([e, im]); stats.tiles++; draw(); },
@@ -328,37 +371,50 @@
       .then(function () { live--; load(); });
   }
   function load() {
-    if (!frame) return;
-    // The whole view at a quarter of the detail first (a sixteenth of the bytes), then the detail; a ring around it when idle
-    var z = level(), lists = [covering(Math.max(0, z - 2), 0), covering(z, 0)], want = new Set(), next = [];
-    lists.push(live || goal || held.size ? [] : covering(z, .5));
-    lists.forEach(function (l) { l.forEach(function (q) { var id = key(q[0], q[1], q[2]); if (!want.has(id)) { want.add(id); if (!tiles.has(id)) next.push(q); } }); });
+    if (at < 0) return;
+    var want = new Set(), next = [], z = level(), f = frames[at];
+    function ask(list) {
+      list.forEach(function (q) {
+        if (want.has(q.id)) return; want.add(q.id);
+        var e = tiles.get(q.id); if (e) e.used = tick; else next.push(q.id);
+      });
+    }
+    // The image shown: the whole view at a quarter of the detail first (a sixteenth of the bytes), then the detail
+    if (!playing) { ask(covering(f, Math.max(0, z - 2), 0)); ask(covering(f, z, 0)); }
+    if (timed) {   // the loop: every 8th image first, then those between, so it plays at once and fills in
+      var lz = loopLevel(), seen = {};
+      [8, 4, 2, 1].forEach(function (n) { for (var i = loop.length - 1; i >= 0; i -= n) if (!seen[i]) { seen[i] = 1; ask(covering(frames[loop[i]], lz, 0)); } });
+    } else if (!live && !goal && !held.size) ask(covering(f, z, .5));   // idle: a ring around the view
     tiles.forEach(function (e, id) { if (!e.tex && !e.failed && !want.has(id) && !ready.some(function (r) { return r[0] === e; })) e.stop.abort(); });
     for (var i = 0; i < next.length && live < AT_ONCE; i++) request(next[i]);
     if (!live && !next.length && !stats.done) stats.done = performance.now() - stats.t0;
+    getGlm(f); if (timed && next.length < AT_ONCE) loop.forEach(function (i) { getGlm(frames[i]); });
   }
   function paintTiles() {
     gl.useProgram(pTile.p); gl.bindVertexArray(bare); place(pTile);
-    var z = level(), t = N / (1 << z), r = span(), top = (1 << z) - 1;
+    var f = frames[shown], z = playing ? loopLevel() : level(), t = N / (1 << z), r = span(), top = (1 << z) - 1, fine = 0, all = 0;
     var x0 = Math.max(0, Math.floor(r[0] / t)), x1 = Math.min(top, Math.floor(r[2] / t)), y0 = Math.max(0, Math.floor(r[1] / t)), y1 = Math.min(top, Math.floor(r[3] / t));
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
       var e = null, k = 0;
-      for (; k <= z; k++) { e = tiles.get(key(z - k, y >> k, x >> k)); if (e && e.tex) break; e = null; }   // it, or the finest one over it
-      if (!e) { e = base; k = z; }
+      for (; k <= z; k++) { e = tiles.get(key(f, z - k, y >> k, x >> k)); if (e && e.tex) break; e = null; }   // it, or the finest one over it
+      var q = finest(f, z, y, x); if (q) { all++; if (e && z - k === q[0]) fine++; }
+      if (!e && base && base.id === f.id) { e = base; k = z; }
       if (!e) continue;
       e.used = tick;
-      var f = 1 / (1 << k), m = (1 << k) - 1;
+      var u = 1 / (1 << k), m = (1 << k) - 1;
       gl.bindTexture(gl.TEXTURE_2D, e.tex);
-      gl.uniform4f(pTile.u.r, x * t, y * t, t, t); gl.uniform4f(pTile.u.t, (x & m) * f, (y & m) * f, f, f);
+      gl.uniform4f(pTile.u.r, x * t, y * t, t, t); gl.uniform4f(pTile.u.t, (x & m) * u, (y & m) * u, u, u);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
+    var km = 0.5 * (1 << (Z - z)), text = fine < all && !playing ? "Sharpening…" : "Detail: " + km + " km" + (z === Z ? " (full)" : "");
+    if (text !== detail) $("detail").textContent = detail = text;
   }
   function forget() {
-    var have = []; tiles.forEach(function (e, id) { if (e.tex && e.used < tick) have.push([e.used, id, e]); });
+    var have = []; tiles.forEach(function (e, id) { if (e.tex && e.used < tick - 1) have.push([e.used, id, e]); });
     if (have.length <= KEEP) return;
     have.sort(function (a, b) { return a[0] - b[0]; }).slice(0, have.length - KEEP).forEach(function (h) { gl.deleteTexture(h[2].tex); tiles.delete(h[1]); });
   }
-  var base = null;
+  var base = null, detail = "";
 
   // ── the map: lines already on the grid (scripts/goes/build_map.py) ─────────────────────────────────────────────
   var maps = [null, null], asked = [false, false], places = [];
@@ -404,41 +460,44 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
     if (!$("s-names").checked) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineJoin = "round"; ctx.textBaseline = "middle";
-    var s = view.s / dpr, w = W / dpr, h = H / dpr, zoom = Math.log2(156543 * s / 500), taken = [], shown = 0;   // web-map zoom, which the ranks are on
+    var s = view.s / dpr, w = W / dpr, h = H / dpr, zoom = Math.log2(156543 * s / 500), taken = [], count = 0;   // web-map zoom, which the ranks are on
     var big = Math.max(0, Math.min(1, (zoom - 3) / 3));
-    for (var i = 0; i < places.length && shown < 220; i++) {
+    for (var i = 0; i < places.length && count < 260; i++) {
       var p = places[i], land = p[4] === 0;
       if (p[3] > zoom + (land ? .4 : 1.2)) continue;
       if (land && zoom > 7.5) continue;
       var x = (p[1] - view.x) * s + w / 2, y = (p[2] - view.y) * s + h / 2;
       if (x < -40 || y < -10 || x > w + 40 || y > h + 10) continue;
       if (Math.hypot(p[1] - N / 2, p[2] - N / 2) > N * .475) continue;   // squeezed against the limb
-      var size = land ? 15 + 3 * big : 14 + 1.5 * big;
-      ctx.font = (land ? "600 " : p[4] === 1 ? "600 " : "400 ") + size + "px 'Source Sans 3', Arial, sans-serif";
-      var text = land ? p[0].toUpperCase() : p[0], tw = ctx.measureText(text).width, x0 = land ? x - tw / 2 : x + 7;
-      if (!land && x0 + tw > w - 4) x0 = x - 7 - tw;
-      var b = [Math.min(x0, land ? x0 : x - 4) - 5, y - size * .62 - 2, Math.max(x0 + tw, land ? 0 : x + 4) + 5, y + size * .62 + 2];
-      if (taken.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; })) continue;
-      taken.push(b); shown++;
-      ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.lineWidth = 3.2; ctx.strokeText(text, x0, y);
-      ctx.fillStyle = land ? "#ffe9a8" : "#ffffff"; ctx.fillText(text, x0, y);
-      if (!land) { ctx.beginPath(); ctx.arc(x, y, p[4] === 1 ? 3.4 : 2.6, 0, 7); ctx.lineWidth = 2; ctx.stroke(); ctx.fill(); }
+      var size = land ? 15 + 3 * big : p[5] ? 16.5 + 1.5 * big : 14.5 + big;
+      ctx.font = (land || p[5] || p[4] === 1 ? "600 " : "500 ") + size + "px 'Source Sans 3', Arial, sans-serif";
+      var text = land ? p[0].toUpperCase() : p[0], tw = ctx.measureText(text).width, th = size * .62 + 1, spot = null;
+      var spots = land ? [[x - tw / 2, y]] : [[x + 8, y], [x - 8 - tw, y], [x - tw / 2, y - size * .95], [x - tw / 2, y + size * .95]];
+      for (var j = 0; j < spots.length && !spot; j++) {   // a city's name goes right of its dot, or left, above or below where that is taken
+        var q = spots[j], b = [q[0] - 4, q[1] - th, q[0] + tw + 4, q[1] + th];
+        if (b[2] < w && b[0] > 0 && !taken.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; })) spot = q;
+      }
+      if (!spot) continue;
+      taken.push(b); if (!land) taken.push([x - 5, y - 5, x + 5, y + 5]); count++;
+      ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineWidth = 3.8; ctx.strokeText(text, spot[0], spot[1]);
+      ctx.fillStyle = land ? "#ffe9a8" : "#ffffff"; ctx.fillText(text, spot[0], spot[1]);
+      if (!land) { ctx.beginPath(); ctx.arc(x, y, p[5] || p[4] === 1 ? 4 : 2.8, 0, 7); ctx.lineWidth = 2.4; ctx.stroke(); ctx.fill(); }
     }
   }
 
   // ── lightning ──────────────────────────────────────────────────────────────────────────────────────────────────
-  var glm = null;
-  function getGlm() {
-    fetch(ROOT + frame.id + "/glm.bin", { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
+  function getGlm(f) {
+    if (f.glm) return; f.glm = { n: 0 };
+    fetch(ROOT + f.id + "/glm.bin", { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
       stats.bytes += buf.byteLength;
       var vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, false, 6, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 6, 4);
-      gl.bindVertexArray(null); glm = { vao: vao, n: buf.byteLength / 6 }; draw();
-    }).catch(function () {});
+      gl.bindVertexArray(null); f.glm = { vao: vao, n: buf.byteLength / 6 }; draw();
+    }).catch(function () { setTimeout(function () { f.glm = null; }, 5000); });
   }
   function paintGlm() {
-    if (!glm || !$("s-glm").checked) return;
+    var glm = frames[shown].glm; if (!glm || !glm.n || !$("s-glm").checked) return;
     gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.s, view.s); gl.uniform1f(pGlm.u.lo, Math.max(3, Math.min(9, 130 * view.s / dpr)) * dpr);
     gl.bindVertexArray(glm.vao); gl.drawArrays(gl.POINTS, 0, glm.n);
   }
@@ -447,11 +506,12 @@
   function place(p, unit) { var u = unit || 1; gl.uniform2f(p.u.c, view.x * u, view.y * u); gl.uniform2f(p.u.k, 2 * view.s / W / u, -2 * view.s / H / u); }
   function fit() { return Math.min(W, H) / N * .985; }
   function clamp(v) {
-    v.s = Math.max(fit() * .8, Math.min(4 * dpr, v.s));
+    v.s = Math.max(fit() * .8, Math.min(2 * dpr, v.s));
     v.x = Math.max(0, Math.min(N, v.x)); v.y = Math.max(0, Math.min(N, v.y)); return v;
   }
   function paint() {
-    dirty = false; tick++;
+    dirty = false; tick++; if (at < 0) return;
+    advance();
     if (goal) {   // ease toward the zoom asked for, holding the point under the pointer
       var f = goal.s / view.s, step = Math.abs(Math.log(f)) < .004 ? f : Math.pow(f, .24), s1 = view.s * step;
       if (goal.home) { view.x += (N / 2 - view.x) * .24; view.y += (N / 2 - view.y) * .24; }
@@ -460,9 +520,10 @@
       if (step === f && (!goal.home || Math.hypot(view.x - N / 2, view.y - N / 2) < 20)) { if (goal.home) { view.x = view.y = N / 2; fitted = true; } goal = null; settle(); }
       draw();
     }
-    for (var i = 0; i < 4 && ready.length; i++) { var r = ready.shift(); r[0].tex = texture(r[1]); r[0].used = tick; r[1].close(); }
+    for (var i = 0; i < (playing ? 6 : 4) && ready.length; i++) { var r = ready.shift(); r[0].tex = texture(r[1]); r[0].used = tick; r[1].close(); }
     if (ready.length) draw();
     gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT);
+    pick(); if (shown < 0) return;
     paintTiles(); if ($("s-map").checked) paintMap(); paintGlm(); paintNames(); gl.bindVertexArray(null);
     if (!stats.first && base) stats.first = performance.now() - stats.t0;
     forget(); load();
@@ -472,6 +533,7 @@
     history.replaceState(null, "", fitted ? location.pathname + location.search : "#" + [Math.round(view.x), Math.round(view.y), (view.s / dpr).toPrecision(3)].join(",")); }, 250); }
   function zoom(f, px, py) { fitted = false; var s = (goal ? goal.s : view.s) * f; goal = clamp({ s: s, x: 0, y: 0 }); goal.px = px || 0; goal.py = py || 0; draw(); }
   function size() {
+    $("gvw").style.setProperty("--top", Math.round($("gvw").getBoundingClientRect().top + scrollY) + "px");
     dpr = Math.min(window.devicePixelRatio || 1, 2); var w = Math.round(box.clientWidth * dpr), h = Math.round(box.clientHeight * dpr);
     if (w === W && h === H) return;
     W = cv.width = nm.width = w; H = cv.height = nm.height = h; if (fitted) { view.x = view.y = N / 2; view.s = fit(); } clamp(view); draw();
@@ -497,23 +559,72 @@
   cv.addEventListener("keydown", function (e) {
     var m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (m) { view.x += m[0] * W * .15 / view.s; view.y += m[1] * H * .15 / view.s; clamp(view); fitted = false; settle(); draw(); }
-    else if (e.key === "+" || e.key === "=") zoom(1.6); else if (e.key === "-") zoom(1 / 1.6); else if (e.key === "0") home(); else return;
+    else if (e.key === "+" || e.key === "=") zoom(1.6); else if (e.key === "-") zoom(1 / 1.6); else if (e.key === "0") home(); else if (e.key === " " && loop.length > 1) play(!playing); else if ((e.key === "," || e.key === ".") && loop.length > 1) go(loop.indexOf(at) + (e.key === "." ? 1 : -1)); else return;
     e.preventDefault();
   });
   function home() { goal = { s: fit(), home: true }; draw(); }
+
+  // ── time ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  function when(id) {
+    return new Date(Date.UTC(+id.slice(0, 4), id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(8, 10), +id.slice(10, 12)))
+      .toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC";
+  }
+  function minutes(id) { return Date.UTC(+id.slice(0, 4), id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(8, 10), +id.slice(10, 12)) / 6e4; }
+  function pick() {   // draw the image asked for once the view of it is here; until then the last one stays
+    var f = frames[at];
+    if (at !== shown && (shown < 0 || playing || has(f, timed ? loopLevel() : Math.max(0, level() - 2)))) { shown = at; $("when").textContent = when(f.id); }
+    var i = loop.indexOf(at); if (i >= 0 && +$("time").value !== i) $("time").value = i;
+  }
+  function advance() {
+    if (!playing) return;
+    var now = performance.now(), whole = loop.length * HOLD, z = loopLevel(); head += Math.min(now - clock, 250); clock = now;
+    if (head > whole + REST) head = 0;
+    for (var i = Math.min(loop.length - 1, Math.floor(head / HOLD)); i >= 0; i--) if (has(frames[loop[i]], z)) { at = loop[i]; break; }
+    draw();
+  }
+  function setLoop() {   // the newest image and the ones before it, over the hours chosen, at an even step
+    var h = +$("span").value, last = frames.length - 1, end = minutes(frames[last].id), next = end;
+    loop = [];
+    for (var i = last; i >= 0; i--) { var m = minutes(frames[i].id); if (end - m > h * 60 + 5) break; if (m <= next + 5) { loop.unshift(i); next = m - STEP[h] * 10; } }
+    var few = loop.length < 2; ["play", "prev", "next", "time", "span"].forEach(function (id) { $(id).disabled = few && (id !== "span" || frames.length < 2); });
+    $("time").max = loop.length - 1; if (loop.indexOf(at) < 0) at = last; $("time").value = loop.indexOf(at);
+  }
+  function play(on) {
+    playing = on; $("play").textContent = on ? "Pause" : "Play"; clock = performance.now();
+    if (on) { timed = true; var i = loop.indexOf(at); head = i === loop.length - 1 ? 0 : i * HOLD; }
+    draw();
+  }
+  function go(i) { if (playing) play(false); timed = true; at = loop[Math.max(0, Math.min(loop.length - 1, i))]; draw(); }
+  $("play").onclick = function () { play(!playing); };
+  $("time").oninput = function () { go(+this.value); };
+  $("prev").onclick = function () { go(loop.indexOf(at) - 1); }; $("next").onclick = function () { go(loop.indexOf(at) + 1); };
+  $("span").onchange = function () { setLoop(); draw(); };
   $("in").onclick = function () { zoom(2); }; $("out").onclick = function () { zoom(.5); }; $("home").onclick = home;
   ["s-glm", "s-map", "s-names"].forEach(function (id) { $(id).onchange = draw; });
-  new ResizeObserver(size).observe(box); size();
-  var at = location.hash.slice(1).split(",").map(Number);
-  if (at.length === 3 && at.every(isFinite)) { fitted = false; view = clamp({ x: at[0], y: at[1], s: at[2] * dpr }); }
+  new ResizeObserver(size).observe(box); addEventListener("resize", size); addEventListener("load", size); size();
+  var from = location.hash.slice(1).split(",").map(Number);
+  if (from.length === 3 && from.every(isFinite)) { fitted = false; view = clamp({ x: from[0], y: from[1], s: from[2] * dpr }); }
 
+  function bytes(b) { return Uint8Array.from(atob(b), function (c) { return c.charCodeAt(0); }); }
+  function add(id, bits) { if (!byId.has(id)) byId.set(id, { id: id, bits: bits, glm: null }); return byId.get(id); }
+  function list() {   // every image of the last 48 hours; asked again each minute the page is in view
+    return fetch(ROOT + "frames.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      var newest = at === frames.length - 1 && !playing, keep = frames[at], seen = frames[shown];
+      earth = d.earth.map(bytes);
+      var all = d.frames.map(function (f) { return byId.get(f[0]) || add(f[0], earth.concat([bytes(f[2]), bytes(f[3])])); });
+      if (!all.length || (keep && all[all.length - 1].id < frames[frames.length - 1].id)) return;   // an older copy of the list
+      if (all.length === frames.length && all[all.length - 1] === frames[frames.length - 1]) return;
+      frames.forEach(function (f) { if (all.indexOf(f) < 0 && f !== seen) byId.delete(f.id); });
+      frames = all; at = newest || all.indexOf(keep) < 0 ? all.length - 1 : all.indexOf(keep); shown = all.indexOf(seen);
+      setLoop(); draw();
+    }).catch(function () {});
+  }
   fetch(ROOT + "latest.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-    frame = d.frames[d.frames.length - 1];
-    bits = frame.tiles.map(function (b) { return Uint8Array.from(atob(b), function (c) { return c.charCodeAt(0); }); });
-    $("when").textContent = new Date(frame.start).toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC";
-    fetch(frame.preview).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (im) { base = { tex: texture(im), used: 0 }; draw(); });
-    draw(); getMap(0); getGlm();
+    var f = d.frames[0]; frames = [add(f.id, f.tiles.map(bytes))]; at = 0;
+    fetch(f.preview).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (im) { base = { id: f.id, tex: texture(im), used: 0 }; draw(); });
+    draw(); getMap(0);
     fetch(ROOT + "map/places.json" + MAP, { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (p) { places = p; draw(); });
+    list(); setInterval(function () { if (!document.hidden) list(); }, 60000);
   }).catch(function () { $("when").textContent = "The image could not be loaded. Please try again in a minute."; });
   if (document.fonts) document.fonts.ready.then(draw);
 })();
