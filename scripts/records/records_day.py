@@ -89,12 +89,18 @@ STATES = [
 ]
 RELAY = [W.RELAY + x + "/" for x in "MIN"]
 TEXT = "data/de-dwd-gts-to-wis2/data/core/S/M/"
+HOURLY = (
+    "data/ca-eccc-msc/",
+    "data/br-inmet/",
+    W.RELAY,
+)  # whose reports between the six-hourly ones hold true extremes
 NONE, MIN_YEARS, MARGIN, KEEP_DAYS = -32768, 30, 2, 15  # MARGIN in tenths of a degree
 OPEN_HOURS, ACIS_HOURS = 36, 3  # when a day has ended everywhere; how old the US daily values may be
 # the reference's kinds: the reading (0 the high, 1 the low), the page's letter and the sign that makes a record the largest
 KINDS = {"hi": (0, "h", 1), "lo": (1, "l", -1), "hx": (0, "c", -1), "lx": (1, "w", 1)}
 # the hours (local) a cold high and a warm low need covered, every one of them, and how many of the day's 24 in all
 NEEDS = {"H": (range(8, 20), 18), "L": (range(8), 16)}
+ODD_TEMP, ODD_EXTREME = 30, 15  # degrees from the day's median temperature, and beyond its hourly range
 # neighbours: how far (km), how many, and how far apart departures from normal may lie (tenths of a degree)
 FAR_KM, NEAR, APART, AGREE = 400, 8, 90, 60
 MOST = {
@@ -160,7 +166,9 @@ def reports(days: list[datetime], numbers: set[str], held: dict) -> list[tuple]:
     last = {(p, W.station(k) or k, W.when(k)): k for p, ks in lists.items() for k in ks if W.wanted(k, every, numbers)}
     bufr = [k for k in last.values() if k not in held]
     print(f"{len(bufr)} BUFR and {len(text)} text files to read, {len(held)} held", flush=True)
-    held |= W.fetch(bufr)
+    for k, rs in W.fetch(bufr).items():
+        # some centres repeat a high and low without its true period, or a wrong one, in every hour's report
+        held[k] = rs if k.startswith(HOURLY) or W.when(k) in main else [(*r[:5], []) for r in rs]
     ym = {f"{h:%d}": f"{h:%Y%m}" for h in hours}
     with ThreadPoolExecutor(32) as pool:
         for k, raw in zip(text, pool.map(lambda k: W.get(urllib.request.quote(k)), text), strict=True):
@@ -214,6 +222,11 @@ def by_day(
     out = {}
     for i in {*temp, *high, *low}:
         t, x, n = list(temp[i].values()), list(high[i].values()), list(low[i].values())
+        if len(t) >= 3:  # faults no weather could make, which would hide the true high or low
+            mid = np.median(t)
+            t = [v for v in t if abs(v - mid) <= ODD_TEMP]
+            x = [v for v in x if min(t) - 1 <= v <= max(t) + ODD_EXTREME]
+            n = [v for v in n if min(t) - ODD_EXTREME <= v <= max(t) + 1]
         doubt = ""
         if x and len(t) >= 3 and max(x) > max(t) + 6:
             doubt += "h"
@@ -335,6 +348,8 @@ def main() -> None:
     days = [datetime.strptime(a.date, "%Y-%m-%d")] if a.date else [today - timedelta(days=1), today]
     obs = Path(a.obs)
     kept = json.loads(gzip.decompress(obs.read_bytes())) if obs.exists() else {"reports": {}, "airports": {}, "us": {}}
+    if "reports" not in kept:  # the cache as it was before airports were read
+        kept = {"reports": kept, "airports": {}, "us": {}}
     rows = reports(days, set(index), kept["reports"])
     fields = [str(s) for s in ref["ids"] if s.startswith("USW")]
     airports = [(ids[r[0]], *r[1:]) for r in metar.reports(fields, now, kept["airports"])]
