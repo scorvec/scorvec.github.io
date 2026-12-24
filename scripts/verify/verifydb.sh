@@ -19,7 +19,8 @@
 # scripts/verify/ens_rain_global.py, in releases verify-rain-YYYY-MM. A second copy is kept in the
 # site's object store, under verify-db/YYYY-MM/ (the month in the file's name). No file is ever deleted in either place.
 # One that has to be made again (observations that came late, a model field read wrongly) keeps its first version beside
-# it as <kind>_<init>.v1.parquet, which nothing here reads (revise).
+# it as <kind>_<init>.v1.parquet, which nothing here reads (revise), and is itself in <the month's release>-revised, as is
+# whatever a month's full release has no room for.
 #
 #   verifydb.sh list                 every file the database holds, one name per line
 #   verifydb.sh fetch KIND N DIR     the newest N runs' KIND_<init> files (N 'all': every run) into DIR
@@ -48,7 +49,7 @@ assets() {
            f = ($2 ~ /^(wcb-|era5-wcb_|storm-|era5-storm_)/) ? "verify-track" : f
            f = ($2 ~ /^(ens-grain-|imerg_)/) ? "verify-rain" : f
            f = ($2 ~ /^wk-/) ? "verify-weeks-" substr(d, 1, 4) : f "-" substr(d, 1, 4) "-" substr(d, 5, 2)
-           if ($1 == f) print }'
+           if ($1 == f || $1 == f "-revised") print }'
 }
 # the API's hourly allowance is the repository's, shared by every workflow: a batch of files (a backfill's uploads, two
 # requests each) waits for its reset rather than spend the last VERIFYDB_RESERVE requests the site's deploys and the
@@ -96,8 +97,11 @@ tag_of() {
   [[ $1 =~ ^(ens-grain-|imerg_) ]] && p=verify-rain
   echo "$p-${d:0:4}-${d:4:2}"
 }
-# NAME... as "TAG -p NAME -p NAME ...", one line per release
-by_tag() { for n in "$@"; do echo "$(tag_of "$n") $n"; done | awk '{ p[$1] = p[$1] " -p " $2 } END { for (t in p) print t p[t] }'; }
+# NAME... as "TAG -p NAME -p NAME ...", one line per release: the one HELD (assets' lines) has the file in, else its month's
+by_tag() {
+  { sed 's/^/held /' <<< "$HELD"; for n in "$@"; do echo "want $n $(tag_of "$n")"; done; } |
+    awk '$1 == "held" { at[$3] = $2; next } { t = ($2 in at) ? at[$2] : $3; p[t] = p[t] " -p " $2 } END { for (t in p) print t p[t] }'
+}
 
 case "${1:-}" in
   list)
@@ -105,7 +109,8 @@ case "${1:-}" in
     ;;
   fetch)
     kind=${2:?KIND}; n=${3:?N}; dir=${4:?DIR}; mkdir -p "$dir"
-    names=$("$0" list | grep -E "^${kind}_[0-9]{10}\.(parquet|npz)$" || true)
+    HELD=$(assets)
+    names=$(cut -d' ' -f2 <<< "$HELD" | sort | grep -E "^${kind}_[0-9]{10}\.(parquet|npz)$" || true)
     [ "$n" = all ] || names=$(tail -n "$n" <<< "$names")
     # one download per release, its files named
     # shellcheck disable=SC2086  # the names are meant to split
@@ -117,6 +122,7 @@ case "${1:-}" in
     ;;
   get)
     dir=${2:?DIR}; shift 2; mkdir -p "$dir"
+    HELD=$(assets)
     # one download per release, its files named
     by_tag "$@" | while read -r tag pats; do
       # shellcheck disable=SC2086  # the -p arguments are meant to split
@@ -164,22 +170,30 @@ case "${1:-}" in
         [ "$(tag_of "$name")" = "$tag" ] || continue
         # a file the database holds stays as it is: a run matched again later (a half-finished upload) may have lost a
         # model its source no longer keeps; only revise takes a file's place, and keeps the first version under .v1
-        first=${name%.*}.v1.${name##*.} id=
-        if grep -qxF "$tag/$name" <<< "$held"; then
-          if [ "$1" = upload ] || grep -qxF "$tag/$first" <<< "$held"; then
+        first=${name%.*}.v1.${name##*.} id= to=$tag
+        if grep -qxF -e "$tag/$name" -e "$tag-revised/$name" <<< "$held"; then
+          if [ "$1" = upload ] || grep -qxF "$tag/$first" <<< "$held" || ! grep -qxF "$tag/$name" <<< "$held"; then
             echo "database: $name already in $tag, kept"; continue
           fi
           id=$(awk -v f="$tag/$name" '$1 == f { print $2 }' <<< "$ids")
-          gh_wait gh api -X PATCH "repos/$R/releases/assets/$id" -f name="$first" --silent
         fi
-        if ! gh_wait gh release upload "$tag" "$f" -R "$R"; then   # no --clobber: never replaced
+        # a release holds 1000 files at most: a second version, or a file its month has no room for, goes beside it
+        if [ -n "$id" ] || (( $(grep -c "^$tag/" <<< "$held") > 950 )); then
+          to=$tag-revised
+          gh release view "$to" -R "$R" >/dev/null 2>&1 ||
+            gh_wait gh release create "$to" -R "$R" --latest=false --title "$title, revised" \
+              --notes "Files of $tag made again since (the first version of each is there, as <kind>_<init>.v1), and those it had no room for (scripts/verify/verifydb.sh)." ||
+            gh release view "$to" -R "$R" >/dev/null
+        fi
+        [ -z "$id" ] || gh_wait gh api -X PATCH "repos/$R/releases/assets/$id" -f name="$first" --silent
+        if ! gh_wait gh release upload "$to" "$f" -R "$R"; then   # no --clobber: never replaced
           # an upload cut off by the allowance may have landed: what the release holds now decides
-          if ! gh release view "$tag" -R "$R" --json assets -q '.assets[].name' | grep -qxF "$name"; then
+          if ! gh release view "$to" -R "$R" --json assets -q '.assets[].name' | grep -qxF "$name"; then
             [ -z "$id" ] || gh_wait gh api -X PATCH "repos/$R/releases/assets/$id" -f name="$name" --silent   # as it was
             exit 1
           fi
         fi
-        echo "database: $name in $tag"
+        echo "database: $name in $to"
         sleep "${VERIFYDB_PACE:-0}"
       done
     done
@@ -193,8 +207,9 @@ case "${1:-}" in
     "$FRAMES_PY" "$LIB/frames_store.py" files verify-db > "$work/store.txt"
     # every kind of release in one folder a month (the month in the file's name), each file from the release it belongs
     # in (as list)
-    assets | awk '{ d = substr($2, index($2, "_") + 1); print "verify-db/" substr(d, 1, 4) "-" substr(d, 5, 2) "/" $2, $3, $4 }' \
-      > "$work/github.txt"
+    HELD=$(assets)
+    awk '{ d = substr($2, index($2, "_") + 1); print "verify-db/" substr(d, 1, 4) "-" substr(d, 5, 2) "/" $2, $3, $4 }' \
+      <<< "$HELD" > "$work/github.txt"
     # the files the store lacks; one it holds at another size, or that GitHub no longer holds, is reported, not changed,
     # but for a revised one: that takes the place of its first version once the store has that under its own name (.v1)
     awk -v revised="$work/revised.txt" 'pass == 1 { if (NF == 2) s[$1] = $2; next }
