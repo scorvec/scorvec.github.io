@@ -665,7 +665,7 @@
     ["now", "Days 1–15", FOUR, "img", function (m) { return "/assets/sst/" + (m === "aifs" ? "" : m + "_") + "heatflux100_nh.webp"; }, function (m) { return "heatflux/nh/" + m; }],
     ["map", "Maps every 12 h", FOUR, "frame", function (m) { return loop("heatflux_map_" + m, true); }, null, "880/935"],
     ["runs", "Run to run", FOUR, "img", function (m) { return "/assets/sst/runs/heatflux_" + m + ".webp"; }, function (m) { return "heatflux/nh/" + m + "/runs"; }],
-    ["ext", "Days 1–35", ["gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + m + "_heatflux100_nh.webp"; }, function (m) { return "heatflux35/nh/" + m; }]]);
+    ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + m + "_heatflux100_nh.webp"; }, function (m) { return "heatflux35/nh/" + m; }]]);
   charts("rfx", [
     ["refract", "Refractive index, GEFS", null, "img", function () { return "/assets/sst/refractive_gefs.webp"; }, function () { return "refract"; }],
     ["reflect", "Regional reflection, every ensemble", null, "img", function () { return "/assets/sst/reflection_index.webp"; }, function () { return "reflect"; }],
