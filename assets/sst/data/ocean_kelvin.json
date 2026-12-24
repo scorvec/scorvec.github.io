@@ -1,1 +1,1 @@
-{"sla_through":"2026-12-20","waves":[{"sign":1,"lon":250.625,"amp_cm":2.2,"speed":2.13,"track_days":10,"eta_270":"2026-12-31"},{"sign":-1,"lon":206.625,"amp_cm":-2.1,"speed":2.21,"track_days":10,"eta_240":"2027-01-08","eta_270":"2027-01-26"}],"wind_sources":[]}
+{"sla_through":"2026-12-22","waves":[{"sign":1,"lon":254.125,"amp_cm":2.2,"speed":2.14,"track_days":11,"eta_270":"2026-12-31"},{"sign":-1,"lon":210.125,"amp_cm":-2.0,"speed":2.33,"track_days":9,"eta_240":"2027-01-07","eta_270":"2027-01-24"}],"wind_sources":["\u2193 AIFS-ENS 0-h analyses"]}
