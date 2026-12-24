@@ -63,7 +63,7 @@
 
   .ao-reg { font-family: var(--f-serif, serif); font-weight: 500; font-size: var(--t-h2); margin: 1.6rem 0 0.6rem; }
   .ao-cards { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
-  .ao-card { text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
+  .ao-card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
     padding: 0.75rem 0.9rem 0.7rem; cursor: pointer; transition: border-color .12s, opacity .12s; min-width: 0; }
   .ao-card:hover { border-color: var(--accent); }
   .ao-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
@@ -72,7 +72,7 @@
   .ao-card .bds { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ao-card .sid { font-weight: 700; font-size: 1.15rem; }
   .ao-card .bd { font-size: 0.9rem; color: var(--muted); white-space: nowrap; }
-  .ao-card .bd.hr, .ao-card .bd.sp { color: #8a4d17; border: 1px solid #e5c9a8; background: #fdf6ec; border-radius: 4px; padding: 0.05rem 0.3rem; }
+  .ao-card .bd.hr, .ao-card .bd.speci { color: #8a4d17; border: 1px solid #e5c9a8; background: #fdf6ec; border-radius: 4px; padding: 0.05rem 0.3rem; }
   .ao-card .nm { font-size: 0.95rem; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.05rem; }
   .ao-card .now { font-family: var(--f-serif, serif); font-size: 2rem; line-height: 1.15; margin: 0.3rem 0 0.15rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
   .ao-card .now small { font-family: var(--f-sans, sans-serif); font-size: 0.95rem; color: var(--muted); }
@@ -86,7 +86,7 @@
   .ao-card .mu { color: var(--muted); }
   .ao-card svg { flex: none; }
   /* the tile's own trace of the chosen variable over the chosen span */
-  .ao-card .sp { display: block; width: 100%; height: 84px; margin-top: 0.45rem; }
+  .ao-card .spark { display: block; width: 100%; height: 84px; margin-top: 0.45rem; }
 
   .ao-detail { margin: 1rem 0 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.9rem 1rem;
     display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: flex-start; }
@@ -129,7 +129,7 @@
     .ao-card .nm, .ao-card .bd { font-size: 0.875rem; }
     .ao-card .now { font-size: 1.3rem; margin: 0.15rem 0 0.05rem; }
     .ao-card .ln { font-size: 0.875rem; line-height: 1.4; grid-template-columns: 2.7em 1fr 1fr; }
-    .ao-card .sp { height: 56px; }
+    .ao-card .spark { height: 56px; }
     .ao-panel { height: 52vh; }
   }
 </style>
@@ -754,7 +754,7 @@
       var b = document.createElement("button"); b.type = "button"; b.className = "ao-card";
       b.setAttribute("aria-pressed", "false");
       b.innerHTML = '<div class="r1"><span class="sid">' + s.id + '</span><span class="bds"></span></div><div class="nm">' + s.name +
-        '</div><div class="now">–</div><div class="mm"></div><canvas class="sp" aria-hidden="true"></canvas>';
+        '</div><div class="now">–</div><div class="mm"></div><canvas class="spark" aria-hidden="true"></canvas>';
       b.addEventListener("click", function () {
         setIso(state.iso === s.i ? null : s.i);
         if (state.iso !== null) document.getElementById("chart").scrollIntoView({ behavior: "smooth", block: "start" });   // the chart sits above the tiles
@@ -827,7 +827,7 @@
     // one item: a SPECI in the last hour, else "hourly" for a station without 5-minute rows, else the latest report's
     // time; its raw text on hover
     var lr = st.reports[st.reports.length - 1], raw = lr ? ' title="' + lr.raw.replace(/"/g, "&quot;") + '"' : "";
-    var bd = lr && lr.type === "SPECI" && nowS() - lr.e < 3600 ? '<span class="bd sp"' + raw + ">speci " + hShort(lx(lr.e, tz)) + "</span>"
+    var bd = lr && lr.type === "SPECI" && nowS() - lr.e < 3600 ? '<span class="bd speci"' + raw + ">speci " + hShort(lx(lr.e, tz)) + "</span>"
       : st.cad > 5 ? '<span class="bd hr"' + raw + ">hourly</span>"
       : lr ? '<span class="bd"' + raw + ">metar " + hShort(lx(lr.e, tz)) + "</span>" : "";
     return { bd: bd, now: now, mm: mm };
@@ -840,7 +840,7 @@
       if (!st) { el.querySelector(".now").innerHTML = '<small>loading…</small>'; return; }
       var h = cardHTML(st);
       el.querySelector(".bds").innerHTML = h.bd; el.querySelector(".now").innerHTML = h.now; el.querySelector(".mm").innerHTML = h.mm;
-      drawSpark(el.querySelector(".sp"), st);
+      drawSpark(el.querySelector(".spark"), st);
     });
   }
   // A tile's trace: the chosen variable over the chosen span on the station's own clock and its own scale, the range's
