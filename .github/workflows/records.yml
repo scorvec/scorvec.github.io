@@ -1,19 +1,16 @@
-name: Yesterday's temperature records
+name: Global temperature records
 
-# records.html: yesterday's highs and lows at every long-running station against its records in the release records-ref-v1
-# (records-ref.yml), from the reports on the WMO's open exchange and, for the US, NOAA's Regional Climate Centers
-# (scripts/records/records_day.py). The first run comes once yesterday has ended everywhere; the later ones take in slow
-# reports. The reports already read are kept in the cache between runs. `card` also redraws the homepage card's picture.
+# records.html: yesterday's highs and lows and today's so far, at every long-running station against its records in the
+# release records-ref-v1 (records-ref.yml), from the reports on the WMO's open exchange and, for the US, its airports'
+# hourly reports and NOAA's Regional Climate Centers (scripts/records/records_day.py). Every hour; the reports already
+# read are kept in the cache between runs. `card` also redraws the homepage card's picture.
 on:
   schedule:
-  - cron: '40 12 * * *'
-  - cron: '40 14 * * *'
-  - cron: '40 17 * * *'
-  - cron: '40 21 * * *'
+  - cron: '20 * * * *'
   workflow_dispatch:
     inputs:
       date:
-        description: "Day (YYYY-MM-DD, at most two days back; empty: yesterday)"
+        description: "Day (YYYY-MM-DD, at most two days back; empty: yesterday and today)"
         default: ""
       card:
         description: "Also redraw the homepage card picture"
@@ -47,9 +44,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: obs.json.gz
-          key: records-obs-v1-${{ github.run_id }}
-          restore-keys: records-obs-v1-
-      - name: Score the day
+          key: records-obs-v2-${{ github.run_id }}
+          restore-keys: records-obs-v2-
+      - name: Score the days
         env:
           GH_TOKEN: ${{ github.token }}
           DAY: ${{ inputs.date }}

@@ -1,4 +1,4 @@
-"""The homepage card's picture: the newest day's records on the world map.
+"""The homepage card's picture: the newest complete day's records on the world map.
 
 python records_card.py assets/records out.webp"""
 
@@ -14,7 +14,9 @@ import numpy as np
 from matplotlib.collections import PolyCollection
 
 folder = Path(sys.argv[1])
-day = json.loads((folder / "days" / (json.loads((folder / "days.json").read_text())["days"][-1] + ".json")).read_text())
+index = json.loads((folder / "days.json").read_text())
+newest = [d for d in index["days"] if d not in index["open"]][-1]
+day = json.loads((folder / "days" / f"{newest}.json").read_text())
 land = [np.reshape(r, (-1, 2)) / 100 for r in json.loads((folder / "world.json").read_text())["land"]]
 fig = plt.figure(figsize=(6, 4), dpi=120)
 ax = fig.add_axes((0, 0, 1, 1))

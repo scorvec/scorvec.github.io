@@ -408,11 +408,11 @@ PRODUCTS = [
                 [
                     (
                         "/records.html",
-                        "Yesterday's temperature records",
-                        "A world map of the record highs and lows set yesterday, for the date, for the month and all-time, at stations with at least 30 "
-                        "years of history, with each old record and when it was set.",
-                        "Daily",
-                        "Record highs and lows, worldwide",
+                        "Global temperature records",
+                        "A world map of the record highs and lows set yesterday and so far today, for the date, for the month and all-time, at stations "
+                        "with at least 30 years of history, with each old record and when it was set.",
+                        "Hourly",
+                        "Yesterday's, and today's so far",
                     ),
                     (
                         "/snow.html",

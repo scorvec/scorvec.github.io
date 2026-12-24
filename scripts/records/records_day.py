@@ -1,10 +1,13 @@
-"""Yesterday's temperature records: every long-running station's high and low set against its own warmest and coldest for the
+"""Yesterday's temperature records, and today's so far: every long-running station's high and low set against its own warmest and coldest for the
 date, the month and all time (ref.npz of records_ref.py), written for records.html.
 
     python records_day.py --ref ref.npz [--brazil inmet.npz] --obs obs.json.gz --out assets/records [--date YYYY-MM-DD]
 
-US stations come from the Applied Climate Information System of NOAA's Regional Climate Centers, already by day; all others
-from the WMO's open exchange (wis_obs.py), where a day is the station's own calendar day by its longitude. --obs carries the
+US stations come from the Applied Climate Information System of NOAA's Regional Climate Centers, already by day, and US
+airports from their own hourly reports until it has them (metar.py); all others from the WMO's open exchange (wis_obs.py),
+where a day is the station's own calendar day by its longitude. A day is `open`, and its records provisional, until
+OPEN_HOURS after it began in UTC: a high or a low already beaten stands, while a cold high or a warm low waits for the
+station's day to end. --obs carries the
 reports already read from one run to the next. A record has to beat the old one by MARGIN; a tie is not a record. HOLD's
 tests set aside a reading that its own hourly temperatures or its neighbours contradict. A cold high or a warm low also
 needs the day covered: hours without a report would make one of any day.
@@ -22,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import metar
 import numpy as np
 import wis_obs as W
 
@@ -85,8 +89,8 @@ STATES = [
 ]
 RELAY = [W.RELAY + x + "/" for x in "MIN"]
 TEXT = "data/de-dwd-gts-to-wis2/data/core/S/M/"
-CANADA, BRAZIL = "data/ca-eccc-msc/" + W.SYNOP, "data/br-inmet/" + W.SYNOP
-NONE, MIN_YEARS, MARGIN, KEEP_DAYS = -32768, 30, 2, 14  # MARGIN in tenths of a degree
+NONE, MIN_YEARS, MARGIN, KEEP_DAYS = -32768, 30, 2, 15  # MARGIN in tenths of a degree
+OPEN_HOURS, ACIS_HOURS = 36, 3  # when a day has ended everywhere; how old the US daily values may be
 # the reference's kinds: the reading (0 the high, 1 the low), the page's letter and the sign that makes a record the largest
 KINDS = {"hi": (0, "h", 1), "lo": (1, "l", -1), "hx": (0, "c", -1), "lx": (1, "w", 1)}
 # the hours (local) a cold high and a warm low need covered, every one of them, and how many of the day's 24 in all
@@ -144,21 +148,16 @@ def text_reports(raw: bytes, year_month: dict[str, str]) -> list[tuple]:
     return out
 
 
-def reports(day: datetime, numbers: set[str], held: dict) -> list[tuple]:
-    """Every report that can bear on `day` somewhere on Earth, the ones in `held` not fetched again."""
-    hours = [day + timedelta(hours=h) for h in range(-12, 40)]
+def reports(days: list[datetime], numbers: set[str], held: dict) -> list[tuple]:
+    """Every report that can bear on `days` somewhere on Earth, the ones in `held` not fetched again."""
+    hours = [days[0] + timedelta(hours=h) for h in range(-12, 40 + 24 * (len(days) - 1))]
     every, main = {f"{h:%d%H}" for h in hours}, {f"{h:%d%H}" for h in hours if h.hour % 6 == 0}
     national = [c + W.SYNOP for c in W.centres()]
     with ThreadPoolExecutor(24) as pool:
         lists = dict(zip([*RELAY, *national, TEXT], pool.map(W.listing, [*RELAY, *national, TEXT]), strict=True))
     text = [k for k in lists.pop(TEXT) if W.when(k) in main and k not in held]
     # a station's report filed several times over counts once, its last filing
-    last = {
-        (p, W.station(k) or k, W.when(k)): k
-        for p, ks in lists.items()
-        for k in ks
-        if W.wanted(k, every if p in (CANADA, BRAZIL, *RELAY) else main, numbers)
-    }
+    last = {(p, W.station(k) or k, W.when(k)): k for p, ks in lists.items() for k in ks if W.wanted(k, every, numbers)}
     bufr = [k for k in last.values() if k not in held]
     print(f"{len(bufr)} BUFR and {len(text)} text files to read, {len(held)} held", flush=True)
     held |= W.fetch(bufr)
@@ -169,22 +168,29 @@ def reports(day: datetime, numbers: set[str], held: dict) -> list[tuple]:
     return [r for rs in held.values() for r in rs]
 
 
-def by_day(rows: list[tuple], day: datetime, ref: dict, index: dict[str, int]) -> dict[int, tuple[int, int, str]]:
+def by_day(
+    rows: list[tuple], airports: list[tuple], day: datetime, now: datetime, ref: dict, index: dict[str, int]
+) -> dict[int, tuple[int, int, str]]:
     """Station -> (high, low, doubt) of its own calendar day, in tenths; doubt holds h or l where the hourly temperatures
-    contradict the reading and H or L where the day is not covered well enough for a cold high or a warm low. A reported high counts for the day its period's middle falls
-    on, if that is in daytime; a low likewise, the night before the day included, as national services count it."""
+    contradict the reading and H or L where the day is not covered well enough for a cold high or a warm low, or has not ended there. A reported high counts for the day its period's middle falls
+    on, if that is in daytime; a low likewise, the night before the day included, as national services count it. `airports`
+    are metar.py's, by station: there a day runs from midnight to midnight, as NOAA counts it."""
     temp, high, low = (collections.defaultdict(dict) for _ in range(3))
     span = {"H": collections.defaultdict(list), "L": collections.defaultdict(list)}  # the reported periods
+    latest = f"{now + timedelta(hours=1):%Y%m%d%H}"
+    ended = {}  # the hour the station's own day has reached
     for number, lat, lon, time, t, ext in rows:
         i = index.get(number)
-        if i is None:
+        if i is None or time > latest:
             continue
         if lat is not None and (
             abs(lat - ref["lat"][i]) > 0.1
             or abs((lon - ref["lon"][i] + 180) % 360 - 180) * np.cos(np.radians(lat)) > 0.1
         ):
             continue  # the number has moved to another site
-        at = (datetime.strptime(time, "%Y%m%d%H") - day).total_seconds() / 3600 + round(ref["lon"][i] / 15)
+        zone = round(ref["lon"][i] / 15)
+        at = (datetime.strptime(time, "%Y%m%d%H") - day).total_seconds() / 3600 + zone
+        ended[i] = (now - day).total_seconds() / 3600 + zone
         if t is not None and 0 <= at <= 24:
             temp[i][at] = t
         for kind, v, a, z in ext:
@@ -195,6 +201,16 @@ def by_day(rows: list[tuple], day: datetime, ref: dict, index: dict[str, int]) -
             elif kind == "n" and (-2 <= mid < 22 if z - a > 3 else 0 <= mid <= 24):
                 low[i][time, a] = v
                 span["L"][i].append((at + a, at + z))
+    for i, zone, time, t, x, n in airports:
+        at = (datetime.strptime(time, "%Y%m%d%H%M") - day).total_seconds() / 3600 + zone
+        ended[i] = (now - day).total_seconds() / 3600 + zone
+        if 0 <= at < 24:
+            temp[i][at] = t
+        end = np.ceil(at)
+        for v, kind, letter in ((x, high, "H"), (n, low, "L")):
+            if v is not None and end >= 6 and end <= 24:
+                kind[i][time, -6] = v
+                span[letter][i].append((end - 6, end))
     out = {}
     for i in {*temp, *high, *low}:
         t, x, n = list(temp[i].values()), list(high[i].values()), list(low[i].values())
@@ -208,7 +224,7 @@ def by_day(rows: list[tuple], day: datetime, ref: dict, index: dict[str, int]) -
                 h for h in range(24)
                 if any(a <= h + 0.5 <= z for a, z in span[letter][i]) or any(abs(h + 0.5 - q) <= 1.5 for q in temp[i])
             }  # fmt: skip
-            if len(known) < most or not known.issuperset(must):
+            if len(known) < most or not known.issuperset(must) or ended[i] < 25:
                 doubt += letter
         # a day whose extremes were reported for single hours at most needs those hours well covered
         whole = {q: len(t) >= 6 or any(z - a > 3 for a, z in span[q][i]) for q in "HL"}
@@ -302,11 +318,6 @@ def main() -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--date")
     a = p.parse_args()
-    day = (
-        datetime.strptime(a.date, "%Y-%m-%d")
-        if a.date
-        else datetime.now(UTC).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
-    )
     z = np.load(a.ref)
     ref = {k: z[k] for k in z.files} | {"need": np.full(len(z["ids"]), MIN_YEARS), "through": ""}
     if a.brazil:
@@ -319,26 +330,67 @@ def main() -> None:
     if a.brazil:
         index |= {str(w): len(z["ids"]) + i for i, w in enumerate(b["old"]) if w}
     ids = {str(s): i for i, s in enumerate(ref["ids"])}
-    obs, held = Path(a.obs), {}
-    if obs.exists():
-        held = json.loads(gzip.decompress(obs.read_bytes()))
-    rows = reports(day, set(index), held)
-    oldest = f"{day - timedelta(days=1):%Y%m%d%H}"
-    held = {k: [r for r in rs if r[0] in index] for k, rs in held.items() if not rs or max(r[3] for r in rs) >= oldest}
-    obs.write_bytes(gzip.compress(json.dumps(held, separators=(",", ":")).encode()))
-    seen = by_day(rows, day, ref, index)
-    with ThreadPoolExecutor(4) as pool:
-        for sid, hi, lo in (x for part in pool.map(lambda s: acis(s, f"{day:%Y-%m-%d}"), STATES) for x in part):
-            if sid in ids:
-                seen[ids[sid]] = (hi, lo, "")
-    out, doubted = score(day, seen, ref)
+    now = datetime.now(UTC).replace(tzinfo=None)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    days = [datetime.strptime(a.date, "%Y-%m-%d")] if a.date else [today - timedelta(days=1), today]
+    obs = Path(a.obs)
+    kept = json.loads(gzip.decompress(obs.read_bytes())) if obs.exists() else {"reports": {}, "airports": {}, "us": {}}
+    rows = reports(days, set(index), kept["reports"])
+    fields = [str(s) for s in ref["ids"] if s.startswith("USW")]
+    airports = [(ids[r[0]], *r[1:]) for r in metar.reports(fields, now, kept["airports"])]
+    oldest = f"{days[0] - timedelta(days=1):%Y%m%d%H}"
+    kept["reports"] = {
+        k: [r for r in rs if r[0] in index]
+        for k, rs in kept["reports"].items()
+        if not rs or max(r[3] for r in rs) >= oldest
+    }
+    kept["us"] = {d: v for d, v in kept["us"].items() if d >= f"{days[0]:%Y-%m-%d}"}
     folder = Path(a.out) / "days"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{out['date']}.json").write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
-    days = sorted(f.stem for f in folder.glob("*.json"))
-    for d in days[:-KEEP_DAYS]:
+    for day in days:
+        seen = by_day(rows, airports, day, now, ref, index)
+        if day < today:
+            us_day(day, now, ids, kept["us"], seen)
+        write(folder, day, now, seen, ref)
+    obs.write_bytes(gzip.compress(json.dumps(kept, separators=(",", ":")).encode()))
+    names = sorted(f.stem for f in folder.glob("*.json"))
+    for d in names[:-KEEP_DAYS]:
         (folder / f"{d}.json").unlink()
-    (Path(a.out) / "days.json").write_text(json.dumps({"made": out["made"], "days": days[-KEEP_DAYS:]}))
+    names = names[-KEEP_DAYS:]
+    (Path(a.out) / "days.json").write_text(
+        json.dumps({"made": f"{now:%Y-%m-%dT%H:%MZ}", "days": names, "open": [d for d in names if is_open(d, now)]})
+    )
+
+
+def is_open(day: str, now: datetime) -> bool:
+    return now - datetime.strptime(day, "%Y-%m-%d") < timedelta(hours=OPEN_HOURS)
+
+
+def us_day(day: datetime, now: datetime, ids: dict[str, int], kept: dict, seen: dict) -> None:
+    """The US daily values of `day` into `seen`: in place of an airport's own reports, or beside them while the day is open."""
+    date = f"{day:%Y-%m-%d}"
+    made = datetime.fromisoformat(kept[date]["made"]) if date in kept else day
+    if now - made > timedelta(hours=ACIS_HOURS - 0.5) or (is_open(date, made) and not is_open(date, now)):
+        with ThreadPoolExecutor(4) as pool:
+            values = [x for part in pool.map(lambda s: acis(s, date), STATES) for x in part if x[0] in ids]
+        kept[date] = {"made": f"{now:%Y-%m-%dT%H:%M}", "values": values}
+    for sid, hi, lo in kept[date]["values"]:
+        i = ids[sid]
+        if not is_open(date, now):
+            if max(hi, lo) > NONE or i not in seen:
+                seen[i] = (hi, lo, "")
+            continue
+        # an evening's preliminary value can miss the day's last hours: nothing here says a day is complete
+        was = seen.get(i, (NONE, NONE, "HL"))
+        lows = [v for v in (lo, was[1]) if v != NONE]
+        seen[i] = (max(hi, was[0]), min(lows) if lows else NONE, was[2])
+
+
+def write(folder: Path, day: datetime, now: datetime, seen: dict, ref: dict) -> None:
+    out, doubted = score(day, seen, ref)
+    if is_open(out["date"], now):
+        out["open"] = True
+    (folder / f"{out['date']}.json").write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
     n = collections.Counter((r["k"], r["t"]) for r in out["records"])
     print(
         f"{out['date']}: {out['stations']} stations in {out['countries']} countries; {dict(n)}; expected by chance {[out[k]['expected'] for k in KINDS]}"

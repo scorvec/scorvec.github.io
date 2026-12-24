@@ -181,10 +181,10 @@ GUIDES = [
     ),
     dict(
         slug="records",
-        title="Yesterday's temperature records: how they are decided",
+        title="Global temperature records: how they are decided",
         page="/records.html",
         name="global temperature records map",
-        desc="How the map of yesterday's record highs and lows is made: the stations and their history, records for the date, "
+        desc="How the map of yesterday's and today's record highs and lows is made: the stations and their history, records for the date, "
         "the month and all time, how many fall by chance, and the checks a reading has to pass.",
     ),
     dict(

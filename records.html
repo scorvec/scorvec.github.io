@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Yesterday's Global Temperature Records &middot; Shawn Corvec</title>
-<meta name="description" content="A world map of the record high and low temperatures set yesterday: all-time, monthly and calendar-date records at stations with at least 30 years of history, updated daily.">
+<title>Global Temperature Records, Yesterday and Today &middot; Shawn Corvec</title>
+<meta name="description" content="A world map of the record high and low temperatures set yesterday and so far today: all-time, monthly and calendar-date records at stations with at least 30 years of history, updated hourly.">
 <link rel="canonical" href="https://scorvec.com/records.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Yesterday's global temperature records">
-<meta property="og:description" content="Every record high and low set yesterday, on one world map: all-time, monthly and for the date.">
+<meta property="og:title" content="Global temperature records, yesterday and today">
+<meta property="og:description" content="Every record high and low set yesterday and so far today, on one world map: all-time, monthly and for the date.">
 <meta property="og:url" content="https://scorvec.com/records.html">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -242,7 +242,7 @@
               <div>
                 <h3>Against normal</h3>
                 <ul>
-                  <li><a href="/records.html" aria-current="page"><span class="sh-t">Yesterday's temperature records</span><span class="sh-d">Record highs and lows, worldwide</span></a></li>
+                  <li><a href="/records.html" aria-current="page"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
                   <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
                   <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
                 </ul>
@@ -287,10 +287,11 @@
 </header>
 <!-- sh:end -->
 <main id="main">
-<h1>Yesterday&rsquo;s global temperature records</h1>
+<h1 id="title">Yesterday&rsquo;s global temperature records</h1>
 <p class="lede" id="lede">Record highs and lows at stations with at least 30 years of history.</p>
 <div class="tiles" id="tiles"></div>
 <div class="ctl">
+  <span class="pills" id="when" role="group" aria-label="Day"><button type="button" data-v="0">Yesterday</button><button type="button" data-v="1">Today so far</button></span>
   <div class="step"><button type="button" id="prev" aria-label="Previous day">&lsaquo;</button><output id="dayout"></output><button type="button" id="next" aria-label="Next day">&rsaquo;</button></div>
   <div><span class="pills" id="kinds" role="group" aria-label="Kind of record"><button type="button" data-v="">Every kind</button><button type="button" data-v="h">Highs</button><button type="button" data-v="l">Lows</button><button type="button" data-v="w">Warm lows</button><button type="button" data-v="c">Cold highs</button></span></div>
   <div><span class="cl" id="l-tier">Records</span><span class="pills" id="tiers" role="group" aria-labelledby="l-tier"><button type="button" data-v="d">All</button><button type="button" data-v="m">For the month</button><button type="button" data-v="a">All-time</button></span></div>
@@ -318,10 +319,10 @@
   var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   // the kinds: up a day's high, down its low; the names are the page's own
   var KIND = {
-    h: { hue: "#b8321f", up: true, of: "hi", many: "Record highs", one: "high", means: "Hottest afternoons" },
-    l: { hue: "#1f5fa8", up: false, of: "lo", many: "Record lows", one: "low", means: "Coldest nights" },
-    w: { hue: "#d98200", up: false, of: "lx", many: "Record warm lows", one: "warm low", means: "Warmest nights" },
-    c: { hue: "#1697a8", up: true, of: "hx", many: "Record cold highs", one: "cold high", means: "Coldest afternoons" }
+    h: { hue: "#b8321f", up: true, of: "hi", many: "Record highs", one: "high", means: "Hottest afternoons", so: "Already beaten: can only rise" },
+    l: { hue: "#1f5fa8", up: false, of: "lo", many: "Record lows", one: "low", means: "Coldest nights", so: "Already beaten: can only fall" },
+    w: { hue: "#d98200", up: false, of: "lx", many: "Record warm lows", one: "warm low", means: "Warmest nights", so: "Only where the day has ended" },
+    c: { hue: "#1697a8", up: true, of: "hx", many: "Record cold highs", one: "cold high", means: "Coldest afternoons", so: "Only where the day has ended" }
   };
   var RANK = { d: 0, m: 1, a: 2 }, SIZE = [4.6, 7, 9.5];
   try { ST.u = localStorage.getItem("records-unit") || (/-US$/.test(navigator.language) ? "F" : "C"); } catch (e) { /* storage off */ }
@@ -331,6 +332,7 @@
   function gap(r) { var x = Math.abs(r.v - r.w); return ST.u === "F" ? (x * 0.18).toFixed(1) + "\u00a0\u00b0F" : (x / 10).toFixed(1) + "\u00a0\u00b0C"; }
   function date(iso) { return +iso.slice(8) + " " + MON[+iso.slice(5, 7) - 1].slice(0, 3) + " " + iso.slice(0, 4); }
   function set(o) { return o > 9999 ? date(String(o).replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3")) : String(o); }
+  function utc(back) { return new Date(Date.now() - back * 864e5).toISOString().slice(0, 10); }
   function month() { return MON[+D.date.slice(5, 7) - 1]; }
   function what(r) { return (r.t === "a" ? "All-time" : r.t === "m" ? month() : "Record") + (r.t === "d" ? "" : " record") + " " + KIND[r.k].one + (r.t === "d" ? " for the date" : ""); }
 
@@ -451,14 +453,16 @@
     $("tiles").innerHTML = Object.keys(KIND).filter(function (k) { return D[KIND[k].of]; }).map(function (k) {
       var rs = D.records.filter(function (r) { return r.k === k && !r.b; }), c = D[KIND[k].of], n = function (t) { return rs.filter(function (r) { return RANK[r.t] >= t; }).length; };
       return "<div class=\"tile is-" + k + "\"><span class=\"l\">" + tri(k, 7) + KIND[k].many + "</span><span class=\"w\">" + KIND[k].means + "</span><dl><div><dt>for the date</dt><dd>" + n(0) + "</dd></div><div><dt>for " + month() + "</dt><dd>" + n(1) + "</dd></div><div><dt>all-time</dt><dd>" + n(2) + "</dd></div></dl>" +
-        "<p>About " + Math.round(c.expected) + " for the date expected in a steady climate</p></div>";
+        "<p>" + (D.open ? KIND[k].so : "About " + Math.round(c.expected) + " for the date expected in a steady climate") + "</p></div>";
     }).join("");
-    $("lede").textContent = D.stations.toLocaleString("en-US") + " stations in " + D.countries + " countries with at least 30 years of history reported on " + date(D.date) +
+    var day = D.date === utc(0) ? "Today\u2019s" : D.date === utc(1) ? "Yesterday\u2019s" : "";
+    $("title").textContent = (day ? day + " global" : "Global") + " temperature records" + (day ? "" : ", " + date(D.date));
+    $("lede").textContent = (D.open ? "Provisional, as of " + D.made.slice(11, 16) + " UTC on " + date(D.made.slice(0, 10)) + ": " : "") + D.stations.toLocaleString("en-US") + " stations in " + D.countries + " countries with at least 30 years of history reported " + (D.open ? "so far for " : "on ") + date(D.date) +
       (D.brazil && D.brazil.stations ? ", plus " + D.brazil.stations + " in Brazil with shorter histories." : ".");
   }
   function list() {
     var n = ST.all ? shown.length : 15, most = Math.max.apply(null, shown.map(function (r) { return Math.abs(r.v - r.w); }));
-    $("listh").textContent = shown.length ? "The records, largest first" : "No such records on this day";
+    $("listh").textContent = shown.length ? "The records, largest first" : D.open ? "No such records so far" : "No such records on this day";
     $("list").innerHTML = shown.length ? "<thead><tr><th>Station</th><th>Reading</th><th class=\"c\">Record</th><th>Old record</th><th class=\"c\">Beaten by</th><th class=\"c\">Data since</th></tr></thead><tbody>" + shown.slice(0, n).map(function (r, i) {
       return "<tr class=\"is-" + r.k + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + esc(r.n) + "</button><span class=\"g\">, </span><span class=\"p\">" + esc(r.c) + "</span><span class=\"tag s " + r.t + "\">" + what(r) + "</span></td><td class=\"n v\">" + deg(r.v) + "</td><td class=\"c\"><span class=\"tag " + r.t + "\">" + what(r) + "</span></td><td class=\"n o\">" + deg(r.w) + ", " + set(r.o) + "</td>" +
         "<td class=\"n c\"><span class=\"by\">" + gap(r) + "<i style=\"width:" + Math.max(3, 100 * Math.abs(r.v - r.w) / most).toFixed(0) + "%\"></i></span></td><td class=\"n c\">" + r.f + "</td></tr>";
@@ -493,7 +497,8 @@
 
   function load(i) {
     ST.day = i; $("prev").disabled = i <= 0; $("next").disabled = i >= DAYS.length - 1; $("dayout").textContent = date(DAYS[i]);
-    history.replaceState(null, "", i === DAYS.length - 1 ? location.pathname : "#" + DAYS[i]);
+    Array.prototype.forEach.call($("when").children, function (b) { var j = DAYS.indexOf(utc(1 - b.dataset.v)); b.disabled = j < 0; b.setAttribute("aria-pressed", String(j === i)); });
+    history.replaceState(null, "", i === first() ? location.pathname : DAYS[i] === utc(0) ? "#today" : "#" + DAYS[i]);
     fetch("/assets/records/days/" + DAYS[i] + ".json?v=" + VER).then(function (r) { return r.json(); }).then(function (d) {
       if (d.date !== DAYS[ST.day]) return;
       d.records.forEach(function (r) { r.X = mx(r.x); r.Y = my(r.y); });
@@ -501,12 +506,14 @@
       D = d; picked = null; tiles(); key(); choose();
     }).catch(function () { $("lede").textContent = "This day could not be loaded. Reload the page to try again."; });
   }
+  function first() { var i = DAYS.indexOf(utc(1)); return i < 0 ? DAYS.length - 1 : i; }
+  $("when").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) load(DAYS.indexOf(utc(1 - b.dataset.v))); });
   $("prev").onclick = function () { load(ST.day - 1); };
   $("next").onclick = function () { load(ST.day + 1); };
   var VER = "";
   choose();
   fetch("/assets/records/days.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
-    DAYS = m.days; VER = m.made.replace(/\D/g, ""); var i = DAYS.indexOf(location.hash.slice(1)); load(i < 0 ? DAYS.length - 1 : i);
+    DAYS = m.days; VER = m.made.replace(/\D/g, ""); var h = location.hash.slice(1), i = DAYS.indexOf(h === "today" ? utc(0) : h); load(i < 0 ? first() : i);
   }).catch(function () { $("lede").textContent = "The records could not be loaded. Reload the page to try again."; });
   fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
     GEO = { land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; draw();
