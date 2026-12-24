@@ -1,0 +1,62 @@
+name: Station records reference
+
+# The records behind records.html (scripts/records/records_ref.py): every long-running station's highest high and lowest
+# low of each date, each month and the whole record, from GHCN-Daily and NOAA's Synoptic Summary of the Day. Kept in the
+# release records-ref-v1: base.npz to the end of last year, ref.npz with this year's days as NOAA archives them, which the
+# weekly run refreshes, and world.json, the page's map. `full` rebuilds the base from 1850 on.
+on:
+  schedule:
+  - cron: '20 5 * * 1'
+  - cron: '20 11 * * 2'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Rebuild the base from the first year"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: records-ref
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: records-ref-v1
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - name: Refreshed within five days already?
+        id: check
+        run: |
+          at=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[]|select(.name=="ref.npz")|.updatedAt' 2>/dev/null || true)
+          old=true
+          if [ "${{ github.event_name }}" = schedule ] && [ -n "$at" ] && [ $(( $(date +%s) - $(date -d "$at" +%s) )) -lt 432000 ]; then old=false; fi
+          echo "old=$old" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        if: steps.check.outputs.old == 'true'
+        with:
+          python-version: '3.11'
+      - name: Build
+        if: steps.check.outputs.old == 'true'
+        run: |
+          pip install --quiet numpy pandas pyarrow cartopy==0.25.0 "shapely>=2.0"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --latest=false --title "Station temperature records: reference" --notes "scripts/records/records_ref.py says what a file holds."
+          if [ "${{ inputs.full }}" = true ]; then
+            python -u scripts/records/records_ref.py --base base.npz --out ref.npz --full --world world.json
+          else
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p base.npz
+            python -u scripts/records/records_ref.py --base base.npz --out ref.npz
+          fi
+          files="base.npz ref.npz"; if [ -f world.json ]; then files="$files world.json"; fi
+          gh release upload "$TAG" $files --clobber --repo "$GITHUB_REPOSITORY"
