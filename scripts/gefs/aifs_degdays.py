@@ -77,6 +77,11 @@ def forecast(date: str, work: Path, fit, table) -> tuple | None:
     return days, F.national(F.apply(fit["coef"], t[:, :-1], t[:, 1:], days), fit, fit["sd"])
 
 
+def chance(a, b) -> np.ndarray:
+    """How far the means of two sets of members with these spreads would differ from sampling alone (95 %)."""
+    return 1.96 * np.sqrt(a.var(0, ddof=1) / len(a) + b.var(0, ddof=1) / len(b))
+
+
 def compared(init, days, members, work: Path, fit, table) -> dict | None:
     """The newest earlier run held, against this one on the days they share; None without one."""
     for back in range(1, PREVIOUS + 1):
@@ -88,49 +93,59 @@ def compared(init, days, members, work: Path, fit, table) -> dict | None:
         return None
     both = days.intersection(run[0])
     now, was = days.get_indexer(both), run[0].get_indexer(both)
-    out = {"init": pd.Timestamp(date), "days": both, "mean": [], "change": [], "total": [], "noise": []}
+    out = {"init": pd.Timestamp(date), "days": both, "mean": [], "change": [], "total": [], "noise": [], "runs": []}
     for new, old in zip(members, run[1]):
         a, b = new[:, now], old[:, was]
         ca, cb = a.cumsum(1), b.cumsum(1)
+        out["runs"].append((a, b))
         out["mean"].append(b.mean(0))
         out["change"].append(a.mean(0) - b.mean(0))
         out["total"].append(ca.mean(0) - cb.mean(0))
-        out["noise"].append(1.96 * np.sqrt(ca.var(0, ddof=1) / len(a) + cb.var(0, ddof=1) / len(b)))
+        out["noise"].append(chance(ca, cb))
     return out
 
 
 def change_panel(ax, prev, weeks, days):
-    """GWHDD: each day's change since the previous run, and the running total."""
-    d, change, total, noise = prev["days"], prev["change"][0], prev["total"][0], prev["noise"][0]
+    """GWHDD: each week's change since the previous run as a bar, and under it the change added up since the first day."""
     more, less = "#3f6f8f", "#b4541f"  # colder, warmer: the site's cool and warm
-    ax.fill_between(d, -noise, noise, color=house.INK, alpha=0.08, lw=0, label="could be chance")
-    ax.bar(d, change, width=0.7, color=[more if x > 0 else less for x in change], alpha=0.55, label="each day")
-    ax.plot(d, total, color=house.INK, lw=2.6, label="running total")
+    shown = [w for w in weeks if "change" in w["GWHDD"]]
+    size = max(abs(w["GWHDD"]["change"]) for w in shown)
+    ax.set_ylim(-2.1 * size, 1.45 * size)
     ax.axhline(0, color=palette.ROLE["zero"], lw=1)
-    lo, hi = min(-noise.max(), total.min(), change.min()), max(noise.max(), total.max(), change.max())
-    ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.3 * (hi - lo))
-    for w in weeks:
-        if "change" in w["GWHDD"]:
-            a, b = days[w["first"] - 1], days[w["last"] - 1]
-            ax.text(
-                a + (b - a) / 2,
-                0.95,
-                signed(w["GWHDD"]["change"], 1),
-                transform=ax.get_xaxis_transform(),
-                ha="center",
-                va="top",
-                fontsize=12,
-                fontweight="semibold",
-                color=house.INK,
-            )
-    ax.set_ylabel("GWHDD")
-    sure = abs(total[-1]) > noise[-1]
-    ax.set_title(
-        f"GWHDD change since the {prev['init']:%-d %b} run: {signed(total[-1], 1)} by {d[-1]:%-d %b}"
-        + ("" if sure else ", within chance"),
-        loc="left",
-    )
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.03), ncol=3, frameon=False)
+    for w in shown:
+        r, a = w["GWHDD"], days[w["first"] - 1]
+        b = min(days[w["last"] - 1], prev["days"][-1])
+        x, up = a + (b - a) / 2, r["change"] > 0
+        ax.bar(
+            x,
+            r["change"],
+            width=(b - a).days + 0.6,
+            color=more if up else less,
+            alpha=0.85 if r["change_sure"] else 0.3,
+        )
+        ax.annotate(
+            signed(r["change"], 1),
+            (x, r["change"]),
+            xytext=(0, 4 if up else -4),
+            textcoords="offset points",
+            ha="center",
+            va="bottom" if up else "top",
+            fontsize=13,
+            fontweight="semibold",
+            color=house.INK,
+        )
+        ax.text(
+            x,
+            0.04,
+            ("total so far " if w is shown[0] else "") + signed(r["change_so_far"], 1),
+            transform=ax.get_xaxis_transform(),
+            ha="center",
+            va="bottom",
+            fontsize=11.5,
+            color=house.INK2,
+        )
+    ax.set_ylabel("GWHDD per week")
+    ax.set_title(f"GWHDD change in each week since the {prev['init']:%-d %b} run (pale: could be chance)", loc="left")
 
 
 def figure(init, days, members, norm, weeks, prev, out):
@@ -269,8 +284,14 @@ def main() -> int:
                 "above": round(above, 2),
                 "sure": max(above, 1 - above) >= SURE,
             }
-            if prev and days[last - 1] <= prev["days"][-1]:  # the whole week is in both runs
-                row[name]["change"] = round(float(prev["change"][k][first - 1 : last].sum()), 1)
+            if prev and first <= len(prev["days"]):  # over the week's days that both runs cover
+                a, b = (run[:, first - 1 : last].sum(1) for run in prev["runs"][k])
+                change = float(a.mean() - b.mean())
+                row[name] |= {
+                    "change": round(change, 1),
+                    "change_sure": bool(abs(change) > chance(a, b)),
+                    "change_so_far": round(float(prev["total"][k][min(last, len(prev["days"])) - 1]), 1),
+                }
         weeks.append(row)
     figure(init, days, members, norm, weeks, prev, out / "aifssubs_degdays.webp")
     daily = {
