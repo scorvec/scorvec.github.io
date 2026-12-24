@@ -49,7 +49,7 @@ Z_IR = 3  # the 2 km level, where the infrared's own detail ends
 BLOCK = 4 * TILE  # one worker's square: 4 x 4 tiles of level 5, one of level 3
 TAU = {1: 0.184, 2: 0.0526, 3: 0.0155}  # Rayleigh optical depth at the band centres (Bodhaine et al. 1999)
 SPAN = 600  # s of lightning
-QUALITY = (60, 60, 60, 60, 66, 70)  # AVIF, by level: the finest are looked at closest
+QUALITY = (60, 60, 60, 64, 78, 85)  # AVIF, by level: the finest are looked at closest
 
 
 def fetch(url: str, dst: Path | None = None) -> bytes | None:

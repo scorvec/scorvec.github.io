@@ -301,7 +301,17 @@
   var VIEW = "uniform vec2 c; uniform vec2 k;\nvec4 at(vec2 p) { return vec4((p - c) * k, 0., 1.); }\n";   // k: grid px -> clip space
   var pTile = program(VIEW + "uniform vec4 r; uniform vec4 t; out vec2 q;\n" +
     "void main() { vec2 v = vec2(gl_VertexID & 1, gl_VertexID >> 1); q = t.xy + v * t.zw; gl_Position = at(r.xy + v * r.zw); }",
-    "uniform sampler2D m; in vec2 q; out vec4 o; void main() { o = vec4(texture(m, q).rgb, 1.); }");
+    // enlarged with a Catmull-Rom curve (nine bilinear reads), not bilinear, then sharpened against the pixels around, more
+    // the larger a pixel is drawn: the instrument's own blur is about a pixel
+    "uniform sampler2D m; uniform float sharp; in vec2 q; out vec4 o;\n" +
+    "vec3 at(vec2 p) { return texture(m, p).rgb; }\n" +
+    "void main() { vec2 n = vec2(textureSize(m, 0)), e = 1. / n, p = q * n, c = floor(p - .5) + .5, f = p - c;\n" +
+    "vec2 a = f * (-.5 + f * (1. - .5 * f)), b = 1. + f * f * (-2.5 + 1.5 * f), d = f * (.5 + f * (2. - 1.5 * f)), g = f * f * (-.5 + .5 * f), h = b + d;\n" +
+    "vec2 l = (c - 1.) * e, r = (c + 2.) * e, k = (c + d / h) * e;\n" +
+    "vec3 v = (at(vec2(l.x, l.y)) * a.x + at(vec2(k.x, l.y)) * h.x + at(vec2(r.x, l.y)) * g.x) * a.y + (at(vec2(l.x, k.y)) * a.x + at(k) * h.x + at(vec2(r.x, k.y)) * g.x) * h.y\n" +
+    "+ (at(vec2(l.x, r.y)) * a.x + at(vec2(k.x, r.y)) * h.x + at(vec2(r.x, r.y)) * g.x) * g.y;\n" +
+    "vec3 w = (at(q + vec2(e.x, 0.)) + at(q - vec2(e.x, 0.)) + at(q + vec2(0., e.y)) + at(q - vec2(0., e.y))) * .25;\n" +
+    "o = vec4(clamp(v + sharp * (v - w), 0., 1.), 1.); }");
   // a segment is a quad `w` px wide and one px of dark edge either side, so it shows over cloud and over sea alike
   var pLine = program(VIEW + "uniform float w; uniform vec2 px; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float d;\n" +
     "void main() { vec4 A = at(a), B = at(b); vec2 t = (B.xy - A.xy) * px; float l = length(t); t = l > 0. ? t / l : vec2(1., 0.);\n" +
@@ -338,7 +348,7 @@
   }
   function key(f, z, y, x) { return f.id + "/" + z + "-" + y + "-" + x; }
   function span() { return [view.x - W / 2 / view.s, view.y - H / 2 / view.s, view.x + W / 2 / view.s, view.y + H / 2 / view.s]; }
-  function level() { return Math.max(0, Math.min(Z, Math.ceil(Z + Math.log2(view.s) - 0.35))); }
+  function level() { return Math.max(0, Math.min(Z, Math.ceil(Z + Math.log2(view.s) - 0.05))); }
   function covering(f, z, margin) {   // the tiles that show the view at level z, nearest the middle first
     var r = span(), t = N / (1 << z), top = (1 << z) - 1, out = [], have = {}, lim = function (v) { return Math.max(0, Math.min(top, Math.floor(v))); };
     if (r[2] < 0 || r[3] < 0 || r[0] > N || r[1] > N) return out;
@@ -405,6 +415,7 @@
       e.used = tick;
       var u = 1 / (1 << k), m = (1 << k) - 1;
       gl.bindTexture(gl.TEXTURE_2D, e.tex);
+      gl.uniform1f(pTile.u.sharp, e === base ? 0 : Math.max(.35, Math.min(.9, .35 + .4 * Math.log2(view.s * (1 << (Z - z + k))))));
       gl.uniform4f(pTile.u.r, x * t, y * t, t, t); gl.uniform4f(pTile.u.t, (x & m) * u, (y & m) * u, u, u);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
