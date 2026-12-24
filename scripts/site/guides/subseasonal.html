@@ -565,7 +565,7 @@ against a null in which the members&rsquo; deviations are rotated by random orth
 in member space &mdash; the spatial covariance is kept exactly, any grouping is destroyed
 &mdash; and re-clustered a hundred times with the same k-means effort. The k that beats the 95th
 percentile of its null by the widest margin is drawn as scenario means with member counts; if
-none does, the ensemble is one scenario with spread and the two-way split is shown faded. This
+none does, the ensemble is one scenario with spread and only its mean is drawn, at the foot of the sheet. This
 follows the idea of Ferranti and Corti (2011, <i>ECMWF Newsletter</i> 127, 6&ndash;11), whose ECMWF scheme tests k&nbsp;=&nbsp;2&ndash;6
 against synthetic Gaussian ensembles; the rotation null and the decision rule here are this site&rsquo;s own. It was calibrated
 on this ensemble: Gaussian ensembles pass 5&ndash;7% of the time, a two-scenario ensemble with
@@ -573,7 +573,8 @@ groups three standard deviations apart is caught 60% of the time at k&nbsp;=&nbs
 four apart, but a forced k&nbsp;=&nbsp;3 caught those only 25% and 50% of the time, which is why
 k is chosen rather than fixed at three. Groups closer than about two standard deviations cannot be
 told from a continuum with 21 members, and the usual verdict is one or two scenarios. Each
-scenario mean is labelled with its nearest weather regime and the pattern correlation.</p>
+scenario mean is labelled with its nearest weather regime and the pattern correlation, and framed in that regime&rsquo;s
+colour, thickly from a correlation of 0.5.</p>
 <p><b>GEFS.</b> The same test on 31 members.</p>
 <p><b>AIFS-SUBS.</b> The same test on 101 members, set more strictly: the 98th percentile of 300 rotations. Three
 numbers of clusters are tried each week, and at the 95th percentile 15&nbsp;% of synthetic ensembles with no groups in

@@ -26,7 +26,6 @@ import argparse
 import datetime as dt
 import json
 import sys
-import textwrap
 from pathlib import Path
 
 import warnings
@@ -41,12 +40,12 @@ warnings.filterwarnings("ignore", message="One of the clusters is empty")  # tha
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gefs_patterns as GP
+import scenario_sheet
 
 KS = (2, 3, 4)
 N_NULL = 100
 NULL_PCT = 95
 RESTARTS = 12
-TITLE_IN = 0.8  # inches of a row its panels leave to their titles
 COLORS = ["#b4453c", "#2c5fa8", "#3f9b6a", "#c8781e"]  # regimes 1-4 (GEPS)
 
 
@@ -86,21 +85,6 @@ def cluster_week(X, w, seed=11, null=(N_NULL, NULL_PCT)):
     order = [c for c in np.argsort(sizes)[::-1] if sizes[c] > 0]  # an empty cluster (rare) is dropped
     remap = {old: new for new, old in enumerate(order)}
     return len(order), np.array([remap[x] for x in lab]), significant, {**tests, "shown": k_show}
-
-
-def power_note(ref, n_members):
-    """The resolvable separation, from the calibration file's synthetic-ensemble test, if it was run for this size."""
-    p = ref.calib_meta.get("cluster_power") if ref.calib_meta else None
-    p = {int(k): v for k, v in (p or {}).items() if k.isdigit()}  # the Gaussian test, keyed by member count
-    if not p:
-        return ""
-    m = min(p, key=lambda k: abs(k - n_members))
-    row = p[m]
-    return (
-        f"; synthetic test with {m} Gaussian members: two equal groups {row['sep_60']:.1f} sd apart along the "
-        f"leading EOF are found 60% of the time, {row['sep_90']:.1f} sd apart 90%, a single Gaussian "
-        f"continuum passes {row['fp'] * 100:.0f}%"
-    )
 
 
 def scenarios(sec, lat, lon, members, weeks, regimes_on, tag="", null=(N_NULL, NULL_PCT)):
@@ -162,127 +146,8 @@ def scenarios(sec, lat, lon, members, weeks, regimes_on, tag="", null=(N_NULL, N
     return rows
 
 
-def draw(
-    rows, spec, lat, lon, base, out: Path, model: str, reference: str, power: str = "", null=(N_NULL, NULL_PCT)
-) -> None:
-    """The sheet: a row a week, the ensemble mean and then each scenario."""
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import house
-
-    house.apply()
-    import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
-
-    proj = ccrs.LambertConformal(central_longitude=np.mean(spec["lon"]), standard_parallels=(35, 55))
-    ncol = max(r["k"] for r in rows) + 1
-    foot = (
-        f"k = {KS[0]}–{KS[-1]} tested per week against a null of {null[0]} random rotations of the "
-        f"members (same covariance, no grouping), the k beating its {null[1]}th percentile by most shown"
-        + power
-        + "; frame colour and label = nearest weather regime; "
-        + reference
-    )
-    foot = textwrap.wrap(foot, int(3.9 * ncol * 17))
-    H0 = 2.95 * len(rows) + 1.3  # the GEPS geometry, plus room per footnote line
-    extra = 0.13 * max(len(foot) - 1, 0)
-    H = H0 + extra
-
-    def Y(f, H0=H0, extra=extra, H=H):
-        return (f * H0 + extra) / H  # (GEPS fractions -> this height)
-
-    fig = plt.figure(figsize=(3.9 * ncol, H))
-    lim = float(np.nanpercentile(np.abs(np.stack([c["mean"] for r in rows for c in r["clusters"]])), 99))
-    # a nice contour step (10, 15, 20 ... m) so the colour bar reads in round numbers (it showed -138.2, -92.1, 46.1)
-    step = next((s for s in (5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100) if s * 10 >= lim), 100)
-    levels = np.arange(-10, 11) * step
-    for ri, r in enumerate(rows):
-        panels = [("ensemble mean", r["ens"], None)] + [
-            (f"scenario {c + 1} · {cl['n']} members ({cl['n'] / len(r['lab']) * 100:.0f}%)", cl["mean"], cl)
-            for c, cl in enumerate(r["clusters"])
-        ]
-        for ci, (panel_ttl, fld, cl) in enumerate(panels):
-            ttl = panel_ttl
-            rh = 0.89 / len(rows)
-            ax = fig.add_axes(
-                [
-                    0.01 + ci * (0.98 / ncol),
-                    Y(0.965 - (ri + 1) * rh + 0.012),
-                    0.98 / ncol - 0.012,
-                    (rh - TITLE_IN / H0) * H0 / H,
-                ],
-                projection=proj,
-            )
-            ax.set_extent([spec["lon"][0], spec["lon"][1], spec["lat"][1], spec["lat"][0]], ccrs.PlateCarree())
-            m = ax.contourf(lon, lat, fld, levels=levels, cmap="RdBu_r", extend="both", transform=ccrs.PlateCarree())
-            ax.contour(lon, lat, fld, levels=levels[::2], colors="k", linewidths=0.3, transform=ccrs.PlateCarree())
-            ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.5, edgecolor="#333")
-            if cl is not None:
-                col = COLORS[cl["regime"]]
-                for sp in ax.spines.values():
-                    sp.set_edgecolor(col)
-                    sp.set_linewidth(1.8 if cl["r"] >= 0.5 else 0.8)
-                sub = f"nearest regime: {cl['regime_name']} (r {cl['r']:+.2f})"
-            else:
-                d0 = base + dt.timedelta(days=r["w0"] - 1)
-                d1 = base + dt.timedelta(days=r["w1"] - 1)
-                span = f"week {r['week']}" if r["w1"] - r["w0"] == 6 else f"days {r['w0']}–{r['w1']}"
-                ttl = f"{span} · {d0:%b %d} – {d1:%b %d} · ensemble mean"
-                sub = (
-                    f"{r['k']} distinct scenarios: k={r['k']} explains {r['ratio'] * 100:.0f}% of spread, "
-                    f"null {r['thr'] * 100:.0f}%"
-                    if not r["noise"]
-                    else f"one scenario with spread (no k in {KS[0]}–{KS[-1]} beats its null)"
-                )
-            ax.set_title(
-                f"{ttl}\n{sub}",
-                fontsize=7.6,
-                fontweight="bold" if cl is None else "normal",
-                color=(
-                    "#8a1d1d"
-                    if (cl is None and r["noise"])
-                    else "#1f1f1f"
-                    if (cl is None or cl["r"] >= 0.5)
-                    else GP.MUTED
-                ),
-            )
-            if r["noise"] and cl is not None:
-                ax.add_patch(
-                    plt.Rectangle((0, 0), 1, 1, transform=ax.transAxes, facecolor="white", alpha=0.45, zorder=5, lw=0)
-                )
-                ax.text(
-                    0.5,
-                    0.5,
-                    "not distinct",
-                    transform=ax.transAxes,
-                    ha="center",
-                    va="center",
-                    fontsize=13,
-                    color=GP.MUTED,
-                    alpha=0.8,
-                    fontweight="bold",
-                    zorder=6,
-                )
-    cax = fig.add_axes([0.32, Y(0.040), 0.36, 0.011 * H0 / H])
-    cb = fig.colorbar(m, cax=cax, orientation="horizontal")
-    cb.set_label("500 hPa height anomaly (m)", fontsize=8.5)
-    cb.ax.tick_params(labelsize=7.5)
-    title = (
-        f"{spec['label']} — 500 hPa scenarios: k-means clusters of the {len(rows[0]['lab'])} members' weekly patterns · "
-        f"{model} init {base:%Y-%m-%d}" + GP.TEST_NOTE
-    )
-    fig.suptitle(
-        "\n".join(textwrap.wrap(title, int(3.9 * ncol * 8.2))),
-        fontsize=12,
-        fontweight="bold",
-        y=1 - 0.005 * H0 / H,
-        va="top",
-    )
-    fig.text(0.5, 0.004 * H0 / H, "\n".join(foot), ha="center", va="bottom", fontsize=7.4, color=GP.MUTED)
-    GP.save_webp(fig, out)
-    plt.close(fig)
+def draw(rows, spec, lat, lon, base, out: Path, model: str, reference: str) -> None:
+    GP.save_webp(scenario_sheet.draw(rows, spec, lat, lon, base, model, reference, COLORS, GP.TEST_NOTE), out)
     print(f"  {out.name}", flush=True)
 
 
@@ -343,8 +208,7 @@ def main() -> int:
             base,
             out / f"gefs_clusters_{sk}.webp",
             "GEFS",
-            "anomalies against the lead-matched GEFSv12 reforecast climatology (2000–2019), re-based to 1991–2020 (ERA5 shift)",
-            power_note(ref, n_members),
+            "Anomalies against the GEFSv12 reforecast climatology at the same lead, carried to 1991–2020.",
         )
         js["sectors"][sk] = record(rows, spec)
     (data / "gefs_clusters.json").write_text(json.dumps(js))

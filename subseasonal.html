@@ -480,7 +480,7 @@ var P = {
   clusters: {label: "500 hPa scenarios — ensemble clusters by week", fit: false,
         a: {label:"Sector", items:[["ea","Euro-Atlantic"],["na","North America / Pacific"]]},
         img: function (a) { return D() + "clusters_" + a + ".webp"; },
-        cap: function () { return "Scenarios only where they beat a random-rotation test; otherwise faded."; }},
+        cap: function () { return "Maps of the scenarios only for weeks where they beat a random-rotation test."; }},
   daily: {label: "Daily animation", a: DOMAINS,
         frame: function (a) { return "sst_anim.html?base=" + M.dir + "anim&manifest=" + MODEL + "_" + a + "_manifest.json&embed=1"; },
         ratio: function (a) { return a==="na" ? "760/798" : (a==="sa" ? "760/1041" : (a==="nh" ? "760/888" : M.globe)); },
