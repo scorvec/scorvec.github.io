@@ -469,10 +469,8 @@ var P = {
                                                     : "assets/geps/geps_regimes_" + a + ".webp"))); },
         cap: function (a,b) { return b==="multi" ? "GEPS, GEFS, AIFS-SUBS, AIFS-ENS and IFS-ENS, equal weight; hatched weeks lack hindcast skill." : b==="fc" ? "Share of members in each regime; " + (M.products ? "small numbers: against the 1991–2020 normal, where significant." : "hatched weeks lack " + M.past + " skill.") : b==="vortex" ? M.name + " members whose 10 hPa wind reverses against the rest; outlined where they differ beyond chance." : b==="impacts" ? "ERA5 1991–2020; significant only." : "NCEP/NCAR R1 1991–2020, cold and warm seasons."; }},
   degdays: {label: "US degree days (GWHDD, PWCDD)", fit: false,
-        a: function () { return !META[MODEL] || META[MODEL].ddtail ? {label:"View", items:[["fc","Forecast"],["tail","Tail risk"]]} : null; },
-        img: function (a) { return D() + (a==="tail" ? "ddtail" : "degdays") + ".webp"; },
-        cap: function (a) { return a==="tail" ? "GWHDD: the chance of a day at least 2 standard deviations from normal, and its change since the previous run; not yet verified."
-          : "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
+        img: function () { return D() + "degdays.webp"; },
+        cap: function () { return "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
   links: {label: "Greenland blocking and the polar vortex",
         img: function () { return D() + "links.webp"; },
         cap: function () { return "What this one run\u2019s members do; not a general rule."; }},
@@ -510,7 +508,7 @@ function naoFlavours() {
   var T = TELE[MODEL]; if (!T) return NAO_FLAVOURS;
   return T.indices.nao_hurrell ? NAO_FLAVOURS.filter(function (t) { return T.indices[t[0]]; }) : null;
 }
-var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["trend","Trend over the last runs","one week, run after run"],["degdays","US degree days","GWHDD, PWCDD and the tail risk"],["daily","Daily animation","one map per day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
+var GROUPS = [["Maps", "\u{1F5FA}", [["weekly","Weekly means","weeks 1–5, every field"],["probs","Weekly terciles","temperature and precipitation"],["change","Change vs previous run","this run minus the last"],["trend","Trend over the last runs","one week, run after run"],["degdays","US degree days","GWHDD and PWCDD"],["daily","Daily animation","one map per day"],["drift","Drift correction","GEFS, operational vs reforecast"]]],
               ["Patterns", "⚙", [["telecon","Teleconnections","AO, NAO, PNA, EPO …"],["regimes","Weather regimes","Euro-Atlantic, N. America"],["clusters","500 hPa scenarios","ensemble clusters by week"],["links","Blocking and the vortex","does one lead the other?"],["vortexao","Warmings and the AO","does a stronger one lower it?"]]],
               ["Tropics", "\u{1F30A}", [["mjo","MJO","RMM plume, propagation, skill"]]],
               ["Stratosphere", "❄", [["stratlink","Polar vortex","on the stratosphere page"]]]];
@@ -701,7 +699,7 @@ document.querySelectorAll(".model-pick .pill").forEach(function (b) { b.addEvent
                valid: j.valid_from && j.valid_to ? md(j.valid_from) + " – " + md(j.valid_to) : null };
     },
     gefs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures } : null; },
-    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields, degdays: j.degdays, ddtail: j.ddtail } : null; }
+    aifssubs: function (j) { return j && j.cycle ? { cycle: j.cycle, init: j.init, valid: j.valid, members: j.members, figures: j.figures, fields: j.fields, degdays: j.degdays } : null; }
   };
   dress();
   Object.keys(MODELS).forEach(function (m) {

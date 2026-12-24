@@ -3,6 +3,7 @@
 
     python hindcast.py plan --held HELD.txt                    the starts still to run, as a job matrix
     python hindcast.py pack part.npz --out hc_1222_1991.npz    a start's members (reduce.py --runs) packed to keep
+    python hindcast.py daily part.npz --held hc_1222_1991.npz --out hcd_1222_1991.npz    each member's daily fields
     python hindcast.py normals 1222 --held DIR --ref era5_00z_1991-2020.npz --out OUT    one start date's normals
 
 Ten weekly starts, 22 December to 23 February, in each of YEARS, two members a start. The years are 20 of the 30 of the
@@ -18,6 +19,10 @@ A packed file (release aifs-subs-hindcast-v1) holds, for days 1-46 as reduce.py 
   s, band, sacz, s_*   every member's vortex scalars, equatorial band, convergence-zone ingredients and heat fluxes
   p_*            the members' summed E-P flux quadratics (ep_n members)
 The fields are int16, gefs_daily.unpack(tag, q) giving the value.
+
+A file of single members' days (release aifs-subs-hindcast-daily-v1) holds m0_<tag>, the first member's daily field at
+1.5 deg. The first member run again from its seed is the one held, which its weekly means show, and the second is then
+twice the held mean less the first: member_days(). Where the run did not repeat, both are run again and both kept (m1_).
 
 A start date's normals (aifssubs_hcnormal_<MMDD>.npz, release aifs-subs-ref-v1) are the means over its twenty years by
 lead day, under the same names, with the spread of the yearly means of the scalars (s_sd) and of the weekly fields
@@ -38,6 +43,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
 STARTS = ("1222", "1229", "0105", "0112", "0119", "0126", "0202", "0209", "0216", "0223")
+SAME = 1.0  # packing steps: weekly means closer than this are the same member's (rounding alone gives 0.3)
 REACH = 21  # days: a hindcast start date this far from a run's no longer counts for it
 YEARS = (1991, 1993, 1995, 1997, *range(1999, 2005), *range(2007, 2013), 2014, 2016, 2018, 2020)
 
@@ -73,7 +79,7 @@ def plan(a):
         {"id": f"{md}_{y}", "date": f"{y}-{md[:2]}-{md[2:]}", "year": y}
         for md in starts
         for y in years
-        if f"hc_{md}_{y}.npz" not in held
+        if f"{a.prefix}_{md}_{y}.npz" not in held
     ]
     print(json.dumps(todo))
 
@@ -101,6 +107,35 @@ def pack(a):
             out[k] = x.astype("float32") if x.dtype == np.float64 else x
     np.savez_compressed(a.out, scalars=np.array([s[0] for s in GD.SCALARS]), **out)
     print(f"{a.out}: {n} members, {Path(a.out).stat().st_size / 1e6:.0f} MB")
+
+
+def daily(a):
+    """The first member's days from its part, if it repeats the held one, else exit 3; both members' from their two parts."""
+    import reduce
+
+    GD, _ = reduce.modules()
+    parts = [np.load(p) for p in a.parts]
+    if len(parts) == 1:
+        part, held, apart = parts[0], np.load(a.held), {}
+        for t in ("t2m", "zg500"):
+            was = GD.unpack(t, held[f"w_{t}"][0])
+            apart[t] = float(np.sqrt(np.mean((part[f"w_{t}"][0] - was) ** 2)) * GD.SCALE[t][1])
+        print("weekly means against the held member's, RMS in packing steps:", apart)
+        if max(apart.values()) > SAME:
+            print("the run did not repeat")
+            sys.exit(3)
+    out = {f"m{i}_{t}": GD.pack(t, z[f"e_{t}"]) for i, z in enumerate(parts) for t in GD.TABLE}
+    np.savez_compressed(a.out, **out)
+    print(f"{a.out}: {Path(a.out).stat().st_size / 1e6:.0f} MB")
+
+
+def member_days(days, held, tag):
+    """(2, lead day, lat, lon): both members' daily field, from a file of single members' days and the start's own."""
+    import gefs_daily as GD
+
+    first = GD.unpack(tag, days[f"m0_{tag}"])
+    second = days[f"m1_{tag}"] if f"m1_{tag}" in days.files else None
+    return np.stack([first, 2 * GD.unpack(tag, held[f"d_{tag}"]) - first if second is None else GD.unpack(tag, second)])
 
 
 def normals(a):
@@ -163,12 +198,18 @@ if __name__ == "__main__":
     q.add_argument("--held", help="a file naming the packed files already held")
     q.add_argument("--starts", default="", help="only these start dates, MMDD,MMDD (default: all ten)")
     q.add_argument("--years", default="", help="only these years (default: all twenty)")
+    q.add_argument("--prefix", default="hc", help="hc: the packed starts; hcd: the files of single members' days")
     q.set_defaults(run=plan)
     q = sub.add_parser("pack")
     q.add_argument("part")
     q.add_argument("--members", type=int, default=2, help="members the start must hold")
     q.add_argument("--out", required=True)
     q.set_defaults(run=pack)
+    q = sub.add_parser("daily")
+    q.add_argument("parts", nargs="+", help="the first member's part file, or one of each member")
+    q.add_argument("--held", required=True, help="the start's packed file")
+    q.add_argument("--out", required=True)
+    q.set_defaults(run=daily)
     q = sub.add_parser("normals")
     q.add_argument("start", help="MMDD")
     q.add_argument("--held", required=True, help="the directory of packed files")

@@ -113,7 +113,7 @@ jobs:
           done
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_degdays_fit.npz \
             && python scripts/gefs/aifs_degdays.py --date "$D" --work /tmp/subs --site . || { echo "::warning::AIFS-SUBS degree days failed: left off the page"; exit 0; }
-          python scripts/gefs/aifs_ddtail.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS tail risk failed: left off the page"
+          python scripts/gefs/aifs_ddtail.py --date "$D" --work /tmp/subs --site . --record-only || echo "::warning::AIFS-SUBS tail risk not recorded"
       - name: South Atlantic Convergence Zone outlook (November to March)
         env:
           D: ${{ inputs.date }}

@@ -2,7 +2,9 @@ name: AIFS-SUBS hindcast
 # Dispatch-only: AIFS-SUBS v0.1 run from past ERA5 states, for the model's own normals by lead time
 # (scripts/aifssubs/hindcast.py says which starts). One job a start: both members run on the runner's CPU, reduced and
 # packed into release aifs-subs-hindcast-v1. A start the release already holds is skipped, so a run that stopped short
-# is finished by dispatching it again.
+# is finished by dispatching it again. With days=true each start's members are kept day by day instead (hindcast.py
+# daily, release aifs-subs-hindcast-daily-v1): the first member is run again and checked against the held one, and the
+# second follows from the held mean; both are run where it did not repeat.
 on:
   workflow_dispatch:
     inputs:
@@ -12,6 +14,9 @@ on:
       years:
         description: "years, YYYY,YYYY (empty: all twenty)"
         default: ""
+      days:
+        description: "true: single members' daily fields of the starts already held"
+        default: "false"
       parallel:
         description: "jobs at once"
         default: "8"
@@ -24,7 +29,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE: aifs-subs-hindcast-v1
+  HELD: aifs-subs-hindcast-v1
+  RELEASE: ${{ inputs.days == 'true' && 'aifs-subs-hindcast-daily-v1' || 'aifs-subs-hindcast-v1' }}
+  PREFIX: ${{ inputs.days == 'true' && 'hcd' || 'hc' }}
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
@@ -46,8 +53,10 @@ jobs:
           STARTS: ${{ inputs.starts }}
           YEARS: ${{ inputs.years }}
         run: |
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$RELEASE" --repo "$GITHUB_REPOSITORY" --latest=false \
+            --title "AIFS-SUBS hindcast: single members' daily fields" --notes "scripts/aifssubs/hindcast.py says what a file holds."
           gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
-          python scripts/aifssubs/hindcast.py plan --held held.txt --starts "$STARTS" --years "$YEARS" > plan.json
+          python scripts/aifssubs/hindcast.py plan --held held.txt --prefix "$PREFIX" --starts "$STARTS" --years "$YEARS" > plan.json
           echo "starts=$(cat plan.json)" >> "$GITHUB_OUTPUT"
           echo "$(wc -l < held.txt) starts held, $(jq length plan.json) to run" >> "$GITHUB_STEP_SUMMARY"
       - name: Checkpoint (Hugging Face, ecmwf/aifs-subs-0.1, CC BY 4.0), fetched once for every job
@@ -90,6 +99,7 @@ jobs:
           name: checkpoint
           path: /tmp/aifssubs/model
       - name: Run both members from ERA5
+        if: inputs.days != 'true'
         env:
           DATE: ${{ matrix.start.date }}
           YEAR: ${{ matrix.start.year }}
@@ -97,6 +107,7 @@ jobs:
           python -W ignore scripts/aifssubs/run.py "${DATE}T00" --analysis era5 --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
             --work /tmp/aifssubs/work --save /tmp/aifssubs/out --members 2 --seed "${YEAR}00"
       - name: Reduce, pack and keep
+        if: inputs.days != 'true'
         env:
           DATE: ${{ matrix.start.date }}
           ID: ${{ matrix.start.id }}
@@ -108,9 +119,35 @@ jobs:
             sleep $((60 * i))
           done
           echo "::error::$ID was run but not kept"; exit 1
+      - name: Run the first member again and keep both day by day
+        if: inputs.days == 'true'
+        env:
+          DATE: ${{ matrix.start.date }}
+          YEAR: ${{ matrix.start.year }}
+          ID: ${{ matrix.start.id }}
+        run: |
+          cd /tmp/aifssubs; S="$GITHUB_WORKSPACE/scripts/aifssubs"
+          gh release download "$HELD" --repo "$GITHUB_REPOSITORY" -p "hc_$ID.npz"
+          member() {
+            python -W ignore "$S/run.py" "${DATE}T00" --analysis era5 --checkpoint model/aifs-subs-crps-0.1.ckpt \
+              --work work --save "out$1" --first "$1" --members 1 --seed "${YEAR}00"
+            python -W ignore "$S/reduce.py" "$DATE" --runs "out$1" --out "part_$1.npz"
+          }
+          member 0
+          got=0; python "$S/hindcast.py" daily part_0.npz --held "hc_$ID.npz" --out "hcd_$ID.npz" || got=$?
+          if [ "$got" = 3 ]; then
+            echo "::warning::$ID: the first member did not repeat; running the second"
+            member 1
+            python "$S/hindcast.py" daily part_0.npz part_1.npz --held "hc_$ID.npz" --out "hcd_$ID.npz"
+          elif [ "$got" != 0 ]; then exit "$got"; fi
+          for i in 1 2 3; do
+            gh release upload "$RELEASE" "hcd_$ID.npz" --clobber --repo "$GITHUB_REPOSITORY" && exit 0
+            sleep $((60 * i))
+          done
+          echo "::error::$ID was run but not kept"; exit 1
   normals:
     needs: [plan, start]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}      # a start date with all its years held gets its normals
+    if: ${{ !cancelled() && inputs.days != 'true' && needs.plan.result == 'success' }}      # a start date with all its years held gets its normals
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

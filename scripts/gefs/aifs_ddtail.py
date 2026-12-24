@@ -18,6 +18,9 @@ The index is the chance over all the days, kept run by run in the data file so t
 
     python aifs_ddtail.py --date 20261223 --work DIR --site SITE     (after aifs_degdays.py, with its files)
     -> assets/aifssubs/aifssubs_ddtail.webp, assets/aifssubs/data/aifssubs_ddtail.json
+
+--record-only adds the run to the data file without the figure: the page goes without the product until the model's
+daily extremes have been tested member by member in its hindcast (hindcast.py daily).
 """
 
 from __future__ import annotations
@@ -298,6 +301,7 @@ def main() -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--work", required=True, help="the directory aifs_degdays.py reads")
     ap.add_argument("--site", default=str(HERE.parents[1]))
+    ap.add_argument("--record-only", action="store_true", help="the data file only, no figure")
     a = ap.parse_args()
     init, work = pd.Timestamp(a.date), Path(a.work)
     out = Path(a.site) / "assets" / "aifssubs"
@@ -335,7 +339,10 @@ def main() -> int:
         if before:
             both = days.intersection(before[0])
             total[side] |= compare(z[..., days.get_indexer(both)], before[1][..., before[0].get_indexer(both)], sign)
-    figure(init, days, z, before, was, weeks, total, history, out / "aifssubs_ddtail.webp")
+    if a.record_only:
+        (out / "aifssubs_ddtail.webp").unlink(missing_ok=True)
+    else:
+        figure(init, days, z, before, was, weeks, total, history, out / "aifssubs_ddtail.webp")
     store.write_text(
         json.dumps(
             {
@@ -349,7 +356,7 @@ def main() -> int:
             }
         )
     )
-    page.write_text(json.dumps(meta | {"ddtail": True}, indent=1))
+    page.write_text(json.dumps(meta | {"ddtail": not a.record_only}, indent=1))
     print(total)
     return 0
 
