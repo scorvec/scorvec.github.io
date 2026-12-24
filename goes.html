@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=10d3f43c81">
+<link rel="stylesheet" href="/assets/site.css?v=da5dac0750">
 <style>
   .gvw { display: flex; flex-direction: column; height: calc(100vh - var(--top, 64px) - 12px); height: calc(100dvh - var(--top, 64px) - 12px); min-height: 400px; }
   .gv { position: relative; flex: 1 1 0; min-height: 0; background: #000; overflow: hidden; }
@@ -25,6 +25,7 @@
   .gv-title h1 { font-size: var(--t-h1-compact); font-weight: 600; margin: 0; color: #fff; line-height: 1.25; }
   .gv-title p { margin: 2px 0 0; font-size: 1rem; color: #d5dbe5; font-variant-numeric: tabular-nums; }
   .gv-zoom { right: 12px; top: 12px; display: grid; }
+  @media (max-width: 640px) { .gv-title { left: 8px; top: 8px; padding: 5px 10px 6px; max-width: calc(100% - 72px); } .gv-title p { margin: 0; font-size: 0.9rem; } .gv-zoom { right: 8px; top: 8px; } }
   .gv-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--edge); color: var(--ink); font-size: 1rem; }
   .gv-play { display: flex; align-items: center; gap: 8px; flex: 1 1 30rem; min-width: 0; }
   .gv-play input { flex: 1; min-width: 60px; height: 40px; margin: 0; accent-color: var(--accent); cursor: pointer; }

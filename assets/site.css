@@ -364,7 +364,7 @@ html:root {
   --t-small: 0.9rem;        /* notes, captions, sources: nothing on the site renders smaller */
 }
 @media (max-width: 700px) {
-  html:root { --t-h1: 1.55rem; --t-h2: 1.25rem; }
+  html:root { --t-h1: 1.55rem; --t-h1-compact: 1.05rem; --t-h2: 1.25rem; }
 }
 html body {
   font-family: var(--f-sans);
