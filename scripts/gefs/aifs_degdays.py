@@ -145,7 +145,11 @@ def change_panel(ax, prev, weeks, days):
             color=house.INK2,
         )
     ax.set_ylabel("GWHDD per week")
-    ax.set_title(f"GWHDD change in each week since the {prev['init']:%-d %b} run (pale: could be chance)", loc="left")
+    ax.set_title(
+        f"GWHDD change since the {prev['init']:%-d %b} run: {signed(prev['total'][0][-1], 1)} in total by "
+        f"{prev['days'][-1]:%-d %b}; bars: each week (pale: could be chance)",
+        loc="left",
+    )
 
 
 def figure(init, days, members, norm, weeks, prev, out):
