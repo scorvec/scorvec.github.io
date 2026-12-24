@@ -399,7 +399,11 @@ def wt_text(D, E, s):
     W = window_tests(D, E)
     return "   ".join(
         f"days {w[1:].replace('_', '–')}: {W[(s, w)][0]:+.2f} "
-        + (f"(p = {W[(s, w)][1]:.3f}, significant)" if W[(s, w)][2] else "(not significant)")
+        + (
+            f"({'p < 0.001' if W[(s, w)][1] < 0.001 else f'p = {W[(s, w)][1]:.3f}'}, significant)"
+            if W[(s, w)][2]
+            else "(not significant)"
+        )
         for w in ("d1_30", "d31_60")
     )
 
