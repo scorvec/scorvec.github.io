@@ -39,7 +39,7 @@ MODEL, LABEL = "aifssubs", RE.LABEL["aifssubs"]
 NULL = (300, 98)
 GEFS_MEMBERS = REPO / "assets" / "gefs" / "data" / "gefs_regimes_members.json"  # its analyses: the observed regimes
 FOOT = (
-    "k-means regimes (k = 4) on 5-day-mean 500 hPa anomalies, NCEP/NCAR R1 1991–2020, one set for Oct–Mar and one for "
+    "k-means regimes (k = 4) on 5-day-mean 500 hPa anomalies less the height trend by latitude, NCEP/NCAR R1 1991–2020, one set for Oct–Mar and one for "
     "Apr–Sep; every day is classified with the set of its own season. A member-day with pattern correlation below 0.25 "
     "to its nearest centroid is 'no regime'. Small numbers: the forecast minus the normal (the 1991–2020 share of days "
     "in that regime within ±15 days of the date) in percentage points, printed where its 95% interval excludes zero, "
@@ -107,7 +107,7 @@ def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
             cent = ref.centroids(sk, season)[0]
             return cent, [ref.name(sk, season, k) for k in range(len(cent))]
 
-        rows = GC.scenarios(sec, lat, lon, members, weeks, regimes_on, sk, NULL)
+        rows = GC.scenarios(sec, lat, lon, members, weeks, regimes_on, days, sk, NULL)
         GC.draw(
             rows,
             spec,

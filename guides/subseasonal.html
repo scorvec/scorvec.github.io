@@ -827,6 +827,12 @@ counterpart in the regimes&rsquo; own definition. What carries across the switch
 regime whose patterns correlate at 0.6 or more are drawn as one &ldquo;family&rdquo; (all four Euro-Atlantic
 pairs, r 0.66&ndash;0.89; Pacific trough, Pacific ridge and Greenland high in North America; the cold Alaskan
 ridge and the warm Hudson Bay ridge have no counterpart and keep colours of their own).</p>
+<p><b>The warming is taken out first.</b> By the end of 2026 heights at 500&nbsp;hPa lie 9 to 18&nbsp;m above the
+1991&ndash;2020 normal from the warming alone, which leans a day toward the ridges. A linear trend by latitude (ERA5
+1979&ndash;2025, 4.5 to 8.5&nbsp;m a decade, the one the SEAS5 regimes use) is therefore subtracted from every field
+before it is classified: the forecasts, the observed days, the hindcasts and the 1991&ndash;2020 days behind the normal.
+The trend also differs from one longitude to another, but nowhere significantly (false discovery rate 10&nbsp;%), so
+that part is left in as circulation. The maps still show anomalies against 1991&ndash;2020.</p>
 <p><b>Regime skill.</b> The hit rate beside the forecast is the share of hindcast starts within
 &plusmn;45 days of the date whose ensemble-mean regime matched the observed (NCEP/NCAR R1) one on the valid
 day, with a 95% interval from a bootstrap over hindcast <i>years</i> (starts in one season share weather, so
@@ -871,7 +877,7 @@ groups three standard deviations apart is caught 60% of the time at k&nbsp;=&nbs
 four apart, but a forced k&nbsp;=&nbsp;3 caught those only 25% and 50% of the time, which is why
 k is chosen rather than fixed at three. Groups closer than about two standard deviations cannot be
 told from a continuum with 21 members, and the usual verdict is one or two scenarios. Each
-scenario mean is labelled with its nearest weather regime and the pattern correlation, and framed in that regime&rsquo;s
+scenario mean, less the warming, is labelled with its nearest weather regime and the pattern correlation, and framed in that regime&rsquo;s
 colour, thickly from a correlation of 0.5.</p>
 <p><b>GEFS.</b> The same test on 31 members.</p>
 <p><b>AIFS-SUBS.</b> The same test on 101 members, set more strictly: the 98th percentile of 300 rotations. Three

@@ -53,11 +53,11 @@ def ref():
 
 
 def classify_both(an, dates):
-    """an (days, 73, 144) ensemble-mean anomaly (m) -> {sk: {season: labels (days,)}}."""
+    """an (days, 73, 144) ensemble-mean anomaly (m) -> {sk: {season: labels (days,)}}, less the warming to each date."""
     out = {}
     for sk, spec in RC.SECTORS.items():
         sec, _, _ = RC.sector_cut(an, spec)
-        v = RC.running_partial(sec, RC.SMOOTH, axis=0)
+        v = ref().circulation(RC.running_partial(sec, RC.SMOOTH, axis=0), dates)
         out[sk] = {s: ref().classify(v, sk, s)[0] for s in RC.SEASONS}
     return out
 
@@ -73,7 +73,7 @@ def geps_starts(workers):
     for s0, _, _, _, loyo in TH.anomalies("zg500", workers):
         an = loyo[:NDAYS]  # L = 0.5 .. 34.5: days 1-35
         if np.isfinite(an).all():
-            out.append((s0.strftime("%Y%m%d"), classify_both(an, None)))
+            out.append((s0.strftime("%Y%m%d"), classify_both(an, [s0 + dt.timedelta(days=d) for d in range(NDAYS)])))
     return out
 
 

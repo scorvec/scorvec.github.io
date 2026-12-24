@@ -136,6 +136,8 @@ def main() -> int:
         names = [rg.name(sk, season, k) for k in range(KREG)]
         fam_col = rg.family_colors(sk)
         colors = [fam_col[rg.family_index(sk, season, k)] for k in range(KREG)]
+        # the regimes are matched without the warming; the maps keep it, as anomalies against 1991-2020
+        circ = rg.circulation(secv, [(base + pd.Timedelta(days=int(d) - 1)).date() for d in day])
         rows = []
         for wi, (w0, w1) in enumerate(WEEKS):
             sel = (day >= w0) & (day <= w1)
@@ -146,7 +148,7 @@ def main() -> int:
             for c in range(kc):
                 m = X[lab == c].mean(0)
                 # nearest regime by pattern correlation, for the label
-                mw = (m * w).ravel()
+                mw = (circ[sel].mean(0)[lab == c].mean(0) * w).ravel()
                 mw = mw - mw.mean()
                 cors = []
                 for k in range(KREG):

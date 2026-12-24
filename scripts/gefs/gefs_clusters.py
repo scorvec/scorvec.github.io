@@ -39,7 +39,9 @@ warnings.filterwarnings("ignore", message="One of the clusters is empty")  # tha
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "regimes"))
 import gefs_patterns as GP
+import regime_core as RC
 import scenario_sheet
 
 KS = (2, 3, 4)
@@ -87,9 +89,11 @@ def cluster_week(X, w, seed=11, null=(N_NULL, NULL_PCT)):
     return len(order), np.array([remap[x] for x in lab]), significant, {**tests, "shown": k_show}
 
 
-def scenarios(sec, lat, lon, members, weeks, regimes_on, tag="", null=(N_NULL, NULL_PCT)):
+def scenarios(sec, lat, lon, members, weeks, regimes_on, days, tag="", null=(N_NULL, NULL_PCT)):
     """The clusters of each week. sec: a sector's daily member anomalies (days, M, lat, lon); regimes_on(w0, w1): the
-    centroids and their names the week's scenarios are matched with."""
+    centroids and their names the week's scenarios are matched with, without the warming to `days`, each day's date
+    (regime_core.Ref.circulation); the maps keep it, as anomalies against 1991-2020."""
+    circulation = RC.Ref().circulation(sec, days)
     w = np.sqrt(np.cos(np.deg2rad(lat)))[:, None] * np.ones((1, lon.size))
     rows = []
     for wi, (w0, w1) in enumerate(weeks):
@@ -100,7 +104,7 @@ def scenarios(sec, lat, lon, members, weeks, regimes_on, tag="", null=(N_NULL, N
         clusters = []
         for c in range(kc):
             m = X[lab == c].mean(0)
-            mw = (m * w).ravel()
+            mw = (circulation[w0 - 1 : w1].mean(0)[lab == c].mean(0) * w).ravel()
             mw = mw - mw.mean()
             cors = []
             for k in range(len(cent)):
@@ -182,6 +186,7 @@ def main() -> int:
         return 0
     season = GP.season_of(base.month)
     n_members = len(z["members"])
+    days = GP.valid_days(base)
     z500 = GP.member_anoms(z, base, ref, {"zg500": clim["zg500"]})["zg500"]  # (35, M, 73, 144)
     js = {
         "cycle": a.date,
@@ -199,7 +204,7 @@ def main() -> int:
         sec, lat, lon = GP.sector_cut(z500, spec)
         cent, _, _ = ref.centroids(sk, season)
         names = [ref.regime_name(sk, season, k) for k in range(GP.K)]
-        rows = scenarios(sec, lat, lon, z["members"], GP.WEEKS, lambda _w0, _w1, c=cent, n=names: (c, n), sk)
+        rows = scenarios(sec, lat, lon, z["members"], GP.WEEKS, lambda _w0, _w1, c=cent, n=names: (c, n), days, sk)
         draw(
             rows,
             spec,

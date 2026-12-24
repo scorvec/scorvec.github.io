@@ -342,9 +342,9 @@ def pca(X: np.ndarray, w: np.ndarray, keep: float = VAR_KEEP):
     return D @ Vt[:r].T, var[:r], float(share[r - 1])
 
 
-def nearest_regimes(ref, zc: np.ndarray, season: str, sks: list[str]) -> dict:
-    """{sector: (name, r)}: the regime_core centroid (ref, a regime_core.Ref) nearest the cluster's mean 500 hPa anomaly;
-    "no regime" below 0.25."""
+def nearest_regimes(ref, zc: np.ndarray, day: dt.date, sks: list[str]) -> dict:
+    """{sector: (name, r)}: the regime_core centroid (ref, a regime_core.Ref) nearest the cluster's mean 500 hPa anomaly
+    about `day`, in that day's season and without the warming; "no regime" below 0.25."""
     import regime_core as RC
 
     g = np.full((73, 144), np.nan)
@@ -352,8 +352,8 @@ def nearest_regimes(ref, zc: np.ndarray, season: str, sks: list[str]) -> dict:
     out = {}
     for sk in sks:
         sec, _, _ = RC.sector_cut(g, RC.SECTORS[sk])
-        lab, corr = ref.classify(sec[None], sk, season)
-        out[sk] = {"name": ref.name(sk, season, int(lab[0])), "r": round(float(corr[0]), 2)}
+        lab, corr = ref.classify_dated(sec[None], [day], sk)
+        out[sk] = {"name": ref.name(sk, RC.season_of_date(day), int(lab[0])), "r": round(float(corr[0]), 2)}
     return out
 
 
@@ -532,7 +532,7 @@ def run(
     result, nbytes = {}, 0
     for pi, P in enumerate(per):
         ins, dates, w, mi = P["ins"], P["dates"], P["w"], P["mi"]
-        season = RC.season_of_date(dt.date.fromisoformat(dates[len(dates) // 2]))
+        middle = dt.date.fromisoformat(dates[len(dates) // 2])
         W = w / w.sum()
         # a block's layers: the four-ensemble mean of both fields (metres, tenths of a hectopascal), then what passed;
         # the hemisphere's first and bare, South America's after them as "sa/<name>"
@@ -558,7 +558,7 @@ def run(
                 }
                 if sks:
                     res["pattern"]["ends"] = [
-                        nearest_regimes(ref, mean[b][0] + e * pat["rz"], season, sks) for e in (-1, 1)
+                        nearest_regimes(ref, mean[b][0] + e * pat["rz"], middle, sks) for e in (-1, 1)
                     ]
                 lay[b][0].extend([f"{dk}.z", f"{dk}.m"])
                 lay[b][1].extend([pat["rz"], pat["rm"] * 10])

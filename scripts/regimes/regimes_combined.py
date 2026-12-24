@@ -240,7 +240,7 @@ def main() -> int:
             "intervals at 98% of month × lead × sector combinations). "
             "Each model: members' 5-day-mean 500 hPa anomalies\nassigned to k-means regimes (NCEP/NCAR R1 1991–2020; "
             "cold set Oct–Mar, warm Apr–Sep, each day in its own season's set; 'no regime' below pattern correlation "
-            "0.25). GEPS/GEFS de-drifted with their hindcasts; AIFS-ENS, IFS-ENS and AIFS-SUBS (ECMWF's beta "
+            "0.25), less the height trend by latitude since 1991–2020. GEPS/GEFS de-drifted with their hindcasts; AIFS-ENS, IFS-ENS and AIFS-SUBS (ECMWF's beta "
             "sub-seasonal model, run for this site) against ERA5 1991–2020 (drift correction accruing).\nHatched weeks: neither hindcast beats the better of persistence and "
             "climatology significantly (year-block bootstrap, 95%)" + sk_note + ".\n"
             "Second small number: the forecast minus the normal (NCEP R1 1991–2020 share of days in that regime within "

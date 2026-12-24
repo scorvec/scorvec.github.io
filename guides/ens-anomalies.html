@@ -574,6 +574,8 @@ none.</p>
 <li><b>The patterns:</b> four per sector and season from NCEP/NCAR reanalysis 1991&ndash;2020 (k-means on 5-day mean
 height anomalies), one set for October&ndash;March and one for April&ndash;September. They are the patterns of the
 <a href="/subseasonal.html">extended-range page</a>, which still gives every day to its nearest pattern.</li>
+<li><b>The warming:</b> a linear height trend by latitude (ERA5 1979&ndash;2025, 4.5 to 8.5&nbsp;m a decade) is taken
+off every anomaly first, so that the warming since 1991&ndash;2020 does not pass for a ridge. The maps keep it.</li>
 <li><b>The index:</b> the projection of a member's 5-day running mean anomaly on each pattern, in standard deviations
 of the same projection over the season's 1991&ndash;2020 days.</li>
 <li><b>The label:</b> a member is in a regime on the days of a spell of at least five days with that regime's index
@@ -667,7 +669,7 @@ third of the members lie beyond them. B is the end with the higher mean height o
 standard deviations (root mean square over the region's two fields) and as the largest height, pressure and, over
 South America, temperature differences inside the region.</li>
 <li><b>Nearest regime:</b> in the regime sectors, the regime whose pattern correlates best with the end's 500&nbsp;hPa
-anomaly (no regime below 0.25).</li>
+anomaly, less the warming (no regime below 0.25).</li>
 <li><b>Each member's place:</b> its position along the pattern, in standard deviations of the members about their own
 ensemble's mean, a row per ensemble; the tick is the ensemble's mean, so an ensemble that sits apart shows.</li>
 </ul>

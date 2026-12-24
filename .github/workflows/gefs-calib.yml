@@ -14,6 +14,10 @@ on:
         description: "Replace gefs_patterns_calib.npz in release gefs-ref-v3"
         type: boolean
         default: false
+      regimes:
+        description: "Only the regime page's hindcast labels (artifact regime-hindcast-gefs, committed by hand)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,7 +30,39 @@ env:
   PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
 
 jobs:
+  # scripts/regimes/data/regime_hindcast_gefs.npz: rerun when the regimes or what is taken out of the fields change
+  regimes:
+    if: ${{ inputs.regimes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/gefs
+            scripts/regimes
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet numpy scipy "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: Inputs (releases gefs-clim-v3, gefs-ref-v3)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download gefs-clim-v3 --repo "$GITHUB_REPOSITORY" -p 'gefs_hind2_*.npz' -D /tmp/hind
+          gh release download gefs-ref-v3 --repo "$GITHUB_REPOSITORY" -p gefs_patterns_ref.npz -D /tmp/archive/gefs_ref/patterns
+      - name: Label
+        env:
+          DATA_ARCHIVE: /tmp/archive
+        run: python scripts/regimes/build_regime_hindcast.py --model gefs --hind /tmp/hind
+      - uses: actions/upload-artifact@v7
+        with:
+          name: regime-hindcast-gefs
+          path: scripts/regimes/data/regime_hindcast_gefs.npz
+          retention-days: 14
   build:
+    if: ${{ !inputs.regimes }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:

@@ -105,7 +105,7 @@ def main() -> int:
         "for Apr–Sep; every day is classified with the set of its own season, and regimes whose cold and warm patterns "
         "correlate ≥ 0.6 share a colour. A member-day\nwith pattern correlation below 0.25 to its nearest centroid is "
         "'no regime'. Members de-drifted against the lead-matched GEFSv12 reforecast climatology (2000–2019) with the "
-        "operational drift removed, re-based to 1991–2020. Hatched weeks: the reforecast hit rate is not significantly "
+        "operational drift removed, re-based to 1991–2020, less the height trend by latitude since. Hatched weeks: the reforecast hit rate is not significantly "
         "above the better of persistence and climatology (year-block bootstrap, 95%)."
     )
     for sk, spec in RC.SECTORS.items():

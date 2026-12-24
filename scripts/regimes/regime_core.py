@@ -18,6 +18,11 @@ keep one colour and one stacking position, so a band that continues across Oct 1
 0.65; the cold Alaskan ridge and the warm Hudson Bay ridge have no counterpart - r -0.68 with each other - and are
 families of their own).
 
+WARMING. 500 hPa height rises with the warming, so a day of 2026 lies above the 1991-2020 normal before any weather.
+Every field is therefore read less a linear trend by latitude (`Ref.circulation`: ERA5 1979-2025, the slope the SEAS5
+regimes use, zero at the centre of 1991-2020), forecasts, observed days, hindcasts and the R1 base period alike. Only
+the trend by latitude: its east-west part is significant nowhere (FDR 10 %) and would take real circulation with it.
+
 LABELS. A label is the regime index WITHIN the set of that day (0..3, frequency-ordered as in regimes.nc) or 4 = no
 regime; -1 = missing. `family_probs` turns labels into probabilities per family, "no regime" last.
 
@@ -58,6 +63,7 @@ LONG_WEEKS = [*WEEKS, (36, 42), (43, 46)]  # a 46-day run; the last is short
 NONE_COLOR = "#cfcbc4"
 INK, MUTED = "#2f2c28", "#5a5650"  # both pass WCAG AA (4.5:1) on white
 FAMILY_MIN_R = 0.6
+BASE_CENTRE = 2006.0  # the middle of 1991-2020, where the warming is counted from
 
 # Families: one colour and one stacking slot per pattern, across the two seasonal sets. `cold`/`warm` = the regime
 # index in that set (None = the family does not exist in that set). Verified by build_regimes_ref.py against the
@@ -116,6 +122,7 @@ class Ref:
         self.lat = {sk: z[f"lat_{sk}"].astype("float64") for sk in SECTORS}
         self.lon = {sk: z[f"lon_{sk}"].astype("float64") for sk in SECTORS}
         self.names = self.meta["names"]
+        self.trend = z["trend_lat"].astype("float64")  # m per year, 80N -> 20N
         self.pstat = {k[6:]: z[k].astype("float64") for k in z.files if k.startswith("pstat_")}
 
     def centroids(self, sk, season):
@@ -126,8 +133,16 @@ class Ref:
             return "no regime"
         return self.names.get(f"{sk}_{season}_{k}", f"R{k + 1}")
 
+    def circulation(self, field, dates):
+        """field (days, ..., lat, lon) sector anomalies against 1991-2020 (m), dates (days,) -> less the warming since
+        (see the module docstring)."""
+        a = np.asarray(field, dtype="float64")
+        yr = np.array([d.year + (doy(d) - 0.5) / 366.0 for d in map(parse_date, dates)])
+        w = (yr - BASE_CENTRE)[:, None] * self.trend[None]  # (days, lat)
+        return a - w.reshape(len(yr), *(1,) * (a.ndim - 3), -1, 1)
+
     def classify(self, field, sk, season):
-        """field (n, lat, lon) smoothed sector anomalies (m) -> (labels, pattern correlation with the nearest
+        """field (n, lat, lon) smoothed sector anomalies without the warming (m) -> (labels, pattern correlation with the nearest
         centroid); label NONE when that correlation is below R_MIN. Nearest = weighted Euclidean, as the build."""
         cent, lat, lon = self.centroids(sk, season)
         w = np.sqrt(np.clip(np.cos(np.deg2rad(lat)), 0, None))[:, None] * np.ones((1, lon.size))
@@ -141,14 +156,16 @@ class Ref:
         return np.where(corr < R_MIN, NONE, lab).astype("int8"), corr
 
     def classify_dated(self, field, dates, sk):
-        """Each row classified with the set of its own date's season. field (n, lat, lon), dates (n,)."""
+        """Each row less the warming to its date (circulation), classified with the set of that date's season. field (n,
+        lat, lon), dates (n,)."""
+        field = self.circulation(field, dates)
         seasons = np.array([season_of_date(d) for d in dates])
         lab = np.full(len(dates), -1, "int8")
         corr = np.full(len(dates), np.nan)
         for s in SEASONS:
             m = seasons == s
             if m.any():
-                lab[m], corr[m] = self.classify(np.asarray(field)[m], sk, s)
+                lab[m], corr[m] = self.classify(field[m], sk, s)
         return lab, corr
 
     def projection(self, field, sk, season):
@@ -168,8 +185,8 @@ class Ref:
     def classify_series(self, field, dates, sk):
         """The strong-and-persistent labels (see the module docstring) of a daily series: field (days, [members,] lat,
         lon) smoothed sector anomalies, dates (days,) -> labels (days, [members]) within each day's set; -1 where the
-        field is missing."""
-        a = np.asarray(field, dtype="float64")
+        field is missing. The warming to each date is taken out here (circulation)."""
+        a = self.circulation(field, dates)
         shape = a.shape[:-2]
         a = a.reshape(len(dates), -1, *a.shape[-2:])
         n, m = a.shape[:2]
