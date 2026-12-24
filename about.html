@@ -15,13 +15,13 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ProfilePage","url":"https://scorvec.com/about.html",
  "mainEntity":{"@type":"Person","@id":"https://scorvec.com/#person","name":"Shawn Corvec","url":"https://scorvec.com/",
-  "jobTitle":"Meteorologist and atmospheric scientist","image":"https://scorvec.com/profile.jpg",
+  "jobTitle":"Meteorologist and atmospheric scientist","image":"https://scorvec.com/profile.jpg","email":"mailto:shawn@scorvec.com",
   "sameAs":["https://www.linkedin.com/in/shawn-corvec-35895b231/","https://scholar.google.com/citations?user=EYLRCJIAAAAJ&hl=en",
             "https://www.researchgate.net/profile/Shawn-Corvec","https://github.com/scorvec"]}}
 </script>
-<!-- About page: the personal introduction and resume, kept apart from the product pages. The header's About menu
+<!-- About page: the personal introduction and how to get in touch, kept apart from the product pages. The header's About menu
      and the footer's second group link to it. -->
-<link rel="stylesheet" href="/assets/site.css?v=65dc4e81a0">
+<link rel="stylesheet" href="/assets/site.css?v=10d3f43c81">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); }
@@ -38,6 +38,8 @@
   .me h1 { margin: 0.2rem 0 0.2rem; text-align: left; }
   .role { margin: 0 0 1.2rem; color: var(--muted); font-size: 1.1rem; }
   .me p { max-width: 82ch; }
+  .me .mail { margin: 1.4rem 0 0; padding: 0.8rem 1.1rem; background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 6px; font-size: 1.15rem; }
+  .mail a { color: var(--accent); font-weight: 600; white-space: nowrap; }
   .go { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.6rem 0 0; }
   .profiles { margin: 2.4rem 0 0; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
   .profiles h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
@@ -236,7 +238,6 @@
           <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
             <ul>
               <li><a href="/about.html" aria-current="page">About me</a></li>
-              <li><a href="/resume.html">Resume</a></li>
               <li><a href="/research.html">Publications</a></li>
               <li><a href="/topics/">Explainers</a></li>
               <li><a href="/guides/">Methods</a></li>
@@ -260,18 +261,17 @@
       <p>Numerical weather prediction, operational forecasting, and the weather behind energy markets.</p>
       <p>I am a US-based meteorologist with experience across research and operations: model physics development at Environment and Climate Change Canada, aviation forecasting, and weather for energy trading.</p>
       <p>I built this site with Claude as a set of live tools for the meteorological community: around forty products computed from open model and observation data by automated pipelines, each with a guide to its method and data.</p>
+      <p class="mail">Questions, corrections or ideas? Email me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
       <div class="go">
-        <a class="button" href="/resume.html">Resume</a>
+        <a class="button button--secondary" href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a>
         <a class="button button--secondary" href="/research.html">Publications</a>
         <a class="button button--secondary" href="/">The products</a>
       </div>
     </div>
   </section>
   <section class="profiles">
-    <h2>Contact</h2>
+    <h2>Elsewhere</h2>
     <ul>
-      <li><a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></li>
-      <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
       <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
       <li><a href="https://www.researchgate.net/profile/Shawn-Corvec" rel="noopener">ResearchGate</a></li>
       <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
@@ -298,7 +298,7 @@
   </section>
   <section class="notes" id="how">
     <h2>How it is made</h2>
-    <p>The products are built by automated pipelines in GitHub Actions from open model and observation data and are published without review by a person. The code is written with Claude, Anthropic's AI model. The studies and explainers are written by Claude at my direction, say so in their bylines and are not peer reviewed. Errors in the data, figures or text can be reported as an <a href="https://github.com/scorvec/scorvec.github.io/issues" rel="noopener">issue on GitHub</a>.</p>
+    <p>The products are built by automated pipelines in GitHub Actions from open model and observation data and are published without review by a person. The code is written with Claude, Anthropic's AI model. The studies and explainers are written by Claude at my direction, say so in their bylines and are not peer reviewed. Errors in the data, figures or text can be reported by <a href="mailto:shawn@scorvec.com">email</a> or as an <a href="https://github.com/scorvec/scorvec.github.io/issues" rel="noopener">issue on GitHub</a>.</p>
   </section>
 </main>
 <!-- sf:start -->
@@ -318,12 +318,12 @@
       <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
       <ul>
         <li><a href="/about.html">About</a></li>
-        <li><a href="/resume.html">Resume</a></li>
         <li><a href="/research.html">Publications</a></li>
         <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
         <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
         <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
       </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
     </div>
   </div>
 </footer>

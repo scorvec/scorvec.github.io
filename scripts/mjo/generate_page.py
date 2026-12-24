@@ -37,7 +37,6 @@ NAV = """<nav>
   <a href="index.html" class="nav-name">Shawn Corvec</a>
   <ul class="nav-links">
     <li><a href="index.html">Home</a></li>
-    <li><a href="resume.html">Resume</a></li>
     <li><a href="research.html">Research</a></li>
     <li><a href="mjo.html" class="active">MJO</a></li>
   </ul>

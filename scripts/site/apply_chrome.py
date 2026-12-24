@@ -24,7 +24,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 # ── the navigation, as data ──────────────────────────────────────────────────
-# Five menus BY THEME. The product menus hold products only; the person (about, resume, publications, profiles)
+# Five menus BY THEME. The product menus hold products only; the person (about, publications, profiles)
 # lives in PERSONAL, apart.
 # A page lives under its topic whatever model it comes from. A group is (title, blurb, columns), its columns
 # (subtitle, items) and its items (href, label, what, when, note): the menus show the label with its short note,
@@ -489,7 +489,8 @@ PRODUCTS = [
 ]
 
 # The person, kept apart from the products: one "About" item at the far right of the header,
-# behind a divider, and its own footer group. External profiles open in the same tab like every other link.
+# behind a divider, and its own footer group, which gives the address to write to. External profiles open in the same tab like every other link.
+EMAIL = "shawn@scorvec.com"
 PROFILES = [
     ("https://github.com/scorvec", "GitHub"),
     ("https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en", "Google Scholar"),
@@ -498,7 +499,6 @@ PROFILES = [
 # the explainers and the site's methods index (every product's Methods page) sit here too
 PERSONAL = [
     ("/about.html", "About me"),
-    ("/resume.html", "Resume"),
     ("/research.html", "Publications"),
     ("/topics/", "Explainers"),
     ("/guides/", "Methods"),
@@ -598,7 +598,7 @@ PAGES = [
     dict(path="aifs-aam-budget.html", mode="after-body"),  # static study, built offline
     dict(path="torque-enso.html", mode="after-body"),  # static study, scripts/mjo/src/torque_enso_page.py
     dict(path="solar-strat.html", mode="after-body"),  # static study, scripts/strat/solar_strat_page.py
-    dict(path="about.html", mode="after-body"),  # the person: bio, resume, publications, profiles
+    dict(path="about.html", mode="after-body"),  # the person: bio, contact, publications, profiles
     dict(path="climate.html", mode="after-body"),
     dict(
         path="research.html",
@@ -609,15 +609,7 @@ PAGES = [
             ('class="scholar-link"', 'class="button button--secondary"'),  # the standard outlined button
         ],
     ),
-    dict(
-        path="resume.html",
-        mode="nav",
-        fixes=[
-            ("    min-height: 100vh;\n    padding-top: 57px;", "    min-height: calc(100vh - 57px);"),
-            ("    position: sticky;\n    top: 57px;", "    position: sticky;\n    top: 64px;"),
-            ("    position: sticky;\n    top: 56px;", "    position: sticky;\n    top: 64px;"),
-        ],
-    ),
+    # resume.html: retired, now a redirect stub to about.html (no chrome)
     dict(
         path="stats.html",
         mode="nav",
@@ -672,21 +664,17 @@ HEAD_SNIPPET = '<link rel="stylesheet" href="/assets/site.css">\n<script src="/a
 
 # ── web fonts: one Google Fonts request per page, for exactly the families it draws ─────────────────────────────
 # site.css sets the type on every page (Source Serif 4 for titles, Source Sans 3 for text), and its html-prefixed
-# rules outrank the families a page names itself, so those two are all most pages render. A page that draws another
-# family (a monospace column, canvas or chart text) lists it in FONT_EXTRA. Every other Google Fonts tag in the
+# rules outrank the families a page names itself, so those two are all the pages render. Every other Google Fonts tag in the
 # head is dropped: the families a page still names but never renders cost a render-blocking request each.
 FONT_BASE = (
     "Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400",
     "Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400",
 )
-FONT_EXTRA = {
-    "resume.html": ("DM+Mono:wght@400",),  # the dates and tags column (--mono)
-}
 _FONT_TAG = re.compile(r'[ \t]*<link\b[^>]*\bhref="https://fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*>[ \t]*\n?')
 
 
-def font_links(path: str) -> str:
-    fams = "&".join("family=" + f for f in FONT_BASE + FONT_EXTRA.get(path, ()))
+def font_links() -> str:
+    fams = "&".join("family=" + f for f in FONT_BASE)
     return (
         '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
@@ -716,7 +704,7 @@ def css_first(html: str) -> str:
     return head[:at] + tag + head[at:] + rest
 
 
-def with_fonts(html: str, path: str) -> str:
+def with_fonts(html: str) -> str:
     """The page's head with its one font block where its first font tag was (else right before the site
     stylesheet); every other font tag removed."""
     end = html.find("</head>")
@@ -724,7 +712,7 @@ def with_fonts(html: str, path: str) -> str:
     first = _FONT_TAG.search(head)
     css = re.search(r'[ \t]*<link rel="stylesheet" href="/assets/site\.css', head)
     at = first.start() if first else css.start() if css else len(head)  # no font tag before `at`
-    return head[:at] + font_links(path) + _FONT_TAG.sub("", head[at:]) + rest
+    return head[:at] + font_links() + _FONT_TAG.sub("", head[at:]) + rest
 
 
 # ── cache-busting: the shared assets carry their content hash, so a new page never runs with yesterday's script ─
@@ -1004,7 +992,6 @@ def footer_html(dark: bool) -> str:
     ]
     me = [
         ("/about.html", "About"),
-        ("/resume.html", "Resume"),
         ("/research.html", "Publications"),
         ("https://github.com/scorvec", "GitHub"),
         ("https://www.linkedin.com/in/shawn-corvec-35895b231/", "LinkedIn"),
@@ -1024,7 +1011,9 @@ def footer_html(dark: bool) -> str:
         "    </div>\n"
         '    <div class="sf-group sf-group--me">\n      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>\n      <ul>\n'
         + li(me)
-        + "\n      </ul>\n    </div>\n"
+        + "\n      </ul>\n"
+        f'      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:{EMAIL}">{EMAIL}</a></p>\n'
+        "    </div>\n"
         "  </div>\n</footer>\n<!-- sf:end -->"
     )
 
@@ -1108,7 +1097,7 @@ def stamp(cfg: dict) -> tuple[str, str]:
     html = css_first(html)
 
     html = head_tags(html)
-    html = version_assets(with_fonts(html, cfg["path"]))
+    html = version_assets(with_fonts(html))
     if cfg.get("local_assets"):
         html = version_local(html, cfg["path"], cfg["local_assets"])
 

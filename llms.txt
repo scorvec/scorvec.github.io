@@ -7,7 +7,6 @@
 
 ## About the author
 - [About](https://scorvec.com/about.html): background and the data licences behind the site
-- [Resume](https://scorvec.com/resume.html)
 - [Publications](https://scorvec.com/research.html): peer-reviewed work on convection and physics
   parameterization, orographic drag and vertical coordinates in the Canadian GEM model (Monthly
   Weather Review, JAMES), and the tropical circulation of the mid-Pliocene (Climate of the Past)

@@ -15,8 +15,8 @@ pages draw on them:
     (max-width up to 1000 px); superscripts, generated content, icons and drawn text (svg, canvas, maps) are exempt;
   - a page's table of forecast-model colours agrees with the figures' (scripts/lib/palette.py MODEL);
   - every page carries the site header and the site footer (apply_chrome's stamps), restyles neither (no bare
-    ``footer`` rule) and sets its title in the one weight (an h1 rule's font-weight is 600; the homepage's hero and
-    the resume's name are their own).
+    ``footer`` rule) and sets its title in the one weight (an h1 rule's font-weight is 600; the homepage's hero is
+    its own).
 
     python scripts/site/style_check.py            # exit 1 with one line per finding
 """
@@ -135,7 +135,7 @@ def model_colours(rel: str, html: str) -> list[str]:
 
 
 OWN_FOOTER = {"skewt/index.html"}  # the explorer fills the window: its credits line is its footer
-OWN_TITLE = {"index.html", "resume.html"}
+OWN_TITLE = {"index.html"}
 H1_RULE = re.compile(r"(?:^|[};])\s*([^{};@]*\bh1)\s*\{([^}]*)\}")
 WEIGHT = re.compile(r"font-weight:\s*([\w]+)|font:\s*(\d00)\s")
 
