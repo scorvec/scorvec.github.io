@@ -429,8 +429,11 @@ def winds_offset(e: pd.DataFrame) -> dict:
     noon = e.index + pd.Timedelta(hours=12)  # ERA5's daily means
     ok = np.flatnonzero(init <= noon[-1])[-OFFSET_RUNS:]
     out = {}
+    t, t0 = (
+        x.as_unit("ns").asi8 for x in (init, noon)
+    )  # one unit: pandas 3 reads the two files' dates in different ones
     for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
-        era = np.interp(init[ok].asi8, noon.asi8, e[f"aam_{reg}"].to_numpy())
+        era = np.interp(t[ok], t0, e[f"aam_{reg}"].to_numpy())
         out[key] = float(np.nanmean(era - a.fc_mean.sel(region=key).values[ok]))
     return out
 
