@@ -202,14 +202,16 @@ def fit_y(ax, x, series, t0, t1, pad: float = 0.07) -> None:
 
 def forecast_mark(ax, t, label: bool = True) -> None:
     ax.axvline(t, color=MUTED, lw=1.1, ls=":")
+    lo, hi = ax.get_xlim()
+    late = mdates.date2num(t) > hi - 0.1 * (hi - lo)  # fifteen days of two years leave no room after the line
     if label:
         ax.annotate(
             "forecast",
             (t, 1),
             xycoords=("data", "axes fraction"),
-            xytext=(4, -4),
+            xytext=(-4 if late else 4, -4),
             textcoords="offset points",
-            ha="left",
+            ha="right" if late else "left",
             va="top",
             fontsize=9.5,
             color=MUTED,

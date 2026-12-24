@@ -1011,23 +1011,19 @@ def plot_probs(doc: dict, out: Path) -> None:
             pz = max(0.0, 1.0 - pn - pp)
             for left, frac, col in ((0.0, pn, cold), (pn, pz, mid), (pn + pz, pp, warm)):
                 ax.barh(y, frac * bw, left=x0 + left * bw, height=bh, color=col, lw=0)
-            # a share is printed inside its own colour where that is wide enough, else on the neutral part beside
-            # it where that has the room, else not at all
-            room = pz - 0.24 * ((pn < 0.27) + (pp < 0.27))
-            for frac, edge, inner, ha in ((pn, x0, x0 + pn * bw, "left"), (pp, x0 + bw, x0 + (pn + pz) * bw, "right")):
-                inside = frac >= 0.27
-                if not inside and room < 0:
+            # a share is printed on its own colour or, where that is too narrow, not at all
+            for left, frac, ink in ((0.0, pn, "white"), (pn, pz, INK), (pn + pz, pp, "white")):
+                if frac < 0.27:
                     continue
-                d = 0.03 if ha == "left" else -0.03
                 ax.text(
-                    (edge if inside else inner) + d,
+                    x0 + (left + frac / 2) * bw,
                     y,
-                    f"{frac * 100:.0f}%" + ("*" if raw and ha == "right" else ""),
-                    ha=ha,
+                    f"{frac * 100:.0f}%" + ("*" if raw else ""),
+                    ha="center",
                     va="center",
                     fontsize=8.6,
                     fontweight="bold",
-                    color="white" if inside else INK,
+                    color=ink,
                 )
     ax.set_xlim(-0.5, W - 0.5)
     ax.set_ylim(-0.5, n - 0.5)

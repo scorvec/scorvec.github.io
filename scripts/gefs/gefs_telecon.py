@@ -468,12 +468,15 @@ def _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members, bi
 
 
 def plot_plumes(ref, base, prev_date, fc, pfc, obs, cpc, n_members, out: Path, model=GEFS):
+    import house
+
     plt = _plt()
     for sid in [i for i in ref.ids if i in fc]:
         fig = plt.figure(figsize=(12.4, 5.6))
-        ax = fig.add_axes([0.06, 0.13, 0.925, 0.77])
+        ax = fig.add_axes([0.06, 0.13, 0.91, 0.77])
         _plume_panel(ax, ref, sid, base, prev_date, fc, pfc, obs, cpc, n_members, big=True)
         ax.legend(fontsize=8, ncol=3, loc="lower left", framealpha=0.92)
+        house.legend_room(ax)
         fig.suptitle(
             f"{model.long}, {n_members} members · init {model.init(base)} 00Z"
             + (f" · dashed: previous run {GP.parse_date(prev_date):%b %d}" if prev_date else "")

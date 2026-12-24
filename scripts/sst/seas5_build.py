@@ -1312,11 +1312,7 @@ def render_global_maps(ym: str, prev: str | None, out_dir: Path, only=None) -> d
                 f"SEAS5 {label}: change since the {prev_lbl} · {plabel} · {issue_lbl}",
                 "Each issue's ensemble mean anomalised against its own start-month hindcast, so this is the shift in the forecast, not drift. Periods the earlier issue does not cover are not drawn."
                 + _test_sentence(frac, True),
-                (
-                    f"change in % of normal (points), {issue_lbl} minus {prev_lbl}"
-                    if var in ("sf", "sdp")
-                    else f"change in ensemble-mean anomaly ({units}), {issue_lbl} minus {prev_lbl}"
-                ),
+                ("change in % of normal (points)" if var in ("sf", "sdp") else f"change in the anomaly ({units})"),
                 out,
             )
             entry["chg"][key] = dict(file=out.name, mean=float(np.nanmean(c)), sig=round(frac, 3))

@@ -864,9 +864,10 @@ def plot_plumes(pat, cycle, prev_cycle, fc, pfc, obs, cpc):
     base = pd.Timestamp(cycle)
     for sid in [i for i in pat.ids if i in fc]:
         fig = plt.figure(figsize=(12.4, 5.6))
-        ax = fig.add_axes([0.06, 0.11, 0.925, 0.79])
+        ax = fig.add_axes([0.06, 0.11, 0.91, 0.79])
         _plume_panel(ax, pat, sid, base, prev_cycle, fc, pfc, obs, cpc, big=True)
         ax.legend(fontsize=8, ncol=3, loc="lower left", framealpha=0.92)
+        house.legend_room(ax)
         fig.suptitle(
             f"GEPS extended ensemble, 21 members · init {base:%Y-%m-%d} 00Z"
             + (f" · dashed: previous run {pd.Timestamp(prev_cycle):%b %d}" if prev_cycle else ""),
