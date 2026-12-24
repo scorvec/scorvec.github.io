@@ -110,7 +110,13 @@ def places() -> list:
         p = f["properties"]
         if p["TYPE"] in ("Sovereign country", "Country", "Sovereignty", "Dependency", "Disputed"):
             out.append(
-                [p["NAME_EN"] if len(p["NAME"]) < 4 else p["NAME"], p["LABEL_X"], p["LABEL_Y"], p["MIN_LABEL"], 0]
+                [
+                    {"United States of America": "United States"}.get(p["NAME"], p["NAME"]),
+                    p["LABEL_X"],
+                    p["LABEL_Y"],
+                    p["MIN_LABEL"],
+                    0,
+                ]
             )
     for f in get(NE.format("ne_10m_populated_places"))["features"]:
         p = f["properties"]
@@ -123,7 +129,7 @@ def places() -> list:
         for r, i, j, s in zip(out, x, y, seen, strict=True)
         if s
     ]
-    return sorted(rows, key=lambda r: (r[3], r[4]))
+    return sorted(rows, key=lambda r: r[3] - (3 if r[4] == 0 else 0))  # a country before the cities in it
 
 
 def main() -> None:
