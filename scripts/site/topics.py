@@ -46,6 +46,114 @@ def img(path: str, alt: str, cap: str = "") -> dict:
 # interactive product lives, related topics and references.
 TOPICS = [
     dict(
+        slug="roni",
+        term="RONI and ONI: how El Niño is measured",
+        short="RONI vs ONI",
+        now="enso",
+        alt=[
+            "Relative Oceanic Niño Index",
+            "Oceanic Niño Index",
+            "RONI vs ONI",
+            "Niño-3.4",
+            "relative Niño-3.4",
+            "El Niño strength",
+        ],
+        title="RONI vs ONI: what the El Niño numbers mean, with today's values",
+        desc="Why El Niño has several numbers at once, what RONI and ONI measure, why NOAA switched to RONI in 2026, "
+        "how past events compare on both, and the latest values.",
+        body=r"""
+<p>El Niño is measured by how much warmer than normal the sea surface is in one box of the central Pacific,
+<b>Niño-3.4</b> (5°S–5°N, 170–120°W). The two indices do different things with that number:</p>
+<ul>
+<li><b>ONI</b>, the Oceanic Niño Index, is the three-month mean of it.</li>
+<li><b>RONI</b>, the <i>Relative</i> Oceanic Niño Index, first takes away how much warmer than normal the whole tropics
+are. It has been the official index of NOAA's Climate Prediction Center (CPC) since February 2026.</li>
+</ul>
+
+<h2>Why take the tropics away</h2>
+<p>Tropical rain gathers where the sea is warm <i>compared with the rest of the tropics</i>, and as the tropics warm, the
+temperature needed for deep convection rises with them (Johnson and Xie, 2010). It is the shift of that rain that
+changes the weather elsewhere. When all the tropical oceans are warm, ONI counts the shared warmth as El Niño and reads too high. It
+makes La Niña look too weak for the same reason. RONI measures the contrast (van Oldenborgh et al., 2021; L'Heureux et al., 2024).</p>
+
+<h2>The arithmetic, on one day</h2>
+<p>$$\mathrm{RONI} = k\,\big(\text{Niño-3.4} - \text{tropical mean, 20°S–20°N}\big)$$</p>
+<p>On 22 December 2026 Niño-3.4 was 3.62 °C above normal and the tropics as a whole 1.37 °C, so the contrast was 2.25 °C.
+The factor $k$, about 1.2 in December, stretches the contrast so that it varies as much as ONI does and the same
+thresholds can be used. That gives +2.68 °C for the day. The index itself is the mean of three months.</p>
+
+<h2>How strong is strong</h2>
+<p>The same steps apply to La Niña with a minus sign.</p>
+<table class="nums">
+<thead><tr><th>RONI (°C)</th><th>Strength</th></tr></thead>
+<tbody>
+<tr><td>below 0.5</td><td>neutral</td></tr>
+<tr><td>0.5 to 1.0</td><td>weak</td></tr>
+<tr><td>1.0 to 1.5</td><td>moderate</td></tr>
+<tr><td>1.5 to 2.0</td><td>strong</td></tr>
+<tr><td>2.0 and above</td><td>very strong</td></tr>
+</tbody></table>
+<p>One season past 0.5 is not yet an episode: CPC asks for five overlapping three-month seasons in a row.</p>
+
+<h2>What it changes for past events</h2>
+<table class="nums">
+<thead><tr><th>Event</th><th>Peak ONI</th><th>Peak RONI</th></tr></thead>
+<tbody>
+<tr><td>El Niño 1982/83</td><td>+2.14</td><td>+2.40</td></tr>
+<tr><td>El Niño 1997/98</td><td>+2.37</td><td>+2.28</td></tr>
+<tr><td>El Niño 2015/16</td><td>+2.59</td><td>+2.25</td></tr>
+<tr><td>El Niño 2023/24</td><td>+1.99</td><td>+1.42</td></tr>
+<tr><td>La Niña 2020/21</td><td>−1.11</td><td>−1.46</td></tr>
+<tr><td>La Niña 2024/25</td><td>−0.46</td><td>−1.10</td></tr>
+<tr><td>El Niño 2026/27, to September–November</td><td>+2.73</td><td>+2.15</td></tr>
+</tbody></table>
+<p>The 2023/24 El Niño was strong by ONI and only moderate by RONI. The winter of 2024/25 missed the La Niña threshold on ONI
+and was a moderate La Niña on RONI. By September–November 2026 this El Niño had already passed every earlier peak since 1950 on ONI,
+but not those of 1982/83, 1997/98 and 2015/16 on RONI. (Values: CPC, as published in December 2026.)</p>
+
+<h2>The numbers on the El Niño monitor</h2>
+<ul>
+<li><b>How strong:</b> CPC's RONI for the last three months it has published. This is the one to quote.</li>
+<li><b>Where it is heading:</b> this site's estimate of RONI for the next season, made from daily satellite-based temperatures
+(NOAA OISST) and brought onto CPC's scale. A step of less than 0.2 °C counts as steady.</li>
+<li><b>Where the warmth is:</b> eastern, central or right across the Pacific, as explained below.</li>
+</ul>
+<p>"More numbers" adds the two halves of the arithmetic for the latest day, Niño-3.4 and the whole tropics, and the older ONI.</p>
+
+<h2>East-based or central: where the warmth sits</h2>
+<p>RONI and ONI say how strong an El Niño is, not where it is. Niño-3.4 lies in the middle of the Pacific, so two events
+with the same index can look quite different:</p>
+<ul>
+<li><b>East-based</b>, like 1982/83 and 1997/98: the warmth reaches the coast of South America.</li>
+<li><b>Central Pacific</b>, like 2009/10: the warmth stays near the Date Line.</li>
+<li><b>Basin-wide</b>, like 2015/16 and 2023/24: in between.</li>
+</ul>
+<p>The site sorts them with two indices from Takahashi et al. (2011), <b>E</b> for the eastern and <b>C</b> for the central
+Pacific, each in standard deviations. An event is east-based when E is larger than C by at least 1, central when C is larger by at
+least 1, and basin-wide otherwise. In the week to 22 December 2026 E was 6.0 and C 1.4, so this event is clearly
+east-based. The sea off Peru and Ecuador (the Niño-1+2 box) was 5.2 °C warmer than normal on 22 December, against 1.4 °C in the
+Niño-4 box near the Date Line.</p>
+<p>It matters because the rain and the weather far away respond to where the warmth is. The site compares
+<a href="/enso-forecasts.html#flavour">this event with past ones and the forecast for the season</a>, and shows
+<a href="/enso.html#imp_ec">what each kind has meant for the Americas</a>.</p>
+""",
+        figures=[
+            img(
+                "/assets/sst/daily_indices.webp",
+                "Daily Niño-3.4, tropical mean and relative Niño-3.4 sea surface temperature anomalies",
+                "Day by day: Niño-3.4, the tropical mean and the difference RONI is built from.",
+            ),
+        ],
+        live=("/enso.html", "Open the El Niño monitor, updated every day"),
+        related=["mjo-phase", "ssw-this-winter", "hadley-cell", "atmospheric-angular-momentum"],
+        refs=[
+            "L'Heureux, M. L., and co-authors, 2024: A relative sea surface temperature index for classifying ENSO events in a changing climate. <i>J. Climate</i>, 37, 1197–1211.",
+            "van Oldenborgh, G. J., and co-authors, 2021: Defining El Niño indices in a warming climate. <i>Environ. Res. Lett.</i>, 16, 044003.",
+            "Johnson, N. C., and S.-P. Xie, 2010: Changes in the sea surface temperature threshold for tropical convection. <i>Nature Geosci.</i>, 3, 842–845.",
+            "Takahashi, K., A. Montecinos, K. Goubanova, and B. Dewitte, 2011: ENSO regimes: Reinterpreting the canonical and Modoki El Niño. <i>Geophys. Res. Lett.</i>, 38, L10704.",
+        ],
+    ),
+    dict(
         slug="ssw-this-winter",
         term="Will there be a sudden stratospheric warming this winter?",
         short="SSW odds this winter",
@@ -827,6 +935,8 @@ STYLE = """
   .topic h1 { text-align: left; margin: 0 0 0.4rem; }
   .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
   .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
+  .topic .nums { border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+  .topic .nums :is(th, td) { padding: 0.4rem 1.6rem 0.4rem 0; text-align: left; border-bottom: 1px solid var(--rule); }
   .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
   .topic p, .topic li { line-height: 1.6; }
   .topic ul { padding-left: 1.2rem; }
@@ -1015,6 +1125,7 @@ DATA_CREDITS = [
         '<a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>',
     ),
     ("GEOS FP", "GEOS FP: NASA GMAO"),
+    ("OISST", "NOAA OISST v2.1 (NOAA NCEI / PSL); ONI and RONI: NOAA Climate Prediction Center"),
 ]
 
 
@@ -1029,7 +1140,7 @@ def hub_page(today: str) -> str:
     url = f"{SITE}/topics/"
     title = "Atmospheric dynamics explainers and live forecasts"
     desc = (
-        "The MJO phase, SSW odds, E–P flux, mountain torque, angular momentum, wave activity flux, eddy heat flux, "
+        "RONI and ONI, the MJO phase, SSW odds, E–P flux, mountain torque, angular momentum, wave activity flux, eddy heat flux, "
         "the Hadley cell and the dynamic tropopause, explained with live data."
     )
     ld = {

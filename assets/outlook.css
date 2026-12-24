@@ -289,15 +289,6 @@
   .chip .v { font-size: 1.6rem; font-weight: 600; margin-top: 0.15rem; line-height: 1.15;
              font-variant-numeric: tabular-nums; }
   .chip .s { font-size: 0.875rem; line-height: 1.35; color: var(--ink2); margin-top: 0.2rem; }
-  /* A value that is NOT the official published index, or not yet final: a warm cell and a PRELIM flag in its label,
-     because a number in the band reads as authoritative. */
-  .chip--prelim { background: #fff8e8; }
-  .pflag { display: inline-block; margin-left: 0.35em; padding: 0 0.3em;
-           font-size: 0.875rem; font-weight: 700; letter-spacing: 0.04em;
-           color: #6d4600; background: rgba(237,161,0,0.24);
-           border: 1px solid rgba(184,126,0,0.7); border-radius: 3px;
-           vertical-align: baseline; text-transform: uppercase; }
-  /* The footnote under the band: the basis for the asterisked numbers, read with them. */
   .chipnote { margin: -0.4rem 0 1rem; font-size: 0.875rem; line-height: 1.5; color: var(--ink2); max-width: 110ch; }
   .chipnote b { color: var(--ink); font-weight: 700; }
   .warm { color: var(--warm); } .cool { color: var(--cool); } .neut { color: var(--ink2); }

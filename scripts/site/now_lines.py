@@ -24,6 +24,9 @@ MAX_AGE = 4  # days
 SSW = "assets/sst/data/ssw_summary.json"
 SUBS = "assets/sst/data/runs/vortex_aifssubs.json"
 RMM = "assets/mjo/runs_rmm.json"
+CPC = "assets/sst/data/cpc_official.json"
+OISST = "assets/sst/data/enso_daily.json"
+MONTHS = [dt.date(2000, m, 1).strftime("%B") for m in range(1, 13)]
 # AIFS-SUBS starts (month, day) its hindcast covers with the whole run inside the season of sudden warmings. Of those
 # 280 hindcast members (7 start dates, 20 years, 2 members) 49 % have easterlies at 60N, 10 hPa on some day.
 SUBS_FROM, SUBS_TO = (12, 22), (2, 2)
@@ -117,7 +120,39 @@ def mjo(root: Path, now: dt.datetime) -> str | None:
     return line
 
 
-LINES = {"ssw": (ssw, (SSW, SUBS)), "mjo": (mjo, (RMM,))}
+def _season(key: str) -> str:
+    """A season's centre month, '2026-10' -> 'September–November 2026'."""
+    y, m = int(key[:4]), int(key[5:])
+    return f"{MONTHS[m - 2]}–{MONTHS[m % 12]} {y + (m == 12)}"
+
+
+def _strength(v: float) -> str:
+    """The event's class on RONI, as on the monitor."""
+    a = abs(v)
+    if a < 0.5:
+        return "neutral, neither El Niño nor La Niña"
+    name = "weak" if a < 1 else "moderate" if a < 1.5 else "strong" if a < 2 else "very strong"
+    return f"in a {name} {'El Niño' if v > 0 else 'La Niña'}"
+
+
+def enso(root: Path, now: dt.datetime) -> str | None:
+    """CPC's newest RONI, and the event's strength now: graded on the monitor's estimate of the season after it, the
+    OISST value less what it ran above CPC's in the newest season both have (onCpc in scripts/sst/pages/enso.html)."""
+    cpc, day = json.loads((root / CPC).read_text()), json.loads((root / OISST).read_text())
+    t = _time(day["latest"]["date"] + "T00")
+    if not _fresh(t, now):
+        return None
+    official, est = cpc["roni_2dp"], dict(zip(day["monthly"]["months"], day["monthly"]["roni"], strict=True))
+    last, new = max(official), day["latest"]["oni_month"]
+    both = max(k for k in est if k in official and est[k] is not None)
+    v = est[new] - (est[both] - official[both]) if new > last else official[last]
+    return (
+        f"As of {_day(t, True)}, the tropical Pacific is {_strength(v)}. The official index (RONI, from NOAA&rsquo;s "
+        f"Climate Prediction Center) was {official[last]:+.2f}&nbsp;°C for {_season(last)}."
+    )
+
+
+LINES = {"enso": (enso, (CPC, OISST)), "ssw": (ssw, (SSW, SUBS)), "mjo": (mjo, (RMM,))}
 _SLOT = re.compile(r'<p\b([^>]*\bdata-now="(\w+)"[^>]*)>.*?</p>', re.S)
 
 
