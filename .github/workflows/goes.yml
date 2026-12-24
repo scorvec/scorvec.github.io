@@ -1,17 +1,22 @@
 name: GOES-East viewer
 
-# One full-disc scan for goes.html: true-colour tiles and lightning (scripts/goes/disc.py), and, when asked, the map
-# (scripts/goes/build_map.py). Everything goes to the frames store; nothing is committed.
+# The last 48 hours of full-disc scans for goes.html, a new one every ten minutes (scripts/goes/live.py). One worker runs
+# for 5.5 hours; the schedule keeps one more waiting in the concurrency group, which starts when it ends, so a schedule
+# that fires late or seldom costs nothing. Everything goes to the frames store; nothing is committed.
 on:
+  schedule:
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
     inputs:
-      at:
-        description: "Newest scan starting by this UTC time, YYYY-MM-DDTHH:MM (empty: now)"
-        default: ""
       map:
-        description: "Also rebuild the map"
+        description: "Only rebuild the map (then raise MAP in goes.html)"
         type: boolean
         default: false
+      fill:
+        description: "Only fill the missing scans, on this many runners (0: the ordinary worker)"
+        type: choice
+        options: ['0', '4', '8']
+        default: '0'
 
 env:
   FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
@@ -24,36 +29,51 @@ env:
 permissions:
   contents: read
 
-concurrency:
-  group: goes
-  cancel-in-progress: false
-
 jobs:
-  disc:
+  live:
+    if: ${{ !inputs.map && (inputs.fill || '0') == '0' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 350
+    concurrency:
+      group: goes-live
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             scripts/goes
             scripts/lib
             scripts/models
-      - uses: actions/setup-python@v7
+      - &python
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install --quiet numpy h5py pillow boto3
-      - name: Map
-        if: ${{ inputs.map }}
-        run: |
-          python scripts/goes/build_map.py --out assets/goes/map
-          python scripts/lib/frames_store.py sync assets/goes/map
-      - name: True colour and lightning
-        env:
-          AT: ${{ inputs.at }}
-        run: python scripts/goes/disc.py --at "$AT" --out assets/goes
-      # the tiles first, the manifest that names them after
-      - name: Publish
-        run: |
-          time python scripts/lib/frames_store.py sync $(find assets/goes -mindepth 1 -maxdepth 1 -type d -name '2*' -printf '%p ')
-          python scripts/lib/frames_store.py sync assets/goes/latest.json
+      - &install
+        run: pip install --quiet numpy h5py pillow boto3
+      - run: python scripts/goes/live.py --minutes 330
+
+  fill:
+    if: ${{ !inputs.map && (inputs.fill || '0') != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.fill == '8' && '[0,1,2,3,4,5,6,7]' || '[0,1,2,3]') }}
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - run: python scripts/goes/live.py --shard ${{ matrix.shard }}/${{ inputs.fill }} --minutes 160
+
+  map:
+    if: ${{ inputs.map }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - run: python scripts/goes/build_map.py --out assets/goes/map
+      - run: python scripts/lib/frames_store.py sync assets/goes/map

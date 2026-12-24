@@ -218,6 +218,27 @@ def remote_object(s3, key: str) -> dict[str, dict]:
     return {key: {"etag": h.get("ETag", "").strip('"'), "size": h["ContentLength"]}}
 
 
+def child_dirs(s3, path: str) -> list[str]:
+    """The names of the directories directly under path/."""
+    pages = _list(s3, path.rstrip("/") + "/", delimiter="/")
+    return [c["Prefix"].rstrip("/").rsplit("/", 1)[-1] for page in pages for c in page.get("CommonPrefixes", [])]
+
+
+def read(s3, key: str) -> bytes | None:
+    """The object's bytes, or None if there is none."""
+    from botocore.exceptions import ClientError
+
+    def once():
+        return s3.get_object(Bucket=bucket(), Key=key)["Body"].read()
+
+    try:
+        return _call(once)
+    except ClientError as e:
+        if _missing(e):
+            return None
+        raise
+
+
 def local_listing(root: Path, path: str) -> dict[str, Path]:
     """key -> file for the file root/path, or every regular file under the directory root/path; manifests excepted."""
     p = root / path
@@ -395,12 +416,7 @@ def cmd_prune_cycles(specs: list[str], dry_run: bool) -> int:
         if not d or not CYCLE.fullmatch(floor):
             raise SystemExit(f"frames_store: prune-cycles {spec!r}: expected DIR:YYYYMMDDHH")
         d = _rel(d)
-        old = []
-        for page in _list(s3, d + "/", delimiter="/"):
-            for cp in page.get("CommonPrefixes", []):
-                name = cp["Prefix"].rstrip("/").rsplit("/", 1)[-1]
-                if CYCLE.fullmatch(name) and name < floor:
-                    old.append(name)
+        old = [name for name in child_dirs(s3, d) if CYCLE.fullmatch(name) and name < floor]
         for name in sorted(old):
             keys = sorted(remote_listing(s3, f"{d}/{name}"))
             if not dry_run:
