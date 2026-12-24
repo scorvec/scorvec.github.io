@@ -214,8 +214,8 @@ def ascat_band() -> xr.DataArray:
     """Observed daily-mean 10 m u, 5S-5N, on the 1-degree grid (empty outside the Pacific): the scatterometer strip the
     El Niño page's wind Hovmöller keeps (scripts/sst/eq_uwind_hovmoller.py), to about yesterday."""
     u = xr.open_dataset(U_OBS)["u"].load()
-    u = u.groupby(u.longitude.round()).mean()
-    u = u.assign_coords(time=pd.DatetimeIndex(u.time.values).normalize())
+    days = pd.DatetimeIndex(u.time.values).normalize()
+    u = u.groupby(u.longitude.round()).mean().assign_coords(time=days)  # the averaging drops the dates
     return u.transpose("time", "longitude").reindex(longitude=np.arange(360.0))
 
 
