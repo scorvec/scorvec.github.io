@@ -257,7 +257,7 @@ def main():
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MJO Forecast — AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS | Shawn Corvec</title>
+<title>MJO Forecast and Current Phase — RMM Diagram, ECMWF, GEFS, GEPS · Shawn Corvec</title>
 <meta name="description" content="MJO (RMM) forecasts from the AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS ensembles on one phase diagram, standard or ENSO-removed, after Wheeler &amp; Hendon (2004).">
 <meta name="robots" content="index, follow">
 <meta property="og:title" content="MJO Forecast — five global ensembles">
@@ -347,6 +347,7 @@ def main():
 <main>
   <div class="page-header">
   <h1>MJO forecasts from the global ensembles</h1>
+  <p class="lede" data-now="mjo" hidden></p>
   </div>
   <div class="ss-layout">
     <aside class="ss-rail" id="rail" aria-label="Figures"></aside>

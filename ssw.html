@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SSW outlook &mdash; Shawn Corvec</title>
+<title>Sudden Stratospheric Warming (SSW) Forecast &mdash; Polar Vortex Outlook &middot; Shawn Corvec</title>
 <meta name="description" content="Is a sudden stratospheric warming coming in the next 15 days, what kind, and will it reach the surface? Four ensembles to day 15, and GEFS and GEPS for weeks 3 to 5, updated every run.">
 <link rel="canonical" href="https://scorvec.com/ssw.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Sudden stratospheric warming outlook">
+<meta property="og:title" content="Sudden stratospheric warming (SSW) forecast">
 <meta property="og:description" content="Is a sudden stratospheric warming coming in the next 15 days, what kind, and will it reach the surface? Four ensembles to day 15, and GEFS and GEPS for weeks 3 to 5, updated every run.">
 <meta property="og:url" content="https://scorvec.com/ssw.html">
 <meta property="og:image" content="https://scorvec.com/assets/sst/nh_vortex.webp">
@@ -288,7 +288,7 @@
   <div class="page-header">
     <p class="eyebrow">Days 1&ndash;15 from AIFS-ENS, IFS-ENS, GEFS and GEPS</p>
     <h1>Sudden stratospheric warming outlook</h1>
-    <p class="sub" id="lede">&ndash;</p>
+    <p class="sub" id="lede" data-now="ssw"></p>
     <div class="chips">
       <div class="chip"><div class="l">SSW, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
       <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
@@ -589,13 +589,14 @@
       document.getElementById("dw").hidden = false;
     }
 
-    document.getElementById("lede").textContent = sswWord + " in the next 15 days"
-      + (V && vdays && V.verdict !== "normal" ? ", and the vortex is " + V.verdict + " than normal over " + vdays : "") + ". "
+    var lede = document.getElementById("lede");   // the page arrives with its dated first sentences (scripts/site/now_lines.py)
+    lede.textContent = (lede.textContent || sswWord + " in the next 15 days.") + " "
+      + (V && vdays && V.verdict !== "normal" ? "The vortex is " + V.verdict + " than normal over " + vdays + ". " : "")
       + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : "") + ". " : "")
       + (likely && low ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%). " : "");
     set("stamp", "newest run " + j.newest_init + " · built " + j.built);
 
-  }).catch(function () { document.getElementById("lede").textContent = "The summary did not load."; });
+  }).catch(function () { var l = document.getElementById("lede"); l.textContent = l.textContent || "The summary did not load."; });
 })();
 </script>
 <script>

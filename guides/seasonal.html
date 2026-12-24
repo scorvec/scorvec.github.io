@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Methods: the seasonal forecasts page · Shawn Corvec</title>
+<title>How C3S, SEAS5 and CanSIPS seasonal forecasts are made and read · Shawn Corvec</title>
 <meta name="description" content="What each figure of the seasonal forecasts page shows and how it is made: the seven C3S systems&#x27; maps, terciles and indices, SEAS5&#x27;s ENSO and ocean indices, maps, teleconnections, regimes and impact products, CanSIPS, and the significance tests behind the shading.">
 <link rel="canonical" href="https://scorvec.com/guides/seasonal.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Methods: the seasonal forecasts page">
+<meta property="og:title" content="How C3S, SEAS5 and CanSIPS seasonal forecasts are made and read">
 <meta property="og:description" content="What each figure of the seasonal forecasts page shows and how it is made: the seven C3S systems&#x27; maps, terciles and indices, SEAS5&#x27;s ENSO and ocean indices, maps, teleconnections, regimes and impact products, CanSIPS, and the significance tests behind the shading.">
 <meta property="og:url" content="https://scorvec.com/guides/seasonal.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
@@ -19,7 +19,7 @@
 {
  "@context": "https://schema.org",
  "@type": "TechArticle",
- "headline": "Methods: the seasonal forecasts page",
+ "headline": "How C3S, SEAS5 and CanSIPS seasonal forecasts are made and read",
  "description": "What each figure of the seasonal forecasts page shows and how it is made: the seven C3S systems' maps, terciles and indices, SEAS5's ENSO and ocean indices, maps, teleconnections, regimes and impact products, CanSIPS, and the significance tests behind the shading.",
  "url": "https://scorvec.com/guides/seasonal.html",
  "inLanguage": "en",
@@ -47,6 +47,7 @@
   .topic .crumbs a { color: inherit; }
   .topic h1 { text-align: left; margin: 0 0 0.4rem; }
   .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
   .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
   .topic p, .topic li { line-height: 1.6; }
   .topic ul { padding-left: 1.2rem; }
@@ -269,7 +270,7 @@
 <main id="main">
 <article class="topic guide">
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Seasonal forecasts page</p>
-  <h1>Methods: the seasonal forecasts page</h1>
+  <h1>How C3S, SEAS5 and CanSIPS seasonal forecasts are made and read</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/seasonal.html">Open the seasonal forecasts page</a></p>
 <nav class="toc" aria-label="Figures"><dl><dt>Every model</dt><dd><a href="#c3sMapCard">Anomaly maps</a><a href="#c3sTercCard">Tercile probabilities</a><a href="#c3sIdxCard">Ocean indices</a><a href="#c3sPopCard">Population-weighted, monthly</a><a href="#c3sDayCard">Population-weighted, daily</a></dd><dt>SEAS5 &middot; ENSO and oceans</dt><dd><a href="#enso-indices">ENSO indices</a><a href="#pdo-amo-iod-atlantic-ni-o">PDO, AMO, IOD, Atlantic Niño</a></dd><dt>SEAS5 &middot; Maps</dt><dd><a href="#changeCard">Maps and changes</a><a href="#calibrated-terciles">Bias-corrected terciles</a><a href="#normCard">Against observed normals</a></dd><dt>SEAS5 &middot; Teleconnections and regimes</dt><dd><a href="#teleCard">Teleconnection indices</a><a href="#regimeCard">Weather regimes</a></dd><dt>SEAS5 &middot; Impacts</dt><dd><a href="#popCard">Population-weighted, daily</a><a href="#xdaysCard">Threshold days</a><a href="#runsCard">Cold-snap risk</a><a href="#snowCard">Snowfall</a></dd><dt>CanSIPS</dt><dd><a href="#cansips">Plume, anomaly maps and ECCC&rsquo;s probabilities</a></dd></dl></nav>
 <section id="about">
