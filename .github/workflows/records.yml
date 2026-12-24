@@ -45,9 +45,7 @@ jobs:
         with:
           path: obs.json.gz
           key: records-obs-v3-${{ github.run_id }}
-          restore-keys: |
-            records-obs-v3-
-            records-obs-v1-
+          restore-keys: records-obs-v3-
       - name: Score the days
         env:
           GH_TOKEN: ${{ github.token }}

@@ -348,8 +348,6 @@ def main() -> None:
     days = [datetime.strptime(a.date, "%Y-%m-%d")] if a.date else [today - timedelta(days=1), today]
     obs = Path(a.obs)
     kept = json.loads(gzip.decompress(obs.read_bytes())) if obs.exists() else {"reports": {}, "airports": {}, "us": {}}
-    if "reports" not in kept:  # the cache as it was before airports were read
-        kept = {"reports": kept, "airports": {}, "us": {}}
     rows = reports(days, set(index), kept["reports"])
     fields = [str(s) for s in ref["ids"] if s.startswith("USW")]
     airports = [(ids[r[0]], *r[1:]) for r in metar.reports(fields, now, kept["airports"])]
