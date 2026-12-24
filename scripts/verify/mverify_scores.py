@@ -23,7 +23,8 @@ stations.json, and 10 m wind speed as a distribution (QQ quantiles, a hybrid Wei
 mverify.distribution) to wind_dist.json.
 
 The database: once a run is --mature-days old (18: its day 10 was observed 8 days ago; IGRA adds a sounding up to 5
-days late and the NWS corrects its Stage IV for a week), it is matched afresh and written to --archive-out and the workflow adds it to the monthly release verify-db-YYYY-MM, where it is
+days late and the NWS corrects its Stage IV for a week) and none of its days is short of observations (obs_check.py), it
+is matched afresh and written to --archive-out and the workflow adds it to the monthly release verify-db-YYYY-MM, where it is
 kept for good: every model's pairs against the surface stations (sfc_<init>.parquet), the radiosondes (raob_) and
 Stage IV (rain_), and their sums (stats_, stn_; ``run_stats``), from which any window of runs is scored without its
 pairs. The newest 30, 90, 180 and 365 runs and the whole database are scored from those (scores_30.json ...
@@ -54,6 +55,7 @@ from pathlib import Path
 
 import gauge_qc
 import numpy as np
+import obs_check
 import pandas as pd
 from mverify import variables as V
 
@@ -62,7 +64,9 @@ OUT_DIR = REPO / "assets" / "verification"
 MAP_LEADS = [24, 72, 120, 168, 240]
 MAP_VARS = ["t2m", "td2m", "msl", "wind10"] + [f"{b}{lv}" for lv in (850, 500, 250) for b in ("z", "t", "wind")]
 MAP_VARS += ["q850", "q700"]
-WINDOWS = {30: True, 90: True, 180: False, 365: False, None: False}  # runs of a window (None: all) -> with station maps
+CURRENT = "2026051300"  # the first run of ECMWF's current models (IFS Cycle 50r1, AIFS version 2)
+# runs of a window ("current": every run since CURRENT; None: all) -> with station maps
+WINDOWS = {30: True, 90: True, 180: False, 365: False, "current": False, None: False}
 ALL_MIN = 91  # the whole database is a window of its own once it is longer than the 90 runs the maps reach
 RAIN_RUNS, RAIN_MIN_RUNS = 365, 30  # the rain maps' window: the newest year of the database, once it has a month
 RAIN_THRESHOLDS = (1.0, 10.0, 25.0)  # mm in 24 h: the rain maps' frequency biases
@@ -547,6 +551,15 @@ def every_model(sums: pd.DataFrame, models: list[str]) -> pd.DataFrame:
     return sums[n == len(models)]
 
 
+def picked(inits: list[str], window: int | str | None) -> list[str]:
+    """The runs of a window (WINDOWS) out of the database's, oldest first; none while it is too short for the window,
+    or while every run it holds is a current one."""
+    use = [i for i in inits if i >= CURRENT] if window == "current" else inits[-window:] if window else inits
+    if len(use) < (window if isinstance(window, int) else ALL_MIN) or (window == "current" and len(use) == len(inits)):
+        return []
+    return use
+
+
 def window_runs(stats: pd.DataFrame, share: float = WINDOW_SHARE) -> tuple[list[str], list, dict[str, int]]:
     """The models a window scores, those with at least ``share`` of its runs, and the runs that all of them have, so
     that every model is judged on the same runs; with the runs of each model left out (GDPS before the database
@@ -732,8 +745,8 @@ def rain_map(paths: list[Path]) -> tuple[dict, dict] | None:
 
 
 def windows(derived: Path) -> None:
-    """The scorecards of the newest 30, 90, 180 and 365 runs of the database and of all of it past 90 runs
-    (scores_<runs>.json, scores_all.json), and station maps for the shorter ones (stations_<runs>.json), each
+    """The scorecards of the newest 30, 90, 180 and 365 runs of the database, of every run of ECMWF's
+    current models and of all of it past 90 runs (scores_<runs>.json, scores_current.json, scores_all.json), and station maps for the shorter ones (stations_<runs>.json), each
     once the database holds that many runs, from the runs' sums (``run_stats``) in ``derived``, their gauge sums
     made again first (``regauge``); and the rain maps of its newest year (precip_maps.json, and the maps themselves
     in ``derived``/precip_maps.npz, ``rain_map``) once it holds RAIN_MIN_RUNS runs."""
@@ -742,9 +755,8 @@ def windows(derived: Path) -> None:
     regauge(derived)
     inits = sorted(f.stem[6:] for f in derived.glob("stats_*.parquet"))
     for runs, with_map in WINDOWS.items():
-        if len(inits) < (runs or ALL_MIN):
+        if not (use := picked(inits, runs)):
             continue
-        use = inits[-runs:] if runs else inits
         stats = pd.read_parquet([derived / f"stats_{i}.parquet" for i in use])
         if (card := window_card(stats)) is None:
             continue
@@ -799,6 +811,8 @@ def main() -> None:
             for init in inits:
                 if held(init, have) and (not a.revise or revised(f"sfc_{init}.parquet", have)):
                     continue
+                if not a.revise and obs_check.waits(store, init, LEADS[-1] // 24):
+                    continue
                 download([(m, init, ld) for m in MODELS for ld in LEADS], a.work, upper=False)
                 gone = [m for m, d in MODELS.items() if not any((a.work / d).glob(f"{init}_*.grib2"))]
                 if a.revise and gone:  # the run the database holds may have them
@@ -845,11 +859,15 @@ def main() -> None:
     report.write_json(res.scorecard(), OUT_DIR / "scores.json")
     report.write_json(report.station_map(res.stations, MAP_LEADS, MAP_VARS), OUT_DIR / "stations.json")
     ws = common_sample(pd.read_parquet(kept_sfc, filters=[("variable", "==", "ws10")]))
-    report.write_json(compare(ws, "ws10"), OUT_DIR / "wind_dist.json")
+    days = {"window": run_span(sorted(ws["init"].unique()))}
+    report.write_json(compare(ws, "ws10") | days, OUT_DIR / "wind_dist.json")
     print(f"scores.json: {len(inits)} runs", flush=True)
 
     if a.archive_out:  # the runs old enough to have all their observations join the database
-        added = archive([i for i in inits if age[i] >= a.mature_days], a.work, sfc, rain, a.archive_out, have)
+        due = [i for i in inits if age[i] >= a.mature_days and not held(i, have)]
+        with ObsStore.open(a.db, read_only=True) as store:
+            due = [i for i in due if not obs_check.waits(store, i, LEADS[-1] // 24)]
+        added = archive(due, a.work, sfc, rain, a.archive_out, have)
         print(f"database: {len(added)} runs added ({', '.join(added) or 'none'})", flush=True)
         if a.derived:
             for f in a.archive_out.glob("*.parquet"):

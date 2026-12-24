@@ -50,6 +50,7 @@ import ens_rain_global as G
 import gauge_qc
 import mverify_scores as D
 import numpy as np
+import obs_check
 import pandas as pd
 
 ENSEMBLES = G.ENSEMBLES
@@ -237,6 +238,8 @@ def match(a) -> None:
     with ObsStore.open(a.db, read_only=True) as store:
         for init in D.runs(*a.inits):
             if held(a.model, init, have) and not (a.revise and not D.revised(file_of("sfc", a.model, init), have)):
+                continue
+            if not a.revise and obs_check.waits(store, init, LEADS[-1] // 24):
                 continue
             scorer = G.Scorer(a.model, init, G.Truth(a.imerg)) if a.imerg else None
             for kind, frame in run_cases(a.model, init, a.work, store, scorer).items():

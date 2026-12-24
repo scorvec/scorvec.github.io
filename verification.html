@@ -280,7 +280,7 @@ window.plotly = function () {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script src="/assets/verification/vcharts.js?v=f893b4b9a0"></script>
+<script src="/assets/verification/vcharts.js?v=3ca678868a"></script>
 <script src="/assets/verification/vbuild.js?v=b6fce17093" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
@@ -483,7 +483,7 @@ window.plotly = function () {
 
   <div class="vhead">
     <div class="vwin" id="vwin" hidden><span>Period scored</span><span class="pills" role="group" aria-label="Period scored, in daily 00Z runs">
-      <a href="?runs=10" data-w="10">Latest 10 runs</a><a href="?runs=30" data-w="30" hidden>30 days</a><a href="?runs=90" data-w="90" hidden>90 days</a><a href="?runs=180" data-w="180" hidden>180 days</a><a href="?runs=365" data-w="365" hidden>1 year</a><a href="?runs=all" data-w="all" hidden>Everything</a></span></div>
+      <a href="?runs=10" data-w="10">Latest 10 runs</a><a href="?runs=30" data-w="30" hidden>30 days</a><a href="?runs=90" data-w="90" hidden>90 days</a><a href="?runs=180" data-w="180" hidden>180 days</a><a href="?runs=365" data-w="365" hidden>1 year</a><a href="?runs=current" data-w="current" title="Runs since 13 May 2026, the first of ECMWF's current IFS and AIFS" hidden>Current versions</a><a href="?runs=all" data-w="all" hidden>Everything</a></span></div>
     <p class="src"><span id="asof">Loading the scores…</span><span id="asof-out"></span></p>
   </div>
 
@@ -1379,9 +1379,10 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       const t = U.truths[truth], spans = {};
       Object.keys(t).forEach(m => { const k = `${t[m].runs} 00Z runs from ${ymd(t[m].first)} to ${ymd(t[m].last)}`; (spans[k] = spans[k] || []).push(esc(m)); });
       const groups = Object.entries(spans);
-      let note = (groups.length === 1 ? `The ${groups[0][0]}` : groups.map(([k, ms]) => `${ms.join(", ")}: ${k}`).join("; ")) + ".";
+      ownDates("uppermap-card", groups.length === 1 ? `The ${groups[0][0]}` : groups.map(([k, ms]) => `${ms.join(", ")}: ${k}`).join("; "));
+      let note = "";
       const sh = view === "map" && show === "mean" && ((U.shares[truth] || {})[day] || {})[`${v}${lev}`];
-      if (sh) note += ` Share of the map beyond the noise: ${U.models.map((m, i) => sh[i] && `${esc(m)} ${Math.round(100 * sh[i][1] / sh[i][0])}%`).filter(Boolean).join(", ")}.`;
+      if (sh) note += `Share of the map beyond the noise: ${U.models.map((m, i) => sh[i] && `${esc(m)} ${Math.round(100 * sh[i][1] / sh[i][0])}%`).filter(Boolean).join(", ")}.`;
       if (truth === "own" && t.AIFS) note += " AIFS starts from the IFS analysis.";
       $("x-note").innerHTML = note;
     }
@@ -1420,6 +1421,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   function drawWind(wd) {
     if (!wd.rows.length) return;
     $("wind-card").hidden = false;
+    ownDates("wind-card", wd.window ? runsOf(wd.window) : `The newest ${wd.rows[0].runs} runs scored`);
     const wr = $("w-region"), wg = $("w-group"), models = wd.models, LABEL = { global: "Global", nh: "NH 20-90N",
       tropics: "Tropics 20S-20N", sh: "SH 20-90S", conus: "CONUS", north_america: "North America", europe: "Europe" };
     fill(wr, [...new Set(wd.rows.map(r => r.region))], v => LABEL[v] || v);
@@ -1459,12 +1461,22 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
             `<td>${star(r.c.toFixed(2), out(r.c_lo, r.c_hi, 0))}</td>` +
             r.exceed.map((e, i) => `<td>${star(pct(e), out(r.ratio_lo[i], r.ratio_hi[i], 1))}</td>`).join("") + "</tr>"; }).join("") + "</tbody>";
       const weak = models.filter(m => out(row.models[m].ratio_lo[t10], row.models[m].ratio_hi[t10], 1) && row.models[m].exceed[t10] < o.exceed[t10]);
-      $("w-note").innerHTML = `${row.n.toLocaleString()} pairs from the newest ${row.runs} runs scored, whichever window is chosen above. Filled points and starred numbers: beyond chance.` +
+      $("w-note").innerHTML = `${row.n.toLocaleString()} pairs. Filled points and starred numbers: beyond chance.` +
         (weak.length ? ` Too few winds of 10 m/s or more: ${weak.map(esc).join(", ")}.` : "");
     }
     [wr, wg].forEach(el => el.addEventListener("change", render));
     render();
   }
+
+  // the first run of ECMWF's current models, IFS Cycle 50r1 and AIFS version 2 (mverify_scores.CURRENT)
+  const UPGRADE = "2026051300";
+  // a view whose runs are not the chosen period's says which they are, under its title
+  function ownDates(card, runs) {
+    let p = $(card).querySelector(".own-dates");
+    if (!p) { p = document.createElement("p"); p.className = "note own-dates"; $(card).querySelector("h2").after(p); }
+    p.innerHTML = `${runs}, whichever period is chosen above.`;
+  }
+  const runsOf = w => `${w.runs} runs, ${ymd(w.first)} to ${ymd(w.last)}`;
 
   // the pictures drawn each night from the verification database (scripts/verify/verify_figs.py), from the frames hosts
   const phone = matchMedia("(max-width: 700px)");   // too narrow for them: scorecards drawn in the page, one rain map a picture
@@ -1695,7 +1707,9 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // rain over the US from the database's newest runs (the whole database: its newest year), with the window's runs
   // against the gauges as a table where the page shows them
   function rainFigs(figs, scores) {
-    const rs = figs.rain_skill || {}, rk = rs[W === "all" ? String(Math.max(...Object.keys(rs).map(Number))) : W];   // all: the longest window its rain files fill
+    const rs = figs.rain_skill || {}, longest = ks => String(Math.max(...ks.map(Number)));
+    // all: the longest window its rain files fill; current: the longest that starts no earlier than ECMWF's current models
+    const rk = rs[W === "all" ? longest(Object.keys(rs)) : W === "current" ? longest(Object.keys(rs).filter(k => rs[k].window.first >= UPGRADE)) : W];
     if (!rk) return;
     const pl = $("p-lead"), pt = $("p-thr"), w = rk.window;
     fill(pl, rk.leads.map(String), h => `${h} h (day ${+h / 24})`);
@@ -1813,8 +1827,9 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         const what = gm.value === "ratio" ? "the ensemble mean's rain over IMERG's" : "CRPS skill against each cell's own climate";
         figure($("gr-fig"), one || maps[all], ver, `${one ? `Map of ${gl.value}:` : "Maps of each ensemble:"} ${what}, ${gr.groups[+gp.value]}, significant cells coloured`);
         figure($("gr-obs"), maps.obs, ver, "IMERG over the same days: mean 24 hour rain");
-        $("gm-note").textContent = `The ${gr.window.runs} 00Z runs from ${ymd(gr.window.first)} to ${ymd(gr.window.last)}. Below: IMERG over the same days.`;
       };
+      ownDates("grainmap-card", runsOf(gr.window));
+      $("gm-note").textContent = "Below: IMERG over the same days.";
       [gm, gp, gl, phone].forEach(el => el.addEventListener("change", render));
       $("grainmap-card").hidden = false;
       render();
@@ -2069,8 +2084,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         figure($("r-fig"), one || maps[all], ver, `${one ? `Map of ${rm.value}'s` : "Maps of each model's"} ${what} against Stage IV, ${rain.groups[+rg.value]}, significant cells coloured`);
         figure($("r-obs"), (phone.matches && maps[`${rs.value}_obs_narrow`]) || maps[`${rs.value}_obs`], ver, `Stage IV over the same days: ${rs.value === "ratio" ? "mean 24 hour rain" : "share of " + what}`);
         const own = Object.entries(w.own || {}).map(([m, r]) => `${esc(m)} on its own ${r.runs} runs from ${ymd(r.first)}`);
-        $("r-note").innerHTML = `The ${w.runs} 00Z runs from ${ymd(w.first)} to ${ymd(w.last)}` + (own.length ? `, ${own.join(", ")}` : "") +
-          ". Below: Stage IV over the same days.";
+        ownDates("rainmap-card", runsOf(w) + (own.length ? ` (${own.join(", ")})` : ""));
+        $("r-note").textContent = "Below: Stage IV over the same days.";
       };
       [rs, rg, rm, phone].forEach(el => el.addEventListener("change", render));
       $("rainmap-card").hidden = false;
@@ -2096,8 +2111,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         figure($("b-fig"), one ? own.file : e.file, ver, `${one ? `Map of the ${bm.value}${means ? " mean" : ""}'s` : `Maps of each ${means ? "ensemble mean" : "model"}'s`} ` +
           `mean ${what.toLowerCase()} error at day ${day}, significant areas coloured`);
         const share = Object.entries(e.models).map(([m, k]) => `${esc(m)} ${k.mapped ? Math.round(100 * k.significant / k.mapped) : 0}%`);
-        $("b-note").innerHTML = `Day ${day} forecasts of the ${w.runs} 00Z runs from ${ymd(w.first)} to ${ymd(w.last)}. ` +
-          `Share of mapped cells beyond the noise: ${share.join(", ")}.`;
+        ownDates("biasmap-card", runsOf(w));
+        $("b-note").innerHTML = `Share of mapped cells beyond the noise: ${share.join(", ")}.`;
       };
       [bk, bv, bl, bm, phone].forEach(el => el.addEventListener("change", render));
       $("biasmap-card").hidden = false;
@@ -2127,15 +2142,17 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         const ms = ordered(Object.keys(L.models)), t0 = Date.parse(L.first + "T00:00Z"), n = L.models[ms[0]].bias.length;
         const note = m => { const s = L.models[m]; return `bias ${s.mb == null ? "–" : signed(s.mb)}, RMSE ${s.mr.toFixed(2)}${s.days ? ` (${s.days} days)` : ""}`; };
         const line = (m, k) => L.models[m][k].map((v, i) => ({ u: t0 + i * 864e5, v }));
-        $("k-note").textContent = `${kinds.length < 2 ? `${KIND[kk.value]} only. ` : ""}${V.stations.toLocaleString()} stations on the median run; ` +
-          `day ${kd.value / 24} forecasts verifying ${date(t0)} to ${date(t0 + (n - 1) * 864e5)}.`;
+        $("k-note").textContent = `${kinds.length < 2 ? `${KIND[kk.value]} only. ` : ""}${V.stations.toLocaleString()} stations on the median run.`;
+        ownDates("country-card", `Day ${kd.value / 24} forecasts verifying ${date(t0)} to ${date(t0 + (n - 1) * 864e5)}`);
+        // where the forecasts of ECMWF's current models begin
+        const mark = { u: Date.parse(`${UPGRADE.slice(0, 4)}-${UPGRADE.slice(4, 6)}-${UPGRADE.slice(6, 8)}T00:00Z`) + kd.value * 36e5 };
         return { cols: 1, height: 260, legend: ms.map(m => ({ ...who(m), note: note(m) })),
           keys: [`after each name: its means (${V.unit}) over the ${L.shared} days every model has, or over its own (counted); ` +
             "a dash: a mean bias within the noise (false discovery rate 10%)"],
           panels: [
-            { title: `Bias (${V.unit}), a ${d.smooth_days}-day running mean by the date the forecasts verify`, u: { type: "time" }, refs: [{ v: 0 }],
+            { title: `Bias (${V.unit}), a ${d.smooth_days}-day running mean by the date the forecasts verify`, u: { type: "time" }, refs: [{ v: 0 }], marks: [{ ...mark, label: "ECMWF upgrade" }],
               markers: false, ends: true, tipHead: date, series: ms.map(m => ({ ...who(m), pts: line(m, "bias") })) },
-            { title: `RMSE (${V.unit})`, u: { type: "time" }, v: { floor: 0 },
+            { title: `RMSE (${V.unit})`, u: { type: "time" }, v: { floor: 0 }, marks: [mark],
               markers: false, ends: true, tipHead: date, series: ms.map(m => ({ ...who(m), pts: line(m, "rmse") })) }] };
       });
       [kc, kk, kv, kd].forEach(el => el.addEventListener("change", render));
@@ -2398,12 +2415,12 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     $("weeks-card").hidden = false;
   }
 
-  // the run window (?runs=10, 30 = the default, 90, 180, 365, all): the nightly 10 or the newest runs of the verification database;
+  // the run window (?runs=10, 30 = the default, 90, 180, 365, current: since ECMWF's models last changed, all): the nightly 10 or the newest runs of the verification database;
   // its scorecard and station maps come from the database (the windows past 90 runs map the newest 90), the wind card
   // stays on the nightly runs and the rain maps cover the database's newest year in every window, as do the rain
   // scores of the whole database
   // the page opens on the newest 30 runs (30 days of 00Z runs, every model); ?runs=10 gives the nightly ten
-  const WINDOWS = ["30", "90", "180", "365", "all"], asked = new URLSearchParams(location.search).get("runs");
+  const WINDOWS = ["30", "90", "180", "365", "current", "all"], asked = new URLSearchParams(location.search).get("runs");
   const W = WINDOWS.includes(asked) || asked === "10" ? asked : "30";
   // a model with fewer runs than the window is left out of it (a newer feed: GDPS, GEPS); the line at the top says so
   const outs = {};
@@ -2413,8 +2430,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     $("asof-out").textContent = Object.values(outs).flat().join("");
   }
   // the ensembles score windows of the database only: the nightly 10 runs show its newest 30, and a year, until it
-  // holds that many of their runs, all of them
-  const ensWindow = o => (o || {})[W === "10" ? "30" : W] || (W === "365" ? (o || {}).all : undefined);
+  // holds that many of their runs, all of them; every one is of ECMWF's current models
+  const ensWindow = o => (o || {})[W === "10" ? "30" : W] || (W === "365" || W === "current" ? (o || {}).all : undefined);
   const suffix = W === "10" ? "" : `_${W}`, mapRuns = W === "10" || W === "30" ? W : "90";
   const probes = WINDOWS.map(w => fetch(`/assets/verification/scores_${w}.json`, { method: "HEAD" })
     .then(r => { if (r.ok) $("vwin").querySelector(`[data-w="${w}"]`).hidden = false; return r.ok; }).catch(() => false));
@@ -2443,6 +2460,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     const failed = () => { $("map-note").textContent = "The station map could not be loaded."; };
     Promise.all([get(`/assets/verification/stations${mapRuns === "10" ? "" : "_" + mapRuns}.json`), parsed]).then(([sm]) => {
       if (!sm || !window.L || !sm.layers.length) { failed(); return; }
+      if (!["10", mapRuns].includes(W)) ownDates("map-card", "The newest 90 runs, the most this map covers");
       stationMap = drawMap(sm, mapRuns === "10" ? "the latest 10 runs" : `the newest ${mapRuns} runs of the database`);
     }).catch(failed);
   }
@@ -2463,7 +2481,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     $("asof").textContent = "The scores could not be loaded (" + e.message + ").";
   });
   const ensP = get(`/assets/verification/ens_scores_${W === "10" ? "30" : W}.json`)
-    .then(card => card || W !== "365" ? card : get("/assets/verification/ens_scores_all.json")).catch(() => null);
+    .then(card => card || !["365", "current"].includes(W) ? card : get("/assets/verification/ens_scores_all.json")).catch(() => null);
   ensP.then(card => {
     if (!card) return;
     $("ens-card").hidden = false;

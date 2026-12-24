@@ -1,7 +1,7 @@
 /* Line charts drawn in the page as SVG, a row of panels at the host's own width.
 
    window.vcharts.draw(host, spec) with spec = {
-     panels: [{ title, u, v, flip, series, refs, dodge, ends, markers, whiskers, height, tipHead, tipFmt }],
+     panels: [{ title, u, v, flip, series, refs, marks, dodge, ends, markers, whiskers, height, tipHead, tipFmt }],
      cols, minWidth, height, legend: [{ name, color, shape, note }], keys: ["a line of key text"], label, data: { href, text },
      share: () => url
    }
@@ -16,6 +16,7 @@
    chooses); a key line's word "whiskers" follows what the chart draws. on === false leaves the marker hollow.
    refs: [{ v, label, soft }] a line across the panel at a value (soft: drawn only where the values reach it), its
    label at the end of the line with the least drawn under it; [{ diag: true }] the line v = u.
+   marks: [{ u, label }] a line up the panel at a point of the independent axis (not on flipped panels).
    v.floor and v.ceil stop the padding of the value axis at a bound.
    flip puts the independent axis on the vertical (profiles against pressure). */
 (function () {
@@ -183,6 +184,14 @@
     });
     // reference lines under the data, each label over it at the end of the line with the least drawn under it
     const reft = [];
+    for (const m of flip ? [] : p.marks || []) {
+      if (!(m.u > ud[0] && m.u < ud[1])) continue;
+      const x = r1(at(m.u, lo)[0]), w = String(m.label || "").length * CHAR, left0 = x + 5 + w > left + pw;
+      g.push(`<path class="vref" d="M${x},${top}V${top + ph}"/>`);
+      const under = y => ink.filter(([px, py]) => (left0 ? px > x - w - 9 && px < x : px > x && px < x + w + 9) && py > y - 16 && py < y + 6).length;
+      const y = under(top + 13) <= under(top + ph - 6) ? top + 13 : top + ph - 6;
+      if (m.label) reft.push(`<text class="vreft" x="${left0 ? x - 5 : x + 5}" y="${r1(y)}" text-anchor="${left0 ? "end" : "start"}">${esc(m.label)}</text>`);
+    }
     for (const r of p.refs || []) {
       if (r.diag) {
         const [x0, y0] = at(ud[0], ud[0]), [x1, y1] = at(ud[1], ud[1]);

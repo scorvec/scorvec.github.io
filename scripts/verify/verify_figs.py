@@ -1048,7 +1048,15 @@ CARD_ROWS = ["t2m", "td2m", "msl", "wind10", "z850", "z500", "z250", "t850", "t5
              "wind250", "q850", "q700"]  # fmt: skip  # the page's main rows (verification.html MAIN)
 LEAD_VARS = [*CARD_ROWS, "pr24"]
 CARD_REGIONS = ("NH 20-90N", "SH 20-90S", "Tropics 20S-20N", "Europe", "North America", "CONUS")
-DET_WINDOWS = (10, 30, 90, 180, 365, None)  # the page's run switch (its nightly ten are the database's newest ten here)
+DET_WINDOWS = (
+    10,
+    30,
+    90,
+    180,
+    365,
+    "current",
+    None,
+)  # the page's run switch (its nightly ten are the database's newest ten here)
 SURFACE = {"t2m", "td2m", "msl", "wind10", "pr24"}  # scored at the GHCNh stations, the rest against radiosondes
 BETTER, WORSE = (22, 118, 120), (166, 97, 23)  # verification.html's better/worse colours
 QTY = {"z": "Geopotential height", "t": "Temperature", "wind": "Vector wind", "q": "Specific humidity"}
@@ -1089,8 +1097,7 @@ def region_labels() -> dict[str, str]:
 def det_window(derived: Path, runs: int | None) -> tuple[pd.DataFrame, list, dict] | None:
     """The per-run sums of the window's runs that every model it scores has (``mverify_scores.window_card``'s)."""
     inits = sorted(f.stem.split("_")[1] for f in derived.glob("stats_*.parquet"))
-    use = inits[-runs:] if runs else inits
-    if not use or len(use) < (runs or D.ALL_MIN):  # a window once the database holds it (mverify_scores.windows)
+    if not (use := D.picked(inits, runs)):  # a window once the database holds it (mverify_scores.windows)
         return None
     stats = pd.read_parquet(
         [derived / f"stats_{i}.parquet" for i in use], columns=[*D.STAT_BY, "n", "se", "sse", "init"]
@@ -1296,8 +1303,7 @@ def ens_window(derived: Path, runs: int | None) -> tuple[pd.DataFrame, pd.DataFr
     """The window's per-run sums and reliability counts on the runs that every ensemble it scores has (``ens_verify
     .ens_card``'s), with the wind at each level from its components."""
     inits = sorted(f.stem.split("_")[1] for f in derived.glob("ens-stats_*.parquet"))
-    use = inits[-runs:] if runs else inits
-    if not use or len(use) < (runs or D.ALL_MIN):  # a window once the database holds it (ens_verify.windows)
+    if not (use := D.picked(inits, runs)):  # a window once the database holds it (ens_verify.windows)
         return None
     stats = pd.read_parquet([derived / f"ens-stats_{i}.parquet" for i in use])
     rel = pd.read_parquet([derived / f"ens-rel_{i}.parquet" for i in use])
