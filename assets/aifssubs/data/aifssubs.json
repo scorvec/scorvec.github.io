@@ -1,7 +1,7 @@
 {
- "cycle": "20261223",
- "init": "2026-12-23 00Z",
- "valid": "Dec 24 \u2013 Feb 07",
+ "cycle": "20261224",
+ "init": "2026-12-24 00Z",
+ "valid": "Dec 25 \u2013 Feb 08",
  "members": 101,
  "fields": [
   "t2m",
@@ -15,8 +15,8 @@
   "v850",
   "v200"
  ],
- "change_vs": "2026122200",
- "generated": "2026-12-23T23:18Z",
+ "change_vs": "2026122300",
+ "generated": "2026-12-24T09:33Z",
  "figures": [
   "aifssubs_na_t2m_weekly.webp",
   "aifssubs_sa_t2m_weekly.webp",
