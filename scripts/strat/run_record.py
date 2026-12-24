@@ -15,7 +15,7 @@ publish (capture); the vortex, waves, polar-cap (with the vortex shape and the d
 upper-stratosphere scripts record their own members.
 
     python run_record.py capture heatflux --model ifs      # this run, from assets/sst/data/ifs_heatflux100.json
-    python run_record.py render vortex --model ifs
+    python run_record.py render vortex --model ifs      # aifssubs: render_long, its 46 days
     python run_record.py combined vortex --out assets/sst/nh_vortex_runs.webp   # the ensembles side by side
     python run_record.py merge /tmp/backfill/runs       # a backfill's records laid over main's
 """
@@ -513,6 +513,125 @@ def render(product: str, model: str, out: Path | None = None) -> Path | None:
     return out
 
 
+def easterly(rec: dict) -> pd.DataFrame:
+    """The record's members at 10 hPa, 60N (valid time x member): easterly or not."""
+    u = pd.DataFrame(rec["u10_members"], dtype=float).T
+    return (u < 0).set_axis(pd.DatetimeIndex(rec["valid"]))
+
+
+def render_long(model: str, out: Path | None = None) -> Path | None:
+    """The vortex of an ensemble that runs to day 46, run over run: the 10 hPa wind, the share of the members easterly
+    there on each date, the 100 hPa wind, and run by run the share that turn easterly at all."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import house
+    import matplotlib.dates as mdates
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import PercentFormatter
+    from scipy.stats import beta, fisher_exact
+
+    house.apply()
+    every = [r for r in runs("vortex", model) if r.get("u10_members")]
+    if not every:
+        return None
+    rs, col = every[-SHOW:], MODEL_COLOUR[model]
+    new, old = rs[-1], rs[-2] if len(rs) > 1 else None
+
+    def day(r):
+        return f"{pd.Timestamp(r['init']):%-d %b}"
+
+    fig, axes = plt.subplots(
+        4, 1, figsize=(13.4, 15.4), gridspec_kw={"hspace": 0.42, "height_ratios": [1.2, 1, 1, 0.9]}
+    )
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.89, bottom=0.055)
+
+    def lines(ax, of):
+        for k, r in enumerate(rs):
+            y = of(r)
+            if r is new:
+                ax.plot(y.index, y, color=col, lw=2.8, zorder=5, label=f"{day(r)} run")
+            elif r is old:
+                ax.plot(y.index, y, color=col, lw=2.2, ls="--", zorder=4, label=f"{day(r)} run")
+            else:
+                ax.plot(y.index, y, color=house.INK, alpha=0.2 + 0.4 * k / len(rs), lw=1.6, label=f"{day(r)} run")
+
+    for ax, key, title, unit in (
+        (axes[0], "u10", "Wind at 60°N, 10 hPa", "m/s"),
+        (axes[2], "u100", "Wind at 60°N, 100 hPa", "m/s"),
+    ):
+        ax.fill_between(
+            series(new, key).index, series(new, key, "p10"), series(new, key, "p90"), color=col, alpha=0.16, lw=0
+        )
+        lines(ax, lambda r, key=key: series(r, key))
+        ax.axhline(0, color=palette.ROLE["zero"], lw=1.2, zorder=2)
+        ax.set_ylabel(unit)
+        ax.set_title(f"{title} (band: the newest run's 10th–90th percentile)" if key == "u10" else title, loc="left")
+    lines(axes[1], lambda r: easterly(r).mean(axis=1))
+    axes[1].set_ylim(0, 1)
+    axes[1].set_ylabel("members")
+    axes[1].yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    axes[1].set_title("Members easterly at 10 hPa on each date", loc="left")
+    first, last = series(rs[0], "u10").index[0], series(new, "u10").index[-1]
+    for ax in axes[:3]:
+        ax.set_xlim(first, last)
+        ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=pd.Timestamp(new["init"]).weekday()))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+
+    ax = axes[3]
+    when = pd.DatetimeIndex([r["init"] for r in every])
+    n = np.array([len(r["u10_members"]) for r in every])
+    k = np.array([int(easterly(r).any().sum()) for r in every])
+    lo, hi = np.nan_to_num(beta.ppf(0.025, k, n - k + 1)), np.nan_to_num(beta.ppf(0.975, k + 1, n - k), nan=1.0)
+    ax.errorbar(when, k / n, [k / n - lo, hi - k / n], color=col, marker="o", ms=8, lw=2.4, elinewidth=1.4, capsize=4)
+    for t, y, top in zip(when[-SHOW:], (k / n)[-SHOW:], hi[-SHOW:]):
+        ax.annotate(f"{y:.0%}", (t, top), (0, 5), textcoords="offset points", ha="center", fontsize=12, color=house.INK)
+    ax.set_ylim(0, 1.15)
+    ax.set_yticks(np.arange(0, 1.01, 0.25))
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.set_ylabel("members")
+    ax.set_xlim(
+        when[0] - pd.Timedelta(hours=14), max(when[-1], when[0] + pd.Timedelta(days=9)) + pd.Timedelta(hours=14)
+    )
+    ax.xaxis.set_major_locator(mdates.DayLocator(interval=max(1, len(every) // 10)))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    ax.set_title("Members that turn easterly at 10 hPa on any day, by the run's start (bars: 95% range)", loc="left")
+
+    moved = ""
+    if old:  # over the dates both hold
+        a, b = easterly(new), easterly(old)
+        both = a.index.intersection(b.index)
+        i, j = int(a.loc[both].any().sum()), int(b.loc[both].any().sum())
+        p = fisher_exact([[i, a.shape[1] - i], [j, b.shape[1] - j]])[1]
+        moved = (
+            f"Turning easterly by {both[-1]:%-d %b}: {i / a.shape[1]:.0%} of members, {j / b.shape[1]:.0%} in the {day(old)} run"
+            + (": a change beyond chance." if p < 0.05 else ": within chance.")
+        )
+    fig.text(
+        0.075,
+        0.968,
+        f"{MODEL_LABEL[model]}: northern polar vortex, run to run",
+        fontsize=17,
+        fontweight="semibold",
+        color=house.INK,
+    )
+    fig.text(
+        0.075, 0.947, f"Newest run {day(new)} 00Z, {new['members']} members. {moved}", fontsize=11, color=house.INK2
+    )
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles[::-1], labels[::-1], loc="upper left", bbox_to_anchor=(0.068, 0.942), ncol=8, frameon=False)
+    house.source(
+        fig,
+        "ECMWF AIFS-SUBS v0.1 (beta), run for this site; ensemble means, drift not removed.",
+    )
+    out = out or FIGS / f"vortex_{model}.webp"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=115)
+    plt.close(fig)
+    print(f"wrote {out}", flush=True)
+    return out
+
+
 def render_combined(product: str, models: tuple, out: Path) -> Path | None:
     """The models' records side by side: a column per model (its last SHOW runs, as render()) and every model's scalar
     run by run beneath (the vortex: nh_vortex_runs.webp)."""
@@ -653,7 +772,10 @@ def main() -> int:
             print(f"  {a.product} {a.model}: nothing published to record", flush=True)
             return 0
         record(a.product, a.model, *got)
-    render(a.product, a.model)
+    if (a.product, a.model) == ("vortex", "aifssubs"):
+        render_long(a.model)
+    else:
+        render(a.product, a.model)
     return 0
 
 

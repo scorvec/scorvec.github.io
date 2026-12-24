@@ -94,6 +94,7 @@ jobs:
           python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
           # the run in the every-model vortex figure (strat-combine.yml draws it from the record after this workflow)
           python scripts/strat/nh_vortex.py --models aifssubs --cycle "${D}00" --subs /tmp/subs --record-only || echo "::warning::AIFS-SUBS vortex not recorded: the every-model figure keeps the previous run"
+          python scripts/strat/run_record.py render vortex --model aifssubs || echo "::warning::AIFS-SUBS vortex run to run failed: the previous figure stays"
           Z10="/tmp/subs/aifssubs_z10_$D.npz"
           if [ -s "$Z10" ]; then
             LOW="/tmp/subs/aifssubs_low_$D.npz"
@@ -207,7 +208,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # snapshot + clean resync each attempt (the gefs.yml pattern)
           SNAP=$(mktemp -d)
-          git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+          git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
           git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
           git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
           git reset -q
@@ -216,7 +217,7 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
-            git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json 2>/dev/null || true
+            git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
             # the run joins the MJO page's phase diagram, whose archive every ensemble's job adds to
             python scripts/mjo/src/phase_runs.py && git add assets/mjo/runs_rmm.json assets/mjo/runs_vpm.json \
               || echo "::warning::the MJO phase diagram goes without this run"
