@@ -13,6 +13,7 @@ checklist and the warming under way:
            the same day as well (the full WMO definition, McInturff 1978; null for a run recorded without the
            temperature); and how often a MERRA-2 sudden warming began in the same 15 calendar days.
            Charlton and Polvani (2007) count November-March onsets only.
+  EXTENDED the same chance over all the days of AIFS-SUBS's newest run (46), with the winters that had an onset on them.
   STRENGTH every member's mean u(60N, 10 hPa) over days 11-15 of the same runs against that calendar window's mean in
            each MERRA-2 winter since 1980 (reference/m2_strat_daily.nc; no trend removed, the wind's is under
            0.3 m/s a decade): the members' mean less the normal (the MERRA-2 median), the share above the normal with
@@ -97,6 +98,7 @@ ENSEMBLES = ("aifs", "ifs", "gefs", "geps")
 HEATFLUX = {"aifs": "heatflux100.json", "ifs": "ifs_heatflux100.json", "gefs": "gefs_heatflux100.json",
             "geps": "geps_heatflux100.json"}  # fmt: skip
 WINDOW = 15
+EXTENDED, EXTENDED_MAX_AGE = "aifssubs", 3  # the run for the weeks after it, and the days it stays in use
 STRENGTH_DAYS = (11, 15)  # the forecast days the vortex strength is averaged over
 ONE_SD = 1.0
 LAG = (3, 20)  # days before the 100 hPa crossing that a 10 hPa crossing makes the event top-down (cmip6_coupling.py)
@@ -153,6 +155,29 @@ def ssw_part() -> dict:
     return out
 
 
+def extended_part(newest: pd.Timestamp) -> dict | None:
+    """The chance past the window from the extended ensemble's newest recorded run: the share of its members with the wind
+    easterly on some day to the run's end, how many of the MERRA-2 winters had a warming begin on those dates, and
+    each kept run's chance. None without a run at most EXTENDED_MAX_AGE days old."""
+    rs = [r for r in RR.runs("vortex", EXTENDED) if r.get("u10_members")]
+    if not rs or newest - pd.Timestamp(rs[-1]["init"]) > pd.Timedelta(days=EXTENDED_MAX_AGE):
+        return None
+
+    def share(r):
+        return _r(float((np.array(r["u10_members"], float) < 0).any(1).mean()))
+
+    d, last = pd.Timestamp(rs[-1]["init"]), pd.Timestamp(rs[-1]["valid"][-1])
+    return {
+        "model": EXTENDED,
+        "init": f"{d:%Y-%m-%d %HZ}",
+        "members": len(rs[-1]["u10_members"]),
+        "share": share(rs[-1]),
+        "window": [f"{d + pd.Timedelta(days=1):%Y-%m-%d}", f"{last:%Y-%m-%d}"],
+        "base_rate": base_rate(d, (last.normalize() - d.normalize()).days),
+        "runs": [[r["init"], share(r)] for r in rs],
+    }
+
+
 def strength_part() -> dict:
     """How strong the vortex is over days 11-15 of each ensemble's newest recorded run, against MERRA-2 (see STRENGTH):
     {models: {model: {init, members, days, mean, normal, anom, above, p, top10, bottom10, winters}}, verdict}."""
@@ -200,8 +225,8 @@ def strength_part() -> dict:
     return {"models": out, "verdict": verdict, "anom_mean": _r(np.mean(anoms), 1) if anoms else None}
 
 
-def base_rate(init: pd.Timestamp) -> dict:
-    """The share of MERRA-2 winters with a sudden warming beginning in the WINDOW calendar days after `init`."""
+def base_rate(init: pd.Timestamp, length: int = WINDOW) -> dict:
+    """The share of MERRA-2 winters with a sudden warming beginning in the `length` calendar days after `init`."""
     ev = json.loads((REF / "strat_history_events.json").read_text())
     hits = 0
     for w in ev["winters"]:
@@ -209,7 +234,7 @@ def base_rate(init: pd.Timestamp) -> dict:
         day = min(init.day, 28) if (init.month, init.day) == (2, 29) and y % 4 else init.day
         d0 = pd.Timestamp(year=y, month=init.month, day=day)
         on = pd.DatetimeIndex(w["ssw"])
-        hits += bool(((on >= d0 + pd.Timedelta(days=1)) & (on <= d0 + pd.Timedelta(days=WINDOW))).any())
+        hits += bool(((on >= d0 + pd.Timedelta(days=1)) & (on <= d0 + pd.Timedelta(days=length))).any())
     n = len(ev["winters"])
     return {"winters": n, "with_onset": hits, "share": _r(hits / n, 3), "period": ev["period"]}
 
@@ -629,6 +654,7 @@ def main() -> int:
             "wmo_mean": _r(np.mean(wmo)) if wmo else None,
             "wmo_models": len(wmo),
             "base_rate": base_rate(newest),
+            "extended": extended_part(newest),
         },
         "strength": strength_part(),
         "waves": {

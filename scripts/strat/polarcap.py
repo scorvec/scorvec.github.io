@@ -713,7 +713,7 @@ def t10_maps(model: str, init: pd.Timestamp, at, z, shape: dict) -> None:
     print(f"  {len(frames)} 10 hPa frames -> {d}", flush=True)
 
 
-def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict, lower: dict, ao) -> None:
+def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict, lower: dict, indices: dict) -> None:
     """Each day 0-15: every member's 10 hPa height and its anomaly, a stamp each (member_sheets.py). `kept` are the
     rows of the model's members drawn: its control first, but for IFS-ENS, whose files hold the perturbed members only."""
     import member_sheets as MS
@@ -722,7 +722,7 @@ def member_sheets(model: str, init: pd.Timestamp, kept, z, az, shape: dict, lowe
     names = ["Control" if i + first == 0 else str(i + first) for i in kept]
     rid = f"z10m_{model}"
     frames = MS.sheets(rid, RR.MODEL_LABEL[model], init, LEADS, z, az, CLAT, CLON, CREDIT[model], ANIM, names,
-                       shape["state"], lower=lower, ao=ao)  # fmt: skip
+                       shape["state"], lower=lower, indices=indices)  # fmt: skip
     manifest(rid, init, f"Every member's 10 hPa height, {RR.MODEL_LABEL[model]}", frames)
 
 
@@ -821,7 +821,16 @@ def run(model: str, date: str, hh: str, figures: bool = True) -> int:
                     lower = {lev: (fields[f], (fields[f] - A[f]).mean(0), CLAT, CLON)
                              for lev, f in ((100, "z100"), (500, "z500"), ("msl", "msl"), ("t2m", "t2m")) if f in fields}  # fmt: skip
                     lower["msl"] += (N.orog > MAP_HIGH,)
-                    member_sheets(m, init, np.flatnonzero(full), fields["z10"], A["z10"], vs, lower, tc["ao"])
+                    member_sheets(
+                        m,
+                        init,
+                        np.flatnonzero(full),
+                        fields["z10"],
+                        A["z10"],
+                        vs,
+                        lower,
+                        {k: tc[k] for k in ("ao", "nao")},
+                    )
                 except Exception as e:  # noqa: BLE001
                     print(f"::warning::{m}: the member sheets failed ({e!r})", flush=True)
         if m in SINGLE:

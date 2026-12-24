@@ -889,11 +889,13 @@
     } else {
       const share = S.share_mean;
       if (share != null) {
-        $set('ss-p', pct(share));
-        $set('ss-pl', `chance, ${day(j.window[0])} to ${day(j.window[1])}`);
-        $set('ss-pd', `of members, four ensembles · usual for these dates: ${br.with_onset} winter${br.with_onset === 1 ? '' : 's'} in ${br.winters} since 1980` + (j.ssw_season ? '' : ' · outside Nov–Mar'));
-        pill.textContent = share >= 0.6 ? 'Likely' : share >= 0.3 ? 'Possible' : share >= 0.05 ? 'In a few members' : 'None';
-        pill.className = 'en-pill' + (share < 0.3 ? ' neutral' : '');
+        // the extended ensemble's chance over its 46 days where the summary has a fresh run, else the four ensembles' to day 15
+        const X = S.extended, p = X ? X.share : share, b = X ? X.base_rate : br, w = X ? X.window : j.window;
+        $set('ss-p', pct(p));
+        $set('ss-pl', X ? `chance by ${day(w[1])}, AIFS-SUBS` : `chance, ${day(w[0])} to ${day(w[1])}`);
+        $set('ss-pd', `of ${X ? X.members + ' members' : 'members, four ensembles'} · usual for these dates: ${b.with_onset} winter${b.with_onset === 1 ? '' : 's'} in ${b.winters} since 1980` + (j.ssw_season ? '' : ' · outside Nov–Mar'));
+        pill.textContent = p >= 0.6 ? 'Likely' : p >= 0.3 ? 'Possible' : p >= 0.05 ? 'In a few members' : 'None';
+        pill.className = 'en-pill' + (p < 0.3 ? ' neutral' : '');
         pill.hidden = false;
       }
       if (v0) vortex();
@@ -905,9 +907,9 @@
       const KI = ((j.checklist || {}).reference || {}).index, ix = ENS.map(m => ((j.checklist || {}).models || {})[m]).filter(v => v && v.index != null).map(v => v.index);
       const lv = KI && KI.passes && ix.length ? KI.levels.filter(l => ix.filter(v => v >= l.level).length * 2 >= ix.length).at(-1) : null;
       if (lv) {
-        const n = ix.filter(v => v >= lv.level).length, box = document.getElementById('ss-pre');
+        const n = ix.filter(v => v >= Math.min(lv.level, KI.onset_median)).length, box = document.getElementById('ss-pre');
         const head = lv.level >= 2 ? 'very strong' : lv.level >= 1.5 ? 'strong' : lv.level >= 1 ? 'elevated' : 'building';
-        box.innerHTML = `<b>Precursors ${head}:</b> ${n === ix.length ? (n === 2 ? 'both' : 'all ' + n) : n + ' of ' + ix.length} ensembles forecast conditions that often come before a sudden warming.`;
+        box.innerHTML = `<b>Precursors ${head}:</b> ${n === ix.length ? (n === 2 ? 'both' : 'all ' + n) : n + ' of ' + ix.length} medium-range ensembles show conditions that typically come before a sudden warming.`;
         box.className = 'ss-pre' + (lv.level >= 2 ? ' l4' : lv.level >= 1.5 ? ' l3' : lv.level >= 1 ? ' l2' : '');
         box.hidden = false;
       }
@@ -937,7 +939,7 @@
         C = { title: `precursor index, each run; before past warmings ${sg2(KI.onset_median)}`, x0: Math.max(x0, first), x1: last, y0, y1,
               ticks: Array.from({ length: 2 * (y1 - y0) + 1 }, (_, i) => y0 + i / 2), fmt: sg2, zero: '#8f8a80', lines: il,
               label: 'Each ensemble\'s sudden-warming precursor index, run by run; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
-        $set('ss-sub', `No member of any ensemble turns the 10 hPa wind easterly; n${run}`);
+        $set('ss-sub', `The medium-range ensembles turn no member's 10 hPa wind easterly by ${day(j.window[1])}; n${run}`);
       }
     }
     if (!C.lines.length) return;

@@ -175,13 +175,13 @@ def sheets(
     note: str = "",
     daily: bool = False,
     lower: dict | None = None,
-    ao: np.ndarray | None = None,
+    indices: dict | None = None,
 ) -> list:
     """A sheet per lead of z and anomaly (member, lead, lat, lon; m; lat rising to the pole) into out_dir/rid/, the
     members named `names`; states (member, lead) are vortex_shape's. daily: the fields are means of the day ending at
     each lead, not the lead's own hour. The one-member view's files go beside the sheets (member_detail.py), with
-    lower, the 100 and 500 hPa heights, the sea-level pressure and the 2 m temperature (MD.write's fields), and ao (member, lead) where there
-    are any. -> the loop's
+    lower, the 100 and 500 hPa heights, the sea-level pressure and the 2 m temperature (MD.write's fields), and indices, the
+    AO and NAO ({name: (member, lead)}), where there are any. -> the loop's
     frames, for its manifest."""
     import member_detail as MD
     import vortex_shape as VS
@@ -213,7 +213,7 @@ def sheets(
         times.append(valid)
     shapes = [[tag.get(int(s), (None, None))[1] for s in row] for row in states] if states is not None else [None] * n
     fields = {10: (z, (z - anomaly).mean(0), lat, lon)} | (lower or {})
-    MD.write(d, f"{init:%Y%m%d%H}", times, names, shapes, fields, cells(n + 1), coast(MD.south_of(fields)), ao)
+    MD.write(d, f"{init:%Y%m%d%H}", times, names, shapes, fields, cells(n + 1), coast(MD.south_of(fields)), indices)
     print(f"  {len(frames)} member sheets -> {d}", flush=True)
     return frames
 
@@ -260,11 +260,9 @@ def subs_drift(init: pd.Timestamp, table: Path) -> np.ndarray | None:
     return None if d is None else d[:, len(PC.CLAT) - 1 :: -1]  # its rows run from the pole
 
 
-def lower(
-    npz: Path, z500: Path | None, at: list, daily: bool, drift: np.ndarray | None = None
-) -> tuple[dict, np.ndarray | None]:
+def lower(npz: Path, z500: Path | None, at: list, daily: bool, drift: np.ndarray | None = None) -> tuple[dict, dict]:
     """The one-member view's lower levels ({level: MD.write's fields}) of a run held on the 2.5 degree grid, and the
-    members' AO (member, lead) or None: GEFS from its run file (its AO is gefs_telecon.py's), AIFS-SUBS from its own
+    members' AO and NAO ({name: (member, lead)}): GEFS from its run file (its indices are gefs_telecon.py's), AIFS-SUBS from its own
     files (q100, the height less 16000 m; qmsl, the sea-level pressure less 1000 hPa in tenths; qt2m, the 2 m temperature
     in tenths of a degree C; z500, its packed 500 hPa heights). drift: the model's own at 2 m (lead, CLAT, CLON), put into
     the normal, so that the anomaly is without it. `at` = the normals' times, the middle of the day where `daily`."""
@@ -272,7 +270,7 @@ def lower(
 
     N = PC.Normals()
     north = PC.rows25()
-    ao, raw = None, {}
+    indices, raw = {}, {}
     with np.load(npz) as f:
         packed = "q100" in f.files
         if not packed:
@@ -302,9 +300,9 @@ def lower(
         out[lev] = (x[:, :, ::-1].astype(np.float64), normal[:, ::-1], lat[::-1], lon)
         if lev == "msl":
             out[lev] += (PC.on25(N.orog)[::-1] > PC.MAP_HIGH,)
-            if packed:
-                ao = PC.index25("ao", x - normal, pd.DatetimeIndex(at))
-    return out, ao
+        if packed and (sid := {"msl": "ao", 500: "nao"}.get(lev)):
+            indices[sid] = PC.index25(sid, x - normal, pd.DatetimeIndex(at))
+    return out, indices
 
 
 def geps_members(date: str, level: int | str = 10):
@@ -385,7 +383,7 @@ def main() -> int:
     # the normal at the lead's hour, or at the middle of the day a daily mean covers
     at = [init + pd.Timedelta(hours=h - (12 if daily else 0)) for h in hours]
     anomaly = z - np.stack([N.at("z10", t) for t in at])[None]
-    low, ao = {}, None
+    low, indices = {}, {}
     try:  # the sheets stand whatever becomes of the lower levels
         if a.model == "geps":
             for lev in (100, 500, *SURFACE):
@@ -397,14 +395,14 @@ def main() -> int:
                     print(f"::warning::GEPS: no {lev} map in the one-member view, leads missing", flush=True)
         elif a.model == "gefs" or a.low:
             drift = subs_drift(init, Path(a.drift)) if a.drift else None
-            low, ao = lower(Path(a.low or a.npz), Path(a.z500) if a.z500 else None, at, daily, drift)
+            low, indices = lower(Path(a.low or a.npz), Path(a.z500) if a.z500 else None, at, daily, drift)
     except Exception as e:  # noqa: BLE001
         print(f"::warning::{LABEL[a.model]}: lower levels missing from the one-member view ({e!r})", flush=True)
     rid = f"z10m35_{a.model}"
     out = Path(a.out_dir)
     state = VS.shape(z, PC.CLAT, PC.CLON)["state"]
     frames = sheets(rid, LABEL[a.model], init, hours, z, anomaly, PC.CLAT, PC.CLON, CREDIT[a.model], out, names,
-                    state, " · daily means" if daily else "", daily, low, ao)  # fmt: skip
+                    state, " · daily means" if daily else "", daily, low, indices)  # fmt: skip
     if a.card:
         k = min(20, len(hours) - 1)  # three weeks in, where the members have parted
         card(z[:, k], anomaly[:, k], PC.CLAT, PC.CLON, a.card)
