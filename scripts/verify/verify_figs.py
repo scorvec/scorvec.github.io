@@ -68,6 +68,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -736,7 +737,8 @@ def database(derived: Path, have: Path | None) -> dict:
         out["models"] = {str(m): D.run_span(sorted(g["init"].unique())) for m, g in t.groupby("model", observed=True)}
     ens = {}
     for name, code in Z.E.ENSEMBLES.items():
-        if inits := sorted(n[len(f"ens-sfc-{code}_") : -8] for n in names if n.startswith(f"ens-sfc-{code}_")):
+        # a run made again has its first version there too, as <init>.v1.parquet
+        if inits := sorted(m[1] for n in names if (m := re.fullmatch(rf"ens-sfc-{code}_(\d{{10}})\.parquet", n))):
             ens[name] = D.run_span([pd.to_datetime(i, format="%Y%m%d%H") for i in inits])
     if ens:
         out["ensembles"] = ens

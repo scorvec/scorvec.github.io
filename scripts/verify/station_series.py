@@ -59,7 +59,7 @@ def wanted(have: set[str], series: pd.DataFrame | None, today: pd.Timestamp) -> 
     """The database's runs inside the window that the table lacks."""
     first = today - pd.Timedelta(days=SERIES_DAYS + max(LEADS) // 24)
     done = runs_of(series) if series is not None else set()
-    runs = sorted(n[4:14] for n in have if n.startswith("sfc_"))
+    runs = sorted({n[4:14] for n in have if n.startswith("sfc_")})
     return [f"sfc_{r}.parquet" for r in runs if pd.to_datetime(r, format="%Y%m%d%H") >= first and r not in done]
 
 
