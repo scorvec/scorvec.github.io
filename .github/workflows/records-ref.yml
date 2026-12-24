@@ -3,7 +3,8 @@ name: Station records reference
 # The records behind records.html (scripts/records/records_ref.py): every long-running station's highest and lowest
 # high and low of each date, each month and the whole record, from GHCN-Daily and NOAA's Synoptic Summary of the Day. Kept in the
 # release records-ref-v1: base.npz to the end of last year, ref.npz with this year's days as NOAA archives them, which the
-# weekly run refreshes, and world.json, the page's map. `full` rebuilds the base from 1850 on.
+# weekly run refreshes, and world.json, the page's map. The job `brazil` does the same for the automatic stations of
+# Brazil's weather service (inmet_ref.py): inmet-base.npz and inmet.npz. `full` rebuilds a base from the first year on.
 on:
   schedule:
   - cron: '20 5 * * 1'
@@ -14,6 +15,11 @@ on:
         description: "Rebuild the base from the first year"
         type: boolean
         default: false
+      part:
+        description: "Which reference"
+        type: choice
+        options: [both, world, brazil]
+        default: both
 
 permissions:
   contents: write
@@ -29,6 +35,7 @@ env:
 
 jobs:
   build:
+    if: inputs.part != 'brazil'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
@@ -60,3 +67,34 @@ jobs:
           fi
           files="base.npz ref.npz"; if [ -f world.json ]; then files="$files world.json"; fi
           gh release upload "$TAG" $files --clobber --repo "$GITHUB_REPOSITORY"
+
+  brazil:
+    if: inputs.part != 'world'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - name: Refreshed within five days already?
+        id: check
+        run: |
+          at=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[]|select(.name=="inmet.npz")|.updatedAt' 2>/dev/null || true)
+          old=true
+          if [ "${{ github.event_name }}" = schedule ] && [ -n "$at" ] && [ $(( $(date +%s) - $(date -d "$at" +%s) )) -lt 432000 ]; then old=false; fi
+          echo "old=$old" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        if: steps.check.outputs.old == 'true'
+        with:
+          python-version: '3.11'
+      - name: Build
+        if: steps.check.outputs.old == 'true'
+        run: |
+          pip install --quiet numpy pandas
+          if [ "${{ inputs.full }}" = true ]; then
+            python -u scripts/records/inmet_ref.py --base inmet-base.npz --out inmet.npz --full
+          else
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p inmet-base.npz
+            python -u scripts/records/inmet_ref.py --base inmet-base.npz --out inmet.npz
+          fi
+          gh release upload "$TAG" inmet-base.npz inmet.npz --clobber --repo "$GITHUB_REPOSITORY"
