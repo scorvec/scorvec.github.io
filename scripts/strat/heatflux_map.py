@@ -94,7 +94,7 @@ def frame(model: str, init: pd.Timestamp, hour: int, x: np.ndarray, out: Path) -
         0.03,
         0.934,
         f"Run {init:%Y-%m-%d %HZ} · mean of the {n} members' flux, shaded where at least {PC.agreeing(n)} agree on "
-        "the sign (a sign test at 5 %)",
+        "the sign",
         fontsize=9.5,
         color="#333",
     )

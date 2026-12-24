@@ -199,7 +199,7 @@ def _frame(job):
                 ax.contour(lo_, clat, gz_, levels=8, colors="#333", linewidths=0.45, transform=ccrs.PlateCarree())
         ax.set_title(lab + ("" if mode != "anom" else " anomaly"), fontsize=11, fontweight="bold", pad=4)
         note = (
-            f"u(60{'N' if north else 'S'}) {u60 * sm.MS2KT:+.0f} kt"
+            f"u(60{'N' if north else 'S'}) {u60:+.0f} m/s"
             if u60 is not None
             else (f"cap {cav:.0f}" if mode == "abs" else f"cap {cav:+.1f}") + (" m" if key == "Z" else " K")
         )

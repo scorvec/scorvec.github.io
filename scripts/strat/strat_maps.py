@@ -233,6 +233,13 @@ def doy365(t) -> float:
     return float(t.dayofyear - (t.is_leap_year and t.month > 2))
 
 
+def shrunk_trend(b, se):
+    """A trend shrunk by its signal-to-noise ratio t = b / se: b (1 - 1/t^2), zero from |t| = 1 down (the positive-part
+    estimator). It fades out smoothly, so the field it is taken from keeps no edge."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return b * np.nan_to_num(np.clip(1.0 - (se / b) ** 2, 0.0, 1.0))
+
+
 def clim_at(c, key, lev, valid, tr=None):
     """Climatology for one field/level at a valid date, referenced to its EPOCH.
 
@@ -242,9 +249,8 @@ def clim_at(c, key, lev, valid, tr=None):
     an uncorrected reference makes an ordinary polar cap read tens of metres high
     and manufactures a weak vortex out of climate drift.
 
-    The correction is applied only where the trend is BOTH significant (|b| > 2
-    standard errors) and material (the shift exceeds 10% of the field's own
-    residual sd). Winds fail that gate everywhere, so they are left alone."""
+    The trend is shrunk by its own uncertainty (shrunk_trend), never switched off cell by cell: a cut at two
+    standard errors left a cliff of up to 60 m in the 10 hPa height anomaly along the edge of the significant area."""
     cv = c[key].sel(level=lev)
     cw = xr.concat(
         [cv.isel(doy=-1).assign_coords(doy=cv.doy[-1] - 365), cv, cv.isel(doy=0).assign_coords(doy=cv.doy[0] + 365)],
@@ -256,10 +262,7 @@ def clim_at(c, key, lev, valid, tr=None):
     dt = (valid.year + (valid.dayofyear - 1) / 365.25) - float(tr.attrs["epoch"])
     b = tr[key].sel(level=lev).values
     se = tr[f"{key}_se"].sel(level=lev).values
-    sd = tr[f"{key}_sd"].sel(level=lev).values
-    adj = b * dt
-    keep = (np.abs(b) > 2 * se) & (np.abs(adj) > 0.10 * sd)
-    adj = np.where(keep, adj, 0.0)
+    adj = shrunk_trend(b, se) * dt
     return ref + adj, float(np.abs(adj).max())
 
 

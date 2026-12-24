@@ -469,7 +469,7 @@ def panel(ax, z, lev, hemi, k, valid=None):
                 if amp >= fifths[1]
                 else ("weak: bottom fifth for the date", "#1f4e9c")
                 if amp <= fifths[0]
-                else ("near normal", "#555555")
+                else ("within the usual range", "#555555")
             )
     if cc is not None and amax is not None and abs(cc) >= 0.25 * amax:
         info.update(clim_ridge=ridge_lon(cc, k))
@@ -554,9 +554,9 @@ def tilt_sentence(infos, k: int) -> str:
             }[kinds[1]]
         )
     elif kinds[0] != "west" and kinds[1] == "west":
-        verdict = "no westward tilt out of the troposphere; the tilt is confined to the stratosphere"
+        verdict = "little westward tilt out of the troposphere; the tilt is in the stratosphere"
     else:
-        verdict = "no westward tilt: little wave activity propagating up"
+        verdict = "little westward tilt: little wave activity going up"
     if usual == kinds:
         verdict += " (as in the normal for the date)"
     return (

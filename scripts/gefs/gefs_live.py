@@ -949,6 +949,7 @@ def demean_hemi(a, north):
 
 def vortex_loop(z, C2, trend, base, anim: Path, procs: int, Dr=None):
     days = valid_days(base)
+    # the trend file is shrunk by its own uncertainty, never masked: strat_maps.shrunk_trend
     dtv = (np.array([_yearfrac(d) for d in days]) - EPOCH_FC)[:, None, None]
     specs = []
     for north in (True, False):

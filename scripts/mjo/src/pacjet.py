@@ -334,7 +334,7 @@ def _cbar(fig, cf, rect, W, H, label, ticks=None):
 def _head(fig, W, H, title, sub):
     fig.text(0.55 / W, 1 - 0.14 / H, title, fontsize=14, fontweight="bold", va="top", color=INK)
     fig.text(
-        0.55 / W, 1 - 0.47 / H, textwrap.fill(sub, int(W * 12.6)), fontsize=9.6, va="top", color=MUTED, linespacing=1.3
+        0.55 / W, 1 - 0.47 / H, textwrap.fill(sub, int(W * 11)), fontsize=9.6, va="top", color=MUTED, linespacing=1.3
     )
 
 

@@ -722,14 +722,14 @@ def render_maps(M, which, hemi, out_anim: Path, base_init):
             for c, L in enumerate(UD.MAP_LEVELS):
                 ms[L] = map_panel(
                     fig,
-                    [0.015 + c * 0.5, 0.13, 0.47, 0.72],
+                    [0.015 + c * 0.5, 0.155, 0.47, 0.70],
                     north,
                     f[L][0],
                     f[L][1],
                     L,
                     f"{L:g} hPa · height (dam) and temperature",
                 )
-                cax = fig.add_axes([0.1 + c * 0.5, 0.075, 0.30, 0.022])
+                cax = fig.add_axes([0.1 + c * 0.5, 0.105, 0.30, 0.022])
                 cb = fig.colorbar(ms[L], cax=cax, orientation="horizontal")
                 cbar_ticks(cb, SCALE.get((hemi, L), T_MAP[L]))
                 cb.ax.tick_params(labelsize=7.5)
