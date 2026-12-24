@@ -119,7 +119,7 @@ def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = 
     label, units, cmap, vmax, kind = SPEC[key]
     fig, ax, H, pc = mapstyle.open_map(kind=kind)
     lv = mapstyle.symmetric_levels(vmax * (CHANGE_SCALE if change else 1.0))
-    bar = f"{label} anomaly, change from the previous issue ({units})" if change else f"{label} anomaly ({units})"
+    bar = f"Change in the anomaly ({units})" if change else f"{label} anomaly ({units})"
     if lon.max() > 180:  # 0-360 -> -180..180 for plotting
         order = np.argsort(((lon + 180) % 360) - 180)
         lon = ((lon + 180) % 360 - 180)[order]
@@ -292,7 +292,7 @@ def main() -> int:
                         f"{int(old['meta']['nmem'])} before); tested with both issues' member spread and the paired "
                         "hindcast means. {}."
                     )
-                    title = f"{SPEC[key][0]} anomaly, change since the {prev_label} issue — {label}"
+                    title = f"{SPEC[key][0]} anomaly, change since {prev_label} — {label}"
                     chg_share.setdefault(key, {})[pid] = render(mid, key, pid, it, title, sub, True)
                     cstack.setdefault((key, pid), []).append(it)
         if sig_share or chg_share:
@@ -311,7 +311,7 @@ def main() -> int:
             it = mmm_item([{**i, "w": sw[i["label"]]} for i in items])
             pname = f"{period_label(it['idx'], y, mo)} ({lead_note(it['idx'])})"
             if change:
-                title = f"{SPEC[key][0]} anomaly, change since the {prev_label} issue — multi-model mean"
+                title = f"{SPEC[key][0]} anomaly, change since {prev_label} — multi-model mean"
                 sub = (
                     f"Mean of {nsys_m} C3S systems, equally weighted · {issue[:4]}-{issue[4:6]} issue minus "
                     f"{prev[:4]}-{prev[4:6]} issue · {pname} · change in each model's ensemble-mean anomaly for the "

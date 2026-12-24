@@ -780,6 +780,7 @@ CPC_CALIBRATED = {"soi", "eqsoi"}  # indices whose observed reference for skill 
 SKILL_ALPHA = 0.05  # one-sided level of the hindcast-skill test; a cell that fails it is climatology and is hatched
 SKILL_FDR_Q = 0.10  # ... and a cell must also pass Benjamini-Hochberg at this rate over every index x lead cell
 TAIL_MONTHS = 4  # observed months drawn before the issue (the forecast is the subject)
+X_REACH = 2.5  # hindcast standard deviations the regression is used to where the hindcast's own range is not on file
 BAND_Q = (0.10, 0.25, 0.75, 0.90)  # quantiles of the calibrated band (the page draws 10–90 and 25–75 %)
 
 
@@ -804,6 +805,8 @@ def publish_cal(c: dict, x0: float, absolute: bool) -> None:
     """Write what the page draws for one calibration cell already gated (c["no_skill"], gate_family): mu, the band
     quantiles q and, for anomaly indices, P(≤ −THR) / P(≥ +THR).
     Skilful: the regression's predictive distribution at the forecast mean x0, Student t on n − 2 degrees of freedom
+    (its centre at the nearest value the hindcast years reached: 24 years say nothing about a line beyond them, and a
+    slope above one drew it out to −2.5 σ for a forecast four hindcast spreads from the mean),
     with scale s·√(1 + 1/n + (x0 − x̄)²/Sxx) — the fit is in-sample on the same years, so the uncertainty of its
     slope and intercept widens the forecast. The fit's predictor is the 25-member hindcast mean and x0 a 51-member
     mean, which is less noisy: the slope is then slightly too small, a conservative forecast.
@@ -815,7 +818,9 @@ def publish_cal(c: dict, x0: float, absolute: bool) -> None:
     if c["no_skill"]:
         mu, scale, df = c["clim_mu"], c["obs_sd"] * np.sqrt(1.0 + 1.0 / n), n - 1
     else:
-        mu = c["a"] * x0 + c["b"]
+        reach = X_REACH * np.sqrt(c["sxx"] / (n - 1))
+        x_lo, x_hi = c.get("x_range", (c["xbar"] - reach, c["xbar"] + reach))
+        mu = c["a"] * min(max(x0, x_lo), x_hi) + c["b"]
         scale, df = c["s"] * np.sqrt(1.0 + 1.0 / n + (x0 - c["xbar"]) ** 2 / c["sxx"]), n - 2
     c["mu"] = round(float(mu), 3)
     c["q"] = [round(float(mu + scale * tdist.ppf(q, df)), 3) for q in BAND_Q]
@@ -938,6 +943,7 @@ def add_skill(idx: dict, ym: str, era: dict | None, cpc: dict | None = None) -> 
                         obs_sd=round(float(oo.std(ddof=1)), 4),
                         clim_mu=round(float(oo.mean()), 4),
                         xbar=round(float(x.mean()), 4),
+                        x_range=[round(float(x.min()), 4), round(float(x.max()), 4)],
                         sxx=round(float(((x - x.mean()) ** 2).sum()), 4),
                     )
                 )

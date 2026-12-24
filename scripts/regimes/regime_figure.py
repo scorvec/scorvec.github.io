@@ -166,7 +166,7 @@ def render(
         3.35,
     )
     h_agree = (0.34 + 0.27 * n_mod) if n_mod else 0.0
-    h_bottom = 0.62 + (0.56 if vs_clim else 0.42) * len(present) + (0.2 if n_mod else 0.0)
+    h_bottom = 0.62 + (0.8 if vs_clim and n_mod else 0.56 if vs_clim else 0.42) * len(present) + (0.2 if n_mod else 0.0)
     h_foot = (0.25 + 0.155 * k * (body.count("\n") + 1)) if footer else 0.15
     H = h_title + h_leg + h_main + h_agree + (0.3 if n_mod else 0) + 0.5 + h_bottom + h_foot
     fig = plt.figure(figsize=(W, H))
@@ -448,10 +448,11 @@ def render(
                 if rng:
                     axg.text(c + 0.5, r + 1.6, rng, ha="center", va="center", fontsize=FONT - 2.5, color=ink)
                 dv, cv = vw["dev"][f] * 100, vw["clim"][f] * 100
+                normal = "" if rng else f" vs {cv:.0f}"  # beside the skill panel the cells are too narrow for both
                 txt = (
-                    f"{'+' if dv > 0 else '−'}{abs(dv):.0f} vs {cv:.0f}"
+                    f"{'+' if dv > 0 else '−'}{abs(dv):.0f}{normal}"
                     if vw["sig"][f] and round(abs(dv)) >= 1
-                    else f"n.s. · {cv:.0f}"
+                    else "n.s." + ("" if rng else f" · {cv:.0f}")
                 )
                 axg.text(
                     c + 0.5,
@@ -482,7 +483,7 @@ def render(
     for r, f in enumerate(rows):
         axg.text(-0.08, r + 1.5, names[f], ha="right", va="center", fontsize=FONT - 0.5, color=RC.INK, wrap=True)
     hdr = "Weekly regime\nprobability" + (
-        "\n(small: model range,\nvs 1991–2020 normal)"
+        "\n(small: model range;\nminus the normal)"
         if wk_models and vs_clim
         else "\n(small: model range)"
         if wk_models

@@ -50,7 +50,6 @@ RECENT = REF / "torque_daily_recent.csv.gz"
 ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
 # IFS-ENS runs' daily torque anomalies (torque_map_anim.py): the live runs, then the past ones torque-backfill.yml added
 TQ_ARCHIVES = (REF / "torque_forecast_archive_ifs.nc", REF / "torque_forecast_backfill_ifs.nc")
-AAM_CLIM = REF / "aam_clim.nc"
 PRED_ARCHIVE = REF / "lod_prediction_archive.csv.gz"
 WATER_TAB = REF / "earth_rotation_water.csv.gz"
 NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"  # the ENSO pages' table
@@ -77,6 +76,7 @@ RANGES = {
 NORMAL = (1991, 2020)  # the ERA5 normals
 RANGE_HALF = 7  # days either side of a calendar day that count towards its lowest and highest value
 LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
+OFFSET_RUNS = 60  # forecast runs whose start is set beside ERA5
 OBS_DAYS = 120  # observed window of the budget and range charts
 ABS_DAYS = 365  # observed window of the chart of the angular momentum itself: one turn of the seasons
 LOD_DAYS = 730  # daily window of the day-length chart
@@ -320,7 +320,7 @@ def budget(e: pd.DataFrame, fc: dict | None, tq: dict | None) -> tuple[dict, dic
         f = {"valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid], "mid": [v.strftime("%Y-%m-%dT%H:%M") for v in mid]}
         for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
             mr = np.asarray(fc[key]["mr"], dtype=float)
-            mrc = np.asarray(fc[key]["mr_clim"], dtype=float)
+            mrc = harm_eval(aux[f"aam_{reg}"], valid)
             mm = np.asarray(fc[key]["mm_change"], dtype=float)
             an = mr - mrc
             mtot = mr + mm
@@ -419,20 +419,33 @@ def lod_forecast(fc: dict, rot: pd.DataFrame) -> dict:
     }
 
 
-def run_to_run(n: int = 14) -> dict:
+def winds_offset(e: pd.DataFrame) -> dict:
+    """ERA5's angular momentum less the forecast's at its start, by region: the mean over the last OFFSET_RUNS runs
+    ERA5 has reached. The forecast's winds are summed on 14 levels, ERA5's over the whole column, so the two sit a
+    nearly constant distance apart (about 0.3 of 19 globally, day-to-day spread 0.08) that would draw as a drop where
+    the forecast begins."""
+    a = xr.open_dataset(ARCHIVES[-1][1]).sel(lead=0)
+    init = pd.to_datetime(a.init.values)
+    noon = e.index + pd.Timedelta(hours=12)  # ERA5's daily means
+    ok = np.flatnonzero(init <= noon[-1])[-OFFSET_RUNS:]
+    out = {}
+    for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
+        era = np.interp(init[ok].asi8, noon.asi8, e[f"aam_{reg}"].to_numpy())
+        out[key] = float(np.nanmean(era - a.fc_mean.sel(region=key).values[ok]))
+    return out
+
+
+def run_to_run(offset: dict, aux: dict, n: int = 14) -> dict:
     name, path = ARCHIVES[-1]
     a = xr.open_dataset(path)
-    clim = xr.open_dataset(AAM_CLIM)
     inits = pd.to_datetime(a.init.values)[-n:]
     out = {"model": name, "runs": []}
     for it in inits:
         valid = pd.to_datetime([it + pd.Timedelta(days=int(lead)) for lead in a.lead.values])
-        x = 2 * np.pi * noleap_doy(valid) / 365.25  # the harmonics of aam.eval_clim (build_aam_clim.py)
-        X = np.column_stack([np.ones_like(x), np.cos(x), np.sin(x), np.cos(2 * x), np.sin(2 * x)])
         run = {"init": it.strftime("%Y-%m-%dT%HZ"), "valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid]}
-        for key in ("global", "nh", "sh"):
-            fcv = a.fc_mean.sel(region=key, init=it).values
-            run[key] = r(fcv - X @ clim.coeffs.sel(region=key).values, 2)
+        for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
+            fcv = a.fc_mean.sel(region=key, init=it).values + offset[key]
+            run[key] = r(fcv - harm_eval(aux[f"aam_{reg}"], valid), 2)
         out["runs"].append(run)
     return out
 
@@ -1124,6 +1137,9 @@ def main() -> int:
 
     lod, rot = length_of_day(init, until)
     e = era5()
+    offset = winds_offset(e)
+    for key, off in offset.items() if fc else ():  # the forecast's winds on ERA5's scale
+        fc[key]["mr"] = (np.asarray(fc[key]["mr"], dtype=float) + off).tolist()
     bud, aux = budget(e, fc, tq)
     tqs = torque_skill(e, aux)
     for reg in ("G", "NH", "SH"):  # the forecast torques drawn in the budget lose the same standing offset
@@ -1147,7 +1163,7 @@ def main() -> int:
         "budget": bud,
         "meter": meter(bud),
         "lod_fc": lod_forecast(fc, rot) if fc else {},
-        "runs": run_to_run(),
+        "runs": run_to_run(offset, aux),
         "skill": skill(rot),
         "vs_bulletin_a": vs_bulletin_a(rot),  # not drawn yet: the page gets a view once leads are significant
         "torque_skill": tqs,

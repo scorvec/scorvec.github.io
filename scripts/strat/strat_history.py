@@ -475,6 +475,7 @@ def drip(D, E, s, out):
     ax2.set_ylabel("AO, 7-day mean", fontsize=10, color=INK)
     style(ax2)
     ax2.legend(fontsize=8.5, frameon=True, framealpha=1, edgecolor="none", ncol=3, loc="lower left")
+    house.legend_room(ax2)
     ax2.set_title(
         "Arctic Oscillation at the surface (CPC daily index); dotted = not significant day by day",
         loc="left",
@@ -659,6 +660,7 @@ def drip_u(R, src, s, out):
     ax2.set_ylabel(f"u′ {sp} hPa, 7-day mean", fontsize=10, color=INK)
     style(ax2)
     ax2.legend(fontsize=8.5, frameon=True, framealpha=1, edgecolor="none", ncol=3, loc="lower left")
+    house.legend_room(ax2)
     ax2.set_title(
         f"u(60°N) at {sp} hPa, standardised: a daily annular-mode proxy (negative ≈ negative AO); dotted = not significant",
         loc="left",

@@ -403,7 +403,7 @@ def render(date: str, work: Path, site: Path) -> None:
                         "change",
                         ttl,
                         f"this run minus the run of {L.run_name(before)}, weekly means over the "
-                        "valid days both forecast; red = this run more positive",
+                        "valid days both forecast",
                         f"{L.FIELDS[tag][0]}: this run minus the previous run ({L.FIELDS[tag][1]})",
                     )
                 )

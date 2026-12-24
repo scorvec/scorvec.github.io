@@ -697,37 +697,19 @@ def plot(ym: str, results, out: Path):
         fontsize=12.5,
         fontweight="bold",
     )
-    fig.legend(handles, labels, loc="lower center", ncol=7, fontsize=8.5, frameon=False, bbox_to_anchor=(0.5, 0.098))
+    fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=8.5, frameon=False, bbox_to_anchor=(0.5, 0.05))
     if obs is not None:
-        rec = (("Niño-3.4", obs["through"]["n34"]), ("ONI/RONI", obs["through"]["oni"]))
-        thru = ", ".join(f"{k} {v}" for k, v in rec if v)  # empty when no observed month is the site's estimate
         fig.text(
             0.5,
-            0.008,
-            "\n".join(
-                [
-                    "Observed (solid): Niño-3.4 is the NOAA ERSSTv6 box mean computed here (CPC's monthly regional table "
-                    "froze in August 2026), ONI and RONI are CPC's published indices"
-                    + (
-                        f"; after {thru}, to {obs['last']}, the site's OISST v2.1 estimate (dashed, open markers)."
-                        if thru
-                        else f", through {obs['last']}."
-                    ),
-                    "Niño-3.4 and ONI are re-based to the OBSERVED 1993–2016 mean, the same period as every model's hindcast,",
-                    "from their 1991–2020 base: a shift of +0.05 °C in the annual mean and up to +0.10 in late winter.",
-                    "RONI is CPC's published ERSSTv6 series on its own base; the shift largely cancels in a difference of two",
-                    "anomalies. CPC publishes no MONTHLY relative index, so that panel's observed line is built the way the models'",
-                    "is: OISST v2.1 Niño-3.4 minus the 20°S–20°N mean, both on 1993–2016, σ-scaled by calendar month —",
-                    "that record's monthly file lags the ERSSTv6 and CPC series, so this line ends a month earlier.",
-                ]
-            ),
+            0.012,
+            f"Observed: NOAA ERSSTv6 Niño-3.4 and CPC's ONI and RONI, to {obs['last']}; "
+            "Niño-3.4 and ONI on the models' 1993–2016 base.",
             ha="center",
             va="bottom",
-            fontsize=7.4,
+            fontsize=8,
             color="0.35",
-            linespacing=1.45,
         )
-    fig.tight_layout(rect=(0, 0.155, 1, 0.945))
+    fig.tight_layout(rect=(0, 0.16, 1, 0.945))
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=120)
     plt.close(fig)

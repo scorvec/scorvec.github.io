@@ -602,7 +602,7 @@ def plot_probs(ref, base, prev_date, weeks, n_members, out: Path, nao=False, mod
                 txt=not row.get("no_skill"),
                 alpha=0.35 if split else 1.0,
             )
-            dm = f"  Δ{row['mean'] - row['prev_mean']:+.1f}" if "prev_mean" in row else ""
+            dm = f"  Δ{round(row['mean'] - row['prev_mean'], 1) + 0.0:+.1f}" if "prev_mean" in row else ""
             line = f"mean {row['mean']:+.1f}{dm}"
             if "skill_r" in row:
                 bar(y - 0.24, 0.16, row["cal_p_neg"], row["cal_p_pos"], x0, txt=False)
@@ -803,7 +803,7 @@ def main() -> int:
             f"  {sid:6s} "
             + "  ".join(
                 f"wk{r['week']} {r['mean']:+.1f} [{r['p_neg'] * 100:.0f}/{r['p_pos'] * 100:.0f}]"
-                + (f" Δ{r['mean'] - r['prev_mean']:+.1f}" if "prev_mean" in r else "")
+                + (f" Δ{round(r['mean'] - r['prev_mean'], 1) + 0.0:+.1f}" if "prev_mean" in r else "")
                 + (
                     f" r{r['skill_r']:+.2f}{'*' if not r['no_skill'] else ''} cal[{r['cal_p_neg'] * 100:.0f}/{r['cal_p_pos'] * 100:.0f}]"
                     if "skill_r" in r

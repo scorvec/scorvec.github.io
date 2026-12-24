@@ -258,9 +258,10 @@ def main() -> int:
             subtitle=f"{mlabel} members, each model weighted equally; days 16–35 from "
             + " and ".join(j["label"] for _, j, _ in per if len(j["valid"]) > 15)
             + " only"
+            + (f"; observed: {obs[2]} analyses" if obs else "")
             + (f"; outline: the {RC.parse_date(prev_issue):%b %-d} issue" if prev else ""),
             obs=(obs[0], obs[1]) if obs else None,
-            obs_label=f"observed ({obs[2]} analyses)" if obs else "observed",
+            obs_label="observed",
             prev=prev,
             prev_label=f"previous issue, {RC.parse_date(prev_issue):%b %-d} (outline)" if prev else None,
             models=models,

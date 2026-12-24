@@ -369,7 +369,7 @@ def meter_title(warn: dict | None, n_mem: int) -> str:
     return head if usual is None else f"{head} (usual from this date: {round(100 * usual)} %)"
 
 
-def draw_meter(ax, warn: dict | None, north: bool):
+def draw_meter(ax, warn: dict | None):
     """The SSW warning meter: a gauge of the W-day mean flux with the record's warning level, where the analysis
     stands now and where the members peak in the forecast; returns the caption lines (the record's odds)."""
     ax.set_facecolor("#ffffff")
@@ -378,15 +378,13 @@ def draw_meter(ax, warn: dict | None, north: bool):
     ax.spines["bottom"].set_color("#c9cfd6")
     ax.tick_params(axis="x", colors=MUTED, labelsize=8.5)
     ax.set_yticks([])
-    if not north or not warn or not warn["season"]:
+    if not warn or not warn["season"]:
         ax.set_xticks([])
         ax.spines["bottom"].set_visible(False)
         ax.text(
             0.0,
             0.5,
-            "No SSW warning meter: the record of sudden warmings used for it is Northern Hemisphere only."
-            if not north
-            else "SSW warning meter needs the analysed tail and the warning reference."
+            "SSW warning meter needs the analysed tail and the warning reference."
             if not warn
             else f"The SSW warning meter reads {warn['season_name']} days only: outside them a wave burst of this size "
             "has not been followed by a major warming more often than on any other day.",
@@ -465,18 +463,18 @@ def bias_note(tab, corrected: bool) -> str:
 
 def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out, note, model="AIFS-ENS", warn=None):
     H = "Northern" if north else "Southern"
-    fig = plt.figure(figsize=(13.2, 10.6), dpi=130)
+    fig = plt.figure(figsize=(13.2, 10.6 if north else 9.0), dpi=130)
     gs = fig.add_gridspec(
-        3,
+        3 if north else 2,
         2,
         width_ratios=[1.55, 1],
-        height_ratios=[1, 1, 0.3],
+        height_ratios=[1, 1, 0.3] if north else [1, 1],
         hspace=0.36,
         wspace=0.16,
         left=GS_LEFT,
         right=0.955,
         top=0.89,
-        bottom=0.125,
+        bottom=0.125 if north else 0.06,
     )  # right margin: room for the colour bar's label (the figure is saved uncropped)
     fig.suptitle(
         f"{model} · 100 hPa eddy heat flux [v′T′], {int(BAND[0])}–{int(BAND[1])}°{'N' if north else 'S'} · {H} Hemisphere",
@@ -665,21 +663,21 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
             a_.xaxis.set_major_locator(loc)
             a_.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b %-d"))
 
-    # E: the SSW warning meter
-    ax = fig.add_subplot(gs[2, :])
-    lines = draw_meter(ax, warn, north)
-    if lines:
-        # one block from the foot of the figure up: house.clear wraps it and grows the figure under the meter
-        fig.text(GS_LEFT, 0.008, " ".join(lines), fontsize=8.6, color=MUTED, va="bottom", linespacing=1.35)
-    box = ax.get_position()
-    ax.set_title(
-        meter_title(warn, n_mem),
-        loc="left",
-        x=(GS_LEFT - box.x0) / box.width,  # in line with the panels above, whatever the gauge gave up
-        fontsize=11.5,
-        fontweight="bold",
-        color=INK,
-    )
+    if north:  # E: the SSW warning meter (the record of sudden warmings is Northern Hemisphere only)
+        ax = fig.add_subplot(gs[2, :])
+        lines = draw_meter(ax, warn)
+        if lines:
+            # one block from the foot of the figure up: house.clear wraps it and grows the figure under the meter
+            fig.text(GS_LEFT, 0.008, " ".join(lines), fontsize=8.6, color=MUTED, va="bottom", linespacing=1.35)
+        box = ax.get_position()
+        ax.set_title(
+            meter_title(warn, n_mem),
+            loc="left",
+            x=(GS_LEFT - box.x0) / box.width,  # in line with the panels above, whatever the gauge gave up
+            fontsize=11.5,
+            fontweight="bold",
+            color=INK,
+        )
     house.clear(fig)
     fig.savefig(out, format="webp", pil_kwargs={"quality": 88})
     plt.close(fig)

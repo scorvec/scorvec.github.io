@@ -283,8 +283,7 @@ def change(tag, cycle, base, base_kind="model", only=None, prev=None):
         fig.text(
             0.5,
             note_y,
-            f"weekly means over the valid days both cycles forecast "
-            f"(days 1–{common[-1]} of this run); red = this run more positive",
+            f"weekly means over the valid days both cycles forecast (days 1–{common[-1]} of this run)",
             ha="center",
             va="bottom",
             fontsize=8.5,

@@ -252,10 +252,11 @@ def _interp_doy(clim, key, region, doy):
 
 def plot(data, steps_h, init, hist, out: Path, gfz=None):
     valid = pd.to_datetime([init + pd.Timedelta(hours=int(h)) for h in steps_h])
-    vdoy = noleap_doy(valid)  # x axis: common-year day, as the climatology
+    vdoy = noleap_doy(valid)  # common-year day, as the climatology
+    x = vdoy + 365 * (vdoy < vdoy[0])  # a forecast into the new year runs on past 31 December
     clim = xr.open_dataset(CLIM_PATH) if CLIM_PATH.exists() else None
-    doy_year = np.arange(1, 366)
-    mticks = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
+    doy_year = np.arange(1, max(365, int(np.ceil(x[-1]))) + 1)
+    mticks = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335] + [366] * int(x[-1] > 366)
     fig, axes = plt.subplots(2, 3, figsize=(15, 9))
     for j, (key, title) in enumerate(REG):
         arr = data[key]
@@ -282,13 +283,13 @@ def plot(data, steps_h, init, hist, out: Path, gfz=None):
         if gfz is not None and key == "global":
             gd = noleap_doy(gfz.index)
             a0.plot(gd, gfz.values, color="#2e7d32", lw=1.1, alpha=0.85, label="GFZ ESMGFZ (independent)")
-        a0.plot(vdoy, arr.T, color="#c62828", lw=0.3, alpha=0.10)
-        a0.plot(vdoy, arr.mean(0), color="#b71c1c", lw=2.4, label="forecast")
+        a0.plot(x, arr.T, color="#c62828", lw=0.3, alpha=0.10)
+        a0.plot(x, arr.mean(0), color="#b71c1c", lw=2.4, label="forecast")
         a0.axvline(vdoy[0], color="0.5", lw=0.8, ls=":")
         a0.set_title(title, fontsize=11, fontweight="bold")
         a0.set_xticks(mticks)
-        a0.set_xticklabels(list("JFMAMJJASOND"), fontsize=8)
-        a0.set_xlim(1, 365)
+        a0.set_xticklabels(list("JFMAMJJASONDJ")[: len(mticks)], fontsize=8)
+        a0.set_xlim(1, doy_year[-1])
         a0.grid(True, alpha=0.2)
         # ---- row 2: anomaly + % of climatology ----
         if clim is not None:
@@ -423,17 +424,14 @@ def write_members(init, data, mass, steps_h, out: Path):
     import json
 
     valid = pd.to_datetime([init + pd.Timedelta(hours=int(h)) for h in steps_h])
-    clim = xr.open_dataset(CLIM_PATH)
     doc = {
         "model": "IFS-ENS",
         "init": init.strftime("%Y-%m-%dT%H:%MZ"),
         "valid": [v.strftime("%Y-%m-%dT%H:%M") for v in valid],
     }
     for key, _ in REG:
-        base = eval_clim(clim["coeffs"].sel(region=key).values, noleap_doy(valid))
         doc[key] = {
             "mr": np.round(data[key], 3).tolist(),
-            "mr_clim": np.round(base, 3).tolist(),
             "mm_change": np.round(mass[key] - mass[key][:, :1], 3).tolist(),
         }
     out.parent.mkdir(parents=True, exist_ok=True)

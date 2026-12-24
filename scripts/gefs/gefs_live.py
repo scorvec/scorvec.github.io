@@ -1094,8 +1094,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                         out,
                         "change",
                         ttl,
-                        f"this run minus the run of {pdate:%Y-%m-%d}, weekly means over the valid days both "
-                        "forecast; red = this run more positive",
+                        f"this run minus the run of {pdate:%Y-%m-%d}, weekly means over the valid days both forecast",
                         f"{FIELDS[tag][0]}: this run minus the previous run ({FIELDS[tag][1]})",
                     )
                 )
