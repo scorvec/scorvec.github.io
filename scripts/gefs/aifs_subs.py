@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """AIFS-SUBS on the extended-range page, days 1-46: weekly-mean maps, the change since the previous run, the trend of each
-calendar week over the last days' runs (TREND) and the daily loop of the fields in LOOPS, drawn by the GEFS page's own map code (gefs_live.map_figure, daily_loops) from a run file in the GEFS format.
+calendar week over the last 72 hours' runs (TREND) and the daily loop of the fields in LOOPS, drawn by the GEFS page's own map code (gefs_live.map_figure, daily_loops) from a run file in the GEFS format.
 
 The model is ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, a beta: 46 days at a 24 h step, about
 100 km), run here from the IFS analysis because ECMWF publishes the weights and not the forecasts. Release
@@ -49,8 +49,8 @@ NAME, PREFIX = "AIFS-SUBS", "aifssubs"
 MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 DRIFTING = ("t2m", "pr")
 LOOPS = ("zg500",)  # the fields with a daily loop
-# the trend figures: fields, views, and how many runs (the archive holds a week of them)
-TREND, TREND_VIEWS, TREND_RUNS = ("t2m", "pr", "zg500"), ("na", "nh"), 5
+# the trend figures: fields, views, how far back the runs go, and the fewest a line is fitted to
+TREND, TREND_VIEWS, TREND_SPAN, TREND_MIN = ("t2m", "pr", "zg500"), ("na", "nh"), dt.timedelta(hours=72), 3
 NOTE = "against the ERA5 1991–2020 normal"
 NOTE_DRIFT = (
     "against the model's hindcast climatology at the same lead (20 winters), drawn toward the ERA5 1991–2020 normal "
@@ -161,8 +161,16 @@ def on_days_of(base: dt.datetime, n: int, start: dt.datetime, f, tag: str, drift
     return out
 
 
+def slope(starts: list, fields) -> np.ndarray:
+    """The least-squares linear trend at every grid point of the runs' fields (run, lat, lon) against their start times,
+    per day."""
+    t = np.array([(s - starts[0]) / dt.timedelta(days=1) for s in starts])
+    t -= t.mean()
+    return np.tensordot(t, np.asarray(fields), axes=1) / (t @ t)
+
+
 def trend_figure(tag, maps, key, period: str, week: int, out: Path) -> str:
-    """One calendar week as the last days' runs forecast it, oldest first, and the newest minus the oldest. maps: (start,
+    """One calendar week as the runs of TREND_SPAN forecast it, oldest first, and the linear fit through them. maps: (start,
     (lat, lon)) per run, oldest first."""
     plt = L._plt()
     title, unit, cmap, _demean, scale = L.FIELDS[tag]
@@ -170,20 +178,19 @@ def trend_figure(tag, maps, key, period: str, week: int, out: Path) -> str:
     rows = SM.in_view(L.R.LAT, dom)
     lat = L.R.LAT[rows]
     shown = [m[rows] * scale for _, m in maps]
-    change = shown[-1] - shown[0]
-    levels, dlevels = (SM.bands(SM.limit(x, lat, L.R.LON, dom, tag)) for x in (shown, [change]))
+    fit = slope([t for t, _ in maps], shown)
+    levels, dlevels = (SM.bands(SM.limit(x, lat, L.R.LON, dom, tag)) for x in (shown, [fit]))
     fig, rects, (_, y, _, h), _, title_y = SM.weekly_grid(dom, len(shown) + 1)
     names = [f"Run of {L.run_name(t, '%b %d')}" for t, _ in maps]
-    span = (maps[-1][0] - maps[0][0]) / dt.timedelta(days=1)
-    names.append(f"Change over {span:g} day{'s' if span != 1 else ''}")
-    for v, name, lev, rect in zip([*shown, change], names, [levels] * len(shown) + [dlevels], rects):
+    names.append(f"Trend: linear fit of the {len(maps)} runs")
+    for v, name, lev, rect in zip([*shown, fit], names, [levels] * len(shown) + [dlevels], rects):
         ax = fig.add_axes(rect, projection=SM.projection(dom))
         mesh = SM.panel(ax, lat, L.R.LON, v, dom, lev, cmap)
         ax.set_title(name, fontsize=10.5, fontweight="bold", pad=4)
         if lev is levels:
             runs_mesh = mesh
     SM.colorbar(fig, runs_mesh, fig.add_axes([0.06, y, 0.40, h]), f"anomaly vs 1991–2020 ({unit})")
-    SM.colorbar(fig, mesh, fig.add_axes([0.54, y, 0.40, h]), f"change, newest minus oldest run ({unit})")
+    SM.colorbar(fig, mesh, fig.add_axes([0.54, y, 0.40, h]), f"linear trend from run to run ({unit} per day)")
     fig.suptitle(
         f"{dom['label']} — {title}, {period} as each {NAME} run forecast it",
         fontsize=15,
@@ -198,16 +205,16 @@ def trend_figure(tag, maps, key, period: str, week: int, out: Path) -> str:
 
 
 def trends(A: dict, base: dt.datetime, runs: list, drift: dict, work: Path, out: Path) -> list:
-    """The trend figures of the full weeks at least one earlier run also reaches."""
+    """The trend figures of the full weeks that at least TREND_MIN runs of the last TREND_SPAN reach."""
     names = []
     for tag in (t for t in TREND if t in A):
         n = len(A[tag])
-        held = [(t, on_days_of(base, n, t, f, tag, drift, work)) for t, f in runs[: TREND_RUNS - 1]]
+        held = [(t, on_days_of(base, n, t, f, tag, drift, work)) for t, f in runs if base - t <= TREND_SPAN]
         held = [(base, A[tag]), *((t, a) for t, a in held if a is not None)][::-1]
         for k, (d0, d1) in enumerate(weeks(n), 1):
             maps = [(t, a[d0 - 1 : d1].mean(0)) for t, a in held]
             maps = [(t, m) for t, m in maps if np.isfinite(m).all()]
-            if d1 - d0 == 6 and len(maps) > 1:
+            if d1 - d0 == 6 and len(maps) >= TREND_MIN:
                 days = valid_days(base, n)
                 period = f"{days[d0 - 1]:%b %d} – {days[d1 - 1]:%b %d}"
                 names += [trend_figure(tag, maps, key, period, k, out) for key in TREND_VIEWS]

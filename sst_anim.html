@@ -42,8 +42,8 @@
   .buffering.hidden { display: none; }
   .hostnote { font-size: 0.875rem; color: var(--muted); padding: 2px 6px; }
 
-  /* One row under the picture: transport, a thick timeline, the frame's date, speed. A phone keeps one slim row: step,
-     play, timeline and date (rules at the end). */
+  /* One row under the picture: transport, a thick timeline, the frame's date, speed. A phone has the date on a line of
+     its own, so the timeline keeps one width whatever the date (rules at the end). */
   .controls {
     width: 100%; max-width: 1280px; background: var(--surface);
     border: 1px solid var(--border); border-radius: 10px;
@@ -144,12 +144,12 @@
     .btn, .btn.play { min-width: 0; width: 2.5rem; height: 2.5rem; padding: 0; flex: none; }
     .btn.play { font-size: 0; }
     .btn svg { width: 1.2rem; height: 1.2rem; }
-    .slider { flex: 1 1 4rem; min-width: 4rem; height: 2.5rem; margin: 0 0.15rem; }
-    .slider::-webkit-slider-runnable-track { height: 8px; }
-    .slider::-moz-range-track, .slider::-moz-range-progress { height: 8px; }
-    .slider::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8px; }
-    .slider::-moz-range-thumb { width: 18px; height: 18px; }
-    .frame-date { min-width: 5.2rem; margin-left: auto; font-size: 1rem; text-align: right; }   /* a long one takes the next line */
+    .slider { flex: 1 1 8rem; min-width: 8rem; height: 2.5rem; margin: 0 0.2rem 0 0.3rem; touch-action: none; }
+    .slider::-webkit-slider-runnable-track { height: 10px; }
+    .slider::-moz-range-track, .slider::-moz-range-progress { height: 10px; }
+    .slider::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; }
+    .slider::-moz-range-thumb { width: 22px; height: 22px; }
+    .frame-date { order: -1; flex: 0 0 100%; min-width: 0; font-size: 1rem; line-height: 1.3; }
   }
 </style>
 <meta name="robots" content="noindex">

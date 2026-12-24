@@ -116,9 +116,7 @@ def scenarios(npz: Path, ref: RC.Ref, base: dt.date, out: Path) -> dict:
             base,
             out / f"{MODEL}_clusters_{sk}.webp",
             LABEL,
-            "anomalies against the ERA5 1991–2020 normal, the model's drift with lead time not removed"
-            " (it shifts every scenario alike and not the split between them)",
-            null=NULL,
+            "Anomalies against the ERA5 1991–2020 normal; the model's drift is not removed.",
         )
         js[sk] = GC.record(rows, spec)
     return js
