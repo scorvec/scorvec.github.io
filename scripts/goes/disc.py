@@ -154,7 +154,9 @@ def radiance(path: str, y: int, x: int, km: int, pad: int = 0) -> tuple[np.ndarr
         raw = d[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1][rows - rows[0]][:, cols - cols[0]].astype("u2")
         a = raw * np.float32(d.attrs["scale_factor"][0]) + np.float32(d.attrs["add_offset"][0])
         a[raw == np.uint16(d.attrs["_FillValue"][0])] = np.nan
-        names = ("planck_fk1", "planck_fk2", "planck_bc1", "planck_bc2") if "planck_fk1" in f else ("kappa0",)
+        names = (
+            ("planck_fk1", "planck_fk2", "planck_bc1", "planck_bc2") if km == 4 else ("kappa0",)
+        )  # every file has both, unused ones as fill
         return a, {k: float(f[k][()]) for k in names}
 
 
