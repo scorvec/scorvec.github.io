@@ -249,6 +249,7 @@
   // The satellite's own fixed grid is the map (scripts/goes/grid.py): x, y in 0.5 km pixels, N across, so nothing is
   // projected here. Level z of the picture is 2^z tiles across; level 5 is the full resolution.
   var ROOT = "https://scorvec-store.b-cdn.net/assets/goes/", N = 21696, Z = 5, CELLS = 8;
+  var MAP = "?v=2";   // raised when the map is rebuilt: its files are kept by the browser
   var $ = function (id) { return document.getElementById(id); };
   var box = $("gv"), cv = $("gl"), nm = $("names"), ctx = nm.getContext("2d");
   var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -364,7 +365,7 @@
   var STYLE = [[1.5, [.86, .95, 1, .8]], [1.5, [1, .88, .45, .85]], [1, [1, 1, 1, .38]]];   // coast, border, state: width, colour
   function getMap(n) {
     if (asked[n]) return; asked[n] = true;
-    fetch(ROOT + "map/map" + n + ".bin", { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
+    fetch(ROOT + "map/map" + n + ".bin" + MAP, { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
       stats.bytes += buf.byteLength;
       var hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))).cells;
       var d = new Uint8Array(buf, 4 + hl), i = 0, total = head.reduce(function (s, c) { return s + c[3] - c[4]; }, 0), seg = new Uint16Array(total * 4), k = 0;
@@ -512,7 +513,7 @@
     $("when").textContent = new Date(frame.start).toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC";
     fetch(frame.preview).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (im) { base = { tex: texture(im), used: 0 }; draw(); });
     draw(); getMap(0); getGlm();
-    fetch(ROOT + "map/places.json", { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (p) { places = p; draw(); });
+    fetch(ROOT + "map/places.json" + MAP, { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (p) { places = p; draw(); });
   }).catch(function () { $("when").textContent = "The image could not be loaded. Please try again in a minute."; });
   if (document.fonts) document.fonts.ready.then(draw);
 })();
