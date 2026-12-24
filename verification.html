@@ -1428,7 +1428,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     fill(wr, [...new Set(wd.rows.map(r => r.region))], v => LABEL[v] || v);
     wr.value = wd.rows.some(r => r.region === "global") ? "global" : wd.rows[0].region;
     fill(wg, wd.groups, g => g[0].toUpperCase() + g.slice(1));
-    const pct = p => `${+(100 * p).toFixed(1)}%`;
+    const pct = p => p > 0 && p < 5e-4 ? "&lt;0.1%" : `${+(100 * p).toFixed(1)}%`;
     const out = (lo, hi, at) => lo != null && hi != null && (lo > at || hi < at);
     function render() {
       const row = wd.rows.find(r => r.region === wr.value && r.group === wg.value);
