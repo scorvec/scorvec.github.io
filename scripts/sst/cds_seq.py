@@ -2,8 +2,7 @@
 """One CDS request at a time on the shared key, wherever it runs (Actions or a manual run).
 
 The Copernicus key is shared by every CDS user on this project, and two requests in flight at once break
-it. Actions jobs serialise through the `seas5` concurrency group (seas5.yml, seas5-lead7.yml, c3s.yml, c3s-u10-skill.yml,
-...); a request made outside Actions must therefore yield to that group. Two independent checks guard every request:
+it. Actions jobs serialise through the `seas5` concurrency group (seas5.yml, seas5-lead7.yml, c3s.yml, ...); a request made outside Actions must therefore yield to that group. Two independent checks guard every request:
 
   1. the key's own queue: no other job of this key may be `accepted` or `running` (the CDS jobs API sees requests from
      every client of the key, so it also catches a job started by hand);

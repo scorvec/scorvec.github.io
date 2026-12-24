@@ -806,7 +806,7 @@ def publish_cal(c: dict, x0: float, absolute: bool) -> None:
     Skilful: the regression's predictive distribution at the forecast mean x0, Student t on n − 2 degrees of freedom
     with scale s·√(1 + 1/n + (x0 − x̄)²/Sxx) — the fit is in-sample on the same years, so the uncertainty of its
     slope and intercept widens the forecast. The fit's predictor is the 25-member hindcast mean and x0 a 51-member
-    mean, which is less noisy: the slope is then slightly too small, a conservative forecast (as in c3s_vortex).
+    mean, which is less noisy: the slope is then slightly too small, a conservative forecast.
     Not skilful: climatology, the observed mean and spread of those years (t on n − 1 degrees of freedom, scale
     obs_sd·√(1 + 1/n))."""
     from scipy.stats import t as tdist

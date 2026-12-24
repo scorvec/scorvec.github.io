@@ -278,11 +278,11 @@ PRODUCTS = [
                         "One member at a time, from 10 hPa to the ground",
                     ),
                     (
-                        "/stratosphere.html#c3svortex",
+                        "/stratosphere.html#s5vortex",
                         "The season ahead",
-                        "The C3S multi-model December vortex calibrated on its hindcasts, and SEAS5's vortex, QBO, annular mode and sudden-warming risk.",
-                        "Daily",
-                        "The winter's vortex from C3S and SEAS5",
+                        "SEAS5's vortex, QBO, annular mode and sudden-warming risk for the months ahead.",
+                        "Monthly",
+                        "The winter's vortex and sudden-warming risk, SEAS5",
                     ),
                     (
                         "/strat-models.html",
@@ -731,7 +731,6 @@ VERSIONED = (
     "lightbox.css",
     "lightbox.js",
     "seas5-cards.js",
-    "c3s-vortex-card.js",
     "wave-compass.js",
     "strat_nav.js",
     "jet_xsec.js",
@@ -773,7 +772,7 @@ GOATCOUNTER = (
 _GC_TAG = re.compile(r"[ \t]*<script\b[^>]*gc\.zgo\.at/count[^>]*>\s*</script>[ \t]*\n?")
 # Subresource Integrity (sha384 of the exact file) for the pinned CDN files the pages load as tags: a <script> or
 # <link> with one of these URLs and no integrity attribute gets one, plus crossorigin, so the browser refuses a
-# changed copy. Code that loads one of them itself sets the same hash (assets/c3s-vortex-card.js, and the Plotly
+# changed copy. Code that loads one of them itself sets the same hash (the Plotly
 # loaders of ar, climate, enso, enso-forecasts and stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
 SRI = {
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js": "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
@@ -908,7 +907,7 @@ CARD_STEMS = {
     "/torque-enso.html": "aam",
     "/solar-strat.html": "stratosphere_shwinters",
     "/stratosphere.html#z10m/aifssubs//one/1": "stratosphere_members",
-    "/stratosphere.html#c3svortex": "stratosphere_vortex35",
+    "/stratosphere.html#s5vortex": "stratosphere_vortex35",
     "/strat-record.html#qbo": "stratosphere_qbo",
     "/strat-record.html#shwinters": "stratosphere_shwinters",
 }

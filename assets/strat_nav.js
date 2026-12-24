@@ -33,8 +33,6 @@
       ["telecon","AO, NAO and polar-cap pressure","","ao nao arctic oscillation north atlantic oscillation surface sea level pressure arctic high blocking",
         {label: "Show", items: [["telecon","AO and NAO"],["polarcap","Polar cap: sea level and 500 hPa"]]}]]},
     {label: "Seasonal forecasts", items: [
-      ["c3svortex","December vortex, C3S multi-model","","seasonal",
-        {label: "Show", items: [["c3svortex","Monthly mean"],["c3svdaily","Daily"]]}],
       ["s5vortex","SEAS5 vortex, QBO and sudden-warming risk","","seasonal ssw annular mode",
         {label: "Show", items: [["s5vortex","Vortex, QBO, annular mode"],["s5ssw","Sudden-warming risk"]]}]]}
   ];

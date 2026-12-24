@@ -127,7 +127,7 @@ def godas_points() -> pd.DataFrame:
 # ── ORAS5 ─────────────────────────────────────────────────────────────────────
 def _wait_cds_key():
     """ONE CDS key: before every request wait (15-min checks) until no Actions run of the `seas5`
-    concurrency group (seas5*.yml, c3s*.yml, c3s-u10-skill.yml) is queued or running."""
+    concurrency group (seas5*.yml, c3s*.yml) is queued or running."""
     import shutil
     import subprocess
     import time

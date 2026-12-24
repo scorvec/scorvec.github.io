@@ -13,8 +13,8 @@ name: Solar cycle, geomagnetic activity, ozone and the polar vortex (analysis on
 # files), the report, the JSON and the figures go to the release `solar-strat-v1` and an artifact; the results file
 # the study page (solar-strat.html) is written from is committed to studies/solar-strat/.
 #
-# CDS: ONE key, so this shares the `seas5` concurrency group with seas5.yml, seas5-lead7.yml, c3s.yml and
-# c3s-u10-skill.yml, and every request is sequential (cds_seq). Resumable: each ERA5 decade is uploaded to the release
+# CDS: ONE key, so this shares the `seas5` concurrency group with seas5.yml, seas5-lead7.yml and
+# c3s.yml, and every request is sequential (cds_seq). Resumable: each ERA5 decade is uploaded to the release
 # the moment it lands and the next run skips it; the HTTP sources are fetched once unless `refresh` asks again.
 
 on:
