@@ -1,7 +1,7 @@
 name: Station records reference
 
-# The records behind records.html (scripts/records/records_ref.py): every long-running station's highest high and lowest
-# low of each date, each month and the whole record, from GHCN-Daily and NOAA's Synoptic Summary of the Day. Kept in the
+# The records behind records.html (scripts/records/records_ref.py): every long-running station's highest and lowest
+# high and low of each date, each month and the whole record, from GHCN-Daily and NOAA's Synoptic Summary of the Day. Kept in the
 # release records-ref-v1: base.npz to the end of last year, ref.npz with this year's days as NOAA archives them, which the
 # weekly run refreshes, and world.json, the page's map. `full` rebuilds the base from 1850 on.
 on:
