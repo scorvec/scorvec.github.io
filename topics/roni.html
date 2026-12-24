@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RONI vs ONI: what the El Niño numbers mean, with today&#x27;s values · Shawn Corvec</title>
+<meta name="description" content="Why El Niño has several numbers at once, what RONI and ONI measure, why NOAA switched to RONI in 2026, how past events compare on both, and the latest values.">
+<link rel="canonical" href="https://scorvec.com/topics/roni.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="RONI vs ONI: what the El Niño numbers mean, with today&#x27;s values">
+<meta property="og:description" content="Why El Niño has several numbers at once, what RONI and ONI measure, why NOAA switched to RONI in 2026, how past events compare on both, and the latest values.">
+<meta property="og:url" content="https://scorvec.com/topics/roni.html">
+<meta property="og:image" content="https://scorvec.com/assets/sst/daily_indices.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "TechArticle",
+   "@id": "https://scorvec.com/topics/roni.html#article",
+   "headline": "RONI and ONI: how El Niño is measured",
+   "name": "RONI vs ONI: what the El Niño numbers mean, with today's values",
+   "description": "Why El Niño has several numbers at once, what RONI and ONI measure, why NOAA switched to RONI in 2026, how past events compare on both, and the latest values.",
+   "url": "https://scorvec.com/topics/roni.html",
+   "mainEntityOfPage": "https://scorvec.com/topics/roni.html",
+   "inLanguage": "en",
+   "author": {
+    "@id": "https://scorvec.com/#person"
+   },
+   "publisher": {
+    "@id": "https://scorvec.com/#person"
+   },
+   "dateModified": "2026-12-23",
+   "about": {
+    "@type": "DefinedTerm",
+    "name": "RONI vs ONI",
+    "alternateName": [
+     "Relative Oceanic Niño Index",
+     "Oceanic Niño Index",
+     "RONI vs ONI",
+     "Niño-3.4",
+     "relative Niño-3.4",
+     "El Niño strength"
+    ]
+   },
+   "keywords": "RONI vs ONI, Relative Oceanic Niño Index, Oceanic Niño Index, RONI vs ONI, Niño-3.4, relative Niño-3.4, El Niño strength",
+   "image": [
+    "https://scorvec.com/assets/sst/daily_indices.webp"
+   ],
+   "citation": [
+    "L'Heureux, M. L., and co-authors, 2024: A relative sea surface temperature index for classifying ENSO events in a changing climate. J. Climate, 37, 1197–1211.",
+    "van Oldenborgh, G. J., and co-authors, 2021: Defining El Niño indices in a warming climate. Environ. Res. Lett., 16, 044003.",
+    "Johnson, N. C., and S.-P. Xie, 2010: Changes in the sea surface temperature threshold for tropical convection. Nature Geosci., 3, 842–845.",
+    "Takahashi, K., A. Montecinos, K. Goubanova, and B. Dewitte, 2011: ENSO regimes: Reinterpreting the canonical and Modoki El Niño. Geophys. Res. Lett., 38, L10704."
+   ]
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Home",
+     "item": "https://scorvec.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Explainers",
+     "item": "https://scorvec.com/topics/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "RONI vs ONI",
+     "item": "https://scorvec.com/topics/roni.html"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<script src="/assets/site.js?v=dfe58796df" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=65dc4e81a0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
+  .topic .nums { border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+  .topic .nums :is(th, td) { padding: 0.4rem 1.6rem 0.4rem 0; text-align: left; border-bottom: 1px solid var(--rule); }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–46</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/stratosphere.html#c3svortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex from C3S and SEAS5</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">The QBO and the Brewer–Dobson circulation</span></a></li>
+                  <li><a href="/strat-record.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Studies and data</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Observations</h3>
+                <ul>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/resume.html">Resume</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/topics/">Explainers</a> › RONI vs ONI</p>
+  <h1>RONI and ONI: how El Niño is measured</h1>
+  <p class="aka">Also called: Relative Oceanic Niño Index, Oceanic Niño Index, RONI vs ONI, Niño-3.4, relative Niño-3.4, El Niño strength</p>
+  <p class="now" data-now="enso" hidden></p>
+<p>El Niño is measured by how much warmer than normal the sea surface is in one box of the central Pacific,
+<b>Niño-3.4</b> (5°S–5°N, 170–120°W). The two indices do different things with that number:</p>
+<ul>
+<li><b>ONI</b>, the Oceanic Niño Index, is the three-month mean of it.</li>
+<li><b>RONI</b>, the <i>Relative</i> Oceanic Niño Index, first takes away how much warmer than normal the whole tropics
+are. It has been the official index of NOAA's Climate Prediction Center (CPC) since February 2026.</li>
+</ul>
+
+<h2>Why take the tropics away</h2>
+<p>Tropical rain gathers where the sea is warm <i>compared with the rest of the tropics</i>, and as the tropics warm, the
+temperature needed for deep convection rises with them (Johnson and Xie, 2010). It is the shift of that rain that
+changes the weather elsewhere. When all the tropical oceans are warm, ONI counts the shared warmth as El Niño and reads too high. It
+makes La Niña look too weak for the same reason. RONI measures the contrast (van Oldenborgh et al., 2021; L'Heureux et al., 2024).</p>
+
+<h2>The arithmetic, on one day</h2>
+<p>$$\mathrm{RONI} = k\,\big(\text{Niño-3.4} - \text{tropical mean, 20°S–20°N}\big)$$</p>
+<p>On 22 December 2026 Niño-3.4 was 3.62 °C above normal and the tropics as a whole 1.37 °C, so the contrast was 2.25 °C.
+The factor $k$, about 1.2 in December, stretches the contrast so that it varies as much as ONI does and the same
+thresholds can be used. That gives +2.68 °C for the day. The index itself is the mean of three months.</p>
+
+<h2>How strong is strong</h2>
+<p>The same steps apply to La Niña with a minus sign.</p>
+<table class="nums">
+<thead><tr><th>RONI (°C)</th><th>Strength</th></tr></thead>
+<tbody>
+<tr><td>below 0.5</td><td>neutral</td></tr>
+<tr><td>0.5 to 1.0</td><td>weak</td></tr>
+<tr><td>1.0 to 1.5</td><td>moderate</td></tr>
+<tr><td>1.5 to 2.0</td><td>strong</td></tr>
+<tr><td>2.0 and above</td><td>very strong</td></tr>
+</tbody></table>
+<p>One season past 0.5 is not yet an episode: CPC asks for five overlapping three-month seasons in a row.</p>
+
+<h2>What it changes for past events</h2>
+<table class="nums">
+<thead><tr><th>Event</th><th>Peak ONI</th><th>Peak RONI</th></tr></thead>
+<tbody>
+<tr><td>El Niño 1982/83</td><td>+2.14</td><td>+2.40</td></tr>
+<tr><td>El Niño 1997/98</td><td>+2.37</td><td>+2.28</td></tr>
+<tr><td>El Niño 2015/16</td><td>+2.59</td><td>+2.25</td></tr>
+<tr><td>El Niño 2023/24</td><td>+1.99</td><td>+1.42</td></tr>
+<tr><td>La Niña 2020/21</td><td>−1.11</td><td>−1.46</td></tr>
+<tr><td>La Niña 2024/25</td><td>−0.46</td><td>−1.10</td></tr>
+<tr><td>El Niño 2026/27, to September–November</td><td>+2.73</td><td>+2.15</td></tr>
+</tbody></table>
+<p>The 2023/24 El Niño was strong by ONI and only moderate by RONI. The winter of 2024/25 missed the La Niña threshold on ONI
+and was a moderate La Niña on RONI. By September–November 2026 this El Niño had already passed every earlier peak since 1950 on ONI,
+but not those of 1982/83, 1997/98 and 2015/16 on RONI. (Values: CPC, as published in December 2026.)</p>
+
+<h2>The numbers on the El Niño monitor</h2>
+<ul>
+<li><b>How strong:</b> CPC's RONI for the last three months it has published. This is the one to quote.</li>
+<li><b>Where it is heading:</b> this site's estimate of RONI for the next season, made from daily satellite-based temperatures
+(NOAA OISST) and brought onto CPC's scale. A step of less than 0.2 °C counts as steady.</li>
+<li><b>Where the warmth is:</b> eastern, central or right across the Pacific, as explained below.</li>
+</ul>
+<p>"More numbers" adds the two halves of the arithmetic for the latest day, Niño-3.4 and the whole tropics, and the older ONI.</p>
+
+<h2>East-based or central: where the warmth sits</h2>
+<p>RONI and ONI say how strong an El Niño is, not where it is. Niño-3.4 lies in the middle of the Pacific, so two events
+with the same index can look quite different:</p>
+<ul>
+<li><b>East-based</b>, like 1982/83 and 1997/98: the warmth reaches the coast of South America.</li>
+<li><b>Central Pacific</b>, like 2009/10: the warmth stays near the Date Line.</li>
+<li><b>Basin-wide</b>, like 2015/16 and 2023/24: in between.</li>
+</ul>
+<p>The site sorts them with two indices from Takahashi et al. (2011), <b>E</b> for the eastern and <b>C</b> for the central
+Pacific, each in standard deviations. An event is east-based when E is larger than C by at least 1, central when C is larger by at
+least 1, and basin-wide otherwise. In the week to 22 December 2026 E was 6.0 and C 1.4, so this event is clearly
+east-based. The sea off Peru and Ecuador (the Niño-1+2 box) was 5.2 °C warmer than normal on 22 December, against 1.4 °C in the
+Niño-4 box near the Date Line.</p>
+<p>It matters because the rain and the weather far away respond to where the warmth is. The site compares
+<a href="/enso-forecasts.html#flavour">this event with past ones and the forecast for the season</a>, and shows
+<a href="/enso.html#imp_ec">what each kind has meant for the Americas</a>.</p>
+  <a class="live" href="/enso.html">Open the El Niño monitor, updated every day</a>
+</article>
+<div class="figs">
+<figure><img src="/assets/sst/daily_indices.webp" alt="Daily Niño-3.4, tropical mean and relative Niño-3.4 sea surface temperature anomalies" loading="lazy"><figcaption>Day by day: Niño-3.4, the tropical mean and the difference RONI is built from.</figcaption></figure>
+</div>
+<div class="topic" style="padding-top:0">
+  <section class="related"><h2>Related</h2><ul><li><a href="/topics/mjo-phase.html">MJO phase</a></li><li><a href="/topics/ssw-this-winter.html">SSW odds this winter</a></li><li><a href="/topics/hadley-cell.html">Hadley cell</a></li><li><a href="/topics/atmospheric-angular-momentum.html">Atmospheric angular momentum</a></li><li><a href="/topics/">All explainers</a></li></ul></section>
+  <section><h2>References and further reading</h2><ol class="refs"><li>L'Heureux, M. L., and co-authors, 2024: A relative sea surface temperature index for classifying ENSO events in a changing climate. <i>J. Climate</i>, 37, 1197–1211.</li><li>van Oldenborgh, G. J., and co-authors, 2021: Defining El Niño indices in a warming climate. <i>Environ. Res. Lett.</i>, 16, 044003.</li><li>Johnson, N. C., and S.-P. Xie, 2010: Changes in the sea surface temperature threshold for tropical convection. <i>Nature Geosci.</i>, 3, 842–845.</li><li>Takahashi, K., A. Montecinos, K. Goubanova, and B. Dewitte, 2011: ENSO regimes: Reinterpreting the canonical and Modoki El Niño. <i>Geophys. Res. Lett.</i>, 38, L10704.</li></ol></section>
+  <p class="byline">Data: NOAA OISST v2.1 (NOAA NCEI / PSL); ONI and RONI: NOAA Climate Prediction Center.</p>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist. The figures on this page are live and update with each forecast cycle; the text was last revised 2026-12-23.</p>
+</div>
+  <p class="ai-note"><b>Made with Claude Code.</b> This explainer is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
+</main>
+<script>
+addEventListener("message", function (e) {
+  var x = e.data; if (!x || x.type !== "sstAnimHeight") return;
+  document.querySelectorAll(".figs iframe").forEach(function (f) {
+    if (f.contentWindow === e.source) { f.style.height = x.h + "px"; f.style.aspectRatio = "auto"; }
+  });
+});
+// The loop player loads once it is on screen, so no frames load in the background. Native
+// loading="lazy" starts an iframe 1250-2500 px before it is visible, i.e. on page open for most readers.
+(function () {
+  var q = document.querySelectorAll(".figs iframe[data-src]");
+  function load(f) { var d = f.getAttribute("data-src"); if (d) { f.setAttribute("src", d); f.removeAttribute("data-src"); } }
+  if (!("IntersectionObserver" in window)) { Array.prototype.forEach.call(q, load); return; }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); load(e.target); } });
+  }, { rootMargin: "0px" });
+  Array.prototype.forEach.call(q, function (f) { io.observe(f); });
+})();
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/resume.html">Resume</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

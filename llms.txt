@@ -28,6 +28,6 @@
   ensemble maps
 
 ## Explainers
-- [Explainers hub](https://scorvec.com/topics/): this winter's SSW odds, the current MJO phase, E-P flux, mountain torque, atmospheric angular
+- [Explainers hub](https://scorvec.com/topics/): RONI and ONI, this winter's SSW odds, the current MJO phase, E-P flux, mountain torque, atmospheric angular
   momentum, wave activity flux, eddy heat flux, sudden stratospheric warming, the Hadley cell, the
   dynamic tropopause

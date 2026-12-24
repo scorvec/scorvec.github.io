@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=65dc4e81a0">
-<link rel="stylesheet" href="/assets/outlook.css?v=b33bd83a40">
+<link rel="stylesheet" href="/assets/outlook.css?v=73cb799e1b">
 <link rel="stylesheet" href="/assets/stage.css?v=845f1976f5">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
@@ -211,17 +211,15 @@
   <div class="page-header">
     <p class="eyebrow">Daily, from NOAA OISST v2.1, anomalies against 1991&ndash;2020</p>
     <h1>El Ni&ntilde;o monitor</h1>
-    <p class="sub">Daily estimates of the ONI and RONI ahead of the official monthly numbers, with every Ni&ntilde;o region, the winds, the SOI and the ocean beneath.</p>
+    <p class="sub" data-now="enso">Daily estimates of the ONI and RONI ahead of the official monthly numbers, with every Ni&ntilde;o region, the winds, the SOI and the ocean beneath.</p>
     <div class="chips" id="chips"><div class="chip"><div class="l">Loading daily indices&hellip;</div><div class="v neut">&mdash;</div></div></div>
-    <button type="button" class="chips-more" id="chipsMore" aria-expanded="false" aria-controls="chips" hidden>All the numbers</button>
+    <p class="chips-foot"><a href="/topics/roni.html">What these numbers mean</a><button type="button" class="chips-more" id="chipsMore" aria-expanded="false" aria-controls="chips" hidden>More numbers</button></p>
   </div>
   <style>
   /* a state in words ("very strong El Niño") is set smaller than a number, so it fits a cell of the band */
   .ss-host .page-header .chip .v.txt { font-size: 1.2rem; line-height: 1.25; }
+  .ss-host .page-header .chip a { color: var(--accent); text-underline-offset: 0.18em; }
   .ss-host .page-header .chip .wk { font-size: 0.95rem; font-weight: 600; margin-top: 2px; }
-  /* the basis for the asterisked numbers closes the band, in its last cell */
-  .ss-host .page-header .chip--note { display: flex; align-items: center; font-size: 0.875rem; line-height: 1.45; color: var(--ink2); }
-  .ss-host .page-header .chip--note b { color: var(--ink); font-weight: 700; }
   /* the Niño chart's keys: a line sample and its name, pressed while the line is on */
   .ix-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 12px 0 0; }
   .ix-key { display: inline-flex; align-items: center; gap: 7px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: var(--t-small); color: var(--ink2); cursor: pointer; }
@@ -234,20 +232,20 @@
   .ix-range-menu { display: none; margin-left: auto; min-height: 36px; padding: 0 0.5rem; font: 600 0.88rem var(--f-sans); color: var(--accent);
                    background: var(--panel); border: 1.5px solid var(--accent); border-radius: 6px; }
   .ix-range-menu:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .chips-more { display: none; }
+  .chips-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.4rem; margin: -0.35rem 0 0.9rem; font-size: var(--t-small); }
+  .chips-foot a, .chips-more { min-height: 40px; display: inline-flex; align-items: center; padding: 0; font: 600 1em var(--f-sans); color: var(--accent);
+    background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.18em; }
+  .chips-more[hidden] { display: none; }
   @media (max-width: 1000px) {
     .ss-host .page-header .chip .v.txt { font-size: 1rem; }
     .ss-host .page-header .chip .wk { font-size: 0.76rem; line-height: 1.3; }
-    .ss-host .page-header .chip--note { font-size: 0.78rem; }
   }
-  /* phones: the band's first row (CPC's RONI, the state, today's Niño-3.4) with a button for the rest; the chart's
+  /* phones: the band's first row (how strong, where it is heading, where the warmth is) with a button for the rest; the chart's
      controls on one row and its keys short */
   @media (max-width: 640px) {
     .ss-host .page-header .chips:not(.open) > .chip:nth-child(n+4) { display: none; }
     .ss-host .page-header .chips:not(.open) { margin-bottom: 0; }
-    .ss-host > .page-header > .chips-more:not([hidden]) { order: 1; display: inline-block; align-self: flex-start; min-height: 40px; margin: 0 0 0.3rem;
-      padding: 0 0.2rem; font: 600 0.9rem var(--f-sans); color: var(--accent); background: none; border: 0; cursor: pointer;
-      text-decoration: underline; text-underline-offset: 0.18em; }
+    .ss-host > .page-header > .chips-foot { order: 1; margin: 0 0 0.3rem; }
     #dom-indices .controls { display: flex; align-items: center; flex-wrap: nowrap; }
     #dom-indices .pill[data-range], #dom-indices .controls .ctlsep { display: none; }
     .ix-range-menu { display: inline-block; }
@@ -641,18 +639,14 @@ window.loadPlotly = function () {
     var cls = d > 0.005 ? "warm" : d < -0.005 ? "cool" : "neut";
     return '<div class="wk ' + cls + '">' + a + " " + fmt(d) + " in 7 days</div>";
   }
-  function ensoState(oni, roni) {
-    var v = roni;                                       // RONI is the cleaner signal
-    var name = v >= 0.5 ? "El Niño" : v <= -0.5 ? "La Niña" : "Neutral";
-    var strength = Math.abs(v) >= 2.0 ? "very strong " : Math.abs(v) >= 1.5 ? "strong "
-                 : Math.abs(v) >= 1.0 ? "moderate " : "";
-    if (Math.abs(v) < 0.5 && Math.abs(oni) >= 0.5)
-      return { name: "Neutral by RONI*", sub: "ONI says " + (oni > 0 ? "El Niño" : "La Niña") + " — background warming inflates it" };
-    return { name: strength + name + "*", sub: "by RONI " + fmt(roni) + " · ONI " + fmt(oni) };
-  }
-
   // a centred-month key as CPC names the season: "2026-08" -> "JAS 2026"
   function season(k) { return k ? "DJFMAMJJASONDJ".substr(+k.slice(5, 7) - 1, 3) + " " + k.slice(0, 4) : ""; }
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  // the same season in words: "2026-10" -> "Sep–Nov 2026", "2027-01" -> "Dec–Feb 2027"
+  function months(k) { var m = +k.slice(5, 7) - 1; return MON[(m + 11) % 12] + "–" + MON[(m + 1) % 12] + " " + (+k.slice(0, 4) + (m === 11 ? 1 : 0)); }
+  function dayName(d) { return +d.slice(8, 10) + " " + MON[+d.slice(5, 7) - 1]; }
+  function deg(v) { return fmt(v) + " °C"; }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   // Our OISST estimate minus CPC's published value over the last three seasons both have, per index, from the two
   // files the page already loads (enso_daily.json monthly, cpc_official.json): how far the estimate has been running
   // from the official number, measured rather than assumed.
@@ -688,15 +682,9 @@ window.loadPlotly = function () {
 
   // an estimate on CPC's scale: less what it ran above CPC's in the newest season both have
   function onCpc(v, o) { return v == null || !o ? v : v - o.last; }
-  function estNote(v, o, name) {
-    return o ? "on CPC's scale: our OISST " + fmt(v) + " less the " + fmt(o.last) + " it ran against CPC's " + name + " in " + season(o.m1).slice(0, 3)
-             : "3-mo convention · OISST, not CPC official";
-  }
-
   function buildChips(L) {
     var O = window.CPCOFF, EO = estOffset(state.data && state.data.monthly, O);
-    var oniE = onCpc(L.oni, EO && EO.oni), roniE = onCpc(L.roni, EO && EO.roni);
-    var st = ensoState(oniE, roniE);
+    var roniE = onCpc(L.roni, EO && EO.roni);
     // CPC's thresholds on |index|: 0.5 weak, 1.0 moderate, 1.5 strong, 2.0 very strong.
     // The official chip is shaded by the strength of the event, not just its sign, because
     // that is the number a reader anchors on.
@@ -712,60 +700,41 @@ window.loadPlotly = function () {
       var k = strengthStep(v), side = v > 0 ? "El Niño" : "La Niña";
       return ["neutral", "weak " + side, "moderate " + side, "strong " + side, "very strong " + side][k];
     }
-    var chips = [];
-    // CPC's own latest, first: the official record, ahead of our estimate of it.
-    if (O && O.roni) {
-      var mk = Object.keys(O.roni).sort().pop();
-      if (mk) chips.push({ l: "CPC RONI · " + season(mk), v: ((fine(O) || {})[mk] != null ? fmt(fine(O)[mk]) : (O.roni[mk] > 0 ? "+" : "") + O.roni[mk].toFixed(1)) + " °C",
-        s: "CPC's official index" + (O.oni && O.oni[mk] != null
-            ? " · ONI " + fmt(O.oni[mk]) : "") + " · " + strengthName(O.roni[mk]),
-        cls: tone(O.roni[mk]), strength: strengthClass(O.roni[mk]) });
+    var chips = [], mk = O && O.roni ? Object.keys(O.roni).sort().pop() : null, day = dayName(L.date);
+    // three answers in words, each with its one number: how strong (CPC's own index), where it is heading, where the warmth is
+    var off = mk ? ((fine(O) || {})[mk] != null ? fine(O)[mk] : O.roni[mk]) : null;
+    if (mk) chips.push({ l: "How strong", v: cap(strengthName(off)), txt: true, cls: tone(off), strength: strengthClass(off),
+      s: "official index (RONI) " + deg(off) + ", " + months(mk) });
+    // Our estimate of the next season, not CPC's: OISST v2.1 on a fixed 1991-2020 base, put on CPC's scale; its last month is
+    // still running. A step under 0.2 °C from one season to the next counts as steady.
+    if (off != null && roniE != null && L.oni_month > mk) {
+      var step = Math.abs(roniE - off) < 0.2 ? "Holding steady" : Math.abs(roniE) > Math.abs(off) ? "Strengthening" : "Weakening";
+      chips.push({ l: "Where it is heading", v: step, txt: true, cls: "neut", s: "our estimate " + deg(roniE) + ", " + months(L.oni_month) });
     }
-    chips = chips.concat([
-      // The asterisk is explained in the band's last cell: CPC made RONI its official
-      // ENSO index in Feb 2026, so the grading follows CPC -- what is unofficial
-      // here is the DATASET (OISST, not CPC's ERSST) and the unclosed month.
-      { l: "ENSO state · " + season(L.oni_month), v: st.name, s: st.sub + " (estimates)",
-        cls: tone(roniE), prelim: true, txt: true },
-      { l: "Daily Niño-3.4", v: fmt(L.nino34) + " °C", s: "single day, " + L.date, wk: arrow(L.nino34_d7),
-        cls: tone(L.nino34) },
-      { l: "Daily RONI", v: fmt(L.roni_d) + " °C", s: "single day, σ-scaled relative Niño-3.4", wk: arrow(L.roni_d_d7),
-        cls: tone(L.roni_d) },
-      { l: "ONI est. (90-day)", v: fmt(L.oni90) + " °C", s: "running daily estimate · OISST, not CPC", wk: arrow(L.oni90_d7),
-        cls: tone(L.oni90) },
-      // NOT the official CPC ONI. CPC's ONI is ERSST against a base period that
-      // shifts every five years; this is the same 3-month convention applied to
-      // OISST v2.1 on a fixed 1991-2020 base, so it can differ from the official
-      // number. It is also PRELIMINARY: the convention is a CENTRED 3-month mean,
-      // so the month shown is built partly from the current, incomplete month.
-      { l: "ONI est. · " + season(L.oni_month), v: fmt(oniE) + " °C",
-        s: estNote(L.oni, EO && EO.oni, "ONI"),
-        cls: tone(oniE), prelim: true },
-      { l: "RONI est. · " + season(L.oni_month), v: fmt(roniE) + " °C",
-        s: estNote(L.roni, EO && EO.roni, "RONI"),
-        cls: tone(roniE), prelim: true },
-      { l: "Tropical mean 20S–20N", v: fmt(L.trop) + " °C", s: "the warming background", wk: arrow(L.trop_d7),
-        cls: "neut" },
-    ]);
     // east or central: the one definition the site uses (Takahashi et al. 2011 E and C, classes as on the forecasts page)
     var FW = window.FLOBS && window.FLOBS.weeks && window.FLOBS.weeks[window.FLOBS.weeks.length - 1];
-    if (FW && FW.E != null && FW.C != null) { var EC = FW.E - FW.C; chips.push(
-      { l: "East or central · week to " + FW.last.slice(8) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+FW.last.slice(5, 7) - 1],
-        v: "E − C " + fmt(EC), s: (EC >= 1 ? "east-based" : EC > -1 ? "basin-wide" : "central-Pacific") + " · E " + fmt(FW.E) + ", C " + fmt(FW.C) + (FW.preliminary_days ? " · preliminary" : ""),
-        cls: "neut", prelim: !!FW.preliminary_days }); }
+    if (FW && FW.E != null && FW.C != null && Math.abs(roniE) >= 0.5) {
+      var EC = FW.E - FW.C;
+      chips.push({ l: "Where the warmth is", v: EC >= 1 ? "Eastern Pacific" : EC > -1 ? "Across the Pacific" : "Central Pacific", txt: true, cls: "neut",
+        s: '<a href="/enso-forecasts.html#flavour">' + (EC >= 1 ? "east-based" : EC > -1 ? "basin-wide" : "central") + ", against past events</a>" });
+    }
+    // behind "More numbers"
+    chips.push(
+      { l: "Niño-3.4 · " + day, v: deg(L.nino34), s: "sea surface against normal", wk: arrow(L.nino34_d7), cls: tone(L.nino34), more: true },
+      { l: "All the tropics · " + day, v: deg(L.trop), s: "the shared warmth RONI takes out", wk: arrow(L.trop_d7), cls: "neut", more: true });
+    if (mk && O.oni && O.oni[mk] != null)
+      chips.push({ l: "Older index (ONI)", v: deg(O.oni[mk]), s: "tropical warmth left in, " + months(mk), cls: tone(O.oni[mk]), more: true });
     window.ENSO_EST_OFF = offSentence(EO);
     document.querySelectorAll(".estoff").forEach(function (el) { el.innerHTML = window.ENSO_EST_OFF; });
     var box = document.getElementById("chips");   // its rows are balanced by site.js
     box.innerHTML = chips.map(function (c) {
-      return '<div class="chip' + (c.prelim ? ' chip--prelim' : '') +
-                    (c.strength ? ' ' + c.strength : '') + '">' +
-             '<div class="l">' + c.l + (c.prelim ? '<span class="pflag">prelim</span>' : '') + '</div>' +
+      return '<div class="chip' + 
+                    (c.strength ? ' ' + c.strength : '') + (c.more ? ' chip--more" hidden>' : '">') +
+             '<div class="l">' + c.l + '</div>' +
              '<div class="v ' + c.cls + (c.txt ? ' txt' : '') + '">' + c.v + '</div>' + (c.wk || "") +
              '<div class="s">' + c.s + "</div></div>";
-    }).join("") +
-      '<div class="chip chip--note"><div><b>*</b> Graded on RONI, CPC&rsquo;s official index since February 2026; ' +
-      'estimates from OISST, not final (<a href="/guides/enso.html#about">details</a>).</div></div>';
-    document.getElementById("chipsMore").hidden = chips.length <= 3;
+    }).join("");
+    document.getElementById("chipsMore").hidden = false;
   }
 
   var CONFIG = { displayModeBar: false, responsive: true };
@@ -1045,8 +1014,8 @@ window.loadPlotly = function () {
         line("nino3", x, s("nino3_abs"), "Niño-3", RC.nino3, { hidden: true }),
         line("nino12", x, s("nino12_abs"), "Niño-1+2", RC.nino12, { hidden: true })
       ]) : fills("roni", x, rd).concat([
-        line("roni", x, rd, "Daily RONI (σ-scaled relative Niño-3.4)", RC.roni, { width: 2.6, graded: true, short: "Daily RONI" }),
-        line("oni", x, s("oni90"), "ONI estimate (90-day)", RC.oni, { width: 2.2, dash: "dash", short: "ONI est." }),
+        line("roni", x, rd, "RONI, day by day", RC.roni, { width: 2.6, graded: true, short: "Daily RONI" }),
+        line("oni", x, s("oni90"), "ONI estimate (90-day)", RC.oni, { hidden: true, width: 2.2, dash: "dash", short: "ONI est." }),
         line("nino34", x, s("nino34"), "Niño-3.4", RC.nino34, { width: 1.6 }),
         line("nino4", x, s("nino4"), "Niño-4", RC.nino4, { hidden: true }),
         line("nino3", x, s("nino3"), "Niño-3", RC.nino3, { hidden: true }),
@@ -1134,9 +1103,10 @@ window.loadPlotly = function () {
     document.querySelector('.pill[data-range="' + ev.target.value + '"]').click();
   });
   document.getElementById("chipsMore").addEventListener("click", function (ev) {
-    var open = document.getElementById("chips").classList.toggle("open");
+    var chips = document.getElementById("chips"), open = chips.classList.toggle("open");
+    chips.querySelectorAll(".chip--more").forEach(function (c) { c.hidden = !open; });
     ev.target.setAttribute("aria-expanded", open ? "true" : "false");
-    ev.target.textContent = open ? "Fewer numbers" : "All the numbers";
+    ev.target.textContent = open ? "Fewer numbers" : "More numbers";
   });
   // CPC's published values, so the strip can show the OFFICIAL number beside our
   // estimate of it. Best-effort: the chips render without it.
