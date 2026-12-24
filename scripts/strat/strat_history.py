@@ -13,7 +13,6 @@ Outputs (assets/sst/):
                                      (reference/cmip6_drip.nc from build_cmip6_drip.py)
   strat_hist_follows_<set>_<win>.webp  ERA5 2 m temperature and 500 hPa height after each kind of event
   strat_hist_ao.webp                 the Arctic Oscillation after SSWs and strong-vortex events
-  strat_hist_regions.webp            how often each region ran cold after each kind of event
   strat_hist_nao.webp                the NAO after SSWs and strong-vortex events (CPC daily NAO)
   strat_hist_{nao_hurrell,nao_pc,nao_jones,gbi}.webp   the same for the NAO's other definitions and the Greenland
                                      Blocking Index (ERA5 daily, build_strat_history --add-flavours)
@@ -822,71 +821,6 @@ def ao_figure(D, E, out, ix="ao"):
     save(fig, out)
 
 
-def regions_figure(E, out):
-    from scipy import stats
-
-    R = list(E["regions"])
-    S = ["ssw_all", "ssw_deep", "ssw_shallow", "ssw_split", "ssw_disp", "sv"]
-    Ws = ("d1_30", "d31_60")
-    cells = {(w, r, s): np.array(E["region_values"][f"{s}|{w}|{r}"]) for w in Ws for r in R for s in S}
-    keys = list(cells)
-    # the question is "did it turn cold": a binomial test of the share of events colder than normal against the region's
-    # own chance of a cold 30-day window, two-sided
-    p = np.array(
-        [
-            stats.binomtest(int((cells[k] < 0).sum()), len(cells[k]), E["region_base_pcold"][f"{k[0]}|{k[1]}"]).pvalue
-            for k in keys
-        ]
-    )
-    sig = dict(zip(keys, fdr(p)))
-    fig = plt.figure(figsize=(13.4, 6.8), dpi=125)
-    below = fig_header(
-        fig,
-        "Did it turn cold? Regional 2 m temperature after each kind of event",
-        "Land-only box means, ERA5, against each point's seasonal cycle and trend. A cell shows the mean anomaly and the share "
-        "of events colder than normal only where that share differs significantly from the region's normal chance of a cold "
-        "30-day window (under each region; binomial test, false-discovery rate 10 % over all 72 cells). n.s. = not significant.",
-    )
-    for k, w in enumerate(Ws):
-        ax = fig.add_axes([0.13 + k * 0.44, 0.06, 0.4, below - 0.2])
-        M = np.array([[cells[(w, r, s)].mean() if sig[(w, r, s)] else np.nan for s in S] for r in R])
-        ax.imshow(np.ma.masked_invalid(M), cmap="RdBu_r", vmin=-2, vmax=2, aspect="auto")
-        ax.set_facecolor("#f4f5f7")
-        for i, r in enumerate(R):
-            for j, s_ in enumerate(S):
-                v = cells[(w, r, s_)]
-                if sig[(w, r, s_)]:
-                    ax.text(
-                        j,
-                        i,
-                        f"{v.mean():+.1f} K\n{100 * np.mean(v < 0):.0f}% cold",
-                        ha="center",
-                        va="center",
-                        fontsize=8.8,
-                        color=cell_ink(v.mean(), 2.0),
-                        linespacing=1.2,
-                        fontweight="bold",
-                    )
-                else:
-                    ax.text(j, i, "n.s.", ha="center", va="center", fontsize=8.5, color="#6f6b64")
-        ax.set_xticks(range(len(S)))
-        ax.set_xticklabels(
-            [f"{SET_SHORT[s_]}\n(n={E['sets'][s_]})" for s_ in S], fontsize=7.8
-        )  # 8.6: "Displacements" ran into "Strong vortex"
-        ax.xaxis.tick_top()
-        ax.set_yticks(range(len(R)))
-        ax.set_yticklabels(
-            [f"{r}\n{E['region_base_pcold'][f'{w}|{r}'] * 100:.0f}% normally" for r in R] if k == 0 else [],
-            fontsize=8.8,
-        )
-        ax.set_title(WIN_LABEL[w] + " after", fontsize=11, fontweight="bold", color=INK, pad=34)
-        for sp in ax.spines.values():
-            sp.set_visible(False)
-        ax.tick_params(length=0)
-    save(fig, out)
-    return {f"{w}|{r}|{s_}": round(float(cells[(w, r, s_)].mean()), 2) for (w, r, s_), v in sig.items() if v}
-
-
 # ---------------------------------------------------------------- "What usually follows" in CMIP6 (build_cmip6_follow.py)
 REF_FOLLOW = HERE / "reference" / "cmip6_follow.nc"
 F_SETS = ["ssw_all", "ssw_deep", "ssw_shallow", "sv"]
@@ -1299,7 +1233,6 @@ def main():
     ao_figure(D, E, A / "strat_hist_ao.webp")
     if REF_FOLLOW.exists():  # CMIP6 "What usually follows" (build_cmip6_follow.py)
         render_follow_cmip6(A, summary)
-    summary["regions"] = regions_figure(E, A / "strat_hist_regions.webp")
     summary["windows"] = {
         f"{k[0]}|{k[1]}": [round(v[0], 2), round(v[1], 4), v[2]] for k, v in window_tests(D, E).items()
     }

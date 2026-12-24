@@ -301,7 +301,7 @@ def headline(cur: dict | None, sp: dict) -> tuple[str, str]:
     else:
         ahead = next(k for k in STEPS if k not in st)
         lo, _, hi = sp["steps"][ahead]
-        title = f"Heat content peaked in {_fmt(top, '%B %Y')}; next, {NAMES[ahead].split(':')[0]}: {_months(top, lo, hi, cur['today'])}, going by past strong events"
+        title = f"Heat content peaked in {_fmt(top, '%B %Y')}; going by past strong events, {NAMES[ahead].split(':')[0]} {_months(top, lo, hi)}"
     sub = (
         f"Heat content (0–300 m, eight TAO moorings): {cur['hc_now']:+.2f} °C over the 30 days to {cur['today']:%-d %b}, "
         f"high {cur['hc_high']:+.2f} in {_fmt(top, '%b %Y')}.  Niño-3.4: {cur['sst_high'] - cur['sst_drop']:+.2f} °C, "

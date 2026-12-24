@@ -567,7 +567,8 @@ def main() -> int:
     falls west of the Andes and rises over eastern South America, and it stays that way for months. The mountain torque there
     rises by {num(slA["diff"])} Hadley per unit of ONI {ci(slA["lo"], slA["hi"])} in December–February in ERA5, and it is positive
     in all {int(cA.n)} climate models with daily data. Friction over the weaker trades offsets about
-    {abs(cfr["median"] / cmt["median"]):.0%} of it in the models and {fr_share2:.0%} in ERA5 since 2002. The spin-up is the small
+    {abs(cfr["median"] / cmt["median"]):.0%} of it in the models and {fr_share2:.0%} in ERA5 since 2002; over the whole ERA5 record friction
+    exceeds the mountain torque ({num(fr["est"], 2)} against {num(mt["est"], 2)}) and the budget does not close. The spin-up is the small
     difference, so the budget shows a near-balance, not which term drives. The individual east-side highs over the Andes are no
     more frequent or stronger. The stronger Hadley circulation is not the source: it moves momentum without adding any, and the
     one torque through which it could add some, friction over the trades, falls in El Niño (section 1).</li>
@@ -783,7 +784,7 @@ def main() -> int:
   {"largest" if may_rank == 1 else ("second-largest" if may_rank == 2 else f"{may_rank}th largest")} May
   since 1959 after May {may_first[0]} ({num(may_first[1])}), the start of that year's very strong El Niño. Over 15 April –
   19 September the Andes torque anomaly added {num(att["Andes"]["v2026"])} ×10²⁵ kg m² s⁻¹ (the
-  {rank_txt(att["Andes"]["rank_of_48"])}, z = {num(att["Andes"]["z"], 1)}), against {num(att["Andes"]["en_onset_mean"])} in the
+  {rank_txt(att["Andes"]["rank_of_48"])}, z = {num(att["Andes"]["z"], 1)}; between second and seventh for windows ending on other dates, since this one stops near the peak), against {num(att["Andes"]["en_onset_mean"])} in the
   average El Niño onset.</p>
   {fig("b26cum", "b2026_cumulative.webp", "Lines of the cumulative 2026 change in angular momentum anomaly and of the cumulative torque anomalies by term since 15 April", "ERA5, from hourly fields: the change in the angular momentum anomaly (motion plus mass term) since 15 April and the cumulative torque anomalies that should explain it. Descriptive.")}
   <p>The budget does not close. The angular momentum anomaly rose by {num(B["attribution_dM_hourly_anomaly"])} ×10²⁵ kg m² s⁻¹

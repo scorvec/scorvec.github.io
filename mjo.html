@@ -394,9 +394,9 @@
   <p class="lede">11 CMIP6 models (63 members, 1979&ndash;2014), the observed record for comparison. Shaded only where the models agree; blank means no significant signal.</p>
   <div class="mi-ctl">
     <label>Composite <select id="mi-c"><option value="mjo">MJO phases</option><option value="mjo3">MJO phases, three at a time</option><option value="kw90w">Kelvin waves crossing 90&deg;W</option><option value="kw60w">Kelvin waves crossing 60&deg;W</option></select></label>
-    <label>Field <select id="mi-f"><option value="tas_na">2 m temperature · North America</option><option value="tas_sa">2 m temperature · South America</option><option value="pr_na">Precipitation (mm/day) · North America</option><option value="pr_sa">Precipitation (mm/day) · South America</option><option value="prpct_na">Precipitation (% of normal) · North America</option><option value="prpct_sa">Precipitation (% of normal) · South America</option><option value="prsn_na">Snowfall (mm of water) · North America</option><option value="prsnpct_na">Snowfall (% of normal) · North America</option><option value="pr_band">Precipitation (mm/day) · tropics</option><option value="prpct_band">Precipitation (% of normal) · tropics</option><option value="u850_band">850 hPa zonal wind · tropics</option><option value="chi_trop">200 hPa velocity potential · 45°S–45°N</option><option value="z500_nh">500 hPa height · Northern Hemisphere</option><option value="psl_nh">Sea-level pressure · Northern Hemisphere</option><option value="u250_nh">250 hPa zonal wind · Northern Hemisphere</option></select></label>
-    <label>Data <select id="mi-d"><option value="cmip6">CMIP6 (11 models)</option><option value="obs">Observed (for comparison)</option></select></label>
-    <label>Season <select id="mi-m"><optgroup label="Seasons"><option value='djf'>DJF</option><option value='mam'>MAM</option><option value='jja'>JJA</option><option value='son'>SON</option><option value='ndjfm'>Nov&ndash;Mar (NDJFM)</option></optgroup><optgroup label="Single months (a third of the sample)"><option value='m01'>January</option><option value='m02'>February</option><option value='m03'>March</option><option value='m04'>April</option><option value='m05'>May</option><option value='m06'>June</option><option value='m07'>July</option><option value='m08'>August</option><option value='m09'>September</option><option value='m10'>October</option><option value='m11'>November</option><option value='m12'>December</option></optgroup></select></label>
+    <label>Field <select id="mi-f"><option value="tas_na">2 m temperature · North America</option><option value="tas_sa">2 m temperature · South America</option><option value="pr_na">Precipitation (mm/day) · North America</option><option value="pr_sa">Precipitation (mm/day) · South America</option><option value="prpct_na">Precipitation (% of normal) · North America</option><option value="prpct_sa">Precipitation (% of normal) · South America</option><option value="pr_band">Precipitation (mm/day) · tropics</option><option value="prpct_band">Precipitation (% of normal) · tropics</option><option value="u850_band">850 hPa zonal wind · tropics</option><option value="chi_trop">200 hPa velocity potential · 45°S–45°N</option><option value="z500_nh">500 hPa height · Northern Hemisphere</option><option value="psl_nh">Sea-level pressure · Northern Hemisphere</option><option value="u250_nh">250 hPa zonal wind · Northern Hemisphere</option></select></label>
+    <label>Data <select id="mi-d"><option value="cmip6">Climate models (CMIP6, 11)</option><option value="obs">Observed since 1979</option></select></label>
+    <label>Season <select id="mi-m"><option value='djf'>DJF</option><option value='mam'>MAM</option><option value='jja'>JJA</option><option value='son'>SON</option><option value='ndjfm'>Nov&ndash;Mar (NDJFM)</option></select></label>
     <label>Lag <select id="mi-l"><option value="10">Days +8 to +12 after the phase</option><option value="0">Same days (&minus;2 to +2)</option></select></label>
     <label>View <select id="mi-v"><option value="strip">All eight panels</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed</option></select></label>
     <label>ENSO <select id="mi-e"><option value="all">All years</option><option value="nino">El Ni&ntilde;o</option><option value="neutral">Neutral</option><option value="nina">La Ni&ntilde;a</option></select></label>
@@ -439,16 +439,14 @@ Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analy
     }
     function go(push) {
       var c = el["mi-c"].value, kw = c.indexOf("kw") === 0;
-      // Kelvin waves: the seasons only, all years, the days from the passage in place of a lag
-      [].forEach.call(el["mi-m"].querySelectorAll("option"), function (o) { o.disabled = kw && /^m[0-9][0-9]$/.test(o.value); });
-      if (kw && el["mi-m"].selectedOptions[0].disabled) el["mi-m"].value = "djf";
+      // Kelvin waves: all years, the days from the passage in place of a lag
       el["mi-l"].disabled = kw;
       var f = el["mi-f"].value, d = el["mi-d"].value, mo = el["mi-m"].value, l = ("0" + el["mi-l"].value).slice(-2);
-      // ENSO splits the seasons only; a one-phase loop exists for single phases in all years only
-      var e = el["mi-e"] ? el["mi-e"].value : "all", month = /^m[0-9][0-9]$/.test(mo);
+      // the ENSO split is the models' only (the observed record is too short); a one-phase loop exists for all years only
+      var e = el["mi-e"] ? el["mi-e"].value : "all", whole = kw || d === "obs" || el["mi-v"].value === "compare";
       if (el["mi-e"]) {
-        el["mi-e"].disabled = month || kw;
-        if (month || kw) e = el["mi-e"].value = "all";
+        el["mi-e"].disabled = whole;
+        if (whole) e = el["mi-e"].value = "all";
       }
       var noloop = (e !== "all") || c !== "mjo";
       el["mi-v"].querySelector("option[value=loop]").disabled = noloop;

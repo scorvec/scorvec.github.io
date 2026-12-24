@@ -257,7 +257,7 @@ def plot(cell: str):
                     )
             t = tests[(k, xk)]
             sig = t["p_holm"] < ALPHA
-            if sig:  # the least-squares line of what is drawn
+            if sig and t["loo_p"] < ALPHA:  # the least-squares line of what is drawn, unless one winter carries it
                 ok = np.isfinite(x) & np.isfinite(y)
                 b1, b0 = np.polyfit(x[ok], y[ok], 1)
                 xs = np.array([x[ok].min(), x[ok].max()])

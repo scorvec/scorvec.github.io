@@ -163,7 +163,7 @@ window.STAGE = {
           img: function (a, b) { return "assets/sst/strat_hist_drip_" + (b === "m2u" || b === "cmip6" ? b + "_" : "") + a + ".webp?v=__CACHE__"; }, fit: false, about: "about-shdrip",
           cap: function (a, b) { return b === "cmip6" ? "9 CMIP6 models; shaded where they robustly agree." : b === "m2u" ? "MERRA-2, drawn as the CMIP6 chart is." : "MERRA-2; red, a weak vortex."; }},
   shfollow: {label: "Surface weather after sudden warmings", a: {label: "View", items: [["map","Map, days 1–30"],["map2","Map, days 31–60"],["ao","Arctic Oscillation"],["nao","NAO"],["regions","By region"]]},
-          b: {label: "Data", items: [["obs","ERA5 / MERRA-2, since 1980"],["cmip6","CMIP6, 9 models"]]},
+          b: function (a) { return {label: "Data", items: a === "regions" ? [["cmip6","CMIP6, 9 models"]] : [["obs","ERA5 / MERRA-2, since 1980"],["cmip6","CMIP6, 9 models"]]}; },
           c: function (a, b) { if (a === "nao" && b !== "cmip6") return {label: "Definition", items: [["nao","CPC"],["nao_hurrell","Hurrell stations"],["nao_pc","Hurrell PC"],["nao_jones","Jones"],["gbi","Greenland blocking"]]};
                                return (a === "map" || a === "map2") ? {label: "Events", items: b === "cmip6"
                                     ? [["ssw_all","All SSWs"],["ssw_deep","Deep"],["ssw_shallow","Shallow"],["sv","Strong vortex"]]

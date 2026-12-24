@@ -6,9 +6,9 @@ scripts/mjo/data/reference/mjo_impacts_site.npz (built by mjo_impacts.py in mjo-
 Per (field, data, period, lag): an animator region of 8 frames = RMM phases 1-8 (not for the ENSO-split seasons), a
 one-frame strip of all eight phases, and a strip of the phases three at a time (8-1-2, 1-2-3, ...). Per (field, data,
 season, base longitude): a strip of the composite around a Kelvin wave's passage, two days a panel. Periods = the
-seasons DJF/MAM/JJA/SON, the extended winter NDJFM, single months and the ENSO-split seasons (the reference's
-"periods"; Kelvin waves: the seasons and NDJFM); lags are windows (days -2..+2, +8..+12; snowfall a week, -3..+3 and
-+7..+13). Only significant cells are shaded (the reference carries NaN elsewhere).
+seasons DJF/MAM/JJA/SON, the extended winter NDJFM and, for the models, the ENSO-split seasons (Kelvin waves: the
+seasons and NDJFM); lags are windows (days -2..+2, +8..+12). The reference also holds snowfall, single months and the
+observed ENSO split, which too few cases support: not drawn. Only significant cells are shaded (the reference carries NaN elsewhere).
 
     python scripts/mjo/src/mjo_impacts_render.py [--procs 4] [--only tas_na] [--shard 0/4]
     python scripts/mjo/src/mjo_impacts_render.py --merge mjo_impacts_regions_*.json   # -> the manifest
@@ -20,6 +20,7 @@ import sys
 import argparse
 import json
 import os
+import re
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -89,24 +90,6 @@ FIELD = {
         cmap="BrBG",
         lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
         ext=[-90, -30, -57, 15],
-    ),
-    "prsn_na": dict(
-        var="snowfall",
-        unit="mm of water a week",
-        grid="na",
-        cmap="PuOr",
-        lv=[-6, -4, -3, -2, -1, -0.5, -0.2, 0.2, 0.5, 1, 2, 3, 4, 6],
-        ext=[-170, -50, 15, 75],
-        kw_unit="mm of water a day",  # by Kelvin wave: two-day windows, drawn per day
-        kw_lv=[-1, -0.6, -0.4, -0.2, -0.1, -0.05, -0.02, 0.02, 0.05, 0.1, 0.2, 0.4, 0.6, 1],
-    ),
-    "prsnpct_na": dict(
-        var="snowfall, % of normal",
-        unit="%",
-        grid="na",
-        cmap="PuOr",
-        lv=[-60, -40, -30, -20, -10, -5, -2, 2, 5, 10, 20, 30, 40, 60],
-        ext=[-170, -50, 15, 75],
     ),
     "pr_band": dict(
         var="precipitation",
@@ -211,13 +194,6 @@ def _days(a, b):
 def lag_label(meta, lag, name=""):
     win = meta.get("field_windows", {}).get(name.split("_")[0].replace("pct", ""), meta.get("lag_windows", {}))
     return _days(*win.get(str(lag), (lag, lag)))
-
-
-def spec_for(spec, mode):
-    """The field's settings, with its Kelvin-wave units and levels where it has them."""
-    if mode != "kw":
-        return spec
-    return {**spec, "unit": spec.get("kw_unit", spec["unit"]), "lv": spec.get("kw_lv", spec["lv"])}
 
 
 def cbar_label(spec):
@@ -352,7 +328,7 @@ def render_one(job):
     house.apply()  # before the first axes: a title takes the font its axes was made with
     name, data, m, li, lag, mode = job
     z, meta = _ref()
-    spec = spec_for(FIELD[name], mode)
+    spec = FIELD[name]
     g = spec["grid"]
     lat, lon = z[f"lat_{g}"], z[f"lon_{g}"]
     A = z[f"{data}{'kw' if mode == 'kw' else ''}_{name}"][li].astype(np.float32)  # (panel, period, cells)
@@ -572,7 +548,10 @@ def jobs_for(z, meta, only=()):
         for d in DATA:
             if f"{d}_{n}" not in z.files:
                 continue
-            for m in range(len(meta["periods"])):
+            for m, per in enumerate(meta["periods"]):
+                # not drawn, too few cases to tell: single months, and the observed record split by ENSO
+                if re.fullmatch(r"m\d\d", per[0]) or (d == "obs" and "_" in per[0]):
+                    continue
                 for li, lag in enumerate(meta["lags"]):
                     out += [(n, d, m, li, lag, "phase"), (n, d, m, li, lag, "three")]
             if f"{d}kw_{n}" in z.files:

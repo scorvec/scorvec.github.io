@@ -458,7 +458,7 @@ data carry no gravity-wave stress, so that term stays in the residual between th
 angular momentum.</p>
 <p>The forecast is IFS-ENS's rather than the AI ensemble's because its budget closes. A separate study tests whether a
 forecast's own torques account for its change in angular momentum:
-<a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a> In winter 2025–26 (lead by lead, without correction for the 15 leads tested) the AIFS
+<a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a> In winter 2025–26, with the version of the AIFS ensemble replaced in May 2026 (lead by lead, without correction for the 15 leads tested), the AIFS
 ensemble's own torques explained 72% of its day-to-day change in angular momentum on days 1–10 and 11% on days 11–15;
 the IFS ensemble's explained 89% at every lead.</p>
 """,
@@ -535,7 +535,7 @@ together with the 15-day forecast. GFZ's ESMGFZ series (Dobslaw and Dill, 2018),
 is drawn alongside as an independent check. The phase plot follows each hemisphere through AAM anomaly against
 tendency: the hemispheric version of the Global Wind Oscillation.</p>
 <p>The forecast is the physics-based IFS ensemble's because its angular momentum changes for the right reasons, which
-the AI ensemble's does not after about day 10:
+the AI ensemble's did not after about day 10 in the version replaced in May 2026:
 <a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a></p>
 """,
         figures=[
@@ -605,7 +605,7 @@ extratropics; the live map starts at 20° latitude.</li>
 </ul>
 
 <h2>The live forecast</h2>
-<p>The flux is computed at 250 hPa, the level of the jet core and the stationary-wave maximum, for each of 25 AIFS
+<p>The flux is computed at 250 hPa, the level of the jet core and the stationary-wave maximum, for each of the 51 AIFS
 ensemble members at every day to day 15, and then averaged. Because the flux is quadratic in $\psi'$, the flux of the
 ensemble mean would fade with lead time as the members decorrelate, while the mean of the members' fluxes keeps the
 packets that are actually forecast. Each member's $\psi'$ is smoothed with a 5-day running mean along the forecast,
@@ -671,7 +671,7 @@ rather than reversing it.</li>
 
 <h2>The live forecast</h2>
 <p>The flux is averaged over 45–75° in each hemisphere (positive is poleward in both), computed for the AIFS control
-and 25 perturbed members and then averaged: like every quadratic diagnostic, the flux of the ensemble-mean fields
+and 50 perturbed members and then averaged: like every quadratic diagnostic, the flux of the ensemble-mean fields
 would fade with lead time. Zonal wavenumbers 1–72 are kept, and the climatology is the same flux from ERA5
 (Hersbach et al., 2020), 1991–2020, taken like the forecasts from single fields. ERA5 arrives about five days late, so the
 analysed part of each panel is the AIFS control's initial state, ECMWF's operational analysis. Each model's own mean error

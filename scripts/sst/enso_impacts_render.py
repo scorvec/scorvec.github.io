@@ -11,8 +11,7 @@ Significance: a map is shaded only where its test passes; everything else is lef
 test is printed on the figure. CMIP6: across-model one-sample t-test, Benjamini-Hochberg FDR 10 % over the map, AND
 >= 80 % of the models agreeing on the sign; a single model's map (east-based vs central): its own test across its
 events, FDR 10 %. Observed composites: Welch t-test against neutral seasons, FDR 10 %, drawn only for classes with >= 8
-observed events. Observed regressions: OLS t-test, FDR 10 %. Observed super El Nino lifecycle: the 3-event observed
-composite placed among 100,000 3-event composites drawn from the models, FDR 10 %.
+observed events. Observed regressions: OLS t-test, FDR 10 %.
 
     python scripts/sst/enso_impacts_render.py            # -> assets/sst/enso_imp_*.webp + assets/sst/data/enso_impacts.json
 """
@@ -326,7 +325,7 @@ def main() -> int:
                 )
                 foot = (
                     "Shaded only where significant: Welch t-test of the class against neutral seasons per grid point, "
-                    "Benjamini–Hochberg FDR 10 % over the map; blank = not significant. Quadratic trend removed. Strong "
+                    "Benjamini–Hochberg FDR 10 % over the map; blank = too few events to tell. Quadratic trend removed. Strong "
                     "and super classes have fewer than 8 observed seasons and are not tested." + dry_txt
                 )
                 draw_map(
@@ -352,7 +351,7 @@ def main() -> int:
                 if f is None:
                     continue
                 name = f"enso_imp_asym_{v}_{s}_{c}"
-                title = f"CMIP6 · {s} {VNAME[v]}: what does not flip sign"
+                title = f"CMIP6 · {s} {VNAME[v]}: El Niño and La Niña are not mirror images"
                 sub = (
                     f"El Niño plus La Niña, each rescaled to the same index size ({lab}) · zero for a symmetric response · "
                     f"{e['models']} models, {MODELS_TXT}"
@@ -416,38 +415,6 @@ def main() -> int:
                     dry=dry,
                 )
                 rec(name, key)
-            key = f"ovm|{v}|{ph}|super"
-            f, sg = get(key)
-            e = M.get(key, {})
-            if f is not None:
-                name = f"enso_imp_ovm_{v}_{ph}"
-                yrs = ", ".join(f"{y - 1}/{str(y)[2:]}" for y in e.get("years", []))
-                title = f"{OBSNAME[v]} · observed super El Niño against the models, {PHASE[ph]}"
-                sub = (
-                    f"The observed composite ({yrs}) where it lies outside the spread of 3-event composites drawn from "
-                    f"the models · {e['cells']} grid points pass"
-                )
-                foot = (
-                    "Test: the observed 3-event composite (minus neutral winters) placed among 100,000 3-event composites "
-                    "drawn from the CMIP6 members (a model at random, then 3 of its super events); two-sided p, "
-                    "Benjamini–Hochberg FDR 10 % over the map; blank = inside the models' range." + dry_txt
-                )
-                draw_map(
-                    OUT / f"{name}.webp",
-                    f,
-                    sg,
-                    lat,
-                    lon,
-                    LEV[f"comp_{v}"],
-                    cmap,
-                    UNIT[f"comp_{v}"],
-                    title,
-                    sub,
-                    foot,
-                    dry=dry,
-                    note_empty="Inside the models' range everywhere (no point passes)",
-                )
-                rec(name, key)
     # super El Nino over North America, month by month
     nlat, nlon = z["na_lat"], z["na_lon"]
     for mname, full in (
@@ -486,8 +453,6 @@ def main() -> int:
         render_z500(made, index)
     if (REF / "enso_pdo_causal_site.npz").exists():
         render_pdo_causal(made, index)
-    if (REF / "enso_pdo_monthly_site.npz").exists():
-        render_pdo_monthly(made, index)
     if (REF / "enso_flavour_impacts_cmip6.npz").exists() and (REF / "enso_flavour_impacts_obs.npz").exists():
         render_flavour(made, index)
     import datetime as dt
@@ -784,8 +749,8 @@ def causal_panels(z, meta, clim, made, index):
                     f"({'significant' if R[k]['p'] < 0.05 else 'not significant'}, p = {R[k]['p']:.2f})"
                     for nm, k in (("lagged", "lag"), ("AMIP", "amip"))
                 )
-                + f", against {R['covar_cmip6']['AL_box']:+.1f} in the same-winter map; the pacemaker runs bound it at "
-                "about 25 gpm per sd or less. The familiar PDO maps (top row) are mostly the atmosphere driving the ocean.",
+                + f", against {R['covar_cmip6']['AL_box']:+.1f} in the same-winter map. The two pacemaker models disagree: "
+                f"{R['dcpp_ipsl']['AL_box']:+.1f} and {R['dcpp_hadgem']['AL_box']:+.1f}, with wide intervals.",
                 70,
             )
         ),
@@ -798,7 +763,7 @@ def causal_panels(z, meta, clim, made, index):
     fig.text(
         0.25 / W,
         1 - 0.12 / H,
-        "The PDO's forced effect on the winter atmosphere: what survives causality tests",
+        "How much does the PDO drive the winter atmosphere? Four estimates",
         fontsize=14,
         fontweight="bold",
         va="top",
@@ -841,54 +806,57 @@ def causal_table(meta, made, index):
     def pf(p):
         return "p < 0.001" if p < 0.001 else f"p = {p:.2f}" if p >= 0.01 else f"p = {p:.3f}"
 
+    def reading(p):
+        return "significant" if p < 0.05 else "not significant"
+
     rows = [
         (
             "Same-winter co-variability, CMIP6",
             f"{R['covar_cmip6']['AL_box']:+.1f}",
             f"{R['covar_cmip6']['agree']} models, {pf(R['covar_cmip6']['p'])}",
-            "the contrast, not an effect",
+            "for contrast",
         ),
         (
             "Same-winter co-variability, ERA5",
             f"{R['covar_era5']['AL_box']:+.1f}",
             f"{pf(R['covar_era5']['p'])}, 1960–2026",
-            "the contrast, not an effect",
+            "for contrast",
         ),
         (
             "Lagged: SON PDO → DJF, atmosphere held fixed",
             f"{R['lag']['AL_box']:+.1f}",
             f"{R['lag']['agree']} models, {pf(R['lag']['p'])}",
-            "not significant",
+            reading(R["lag"]["p"]),
         ),
         (
             "Frankignoul lagged covariance, 2 months",
             f"{R['frank2']['AL_box']:+.1f}",
             f"{R['frank2']['agree']} models, {pf(R['frank2']['p'])}",
-            "not significant",
+            reading(R["frank2"]["p"]),
         ),
         (
             "Frankignoul lagged covariance, 3 months",
             f"{R['frank2']['tau3']:+.1f}",
             f"{pf(R['frank2']['tau3_p'])}",
-            "not significant",
+            reading(R["frank2"]["tau3_p"]),
         ),
         (
             "AMIP, observed SST prescribed",
             f"{R['amip']['AL_box']:+.1f}",
             f"{R['amip']['agree']} models, {pf(R['amip']['p'])}",
-            "not significant",
+            reading(R["amip"]["p"]),
         ),
         (
             "Pacemaker IPSL-CM6A-LR",
             f"{R['dcpp_ipsl']['AL_box']:+.1f}",
             f"95 % CI {R['dcpp_ipsl']['ci95'][0]:+.1f} to {R['dcpp_ipsl']['ci95'][1]:+.1f}, {pf(R['dcpp_ipsl']['p'])}",
-            "box only; no grid point passes",
+            f"{reading(R['dcpp_ipsl']['p'])}, box only",
         ),
         (
             "Pacemaker HadGEM3-GC31-MM",
             f"{R['dcpp_hadgem']['AL_box']:+.1f}",
             f"95 % CI {R['dcpp_hadgem']['ci95'][0]:+.1f} to {R['dcpp_hadgem']['ci95'][1]:+.1f}, {pf(R['dcpp_hadgem']['p'])}",
-            "not significant",
+            reading(R["dcpp_hadgem"]["p"]),
         ),
     ]
     fig = plt.figure(figsize=(10.4, 6.2))
@@ -973,243 +941,6 @@ def causal_table(meta, made, index):
     plt.close(fig)
     made.append("enso_imp_pdocause_table")
     index["maps"]["enso_imp_pdocause_table"] = {"granger": G}
-
-
-MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-MONF = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-]
-PMLEV = {
-    "tas": [-1.0, -0.6, -0.4, -0.3, -0.2, -0.1, -0.05, 0.05, 0.1, 0.2, 0.3, 0.4, 0.6, 1.0],
-    "pr": [-0.5, -0.3, -0.2, -0.15, -0.1, -0.05, -0.02, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5],
-}
-PMUNIT = {
-    "tas": "2 m temperature, K per sd",
-    "pr": "precipitation, mm/day per sd",
-    "z500": "500 hPa height, gpm per sd",
-}
-NA_EXT = [-170, -50, 15, 75]
-PMETH = {
-    "cpl_coast": (
-        "CMIP6 coupled · forced response to the coastal SST",
-        "Month-m field on the coastal NE Pacific SST (30–55°N, 135–120°W; 1 sd ≈ 0.53 K) of the month before, with the "
-        "month-before Pacific–North America z500 (3 PCs), Niño-3.4 and each cell's own previous month held fixed · 147 members, 16 models",
-    ),
-    "cpl_pdo": (
-        "CMIP6 coupled · forced response to the ENSO-free PDO",
-        "Month-m field on the ENSO-free PDO of the month before, with the month-before Pacific–North America z500 (3 PCs), "
-        "Niño-3.4 and each cell's own previous month held fixed · 147 members, 16 models",
-    ),
-    "amip_coast": (
-        "AMIP · forced response to the observed coastal SST",
-        "Observed SST prescribed, so the atmosphere cannot drive it: month-m field on the same month's coastal SST, "
-        "Niño-3.4, Indian Ocean and warm pool alongside · 26 members, 14 models, 1979–2014",
-    ),
-    "amip_pdo": (
-        "AMIP · forced response to the observed ENSO-free PDO",
-        "Observed SST prescribed: month-m field on the same month's ENSO-free PDO, Niño-3.4, Indian Ocean and warm pool "
-        "alongside · 26 members, 14 models, 1979–2014",
-    ),
-    "obs": (
-        "ERA5 / GPCP · lagged forced-response estimate",
-        "Month-m field on the ENSO-free PDO of the month before, with ERA5's month-before North Pacific z500 (2 PCs) and "
-        "Niño-3.4 held fixed · ERA5 1959–2026, GPCP 1979–2026",
-    ),
-    "covar": (
-        "NOT the PDO's effect · same-month co-variability (contrast)",
-        "Month-m field on the SAME month's ENSO-free PDO: mostly the atmosphere driving the ocean, shown only as the contrast · "
-        "147 members, 16 models",
-    ),
-    "ipsl": (
-        "IPSL-CM6A-LR pacemaker · forced response",
-        "DCPP-C NexTrop: the Pacific decadal SST pattern imposed north of the tropics only, (pos − neg) / 2 per sd of the "
-        "imposed PDO · 10 runs a side",
-    ),
-    "hadgem": (
-        "HadGEM3-GC31-MM pacemaker · forced response",
-        "DCPP-C NexTrop: the Pacific decadal SST pattern imposed north of the tropics only, (pos − neg) / 2 per sd of the "
-        "imposed PDO · 12 and 11 runs",
-    ),
-}
-PMTEST = {
-    "cpl_coast": "across-model t-test, FDR 10 % over North American land (20–90°N for height) and ≥ 80 % sign agreement",
-    "cpl_pdo": "across-model t-test, FDR 10 % over North American land (20–90°N for height) and ≥ 80 % sign agreement",
-    "amip_coast": "across-model t-test, FDR 10 % over North American land and ≥ 80 % sign agreement",
-    "amip_pdo": "across-model t-test, FDR 10 % over North American land (20–90°N for height) and ≥ 80 % sign agreement",
-    "obs": "OLS t-test per grid point, FDR 10 % over North American land (20–90°N for height)",
-    "covar": "across-model t-test, FDR 10 % and ≥ 80 % sign agreement",
-    "ipsl": "Welch t-test of pos against neg seasons per grid point, FDR 10 %",
-    "hadgem": "Welch t-test of pos against neg seasons per grid point, FDR 10 %",
-}
-
-
-def render_pdo_monthly(made, index):
-    """PDO forced effects by month over North America (reference/enso_pdo_monthly_site.*, cmip6_pdo_monthly_causal.py site)."""
-    z = np.load(REF / "enso_pdo_monthly_site.npz")
-    meta = json.loads((REF / "enso_pdo_monthly_site.json").read_text())
-    M = meta["maps"]
-    latn, lonn, latz, lonz = z["latn"], z["lonn"], z["latz"], z["lonz"]
-    zc = np.load(REF / "enso_z500_site.npz") if (REF / "enso_z500_site.npz").exists() else None
-    for key in M:
-        tag, var, t = key.split("|")
-        if f"{key}|f" not in z.files:
-            continue
-        f, sg = z[f"{key}|f"], z[f"{key}|s"]
-        title0, sub0 = PMETH[tag]
-        when = MONF[int(t) - 1] if t.isdigit() else t
-        name = f"enso_imp_pdomon_{tag}_{var}_{t}"
-        vname = {"tas": "2 m temperature", "pr": "precipitation", "z500": "500 hPa height"}[var]
-        title = f"{title0} · {when} {vname}"
-        empty = "No significant forced response" if tag != "covar" else "No significant co-variability"
-        foot = f"Shaded only where significant ({PMTEST[tag]}); blank = not significant. " + (
-            "This is NOT the PDO's effect: a same-month regression mostly shows the atmosphere building the SST anomaly."
-            if tag == "covar"
-            else "Per standard deviation of the index."
-        )
-        if var == "z500":
-            sea = {1: "DJF", 2: "DJF", 12: "DJF", 3: "MAM", 4: "MAM", 5: "MAM", 6: "JJA", 7: "JJA", 8: "JJA"}.get(
-                int(t) if t.isdigit() else 0, "SON"
-            )
-            sea = t if not t.isdigit() else sea
-            clim = zc[f"clim_obs|{sea}"] if zc is not None and f"clim_obs|{sea}" in zc.files else None
-            draw_nh(
-                OUT / f"{name}.webp", f, sg, clim, latz, lonz, CLEV, PMUNIT[var], title, sub0, foot, note_empty=empty
-            )
-        else:
-            draw_map(
-                OUT / f"{name}.webp",
-                f,
-                sg,
-                latn,
-                lonn,
-                PMLEV[var],
-                "RdBu_r" if var == "tas" else "BrBG",
-                PMUNIT[var],
-                title,
-                sub0,
-                foot,
-                extent=NA_EXT,
-                note_empty=empty,
-            )
-        made.append(name)
-        index["maps"][name] = M[key]
-    pdomonth_summary(meta, made, index)
-
-
-def pdomonth_summary(meta, made, index):
-    """Region x month heat tables of the significant forced temperature response, one per causal method: the coastal
-    warming leads."""
-    plt = _plt()
-    from matplotlib.colors import BoundaryNorm, ListedColormap
-
-    M = meta["maps"]
-    R = meta["regions"]
-    lv = PMLEV["tas"]
-    cm = ListedColormap(plt.get_cmap("RdBu_r")(np.linspace(0.06, 0.94, 256)))
-    norm = BoundaryNorm(lv, cm.N, extend="both")
-    panels = [
-        ("cpl_coast", "CMIP6 coupled · coastal SST (per 0.53 K)", MON3, [f"{m:02d}" for m in range(1, 13)]),
-        ("amip_coast", "AMIP · observed coastal SST", MON3, [f"{m:02d}" for m in range(1, 13)]),
-        ("cpl_pdo", "CMIP6 coupled · ENSO-free PDO", MON3, [f"{m:02d}" for m in range(1, 13)]),
-        ("amip_pdo", "AMIP · observed ENSO-free PDO", MON3, [f"{m:02d}" for m in range(1, 13)]),
-        ("ipsl", "IPSL pacemaker · per sd of imposed PDO", SEASONS, list(SEASONS)),
-        ("hadgem", "HadGEM3 pacemaker · per sd of imposed PDO", SEASONS, list(SEASONS)),
-    ]
-    W, H = 13.0, 11.6
-    fig = plt.figure(figsize=(W, H))
-    fig.text(
-        0.02,
-        1 - 0.12 / H,
-        "The North Pacific's forced effect on North American temperature, month by month",
-        fontsize=14,
-        fontweight="bold",
-        va="top",
-    )
-    fig.text(
-        0.02,
-        1 - 0.44 / H,
-        "Regional 2 m temperature response, K per sd of the index · coloured only where the house test passes; "
-        "blank = no significant forced response\nThe one effect every method agrees on: warmer COASTAL air (Alaska's south coast, "
-        "the Pacific Northwest and California coasts) when the nearby ocean is warm",
-        fontsize=9,
-        color="#3d3a36",
-        va="top",
-        linespacing=1.35,
-    )
-    rl = [r.replace(" / Southwest", "/SW").replace("Northern Plains / Prairies", "N Plains") for r in R]
-    for i, (tag, ttl, cols, keys) in enumerate(panels):
-        r_, c_ = divmod(i, 2)
-        x0 = 1.45 + c_ * 5.95
-        w = 4.6 if len(cols) == 12 else 2.2
-        y0 = H - 1.05 - (r_ + 1) * 3.35 + 0.35
-        h = 2.65
-        ax = fig.add_axes([x0 / W, y0 / H, w / W, h / H])
-        V = np.full((len(R), len(cols)), np.nan)
-        for j, k in enumerate(keys):
-            e = M.get(f"{tag}|tas|{k}")
-            if e:
-                for ri, r in enumerate(R):
-                    v = e["regions"].get(r)
-                    if isinstance(v, (int, float)):
-                        V[ri, j] = v
-        ax.imshow(np.ones_like(V), cmap=ListedColormap(["#f3f2ee"]), aspect="auto")
-        ax.imshow(np.ma.masked_invalid(V), cmap=cm, norm=norm, aspect="auto")
-        for ri in range(len(R)):
-            for j in range(len(cols)):
-                if np.isfinite(V[ri, j]):
-                    col = cm(norm(V[ri, j]))
-                    lum = 0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2]
-                    ax.text(
-                        j,
-                        ri,
-                        f"{V[ri, j]:+.2f}".replace("0.", "."),
-                        ha="center",
-                        va="center",
-                        fontsize=6.4,
-                        color="white" if lum < 0.45 else "#111",
-                    )
-        ax.set_xticks(range(len(cols)))
-        ax.set_xticklabels(cols, fontsize=7.5)
-        ax.set_yticks(range(len(R)))
-        ax.set_yticklabels(rl if c_ == 0 else [], fontsize=7.8)
-        ax.tick_params(length=0)
-        [sp.set_visible(False) for sp in ax.spines.values()]
-        ax.set_xticks(np.arange(-0.5, len(cols)), minor=True)
-        ax.set_yticks(np.arange(-0.5, len(R)), minor=True)
-        ax.grid(which="minor", color="white", lw=1.2)
-        ax.tick_params(which="minor", length=0)
-        ax.set_title(ttl, fontsize=9.6, fontweight="bold", loc="left")
-        for ri, r in enumerate(R):
-            if "coast" in r:
-                ax.get_yticklabels()[ri].set_fontweight("bold") if c_ == 0 else None
-    fig.text(
-        0.02,
-        0.012,
-        "Tests: CMIP6 and AMIP across-model t-test, FDR 10 % over the 12 regions, ≥ 80 % of models agreeing; pacemakers "
-        "Welch t-test of pos against neg seasons, FDR 10 %. ERA5/GPCP (lagged): no region passes in any month. Coupled estimates hold "
-        "the month-before atmosphere and each cell's own previous month fixed; AMIP prescribes the observed SST.",
-        fontsize=7.2,
-        color=MUTED,
-        va="bottom",
-        wrap=True,
-    )
-    fig.savefig(
-        OUT / "enso_imp_pdomon_summary.webp", dpi=100, facecolor="white", pil_kwargs={"quality": 86, "method": 6}
-    )
-    plt.close(fig)
-    made.append("enso_imp_pdomon_summary")
-    index["maps"]["enso_imp_pdomon_summary"] = {"summary": True}
 
 
 def render_z500(made, index):
@@ -1356,7 +1087,7 @@ def render_z500(made, index):
                 s,
                 "comp",
                 "500 hPa height (gpm)",
-                f"CMIP6 · {s} 500 hPa height: what does not flip sign",
+                f"CMIP6 · {s} 500 hPa height: El Niño and La Niña are not mirror images",
                 f"El Niño plus La Niña, each rescaled to the same index size ({lab}) · zero for a symmetric response · {e['models']} models",
                 MOD_T,
                 note="No significant signal",
@@ -1459,147 +1190,6 @@ def render_z500(made, index):
                 MOD_T,
                 note="No significant signal",
             )
-    wave_fig(meta, made, index)
-
-
-def wave_fig(meta, made, index):
-    """Wave-train position: observed vs CMIP6 per season (regression per K) and for the super El Nino composite, and the
-    super El Nino Aleutian low against the models' equatorial rain centroid."""
-    plt = _plt()
-    import textwrap
-
-    pos = meta["position"]
-    sd = pos["super_DJF"]
-    fig = plt.figure(figsize=(12.4, 5.0))
-    H = 5.0
-    fig.text(
-        0.02,
-        1 - 0.12 / H,
-        "Where the ENSO wave train sits: CMIP6 against ERA5",
-        fontsize=13,
-        fontweight="bold",
-        va="top",
-    )
-    fig.text(
-        0.02,
-        1 - 0.44 / H,
-        "\n".join(
-            textwrap.wrap(
-                "500 hPa height regressed on Niño-3.4 per season, and the super El Niño composite; centres are the area-weighted "
-                "centroid of the strongest 20 % of the anomaly. Right: each model's super El Niño Aleutian low against where it rains "
-                "along the equator.",
-                150,
-            )
-        ),
-        fontsize=8.6,
-        color="#3d3a36",
-        va="top",
-        linespacing=1.3,
-    )
-    hdr = [
-        "",
-        "pattern r",
-        "Aleutian low\nERA5",
-        "Aleutian low, CMIP6\nmedian (10–90 %)",
-        "strength (gpm/K)\nERA5 · CMIP6",
-        "Canadian\nridge, ERA5",
-        "Canadian ridge, CMIP6\nmedian (10–90 %)",
-    ]
-    xs = [0.02, 0.07, 0.13, 0.205, 0.335, 0.44, 0.515]
-    y0 = 1 - 1.02 / H
-    for x, h in zip(xs, hdr):
-        fig.text(x, y0, h, fontsize=7.8, fontweight="bold", va="top", linespacing=1.1)
-
-    def rng(d):
-        return (
-            "–"
-            if not d["models_p10_50_90"]
-            else (
-                f"{lonlab(d['models_p10_50_90'][1])} "
-                f"({lonlab(d['models_p10_50_90'][0])}–{lonlab(d['models_p10_50_90'][2])})"
-            )
-        )
-
-    for i, s_ in enumerate(SEASONS):
-        p_ = pos[s_]
-        y = y0 - (0.52 + 0.32 * i) / H
-        al, cr = p_["aleutian_low"], p_["canadian_ridge"]
-        vals = [
-            s_,
-            f"{p_['pattern_r']:+.2f}",
-            lonlab(al["obs"]) if al["obs"] else "–",
-            rng(al),
-            f"{al['obs_extreme']:+.0f} · {al['cmip6_extreme']:+.0f}",
-            lonlab(cr["obs"]) if cr["obs"] else "–",
-            rng(cr),
-        ]
-        for x, t in zip(xs, vals):
-            fig.text(x, y, t, fontsize=8.3, va="top")
-    y = y0 - (0.52 + 0.32 * 4 + 0.12) / H
-    vals = [
-        "super\nDJF",
-        f"{sd['pattern_r_obs_vs_cmip6']:+.2f}",
-        lonlab(sd["obs_aleutian_low"]) if sd.get("obs_aleutian_low") else "–",
-        f"{lonlab(sd['cmip6_aleutian_low_mean_map'])} (mean map)",
-        "composite",
-        lonlab(sd["obs_canadian_ridge"]) if sd.get("obs_canadian_ridge") else "–",
-        f"{lonlab(sd['cmip6_canadian_ridge_mean_map'])} (mean map)",
-    ]
-    for x, t in zip(xs, vals):
-        fig.text(x, y, t, fontsize=8.3, va="top", color="#7a3b12", linespacing=1.1)
-    ax = fig.add_axes([0.715, 0.17, 0.265, 0.58])
-    rain, alv = np.array(sd["rain_centroid_models"]), np.array(sd["aleutian_low_models"])
-    ax.scatter(rain, alv, s=26, c="#7f95ad", edgecolors="white", linewidths=0.5, label="CMIP6 models")
-    if sd.get("obs_aleutian_low") is not None:
-        ax.scatter(
-            [sd["obs_rain_centroid"]],
-            [sd["obs_aleutian_low"]],
-            s=120,
-            marker="*",
-            c="#c0392b",
-            edgecolors="white",
-            linewidths=0.6,
-            label="observed (3 events)",
-            zorder=5,
-        )
-    # descriptive only: no fitted line, r or p (the cross-model relation is not significant; no n.s. results on the site)
-    ax.set_xlim(rain.min() - 2, max(rain.max(), sd.get("obs_rain_centroid") or rain.max()) + 2)
-    ax.set_xlabel("equatorial rain centroid (°E)", fontsize=8.2)
-    ax.set_ylabel("Aleutian low centre (°E)", fontsize=8.2)
-    ax.tick_params(labelsize=7.5)
-    ax.grid(lw=0.3, color="#ddd")
-    ax.legend(fontsize=7.0, frameon=False, loc="upper left")
-    ax.set_title(
-        f"Super El Niño: where each model's Aleutian low and\nrain sit ({sd['models']} models; observed starred)",
-        fontsize=8.4,
-        loc="left",
-    )
-    fig.text(
-        0.02,
-        0.025,
-        "\n".join(
-            textwrap.wrap(
-                "Aleutian low: minimum, 30–65°N 150°E–130°W; Canadian ridge: maximum, 40–70°N 130–60°W; strength: the extreme of the "
-                "map (gpm per K). Pattern r over 20–90°N, cos-weighted, on the unmasked maps. CMIP6: 16 models, 147 members; ERA5 "
-                "1959–2026 on CPC's ONI. The positions are descriptive: the ERA5 value is one realisation and the CMIP6 range is the "
-                "spread between models, so no test is implied. Super El Niño row: the observed composite is 3 winters (1982/83, "
-                "1997/98, 2015/16). Rain centroid: longitude centroid of the positive equatorial (5°S–5°N) DJF rain anomaly, 150°E–90°W; "
-                "observed from GPCP. The scatter is descriptive: no relation is fitted.",
-                175,
-            )
-        ),
-        fontsize=7.0,
-        color=MUTED,
-        va="bottom",
-        linespacing=1.3,
-    )
-    name = "enso_imp_wave_position"
-    fig.savefig(OUT / f"{name}.webp", dpi=110, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
-    plt.close(fig)
-    pos_out = dict(pos)  # the published index carries no r/p either
-    pos_out["super_DJF"] = {k_: v_ for k_, v_ in sd.items() if not k_.startswith(("r_rain", "p_rain", "slope"))}
-    made.append(name)
-    index["maps"][name] = {"position": pos_out}
 
 
 FLAV = {"east": "east-based", "basin": "basin-wide", "central": "central"}
@@ -2221,8 +1811,7 @@ def share_fig(meta, made, index):
 
 def table_figs(meta, made, index):
     """Per variable and season: CMIP6 regional composites (value only where robust) and the observed El Nino / La Nina
-    composites (value only where their own test passes); plus one list per variable of where the observed composite
-    sits outside the models' spread."""
+    composites (value only where their own test passes)."""
     plt = _plt()
     from matplotlib.colors import BoundaryNorm, ListedColormap
 
@@ -2337,82 +1926,6 @@ def table_figs(meta, made, index):
             plt.close(fig)
             made.append(name)
             index["maps"][name] = {"table": True}
-        # observed outside the models, every season and class
-        rows = []
-        for s in SEASONS:
-            for c in CLASS:
-                d = RC.get(f"{v}|{s}|{c}")
-                if d is None:
-                    continue
-                for i, r in enumerate(R):
-                    if d["obs_outside"][i] and d["obs_value"][i] is not None:
-                        rows.append(
-                            (
-                                s,
-                                CLASS[c],
-                                r,
-                                d["obs_value"][i],
-                                d["value"][i],
-                                d["obs_pctile"][i],
-                                d["obs_p"][i],
-                                d["obs_n"][i],
-                                d["obs_outside_tablewide"][i],
-                            )
-                        )
-        if not rows:  # nothing significant: not published (significance rule)
-            print(f"  observed-vs-models table for {v}: no region passes - not drawn")
-            (OUT / f"enso_imp_ovmtab_{v}.webp").unlink(missing_ok=True)
-            continue
-        fig = plt.figure(figsize=(9.6, 1.25 + 0.27 * len(rows) + 0.62))
-        H = fig.get_size_inches()[1]
-        fig.text(
-            0.02,
-            1 - 0.14 / H,
-            f"Where the observed {VNAME[v]} response sits outside the CMIP6 spread",
-            fontsize=12.2,
-            fontweight="bold",
-            va="top",
-        )
-        fig.text(
-            0.02,
-            1 - 0.46 / H,
-            f"{OBSNAME[v]} composites against n-event composites drawn from the models, every season and class",
-            fontsize=8.6,
-            color="#3d3a36",
-            va="top",
-        )
-        hdr = ["season", "class", "region", "observed", "CMIP6 mean", "percentile", "p", "events"]
-        xs = [0.02, 0.1, 0.3, 0.55, 0.65, 0.75, 0.86, 0.94]
-        y = 1 - 0.95 / H
-        for x, h in zip(xs, hdr):
-            fig.text(x, y, h, fontsize=8.2, fontweight="bold", va="top")
-        if not rows:
-            fig.text(0.02, y - 0.3 / H, "No region passes.", fontsize=9, va="top", color="#333")
-        for k, (s, cl, r, ov, mv, pc, p, n, strict) in enumerate(rows):
-            yy = y - (k + 1) * 0.27 / H
-            u = " K" if v == "tas" else " %"
-            vals = [s, cl, r, f"{ov:+.1f}{u}", f"{mv:+.1f}{u}", f"{pc:.1f}", f"{p:.4f}", f"{n}"]
-            for x, t in zip(xs, vals):
-                fig.text(x, yy, t, fontsize=8.2, va="top", fontweight="bold" if strict else "normal")
-        fig.text(
-            0.02,
-            0.02,
-            "Test: the observed n-event composite placed among 20,000 n-event composites drawn from the models (a model at "
-            "random, then n of its events); two-sided p, Benjamini–Hochberg FDR 10 % within each season × class row of 20 "
-            "regions. Rows in bold also pass an FDR over the whole table; "
-            + ("none does." if not any(r[-1] for r in rows) else "the rest do not.")
-            + " 'CMIP6 mean' = the multi-model mean composite."
-            + (" Precipitation in % of normal." if v == "pr" else ""),
-            fontsize=7.2,
-            color=MUTED,
-            va="bottom",
-            wrap=True,
-        )
-        name = f"enso_imp_ovmtab_{v}"
-        fig.savefig(OUT / f"{name}.webp", dpi=110, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
-        plt.close(fig)
-        made.append(name)
-        index["maps"][name] = {"table": True, "rows": len(rows)}
 
 
 if __name__ == "__main__":

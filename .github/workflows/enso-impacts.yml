@@ -1,7 +1,7 @@
 name: ENSO impacts on the Americas (static CMIP6 reference)
 
 # The "Impacts on the Americas" items on enso.html: CMIP6 and observed ENSO regression maps,
-# event-class composites, super El Nino lifecycle, asymmetry, observed-vs-models and the
+# event-class composites, super El Nino lifecycle, asymmetry and the
 # regional table, east-based vs central El Nino on the site's one E/C rule, the PDO views. Static products: the analyses
 # run once (scripts/sst/cmip6_enso_impacts.py over 429 CMIP6 members, then scripts/sst/cmip6_enso_site.py;
 # cmip6_pacific_ts_extract.py + cmip6_enso_modes.py [--site] for the PDO views; cmip6_z500_extract.py +
@@ -22,8 +22,6 @@ on:
       - scripts/sst/reference/enso_z500_site.json
       - scripts/sst/reference/enso_pdo_causal_site.npz
       - scripts/sst/reference/enso_pdo_causal_site.json
-      - scripts/sst/reference/enso_pdo_monthly_site.npz
-      - scripts/sst/reference/enso_pdo_monthly_site.json
       - scripts/sst/reference/enso_flavour_impacts_cmip6.npz
       - scripts/sst/reference/enso_flavour_impacts_cmip6.json
       - scripts/sst/reference/enso_flavour_impacts_obs.npz
