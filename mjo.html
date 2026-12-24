@@ -118,10 +118,10 @@
     .mp { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     .mp-side { display: contents; }
     .mp-view { order: 1; } .mp-plot { order: 2; } .mp-run { order: 3; } .mp-models { order: 4; } .mp-note { order: 5; } .mp-more { order: 6; }
-    .mp-run { display: grid; grid-template-columns: 3rem 1fr 3rem; }
-    .mp-run button { min-height: 2.75rem; }
-    .mp-prev { grid-area: 1 / 1; } .mp-next { grid-area: 1 / 3; } .mp-run input { grid-area: 1 / 2; min-height: 2.75rem; margin: 0; }
-    .mp-when { grid-area: 2 / 1 / 3 / 3; width: auto; } .mp-run .mp-play { grid-area: 2 / 3; width: auto; padding: 0; }
+    .mp-run { display: grid; grid-template-columns: 2.5rem 3.6rem 1fr 2.5rem; gap: 0.1rem 0.4rem; }
+    .mp-run button { min-height: 2.5rem; padding: 0; }
+    .mp-prev { grid-area: 1 / 1; } .mp-run .mp-play { grid-area: 1 / 2; width: auto; } .mp-run input { grid-area: 1 / 3; min-height: 2.5rem; margin: 0; } .mp-next { grid-area: 1 / 4; }
+    .mp-when { grid-area: 2 / 1 / 3 / 5; width: auto; }
     .mp-models { grid-template-columns: 1fr 1fr; }
     .mp-tog { min-height: 2.9rem; } .mp-tog span { display: block; } .mp-tog small { display: block; }
     .mp-opt .mm-seg button { min-height: 2.75rem; }

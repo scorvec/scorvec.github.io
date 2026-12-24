@@ -80,6 +80,10 @@
   .cmp-grid .gap { display: flex; align-items: center; justify-content: center; background: #f4f3ef; color: var(--muted); font-size: 1rem; }
   @media (max-width: 720px) {
     main { padding: 1rem 16px 2rem; }
+    .cmp-bar { gap: 0.1rem 0.4rem; }
+    .cmp-bar button { min-height: 2.5rem; padding: 0 0.6rem; }
+    .cmp-bar input[type=range] { flex: 1 1 5rem; min-width: 5rem; }
+    .cmp-bar output { min-width: 0; margin-left: auto; }
     .cmp-grid { grid-template-columns: 1fr; }
     .cmp-bar output { min-width: 0; flex-basis: 100%; }
     /* the maps and charts run to the card's edges; the blocks keep their own margins */

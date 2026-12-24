@@ -66,7 +66,10 @@
   .plume-block .chips { margin: 0 0 0.8rem; }
   .xd-city.r .nm { left: 100%; } .xd-city.l .nm { right: 100%; }
   #xdCity { min-height: 0; }
+  #mapSlider { width: min(420px, 50vw); }
   @media (max-width: 700px) {
+    #mapSpeed { display: none; }
+    #mapSlider { width: auto; flex: 1 1 4rem; min-width: 4rem; }
     .xd-city { width: 16px; height: 16px; }
     .xd-city .dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-width: 1.5px; }
   }
@@ -858,7 +861,7 @@ window.STAGE.onRender = function (sel) {
       if (!all.some(function (q) { return q.key === state.p; })) state.p = all.length ? all[0].key : null;
       // month animator: play/pause, step, a slider over the months, speed
       pb.innerHTML = ms.length ? '<button class="pill" id="mapPlay" type="button">▶ Play</button><button class="pill" id="mapPrev" type="button" title="previous month">‹</button>' +
-        '<input aria-label="Forecast month" type="range" id="mapSlider" min="0" max="' + (ms.length - 1) + '" step="1" value="0" style="width:min(420px,50vw);vertical-align:middle">' +
+        '<input aria-label="Forecast month" type="range" id="mapSlider" min="0" max="' + (ms.length - 1) + '" step="1" value="0" style="vertical-align:middle">' +
         '<button class="pill" id="mapNext" type="button" title="next month">›</button><span id="mapFrame" style="font:600 0.875rem var(--sans);color:var(--ink);min-width:6rem"></span>' +
         '<button class="pill" id="mapSpeed" type="button" title="frame time">' + (state.delay >= 900 ? "Speed: slow" : "Speed: fast") + '</button>' : "";
       // lead month 7 (from the October 2026 issue): the previous issue ran six months, so the newest months and the

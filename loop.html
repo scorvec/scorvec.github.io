@@ -51,12 +51,18 @@
           background: var(--bg); z-index: 5; }
   #loadtxt { font-size: 14px; color: var(--muted); }
   .err { color: #b3372f; font-size: 14px; padding: 0 1rem; text-align: center; }
-  /* narrow frames (phones, the seasonal page's card): the frame label takes its own row instead of pushing the bar
-     past the frame's width (at 390 px the bar was ~480 px wide and the page zoomed out) */
-  @media (max-width: 520px) {
-    #bar { flex-wrap: wrap; row-gap: 6px; gap: 8px; }
-    #scrub { min-width: 80px; }
-    #label { flex: 1 1 100%; text-align: left; min-width: 0; }
+  /* narrow frames (phones, the seasonal page's card): one slim row, as in sst_anim.html; a long label takes the next line */
+  @media (max-width: 600px) {
+    #bar { flex-wrap: wrap; gap: 2px 6px; padding: 5px 6px; }
+    #speed { display: none; }
+    button, #play { min-width: 0; width: 40px; height: 40px; padding: 0; flex: none; }
+    #play { font-size: 0; }
+    #scrub { flex: 1 1 64px; min-width: 64px; height: 40px; margin: 0 2px; }
+    #scrub::-webkit-slider-runnable-track { height: 8px; }
+    #scrub::-moz-range-track, #scrub::-moz-range-progress { height: 8px; }
+    #scrub::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8px; }
+    #scrub::-moz-range-thumb { width: 18px; height: 18px; }
+    #label { min-width: 0; margin-left: auto; font-size: 16px; }
   }
 </style>
 <meta name="robots" content="noindex">

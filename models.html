@@ -265,7 +265,8 @@
     .mv-data { font-size: 0.97rem; margin: -0.2rem 0 0.8rem; }
     .seg button { padding: 0.55rem 0.72rem; font-size: 1.06rem; min-height: 46px; }
     .runsel, .runsel select, .chk { font-size: 1.04rem; }
-    .mv-time button { min-width: 2.9rem; }
+    .mv-time { gap: 0.15rem 0.35rem; }
+    .mv-time button { min-width: 2.5rem; height: 2.5rem; }
     .mv-fields { display: none; }
     .runsel.mv-fsel { display: inline-flex; flex: 1 1 12rem; }
     .mv-fsel select { flex: 1 1 auto; min-width: 0; }
@@ -285,7 +286,12 @@
     .mv-legend canvas { position: static; height: 38px; }
     .mv-valid { min-width: 0; flex: 1 1 100%; font-size: 0.95rem; order: -1; }
     .mv-valid .vt { font-size: 1.08rem; }
-    .mv-time input[type=range] { flex: 1 1 5rem; min-width: 5rem; }
+    .mv-time input[type=range] { flex: 1 1 5rem; min-width: 5rem; height: 2.5rem; }
+    .mv-time input[type=range]::-webkit-slider-runnable-track { height: 8px; }
+    .mv-time input[type=range]::-moz-range-track, .mv-time input[type=range]::-moz-range-progress { height: 8px; }
+    .mv-time input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8px; }
+    .mv-time input[type=range]::-moz-range-thumb { width: 18px; height: 18px; }
+    .mv-valid .yt { display: none; }
     .kicker { display: none; }
     .mv-badge { font-size: 0.86rem; padding: 0.22rem 0.5rem; }
     .mv-mg { padding: 0.55rem 0.55rem 0.7rem; }
@@ -3175,7 +3181,7 @@
       (st.field === "ecape" ? " · " + EC_SUBS[st.ec].long : "") + (FIELDS[st.field].sub && labelOf(st.model, st.field).toLowerCase().indexOf(FIELDS[st.field].sub.toLowerCase()) < 0 ? " · " + FIELDS[st.field].sub : "") + (diffOn() ? " · <b>minus " + MODELS[diffOther(st.model)] + "</b> at the same valid time" : ""), badgeH);
     var live = st.playing || document.activeElement === $("hour") ? "off" : "polite";
     if (vEl.getAttribute("aria-live") !== live) vEl.setAttribute("aria-live", live);
-    validH = setHTML("valid", "<span class=\"vt\">" + t[0] + "</span> <span class=\"loc\">· " + t[1] + " your time</span><span class=\"fh\">+" + h + " h</span>", validH);
+    validH = setHTML("valid", "<span class=\"vt\">" + t[0] + "</span> <span class=\"loc\">· " + t[1] + "<span class=\"yt\"> your time</span></span><span class=\"fh\">+" + h + " h</span>", validH);
     var vtx = t[0] + ", +" + h + " h";
     if ($("hour").getAttribute("aria-valuetext") !== vtx) $("hour").setAttribute("aria-valuetext", vtx);
   }

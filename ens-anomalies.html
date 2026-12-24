@@ -280,7 +280,12 @@
     main.mv.rg .mv-map { height: clamp(230px, 64vw, 560px); }
     .seg button { padding: 0.55rem 0.72rem; font-size: 1.06rem; min-height: 46px; }
     .chk { font-size: 1.04rem; }
-    .mv-step > button { min-width: 2.9rem; }
+    .mv-step > button { min-width: 2.5rem; height: 2.5rem; }
+    .mv-time input[type=range] { height: 2.5rem; }
+    .mv-time input[type=range]::-webkit-slider-runnable-track { height: 8px; }
+    .mv-time input[type=range]::-moz-range-track, .mv-time input[type=range]::-moz-range-progress { height: 8px; }
+    .mv-time input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8px; }
+    .mv-time input[type=range]::-moz-range-thumb { width: 18px; height: 18px; }
     .mv-map { height: clamp(300px, calc(100svh - 450px), 560px); }   /* the map and the days under it on one screen */
     .mv-zoom button { width: 36px; height: 36px; font-size: 1.15rem; }
     .mv-zoom button.txt { font-size: 0.82rem; }
