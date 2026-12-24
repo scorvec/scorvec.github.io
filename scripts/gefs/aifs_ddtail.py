@@ -11,6 +11,9 @@ deviations from normal, cold or warm, and how it moved since the run before.
   change   against the newest earlier run, both over the days they share; beyond chance where Fisher's exact test on the
            two member counts gives p < 0.05
 
+  verdict  each tail over all the days against the usual: lower or higher where the number of members with such a day
+           would be that far from the usual share by chance less than 5 % of the time (binomial test), otherwise near
+
 The index is the chance over all the days, kept run by run in the data file so that its history builds up.
 
     python aifs_ddtail.py --date 20261223 --work DIR --site SITE     (after aifs_degdays.py, with its files)
@@ -27,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import beta, fisher_exact
+from scipy.stats import beta, binomtest, fisher_exact
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
@@ -113,6 +116,20 @@ def compare(new, old, sign: int) -> dict:
     return {"now": a, "was": b, "p": round(p, 4), "sure": p < 0.05}
 
 
+def against(share: float, usual: float, n: int) -> str:
+    """Where a share of n members stands against the usual one."""
+    if binomtest(round(share * n), n, usual).pvalue >= 0.05:
+        return "near"
+    return "lower" if share < usual else "higher"
+
+
+def headline(total) -> str:
+    """The verdict in words, in one clause where both tails say the same."""
+    said = {"lower": "lower than normal", "higher": "higher than normal", "near": "near normal"}
+    cold, warm = (said[total[side]["verdict"]] for side in SIDES)
+    return f"Cold and warm tail risk both {cold}" if cold == warm else f"Cold tail risk {cold}, warm tail risk {warm}"
+
+
 def periods(days, z, before, record: Record) -> list:
     """The chance by week, and against the run before over the days of the week that both hold."""
     rows = []
@@ -138,11 +155,11 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     house.apply()
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
-    from matplotlib.ticker import PercentFormatter
+    from matplotlib.ticker import MaxNLocator, PercentFormatter
 
     colour, ink = palette.MODEL["aifssubs"], house.INK
-    fig, axes = plt.subplots(3, 1, figsize=(13.4, 13.6), gridspec_kw={"height_ratios": [1.35, 1, 0.9], "hspace": 0.5})
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.885, bottom=0.06)
+    fig, axes = plt.subplots(3, 1, figsize=(13.4, 14.0), gridspec_kw={"height_ratios": [1.35, 1, 0.9], "hspace": 0.5})
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.868, bottom=0.06)
 
     ax = axes[0]
     ax.fill_between(
@@ -214,6 +231,7 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     most = max(max(w[s]["chance"], w[s]["usual"], w[s].get("was", 0)) for w in weeks for s in SIDES)
     ax.set_ylim(0, max(0.1, most * 1.25))
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.yaxis.set_major_locator(MaxNLocator(6, steps=[1, 2, 5, 10]))  # whole per cents
     ax.set_xticks(x, [f"{pd.Timestamp(w['from']):%-d %b} – {pd.Timestamp(w['to']):%-d %b}" for w in weeks])
     ax.set_title("Chance of at least one 2σ day, by week (bold: changed beyond chance)", loc="left")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False)
@@ -249,18 +267,21 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False)
 
     def words(side):
-        r, text = total[side], ""
-        if "was" in r:
-            text = f"; {percent(r['was'])} in the {was:%-d %b} run" + ("" if r["sure"] else ", within chance")
-        return f"{side} {percent(r['chance'])} (usual {percent(r['usual'])}{text})"
+        return f"{side} {percent(total[side]['chance'])} (usual {percent(total[side]['usual'])})"
+
+    def moved(side):
+        r = total[side]
+        return f"{side} {percent(r['was'])} to {percent(r['now'])}" + ("" if r["sure"] else " (within chance)")
 
     title = "AIFS-SUBS: tail risk in US gas-weighted heating demand"
-    fig.text(0.065, 0.968, title, fontsize=17, fontweight="semibold", color=ink)
+    fig.text(0.065, 0.971, title, fontsize=17, fontweight="semibold", color=ink)
+    fig.text(0.065, 0.945, headline(total), fontsize=15, fontweight="semibold", color=ink)
+    since = f" Since the {was:%-d %b} run: {moved('cold')}, {moved('warm')}." if before else ""
     fig.text(
         0.065,
-        0.931,
-        f"Run of {init:%-d %b %Y} 00Z, {z.shape[1]} members. A 2σ day: at least 2 standard deviations from normal.\n"
-        f"Chance of one by {days[-1]:%-d %b}: {words('cold')}, {words('warm')}",
+        0.908,
+        f"Chance of a day at least 2 standard deviations (2σ) from normal by {days[-1]:%-d %b}: {words('cold')}, {words('warm')}.\n"
+        f"Run of {init:%-d %b %Y} 00Z, {z.shape[1]} members.{since}",
         fontsize=10.5,
         color=house.INK2,
     )
@@ -310,6 +331,7 @@ def main() -> int:
     total = {}
     for side, (sign, _) in SIDES.items():
         total[side] = {"chance": chance(z, sign), "usual": round(record.usual(days, sign), 4)}
+        total[side]["verdict"] = against(total[side]["chance"], total[side]["usual"], z.shape[1])
         if before:
             both = days.intersection(before[0])
             total[side] |= compare(z[..., days.get_indexer(both)], before[1][..., before[0].get_indexer(both)], sign)
