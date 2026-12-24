@@ -417,7 +417,13 @@ def _clear(fig, gap: float) -> None:
     foot = [t for t, e in texts if e.y0 < bottom and e.y1 < top]
     # the lines above the panels, top down: one that reaches the line over it moves down to sit under it
     drop, placed, apart = {}, [], 2 * fig.dpi / 72
-    for t, e in sorted(((t, e) for t, e in texts if t in head), key=lambda q: -q[1].y1):
+
+    def line_top(t, e) -> float:
+        """The top of the line a text was set at: a wrapped one that stands on its baseline has grown upwards."""
+        n = t.get_text().count("\n") + 1
+        return e.y1 - (e.height * (n - 1) / n if t.get_va() in ("baseline", "bottom") else 0.0)
+
+    for t, e in sorted(((t, e) for t, e in texts if t in head), key=lambda q: -line_top(*q)):
         d = max([e.y1 - (y0 - apart) for x0, x1, y0 in placed if x0 < e.x1 and e.x0 < x1] + [0.0])
         drop[t] = d
         placed.append((e.x0, e.x1, e.y0 - d))

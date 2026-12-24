@@ -1560,7 +1560,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     // the same scores with a panel a region: one variable's bias, RMSE or RMSE against the reference by lead, for the
     // single runs or (from the ensembles' lead files, to day 15) the ensemble means, and for the ensembles their CRPS
     // and their spread over the error of the mean; the buttons pick the regions
-    const en = ((figs.ensembles || {})[W === "10" ? "30" : W] || {}), ensLead = (en.data || {}).lead || {};
+    const en = (ensWindow(figs.ensembles) || {}), ensLead = (en.data || {}).lead || {};
     const bk = $("rb-kind"), bv = $("rb-var"), bs = $("rb-score"), bl = $("rb-leads");
     const REGIONS = ["Global", "NH 20-90N", "Tropics 20S-20N", "SH 20-90S", "North America", "CONUS", "Europe"];
     const ENS_NAME = { ws10: ["10 m wind speed", "m s-1"], wind10: ["10 m vector wind", "m s-1"] };
@@ -1735,7 +1735,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // the ensembles' 24 hour rain over the globe against IMERG (scripts/verify/ens_rain_global.py): the window's scores
   // by region and day with the heavy days of one threshold, and the maps of the database's newest year
   function grainFigs(figs) {
-    const gr = figs.grain || {}, name = (gr.data || {})[W === "10" ? "30" : W], ver = figs.generated.replace(/\D/g, "");
+    const gr = figs.grain || {}, name = ensWindow(gr.data), ver = figs.generated.replace(/\D/g, "");
     if (name) figJson(name).then(d => {
       if (!d) return;
       const gg = $("gr-region"), gt = $("gr-thr"), us = d.days, ms = ordered(d.models), share = p => `${Math.round(100 * p)}%`;
@@ -1820,7 +1820,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // the ensembles' charts for the window (the nightly ten runs show its newest 30), with the scorecard as the night's
   // picture (a pair without one, and a phone, keep the drawn one)
   function ensFigs(figs, card) {
-    const en = (figs.ensembles || {})[W === "10" ? "30" : W];
+    const en = ensWindow(figs.ensembles);
     if (!en) return;
     const ver = figs.generated.replace(/\D/g, ""), named = Object.fromEntries(card.rows.map(r => [r.key.split(":")[2], r.region]));
     const files = en.data || {}, leadFile = files.lead || {}, relFile = files.rel || {};
@@ -2399,6 +2399,9 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     if (o.length) outs[kind] = o.map(([m, n]) => ` ${m} has ${n} of the ${w.runs} runs so far and is left out.`);
     $("asof-out").textContent = Object.values(outs).flat().join("");
   }
+  // the ensembles score windows of the database only: the nightly 10 runs show its newest 30, and a year, until it
+  // holds that many of their runs, all of them
+  const ensWindow = o => (o || {})[W === "10" ? "30" : W] || (W === "365" ? (o || {}).all : undefined);
   const suffix = W === "10" ? "" : `_${W}`, mapRuns = W === "10" || W === "30" ? W : "90";
   const probes = WINDOWS.map(w => fetch(`/assets/verification/scores_${w}.json`, { method: "HEAD" })
     .then(r => { if (r.ok) $("vwin").querySelector(`[data-w="${w}"]`).hidden = false; return r.ok; }).catch(() => false));
@@ -2446,8 +2449,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   }).catch(e => {
     $("asof").textContent = "The scores could not be loaded (" + e.message + ").";
   });
-  // the ensembles score windows of the database only: the nightly 10 runs show its newest 30
-  const ensP = fetch(`/assets/verification/ens_scores_${W === "10" ? "30" : W}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+  const ensP = get(`/assets/verification/ens_scores_${W === "10" ? "30" : W}.json`)
+    .then(card => card || W !== "365" ? card : get("/assets/verification/ens_scores_all.json")).catch(() => null);
   ensP.then(card => {
     if (!card) return;
     $("ens-card").hidden = false;
