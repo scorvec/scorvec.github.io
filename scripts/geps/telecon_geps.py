@@ -1290,10 +1290,14 @@ def main() -> int:
             ),
             flush=True,
         )
-    if "ao" in fc:  # every member's AO, for the stratosphere page's one-member view; the perturbed, then the control
+    if (
+        "ao" in fc
+    ):  # every member's AO and NAO, for the stratosphere page's one-member view; the perturbed, then the control
         t, M = fc["ao"]
         names = [*(str(i) for i in range(1, M.shape[1])), "Control"]
         js = MD.series(base, t + pd.Timedelta(hours=12), names, "ao", M.T, 2)  # daily means
+        if "nao" in fc:
+            js["nao"] = MD.series(base, t + pd.Timedelta(hours=12), names, "nao", fc["nao"][1].T, 2)["nao"]
         (SITE / "data").mkdir(parents=True, exist_ok=True)
         (SITE / "data" / "geps_ao_members.json").write_text(json.dumps(js))
     plot_series(pat, a.cycle, fc, obs)

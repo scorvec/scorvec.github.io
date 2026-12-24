@@ -83,10 +83,10 @@ def _pack(z: np.ndarray, how: dict, path: Path) -> None:
     path.write_bytes(gzip.compress(q.tobytes(), 6, mtime=0))
 
 
-def write(d: Path, ver: str, valid, names, shapes, fields: dict, cells: dict, shore, ao=None) -> None:
+def write(d: Path, ver: str, valid, names, shapes, fields: dict, cells: dict, shore, indices=None) -> None:
     """The run's files into d. fields {level: (z (member, lead, lat, lon), normal (lead, lat, lon), lat, lon)} in m
     (hPa at sea level, deg C at 2 m), lat rising to the pole, and where given a fifth entry (lat, lon), true where the map is left
-    unshaded; names, shapes (a list by lead, None where there is none) and ao (member, lead) of the members,
+    unshaded; names, shapes (a list by lead, None where there is none) and indices ({"ao", "nao"}: (member, lead)) of the members,
     without the mean."""
     grids = {}
     for lev, (z, normal, lat, lon, *hide) in fields.items():
@@ -111,8 +111,8 @@ def write(d: Path, ver: str, valid, names, shapes, fields: dict, cells: dict, sh
         "south": south_of(fields),
         "coast": [np.round(s, 3).tolist() for s in shore],
     }
-    if ao is not None:
-        doc["ao"] = [[round(float(x), 2) if np.isfinite(x) else None for x in row] for row in ao]
+    for key, index in (indices or {}).items():
+        doc[key] = [[round(float(x), 2) if np.isfinite(x) else None for x in row] for row in index]
     (d / f"{ver}_view.json").write_text(json.dumps(doc, separators=(",", ":")))
 
 

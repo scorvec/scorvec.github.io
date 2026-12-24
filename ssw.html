@@ -303,6 +303,7 @@
     <h1>Sudden stratospheric warming outlook</h1>
     <p class="sub" id="lede" data-now="ssw"></p>
     <div class="chips">
+      <div class="chip" id="c_ext" hidden><div class="l" data-k="c_ext_l">SSW, days 1&ndash;46</div><div class="v" data-k="c_ext">&ndash;</div><div class="s" data-k="c_ext_s">of AIFS-SUBS members</div></div>
       <div class="chip"><div class="l">SSW, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
       <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
 
@@ -432,6 +433,12 @@
     var sswWord = share == null ? "–" : share < 0.05 ? "No sudden warming" : share < 0.3 ? "A sudden warming in a minority of members"
       : share < 0.6 ? "A sudden warming is possible" : "A sudden warming is likely";
     set("c_ssw", pct(share)); set("c_ssw_s", "of members, four ensembles" + (j.ssw_season ? "" : "; outside Nov–Mar"));
+    var ext = S.extended;
+    if (ext) {
+      document.getElementById("c_ext").hidden = false;
+      set("c_ext_l", "SSW by " + md(ext.window[1])); set("c_ext", pct(ext.share));
+      set("c_ext_s", "of " + ext.members + " AIFS-SUBS members; usual " + ext.base_rate.with_onset + " winters in " + ext.base_rate.winters);
+    }
     var shown = ens.filter(function (m) { return S.models[m]; });
     set("ssw_line", sswWord + " in " + span(j.window[0], j.window[1]) + ": the wind at 60°N, 10\u00A0hPa turns easterly in "
       + pct(share) + " of members on average"

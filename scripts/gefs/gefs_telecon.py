@@ -785,10 +785,12 @@ def main() -> int:
         pdays = GP.valid_days(GP.parse_date(prev_date))
         pfc = {sid: (pdays, pz[sid].astype("float64")) for sid in pz.files if sid in ref.pat}
     print(f"cycle {a.date}, {n_members} members, previous {prev_date or 'none'}, {len(fc)} indices", flush=True)
-    if "ao" in fc:  # every member's AO, for the stratosphere page's one-member view
+    if "ao" in fc:  # every member's AO and NAO, for the stratosphere page's one-member view
         days, idx = fc["ao"]
         times = [dt.datetime.combine(d, dt.time(12)) for d in days]  # daily means
         js = MD.series(base, times, MD.names_of(z["members"]), "ao", idx.T, 2)
+        if "nao" in fc:
+            js["nao"] = MD.series(base, times, js["names"], "nao", fc["nao"][1].T, 2)["nao"]
         (data / "gefs_ao_members.json").write_text(json.dumps(js))
     obs = observed(ref, base, runs)
     GP.prune_tail(runs, base)
