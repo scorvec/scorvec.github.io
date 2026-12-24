@@ -1,0 +1,80 @@
+name: Yesterday's temperature records
+
+# records.html: yesterday's highs and lows at every long-running station against its records in the release records-ref-v1
+# (records-ref.yml), from the reports on the WMO's open exchange and, for the US, NOAA's Regional Climate Centers
+# (scripts/records/records_day.py). The first run comes once yesterday has ended everywhere; the later ones take in slow
+# reports. The reports already read are kept in the cache between runs. `card` also redraws the homepage card's picture.
+on:
+  schedule:
+  - cron: '40 12 * * *'
+  - cron: '40 14 * * *'
+  - cron: '40 17 * * *'
+  - cron: '40 21 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Day (YYYY-MM-DD, at most two days back; empty: yesterday)"
+        default: ""
+      card:
+        description: "Also redraw the homepage card picture"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: records
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            assets/records
+            assets/site/cards
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: obs.json.gz
+          key: records-obs-v1-${{ github.run_id }}
+          restore-keys: records-obs-v1-
+      - name: Score the day
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ inputs.date }}
+        run: |
+          pip install --quiet numpy eccodes matplotlib==3.10.9 Pillow
+          gh release download records-ref-v1 --repo "$GITHUB_REPOSITORY" -p ref.npz
+          if [ ! -f assets/records/world.json ]; then mkdir -p assets/records; gh release download records-ref-v1 --repo "$GITHUB_REPOSITORY" -p world.json -D assets/records; fi
+          python -u scripts/records/records_day.py --ref ref.npz --obs obs.json.gz --out assets/records ${DAY:+--date "$DAY"} 2> >(grep -v ECCODES >&2)
+          if [ "${{ inputs.card }}" = true ]; then python scripts/records/records_card.py assets/records assets/site/cards/records.webp; fi
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          SNAP=$(mktemp -d)
+          cp -r assets/records "$SNAP/records"
+          if [ -f assets/site/cards/records.webp ]; then cp assets/site/cards/records.webp "$SNAP/card.webp"; fi
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            rm -rf assets/records && cp -r "$SNAP/records" assets/records
+            if [ -f "$SNAP/card.webp" ]; then cp "$SNAP/card.webp" assets/site/cards/records.webp; git add assets/site/cards/records.webp; fi
+            git add -A assets/records
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "data update: temperature records $(date -u +%Y-%m-%dT%H:%MZ)"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

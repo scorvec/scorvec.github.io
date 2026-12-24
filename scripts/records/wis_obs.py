@@ -2,33 +2,47 @@
 and its reported highs and lows, with the period each covers.
 
 National centres file one BUFR message a station and hour; the bulletins that Offenbach relays from the older network hold
-many stations each, and carry the countries that file nothing themselves. Only the three-hourly reports are read: highs and
-lows come with those."""
+many stations each, and carry the countries that file nothing themselves. The six-hourly reports are the ones read: highs
+and lows come with those."""
 
+import http.client
 import re
+import threading
 import urllib.parse
-import urllib.request
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import eccodes as ec
 
-BASE = "https://wis2globalcache.s3.amazonaws.com/"
+HOST = "wis2globalcache.s3.amazonaws.com"
+LOCAL = threading.local()
 AGENT = {"User-Agent": "station-records/1.0"}
 RELAY = "data/de-dwd-gts-to-wis2/data/core/I/S/"
 SYNOP = "data/core/weather/surface-based-observations/synop/"
 HIGH, LOW = "maximumTemperatureAtHeightAndOverPeriodSpecified", "minimumTemperatureAtHeightAndOverPeriodSpecified"
 STAMP = re.compile(r"_(\d{8})T?(\d{2})")
 WIGOS = re.compile(r"(\d-\d+-\d+-\w+)_\d{4}")
-BULLETIN = re.compile(r"/(?:A_)?I[SN]\w{4}\w{4}(\d{2})(\d{2})\d{2}|/I[SN]\w{4}_\w{4}_(\d{2})(\d{2})\d{2}")
+BULLETIN = re.compile(r"/(?:A_)?[IS][SMN]\w{4}\w{4}(\d{2})(\d{2})\d{2}|/I[SN]\w{4}_\w{4}_(\d{2})(\d{2})\d{2}")
 
 
-def get(url: str) -> bytes:
-    for attempt in range(3):
+def get(path: str) -> bytes:
+    """A path of the cache over this thread's own open connection: a day is tens of thousands of small files."""
+    for attempt in range(4):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60) as r:
-                return r.read()
-        except OSError:
-            if attempt == 2:
+            if not hasattr(LOCAL, "link"):
+                LOCAL.link = http.client.HTTPSConnection(HOST, timeout=60)
+            LOCAL.link.request("GET", "/" + path, headers=AGENT)
+            r = LOCAL.link.getresponse()
+            data = r.read()
+            if r.status == 200:
+                return data
+            if r.status == 404:  # aged out of the cache since it was listed
+                return b""
+            raise OSError(f"{r.status} for {path}")
+        except (OSError, http.client.HTTPException):
+            if hasattr(LOCAL, "link"):
+                LOCAL.link.close()
+                del LOCAL.link
+            if attempt == 3:
                 raise
     raise AssertionError
 
@@ -37,7 +51,7 @@ def listing(prefix: str) -> list[str]:
     keys, token = [], ""
     while True:
         q = {"list-type": "2", "prefix": prefix} | ({"continuation-token": token} if token else {})
-        text = get(BASE + "?" + urllib.parse.urlencode(q)).decode()
+        text = get("?" + urllib.parse.urlencode(q)).decode()
         keys += re.findall(r"<Key>(.*?)</Key>", text)
         if not (m := re.search(r"<NextContinuationToken>(.*?)</Next", text)):
             return keys
@@ -45,7 +59,7 @@ def listing(prefix: str) -> list[str]:
 
 
 def centres() -> list[str]:
-    text = get(BASE + "?list-type=2&delimiter=/&max-keys=1000&prefix=data/").decode()
+    text = get("?list-type=2&delimiter=/&max-keys=1000&prefix=data/").decode()
     return [p for p in re.findall(r"<Prefix>(data/[^<]+)</Prefix>", text) if "gts-to-wis2" not in p]
 
 
@@ -57,11 +71,17 @@ def when(key: str) -> str | None:
     return m[1][6:] + m[2] if m else None
 
 
+def station(key: str) -> str | None:
+    """The WIGOS identifier in a single station's file name."""
+    m = WIGOS.search(key.rsplit("/", 1)[-1])
+    return m[1] if m else None
+
+
 def wanted(key: str, hours: set[str], numbers: set[str]) -> bool:
     if when(key) not in hours:
         return False
-    m = WIGOS.search(key.rsplit("/", 1)[-1])
-    return not m or (m[1].startswith("0-20000-0-") and m[1][10:] in numbers)
+    sid = station(key)
+    return not sid or (sid.startswith("0-20000-0-") and sid[10:] in numbers)
 
 
 def rows(b) -> list[tuple]:
@@ -146,8 +166,9 @@ def decode(raw: bytes) -> list[tuple]:
     return res
 
 
-def fetch(keys: list[str], threads: int = 48, procs: int = 4) -> list[tuple]:
+def fetch(keys: list[str], threads: int = 48, procs: int = 4) -> dict[str, list[tuple]]:
+    """Each file's reports."""
     with ThreadPoolExecutor(threads) as pool:
-        raw = list(pool.map(lambda k: get(BASE + urllib.parse.quote(k)), keys))
+        raw = list(pool.map(lambda k: get(urllib.parse.quote(k)), keys))
     with ProcessPoolExecutor(procs) as pool:
-        return [r for part in pool.map(decode, raw, chunksize=50) for r in part]
+        return dict(zip(keys, pool.map(decode, raw, chunksize=50), strict=True))
