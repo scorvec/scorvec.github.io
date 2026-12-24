@@ -823,7 +823,7 @@
   // surface chance on the same condition, beside each ensemble's wind
   getJSON('/assets/sst/data/ssw_summary.json').then(j => {
     if (!j || !j.ssw) return;
-    const S = j.ssw, W = j.waves, D = j.descent, F = j.surface, N = j.names, E = j.event, br = S.base_rate;
+    const S = j.ssw, W = j.waves, D = j.descent, F = j.surface, N = j.names, E = j.event;
     const pct = v => v == null ? '–' : Math.round(100 * v) + ' %';
     const span = a => Math.round(100 * Math.min(...a)) === Math.round(100 * Math.max(...a)) ? pct(a[0]) : `${Math.round(100 * Math.min(...a))}–${pct(Math.max(...a))}`;
     const COL = { aifs: '#b4541f', ifs: '#1f4b6e', gefs: '#3b88c4', geps: '#2f7d4f' };   // the stratosphere figures'
@@ -895,10 +895,10 @@
       const share = S.share_mean;
       if (share != null) {
         // the extended ensemble's chance over its 46 days where the summary has a fresh run, else the four ensembles' to day 15
-        const X = S.extended, p = X ? X.share : share, b = X ? X.base_rate : br, w = X ? X.window : j.window;
+        const X = S.extended, p = X ? X.share : share, w = X ? X.window : j.window;
         $set('ss-p', pct(p));
         $set('ss-pl', X ? `chance by ${day(w[1])}, AIFS-SUBS` : `chance, ${day(w[0])} to ${day(w[1])}`);
-        $set('ss-pd', `of ${X ? X.members + ' members' : 'members, four ensembles'} · usual for these dates: ${b.with_onset} winter${b.with_onset === 1 ? '' : 's'} in ${b.winters} since 1980` + (j.ssw_season ? '' : ' · outside Nov–Mar'));
+        $set('ss-pd', `of ${X ? X.members + ' members' : 'members, four ensembles'}` + (j.ssw_season ? '' : ' · outside Nov–Mar'));
         pill.textContent = p >= 0.6 ? 'Likely' : p >= 0.3 ? 'Possible' : p >= 0.05 ? 'In a few members' : 'None';
         pill.className = 'en-pill' + (p < 0.3 ? ' neutral' : '');
         pill.hidden = false;
