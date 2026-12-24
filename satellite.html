@@ -167,6 +167,7 @@
                 <h3>Now</h3>
                 <ul>
                   <li><a href="/satellite.html" aria-current="page"><span class="sh-t">Satellite loops</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
                   <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
                   <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
                 </ul>
@@ -274,7 +275,8 @@ function irKey() {
 window.STAGE = {
   guide: "/guides/satellite.html",
   groups: [
-  {label: "Infrared", ico: "\u{1F6F0}", items: [["pacsat","Tropical Pacific","hourly, last three days"],["samsat","South & Central America","hourly, last three days"]]}
+  {label: "Infrared", ico: "\u{1F6F0}", items: [["pacsat","Tropical Pacific","hourly, last three days"],["samsat","South & Central America","hourly, last three days"]]},
+  {label: "True colour", items: [["/goes.html","GOES-East full disc and lightning","every 10 minutes, zoom to 0.5 km"]]}
 ],
   products: {
   pacsat: {label: "Tropical Pacific", frame: function () { return "sst_anim.html?embed=1&manifest=pacsat_manifest.json&region=pacsat"; },
