@@ -45,12 +45,14 @@
   .step output { font-weight: 600; min-width: 8.2rem; text-align: center; }
   .stage { position: relative; }
   .map { position: relative; height: clamp(380px, calc(100svh - 470px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
-  .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .map canvas.drag { cursor: grabbing; } .map canvas.over { cursor: pointer; }
   .map canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; justify-items: end; }
   .zoom button { width: 40px; height: 40px; font: 600 1.2rem/1 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; }
-  .zoom button.t { font-size: 0.875rem; padding: 0 0.4rem; width: auto; }
+  .zoom button.t { font-size: 0.875rem; padding: 0 0.6rem; width: auto; }
+  .zoom.wide { right: auto; left: 10px; display: none; }
+  .map.full { position: fixed; inset: 0; z-index: 1000; height: auto; border: 0; border-radius: 0; }
   .pop { position: absolute; z-index: 2; width: max-content; max-width: min(300px, calc(100% - 16px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,0.2); padding: 0.55rem 0.75rem 0.6rem; font-size: 0.95rem; line-height: 1.4; pointer-events: none; }
   .pop b { display: block; } .pop .v { color: var(--c); font-size: 1.35rem; font-weight: 600; line-height: 1.3; } .pop .k { font-weight: 600; }
   .pop .q { color: var(--muted); }
@@ -78,6 +80,7 @@
   .by i { height: 0.7rem; border-radius: 0 4px 4px 0; background: var(--c); }
   .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
   .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
+  @media (max-width: 760px), (pointer: coarse) { .zoom button { width: 44px; height: 44px; } .zoom.wide { display: block; } }
   @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } .tile:nth-child(3) { border-left: 0; } }
   @media (max-width: 760px) {
     .tile .l { white-space: normal; } .tile .w { font-size: 0.875rem; line-height: 1.3; }
@@ -299,8 +302,9 @@
 </div>
 <div class="stage">
 <div class="map" id="map">
-  <canvas id="cv" tabindex="0" role="application" aria-label="World map of the records: drag to move, scroll or pinch to zoom, tap a mark for its record. The table below lists them."></canvas>
+  <canvas id="cv" tabindex="0" role="application" aria-label="World map of the records: drag to move, scroll, pinch or double-tap to zoom, tap a mark for its record. The table below lists them."></canvas>
   <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">&minus;</button><button type="button" class="t" id="zfit">World</button></div>
+  <div class="zoom wide"><button type="button" class="t" id="zfull">Full screen</button></div>
   <div class="pop" id="pop" hidden></div>
 </div>
 <table class="key" id="key"></table>
@@ -314,7 +318,7 @@
 <script>
 (function () {
   "use strict";
-  var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d"), box = $("map"), pop = $("pop");
+  var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d", { alpha: false }), box = $("map"), pop = $("pop");
   var ST = { k: "", t: "d", u: "C", day: 0, all: false }, DAYS = [], D = null, GEO = null, shown = [], picked = null;
   var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   // the kinds: up a day's high, down its low; the names are the page's own
@@ -338,6 +342,9 @@
 
   // ── the map: Web Mercator in units of the world's width, x wrapping round ─────────────────────────────────────
   var V = { x: 0.52, y: 0.42, z: 1 }, W = 0, H = 0, world = 0, asked = 0;
+  // the drawn land and stations, wider than the view: a moving map shows this picture shifted and scaled, and it is
+  // drawn afresh when the map rests or its edge comes into view; z = 0: out of date
+  var B = { cv: document.createElement("canvas"), x: 0, y: 0, z: 0, w: 0, h: 0 }, rest = 0;
   function mx(lon) { return lon / 360 + 0.5; }
   function my(lat) { var s = Math.sin(Math.max(-84, Math.min(84, lat)) * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
   function paths(list, close) {
@@ -351,7 +358,7 @@
   function fit() { // the smallest zoom shows the world once across, or fills the height
     var dpr = window.devicePixelRatio || 1;
     W = box.clientWidth; H = box.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    world = Math.max(W, H / 0.72);
+    world = Math.max(W, H / 0.72); B.z = 0;
     draw();
   }
   function clamp() {
@@ -370,26 +377,44 @@
     g.fillStyle = r.b ? "#fff" : KIND[r.k].hue; g.fill();   // hollow: a short history (Brazil)
     if (r.b) { g.lineWidth = 2; g.strokeStyle = KIND[r.k].hue; g.stroke(); }
   }
+  function base() {
+    var dpr = window.devicePixelRatio || 1, s = world * V.z, k = Math.max(1.1, Math.min(2, Math.sqrt(9e6 / (W * H * dpr * dpr)))), b = B.cv, c = b.getContext("2d", { alpha: false });
+    var w = Math.round(W * k * dpr), h = Math.round(H * k * dpr), q = Math.min(2.6, 0.9 + V.z * 0.2);
+    if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
+    B.x = V.x; B.y = V.y; B.z = V.z; B.w = w / dpr; B.h = h / dpr;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#dfe8ee"; c.fillRect(0, 0, w, h); c.lineJoin = "round";
+    for (var o = -1; o <= 1; o++) {
+      var left = B.w / 2 + (o - V.x) * s, top = B.h / 2 - V.y * s;
+      if (left > B.w || left + s < 0) continue;
+      if (GEO) {
+        c.setTransform(dpr * s, 0, 0, dpr * s, dpr * left, dpr * top);
+        c.fillStyle = "#f6f4ee"; c.fill(GEO.land, "evenodd"); c.fillStyle = "#dfe8ee"; c.fill(GEO.lakes);
+        c.strokeStyle = "#a9a497"; c.lineWidth = 0.8 / s; c.stroke(GEO.land);
+        if (V.z > 2.5) { c.strokeStyle = "#d3cfc4"; c.stroke(GEO.states); }
+        c.strokeStyle = "#8f8a7e"; c.lineWidth = 0.9 / s; c.stroke(GEO.borders);
+      }
+      if (D) {
+        c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = "rgba(96, 92, 84, 0.5)";
+        for (var i = 0; i < D.at.length; i += 2) { var x = left + D.at[i] * s, y = top + D.at[i + 1] * s; if (x > -5 && x < B.w + 5 && y > -5 && y < B.h + 5) c.fillRect(x - q / 2, y - q / 2, q, q); }
+      }
+    }
+  }
+  function under() { // where the picture lies in the view, or null if it does not cover it
+    if (!B.z) return null;
+    var s = world * V.z, f = V.z / B.z, d = B.x - V.x, w = B.w * f, h = B.h * f;
+    var x = W / 2 + (d - Math.round(d)) * s - w / 2, y = H / 2 + (B.y - V.y) * s - h / 2;
+    return f > 3 || x > 0.5 || y > 0.5 || x + w < W - 0.5 || y + h < H - 0.5 ? null : [x, y, w, h];
+  }
+  function settle() { rest = 0; if (hands() || motion) { rest = setTimeout(settle, 150); return; } B.z = 0; draw(); }
   function paint() {
     asked = 0; if (!world) return; clamp();   // not laid out yet
-    var dpr = window.devicePixelRatio || 1, s = world * V.z;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#dfe8ee"; g.fillRect(0, 0, W, H);
-    if (GEO) for (var o = -1; o <= 1; o++) {
-      var left = W / 2 + (o - V.x) * s;
-      if (left > W || left + s < 0) continue;
-      g.setTransform(dpr * s, 0, 0, dpr * s, dpr * left, dpr * (H / 2 - V.y * s)); g.lineJoin = "round";
-      g.fillStyle = "#f6f4ee"; g.fill(GEO.land, "evenodd"); g.fillStyle = "#dfe8ee"; g.fill(GEO.lakes);
-      g.strokeStyle = "#a9a497"; g.lineWidth = 0.8 / s; g.stroke(GEO.land);
-      if (V.z > 2.5) { g.strokeStyle = "#d3cfc4"; g.lineWidth = 0.8 / s; g.stroke(GEO.states); }
-      g.strokeStyle = "#8f8a7e"; g.lineWidth = 0.9 / s; g.stroke(GEO.borders);
-    }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (D) {
-      g.fillStyle = "rgba(96, 92, 84, 0.5)"; var q = Math.min(2.6, 0.9 + V.z * 0.2);
-      for (var i = 0; i < D.at.length; i += 2) { var x = sx(D.at[i]), y = sy(D.at[i + 1]); if (x > -5 && x < W + 5 && y > -5 && y < H + 5) g.fillRect(x - q / 2, y - q / 2, q, q); }
-      for (i = shown.length - 1; i >= 0; i--) { x = sx(shown[i].X); y = sy(shown[i].Y) + shown[i].off; if (x > -15 && x < W + 15 && y > -15 && y < H + 15) mark(x, y, shown[i]); }
-      if (picked) { g.beginPath(); g.arc(sx(picked.X), sy(picked.Y), 15, 0, 7); g.lineWidth = 2.5; g.strokeStyle = "#161513"; g.stroke(); }
-    }
+    var dpr = window.devicePixelRatio || 1, u = under();
+    if (!u) { base(); u = under(); }
+    if (V.x !== B.x || V.y !== B.y || V.z !== B.z) { clearTimeout(rest); rest = setTimeout(settle, 150); }
+    if (V.z === B.z) { u[0] = Math.round(u[0] * dpr) / dpr; u[1] = Math.round(u[1] * dpr) / dpr; }   // whole pixels keep it sharp
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(B.cv, u[0], u[1], u[2], u[3]);
+    for (var i = shown.length - 1; i >= 0; i--) { var x = sx(shown[i].X), y = sy(shown[i].Y) + shown[i].off; if (x > -15 && x < W + 15 && y > -15 && y < H + 15) mark(x, y, shown[i]); }
+    if (picked) { g.beginPath(); g.arc(sx(picked.X), sy(picked.Y), 15, 0, 7); g.lineWidth = 2.5; g.strokeStyle = "#161513"; g.stroke(); }
     place();
   }
   function near(px, py, reach) { // the mark under the pointer; the larger record wins a tie
@@ -416,35 +441,74 @@
     var s = world * V.z, x = V.x + (px - W / 2) / s, y = V.y + (py - H / 2) / s;
     V.z = Math.max(1, Math.min(60, V.z * f)); s = world * V.z; V.x = x - (px - W / 2) / s; V.y = y - (py - H / 2) / s; draw();
   }
-  var P = {}, moved = 0, pinch = 0;
+  function pan(dx, dy) { V.x -= dx / (world * V.z); V.y -= dy / (world * V.z); draw(); }
+  // motion after the hand: a flick glides on, a button or a double tap zooms in steps; a touch stops either
+  var motion = 0, still = matchMedia("(prefers-reduced-motion: reduce)");
+  function stop() { cancelAnimationFrame(motion); motion = 0; }
+  function run(step) { // step(ms since the last frame) says whether to go on
+    var last = performance.now(); stop();
+    motion = requestAnimationFrame(function tick(now) { var dt = Math.max(0, now - last); last = now; motion = step(dt) ? requestAnimationFrame(tick) : 0; });
+  }
+  function glide(vx, vy) {
+    if (still.matches) return;
+    var cap = Math.min(1, 2.5 / Math.hypot(vx, vy)); vx *= cap; vy *= cap;
+    run(function (dt) { pan(vx * dt, vy * dt); var k = Math.exp(-dt / 300); vx *= k; vy *= k; return Math.hypot(vx, vy) > 0.02; });
+  }
+  function step(f, px, py) {
+    var t = 0, all = Math.log(f);
+    if (still.matches) { zoom(f, px, py); return; }
+    run(function (dt) { var d = Math.min(dt, 220 - t); t += d; zoom(Math.exp(all * d / 220), px, py); return t < 220; });
+  }
+
+  // P: the fingers (or the mouse) on the map; from: where a possible tap began, null once it is a drag or a pinch
+  var P = {}, from = null, flick = [0, 0, 0], tap = [0, 0, 0];
+  function hands() { return Object.keys(P).length; }
   function at(e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
-  cv.addEventListener("pointerdown", function (e) { cv.setPointerCapture(e.pointerId); P[e.pointerId] = at(e); moved = Object.keys(P).length > 1 ? 99 : 0; pinch = 0; cv.classList.add("drag"); });
+  cv.addEventListener("pointerdown", function (e) {
+    var q = at(e);
+    cv.setPointerCapture(e.pointerId); from = hands() || motion ? null : q; stop(); P[e.pointerId] = q; flick = [0, 0, e.timeStamp]; cv.classList.add("drag");
+  });
   cv.addEventListener("pointermove", function (e) {
-    var q = at(e), was = P[e.pointerId], n = Object.keys(P);
+    var q = at(e), was = P[e.pointerId];
     if (!was) { if (e.pointerType === "mouse") { var r = near(q[0], q[1], 12); cv.classList.toggle("over", !!r); if (r !== picked && (r || !cv.kept)) { cv.kept = false; pick(r); } } return; }
-    P[e.pointerId] = q;
-    if (n.length === 1) { moved += Math.abs(q[0] - was[0]) + Math.abs(q[1] - was[1]); V.x -= (q[0] - was[0]) / (world * V.z); V.y -= (q[1] - was[1]) / (world * V.z); draw(); }
-    else {
-      var a = P[n[0]], b = P[n[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch) zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-      pinch = d;
+    var o = P[Object.keys(P).filter(function (n) { return +n !== e.pointerId; })[0]];
+    if (o) { // the spot between the fingers stays between them
+      var d = Math.hypot(was[0] - o[0], was[1] - o[1]), mid = [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2];
+      pan((q[0] - was[0]) / 2, (q[1] - was[1]) / 2);
+      if (d > 1) zoom(Math.hypot(q[0] - o[0], q[1] - o[1]) / d, mid[0], mid[1]);
+    } else {
+      if (from && Math.hypot(q[0] - from[0], q[1] - from[1]) < 8) return;   // a tap is never quite still
+      from = null; pan(q[0] - was[0], q[1] - was[1]);
+      var dt = Math.max(1, e.timeStamp - flick[2]), k = 1 - Math.exp(-dt / 40);
+      flick = [flick[0] + k * ((q[0] - was[0]) / dt - flick[0]), flick[1] + k * ((q[1] - was[1]) / dt - flick[1]), e.timeStamp];
     }
+    P[e.pointerId] = q;
   });
   function up(e) {
-    if (P[e.pointerId] && e.type === "pointerup" && moved < 8) { var q = at(e), r = near(q[0], q[1], e.pointerType === "mouse" ? 12 : 24); cv.kept = !!r; pick(r); }
-    delete P[e.pointerId]; pinch = 0; if (!Object.keys(P).length) cv.classList.remove("drag");
+    if (!P[e.pointerId]) return;
+    delete P[e.pointerId];
+    if (hands()) { flick = [0, 0, e.timeStamp]; return; }
+    cv.classList.remove("drag");
+    if (e.type !== "pointerup") return;
+    var q = at(e);
+    if (!from) { if (e.timeStamp - flick[2] < 60 && Math.hypot(flick[0], flick[1]) > 0.15) glide(flick[0], flick[1]); return; }
+    if (e.timeStamp - tap[2] < 320 && Math.hypot(q[0] - tap[0], q[1] - tap[1]) < 30) { tap = [0, 0, 0]; step(2.5, q[0], q[1]); return; }
+    tap = [q[0], q[1], e.timeStamp];
+    var r = near(q[0], q[1], e.pointerType === "mouse" ? 12 : 24); cv.kept = !!r; pick(r);
   }
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
-  cv.addEventListener("wheel", function (e) { e.preventDefault(); var q = at(e); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022)), q[0], q[1]); }, { passive: false });
-  cv.addEventListener("dblclick", function (e) { var q = at(e); zoom(2, q[0], q[1]); });
+  cv.addEventListener("wheel", function (e) { e.preventDefault(); stop(); var q = at(e); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022)), q[0], q[1]); }, { passive: false });
   cv.addEventListener("keydown", function (e) {
     var m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (m) { V.x += m[0] * 80 / (world * V.z); V.y += m[1] * 80 / (world * V.z); draw(); } else if (e.key === "+" || e.key === "=") zoom(1.5, W / 2, H / 2); else if (e.key === "-") zoom(1 / 1.5, W / 2, H / 2); else return;
+    if (m) { stop(); pan(-80 * m[0], -80 * m[1]); } else if (e.key === "+" || e.key === "=") step(1.5, W / 2, H / 2); else if (e.key === "-") step(1 / 1.5, W / 2, H / 2); else return;
     e.preventDefault();
   });
-  $("zin").onclick = function () { zoom(1.7, W / 2, H / 2); };
-  $("zout").onclick = function () { zoom(1 / 1.7, W / 2, H / 2); };
-  $("zfit").onclick = function () { V = { x: 0.52, y: 0.42, z: 1 }; pick(null); };
+  $("zin").onclick = function () { step(2, W / 2, H / 2); };
+  $("zout").onclick = function () { step(1 / 2, W / 2, H / 2); };
+  $("zfit").onclick = function () { stop(); V = { x: 0.52, y: 0.42, z: 1 }; pick(null); };
+  function full(on) { box.classList.toggle("full", on); document.documentElement.style.overflow = on ? "hidden" : ""; $("zfull").textContent = on ? "Close" : "Full screen"; }
+  $("zfull").onclick = function () { full(!box.classList.contains("full")); };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") full(false); });
   new ResizeObserver(fit).observe(box);
 
   // ── the numbers, the list and the choices ─────────────────────────────────────────────────────────────────────
@@ -486,7 +550,7 @@
   $("all").onclick = function () { ST.all = !ST.all; list(); };
   $("list").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    var r = shown[+b.dataset.i]; V = { x: r.X, y: r.Y, z: Math.max(V.z, 5) }; cv.kept = true; pick(r); box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    var r = shown[+b.dataset.i]; stop(); V = { x: r.X, y: r.Y, z: Math.max(V.z, 5) }; cv.kept = true; pick(r); box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
   function key() { // the marks as the map draws them
     var row = function (name, size, ring, open) { return "<tr><th scope=\"row\">" + name + "</th>" + Object.keys(KIND).map(function (k) { return "<td>" + tri(k, size, ring, open) + "</td>"; }).join("") + "</tr>"; };
@@ -503,7 +567,7 @@
       if (d.date !== DAYS[ST.day]) return;
       d.records.forEach(function (r) { r.X = mx(r.x); r.Y = my(r.y); });
       d.at = d.seen.map(function (v, j) { return j % 2 ? my(v / 50) : mx(v / 50); });
-      D = d; picked = null; tiles(); key(); choose();
+      D = d; B.z = 0; picked = null; tiles(); key(); choose();
     }).catch(function () { $("lede").textContent = "This day could not be loaded. Reload the page to try again."; });
   }
   function first() { var i = DAYS.indexOf(utc(1)); return i < 0 ? DAYS.length - 1 : i; }
@@ -516,7 +580,7 @@
     DAYS = m.days; VER = m.made.replace(/\D/g, ""); var h = location.hash.slice(1), i = DAYS.indexOf(h === "today" ? utc(0) : h); load(i < 0 ? first() : i);
   }).catch(function () { $("lede").textContent = "The records could not be loaded. Reload the page to try again."; });
   fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
-    GEO = { land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; draw();
+    GEO = { land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; B.z = 0; draw();
   });
 })();
 </script>
