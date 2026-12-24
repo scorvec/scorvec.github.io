@@ -255,6 +255,7 @@ details.built > summary { font-size: 0.95rem; }
 @media (max-width: 640px) {
   .ss-host { max-width: none; padding-left: 1rem; padding-right: 1rem; }
   .stage { padding-left: 0.45rem; padding-right: 0.45rem; }
+  .stage > iframe { width: calc(100% + 0.9rem); margin: 0 -0.45rem; }   /* a loop runs to the card's edges */
 }
 @media (prefers-reduced-motion: reduce) { .ss-sheet-box { animation: none; } }
 /* the option buttons themselves are site.css's segmented control */

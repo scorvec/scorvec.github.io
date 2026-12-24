@@ -42,8 +42,8 @@
   .buffering.hidden { display: none; }
   .hostnote { font-size: 0.875rem; color: var(--muted); padding: 2px 6px; }
 
-  /* One row under the picture: transport, a thick timeline, the frame's date, speed. On a phone the timeline takes
-     its own line. */
+  /* One row under the picture: transport, a thick timeline, the frame's date, speed. A phone keeps one slim row: step,
+     play, timeline and date (rules at the end). */
   .controls {
     width: 100%; max-width: 1280px; background: var(--surface);
     border: 1px solid var(--border); border-radius: 10px;
@@ -111,12 +111,6 @@
     align-self: flex-start; font-size: 0.875rem; color: var(--aqua-deep);
     text-decoration: none; max-width: 1280px; width: 100%;
   }
-  @media (max-width: 600px) {
-    .btn { min-width: 2.6rem; padding: 0 0.45rem; }
-    .btn.play { min-width: 5.6rem; }
-    .slider { flex-basis: 100%; order: 10; margin: 0; }
-    .frame-date { min-width: 0; margin-left: auto; text-align: right; font-size: 1.05rem; }
-  }
   /* a wide player (a desktop stage) takes larger controls, as the pages' own type does */
   @media (min-width: 1000px) { html { font-size: 18px; } }
   @media (min-width: 1500px) { html { font-size: 20px; } }
@@ -143,6 +137,19 @@
     border: none; border-left: none; border-right: none; border-radius: 0;
     border-top: 1px solid var(--border); background: rgba(252,252,250,0.85);
     padding: 0.5rem 0.6rem;
+  }
+  @media (max-width: 600px) {
+    .controls, body.embed .controls { gap: 0.1rem 0.35rem; padding: 0.3rem 0.4rem; }
+    #first, #last, #speed { display: none; }
+    .btn, .btn.play { min-width: 0; width: 2.5rem; height: 2.5rem; padding: 0; flex: none; }
+    .btn.play { font-size: 0; }
+    .btn svg { width: 1.2rem; height: 1.2rem; }
+    .slider { flex: 1 1 4rem; min-width: 4rem; height: 2.5rem; margin: 0 0.15rem; }
+    .slider::-webkit-slider-runnable-track { height: 8px; }
+    .slider::-moz-range-track, .slider::-moz-range-progress { height: 8px; }
+    .slider::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8px; }
+    .slider::-moz-range-thumb { width: 18px; height: 18px; }
+    .frame-date { min-width: 5.2rem; margin-left: auto; font-size: 1rem; text-align: right; }   /* a long one takes the next line */
   }
 </style>
 <meta name="robots" content="noindex">
