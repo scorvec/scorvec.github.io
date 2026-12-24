@@ -1,5 +1,5 @@
 {
- "built": "2026-12-24 19:44Z",
+ "built": "2026-12-24 19:59Z",
  "newest_init": "2026-12-24 12Z",
  "window": [
   "2026-12-25",
@@ -2121,7 +2121,7 @@
   "shear_init": "2026-12-24 12Z",
   "shear_min": 8.4,
   "shear_max": 39.4,
-  "shear_normal": 7.8,
+  "shear_normal": 9.1,
   "zonal_mean_downward": [],
   "canada_downward": [],
   "active": [
