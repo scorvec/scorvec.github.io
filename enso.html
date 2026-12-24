@@ -240,10 +240,9 @@
     .ss-host .page-header .chip .v.txt { font-size: 1rem; }
     .ss-host .page-header .chip .wk { font-size: 0.76rem; line-height: 1.3; }
   }
-  /* phones: the band's first row (how strong, where it is heading, where the warmth is) with a button for the rest; the chart's
+  /* phones: the band two by two, with a button for the rest; the chart's
      controls on one row and its keys short */
   @media (max-width: 640px) {
-    .ss-host .page-header .chips:not(.open) > .chip:nth-child(n+4) { display: none; }
     .ss-host .page-header .chips:not(.open) { margin-bottom: 0; }
     .ss-host > .page-header > .chips-foot { order: 1; margin: 0 0 0.3rem; }
     #dom-indices .controls { display: flex; align-items: center; flex-wrap: nowrap; }
@@ -646,7 +645,6 @@ window.loadPlotly = function () {
   function months(k) { var m = +k.slice(5, 7) - 1; return MON[(m + 11) % 12] + "–" + MON[(m + 1) % 12] + " " + (+k.slice(0, 4) + (m === 11 ? 1 : 0)); }
   function dayName(d) { return +d.slice(8, 10) + " " + MON[+d.slice(5, 7) - 1]; }
   function deg(v) { return fmt(v) + " °C"; }
-  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   // Our OISST estimate minus CPC's published value over the last three seasons both have, per index, from the two
   // files the page already loads (enso_daily.json monthly, cpc_official.json): how far the estimate has been running
   // from the official number, measured rather than assumed.
@@ -701,15 +699,16 @@ window.loadPlotly = function () {
       return ["neutral", "weak " + side, "moderate " + side, "strong " + side, "very strong " + side][k];
     }
     var chips = [], mk = O && O.roni ? Object.keys(O.roni).sort().pop() : null, day = dayName(L.date);
-    // three answers in words, each with its one number: how strong (CPC's own index), where it is heading, where the warmth is
+    // CPC's two official numbers, then two answers in words: where it is heading and where the warmth is
     var off = mk ? ((fine(O) || {})[mk] != null ? fine(O)[mk] : O.roni[mk]) : null;
-    if (mk) chips.push({ l: "How strong", v: cap(strengthName(off)), txt: true, cls: tone(off), strength: strengthClass(off),
-      s: "official index (RONI) " + deg(off) + ", " + months(mk) });
+    if (mk) chips.push({ l: "Official RONI · " + months(mk), v: deg(off), s: strengthName(off), cls: tone(off), strength: strengthClass(off) });
+    if (mk && O.oni && O.oni[mk] != null)
+      chips.push({ l: "Official ONI · " + months(mk), v: deg(O.oni[mk]), s: "older index, tropical warmth left in", cls: tone(O.oni[mk]) });
     // Our estimate of the next season, not CPC's: OISST v2.1 on a fixed 1991-2020 base, put on CPC's scale; its last month is
     // still running. A step under 0.2 °C from one season to the next counts as steady.
     if (off != null && roniE != null && L.oni_month > mk) {
       var step = Math.abs(roniE - off) < 0.2 ? "Holding steady" : Math.abs(roniE) > Math.abs(off) ? "Strengthening" : "Weakening";
-      chips.push({ l: "Where it is heading", v: step, txt: true, cls: "neut", s: "our estimate " + deg(roniE) + ", " + months(L.oni_month) });
+      chips.push({ l: "Where it is heading", v: step, txt: true, cls: "neut", s: "our RONI estimate " + deg(roniE) + ", " + months(L.oni_month) });
     }
     // east or central: the one definition the site uses (Takahashi et al. 2011 E and C, classes as on the forecasts page)
     var FW = window.FLOBS && window.FLOBS.weeks && window.FLOBS.weeks[window.FLOBS.weeks.length - 1];
@@ -722,8 +721,6 @@ window.loadPlotly = function () {
     chips.push(
       { l: "Niño-3.4 · " + day, v: deg(L.nino34), s: "sea surface against normal", wk: arrow(L.nino34_d7), cls: tone(L.nino34), more: true },
       { l: "All the tropics · " + day, v: deg(L.trop), s: "the shared warmth RONI takes out", wk: arrow(L.trop_d7), cls: "neut", more: true });
-    if (mk && O.oni && O.oni[mk] != null)
-      chips.push({ l: "Older index (ONI)", v: deg(O.oni[mk]), s: "tropical warmth left in, " + months(mk), cls: tone(O.oni[mk]), more: true });
     window.ENSO_EST_OFF = offSentence(EO);
     document.querySelectorAll(".estoff").forEach(function (el) { el.innerHTML = window.ENSO_EST_OFF; });
     var box = document.getElementById("chips");   // its rows are balanced by site.js
