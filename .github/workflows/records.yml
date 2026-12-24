@@ -56,8 +56,9 @@ jobs:
         run: |
           pip install --quiet numpy eccodes matplotlib==3.10.9 Pillow
           gh release download records-ref-v1 --repo "$GITHUB_REPOSITORY" -p ref.npz
+          gh release download records-ref-v1 --repo "$GITHUB_REPOSITORY" -p inmet.npz || echo "::warning::no reference for Brazil"
           if [ ! -f assets/records/world.json ]; then mkdir -p assets/records; gh release download records-ref-v1 --repo "$GITHUB_REPOSITORY" -p world.json -D assets/records; fi
-          python -u scripts/records/records_day.py --ref ref.npz --obs obs.json.gz --out assets/records ${DAY:+--date "$DAY"} 2> >(grep -v ECCODES >&2)
+          python -u scripts/records/records_day.py --ref ref.npz $([ -f inmet.npz ] && echo "--brazil inmet.npz") --obs obs.json.gz --out assets/records ${DAY:+--date "$DAY"} 2> >(grep -v ECCODES >&2)
           if [ "${{ inputs.card }}" = true ]; then python scripts/records/records_card.py assets/records assets/site/cards/records.webp; fi
       - name: Commit & push
         run: |

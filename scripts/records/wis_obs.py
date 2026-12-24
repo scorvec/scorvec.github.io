@@ -81,11 +81,11 @@ def wanted(key: str, hours: set[str], numbers: set[str]) -> bool:
     if when(key) not in hours:
         return False
     sid = station(key)
-    return not sid or (sid.startswith("0-20000-0-") and sid[10:] in numbers)
+    return not sid or sid.removeprefix("0-20000-0-") in numbers
 
 
-def rows(b) -> list[tuple]:
-    """(station number, lat, lon, time, temperature, [(kind, value, first hour, last hour)]) of an unpacked message."""
+def rows(b, own: str | None = None) -> list[tuple]:
+    """(station number, or `own` where the message has none, lat, lon, time, temperature, [(kind, value, first hour, last hour)]) of an unpacked message."""
     n = ec.codes_get(b, "numberOfSubsets")
     names = {
         "blockNumber": "block", "stationNumber": "number", "latitude": "lat", "longitude": "lon", "year": "y", "month": "mo",
@@ -105,7 +105,9 @@ def rows(b) -> list[tuple]:
                 except ec.CodesInternalError:
                     continue
                 v = [v[0]] * n if len(v) == 1 else list(v)
-                if name == "timePeriod":
+                if name == "timePeriod" and min(v) < -24:  # in minutes: one period, up to the report
+                    periods = [[q / 60 for q in v]]
+                elif name == "timePeriod":
                     periods = [*periods[-1:], v]
                 elif name in (HIGH, LOW):
                     if periods:
@@ -114,6 +116,8 @@ def rows(b) -> list[tuple]:
                     got[names[name]] = v
     finally:
         ec.codes_bufr_keys_iterator_delete(it)
+    if own:
+        got |= {"block": [0] * n, "number": [0] * n}
     if not {"block", "number", "lat", "lon", "y", "mo", "d", "h"} <= got.keys():
         return []
     ok = lambda v: 180 < v < 335  # noqa: E731
@@ -125,16 +129,20 @@ def rows(b) -> list[tuple]:
         ext = [
             ("x" if hi else "n", round(v[i] - 273.15, 1), int(a[i]), int(z[i]))
             for hi, v, a, z in out
-            if ok(v[i]) and -24 <= a[i] < z[i] <= 0
+            if ok(v[i]) and -24 <= a[i] <= z[i] - 1 and z[i] <= 0
         ]
         t = round(g["t"] - 273.15, 1) if ok(g.get("t", 0)) else None
+        # some file a longer period's extreme as the last hour's as well: only the longer one is true
+        ext = [e for e in ext if not any(e[:2] == q[:2] and e[3] - e[2] < q[3] - q[2] for q in ext)]
         time = f"{g['y']:04d}{g['mo']:02d}{g['d']:02d}{g['h']:02d}"
         if t is not None or ext:
-            res.append((f"{g['block']:02d}{g['number']:03d}", round(g["lat"], 4), round(g["lon"], 4), time, t, ext))
+            res.append(
+                (own or f"{g['block']:02d}{g['number']:03d}", round(g["lat"], 4), round(g["lon"], 4), time, t, ext)
+            )
     return res
 
 
-def decode(raw: bytes) -> list[tuple]:
+def decode(raw: bytes, own: str | None = None) -> list[tuple]:
     res, at = [], 0
     while (at := raw.find(b"BUFR", at)) >= 0:
         size = int.from_bytes(raw[at + 4 : at + 7], "big")
@@ -147,7 +155,7 @@ def decode(raw: bytes) -> list[tuple]:
             ec.codes_set(b, "skipExtraKeyAttributes", 1)
             ec.codes_set(b, "unpack", 1)
             if n == 1 or ec.codes_get(b, "compressedData"):
-                res += rows(b)
+                res += rows(b, own)
             else:
                 for i in range(1, n + 1):
                     ec.codes_set(b, "extractSubset", i)
@@ -155,7 +163,7 @@ def decode(raw: bytes) -> list[tuple]:
                     c = ec.codes_clone(b)
                     try:
                         ec.codes_set(c, "unpack", 1)
-                        res += rows(c)
+                        res += rows(c, own)
                     finally:
                         ec.codes_release(c)
         except ec.CodesInternalError:
@@ -167,8 +175,9 @@ def decode(raw: bytes) -> list[tuple]:
 
 
 def fetch(keys: list[str], threads: int = 48, procs: int = 4) -> dict[str, list[tuple]]:
-    """Each file's reports."""
+    """Each file's reports; a station outside the WMO's own numbering is known by the identifier in its file's name."""
+    own = [sid if (sid := station(k)) and not sid.startswith("0-20000-0-") else None for k in keys]
     with ThreadPoolExecutor(threads) as pool:
         raw = list(pool.map(lambda k: get(urllib.parse.quote(k)), keys))
     with ProcessPoolExecutor(procs) as pool:
-        return dict(zip(keys, pool.map(decode, raw, chunksize=50), strict=True))
+        return dict(zip(keys, pool.map(decode, raw, own, chunksize=50), strict=True))

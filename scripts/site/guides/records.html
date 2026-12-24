@@ -1,32 +1,39 @@
 <section id="about">
 <h2>The page</h2>
-<p>Every station with at least 30 years of history has its high and low of the day set against its own past, and the ones that broke a record are marked on the map. Red triangles pointing up are record highs, blue ones pointing down record lows; the largest, outlined in black, are all-time records. The small grey dots are the stations that reported and set nothing, so an empty part of the map without dots means no reports, not no records.</p>
+<p>Every station with at least 30 years of history has its high and low of the day set against its own past, and the ones that broke a record are marked on the map. A triangle pointing up is a record for the day&rsquo;s high and one pointing down for its low: red for a record high, blue for a record low, orange for a record warm low and teal for a record cold high. The largest, outlined in black, are all-time records. Two records at one station are drawn one above the other. The small grey dots are the stations that reported and set nothing, so an empty part of the map without dots means no reports, not no records.</p>
 <p>&ldquo;Yesterday&rdquo; is each station&rsquo;s own calendar day. The map is made once that day has ended everywhere, around the middle of the day in Europe, and made again later as slower reports come in, so the count can still grow through the afternoon.</p>
 </section>
 
+<section id="kinds">
+<h2>Warm lows and cold highs</h2>
+<p>Each day has one high and one low, and both can be unusual either way. A <b>record warm low</b> (a record high minimum) is a day whose lowest temperature was higher than on that date in any earlier year: it never cooled down. A <b>record cold high</b> (a record low maximum) is a day whose highest temperature was lower than in any earlier year: it never warmed up. Cloud, humidity and wind keep nights warm, and thick cloud, rain or snow cover keep afternoons cold, so these fall in different places from the ordinary highs and lows.</p>
+</section>
+
 <section id="levels">
-<h2>Three kinds of record</h2>
+<h2>For the date, the month and all time</h2>
 <ul>
 <li><b>For the date:</b> warmer (or colder) than on that calendar date in any earlier year.</li>
 <li><b>For the month:</b> beyond anything the station has measured in that month.</li>
 <li><b>All-time:</b> beyond anything it has measured on any day.</li>
 </ul>
-<p>Each is counted in the ones before it: an all-time record is also a record for the month and for the date. A new record has to beat the old one by at least 0.2&nbsp;&deg;C; a tie does not count. Lows are the lowest temperature of the day, not the coldest afternoon.</p>
+<p>Each is counted in the ones before it: an all-time record is also a record for the month and for the date. A new record has to beat the old one by at least 0.2&nbsp;&deg;C; a tie does not count. For a warm low, &ldquo;beyond&rdquo; means above every earlier low, and for a cold high, below every earlier high. An all-time warm low is the warmest night the station has had, and an all-time cold high its coldest afternoon.</p>
 </section>
 
 <section id="chance">
 <h2>How many are normal</h2>
-<p>Records for the date fall every day somewhere. In a climate that did not change, a station with <i>n</i> earlier years would beat its record for a given date with a chance of 1 in <i>n</i>&nbsp;+&nbsp;1; adding that up over the stations that reported gives the number printed beside the count. A warming climate gives more record highs and fewer record lows than that. Neighbouring stations share the same weather, so one warm or cold spell brings many records at once, and a single day far from the expected number says little by itself.</p>
+<p>Records for the date fall every day somewhere. In a climate that did not change, a station with <i>n</i> earlier years would beat its record for a given date with a chance of 1 in <i>n</i>&nbsp;+&nbsp;1; adding that up over the stations that reported gives the number printed beside the count. A warming climate gives more record highs and warm lows than that, and fewer record lows and cold highs. Neighbouring stations share the same weather, so one warm or cold spell brings many records at once, and a single day far from the expected number says little by itself.</p>
 </section>
 
 <section id="data">
 <h2>Where the numbers come from</h2>
 <p><b>The records.</b> NOAA&rsquo;s GHCN-Daily, the largest archive of daily station temperatures, without the values that failed its quality checks. A station counts with at least 30 years of highs and of lows and data since 2015. Outside the United States the archive&rsquo;s recent years have gaps, so days it lacks since 2000 are filled from NOAA&rsquo;s Synoptic Summary of the Day, unless the value lies more than 2&nbsp;&deg;C beyond the station&rsquo;s record for the month. The archive is read again every week.</p>
+<p><b>Brazil.</b> Almost no Brazilian station in that archive has 30 usable years, so the map adds the automatic stations of the national weather service, INMET, from its own archive of hourly reports. Most opened between 2006 and 2008, so a station counts here with a history that spans 20 years and at least 15 years with the date in them. A shorter history is easier to beat: these records are drawn as hollow triangles and left out of the counts at the top. INMET adds the latest weeks to its archive late; the day the archive reaches is given with each record, and a record for the month or for all time may have been beaten between that day and the one shown.</p>
 <p><b>The day itself.</b> In the United States, the daily observations collected by NOAA&rsquo;s Regional Climate Centers, dated as NOAA dates them; many volunteer stations read their thermometers in the morning, and their low, and sometimes their high, belongs to the 24 hours before. Elsewhere, the reports national weather services exchange through the World Meteorological Organization: the highs and lows they contain and, where a report has none, the hourly temperatures, which can miss the true peak by a few tenths of a degree. The overnight low counts for the day the night ends on.</p>
 </section>
 
 <section id="checks">
 <h2>Checks</h2>
+<p>Outside the United States, a cold high or a warm low counts only when the station&rsquo;s day is well covered by reports, a cold high from 8 in the morning to 8 in the evening and a warm low from midnight to 8: with hours missing, the true high could have been higher or the true low lower.</p>
 <p>A reading that would be a record is held back if it differs by more than 6&nbsp;&deg;C from the station&rsquo;s own hourly temperatures, if its departure from normal is more than 9&nbsp;&deg;C away from that of its neighbours (up to eight within 400&nbsp;km; for US airports, other airports), or if it beats the old record by an implausible margin: 8&nbsp;&deg;C for the date, 5&nbsp;&deg;C for the month and 4&nbsp;&deg;C for all time, and half as much where no neighbours can confirm it. Stations that have moved more than about 10&nbsp;km from the archive&rsquo;s site are left out.</p>
 </section>
 

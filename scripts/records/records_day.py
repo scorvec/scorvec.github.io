@@ -1,12 +1,16 @@
-"""Yesterday's temperature records: every long-running station's high and low set against its own record for the date, the
-month and all time (ref.npz of records_ref.py), written for records.html.
+"""Yesterday's temperature records: every long-running station's high and low set against its own warmest and coldest for the
+date, the month and all time (ref.npz of records_ref.py), written for records.html.
 
-    python records_day.py --ref ref.npz --obs obs.json.gz --out assets/records [--date YYYY-MM-DD]
+    python records_day.py --ref ref.npz [--brazil inmet.npz] --obs obs.json.gz --out assets/records [--date YYYY-MM-DD]
 
 US stations come from the Applied Climate Information System of NOAA's Regional Climate Centers, already by day; all others
 from the WMO's open exchange (wis_obs.py), where a day is the station's own calendar day by its longitude. --obs carries the
 reports already read from one run to the next. A record has to beat the old one by MARGIN; a tie is not a record. HOLD's
-tests set aside a reading that its own hourly temperatures or its neighbours contradict."""
+tests set aside a reading that its own hourly temperatures or its neighbours contradict. A cold high or a warm low also
+needs the day covered: hours without a report would make one of any day.
+
+Brazil's automatic stations (inmet_ref.py) began in 2000: they need fewer years, their records are marked `b`, and the
+page's counts leave them out."""
 
 import argparse
 import collections
@@ -81,8 +85,12 @@ STATES = [
 ]
 RELAY = [W.RELAY + x + "/" for x in "MIN"]
 TEXT = "data/de-dwd-gts-to-wis2/data/core/S/M/"
-CANADA = "data/ca-eccc-msc/" + W.SYNOP
+CANADA, BRAZIL = "data/ca-eccc-msc/" + W.SYNOP, "data/br-inmet/" + W.SYNOP
 NONE, MIN_YEARS, MARGIN, KEEP_DAYS = -32768, 30, 2, 14  # MARGIN in tenths of a degree
+# the reference's kinds: the reading (0 the high, 1 the low), the page's letter and the sign that makes a record the largest
+KINDS = {"hi": (0, "h", 1), "lo": (1, "l", -1), "hx": (0, "c", -1), "lx": (1, "w", 1)}
+# the hours (local) a cold high and a warm low need covered, every one of them, and how many of the day's 24 in all
+NEEDS = {"H": (range(8, 20), 18), "L": (range(8), 16)}
 # neighbours: how far (km), how many, and how far apart departures from normal may lie (tenths of a degree)
 FAR_KM, NEAR, APART, AGREE = 400, 8, 90, 60
 MOST = {
@@ -149,7 +157,7 @@ def reports(day: datetime, numbers: set[str], held: dict) -> list[tuple]:
         (p, W.station(k) or k, W.when(k)): k
         for p, ks in lists.items()
         for k in ks
-        if W.wanted(k, every if p in (CANADA, *RELAY) else main, numbers)
+        if W.wanted(k, every if p in (CANADA, BRAZIL, *RELAY) else main, numbers)
     }
     bufr = [k for k in last.values() if k not in held]
     print(f"{len(bufr)} BUFR and {len(text)} text files to read, {len(held)} held", flush=True)
@@ -162,9 +170,11 @@ def reports(day: datetime, numbers: set[str], held: dict) -> list[tuple]:
 
 
 def by_day(rows: list[tuple], day: datetime, ref: dict, index: dict[str, int]) -> dict[int, tuple[int, int, str]]:
-    """Station -> (high, low, doubt) of its own calendar day, in tenths. A reported high counts for the day its period's middle falls
+    """Station -> (high, low, doubt) of its own calendar day, in tenths; doubt holds h or l where the hourly temperatures
+    contradict the reading and H or L where the day is not covered well enough for a cold high or a warm low. A reported high counts for the day its period's middle falls
     on, if that is in daytime; a low likewise, the night before the day included, as national services count it."""
     temp, high, low = (collections.defaultdict(dict) for _ in range(3))
+    span = {"H": collections.defaultdict(list), "L": collections.defaultdict(list)}  # the reported periods
     for number, lat, lon, time, t, ext in rows:
         i = index.get(number)
         if i is None:
@@ -181,8 +191,10 @@ def by_day(rows: list[tuple], day: datetime, ref: dict, index: dict[str, int]) -
             mid = at + (a + z) / 2
             if kind == "x" and (9 <= mid <= 18 or (z - a <= 3 and 0 <= mid <= 24)):
                 high[i][time, a] = v
+                span["H"][i].append((at + a, at + z))
             elif kind == "n" and (-2 <= mid < 22 if z - a > 3 else 0 <= mid <= 24):
                 low[i][time, a] = v
+                span["L"][i].append((at + a, at + z))
     out = {}
     for i in {*temp, *high, *low}:
         t, x, n = list(temp[i].values()), list(high[i].values()), list(low[i].values())
@@ -191,8 +203,17 @@ def by_day(rows: list[tuple], day: datetime, ref: dict, index: dict[str, int]) -
             doubt += "h"
         if n and len(t) >= 3 and min(n) < min(t) - 6:
             doubt += "l"
-        hi = max(x + t) if x or len(t) >= 6 else None  # a day with no reported high needs its hours well covered
-        lo = min(n + t) if n or len(t) >= 6 else None
+        for letter, (must, most) in NEEDS.items():
+            known = {
+                h for h in range(24)
+                if any(a <= h + 0.5 <= z for a, z in span[letter][i]) or any(abs(h + 0.5 - q) <= 1.5 for q in temp[i])
+            }  # fmt: skip
+            if len(known) < most or not known.issuperset(must):
+                doubt += letter
+        # a day whose extremes were reported for single hours at most needs those hours well covered
+        whole = {q: len(t) >= 6 or any(z - a > 3 for a, z in span[q][i]) for q in "HL"}
+        hi = max(x + t) if x + t and whole["H"] else None
+        lo = min(n + t) if n + t and whole["L"] else None
         out[i] = (NONE if hi is None else round(hi * 10), NONE if lo is None else round(lo * 10), doubt)
     return out
 
@@ -204,13 +225,25 @@ def score(day: datetime, seen: dict[int, tuple[int, int, str]], ref: dict) -> di
     xyz = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], 1) * 6371
     # US airports are judged by other airports: many volunteers there read their thermometers in the morning
     airport = np.array([str(s).startswith("USW") for s in ref["ids"]])
+    young = ref["need"] < MIN_YEARS
     found, held, counts = [], [], {}
-    for k, col, letter in (("hi", 0, "h"), ("lo", 1, "l")):
-        sign = 1 if k == "hi" else -1
-        who = np.array([i for i, v in seen.items() if v[col] != NONE and ref[f"{k}_n"][i, slot] >= MIN_YEARS], int)
+    for k, (col, letter, sign) in KINDS.items():
+        gap_in_day = {"c": "H", "w": "L"}.get(letter, "-")
+        who = np.array(
+            [
+                i
+                for i, v in seen.items()
+                if v[col] != NONE and gap_in_day not in v[2] and ref[f"{k}_n"][i, slot] >= ref["need"][i]
+            ],
+            int,
+        )
         v = np.array([sign * seen[i][col] for i in who], int)
         old, years = ref[f"{k}_v"][who, slot].astype(int), ref[f"{k}_n"][who, slot].astype(int)
-        counts[k] = {"stations": len(who), "expected": round(float((1 / (years + 1)).sum()), 1)}
+        old_enough = ~young[who]
+        counts[k] = {
+            "stations": int(old_enough.sum()),
+            "expected": round(float((1 / (years + 1))[old_enough].sum()), 1),
+        }
         norm = ref[f"{k}_norm"][who, slot].astype(int)
         apart = np.where(norm > NONE, v - norm, 9999)
         for j in np.nonzero(v >= old + MARGIN)[0]:
@@ -233,21 +266,27 @@ def score(day: datetime, seen: dict[int, tuple[int, int, str]], ref: dict) -> di
             }  # fmt: skip
             if tier != "d":
                 row |= {"dw": sign * int(old[j]), "do": int(ref[f"{k}_y"][i, slot])}
+            if young[i]:
+                row["b"] = 1
             (held if bad else found).append(row)
-    who = sorted(
+    every = sorted(
         i
         for i, v in seen.items()
-        if any(v[c] != NONE and ref[f"{k}_n"][i, slot] >= MIN_YEARS for c, k in ((0, "hi"), (1, "lo")))
+        if any(v[c] != NONE and ref[f"{k}_n"][i, slot] >= ref["need"][i] for c, k in ((0, "hi"), (1, "lo")))
     )
+    who, brazil = [i for i in every if not young[i]], [i for i in every if young[i]]
     countries = len({str(ref["ids"][i])[:2] for i in who})
     return {
-        "date": f"{day:%Y-%m-%d}", "made": f"{datetime.now(UTC):%Y-%m-%dT%H:%MZ}", "hi": counts["hi"], "lo": counts["lo"], "stations": len(who),
+        "date": f"{day:%Y-%m-%d}", "made": f"{datetime.now(UTC):%Y-%m-%dT%H:%MZ}", **counts, "stations": len(who),
         "countries": countries, "held": len(held), "records": found,
-        "seen": [round(float(q) * 50) for i in who for q in (ref["lon"][i], ref["lat"][i])],
+        "brazil": {"stations": len(brazil), "through": ref["through"]},
+        "seen": [round(float(q) * 50) for i in every for q in (ref["lon"][i], ref["lat"][i])],
     }, held  # fmt: skip
 
 
 def title(name: str) -> str:
+    if not name.isupper():
+        return name
     small = {"AP": "Airport", "INTL": "International", "AIRPORT": "Airport", "ARPT": "Airport", "CNTRL": "Central"}
     keep = "AWS AFB NAS RAF II III NW NE SW SE NNW NNE SSW SSE ENE ESE WNW WSW N S E W COOP"
     return " ".join(
@@ -258,6 +297,7 @@ def title(name: str) -> str:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--ref", required=True)
+    p.add_argument("--brazil")
     p.add_argument("--obs", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--date")
@@ -268,9 +308,16 @@ def main() -> None:
         else datetime.now(UTC).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
     )
     z = np.load(a.ref)
-    ref = {k: z[k] for k in z.files}
+    ref = {k: z[k] for k in z.files} | {"need": np.full(len(z["ids"]), MIN_YEARS), "through": ""}
+    if a.brazil:
+        b = np.load(a.brazil)
+        ref |= {k: np.concatenate([z[k], b[k]]) for k in z.files if k in b.files}
+        ref["need"] = np.concatenate([ref["need"], np.full(len(b["ids"]), int(b["need"]))])
+        ref["through"] = str(b["through"])
     abroad = [i for i, s in enumerate(ref["ids"]) if ref["wmo"][i] and not s.startswith("US")]
     index = {str(ref["wmo"][i]): i for i in abroad}
+    if a.brazil:
+        index |= {str(w): len(z["ids"]) + i for i, w in enumerate(b["old"]) if w}
     ids = {str(s): i for i, s in enumerate(ref["ids"])}
     obs, held = Path(a.obs), {}
     if obs.exists():
@@ -294,7 +341,7 @@ def main() -> None:
     (Path(a.out) / "days.json").write_text(json.dumps({"made": out["made"], "days": days[-KEEP_DAYS:]}))
     n = collections.Counter((r["k"], r["t"]) for r in out["records"])
     print(
-        f"{out['date']}: {out['stations']} stations in {out['countries']} countries; {dict(n)}; expected by chance {out['hi']['expected']} and {out['lo']['expected']}"
+        f"{out['date']}: {out['stations']} stations in {out['countries']} countries; {dict(n)}; expected by chance {[out[k]['expected'] for k in KINDS]}"
     )
     for r in doubted:
         print("held back:", r)

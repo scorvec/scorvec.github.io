@@ -20,7 +20,7 @@ fig = plt.figure(figsize=(6, 4), dpi=120)
 ax = fig.add_axes((0, 0, 1, 1))
 ax.set_facecolor("#dfe8ee")
 ax.add_collection(PolyCollection(land, facecolor="#f6f4ee", edgecolor="#a9a497", linewidth=0.5))
-for kind, mark, colour in (("h", "^", "#b8321f"), ("l", "v", "#1f5fa8")):
+for kind, mark, colour in (("w", "v", "#c26a00"), ("c", "^", "#12808f"), ("h", "^", "#b8321f"), ("l", "v", "#1f5fa8")):
     rows = [r for r in day["records"] if r["k"] == kind]
     size = [{"d": 14, "m": 34, "a": 60}[r["t"]] for r in rows]
     ax.scatter(

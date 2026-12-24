@@ -18,20 +18,22 @@
 <link rel="stylesheet" href="/assets/site.css?v=10d3f43c81">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
-  html { --hot: #b8321f; --cold: #1f5fa8; }
   .is-h { --c: #b8321f; --deep: #8a2010; --mid: #f0b3a4; --soft: #f9ddd6; --wash: #fdf4f1; }
   .is-l { --c: #1f5fa8; --deep: #143f73; --mid: #a9c8ea; --soft: #d6e5f6; --wash: #f1f6fc; }
+  .is-w { --c: #a85a00; --deep: #7a4000; --mid: #f5cd94; --soft: #fbe7c8; --wash: #fef8ee; }
+  .is-c { --c: #0e7482; --deep: #0a525c; --mid: #9ed6dd; --soft: #d2edf0; --wash: #effafb; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
   main { max-width: min(94vw, 2000px); margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
   h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1); line-height: 1.15; margin: 0.4rem 0 0.4rem; }
   h2 { font-family: var(--serif); font-weight: 500; font-size: var(--t-h2); margin: 1.8rem 0 0.4rem; }
   .lede { color: var(--ink2); font-size: var(--t-lede); margin: 0 0 1rem; max-width: 110ch; }
-  .tiles { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; margin: 0 0 0.8rem; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; margin: 0 0 0.8rem; }
   .tile { padding: 0.6rem 1rem 0.7rem; background: var(--wash); border-top: 4px solid var(--c); }
   .tile + .tile { border-left: 1px solid var(--rule); }
   .tile .l { color: var(--deep); display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
   .tile dl { display: flex; flex-wrap: wrap; gap: 0.1rem 1.6rem; margin: 0.2rem 0 0; }
   .tile dl div { display: flex; flex-direction: column-reverse; }
+  .tile .w { font-size: 0.95rem; color: var(--ink2); }
   .tile dt { font-size: 0.9rem; color: var(--ink2); }
   .tile dd { margin: 0; color: var(--c); font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
   .tile p { margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }
@@ -42,7 +44,7 @@
   .step button:disabled { opacity: 0.4; cursor: default; }
   .step output { font-weight: 600; min-width: 8.2rem; text-align: center; }
   .stage { position: relative; }
-  .map { position: relative; height: clamp(380px, calc(100svh - 440px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
+  .map { position: relative; height: clamp(380px, calc(100svh - 470px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
   .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   .map canvas.drag { cursor: grabbing; } .map canvas.over { cursor: pointer; }
   .map canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -50,13 +52,12 @@
   .zoom button { width: 40px; height: 40px; font: 600 1.2rem/1 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; }
   .zoom button.t { font-size: 0.875rem; padding: 0 0.4rem; width: auto; }
   .pop { position: absolute; z-index: 2; width: max-content; max-width: min(300px, calc(100% - 16px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,0.2); padding: 0.55rem 0.75rem 0.6rem; font-size: 0.95rem; line-height: 1.4; pointer-events: none; }
-  .pop b { display: block; } .pop .v { font-size: 1.35rem; font-weight: 600; line-height: 1.3; } .pop .k { font-weight: 600; }
+  .pop b { display: block; } .pop .v { color: var(--c); font-size: 1.35rem; font-weight: 600; line-height: 1.3; } .pop .k { font-weight: 600; }
   .pop .q { color: var(--muted); }
-  .hot { color: var(--hot); } .cold { color: var(--cold); }
   .key { position: absolute; left: 10px; bottom: 10px; width: auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,0.12); font-size: 0.95rem; line-height: 1.2; pointer-events: none; }
   .key th, .key td { border: 0; padding: 0.16rem 0.5rem; text-align: center; vertical-align: middle; font-size: inherit; color: var(--ink); }
   .key tr > :first-child { text-align: left; font-weight: 400; padding-left: 0.75rem; } .key tr > :last-child { padding-right: 0.75rem; }
-  .key thead th, .key thead th:first-child { font-weight: 600; padding-top: 0.45rem; padding-bottom: 0; } .key thead .hot { color: var(--hot); } .key thead .cold { color: var(--cold); }
+  .key thead th, .key thead th:first-child { font-weight: 600; padding-top: 0.45rem; padding-bottom: 0; } .key thead th[class] { color: var(--c); }
   .key tfoot td { color: var(--ink2); border-top: 1px solid var(--rule); padding: 0.35rem 0.75rem 0.45rem; }
   .key svg { display: block; margin: 0 auto; } .key tfoot svg { display: inline-block; vertical-align: middle; margin-right: 0.4rem; }
   .tile .l { white-space: nowrap; } .tile svg { flex: none; }
@@ -77,7 +78,9 @@
   .by i { height: 0.7rem; border-radius: 0 4px 4px 0; background: var(--c); }
   .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
   .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } .tile:nth-child(3) { border-left: 0; } }
   @media (max-width: 760px) {
+    .tile .l { white-space: normal; } .tile .w { font-size: 0.875rem; line-height: 1.3; }
     main { padding: 1rem 16px 2rem; }
     .tile { padding: 0.5rem 0.7rem 0.6rem; } .tile dl { display: block; } .tile dl div { flex-direction: row; justify-content: space-between; align-items: baseline; }
     .tile dd { font-size: 1.1rem; } .tile p { font-size: 0.875rem; line-height: 1.3; }
@@ -183,7 +186,7 @@
                 <ul>
                   <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–46</span></a></li>
                   <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
-                  <li><a href="/stratosphere.html#c3svortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex from C3S and SEAS5</span></a></li>
+                  <li><a href="/stratosphere.html#s5vortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex and sudden-warming risk, SEAS5</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
               </div>
@@ -289,7 +292,7 @@
 <div class="tiles" id="tiles"></div>
 <div class="ctl">
   <div class="step"><button type="button" id="prev" aria-label="Previous day">&lsaquo;</button><output id="dayout"></output><button type="button" id="next" aria-label="Next day">&rsaquo;</button></div>
-  <div><span class="pills" id="kinds" role="group" aria-label="Highs or lows"><button type="button" data-v="">Both</button><button type="button" data-v="h">Highs</button><button type="button" data-v="l">Lows</button></span></div>
+  <div><span class="pills" id="kinds" role="group" aria-label="Kind of record"><button type="button" data-v="">Every kind</button><button type="button" data-v="h">Highs</button><button type="button" data-v="l">Lows</button><button type="button" data-v="w">Warm lows</button><button type="button" data-v="c">Cold highs</button></span></div>
   <div><span class="cl" id="l-tier">Records</span><span class="pills" id="tiers" role="group" aria-labelledby="l-tier"><button type="button" data-v="d">All</button><button type="button" data-v="m">For the month</button><button type="button" data-v="a">All-time</button></span></div>
   <div><span class="pills" id="units" role="group" aria-label="Units"><button type="button" data-v="C">&deg;C</button><button type="button" data-v="F">&deg;F</button></span></div>
 </div>
@@ -313,7 +316,14 @@
   var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d"), box = $("map"), pop = $("pop");
   var ST = { k: "", t: "d", u: "C", day: 0, all: false }, DAYS = [], D = null, GEO = null, shown = [], picked = null;
   var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var HOT = "#b8321f", COLD = "#1f5fa8", RANK = { d: 0, m: 1, a: 2 }, SIZE = [4.6, 7, 9.5];
+  // the kinds: up a day's high, down its low; the names are the page's own
+  var KIND = {
+    h: { hue: "#b8321f", up: true, of: "hi", many: "Record highs", one: "high", means: "Hottest afternoons" },
+    l: { hue: "#1f5fa8", up: false, of: "lo", many: "Record lows", one: "low", means: "Coldest nights" },
+    w: { hue: "#d98200", up: false, of: "lx", many: "Record warm lows", one: "warm low", means: "Warmest nights" },
+    c: { hue: "#1697a8", up: true, of: "hx", many: "Record cold highs", one: "cold high", means: "Coldest afternoons" }
+  };
+  var RANK = { d: 0, m: 1, a: 2 }, SIZE = [4.6, 7, 9.5];
   try { ST.u = localStorage.getItem("records-unit") || (/-US$/.test(navigator.language) ? "F" : "C"); } catch (e) { /* storage off */ }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
@@ -322,7 +332,7 @@
   function date(iso) { return +iso.slice(8) + " " + MON[+iso.slice(5, 7) - 1].slice(0, 3) + " " + iso.slice(0, 4); }
   function set(o) { return o > 9999 ? date(String(o).replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3")) : String(o); }
   function month() { return MON[+D.date.slice(5, 7) - 1]; }
-  function what(r) { return (r.t === "a" ? "All-time" : r.t === "m" ? month() : "Record") + (r.t === "d" ? "" : " record") + (r.k === "h" ? " high" : " low") + (r.t === "d" ? " for the date" : ""); }
+  function what(r) { return (r.t === "a" ? "All-time" : r.t === "m" ? month() : "Record") + (r.t === "d" ? "" : " record") + " " + KIND[r.k].one + (r.t === "d" ? " for the date" : ""); }
 
   // ── the map: Web Mercator in units of the world's width, x wrapping round ─────────────────────────────────────
   var V = { x: 0.52, y: 0.42, z: 1 }, W = 0, H = 0, world = 0, asked = 0;
@@ -352,10 +362,11 @@
   function sy(y) { return H / 2 + (y - V.y) * world * V.z; }
   function draw() { if (!asked) asked = requestAnimationFrame(paint); }
   function mark(x, y, r, big) {
-    var s = big || SIZE[RANK[r.t]] * (V.z < 2 && W < 700 ? 0.8 : 1), up = r.k === "h" ? -1 : 1;
+    var s = big || SIZE[RANK[r.t]] * (V.z < 2 && W < 700 ? 0.8 : 1), up = KIND[r.k].up ? -1 : 1;
     g.beginPath(); g.moveTo(x, y + up * s * 1.15); g.lineTo(x + s, y - up * s * 0.75); g.lineTo(x - s, y - up * s * 0.75); g.closePath();
-    g.fillStyle = r.k === "h" ? HOT : COLD; g.fill();
-    g.lineWidth = r.t === "a" ? 2.4 : 1.2; g.strokeStyle = r.t === "a" ? "#161513" : "#fff"; g.stroke();
+    if (r.t === "a" || !r.b) { g.lineWidth = r.t === "a" ? 5 : 1.2; g.strokeStyle = r.t === "a" ? "#161513" : "#fff"; g.stroke(); }
+    g.fillStyle = r.b ? "#fff" : KIND[r.k].hue; g.fill();   // hollow: a short history (Brazil)
+    if (r.b) { g.lineWidth = 2; g.strokeStyle = KIND[r.k].hue; g.stroke(); }
   }
   function paint() {
     asked = 0; if (!world) return; clamp();   // not laid out yet
@@ -374,14 +385,14 @@
     if (D) {
       g.fillStyle = "rgba(96, 92, 84, 0.5)"; var q = Math.min(2.6, 0.9 + V.z * 0.2);
       for (var i = 0; i < D.at.length; i += 2) { var x = sx(D.at[i]), y = sy(D.at[i + 1]); if (x > -5 && x < W + 5 && y > -5 && y < H + 5) g.fillRect(x - q / 2, y - q / 2, q, q); }
-      for (i = shown.length - 1; i >= 0; i--) { x = sx(shown[i].X); y = sy(shown[i].Y); if (x > -15 && x < W + 15 && y > -15 && y < H + 15) mark(x, y, shown[i]); }
+      for (i = shown.length - 1; i >= 0; i--) { x = sx(shown[i].X); y = sy(shown[i].Y) + shown[i].off; if (x > -15 && x < W + 15 && y > -15 && y < H + 15) mark(x, y, shown[i]); }
       if (picked) { g.beginPath(); g.arc(sx(picked.X), sy(picked.Y), 15, 0, 7); g.lineWidth = 2.5; g.strokeStyle = "#161513"; g.stroke(); }
     }
     place();
   }
   function near(px, py, reach) { // the mark under the pointer; the larger record wins a tie
     var best = null, d0 = reach * reach;
-    shown.forEach(function (r) { var a = sx(r.X) - px, b = sy(r.Y) - py, d = a * a + b * b; if (d < d0) { d0 = d; best = r; } });
+    shown.forEach(function (r) { var a = sx(r.X) - px, b = sy(r.Y) + r.off - py, d = a * a + b * b; if (d < d0) { d0 = d; best = r; } });
     return best;
   }
   function place() {
@@ -394,8 +405,9 @@
   }
   function pick(r) {
     picked = r;
-    if (r) pop.innerHTML = "<b>" + esc(r.n) + ", " + esc(r.c) + "</b><span class=\"v " + (r.k === "h" ? "hot" : "cold") + "\">" + deg(r.v) + "</span><br><span class=\"k\">" + what(r) + "</span><br>" +
-      "Old record: " + deg(r.w) + ", " + set(r.o) + (r.t !== "d" ? "<br>For the date: " + deg(r.dw) + ", " + r.do : "") + "<br><span class=\"q\">" + r.yrs + " years of data since " + r.f + "</span>";
+    var also = !r ? [] : shown.filter(function (q) { return q !== r && q.id === r.id; });
+    if (r) pop.innerHTML = "<b>" + esc(r.n) + ", " + esc(r.c) + "</b><span class=\"v is-" + r.k + "\">" + deg(r.v) + "</span><br><span class=\"k\">" + what(r) + "</span><br>" +
+      "Old record: " + deg(r.w) + ", " + set(r.o) + (r.t !== "d" ? "<br>For the date: " + deg(r.dw) + ", " + r.do : "") + also.map(function (q) { return "<br>Also: " + what(q).replace(/^R/, "r") + ", " + deg(q.v); }).join("") + "<br><span class=\"q\">" + r.yrs + " years of data since " + r.f + (r.b ? "; archive to " + date(D.brazil.through) : "") + "</span>";
     draw();
   }
   function zoom(f, px, py) {
@@ -434,14 +446,15 @@
   new ResizeObserver(fit).observe(box);
 
   // ── the numbers, the list and the choices ─────────────────────────────────────────────────────────────────────
-  function tri(k, s, a) { return "<svg width=\"" + (2 * s + 4) + "\" height=\"" + (2 * s + 4) + "\" viewBox=\"" + [-s - 2, -s - 2, 2 * s + 4, 2 * s + 4].join(" ") + "\" aria-hidden=\"true\"><path d=\"M0 " + (k === "h" ? -s : s) + "L" + s + " " + (k === "h" ? 0.75 * s : -0.75 * s) + "H" + -s + "Z\" fill=\"" + (k === "h" ? HOT : COLD) + "\" stroke=\"" + (a ? "#161513" : "#fff") + "\" stroke-width=\"" + (a ? 2.2 : 1) + "\"/></svg>"; }
+  function tri(k, s, a, open) { return "<svg width=\"" + (2 * s + 4) + "\" height=\"" + (2 * s + 4) + "\" viewBox=\"" + [-s - 2, -s - 2, 2 * s + 4, 2 * s + 4].join(" ") + "\" aria-hidden=\"true\"><path d=\"M0 " + (KIND[k].up ? -s : s) + "L" + s + " " + (KIND[k].up ? 0.75 * s : -0.75 * s) + "H" + -s + "Z\" fill=\"" + (open ? "#fff" : KIND[k].hue) + "\" stroke=\"" + (a ? "#161513" : open ? KIND[k].hue : "#fff") + "\" stroke-width=\"" + (a ? 2.2 : open ? 1.8 : 1) + "\"/></svg>"; }
   function tiles() {
-    $("tiles").innerHTML = ["h", "l"].map(function (k) {
-      var rs = D.records.filter(function (r) { return r.k === k; }), c = k === "h" ? D.hi : D.lo, n = function (t) { return rs.filter(function (r) { return RANK[r.t] >= t; }).length; };
-      return "<div class=\"tile is-" + k + "\"><span class=\"l\">" + tri(k, 7) + (k === "h" ? "Record highs" : "Record lows") + "</span><dl><div><dt>for the date</dt><dd>" + n(0) + "</dd></div><div><dt>for " + month() + "</dt><dd>" + n(1) + "</dd></div><div><dt>all-time</dt><dd>" + n(2) + "</dd></div></dl>" +
+    $("tiles").innerHTML = Object.keys(KIND).filter(function (k) { return D[KIND[k].of]; }).map(function (k) {
+      var rs = D.records.filter(function (r) { return r.k === k && !r.b; }), c = D[KIND[k].of], n = function (t) { return rs.filter(function (r) { return RANK[r.t] >= t; }).length; };
+      return "<div class=\"tile is-" + k + "\"><span class=\"l\">" + tri(k, 7) + KIND[k].many + "</span><span class=\"w\">" + KIND[k].means + "</span><dl><div><dt>for the date</dt><dd>" + n(0) + "</dd></div><div><dt>for " + month() + "</dt><dd>" + n(1) + "</dd></div><div><dt>all-time</dt><dd>" + n(2) + "</dd></div></dl>" +
         "<p>About " + Math.round(c.expected) + " for the date expected in a steady climate</p></div>";
     }).join("");
-    $("lede").textContent = D.stations.toLocaleString("en-US") + " stations in " + D.countries + " countries with at least 30 years of history reported on " + date(D.date) + ".";
+    $("lede").textContent = D.stations.toLocaleString("en-US") + " stations in " + D.countries + " countries with at least 30 years of history reported on " + date(D.date) +
+      (D.brazil && D.brazil.stations ? ", plus " + D.brazil.stations + " in Brazil with shorter histories." : ".");
   }
   function list() {
     var n = ST.all ? shown.length : 15, most = Math.max.apply(null, shown.map(function (r) { return Math.abs(r.v - r.w); }));
@@ -457,6 +470,8 @@
     if (!D) return;
     shown = D.records.filter(function (r) { return (!ST.k || r.k === ST.k) && RANK[r.t] >= RANK[ST.t]; });
     shown.sort(function (a, b) { return RANK[b.t] - RANK[a.t] || Math.abs(b.v - b.w) - Math.abs(a.v - a.w); });
+    var here = {}; shown.forEach(function (r) { (here[r.id] = here[r.id] || []).push(r); });
+    shown.forEach(function (r) { r.off = here[r.id].length < 2 ? 0 : KIND[r.k].up ? -6 : 6; });   // two records at one station: one above the other
     if (picked && shown.indexOf(picked) < 0) picked = null;
     if (picked) pick(picked);
     list(); draw();
@@ -470,9 +485,10 @@
     var r = shown[+b.dataset.i]; V = { x: r.X, y: r.Y, z: Math.max(V.z, 5) }; cv.kept = true; pick(r); box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
   function key() { // the marks as the map draws them
-    var row = function (name, size, ring) { return "<tr><th scope=\"row\">" + name + "</th><td>" + tri("h", size, ring) + "</td><td>" + tri("l", size, ring) + "</td></tr>"; };
-    $("key").innerHTML = "<thead><tr><th>Record</th><th class=\"hot\">High</th><th class=\"cold\">Low</th></tr></thead><tbody>" + row("All-time", SIZE[2], true) + row("For " + month(), SIZE[1]) + row("For the date", SIZE[0]) +
-      "</tbody><tfoot><tr><td colspan=\"3\"><svg width=\"6\" height=\"6\" aria-hidden=\"true\"><rect width=\"4\" height=\"4\" x=\"1\" y=\"1\" fill=\"#77736a\"/></svg>Station, no record</td></tr></tfoot>";
+    var row = function (name, size, ring, open) { return "<tr><th scope=\"row\">" + name + "</th>" + Object.keys(KIND).map(function (k) { return "<td>" + tri(k, size, ring, open) + "</td>"; }).join("") + "</tr>"; };
+    $("key").innerHTML = "<thead><tr><th>Record</th>" + Object.keys(KIND).map(function (k) { var n = KIND[k].one; return "<th class=\"is-" + k + "\">" + n.charAt(0).toUpperCase() + n.slice(1) + "</th>"; }).join("") + "</tr></thead><tbody>" + row("All-time", SIZE[2], true) + row("For " + month(), SIZE[1]) + row("For the date", SIZE[0]) +
+      (D.brazil && D.brazil.stations ? row("Brazil, since 2000", 5.5, false, true) : "") +
+      "</tbody><tfoot><tr><td colspan=\"5\"><svg width=\"6\" height=\"6\" aria-hidden=\"true\"><rect width=\"4\" height=\"4\" x=\"1\" y=\"1\" fill=\"#77736a\"/></svg>Station, no record</td></tr></tfoot>";
   }
 
   function load(i) {
