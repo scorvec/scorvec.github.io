@@ -269,14 +269,14 @@
   .ss-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.35rem; font-size: 0.875rem; color: var(--storm); }
   .ss-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .ss-key i { display: inline-block; width: 0.9rem; height: 2px; border-radius: 1px; }
-  .ss-chart.meter .ss-key { display: none; }   /* the scale's pins are named */
-  .ss-chart.meter .spark { flex-basis: 124px; min-height: 124px; }
+  .ss-key i.band { height: 0.7rem; }
   .nc--ssw.ev .en-stats b { white-space: nowrap; }   /* a warming under way: the numbers are dates */
   @media (max-width: 520px) { .nc--ssw.ev .en-stats b { font-size: 1.6rem; } }
   /* narrow panels (phones, tablets): the description and detail lines go and the charts shrink, so the squares hold */
   @container (max-width: 25rem) {
-    .nc .s, .nc .en-stats em, .ss-key { display: none; }  /* the key repeats the line-end names */
+    .nc .s, .nc .en-stats em, .ss-chart:not(.own) .ss-key { display: none; }  /* the key repeats the line-end names */
     .spark, .ss-chart .spark { flex-basis: 100px; min-height: 100px; }
+    .ss-chart.own .spark { flex-basis: 160px; min-height: 160px; }
   }
   @media (max-width: 640px) { .nc { padding: 0.85rem 0.95rem 0.8rem; } }
 
@@ -816,8 +816,8 @@
   // SSW card: the outlook page's summary. With no warming under way: the four ensembles' chance of one in the next 15
   // days (their members' mean share, as on ssw.html), how strong the vortex is over days 11-15 against past winters
   // (what drives it when the summary has no strength) and, only when the lower stratosphere is weak too, the chance of
-  // an Arctic high (the post-warming surface pattern) after day 15, beside each ensemble's chance in its runs of the
-  // last three weeks. With one (the summary's
+  // an Arctic high (the post-warming surface pattern) after day 15, beside AIFS-SUBS's 10 hPa wind over its 46 days
+  // (each ensemble's chance in its runs of the last three weeks while it has no fresh run). With one (the summary's
   // event: the ensembles' analysed 10 hPa wind has turned easterly): the days since, when the weak vortex reaches
   // 100 hPa and the members that carry it on down (the vortex strength once that weakening is over), and the same
   // surface chance on the same condition, beside each ensemble's wind
@@ -828,7 +828,9 @@
     const span = a => Math.round(100 * Math.min(...a)) === Math.round(100 * Math.max(...a)) ? pct(a[0]) : `${Math.round(100 * Math.min(...a))}–${pct(Math.max(...a))}`;
     const COL = { aifs: '#b4541f', ifs: '#1f4b6e', gefs: '#3b88c4', geps: '#2f7d4f' };   // the stratosphere figures'
     const ENS = Object.keys(COL), pill = document.getElementById('ss-pill');
+    const SUBS = '#e07b00';   // scripts/lib/palette.py
     const run = `ewest run ${day(j.newest_init)} ${j.newest_init.slice(11)}.`;
+    let later = null;   // the promise of a chart that takes C's place
     let C;   // the chart: its title and frame, and one line per ensemble (p: [[time, value]], the first n analysed)
     // two dates as one span: "Nov 22–26", "Nov 27–Dec 26"
     const days = (a, b) => `${day(a)}–${a.slice(5, 7) === b.slice(5, 7) ? +b.slice(8, 10) : day(b)}`;
@@ -926,59 +928,34 @@
       C = { title: 'each run\'s chance in its next 15 days', x0, x1, y0: 0, y1: 1, ticks: [0, 0.5, 1], fmt: v => 100 * v + '%', zero: '#bdb8ad', lines,
             note: none ? ['No member of any ensemble', `turns easterly in runs since ${day(new Date(x0).toISOString())}`] : null,
             label: 'Each ensemble\'s chance of a sudden warming, run by run; newest: ' + lines.map(l => `${N[l.m]} ${pct(l.p.at(-1)[1])}`).join(', ') };
-      // no member turning easterly in any of them: the precursor index run by run instead, where the summary has it
-      const KM = (j.checklist || {}).models || {}, sg2 = v => (+v.toFixed(1) === 0 ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
-      const il = ENS.map(m => ({ m, p: ((KM[m] || {}).runs || []).filter(r => t(r[0]) >= x0).map(r => [t(r[0]), r[1]]) }))
-        .filter(l => l.p.length).map(l => ({ ...l, n: l.p.length, now: sg2(l.p.at(-1)[1]) }));
-      if (none && KI && KI.passes && il.length) {
-        const all = il.flatMap(l => l.p.map(q => q[1])), y0 = Math.min(0, 0.5 * Math.floor(2 * Math.min(...all))), y1 = Math.max(1.5, 0.5 * Math.ceil(2 * Math.max(...all)));
-        const first = Math.min(...il.map(l => l.p[0][0])), last = Math.max(...il.map(l => l.p.at(-1)[0]));
-        // under five days of runs a line is a dot at the chart's edge: the newest values on the index's own scale instead
-        if (last - first < 5 * 864e5)
-          C = { meter: il.map(l => ({ m: l.m, v: l.p.at(-1)[1] })), levels: KI.levels, lines: il,
-                title: `precursor index now; before past warmings ${sg2(KI.onset_median)}`,
-                label: 'Each ensemble\'s sudden-warming precursor index on its tested levels; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
-        else
-        C = { title: `precursor index, each run; before past warmings ${sg2(KI.onset_median)}`, x0: Math.max(x0, first), x1: last, y0, y1,
-              ticks: Array.from({ length: 2 * (y1 - y0) + 1 }, (_, i) => y0 + i / 2), fmt: sg2, zero: '#8f8a80', lines: il,
-              label: 'Each ensemble\'s sudden-warming precursor index, run by run; newest: ' + il.map(l => `${N[l.m]} ${l.now}`).join(', ') };
-        $set('ss-sub', `The medium-range ensembles turn no member's 10 hPa wind easterly by ${day(j.window[1])}; n${run}`);
-      }
+      if (none) $set('ss-sub', `The medium-range ensembles turn no member's 10 hPa wind easterly by ${day(j.window[1])}; n${run}`);
+      if (S.extended) later = getJSON('/assets/sst/data/runs/vortex_aifssubs.json').then(d => {
+        const rs = (d && d.runs) || [], k = rs.findIndex(r => r.init.slice(0, 10) === S.extended.init.slice(0, 10)), r = rs[k], q = rs[k - 1];
+        if (!r) return;
+        const at = (r, v) => r.valid.map((x, i) => [Date.parse(x + ':00:00Z'), v[i]]), mean = at(r, r.u10.mean), x0 = mean[0][0], x1 = mean.at(-1)[0];
+        const y0 = Math.min(0, 10 * Math.floor(Math.min(...r.u10.p10) / 10)), y1 = 10 * Math.ceil(Math.max(...r.u10.p90) / 10), t0 = 20 * Math.ceil(y0 / 20);
+        const low = Math.min(...r.u10.mean), when = mean.find(e => e[1] === low)[0], ms = v => v.toFixed(0).replace('-', '−').replace(/^−0$/, '0');
+        const key = (i, t) => `<span>${i}${t}</span>`;
+        C = { title: 'AIFS-SUBS mean 10 hPa wind at 60°N, m/s', x0, x1, y0, y1, ticks: Array.from({ length: Math.floor((y1 - t0) / 20) + 1 }, (_, i) => t0 + 20 * i),
+              fmt: v => String(v).replace('-', '−'), zero: '#6f6b64', lines: [{ m: 'aifssubs', p: mean, n: mean.length }], bare: true,
+              band: at(r, r.u10.p90).concat(at(r, r.u10.p10).reverse()), prev: q ? at(q, q.u10.mean).filter(e => e[0] >= x0) : null,
+              key: key(`<i style="background:${SUBS}"></i>`, 'mean') + key(`<i class="band" style="background:${SUBS}38"></i>`, '80 % of members') +
+                (q ? key(`<i style="background:repeating-linear-gradient(90deg,${SUBS} 0 4px,transparent 4px 7px)"></i>`, 'previous run') : ''),
+              label: `AIFS-SUBS ensemble mean 10 hPa wind at 60°N with the range of the middle 80 % of its members, ${day(r.valid[0])} to ${day(r.valid.at(-1))}; the mean is lowest on ${day(new Date(when).toISOString())}, ${ms(low)} m/s` };
+      }, () => {});
     }
+    Promise.resolve(later).then(() => {
     if (!C.lines.length) return;
+    COL.aifssubs = SUBS;
     const svg = document.getElementById('ss-spark');
     svg.setAttribute('aria-label', C.label);
-    document.getElementById('ss-key').innerHTML = C.lines.map(l => `<span><i style="background:${COL[l.m]}"></i>${N[l.m]} ${l.now}</span>`).join('');
-    document.getElementById('ss-chart').classList.toggle('meter', !!C.meter);
+    document.getElementById('ss-key').innerHTML = C.key || C.lines.map(l => `<span><i style="background:${COL[l.m]}"></i>${N[l.m]} ${l.now}</span>`).join('');
+    document.getElementById('ss-chart').classList.toggle('own', !!C.key);
     document.getElementById('ss-chart').hidden = false;
     const draw = () => {
       const r = svg.getBoundingClientRect(), Wd = Math.max(220, Math.round(r.width) || 320), H = Math.max(100, Math.round(r.height) || 190);
-      const L0 = 34, R0 = 70, top = 20, bot = H - 22, { x0, x1, y0, y1 } = C;
+      const L0 = 34, R0 = C.bare ? 12 : 70, top = 20, bot = H - 22, { x0, x1, y0, y1 } = C;
       svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
-      if (C.meter) {
-        // a bar from the lowest to the highest value worth showing, redder from each tested level up, each ensemble a pin
-        const vs = C.meter.slice().sort((a, b) => a.v - b.v), lo = Math.min(0, 0.5 * Math.floor(2 * vs[0].v)), hi = Math.max(2.5, 0.5 * Math.ceil(2 * vs.at(-1).v) + 0.5);
-        // drawn larger where the card leaves it room (k), to at most 1.7 times and what the width's labels allow
-        const k = Math.max(1, Math.min(1.7, H / 124, Wd / 420)), fs = `font-size:${(14 * k).toFixed(1)}px`;
-        const X = v => 8 + (Wd - 16) * (v - lo) / (hi - lo), oy = Math.max(0, (H - 116 * k) / 2), by = oy + 80 * k, bh = 16 * k, f1 = z => z.toFixed(1);
-        const tint = ['#fee0d2', '#fcbba1', '#fc9272', '#a50f15'], sg = v => (+v.toFixed(1) === 0 ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
-        let g = `<text x="8" y="${f1(oy + 11 * k)}" style="${fs}">${C.title}</text><rect x="8" y="${f1(by)}" width="${Wd - 16}" height="${f1(bh)}" rx="3" fill="#efece6"/>`;
-        C.levels.forEach((l, i) => {
-          const a = X(l.level), b = X(i + 1 < C.levels.length ? C.levels[i + 1].level : hi);
-          g += `<rect x="${f1(a)}" y="${f1(by)}" width="${f1(b - a)}" height="${f1(bh)}" fill="${tint[Math.min(i, 3)]}"/>`;
-        });
-        for (let v = lo; v <= hi + 1e-9; v += 0.5)
-          g += `<text x="${f1(X(v))}" y="${f1(by + bh + 17 * k)}" style="${fs}" text-anchor="${v === lo ? 'start' : v > hi - 1e-9 ? 'end' : 'middle'}">${v ? sg(v) : '0'}</text>`;
-        // the lowest value on the tallest pin, each named beside its head: a name then lies above the shorter pins to its right
-        vs.forEach((e, i) => {
-          const x = X(e.v), y = by - (10 + 15 * (vs.length - 1 - i)) * k, left = x + 120 * k > Wd;
-          g += `<line x1="${f1(x)}" x2="${f1(x)}" y1="${f1(y)}" y2="${f1(by)}" stroke="${COL[e.m]}" stroke-width="${f1(2 * k)}"/>` +
-               `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(5 * k)}" fill="${COL[e.m]}" stroke="#fff" stroke-width="1.5"/>` +
-               `<text x="${f1(x + (left ? -9 : 9) * k)}" y="${f1(y + 4.5 * k)}" text-anchor="${left ? 'end' : 'start'}" style="fill:${COL[e.m]};font-weight:600;${fs}">${N[e.m]} ${sg(e.v)}</text>`;
-        });
-        svg.innerHTML = g;
-        return;
-      }
       const X = x => L0 + (Wd - L0 - R0) * (x - x0) / (x1 - x0 || 1), Y = v => top + (bot - top) * (y1 - v) / (y1 - y0);
       const f1 = z => z.toFixed(1);
       let g = `<text x="${L0}" y="11">${C.title}</text>`;
@@ -998,11 +975,14 @@
              `<text x="${f1(X(C.mark[0]) + 5)}" y="${top + 9}">${C.mark[1]}</text>`;
       if (C.note) C.note.forEach((t, i) => { g += `<text x="${f1((L0 + Wd - R0) / 2)}" y="${f1((top + bot) / 2 - 6 + 15 * i)}" text-anchor="middle">${t}</text>`; });
       const path = p => p.map((q, i) => (i ? 'L' : 'M') + f1(X(q[0])) + ' ' + f1(Y(q[1]))).join('');
+      if (C.band) g += `<path d="${path(C.band)}Z" fill="${SUBS}" fill-opacity="0.22"/>`;
+      if (C.prev) g += `<path d="${path(C.prev)}" fill="none" stroke="${SUBS}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
       const ends = C.lines.map(l => {
         const e = l.p.at(-1), a = `fill="none" stroke="${COL[l.m]}" stroke-width="2" stroke-linejoin="round"`;
         g += `<path d="${path(l.p.slice(0, l.n))}" ${a}/>` + (l.n < l.p.length ? `<path d="${path(l.p.slice(l.n - 1))}" ${a} stroke-dasharray="5 3"/>` : '');
         return { m: l.m, x: X(e[0]), y: Y(e[1]) };
       });
+      if (C.bare) { svg.innerHTML = g; return; }
       ends.forEach(e => { g += `<circle cx="${f1(e.x)}" cy="${f1(e.y)}" r="3.5" fill="${COL[e.m]}" stroke="#fff" stroke-width="1.5"/>`; });
       // the names beside the line ends, pushed apart where the ensembles end together
       ends.sort((a, b) => a.y - b.y);
@@ -1014,6 +994,7 @@
     };
     draw();
     let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(draw, 100); }).observe(svg);
+    });
   });
 
   fetch('https://scorvec.goatcounter.com/counter/TOTAL.json')
