@@ -19,12 +19,12 @@
   #gl.drag { cursor: grabbing; }
   #gl:focus-visible { outline: 3px solid #9cc3f5; outline-offset: -3px; }
   #names { pointer-events: none; }
-  .gv-panel { position: absolute; background: rgba(8, 12, 20, 0.78); color: #f3f5f8; border-radius: 10px; }
+  .gv-panel { position: absolute; box-sizing: border-box; background: rgba(8, 12, 20, 0.78); color: #f3f5f8; border-radius: 10px; }
   .gv-title { left: 12px; top: 12px; padding: 8px 14px 9px; max-width: calc(100% - 84px); }
   .gv-title h1 { font-size: var(--t-h1-compact); font-weight: 600; margin: 0; color: #fff; line-height: 1.25; }
   .gv-title p { margin: 2px 0 0; font-size: 1rem; color: #d5dbe5; font-variant-numeric: tabular-nums; }
   .gv-zoom { right: 12px; top: 12px; display: grid; }
-  .gv-show { left: 12px; bottom: 12px; padding: 4px 14px; display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .gv-show { left: 12px; bottom: 12px; padding: 4px 14px; display: flex; flex-wrap: wrap; gap: 0 18px; max-width: calc(100% - 24px); }
   .gv button { width: 44px; height: 44px; border: 0; background: none; color: #fff; font: 600 24px/1 var(--sans); cursor: pointer; }
   .gv button:hover { color: #9cc3f5; }
   .gv button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: middle; }
@@ -439,7 +439,7 @@
   }
   function paintGlm() {
     if (!glm || !$("s-glm").checked) return;
-    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.s, view.s); gl.uniform1f(pGlm.u.lo, (view.s / dpr < .07 ? 5 : 9) * dpr);
+    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.s, view.s); gl.uniform1f(pGlm.u.lo, Math.max(3, Math.min(9, 130 * view.s / dpr)) * dpr);
     gl.bindVertexArray(glm.vao); gl.drawArrays(gl.POINTS, 0, glm.n);
   }
 
