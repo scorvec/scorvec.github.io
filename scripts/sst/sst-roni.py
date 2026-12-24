@@ -1108,8 +1108,9 @@ def render_roni(df: pd.DataFrame, out_path: Path):
         gap = est[k] - pub[k]
         return est - gap[-1], max(EST_SIGMA, float(np.sqrt(np.mean((gap - gap[-1]) ** 2))))
 
-    est_oni, sig_oni = on_cpc(est_oni, o_oni)
-    est_roni, sig_roni = on_cpc(est_roni, o_roni)
+    # from the two decimals the page's data carry, so that the figure and the headline agree to the last digit
+    est_oni, sig_oni = on_cpc(np.round(est_oni, 2), o_oni)
+    est_roni, sig_roni = on_cpc(np.round(est_roni, 2), o_roni)
 
     def bar_color(v):
         if not np.isfinite(v):
