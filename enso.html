@@ -831,11 +831,13 @@ window.loadPlotly = function () {
       [1, -1].forEach(function (s) {
         var a = Math.max(Math.min(s * b[0], s * b[1]), lo), z = Math.min(Math.max(s * b[0], s * b[1]), hi);
         if ((z - a) / (hi - lo) * ph < 16) return;
+        if (b[1] > 9) { if (s > 0) z = Math.min(z, a + 0.5); else a = Math.max(a, z - 0.5); }   // the open band is named at its edge, not half-way up
         var right = crowded(a, z, false) && !crowded(a, z, true);
         if (right && narrowChart()) return;
+        if (b[1] > 9 && !right && crowded(a, z, false)) return;   // no clear side: the event names tell it
         out.push({ xref: right && edge ? "x" : "paper", yref: "y", x: right ? edge || 0.995 : 0.005, xshift: right && edge ? -4 : 0,
                    xanchor: right ? "right" : "left", y: (a + z) / 2,
-                   yanchor: "middle", showarrow: false, text: b[2] + (k === 0 ? (s > 0 ? " El Niño" : " La Niña") : ""),
+                   yanchor: "middle", showarrow: false, text: b[2] + (b[1] > 9 ? " (" + (s > 0 ? "+" : "−") + b[0] + " and " + (s > 0 ? "up" : "down") + ")" : "") + (k === 0 ? (s > 0 ? " El Niño" : " La Niña") : ""),
                    font: { size: 12, color: T.ink2 }, bgcolor: "rgba(239,236,230,0.8)", borderpad: 1 });
       });
     });

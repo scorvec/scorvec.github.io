@@ -229,6 +229,7 @@ def main() -> int:
         import cpc_official_enso as CPC
 
         off_oni, off_roni = CPC.fetch_oni(), CPC.fetch_roni()
+        off_roni |= CPC.fetch_roni_2dp(off_roni)  # two decimals where CPC gives them, as in the monitor's headline
         official_months = set(off_oni) | set(off_roni)
 
         def _override(ser, off):
