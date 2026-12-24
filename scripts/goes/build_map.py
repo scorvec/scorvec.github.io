@@ -8,7 +8,8 @@ only once the view is zoomed in. Lines are cut into an 8 x 8 grid of cells, so t
 Lines file: uint32 length of a JSON header, the header {cells: [[layer, cell, byte offset, points, lines], ...]}, then for
 each entry its lines, each a point count followed by the points as steps from the one before, all as LEB128 varints, the
 steps zigzag-coded, in half pixels (0.25 km).
-places.json: [name, x, y, rank, kind], the most important first; kind 0 country, 1 capital, 2 city.
+places.json: [name, x, y, rank, kind, big], the most important first; rank is the web-map zoom it is named from, kind 0
+country, 1 capital, 2 city; big: a million people or more.
 
     python scripts/goes/build_map.py --out assets/goes/map
 """
@@ -33,6 +34,7 @@ CELLS = 8
 LAYERS = (("coast", "ne_10m_coastline"), ("coast", "ne_10m_lakes"), ("border", "ne_10m_admin_0_boundary_lines_land"),
           ("state", "ne_10m_admin_1_states_provinces_lines"))  # fmt: skip
 NAMES = ("coast", "border", "state")
+SIZES = (5e6, 2e6, 1e6, 5e5, 2e5, 1e5, 5e4)  # people for a city to be named from web-map zoom 2, 3, 4 ...
 STATES = {"USA", "CAN", "MEX", "BRA", "ARG"}
 
 
@@ -121,11 +123,14 @@ def places() -> list:
     for f in get(NE.format("ne_10m_populated_places"))["features"]:
         p = f["properties"]
         kind = 1 if p["FEATURECLA"] == "Admin-0 capital" else 2
-        out.append([p["NAME"], *f["geometry"]["coordinates"][:2], p["MIN_ZOOM"] - (0.4 if kind == 1 else 0), kind])
+        by_size = next((z for z, least in enumerate(SIZES, 2) if p["POP_MAX"] >= least), 9)
+        # a place in empty country shows sooner than its size alone would let it (Natural Earth's own rank)
+        rank = min(by_size, p["MIN_ZOOM"] + 1.7, 3.5 if kind == 1 else 99) - min(p["POP_MAX"], 3e7) / 3.1e7
+        out.append([p["NAME"], *f["geometry"]["coordinates"][:2], rank, kind, int(p["POP_MAX"] >= 1e6)])
     a = np.radians(np.array([[r[1], r[2]] for r in out], float))
     x, y, seen = project(a[:, 0], a[:, 1])
     rows = [
-        [r[0], round(float(i)), round(float(j)), round(r[3], 1), r[4]]
+        [r[0], round(float(i)), round(float(j)), round(r[3], 2), *r[4:]]
         for r, i, j, s in zip(out, x, y, seen, strict=True)
         if s
     ]

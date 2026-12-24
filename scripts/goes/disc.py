@@ -21,15 +21,13 @@ LIGHTNING. GLM Level 2 flashes of the ten minutes up to the scan's end. GLM repo
 cloud-top height; they are projected back from it, which puts a flash on the cloud the image shows. Record: x, y
 (uint16, 0.5 km pixels), age (uint8, 1/255 of ten minutes), size (uint8, square root of the area, km).
 
-    python scripts/goes/disc.py --at 2026-12-23T16:40 --out assets/goes
+scripts/goes/live.py runs this over the scans as they arrive.
 """
 
 from __future__ import annotations
 
-import argparse
 import base64
 import io
-import json
 import math
 import re
 import time
@@ -51,6 +49,7 @@ Z_IR = 3  # the 2 km level, where the infrared's own detail ends
 BLOCK = 4 * TILE  # one worker's square: 4 x 4 tiles of level 5, one of level 3
 TAU = {1: 0.184, 2: 0.0526, 3: 0.0155}  # Rayleigh optical depth at the band centres (Bodhaine et al. 1999)
 SPAN = 600  # s of lightning
+QUALITY = (60, 60, 60, 60, 66, 70)  # AVIF, by level: the finest are looked at closest
 
 
 def fetch(url: str, dst: Path | None = None) -> bytes | None:
@@ -80,17 +79,15 @@ def stamp(key: str, which: str = "s") -> datetime:
     return datetime.strptime(re.search(rf"_{which}(\d{{13}})", key)[1], "%Y%j%H%M%S").replace(tzinfo=UTC)
 
 
-def newest_scan(at: datetime) -> dict[int, str]:
-    """band -> key of the newest scan starting no later than `at` that has every band."""
-    have: dict[datetime, dict[int, str]] = {}
-    for h in (at, at - timedelta(hours=1)):
-        for b in BANDS:
-            for k in keys(f"ABI-L1b-RadF/{h:%Y/%j/%H}/OR_ABI-L1b-RadF-M6C{b:02d}"):
-                have.setdefault(stamp(k).replace(second=0), {})[b] = k
-    whole = [t for t, v in have.items() if len(v) == len(BANDS) and t <= at]
-    if not whole:
-        raise SystemExit(f"no complete scan in the two hours to {at:%Y-%m-%d %H:%M}Z")
-    return have[max(whole)]
+def scans(hours) -> dict[str, dict[int, str]]:
+    """Scan name (its start, YYYYmmddHHMM) -> band -> key, for the scans starting in `hours` that have every band."""
+    names = [(b, f"ABI-L1b-RadF/{h:%Y/%j/%H}/OR_ABI-L1b-RadF-M6C{b:02d}") for h in hours for b in BANDS]
+    have: dict[str, dict[int, str]] = {}
+    with ThreadPoolExecutor(8) as ex:
+        for (b, _), found in zip(names, ex.map(lambda n: keys(n[1]), names), strict=True):
+            for k in found:
+                have.setdefault(f"{stamp(k):%Y%m%d%H%M}", {})[b] = k
+    return {t: v for t, v in have.items() if len(v) == len(BANDS)}
 
 
 def sun(t: datetime) -> tuple[float, float]:
@@ -188,14 +185,14 @@ def encode(a: np.ndarray, quality: int) -> bytes:
     return o.getvalue()
 
 
-def write_tiles(a: np.ndarray, z: int, y: int, x: int, out: Path, quality: int, want: np.ndarray | None) -> list:
+def write_tiles(a: np.ndarray, z: int, y: int, x: int, out: Path, want: np.ndarray | None) -> list:
     """Write the square `a`, whose corner is tile (y, x) of level z; `want` says which of its tiles hold any Earth."""
     done = []
     for j in range(a.shape[0] // TILE):
         for i in range(a.shape[1] // TILE):
             if want is not None and not want[j, i]:
                 continue
-            body = encode(a[j * TILE : (j + 1) * TILE, i * TILE : (i + 1) * TILE], quality)
+            body = encode(a[j * TILE : (j + 1) * TILE, i * TILE : (i + 1) * TILE], QUALITY[z])
             (out / f"{z}-{y + j}-{x + i}.bin").write_bytes(body)
             done.append((z, y + j, x + i, len(body)))
     return done
@@ -208,7 +205,7 @@ def any_in(mask: np.ndarray, n: int) -> np.ndarray:
 
 def block(job) -> tuple[int, int, np.ndarray | None, list]:
     """One 4 x 4-tile square: its tiles at levels 5, 4 and 3, and its level 3 picture for the levels above."""
-    files, geo, y, x, out, quality = job
+    files, geo, y, x, out = job
     c = np.arange(BLOCK // 2) * 2 + 0.5
     xs, ys = X0 + STEP * (x + c), -X0 - STEP * (y + c)
     earth = np.isfinite(project_mask(xs[None, :], ys[:, None]))
@@ -224,7 +221,7 @@ def block(job) -> tuple[int, int, np.ndarray | None, list]:
     if not lit.any():
         one = np.where(earth[..., None], night, 0)
         z3 = halve(one)
-        done += write_tiles(z3, Z_IR, ty // 4, tx // 4, out, quality, None)
+        done += write_tiles(z3, Z_IR, ty // 4, tx // 4, out, None)
         return y, x, z3.astype("f4"), done
     norm = 1 / np.clip(mu0, 0.08, 1)
     red, c2 = radiance(files[2], y, x, 1)
@@ -245,11 +242,11 @@ def block(job) -> tuple[int, int, np.ndarray | None, list]:
     for k, v in enumerate((clean[2], green, clean[1])):
         pic[..., k] = tone(twice(v) * ratio)
     pic = np.where(e2[..., None], pic * w2 + twice(night) * (1 - w2), 0)
-    done += write_tiles(pic, Z, ty, tx, out, quality, any_in(lit, 4))
+    done += write_tiles(pic, Z, ty, tx, out, any_in(lit, 4))
     pic = halve(pic)
-    done += write_tiles(pic, Z - 1, ty // 2, tx // 2, out, quality, any_in(lit, 2))
+    done += write_tiles(pic, Z - 1, ty // 2, tx // 2, out, any_in(lit, 2))
     pic = halve(pic)
-    done += write_tiles(pic, Z_IR, ty // 4, tx // 4, out, quality, None)
+    done += write_tiles(pic, Z_IR, ty // 4, tx // 4, out, None)
     return y, x, pic, done
 
 
@@ -288,64 +285,43 @@ def lightning(end: datetime, out: Path) -> int:
     rec["size"] = np.clip(np.sqrt(km2[keep]), 0, 255)
     rec = rec[np.argsort(-rec["age"].astype(int), kind="stable")]  # the newest drawn last
     (out / "glm.bin").write_bytes(rec.tobytes())
-    print(f"lightning: {len(names)} files, {len(rec)} flashes, {rec.nbytes / 1e3:.0f} kB", flush=True)
     return len(rec)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--at", default="", help="newest scan starting by this UTC time (default: now)")
-    ap.add_argument("--out", type=Path, default=Path("assets/goes"))
-    ap.add_argument("--raw", type=Path, default=Path("goes_raw"))
-    ap.add_argument("--quality", type=int, default=58)
-    ap.add_argument("--workers", type=int, default=4)
-    a = ap.parse_args()
-    at = datetime.fromisoformat(a.at).replace(tzinfo=UTC) if a.at else datetime.now(UTC)
+def render(name: str, scan: dict[int, str], out: Path, raw: Path, pool: ProcessPoolExecutor) -> dict:
+    """Write one scan's tiles and lightning to `out`/`name`; returns what the manifest says of it."""
     t0 = time.time()
-    scan = newest_scan(at)
-    a.raw.mkdir(parents=True, exist_ok=True)
-    files = {b: str(a.raw / f"C{b:02d}.nc") for b in BANDS}
+    raw.mkdir(parents=True, exist_ok=True)
+    files = {b: str(raw / f"C{b:02d}.nc") for b in BANDS}
     with ThreadPoolExecutor(len(BANDS)) as ex:
         list(ex.map(lambda b: fetch(S3 + scan[b], Path(files[b])), BANDS))
+    t1 = time.time()
     start, end = stamp(scan[2]), stamp(scan[2], "e")
-    print(f"scan {start:%Y-%m-%d %H:%M:%S}Z: fetched in {time.time() - t0:.0f} s", flush=True)
-    name = f"{start:%Y%m%d%H%M}"
-    out = a.out / name
+    out = out / name
     out.mkdir(parents=True, exist_ok=True)
     geo = geometry(start + (end - start) / 2)
     tiles, disc = [], np.zeros((8 * TILE, 8 * TILE, 3), "f4")
-    jobs = [(files, geo, y, x, out, a.quality) for y in range(0, N, BLOCK) for x in range(0, N, BLOCK)]
-    with ProcessPoolExecutor(a.workers) as ex:
-        for y, x, z3, done in ex.map(block, jobs):
-            tiles += done
-            if z3 is not None:
-                disc[y // 4 : y // 4 + TILE, x // 4 : x // 4 + TILE] = z3
+    jobs = [(files, geo, y, x, out) for y in range(0, N, BLOCK) for x in range(0, N, BLOCK)]
+    for y, x, z3, done in pool.map(block, jobs):
+        tiles += done
+        if z3 is not None:
+            disc[y // 4 : y // 4 + TILE, x // 4 : x // 4 + TILE] = z3
     for z in (2, 1, 0):
         disc = halve(disc)
         n = 2**z
-        want = any_in(disc.any(-1), n) if n > 1 else None
-        tiles += write_tiles(disc, z, 0, 0, out, a.quality, want)
+        tiles += write_tiles(disc, z, 0, 0, out, any_in(disc.any(-1), n) if n > 1 else None)
     small = io.BytesIO()
     Image.fromarray((disc * 255).astype("u1")).resize((113, 113), Image.LANCZOS).save(small, "WEBP", quality=50)
     levels = []
     for z in range(Z + 1):
         bits = np.zeros(4**z, "u1")
-        mine = [t for t in tiles if t[0] == z]
-        bits[[j * 2**z + i for _, j, i, _ in mine]] = 1
+        bits[[j * 2**z + i for zz, j, i, _ in tiles if zz == z]] = 1
         levels.append(base64.b64encode(np.packbits(bits).tobytes()).decode())
-        size = sum(t[3] for t in mine)
-        print(
-            f"level {z}: {len(mine)} tiles, {size / 1e6:.2f} MB, {size / max(len(mine), 1) / 1e3:.0f} kB each",
-            flush=True,
-        )
     flashes = lightning(end, out)
-    frame = dict(
-        id=name, start=f"{start:%Y-%m-%dT%H:%M:%SZ}", end=f"{end:%Y-%m-%dT%H:%M:%SZ}", tiles=levels, flashes=flashes
+    size = sum(t[3] for t in tiles) / 1e6
+    print(
+        f"{name}: fetched in {t1 - t0:.0f} s, {len(tiles)} tiles, {size:.1f} MB, {flashes} flashes in {time.time() - t1:.0f} s",
+        flush=True,
     )
-    frame["preview"] = "data:image/webp;base64," + base64.b64encode(small.getvalue()).decode()
-    (a.out / "latest.json").write_text(json.dumps(dict(frames=[frame]), separators=(",", ":")))
-    print(f"{len(tiles)} tiles, {sum(t[3] for t in tiles) / 1e6:.1f} MB in {time.time() - t0:.0f} s", flush=True)
-
-
-if __name__ == "__main__":
-    main()
+    return dict(id=name, start=f"{start:%Y-%m-%dT%H:%M:%SZ}", end=f"{end:%Y-%m-%dT%H:%M:%SZ}", tiles=levels, flashes=flashes,
+                preview="data:image/webp;base64," + base64.b64encode(small.getvalue()).decode())  # fmt: skip
