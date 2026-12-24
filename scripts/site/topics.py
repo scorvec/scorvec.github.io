@@ -42,9 +42,176 @@ def img(path: str, alt: str, cap: str = "") -> dict:
 
 
 # Each topic: slug, the term (h1), alternate names people search for, title/description, the body (HTML with TeX in
-# $...$ / $$...$$), the live figures (and `still`: a loop-only page's product as a still, for link previews), where the
+# $...$ / $$...$$), `now` (the dated line of now_lines.py the page opens with), the live figures (and `still`: a loop-only page's product as a still, for link previews), where the
 # interactive product lives, related topics and references.
 TOPICS = [
+    dict(
+        slug="ssw-this-winter",
+        term="Will there be a sudden stratospheric warming this winter?",
+        short="SSW odds this winter",
+        now="ssw",
+        alt=[
+            "SSW forecast",
+            "polar vortex forecast",
+            "polar vortex collapse",
+            "polar vortex disruption",
+            "SSW probability",
+            "sudden stratospheric warming odds",
+        ],
+        title="Will there be a sudden stratospheric warming this winter?",
+        desc="Today's SSW forecast from five ensembles, how often sudden stratospheric warmings happen, in which "
+        "months, what El Niño and the QBO change, and how far ahead one can be forecast.",
+        body=r"""
+<h2>How often it happens</h2>
+<p>About every second winter. This site's catalogue, built from NASA's MERRA-2 reanalysis, has a major warming in
+<b>24 of the 46 winters</b> from 1980/81 to 2025/26, and two in four of them. Of all 29 events since 1980, 4 began in December, 10 in
+January, 10 in February and 5 in March, so a winter without one by New Year is still an ordinary winter. A major warming
+here means that the zonal-mean wind at 60°N and 10 hPa turns easterly between November and March (Charlton and Polvani, 2007);
+the <a href="/topics/sudden-stratospheric-warming.html">SSW explainer</a> has the full definition.</p>
+
+<h2>What shifts the odds</h2>
+<ul>
+<li><b>El Niño raises them.</b> In nine climate models that resolve the stratosphere (24,686 winters), 50 % of neutral
+winters have a December–March warming and 65 % of strong El Niño winters do. The observed record is too short to show the
+effect. La Niña changes little in those models, though in the observed record warmings have been common in both El Niño and La Niña
+winters (Butler and Polvani, 2011).</li>
+<li><b>An easterly QBO raises them.</b> When the equatorial wind at 50 hPa blows from the east in October and November, 55 %
+of winters in five models with a realistic QBO have a warming, against 44 % when it blows from the west. This is the
+effect Holton and Tan (1980) found in the vortex itself.</li>
+</ul>
+<p>The winter of 2026/27 has one of each: a strong El Niño, which raises the odds, and a westerly QBO, which lowers
+them. In five of the models, 67 % of the 173 winters with that combination have a warming, against 48 % of all their
+winters. In the models the extra warmings of El Niño winters come almost entirely in February and March.</p>
+
+<h2>How far ahead it can be forecast</h2>
+<p>About two weeks. Tested on every November–March day since 1980, a weak vortex under a strong wave flux from below
+predicts a warming within the next two weeks significantly better than the calendar does. For three to six weeks ahead,
+none of the predictors tested did: not the strength or shape of the vortex, the heat flux, the QBO or El Niño. A model that runs to day 46
+gives useful scenarios, but its share of members with a warming should be compared with the share it has in an ordinary winter, which for
+AIFS-SUBS is about half.</p>
+
+<h2>What to watch</h2>
+<ul>
+<li><b>The wind at 60°N, 10 hPa</b> in each ensemble: the share of members that fall below zero is the forecast chance.</li>
+<li><b>The <a href="/topics/eddy-heat-flux.html">eddy heat flux at 100 hPa</a></b>: the planetary waves that break the vortex come up
+from the troposphere, and a warming needs a strong and lasting burst of them.</li>
+<li><b>Whether it reaches the lower stratosphere.</b> Of the past events only those with a strong anomaly at 100–150 hPa were
+followed by a significantly negative Arctic Oscillation, the pattern that brings cold air to northern Eurasia and the
+eastern United States. A warming aloft is not by itself a forecast of cold.</li>
+</ul>
+""",
+        figures=[
+            img(
+                "/assets/sst/nh_vortex.webp",
+                "Polar vortex forecast to day 15: zonal-mean wind at 60°N at 10 and 100 hPa from AIFS-ENS, IFS-ENS, GEFS and GEPS against MERRA-2",
+                "The live forecast to day 15. A warming is a fall of the 10 hPa wind below zero.",
+            ),
+            img(
+                "/assets/aifssubs/aifssubs_strat_nh_series.webp",
+                "AIFS-SUBS forecast of the northern polar vortex to day 46",
+                "AIFS-SUBS to day 46: what its 101 members do with the vortex after the first two weeks.",
+            ),
+            img(
+                "/assets/sst/ssw_odds.webp",
+                "Share of climate-model winters with a sudden warming under this winter's QBO and El Niño, and the vortex strength the QBO alone implies",
+                "This winter's two seasonal factors, from the CMIP6 models and the observed QBO record.",
+            ),
+        ],
+        live=("/ssw.html", "Open the full SSW outlook, updated with every run"),
+        related=["sudden-stratospheric-warming", "eddy-heat-flux", "ep-flux", "mjo-phase"],
+        refs=[
+            "Charlton, A. J., and L. M. Polvani, 2007: A new look at stratospheric sudden warmings. Part I: Climatology and modeling benchmarks. <i>J. Climate</i>, 20, 449–469.",
+            "Butler, A. H., and L. M. Polvani, 2011: El Niño, La Niña, and stratospheric sudden warmings: A reevaluation in light of the observational record. <i>Geophys. Res. Lett.</i>, 38, L13807.",
+            "Holton, J. R., and H.-C. Tan, 1980: The influence of the equatorial quasi-biennial oscillation on the global circulation at 50 mb. <i>J. Atmos. Sci.</i>, 37, 2200–2208.",
+            "Baldwin, M. P., and T. J. Dunkerton, 2001: Stratospheric harbingers of anomalous weather regimes. <i>Science</i>, 294, 581–584.",
+            "Gelaro, R., and co-authors, 2017: The Modern-Era Retrospective Analysis for Research and Applications, Version 2 (MERRA-2). <i>J. Climate</i>, 30, 5419–5454.",
+        ],
+    ),
+    dict(
+        slug="mjo-phase",
+        term="What phase is the MJO in, and how to read the phase diagram",
+        short="MJO phase",
+        now="mjo",
+        alt=[
+            "current MJO phase",
+            "MJO phase diagram",
+            "Madden-Julian Oscillation",
+            "RMM index",
+            "Wheeler-Hendon diagram",
+            "MJO forecast",
+        ],
+        title="What phase is the MJO in now? The RMM phase diagram explained",
+        desc="Today's MJO phase and amplitude, what the eight phases mean, how to read the RMM "
+        "(Wheeler–Hendon) diagram, and live forecasts from five global ensembles.",
+        body=r"""
+<p>The <b>Madden–Julian Oscillation (MJO)</b> is a band of enhanced tropical rain, thousands of kilometres wide, with
+suppressed rain on either side. It moves east from the Indian Ocean to the Pacific at about 5 m/s and comes round again
+after 30 to 60 days (Madden and Julian, 1971; Zhang, 2005). Its <b>phase</b> says where the rain is, and its
+<b>amplitude</b> how strong it is.</p>
+
+<h2>The eight phases</h2>
+<ul>
+<li><b>Phase 1:</b> Africa and the western Indian Ocean</li>
+<li><b>Phases 2 and 3:</b> the Indian Ocean</li>
+<li><b>Phases 4 and 5:</b> the Maritime Continent (Indonesia and its neighbours)</li>
+<li><b>Phases 6 and 7:</b> the western Pacific</li>
+<li><b>Phase 8:</b> the Western Hemisphere, on the way back to Africa</li>
+</ul>
+
+<h2>How to read the diagram</h2>
+<p>The diagram of Wheeler and Hendon (2004) plots one point a day. Its axes are the two parts of the Real-time
+Multivariate MJO index, RMM1 and RMM2: how closely the day's equatorial winds at 850 and 200 hPa, and cloudiness (OLR), match the MJO's
+two leading patterns. From them</p>
+<p>$$\text{amplitude} = \sqrt{\mathrm{RMM1}^2 + \mathrm{RMM2}^2}$$</p>
+<ul>
+<li><b>Direction from the centre is the phase.</b> The wheel is cut into eight sectors, numbered anticlockwise from the
+left.</li>
+<li><b>Distance from the centre is the strength.</b> Inside the circle of amplitude 1 the MJO is weak, and naming a
+phase there says little: small changes swing the point from one sector to the next.</li>
+<li><b>A real MJO turns anticlockwise</b>, about one phase every four to eight days. A point that sits still is usually something else.</li>
+</ul>
+
+<h2>When the index misleads</h2>
+<p>El Niño also moves rain along the equator, and while it grows the index can sit in phases 6 to 8 for weeks with no
+travelling MJO. That is why this site also shows the index with the El Niño and Indian Ocean Dipole signals removed.
+An ensemble mean misleads in another way: once the members disagree on the phase their mean falls toward the centre, although many of
+them still have an active MJO. The share of members in each phase is the better guide.</p>
+<p>This site's index uses the winds alone, because AIFS-ENS gives no OLR, so its values can differ slightly from those of
+the full index.</p>
+
+<h2>Why the phase matters outside the tropics</h2>
+<p>The MJO's rain launches Rossby waves toward higher latitudes, so its phase shifts the odds of weather patterns one to two weeks
+later. The positive North Atlantic Oscillation becomes more likely after phase 3 and the negative one after phase 6
+(Cassou, 2008), and winter temperatures over North America vary with the phase (Zhou et al., 2012). These are shifts in the
+odds, not forecasts for a given day.</p>
+""",
+        figures=[
+            img(
+                "/assets/aifssubs/aifssubs_mjo_phase.webp",
+                "MJO phase diagram from the AIFS-SUBS ensemble to day 46",
+                "AIFS-SUBS: the MJO forecast to day 46 on the phase diagram.",
+            ),
+            img(
+                "/assets/gefs/gefs_mjo_phase.webp",
+                "MJO phase diagram from the GEFS ensemble to day 35",
+                "GEFS: the same diagram from NOAA's ensemble.",
+            ),
+            img(
+                "/assets/mjo/chi_hov.webp",
+                "Time-longitude chart of 200 hPa velocity potential along the equator, with the El Niño pattern removed and the forecast below the line",
+                "The MJO against time and longitude: anything moving east slopes down to the right.",
+            ),
+        ],
+        live=("/mjo.html", "Open the phase diagram of all five ensembles, run by run"),
+        related=["ssw-this-winter", "atmospheric-angular-momentum", "wave-activity-flux", "mountain-torque"],
+        refs=[
+            "Madden, R. A., and P. R. Julian, 1971: Detection of a 40–50 day oscillation in the zonal wind in the tropical Pacific. <i>J. Atmos. Sci.</i>, 28, 702–708.",
+            "Wheeler, M. C., and H. H. Hendon, 2004: An all-season real-time multivariate MJO index: Development of an index for monitoring and prediction. <i>Mon. Wea. Rev.</i>, 132, 1917–1932.",
+            "Zhang, C., 2005: Madden-Julian Oscillation. <i>Rev. Geophys.</i>, 43, RG2003.",
+            "Cassou, C., 2008: Intraseasonal interaction between the Madden–Julian Oscillation and the North Atlantic Oscillation. <i>Nature</i>, 455, 523–527.",
+            "Zhou, S., M. L'Heureux, S. Weaver, and A. Kumar, 2012: A composite study of the MJO influence on the surface air temperature and precipitation over the continental United States. <i>Climate Dyn.</i>, 38, 1459–1471.",
+        ],
+    ),
     dict(
         slug="ep-flux",
         term="Eliassen–Palm flux and E–P flux divergence",
@@ -463,10 +630,10 @@ dripping down a wall. After a warming that reaches the lower stratosphere, the A
 Oscillation tend to turn negative, bringing cold air into northern Eurasia and eastern North America.</p>
 
 <h2>Every warming since 1980</h2>
-<p>This site's catalogue, built from NASA's MERRA-2 reanalysis (Gelaro et al., 2017), finds 28 major warmings in 24 of the 46 winters since
-1980, 10 of them splits. The events are split into deep and shallow by how strong the anomaly is at 100–150 hPa over the
-following month. After the 14 deep events the Arctic Oscillation averaged 1.42 below the same dates in other years over
-days 1–30, and 0.69 below over days 31–60. Both differences are significant (t-test, false-discovery rate 10 %; Benjamini and Hochberg, 1995; Wilks, 2016).
+<p>This site's catalogue, built from NASA's MERRA-2 reanalysis (Gelaro et al., 2017), finds 29 major warmings since
+February 1980, 10 of them splits, and at least one in 24 of the 46 full winters. The events are split into deep and shallow by how strong the anomaly is at 100–150 hPa over the
+following month. After the 15 deep events the Arctic Oscillation averaged 1.42 below the same dates in other years over
+days 1–30, and 0.67 below over days 31–60. Both differences are significant (t-test, false-discovery rate 10 %; Benjamini and Hochberg, 1995; Wilks, 2016).
 After the 14 shallow events there was no significant change.</p>
 
 <h2>The live forecast</h2>
@@ -503,7 +670,7 @@ WMO definition (McInturff, 1978); the fraction of members meeting both is called
             "/stratosphere.html#vortex",
             "Open the polar vortex forecast and the SSW history on the stratosphere page",
         ),
-        related=["eddy-heat-flux", "ep-flux", "wave-activity-flux"],
+        related=["ssw-this-winter", "eddy-heat-flux", "ep-flux", "wave-activity-flux"],
         refs=[
             "Baldwin, M. P., and T. J. Dunkerton, 2001: Stratospheric harbingers of anomalous weather regimes. <i>Science</i>, 294, 581–584.",
             "Charlton, A. J., and L. M. Polvani, 2007: A new look at stratospheric sudden warmings. Part I: Climatology and modeling benchmarks. <i>J. Climate</i>, 20, 449–469.",
@@ -659,6 +826,7 @@ STYLE = """
   .topic .crumbs a { color: inherit; }
   .topic h1 { text-align: left; margin: 0 0 0.4rem; }
   .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
   .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
   .topic p, .topic li { line-height: 1.6; }
   .topic ul { padding-left: 1.2rem; }
@@ -796,6 +964,8 @@ def topic_page(t: dict, today: str) -> str:
         if s in BY_SLUG
     )
     refs = "".join(f"<li>{r}</li>" for r in t["refs"])
+    # today's answer, written by scripts/site/now_lines.py at every deploy
+    now = f'  <p class="now" data-now="{t["now"]}" hidden></p>\n' if "now" in t else ""
     return (
         head(t["title"], t["desc"], url, ld, math=True, image=share_image(t))
         + f"""<main>
@@ -803,7 +973,7 @@ def topic_page(t: dict, today: str) -> str:
   <p class="crumbs"><a href="/">Home</a> › <a href="/topics/">Explainers</a> › {html.escape(t["short"])}</p>
   <h1>{html.escape(t["term"])}</h1>
   <p class="aka">{aka}</p>
-{t["body"].strip()}
+{now}{t["body"].strip()}
   <a class="live" href="{t["live"][0]}">{html.escape(t["live"][1])}</a>
 </article>
 <div class="figs">
@@ -859,8 +1029,8 @@ def hub_page(today: str) -> str:
     url = f"{SITE}/topics/"
     title = "Atmospheric dynamics explainers and live forecasts"
     desc = (
-        "E–P flux, mountain torque, angular momentum, wave activity flux, eddy heat flux, SSWs, the Hadley cell and "
-        "the dynamic tropopause, explained with live data."
+        "The MJO phase, SSW odds, E–P flux, mountain torque, angular momentum, wave activity flux, eddy heat flux, "
+        "the Hadley cell and the dynamic tropopause, explained with live data."
     )
     ld = {
         "@context": "https://schema.org",

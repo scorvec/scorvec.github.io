@@ -31,6 +31,7 @@ OUT = T.REPO / "guides"
 GUIDES = [
     dict(
         slug="enso",
+        title="How the El Niño monitor works: daily ONI, RONI and Niño-3.4",
         page="/enso.html",
         name="El Niño monitor",
         desc="What each figure of the El Niño monitor shows and how it is made: the daily ONI and RONI estimates and "
@@ -39,6 +40,7 @@ GUIDES = [
     ),
     dict(
         slug="circulation",
+        title="How to read jet stream, wave flux, Walker and Hadley cell charts",
         page="/circulation.html",
         name="circulation page",
         desc="What each figure of the circulation page shows and how it is made: the dynamic tropopause, the North "
@@ -47,6 +49,7 @@ GUIDES = [
     ),
     dict(
         slug="stratosphere",
+        title="How to read polar vortex, SSW and heat flux forecasts",
         page="/stratosphere.html",
         name="stratosphere page",
         desc="What each figure of the stratosphere page shows and how it is made: the polar vortex and the chance of a "
@@ -54,6 +57,7 @@ GUIDES = [
     ),
     dict(
         slug="strat-record",
+        title="QBO, Brewer–Dobson circulation and every SSW since 1980: methods",
         page="/strat-record.html",
         name="stratosphere observations and history page",
         desc="What each figure of the stratosphere observations and history page shows and how it is made: the QBO from radiosondes and its "
@@ -62,6 +66,7 @@ GUIDES = [
     ),
     dict(
         slug="tropical-waves",
+        title="How to read Kelvin and Rossby wave charts: methods",
         page="/tropical-waves.html",
         name="tropical waves page",
         desc="What each figure of the tropical waves page shows and how it is made: the filtered Kelvin, equatorial "
@@ -70,6 +75,7 @@ GUIDES = [
     ),
     dict(
         slug="mjo",
+        title="How to read MJO phase diagrams and forecasts: methods",
         page="/mjo.html",
         name="MJO forecast page",
         desc="What the figures of the MJO forecast page show and how they are made: the time-longitude chart of the "
@@ -77,6 +83,7 @@ GUIDES = [
     ),
     dict(
         slug="ar",
+        title="How to read atmospheric river and IVT maps: methods",
         page="/ar.html",
         name="atmospheric rivers page",
         desc="What each figure of the atmospheric rivers page shows and how it is made: integrated vapour transport "
@@ -84,6 +91,7 @@ GUIDES = [
     ),
     dict(
         slug="seasonal",
+        title="How C3S, SEAS5 and CanSIPS seasonal forecasts are made and read",
         page="/seasonal.html",
         name="seasonal forecasts page",
         desc="What each figure of the seasonal forecasts page shows and how it is made: the seven C3S systems' maps, "
@@ -92,6 +100,7 @@ GUIDES = [
     ),
     dict(
         slug="subseasonal",
+        title="AIFS-SUBS, GEFS and GEPS subseasonal forecasts: methods",
         page="/subseasonal.html",
         name="extended-range outlook, days 1–46",
         desc="How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 "
@@ -100,6 +109,7 @@ GUIDES = [
     ),
     dict(
         slug="ens-anomalies",
+        title="How to read ensemble anomaly maps: methods",
         page="/ens-anomalies.html",
         name="world ensemble maps",
         desc="How the four-ensemble maps are made and read: the days and periods, the anomaly and its dots, the "
@@ -107,6 +117,7 @@ GUIDES = [
     ),
     dict(
         slug="verification",
+        title="How weather models are scored: verification methods",
         page="/verification.html",
         name="model verification page",
         desc="What each view of the model verification page shows and how it is made: every model in one table, the "
@@ -117,6 +128,7 @@ GUIDES = [
     ),
     dict(
         slug="enso-forecasts",
+        title="How ENSO forecasts from C3S and CanSIPS are combined: methods",
         page="/enso-forecasts.html",
         name="ENSO forecasts page",
         desc="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to "
@@ -125,6 +137,7 @@ GUIDES = [
     ),
     dict(
         slug="ssw",
+        title="How a sudden stratospheric warming is forecast: methods",
         page="/ssw.html",
         name="SSW outlook",
         desc="How each answer of the SSW outlook is made: the sudden warming and WMO definitions, weeks 3 to 5, the "
@@ -133,6 +146,7 @@ GUIDES = [
     ),
     dict(
         slug="aam",
+        title="Angular momentum and the length of day: methods",
         page="/aam.html",
         name="angular momentum page",
         desc="How each figure of the angular momentum page is made: the IERS length of day with the tides removed, its "
@@ -143,6 +157,7 @@ GUIDES = [
     ),
     dict(
         slug="monthly-outlook",
+        title="How Claude's long-range forecast is made",
         page="/monthly-outlook.html",
         name="long-range forecast",
         desc="How Claude's long-range forecast is made: the statistical forecast, the blend with C3S, GEFS and GEPS, "
@@ -150,6 +165,7 @@ GUIDES = [
     ),
     dict(
         slug="climate",
+        title="US climate trends by county since 1895: methods",
         page="/climate.html",
         name="US climate trends page",
         desc="How the US climate trends are made: nClimDiv county series since 1895, Theil-Sen trends and their "
@@ -157,6 +173,7 @@ GUIDES = [
     ),
     dict(
         slug="snow",
+        title="Snow cover and depth against normal: methods",
         page="/snow.html",
         name="snow cover and depth page",
         desc="How the snow maps are made: NOAA's IMS analysis, ERA5 and SNODAS, what counts as snow-covered in each, the "
@@ -164,6 +181,7 @@ GUIDES = [
     ),
     dict(
         slug="asos5",
+        title="Five-minute airport temperatures (ASOS): methods",
         page="/asos5.html",
         name="five-minute airport observations",
         desc="How the five-minute airport observations are read and shown: the IEM, NWS and MADIS feeds and their "
@@ -237,7 +255,7 @@ def with_sources(body: str, page: str) -> str:
 
 def guide_page(g: dict) -> str:
     url = f"{T.SITE}/guides/{g['slug']}.html"
-    title = f"Methods: the {g['name']}"
+    title = g["title"]
     body = with_sources(enso_site.in_season((SRC / f"{g['slug']}.html").read_text()).strip(), g["page"])
     toc = contents(body)
     # a link to "#figure" was the page switching figures: here it opens that figure, unless the guide has the section
@@ -308,7 +326,7 @@ def hub_page() -> str:
                     "@type": "ListItem",
                     "position": i + 1,
                     "url": f"{T.SITE}/guides/{g['slug']}.html",
-                    "name": f"Methods: the {g['name']}",
+                    "name": g["title"],
                 }
                 for i, g in enumerate(GUIDES)
             ],

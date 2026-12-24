@@ -8,6 +8,7 @@ Runs in pages.yml after scripts/site/status.py and writes the directory that is 
     the first-parent history (a merge counts as the commit that changed what it brought in). An unchanged file then
     keeps its Last-Modified and ETag from one deploy to the next and a returning browser gets a 304; a fresh checkout
     would date every file to the moment of the deploy;
+  - the dated forecast lines in the pages' own text (now_lines.py);
   - sitemap.xml with a lastmod for every indexable page (no noindex, canonical to itself): a product page by the
     newer of its own data stamp (status.json) and its last commit, any other page by its
     last commit. The pages listed in the committed sitemap.xml keep their order; an indexable page it misses is added.
@@ -34,6 +35,8 @@ import sys
 import time
 from pathlib import Path
 from xml.sax.saxutils import escape
+
+import now_lines
 
 REPO = Path(__file__).resolve().parents[2]
 SITE = "https://scorvec.com"
@@ -243,8 +246,9 @@ def main() -> int:
     except (OSError, ValueError):
         status = {}
         print("::warning::no status.json: product pages are dated by their last commit only", file=sys.stderr)
+    lines = now_lines.fill(out)
     urls = sitemap(out, times, root, status)
-    print(f"artifact: {n} files, {size / 1e6:.0f} MB -> {out}; sitemap: {urls} pages")
+    print(f"artifact: {n} files, {size / 1e6:.0f} MB -> {out}; sitemap: {urls} pages; {lines} dated lines")
     return check(out) if a.check else 0
 
 

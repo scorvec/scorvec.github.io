@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Methods: the extended-range outlook, days 1–46 · Shawn Corvec</title>
+<title>AIFS-SUBS, GEFS and GEPS subseasonal forecasts: methods · Shawn Corvec</title>
 <meta name="description" content="How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 reference, each model&#x27;s reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.">
 <link rel="canonical" href="https://scorvec.com/guides/subseasonal.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Methods: the extended-range outlook, days 1–46">
+<meta property="og:title" content="AIFS-SUBS, GEFS and GEPS subseasonal forecasts: methods">
 <meta property="og:description" content="How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 reference, each model&#x27;s reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.">
 <meta property="og:url" content="https://scorvec.com/guides/subseasonal.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
@@ -19,7 +19,7 @@
 {
  "@context": "https://schema.org",
  "@type": "TechArticle",
- "headline": "Methods: the extended-range outlook, days 1–46",
+ "headline": "AIFS-SUBS, GEFS and GEPS subseasonal forecasts: methods",
  "description": "How the GEPS and GEFS (to day 35) and AIFS-SUBS (to day 46) outlooks are built and what each figure shows: the 1991-2020 reference, each model's reforecast climatology and drift correction, the MJO, weekly maps and terciles, the change since the last run, teleconnections, regimes and scenarios, and how each is scored on the reforecasts.",
  "url": "https://scorvec.com/guides/subseasonal.html",
  "inLanguage": "en",
@@ -47,6 +47,7 @@
   .topic .crumbs a { color: inherit; }
   .topic h1 { text-align: left; margin: 0 0 0.4rem; }
   .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
   .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
   .topic p, .topic li { line-height: 1.6; }
   .topic ul { padding-left: 1.2rem; }
@@ -269,7 +270,7 @@
 <main id="main">
 <article class="topic guide">
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Extended-range outlook, days 1–46</p>
-  <h1>Methods: the extended-range outlook, days 1–46</h1>
+  <h1>AIFS-SUBS, GEFS and GEPS subseasonal forecasts: methods</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/subseasonal.html">Open the extended-range outlook, days 1–46</a></p>
 <nav class="toc" aria-label="Figures"><dl><dt>How every figure is built</dt><dd><a href="#reference">The reference period</a><a href="#climatology">The model climatology and its corrections</a><a href="#caveats">Caveats and data</a><a href="#gefsbuild">GEFS: the reforecast and today&rsquo;s drift</a><a href="#drift">GEFS: the drift correction figure</a></dd><dt>The figures</dt><dd><a href="#mjo">MJO</a><a href="#weekly">Weekly means, weeks 1&ndash;5</a><a href="#probs">Weekly terciles</a><a href="#change">Change against the previous run</a><a href="#telecon">Teleconnections</a><a href="#regimes">Weather regimes</a><a href="#clusters">500&nbsp;hPa scenarios</a><a href="#daily">Daily animation</a><a href="#stratlink">The stratosphere</a></dd></dl></nav>
 <section id="about">
