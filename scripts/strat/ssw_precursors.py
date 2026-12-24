@@ -303,7 +303,7 @@ def fig_enso(R, out):
     ax.set_ylim(0, 0.95)
     ax.set_xlabel("December–February Niño-3.4 (K; model values rescaled to the observed spread)", fontsize=9)
     ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
-    ax.set_ylabel("share of winters with a sudden warming", fontsize=9)
+    ax.set_ylabel("winters with a warming", fontsize=9)
     ax.legend(frameon=False, fontsize=8.2, loc="upper left")
     style(ax)
     ax = fig.add_subplot(gs[1])

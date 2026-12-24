@@ -476,7 +476,7 @@ def main() -> int:
                 + dry_terc
                 + unc
                 + extra,
-                "probability of the below-normal (brown) or above-normal (green) tercile, %",
+                "% chance: below normal (brown), above normal (green)",
                 out / f"rainfc_{sk}_terc_{dom}.webp",
                 grey=[res[w]["dry"] for w in weeks],
             )

@@ -7,7 +7,8 @@ Reads assets/verify/aifs_scores_v2.json (scripts/verify/aifs_station_verify.py) 
   assets/verify/aifs_lead_<truth>_<var>_<region>.webp   RMSE / ACC / bias / activity vs lead, the four series
   assets/verify/aifs_spectra.webp          each series' power as a ratio to the single, days 1, 5, 10
 
-Scores by lead average over the SAME runs for every series (the runs every series has at that lead). Differences, their
+Scores by lead average over the SAME runs for every series (the runs every series has at that lead); the lead figures
+hold the runs fixed across the leads too, so a line's shape is the forecast's and not a change of season. Differences, their
 95 % intervals and p-values come from the file's paired test ("diffs", aifs_station_verify.mean_test); here a cell is
 called significant only when it survives the Benjamini-Hochberg false discovery rate (q = FDR_Q) across every cell of
 the scorecard and has p < ALPHA.
@@ -55,12 +56,20 @@ FDR_Q = 0.10  # false discovery rate over all scorecard cells (3 comparisons x R
 ALPHA = 0.05  # and each cell's own two-sided p
 
 
-def paired_means(R, truth, var, region):
+def whole_runs(S):
+    """The runs that every series has at every lead."""
+    per = S[S.model.isin(MODELS)].groupby("init").apply(lambda g: len(set(zip(g.model, g.lead))), include_groups=False)
+    return set(per.index[per == len(MODELS) * S.lead.nunique()])
+
+
+def paired_means(R, truth, var, region, whole=False):
     """{model: DataFrame(lead -> rmse/acc/bias/act, n)} over the runs every model has at that lead. The RMSE is the
     root-mean-square over the runs (each run's value is itself an rms over the same area, so this is the rms over every
     run's points); ACC, bias and the activity ratio are means. rmse_mean, the plain mean of the runs' RMSEs, is the scale of
-    the scorecard's per-run RMSE differences."""
+    the scorecard's per-run RMSE differences. whole: only the runs scored at every lead."""
     S = R[(R.truth == truth) & (R["var"] == var) & (R.region == region)]
+    if whole:
+        S = S[S.init.isin(whole_runs(S))]
     out = {}
     for lead, g in S.groupby("lead"):
         common = None
@@ -202,12 +211,17 @@ def style():
     return plt
 
 
+def day(init: str) -> str:
+    return f"{pd.Timestamp(init[:8]):%-d %b %Y}"
+
+
 def lead_fig(R, row, out: Path, D):
     plt = style()
     truth, var, region, vlab, tlab, rlab = row
-    P = paired_means(R, truth, var, region)
+    P = paired_means(R, truth, var, region, whole=True)
     if "single" not in P:
         return False
+    runs = sorted(whole_runs(R[(R.truth == truth) & (R["var"] == var) & (R.region == region)]))
     fig, axs = plt.subplots(2, 2, figsize=(11.5, 7.4))
     u = UNIT[var]
     for ax, (k, lab) in zip(
@@ -241,11 +255,10 @@ def lead_fig(R, row, out: Path, D):
         ax.set_xticks(range(1, 11))
         ax.set_xlim(0.7, 10.3)
         ax.set_xlabel("lead (days)", fontsize=9.5)
-    n = int(P["single"]["n"].median())
     _fit_width(
         fig,
         fig.suptitle(
-            f"{vlab} vs {tlab}, {rlab} — mean over the same runs at each lead (median {n} runs per lead)",
+            f"{vlab} vs {tlab}, {rlab} — mean over the same {len(runs)} runs at every lead",
             x=0.01,
             ha="left",
             fontsize=13.5,
@@ -258,7 +271,7 @@ def lead_fig(R, row, out: Path, D):
     fig.text(
         0.01,
         0.005,
-        f"AIFS single and AIFS-ENS, 00Z + 12Z runs {D['_first']}–{D['_last']}; all series truncated at "
+        f"AIFS single and AIFS-ENS, 00Z + 12Z runs {day(runs[0])} to {day(runs[-1])}; all series truncated at "
         f"T{D.get('lmax_t', 120)} before scoring. Whether two lines differ significantly: see the scorecard.",
         fontsize=8.6,
         color="#6f6b64",

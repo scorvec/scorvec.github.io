@@ -208,7 +208,7 @@ window.STAGE = {
           ratio: function (a) { return a === "all" ? "1440/830" : "1040/590"; },
           img: function (a, b, c) { return c === "runs" ? "assets/sst/runs/upperstrat_" + a + ".webp" : "assets/sst/upperstrat_" + (c === "sec" ? "sec" : "ts") + "_" + a + "_" + b + ".webp"; },
           bust: "hourly", about: "about-upperstrat", fit: false,
-          cap: function (a, b, c) { var m = {gefs: "GEFS", gfs: "GFS", geos: "GEOS FP", gdps: "GDPS", all: "All four models"}[a]; return c === "runs" ? m + ": the last runs, raw output." : c === "map" ? m + (a === "gefs" ? " control" : "") + ", 00Z, analysis to day 10, raw output." : "GEOS FP analyses, then " + (a === "all" ? "every model" : m) + "; raw output."; }},
+          cap: function (a, b, c) { var m = {gefs: "GEFS", gfs: "GFS", geos: "GEOS FP", gdps: "GDPS", all: "Every model"}[a]; return c === "runs" ? m + ": the last runs, raw output." : c === "map" ? m + (a === "gefs" ? " control" : "") + ", 00Z, analysis to day 10, raw output." : "GEOS FP analyses, then " + (a === "all" ? "every model" : m) + "; raw output."; }},
   vwinds: {label: "Vortex winds", a: {label: "Level", items: [["vortex_10","10 hPa"],["vortex_100","100 hPa"]]},
           b: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
           c: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},

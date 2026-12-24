@@ -15,8 +15,7 @@ regions   ocean cells of the equatorial Pacific (5°S-5°N, 160°E-80°W), the t
           120°E-80°W) and the whole Pacific (60°S-60°N, PACIFIC), area-weighted
 events    the El Niños of nino_history.json since 1979 at moderate strength or more, by month from January of
           the onset year; the running total starts on 1 June of that year
-maps      the last 30 days' mean and the anomaly added up since 1 June, over the tropical Pacific and the globe,
-          coloured only where they lie outside the 10th-90th percentile of the same months in 1979 to last year
+maps      the last 30 days' mean and the anomaly added up since 1 June, over the tropical Pacific and the globe
 where     GODAS's 0-300 m heat (heat_release_ocean): the Pacific by latitude through the event, and what each band of
           latitudes gained after the equatorial heat's peak, against past events
 
@@ -626,20 +625,12 @@ def where_figures(evs: list[dict], hc: pd.Series, out: Path, out_map: Path) -> N
         )
 
     change = heat[-1] - heat[months.get_loc(top)]
-    usual = np.stack(
-        [
-            heat[k + stage] - heat[k]
-            for k in range(len(months) - stage)
-            if months[k].month == top.month and months[k] < top
-        ]
-    )
     _, _, rest = D.read("godas_monthly")
     draw_map(
         change,
-        outside(change, usual),
         rest["wet"].astype("float64"),
         f"Change in the upper ocean's heat, {top.strftime('%B')} to {last.strftime('%B %Y')}",
-        "Coloured: only where it lies outside the 10th–90th percentile of the same months' change since 1980. Top 300 m, against normal. NCEP GODAS.",
+        "Top 300 m, against a normal that follows the trend since 1980. NCEP GODAS.",
         out_map,
         levels=[-4, -3, -2, -1.5, -1, -0.5, -0.25, 0.25, 0.5, 1, 1.5, 2, 3, 4],
         label="GJ/m² gained since the peak",
@@ -695,21 +686,15 @@ def daily_figure(d: dict, out: Path, last: int = 120) -> None:
     plt.close(fig)
 
 
-def outside(now: np.ndarray, past: np.ndarray) -> np.ndarray:
-    """True where `now` lies outside the 10th-90th percentile of `past` (year, lat, lon)."""
-    lo, hi = np.percentile(past, [10, 90], axis=0)
-    return (now < lo) | (now > hi)
-
-
 def draw_map(
-    field, shown, ocean, title: str, sub: str, out: Path, levels=LEVELS, colours="RdBu_r", label=None, area="pac"
+    field, ocean, title: str, sub: str, out: Path, levels=LEVELS, colours="RdBu_r", label=None, area="pac"
 ) -> None:
     from matplotlib.colors import BoundaryNorm
 
     fig, ax, H, pc = MS.open_map(extent=AREAS[area], central=200)
     cmap = plt.get_cmap(colours, len(levels) + 1)
     norm = BoundaryNorm(levels, cmap.N, extend="both")
-    z = np.where(shown & (ocean > 0), field, np.nan)
+    z = np.where(ocean > 0, field, np.nan)
     cf = ax.pcolormesh(
         D.LON, D.LAT, np.ma.masked_invalid(z), cmap=cmap, norm=norm, transform=pc, zorder=1, shading="nearest"
     )
@@ -725,40 +710,33 @@ def draw_map(
 
 
 def since(d: dict, key: str, start: pd.Period) -> tuple:
-    """The anomaly added up since the start of a month, GJ/m² -> (field, last day, the months and their days that went
-    into it): the monthly means, then the days after them."""
+    """The anomaly added up since the start of a month, GJ/m² -> (field, last day): the monthly means, then the days
+    after them."""
     months, per_day = d["months"], 86400.0 / 1e9
     on = months >= start
     total = np.tensordot(months[on].days_in_month.to_numpy().astype("float64"), d["monthly"][key][on], 1) * per_day
-    spans, end = [(p, p.days_in_month) for p in months[on]], months[-1].end_time.normalize()
+    end = months[-1].end_time.normalize()
     if d["days"].size:
         held = np.isfinite(d["daily"][key]).all((1, 2)) & (d["days"] > end)
         after = d["days"][held]
         if len(after) and (after[-1] - end).days == len(after):  # unbroken from the last monthly mean
             total = total + d["daily"][key][held].sum(0) * per_day
             end = after[-1]
-            spans += [(p, int((after.to_period("M") == p).sum())) for p in after.to_period("M").unique()]
-    return total, end, spans
+    return total, end
 
 
 def maps(d: dict, key: str, evs: list[dict]) -> None:
-    months, m = d["months"], d["monthly"][key]
-    past = months.year < months[-1].year
-    name = MEASURES[key]
-    tail = (
-        "Coloured: only where it lies outside the 10th–90th percentile of the same months in 1979 to last year. JRA-3Q"
-    )
+    months, name = d["months"], MEASURES[key]
+    tail = "Against a normal that follows the trend since 1979. JRA-3Q"
     boxes = " Boxes: two of the charts' regions."
     held = np.isfinite(d["daily"][key]).all((1, 2)) if d["days"].size else np.zeros(0, bool)
     if held.sum() >= 30:
         t = d["days"][held][-30:]
         now = d["daily"][key][held][-30:].mean(0)
-        shown = outside(now, m[past & (months.month == t[15].month)])
         src = " with GDPS for the newest days." if (d["source"][held][-30:] == "gdps").any() else "."
         for area in ("pac", "glob"):
             draw_map(
                 now,
-                shown,
                 d["ocean"],
                 f"{name}: {t[0]:%-d %B} to {t[-1]:%-d %B %Y}",
                 tail + src + (boxes if area == "pac" else ""),
@@ -770,17 +748,10 @@ def maps(d: dict, key: str, evs: list[dict]) -> None:
     start = pd.Period(f"{cur['onset']}-{START_MONTH:02d}", "M") if cur else None
     if cur is None or months[-1] < start:
         return
-    now, end, spans = since(d, key, start)
-    same = []
-    for y in range(1979, months[-1].year):
-        idx = [months.get_indexer([p + 12 * (y - cur["onset"])])[0] for p, _ in spans]
-        if y != cur["onset"] and min(idx) >= 0 and past[idx].all():
-            same.append(sum(m[k] * (n * 86400.0 / 1e9) for k, (_, n) in zip(idx, spans)))
-    shown = outside(now, np.stack(same))
+    now, end = since(d, key, start)
     for area in ("pac", "glob"):
         draw_map(
             now,
-            shown,
             d["ocean"],
             f"{name}, added up from 1 {start.strftime('%B')} to {end:%-d %B %Y}",
             tail + "." + (boxes if area == "pac" else ""),

@@ -1327,7 +1327,7 @@ def section_stats(Z, days, lat, R):
         anom = xm - adj
         z = anom / np.sqrt(var_ia + var_mu + var_seam + var_x)
         p = np.where(dom, B.norm_p(z), np.nan)
-        # tested over the whole domain; shaded and counted only where the difference is also >= SEC_MIN (practical size)
+        # tested over the whole domain; outlined and counted only where the difference is also >= SEC_MIN (practical size)
         sig = B.bh_fdr(p, 0.10) & (np.abs(anom) * DAY >= SEC_MIN)
         out[key] = {"mean": xm, "normal": normal, "adj": adj, "anom": anom, "sig": sig, "n": int(w.sum())}
     out["window"] = (days[w].min(), days.max())
@@ -1336,7 +1336,7 @@ def section_stats(Z, days, lat, R):
 
 SEC_LV = [-8, -4, -2, -1, -0.5, -0.25, 0.25, 0.5, 1, 2, 4, 8]
 SEC_CL = [-4, -2, -1, -0.5, 0.5, 1, 2, 4]  # normal contours (display-smoothed 1.5 deg in latitude)
-SEC_MIN = 0.25  # m/s/day: smaller significant differences are not shaded
+SEC_MIN = 0.25  # m/s/day: smaller significant differences are not outlined
 
 
 def fig_sections(sec, lat, path):
@@ -1387,11 +1387,13 @@ def fig_sections(sec, lat, path):
                     ax.clabel(cs, fontsize=7, fmt=lambda v: f"{v:g}", inline_spacing=1)
                 ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=INK)
             else:
-                an = np.where(s["sig"][k], s["anom"][k] * DAY, np.nan)[:, lm]
+                an = s["anom"][k][:, lm] * DAY
                 ax.pcolormesh(la, p, np.ma.masked_invalid(an), cmap=cmap, norm=norm, shading="nearest")
                 nsig = int(s["sig"].sum())
+                if nsig:
+                    ax.contour(la, p, s["sig"][k][:, lm].astype(float), levels=[0.5], colors="#0b6b3a", linewidths=1.6)
                 ax.set_title(
-                    f"anomaly, significant points only ({nsig})" if nsig else "anomaly: no significant point",
+                    "difference; green outline: significant" if nsig else "difference; no point is significant",
                     loc="left",
                     fontsize=10,
                     color=INK,
@@ -1429,7 +1431,7 @@ def fig_sections(sec, lat, path):
         0.058,
         0.925,
         "Top: the mean (shaded) with the MERRA-2 normal for the same days on the GEOS FP scale (contours). "
-        "Bottom: the difference, shaded only where significant.",
+        "Bottom: the difference from that normal.",
         fontsize=10,
         color=MUTED,
         va="top",
@@ -1438,7 +1440,7 @@ def fig_sections(sec, lat, path):
         "Test per point: z against MERRA-2's year-to-year spread of 30-day means (never less than GEOS FP's own sampling noise) "
         "plus the errors of the normal and of the 2018–19 adjustment;\n"
         f"false-discovery rate 10 % over 100–1 hPa and 80°S–80°N, and significant differences under {SEC_MIN} m s⁻¹ per day are "
-        "not shaded. GEOS FP's drag is compared with MERRA-2's scaled by their measured ratio.\n"
+        "not outlined. GEOS FP's drag is compared with MERRA-2's scaled by their measured ratio.\n"
         "Normals: resolved waves from MERRA-2 GMI (00Z every 10th day, 1991–2019); gravity-wave drag and increment from MERRA-2 "
         "monthly tendencies 2005–2024."
     )

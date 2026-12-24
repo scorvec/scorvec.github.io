@@ -57,7 +57,7 @@ import upperstrat_data as UD
 
 CLIM = HERE / "reference" / "upperstrat_clim.nc"
 ORDER = ["gefs", "gfs", "geos", "gdps"]
-NAME = {"gefs": "GEFS", "gfs": "GFS", "geos": "GEOS FP", "gdps": "GDPS", "all": "All four models"}
+NAME = {"gefs": "GEFS", "gfs": "GFS", "geos": "GEOS FP", "gdps": "GDPS", "all": "Every model"}
 # validated with the dataviz palette checker on the white figure ground (worst adjacent CVD dE 10.2, normal 17.0)
 COL = {"gefs": "#c0392b", "gfs": "#2563b8", "geos": "#0e8f6e", "gdps": "#9a6700"}
 INK, MUTED, GRID, CLIMC, BAND = "#1c2430", "#6f6b64", "#d9dde2", "#6f6b64", "#e6e8ec"
@@ -472,7 +472,7 @@ def render_sec(M, tail, clim, which, hemi, path):
             cu, ct = section_panel(au, at, M, m, tail, clim, hemi, TAIL_SEC_ALL, show_y=(k == 0), cm_u=cm_u, cm_t=cm_t)
             lab = f"{NAME[m]}{' mean' if m == 'gefs' else ''} · {cyc(M[m]['init'])}"
             au.set_title(lab, loc="left", fontsize=11, fontweight="bold", color=COL[m])
-        title = f"All four models · u at 60°{ns(hemi)} and polar-cap temperature anomaly, 100 → 1 hPa, {hemi_word(hemi)} Hemisphere"
+        title = f"{', '.join(NAME[m] for m in models)} · u at 60°{ns(hemi)} and polar-cap temperature anomaly, 100 → 1 hPa, {hemi_word(hemi)} Hemisphere"
         sub = (
             f"Last {TAIL_SEC_ALL} days = GEOS FP analyses (left of the black line), then each model to its own range. "
             f"Same colour scale in every panel. Raw output; T anomaly against MERRA-2 {period(clim, hemi)}."

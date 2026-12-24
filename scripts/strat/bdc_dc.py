@@ -1071,6 +1071,16 @@ def index_stats(C, S, key, an, off, nm):
     }
 
 
+def trailing_normal(C, key, days, nm):
+    """The MERRA-2 normal and the year-to-year sd of the WIN-day mean ending on each day: what a trailing mean is
+    compared with. The normal of the last day alone runs ahead of it through the autumn's seasonal rise."""
+    back = pd.date_range(days[0] - pd.Timedelta(days=WIN - 1), days[-1], freq="D")
+    doy = cday(back)
+    both = pd.DataFrame({"mu": clim_at(C, f"{key}_mean", doy), "sd": band_sd(C, key, doy, nm)}, index=back)
+    both = both.rolling(WIN).mean().reindex(days)
+    return both["mu"].to_numpy(), both["sd"].to_numpy()
+
+
 YLIM = {"F70": (0, 12), "F100": (0, 18)}  # fixed scales; the top steps up by 2 only if a line needs it
 
 
@@ -1090,14 +1100,12 @@ def fig_upwelling(C, an, fc, cyc, stats, notes, off, nm, path):
     t0 = an.index.min() + pd.Timedelta(days=WIN - 1)
     t1 = fc.index.max() + pd.Timedelta(days=1)
     days = pd.date_range(t0 - pd.Timedelta(days=1), t1, freq="D")
-    doy = cday(days)
     fig = plt.figure(figsize=(12.4, 7.9), dpi=130)
     gs = fig.add_gridspec(2, 1, height_ratios=[1.55, 1], hspace=0.28, left=0.058, right=0.978, top=0.88, bottom=0.135)
     for i, (key, lev) in enumerate((("F70", 70), ("F100", 100))):
         ax = fig.add_subplot(gs[i])
         _style(ax)
-        mu = clim_at(C, f"{key}_mean", doy)
-        sd = band_sd(C, key, doy, nm[key])
+        mu, sd = trailing_normal(C, key, days, nm[key])
         ax.fill_between(
             days, mu - 1.2816 * sd, mu + 1.2816 * sd, color=BAND, lw=0, label="MERRA-2 10–90 % range of 30-day means"
         )
@@ -1277,10 +1285,9 @@ def fig_section(C, sec, lat, cyc, off, path):
     # contours: the mean circulation, tropics filled, smoothed in latitude for display only (1.5-deg Gaussian)
     mean = gaussian_filter1d(fill_tropics(sec["mean"], lat), 1.5, axis=1, mode="nearest")[k]
     clim = sec["clim"][k]
-    # shading: strength vs normal in % (+ = stronger in either hemisphere), significant cells only
-    floor = 0.05 * np.nanmax(np.abs(clim), axis=1, keepdims=True)
+    # shading: strength vs normal in % (+ = stronger in either hemisphere); the significant cells are outlined
+    floor = 0.1 * np.nanmax(np.abs(clim), axis=1, keepdims=True)
     pct = np.where(np.abs(clim) > floor, 100 * sec["anom"][k] * np.sign(clim) / np.abs(clim), np.nan)
-    shade = np.where(sec["sig"][k], pct, np.nan)
     lv = [-100, -60, -40, -25, -10, 10, 25, 40, 60, 100]
     cols = ["#3b4f8f", "#5a78b4", "#8ea8d2", "#c3d1e8", "#ffffff", "#f3c9a8", "#e59c6c", "#cc6a3a", "#9c3f1c"]
     cmap = ListedColormap(cols)
@@ -1292,12 +1299,15 @@ def fig_section(C, sec, lat, cyc, off, path):
     cf = ax.contourf(
         lat,
         p,
-        np.ma.masked_invalid(shade) if np.isfinite(shade).any() else np.zeros_like(pct),
+        np.ma.masked_invalid(pct),
         levels=lv,
         cmap=cmap,
         norm=norm,
         extend="both",
     )
+    nsig = int(sec["sig"].sum())
+    if nsig:
+        ax.contour(lat, p, sec["sig"][k].astype(float), levels=[0.5], colors="#0b6b3a", linewidths=1.8)
     cl = np.array([0.1, 0.2, 0.5, 1, 2, 5, 10, 20])
     cs1 = ax.contour(lat, p, mean, levels=cl, colors=INK, linewidths=0.95)
     cs2 = ax.contour(lat, p, mean, levels=-cl[::-1], colors=INK, linewidths=0.95, linestyles="dashed")
@@ -1347,14 +1357,13 @@ def fig_section(C, sec, lat, cyc, off, path):
         color=MUTED,
         va="top",
     )
-    nsig = int(sec["sig"].sum())
     cax = fig.add_axes([0.30, 0.178, 0.45, 0.023])  # was 0.155: its label touched the footnote
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal", ticks=lv)
     cb.ax.tick_params(labelsize=8.5, colors=INK)
     cb.outline.set_visible(False)
     cb.set_label("weaker ← circulation strength, % of MERRA-2 normal → stronger", fontsize=9.5, color=INK)
     foot = (
-        f"Shading only where significant: z-test per point against MERRA-2 ({len(C['years'])} years {C['years'][0]}–"
+        f"Shading: the whole difference. Test: z per point against MERRA-2 ({len(C['years'])} years {C['years'][0]}–"
         f"{C['years'][-1]}; day-to-day and year-to-year variance),\nfalse-discovery rate 10 % over 100–1 hPa and 15–80°."
         + (
             f" The GEOS FP–MERRA-2 difference measured on {off['n']} same days in 2018–19 (a seasonal fit) is removed first."
@@ -1362,7 +1371,12 @@ def fig_section(C, sec, lat, cyc, off, path):
             else ""
         )
         + "\n"
-        + (f"{nsig} points pass." if nsig else "No point passes: no significant anomaly in this window.")
+        + (
+            "Green outline: significant."
+            if nsig
+            else "No point is significant: the shading is within the usual spread."
+        )
+        + " Blank: the normal circulation is too weak for a percentage."
     )
     fig.text(0.065, 0.02, foot, fontsize=8.8, color=MUTED, va="bottom", linespacing=1.45)
     house.clear(fig)
@@ -1517,8 +1531,7 @@ def render():
     for key in ("F70", "F100"):
         delta = 0.0 if off is None else offset_at(off, key, cday(both.index))[0]
         run = (both[key] - delta).rolling(f"{WIN}D", min_periods=minp).mean()
-        mu = clim_at(C, f"{key}_mean", cday(days))
-        sd = band_sd(C, key, cday(days), nm[key])
+        mu, sd = trailing_normal(C, key, days, nm[key])
         ser[key] = {
             f"{t:%Y-%m-%d}": {
                 "geosfp_30d": (round(float(run[t]), 2) if t in run.index and np.isfinite(run[t]) else None),

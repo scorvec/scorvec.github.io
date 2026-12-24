@@ -93,7 +93,7 @@ RAOB_VARS = ("z500", "t850")  # what a radiosonde can verify (2 m temperature it
 CLIMO_ST = DATA / "clim" / "station_climo.npz"
 CLIMO_URL = "https://raw.githubusercontent.com/scorvec/scorvec.github.io/skewt-climo/climo/{gid}.json"
 KEEP_CYCLES = 400  # archive retention on the branch (~200 days of 2 cycles)
-GRID_DAYS = 12  # keep the 1.5° grids this long (ERA5 lags ~6 d), then strip them
+GRID_DAYS = 21  # keep the 1.5° grids this long: the last lead verifies on day 10 and ERA5 follows ~6 days later
 MIN_BLOCK = 4  # shortest bootstrap block, in runs (2 days of 00Z + 12Z)
 
 
@@ -1006,8 +1006,8 @@ def verify(merge_from=()) -> int:
     else:
         print("no newly verifiable cycles")
     # retention on the branch: the 1.5° grids (10 MB/cycle) are only needed
-    # until ERA5 has caught up (~6 days), so archives older than GRID_DAYS are
-    # rewritten with just the station samples and spectra (~0.2 MB); whole
+    # until ERA5 has caught up with their last lead, so archives older than GRID_DAYS
+    # are rewritten with just the station samples and spectra (~0.2 MB); whole
     # cycles beyond KEEP_CYCLES are dropped.
     cutoff = pd.Timestamp.utcnow().tz_localize(None) - pd.Timedelta(days=GRID_DAYS)
     for f in sorted(ST_ARCHIVE.glob("*.npz")):
