@@ -1,5 +1,5 @@
-"""Every long-running station's temperature records: the highest high and lowest low of each calendar date, each month and
-the whole record, with the year each was set.
+"""Every long-running station's temperature records: the highest and the lowest high, and the lowest and the highest low, of
+each calendar date, each month and the whole record, with the year each was set.
 
     python records_ref.py --base base.npz --out ref.npz [--full] [--world world.json]
 
@@ -8,9 +8,10 @@ patchy, so days it lacks are filled from NOAA's Synoptic Summary of the Day v2 (
 SLACK of what the station has recorded in that month. A station counts with MIN_YEARS of both highs and lows and a report since
 RECENT. --full reads every year up to last year into the base; without it the base is read and only this year added.
 
-ref.npz: ids, name, country, wmo, lat, lon, elev, first and, for k in (hi, lo): {k}_v, {k}_y, {k}_n (station x 366: value in tenths
+ref.npz: ids, name, country, wmo, lat, lon, elev, first and, for k in KINDS (hi the warmest high, lo the
+coldest low, hx the coldest high, lx the warmest low): {k}_v, {k}_y, {k}_n (station x 366: value in tenths
 of a degree, year, years held), {k}_mv, {k}_md (station x 12: value, date), {k}_av, {k}_ad, {k}_yrs (station), {k}_norm (station x 366:
-the mean of the date since 1991, smoothed over 15 days). Lows are held with their sign turned, so a record is always the largest."""
+the mean of the date since 1991, smoothed over 15 days). lo and hx are held with their sign turned, so a record is always the largest."""
 
 import argparse
 import csv
@@ -32,7 +33,7 @@ AGENT = {"User-Agent": "station-records/1.0"}
 MIN_YEARS, RECENT, FIRST, SSOD_FIRST = 30, 2015, 1850, 2000
 SLACK = 20  # tenths: a filled value further beyond the station's own monthly record is taken for an error
 NONE = -32768
-KINDS = {"hi": "TMAX", "lo": "TMIN"}
+KINDS = {"hi": ("TMAX", 1), "lo": ("TMIN", -1), "hx": ("TMAX", -1), "lx": ("TMIN", 1)}  # the element, and its sign
 META = ("ids", "name", "country", "wmo", "lat", "lon", "elev")
 
 
@@ -54,7 +55,7 @@ def listing(base: str, prefix: str) -> list[str]:
 def stations() -> dict[str, np.ndarray]:
     span: dict[str, dict] = {}
     for line in get(GHCN + "ghcnd-inventory.txt").decode().splitlines():
-        if line[31:35] in KINDS.values():
+        if line[31:35] in ("TMAX", "TMIN"):
             span.setdefault(line[:11], {})[line[31:35]] = (int(line[36:40]), int(line[41:45]))
     long = {
         k for k, v in span.items() if len(v) == 2 and all(b - a + 1 >= MIN_YEARS and b >= RECENT for a, b in v.values())
@@ -128,7 +129,7 @@ def add_year(s: dict, year: int, x: dict[str, np.ndarray]) -> None:
 def ghcn_year(year: int, index: pd.Series) -> dict[str, np.ndarray]:
     days = len(slots(year)[0])
     out = {k: np.full((len(index), days), NONE, "int16") for k in KINDS}
-    for k, element in KINDS.items():
+    for element in ("TMAX", "TMIN"):
         keys = listing(GHCN, f"parquet/by_year/YEAR={year}/ELEMENT={element}/")
         with ThreadPoolExecutor(8) as pool:
             parts = list(
@@ -144,7 +145,9 @@ def ghcn_year(year: int, index: pd.Series) -> dict[str, np.ndarray]:
         f = pd.concat(parts)
         f = f[f.Q_FLAG.isna() & f.ID.isin(index.index) & f.DATA_VALUE.between(-900, 600)]
         day = pd.to_datetime(f.DATE.astype(str), format="%Y%m%d").dt.dayofyear.to_numpy() - 1
-        out[k][index[f.ID].to_numpy(), day] = f.DATA_VALUE.to_numpy() * (1 if k == "hi" else -1)
+        for k, (e, sign) in KINDS.items():
+            if e == element:
+                out[k][index[f.ID].to_numpy(), day] = f.DATA_VALUE.to_numpy() * sign
     return out
 
 
@@ -186,11 +189,11 @@ def ssod_fill(year: int, x: dict, s: dict, meta: dict, index: pd.Series) -> int:
             for r in (first, *rows):
                 try:
                     j = datetime.strptime(r[c["DATE"]], "%Y-%m-%d").timetuple().tm_yday - 1
-                    values = {"hi": float(r[c["max_temperature"]]), "lo": -float(r[c["min_temperature"]])}
+                    both = {"TMAX": float(r[c["max_temperature"]]), "TMIN": float(r[c["min_temperature"]])}
                 except (ValueError, IndexError):
                     continue
-                for k, v in values.items():
-                    t = round(v * 10)
+                for k, (e, sign) in KINDS.items():
+                    t = sign * round(both[e] * 10)
                     top = int(s[f"{k}_mv"][i, month[j]])
                     if abs(t) < 900 and x[k][i, j] == NONE and top > NONE and t <= top + SLACK:
                         x[k][i, j] = t
