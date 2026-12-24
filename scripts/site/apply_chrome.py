@@ -571,6 +571,7 @@ PAGES = [
     dict(path="ssw.html", mode="site-header"),  # the days 1-15 sudden-warming summary (scripts/strat/ssw_summary.py)
     dict(path="aam.html", mode="site-header"),  # angular momentum and the length of day (scripts/mjo/src/aam_page.py)
     dict(path="tropical-waves.html", mode="after-body", tabs="enso"),  # every tropical-wave product
+    dict(path="goes.html", mode="after-body"),  # GOES-East full-disc viewer (scripts/goes), WebGL; unlisted trial
     dict(path="satellite.html", mode="after-body"),  # the infrared loops (scripts/sst/pacific_satellite.py)
     dict(
         path="subseasonal.html", mode="site-header", fixes=[]
