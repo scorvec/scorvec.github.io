@@ -254,7 +254,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PATHS="assets/verification/scores.json assets/verification/stations.json assets/verification/precip_maps.json assets/verification/wind_dist.json"
-          PATHS="$PATHS $(echo assets/verification/scores_{30,90,180,365,all}.json assets/verification/stations_{30,90}.json)"
+          PATHS="$PATHS $(echo assets/verification/scores_{30,90,180,365,current,all}.json assets/verification/stations_{30,90}.json)"
           PATHS="$PATHS $(echo assets/verification/ens_scores_{30,90,180,365,all}.json) assets/verification/figs.json"
           for i in 1 2 3 4 5; do
             timeout 120 git fetch --filter=blob:none origin main || { sleep 5; continue; }
@@ -267,3 +267,7 @@ jobs:
             sleep 5
           done
           echo "push failed after retries"; exit 1
+      - name: Observations all in
+        # last, and red when a source is failing: the scores are out by now, but the runs that need it wait
+        if: ${{ !cancelled() && !inputs.figures }}
+        run: python scripts/verify/obs_check.py --db "$MVERIFY_DB"
