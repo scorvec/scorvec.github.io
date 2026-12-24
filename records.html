@@ -19,19 +19,21 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html { --hot: #b8321f; --cold: #1f5fa8; }
+  .is-h { --c: #b8321f; --deep: #8a2010; --mid: #f0b3a4; --soft: #f9ddd6; --wash: #fdf4f1; }
+  .is-l { --c: #1f5fa8; --deep: #143f73; --mid: #a9c8ea; --soft: #d6e5f6; --wash: #f1f6fc; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
   main { max-width: min(94vw, 2000px); margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
   h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1); line-height: 1.15; margin: 0.4rem 0 0.4rem; }
   h2 { font-family: var(--serif); font-weight: 500; font-size: var(--t-h2); margin: 1.8rem 0 0.4rem; }
   .lede { color: var(--ink2); font-size: var(--t-lede); margin: 0 0 1rem; max-width: 110ch; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; margin: 0 0 0.8rem; }
-  .tile { padding: 0.6rem 1rem 0.7rem; }
+  .tile { padding: 0.6rem 1rem 0.7rem; background: var(--wash); border-top: 4px solid var(--c); }
   .tile + .tile { border-left: 1px solid var(--rule); }
-  .tile .l { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
+  .tile .l { color: var(--deep); display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
   .tile dl { display: flex; flex-wrap: wrap; gap: 0.1rem 1.6rem; margin: 0.2rem 0 0; }
   .tile dl div { display: flex; flex-direction: column-reverse; }
   .tile dt { font-size: 0.9rem; color: var(--ink2); }
-  .tile dd { margin: 0; font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+  .tile dd { margin: 0; color: var(--c); font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
   .tile p { margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }
   .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4rem; margin: 0 0 0.6rem; }
   .ctl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
@@ -39,7 +41,8 @@
   .step button { font: 600 1rem var(--sans); min-width: 2.5rem; height: 2.5rem; color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
   .step button:disabled { opacity: 0.4; cursor: default; }
   .step output { font-weight: 600; min-width: 8.2rem; text-align: center; }
-  .map { position: relative; height: clamp(340px, calc(100svh - 330px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
+  .stage { position: relative; }
+  .map { position: relative; height: clamp(380px, calc(100svh - 440px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
   .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   .map canvas.drag { cursor: grabbing; } .map canvas.over { cursor: pointer; }
   .map canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -50,16 +53,28 @@
   .pop b { display: block; } .pop .v { font-size: 1.35rem; font-weight: 600; line-height: 1.3; } .pop .k { font-weight: 600; }
   .pop .q { color: var(--muted); }
   .hot { color: var(--hot); } .cold { color: var(--cold); }
-  .key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.2rem; margin: 0.5rem 0 0; font-size: 0.95rem; color: var(--ink2); }
-  .key span, .tile .l { white-space: nowrap; } .key span { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .key svg, .tile svg { flex: none; }
+  .key { position: absolute; left: 10px; bottom: 10px; width: auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,0.12); font-size: 0.95rem; line-height: 1.2; pointer-events: none; }
+  .key th, .key td { border: 0; padding: 0.16rem 0.5rem; text-align: center; vertical-align: middle; font-size: inherit; color: var(--ink); }
+  .key tr > :first-child { text-align: left; font-weight: 400; padding-left: 0.75rem; } .key tr > :last-child { padding-right: 0.75rem; }
+  .key thead th, .key thead th:first-child { font-weight: 600; padding-top: 0.45rem; padding-bottom: 0; } .key thead .hot { color: var(--hot); } .key thead .cold { color: var(--cold); }
+  .key tfoot td { color: var(--ink2); border-top: 1px solid var(--rule); padding: 0.35rem 0.75rem 0.45rem; }
+  .key svg { display: block; margin: 0 auto; } .key tfoot svg { display: inline-block; vertical-align: middle; margin-right: 0.4rem; }
+  .tile .l { white-space: nowrap; } .tile svg { flex: none; }
   .more { margin: 0.5rem 0 0; font-size: 0.95rem; } .more a { color: var(--accent); }
   .wrap { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 1rem; }
-  th { text-align: left; font-size: 0.9rem; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--edge); padding: 0.35rem 0.8rem 0.35rem 0; }
-  td { border-bottom: 1px solid var(--rule); padding: 0.4rem 0.8rem 0.4rem 0; vertical-align: top; }
-  td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 0.18em; }
+  #list th { text-align: left; font-size: 0.95rem; font-weight: 600; color: #fff; background: #22384f; padding: 0.5rem 0.8rem; white-space: nowrap; }
+  #list th:first-child { border-radius: 6px 0 0 0; } #list th:last-child { border-radius: 0 6px 0 0; }
+  #list td { background: var(--wash); border-bottom: 1px solid var(--soft); padding: 0.45rem 0.8rem; vertical-align: middle; }
+  #list td:first-child { border-left: 5px solid var(--c); } #list tr:hover td { background: var(--soft); }
+  #list .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #list .v { color: var(--c); font-size: 1.15rem; font-weight: 600; }
+  #list button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c); text-underline-offset: 0.18em; }
+  .tag { display: inline-block; border-radius: 999px; padding: 0.12rem 0.7rem; font-size: 0.95rem; font-weight: 600; white-space: nowrap; color: var(--deep); background: var(--soft); }
+  .tag.m { background: var(--mid); } .tag.a { color: #fff; background: var(--c); }
+  .tag.s { display: none; }
+  .by { display: grid; grid-template-columns: 4.2rem minmax(3rem, 9rem); align-items: center; gap: 0.5rem; }
+  .by i { height: 0.7rem; border-radius: 0 4px 4px 0; background: var(--c); }
   .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
   .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
   @media (max-width: 760px) {
@@ -68,7 +83,9 @@
     .tile dd { font-size: 1.1rem; } .tile p { font-size: 0.875rem; line-height: 1.3; }
     .ctl { gap: 0.4rem 0.6rem; } .ctl .cl { display: none; } .ctl > :has(#tiers) { order: 1; } .ctl > .step { order: 2; } .lede { margin-bottom: 0.7rem; }
     .map { height: clamp(320px, 62svh, 640px); }
-    td.c, th.c { display: none; }
+    #list .c { display: none; } #list th, #list td { padding-left: 0.4rem; padding-right: 0.4rem; } #list th { white-space: normal; }
+    #list .o { white-space: normal; } #list td .s { display: block; width: fit-content; margin-top: 0.3rem; padding: 0.08rem 0.45rem; font-size: 0.875rem; white-space: normal; border-radius: 10px; } #list .g { display: none; } #list .p { display: block; }
+    .key { position: static; width: 100%; margin: 0.5rem 0 0; box-shadow: none; }
   }
 </style>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
@@ -275,12 +292,14 @@
   <div><span class="cl" id="l-tier">Records</span><span class="pills" id="tiers" role="group" aria-labelledby="l-tier"><button type="button" data-v="d">All</button><button type="button" data-v="m">For the month</button><button type="button" data-v="a">All-time</button></span></div>
   <div><span class="pills" id="units" role="group" aria-label="Units"><button type="button" data-v="C">&deg;C</button><button type="button" data-v="F">&deg;F</button></span></div>
 </div>
+<div class="stage">
 <div class="map" id="map">
   <canvas id="cv" tabindex="0" role="application" aria-label="World map of the records: drag to move, scroll or pinch to zoom, tap a mark for its record. The table below lists them."></canvas>
   <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">&minus;</button><button type="button" class="t" id="zfit">World</button></div>
   <div class="pop" id="pop" hidden></div>
 </div>
-<div class="key" id="key"></div>
+<table class="key" id="key"></table>
+</div>
 <p class="more"><a href="/guides/records.html">How the records are decided</a></p>
 <h2 id="listh">The records</h2>
 <div class="wrap"><table id="list"></table></div>
@@ -418,16 +437,17 @@
   function tiles() {
     $("tiles").innerHTML = ["h", "l"].map(function (k) {
       var rs = D.records.filter(function (r) { return r.k === k; }), c = k === "h" ? D.hi : D.lo, n = function (t) { return rs.filter(function (r) { return RANK[r.t] >= t; }).length; };
-      return "<div class=\"tile\"><span class=\"l\">" + tri(k, 7) + (k === "h" ? "Record highs" : "Record lows") + "</span><dl><div><dt>for the date</dt><dd>" + n(0) + "</dd></div><div><dt>for " + month() + "</dt><dd>" + n(1) + "</dd></div><div><dt>all-time</dt><dd>" + n(2) + "</dd></div></dl>" +
+      return "<div class=\"tile is-" + k + "\"><span class=\"l\">" + tri(k, 7) + (k === "h" ? "Record highs" : "Record lows") + "</span><dl><div><dt>for the date</dt><dd>" + n(0) + "</dd></div><div><dt>for " + month() + "</dt><dd>" + n(1) + "</dd></div><div><dt>all-time</dt><dd>" + n(2) + "</dd></div></dl>" +
         "<p>About " + Math.round(c.expected) + " for the date expected in a steady climate</p></div>";
     }).join("");
     $("lede").textContent = D.stations.toLocaleString("en-US") + " stations in " + D.countries + " countries with at least 30 years of history reported on " + date(D.date) + ".";
   }
   function list() {
-    var n = ST.all ? shown.length : 15;
+    var n = ST.all ? shown.length : 15, most = Math.max.apply(null, shown.map(function (r) { return Math.abs(r.v - r.w); }));
     $("listh").textContent = shown.length ? "The records, largest first" : "No such records on this day";
-    $("list").innerHTML = shown.length ? "<thead><tr><th>Station</th><th>Reading</th><th>Record</th><th>Old record</th><th class=\"c\">Beaten by</th><th class=\"c\">Data since</th></tr></thead><tbody>" + shown.slice(0, n).map(function (r, i) {
-      return "<tr><td><button type=\"button\" data-i=\"" + i + "\">" + esc(r.n) + "</button>, " + esc(r.c) + "</td><td class=\"n " + (r.k === "h" ? "hot" : "cold") + "\"><b>" + deg(r.v) + "</b></td><td>" + what(r) + "</td><td class=\"n\">" + deg(r.w) + ", " + set(r.o) + "</td><td class=\"n c\">" + gap(r) + "</td><td class=\"n c\">" + r.f + "</td></tr>";
+    $("list").innerHTML = shown.length ? "<thead><tr><th>Station</th><th>Reading</th><th class=\"c\">Record</th><th>Old record</th><th class=\"c\">Beaten by</th><th class=\"c\">Data since</th></tr></thead><tbody>" + shown.slice(0, n).map(function (r, i) {
+      return "<tr class=\"is-" + r.k + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + esc(r.n) + "</button><span class=\"g\">, </span><span class=\"p\">" + esc(r.c) + "</span><span class=\"tag s " + r.t + "\">" + what(r) + "</span></td><td class=\"n v\">" + deg(r.v) + "</td><td class=\"c\"><span class=\"tag " + r.t + "\">" + what(r) + "</span></td><td class=\"n o\">" + deg(r.w) + ", " + set(r.o) + "</td>" +
+        "<td class=\"n c\"><span class=\"by\">" + gap(r) + "<i style=\"width:" + Math.max(3, 100 * Math.abs(r.v - r.w) / most).toFixed(0) + "%\"></i></span></td><td class=\"n c\">" + r.f + "</td></tr>";
     }).join("") + "</tbody>" : "";
     $("all").hidden = shown.length <= 15; $("all").textContent = ST.all ? "Show the first 15" : "Show all " + shown.length;
   }
@@ -448,7 +468,11 @@
     var b = e.target.closest("button"); if (!b) return;
     var r = shown[+b.dataset.i]; V = { x: r.X, y: r.Y, z: Math.max(V.z, 5) }; cv.kept = true; pick(r); box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
-  $("key").innerHTML = "<span>" + tri("h", 8, true) + tri("l", 8, true) + "All-time</span><span>" + tri("h", 7) + tri("l", 7) + "For the month</span><span>" + tri("h", 5) + tri("l", 5) + "For the date</span><span><svg width=\"6\" height=\"6\" aria-hidden=\"true\"><rect width=\"4\" height=\"4\" x=\"1\" y=\"1\" fill=\"#8a867d\"/></svg>No record</span>";
+  function key() { // the marks as the map draws them
+    var row = function (name, size, ring) { return "<tr><th scope=\"row\">" + name + "</th><td>" + tri("h", size, ring) + "</td><td>" + tri("l", size, ring) + "</td></tr>"; };
+    $("key").innerHTML = "<thead><tr><th>Record</th><th class=\"hot\">High</th><th class=\"cold\">Low</th></tr></thead><tbody>" + row("All-time", SIZE[2], true) + row("For " + month(), SIZE[1]) + row("For the date", SIZE[0]) +
+      "</tbody><tfoot><tr><td colspan=\"3\"><svg width=\"6\" height=\"6\" aria-hidden=\"true\"><rect width=\"4\" height=\"4\" x=\"1\" y=\"1\" fill=\"#77736a\"/></svg>Station, no record</td></tr></tfoot>";
+  }
 
   function load(i) {
     ST.day = i; $("prev").disabled = i <= 0; $("next").disabled = i >= DAYS.length - 1; $("dayout").textContent = date(DAYS[i]);
@@ -457,7 +481,7 @@
       if (d.date !== DAYS[ST.day]) return;
       d.records.forEach(function (r) { r.X = mx(r.x); r.Y = my(r.y); });
       d.at = d.seen.map(function (v, j) { return j % 2 ? my(v / 50) : mx(v / 50); });
-      D = d; picked = null; tiles(); choose();
+      D = d; picked = null; tiles(); key(); choose();
     }).catch(function () { $("lede").textContent = "This day could not be loaded. Reload the page to try again."; });
   }
   $("prev").onclick = function () { load(ST.day - 1); };
