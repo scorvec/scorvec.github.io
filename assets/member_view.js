@@ -1,7 +1,7 @@
 /* member_view.js - one member of an ensemble on its own, for the stratosphere page's "10 hPa height, every member"
    (#z10m/<model>/<range, or nothing>/one/<member>): its 10, 100 and 500 hPa heights, sea-level pressure and 2 m temperature on
    polar maps, a day at a time (a click on one enlarges it), its dripping paint (the polar-cap height at every level against time), and its zonal wind at 10 hPa,
-   heat flux at 100 hPa and Arctic Oscillation among the other members'.
+   heat flux at 100 hPa, Arctic and North Atlantic Oscillations and polar-cap height at 700 hPa among the other members'.
    The maps are drawn here from files the member sheets' step writes beside the sheets (scripts/lib/member_detail.py),
    named after the run, so a file is never another run's. The series come from files of their own: a member is
    matched by name, and a series of another run is not drawn. */
@@ -70,6 +70,7 @@
             : x[3] && x[3][q] && sameRun(x[3], init) ? series(x[3], x[3][q]) : null;
         });
         R.drip = x[4] && sameRun(x[4], init) ? paintOf(x[4]) : null;
+        R.cap = R.drip ? levelOf(x[4], 700) : null;
         return R;
       });
     });
@@ -88,6 +89,10 @@
     return { t: j.valid.map(time), by: by, names: names };
   }
 
+  function levelOf(j, hPa) {                              // one level of the dripping paint as a series, forecast days only
+    var l = j.levels.indexOf(hPa);
+    return l < 0 ? null : series(j, j.sd.map(function (m) { return m.map(function (row) { return row[l] === null ? null : row[l] / 100; }); }));
+  }
   function paintOf(j) {                                   // the dripping paint: each member's days after the observed ones
     var by = {}, lev = j.levels.map(function (_, l) { return l; });
     j.names.forEach(function (n, i) { by[n] = j.tail.concat(j.sd[i]); });
@@ -254,7 +259,7 @@
       '<p class="mv-now-text"></p><div class="mv-maps">' + LEVELS.map(function (l) {
         return '<figure class="mv-map' + l[0] + '"><b>' + l[1] + '</b><button type="button" class="mv-open" data-level="' + l[0] + '"><canvas class="mv-' + l[0] + '" width="' + SMALL + '" height="' + SMALL + '" role="img"></canvas></button><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
       '<div class="mv-drip"></div><p class="mv-key mv-dkey"><span>\u22123</span><i></i><span>+3 standard deviations; red, a weak vortex</span></p>' +
-      '<div class="mv-charts"><div class="mv-u"></div><div class="mv-f"></div><div class="mv-a"></div><div class="mv-n"></div></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p>';
+      '<div class="mv-charts"><div class="mv-u"></div><div class="mv-f"></div><div class="mv-a"></div><div class="mv-n"></div><div class="mv-c"></div></div><p class="mv-legend"><i style="border-top:3px solid" class="mv-c1"></i><span class="mv-name"></span><i style="border-top:2px dashed ' + INK + '" class="mv-mean"></i><span class="mv-mean">ensemble mean</span><i style="border-top:1px solid ' + OTHER + '"></i>other members</p>';
     box.querySelectorAll(".mv-key i").forEach(function (e) { e.style.background = "linear-gradient(90deg," + FILL.map(function (c, i) { return c + " " + 100 * i / 22 + "% " + 100 * (i + 1) / 22 + "%"; }).join(",") + ")"; });
     box.querySelectorAll(".mv-open").forEach(function (b) { b.onclick = function () { enlarge(b.dataset.level === big ? null : b.dataset.level); }; });
     $(".mv-m").onchange = function () { pick(+this.value); };
@@ -289,6 +294,7 @@
     chart(run, run.flux, $(".mv-f"), "Heat flux, 45\u201375\u00b0N, 100 hPa", "K m/s");
     chart(run, run.ao, $(".mv-a"), "Arctic Oscillation", "sd");
     chart(run, run.nao, $(".mv-n"), "North Atlantic Oscillation", "sd");
+    chart(run, run.cap, $(".mv-c"), "Polar-cap height, 700 hPa (high: \u2212AO)", "sd");
     $(".mv-c1").style.color = run.M.colour; $(".mv-name").textContent = title(i);
     box.querySelectorAll(".mv-mean").forEach(function (e) { e.hidden = i === 0; });
     paint();
@@ -297,10 +303,10 @@
     var R = run, i = member, my = ++token, name = R.doc.names[i], t = R.times[lead];
     $(".mv-day").value = lead;
     $(".mv-when").textContent = fmt(t, R.M.rid !== "z10m35_gefs") + ", day " + Math.max(Math.round((t - time(R.init + ":00")) / DAY) + (R.M.rid === "z10m35_gefs" ? 1 : 0), 0);
-    var u = value(R.wind, name, t), f = value(R.flux, name, t), ao = value(R.ao, name, t), nao = value(R.nao, name, t), shape = R.doc.shapes[i] && R.doc.shapes[i][lead];
+    var u = value(R.wind, name, t), f = value(R.flux, name, t), ao = value(R.ao, name, t), nao = value(R.nao, name, t), cap = value(R.cap, name, t), shape = R.doc.shapes[i] && R.doc.shapes[i][lead];
     function n(v, d) { return v.toFixed(d).replace("-", "\u2212"); }
-    $(".mv-now-text").innerHTML = "<b>" + R.M.label + ", " + title(i).toLowerCase() + "</b>" + (shape ? " \u00b7 " + shape : "") + (u === null ? "" : " \u00b7 wind " + n(u, 0) + " m/s") + (f === null ? "" : " \u00b7 heat flux " + n(f, 0) + " K m/s") + (ao === null ? "" : " \u00b7 AO " + (ao > 0 ? "+" : "") + n(ao, 1)) + (nao === null ? "" : " \u00b7 NAO " + (nao > 0 ? "+" : "") + n(nao, 1));
-    box.querySelectorAll(".mv-drip, .mv-u, .mv-f, .mv-a, .mv-n").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
+    $(".mv-now-text").innerHTML = "<b>" + R.M.label + ", " + title(i).toLowerCase() + "</b>" + (shape ? " \u00b7 " + shape : "") + (u === null ? "" : " \u00b7 wind " + n(u, 0) + " m/s") + (f === null ? "" : " \u00b7 heat flux " + n(f, 0) + " K m/s") + (ao === null ? "" : " \u00b7 AO " + (ao > 0 ? "+" : "") + n(ao, 1)) + (nao === null ? "" : " \u00b7 NAO " + (nao > 0 ? "+" : "") + n(nao, 1)) + (cap === null ? "" : " \u00b7 700 hPa cap " + (cap > 0 ? "+" : "") + n(cap, 1));
+    box.querySelectorAll(".mv-drip, .mv-u, .mv-f, .mv-a, .mv-n, .mv-c").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
     LEVELS.forEach(function (l) {
       var level = l[0]; if (!R.doc.levels[level]) return;
       $(".mv-" + level).setAttribute("aria-label", title(i) + ", " + l[1] + ", " + fmt(t, true));
