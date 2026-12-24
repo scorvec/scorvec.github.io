@@ -22,8 +22,8 @@ the newest ten runs whose day 10 is observed: the scorecard to assets/verificati
 stations.json, and 10 m wind speed as a distribution (QQ quantiles, a hybrid Weibull fit, exceedance;
 mverify.distribution) to wind_dist.json.
 
-The database: once a run is --mature-days old (14: its day 10 is observed and the last soundings and station reports
-are in), it is written to --archive-out and the workflow adds it to the monthly release verify-db-YYYY-MM, where it is
+The database: once a run is --mature-days old (18: its day 10 was observed 8 days ago; IGRA adds a sounding up to 5
+days late and the NWS corrects its Stage IV for a week), it is matched afresh and written to --archive-out and the workflow adds it to the monthly release verify-db-YYYY-MM, where it is
 kept for good: every model's pairs against the surface stations (sfc_<init>.parquet), the radiosondes (raob_) and
 Stage IV (rain_), and their sums (stats_, stn_; ``run_stats``), from which any window of runs is scored without its
 pairs. The newest 30, 90, 180 and 365 runs and the whole database are scored from those (scores_30.json ...
@@ -34,7 +34,8 @@ archived (gauge_qc.py), so each run's scored gauge pairs are kept on their own (
 ``gauge_pairs``) and its gauge sums are made again from them, without the totals that have failed, every time the
 windows are built (``regauge``). --archive-only adds runs without scoring
 (.github/workflows/verify-backfill.yml): a model a source no longer holds for a run (GDPS after ~50 days) is left out
-of that run. --windows-only rebuilds the windows from the database's sums (--derived) and scores nothing.
+of that run; with --revise it matches runs the database holds again, for verifydb.sh revise, but only with every model.
+--windows-only rebuilds the windows from the database's sums (--derived) and scores nothing.
 
     python scripts/verify/mverify_scores.py --db obs.duckdb --inits 2026092600 2026100500 --work /tmp/fc
 """
@@ -508,6 +509,11 @@ def held(init: str, have: set[str]) -> bool:
     return {f"{k}_{init}.parquet" for k in ("sfc", "raob", "stats", "stn")} <= have
 
 
+def revised(name: str, have: set[str]) -> bool:
+    """Whether the database has made the file again (its first version is then kept as .v1: verifydb.sh revise)."""
+    return name.replace(".parquet", ".v1.parquet") in have
+
+
 def archive(inits: list[str], work: Path, sfc: dict, rain: dict, dest: Path, have: set[str]) -> list[str]:
     """Each run's files of the database, sfc_, raob_ and rain_<init>.parquet (the pairs), stats_ and stn_ (their
     sums, ``run_stats``) and gauge_ (``gauge_pairs``), into ``dest`` unless the database ``have``s them; the workflow
@@ -531,6 +537,14 @@ def archive(inits: list[str], work: Path, sfc: dict, rain: dict, dest: Path, hav
         write_gauges(gauge_pairs(pairs["sfc"]), dest, init)
         done.append(init)
     return done
+
+
+def every_model(sums: pd.DataFrame, models: list[str]) -> pd.DataFrame:
+    """The rows of ``sums`` (per run) of the runs in which every one of ``models`` has the variable, so that a variable
+    one model lacks in some runs (GEPS 2 m temperature, 10 September to 2 November 2026) is still scored on the same
+    runs for all."""
+    n = sums.groupby(["init", "network", "variable"], observed=True)["model"].transform("nunique")
+    return sums[n == len(models)]
 
 
 def window_runs(stats: pd.DataFrame, share: float = WINDOW_SHARE) -> tuple[list[str], list, dict[str, int]]:
@@ -564,7 +578,7 @@ def window_card(stats: pd.DataFrame) -> dict | None:
     models, used, left_out = window_runs(stats)
     if not used:  # no run has every model the window would score
         return None
-    s = stats[stats["model"].isin(models) & stats["init"].isin(used)]
+    s = every_model(stats[stats["model"].isin(models) & stats["init"].isin(used)], models)
     t = s.groupby(STAT_BY, observed=True)[SUMS].sum(min_count=1)
     n = t["n"]
     mse = t["sse"] / n
@@ -762,9 +776,10 @@ def main() -> None:
     ap.add_argument("--have", type=Path, help="names of the files the database holds, one per line")
     ap.add_argument("--archive-out", type=Path, help="where the runs to add to the database are written")
     ap.add_argument(
-        "--mature-days", type=int, default=14, help="a run joins the database this many days after it starts"
+        "--mature-days", type=int, default=18, help="a run joins the database this many days after it starts"
     )
     ap.add_argument("--archive-only", action="store_true", help="only add the runs to the database (the backfill)")
+    ap.add_argument("--revise", action="store_true", help="with --archive-only: also the runs the database holds")
     ap.add_argument("--windows-only", action="store_true", help="only rebuild the windows from --derived (no scoring)")
     a = ap.parse_args()
     if a.windows_only:
@@ -782,19 +797,31 @@ def main() -> None:
     if a.archive_only:  # one run at a time, so a runner's disk holds any length of backfill
         with ObsStore.open(a.db, read_only=True) as store:
             for init in inits:
-                if held(init, have):
+                if held(init, have) and (not a.revise or revised(f"sfc_{init}.parquet", have)):
                     continue
                 download([(m, init, ld) for m in MODELS for ld in LEADS], a.work, upper=False)
+                gone = [m for m, d in MODELS.items() if not any((a.work / d).glob(f"{init}_*.grib2"))]
+                if a.revise and gone:  # the run the database holds may have them
+                    print(f"::warning::{init}: {', '.join(gone)} no longer on the source, not revised", flush=True)
+                    continue
                 sfc, rain, _ = surface_pairs([init], a.work, store, scores=False)
                 for f in (f for d in MODELS.values() for f in (a.work / d).glob(f"{init}_*.grib2")):
                     f.unlink()
                 upper_pairs(init, a.work, store)
-                print(f"{init}: archived {archive([init], a.work, sfc, rain, a.archive_out, have)}", flush=True)
+                print(f"{init}: archived {archive([init], a.work, sfc, rain, a.archive_out, set())}", flush=True)
         return
 
-    reuse = set(inits[:-2])  # the two newest are matched again: soundings of their last days can still arrive
+    # Soundings arrive up to 5 days late, so a run's saved pairs are matched again every other night until the run is
+    # old enough for the database, and once more on the night it joins. ``age``: whole days since the run started.
+    now = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    age = {i: (now - pd.to_datetime(i, format="%Y%m%d%H")).days for i in inits}
     for f in (a.work / "pairs").glob("*.parquet"):
-        if f.stem not in reuse:
+        days = age.get(f.stem, 0)
+        if (
+            f.stem not in age
+            or (days < a.mature_days and days % 2 == 0)
+            or (days >= a.mature_days and not held(f.stem, have))
+        ):
             f.unlink()
     download([(m, i, ld) for m in MODELS for i in inits for ld in LEADS], a.work, upper=False)
 
@@ -822,8 +849,7 @@ def main() -> None:
     print(f"scores.json: {len(inits)} runs", flush=True)
 
     if a.archive_out:  # the runs old enough to have all their observations join the database
-        cutoff = (pd.Timestamp.now(tz="UTC").tz_localize(None) - pd.Timedelta(days=a.mature_days)).strftime("%Y%m%d%H")
-        added = archive([i for i in inits if i <= cutoff], a.work, sfc, rain, a.archive_out, have)
+        added = archive([i for i in inits if age[i] >= a.mature_days], a.work, sfc, rain, a.archive_out, have)
         print(f"database: {len(added)} runs added ({', '.join(added) or 'none'})", flush=True)
         if a.derived:
             for f in a.archive_out.glob("*.parquet"):

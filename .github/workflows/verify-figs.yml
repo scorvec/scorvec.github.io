@@ -32,7 +32,7 @@ jobs:
           python-version: '3.11'
       - name: Install mverify
         # the nightly's pin (verification.yml)
-        run: pip install --quiet "mverify[grib,zarr] @ git+https://github.com/scorvec/nwp_verification@3c2a458ad06427449178b779ba08425f875c4d94"
+        run: pip install --quiet "mverify[grib,zarr] @ git+https://github.com/scorvec/nwp_verification@07bd878a93f630a26d672784cbdc24d170ad0be5"
       - name: The database's files
         env:
           GH_TOKEN: ${{ github.token }}

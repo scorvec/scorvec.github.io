@@ -1304,9 +1304,10 @@ def ens_window(derived: Path, runs: int | None) -> tuple[pd.DataFrame, pd.DataFr
     models, used, left_out = D.window_runs(stats)
     if not used:
         return None
-    s = Z.E.with_wind(stats[stats["model"].isin(models) & stats["init"].isin(used)])
+    s = D.every_model(Z.E.with_wind(stats[stats["model"].isin(models) & stats["init"].isin(used)]), models)
     s = s[s["network"] == np.where(s["variable"].isin(ENS_SURFACE), "GHCNH", "RAOB")]
-    r = rel[rel["model"].isin(models) & rel["init"].isin(used)].astype(dict.fromkeys(D.STAT_BY[:4], str))
+    r = D.every_model(rel[rel["model"].isin(models) & rel["init"].isin(used)], models)
+    r = r.astype(dict.fromkeys(D.STAT_BY[:4], str))
     labels = region_labels()
     s["region"], r["region"] = (x["region"].map(lambda c: labels.get(c, c)) for x in (s, r))
     return s.sort_values("init"), r.sort_values("init"), models, D.run_span(used) | {"left_out": left_out}

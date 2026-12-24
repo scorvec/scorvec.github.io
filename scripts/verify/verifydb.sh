@@ -17,13 +17,16 @@
 # scripts/ensmaps/storm_track.py, in releases verify-track-YYYY-MM; IMERG's days on the common grid
 # (imerg_<day>.npz) and every ensemble run's global rain sums against them (ens-grain-<m>_<init>.npz) by
 # scripts/verify/ens_rain_global.py, in releases verify-rain-YYYY-MM. A second copy is kept in the
-# site's object store, under verify-db/YYYY-MM/ (the month in the file's name). A file is never replaced or deleted in
-# either place.
+# site's object store, under verify-db/YYYY-MM/ (the month in the file's name). No file is ever deleted in either place.
+# One that has to be made again (observations that came late, a model field read wrongly) keeps its first version beside
+# it as <kind>_<init>.v1.parquet, which nothing here reads (revise).
 #
 #   verifydb.sh list                 every file the database holds, one name per line
 #   verifydb.sh fetch KIND N DIR     the newest N runs' KIND_<init> files (N 'all': every run) into DIR
 #   verifydb.sh get DIR NAME...      the named files into DIR
 #   verifydb.sh upload DIR           DIR's files into their months' releases (made when missing), but none it holds
+#   verifydb.sh revise DIR           DIR's files in the place of the ones it holds, each first version kept as .v1; a file
+#                                    already revised is left as it is, one it does not hold is added
 #   verifydb.sh mirror               every file the object store lacks into it, checked against GitHub's SHA-256
 #
 # Needs gh with GH_TOKEN and GITHUB_REPOSITORY (as in Actions); mirror, the FRAMES_S3_* store settings as well.
@@ -31,14 +34,14 @@
 set -euo pipefail
 R=${GITHUB_REPOSITORY:?}
 
-# every file of the database as "TAG NAME SIZE DIGEST", in the release it belongs in (tag_of: a 500 hPa file filed in a
+# every file of the database as "TAG NAME SIZE DIGEST ID", in the release it belongs in (tag_of: a 500 hPa file filed in a
 # verify-db- release before they had their own is not counted, so it is fetched again into its own). One paginated
 # request for all the releases with their files: a request per release, in every job of a backfill, spent the API's
 # hourly allowance (403 "API rate limit exceeded"). Ten releases a page: a page of a hundred carries every file's record
 # (16 MB) and GitHub's answer timed out (HTTP 504).
 assets() {
   gh_wait gh api --paginate "repos/$R/releases?per_page=10" \
-    -q '.[] | select(.tag_name | test("^verify-(db|z500|upper|weeks|ar|track|rain)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest)"' |
+    -q '.[] | select(.tag_name | test("^verify-(db|z500|upper|weeks|ar|track|rain)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest) \(.id)"' |
     awk '{ d = substr($2, index($2, "_") + 1); f = ($2 ~ /^(z500-|ens-z500|era5-z500_|acc_|ens-msl-|era5-msl_)/) ? "verify-z500" : "verify-db"
            f = ($2 ~ /^(upa-|era5-upa_)/) ? "verify-upper" : f
            f = ($2 ~ /^(ar-|era5-ar_)/) ? "verify-ar" : f
@@ -120,12 +123,13 @@ case "${1:-}" in
       gh_wait gh release download "$tag" -R "$R" -D "$dir" --clobber $pats
     done
     ;;
-  upload)
+  upload | revise)
     # VERIFYDB_PACE (seconds, optional): a pause after each file, for a batch of many (a backfill's ERA5 days)
     dir=${2:?DIR}
     files=$(find "$dir" -maxdepth 1 \( -name '*_*.parquet' -o -name '*_*.npz' \) | sort)
     [ -n "$files" ] || exit 0
-    held=$(assets | awk '{ print $1 "/" $2 }')
+    ids=$(assets | awk '{ print $1 "/" $2, $5 }')   # what the database holds, with GitHub's number for each file
+    held=$(cut -d' ' -f1 <<< "$ids")
     for tag in $(for f in $files; do tag_of "$(basename "$f")"; done | sort -u); do
       month=${tag: -7}
       if [[ $tag == verify-weeks-* ]]; then
@@ -159,11 +163,21 @@ case "${1:-}" in
         name=$(basename "$f")
         [ "$(tag_of "$name")" = "$tag" ] || continue
         # a file the database holds stays as it is: a run matched again later (a half-finished upload) may have lost a
-        # model its source no longer keeps
-        if grep -qxF "$tag/$name" <<< "$held"; then echo "database: $name already in $tag, kept"; continue; fi
+        # model its source no longer keeps; only revise takes a file's place, and keeps the first version under .v1
+        first=${name%.*}.v1.${name##*.} id=
+        if grep -qxF "$tag/$name" <<< "$held"; then
+          if [ "$1" = upload ] || grep -qxF "$tag/$first" <<< "$held"; then
+            echo "database: $name already in $tag, kept"; continue
+          fi
+          id=$(awk -v f="$tag/$name" '$1 == f { print $2 }' <<< "$ids")
+          gh_wait gh api -X PATCH "repos/$R/releases/assets/$id" -f name="$first" --silent
+        fi
         if ! gh_wait gh release upload "$tag" "$f" -R "$R"; then   # no --clobber: never replaced
           # an upload cut off by the allowance may have landed: what the release holds now decides
-          gh release view "$tag" -R "$R" --json assets -q '.assets[].name' | grep -qxF "$name" || exit 1
+          if ! gh release view "$tag" -R "$R" --json assets -q '.assets[].name' | grep -qxF "$name"; then
+            [ -z "$id" ] || gh_wait gh api -X PATCH "repos/$R/releases/assets/$id" -f name="$name" --silent   # as it was
+            exit 1
+          fi
         fi
         echo "database: $name in $tag"
         sleep "${VERIFYDB_PACE:-0}"
@@ -181,29 +195,38 @@ case "${1:-}" in
     # in (as list)
     assets | awk '{ d = substr($2, index($2, "_") + 1); print "verify-db/" substr(d, 1, 4) "-" substr(d, 5, 2) "/" $2, $3, $4 }' \
       > "$work/github.txt"
-    # the files the store lacks; one it holds at another size, or that GitHub no longer holds, is reported, not changed
-    awk 'FILENAME == ARGV[1] { if (NF == 2) s[$1] = $2; next }
-      { g[$1] = 1 }
+    # the files the store lacks; one it holds at another size, or that GitHub no longer holds, is reported, not changed,
+    # but for a revised one: that takes the place of its first version once the store has that under its own name (.v1)
+    awk -v revised="$work/revised.txt" 'pass == 1 { if (NF == 2) s[$1] = $2; next }
+      pass == 2 { all[$1] = $2; next }
+      { g[$1] = 1; v = $1; sub(/\.[a-z]+$/, ".v1&", v) }
       !($1 in s) { print; next }
+      s[$1] != $2 && (v in all) && s[$1] == all[v] { if ((v in s) && s[v] == all[v]) print > revised; else later++; next }
       s[$1] != $2 { printf "::warning::%s: %s bytes in the object store, %s on GitHub\n", $1, s[$1], $2 > "/dev/stderr" }
-      END { for (k in s) if (!(k in g)) printf "::warning::%s: in the object store only, not on GitHub\n", k > "/dev/stderr" }' \
-      "$work/store.txt" "$work/github.txt" > "$work/want.txt"
-    for m in $(cut -d/ -f2 "$work/want.txt" | sort -u); do
-      grep "^verify-db/$m/" "$work/want.txt" > "$work/month.txt"
-      mkdir -p "$work/verify-db/$m"
-      # shellcheck disable=SC2046  # the names are meant to split
-      by_tag $(awk -F'[/ ]' '{ print $3 }' "$work/month.txt") | while read -r tag pats; do
-        # shellcheck disable=SC2086  # the -p arguments are meant to split
-        gh_wait gh release download "$tag" -R "$R" -D "$work/verify-db/$m" $pats
+      END { for (k in s) if (!(k in g)) printf "::warning::%s: in the object store only, not on GitHub\n", k > "/dev/stderr"
+            if (later) print later " revised files wait for the next pass: their first versions are copied in this one" > "/dev/stderr" }' \
+      pass=1 "$work/store.txt" pass=2 "$work/github.txt" pass=3 "$work/github.txt" > "$work/want.txt"
+    touch "$work/revised.txt"
+    copy() {   # LIST [--no-replace]: the listed files, a month at a time, each checked against GitHub's SHA-256
+      for m in $(cut -d/ -f2 "$1" | sort -u); do
+        grep "^verify-db/$m/" "$1" > "$work/month.txt"
+        mkdir -p "$work/verify-db/$m"
+        # shellcheck disable=SC2046  # the names are meant to split
+        by_tag $(awk -F'[/ ]' '{ print $3 }' "$work/month.txt") | while read -r tag pats; do
+          # shellcheck disable=SC2086  # the -p arguments are meant to split
+          gh_wait gh release download "$tag" -R "$R" -D "$work/verify-db/$m" $pats
+        done
+        awk -F'[/ ]' '{ sub(/^sha256:/, "", $5); print $5 "  " $3 }' "$work/month.txt" > "$work/sums.txt"
+        (cd "$work/verify-db/$m" && sha256sum --quiet -c "$work/sums.txt")
+        "$FRAMES_PY" "$LIB/frames_store.py" sync ${2:+"$2"} --root "$work" "+verify-db/$m"
+        rm -rf "${work:?}/verify-db/$m"
       done
-      awk -F'[/ ]' '{ sub(/^sha256:/, "", $5); print $5 "  " $3 }' "$work/month.txt" > "$work/sums.txt"
-      (cd "$work/verify-db/$m" && sha256sum --quiet -c "$work/sums.txt")
-      "$FRAMES_PY" "$LIB/frames_store.py" sync --no-replace --root "$work" "+verify-db/$m"
-      rm -rf "${work:?}/verify-db/$m"
-    done
-    echo "database: $(wc -l < "$work/github.txt") files on GitHub, $(wc -l < "$work/want.txt") of them copied to the object store now"
+    }
+    copy "$work/want.txt" --no-replace
+    copy "$work/revised.txt"
+    echo "database: $(wc -l < "$work/github.txt") files on GitHub, $(wc -l < "$work/want.txt") of them copied to the object store now, $(wc -l < "$work/revised.txt") revised ones"
     ;;
   *)
-    sed -n '2,22p' "$0"; exit 2
+    sed -n '/^#   verifydb.sh/,/^set/p' "$0" | sed '$d'; exit 2
     ;;
 esac

@@ -24,7 +24,10 @@ ens-stn_<init>.parquet (``station_sums``), once every ensemble that can still be
 keeps it (about 50 days). A run summed before the station sums existed gets them alone. The run's gauge cases of that
 sample are kept beside them (ens-gauge_<init>.parquet, ``gauge_cases``): a 24 h gauge total can fail quality control
 after its run was archived (gauge_qc.py), and ``windows`` first makes the gauge sums again without the totals that
-have (``regauge``).
+have (``regauge``). An ensemble without a variable in a run leaves the others' sample of it alone (``sampled``).
+
+``match --revise`` matches runs the database holds again, for verifydb.sh revise; once every ensemble of such a run is
+revised, its sums are due again (``ready``).
 
 With --imerg (a directory of IMERG's days, scripts/verify/ens_rain_global.py) a run's 00Z to 00Z days are also scored
 over the globe from the same precipitation fields, into ens-grain-<m>_<init>.npz; ``rain`` does that alone, for the
@@ -233,7 +236,7 @@ def match(a) -> None:
     a.archive_out.mkdir(parents=True, exist_ok=True)
     with ObsStore.open(a.db, read_only=True) as store:
         for init in D.runs(*a.inits):
-            if held(a.model, init, have):
+            if held(a.model, init, have) and not (a.revise and not D.revised(file_of("sfc", a.model, init), have)):
                 continue
             scorer = G.Scorer(a.model, init, G.Truth(a.imerg)) if a.imerg else None
             for kind, frame in run_cases(a.model, init, a.work, store, scorer).items():
@@ -259,6 +262,13 @@ def rain(a) -> None:
 
 
 # --------------------------------------------------------------------------- per-run sums
+def sampled(c: pd.DataFrame) -> pd.DataFrame:
+    """The cases of ``c`` that every ensemble with the variable has (mverify.verify.common_sample)."""
+    from mverify.verify import common_sample
+
+    return D._cat([common_sample(g) for _, g in c.groupby("variable", sort=False, observed=True)]) if len(c) else c
+
+
 def _sums(c: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
     """Sums over cases that add over runs: the count, CRPS (fair, and with observation error), the error of the mean,
     its square, the members' variance and the observation-error variance, and the rank histogram (rank_0 ...), each
@@ -297,10 +307,9 @@ def _reliability(c: pd.DataFrame) -> pd.DataFrame:
 
 def run_stats(paths: dict[str, list[Path]], init: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """One run's sums (``_sums``, ``_reliability``) per model, network, variable, region and lead, on the kept cases
-    that every ensemble of the run has (mverify.verify.common_sample; Stage IV cells by position)."""
+    that every ensemble of the run has (``sampled``; Stage IV cells by position)."""
     from mverify import scores
     from mverify.ensemble import CELL
-    from mverify.verify import common_sample
 
     rng = np.random.default_rng(int(init))
     stats, rel = [], []
@@ -310,7 +319,7 @@ def run_stats(paths: dict[str, list[Path]], init: str) -> tuple[pd.DataFrame, pd
             n = c.groupby([k for k in CELL if k != "model"])["model"].transform("nunique")
             c = c[n == c["model"].nunique()].assign(network="STAGEIV", kept=True)
         else:
-            c = common_sample(c[c["kept"]])
+            c = sampled(c[c["kept"]])
         for region in scores.REGIONS:
             if not (rc := scores.assign_regions(c, [region])).empty:
                 stats.append(_sums(rc, rng))
@@ -321,15 +330,13 @@ def run_stats(paths: dict[str, list[Path]], init: str) -> tuple[pd.DataFrame, pd
 
 def station_sums(sfc: list[Path], init: str) -> pd.DataFrame:
     """One run's ensemble means station by station, as mverify_scores.run_stats sums the single runs' (stn_): on the
-    kept cases that every ensemble of the run has (mverify.verify.common_sample), per model, station, variable
+    kept cases that every ensemble of the run has (``sampled``), per model, station, variable
     (STN_VARS) and lead (STN_LEADS), the count, the median position and the sums of the mean's error and its square.
     The wind is the members' mean speed against the observed speed (ws10): the speed of the mean vector shrinks as the
     members' directions part, a low bias of the averaging rather than of the model."""
-    from mverify.verify import common_sample
-
     cols = ["model", "network", "variable", "station_id", "init", "lead_h", "valid_time", "lat", "lon", "obs", "mean"]
     keep = [("kept", "==", True), ("variable", "in", list(STN_VARS)), ("lead_h", "in", [float(h) for h in STN_LEADS])]
-    c = common_sample(pd.concat([pd.read_parquet(f, columns=cols, filters=keep) for f in sfc], ignore_index=True))
+    c = sampled(pd.concat([pd.read_parquet(f, columns=cols, filters=keep) for f in sfc], ignore_index=True))
     err = c["mean"] - c["obs"]
     g = c.assign(n=1, se=err, sse=err * err).groupby(["model", "network", "variable", "station_id", "lead_h"])
     st = g[["lat", "lon"]].median().join(g[["n", "se", "sse"]].sum()).reset_index()
@@ -377,14 +384,21 @@ def expected(init: str, today: pd.Timestamp) -> list[str]:
     return [m for m in ENSEMBLES if not (m == "GEPS" and gone)]
 
 
+def resummed(init: str, have: set[str]) -> bool:
+    """Whether the run's sums have been made again, all of them."""
+    return all(D.revised(f"ens-{k}_{init}.parquet", have) for k in ("stats", "rel", "stn"))
+
+
 def ready(have: set[str], today: pd.Timestamp) -> dict[str, list[str]]:
     """The runs whose sums are due, with their ensembles: every ensemble that can still come is in and there are no
-    sums yet, or the sums are there without the station sums (a run summed before those existed)."""
+    sums yet, the sums are there without the station sums (a run summed before those existed), or every ensemble's cases
+    have been revised since."""
     out = {}
     for init in sorted({n.split("_")[1][:10] for n in have if n.startswith("ens-sfc-")}):
         models = [m for m in ENSEMBLES if held(m, init, have)]
         if f"ens-stats_{init}.parquet" in have:
-            if f"ens-stn_{init}.parquet" not in have:
+            cases_new = all(D.revised(file_of("sfc", m, init), have) for m in models)
+            if f"ens-stn_{init}.parquet" not in have or (cases_new and not resummed(init, have)):
                 out[init] = models
         elif set(expected(init, today)) <= set(models):
             out[init] = models
@@ -394,7 +408,8 @@ def ready(have: set[str], today: pd.Timestamp) -> dict[str, list[str]]:
 def stats(a) -> None:
     have = set(a.have.read_text().split()) if a.have and a.have.exists() else set()
     due = ready(have, pd.Timestamp.now(tz="UTC").tz_localize(None).normalize())
-    summed = {init for init in due if f"ens-stats_{init}.parquet" in have}  # the station sums alone are due
+    # the station sums alone are due
+    summed = {i for i in due if f"ens-stats_{i}.parquet" in have and f"ens-stn_{i}.parquet" not in have}
     if a.list:  # the files each due run's sums are made from, for the workflow to download
         for init, models in due.items():
             kinds = ("sfc",) if init in summed else ("sfc", "raob", "rain")
@@ -478,7 +493,7 @@ def ens_card(stats: pd.DataFrame, rel: pd.DataFrame) -> dict | None:
     models, used, left_out = D.window_runs(stats)
     if not used:
         return None
-    s = with_wind(stats[stats["model"].isin(models) & stats["init"].isin(used)])
+    s = D.every_model(with_wind(stats[stats["model"].isin(models) & stats["init"].isin(used)]), models)
     table = ens_table(s.groupby(D.STAT_BY)[STAT_SUMS].sum(min_count=1))
     runs = s.assign(c=s["crps"] / s["n"]).set_index([*BY, "init", "model"])["c"].unstack("model").sort_index()
     rows = []
@@ -502,7 +517,8 @@ def ens_card(stats: pd.DataFrame, rel: pd.DataFrame) -> dict | None:
     for (net, var, region, group, model), r in h.iterrows():
         f = r.to_numpy(float)
         rank.setdefault(key(net, var, region), {}).setdefault(model, {})[group] = list(np.round(f / f.sum(), 4))
-    r = rel[rel["model"].isin(models) & rel["init"].isin(used)].astype(dict.fromkeys(D.STAT_BY[:4], str))
+    r = D.every_model(rel[rel["model"].isin(models) & rel["init"].isin(used)], models)
+    r = r.astype(dict.fromkeys(D.STAT_BY[:4], str))
     r = r.assign(group=_groups(r["lead_h"]))
     r = (
         r[r["group"] != ""]
@@ -556,6 +572,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("match", help="match runs of one ensemble and summarise their cases")
     m.add_argument("--db", required=True, help="mverify observation database")
+    m.add_argument("--revise", action="store_true", help="also the runs the database holds, once each")
     m.add_argument("--imerg", type=Path, help="IMERG's days (imerg_<YYYYMMDD>.npz): score the globe's rain as well")
     g = sub.add_parser("rain", help="the global rain sums alone, of runs matched before the database kept them")
     g.add_argument("--imerg", type=Path, required=True, help="IMERG's days (imerg_<YYYYMMDD>.npz)")

@@ -6,7 +6,7 @@ name: Model verification scores
 # recent 00Z runs whose day 10 has been observed, and commits the scorecard and station maps
 # (assets/verification/). HPFX keeps GDPS for about 50 days, so a window further back than that loses GDPS.
 #
-# The database: each run, once 14 days old, joins the verification database for good (scripts/verify/verifydb.sh:
+# The database: each run, once 18 days old, joins the verification database for good (scripts/verify/verifydb.sh:
 # every pair against the stations, radiosondes and Stage IV, and their sums, in the monthly release
 # verify-db-YYYY-MM). The newest 30, 90 and 365 runs of the database and all of it are scored from the sums
 # (scores_30.json ... scores_all.json, stations_30.json, stations_90.json), and its newest year of rain is mapped
@@ -28,7 +28,8 @@ name: Model verification scores
 #
 # Time: about 25 min for the surface and 13 min per run for every pressure level, plus the database. The
 # radiosonde pairs of each run are kept between nights (Actions cache), so a night downloads the pressure
-# levels of its two newest runs only (their last soundings can still arrive): about 1 h instead of 3. Disk: each run's pressure levels are deleted once
+# levels of about half its runs: each run every other night while its last soundings can still arrive, and once more on
+# the night it joins the database (mverify_scores.py). Disk: each run's pressure levels are deleted once
 # matched, and --clean drops the surface files once scored, so the runner's ~14 GB holds.
 on:
   schedule:
@@ -72,7 +73,7 @@ jobs:
           key: pip-verification-${{ runner.os }}-v1
       - name: Install mverify
         # pinned to a commit so a change upstream cannot alter the scores without a commit here
-        run: pip install --quiet "mverify[grib,zarr] @ git+https://github.com/scorvec/nwp_verification@3c2a458ad06427449178b779ba08425f875c4d94"
+        run: pip install --quiet "mverify[grib,netcdf,zarr] @ git+https://github.com/scorvec/nwp_verification@07bd878a93f630a26d672784cbdc24d170ad0be5"
       - name: Window
         id: w
         env:
