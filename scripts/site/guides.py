@@ -180,6 +180,14 @@ GUIDES = [
         "false-discovery control, the state-by-month table, one county's series and the trend-adjusted degree days.",
     ),
     dict(
+        slug="records",
+        title="Yesterday's temperature records: how they are decided",
+        page="/records.html",
+        name="global temperature records map",
+        desc="How the map of yesterday's record highs and lows is made: the stations and their history, records for the date, "
+        "the month and all time, how many fall by chance, and the checks a reading has to pass.",
+    ),
+    dict(
         slug="snow",
         title="Snow cover and depth against normal: methods",
         page="/snow.html",

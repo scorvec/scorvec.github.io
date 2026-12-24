@@ -399,6 +399,14 @@ PRODUCTS = [
                 "Against normal",
                 [
                     (
+                        "/records.html",
+                        "Yesterday's temperature records",
+                        "A world map of the record highs and lows set yesterday, for the date, for the month and all-time, at stations with at least 30 "
+                        "years of history, with each old record and when it was set.",
+                        "Daily",
+                        "Record highs and lows, worldwide",
+                    ),
+                    (
                         "/snow.html",
                         "Snow cover and depth",
                         "Today's snow against normal from NOAA's IMS analysis, ERA5 and, over the US, SNODAS, side by side: where snow lies that rarely does "
@@ -579,6 +587,7 @@ PAGES = [
         path="recon.html", mode="after-body"
     ),  # Atlantic recon plotter (scripts/recon, recon.yml -> recon-data branch)
     dict(path="ar.html", mode="after-body"),
+    dict(path="records.html", mode="after-body"),  # yesterday's station records (scripts/records, records.yml)
     dict(path="snow.html", mode="after-body"),  # snow monitor (scripts/snow, snow.yml)
     dict(path="models.html", mode="after-body"),  # short-range model viewer (scripts/models), WebGL
     dict(path="samerica-models.html", mode="after-body"),  # South America viewer (scripts/models/samerica.py), WebGL
