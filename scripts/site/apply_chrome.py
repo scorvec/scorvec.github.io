@@ -379,6 +379,14 @@ PRODUCTS = [
                         "Infrared, the Pacific and South America",
                     ),
                     (
+                        "/goes.html",
+                        "GOES-East in true colour",
+                        "The satellite's full disc in true colour with lightning, a new image every ten minutes and the last 48 hours to play back: "
+                        "pan and zoom to half-kilometre detail.",
+                        "Every 10 minutes",
+                        "Full disc and lightning, zoom to 0.5 km",
+                    ),
+                    (
                         "/skewt/",
                         "Sounding explorer",
                         "Real-time and archived radiosondes worldwide, drawn and analysed in the browser, with launch history and record rings.",
@@ -571,7 +579,7 @@ PAGES = [
     dict(path="ssw.html", mode="site-header"),  # the days 1-15 sudden-warming summary (scripts/strat/ssw_summary.py)
     dict(path="aam.html", mode="site-header"),  # angular momentum and the length of day (scripts/mjo/src/aam_page.py)
     dict(path="tropical-waves.html", mode="after-body", tabs="enso"),  # every tropical-wave product
-    dict(path="goes.html", mode="after-body"),  # GOES-East full-disc viewer (scripts/goes), WebGL; unlisted trial
+    dict(path="goes.html", mode="after-body"),  # GOES-East full-disc viewer (scripts/goes), WebGL
     dict(path="satellite.html", mode="after-body"),  # the infrared loops (scripts/sst/pacific_satellite.py)
     dict(
         path="subseasonal.html", mode="site-header", fixes=[]

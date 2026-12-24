@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="robots" content="noindex">
 <title>GOES-East true colour and lightning | Shawn Corvec</title>
-<meta name="description" content="The full disc of GOES-East in true colour with GLM lightning: pan and zoom to half-kilometre detail.">
+<meta name="description" content="The full disc of GOES-East in true colour with GLM lightning: a new image every ten minutes, the last 48 hours to play back, and half-kilometre detail.">
+<link rel="canonical" href="https://scorvec.com/goes.html">
 <link rel="preconnect" href="https://scorvec-store.b-cdn.net" crossorigin>
 <link rel="preload" as="fetch" href="https://scorvec-store.b-cdn.net/assets/goes/latest.json" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -175,13 +175,14 @@
           </div>
         </li>
         <li class="sh-item sh-has-menu">
-          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5" aria-current="page">Observations</button>
           <div class="sh-menu sh-menu--cols" id="sh-g5">
             <div class="sh-col">
               <div>
                 <h3>Now</h3>
                 <ul>
                   <li><a href="/satellite.html"><span class="sh-t">Satellite loops</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html" aria-current="page"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
                   <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
                   <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
                 </ul>
@@ -261,6 +262,7 @@
       <label><input type="checkbox" id="s-map" checked> Borders</label>
       <label><input type="checkbox" id="s-names" checked> Names</label>
       <span id="detail"></span>
+      <a href="/guides/satellite.html#goes">Guide</a>
     </div>
   </div>
   </div>
@@ -271,7 +273,7 @@
   // The satellite's own fixed grid is the map (scripts/goes/grid.py): x, y in 0.5 km pixels, N across, so nothing is
   // projected here. Level z of the picture is 2^z tiles across; level 5 is the full resolution.
   var ROOT = "https://scorvec-store.b-cdn.net/assets/goes/", N = 21696, Z = 5, CELLS = 8;
-  var MAP = "?v=3";   // raised when the map is rebuilt: its files are kept by the browser
+  var MAP = "?v=4";   // raised when the map is rebuilt: its files are kept by the browser
   var $ = function (id) { return document.getElementById(id); };
   var box = $("gv"), cv = $("gl"), nm = $("names"), ctx = nm.getContext("2d");
   var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });

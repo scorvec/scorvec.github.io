@@ -122,11 +122,15 @@ def places() -> list:
             )
     for f in get(NE.format("ne_10m_populated_places"))["features"]:
         p = f["properties"]
+        if p["NAME"] == "Vila Velha" and p["LATITUDE"] > 0:  # a hamlet in Amapa given its namesake's population
+            continue
         kind = 1 if p["FEATURECLA"] == "Admin-0 capital" else 2
         by_size = next((z for z, least in enumerate(SIZES, 2) if p["POP_MAX"] >= least), 9)
         # a place in empty country shows sooner than its size alone would let it (Natural Earth's own rank)
         rank = min(by_size, p["MIN_ZOOM"] + 1.7, 3.5 if kind == 1 else 99) - min(p["POP_MAX"], 3e7) / 3.1e7
-        out.append([p["NAME"], *f["geometry"]["coordinates"][:2], rank, kind, int(p["POP_MAX"] >= 1e6)])
+        out.append(
+            [" ".join(p["NAME"].split()), *f["geometry"]["coordinates"][:2], rank, kind, int(p["POP_MAX"] >= 1e6)]
+        )
     a = np.radians(np.array([[r[1], r[2]] for r in out], float))
     x, y, seen = project(a[:, 0], a[:, 1])
     rows = [
