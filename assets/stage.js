@@ -14,7 +14,7 @@
      STAGE.version() -> the run's key (or null), appended to every other still as ?v= so a new run's figures, which keep
        their file names, never come from a browser cache; the page calls STAGE.refresh() when its key arrives.
      An option row of more than MANY choices is one menu (a <select>) on narrow screens instead of a wall of pills;
-     STAGE.menuOver = n makes it one at any width past n choices.
+     STAGE.many = n sets that number for the page, and STAGE.menuOver = n makes it one at any width past n choices.
      gated:true (dom) -> the block's own script shows/hides it and a hidden one leaves the rail;
      ownHash:true (dom) -> the block keeps its own state after "#id/" in the hash and the stage leaves it; a function of
        (a,b,c) does so for the views it is true for, after "#id/a/" (a product whose parts mount different blocks).
@@ -317,7 +317,7 @@
     host.classList.toggle("more-l", more && host.scrollLeft > 2);
     host.classList.toggle("more-r", more && host.scrollLeft + host.clientWidth < host.scrollWidth - 2);
   }
-  var MANY = 6;   // a longer option row is one menu on narrow screens (seventeen pills filled a phone's screen)
+  var MANY = S.many || 6;   // a longer option row is one menu on narrow screens (seventeen pills filled a phone's screen)
   // Three options for a page whose products share option rows, each keyed by the rows' labels:
   //   STAGE.rows   = ["Model", "View", ...]   the rows are laid out in this order whatever their place in the hash
   //   STAGE.sticky = ["Model", ...]           a row with no choice in the hash opens on the reader's last choice there

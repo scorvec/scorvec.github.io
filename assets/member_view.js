@@ -24,6 +24,7 @@
   var FILL = ["#053061", "#124984", "#1f63a8", "#2f79b5", "#3f8ec0", "#5fa5cd", "#87beda", "#a7d0e4", "#c5dfec", "#dbeaf2", "#edf2f5", "#f9f0eb", "#fbe3d4", "#fbd0b9", "#f7b799", "#f09c7b", "#e17860", "#d25849", "#c13639", "#ae172a", "#8a0b25", "#67001f"];   // RdBu_r: ten steps each side of zero, and beyond
   var SMALL = 600, LARGE = 1200, SIZES = [1200, 600, 400, 280, 200], INK = "#1f1f1f", OTHER = "#8f8a80", MUTED = "#6f6b64", DAY = 864e5;
   var box = document.getElementById("z10-member"); if (!box) return;
+  var PHONE = window.matchMedia("(max-width: 700px)");      // one large map over the small ones, the controls at the foot of the screen
   var key = null, run = null, member = null, lead = 0, timer = null, token = 0, big = null, runs = {}, planes = {}, asked = 0, resting = null, pace = 0.15;   // pace: ms a thousand pixels of a map take here
 
   // ── files ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -260,7 +261,7 @@
   // ── the block ────────────────────────────────────────────────────────────────────────────────────────────────
   function $(q) { return box.querySelector(q); }
   function build() {
-    box.innerHTML = '<div class="mv-bar"><label>Member <select class="mv-m"></select></label><button type="button" class="mv-prev" aria-label="Previous member">\u2190</button><button type="button" class="mv-next" aria-label="Next member">\u2192</button>' +
+    box.innerHTML = '<div class="mv-bar"><select class="mv-m" aria-label="Member"></select><button type="button" class="mv-prev" aria-label="Previous member">\u2190</button><button type="button" class="mv-next" aria-label="Next member">\u2192</button>' +
       '<button type="button" class="mv-play">Play</button><input type="range" class="mv-day" min="0" value="0" aria-label="Day of the forecast"><b class="mv-when"></b></div>' +
       '<p class="mv-now-text"></p><div class="mv-maps">' + LEVELS.map(function (l) {
         return '<figure class="mv-map' + l[0] + '"><b>' + l[1] + '</b><button type="button" class="mv-open" data-level="' + l[0] + '"><canvas class="mv-' + l[0] + '" width="' + SMALL + '" height="' + SMALL + '" role="img"></canvas></button><figcaption class="mv-key"><span></span><i></i><span></span></figcaption></figure>'; }).join("") + "</div>" +
@@ -283,7 +284,7 @@
   }
   function enlarge(level) {                               // one map at the size of the window, the others under it; null: all alike
     big = level; layout(); paint();
-    if (level) $(".mv-bar").scrollIntoView({ block: "start" });
+    if (level) $(PHONE.matches ? ".mv-maps" : ".mv-bar").scrollIntoView({ block: "start" });
   }
   function layout() {
     $(".mv-maps").classList.toggle("mv-one", !!big);
@@ -319,7 +320,7 @@
     box.querySelectorAll(".mv-drip, .mv-u, .mv-f, .mv-a, .mv-n, .mv-c").forEach(function (el) { var l = el.querySelector(".mv-now"); if (l) { l.setAttribute("x1", el._x(t)); l.setAttribute("x2", el._x(t)); } });
     var shown = LEVELS.filter(function (l) { return R.doc.levels[l[0]]; }), sight = shown.filter(function (l) { return seen(l[0]); });
     function size(level) {
-      var full = level === big ? LARGE : SMALL;
+      var full = level === big && !PHONE.matches ? LARGE : SMALL;
       return !budget ? full : SIZES.filter(function (N) { return N <= full && N * N / 1000 * pace * sight.length <= budget; })[0] || SIZES[SIZES.length - 1];
     }
     (budget ? sight : sight.concat(shown.filter(function (l) { return sight.indexOf(l) < 0; }))).forEach(function (l) {
@@ -354,7 +355,7 @@
           });
           if (big && !R.doc.levels[big]) big = null;
           layout();
-          $(".mv-m").innerHTML = R.doc.names.map(function (n, i) { return '<option value="' + i + '">' + (i ? n : "Ensemble mean") + "</option>"; }).join(""); }
+          $(".mv-m").innerHTML = R.doc.names.map(function (n, i) { return '<option value="' + i + '">' + title(i) + "</option>"; }).join(""); }
         var want = decodeURIComponent((/\/one\/([^/]+)$/.exec(location.hash) || [])[1] || ""), i = R.doc.names.indexOf(want);
         pick(i >= 0 ? i : 1);
       }).catch(function () { if (one) box.innerHTML = '<p class="mv-none">This run\u2019s members are not published yet; they appear after the next run.</p>'; });
