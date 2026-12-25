@@ -518,6 +518,18 @@ def bridge(e: pd.DataFrame, offset: dict, aux: dict, tqs: dict, init: pd.Timesta
     return out
 
 
+def add_drag(fc: dict, since: dict, gw: dict) -> None:
+    """The gravity-wave torque estimated from the control run (gwd_forecast.py), beside the mountain torque: over the
+    forecast, and over the bridge where every one of its days has one."""
+    first = gw["first_days"]
+    at = {(pd.Timestamp(t) + pd.Timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M"): i for i, t in enumerate(first["init"])}
+    rows = [at.get(t) for t in since["torque_valid"]]
+    for reg in ("G", "NH", "SH"):
+        fc[reg]["gwd"] = gw[reg]
+        if None not in rows:
+            since[reg]["gwd"] = [first[reg][i] for i in rows]
+
+
 def member_share(tq: dict, offset: dict, anomalies: dict, mids: pd.DatetimeIndex) -> dict:
     """How many of the members put each range's torque one and two standard deviations above and below normal on each
     of the first SHARE_DAYS days (percent), and how often ERA5 1991-2020 was there within SHARE_HALF days of the date: the deviation is
@@ -1221,13 +1233,14 @@ def main() -> int:
     ap.add_argument("--members", help="aam.py --members-out")
     ap.add_argument("--phase", help="aam_phase.py --json-out")
     ap.add_argument("--torque", help="torque_forecast.py --series-out")
+    ap.add_argument("--gwd", help="gwd_forecast.py --out")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
     def load(p):
         return json.loads(Path(p).read_text()) if p and Path(p).exists() else None
 
-    fc, ph, tq = load(a.members), load(a.phase), load(a.torque)
+    fc, ph, tq, gw = load(a.members), load(a.phase), load(a.torque), load(a.gwd)
     init = stamp(fc["init"]) if fc else pd.Timestamp.now().normalize()
     until = init + pd.Timedelta(days=16)
 
@@ -1250,6 +1263,9 @@ def main() -> int:
         for k in ("offset", "n_runs", "since", "members"):
             bud["ranges_fc"][k] = fixed.get(k)
         bud["ranges_fc"]["series"] = fixed.get("series") or bud["ranges_fc"]["series"]
+    since = bridge(e, offset, aux, tqs, init)
+    if gw and fc and stamp(gw["init"]) == init:
+        add_drag(bud["fc"], since, gw)
     doc = {
         "made": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC"),
         "init": fc["init"] if fc else None,
@@ -1263,7 +1279,7 @@ def main() -> int:
         "absolute": absolute(e, fc, aux),
         "weeks": weeks(e, aux),
         "record": record(e),
-        "bridge": bridge(e, offset, aux, tqs, init),
+        "bridge": since,
         "budget": bud,
         "meter": meter(bud),
         "lod_fc": lod_forecast(fc, rot) if fc else {},

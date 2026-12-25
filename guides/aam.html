@@ -589,12 +589,18 @@ the latest ERA5 day. The chart draws mountain torque and gravity-wave drag as on
 terrain&rsquo;s push divides between the two depends on the model&rsquo;s grid, and the drag is the small part (a
 day-to-day spread near 2 Hadley globally against the mountain torque&rsquo;s 24). The change in atmospheric angular momentum (purple) is the centred one-day change of wind plus mass terms.
 <b>Forecast</b> (dashed): the IFS-ENS members&rsquo; wind term on 14 levels and its mean change in the total;
-friction from the model&rsquo;s own eastward turbulent stress and mountain torque from its ensemble-mean surface
-pressure at 00 and 12&nbsp;UTC (the open data carry no gravity-wave stress, so the forecast&rsquo;s brown line
-is the mountain torque alone). The top panel shows the wind term&rsquo;s
+friction from the model&rsquo;s own eastward turbulent stress, mountain torque from its ensemble-mean surface
+pressure at 00 and 12&nbsp;UTC, and the gravity-wave drag as estimated below. The top panel shows the wind term&rsquo;s
 anomaly and ERA5&rsquo;s mass term. Fourteen levels miss a little of the column, so the forecast starts a nearly
 constant step below ERA5 (about 0.3 &times; 10<sup>25</sup> globally); the mean step over the last 60 runs is added to it
 here, in the chart of the angular momentum itself and in the run-to-run view.</p>
+<p><b>The forecast&rsquo;s gravity-wave drag</b> is an estimate made here, because the open data do not carry the
+model&rsquo;s own. It follows the scheme behind ERA5&rsquo;s (Lott &amp; Miller 1997): the wind and the stability at
+mountain height, from the IFS control run, act on the height, steepness and direction of the hills the grid cannot
+see. Air too slow or too stable to climb goes round them and drags; the rest goes over and launches waves. The strengths
+are fitted to ERA5. Over 90 control runs from December 2025 to December 2026 its global anomaly correlated with ERA5&rsquo;s
+at 0.89 on day 1, 0.79 on day 7, 0.52 on day 10 and about 0.3 by day 15, so each day&rsquo;s estimate is scaled by how much of it
+ERA5 has borne out at that lead: most of it in the first week, about a quarter by the last days.</p>
 <p><b>Everything is an anomaly</b> against the same quantity&rsquo;s 1991&ndash;2020 seasonal cycle in ERA5 (four
 harmonics), and that is deliberate. The <i>absolute</i> budget cannot be made to close: ERA5&rsquo;s own three terms
 sum to &minus;13.1&nbsp;Hadley in the 1979&ndash;2025 mean against a required zero (the
@@ -792,7 +798,7 @@ the same offset. The range-by-range torques have <a href="#ranges">an offset of 
 Every lead is significant in every region. The mountain torque&rsquo;s error is the larger of the two: over ten days it
 misses by 60&nbsp;&micro;s of day length globally, friction by 37.</p>
 <p><b>Last verified run.</b> The newest run with all its days in ERA5, its sums day by day beside ERA5&rsquo;s.</p>
-<p><b>Not here.</b> The parameterised gravity-wave and blocking drag is not in open data, so it is left out on both
+<p><b>Not here.</b> The gravity-wave and blocking drag, which the budget chart estimates, is left out of these scores on both
 sides; in ERA5 its daily anomalies are about a tenth of the mountain torque&rsquo;s.</p>
 <p class="src"><b>Sources.</b> ECMWF IFS-ENS, 50 members, 00&nbsp;UTC runs: surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 daily budget (ARCO-ERA5, Copernicus C3S) &middot; anomalies on ERA5 1991&ndash;2020 &middot; updated twice daily</p>
 </section>
