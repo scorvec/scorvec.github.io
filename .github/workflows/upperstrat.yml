@@ -169,8 +169,9 @@ jobs:
       - name: GDPS
         if: steps.need.outputs.gdps == 'true'
         run: |
-          python scripts/strat/upperstrat_data.py fetch --model gdps --date ${{ steps.cyc.outputs.date }} --hour ${{ steps.cyc.outputs.hour }} \
-            || python scripts/strat/upperstrat_data.py fetch --model gdps --date ${{ steps.cyc.outputs.prev_date }} --hour ${{ steps.cyc.outputs.prev_hour }} \
+          # bounded: a connection that trickles once held the job for half an hour
+          timeout 480 python scripts/strat/upperstrat_data.py fetch --model gdps --date ${{ steps.cyc.outputs.date }} --hour ${{ steps.cyc.outputs.hour }} \
+            || timeout 480 python scripts/strat/upperstrat_data.py fetch --model gdps --date ${{ steps.cyc.outputs.prev_date }} --hour ${{ steps.cyc.outputs.prev_hour }} \
             || echo "::warning::GDPS fetch failed"
 
       # GEOS FP: the day's 00Z forecast in both updates. The 00Z update reads NCCS and keeps the result for the 12Z one.
