@@ -42,6 +42,7 @@ jobs:
           for s in 2 2.5 3; do
             python -u scripts/aifssubs/tail_test.py score --ref ref --series aifssubs_tail_series.npz --sigmas "$s" --out "aifssubs_tail_test_$s.json"
           done
+          gh release upload aifs-subs-ref-v1 aifssubs_tail_series.npz --clobber --repo "$GITHUB_REPOSITORY"      # the tail risk's normal
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

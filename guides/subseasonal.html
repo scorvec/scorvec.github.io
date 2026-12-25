@@ -477,22 +477,25 @@ over the dates both runs cover: a bar above zero means more heating demand than 
 of members with this spread would differ from sampling alone (95&nbsp;%). The small figures at the foot add the changes up from the first day.
 The normal is the mean of CPC&rsquo;s published values over the winters
 1991/92 to 2020/21. The forecast itself has not been verified yet.</li>
-<li><strong>Tail risk in the degree days.</strong> The chance of at least one day on which national GWHDD is 2 standard deviations or
-more from normal, on the cold or the warm side: the share of the members with such a day, in each week and over all the
-days. The standard deviation is that of CPC&rsquo;s daily values about the normal within 15 days of the date, winters 1991/92 to
-2020/21, and the &ldquo;usual&rdquo; chance is how often those winters had such a day over the same dates moved up to 10 days either way. The step
-from the 00Z temperature to the daily mean leaves out a scatter of about 1 GWHDD a day, which is put back into every member; without it the days vary slightly too little. The figure leads with the
-cold tail. Its heading says below or above average for the time of year only where the number of members with such a day is too far from the
-usual share, taken as given, to be chance (binomial test, p below 0.05). A cold day of 2.5 standard deviations or
-more is called severe: the record has 23 of them between 15 December and 31 March in 30 winters. Of 3 or more it has three, in January 1994 and February 1996, too few
-to say what is usual. The model&rsquo;s own extremes were tested in its hindcast, 192 winter starts of 1991 to 2020 with two members each. Of its
+<li><strong>Tail risk in the degree days.</strong> How cold the coldest day of the coming weeks is. Every day&rsquo;s national GWHDD is taken
+less the normal for its date and divided by the standard deviation (&sigma;) of CPC&rsquo;s own values within 15 days of that date, winters 1991/92 to
+2020/21, so 2&sigma; is as unusual for its date in December as in February. The measure is each member&rsquo;s highest day in days 1 to 44, averaged over the
+members. It uses every member, where a count of those past a threshold treats a day of 1.9&sigma; like one of 0.5&sigma;.<br>
+<em>Against normal.</em> The same measure from the model&rsquo;s own hindcast, at the same leads and from start dates near the run&rsquo;s, and from CPC&rsquo;s
+record over the same dates moved up to 10 days either way. The heading says below or above average only where the run differs from both in the same
+direction by more than the 95&nbsp;% range of the difference, which allows for the few years in each.<br>
+<em>Against earlier runs.</em> The measure over the days both runs cover, tested by dealing whole members out between the two runs at random (p below
+0.05 is called a real change), and the straight line through up to five runs, tested the same way. About one run in 20 looks changed by luck alone, and
+a change says that the forecast moved, not that it got better.<br>
+<em>The chances.</em> The share of the members with at least one cold day of 2&sigma; or more in the period, and of 2.5&sigma; or more, called severe. A single
+date has such a day in about 3 winters of 100, a period of 44 days in about 36: that is the &ldquo;usual&rdquo;. The record has 23 severe days
+between 15 December and 31 March in 30 winters, and three of 3&sigma; or more, in January 1994 and February 1996, too few to say what is usual. The weekly chances
+are not tested. The step from the 00Z temperature to the daily mean leaves out a scatter of about 1 GWHDD a day, which is put back into every member.<br>
+The model&rsquo;s own extremes were tested in its hindcast, 192 winter starts of 1991 to 2020 with two members each. Of its
 members, 36&nbsp;% had a cold day of 2 standard deviations or more in days 1 to 44, 15&nbsp;% a severe one and 24&nbsp;% a day as far on the warm side; the
 same start dates in all 30 winters of the record give 43&nbsp;%, 17&nbsp;% and 22&nbsp;%. None of the differences is beyond chance, but their 95&nbsp;%
 ranges are 10 to 15 points either way, so a small bias cannot be ruled out, and the model saw most of those winters in training. The hindcast
-covers 20 of the 30 years, and those had few severe days: 6&nbsp;% of the starts tested were followed by one. The change since the
-previous run is over the days both cover, and is called beyond chance only where Fisher&rsquo;s exact test on the two
-sets of members gives p below 0.05. With 101 members a chance of 5&nbsp;% is known only to within about 2 to 11&nbsp;%, so
-most day-to-day moves are not real. The index is the chance over days 1 to 44, kept run by run.</li>
+covers 20 of the 30 years, and those had few severe days: 6&nbsp;% of the starts tested were followed by one.</li>
 <li><strong>Trend over the last 72 hours.</strong> One calendar week as each run started in the last 72 hours forecast it (four when no
 night is missing), from the oldest to the newest, on one colour scale. The last map is the straight line that best fits all of them at
 each point (least squares), as the change per day from run to run; it needs at least three runs. It is not tested for significance. Every run is treated for the model&rsquo;s drift in the same way. A

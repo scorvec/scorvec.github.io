@@ -1,29 +1,27 @@
 #!/usr/bin/env python3
-"""The tail risk in AIFS-SUBS's national gas-weighted heating degree days: the chance of a day at least 2 standard
-deviations from normal, cold or warm, and how it moved since the run before.
+"""The tail risk in AIFS-SUBS's national gas-weighted heating degree days, the cold tail first: how cold the coldest day of
+the coming weeks is, against normal and against the runs before.
 
-  sigma    the spread of CPC's own daily GWHDD about its normal, winters 1991/92-2020/21, within +-WINDOW days of the date
-  chance   the share of the members with at least one such day in the period (a week, or all the days): every member's
-           degree days as aifs_degdays.py makes them, the model's drift removed, plus the scatter MISS that the step from
-           00 UTC to CPC's daily mean leaves out (without it days swing about 8 % too little in the hindcast, whose
-           weekly totals spread as CPC's record does), averaged over DRAWS draws of it
-  usual    the same share of those winters in CPC's record, over the same dates moved up to +-SHIFT days either way
-  change   against the newest earlier run, both over the days they share; beyond chance where Fisher's exact test on the
-           two member counts gives p < 0.05
+  departure  every member's daily GWHDD as aifs_degdays.py makes them, the model's drift removed, less CPC's normal, over
+             the standard deviation of CPC's own daily values about it (winters 1991/92-2020/21, within +-WINDOW days of
+             the date); to each is added the scatter MISS that the step from 00 UTC to CPC's daily mean leaves out,
+             averaged over DRAWS draws of it
+  coldest    the measure: each member's highest departure over days 1-SPAN, averaged over the members
+  normal     twice: the same in the model's hindcast from start dates near the run's (hindcast.start_weights), at the
+             same leads, and in CPC's record over the same dates moved up to +-SHIFT days either way
+  verdict    below or above average where the run differs in the same direction from both, each by more than the 95 %
+             range of the difference, resampling the run's members, the hindcast's years and the record's winters
+  change     the measure against the newest earlier run's over the days they share: a permutation test that deals whole
+             members out between the two runs
+  trend      the straight line through the measure of up to TREND runs over the days they all share, tested alike
+  chance     beside it, the share of the members with a day past SIGMAS, SEVERE and RARE, and the record's own ("usual")
 
-  verdict  each tail over all the days against the usual: lower or higher where the number of members with such a day
-           would be that far from the usual share by chance less than 5 % of the time (binomial test), otherwise near
+The weekly chances are not tested. scripts/aifssubs/tail_test.py finds such days in the model's hindcast about as often
+as in the record. The measure is kept run by run in the data file so that its history builds up.
 
-  severe   the chance of a cold day at least SEVERE from normal, beside the usual one, and of one at least RARE, of which the
-           record has too few to give a usual
-
-The index is the chance over all the days, kept run by run in the data file so that its history builds up.
-
-    python aifs_ddtail.py --date 20261223 --work DIR --site SITE     (after aifs_degdays.py, with its files)
+    python aifs_ddtail.py --date 20261223 --work DIR --site SITE     (after aifs_degdays.py, with its files, and
+                                                                      aifssubs_tail_series.npz of tail_test.py)
     -> assets/aifssubs/aifssubs_ddtail.webp, assets/aifssubs/data/aifssubs_ddtail.json
-
-The figure leads with the cold tail; the warm one is in its first panel, its text and the data file. The model's hindcast
-has such days about as often as CPC's record of the same dates, cold and warm (scripts/aifssubs/tail_test.py).
 """
 
 from __future__ import annotations
@@ -36,19 +34,22 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import beta, binomtest, fisher_exact
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "lib"), str(HERE.parent / "aifssubs")]
 import aifs_degdays as DD
 import house
 import palette
+from hindcast import start_weights
 
 SIGMAS, SEVERE, RARE, WINDOW, SHIFT = 2.0, 2.5, 3.0, 15, 10
-SPAN = 44  # days of the index: a run's first 44, all of which the run a day later shares but one
+SPAN = 44  # days of the measure: a run's first 44, all of which the run a day later shares but one
 KEEP = 60  # runs of history
+TREND = 5  # runs, the newest included
 MISS = 1.0  # GWHDD: the standard deviation of that step's daily miss on winters left out of its fit (degdays_fit.py)
 DRAWS = 100
+RESAMPLES = 4000
+SURE = 0.05
 SIDES = {"cold": (1, "#2f6690"), "warm": (-1, "#b4541f")}  # the sign of the departure in heating degree days
 
 
@@ -79,16 +80,31 @@ class Record:
         near = np.abs(self.when - season_day(days)[:, None]) <= WINDOW
         return np.sqrt((near * self.gone**2).sum(1) / near.sum(1))
 
-    def usual(self, days, sign: int, level: float = SIGMAS) -> float:
-        """The share of the winters with such a day over the dates."""
-        hits = []
+    def peaks(self, days, sign: int = 1) -> list:
+        """Each winter's highest departure over the dates, one value for every shift the record covers."""
+        out = []
         for y in range(1991, 2021):
+            row = []
             for shift in range(-SHIFT, SHIFT + 1):
                 moved = [d + pd.DateOffset(years=y - days[0].year) + pd.Timedelta(days=shift) for d in days]
                 z = self.z.reindex(moved)
                 if z.notna().all():
-                    hits.append((sign * z >= level).any())
-        return float(np.mean(hits))
+                    row.append((sign * z).max())
+            out.append(np.array(row))
+        return out
+
+    def usual(self, days, sign: int, level: float = SIGMAS) -> float:
+        """The share of the winters with such a day over the dates."""
+        return float((np.concatenate(self.peaks(days, sign)) >= level).mean())
+
+
+def scattered(gwhdd, days, record: Record, seed: int) -> np.ndarray:
+    """(draw, ...): GWHDD (..., day) with the scatter added, as departures in standard deviations."""
+    miss = np.random.default_rng(seed).normal(0, MISS, (DRAWS, *gwhdd.shape))
+    shape = np.shape(days)
+    flat = pd.DatetimeIndex(np.ravel(days))
+    normal = DD.normal(record.fit, flat)[:, 0].reshape(shape)
+    return (gwhdd + miss - normal) / record.sigma(flat).reshape(shape)
 
 
 def standard(date: str, work: Path, record: Record, table) -> tuple | None:
@@ -96,9 +112,18 @@ def standard(date: str, work: Path, record: Record, table) -> tuple | None:
     run = DD.forecast(date, work, record.fit, table)
     if run is None:
         return None
-    days, (gwhdd, _) = run
-    miss = np.random.default_rng(int(date)).normal(0, MISS, (DRAWS, *gwhdd.shape))
-    return days, (gwhdd + miss - DD.normal(record.fit, days)[:, 0]) / record.sigma(days)
+    return run[0], scattered(run[1][0], run[0], record, int(date))
+
+
+def hindcast_peaks(init, series, record: Record) -> tuple:
+    """((draw, member, start), the starts' weights, their years): the coldest days of the hindcast near a start date."""
+    starts = np.unique(series["start"])
+    weight = dict(zip(starts, start_weights(init, starts)))
+    w = np.array([weight[s] for s in series["start"]])
+    near = w > 0
+    days = pd.to_datetime(series["days"][near].ravel()).to_numpy().reshape(near.sum(), -1)
+    z = scattered(np.moveaxis(series["model"][near], 1, 0), days, record, 0)
+    return z[..., :SPAN].max(-1), w[near], series["year"][near]
 
 
 def chance(z, sign: int, level: float = SIGMAS) -> float:
@@ -106,50 +131,118 @@ def chance(z, sign: int, level: float = SIGMAS) -> float:
     return round(float((sign * z >= level).any(-1).mean()), 4)
 
 
-def index_of(date: str, days, z, record: Record) -> dict:
-    """A run's row of the history."""
-    row = {"run": date, "members": z.shape[1]}
-    for side, (sign, _) in SIDES.items():
-        row[side] = chance(z[..., :SPAN], sign)
-        row[f"{side}_usual"] = round(record.usual(days[:SPAN], sign), 4)
-    row["cold_severe"] = chance(z[..., :SPAN], 1, SEVERE)
-    return row
+def coldest(z) -> np.ndarray:
+    """Each member's highest departure, averaged over the draws of the scatter."""
+    return z.max(-1).mean(0)
 
 
-def compare(new, old, sign: int) -> dict:
-    (a, n), (b, m) = ((chance(z, sign), z.shape[1]) for z in (new, old))
-    i, j = round(a * n), round(b * m)
-    p = float(fisher_exact([[i, n - i], [j, m - j]])[1])
-    return {"now": a, "was": b, "p": round(p, 4), "sure": p < 0.05}
+def resampled(x, rng) -> np.ndarray:
+    """The means of RESAMPLES samples of x drawn from it."""
+    return x[rng.integers(0, len(x), (RESAMPLES, len(x)))].mean(1)
 
 
-def against(share: float, usual: float, n: int) -> str:
-    """Where a share of n members stands against the usual one."""
-    if binomtest(round(share * n), n, usual).pvalue >= 0.05:
-        return "near"
-    return "lower" if share < usual else "higher"
+def ranged(mean: float, draws) -> list:
+    return [round(float(v), 3) for v in (mean, *np.percentile(draws, (2.5, 97.5)))]
 
 
-def headline(total) -> str:
+def against_normal(init, days, z, series, record: Record) -> dict:
+    """The measure of a run beside the hindcast's and the record's: means with 95 % ranges, the middle 80 %, verdict."""
+    rng = np.random.default_rng(0)
+    days, z = days[:SPAN], z[..., :SPAN]
+    now = coldest(z)
+    ours = resampled(now, rng)
+    model, w, years = hindcast_peaks(init, series, record)
+    each = model.mean((0, 1))
+    names, at = np.unique(years, return_inverse=True)
+    top, bottom = np.bincount(at, w * each), np.bincount(at, w)
+    pick = rng.integers(0, len(names), (RESAMPLES, len(names)))
+    theirs = top[pick].sum(1) / bottom[pick].sum(1)
+    winters = record.peaks(days)
+    mean = np.array([x.mean() for x in winters])
+    past = resampled(mean, rng)
+
+    def middle(x, weight=None):
+        order = np.argsort(x)
+        share = np.cumsum(np.ones(len(x)) if weight is None else weight[order])
+        return [round(float(np.interp(q * share[-1], share, x[order])), 3) for q in (0.1, 0.9)]
+
+    out = {
+        "run": {"mean": ranged(now.mean(), ours), "middle": middle(z.max(-1).ravel())},
+        "hindcast": {
+            "mean": ranged(top.sum() / bottom.sum(), theirs),
+            "middle": middle(model.ravel(), np.broadcast_to(w, model.shape).ravel()),
+        },
+        "record": {
+            "mean": ranged(mean.mean(), past),
+            "middle": middle(np.concatenate(winters), np.concatenate([np.full(len(x), 1 / len(x)) for x in winters])),
+        },
+    }
+    side = []
+    for name, draws in (("hindcast", theirs), ("record", past)):
+        gap = out[name]["less"] = ranged(now.mean() - out[name]["mean"][0], ours - draws)
+        side.append(-1 if gap[2] < 0 else 1 if gap[1] > 0 else 0)
+    out["verdict"] = {-2: "lower", 2: "higher"}.get(sum(side), "near")
+    return out
+
+
+def shuffled(groups, measure) -> tuple:
+    """(measure of the groups, its p value): how often members dealt out at random to the groups give as much."""
+    rng = np.random.default_rng(0)
+    pool, cut = np.concatenate(groups), np.cumsum([len(g) for g in groups])[:-1]
+    value = measure(groups)
+    dealt = [abs(measure(np.split(rng.permutation(pool), cut))) for _ in range(RESAMPLES)]
+    return float(value), (1 + sum(bool(d >= abs(value)) for d in dealt)) / (RESAMPLES + 1)
+
+
+def shared(runs) -> list:
+    """Every run's members' coldest days over the days that all the runs hold."""
+    both = runs[0][0]
+    for days, _ in runs[1:]:
+        both = both.intersection(days)
+    return [coldest(z[..., days.get_indexer(both)]) for days, z in runs]
+
+
+def change(run, old) -> dict:
+    """The measure against an earlier run's."""
+    now, was = shared([run, old])
+    _, p = shuffled([now, was], lambda g: g[0].mean() - g[1].mean())
+    return {
+        "now": round(float(now.mean()), 3),
+        "was": round(float(was.mean()), 3),
+        "p": round(p, 4),
+        "sure": bool(p < SURE),
+    }
+
+
+def trend(runs: dict) -> dict | None:
+    """The line through the measure of the runs, {date: (days, z)}, per day; None with fewer than three."""
+    if len(runs) < 3:
+        return None
+    x = np.array([(pd.Timestamp(d) - pd.Timestamp(min(runs))).days for d in sorted(runs)], float)
+    x -= x.mean()
+    slope, p = shuffled(
+        shared([runs[d] for d in sorted(runs)]), lambda g: (x * [v.mean() for v in g]).sum() / (x**2).sum()
+    )
+    return {"runs": len(runs), "per_day": round(slope, 4), "p": round(p, 4), "sure": bool(p < SURE)}
+
+
+def headline(verdict: str) -> str:
     """The cold tail's verdict in words."""
     said = {"lower": "below average", "higher": "above average", "near": "near average"}
-    return f"Cold tail risk {said[total['cold']['verdict']]} for this time of year"
+    return f"Cold tail risk {said[verdict]} for this time of year"
 
 
 def periods(days, z, before, record: Record) -> list:
-    """The chance by week, and against the run before over the days of the week that both hold."""
+    """The chance by week, and the run before's where it holds the whole week."""
     rows = []
     for i in range(0, len(days) - 6, 7):
-        d = days[i : i + 7]
+        d, now = days[i : i + 7], z[..., i : i + 7]
         row = {"from": f"{d[0]:%Y-%m-%d}", "to": f"{d[-1]:%Y-%m-%d}"}
         for side, (sign, _) in SIDES.items():
-            row[side] = {
-                "chance": chance(z[..., i : i + 7], sign),
-                "usual": round(record.usual(d, sign), 4),
-            }
+            row[side] = {"chance": chance(now, sign), "usual": round(record.usual(d, sign), 4)}
             if before and d[-1] <= before[0][-1]:
-                row[side] |= compare(z[..., i : i + 7], before[1][..., before[0].get_indexer(d)], sign)
-        row["cold"]["severe"] = chance(z[..., i : i + 7], 1, SEVERE)
+                row[side]["was"] = chance(before[1][..., before[0].get_indexer(d)], sign)
+        row["cold"]["severe"] = chance(now, 1, SEVERE)
         rows.append(row)
     return rows
 
@@ -158,15 +251,18 @@ def percent(x: float) -> str:
     return f"{100 * x:.0f}%"
 
 
-def figure(init, days, z, before, was, weeks, total, history, out: Path):
+def figure(init, days, z, before, was, result, weeks, history, out: Path):
     house.apply()
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator, PercentFormatter
 
-    colour, ink = palette.MODEL["aifssubs"], house.INK
-    fig, axes = plt.subplots(3, 1, figsize=(13.4, 14.0), gridspec_kw={"height_ratios": [1.35, 1, 0.9], "hspace": 0.5})
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.853, bottom=0.06)
+    colour, ink, cold = palette.MODEL["aifssubs"], house.INK, SIDES["cold"][1]
+    normal, moved, line, total = (result[k] for k in ("normal", "change", "trend", "all"))
+    fig, axes = plt.subplots(
+        4, 1, figsize=(13.4, 17.6), gridspec_kw={"height_ratios": [1.25, 0.75, 0.9, 0.85], "hspace": 0.58}
+    )
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.878, bottom=0.05)
 
     ax = axes[0]
     ax.fill_between(
@@ -185,39 +281,47 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     for sign, side_colour in SIDES.values():
         ax.axhline(sign * SIGMAS, color=side_colour, lw=1.8, ls="--")
         ax.axhspan(sign * SIGMAS, sign * top, color=side_colour, alpha=0.07, lw=0)
-    ax.axhline(SEVERE, color=SIDES["cold"][1], lw=1.8, ls=":")
-    ax.text(
-        0.1,
-        SEVERE,
-        f"severe, {SEVERE}σ",
-        transform=ax.get_yaxis_transform(),
-        ha="left",
-        va="bottom",
-        fontsize=12,
-        color=ink,
-    )
-    ax.text(
-        0.008,
-        (SEVERE + top) / 2,
-        "cold tail",
-        transform=ax.get_yaxis_transform(),
-        va="center",
-        fontsize=12,
-        color=ink,
-        fontweight="semibold",
-    )
-    ax.text(
-        0.008, 0.035, "warm tail", transform=ax.transAxes, va="bottom", fontsize=12, color=ink, fontweight="semibold"
-    )
+    ax.axhline(SEVERE, color=cold, lw=1.8, ls=":")
+    across = dict(transform=ax.get_yaxis_transform(), fontsize=12, color=ink)
+    ax.text(0.1, SEVERE, f"severe, {SEVERE}σ", va="bottom", **across)
+    ax.text(0.008, (SEVERE + top) / 2, "cold tail", va="center", fontweight="semibold", **across)
+    ax.text(0.008, -(SIGMAS + top) / 2, "warm tail", va="center", fontweight="semibold", **across)
     ax.set_ylabel("standard deviations")
-    ax.set_title("Daily GWHDD against normal", loc="left")
+    ax.set_title("Daily GWHDD against normal, in standard deviations (σ) of the date", loc="left")
     ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=days[0].weekday()))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
     ax.set_xlim(days[0], days[-1])
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=4, frameon=False)
 
     ax = axes[1]
-    x, wide, cold = np.arange(len(weeks)), 0.5, SIDES["cold"][1]
+    rows = (("run", "This run", colour), ("hindcast", "Model's hindcast", ink), ("record", "Record, 1991–2020", ink))
+    for y, (name, _, c) in enumerate(rows):
+        (mean, lo, hi), (a, b) = normal[name]["mean"], normal[name]["middle"]
+        ax.barh(y, b - a, 0.5, a, color=c, alpha=0.22, label="8 in 10 members or winters" if y == 1 else None)
+        ax.errorbar(
+            mean,
+            y,
+            xerr=[[mean - lo], [hi - mean]],
+            color=c,
+            marker="o",
+            ms=9,
+            lw=2.6,
+            capsize=5,
+            label="average, with its 95% range" if y == 1 else None,
+        )
+        ax.annotate(f"{mean:.1f}σ", (mean, y), (0, 11), textcoords="offset points", ha="center", fontsize=12, color=ink)
+    ax.set_yticks([])
+    low = min(0, min(normal[r[0]]["middle"][0] for r in rows) - 0.5)
+    ax.set_xlim(low, max(normal[r[0]]["middle"][1] for r in rows) + 0.2)
+    for y, (_, label, _) in enumerate(rows):
+        ax.text(0.008, y, label, transform=ax.get_yaxis_transform(), va="center", fontsize=12, color=ink)
+    ax.set_ylim(len(rows) - 0.4, -0.7)
+    ax.set_xlabel("standard deviations above normal")
+    ax.set_title(f"The coldest day in days 1–{SPAN}, against normal", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2, frameon=False)
+
+    ax = axes[2]
+    x, wide = np.arange(len(weeks)), 0.5
     rows = [w["cold"] for w in weeks]
     ax.bar(x, [r["chance"] for r in rows], wide, color=cold, label="this run")
     ax.bar(x, [r["severe"] for r in rows], wide, color="#12304a", label=f"of which {SEVERE}σ or more")
@@ -229,76 +333,70 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     for a, r in zip(x, rows):
         y = max(r["chance"], r.get("was", 0))
         y = r["usual"] if y < r["usual"] < y + 0.02 else y  # clear of the usual's mark
-        weight = "bold" if r.get("sure") else "normal"
         ax.annotate(
-            percent(r["chance"]),
-            (a, y),
-            (0, 9),
-            textcoords="offset points",
-            ha="center",
-            fontsize=12,
-            fontweight=weight,
-            color=ink,
+            percent(r["chance"]), (a, y), (0, 9), textcoords="offset points", ha="center", fontsize=12, color=ink
         )
     ax.set_ylim(0, max(0.1, 1.25 * max(max(r["chance"], r["usual"], r.get("was", 0)) for r in rows)))
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    ax.yaxis.set_major_locator(MaxNLocator(6, steps=[1, 2, 5, 10]))  # whole per cents
+    ax.yaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5, 10]))  # whole per cents
     ax.set_xticks(x, [f"{pd.Timestamp(w['from']):%-d %b} – {pd.Timestamp(w['to']):%-d %b}" for w in weeks])
-    ax.set_title("Chance of at least one cold day of 2σ or more, by week (bold: changed beyond chance)", loc="left")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False)
+    ax.set_title("Chance of at least one cold day of 2σ or more, by week", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=4, frameon=False)
 
-    ax = axes[2]
-    when = pd.to_datetime([h["run"] for h in history])
-    n, share = np.array([h["members"] for h in history]), np.array([h["cold"] for h in history])
-    k = np.rint(share * n)
-    lo, hi = np.nan_to_num(beta.ppf(0.025, k, n - k + 1)), np.nan_to_num(beta.ppf(0.975, k + 1, n - k), nan=1.0)
+    ax = axes[3]
+    kept = [h for h in history if "coldest" in h]
+    when = pd.to_datetime([h["run"] for h in kept])
+    mean, lo, hi = np.array([h["coldest"] for h in kept]).T
     ax.errorbar(
         when,
-        share,
-        [share - lo, hi - share],
-        color=cold,
+        mean,
+        [mean - lo, hi - mean],
+        color=colour,
         lw=2.4,
-        elinewidth=1.4,
+        elinewidth=1.6,
         capsize=4,
         marker="o",
         ms=8,
-        label="chance, with its 95% range",
+        label="average coldest day, with its 95% range",
     )
-    ax.plot(when, [h["cold_usual"] for h in history], color=ink, ls="--", lw=1.8, label="usual, 1991–2020")
+    style = dict(color=ink, lw=1.8)
+    ax.plot(when, [h["coldest_hindcast"] for h in kept], ls="--", **style, label="normal, hindcast")
+    ax.plot(when, [h["coldest_record"] for h in kept], ls=":", **style, label="normal, record")
     ax.set_ylim(0, None)
-    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    ax.xaxis.set_major_locator(mdates.DayLocator(interval=max(1, len(history) // 10)))
+    ax.set_ylabel("standard deviations")
+    ax.xaxis.set_major_locator(mdates.DayLocator(interval=max(1, len(kept) // 10)))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
     ax.set_xlim(
         when[0] - pd.Timedelta(hours=14), max(when[-1], when[0] + pd.Timedelta(days=6)) + pd.Timedelta(hours=14)
     )
-    ax.set_title(f"Cold tail risk run by run: chance of at least one such day in days 1–{SPAN}", loc="left")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False)
+    ax.set_title(f"The coldest day in days 1–{SPAN}, run by run", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=False)
 
-    def words(side):
-        return f"{side} {percent(total[side]['chance'])} (usual {percent(total[side]['usual'])})"
-
-    def moved(side):
-        r = total[side]
-        return f"{side} {percent(r['was'])} to {percent(r['now'])}" + ("" if r["sure"] else " (within chance)")
-
-    title = "AIFS-SUBS: tail risk in US gas-weighted heating demand"
-    fig.text(0.065, 0.971, title, fontsize=17, fontweight="semibold", color=ink)
-    fig.text(0.065, 0.945, headline(total), fontsize=15, fontweight="semibold", color=ink)
-    since = f" Since the {was:%-d %b} run: {moved('cold')}, {moved('warm')}." if before else ""
+    said = f"Run of {init:%-d %b %Y} 00Z, {z.shape[1]} members."
+    if moved:
+        verdict = "a real change" if moved["sure"] else "no real change"
+        said += f" Since the {was:%-d %b} run, over the days both cover: {moved['was']:.2f}σ to {moved['now']:.2f}σ, {verdict} (p = {moved['p']:.2f})."
+    if line:
+        way = ("rising" if line["per_day"] > 0 else "falling") if line["sure"] else "no trend"
+        said += f" Last {line['runs']} runs: {way}."
+    means = {k: normal[k]["mean"][0] for k in ("run", "hindcast", "record")}
+    c = total["cold"]
+    fig.text(0.065, 0.977, "AIFS-SUBS: tail risk in US gas-weighted heating demand", fontsize=17, fontweight="semibold")
+    fig.text(0.065, 0.956, headline(normal["verdict"]), fontsize=15, fontweight="semibold", color=ink)
     fig.text(
         0.065,
-        0.892,
-        f"Chance of a day at least 2 standard deviations (2σ) from normal by {days[-1]:%-d %b}: {words('cold')}, {words('warm')}.\n"
-        f"Chance of a severe cold day, {SEVERE}σ or more: {percent(total['cold']['severe'])} "
-        f"(usual {percent(total['cold']['severe_usual'])}); of {RARE:.0f}σ or more: {percent(total['cold']['rare'])}.\n"
-        f"Run of {init:%-d %b %Y} 00Z, {z.shape[1]} members.{since}",
+        0.912,
+        f"Heating demand on the coldest day by {days[SPAN - 1]:%-d %b}, average of the members: {means['run']:.1f}σ above normal, against {means['hindcast']:.1f}σ "
+        f"in the model's hindcast and {means['record']:.1f}σ in the record.\n"
+        f"Chance of a cold day of 2σ or more: {percent(c['chance'])} (usual {percent(c['usual'])}); severe, {SEVERE}σ or more: "
+        f"{percent(c['severe'])} (usual {percent(c['severe_usual'])}); {RARE:.0f}σ or more: {percent(c['rare'])}. "
+        f"Warm day of 2σ: {percent(total['warm']['chance'])} (usual {percent(total['warm']['usual'])}).\n{said}",
         fontsize=10.5,
         color=house.INK2,
     )
     house.source(
         fig,
-        "ECMWF AIFS-SUBS v0.1 (beta), run for this site, drift removed. GWHDD by CPC's method; normal and standard deviation: NOAA CPC, winters 1991/92–2020/21.",
+        "ECMWF AIFS-SUBS v0.1 (beta), run for this site, drift removed. GWHDD by CPC's method; normal, standard deviation (σ) and record: NOAA CPC, winters 1991/92–2020/21.",
     )
     fig.savefig(out, dpi=125)
     plt.close(fig)
@@ -314,7 +412,7 @@ def main() -> int:
     out = Path(a.site) / "assets" / "aifssubs"
     page, store = out / "data" / "aifssubs.json", out / "data" / "aifssubs_ddtail.json"
     record = Record(np.load(work / "aifssubs_degdays_fit.npz"))
-    table = np.load(work / "aifssubs_drift_t2m.npz")
+    table, series = (np.load(work / f"aifssubs_{n}.npz") for n in ("drift_t2m", "tail_series"))
     meta = json.loads(page.read_text()) if page.exists() else {}
     run = standard(a.date, work, record, table)
     if run is None:  # out of the hindcast's season
@@ -323,50 +421,59 @@ def main() -> int:
     days, z = run
 
     history = {h["run"]: h for h in json.loads(store.read_text())["history"]} if store.exists() else {}
-    before, was = None, None
-    for p in sorted(work.glob("aifssubs_t2m_*.npz"), reverse=True):
-        date = p.stem.split("_")[-1]
-        back = (init - pd.Timestamp(date)).days
-        if back <= 0 or (before and date in history):
-            continue
-        old = standard(date, work, record, table)
-        if old is None:
-            continue
-        history[date] = index_of(date, *old, record)
-        if before is None and back <= DD.PREVIOUS:
-            before, was = old, pd.Timestamp(date)
-    history[a.date] = index_of(a.date, days, z, record)
+    runs = {a.date: run}
+    for back in range(1, TREND):
+        date = f"{init - pd.Timedelta(days=back):%Y%m%d}"
+        old = standard(date, work, record, table) if (work / f"aifssubs_t2m_{date}.npz").exists() else None
+        if old is not None:
+            runs[date] = old
+    for date, (d, v) in runs.items():
+        if date == a.date or "coldest" not in history.get(date, {}):
+            normal = against_normal(pd.Timestamp(date), d, v, series, record)
+            history[date] = {
+                "run": date,
+                "members": v.shape[1],
+                "coldest": normal["run"]["mean"],
+                "coldest_hindcast": normal["hindcast"]["mean"][0],
+                "coldest_record": normal["record"]["mean"][0],
+                "cold": chance(v[..., :SPAN], 1),
+                "cold_severe": chance(v[..., :SPAN], 1, SEVERE),
+                "warm": chance(v[..., :SPAN], -1),
+            }
+        if date == a.date:
+            ours = normal
     history = [history[k] for k in sorted(history) if k <= a.date][-KEEP:]
 
-    weeks = periods(days, z, before, record)
-    total = {}
-    for side, (sign, _) in SIDES.items():
-        total[side] = {"chance": chance(z, sign), "usual": round(record.usual(days, sign), 4)}
-        total[side]["verdict"] = against(total[side]["chance"], total[side]["usual"], z.shape[1])
-        if before:
-            both = days.intersection(before[0])
-            total[side] |= compare(z[..., days.get_indexer(both)], before[1][..., before[0].get_indexer(both)], sign)
-    total["cold"] |= {
-        "severe": chance(z, 1, SEVERE),
-        "severe_usual": round(record.usual(days, 1, SEVERE), 4),
-        "rare": chance(z, 1, RARE),
+    last = max((d for d in runs if d != a.date), default=None)
+    was = last and pd.Timestamp(last)
+    before = runs[last] if last and (init - was).days <= DD.PREVIOUS else None
+    total = {
+        side: {"chance": chance(z[..., :SPAN], sign), "usual": round(record.usual(days[:SPAN], sign), 4)}
+        for side, (sign, _) in SIDES.items()
     }
-    figure(init, days, z, before, was, weeks, total, history, out / "aifssubs_ddtail.webp")
+    total["cold"] |= {
+        "severe": chance(z[..., :SPAN], 1, SEVERE),
+        "severe_usual": round(record.usual(days[:SPAN], 1, SEVERE), 4),
+        "rare": chance(z[..., :SPAN], 1, RARE),
+    }
+    result = {"normal": ours, "change": before and change(run, before), "trend": trend(runs), "all": total}
+    weeks = periods(days, z, before, record)
+    figure(init, days, z, before, was, result, weeks, history, out / "aifssubs_ddtail.webp")
     store.write_text(
         json.dumps(
             {
                 "init": f"{init:%Y-%m-%d} 00Z",
-                "previous": was and f"{was:%Y-%m-%d} 00Z",
+                "previous": f"{was:%Y-%m-%d} 00Z" if before else None,
                 "sigmas": SIGMAS,
-                "all": total,
+                **result,
                 "weeks": weeks,
                 "history": history,
                 "generated": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%MZ"),
             }
         )
     )
-    page.write_text(json.dumps(meta | {"ddtail": headline(total)}, indent=1))
-    print(total)
+    page.write_text(json.dumps(meta | {"ddtail": headline(ours["verdict"])}, indent=1))
+    print(result)
     return 0
 
 
