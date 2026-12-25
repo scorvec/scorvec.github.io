@@ -466,7 +466,7 @@ window.STAGE = {
   pacjet: {label: "North Pacific jet", a: {label: "View", items: [["maps","Jet maps"],["axis","Jet axis"],["ext","Extension watch"],["weeks","Weeks 3–5"],["phase","Phase & impacts"],["torque","Torque (research)"]].concat(JETBR_SHOW ? [["branches","Jet branches"]] : [])},
           b: function (a) { return a === "maps" ? {label: "Period", items: [["wk1","Week 1"],["wk2","Week 2"],["loop","Day by day (loop)"]]}
                                   : a === "ext" ? {label: "Show", items: [["tracker","Tracker"],["drivers","What favours it"],["before","Before an onset (ERA5)"]]}
-                                  : a === "phase" ? {label: "Show", items: [["diagram","Phase diagram"],["implied","What the forecast implies"],["lag0","What each phase brings"],["lag3_7","… 3–7 days later"]]}
+                                  : a === "phase" ? {label: "Show", items: [["diagram","Phase forecast"],["implied","What the forecast implies"],["lag0","What each phase brings"],["lag3_7","… 3–7 days later"]]}
                                   : a === "branches" ? {label: "Show", items: [["loop","Maps by lead (loop)"],["xsec","Cross-section"],["events","Superposition events by region"]]} : null; },
           c: function (a, b) { return (a === "maps" || a === "axis" || (a === "phase" && (b === "diagram" || b === "implied")) || (a === "ext" && b !== "before")) ? {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"]].concat(a === "phase" && b === "diagram" ? [["gefs","GEFS, week 3"]] : a === "phase" && b === "implied" ? [["gefs","GEFS, weeks 3–4"]] : [])} : null; },
           frame: function (a, b, c) { return a === "maps" && b === "loop" ? "sst_anim.html?embed=1&manifest=pacjet_" + c + "_manifest.json&region=pacjet_" + c
@@ -477,7 +477,7 @@ window.STAGE = {
                                          : a === "ext" ? (b === "tracker" ? "assets/sst/pacjet_" + c + "_event.webp" : "assets/sst/pacjet_drivers.webp")
                                          : a === "phase" ? (b === "diagram" || b === "implied" ? "assets/sst/pacjet_" + c + "_" + (b === "diagram" ? "phase" : "implied") + ".webp" : "assets/sst/pacjet_impacts_" + b + ".webp")
                                          : a === "branches" ? "assets/sst/jetbr_ifs_events.webp" : a === "weeks" ? "assets/sst/pacjet_ext.webp" : "assets/sst/pacjet_torque.webp"; }, bust: "hourly", fit: false,
-          about: function (a) { return a === "branches" ? "about-jetbr" : a === "ext" ? "about-jetext" : a === "weeks" ? "about-jetweeks" : "about-pacjet"; }, cap: function (a, b) { return {maps: "Ensemble mean.", axis: "Every member against the ERA5 normal axis.", ext: "ERA5-based; significant only.", weeks: "GEFS members less drift; only the weeks with skill.", phase: b === "diagram" ? "Member by member, with measured skill." : "ERA5; significant only.", torque: "Research view; significant only.", branches: "IFS-ENS against the ERA5 rate; drawn only where it beats it."}[a]; }}
+          about: function (a) { return a === "branches" ? "about-jetbr" : a === "ext" ? "about-jetext" : a === "weeks" ? "about-jetweeks" : "about-pacjet"; }, cap: function (a, b) { return {maps: "Ensemble mean.", axis: "Every member against the ERA5 normal axis.", ext: "ERA5-based; significant only.", weeks: "GEFS members less drift; only the weeks with skill.", phase: b === "diagram" ? "The last 20 days, then the members." : "ERA5; significant only.", torque: "Research view; significant only.", branches: "IFS-ENS against the ERA5 rate; drawn only where it beats it."}[a]; }}
 }
 };
 
