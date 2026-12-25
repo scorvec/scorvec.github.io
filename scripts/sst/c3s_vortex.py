@@ -261,13 +261,17 @@ def fetch(issue: str, until: float) -> int:
             jobs[u["name"]] = (u, remote)
             todo.remove(u)
     full_until = 0.0  # nothing is sent before this time, or before a job finishes, once the queue is full
+    filled, free = False, 0  # once the queue has been full: a request per freed place, else one at a time to try it
     while jobs or (todo and time.time() < until):
         while todo and full_until <= time.time() < until:
             u = todo.pop(0)
             jobs[u["name"]] = (u, client.submit(DATASET, u["req"]))
             print(f"{u['name']}: sent", flush=True)
             time.sleep(8)  # a full queue rejects within seconds
-            if jobs[u["name"]][1].status == "rejected":
+            if filled:
+                free = max(0, free - 1)
+                full_until = 0.0 if free else time.time() + 600
+            elif jobs[u["name"]][1].status == "rejected":
                 break
         for name, (u, remote) in list(jobs.items()):
             try:
@@ -287,12 +291,12 @@ def fetch(issue: str, until: float) -> int:
                 status = "lost"
             del jobs[name]
             if status == "successful":
-                full_until = 0.0
+                full_until, free = 0.0, free + 1
                 continue
             why = "" if status == "lost" else cds_seq._reason(remote, status)
             if cds_seq.FULL in why:
                 todo.insert(0, u)
-                full_until = time.time() + 600
+                full_until, filled, free = time.time() + 600, True, 0
                 print(f"  queue full with {len(jobs)} job(s) in it; {len(todo)} request(s) wait", flush=True)
                 continue
             tries[name] = tries.get(name, 0) + 1
