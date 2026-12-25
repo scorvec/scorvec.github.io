@@ -336,7 +336,12 @@
   function gap(r) { var x = Math.abs(r.v - r.w); return ST.u === "F" ? (x * 0.18).toFixed(1) + "\u00a0\u00b0F" : (x / 10).toFixed(1) + "\u00a0\u00b0C"; }
   function date(iso) { return +iso.slice(8) + " " + MON[+iso.slice(5, 7) - 1].slice(0, 3) + " " + iso.slice(0, 4); }
   function set(o) { return o > 9999 ? date(String(o).replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3")) : String(o); }
-  function utc(back) { return new Date(Date.now() - back * 864e5).toISOString().slice(0, 10); }
+  // the date `back` days ago: the reader's own, but no later than the newest day here (at the latest yesterday in UTC, so an old page never calls its last day today)
+  function ago(back) {
+    var iso = function (ms) { return new Date(ms).toISOString().slice(0, 10); }, now = Date.now(), last = DAYS[DAYS.length - 1] || "", floor = iso(now - 864e5);
+    var mine = iso(now - new Date(now).getTimezoneOffset() * 6e4), most = last > floor ? last : floor;
+    return iso(Date.parse(mine < most ? mine : most) - back * 864e5);
+  }
   function month() { return MON[+D.date.slice(5, 7) - 1]; }
   function what(r) { return (r.t === "a" ? "All-time" : r.t === "m" ? month() : "Record") + (r.t === "d" ? "" : " record") + " " + KIND[r.k].one + (r.t === "d" ? " for the date" : ""); }
 
@@ -519,7 +524,7 @@
       return "<div class=\"tile is-" + k + "\"><span class=\"l\">" + tri(k, 7) + KIND[k].many + "</span><span class=\"w\">" + KIND[k].means + "</span><dl><div><dt>for the date</dt><dd>" + n(0) + "</dd></div><div><dt>for " + month() + "</dt><dd>" + n(1) + "</dd></div><div><dt>all-time</dt><dd>" + n(2) + "</dd></div></dl>" +
         "<p>" + (D.open ? KIND[k].so : "About " + Math.round(c.expected) + " for the date expected in a steady climate") + "</p></div>";
     }).join("");
-    var day = D.date === utc(0) ? "Today\u2019s" : D.date === utc(1) ? "Yesterday\u2019s" : "";
+    var day = D.date === ago(0) ? "Today\u2019s" : D.date === ago(1) ? "Yesterday\u2019s" : "";
     $("title").textContent = (day ? day + " global" : "Global") + " temperature records" + (day ? "" : ", " + date(D.date));
     $("lede").textContent = (D.open ? "Provisional, as of " + D.made.slice(11, 16) + " UTC on " + date(D.made.slice(0, 10)) + ": " : "") + D.stations.toLocaleString("en-US") + " stations in " + D.countries + " countries with at least 30 years of history reported " + (D.open ? "so far for " : "on ") + date(D.date) +
       (D.brazil && D.brazil.stations ? ", plus " + D.brazil.stations + " in Brazil with shorter histories." : ".");
@@ -561,8 +566,8 @@
 
   function load(i) {
     ST.day = i; $("prev").disabled = i <= 0; $("next").disabled = i >= DAYS.length - 1; $("dayout").textContent = date(DAYS[i]);
-    Array.prototype.forEach.call($("when").children, function (b) { var j = DAYS.indexOf(utc(1 - b.dataset.v)); b.disabled = j < 0; b.setAttribute("aria-pressed", String(j === i)); });
-    history.replaceState(null, "", i === first() ? location.pathname : DAYS[i] === utc(0) ? "#today" : "#" + DAYS[i]);
+    Array.prototype.forEach.call($("when").children, function (b) { var j = DAYS.indexOf(ago(1 - b.dataset.v)); b.disabled = j < 0; b.setAttribute("aria-pressed", String(j === i)); });
+    history.replaceState(null, "", i === first() ? location.pathname : DAYS[i] === ago(0) ? "#today" : "#" + DAYS[i]);
     fetch("/assets/records/days/" + DAYS[i] + ".json?v=" + VER).then(function (r) { return r.json(); }).then(function (d) {
       if (d.date !== DAYS[ST.day]) return;
       d.records.forEach(function (r) { r.X = mx(r.x); r.Y = my(r.y); });
@@ -570,14 +575,14 @@
       D = d; B.z = 0; picked = null; tiles(); key(); choose();
     }).catch(function () { $("lede").textContent = "This day could not be loaded. Reload the page to try again."; });
   }
-  function first() { var i = DAYS.indexOf(utc(1)); return i < 0 ? DAYS.length - 1 : i; }
-  $("when").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) load(DAYS.indexOf(utc(1 - b.dataset.v))); });
+  function first() { var i = DAYS.indexOf(ago(1)); return i < 0 ? DAYS.length - 1 : i; }
+  $("when").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) load(DAYS.indexOf(ago(1 - b.dataset.v))); });
   $("prev").onclick = function () { load(ST.day - 1); };
   $("next").onclick = function () { load(ST.day + 1); };
   var VER = "";
   choose();
   fetch("/assets/records/days.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
-    DAYS = m.days; VER = m.made.replace(/\D/g, ""); var h = location.hash.slice(1), i = DAYS.indexOf(h === "today" ? utc(0) : h); load(i < 0 ? first() : i);
+    DAYS = m.days; VER = m.made.replace(/\D/g, ""); var h = location.hash.slice(1), i = DAYS.indexOf(h === "today" ? ago(0) : h); load(i < 0 ? first() : i);
   }).catch(function () { $("lede").textContent = "The records could not be loaded. Reload the page to try again."; });
   fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
     GEO = { land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; B.z = 0; draw();
