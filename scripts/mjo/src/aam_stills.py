@@ -828,6 +828,73 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
     return True
 
 
+def recent(ax, sd: float, obs: tuple, fc: tuple, band: tuple | None, between: tuple | None) -> float:
+    """One panel of the last weeks and the forecast, each a (times, values): ERA5, the runs' first days since, the
+    forecast and its 10-90 % band, over one and two standard deviations of a day. Returns the reach of the values."""
+    ax.axhspan(-2 * sd, 2 * sd, color=SD2, lw=0)
+    ax.axhspan(-sd, sd, color=SD1, lw=0)
+    ax.plot(*obs, color=INK, lw=2.0)
+    if fc[1].size:
+        if band:
+            ax.fill_between(fc[0], *band, color=IFS, alpha=0.25, lw=0)
+        ax.plot(*fc, color=IFS, lw=LW)
+        if between:
+            bridged(ax, *between, (obs[0][-1], obs[1][-1]), (fc[0][0], fc[1][0]), INK)
+    zero(ax)
+    ax.axvline(fc[0][0], color=MUTED, lw=1.0, ls=":")
+    ax.set_xlim(obs[0][0], fc[0][-1])
+    ax.xaxis.set_major_locator(mdates.MonthLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    return 1.1 * max(2.2 * sd, np.nanmax(np.abs(np.concatenate([obs[1], fc[1]]))))
+
+
+def drag(D: dict, out: Path) -> bool:
+    """The gravity-wave torque's own forecast: globe and hemispheres on one scale, then the ranges."""
+    B = D.get("budget") or {}
+    G = B.get("drag")
+    if not G:
+        return False
+    names = {"G": "Globe", "NH": REGION["NH"], "SH": REGION["SH"]} | B["ranges_fc"]["names"]
+    H = [
+        line_key("ERA5", INK, 2.0),
+        line_key("forecast", IFS),
+        band_key("10–90% range", IFS, 0.25),
+        line_key("runs’ first days", INK, 1.8, SINCE_LS),
+        band_key("±1σ of a single day", SD1),
+        band_key("±2σ", SD2),
+    ]
+    F = Fig(
+        f"Gravity-wave drag torque against normal, estimated · {run_name(D).replace('IFS-ENS', 'IFS control')}",
+        WIDTH,
+        9.6,
+        H,
+    )
+    xo, xf, xs = days(G["obs_valid"]), days(G["valid"]), days(G["since"])
+    wide = []
+    for i, (c, name) in enumerate(names.items()):
+        row, k = divmod(i, 3)
+        ax = F.axes(x0=k / 3 + 0.035 * (k > 0), y0=(2 - row) * 0.345, w=1 / 3 - 0.035, h=0.25, bottom=0.45)
+        g = G["areas"][c]
+        m = recent(
+            ax,
+            g["sd"],
+            (xo, arr(g["obs"])),
+            (xf, arr(g["mean"])),
+            (arr(g["p10"]), arr(g["p90"])),
+            (xs, arr(g["since"])),
+        )
+        if row == 0:
+            wide.append((ax, m))
+        ax.set_ylim(-m, m)
+        ax.set_title(name, loc="left", fontsize=11, fontweight="semibold", color=INK, pad=4)
+        if k == 0:
+            ax.set_ylabel("Hadley")
+    for ax, _ in wide:
+        ax.set_ylim(-max(m for _, m in wide), max(m for _, m in wide))
+    F.save(out / "drag.webp")
+    return True
+
+
 def ranges(D: dict, out: Path) -> bool:
     B = D.get("budget") or {}
     R = B.get("ranges_fc")
@@ -854,21 +921,9 @@ def ranges(D: dict, out: Path) -> bool:
             x0=k / ncol + 0.035 * (k > 0), y0=(nrow - 1 - r) / nrow, w=1 / ncol - 0.035, h=1 / nrow - 0.14, bottom=0.45
         )
         sd, obs, fc = R["sd"][c], arr(B["obs"]["ranges"][c][-60:]), arr(R["series"].get(c) or [])
-        ax.axhspan(-2 * sd, 2 * sd, color=SD2, lw=0)
-        ax.axhspan(-sd, sd, color=SD1, lw=0)
-        ax.plot(xo, obs, color=INK, lw=2.0)
-        if fc.size:
-            if c in each:
-                ax.fill_between(xf, arr(each[c]["p10"]), arr(each[c]["p90"]), color=IFS, alpha=0.25, lw=0)
-            ax.plot(xf, fc, color=IFS, lw=LW)
-            if since:
-                bridged(ax, days(since["valid"]), arr(since["series"][c]), (xo[-1], obs[-1]), (xf[0], fc[0]), INK)
-        zero(ax)
-        ax.axvline(xf[0], color=MUTED, lw=1.0, ls=":")
-        ax.set_xlim(xo[0], xf[-1])
-        ax.xaxis.set_major_locator(mdates.MonthLocator())
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
-        m = 1.1 * max(2.2 * sd, np.nanmax(np.abs(np.concatenate([obs, fc]))))
+        band = (arr(each[c]["p10"]), arr(each[c]["p90"])) if c in each else None
+        between = (days(since["valid"]), arr(since["series"][c])) if since else None
+        m = recent(ax, sd, (xo, obs), (xf, fc), band, between)
         ax.set_ylim(-m, m)
         ax.set_title(
             f"{R['names'][c]} · peak {peak(c) * np.sign(fc[np.argmax(np.abs(fc))]) if fc.size else 0:+.1f}σ".replace(
@@ -1093,6 +1148,7 @@ def figures() -> list:
         ("meter", meter, ()),
         ("ranges", ranges, ()),
         ("ranges_share", ranges_share, ()),
+        ("drag", drag, ()),
         ("skill", skill, ()),
         ("zonal", zonal, ()),
     ]

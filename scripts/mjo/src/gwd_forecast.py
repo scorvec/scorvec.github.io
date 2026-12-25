@@ -35,7 +35,9 @@ from torque_history_era5 import BANDS, Grid, _open
 
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 FIT = REF / "gwd_fit.json"
-ARCHIVE = REF / "gwd_forecast_archive.csv.gz"  # every run's estimate by forecast day, NH/SH, Hadley, before the fading
+ARCHIVE = (
+    REF / "gwd_forecast_archive.csv.gz"
+)  # every run's estimate by forecast day, hemispheres and ranges, before the fading
 KINDS = ("blocked", "wave")
 DAYS = range(1, 16)
 EVERY = 12
@@ -96,25 +98,29 @@ def daily(steps: pd.DataFrame) -> pd.DataFrame:
 
 
 def estimate(days: pd.DataFrame, init: pd.Timestamp, fit: dict) -> pd.DataFrame:
-    """The gravity-wave torque anomaly by forecast day, NH and SH, at the fitted strengths and before the fading."""
+    """The gravity-wave torque anomaly by forecast day, hemispheres and ranges, at the fitted strengths and before the fading."""
     mid = pd.DatetimeIndex([init + pd.Timedelta(hours=24 * d - 12) for d in days.index])
     x = seasons(mid)
     out = pd.DataFrame({"init": init, "day": days.index, "mid": mid, "NH": 0.0, "SH": 0.0})
-    for b, f in fit["bands"].items():
+    for b, f in fit["areas"].items():
         part = sum(
             k * (days[f"{kind}_{b}"].to_numpy() - x @ np.array(n))
             for kind, k, n in zip(KINDS, f["strength"], f["normal"])
         )
-        out["NH" if b.endswith("n") else "SH"] += part
+        if b in BANDS:
+            out["NH" if b.endswith("n") else "SH"] += part
+        else:
+            out[b] = part
     return out
 
 
 def faded(est: pd.DataFrame, fit: dict) -> dict:
-    """What ERA5's anomaly is expected to be, given the estimate: {"NH", "SH", "G": a value per row}."""
+    """What ERA5's anomaly is expected to be, given the estimate: {area: a value per row}, "G" the hemispheres' sum."""
     i = est["day"].to_numpy(int) - 1
     out = {
-        h: est[h].to_numpy() * np.array(fit["lead"][h]["slope"])[i] + np.array(fit["lead"][h]["intercept"])[i]
-        for h in ("NH", "SH")
+        h: est[h].to_numpy() * np.array(f["slope"])[i] + np.array(f["intercept"])[i]
+        for h, f in fit["lead"].items()
+        if "slope" in f
     }
     return {k: v.round(2).tolist() for k, v in (out | {"G": out["NH"] + out["SH"]}).items()}
 
@@ -140,6 +146,7 @@ def forecast(init: pd.Timestamp, g: Grid, land: Terrain, archive: Path, out: Pat
                 "init": f"{init:%Y-%m-%dT%HZ}",
                 "units": "Hadley (1e18 N m), anomaly against ERA5 1991-2020",
                 **faded(new[0], fit),
+                "s": {h: f["s"] for h, f in fit["lead"].items()},
                 "first_days": {"init": [f"{t:%Y-%m-%dT%H:%M}" for t in first["init"]], **faded(first, fit)},
             }
         )

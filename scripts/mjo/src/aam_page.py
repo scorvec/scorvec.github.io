@@ -77,6 +77,7 @@ RANGES = {
 NORMAL = (1991, 2020)  # the ERA5 normals
 RANGE_HALF = 7  # days either side of a calendar day that count towards its lowest and highest value
 LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
+DRAG_DAYS = 60  # days of ERA5 before the gravity-wave torque's forecast
 OFFSET_RUNS = 60  # forecast runs set beside ERA5 for the standing offset
 SUBS = (
     Path(__file__).resolve().parents[3] / "assets/aifssubs/data/aifssubs_aam.json"
@@ -293,7 +294,7 @@ def length_of_day(init: pd.Timestamp, until: pd.Timestamp) -> tuple[dict, pd.Dat
 # ── ERA5 budget ──────────────────────────────────────────────────────────────
 def era5() -> pd.DataFrame:
     cols = ["date"] + [f"{t}_{b}" for t in TERMS for b in ("glob", *BANDS["NH"], *BANDS["SH"])]
-    cols += [f"mtn5_{c}" for c in RANGES]
+    cols += [f"{t}_{c}" for t in ("mtn5", "gwd") for c in RANGES]
     parts = [pd.read_csv(f, usecols=cols) for f in (HIST, RECENT) if f.exists()]
     d = pd.concat(parts).drop_duplicates("date", keep="last")
     d = d.set_index(pd.to_datetime(d.pop("date"))).sort_index()
@@ -304,6 +305,7 @@ def era5() -> pd.DataFrame:
             out[f"{t}_{h}"] = d[[f"{t}_{b}" for b in bs]].sum(axis=1, min_count=len(bs))
     for c in RANGES:
         out[f"rng_{c}"] = d[f"mtn5_{c}"]
+        out[f"gwd_{c}"] = d[f"gwd_{c}"]
     return out.asfreq("D")
 
 
@@ -528,6 +530,36 @@ def add_drag(fc: dict, since: dict, gw: dict) -> None:
         fc[reg]["gwd"] = gw[reg]
         if None not in rows:
             since[reg]["gwd"] = [first[reg][i] for i in rows]
+
+
+def drag(e: pd.DataFrame, gw: dict) -> dict:
+    """The gravity-wave torque on its own, globe, hemispheres and ranges: ERA5's anomalies of the last DRAG_DAYS days,
+    the first days of the runs since, and the newest run's estimate with the 10-90 % range its past errors give."""
+    init = stamp(gw["init"])
+    first = pd.DatetimeIndex(pd.to_datetime(gw["first_days"]["init"])) + pd.Timedelta(hours=12)
+    since = first > e.index[-1] + pd.Timedelta(hours=12)
+    norm, win = in_years(e.index, NORMAL), e.index[-DRAG_DAYS:]
+    text = lambda t: t.strftime("%Y-%m-%dT%H:%M").tolist()  # noqa: E731
+    mids = pd.DatetimeIndex([init + pd.Timedelta(hours=24 * d + 12) for d in range(len(gw["G"]))])
+    out = {
+        "valid": text(mids),
+        "obs_valid": text(win + pd.Timedelta(hours=12)),
+        "since": text(first[since]),
+        "areas": {},
+    }
+    for c in ("G", "NH", "SH", *RANGES):
+        y = e[f"gwd_{c}"]
+        anom = y - harm_eval(harm_fit(e.index[norm], y[norm]), e.index)
+        mean, half = np.array(gw[c]), 1.2816 * np.array(gw["s"][c])
+        out["areas"][c] = {
+            "obs": r(anom[win], 2),
+            "since": r(np.array(gw["first_days"][c])[since], 2),
+            "mean": r(mean, 2),
+            "p10": r(mean - half, 2),
+            "p90": r(mean + half, 2),
+            "sd": round(float(seasonal_sd(e.index, anom.to_numpy(), norm & anom.notna().to_numpy())(mids[:1])[0]), 3),
+        }
+    return out
 
 
 def member_share(tq: dict, offset: dict, anomalies: dict, mids: pd.DatetimeIndex) -> dict:
@@ -1266,6 +1298,7 @@ def main() -> int:
     since = bridge(e, offset, aux, tqs, init)
     if gw and fc and stamp(gw["init"]) == init:
         add_drag(bud["fc"], since, gw)
+        bud["drag"] = drag(e, gw)
     doc = {
         "made": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC"),
         "init": fc["init"] if fc else None,
