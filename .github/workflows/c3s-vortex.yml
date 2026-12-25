@@ -1,0 +1,112 @@
+name: C3S polar vortex (daily members)
+
+# u at 10 hPa every day of the winter from every member of seven C3S systems (scripts/sst/c3s_vortex.py), for the season
+# ahead on stratosphere.html: the newest issue first, then the 1993-2016 hindcast of its start month, then the next
+# start month's hindcast. Tables go to the release c3s-daily-u10-v1 as they land; the raw GRIBs are kept as the 90-day
+# artifact c3s-raw-vortex.
+#
+# CDS: one key, so the fetch is in the `seas5` concurrency group with every other CDS workflow. A group holds one
+# pending run and a newer one replaces it, so the gate, outside the group, lets a scheduled run in only when no run of
+# the group is active: this workflow never pushes another out. A request still queued when a run ends stays on the
+# key and the next run takes it over (cds_seq.adopt).
+# Secrets: CDSAPI_URL, CDSAPI_KEY. Licence: Copernicus (C3S).
+
+on:
+  schedule:
+    - cron: "40 1,7,13,19 * 1,2,8-12 *"
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Issue YYYYMM (empty = the newest on the CDS)"
+        default: ""
+
+permissions:
+  contents: write # release uploads
+  actions: read # the gate reads the group's runs
+
+env:
+  TAG: c3s-daily-u10-v1
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.g.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/sst
+            .github/workflows
+      - name: Anything owed, and is the CDS group idle?
+        id: g
+        run: |
+          pip install --quiet numpy
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > names.txt
+          OWED=$(python scripts/sst/c3s_vortex.py owed --have names.txt ${{ inputs.issue && format('--issue {0}', inputs.issue) || '' }})
+          echo "owed: $(echo "$OWED" | grep -c . || true)"; echo "$OWED"
+          RUN=1; [ -n "$OWED" ] || RUN=0
+          if [ $RUN = 1 ]; then
+            for f in $(grep -lE '^\s*group:.*\bseas5\b' .github/workflows/*.yml); do
+              N=$(gh run list --repo "$GITHUB_REPOSITORY" -w "$(basename "$f")" --limit 5 --json status,databaseId \
+                -q "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length")
+              if [ "$N" -gt 0 ]; then echo "$(basename "$f") is active: left for the next slot"; RUN=0; fi
+            done
+          fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  fetch:
+    needs: gate
+    if: needs.gate.outputs.run == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency:
+      group: seas5
+      cancel-in-progress: false
+    env:
+      C3SVX_DIR: ${{ github.workspace }}/tables
+      C3SVX_TAG: c3s-daily-u10-v1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/sst
+            .github/workflows
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install --quiet numpy eccodes cdsapi requests
+      - name: CDS credentials
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: |
+          if [ -z "$CDSAPI_KEY" ]; then echo "::error::secret CDSAPI_KEY is not set"; exit 1; fi
+          umask 077
+          printf 'url: %s\nkey: %s\n' "${CDSAPI_URL:-https://cds.climate.copernicus.eu/api}" "$CDSAPI_KEY" > ~/.cdsapirc
+      - name: Fetch what is owed, one request at a time
+        run: |
+          mkdir -p "$C3SVX_DIR"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D "$C3SVX_DIR" -p 'fc_*.npz' -p 'hc_*.npz' || echo "no tables yet"
+          # nothing new is sent in the last hour; a job still queued at the hard stop waits on the key for the next run
+          S=0; timeout -k 30 310m python scripts/sst/c3s_vortex.py fetch --until $(( $(date +%s) + 250 * 60 )) \
+            ${{ inputs.issue && format('--issue {0}', inputs.issue) || '' }} || S=$?
+          [ $S -eq 0 ] || [ $S -eq 124 ] || exit $S
+      - name: Keep this run's raw files
+        if: always()
+        run: |
+          K="$RUNNER_TEMP/keep"; mkdir -p "$K"; cd scripts/sst/data 2>/dev/null || exit 0
+          find c3s/vortex -name '*.grib' -print0 2>/dev/null | xargs -0 -r cp -l --parents -t "$K"
+          du -sh "$K"; df -h . | tail -1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: c3s-raw-vortex
+          path: ${{ runner.temp }}/keep
+          retention-days: 90
+          compression-level: 1
+          if-no-files-found: ignore
