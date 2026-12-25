@@ -1,7 +1,7 @@
 {
- "cycle": "20261224",
- "init": "2026-12-24 00Z",
- "valid": "Dec 25 \u2013 Feb 08",
+ "cycle": "20261225",
+ "init": "2026-12-25 00Z",
+ "valid": "Dec 26 \u2013 Feb 09",
  "members": 101,
  "fields": [
   "t2m",
@@ -15,8 +15,8 @@
   "v850",
   "v200"
  ],
- "change_vs": "2026122300",
- "generated": "2026-12-25T02:14Z",
+ "change_vs": "2026122400",
+ "generated": "2026-12-25T09:36Z",
  "figures": [
   "aifssubs_na_t2m_weekly.webp",
   "aifssubs_sa_t2m_weekly.webp",
@@ -209,5 +209,5 @@
  ],
  "degdays": true,
  "ddtail": "Cold tail risk below average for this time of year",
- "ddcause": "Before the week, the colder members have higher heights over Greenland and higher heights over Alaska"
+ "ddcause": "Before the week, the colder members have higher heights over Greenland and higher heights over the North Pacific"
 }
