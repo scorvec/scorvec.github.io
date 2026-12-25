@@ -25,7 +25,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
                              the MJO page's index, maps and time-longitude chart (scripts/mjo/src/vpm_forecast.py)
   aifssubs_upper_<date>.npz  the upper stratosphere, in the form scripts/strat/upperstrat.py reads: every member's 60 deg
                              wind and polar-cap temperature from 100 to 2 hPa, and the members' mean 5 and 2 hPa
-                             height and temperature poleward of 20 deg, 1 deg, with the temperature's standard deviation
+                             height and temperature poleward of 20 deg, 1 deg, with the temperature's standard deviation,
+                             and the mean temperature by level along 90E-90W across the pole and in the zonal mean
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
 The runs start at 00 UTC. Day d is the model's state d days later (rain and outgoing longwave radiation are summed over
 the 24 h step), so the normals are of that hour.
@@ -137,7 +138,8 @@ KAPPA = 0.2854  # run.py's potential temperature
 
 def upper_member(path, days):
     """A member's (u at 60 deg, polar-cap temperature), each (hemisphere, day, level of UPPER), and its maps (hemisphere,
-    day, height or temperature, level of UPPER_MAPS, latitude 20 -> 90 deg, longitude), 1 deg."""
+    day, height or temperature, level of UPPER_MAPS, latitude 20 -> 90 deg, longitude), 1 deg; and its temperature by level (hemisphere, day,
+    level of UPPER, place) from 20 deg on 90E over the pole to 20 deg on 90W, and in the zonal mean from 20 to 90 deg."""
     d = np.load(path)
     lat, lev = d["ep_lat"].astype("float64"), d["ep_lev"].tolist()
     at = [lev.index(L) for L in UPPER]
@@ -157,7 +159,18 @@ def upper_member(path, days):
         ],
         axis=1,
     )  # (day, height or temperature, level, latitude 90 -> -90, longitude)
-    return np.stack(u60), np.stack(cap), np.stack([f[..., 70::-1, :], f[..., 110:, :]])
+    # level by level, only what the sections need: 90E, 90W and the zonal mean
+    line = []
+    for L in UPPER:
+        x = to_half(d[f"t_{L:g}"][:days].astype("float64"))[:, ::2]
+        line.append(np.stack([x[..., 180], x[..., 540], x.mean(-1)]))
+    line = np.stack(line, axis=2)  # (90E 90W mean, day, level, latitude 90 -> -90)
+    cut, zonal = [], []
+    for rows in (slice(70, None, -1), slice(110, None)):
+        east, west, mean = line[..., rows]
+        cut.append(np.concatenate([east, west[..., -2::-1]], axis=-1))
+        zonal.append(mean)
+    return np.stack(u60), np.stack(cap), np.stack([f[..., 70::-1, :], f[..., 110:, :]]), np.stack(cut), np.stack(zonal)
 
 
 def z10(m, members, path):
@@ -226,8 +239,8 @@ def reduced(path):
     st, levs, ep = strat_member(path, GD.DAYS)
     one |= {f"s_{k}": v for k, v in st.items()}
     one["s_aam"] = momentum(ep["ep_u"], ep["ep_bg"], ep["ep_lev"], ep["ep_lat"])
-    one["x_u60"], one["x_capT"], up = upper_member(path, GD.DAYS)
-    ep |= {"up": up.astype("float32"), "up_t2": up[:, :, 1] ** 2}
+    one["x_u60"], one["x_capT"], up, cut, zonal = upper_member(path, GD.DAYS)
+    ep |= {"up": up.astype("float32"), "up_t2": up[:, :, 1] ** 2, "up_cut": cut, "up_zonal": zonal}
     return {k: v.astype("float32") for k, v in one.items()}, {t: r[f"d_{t}"] for t in GD.TABLE}, levs, ep
 
 
@@ -314,6 +327,8 @@ def combine(paths, GD, R, base, ref, out):
         mean_maps=mean.astype("float32"),
         sd_t=sd.astype("float32"),
         map_levels=np.array(UPPER_MAPS),
+        cut=(total("p_up_cut") / n_ep).astype("float32"),
+        zonal=(total("p_up_zonal") / n_ep).astype("float32"),
         note="",
     )
     np.savez_compressed(out / f"aifssubs_clim_{date}.npz", **normals(base, GD, R, ref))

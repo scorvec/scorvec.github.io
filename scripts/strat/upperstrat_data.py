@@ -6,6 +6,8 @@ like:
   u60   zonal-mean zonal wind at exactly 60 deg (the sudden-warming criterion latitude), per hemisphere
   capT  polar-cap temperature: the cos-weighted mean over 60-90 deg of the zonal-mean temperature
   maps  geopotential height and temperature at 5 and 1 hPa, 20-90 deg, on a common 1 x 1 deg grid, days 0-10
+GEFS and GFS also keep, for the sinking maps and the isentropic sections (column()), the 1 hPa pressure velocity (Pa/s,
+positive down) and the temperature at every level along the 90E-90W meridian across the pole and in the zonal mean.
 One instant per day: the init hour's field at every 24-hour step (migrating tides cancel in a zonal mean). The GEOS FP
 analysis tail also keeps dT, the cos-weighted 85-90 deg mean of the zonal-mean temperature minus its value at 60 deg
 (the polar vortex figure's gradient, nh_vortex.py).
@@ -116,6 +118,23 @@ def to_maps(field: np.ndarray, lat: np.ndarray, lon: np.ndarray):
     return out
 
 
+def column(msg: dict, levels) -> dict:
+    """{"w": omega at 1 hPa, "cut": T (level, place) from 20 deg on 90E over the pole to 20 deg on 90W, "zonal":
+    zonal-mean T (level, LAT_N)}, each {hemi: array}. The NOAA grids hold every whole degree, so nothing is interpolated."""
+    lat, lon = msg[("TMP", mb(levels[0]))][1:]
+    t = np.stack([msg[("TMP", mb(L))][0] for L in levels])
+    east, west = (int(np.argmin(np.abs(lon % 360 - x))) for x in (90.0, 270.0))
+    out = {"w": to_maps(*msg[("VVEL", "1 mb")]), "cut": {}, "zonal": {}}
+    for h, s in (("nh", 1.0), ("sh", -1.0)):
+        rows = [int(np.argmin(np.abs(lat - s * x))) for x in LAT_N]
+        out["cut"][h] = np.concatenate([t[:, rows, east], t[:, rows[-2::-1], west]], axis=1)
+        out["zonal"][h] = t[:, rows].mean(-1)
+    return out
+
+
+COLUMN = ("w", "cut", "zonal")
+
+
 # ------------------------------------------------------------------------------------------------ GRIB access ---
 def http_get(url: str, rng: tuple[int, int] | None = None, tries: int = 5, timeout: int = 120) -> bytes:
     """GET with retries; a 404 is final at once (a file not uploaded yet must not cost 20 s of backoff)."""
@@ -224,6 +243,7 @@ def gfs_step(date: str, hour: str, fh: int):
     levels = MODELS["gfs"]["levels"]
     url = f"{S3_GFS}/gfs.{date}/{hour}/atmos/gfs.t{hour}z.pgrb2.0p25.f{fh:03d}"
     want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD")] + [("HGT", mb(L)) for L in MAP_LEVELS]
+    want.append(("VVEL", mb(1.0)))
     msg = grib_messages(url, want)
     zon = {
         L: {
@@ -233,6 +253,7 @@ def gfs_step(date: str, hour: str, fh: int):
         for L in levels
     }
     maps = {(var, L): to_maps(*msg[(gv, mb(L))]) for L in MAP_LEVELS for var, gv in (("z", "HGT"), ("t", "TMP"))}
+    maps |= column(msg, levels)
     return _pack(zon, levels, maps)
 
 
@@ -247,7 +268,7 @@ def gefs_step(args):
     ub = f"{base}/pgrb2bp5/{mem}.t{hour}z.pgrb2b.0p50.f{fh:03d}"
     wa = [(v, mb(L)) for L in levels if L in GEFS_A for v in ("TMP", "UGRD")]
     wb = [(v, mb(L)) for L in levels if L not in GEFS_A for v in ("TMP", "UGRD")]
-    wb += [("HGT", mb(L)) for L in MAP_LEVELS]
+    wb += [("HGT", mb(L)) for L in MAP_LEVELS] + [("VVEL", mb(1.0))]
     try:
         with ThreadPoolExecutor(2) as ex:
             fa, fb = ex.submit(grib_messages, ua, wa), ex.submit(grib_messages, ub, wb)
@@ -262,6 +283,7 @@ def gefs_step(args):
         for L in levels
     }
     maps = {(var, L): to_maps(*msg[(gv, mb(L))]) for L in MAP_LEVELS for var, gv in (("z", "HGT"), ("t", "TMP"))}
+    maps |= column(msg, levels)
     return mem, fh, _pack(zon, levels, maps), None
 
 
@@ -403,6 +425,11 @@ def map_array(mp: dict) -> np.ndarray:
     return np.array([[[mp[(var, L)][h] for L in MAP_LEVELS] for var in ("z", "t")] for h in HEMIS], "float32")
 
 
+def column_arrays(mp: dict) -> dict:
+    """One step's column() fields, each (hemi, ...)."""
+    return {k: np.array([mp[k][h] for h in HEMIS], "float32") for k in COLUMN if k in mp}
+
+
 def save(
     out_dir: Path,
     model: str,
@@ -416,9 +443,10 @@ def save(
     note="",
     mean=None,
     sd=None,
+    cols=None,
 ):
     """U/T (hemi, member, lead, level); maps, and an ensemble's members' mean: map_array() of each day; sd: the
-    members' standard deviation of its temperatures."""
+    members' standard deviation of its temperatures; cols: {name: (hemi, day, ...)} of column()."""
     M = np.stack(maps, axis=1)
     extra = {} if mean is None else {"mean_maps": np.stack(mean, axis=1), "sd_t": np.stack(sd, axis=1)}
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -439,6 +467,7 @@ def save(
         map_lon=LON_1,
         note=note,
         **extra,
+        **(cols or {}),
     )
     log(
         f"wrote {p} ({p.stat().st_size / 1e6:.1f} MB): {U.shape[1]} member(s) x {U.shape[2]} days x {U.shape[3]} levels, "
@@ -462,13 +491,15 @@ def fetch(a) -> int:
         step = gfs_step if model == "gfs" else gdps_step
         U = np.full((2, 1, len(leads), len(cfg["levels"])), np.nan)
         T = U.copy()
-        maps = []
+        maps, cols = [], []
         with ThreadPoolExecutor(4 if model == "gfs" else 2) as ex:
             for k, (u, t, mp) in enumerate(ex.map(lambda fh: step(date, hour, fh), leads)):
                 U[:, 0, k], T[:, 0, k] = u, t
                 maps.append(map_array(mp))
+                cols.append(column_arrays(mp))
                 log(f"  {model} day {k}: NH u60 1 hPa {u[0, -1]:+.1f}  SH {u[1, -1]:+.1f}")
-        save(out, model, date, hour, U, T, maps, ["det"], leads)
+        cols = {k: np.stack([c[k] for c in cols], axis=1) for k in cols[0]}
+        save(out, model, date, hour, U, T, maps, ["det"], leads, cols=cols)
     else:
         if a.require_full:
             last = f"{S3_GEFS}/gefs.{date}/{hour}/atmos/pgrb2bp5/gec00.t{hour}z.pgrb2b.0p50.f{leads[-1]:03d}.idx"
@@ -484,6 +515,11 @@ def fetch(a) -> int:
         U = np.full((2, len(mems), len(leads), len(cfg["levels"])), np.nan)
         T = U.copy()
         maps = np.full((len(mems), len(leads), 2, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32")
+        cols = {
+            "w": np.full((len(mems), len(leads), 2, len(LAT_N), len(LON_1)), np.nan, "float32"),
+            "cut": np.full((len(mems), len(leads), 2, len(cfg["levels"]), 2 * len(LAT_N) - 1), np.nan, "float32"),
+            "zonal": np.full((len(mems), len(leads), 2, len(cfg["levels"]), len(LAT_N)), np.nan, "float32"),
+        }
         errs = []
         with ProcessPoolExecutor(a.procs) as ex:
             for n, (mem, fh, res, err) in enumerate(ex.map(gefs_step, jobs, chunksize=2)):
@@ -493,6 +529,8 @@ def fetch(a) -> int:
                     continue
                 U[:, mi, li], T[:, mi, li], mp = res
                 maps[mi, li] = map_array(mp)
+                for k, v in column_arrays(mp).items():
+                    cols[k][mi, li] = v
                 if n % 100 == 0:
                     log(f"  gefs {n + 1}/{len(jobs)} ({time.time() - t0:.0f}s)")
         for e in errs[:8]:
@@ -515,6 +553,8 @@ def fetch(a) -> int:
             notes.append(f"{len(mems) - len(keep)} incomplete member(s) dropped")
         if nl < len(leads):
             notes.append(f"cut at day {nl - 1}: the rest of the cycle was not on S3")
+        sd_w = np.stack([cols["w"][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
+        cols = {k: np.stack([v[keep, li].mean(0) for li in range(nl)], axis=1) for k, v in cols.items()}
         save(
             out,
             model,
@@ -528,6 +568,7 @@ def fetch(a) -> int:
             note="; ".join(notes),
             mean=[maps[keep, li].mean(0) for li in range(nl)],
             sd=[maps[keep, li][:, :, 1].std(0, ddof=1) for li in range(nl)],
+            cols={**cols, "sd_w": sd_w},
         )
     log(f"{model} {date} {hour}Z: {time.time() - t0:.0f}s")
     return 0
