@@ -46,6 +46,7 @@ jobs:
             scripts/lib
             scripts/strat
             scripts/ecmwf
+            scripts/era5
             scripts/regimes
             scripts/geps
             scripts/mjo/src
@@ -61,7 +62,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: |
-          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4 pyshtools
+          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4 pyshtools requests ecmwf-opendata
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics, pinned to the tag
       - name: The run, its normals and the previous run's anomalies (release aifs-subs-run)
         env:
