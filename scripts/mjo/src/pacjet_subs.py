@@ -7,7 +7,7 @@ that way correlate at 0.99 (PC1) and 0.98 (PC2) with the 250 hPa ones, SCALE bei
 
     python pacjet_subs.py test --ref era5_00z_1991-2020.npz            aifs-subs-drift.yml, jet=true: -> SKILL
     python pacjet_subs.py live --date 20261225 --npz aifssubs_jet_20261225.npz --clim aifssubs_clim_20261225.npz
-        --out-dir assets/sst
+        --out-dir assets/aifssubs
 
 test    the hindcast (release aifs-subs-hindcast-v1: ten weekly starts, 22 December to 23 February, twenty years, two
         members) against ERA5's own indices. The model's drift is one number per index and week, the mean error over
@@ -206,7 +206,9 @@ def live(a) -> int:
     if any(r["targets"] for r in doc["weeks"]):
         X.render(doc, skill, out / "pacjet_aifssubs_ext.webp")
     if any("phase" in r for r in doc["weeks"]):
-        X.render_phase(doc, out / "data" / "pacjet_aifs.json", out / "pacjet_aifssubs_phase.webp")
+        X.render_phase(
+            doc, HERE.parents[2] / "assets" / "sst" / "data" / "pacjet_aifs.json", out / "pacjet_aifssubs_phase.webp"
+        )
     (out / "data" / "pacjet_aifssubs.json").write_text(json.dumps(doc, separators=(",", ":")) + "\n")
     for r in doc["weeks"]:
         print(r["week"], r["from"], {k: (t["mean"], t["above"], t["sig"]) for k, t in r["targets"].items()})

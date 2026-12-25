@@ -41,7 +41,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs xarray netCDF4 pyproj eccodes matplotlib
+      - run: |
+          pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs xarray netCDF4 pyproj eccodes matplotlib pyshtools
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics, pinned to the tag
       - name: Test
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

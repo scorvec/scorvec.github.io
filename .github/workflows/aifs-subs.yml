@@ -124,6 +124,14 @@ jobs:
           Z="/tmp/subs/aifssubs_sacz_$D.npz"
           [ -s "$Z" ] || exit 0
           python scripts/mjo/src/sacz_fc.py "$Z" --out assets/aifssubs/aifssubs_sacz.webp || echo "::warning::AIFS-SUBS SACZ outlook failed: the previous figure stays"
+      - name: North Pacific jet from week 3 (for start dates the winter hindcast covers)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_jet_$D.npz" || { echo "::warning::no member jet winds for $D: the figures keep the previous run"; exit 0; }
+          python scripts/mjo/src/pacjet_subs.py live --date "$D" --npz "/tmp/subs/aifssubs_jet_$D.npz" --clim "/tmp/subs/aifssubs_clim_$D.npz" \
+            --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS jet failed: the previous figures stay"
       - name: Weather-regime labels of every member (the multi-model regime view reads them)
         env:
           D: ${{ inputs.date }}
