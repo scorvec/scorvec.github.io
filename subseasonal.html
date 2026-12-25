@@ -472,7 +472,7 @@ var P = {
   degdays: {label: "US degree days (GWHDD, PWCDD)", fit: false,
         a: function () { return META[MODEL] && META[MODEL].ddtail ? {label:"View", items:[["fc","Forecast"],["tail","Tail risk"]]} : null; },
         img: function (a) { return D() + (a==="tail" ? "ddtail" : "degdays") + ".webp"; },
-        cap: function (a) { return a==="tail" ? META[MODEL].ddtail + ": the chance of a day of heating demand at least 2 standard deviations above normal."
+        cap: function (a) { return a==="tail" ? META[MODEL].ddtail + ": heating demand on each member\u2019s coldest day, against the model\u2019s hindcast and the record."
           : "Gas-weighted heating and population-weighted cooling, CPC method, drift removed; not yet verified."; }},
   links: {label: "Greenland blocking and the polar vortex",
         img: function () { return D() + "links.webp"; },
