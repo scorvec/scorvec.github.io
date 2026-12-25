@@ -260,9 +260,10 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
     colour, ink, cold = palette.MODEL["aifssubs"], house.INK, SIDES["cold"][1]
     normal, moved, line, total = (result[k] for k in ("normal", "change", "trend", "all"))
     fig, axes = plt.subplots(
-        4, 1, figsize=(13.4, 17.6), gridspec_kw={"height_ratios": [1.25, 0.75, 0.9, 0.85], "hspace": 0.58}
+        2, 2, figsize=(16, 11), gridspec_kw={"height_ratios": [1.15, 1], "hspace": 0.5, "wspace": 0.14}
     )
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.878, bottom=0.05)
+    axes = axes.ravel()
+    fig.subplots_adjust(left=0.055, right=0.985, top=0.81, bottom=0.115)
 
     ax = axes[0]
     ax.fill_between(
@@ -283,21 +284,21 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
         ax.axhspan(sign * SIGMAS, sign * top, color=side_colour, alpha=0.07, lw=0)
     ax.axhline(SEVERE, color=cold, lw=1.8, ls=":")
     across = dict(transform=ax.get_yaxis_transform(), fontsize=12, color=ink)
-    ax.text(0.1, SEVERE, f"severe, {SEVERE}σ", va="bottom", **across)
+    ax.text(0.2, SEVERE, f"severe, {SEVERE}σ", va="bottom", **across)
     ax.text(0.008, (SEVERE + top) / 2, "cold tail", va="center", fontweight="semibold", **across)
     ax.text(0.008, -(SIGMAS + top) / 2, "warm tail", va="center", fontweight="semibold", **across)
     ax.set_ylabel("standard deviations")
-    ax.set_title("Daily GWHDD against normal, in standard deviations (σ) of the date", loc="left")
+    ax.set_title("Daily GWHDD against normal, in σ of the date", loc="left")
     ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=days[0].weekday()))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
     ax.set_xlim(days[0], days[-1])
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=4, frameon=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=2, frameon=False)
 
     ax = axes[1]
     rows = (("run", "This run", colour), ("hindcast", "Model's hindcast", ink), ("record", "Record, 1991–2020", ink))
     for y, (name, _, c) in enumerate(rows):
         (mean, lo, hi), (a, b) = normal[name]["mean"], normal[name]["middle"]
-        ax.barh(y, b - a, 0.5, a, color=c, alpha=0.22, label="8 in 10 members or winters" if y == 1 else None)
+        ax.barh(y, b - a, 0.4, a, color=c, alpha=0.22, label="8 in 10 members or winters" if y == 1 else None)
         ax.errorbar(
             mean,
             y,
@@ -309,7 +310,9 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
             capsize=5,
             label="average, with its 95% range" if y == 1 else None,
         )
-        ax.annotate(f"{mean:.1f}σ", (mean, y), (0, 11), textcoords="offset points", ha="center", fontsize=12, color=ink)
+        ax.annotate(
+            f"{mean:.1f}σ", (mean, y - 0.2), (0, 4), textcoords="offset points", ha="center", fontsize=12, color=ink
+        )
     ax.set_yticks([])
     low = min(0, min(normal[r[0]]["middle"][0] for r in rows) - 0.5)
     ax.set_xlim(low, max(normal[r[0]]["middle"][1] for r in rows) + 0.2)
@@ -318,7 +321,7 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
     ax.set_ylim(len(rows) - 0.4, -0.7)
     ax.set_xlabel("standard deviations above normal")
     ax.set_title(f"The coldest day in days 1–{SPAN}, against normal", loc="left")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2, frameon=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False)
 
     ax = axes[2]
     x, wide = np.arange(len(weeks)), 0.5
@@ -339,9 +342,9 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
     ax.set_ylim(0, max(0.1, 1.25 * max(max(r["chance"], r["usual"], r.get("was", 0)) for r in rows)))
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.yaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5, 10]))  # whole per cents
-    ax.set_xticks(x, [f"{pd.Timestamp(w['from']):%-d %b} – {pd.Timestamp(w['to']):%-d %b}" for w in weeks])
-    ax.set_title("Chance of at least one cold day of 2σ or more, by week", loc="left")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=4, frameon=False)
+    ax.set_xticks(x, [f"{pd.Timestamp(w['from']):%-d %b} –\n{pd.Timestamp(w['to']):%-d %b}" for w in weeks])
+    ax.set_title("Chance of a cold day of 2σ or more, by week", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False)
 
     ax = axes[3]
     kept = [h for h in history if "coldest" in h]
@@ -370,7 +373,7 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
         when[0] - pd.Timedelta(hours=14), max(when[-1], when[0] + pd.Timedelta(days=6)) + pd.Timedelta(hours=14)
     )
     ax.set_title(f"The coldest day in days 1–{SPAN}, run by run", loc="left")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False)
 
     said = f"Run of {init:%-d %b %Y} 00Z, {z.shape[1]} members."
     if moved:
@@ -381,17 +384,17 @@ def figure(init, days, z, before, was, result, weeks, history, out: Path):
         said += f" Last {line['runs']} runs: {way}."
     means = {k: normal[k]["mean"][0] for k in ("run", "hindcast", "record")}
     c = total["cold"]
-    fig.text(0.065, 0.977, "AIFS-SUBS: tail risk in US gas-weighted heating demand", fontsize=17, fontweight="semibold")
-    fig.text(0.065, 0.956, headline(normal["verdict"]), fontsize=15, fontweight="semibold", color=ink)
+    fig.text(0.055, 0.962, "AIFS-SUBS: tail risk in US gas-weighted heating demand", fontsize=17, fontweight="semibold")
+    fig.text(0.055, 0.93, headline(normal["verdict"]), fontsize=15, fontweight="semibold", color=ink)
     fig.text(
-        0.065,
-        0.912,
+        0.055,
+        0.862,
         f"Heating demand on the coldest day by {days[SPAN - 1]:%-d %b}, average of the members: {means['run']:.1f}σ above normal, against {means['hindcast']:.1f}σ "
         f"in the model's hindcast and {means['record']:.1f}σ in the record.\n"
         f"Chance of a cold day of 2σ or more: {percent(c['chance'])} (usual {percent(c['usual'])}); severe, {SEVERE}σ or more: "
         f"{percent(c['severe'])} (usual {percent(c['severe_usual'])}); {RARE:.0f}σ or more: {percent(c['rare'])}. "
         f"Warm day of 2σ: {percent(total['warm']['chance'])} (usual {percent(total['warm']['usual'])}).\n{said}",
-        fontsize=10.5,
+        fontsize=11,
         color=house.INK2,
     )
     house.source(
