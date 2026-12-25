@@ -1,0 +1,83 @@
+name: Torque maps, the model's standing distance from ERA5
+
+# One-off per ECMWF model cycle: the first day of the IFS control's 00 UTC runs against ERA5, cell by cell
+# (scripts/mjo/src/build_torque_map_offset.py), committed as torque_map_offset.nc for the torque maps of aam-ifs.yml.
+# Forecasts from the Google Cloud mirror, ERA5 from ARCO-ERA5 (anonymous). Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: first run (YYYY-MM-DD)
+        required: true
+      end:
+        description: last run (YYYY-MM-DD, at least a week ago)
+        required: true
+      every:
+        description: days between the runs taken
+        default: '3'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: torque-map-offset
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  PYTHONUNBUFFERED: '1'
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          pip install -r scripts/mjo/requirements-mjo.txt
+          pip install "zarr>=3" gcsfs
+      - name: Forecast minus ERA5
+        working-directory: scripts/mjo
+        run: |
+          python src/build_torque_map_offset.py --start "${{ inputs.start }}" --end "${{ inputs.end }}" \
+            --every "${{ inputs.every }}" --out data/reference/torque_map_offset.nc --runs-out /tmp/runs.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: torque-map-offset
+          path: |
+            /tmp/runs.npz
+            scripts/mjo/data/reference/torque_map_offset.nc
+          retention-days: 14
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/mjo/data/reference/torque_map_offset.nc
+          cp "$F" /tmp/offset.nc
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp /tmp/offset.nc "$F"
+            git add -f "$F"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "Torque maps: the model's standing distance from ERA5, ${{ inputs.start }} to ${{ inputs.end }}"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

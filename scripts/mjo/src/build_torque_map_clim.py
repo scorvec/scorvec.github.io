@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """ERA5 1991-2020 torque-density map climatology of the live torque maps (torque_map_anim.py), from ARCO-ERA5.
 
-Both terms in the forecast's own form, on its 5-degree grid (the 0.25-degree density block-averaged, coarsen 20,
-boundary trim):
+Both terms in the forecast's own form, on the maps' 1.25-degree grid (the 0.25-degree density block-averaged, five
+points by five, the 90N row dropped); four by four of its cells make the 5-degree blocks the range and hemisphere totals
+are summed over (coarser):
   friction  -a cos(phi) tau, tau = ERA5's own eastward turbulent surface stress (mean_eastward_turbulent_surface_stress,
             the quantity IFS-ENS publishes accumulated as ewss, turbulent orographic form drag included), the day's
             mean of the hourly means ending 00, 06, 12 and 18 UTC. The forecast's friction is the 24 h mean of its
@@ -23,7 +24,7 @@ One matrix job per chunk of days streams ARCO-ERA5 anonymously and writes its no
 mode mapclim); --combine sums them, checks that every day was seen once, and solves.
 
     python src/build_torque_map_clim.py --start 1991-01-01 --end 1992-12-31 --out part.npz
-    python src/build_torque_map_clim.py --combine parts/ --out data/reference/torque_map_clim_coeffs.nc
+    python src/build_torque_map_clim.py --combine parts/ --out data/reference/torque_map_clim_1p25.nc
 """
 
 from __future__ import annotations
@@ -46,6 +47,8 @@ Y0, Y1 = 1991, 2020
 FRIC_HOURS = (0, 6, 12, 18)
 MTN_HOURS = (0, 12)
 NCOEF = 5
+BLOCK = 5  # 0.25-degree points along a side of a map cell
+NY, NX = 720 // BLOCK, 1440 // BLOCK
 MAX_MISSING = 0.005  # a harmonic fit on ~11,000 days barely notices a few; more means the stream is broken
 STRESS = "mean_eastward_turbulent_surface_stress"
 SP = "surface_pressure"
@@ -62,10 +65,14 @@ def evaluate(coef: np.ndarray, dates) -> np.ndarray:
     return np.tensordot(harmonics(dates), coef, axes=(1, 0))
 
 
-def block5(x: np.ndarray) -> np.ndarray:
-    """0.25-degree (721, 1440) ascending-latitude field -> its 5-degree block means (36, 72), the torque maps'
-    coarsen(20, boundary='trim'), which drops the 90N row."""
-    return x[:720].reshape(36, 20, 72, 20).mean((1, 3))
+def cells(x: np.ndarray) -> np.ndarray:
+    """0.25-degree (..., 721, 1440) ascending-latitude field(s) -> the map cells' means (..., NY, NX); drops the 90N row."""
+    return x[..., :720, :].reshape(*x.shape[:-2], NY, BLOCK, NX, BLOCK).mean((-3, -1))
+
+
+def coarser(x: np.ndarray, k: int = 4) -> np.ndarray:
+    """Means of k by k map cells (..., NY, NX): the 5-degree blocks at k = 4."""
+    return x.reshape(*x.shape[:-2], NY // k, k, NX // k, k).mean((-3, -1))
 
 
 def run(a) -> int:
@@ -90,7 +97,7 @@ def run(a) -> int:
         return x
 
     def one(d):
-        """(day, friction density (36, 72), mountain densities (2, 36, 72)) or (day, None, reason)."""
+        """(day, friction density (NY, NX), mountain densities (2, NY, NX)) or (day, None, reason)."""
         try:
             tau = np.mean([field(STRESS, d + pd.Timedelta(hours=h)) for h in FRIC_HOURS], axis=0)
             mtn = []
@@ -98,10 +105,10 @@ def run(a) -> int:
                 sp = field(SP, d + pd.Timedelta(hours=h))
                 if not (40000 < sp.min() and sp.max() < 110000):  # noqa: SIM300  interval test, low < x and x < high
                     raise ValueError(f"sp {d:%Y-%m-%d} {h:02d}Z out of range {sp.min():.0f}..{sp.max():.0f}")
-                mtn.append(block5(G.h * (np.roll(sp, -1, axis=1) - np.roll(sp, 1, axis=1)) / (2 * G.dl)))
+                mtn.append(cells(G.h * (np.roll(sp, -1, axis=1) - np.roll(sp, 1, axis=1)) / (2 * G.dl)))
         except Exception as e:  # noqa: BLE001
             return d, None, f"{type(e).__name__}: {e}"[:160]
-        return d, (block5(-(A * cos) * tau), np.stack(mtn)), None
+        return d, (cells(-(A * cos) * tau), np.stack(mtn)), None
 
     days = pd.date_range(a.start, a.end, freq="D")
     print(f"{len(days)} days {days[0]:%Y-%m-%d}..{days[-1]:%Y-%m-%d}, {a.workers} workers", flush=True)
@@ -118,15 +125,15 @@ def run(a) -> int:
             if n % 100 == 0:
                 print(f"  {n}/{len(days)} {d:%Y-%m-%d}  {(time.time() - tstart) / 60:.1f} min", flush=True)
     X = harmonics(pd.DatetimeIndex(got))
-    fric, mtn = np.stack(fric), np.stack(mtn)  # (n, 36, 72), (n, 2, 36, 72)
+    fric, mtn = np.stack(fric), np.stack(mtn)  # (n, NY, NX), (n, 2, NY, NX)
     np.savez(
         a.out,
         days=pd.DatetimeIndex(got).values.astype("datetime64[D]").astype(np.int64),
         xtx=X.T @ X,
         xty_fric=np.tensordot(X, fric, axes=(0, 0)),
         xty_mtn=np.tensordot(X, mtn, axes=(0, 0)),
-        clat=G.clat,
-        clon=G.clon,
+        clat=G.lat[:720].reshape(NY, BLOCK).mean(1),
+        clon=G.lon.reshape(NX, BLOCK).mean(1),
     )
     print(f"wrote {a.out}: {len(got)} of {len(days)} days, {(time.time() - tstart) / 60:.1f} min", flush=True)
     return 0 if len(bad) <= MAX_MISSING * len(days) else 1
@@ -157,14 +164,14 @@ def combine(a) -> int:
         coords={"hour": list(MTN_HOURS), "coef": np.arange(NCOEF), "latitude": clat, "longitude": clon},
         attrs={
             "note": (
-                f"ERA5 {Y0}-{Y1} torque-density harmonic climatology on the 5-degree map grid (N m per m^2): mean and "
+                f"ERA5 {Y0}-{Y1} torque-density harmonic climatology on the 1.25-degree map grid (N m per m^2): mean and "
                 "two annual harmonics of the common-year day, period 365. friction = -a cos(phi) x ERA5 "
                 "mean_eastward_turbulent_surface_stress, the daily mean of 00/06/12/18 UTC; mountain = h dp_s/dlambda "
                 "per hour, 00 and 12 UTC. Every day, from ARCO-ERA5 (build_torque_map_clim.py)."
             ),
             "days": int(days.size),
         },
-    ).to_netcdf(a.out)
+    ).to_netcdf(a.out, encoding={v: {"dtype": "f4", "zlib": True, "complevel": 5} for v in ("friction", "mountain")})
     print(f"combined {len(fs)} parts, {days.size} days -> {a.out}")
     return 0
 

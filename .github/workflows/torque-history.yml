@@ -18,9 +18,9 @@ name: ERA5 torque history (one-off study input)
 #   u37       37-level u: relative-AAM density per pressure layer and 5-degree band at 08-11 and
 #             20-23 UTC every `step`-th day, reduced to the jumps at the 09->10 and 21->22 UTC
 #             4D-Var window starts (scripts/mjo/src/torque_increments_u37.py) -> <out> (.nc)
-#   mapclim   y0=1991, y1=2020, out=torque_map_clim_coeffs.nc: the live torque maps' ERA5 climatology,
+#   mapclim   y0=1991, y1=2020, out=torque_map_clim_1p25.nc: the live torque maps' ERA5 climatology,
 #             turbulent-stress friction (00/06/12/18 UTC daily means) and mountain torque (00 and 12 UTC)
-#             on the 5-degree map grid, every day (scripts/mjo/src/build_torque_map_clim.py) -> <out> (.nc)
+#             on the 1.25-degree map grid, every day (scripts/mjo/src/build_torque_map_clim.py) -> <out> (.nc)
 # One matrix job per chunk (years, or `chunk_days` days), each an artifact; one job concatenates
 # them and commits ONE file. Dispatch only, no cron.
 
