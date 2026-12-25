@@ -14,7 +14,8 @@ name: Teleconnections days 1-15 (reference and hindcast)
 #             (telecon15-hindcast-<hash of telecon15.py>-<run id>, the two newest kept). A pass downloads only the runs
 #             and days the table lacks, a hundred files at a time, so the table fills as the database's backfill lands
 #             and a pass that stops part way keeps what it added. Each pass prints what the skill gate passes for
-#             starts near today, every model and the blend (ensmaps_telecon.py skill).
+#             starts near today, every model and the blend (ensmaps_telecon.py skill), and writes how the indices
+#             verified (telecon_scores.py -> assets/verification/telecon.json, verification.html#telecon).
 # After each pass of the 500 hPa database, daily as a backstop, or dispatched.
 on:
   workflow_run:
@@ -94,9 +95,11 @@ jobs:
           sparse-checkout: |
             /scripts/ensmaps/telecon15.py
             /scripts/ensmaps/ensmaps_telecon.py
+            /scripts/ensmaps/telecon_scores.py
             /scripts/verify/
             /scripts/lib/
             /scripts/constraints.txt
+            /assets/verification/telecon.json
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -148,6 +151,24 @@ jobs:
       - name: What the gate passes today, from the table alone
         if: ${{ !cancelled() && hashFiles('tbl/fc.parquet') != '' }}
         run: python scripts/ensmaps/ensmaps_telecon.py skill --table tbl
+      - name: How the indices verify (verification.html#telecon)
+        if: ${{ !cancelled() && hashFiles('tbl/fc.parquet') != '' }}
+        run: |
+          set -euo pipefail
+          OUT=assets/verification/telecon.json
+          python scripts/ensmaps/telecon_scores.py --table tbl --out "$RUNNER_TEMP/telecon.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            timeout 120 git fetch --filter=blob:none origin main || { sleep 5; continue; }
+            git reset -q --hard origin/main
+            mkdir -p assets/verification && cp "$RUNNER_TEMP/telecon.json" "$OUT"
+            git add "$OUT"
+            git commit -q -m "data update: teleconnection verification $(date -u +%Y-%m-%d)"
+            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::push failed after retries"; exit 1
       - name: Keep a readable copy
         if: ${{ !cancelled() && hashFiles('tbl/fc.parquet') != '' }}
         uses: actions/upload-artifact@v7

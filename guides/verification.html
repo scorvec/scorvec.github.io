@@ -286,7 +286,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Model verification page</p>
   <h1>How weather models are scored: verification methods</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/verification.html">Open the model verification page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Summary</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Summary</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#telecon">Teleconnections</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>NOAA's GFS, ECMWF's physics model (the IFS control, the single unperturbed run of the IFS), ECMWF's AI model (AIFS)
@@ -617,6 +617,27 @@ test against no skill passes a 10% false-discovery rate over the chart and as a 
 ensemble lies on the diagonal. A curve is drawn once the sample
 holds 30 events and 30 non-events, each of its points 30 cases, and a point where the event never came, or always did,
 has no interval.</p>
+</section>
+
+<section id="telecon">
+<h3>Teleconnections</h3>
+<p class="open"><a href="/verification.html#telecon">Open this figure</a></p>
+<p>Each ensemble's mean index at days 1&ndash;15, from every 00Z run, against the index of ERA5 on the same day. The
+indices are those of the <a href="/circulation.html#telecon15">days 1&ndash;15 forecasts</a> before their calibration:
+the Arctic Oscillation from sea-level pressure, the others from 500 hPa height, in standard deviations of the season's
+daily index. The period counts verifying days, which end about a week ago, when ERA5 does. An ensemble is scored at a
+lead where it has 80% of the period's days, and all of them on the same days.</p>
+<p><b>Forecast less observed.</b> Below zero, the model's index was too negative on average. An ensemble mean fades
+towards zero as skill runs out, so after a long positive spell every model looks too negative at long range. The dashed
+line is the error of forecasting zero every day: between it and zero the model was falling back towards normal, and past
+it the model was forecasting the wrong sign. Errors on neighbouring days are alike, so the interval and the test
+count fewer independent days than the period holds; a filled marker passes a 10% false-discovery rate over the
+chart.</p>
+<p><b>Share of days with a negative index</b> compares how often each model's mean was below zero with how often it
+happened. <b>Correlation</b> says whether the ups and downs came at the right time, whatever the lean. The lower chart shows the
+forecasts made a chosen number of days ahead beside what happened. Small differences at day 1 are partly those between
+each centre's analysis and ERA5. The GEPS archive starts in September 2026, and sea-level pressure for AIFS-ENS and GEPS
+in late September, so the longer periods leave them out.</p>
 </section>
 
 <section id="grainscores">

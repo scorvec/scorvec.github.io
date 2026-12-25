@@ -724,6 +724,18 @@ window.plotly = function () {
     <p class="note ens-win"></p>
   </section>
 
+  <section class="card" id="telecon-card">
+    <h2>Do the models lean one way?</h2>
+    <div class="controls">
+      <label>Index<select id="tc-index"></select></label>
+      <label>Lead, day by day<select id="tc-day"></select></label>
+    </div>
+    <div class="vfig" id="tc-fig" data-noswipe></div>
+    <h3 class="gl-h" id="tc-day-h"></h3>
+    <div class="vfig" id="tc-day-fig" data-noswipe></div>
+    <p class="note" id="tc-note"></p>
+  </section>
+
   <section class="card" id="ensrel-card" hidden>
     <h2>Do the probabilities come true?</h2>
     <div class="controls">
@@ -2464,6 +2476,44 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       stationMap = drawMap(sm, mapRuns === "10" ? "the latest 10 runs" : `the newest ${mapRuns} runs of the database`);
     }).catch(failed);
   }
+  // the teleconnection indices of the ensemble means against ERA5's (scripts/ensmaps/telecon_scores.py), fetched when
+  // the view is first opened
+  let teleconAsked = false;
+  function showTelecon() {
+    if (teleconAsked) return;
+    teleconAsked = true;
+    const url = "/assets/verification/telecon.json";
+    get(`${url}?v=${Math.floor(Date.now() / 3.6e6)}`).catch(() => null).then(d => {
+      if (!d) { window.vcharts.clear($("tc-fig"), "The teleconnection scores could not be loaded."); return; }
+      const ti = $("tc-index"), td = $("tc-day"), us = d.days, observed = { name: "Observed", color: "#26241f", markers: false };
+      const share = p => `${Math.round(100 * p)}%`, period = { 10: "90", current: "180" }[W] || W;
+      fill(ti, Object.keys(d.indices), k => d.indices[k].name);
+      fill(td, us.map(String), n => `day ${n}`);
+      td.value = "10";
+      const render = () => {
+        const x = d.indices[ti.value], w = x.windows[period], ms = ordered(Object.keys(w.models));
+        const line = (m, k, test) => ({ ...who(m), pts: points(us, w.models[m], test ? [k, "lo", "hi", "p"] : [k]) });
+        window.vcharts.draw($("tc-fig"), tested({ height: 330, minWidth: 300, data: { href: url },
+          legend: [...ms.map(who), observed, { name: "dashed: zero forecast every day", color: "#6f6b64", markers: false }], keys: [CI, zeroKey()],
+          panels: [
+            { title: "Forecast less observed, average", u: dayAxis(us), dodge: 5, refs: [{ v: 0 }],
+              series: [{ name: "Zero every day", color: "#6f6b64", dash: "5 4", markers: false, pts: us.map((u, i) => ({ u, v: w.obs[i] == null ? null : -w.obs[i] })) },
+                ...ms.map(m => line(m, "bias", true))] },
+            { title: "Share of days with a negative index", u: dayAxis(us), v: { domain: [0, 1], fmt: share }, tipFmt: share,
+              series: [{ ...observed, pts: us.map((u, i) => ({ u, v: w.neg[i] })) }, ...ms.map(m => line(m, "neg"))] },
+            { title: "Correlation with the observed index", u: dayAxis(us), v: { ceil: 1 }, series: ms.map(m => line(m, "r")) }] }));
+        $("tc-note").textContent = `Ensemble means against ERA5. Averages: ${ymd(w.first)} to ${ymd(w.last)}; day by day: the newest ${x.daily.obs.length} days.`;
+        const k = us.indexOf(+td.value), dd = x.daily, t0 = Date.UTC(+dd.first.slice(0, 4), +dd.first.slice(4, 6) - 1, +dd.first.slice(6, 8));
+        const at = vs => vs.map((v, i) => ({ u: t0 + i * 864e5, v }));
+        $("tc-day-h").textContent = `${x.name}: what day ${td.value} said, and what happened`;
+        window.vcharts.draw($("tc-day-fig"), { height: 330, cols: 1, data: { href: url }, legend: [...ordered(Object.keys(dd.models)).map(who), observed],
+          panels: [{ u: { type: "time" }, v: { label: "standard deviations" }, refs: [{ v: 0 }], markers: false,
+            series: [...ordered(Object.keys(dd.models)).map(m => ({ ...who(m), pts: at(dd.models[m][k]) })), { ...observed, pts: at(dd.obs) }] }] });
+      };
+      [ti, td].forEach(el => el.addEventListener("change", render));
+      render();
+    });
+  }
   const figsP = fetch("/assets/verification/figs.json").then(r => r.ok ? r.json() : null).catch(() => null);
   figsP.then(f => { if (f) { drawFigs(f); dbCard(f); } });
   const singleP = fetch(`/assets/verification/scores${suffix}.json`).then(r => {
@@ -2662,6 +2712,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       ["ens", "Scorecard", "one ensemble against another", "ens-card", true],
       ["ensday", "Error, spread and probabilities", "CRPS by day, rank histograms, reliability",
         [["enslead", "Error and spread", "enslead-card"], ["ensrel", "Probabilities", "ensrel-card"]], true],
+      ["telecon", "Teleconnections", "AO, NAO, PNA: which way the models lean", "telecon-card"],
       ["grain", "Global rain", "against IMERG: too wet or too dry, skill, heavy days",
         [["grainmaps", "Bias maps", "grainmap-card"], ["grainscores", "Scores", "grain-card"]], true]]],
     ["Weeks 1–5", [["weeks", "GEFS and GEPS", "weekly maps against ERA5", "weeks-card", true]]],
@@ -2690,6 +2741,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     onRender: sel => {
       viewNow = partOf(sel);
       if (viewNow === "stations") showStations();
+      if (viewNow === "telecon") showTelecon();
       if (viewNow === "myregion" && regionView) regionView.show();
       avView(sel);
     },
