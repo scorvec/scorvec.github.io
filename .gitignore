@@ -160,8 +160,8 @@ scripts/strat/*
 !scripts/strat/build_ssw_checklist.py
 !scripts/strat/build_reflection_index.py
 !scripts/strat/reflection_index.py
-!scripts/strat/reflection_subs.py
-!scripts/strat/reference/reflection_subs_skill.json
+!scripts/strat/reflection_ext.py
+!scripts/strat/reference/reflection_*_skill.json
 !scripts/strat/descent_watch.py
 !scripts/strat/build_descent_base.py
 !scripts/strat/ssw_summary.py

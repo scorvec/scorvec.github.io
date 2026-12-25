@@ -227,6 +227,7 @@ def main() -> int:
     )
     ap.add_argument("--map", action="store_true", help="days 1-15: also the maps every 12 hours (heatflux_map.py)")
     ap.add_argument("--npz", help="aifssubs: the run's reduced fluxes")
+    ap.add_argument("--boxes", type=Path, help="also keep the members' two regional boxes here (reflection_ext.py)")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--history", default=str(REPO / "assets" / "sst" / "data" / "heatflux100_history.json"))
     a = ap.parse_args()
@@ -261,6 +262,8 @@ def main() -> int:
         reg = regional_chunked(v, t)
         n = int(v.shape[0])
         has_cf = a.model != "ifs"  # IFS-ENS: 50 perturbed members; its control comes from its own stream, below
+    if a.boxes:
+        np.savez_compressed(a.boxes, **{f"hfr_{k}": x.astype("float32") for k, x in reg.items()})
     fc = {k: x[:1] for k, x in f.items()} if has_cf else None  # control = member 0
     if a.model == "ifs":
         try:

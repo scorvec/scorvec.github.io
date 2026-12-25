@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""The regional reflection index (Messori et al. 2022) in AIFS-SUBS to day 46: skill on its hindcast, and the figure.
+"""The regional reflection index (Messori et al. 2022) in the ensembles that outlast an event, AIFS-SUBS to day 46 and
+GEFS to day 35: skill on their past forecasts, and the figure.
 
 The index and the event are reflection_index.py's: RI = z(Siberia) - z(Canada) of v*T* at 100 hPa, and an event is RI
 above 1 for ten days or more with the Siberian flux upward and the Canadian downward on average over it. The 15-day
-ensembles are too short to hold most events; this run holds the whole of one.
+ensembles are too short to hold most events.
 
-    python reflection_subs.py test                                     -> SKILL
-    python reflection_subs.py live --date 20261225 --npz aifssubs_strat_20261225.npz --out-dir assets/aifssubs
+    python reflection_ext.py archive --year 2005 --out rf_2005.npz        reflection-rf.yml: the GEFS reforecast's boxes
+    python reflection_ext.py test --model aifssubs                        -> reference/reflection_aifssubs_skill.json
+    python reflection_ext.py test --model gefs --parts rf_*.npz           -> reference/reflection_gefs_skill.json
+    python reflection_ext.py live --model gefs --date 20261225 --npz boxes.npz --out-dir assets/gefs
 
-test    the hindcast (release aifs-subs-hindcast-v1: ten weekly starts, 22 December to 23 February, twenty years, two
-        members) against ERA5's 00 UTC boxes (reference/vt100_era5.nc). The drift is one number per box and week, the
-        mean error over the other winters scaled down by what sampling explains of it. Weekly means are scored against
-        the climatology, bootstrap over winters, false-discovery rate over the weeks (pacjet_subs.py's rules); the
-        events by how often ERA5 had one when a member did and when it did not.
-live    every member less the drift, in the weeks that passed: -> aifssubs_reflection.webp, data/aifssubs_reflection.json.
-        Outside the hindcast's start dates nothing is written.
+archive the GEFSv12 reforecast's Wednesday starts of December to February (control and three members), 00 UTC of every
+        lead day at 0.5 deg, byte-ranged from NOAA's bucket.
+test    those, or AIFS-SUBS's hindcast (release aifs-subs-hindcast-v1: ten weekly starts, 22 December to 23 February,
+        twenty years, two members), against ERA5's 00 UTC boxes (reference/vt100_era5.nc). The drift is one number per
+        box and week, the mean error over the other winters scaled down by what sampling explains of it. Weekly means
+        are scored against the climatology, bootstrap over winters, false-discovery rate over the weeks
+        (pacjet_subs.py's rules); the events by how often ERA5 had one when a member did and when it did not.
+live    every member less the drift, in the weeks that passed: -> <model>_reflection.webp, data/<model>_reflection.json.
+        Outside the test's start dates nothing is written.
 """
 
 from __future__ import annotations
@@ -35,15 +40,23 @@ sys.path[:0] = [str(HERE), *(str(HERE.parent / d) for d in ("aifssubs", "gefs", 
 import heatflux100 as HF
 import hindcast as HI
 
-SKILL = HERE / "reference" / "reflection_subs_skill.json"
 SERIES = HERE / "reference" / "vt100_era5.nc"
 BOXES = ("sib", "can")
-DAYS, WEEKS = 46, 6
-LIVE = 101
+MODELS = {"aifssubs": ("AIFS-SUBS", 101), "gefs": ("GEFS", 31)}  # name, live members
+RF_DAYS = range(1, 36)
 
 
-def days_of(init: pd.Timestamp) -> pd.DatetimeIndex:
-    return pd.date_range(init + pd.Timedelta(days=1), periods=DAYS)
+def skill_file(model: str) -> Path:
+    return HERE / "reference" / f"reflection_{model}_skill.json"
+
+
+def in_season(model: str, init: pd.Timestamp) -> bool:
+    """A start among the dates the model was tested on."""
+    return init.month in (12, 1, 2) if model == "gefs" else HI.start_weights(init, HI.STARTS) is not None
+
+
+def days_of(init: pd.Timestamp, n: int) -> pd.DatetimeIndex:
+    return pd.date_range(init + pd.Timedelta(days=1), periods=n)
 
 
 def scale(clim, valid) -> tuple[np.ndarray, np.ndarray]:
@@ -52,14 +65,15 @@ def scale(clim, valid) -> tuple[np.ndarray, np.ndarray]:
 
 
 def weekly(x: np.ndarray) -> np.ndarray:
-    """(..., day, box) -> (..., week, box)."""
-    return x[..., : 7 * WEEKS, :].reshape(*x.shape[:-2], WEEKS, 7, x.shape[-1]).mean(-2)
+    """(..., day, box) -> (..., whole week, box)."""
+    n = x.shape[-2] // 7
+    return x[..., : 7 * n, :].reshape(*x.shape[:-2], n, 7, x.shape[-1]).mean(-2)
 
 
-def daily_drift(d: np.ndarray) -> np.ndarray:
+def daily_drift(d: np.ndarray, n: int) -> np.ndarray:
     """(week, box) -> (day, box), linear between the weeks' middles."""
-    at = 4 + 7 * np.arange(WEEKS)
-    return np.stack([np.interp(np.arange(1, DAYS + 1), at, d[:, k]) for k in range(d.shape[1])], -1)
+    at = 4 + 7 * np.arange(len(d))
+    return np.stack([np.interp(np.arange(1, n + 1), at, d[:, k]) for k in range(d.shape[1])], -1)
 
 
 def event_onset(z: np.ndarray, mean: np.ndarray, sd: np.ndarray) -> int:
@@ -81,15 +95,56 @@ def era5(clim) -> pd.DataFrame:
         return pd.DataFrame({k: e[f"nh_{k}"].sel(hour=0).to_series() for k in BOXES})
 
 
-def test(a) -> int:
-    sys.path.insert(0, str(HERE.parent / "mjo" / "src"))
-    import drift_test as DT
-    import hadley_slp_ref as R
-    import tail_test as TT
-    from pacjet_subs import shrunk
+def reforecast_member(start: str, mem: str) -> np.ndarray | None:
+    """(day, box) v*T* of one GEFSv12 reforecast member, or None where a file or a day is missing."""
+    import gefs_reforecast as RF
 
-    clim = xr.open_dataset(HF.CLIM).load()
-    obs = era5(clim)
+    where = {}
+    for var in ("VGRD", "TMP"):
+        for part, name in (("1-10", "pres_abv700mb"), ("10-35", "pres")):
+            url = f"{RF.S3}/{start[:4]}/{start}00/{mem}/Days%3A{part}/{var.lower()}_{name}_{start}00_{mem}.grib2"
+            try:
+                rows = RF.index(url)
+            except OSError:
+                return None
+            where |= {(var, fcst): (url, a, z) for a, z, level, fcst, v in rows if (v, level) == (var, "100 mb")}
+    out = []
+    for d in RF_DAYS:
+        got = {}
+        for var in ("VGRD", "TMP"):
+            at = where.get((var, f"{24 * d} hour fcst"))
+            if at is None:
+                return None
+            x = RF.decode(RF.get(at[0], at[1:]))
+            got[var] = x[:: (len(x) - 1) // 360, :: x.shape[1] // 720]  # 0.25 deg to day 10
+        lat, lon = np.linspace(90, -90, 361), np.arange(0, 360, 0.5)
+        reg = HF.regional(lat, lon, got["VGRD"], got["TMP"])
+        out.append([reg[k] for k in BOXES])
+    return np.array(out)
+
+
+def archive(a) -> int:
+    import gefs_reforecast as RF
+
+    starts = [s for s in RF.wednesdays(a.year) if int(s[4:6]) in (12, 1, 2)][: a.limit]
+    jobs = [(s, m) for s in starts for m in RF.MEMBERS]
+    with ThreadPoolExecutor(8) as pool:
+        got = dict(zip(jobs, pool.map(lambda j: reforecast_member(*j), jobs), strict=True))
+    keep = [s for s in starts if all(got[s, m] is not None for m in RF.MEMBERS)]
+    print(f"{a.year}: {len(keep)} of {len(starts)} starts complete")
+    np.savez_compressed(a.out, start=keep, x=np.array([[got[s, m] for m in RF.MEMBERS] for s in keep], "float32"))
+    return 0
+
+
+def past(a) -> tuple[list[pd.Timestamp], np.ndarray]:
+    """(starts, (start, member, day, box) v*T*) of the model's past forecasts."""
+    if a.model == "gefs":
+        parts = [np.load(p) for p in sorted(a.parts)]
+        parts = [p for p in parts if len(p["start"])]
+        return [pd.Timestamp(s) for p in parts for s in p["start"]], np.concatenate([p["x"] for p in parts])
+    import drift_test as DT
+    import tail_test as TT
+
     inits = [pd.Timestamp(f"{y}-{md[:2]}-{md[2:]}") for md in HI.STARTS for y in HI.YEARS]
 
     def one(init):
@@ -97,11 +152,22 @@ def test(a) -> int:
         return np.stack([z[f"s_hfr_{k}"] for k in BOXES], -1)
 
     with ThreadPoolExecutor(8) as pool:
-        raw = np.stack(list(pool.map(one, inits))).astype("float64")  # (start, member, day, box)
-    norm = [scale(clim, days_of(i)) for i in inits]
+        return inits, np.stack(list(pool.map(one, inits)))
+
+
+def test(a) -> int:
+    sys.path.insert(0, str(HERE.parent / "mjo" / "src"))
+    import hadley_slp_ref as R
+    from pacjet_subs import shrunk
+
+    clim = xr.open_dataset(HF.CLIM).load()
+    obs = era5(clim)
+    inits, raw = past(a)
+    raw, days, live_members = raw.astype("float64"), raw.shape[2], MODELS[a.model][1]
+    norm = [scale(clim, days_of(i, days)) for i in inits]
     m, s = (np.stack([n[k] for n in norm]) for k in (0, 1))
     f = (raw - m[:, None]) / s[:, None]
-    o = (np.stack([obs.reindex(days_of(i)).values for i in inits]) - m) / s
+    o = (np.stack([obs.reindex(days_of(i, days)).values for i in inits]) - m) / s
     starts = pd.DatetimeIndex(inits)
     winter = (starts.year + (starts.month >= 7)).to_numpy()
     err = weekly(f.mean(1)) - weekly(o)
@@ -113,7 +179,7 @@ def test(a) -> int:
         "starts": len(inits),
         "winters": int(names.size),
         "members": int(f.shape[1]),
-        "live_members": LIVE,
+        "live_members": live_members,
         "score": "MSSS of the weekly mean against ERA5's climatology, made fair for the live ensemble",
         "cross_validation": "drift refitted without the start's winter",
         "drift": dict(zip(BOXES, np.round(shrunk(err, winter).T, 3).tolist(), strict=True)),
@@ -123,9 +189,9 @@ def test(a) -> int:
     parts = {"ri": ri, "sib": lambda x: x[..., 0], "can": lambda x: x[..., 1]}
     score = {}
     for k, pick in parts.items():
-        fair = (1 / f.shape[1] - 1 / LIVE) * pick(weekly(f)).var(1, ddof=1)
+        fair = (1 / f.shape[1] - 1 / live_members) * pick(weekly(f)).var(1, ddof=1)
         score[k] = R.skill_test(pick(err - cv) ** 2 - fair, pick(weekly(o)) ** 2, block, names.size, counts)
-    passed = R.bh(np.concatenate([score[k][3] for k in parts])).reshape(len(parts), WEEKS)
+    passed = R.bh(np.concatenate([score[k][3] for k in parts])).reshape(len(parts), -1)
     for n, (k, pick) in enumerate(parts.items()):
         ok = passed[n] & (score[k][0] >= R.MIN_SKILL)
         x, y = pick(err - cv + weekly(o)), pick(weekly(o))
@@ -134,11 +200,11 @@ def test(a) -> int:
             "msss": np.round(score[k][0], 3).tolist(),
             "ci": np.round([score[k][1], score[k][2]], 3).tolist(),
             "p": np.round(score[k][3], 4).tolist(),
-            "correlation": [round(float(np.corrcoef(x[:, w], y[:, w])[0, 1]), 3) for w in range(WEEKS)],
+            "correlation": [round(float(np.corrcoef(x[:, w], y[:, w])[0, 1]), 3) for w in range(x.shape[1])],
         }
         print(k, json.dumps(doc["targets"][k]))
     had = np.array([event_onset(o[i], m[i], s[i]) >= 0 for i in range(len(o))])
-    said = np.array([[event_onset(q - daily_drift(cv[i]), m[i], s[i]) >= 0 for q in f[i]] for i in range(len(f))])
+    said = np.array([[event_onset(q - daily_drift(cv[i], days), m[i], s[i]) >= 0 for q in f[i]] for i in range(len(f))])
 
     def gap(i):
         h = np.repeat(had[i][:, None], said.shape[1], 1)
@@ -158,35 +224,35 @@ def test(a) -> int:
         "difference_ci": np.round(np.nanpercentile(draws, [2.5, 97.5]), 3).tolist(),
     }
     print(json.dumps(doc["events"]), json.dumps(doc["drift"]))
-    a.out.write_text(json.dumps(doc, indent=1) + "\n")
+    skill_file(a.model).write_text(json.dumps(doc, indent=1) + "\n")
     return 0
 
 
-def usual(obs: pd.DataFrame, clim, init: pd.Timestamp) -> dict:
-    """ERA5's winters over the DAYS after the start's date, starts up to 10 days either side of it counted too: the share
+def usual(obs: pd.DataFrame, clim, init: pd.Timestamp, days: int) -> dict:
+    """ERA5's winters over the `days` after the start's date, starts up to 10 days either side of it counted too: the share
     with an event, and the share whose first event starts in each week."""
     first = []
     for y in range(obs.index[0].year, obs.index[-1].year + 1):
         for off in range(-10, 11, 5):
-            v = days_of(pd.Timestamp(y, init.month, min(init.day, 28)) + pd.Timedelta(days=off))
+            v = days_of(pd.Timestamp(y, init.month, min(init.day, 28)) + pd.Timedelta(days=off), days)
             x = obs.reindex(v).values
             if np.isfinite(x).all():
                 m, s = scale(clim, v)
                 first.append(event_onset((x - m) / s, m, s))
     first = np.array(first)
-    return {"share": float((first >= 0).mean()), "weeks": by_week(first)}
+    return {"share": float((first >= 0).mean()), "weeks": by_week(first, days)}
 
 
-def by_week(first: np.ndarray) -> list[float]:
-    return [round(float(((first >= 7 * w) & (first < 7 * w + 7)).mean()), 3) for w in range(WEEKS)]
+def by_week(first: np.ndarray, days: int) -> list[float]:
+    return [round(float(((first >= 7 * w) & (first < 7 * w + 7)).mean()), 3) for w in range(days // 7)]
 
 
 def members(path: Path, init: pd.Timestamp, clim, skill: dict) -> tuple[np.ndarray, np.ndarray]:
     """(the run's standardised (member, day, box) less the drift, the day each member's first event starts or -1)."""
     with np.load(path) as f:
         raw = np.stack([f[f"hfr_{k}"] for k in BOXES], -1).astype("float64")
-    m, s = scale(clim, days_of(init))
-    z = (raw - m) / s - daily_drift(np.array([skill["drift"][k] for k in BOXES]).T)
+    m, s = scale(clim, days_of(init, raw.shape[1]))
+    z = (raw - m) / s - daily_drift(np.array([skill["drift"][k] for k in BOXES]).T, raw.shape[1])
     return z, np.array([event_onset(q, m, s) for q in z])
 
 
@@ -195,33 +261,34 @@ def live(a) -> int:
     whose shares the last figure's data kept."""
     import reflection_index as RX
 
-    init, skill = pd.Timestamp(a.date), json.loads(SKILL.read_text())
-    if HI.start_weights(init, HI.STARTS) is None:
-        print(f"{init:%Y-%m-%d} is outside the hindcast's start dates: nothing drawn")
+    init, skill = pd.Timestamp(a.date), json.loads(skill_file(a.model).read_text())
+    if not in_season(a.model, init):
+        print(f"{init:%Y-%m-%d} is outside the start dates tested: nothing drawn")
         return 0
     clim = xr.open_dataset(HF.CLIM).load()
     z, first = members(a.npz, init, clim, skill)
     out = Path(a.out_dir)
-    data = out / "data" / "aifssubs_reflection.json"
+    data = out / "data" / f"{a.model}_reflection.json"
     runs = json.loads(data.read_text())["runs"] if data.exists() else {}
-    for p in a.npz.parent.glob("aifssubs_strat_*.npz"):
+    for p in a.npz.parent.glob(f"{a.npz.stem[:-8]}*.npz"):
         day = pd.Timestamp(p.stem[-8:])
-        if day < init and f"{day:%Y-%m-%d}" not in runs and HI.start_weights(day, HI.STARTS) is not None:
+        if day < init and f"{day:%Y-%m-%d}" not in runs and in_season(a.model, day):
             runs[f"{day:%Y-%m-%d}"] = round(float((members(p, day, clim, skill)[1] >= 0).mean()), 3)
     runs[f"{init:%Y-%m-%d}"] = round(float((first >= 0).mean()), 3)
     since = f"{init - pd.Timedelta(days=9):%Y-%m-%d}"
     doc = {
+        "model": a.model,
         "init": f"{init:%Y-%m-%d}",
         "members": len(z),
-        "to": f"{days_of(init)[-1]:%Y-%m-%d}",
+        "to": f"{days_of(init, z.shape[1])[-1]:%Y-%m-%d}",
         "events": int((first >= 0).sum()),
-        "weeks": by_week(first),
-        "usual": usual(era5(clim), clim, init),
+        "weeks": by_week(first, z.shape[1]),
+        "usual": usual(era5(clim), clim, init, z.shape[1]),
         "runs": {k: v for k, v in sorted(runs.items()) if since <= k <= f"{init:%Y-%m-%d}"},
         "generated": f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}",
     }
     data.parent.mkdir(parents=True, exist_ok=True)
-    figure(doc, z, RX.analysis(clim), skill, out / "aifssubs_reflection.webp")
+    figure(doc, z, RX.analysis(clim), skill, out / f"{a.model}_reflection.webp")
     data.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
     print(json.dumps(doc))
     return 0
@@ -237,7 +304,7 @@ def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) 
     from palette import MODEL
 
     house.apply()
-    colour, init = MODEL["aifssubs"], pd.Timestamp(doc["init"])
+    colour, init = MODEL[doc["model"]], pd.Timestamp(doc["init"])
     fig = plt.figure(figsize=(14.2, 9.4), dpi=112)
     left = fig.add_gridspec(
         3, 1, left=0.06, right=0.655, top=0.84, bottom=0.07, hspace=0.42, height_ratios=[1.35, 1, 1]
@@ -245,7 +312,7 @@ def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) 
     right = fig.add_gridspec(2, 1, left=0.735, right=0.985, top=0.84, bottom=0.07, hspace=0.42)
     x0 = init - pd.Timedelta(days=21)
     seen = obs[(obs.index >= x0) & (obs.index <= init)]
-    valid = days_of(init)
+    valid = days_of(init, z.shape[1])
     rows = (
         ("ri", z[..., 0] - z[..., 1], "ri", "Reflection index: Siberia minus Canada"),
         ("sib", z[..., 0], "z_sib", "Siberia: above zero, more wave energy going up than normal"),
@@ -292,7 +359,7 @@ def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) 
     fig.text(
         0.06,
         0.965,
-        f"Wave reflection over North America: AIFS-SUBS, {init:%-d %b %Y}",
+        f"Wave reflection over North America: {MODELS[doc['model']][0]}, {init:%-d %b %Y}",
         fontsize=17,
         fontweight="bold",
         va="top",
@@ -309,13 +376,20 @@ def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("test").add_argument("--out", type=Path, default=SKILL)
+    s = sub.add_parser("archive")
+    s.add_argument("--year", type=int, required=True)
+    s.add_argument("--limit", type=int)
+    s.add_argument("--out", required=True)
+    s = sub.add_parser("test")
+    s.add_argument("--model", choices=MODELS, required=True)
+    s.add_argument("--parts", nargs="+")
     s = sub.add_parser("live")
+    s.add_argument("--model", choices=MODELS, required=True)
     s.add_argument("--date", required=True)
     s.add_argument("--npz", type=Path, required=True)
     s.add_argument("--out-dir", required=True)
     a = ap.parse_args()
-    return test(a) if a.cmd == "test" else live(a)
+    return {"archive": archive, "test": test, "live": live}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -50,6 +50,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/gefs
+            scripts/aifssubs
             scripts/geps
             scripts/regimes
             scripts/lib
@@ -133,10 +134,12 @@ jobs:
             python scripts/gefs/gefs_probs.py --npz "$NPZ" --date "$D" --site . --cache /tmp/gefs_work/clim --ref /tmp/gefs_work/ref
           par "GEFS MJO" "the previous figures stay" \
             python scripts/gefs/gefs_mjo.py --npz "$NPZ" --date "$D" --site . --cache /tmp/gefs_work/clim --ref /tmp/gefs_work/ref
-          par "GEFS heat flux" "the previous figure stays" python scripts/strat/heatflux100_ext.py --model gefs --date "$D" --out-dir assets/gefs
+          par "GEFS heat flux" "the previous figure stays" python scripts/strat/heatflux100_ext.py --model gefs --date "$D" --boxes "/tmp/gefs_work/gefs_boxes_$D.npz" --out-dir assets/gefs
           par "GEFS MJO velocity potential" "the previous VPM track and maps stay" \
             python scripts/mjo/src/vpm_forecast.py --gefs "$NPZ" --date "$D" --cache /tmp/gefs_work/clim
           par_wait
+          python scripts/strat/reflection_ext.py live --model gefs --date "$D" --npz "/tmp/gefs_work/gefs_boxes_$D.npz" --out-dir assets/gefs \
+            || echo "::warning::GEFS reflection index failed; the previous figure stays"
           # the regimes split by what each member's vortex does: needs the regimes and the vortex panels above
           python scripts/geps/vortex_regimes.py --cycle "$D" --model gefs --members assets/gefs/data/gefs_regimes_members.json \
             --vortex assets/gefs/data/gefs_vortex_members.json --out assets/gefs || echo "::warning::GEFS regimes by the vortex failed; the previous figures stay"

@@ -1,0 +1,84 @@
+name: Regional reflection index - GEFS against its reforecast
+
+# scripts/strat/reflection_ext.py. Each archive part reduces one year of the GEFSv12 reforecast's December to February
+# Wednesday starts (2000-2019, the control and three members, byte-ranged from NOAA's noaa-gefs-retrospective) to v*T* at
+# 100 hPa over the index's two boxes; the test job scores them against ERA5 and commits the drift and the weeks that pass
+# (scripts/strat/reference/reflection_gefs_skill.json), which gefs.yml's figure reads.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        year: [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat
+            scripts/gefs
+            scripts/aifssubs
+            scripts/lib
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numcodecs -r scripts/mjo/requirements-mjo.txt
+      - run: python -u scripts/strat/reflection_ext.py archive --year ${{ matrix.year }} --out rf_${{ matrix.year }}.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reflection-rf-${{ matrix.year }}
+          path: rf_*.npz
+          retention-days: 30
+  test:
+    needs: archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat
+            scripts/gefs
+            scripts/aifssubs
+            scripts/lib
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numcodecs -r scripts/mjo/requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: reflection-rf-*
+          path: parts
+          merge-multiple: true
+      - run: python -u scripts/strat/reflection_ext.py test --model gefs --parts parts/rf_*.npz
+      - name: Commit the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/strat/reference/reflection_gefs_skill.json; cp "$F" "$RUNNER_TEMP/"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/$(basename "$F")" "$F"; git add -f "$F"
+            git diff --staged --quiet && exit 0
+            git commit -q -m "Regional reflection index: GEFS skill by week on its reforecast"
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::push failed"; exit 1
