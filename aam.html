@@ -424,7 +424,7 @@
       ranges: { label: "Mountain torques",
         a: { label: "View", items: [["series", "By range"], ["maps", "Maps (loop)"], ["close", "Close-ups (loop)"], ["friction", "Friction (loop)"]] },
         dom: function (a) { return !a || a === "series" ? "card-ranges" : null; },
-        frame: function (a) { var r = { maps: "mountain", close: "close", friction: "friction" }[a]; return r ? "sst_anim.html?embed=1&manifest=torque_manifest.json&region=" + r + "&regions=" + r : null; },
+        frame: function (a) { var r = { maps: "mountain", close: "close", friction: "friction" }[a]; return r ? "sst_anim.html?embed=1&manifest=torque_manifest.json&dir=torque&region=" + r + "&regions=" + r : null; },
         about: "about-ranges",
         cap: function (a) { return ""; } },
       skill: { label: "Forecast skill",
