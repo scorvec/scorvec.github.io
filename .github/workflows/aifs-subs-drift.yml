@@ -3,6 +3,7 @@ name: AIFS-SUBS drift test
 # (scripts/aifssubs/drift_test.py). One job per group of fields; each keeps its test and the drift itself as an artifact.
 # With tails=true instead: whether the hindcast makes days of extreme heating demand as often as they happen (tail_test.py).
 # With momentum=true: how far ahead the hindcast forecasts the angular momentum (aam_test.py).
+# With jet=true: how far ahead it forecasts the North Pacific jet (scripts/mjo/src/pacjet_subs.py; result committed).
 # With keep=true the drift of the fields the site corrects goes into release aifs-subs-ref-v1, where aifs-subs.yml reads it.
 on:
   workflow_dispatch:
@@ -19,9 +20,48 @@ on:
       momentum:
         description: "true: the test of the angular momentum instead"
         default: "false"
+      jet:
+        description: "true: the test of the North Pacific jet's indices instead (commits its result)"
+        default: "false"
 permissions:
   contents: write
 jobs:
+  jet:
+    if: inputs.jet == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+            scripts/mjo
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs xarray netCDF4 pyproj eccodes matplotlib
+      - name: Test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p era5_00z_1991-2020.npz -D ref
+          python -u scripts/mjo/src/pacjet_subs.py test --ref ref/era5_00z_1991-2020.npz
+      - name: Commit the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/mjo/data/reference/pacjet_subs_skill.json; cp "$F" "$RUNNER_TEMP/"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/$(basename "$F")" "$F"; git add -f "$F"
+            git diff --staged --quiet && exit 0
+            git commit -q -m "North Pacific jet: AIFS-SUBS skill by week on its hindcast"
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::push failed"; exit 1
   tails:
     if: inputs.tails == 'true'
     runs-on: ubuntu-latest
@@ -81,7 +121,7 @@ jobs:
           path: aifssubs_aam_*
           retention-days: 30
   test:
-    if: inputs.tails != 'true' && inputs.momentum != 'true'
+    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:

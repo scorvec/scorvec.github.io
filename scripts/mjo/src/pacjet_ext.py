@@ -145,6 +145,7 @@ def build(run: pd.Timestamp, drift: dict, skill: dict) -> dict:
     show = {k: v["show"] for k, v in skill["targets"].items()}
     doc = {
         "model": "gefs",
+        "label": "GEFS",
         "init": f"{run:%Y-%m-%dT00:00Z}",
         "show": show,
         "skill": {k: {"msss": v["msss"], "correlation": v["correlation"]} for k, v in skill["targets"].items()},
@@ -193,10 +194,15 @@ def build(run: pd.Timestamp, drift: dict, skill: dict) -> dict:
                 "sd": skill["targets"]["torque"]["obs_sd"][w],
             }
         doc["weeks"].append(row)
+    mark(doc)
+    return doc
+
+
+def mark(doc: dict) -> None:
+    """Which of the run's weekly means the members agree on (their sign tests, FDR_Q over every one given)."""
     cells = [t for row in doc["weeks"] for t in row["targets"].values()]
     for t, ok in zip(cells, R.bh([t["p"] for t in cells], FDR_Q), strict=True):
         t["sig"] = bool(ok)
-    return doc
 
 
 def render(doc: dict, skill: dict, out: Path) -> None:
@@ -242,7 +248,7 @@ def render(doc: dict, skill: dict, out: Path) -> None:
         ax.set_ylabel(NAMES[name][1])
         ms = skill["targets"][name]["msss"]
         ax.set_title(
-            f"{NAMES[name][0]}\nskill on the reforecast: " + ", ".join(f"{ms[r['week'] - 3]:.2f}" for r in rows),
+            f"{NAMES[name][0]}\nskill on past forecasts: " + ", ".join(f"{ms[r['week'] - 3]:.2f}" for r in rows),
             loc="left", fontsize=11,
         )  # fmt: skip
         ax.grid(axis="y", color=house.GRID, lw=0.6)
@@ -250,7 +256,7 @@ def render(doc: dict, skill: dict, out: Path) -> None:
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
     fig.suptitle(
-        f"North Pacific jet in weeks 3–5: GEFS, {doc['members']} members, run of {run:%-d %b %Y} 00 UTC",
+        f"North Pacific jet from week 3: {doc['label']}, {doc['members']} members, run of {run:%-d %b %Y} 00 UTC",
         x=0.02, ha="left", fontsize=14, fontweight="bold",
     )  # fmt: skip
     fig.text(
@@ -313,7 +319,7 @@ def render_phase(doc: dict, lead_in: Path, out: Path) -> None:
         edgecolor="white",
         lw=0.5,
         zorder=5,
-        label=f"GEFS members, week {row['week']} mean",
+        label=f"{doc['label']} members, week {row['week']} mean",
     )
     ax.scatter(
         x.mean(), y.mean(), s=190, marker="*", color=house.INK, edgecolor="white", lw=0.8, zorder=6, label="their mean"
@@ -355,7 +361,7 @@ def render_phase(doc: dict, lead_in: Path, out: Path) -> None:
         fontsize=9, color=house.MUTED, va="top",
     )  # fmt: skip
     fig.suptitle(
-        f"North Pacific jet phase, week {row['week']} ({span}): GEFS, {doc['members']} members, run of {run:%-d %b %Y} 00 UTC",
+        f"North Pacific jet phase, week {row['week']} ({span}): {doc['label']}, {doc['members']} members, run of {run:%-d %b %Y} 00 UTC",
         x=0.03, ha="left", fontsize=14, fontweight="bold",
     )  # fmt: skip
     house.clear(fig, 110)
