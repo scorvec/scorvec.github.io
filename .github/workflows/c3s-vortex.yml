@@ -7,9 +7,8 @@ name: C3S polar vortex (daily members)
 #
 # CDS: one key, so the fetch is in the `seas5` concurrency group with every other CDS workflow. A group holds one
 # pending run and a newer one replaces it, so the gate, outside the group, lets a scheduled run in only when no run of
-# the group is active: this workflow never pushes another out. Within it the requests are queued together, as many as
-# the CDS takes, since each waits hours for its turn. One still queued when a run ends stays on the key and the next
-# run takes it over (cds_seq.adopt).
+# the group is active: this workflow never pushes another out. Within it the requests go one at a
+# time (cds_seq.retrieve). One still queued when a run ends stays on the key and the next run takes it over.
 # Secrets: CDSAPI_URL, CDSAPI_KEY. Licence: Copernicus (C3S).
 
 on:
@@ -89,7 +88,7 @@ jobs:
           if [ -z "$CDSAPI_KEY" ]; then echo "::error::secret CDSAPI_KEY is not set"; exit 1; fi
           umask 077
           printf 'url: %s\nkey: %s\n' "${CDSAPI_URL:-https://cds.climate.copernicus.eu/api}" "$CDSAPI_KEY" > ~/.cdsapirc
-      - name: Fetch what is owed, the CDS queue kept full
+      - name: Fetch what is owed, one request at a time
         run: |
           mkdir -p "$C3SVX_DIR"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D "$C3SVX_DIR" -p 'fc_*.npz' -p 'hc_*.npz' || echo "no tables yet"

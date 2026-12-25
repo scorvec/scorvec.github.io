@@ -51,6 +51,7 @@ POLL = float(os.environ.get("CDS_SEQ_POLL", "45"))
 STATUS_FAILS = 30  # consecutive failed status checks after which a job is treated as lost
 PROBE = 20.0  # s a request sent past a busy key may take: one the CDS holds in its cache is back by then
 FULL = "queued requests"  # in the reason of a job rejected because the CDS queue for its dataset is full
+FULL_WAIT = 900  # s before a request that found the queue full is sent again: repeated rejections count against the key
 SHAPE = ("area", "grid")  # request keys that set the field itself: a job is adopted only if both are the same
 REPO = Path(os.environ.get("CDS_SEQ_REPO", Path(__file__).resolve().parents[2]))  # where .github/workflows lives
 GH = os.environ.get("GH_BIN") or shutil.which("gh") or "gh"
@@ -424,10 +425,10 @@ def retrieve(
             if FULL in err.lower():  # no place in the CDS queue: not a failed try
                 if probing:
                     continue  # it waits its turn from here
-                if time.time() + 120 > give_up:
+                if time.time() + FULL_WAIT > give_up:
                     print(f"  {label}: the CDS queue is still full - left for a later run", flush=True)
                     return False
-                time.sleep(120)
+                time.sleep(FULL_WAIT)
                 continue
             attempt += 1
             time.sleep(60)
