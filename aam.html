@@ -422,11 +422,11 @@
         about: function (a) { return { spin: "about-meter", runs: "about-runs" }[a] || "about-budget"; },
         cap: function (a) { return { torques: "Anomalies on 1991–2020.", spin: "IFS-ENS, today’s change in total atmospheric angular momentum.", runs: "" }[a]; } },
       ranges: { label: "Mountain torques",
-        a: { label: "View", items: [["series", "By range"], ["maps", "Maps (loop)"]] },
-        dom: function (a) { return a === "maps" ? null : "card-ranges"; },
-        frame: function (a) { return a === "maps" ? "sst_anim.html?embed=1&manifest=torque_manifest.json&region=torque" : null; },
+        a: { label: "View", items: [["series", "By range"], ["maps", "Maps (loop)"], ["close", "Close-ups (loop)"], ["friction", "Friction (loop)"]] },
+        dom: function (a) { return !a || a === "series" ? "card-ranges" : null; },
+        frame: function (a) { var r = { maps: "mountain", close: "close", friction: "friction" }[a]; return r ? "sst_anim.html?embed=1&manifest=torque_manifest.json&region=" + r + "&regions=" + r : null; },
         about: "about-ranges",
-        cap: function (a) { return a === "maps" ? "IFS-ENS, days 1–15; red adds westerly momentum." : ""; } },
+        cap: function (a) { return ""; } },
       skill: { label: "Forecast skill",
         a: { label: "View", items: [["day", "Day length"], ["torques", "Torques"], ["errors", "Torque errors"], ["last", "Last verified run"]] },
         b: function (a) { return a === "day" ? null : REGION; },
@@ -824,7 +824,7 @@
       else if (s.p === "water") drawWater(s.a);
       else if (s.p === "enso") drawEnso(s.a);
       else if (s.p === "budget") ({ spin: drawMeter, runs: function () { drawRuns(s.b); } }[s.a] || function () { drawBudget(s.b, s.c); })();
-      else if (s.p === "ranges" && s.a !== "maps") drawRanges();
+      else if (s.p === "ranges" && (!s.a || s.a === "series")) drawRanges();
       else if (s.p === "zonal" && s.a !== "loop") drawZonal();
       else if (s.p === "skill") { if (s.a === "day") drawSkill(); else drawTq(s.a, s.b || "G"); }
     } catch (e) { if (window.console) console.error(e); }
