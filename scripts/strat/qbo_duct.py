@@ -50,6 +50,8 @@ THE MATHS (quasi-geostrophic, pressure coordinates; Edmon, Hoskins and McIntyre 
     ARROW_K was set on 2026-09-30 00Z (SH spring, no arrow capped) and 2026-01-15 00Z (NH winter, k=1: none capped;
     k=1-3: 21 capped, all at 1-10 hPa over 45-75N).
   * The dashed magenta line is u = U_c, the wave-1 Charney-Drazin ceiling (cd_ceiling_excess) on the same levels.
+assets/sst/anim/balance_gefs/F##.webp (+ balance_gefs_manifest.json)
+    The circulation this force drives while thermal wind balance holds: secondary_circ.py.
 assets/sst/refractive_gefs.webp (+ data/refractive_gefs.json)
     The quasi-geostrophic refractive index a^2 n^2 for stationary wave-1 and wave-2 (refractive_index; Matsuno 1970)
     from the same cycle's ensemble-mean zonal wind and theta profile, NH 300-1 hPa, days 0/5/10/15: the waveguide the
@@ -93,6 +95,8 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+
+import secondary_circ
 
 house.apply()
 
@@ -151,7 +155,7 @@ THETA_P = os.environ.get("EPFLUX_THETA_P", "zonal")  # "zonal" (local [theta]_p,
 
 
 def _finish(acc, levs_seen, lat, steps):
-    """Accumulated quadratics -> {step: (levs, p_pa, U, force, Fphi, Fp, th_prof, below)}, member count.
+    """Accumulated quadratics -> {step: (levs, p_pa, U, force, Fphi, Fp, th_prof, below, theta)}, member count.
 
     Levels ascend in pressure (top first). Vertical derivatives in ln p on the actual coordinate; latitude-only
     smoothing in degrees (NaN-aware); the top level is one-sided (hatched by the renderer). Where the ensemble-mean
@@ -192,7 +196,7 @@ def _finish(acc, levs_seen, lat, steps):
         force = (dFphi + dFp) / (A * cosp_safe) * 86400.0
         force[:, np.abs(lat) > POLE_MASK] = np.nan  # before smoothing: nothing leaks in from the pole
         force = _nan_smooth_lat(force, SMOOTH_DEG / dlat)
-        out[sh] = (levs, p[:, None], U, force, Fphi, Fp, th_prof, below)
+        out[sh] = (levs, p[:, None], U, force, Fphi, Fp, th_prof, below, TH)
     return out, nmem
 
 
@@ -976,6 +980,7 @@ def main():
     )
     render_epflux(by_step, nmem, lat, S, base, "gefs", args.waves)
     render_refractive(by_step, nmem, lat, base)
+    secondary_circ.render(by_step, nmem, lat, base, REPO)
 
 
 if __name__ == "__main__":

@@ -565,6 +565,19 @@ averaged. The model has 18 levels, the top five at 50, 30, 10, 5 and 2&nbsp;hPa,
 stratosphere is coarser than in GEFS and the hatched one-sided layer is 2&ndash;5&nbsp;hPa. ECMWF&rsquo;s open data does
 not hold the 70, 30, 5 and 2&nbsp;hPa levels, so the run&rsquo;s starting state takes them from the GFS and Canadian
 analyses. The model&rsquo;s drift is not removed and its flux has not been verified.</p>
+<p><b>Circulation it drives.</b> The waves slow the wind but do not touch the temperature, and that alone would break
+thermal wind balance: a weaker vortex needs a warmer pole. The atmosphere answers with a slow overturning. Air drifts
+poleward, where the Coriolis force gives back part of the lost westerly wind, then sinks over the polar cap, where rising
+pressure warms it. The left panel shows the force of the waves, the right panel the overturning and the warming its
+sinking brings. It is found by solving the one equation that keeps wind and temperature in balance at every moment
+(quasi-geostrophic, from the GEFS members&rsquo; mean wave force and zonal-mean stability, with no flow through the poles
+or the ground). The line above the panels gives the account at 10&nbsp;hPa and 60&deg;: what the waves take, what the
+circulation gives back, and how fast the wind really changes in the forecast. The first two do not add up to the third,
+because the calculation leaves out radiation, gravity waves, smaller waves and the wind&rsquo;s own transport, and these
+mostly work against the slowdown. In a test on two members over days 10&ndash;15 of the 24 December 2026 run, the warming
+followed the forecast&rsquo;s temperature change with a correlation of 0.7 at 10&ndash;30&nbsp;hPa and 0.9 at
+30&ndash;100&nbsp;hPa. The chart stops at 5&nbsp;hPa, since higher up the answer depends on the force at the model&rsquo;s
+top level. Within 8&deg; of the pole the force is not computed and is taken to fall evenly to zero.</p>
 <p><b>How it is computed.</b> F<sub>&phi;</sub>&nbsp;=&nbsp;&minus;a&nbsp;cos&phi;&nbsp;[u&prime;v&prime;] and
 F<sub>p</sub>&nbsp;=&nbsp;a&nbsp;cos&phi;&nbsp;f&nbsp;[v&prime;&theta;&prime;]/[&theta;]<sub>p</sub>, with the
 zonal-mean static stability [&theta;]<sub>p</sub> at each latitude and level; the eddies are zonal wavenumbers 1&ndash;3. Vertical
