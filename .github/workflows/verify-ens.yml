@@ -6,6 +6,10 @@ name: Ensemble verification database
 # that can still come is in (ens-stats_, ens-rel_, and station by station ens-stn_; a run summed before ens-stn_ existed
 # gets it alone). Runs the database holds are skipped, so a range can be dispatched again after a failure.
 #
+# WeatherNext 2 (WN2) comes from Earth Engine with the service account key in secret EE_SA_KEY_JSON (skipped while it is
+# unset), against the stations and radiosondes, from ens_verify.WN2_START; the sums with it are ens-stats2_ and
+# ens-rel2_. Its Earth Engine time a month is capped (wn2_ee.EECU_MAX): runs beyond it wait for a later day.
+#
 # With an Earthdata login (secrets EARTHDATA_USERNAME and EARTHDATA_PASSWORD) each run's 00Z to 00Z days are also
 # scored over the globe against IMERG (scripts/verify/ens_rain_global.py: imerg_<day>.npz, ens-grain-<m>_<init>.npz),
 # from the precipitation the match already reads; a run the database held before then gets that alone, from its
@@ -35,8 +39,8 @@ on:
         description: 'Last 00Z run, YYYYMMDD (blank = 22 days ago)'
         default: ''
       models:
-        description: 'Ensembles (space-separated: IFS-ENS AIFS-ENS GEFS GEPS)'
-        default: 'IFS-ENS AIFS-ENS GEFS GEPS'
+        description: 'Ensembles (space-separated: IFS-ENS AIFS-ENS GEFS GEPS WN2)'
+        default: 'IFS-ENS AIFS-ENS GEFS GEPS WN2'
       chunk:
         description: 'Runs per job (a run takes about an hour, more when the mirror is busy; a job at most 6 h)'
         default: '2'
@@ -74,7 +78,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FIRST: ${{ inputs.first || (github.event.schedule == '20 4 * * 0' && '20260513' || '') }}
           LAST: ${{ inputs.last }}
-          MODELS: ${{ inputs.models || 'IFS-ENS AIFS-ENS GEFS GEPS' }}
+          MODELS: ${{ inputs.models || 'IFS-ENS AIFS-ENS GEFS GEPS WN2' }}
+          HAS_EE: ${{ secrets.EE_SA_KEY_JSON != '' && !inputs.revise }}
           CHUNK: ${{ inputs.chunk || '2' }}
           IMERG: ${{ secrets.EARTHDATA_USERNAME != '' && !inputs.revise && '1' || '' }}
           REVISE: ${{ inputs.revise && '1' || '' }}
@@ -82,25 +87,27 @@ jobs:
           FIRST=${FIRST:-$(date -u -d '47 days ago' +%Y%m%d)}
           LAST=${LAST:-$(date -u -d '22 days ago' +%Y%m%d)}
           scripts/verify/verifydb.sh list > have.txt
+          [ "$HAS_EE" = true ] || MODELS=${MODELS//WN2/}
           python3 - "$FIRST" "$LAST" "$CHUNK" "$MODELS" have.txt "$IMERG" "$REVISE" >> "$GITHUB_OUTPUT" <<'EOF'
           import json, sys
           from datetime import date, datetime, timedelta
           first, last = (datetime.strptime(x, "%Y%m%d").date() for x in sys.argv[1:3])
           n, models = max(1, int(sys.argv[3])), sys.argv[4].split()
           have = set(open(sys.argv[5]).read().split())
-          code = {"IFS-ENS": "ifs", "AIFS-ENS": "aifs", "GEFS": "gefs", "GEPS": "geps"}  # ens_verify.ENSEMBLES
+          code = {"IFS-ENS": "ifs", "AIFS-ENS": "aifs", "GEFS": "gefs", "GEPS": "geps", "WN2": "wn2"}  # ens_verify.SCORED
+          wn2 = date(2026, 11, 10)  # ens_verify.WN2_START
           done = ".v1" if sys.argv[7] else ""  # a revised run has its first version beside it
           # ens_verify.HPFX_DAYS; a revision, where a run that is gone costs nothing, tries HPFX's last days as well
           hpfx = date.today() - timedelta(days=52 if done else 48)
           days = [first + timedelta(d) for d in range((last - first).days + 1)]
           chunks = []
           for m in sorted(models, key=lambda m: m != "GEPS"):  # GEPS first: HPFX deletes it
-              todo = [d for d in days if (m != "GEPS" or d >= hpfx)
+              todo = [d for d in days if (m != "GEPS" or d >= hpfx) and (m != "WN2" or d >= wn2)
                       and not all(f"ens-{k}-{code[m]}_{d:%Y%m%d}00{done}.parquet" in have for k in ("sfc", "raob"))]
               chunks += [{"model": m, "mode": "match", "runs": " ".join(f"{d:%Y%m%d}" for d in todo[i:i + n])}
                          for i in range(0, len(todo), n)]
               # held runs without their global rain sums: the precipitation alone, a quarter of a run's time
-              wet = [d for d in days if sys.argv[6] and d not in todo and (m != "GEPS" or d >= hpfx)
+              wet = [d for d in days if sys.argv[6] and m != "WN2" and d not in todo and (m != "GEPS" or d >= hpfx)
                      and f"ens-grain-{code[m]}_{d:%Y%m%d}00.npz" not in have]
               chunks += [{"model": m, "mode": "rain", "runs": " ".join(f"{d:%Y%m%d}" for d in wet[i:i + 4 * n])}
                          for i in range(0, len(wet), 4 * n)]
@@ -187,6 +194,14 @@ jobs:
         with:
           name: ens-obs-db
           path: .obs
+      - name: Earth Engine (WN2)
+        if: matrix.chunk.model == 'WN2'
+        env:
+          KEY: ${{ secrets.EE_SA_KEY_JSON }}
+        run: |
+          pip install --quiet earthengine-api gcsfs
+          umask 077; printf '%s' "$KEY" > "$RUNNER_TEMP/ee.json"
+          echo "EE_SA_KEY=$RUNNER_TEMP/ee.json" >> "$GITHUB_ENV"
       - name: Match and archive, one run at a time
         env:
           GH_TOKEN: ${{ github.token }}
@@ -206,6 +221,7 @@ jobs:
             if python scripts/verify/ens_verify.py "${args[@]}" --model "$MODEL" --inits "${d}00" "${d}00" \
                 --work "$RUNNER_TEMP/fc" --have "$RUNNER_TEMP/have.txt" --archive-out "$RUNNER_TEMP/db-new"; then
               [ ! -d "$RUNNER_TEMP/db-new" ] || scripts/verify/verifydb.sh "$put" "$RUNNER_TEMP/db-new"
+            elif [ $? -eq 75 ]; then break   # no Earth Engine time left: a later day's
             else
               echo "::warning::$MODEL ${d}00 failed, left for the next pass"; failed="$failed $d"
             fi
