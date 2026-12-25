@@ -9,7 +9,7 @@ days as aifs_degdays.py does, the model's drift removed, and ERA5's own temperat
 `score` sets them beside CPC's record of the same dates, all as departures in the standard deviations of aifs_ddtail.py:
 
   spread   the standard deviation of the daily departures over CPC's
-  days     the share of days at least SIGMAS from normal, cold and warm
+  days     the share of days at least --sigmas from normal, cold and warm
   spells   the share of members, and of winters, with at least one such day in the period
   ERA5     the same from ERA5: what the step from 00 UTC temperatures to CPC's daily mean does without any forecast
 
@@ -103,13 +103,13 @@ def read(a):
     print(f"{len(jobs)} starts, both members run again in {sum(both)}")
 
 
-def rates(z, lead) -> dict:
+def rates(z, lead, level) -> dict:
     """{measure: each start's value} of departures z (draw or member axes ..., start, day)."""
     z = z[..., lead]
     over = tuple(range(z.ndim - 2))
     out = {"square": (z**2).mean((*over, -1)), "mean": z.mean((*over, -1))}
     for side, (sign, _) in T.SIDES.items():
-        hit = sign * z >= T.SIGMAS
+        hit = sign * z >= level
         out |= {f"{side} days": hit.mean((*over, -1)), f"{side} spells": hit.any(-1).mean(over)}
     return out
 
@@ -147,9 +147,9 @@ def score(a):
     def drawn(x):  # the mean over the starts, and over those of every resampled set of winters
         return x.mean(), (count * x).sum(1) / count.sum(1)
 
-    out = {"starts": int(ok.sum()), "winters": len(names), "sigmas": T.SIGMAS, "periods": {}}
+    out = {"starts": int(ok.sum()), "winters": len(names), "sigmas": a.sigmas, "periods": {}}
     for period, (lo, hi) in PERIODS.items():
-        got = {k: rates(z, slice(lo - 1, hi)) for k, z in sets.items()}
+        got = {k: rates(z, slice(lo - 1, hi), a.sigmas) for k, z in sets.items()}
         was = {m: drawn(v) for m, v in got["record"].items()}
         rows = {}
         for k, v in got.items():
@@ -181,6 +181,7 @@ if __name__ == "__main__":
     q.set_defaults(run=read)
     q = sub.add_parser("score")
     q.add_argument("--series", required=True)
+    q.add_argument("--sigmas", type=float, default=T.SIGMAS)
     q.set_defaults(run=score)
     for q in sub.choices.values():
         q.add_argument("--ref", required=True, help="the directory of the degree-day fit and the temperature's drift")

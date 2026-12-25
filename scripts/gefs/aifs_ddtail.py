@@ -14,6 +14,9 @@ deviations from normal, cold or warm, and how it moved since the run before.
   verdict  each tail over all the days against the usual: lower or higher where the number of members with such a day
            would be that far from the usual share by chance less than 5 % of the time (binomial test), otherwise near
 
+  3 sigma  the chance of a cold day at least EXTREME from normal, beside the usual one and the months of the record that had
+           such days; so few that it gets no verdict
+
 The index is the chance over all the days, kept run by run in the data file so that its history builds up.
 
     python aifs_ddtail.py --date 20261223 --work DIR --site SITE     (after aifs_degdays.py, with its files)
@@ -41,7 +44,7 @@ import aifs_degdays as DD
 import house
 import palette
 
-SIGMAS, WINDOW, SHIFT = 2.0, 15, 10
+SIGMAS, EXTREME, WINDOW, SHIFT = 2.0, 3.0, 15, 10
 SPAN = 44  # days of the index: a run's first 44, all of which the run a day later shares but one
 KEEP = 60  # runs of history
 MISS = 1.0  # GWHDD: the standard deviation of that step's daily miss on winters left out of its fit (degdays_fit.py)
@@ -76,7 +79,7 @@ class Record:
         near = np.abs(self.when - season_day(days)[:, None]) <= WINDOW
         return np.sqrt((near * self.gone**2).sum(1) / near.sum(1))
 
-    def usual(self, days, sign: int) -> float:
+    def usual(self, days, sign: int, level: float = SIGMAS) -> float:
         """The share of the winters with such a day over the dates."""
         hits = []
         for y in range(1991, 2021):
@@ -84,8 +87,15 @@ class Record:
                 moved = [d + pd.DateOffset(years=y - days[0].year) + pd.Timedelta(days=shift) for d in days]
                 z = self.z.reindex(moved)
                 if z.notna().all():
-                    hits.append((sign * z >= SIGMAS).any())
+                    hits.append((sign * z >= level).any())
         return float(np.mean(hits))
+
+    def extremes(self, days) -> str:
+        """The months of the record with a cold day past EXTREME on the dates `usual` looks at, in words."""
+        first, last = season_day(days[[0, -1]])
+        near = (self.when >= first - SHIFT) & (self.when <= last + SHIFT)
+        when = self.z.index[near & (self.z >= EXTREME)].strftime("%B %Y").unique().tolist()
+        return " and ".join([", ".join(when[:-1]), when[-1]] if len(when) > 1 else when)
 
 
 def standard(date: str, work: Path, record: Record, table) -> tuple | None:
@@ -98,9 +108,9 @@ def standard(date: str, work: Path, record: Record, table) -> tuple | None:
     return days, (gwhdd + miss - DD.normal(record.fit, days)[:, 0]) / record.sigma(days)
 
 
-def chance(z, sign: int) -> float:
+def chance(z, sign: int, level: float = SIGMAS) -> float:
     """The share of the members with a day past the threshold."""
-    return round(float((sign * z >= SIGMAS).any(-1).mean()), 4)
+    return round(float((sign * z >= level).any(-1).mean()), 4)
 
 
 def index_of(date: str, days, z, record: Record) -> dict:
@@ -109,6 +119,7 @@ def index_of(date: str, days, z, record: Record) -> dict:
     for side, (sign, _) in SIDES.items():
         row[side] = chance(z[..., :SPAN], sign)
         row[f"{side}_usual"] = round(record.usual(days[:SPAN], sign), 4)
+    row["cold_extreme"] = chance(z[..., :SPAN], 1, EXTREME)
     return row
 
 
@@ -145,6 +156,7 @@ def periods(days, z, before, record: Record) -> list:
             }
             if before and d[-1] <= before[0][-1]:
                 row[side] |= compare(z[..., i : i + 7], before[1][..., before[0].get_indexer(d)], sign)
+        row["cold"]["extreme"] = chance(z[..., i : i + 7], 1, EXTREME)
         rows.append(row)
     return rows
 
@@ -153,7 +165,7 @@ def percent(x: float) -> str:
     return f"{100 * x:.0f}%"
 
 
-def figure(init, days, z, before, was, weeks, total, history, out: Path):
+def figure(init, days, z, before, was, weeks, total, history, extremes: str, out: Path):
     house.apply()
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
@@ -161,7 +173,7 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
 
     colour, ink = palette.MODEL["aifssubs"], house.INK
     fig, axes = plt.subplots(3, 1, figsize=(13.4, 14.0), gridspec_kw={"height_ratios": [1.35, 1, 0.9], "hspace": 0.5})
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.868, bottom=0.06)
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.853, bottom=0.06)
 
     ax = axes[0]
     ax.fill_between(
@@ -175,12 +187,23 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
         for q, label in ((5, None), (95, f"5th and 95th, {was:%-d %b} run")):
             ax.plot(before[0], np.percentile(before[1], q, (0, 1)), color=ink, ls=":", lw=2, label=label)
     ax.axhline(0, color=palette.ROLE["zero"], lw=1)
-    top = max(3.0, np.abs(edge).max() + 0.3)
+    top = max(EXTREME, np.abs(edge).max()) + 0.4
     ax.set_ylim(-top, top)
     for sign, side_colour in SIDES.values():
         ax.axhline(sign * SIGMAS, color=side_colour, lw=1.8, ls="--")
         ax.axhspan(sign * SIGMAS, sign * top, color=side_colour, alpha=0.07, lw=0)
-    ax.text(0.008, 0.965, "cold tail", transform=ax.transAxes, va="top", fontsize=12, color=ink, fontweight="semibold")
+    ax.axhline(EXTREME, color=SIDES["cold"][1], lw=1.8, ls=":")
+    ax.text(0.992, EXTREME, "3σ", transform=ax.get_yaxis_transform(), ha="right", va="bottom", fontsize=12, color=ink)
+    ax.text(
+        0.008,
+        2.5,
+        "cold tail",
+        transform=ax.get_yaxis_transform(),
+        va="center",
+        fontsize=12,
+        color=ink,
+        fontweight="semibold",
+    )
     ax.text(
         0.008, 0.035, "warm tail", transform=ax.transAxes, va="bottom", fontsize=12, color=ink, fontweight="semibold"
     )
@@ -195,6 +218,7 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     x, wide, cold = np.arange(len(weeks)), 0.5, SIDES["cold"][1]
     rows = [w["cold"] for w in weeks]
     ax.bar(x, [r["chance"] for r in rows], wide, color=cold, label="this run")
+    ax.bar(x, [r["extreme"] for r in rows], wide, color="#12304a", label="of which 3σ or more")
     ax.hlines([r["usual"] for r in rows], x - wide / 2, x + wide / 2, color=ink, lw=2.2, label="usual, 1991–2020")
     held = [(a, r["was"]) for a, r in zip(x, rows) if "was" in r]
     if held:
@@ -256,14 +280,19 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
         r = total[side]
         return f"{side} {percent(r['was'])} to {percent(r['now'])}" + ("" if r["sure"] else " (within chance)")
 
+    rare = "none on these dates in 1991–2020"
+    if extremes:
+        usual = percent(total["cold"]["extreme_usual"])
+        rare = f"usual {usual}, a rough figure: in 1991–2020 such days came only in {extremes}"
     title = "AIFS-SUBS: tail risk in US gas-weighted heating demand"
     fig.text(0.065, 0.971, title, fontsize=17, fontweight="semibold", color=ink)
     fig.text(0.065, 0.945, headline(total), fontsize=15, fontweight="semibold", color=ink)
     since = f" Since the {was:%-d %b} run: {moved('cold')}, {moved('warm')}." if before else ""
     fig.text(
         0.065,
-        0.908,
+        0.892,
         f"Chance of a day at least 2 standard deviations (2σ) from normal by {days[-1]:%-d %b}: {words('cold')}, {words('warm')}.\n"
+        f"Chance of a cold day of 3σ or more: {percent(total['cold']['extreme'])} ({rare}).\n"
         f"Run of {init:%-d %b %Y} 00Z, {z.shape[1]} members.{since}",
         fontsize=10.5,
         color=house.INK2,
@@ -318,7 +347,11 @@ def main() -> int:
         if before:
             both = days.intersection(before[0])
             total[side] |= compare(z[..., days.get_indexer(both)], before[1][..., before[0].get_indexer(both)], sign)
-    figure(init, days, z, before, was, weeks, total, history, out / "aifssubs_ddtail.webp")
+    total["cold"] |= {
+        "extreme": chance(z, 1, EXTREME),
+        "extreme_usual": round(record.usual(days, 1, EXTREME), 4),
+    }
+    figure(init, days, z, before, was, weeks, total, history, record.extremes(days), out / "aifssubs_ddtail.webp")
     store.write_text(
         json.dumps(
             {
