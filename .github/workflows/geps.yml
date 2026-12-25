@@ -74,7 +74,6 @@ jobs:
             scripts/sst/metar
             scripts/verify
             scripts/gefs
-            scripts/aifssubs
             assets/geps
             assets/mjo
             assets/sst/data
