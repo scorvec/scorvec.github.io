@@ -196,7 +196,6 @@
                 <h3>Forecasts</h3>
                 <ul>
                   <li><a href="/ssw.html" aria-current="page"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
-                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">Waves turned back down over Canada, and the cold after them</span></a></li>
                   <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
@@ -309,7 +308,6 @@
 
       <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
-      <div class="chip"><div class="l">reflection</div><div class="v" data-k="c_ref">&ndash;</div><div class="s" data-k="c_ref_s">upper stratosphere</div></div>
       <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic high, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance (a negative AO)</div></div>
     </div>
   </div>
@@ -356,8 +354,7 @@
 
     <section class="chart-card" id="card-kind">
       <div class="chart-card-header"><h2>What kind of event</h2>
-        <p data-k="kind_line">&ndash;</p>
-        <p><span data-k="ref_line"></span> <a href="/reflection.html">Wave reflection</a></p></div>
+        <p data-k="kind_line">&ndash;</p></div>
       <div class="hfx-opts">
         <span class="hfx-row"><span class="seg-label" id="hfxShowL">Show</span><span class="pills" id="hfxShow" role="group" aria-labelledby="hfxShowL"></span></span>
         <span class="hfx-row" id="hfxModelRow"><span class="seg-label" id="hfxModelL">Model</span><span class="pills" id="hfxModel" role="group" aria-labelledby="hfxModelL"></span></span>
@@ -415,7 +412,7 @@
   function mean(a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
 
   fetch("assets/sst/data/ssw_summary.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (j) {
-    var N = j.names, S = j.ssw, W = j.waves, D = j.descent, R = j.reflect, F = j.surface, X = j.reference;
+    var N = j.names, S = j.ssw, W = j.waves, D = j.descent, F = j.surface, X = j.reference;
     var ens = ["aifs", "ifs", "gefs", "geps"];
 
     // sudden warming
@@ -491,7 +488,7 @@
         source: ["Waves pumped up from below", "wave 1 at 500 hPa, 55–65°N"],
         tilt: ["Tilting west with height", "the wave-1 ridge at 100 hPa west of the one at 500 hPa"],
         flux: ["Heat flux up into the vortex", "100 hPa, 45–75°N"],
-        upward: ["Not reflected", "the lowest daily 100 hPa heat flux"]
+        upward: ["Heat flux stays upward", "the lowest daily 100 hPa heat flux"]
       };
       // a value in sd on the page's red scale, a step deeper at each level the index's test keeps (none below the first)
       var LV = KI.levels.map(function (l) { return l.level; }), SHADE = [0.2, 0.35, 0.6, 0.9];
@@ -547,15 +544,6 @@
         var v = D.models[m]; return [who(N[m], v.init), v.cross100 ? md(v.cross100) : "–", v.cross10 ? md(v.cross10) : "–", v.kind === "none" ? "no weakening" : v.kind, sg(v.cap100_day15)];
       }));
 
-    // reflection
-    var rv = R.verdict;
-    set("c_ref", rv === "reflecting" ? "Reflecting" : rv === "absorbing" ? "Absorbing" : "Quiet");
-    set("c_ref_s", R.shear_min == null ? "no GEFS upper air" : "u(60°N) 1 − 10\u00A0hPa ≥ " + sg(R.shear_min, 0) + "\u00A0m/s");
-    set("ref_line", (rv === "reflecting" ? "A reflecting layer with waves coming back down" : rv === "absorbing" ? "Absorption: strong upward wave flux into a vortex with no reflecting layer"
-      : "Little upward wave activity") + ". In GEFS the wind at 60°N stays " + (R.shear_min >= 0 ? "stronger" : "weaker") + " at 1\u00A0hPa than at 10\u00A0hPa ("
-      + sg(R.shear_min, 0) + " to " + sg(R.shear_max, 0) + "\u00A0m/s; normal " + sg(R.shear_normal, 0) + ")"
-      + "." + (R.event ? " In AIFS-SUBS " + R.event.events + " of " + R.event.members + " members have a wave reflection event over North America by " + md(R.event.to) + "; " + pct(R.event.usual) + " of past winters had one in those weeks." : ""));
-
     // surface
     var pp = F.p_positive_mean, sk = F.skill[F.regime], fw = (F.models[ens.filter(function (m) { return F.models[m]; })[0]] || {}).window;
     var fdays = fw ? span(fw[0], fw[1]) : "after day 15";
@@ -601,7 +589,7 @@
     var lede = document.getElementById("lede");   // the page arrives with its dated first sentences (scripts/site/now_lines.py)
     lede.textContent = (lede.textContent || sswWord + " in the next 15 days.") + " "
       + (V && vdays && V.verdict !== "normal" ? "The vortex is " + V.verdict + " than normal over " + vdays + ". " : "")
-      + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + (rv === "absorbing" ? ", absorbed rather than reflected" : rv === "reflecting" ? ", with waves reflected back down" : "") + ". " : "")
+      + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + ". " : "")
       + (likely && low ? "High pressure over the Arctic is " + likely + " over " + fdays + " (" + pct(pp) + ", normal 50\u00A0%). " : "");
     set("stamp", "newest run " + j.newest_init + " · built " + j.built);
 
@@ -659,7 +647,7 @@
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
-<script src="/assets/strat_nav.js?v=11417abb14"></script>
+<script src="/assets/strat_nav.js?v=10675f4cca"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
@@ -671,7 +659,7 @@
     var v = VIEWS.filter(function (q) { return q[0] === m[0]; })[0];
     if (v) products[v[0]] = { label: p[1] + " " + m[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
   }); }); });
-  window.STAGE = { guide: "/guides/ssw.html", groups: groups, oneList: true, many: 4, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw", reflect: "/reflection.html", refract: "/reflection.html#refract" } };  // clock, weeks35: views retired 2026-12, their old links land here; reflect, refract: moved to their own page
+  window.STAGE = { guide: "/guides/ssw.html", groups: groups, oneList: true, many: 4, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw" } };  // clock, weeks35: views retired 2026-12, their old links land here
 })();
 </script>
 <script src="/assets/stage.js?v=f663f2a2ec" defer></script>

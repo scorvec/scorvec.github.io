@@ -38,13 +38,11 @@
     }
 
     var c = X.cmip6;
-    ref("wshare", pct(j.thresholds.wave_share)); ref("active", "+" + j.thresholds.active_z + "\u00A0sd");
+    ref("wshare", pct(j.thresholds.wave_share));
     var st = X.split_test; ref("split", st.splits + " splits, " + st.displacements + " displacements, wave-2 share " + st.split_median.toFixed(2) + " against " + st.displacement_median.toFixed(2) + ", area under the curve " + st.auc.toFixed(2) + ", p " + st.p.toFixed(2));
     ref("cm_n", X.cmip6_model_years.toLocaleString("en") + " model-years from " + X.cmip6_models + " CMIP6 models");
     function cm(k) { var t = c[k]; return t ? sg(t.mean, 2) + " (" + p(t) + ")" : "–"; }
     ref("cm_dir", "bottom-up " + cm("wk100_bu/ssi_d1_30") + " over days 1–30 and " + cm("wk100_bu/ssi_d31_60") + " over days 31–60; top-down " + cm("wk100_td/ssi_d1_30") + " and " + cm("wk100_td/ssi_d31_60") + " (imprint index)");
-    ref("cm_shear", cm("shear_neg/ssi_d1_30"));
-    ref("cm_abs", "absorbing " + cm("ssw_absorbing/ssi_d31_60") + ", reflecting " + cm("ssw_reflecting/ssi_d31_60") + " over days 31–60");
     var bs = F.skill; ref("bss", bs.all_days.bss.toFixed(2) + " on all days (95\u00A0% range " + bs.all_days.ci95[0].toFixed(2) + "–" + bs.all_days.ci95[1].toFixed(2) + "), "
       + bs.cap_1sd.bss.toFixed(2) + " when the cap is beyond 1\u00A0sd (" + bs.cap_1sd.ci95[0].toFixed(2) + "–" + bs.cap_1sd.ci95[1].toFixed(2) + ")");
     var ei = F.era5_after_ssw; ref("era5_imp", sg(ei.d1_30.mean, 2) + " over days 1–30 (" + ei.d1_30.n + " events, p " + ei.d1_30.t_p.toPrecision(2) + ") and " + sg(ei.d31_60.mean, 2) + " over days 31–60");

@@ -5,8 +5,7 @@ name: Stratosphere, every model's newest run (polar vortex figures, SSW summary)
 # sudden-warming summary that ssw.html reads (ssw_summary.py), the polar cap at sea level and 500 hPa, the AO and NAO and the NAO's definitions (polarcap.py --combined,
 # run_record.py combined polarcap / telecon / nao), the vortex's shape at 10 hPa (vortex_shape.py --combined, run_record.py combined
 # vshape), the descent watch (descent_watch.py --combined: does a member's stratosphere explain its Arctic surface;
-# run_record.py combined reach), how the recent runs verified (strat_verify.py), and the past reflection events with this winter's
-# index so far (reflection_past.py) beside a drawing of the mechanism (reflection_schematic.py). Each model's job records its own run as it lands (strat.yml AIFS-ENS; strat-ifs.yml the IFS-ENS, IFS
+# run_record.py combined reach), and how the recent runs verified (strat_verify.py). Each model's job records its own run as it lands (strat.yml AIFS-ENS; strat-ifs.yml the IFS-ENS, IFS
 # control, GDPS, GEOS FP, and GEFS and GEPS - the fast lane too; strat-aifs1.yml AIFS single; aifs-subs.yml AIFS-SUBS); after every such run this draws them from each
 # model's newest record and main's published JSON. Nothing is downloaded, and this is the only writer of these files,
 # so runs that finish close together cannot overwrite each other's models: a later run of this cancels an earlier one
@@ -59,9 +58,6 @@ jobs:
                assets/sst/telecon_models.webp assets/sst/runs/telecon_all.webp assets/sst/nao_models.webp assets/sst/runs/nao_all.webp
                assets/sst/vshape_models.webp assets/sst/runs/vshape_all.webp assets/sst/runs/verify_strat.webp
                assets/sst/runs/descent_all.webp
-               assets/sst/reflection_after_z500.webp assets/sst/reflection_after_t2m.webp assets/sst/reflection_events.webp
-               assets/sst/reflection_schematic_reflected.webp assets/sst/reflection_schematic_absorbed.webp
-               assets/site/cards/reflection.webp
                assets/sst/data/dwatch.json assets/sst/runs/reach_all.webp"
           draw() {
             python scripts/strat/nh_vortex.py --from-records || echo "::warning::the vortex figure did not draw; keeping the previous one"
@@ -72,8 +68,6 @@ jobs:
             python scripts/strat/strat_verify.py || echo "::warning::the verification figure did not draw; keeping the previous one"
             python scripts/strat/descent_watch.py --combined || echo "::warning::the descent-watch links were not tested; keeping the previous one"
             python scripts/strat/ssw_summary.py || echo "::warning::the SSW summary did not build; keeping the previous one"
-            python scripts/strat/reflection_schematic.py || echo "::warning::the reflection schematic did not draw; keeping the previous one"
-            python scripts/strat/reflection_past.py || echo "::warning::the past reflection events did not draw; keeping the previous figures"
             for p in polarcap telecon nao vshape descent reach; do
               python scripts/strat/run_record.py combined "$p" \
                 || echo "::warning::the $p run-to-run figure did not draw; keeping the previous one"

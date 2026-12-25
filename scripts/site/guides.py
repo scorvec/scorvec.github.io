@@ -149,17 +149,8 @@ GUIDES = [
         page="/ssw.html",
         name="SSW outlook",
         desc="How each answer of the SSW outlook is made: the sudden warming and WMO definitions, weeks 3 to 5, the "
-        "checklist of what a warming takes and its tests on past warmings, wave driving and direction, reflection or "
-        "absorption, the surface imprint outlook and the descent watch.",
-    ),
-    dict(
-        slug="reflection",
-        title="How stratospheric wave reflection is measured and forecast",
-        page="/reflection.html",
-        name="wave reflection page",
-        desc="How the regional reflection index is made and forecast: the heat flux over Siberia and Canada, what counts "
-        "as an event, the tests of AIFS-SUBS and GEFS on past winters, the refractive index, and what followed the "
-        "events since 1959.",
+        "checklist of what a warming takes and its tests on past warmings, wave driving and direction, "
+        "the surface imprint outlook and the descent watch.",
     ),
     dict(
         slug="aam",

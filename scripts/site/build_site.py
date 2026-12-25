@@ -47,10 +47,12 @@ ROOT_FILES = ("CNAME", "llms.txt", "robots.txt", "sitemap.xml")
 EXCLUDE = {
     "assets/verify/aifs_scores_v2.json",  # 12 MB of station scores: the input of scripts/verify, read by no page
 }
+# made by their jobs, but on no page for now: the regional reflection index
+HELD_BACK = re.compile(r"assets/.*(reflection|refractive_gefs)[^/]*\.(webp|json)$")
 
 
 def deployable(path: str) -> bool:
-    if path in EXCLUDE or path.endswith(".md"):
+    if path in EXCLUDE or HELD_BACK.match(path) or path.endswith(".md"):
         return False
     top, _, rest = path.partition("/")
     if rest:
