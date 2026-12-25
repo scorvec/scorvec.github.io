@@ -18,7 +18,10 @@ the newest run of each model there.
                run's day of the year in any year: the regression obs = a m + b of ERA5's index on the ensemble-mean
                index m, its residual sd s, and the correlation r with its one-sided p on the effective sample
                n (1 - r1 r2) / (1 + r1 r2) (Bretherton et al. 1999; r1, r2 the lag-1 autocorrelations of the forecast
-               and observed series over consecutive daily starts), from MIN_RUNS runs - the GEFS page's fit
+               and observed series over consecutive daily starts), from MIN_RUNS runs. Past ALL_YEAR_FROM hours a and b
+               are the average of that fit's and of the same regression on the starts of the whole year: replayed on
+               January 2025 to December 2026 with only what was known at each start (replay), 2 to 3 % less squared
+               error at days 10 and 15 than the season's fit alone, no gain by day 7. The GEFS page's fit
                (gefs_telecon.py, telecon_geps.fit) on daily starts and single days. A 12Z run takes the 00Z runs' fit
                at the same lead in hours.
   skill        a lead is skilful only when r >= SKILL_MIN, p <= P_MAX and it passes Benjamini-Hochberg at FDR_Q over
@@ -70,6 +73,8 @@ SHORT = {"nao": "NAO", "ao": "AO", "pna": "PNA", "epo": "EPO", "wpo": "WPO", "ea
 COLORS = palette.MODEL
 WINDOW = 45  # days of the year either side of the run's: the hindcast starts its calibration pools
 MIN_RUNS = 30
+ALL_YEAR_FROM = 168  # lead hours past which the whole year's starts count half in the correction
+ERA5_LAG = 7  # days ERA5 runs behind, for what a past run could have been corrected with
 MASK = False  # hatch the leads without demonstrated skill and give them no probability
 SKILL_MIN = 0.25  # hindcast correlation below this = no demonstrated skill
 P_MAX = 0.05  # ... and so is a correlation not significant at this level (one-sided, on the effective sample)
@@ -318,7 +323,8 @@ def near(p: pd.DataFrame, t0: pd.Timestamp) -> pd.DataFrame:
 
 
 def calibrate(fc: pd.DataFrame | None, obs: pd.DataFrame | None, model: str, t0: pd.Timestamp) -> dict:
-    """{(index, lead_h): fit or None} of one model from the runs started within WINDOW days of t0's day of the year."""
+    """{(index, lead_h): fit or None} of one model from the runs started within WINDOW days of t0's day of the year,
+    with the whole year's past ALL_YEAR_FROM hours."""
     out = dict.fromkeys(((s, lead) for s in T.IDS for lead in T.LEADS), None)
     if fc is None or obs is None:
         return out
@@ -330,7 +336,37 @@ def calibrate(fc: pd.DataFrame | None, obs: pd.DataFrame | None, model: str, t0:
         nxt = np.array([pos.get(t + pd.Timedelta(days=1), -1) for t in g["init"]])
         for s in T.IDS:
             out[s, int(lead)] = fit(g[s].to_numpy(np.float64), g[f"obs_{s}"].to_numpy(np.float64), nxt)
+    for lead, g in p[p["lead_h"] > ALL_YEAR_FROM].groupby("lead_h"):
+        season = near(g, t0)
+        for s in T.IDS:
+            if c := out[s, int(lead)]:
+                year = g[[s, f"obs_{s}"]].dropna().to_numpy(np.float64)
+                c["a"], c["b"] = (0.5 * (np.array([c["a"], c["b"]]) + np.polyfit(*year.T, 1))).tolist()
+                c["s"] = float((season[f"obs_{s}"] - c["a"] * season[s] - c["b"]).pow(2).sum() / (c["n"] - 2)) ** 0.5
     return out
+
+
+def replay(p: pd.DataFrame, s: str, lead: int) -> pd.Series:
+    """Index s of the pairs p at one lead (by start), each run corrected as calibrate would have done on its day: from
+    the starts whose valid day ERA5 had reached by then. NaN where those were fewer than MIN_RUNS."""
+    g = p[p["lead_h"] == lead].drop_duplicates("init").set_index("init").sort_index()
+    x, y = g[s].to_numpy(np.float64), g[f"obs_{s}"].to_numpy(np.float64)
+    ok = np.isfinite(x) & np.isfinite(y)
+    day = (g.index - pd.Timestamp("2000-01-01")).days.to_numpy()
+    known = ok & (day[None] + lead / 24 + ERA5_LAG <= day[:, None])
+    doy = slot366(pd.DatetimeIndex(g.index))
+    season = known & (np.abs((doy[None] - doy[:, None] + 183) % 366 - 183) <= WINDOW)
+    x0, y0 = np.where(ok, x, 0.0), np.where(ok, y, 0.0)
+
+    def line(use):
+        n = np.maximum(use.sum(1), 1)
+        mx, my = use @ x0 / n, use @ y0 / n
+        with np.errstate(divide="ignore", invalid="ignore"):
+            a = (use @ (x0 * y0) / n - mx * my) / (use @ (x0 * x0) / n - mx * mx)
+        return a * x + my - a * mx
+
+    v = 0.5 * (line(season) + line(known)) if lead > ALL_YEAR_FROM else line(season)
+    return pd.Series(np.where(season.sum(1) >= MIN_RUNS, v, np.nan), g.index)
 
 
 def raw(fc: pd.DataFrame, obs: pd.DataFrame, model: str, t0: pd.Timestamp) -> dict:
