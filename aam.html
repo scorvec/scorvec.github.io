@@ -790,6 +790,8 @@
     return s + " (" + e.n + " events, ERA5 " + r.years[0] + "–" + r.years[1] + ").";
   }
   function drawRanges() {
+    var R = D.budget.ranges_fc;
+    if (!R) { setK("ranges_line", "No torque forecast in this build."); return still("fig_ranges"); }
     var peak = function (c) { return (R.series[c] || []).reduce(function (m, v) { return Math.abs(v) > Math.abs(m) ? v : m; }, 0) / (R.sd[c] || 1); };
     var top = Object.keys(R.names).sort(function (a, b) { return Math.abs(peak(b)) - Math.abs(peak(a)); })[0];
     setK("ranges_note", surgeNote(R));
