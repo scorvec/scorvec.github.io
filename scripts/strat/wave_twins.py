@@ -138,14 +138,14 @@ def absorber(top: float | None, dt_days: float):
 
 
 def heights(s: pe.State, orography) -> dict:
-    phi = GRID.to_nodal(
-        pe.get_geopotential(s.temperature_variation, nd(T_REF, "K"), orography, COORDS.vertical, SPECS.g, SPECS.R)
-    )
-    logp = jnp.log(GRID.to_nodal(s.log_surface_pressure) * 0 + SIGMA[:, None, None]) + GRID.to_nodal(
-        s.log_surface_pressure
-    )
-    z = SPECS.dimensionalize(1.0, U("m^2/s^2")).m * phi / G
+    """Heights (m) and 850 hPa temperature (K), hydrostatic from the layers' temperatures."""
     t = T_REF[:, None, None] + GRID.to_nodal(s.temperature_variation) * SPECS.dimensionalize(1.0, U("K")).m
+    below = np.r_[np.log(EDGES[2:] / EDGES[1:-1]), 0.0][:, None, None]  # of the layer beneath, from its top to its base
+    half = np.log(EDGES[1:] / SIGMA)[:, None, None]  # from a layer's middle to its base
+    lower = jnp.concatenate([t[1:], t[-1:]]) * below
+    z = GRID.to_nodal(orography) * SPECS.dimensionalize(1.0, U("m")).m
+    z = z + R / G * (jnp.cumsum(lower[::-1], 0)[::-1] + t * half)
+    logp = jnp.log(SIGMA)[:, None, None] + GRID.to_nodal(s.log_surface_pressure)
     at = jax.vmap(jax.vmap(jnp.interp, (None, 1, 1)), (None, 1, 1))
 
     def level(a, hpa):
