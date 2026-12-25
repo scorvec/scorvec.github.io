@@ -2,7 +2,7 @@ name: Stratospheric temperature normals (ERA5, for the polar temperature maps)
 
 # scripts/strat/build_t10_clim.py: ERA5 monthly-mean temperature, 1 deg (one CDS request, ~40 MB), fitted to a smooth
 # daily curve per grid point and committed to scripts/strat/reference: t10_clim.nc (10 hPa, 1991-2020; t10_maps.py) or
-# upper_t_clim.nc (5 and 1 hPa, 2005-2024; upperstrat.py).
+# upper_t_clim.nc (5, 2 and 1 hPa, 2005-2024; upperstrat.py).
 # Dispatch only (once, or after a change to the fit). CDS requests from this key are never run in parallel: the
 # seas5 concurrency group is shared with seas5.yml and c3s.yml.
 on:
