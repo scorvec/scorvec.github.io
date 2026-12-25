@@ -1,11 +1,18 @@
-name: 10 hPa temperature normal (ERA5 1991-2020, for the polar temperature maps)
+name: Stratospheric temperature normals (ERA5, for the polar temperature maps)
 
-# scripts/strat/build_t10_clim.py: ERA5 monthly-mean temperature at 10 hPa, 1991-2020, 1 deg (one CDS request, ~40 MB),
-# fitted to a smooth daily curve per grid point; commits scripts/strat/reference/t10_clim.nc, which t10_maps.py reads.
+# scripts/strat/build_t10_clim.py: ERA5 monthly-mean temperature, 1 deg (one CDS request, ~40 MB), fitted to a smooth
+# daily curve per grid point and committed to scripts/strat/reference: t10_clim.nc (10 hPa, 1991-2020; t10_maps.py) or
+# upper_t_clim.nc (5 and 1 hPa, 2005-2024; upperstrat.py).
 # Dispatch only (once, or after a change to the fit). CDS requests from this key are never run in parallel: the
 # seas5 concurrency group is shared with seas5.yml and c3s.yml.
 on:
   workflow_dispatch:
+    inputs:
+      normal:
+        description: 'Which normal'
+        type: choice
+        options: [t10, upper]
+        default: t10
 
 permissions:
   contents: write
@@ -38,20 +45,20 @@ jobs:
           umask 077
           printf 'url: %s\nkey: %s\n' "${CDSAPI_URL:-https://cds.climate.copernicus.eu/api}" "$CDSAPI_KEY" > ~/.cdsapirc
       - name: Build
-        run: python scripts/strat/build_t10_clim.py --work "$RUNNER_TEMP/t10"
+        run: python scripts/strat/build_t10_clim.py --normal ${{ inputs.normal }} --work "$RUNNER_TEMP/t10"
       - name: Commit & push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          F=scripts/strat/reference/t10_clim.nc
+          N=${{ inputs.normal }}; F=scripts/strat/reference/$([ "$N" = upper ] && echo upper_t_clim.nc || echo t10_clim.nc)
           SNAP=$(mktemp -d); cp "$F" "$SNAP"/
           for i in 1 2 3 4 5; do
             if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
             git reset -q --hard origin/main
-            cp "$SNAP/t10_clim.nc" "$F"
+            cp "$SNAP/$(basename "$F")" "$F"
             git add -f "$F"
             if git diff --staged --quiet; then echo "no changes"; exit 0; fi
-            git commit -q -m "10 hPa temperature normal (ERA5 1991-2020)"
+            git commit -q -m "Stratospheric temperature normal: $N (ERA5)"
             if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
             echo "push $i rejected; resyncing"; sleep 5
           done
