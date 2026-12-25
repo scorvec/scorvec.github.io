@@ -453,8 +453,7 @@ class Normal:
 
 def map_panel(fig, rect, north, Z, A, L, title, sure=None, levels=A_MAP, cmap="RdBu_r", warm=None):
     """Height contoured over A, hatched outside `sure` (False where an ensemble's mean is not significant). A is on the
-    latitude-longitude grid or already on the map's own, as `warm`, a temperature anomaly outlined at +10 and -10 K, with
-    which arrows give the geostrophic wind's direction."""
+    latitude-longitude grid or already on the map's own, as `warm`, a temperature anomaly outlined at +10 and -10 K."""
     import cartopy.feature as cfeature
     import cartopy.crs as ccrs
     import matplotlib.path as mpath
@@ -476,7 +475,6 @@ def map_panel(fig, rect, north, Z, A, L, title, sure=None, levels=A_MAP, cmap="R
         ax.contour(
             nat.x, nat.y, warm, levels=[-10, 10], colors=["#1f5fa8", "#c0201c"], linestyles="solid", linewidths=2.2
         )
-        wind_arrows(ax, nat, z, north)
     if sure is not None and not sure.all():
         with plt.rc_context({"hatch.linewidth": 0.5, "hatch.color": "#6f6b64"}):
             ax.contourf(nat.x, nat.y, nat(sure.astype(float)), levels=[-1, 0.5], colors="none", hatches=["////"])
@@ -490,25 +488,6 @@ def map_panel(fig, rect, north, Z, A, L, title, sure=None, levels=A_MAP, cmap="R
         crs=ccrs.PlateCarree(), lw=0.3, color="#9aa3ad", ylocs=[60 if north else -60], xlocs=[], draw_labels=False
     )
     return m
-
-
-def wind_arrows(ax, nat, z, north, apart=1.5e6):
-    """Arrows along the height contours the way the geostrophic wind blows, low height on its left in the north and on
-    its right in the south, about `apart` metres from each other and only where the gradient is a jet's."""
-    from scipy.ndimage import gaussian_filter
-
-    dy, dx = np.gradient(gaussian_filter(np.where(np.isfinite(z), z, np.nanmean(z)), 2), nat.y, nat.x)
-    n = max(round(apart / abs(nat.x[1] - nat.x[0])), 1)
-    at = np.s_[n // 2 :: n, n // 2 :: n]
-    x, y = np.meshgrid(nat.x[at[1]], nat.y[at[0]])
-    u, v = (-dy[at], dx[at]) if north else (dy[at], -dx[at])
-    speed = np.hypot(u, v)
-    inside = np.isfinite(z[at]) & (np.hypot(x, y) < 0.88 * np.abs(nat.x).max())  # off the edge of the data
-    ok = inside & (speed > 0.4 * speed[inside].max())
-    ax.quiver(
-        x[ok], y[ok], (u / speed)[ok], (v / speed)[ok], color="#14202e", pivot="mid", units="width", scale=17, width=0.0085,
-        headwidth=4.2, headlength=4.5, headaxislength=4.2, ec="white", lw=0.7, zorder=6,
-    )  # fmt: skip
 
 
 def at_day(g, valid):
@@ -665,7 +644,9 @@ def sinking_maps(m, M, hemi, normal, valid, lead):
     )
     colour_bar(fig, shaded, [0.045, 0.105, 0.41, 0.022], label="against the MERRA-2 2005–2019 normal, K")
     colour_bar(fig, motion, [0.545, 0.105, 0.41, 0.022], ticks=W_LEV, label="hPa a day: air rises (−), air sinks (+)")
-    sub = "Air mostly sinks where the wind (arrows) blows from cold to warm · red, blue: 10 K above, below normal · black: height"
+    sub = (
+        "Air mostly sinks where the wind blows from cold to warm · red, blue: 10 K above, below normal · black: height"
+    )
     sub += " · hatched: not significant" if m in ENSEMBLES else ""
     heading(fig, run_title(M, m, hemi, valid, lead), sub, 0.015, 0.975)
     return fig
