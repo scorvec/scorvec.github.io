@@ -52,6 +52,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30   # a deploy takes about 2; one that hangs holds every later one
     steps:
       - name: Checkout
         uses: actions/checkout@v7
