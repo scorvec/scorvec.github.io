@@ -265,7 +265,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           DIRS=""
-          for m in gefs aifssubs gfs sink_gefs sink_gfs isen_gefs isen_gfs isen_aifssubs; do
+          for m in gefs aifssubs gfs sink_gefs sink_gfs ageo_gefs ageo_gfs isen_gefs isen_gfs isen_aifssubs; do
             for h in nh sh; do DIRS="$DIRS assets/sst/anim/upperstrat_${m}_${h}"; done
           done
           scripts/lib/publish_frames_ci.sh $DIRS

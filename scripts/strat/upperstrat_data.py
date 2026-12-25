@@ -7,7 +7,7 @@ like:
   capT  polar-cap temperature: the cos-weighted mean over 60-90 deg of the zonal-mean temperature
   maps  geopotential height and temperature at 5 and 1 hPa, 20-90 deg, on a 1 x 1 deg grid (GEFS and GFS)
 GEFS and GFS also keep, for the sinking maps and the isentropic sections (column()), the 1 hPa pressure velocity (Pa/s,
-positive down), and at every level the temperature along the 90E-90W meridian across the pole and in the zonal mean, and
+positive down), the ageostrophic wind at 10 hPa (ageostrophic()), and at every level the temperature along the 90E-90W meridian across the pole and in the zonal mean, and
 the residual (transformed Eulerian mean) circulation.
 One instant per day: the init hour's field at every 24-hour step (migrating tides cancel in a zonal mean). The GEOS FP
 analysis tail also keeps dT, the cos-weighted 85-90 deg mean of the zonal-mean temperature minus its value at 60 deg
@@ -138,6 +138,51 @@ def residual(t, v, om, levels, lat):
     return vs, os
 
 
+def converging(u: np.ndarray, v: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The irrotational part (m/s) of a global wind on a whole-degree grid, south pole first: the gradient of the
+    potential whose Laplacian is the wind's divergence, solved ring by ring in zonal wavenumber."""
+    from scipy.linalg import solve_banded
+
+    n, d = len(lat), np.deg2rad(lat[1] - lat[0])
+    phi = np.deg2rad(lat)
+    cos, face = np.maximum(np.cos(phi), 1e-9), np.cos((phi[1:] + phi[:-1]) / 2)
+    east = lambda q: (np.roll(q, -1, 1) - np.roll(q, 1, 1)) / (2 * d)  # noqa: E731
+    flux = (v[1:] + v[:-1]) / 2 * face[:, None]
+    div = np.fft.rfft((east(u)[1:-1] + (flux[1:] - flux[:-1]) / d) / cos[1:-1, None] * A_EARTH, axis=1)
+    chi = np.zeros((n, div.shape[1]), complex)
+    c, lo, up = cos[1:-1], face[:-1] / (cos[1:-1] * d**2), face[1:] / (cos[1:-1] * d**2)
+    for m in range(div.shape[1]):
+        ab = np.zeros((3, n - 2))
+        ab[0, 1:], ab[2, :-1] = up[:-1], lo[1:]
+        ab[1] = -(lo + up) - (np.sin(m * d) / d / c) ** 2 - 1e-9
+        if m == 0:  # no gradient across the poles
+            ab[1, 0] += lo[0]
+            ab[1, -1] += up[-1]
+        chi[1:-1, m] = solve_banded((1, 1), ab, div[:, m])
+    chi[0, 0], chi[-1, 0] = chi[1, 0], chi[-2, 0]
+    chi = np.fft.irfft(chi, n=u.shape[1], axis=1)
+    return east(chi) / (A_EARTH * cos[:, None]), np.gradient(chi, phi, axis=0) / A_EARTH
+
+
+def ageostrophic(msg: dict) -> dict:
+    """{hemi: (AGEO, LAT_N, LON_1)} at AGEO_LEVEL: the wind less the geostrophic wind of the height field (east, north),
+    the wind's converging part (east, north), the height and omega. The NOAA grids hold every whole degree."""
+    lat, lon = msg[("HGT", mb(AGEO_LEVEL))][1:]
+    j, i = (
+        np.array([int(np.argmin(np.abs(ax - x))) for x in at]) for ax, at in ((lat, np.arange(-90, 91)), (lon, LON_1))
+    )
+    u, v, z, w = (msg[(k, mb(AGEO_LEVEL))][0][np.ix_(j, i)] for k in ("UGRD", "VGRD", "HGT", "VVEL"))
+    la = np.arange(-90.0, 91.0)
+    phi, d = np.deg2rad(la), np.deg2rad(1.0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        g_f = 9.80665 / (2 * 7.292e-5 * np.sin(phi) * A_EARTH)[:, None]
+        ua = u + g_f * np.gradient(z, phi, axis=0)
+        va = v - g_f * (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * d) / np.maximum(np.cos(phi), 1e-9)[:, None]
+    ua[[0, -1]] = va[[0, -1]] = np.nan  # east and north mean nothing at the pole itself
+    full = np.stack([ua, va, *converging(u, v, la), z, w]).astype("float32")
+    return {"nh": full[:, 110:], "sh": full[:, 70::-1]}
+
+
 def column(msg: dict, levels) -> dict:
     """What the maps and sections need beyond z and t, each {hemi: array}: "w", omega at 1 hPa; "cut", T from 20 deg on
     90E over the pole to 20 deg on 90W (level, place); in the zonal mean "zonal", T, and "vres" and "ores", the residual
@@ -146,7 +191,7 @@ def column(msg: dict, levels) -> dict:
     lat, lon = msg[("TMP", mb(levels[0]))][1:]
     t, v, om = (np.stack([msg[(var, mb(L))][0] for L in levels]) for var in ("TMP", "VGRD", "VVEL"))
     east, west = (int(np.argmin(np.abs(lon % 360 - x))) for x in (90.0, 270.0))
-    out = {k: {} for k in COLUMN} | {"w": to_maps(*msg[("VVEL", "1 mb")])}
+    out = {k: {} for k in COLUMN} | {"w": to_maps(*msg[("VVEL", "1 mb")]), "ageo": ageostrophic(msg)}
     for h, s in (("nh", 1.0), ("sh", -1.0)):
         rows = [int(np.argmin(np.abs(lat - s * x))) for x in LAT_N]
         out["cut"][h] = np.concatenate([t[:, rows, east], t[:, rows[-2::-1], west]], axis=1)
@@ -155,7 +200,9 @@ def column(msg: dict, levels) -> dict:
     return out
 
 
-COLUMN = ("w", "cut", "zonal", "vres", "ores")
+AGEO_LEVEL = 10.0  # hPa
+AGEO = ("ua", "va", "uc", "vc", "z", "w")
+COLUMN = ("w", "ageo", "cut", "zonal", "vres", "ores")
 
 
 # ------------------------------------------------------------------------------------------------ GRIB access ---
@@ -265,7 +312,8 @@ def _pack(zon: dict, levels, maps: dict | None):
 def gfs_step(date: str, hour: str, fh: int):
     levels = MODELS["gfs"]["levels"]
     url = f"{S3_GFS}/gfs.{date}/{hour}/atmos/gfs.t{hour}z.pgrb2.0p25.f{fh:03d}"
-    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD", "VGRD", "VVEL")] + [("HGT", mb(L)) for L in MAP_LEVELS]
+    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD", "VGRD", "VVEL")]
+    want += [("HGT", mb(L)) for L in (*MAP_LEVELS, AGEO_LEVEL)]
     msg = grib_messages(url, want)
     zon = {
         L: {
@@ -289,6 +337,7 @@ def gefs_step(args):
     ua = f"{base}/pgrb2ap5/{mem}.t{hour}z.pgrb2a.0p50.f{fh:03d}"
     ub = f"{base}/pgrb2bp5/{mem}.t{hour}z.pgrb2b.0p50.f{fh:03d}"
     wa = [(v, mb(L)) for L in levels if L in GEFS_A for v in ("TMP", "UGRD", "VGRD")]
+    wa += [("HGT", mb(AGEO_LEVEL))]
     wb = [(v, mb(L)) for L in levels if L not in GEFS_A for v in ("TMP", "UGRD", "VGRD")]
     wb += [("HGT", mb(L)) for L in MAP_LEVELS] + [("VVEL", mb(L)) for L in levels]  # every level's is in pgrb2b
     try:
@@ -434,7 +483,7 @@ def step_fields(mp: dict) -> dict:
 
 def save(out_dir: Path, model: str, date: str, hour: str, U, T, members: list[str], leads_h, note="", fields=None):
     """U/T (hemi, member, lead, level); fields: {name: (hemi, day, ...)}, the maps and sections of GEFS and GFS (an
-    ensemble's are its members' mean; sd_t, sd_w and sd_ores the members' standard deviation of the temperature
+    ensemble's are its members' mean; sd_t, sd_w, sd_w10 and sd_ores the members' standard deviation of the temperature
     maps and of those fields)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / f"{model}.npz"
@@ -499,6 +548,7 @@ def fetch(a) -> int:
         cols = {
             "maps": np.full((*size, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32"),
             "w": np.full((*size, len(LAT_N), len(LON_1)), np.nan, "float32"),
+            "ageo": np.full((*size, len(AGEO), len(LAT_N), len(LON_1)), np.nan, "float32"),
             "cut": np.full((*size, len(cfg["levels"]), 2 * len(LAT_N) - 1), np.nan, "float32"),
             **{
                 k: np.full((*size, len(cfg["levels"]), len(LAT_N)), np.nan, "float32")
@@ -541,6 +591,7 @@ def fetch(a) -> int:
         fields["sd_t"] = np.stack([cols["maps"][keep, li][:, :, 1].std(0, ddof=1) for li in range(nl)], axis=1)
         for k in ("w", "ores"):
             fields[f"sd_{k}"] = np.stack([cols[k][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
+        fields["sd_w10"] = np.stack([cols["ageo"][keep, li][:, :, -1].std(0, ddof=1) for li in range(nl)], axis=1)
         kept = [mems[i] for i in keep]
         u, t = U[:, keep][:, :, :nl], T[:, keep][:, :, :nl]
         save(out, model, date, hour, u, t, kept, leads[:nl], note="; ".join(notes), fields=fields)

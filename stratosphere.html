@@ -384,7 +384,7 @@ window.STAGE = {
           img: function (a, b) { var f = a === "members" ? "vortex_members_" + (b || "aifs") : a === "runs" ? "nh_vortex_runs" : a === "temp" ? "nh_vortex_temp" : "nh_vortex"; return "assets/sst/" + f + ".webp?v=80a9b33320c7"; }, about: "about-vortex", fit: false,
           cap: function (a, b) { if (a === "members") return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": every member; red, easterly at 10 hPa by day 15."; return a === "runs" ? "The last runs of each ensemble." : a === "temp" ? "Every model's newest run against the MERRA-2 percentile bands." : "Every model's newest run, labelled with its start, against the MERRA-2 percentile bands."; }},
   upperstrat: {label: "Upper stratosphere",
-          a: {label: "View", items: [["map","Temperature"],["sink","Sinking air"],["isen","Isentropes"],["sec","By height"],["all","Every model"]]},
+          a: {label: "View", items: [["map","Temperature"],["sink","Sinking air"],["ageo","Ageostrophic wind"],["isen","Isentropes"],["sec","By height"],["all","Every model"]]},
           b: function (a) { return a === "all" ? null : {label: "Model", items: [["gefs","GEFS"],["gfs","GFS"]]}; },
           c: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
           frame: function (a, b, c) { if (a === "sec" || a === "all") return null;

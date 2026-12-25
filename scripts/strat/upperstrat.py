@@ -77,10 +77,12 @@ TA_LEV = np.arange(-20, 21, 2)
 A_MAP = np.array([*range(-50, 0, 5), *range(5, 51, 5)])  # K, white within 5 K of normal
 C_SEC = np.array([-70, -60, -50, -40, -30, -20, -10, -5, 5, 10, 20, 30, 40, 50, 60, 70])  # K, the sections' change
 W_LEV = np.array([-3, -2, -1, -0.5, -0.2, -0.1, 0.1, 0.2, 0.5, 1, 2, 3])  # hPa a day, positive down
+W10_LEV = np.array([-20, -10, -6, -4, -2, -1, 1, 2, 4, 6, 10, 20])  # the same at 10 hPa
+G_LEV = np.array([-100, -60, -40, -20, -10, 10, 20, 40, 60, 100])  # m/s a day
 RES_D = 3  # days of the residual circulation the sections' arrows span
 THETA = [400, 500, 600, 700, 850, 1000, 1200, 1400, 1700, 2000, 2400]  # K
 KAPPA = 0.2854
-Z_INT = {5.0: 200.0, 2.0: 250.0, 1.0: 250.0}  # m
+Z_INT = {10.0: 300.0, 5.0: 200.0, 2.0: 250.0, 1.0: 250.0}  # m
 
 
 def log(*a):
@@ -114,7 +116,10 @@ def load_models(d: Path) -> dict:
             maps=z["maps"] if "maps" in z.files else None,
             sd_t=z["sd_t"] if m in ENSEMBLES else None,
             map_levels=[float(x) for x in z["map_levels"]] if "map_levels" in z.files else [],
-            **{k: z[k] if k in z.files else None for k in ("w", "sd_w", "cut", "zonal", "vres", "ores", "sd_ores")},
+            **{
+                k: z[k] if k in z.files else None
+                for k in ("w", "sd_w", "ageo", "sd_w10", "cut", "zonal", "vres", "ores", "sd_ores")
+            },
             note=str(z["note"]),
         )
         log(
@@ -561,25 +566,83 @@ def model_maps(m, M, hemi, normal, valid, lead):
     return fig
 
 
+def smooth(nat, f, metres=300e3):
+    """A latitude-longitude field on the map's grid, smoothed to the planetary waves' motion, not gravity waves'."""
+    from scipy.ndimage import gaussian_filter
+
+    f = nat(f)
+    seen, sigma = np.isfinite(f), metres / (nat.x[1] - nat.x[0])
+    v = gaussian_filter(np.where(seen, f, 0.0), sigma) / np.maximum(gaussian_filter(seen.astype(float), sigma), 1e-6)
+    return np.where(seen, v, np.nan)
+
+
+def on_map(nat, north, u, v):
+    """An east and north wind (LAT_N, LON_1) as smoothed components along the map's x and y."""
+    th = np.deg2rad(UD.LON_1) - np.deg2rad(nat.proj.proj4_params.get("lon_0", 0.0))
+    s = 1.0 if north else -1.0
+    x, y = u * np.cos(th) - s * v * np.sin(th), s * u * np.sin(th) + v * np.cos(th)
+    for q in (x, y):
+        q[-1] = q[-2].mean()  # the pole: east and north turn round it, x and y do not
+    return smooth(nat, x), smooth(nat, y)
+
+
+def strength_arrows(ax, nat, u, v, scale, key, apart=1.15e6):
+    """Arrows of (u, v), `scale` m/s to the axes' width, with a key of `key` m/s below the map."""
+    n = max(round(apart / (nat.x[1] - nat.x[0])), 1)
+    at = np.s_[n // 2 :: n, n // 2 :: n]
+    x, y = np.meshgrid(nat.x[at[1]], nat.y[at[0]])
+    ok = np.isfinite(u[at]) & (np.hypot(x, y) < 0.92 * nat.x.max()) & (np.hypot(u[at], v[at]) > 0.15 * key)
+    q = ax.quiver(
+        x[ok], y[ok], u[at][ok], v[at][ok], color="#0b6e4f", pivot="mid", units="width", scale=scale, width=0.0068,
+        headwidth=4, headlength=4.2, headaxislength=3.9, ec="white", lw=0.6, zorder=6,
+    )  # fmt: skip
+    ax.quiverkey(q, 0.9, 0.03, key, f"{key} m/s", labelpos="N", fontproperties={"size": 9})
+
+
+def ageo_maps(m, M, hemi, valid, lead):
+    """The 10 hPa ageostrophic wind over the speeding up it gives the wind, and its converging part over omega.
+    Following the air, d|V|/dt = -V . grad(gz) / |V|: the ageostrophic wind across the height lines, times f."""
+    g = M[m]
+    k, h, north = at_day(g, valid), hemi_i(hemi), hemi == "nh"
+    ua, va, uc, vc, z, w = g["ageo"][h, k].astype("float64")
+    nat = native(north)
+    f = 2 * 7.292e-5 * np.sin(np.deg2rad(UD.LAT_N if north else -UD.LAT_N))[:, None]
+    x, y = np.deg2rad(UD.LON_1), np.deg2rad(UD.LAT_N if north else -UD.LAT_N)
+    zx = np.gradient(np.pad(z, ((0, 0), (1, 1)), mode="wrap"), x[1] - x[0], axis=1)[:, 1:-1]
+    zy = np.gradient(z, y, axis=0)
+    ug = -zy * 9.80665 / (f * UD.A_EARTH)
+    vg = zx * 9.80665 / (f * UD.A_EARTH * np.maximum(np.cos(y), 1e-9)[:, None])
+    speed = np.maximum(np.hypot(ug + ua, vg + va), 5.0)
+    gain = f * ((ug + ua) * vg - (vg + va) * ug) / speed * -86400.0
+    gain[-1] = gain[-2].mean()
+    sure = None
+    if g["sd_w10"] is not None:
+        n = len(g["members"])
+        sure = np.abs(w) >= student_t.ppf(0.975, n - 1) * g["sd_w10"][h, k] / np.sqrt(n)
+    fig = plt.figure(figsize=(10.4, 5.9), dpi=100)
+    rects = [[0.015 + c * 0.5, 0.155, 0.47, 0.70] for c in (0, 1)]
+    left = map_panel(fig, rects[0], north, z, smooth(nat, gain), 10.0, "Ageostrophic wind, 10 hPa", levels=G_LEV)
+    strength_arrows(fig.axes[-1], nat, *on_map(nat, north, ua, va), 210, 20)
+    right = map_panel(
+        fig, rects[1], north, z, smooth(nat, w * 864.0), 10.0, "Its converging and spreading part", sure, levels=W10_LEV, cmap="PuOr_r"
+    )  # fmt: skip
+    strength_arrows(fig.axes[-1], nat, *on_map(nat, north, uc, vc), 62, 5)
+    colour_bar(fig, left, [0.045, 0.105, 0.41, 0.022], ticks=G_LEV, label="the air slows (−), speeds up (+), m/s a day")
+    colour_bar(fig, right, [0.545, 0.105, 0.41, 0.022], ticks=W10_LEV, label="hPa a day: air rises (−), air sinks (+)")
+    sub = "Wind left over once the balanced wind along the height lines (black) is taken away"
+    sub += " · hatched: not significant" if m in ENSEMBLES else ""
+    heading(fig, run_title(M, m, hemi, valid, lead), sub, 0.015, 0.975)
+    return fig
+
+
 def sinking_maps(m, M, hemi, normal, valid, lead):
     """The 1 hPa temperature anomaly beside omega there, the pressure the air gains (sinking, positive) or loses in a
     day at the rate of the hour shown: what compresses and warms it."""
-    from scipy.ndimage import gaussian_filter
-
     g = M[m]
     k, h = at_day(g, valid), hemi_i(hemi)
     z, a, sure = map_fields(M, m, hemi, valid, normal)[1.0]
     nat = native(hemi == "nh")
-    sigma = 300e3 / (nat.x[1] - nat.x[0])  # the planetary waves' motion, not gravity waves'
-
-    def smooth(f):
-        seen = np.isfinite(f)
-        v = gaussian_filter(np.where(seen, f, 0.0), sigma) / np.maximum(
-            gaussian_filter(seen.astype(float), sigma), 1e-6
-        )
-        return np.where(seen, v, np.nan)
-
-    w, warm = smooth(nat(g["w"][h, k] * 864.0)), smooth(nat(a))
+    w, warm = smooth(nat, g["w"][h, k] * 864.0), smooth(nat, a)
     fig = plt.figure(figsize=(10.4, 5.9), dpi=100)
     rects = [[0.015 + c * 0.5, 0.155, 0.47, 0.70] for c in (0, 1)]
     shaded = map_panel(fig, rects[0], hemi == "nh", z, a, 1.0, "Temperature anomaly, 1 hPa", sure)
@@ -811,6 +874,7 @@ def main() -> int:
             loops = {"": partial(model_maps, m, M, hemi, normal), "isen_": partial(isentrope_sections, m, M, hemi)}
             if M[m]["w"] is not None:
                 loops["sink_"] = partial(sinking_maps, m, M, hemi, normal)
+                loops["ageo_"] = partial(ageo_maps, m, M, hemi)
             for kind, draw in loops.items():
                 key = f"upperstrat_{kind}{m}_{hemi}"
                 held = man["regions"].get(key, {}).get("n_frames", 0)
