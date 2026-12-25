@@ -7,7 +7,8 @@ like:
   capT  polar-cap temperature: the cos-weighted mean over 60-90 deg of the zonal-mean temperature
   maps  geopotential height and temperature at 5 and 1 hPa, 20-90 deg, on a 1 x 1 deg grid (GEFS and GFS)
 GEFS and GFS also keep, for the sinking maps and the isentropic sections (column()), the 1 hPa pressure velocity (Pa/s,
-positive down) and the temperature at every level along the 90E-90W meridian across the pole and in the zonal mean.
+positive down), and at every level the temperature along the 90E-90W meridian across the pole and in the zonal mean, and
+the residual (transformed Eulerian mean) circulation.
 One instant per day: the init hour's field at every 24-hour step (migrating tides cancel in a zonal mean). The GEOS FP
 analysis tail also keeps dT, the cos-weighted 85-90 deg mean of the zonal-mean temperature minus its value at 60 deg
 (the polar vortex figure's gradient, nh_vortex.py).
@@ -57,6 +58,7 @@ MAP_LEVELS = [5.0, 1.0]
 LAT_N = np.arange(20.0, 90.0 + 1e-6, 1.0)  # map grid, ascending; SH uses -LAT_N
 LON_1 = np.arange(0.0, 360.0 - 1e-6, 1.0)
 HEMIS = ("nh", "sh")
+KAPPA, A_EARTH = 0.2857, 6.371e6
 
 MODELS = {  # days: the 00Z run's length (n_days gives 12Z's)
     "gefs": dict(name="GEFS", levels=[100.0, 70.0, 50.0, 30.0, 20.0, 10.0, 7.0, 5.0, 3.0, 2.0, 1.0], days=35),
@@ -116,21 +118,44 @@ def to_maps(field: np.ndarray, lat: np.ndarray, lon: np.ndarray):
     return out
 
 
+def residual(t, v, om, levels, lat):
+    """The transformed Eulerian mean (v* poleward, m/s; omega*, Pa/s) of (level, lat, lon) fields, v poleward and lat the
+    distance from the equator in degrees. With X = [v'theta'] / d[theta]/dp, v* = [v] - dX/dp and omega* = [omega] +
+    d(cos X)/(a cos dlat): the zonal means alone nearly cancel against the waves' heat transport. d[theta]/dp goes
+    through ln theta in ln p (polar_descent.residual_shift says why)."""
+    p = np.asarray(levels, float)[:, None] * 100.0
+    fac = (1e5 / p) ** KAPPA  # theta / T
+    lnp = np.log(p[:, 0])
+    tbar, vbar = t.mean(-1), v.mean(-1)
+    th = tbar * fac
+    flux = ((v - vbar[..., None]) * (t - tbar[..., None])).mean(-1) * fac
+    x = flux / (th / p * np.gradient(np.log(th), lnp, axis=0))
+    phi = np.deg2rad(lat)
+    cos = np.maximum(np.cos(phi), 1e-9)
+    vs = vbar - np.gradient(x, lnp, axis=0) / p
+    os = om.mean(-1) + np.gradient(cos * x, phi, axis=1) / (A_EARTH * cos)
+    os[:, lat > 89.5] = np.nan
+    return vs, os
+
+
 def column(msg: dict, levels) -> dict:
-    """{"w": omega at 1 hPa, "cut": T (level, place) from 20 deg on 90E over the pole to 20 deg on 90W, "zonal":
-    zonal-mean T (level, LAT_N)}, each {hemi: array}. The NOAA grids hold every whole degree, so nothing is interpolated."""
+    """What the maps and sections need beyond z and t, each {hemi: array}: "w", omega at 1 hPa; "cut", T from 20 deg on
+    90E over the pole to 20 deg on 90W (level, place); in the zonal mean "zonal", T, and "vres" and "ores", the residual
+    circulation (level, LAT_N). Pressure velocities in Pa/s, positive down. The NOAA grids hold every whole degree, so
+    nothing is interpolated."""
     lat, lon = msg[("TMP", mb(levels[0]))][1:]
-    t = np.stack([msg[("TMP", mb(L))][0] for L in levels])
+    t, v, om = (np.stack([msg[(var, mb(L))][0] for L in levels]) for var in ("TMP", "VGRD", "VVEL"))
     east, west = (int(np.argmin(np.abs(lon % 360 - x))) for x in (90.0, 270.0))
-    out = {"w": to_maps(*msg[("VVEL", "1 mb")]), "cut": {}, "zonal": {}}
+    out = {k: {} for k in COLUMN} | {"w": to_maps(*msg[("VVEL", "1 mb")])}
     for h, s in (("nh", 1.0), ("sh", -1.0)):
         rows = [int(np.argmin(np.abs(lat - s * x))) for x in LAT_N]
         out["cut"][h] = np.concatenate([t[:, rows, east], t[:, rows[-2::-1], west]], axis=1)
         out["zonal"][h] = t[:, rows].mean(-1)
+        out["vres"][h], out["ores"][h] = residual(t[:, rows], s * v[:, rows], om[:, rows], levels, LAT_N)
     return out
 
 
-COLUMN = ("w", "cut", "zonal")
+COLUMN = ("w", "cut", "zonal", "vres", "ores")
 
 
 # ------------------------------------------------------------------------------------------------ GRIB access ---
@@ -240,8 +265,7 @@ def _pack(zon: dict, levels, maps: dict | None):
 def gfs_step(date: str, hour: str, fh: int):
     levels = MODELS["gfs"]["levels"]
     url = f"{S3_GFS}/gfs.{date}/{hour}/atmos/gfs.t{hour}z.pgrb2.0p25.f{fh:03d}"
-    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD")] + [("HGT", mb(L)) for L in MAP_LEVELS]
-    want.append(("VVEL", mb(1.0)))
+    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD", "VGRD", "VVEL")] + [("HGT", mb(L)) for L in MAP_LEVELS]
     msg = grib_messages(url, want)
     zon = {
         L: {
@@ -264,9 +288,9 @@ def gefs_step(args):
     base = f"{S3_GEFS}/gefs.{date}/{hour}/atmos"
     ua = f"{base}/pgrb2ap5/{mem}.t{hour}z.pgrb2a.0p50.f{fh:03d}"
     ub = f"{base}/pgrb2bp5/{mem}.t{hour}z.pgrb2b.0p50.f{fh:03d}"
-    wa = [(v, mb(L)) for L in levels if L in GEFS_A for v in ("TMP", "UGRD")]
-    wb = [(v, mb(L)) for L in levels if L not in GEFS_A for v in ("TMP", "UGRD")]
-    wb += [("HGT", mb(L)) for L in MAP_LEVELS] + [("VVEL", mb(1.0))]
+    wa = [(v, mb(L)) for L in levels if L in GEFS_A for v in ("TMP", "UGRD", "VGRD")]
+    wb = [(v, mb(L)) for L in levels if L not in GEFS_A for v in ("TMP", "UGRD", "VGRD")]
+    wb += [("HGT", mb(L)) for L in MAP_LEVELS] + [("VVEL", mb(L)) for L in levels]  # every level's is in pgrb2b
     try:
         with ThreadPoolExecutor(2) as ex:
             fa, fb = ex.submit(grib_messages, ua, wa), ex.submit(grib_messages, ub, wb)
@@ -410,7 +434,8 @@ def step_fields(mp: dict) -> dict:
 
 def save(out_dir: Path, model: str, date: str, hour: str, U, T, members: list[str], leads_h, note="", fields=None):
     """U/T (hemi, member, lead, level); fields: {name: (hemi, day, ...)}, the maps and sections of GEFS and GFS (an
-    ensemble's are its members' mean, sd_t and sd_w the members' standard deviation of the temperature maps and of w)."""
+    ensemble's are its members' mean; sd_t, sd_w and sd_ores the members' standard deviation of the temperature
+    maps and of those fields)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / f"{model}.npz"
     np.savez_compressed(
@@ -475,7 +500,10 @@ def fetch(a) -> int:
             "maps": np.full((*size, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32"),
             "w": np.full((*size, len(LAT_N), len(LON_1)), np.nan, "float32"),
             "cut": np.full((*size, len(cfg["levels"]), 2 * len(LAT_N) - 1), np.nan, "float32"),
-            "zonal": np.full((*size, len(cfg["levels"]), len(LAT_N)), np.nan, "float32"),
+            **{
+                k: np.full((*size, len(cfg["levels"]), len(LAT_N)), np.nan, "float32")
+                for k in ("zonal", "vres", "ores")
+            },
         }
         errs = []
         with ProcessPoolExecutor(a.procs) as ex:
@@ -511,7 +539,8 @@ def fetch(a) -> int:
             notes.append(f"cut at day {nl - 1}: the rest of the cycle was not on S3")
         fields = {k: np.stack([v[keep, li].mean(0) for li in range(nl)], axis=1) for k, v in cols.items()}
         fields["sd_t"] = np.stack([cols["maps"][keep, li][:, :, 1].std(0, ddof=1) for li in range(nl)], axis=1)
-        fields["sd_w"] = np.stack([cols["w"][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
+        for k in ("w", "ores"):
+            fields[f"sd_{k}"] = np.stack([cols[k][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
         kept = [mems[i] for i in keep]
         u, t = U[:, keep][:, :, :nl], T[:, keep][:, :, :nl]
         save(out, model, date, hour, u, t, kept, leads[:nl], note="; ".join(notes), fields=fields)

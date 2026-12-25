@@ -76,9 +76,10 @@ U_LEV = np.arange(-60, 101, 10)
 TA_LEV = np.arange(-20, 21, 2)
 A_MAP = np.array([*range(-50, 0, 5), *range(5, 51, 5)])  # K, white within 5 K of normal
 C_SEC = np.array([-70, -60, -50, -40, -30, -20, -10, -5, 5, 10, 20, 30, 40, 50, 60, 70])  # K, the sections' change
-W_LEV = np.array([-30, -20, -10, -5, -2, -1, 1, 2, 5, 10, 20, 30])  # cm/s, positive down
+W_LEV = np.array([-3, -2, -1, -0.5, -0.2, -0.1, 0.1, 0.2, 0.5, 1, 2, 3])  # hPa a day, positive down
+RES_D = 3  # days of the residual circulation the sections' arrows span
 THETA = [400, 500, 600, 700, 850, 1000, 1200, 1400, 1700, 2000, 2400]  # K
-KAPPA, R_AIR, G0 = 0.2854, 287.0, 9.81
+KAPPA = 0.2854
 Z_INT = {5.0: 200.0, 2.0: 250.0, 1.0: 250.0}  # m
 
 
@@ -113,7 +114,7 @@ def load_models(d: Path) -> dict:
             maps=z["maps"] if "maps" in z.files else None,
             sd_t=z["sd_t"] if m in ENSEMBLES else None,
             map_levels=[float(x) for x in z["map_levels"]] if "map_levels" in z.files else [],
-            **{k: z[k] if k in z.files else None for k in ("w", "sd_w", "cut", "zonal")},
+            **{k: z[k] if k in z.files else None for k in ("w", "sd_w", "cut", "zonal", "vres", "ores", "sd_ores")},
             note=str(z["note"]),
         )
         log(
@@ -561,14 +562,13 @@ def model_maps(m, M, hemi, normal, valid, lead):
 
 
 def sinking_maps(m, M, hemi, normal, valid, lead):
-    """The 1 hPa temperature anomaly beside the vertical motion through 1 hPa. Omega is positive toward higher pressure,
-    down; omega R T / (g p) is that speed in height, the pressure surface's own small movement left out."""
+    """The 1 hPa temperature anomaly beside omega there, the pressure the air gains (sinking, positive) or loses in a
+    day at the rate of the hour shown: what compresses and warms it."""
     from scipy.ndimage import gaussian_filter
 
     g = M[m]
     k, h = at_day(g, valid), hemi_i(hemi)
     z, a, sure = map_fields(M, m, hemi, valid, normal)[1.0]
-    per = R_AIR * (a + normal(hemi, 1.0, valid)) / (G0 * 100.0) * 100.0  # cm/s per Pa/s
     nat = native(hemi == "nh")
     sigma = 300e3 / (nat.x[1] - nat.x[0])  # the planetary waves' motion, not gravity waves'
 
@@ -579,7 +579,7 @@ def sinking_maps(m, M, hemi, normal, valid, lead):
         )
         return np.where(seen, v, np.nan)
 
-    w, warm = smooth(nat(g["w"][h, k] * per)), smooth(nat(a))
+    w, warm = smooth(nat(g["w"][h, k] * 864.0)), smooth(nat(a))
     fig = plt.figure(figsize=(10.4, 5.9), dpi=100)
     rects = [[0.015 + c * 0.5, 0.155, 0.47, 0.70] for c in (0, 1)]
     shaded = map_panel(fig, rects[0], hemi == "nh", z, a, 1.0, "Temperature anomaly, 1 hPa", sure)
@@ -594,25 +594,54 @@ def sinking_maps(m, M, hemi, normal, valid, lead):
         z,
         w,
         1.0,
-        "Vertical motion, 1 hPa",
+        "Pressure the air gains, 1 hPa",
         sure_w,
         levels=W_LEV,
         cmap="PuOr_r",
         warm=warm,
     )
     colour_bar(fig, shaded, [0.045, 0.105, 0.41, 0.022], label="against the MERRA-2 2005–2019 normal, K")
-    colour_bar(fig, motion, [0.545, 0.105, 0.41, 0.022], ticks=W_LEV, label="cm/s: rising (−), sinking (+)")
+    colour_bar(fig, motion, [0.545, 0.105, 0.41, 0.022], ticks=W_LEV, label="hPa a day: air rises (−), air sinks (+)")
     sub = "Air mostly sinks where the wind (arrows) blows from cold to warm · red, blue: 10 K above, below normal · black: height"
     sub += " · hatched: not significant" if m in ENSEMBLES else ""
     heading(fig, run_title(M, m, hemi, valid, lead), sub, 0.015, 0.975)
     return fig
 
 
+def section_arrows(ax, x, levels, down, along, sure):
+    """Arrows to the panel's own scale, centred on their place and smoothed over 2 deg: `down` is the ln p the air gains and `along` the degrees
+    it moves toward larger x (level, place) in the time the panel's title gives; only where `sure` (None: everywhere)."""
+    from scipy.ndimage import gaussian_filter1d
+
+    lnp = np.log(np.array(levels))
+    order = np.argsort(lnp)
+    at_y, at_x = np.linspace(np.log(1.5), np.log(70), 8), np.arange(-56.0, x[-1], 7.5)
+
+    def grid(f):
+        cols = np.stack(
+            [np.interp(at_x, x, row) for row in gaussian_filter1d(np.where(np.isfinite(f), f, 0.0), 2.0)[order]]
+        )
+        return np.stack([np.interp(at_y, lnp[order], c) for c in cols.T], axis=1)
+
+    d, a = grid(down), grid(along)
+    ok = (np.abs(d) > 0.03) & (True if sure is None else grid(sure.astype(float)) > 0.5)
+    gx, gy = np.meshgrid(at_x, -at_y)
+    ax.quiver(
+        gx[ok], gy[ok], a[ok], -d[ok], color="#0b6e4f", angles="xy", scale_units="xy", scale=1, pivot="mid", units="inches",
+        width=0.036, headwidth=3.6, headlength=3.8, headaxislength=3.5, minlength=0, minshaft=1.4, ec="white", lw=0.6,
+        zorder=5,
+    )  # fmt: skip
+
+
 def isentrope_sections(m, M, hemi, valid, lead):
     """Isentropes across the pole and in the zonal mean: the day's, and the run's first day's dashed, over the temperature
-    change between the two."""
+    change between the two. Arrows on the zonal mean, for the models with a pressure velocity: the residual
+    circulation, sinking and moving poleward. The slice has none: vertical motion there is mostly the wind through it
+    following the wave, which rises again just downwind of the warmest air."""
     g = M[m]
     k, h = at_day(g, valid), hemi_i(hemi)
+    moves = g["ores"] is not None
+    p = np.array(g["levels"])[:, None] * 100.0
     y = -np.log(np.array(g["levels"]))
     cm = ListedColormap(plt.get_cmap("RdBu_r")(np.linspace(0.02, 0.98, len(C_SEC) + 1)))
     norm = BoundaryNorm(C_SEC, cm.N, extend="both")
@@ -620,14 +649,27 @@ def isentrope_sections(m, M, hemi, valid, lead):
     side = ns(hemi)
     colat = 90.0 - UD.LAT_N
     for rect, name, x, title in (
-        ([0.06, 0.2, 0.55, 0.64], "cut", np.concatenate([-colat, colat[-2::-1]]), "Across the pole, 90°E to 90°W"),
-        ([0.665, 0.2, 0.32, 0.64], "zonal", -colat, "Zonal mean"),
+        (
+            [0.06, 0.2, 0.44, 0.64],
+            "zonal",
+            -colat,
+            "Zonal mean" + moves * f" · arrows: the air's path over {RES_D} days",
+        ),
+        ([0.555, 0.2, 0.43, 0.64], "cut", np.concatenate([-colat, colat[-2::-1]]), "Across the pole, 90°E to 90°W"),
     ):
         ax = fig.add_axes(rect)
         T, T0 = g[name][h, k].astype("float64"), g[name][h, 0].astype("float64")
         shaded = ax.contourf(x, y, T - T0, levels=C_SEC, cmap=cm, norm=norm, extend="both")
         isentropes(ax, x, g["levels"], T0, label=False, colors=MUTED, linewidths=1.0, linestyles="--")
         isentropes(ax, x, g["levels"], T, linewidths=1.5)
+        if moves and name == "zonal":
+            down = g["ores"][h, k] / p * 86400.0 * RES_D
+            along = np.rad2deg(g["vres"][h, k] / UD.A_EARTH) * 86400.0 * RES_D
+            sure = None
+            if g["sd_ores"] is not None:
+                n = len(g["members"])
+                sure = np.abs(g["ores"][h, k]) >= student_t.ppf(0.975, n - 1) * g["sd_ores"][h, k] / np.sqrt(n)
+            section_arrows(ax, x, g["levels"], down, along, sure)
         ends = (-60, 60) if name == "cut" else (-60, 0)
         ax.set_xlim(*ends)
         ax.set_xticks(np.arange(ends[0], ends[1] + 1, 15 if name == "zonal" else 30))
@@ -640,7 +682,7 @@ def isentrope_sections(m, M, hemi, valid, lead):
         ax.set_yticklabels([f"{t:g}" for t in ticks])
         ax.tick_params(labelsize=8.5, colors=INK)
         ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=INK)
-        if name == "cut":
+        if name == "zonal":
             ax.set_ylabel("hPa", fontsize=9.5, color=INK)
     first = "the analysis" if g["days"][0] == 0 else f"day {g['days'][0]}"
     colour_bar(fig, shaded, [0.25, 0.09, 0.5, 0.022], ticks=C_SEC, label=f"temperature change since {first}, K")
