@@ -77,6 +77,7 @@ sys.path.insert(0, str(HERE.parent / "lib"))
 import build_ssw_checklist as CK
 import heatflux100 as HF
 
+import reflection as RI
 import reflection_index as RX
 import run_record as RR
 
@@ -242,7 +243,8 @@ def base_rate(init: pd.Timestamp, length: int = WINDOW) -> dict:
 def waves_part(hf: dict, clim) -> dict:
     """Per model: wave shares, the peak standardised total flux, the regional boxes."""
     out = {}
-    reg = RX.model_series(clim)
+    reg = RX.model_series(RI.era5_boxes())
+    ahead = RI.HALF + 1  # those series start a week before the run
     for m, f in HEATFLUX.items():
         d = _read(f)
         if not d:
@@ -261,9 +263,8 @@ def waves_part(hf: dict, clim) -> dict:
             "z_peak": _r(np.nanmax(z), 1),
             "z_peak_day": int(np.nanargmax(z)) + 1,
             "flux_min": _r(np.nanmin(tot), 1),
-            "ri_event_share": _r(nh.get("regional", {}).get("event_share")),
-            "z_can_min": _r(np.nanmin(r["z_can"][1:]), 1) if r else None,
-            "z_sib_max": _r(np.nanmax(r["z_sib"][1:]), 1) if r else None,
+            "z_can_min": _r(np.nanmin(r["z_can"][ahead:]), 1) if r else None,
+            "z_sib_max": _r(np.nanmax(r["z_sib"][ahead:]), 1) if r else None,
         }
     hf.update(out)
     return out
@@ -316,6 +317,17 @@ def descent_part() -> dict:
     return out
 
 
+def reflection_event() -> dict | None:
+    """The extended run's share of members with a regional reflection event (reflection_ext.py), while it is fresh."""
+    try:
+        d = json.loads((REPO / "assets" / EXTENDED / "data" / f"{EXTENDED}_reflection.json").read_text())
+    except (OSError, ValueError):
+        return None
+    if "smooth" not in d or (pd.Timestamp.now() - pd.Timestamp(d["init"])).days > EXTENDED_MAX_AGE:
+        return None
+    return {k: d[k] for k in ("init", "to", "events", "members")} | {"usual": d["usual"]["share"]}
+
+
 def reflect_part(waves: dict) -> dict:
     sh = _read("refractive_gefs.json") or {}
     days = sh.get("u60_1_minus_10_hpa") or {}
@@ -330,7 +342,6 @@ def reflect_part(waves: dict) -> dict:
     zm_down = [m for m, w in waves.items() if w["flux_min"] is not None and w["flux_min"] < 0]
     can_down = [m for m, w in waves.items() if w["z_can_min"] is not None and w["z_can_min"] <= -ONE_SD]
     active = [m for m, w in waves.items() if w["z_peak"] is not None and w["z_peak"] >= ACTIVE_Z]
-    ri = [w["ri_event_share"] for w in waves.values() if w["ri_event_share"] is not None]
     if shear_min is not None and shear_min < 0 and (zm_down or can_down):
         verdict = "reflecting"
     elif active:
@@ -346,7 +357,7 @@ def reflect_part(waves: dict) -> dict:
         "zonal_mean_downward": zm_down,
         "canada_downward": can_down,
         "active": active,
-        "ri_event_share_mean": _r(np.mean(ri)) if ri else None,
+        "event": reflection_event(),
     }
 
 

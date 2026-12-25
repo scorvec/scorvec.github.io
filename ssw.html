@@ -393,7 +393,7 @@
 <p class="chart-sources">Matsuno, T. (1970), Vertical propagation of stationary planetary waves in the winter Northern Hemisphere, <i>J. Atmos. Sci.</i> 27, 871&ndash;883 &middot; Andrews, D.&nbsp;G., Holton, J.&nbsp;R. and Leovy, C.&nbsp;B. (1987), <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Perlwitz, J. and Harnik, N. (2003), Observational evidence of a stratospheric influence on the troposphere by planetary wave reflection, <i>J. Climate</i> 16, 3011&ndash;3026 &middot; NOAA GEFS (AWS Open Data) &middot; MERRA-2 (NASA GMAO) &middot; updated with each GEFS E&ndash;P flux run</p>
 </template>
 <template id="about-region">
-<p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236 &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), 101 members run here each day &middot; GEFS reforecast 2000&ndash;2019 (NOAA, AWS Open Data) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
+<p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), 101 members run here each day &middot; GEFS reforecast 2000&ndash;2019 (NOAA, AWS Open Data) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
 </template>
 </main>
 
@@ -547,9 +547,9 @@
       + (dk === "none" ? "and no polar-cap weakening reaches +1\u00A0sd at 100\u00A0hPa."
         : !dnow ? "and no weakening is under way: the last reached +1\u00A0sd at 100\u00A0hPa on " + dates + (c10 ? " (at 10\u00A0hPa on " + md(c10) + ")" : "") + " and was " + dk + "."
         : dk + ": " + (dk === "bottom-up" ? "the lower stratosphere weakens first, without a 10\u00A0hPa weakening before it." : "the 10\u00A0hPa weakening came first and is descending.")));
-    table("t_wave", ["model", "wave-2 share", "peak flux (sd)", "peak day", "lowest flux (K\u00A0m/s)", "regional index, members with an event"],
+    table("t_wave", ["model", "wave-2 share", "peak flux (sd)", "peak day", "lowest flux (K\u00A0m/s)"],
       ens.filter(function (m) { return W.models[m]; }).map(function (m) {
-        var v = W.models[m]; return [who(N[m], v.init), pct(v.wave2_share), sg(v.z_peak), "day " + v.z_peak_day, sg(v.flux_min), pct(v.ri_event_share)];
+        var v = W.models[m]; return [who(N[m], v.init), pct(v.wave2_share), sg(v.z_peak), "day " + v.z_peak_day, sg(v.flux_min)];
       }));
     // the crossings: one row per model while they differ; when every model has the same (they lie in the analyses)
     // the line above says it and the table is left out (each model's day-15 cap is on the surface view)
@@ -569,7 +569,7 @@
     set("ref_line", (rv === "reflecting" ? "A reflecting layer with waves coming back down" : rv === "absorbing" ? "Absorption: strong upward wave flux into a vortex with no reflecting layer"
       : "Little upward wave activity") + ". In GEFS the wind at 60°N stays " + (R.shear_min >= 0 ? "stronger" : "weaker") + " at 1\u00A0hPa than at 10\u00A0hPa ("
       + sg(R.shear_min, 0) + " to " + sg(R.shear_max, 0) + "\u00A0m/s; normal " + sg(R.shear_normal, 0) + ")"
-      + (R.ri_event_share_mean != null ? "; " + pct(R.ri_event_share_mean) + " of members meet the regional reflection index’s event test." : "."));
+      + "." + (R.event ? " In AIFS-SUBS " + R.event.events + " of " + R.event.members + " members have a regional reflection event by " + md(R.event.to) + "; " + pct(R.event.usual) + " of past winters had one in those weeks." : ""));
     table("t_ref", ["model", "lowest zonal-mean flux (K\u00A0m/s)", "Siberia box, highest (sd)", "Canada box, lowest (sd)", "upward flux at least +" + j.thresholds.active_z + "\u00A0sd"],
       ens.filter(function (m) { return W.models[m]; }).map(function (m) {
         var v = W.models[m]; return [who(N[m], v.init), sg(v.flux_min), sg(v.z_sib_max), sg(v.z_can_min), R.active.indexOf(m) >= 0 ? "yes" : "no"];

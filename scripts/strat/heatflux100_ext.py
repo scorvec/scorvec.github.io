@@ -353,7 +353,7 @@ def main() -> int:
         if rec is not None:
             h["records"] = rec
         if north:
-            h["regional"] = HF.regional_block(valid, reg, clim)
+            h["regional"] = HF.regional_block(reg)
         doc["hemispheres"][hemi] = h
         print(
             f"  {name} {hemi}: mean flux d1-7 {mem['tot'].mean(0)[d8 - 7 : d8].mean():+.1f}, d8-{last} {mem['tot'].mean(0)[d8:].mean():+.1f} K m/s; "

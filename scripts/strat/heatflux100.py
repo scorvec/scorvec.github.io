@@ -136,10 +136,9 @@ def fluxes(v, t):
     return v.latitude.values, {k: np.stack([p[k] for p in parts]) for k in parts[0]}
 
 
-# Messori et al. (2022)'s regional reflection index: v*T* at 100 hPa over Siberia (upward waves) and Canada (where
-# reflected waves come down), each standardised by its ERA5 day-of-year mean and sd; RI = z(Siberia) - z(Canada).
+# the boxes of Messori et al. (2022)'s regional reflection index (reflection.py): v*T* at 100 hPa over Siberia (upward
+# waves) and Canada (where reflected waves come down)
 REGIONS = {"sib": (45.0, 75.0, 140.0, 200.0), "can": (45.0, 75.0, 230.0, 280.0)}
-RI_THRESHOLD, RI_DAYS = 1.0, 10  # an event: RI above 1 for 10 days or more, Siberia upward and Canada downward
 
 
 def regional(lat, lon, v, t) -> dict:
@@ -156,37 +155,9 @@ def regional(lat, lon, v, t) -> dict:
     return out
 
 
-def regional_block(valid, reg: dict, clim) -> dict:
-    """The members' (member, step) regional fluxes -> the JSON summary; the index and the event share need the ERA5
-    climatology of both boxes (vt100_clim nh_sib / nh_can)."""
-
-    def summ(x):
-        return {
-            "mean": np.round(x.mean(0), 2).tolist(),
-            "p10": np.round(np.percentile(x, 10, 0), 2).tolist(),
-            "p90": np.round(np.percentile(x, 90, 0), 2).tolist(),
-        }
-
-    out = {k: summ(x) for k, x in reg.items()}
-    if clim is None or "nh_sib_mean" not in clim:
-        out["ri"] = None
-        return out
-    z = {k: (reg[k] - clim_at(clim, "nh", k, "mean", valid)) / clim_at(clim, "nh", k, "sd", valid) for k in reg}
-    ri = z["sib"] - z["can"]
-    event = []
-    for m in range(ri.shape[0]):  # each member: a spell of RI > 1 for RI_DAYS+ days, Siberia up and Canada down
-        hit, run = False, 0
-        for j in range(ri.shape[1]):
-            run = run + 1 if ri[m, j] > RI_THRESHOLD else 0
-            if run >= RI_DAYS:
-                sl = slice(j - run + 1, j + 1)
-                hit = reg["sib"][m, sl].mean() > 0 and reg["can"][m, sl].mean() < 0
-                if hit:
-                    break
-        event.append(hit)
-    out["ri"] = summ(ri) | {"share_above_1": np.round((ri > RI_THRESHOLD).mean(0), 2).tolist()}
-    out["event_share"] = round(float(np.mean(event)), 3)
-    return out
+def regional_block(reg: dict) -> dict:
+    """The members' (member, step) regional fluxes -> the JSON summary; reflection_index.py makes the index of them."""
+    return {k: {"mean": np.round(x.mean(0), 2).tolist(), "members": np.round(x, 1).tolist()} for k, x in reg.items()}
 
 
 def band_mean(lat, f, north: bool):
@@ -826,7 +797,7 @@ def main() -> int:
             h["ssw_warning"] = warn
         h["records"] = rec
         if north:
-            h["regional"] = regional_block(valid, reg, clim)
+            h["regional"] = regional_block(reg)
         doc["hemispheres"][hemi] = h
         print(
             f"  {hemi}: mean flux d1-5 {mem['tot'].mean(0)[1:6].mean():+.1f}, d6-15 {mem['tot'].mean(0)[6:].mean():+.1f} K m/s"

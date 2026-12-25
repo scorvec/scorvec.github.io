@@ -56,8 +56,8 @@ assets/sst/refractive_gefs.webp (+ data/refractive_gefs.json)
     The quasi-geostrophic refractive index a^2 n^2 for stationary wave-1 and wave-2 (refractive_index; Matsuno 1970)
     from the same cycle's ensemble-mean zonal wind and theta profile, NH 300-1 hPa, days 0/5/10/15: the waveguide the
     planetary waves see. It is drawn, not scored: on MERRA-2 the extent of negative index at 1-5 hPa did not separate
-    regional reflection onsets (Messori et al. 2022, ERA5 list) from the absorbing Novembers of 2009 and 2016, while
-    u(60N) at 1 minus 10 hPa was lower at all three onsets (upper_shear, days -5..+5: -2, -1 and +17 m/s against +28
+    three dates in regional reflection events (Messori et al. 2022) from the absorbing Novembers of 2009 and 2016, while
+    u(60N) at 1 minus 10 hPa was lower on all three (upper_shear, days -5..+5: -2, -1 and +17 m/s against +28
     and +35), so each wave-1 panel carries that shear and the JSON keeps it per day.
 
 --model aifs / --model ifs  (zonal-mean u only, since 2026-09-30)
@@ -269,7 +269,7 @@ def refractive_index(U, lat, levs, th_prof, k=1, Hs=7000.0):
 
 def upper_shear(U, lat, levs) -> float:
     """u(60N) at 1 hPa minus 10 hPa: negative is the reflecting configuration (the wind weaker aloft). On MERRA-2 cases
-    it separated regional reflection onsets from November 2009 and 2016 better than the extent of the negative index
+    it separated regional reflection events from November 2009 and 2016 better than the extent of the negative index
     aloft, which those absorbing Novembers had as much of."""
     j60 = int(np.argmin(np.abs(lat - 60.0)))
     return round(float(U[int(np.argmin(np.abs(levs - 1.0))), j60] - U[int(np.argmin(np.abs(levs - 10.0))), j60]), 1)
