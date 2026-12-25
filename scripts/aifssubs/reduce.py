@@ -324,7 +324,7 @@ def combine(paths, GD, R, base, ref, out):
         leads_h=np.arange(1, GD.DAYS + 1) * 24,
         u60=stack("x_u60").swapaxes(0, 1),
         capT=stack("x_capT").swapaxes(0, 1),
-        mean_maps=mean.astype("float32"),
+        maps=mean.astype("float32"),
         sd_t=sd.astype("float32"),
         map_levels=np.array(UPPER_MAPS),
         cut=(total("p_up_cut") / n_ep).astype("float32"),

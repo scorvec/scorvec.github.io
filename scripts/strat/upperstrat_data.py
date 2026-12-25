@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Upper stratosphere, 100 -> 1 hPa, from four models that carry it (GDPS, GEFS, GFS and GEOS-FP): data side.
+"""Upper stratosphere, 100 -> 1 hPa, from the models that carry it (GDPS, GEFS, GFS and GEOS FP): data side.
 
 Every model is reduced to the SAME diagnostics on its own levels, so the renderer (upperstrat.py) compares like with
 like:
   u60   zonal-mean zonal wind at exactly 60 deg (the sudden-warming criterion latitude), per hemisphere
   capT  polar-cap temperature: the cos-weighted mean over 60-90 deg of the zonal-mean temperature
-  maps  geopotential height and temperature at 5 and 1 hPa, 20-90 deg, on a common 1 x 1 deg grid, days 0-10
+  maps  geopotential height and temperature at 5 and 1 hPa, 20-90 deg, on a 1 x 1 deg grid (GEFS and GFS)
 GEFS and GFS also keep, for the sinking maps and the isentropic sections (column()), the 1 hPa pressure velocity (Pa/s,
 positive down) and the temperature at every level along the 90E-90W meridian across the pole and in the zonal mean.
 One instant per day: the init hour's field at every 24-hour step (migrating tides cancel in a zonal mean). The GEOS FP
@@ -17,8 +17,7 @@ reuses the day's 00Z read; see upperstrat.yml).
 
   gefs  NOAA GEFS, gec00 + gep01-30, 0.5 deg, days 0-35 from the 00Z run, 0-16 from 12Z (only the 00Z cycle runs to
         day 35). 1-7 and 20/30/70 hPa are in the pgrb2b files, 10/50/100 in pgrb2a. Byte-ranged from NOAA's S3 bucket
-        through the .idx files (the site rule for NOAA data: S3, never NOMADS). Maps: the members' mean at every
-        day, and the control to day 10 for the compare-all loop, which sets single runs side by side.
+        through the .idx files (the site rule for NOAA data: S3, never NOMADS). Maps: the members' mean.
   gfs   NOAA GFS, pgrb2.0p25 (~22 MB of messages a step), days 0-16.
   gdps  ECCC GDPS, 15 km lat-lon GRIB2 from the dated MSC Datamart tree (hpfx.collab.science.gc.ca/YYYYMMDD/WXO-DD/...),
         days 0-10. Pressure levels 1, 5, 10, 20, 30, 50, 100 hPa only (no 2, 3, 7 or 70).
@@ -55,7 +54,6 @@ from webget import DEFAULT_UA
 
 LEV_ALL = [100.0, 70.0, 50.0, 40.0, 30.0, 20.0, 10.0, 7.0, 5.0, 4.0, 3.0, 2.0, 1.0]
 MAP_LEVELS = [5.0, 1.0]
-MAP_DAYS = 11  # days 0..10: the shortest runs' length, and so the compare-all loop's
 LAT_N = np.arange(20.0, 90.0 + 1e-6, 1.0)  # map grid, ascending; SH uses -LAT_N
 LON_1 = np.arange(0.0, 360.0 - 1e-6, 1.0)
 HEMIS = ("nh", "sh")
@@ -287,7 +285,7 @@ def gefs_step(args):
     return mem, fh, _pack(zon, levels, maps), None
 
 
-GDPS_VAR = {"t": "AirTemp", "u": "WindU", "z": "GeopotentialHeight"}
+GDPS_VAR = {"t": "AirTemp", "u": "WindU"}
 
 
 def gdps_file(date: str, hour: str, fh: int, var: str, L: float):
@@ -300,7 +298,7 @@ def gdps_file(date: str, hour: str, fh: int, var: str, L: float):
 
 def gdps_step(date: str, hour: str, fh: int):
     levels = MODELS["gdps"]["levels"]
-    jobs = [(v, L) for L in levels for v in ("t", "u")] + [("z", L) for L in MAP_LEVELS]
+    jobs = [(v, L) for L in levels for v in ("t", "u")]
     with ThreadPoolExecutor(6) as ex:
         res = dict(zip(jobs, ex.map(lambda j: gdps_file(date, hour, fh, *j), jobs)))
     zon = {
@@ -310,8 +308,7 @@ def gdps_step(date: str, hour: str, fh: int):
         }
         for L in levels
     }
-    maps = {(var, L): to_maps(*res[(var, L)]) for L in MAP_LEVELS for var in ("z", "t")}
-    return _pack(zon, levels, maps)
+    return _pack(zon, levels, None)
 
 
 class Geos:
@@ -341,8 +338,6 @@ class Geos:
         self.l0, self.l1 = min(self.li), max(self.li)
         j60n, j60s = int(np.argmin(np.abs(self.lat - 60))), int(np.argmin(np.abs(self.lat + 60)))
         self.cap = {"nh": slice(j60n, len(self.lat), 2), "sh": slice(0, j60s + 1, 2)}
-        j20n, j20s = int(np.argmin(np.abs(self.lat - 20))), int(np.argmin(np.abs(self.lat + 20)))
-        self.mapsl = {"nh": slice(j20n, len(self.lat), 2), "sh": slice(0, j20s + 1, 2)}
 
     def read(self, vars_, it, lev: slice, lat: slice, lon: slice, tries: int = 7):
         """Server errors (504s under load) are retried up to `tries` times; a slab that comes back mostly fill values
@@ -382,20 +377,6 @@ class Geos:
             res[h] = (zu[:, j60], cap_t, pole_t - zt[:, j60])
         return res
 
-    def maps(self, it):
-        """{(var, level): {hemi: (71, 360)}} for z/t at MAP_LEVELS."""
-        i5, i1 = int(np.argmin(np.abs(self.lev - 5.0))), int(np.argmin(np.abs(self.lev - 1.0)))
-        out = {}
-        for h in HEMIS:
-            f, lat, lon, lev = self.read(
-                ("h", "t"), it, slice(min(i5, i1), max(i5, i1) + 1), self.mapsl[h], slice(None, None, 2)
-            )
-            for L in MAP_LEVELS:
-                k = int(np.argmin(np.abs(lev - L)))
-                for var, gv in (("z", "h"), ("t", "t")):
-                    out.setdefault((var, L), {})[h] = to_maps(f[gv][k], lat, lon)[h]  # the slab covers 20-90 deg
-        return out
-
 
 def geos_forecast(date: str):
     g = Geos(f"{GEOS_FC}/inst3_3d_asm_Np.{date}_00")
@@ -407,16 +388,13 @@ def geos_forecast(date: str):
     g.read(("t",), steps[-1], slice(g.l1, g.l1 + 1), g.cap["nh"], slice(None, None, 8))
     U = np.full((2, 1, len(steps), len(LEV_ALL)), np.nan)
     T = U.copy()
-    maps = []
     for k, it in enumerate(steps):
         t0 = time.time()
         z = g.zonal(it)
         for i, h in enumerate(HEMIS):
             U[i, 0, k], T[i, 0, k] = z[h][:2]  # u60 and capT; dT is the analysis tail's alone
-        if k < MAP_DAYS:
-            maps.append(map_array(g.maps(it)))
         log(f"  geos day {k}: NH u60 1 hPa {U[0, 0, k, -1]:+.1f}  SH {U[1, 0, k, -1]:+.1f}  ({time.time() - t0:.0f}s)")
-    return U, T, maps
+    return U, T
 
 
 # ----------------------------------------------------------------------------------------------------- fetch ---
@@ -425,30 +403,14 @@ def map_array(mp: dict) -> np.ndarray:
     return np.array([[[mp[(var, L)][h] for L in MAP_LEVELS] for var in ("z", "t")] for h in HEMIS], "float32")
 
 
-def column_arrays(mp: dict) -> dict:
-    """One step's column() fields, each (hemi, ...)."""
-    return {k: np.array([mp[k][h] for h in HEMIS], "float32") for k in COLUMN if k in mp}
+def step_fields(mp: dict) -> dict:
+    """One step's maps and column() fields, each (hemi, ...)."""
+    return {"maps": map_array(mp), **{k: np.array([mp[k][h] for h in HEMIS], "float32") for k in COLUMN}}
 
 
-def save(
-    out_dir: Path,
-    model: str,
-    date: str,
-    hour: str,
-    U,
-    T,
-    maps,
-    members: list[str],
-    leads_h,
-    note="",
-    mean=None,
-    sd=None,
-    cols=None,
-):
-    """U/T (hemi, member, lead, level); maps, and an ensemble's members' mean: map_array() of each day; sd: the
-    members' standard deviation of its temperatures; cols: {name: (hemi, day, ...)} of column()."""
-    M = np.stack(maps, axis=1)
-    extra = {} if mean is None else {"mean_maps": np.stack(mean, axis=1), "sd_t": np.stack(sd, axis=1)}
+def save(out_dir: Path, model: str, date: str, hour: str, U, T, members: list[str], leads_h, note="", fields=None):
+    """U/T (hemi, member, lead, level); fields: {name: (hemi, day, ...)}, the maps and sections of GEFS and GFS (an
+    ensemble's are its members' mean, sd_t and sd_w the members' standard deviation of the temperature maps and of w)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / f"{model}.npz"
     np.savez_compressed(
@@ -461,17 +423,11 @@ def save(
         members=np.array(members),
         u60=U.astype("float32"),
         capT=T.astype("float32"),
-        maps=M,
-        map_levels=np.array(MAP_LEVELS),
-        map_lat=LAT_N,
-        map_lon=LON_1,
         note=note,
-        **extra,
-        **(cols or {}),
+        **(fields | {"map_levels": np.array(MAP_LEVELS)} if fields else {}),
     )
     log(
-        f"wrote {p} ({p.stat().st_size / 1e6:.1f} MB): {U.shape[1]} member(s) x {U.shape[2]} days x {U.shape[3]} levels, "
-        f"{len(maps if mean is None else mean)} map days"
+        f"wrote {p} ({p.stat().st_size / 1e6:.1f} MB): {U.shape[1]} member(s) x {U.shape[2]} days x {U.shape[3]} levels"
     )
 
 
@@ -485,21 +441,21 @@ def fetch(a) -> int:
     leads = [24 * d for d in range(n_days(model, hour) + 1)]
     t0 = time.time()
     if model == "geos":
-        U, T, maps = geos_forecast(date)
-        save(out, model, date, hour, U, T, maps, ["det"], leads)
+        U, T = geos_forecast(date)
+        save(out, model, date, hour, U, T, ["det"], leads)
     elif model in ("gfs", "gdps"):
         step = gfs_step if model == "gfs" else gdps_step
         U = np.full((2, 1, len(leads), len(cfg["levels"])), np.nan)
         T = U.copy()
-        maps, cols = [], []
+        fields = []
         with ThreadPoolExecutor(4 if model == "gfs" else 2) as ex:
             for k, (u, t, mp) in enumerate(ex.map(lambda fh: step(date, hour, fh), leads)):
                 U[:, 0, k], T[:, 0, k] = u, t
-                maps.append(map_array(mp))
-                cols.append(column_arrays(mp))
+                if mp:
+                    fields.append(step_fields(mp))
                 log(f"  {model} day {k}: NH u60 1 hPa {u[0, -1]:+.1f}  SH {u[1, -1]:+.1f}")
-        cols = {k: np.stack([c[k] for c in cols], axis=1) for k in cols[0]}
-        save(out, model, date, hour, U, T, maps, ["det"], leads, cols=cols)
+        fields = {k: np.stack([f[k] for f in fields], axis=1) for k in fields[0]} if fields else None
+        save(out, model, date, hour, U, T, ["det"], leads, fields=fields)
     else:
         if a.require_full:
             last = f"{S3_GEFS}/gefs.{date}/{hour}/atmos/pgrb2bp5/gec00.t{hour}z.pgrb2b.0p50.f{leads[-1]:03d}.idx"
@@ -514,11 +470,12 @@ def fetch(a) -> int:
         jobs = [(date, hour, m, fh) for m in mems for fh in leads]
         U = np.full((2, len(mems), len(leads), len(cfg["levels"])), np.nan)
         T = U.copy()
-        maps = np.full((len(mems), len(leads), 2, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32")
+        size = (len(mems), len(leads), 2)
         cols = {
-            "w": np.full((len(mems), len(leads), 2, len(LAT_N), len(LON_1)), np.nan, "float32"),
-            "cut": np.full((len(mems), len(leads), 2, len(cfg["levels"]), 2 * len(LAT_N) - 1), np.nan, "float32"),
-            "zonal": np.full((len(mems), len(leads), 2, len(cfg["levels"]), len(LAT_N)), np.nan, "float32"),
+            "maps": np.full((*size, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32"),
+            "w": np.full((*size, len(LAT_N), len(LON_1)), np.nan, "float32"),
+            "cut": np.full((*size, len(cfg["levels"]), 2 * len(LAT_N) - 1), np.nan, "float32"),
+            "zonal": np.full((*size, len(cfg["levels"]), len(LAT_N)), np.nan, "float32"),
         }
         errs = []
         with ProcessPoolExecutor(a.procs) as ex:
@@ -528,8 +485,7 @@ def fetch(a) -> int:
                     errs.append(f"{mem} f{fh:03d} {err}")
                     continue
                 U[:, mi, li], T[:, mi, li], mp = res
-                maps[mi, li] = map_array(mp)
-                for k, v in column_arrays(mp).items():
+                for k, v in step_fields(mp).items():
                     cols[k][mi, li] = v
                 if n % 100 == 0:
                     log(f"  gefs {n + 1}/{len(jobs)} ({time.time() - t0:.0f}s)")
@@ -553,23 +509,12 @@ def fetch(a) -> int:
             notes.append(f"{len(mems) - len(keep)} incomplete member(s) dropped")
         if nl < len(leads):
             notes.append(f"cut at day {nl - 1}: the rest of the cycle was not on S3")
-        sd_w = np.stack([cols["w"][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
-        cols = {k: np.stack([v[keep, li].mean(0) for li in range(nl)], axis=1) for k, v in cols.items()}
-        save(
-            out,
-            model,
-            date,
-            hour,
-            U[:, keep][:, :, :nl],
-            T[:, keep][:, :, :nl],
-            maps[0, : min(nl, MAP_DAYS)],
-            [mems[i] for i in keep],
-            leads[:nl],
-            note="; ".join(notes),
-            mean=[maps[keep, li].mean(0) for li in range(nl)],
-            sd=[maps[keep, li][:, :, 1].std(0, ddof=1) for li in range(nl)],
-            cols={**cols, "sd_w": sd_w},
-        )
+        fields = {k: np.stack([v[keep, li].mean(0) for li in range(nl)], axis=1) for k, v in cols.items()}
+        fields["sd_t"] = np.stack([cols["maps"][keep, li][:, :, 1].std(0, ddof=1) for li in range(nl)], axis=1)
+        fields["sd_w"] = np.stack([cols["w"][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
+        kept = [mems[i] for i in keep]
+        u, t = U[:, keep][:, :, :nl], T[:, keep][:, :, :nl]
+        save(out, model, date, hour, u, t, kept, leads[:nl], note="; ".join(notes), fields=fields)
     log(f"{model} {date} {hour}Z: {time.time() - t0:.0f}s")
     return 0
 
