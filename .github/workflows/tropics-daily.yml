@@ -1,0 +1,51 @@
+name: Daily tropical fields for a study
+
+# One-off study input: ERA5 fields (WeatherBench 2) and NOAA's HIRS OLR over 30S-30N, daily on 3-degree cells
+# (scripts/mjo/src/tropics_daily.py). Artifacts only. Dispatch only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner (scripts/lib/localdirs.py)
+  DATA_ARCHIVE: /tmp/data_archive
+  MJO_CACHE: /tmp/mjo_cache
+
+jobs:
+  field:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        what: [olr, q700, tcwv, u850, v850, u200, slp, wind10, sst]
+        years: ['1979 1993', '1994 2008', '2009 2022']
+        include:
+          - {what: olr, years: '2023 2026'}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo
+            scripts/sst
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r scripts/mjo/requirements-mjo.txt
+      - working-directory: scripts/mjo
+        env:
+          WHAT: ${{ matrix.what }}
+          YEARS: ${{ matrix.years }}
+        run: |
+          python src/tropics_daily.py --what "$WHAT" --years $YEARS --out out.npz
+          echo "TAG=$WHAT-${YEARS%% *}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tropics-${{ env.TAG }}
+          path: scripts/mjo/out.npz
+          retention-days: 7
