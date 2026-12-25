@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The torque maps of the angular-momentum page: one frame a forecast day, mountain torque and friction each a loop.
+"""The torque maps of the angular-momentum page: one frame a forecast day, in three loops:
+mountain torque, friction, and close-ups of the mountain torque over three ranges.
 
     python src/torque_maps.py --fields /tmp/torque_fields.npz --page ../../assets/sst/data/aam_page.json \
         --anim-dir ../../assets/sst/anim/torque --manifest ../../assets/sst/anim/torque_manifest.json
@@ -62,6 +63,15 @@ LABELS = {
 }
 
 
+# the close-ups: range, the map's (west, east, south, north)
+CLOSE = (
+    ("Rockies/W. N.America", (218, 272, 22, 68)),
+    ("Himalaya/Tibet", (60, 116, 14, 56)),
+    ("Andes", (270, 310, -58, 16)),
+)
+TERRAIN = (1500.0, 3000.0)  # m, the ground's contours in the close-ups
+
+
 def shading(levels):
     """(edges, colour map, norm): blue removes westerly momentum, red adds it, white below the first level."""
     edges = np.array([-v for v in levels[::-1]] + list(levels), float)
@@ -108,23 +118,56 @@ def label_ranges(ax, R: dict, k: int) -> None:
         house.halo(t, width=3.0)
 
 
+def contours(ax, X, lat, p) -> None:
+    """The sea-level pressure anomaly every 4 hPa: solid above normal, dashed below."""
+    for lev, style in ((np.arange(4, 60, 4), "solid"), (np.arange(-60, 0, 4), (0, (4, 2.5)))):
+        ax.contour(X, lat, p, levels=lev, colors="#4c4a45", linewidths=0.75, linestyles=[style], alpha=0.75)
+
+
+def heading(fig, title: str, init: pd.Timestamp, k: int) -> None:
+    """The frame's title with the day's 24 hours, and what is drawn."""
+    d0 = init + pd.Timedelta(days=k)
+    span = f"{d0:%-d %b %H} UTC to {d0 + pd.Timedelta(days=1):%-d %b %H} UTC"
+    fig.text(0.012, 0.962, f"{title} · day {k + 1}, {span}", fontsize=14, fontweight="semibold", color=INK)
+    fig.text(0.012, 0.922, f"IFS-ENS mean, run of {init:%-d %b %Y %H} UTC · red adds westerly momentum, blue removes it · "
+             f"contours: sea-level pressure against normal, every 4 hPa", fontsize=9.5, color=MUTED)  # fmt: skip
+
+
+def scale(fig, im, edges, box) -> None:
+    cb = fig.colorbar(im, cax=fig.add_axes(box), orientation="horizontal", ticks=edges)
+    cb.ax.set_xticklabels([f"{v:g}".replace("-", "−") for v in edges])
+    cb.ax.tick_params(labelsize=8.5, length=0)
+    cb.outline.set_linewidth(0.4)
+    cb.set_label("torque density, 10⁶ N m per m²", fontsize=9.5)
+
+
+def save(fig, out: Path) -> None:
+    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 84, "method": 6})
+    plt.close(fig)
+
+
+def series(ax, past, was, mids, y, k: int, every: int) -> None:
+    """A torque in ERA5's last days and in the forecast, with the map's day marked."""
+    ax.axhline(0, color=house.EDGE, lw=1.0)
+    ax.plot(past, was, color=INK, lw=1.8, label="ERA5")
+    ax.plot(mids, y, color=IFS, lw=2.2, label="IFS-ENS mean")
+    ax.plot(mids[k], y[k], "o", color=IFS, ms=9, mec="white", mew=1.4, zorder=5)
+    ax.axvline(mids[k], color=IFS, lw=0.9, alpha=0.5)
+    ax.set_xlim(past[0], mids[-1] + pd.Timedelta(hours=12))
+    ax.xaxis.set_major_locator(mdates.DayLocator(interval=every))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(color=house.GRID, lw=0.7)
+    ax.tick_params(labelsize=9.5)
+
+
 def line(ax, B: dict, key: str, k: int) -> None:
     """The torque over the globe: ERA5's last days, the forecast, and the map's day."""
     obs, fc = B["obs"], B["fc"]
     past = pd.to_datetime(obs["dates"][-PAST:]) + pd.Timedelta(hours=12)
     mids, y = pd.to_datetime(fc["torque_mid"]), np.array(fc["G"][key], float)
-    ax.axhline(0, color=house.EDGE, lw=1.0)
-    ax.plot(past, obs["G"][key][-PAST:], color=INK, lw=1.8, label="ERA5")
-    ax.plot(mids, y, color=IFS, lw=2.2, label="IFS-ENS mean")
-    ax.plot(mids[k], y[k], "o", color=IFS, ms=9, mec="white", mew=1.4, zorder=5)
-    ax.axvline(mids[k], color=IFS, lw=0.9, alpha=0.5)
-    ax.set_xlim(past[0], mids[-1] + pd.Timedelta(hours=12))
-    ax.xaxis.set_major_locator(mdates.DayLocator(interval=5))
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    series(ax, past, obs["G"][key][-PAST:], mids, y, k, 5)
     ax.set_ylabel("Hadley")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(color=house.GRID, lw=0.7)
-    ax.tick_params(labelsize=9.5)
     ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=2, frameon=False, fontsize=9.5, borderaxespad=0.1)
 
 
@@ -140,32 +183,66 @@ def frame(term: str, x: np.ndarray, msl: np.ndarray, grid: tuple, P: dict, init:
     X, field = wrapped(x, lon)
     im = ax.contourf(X, lat, field, levels=edges, cmap=cmap, norm=norm, extend="both")
     _, p = wrapped(np.where(high, np.nan, msl), lon)
-    for lev, style in ((np.arange(4, 60, 4), "solid"), (np.arange(-60, 0, 4), (0, (4, 2.5)))):
-        ax.contour(X, lat, p, levels=lev, colors="#4c4a45", linewidths=0.75, linestyles=[style], alpha=0.75)
+    contours(ax, X, lat, p)
     ax.coastlines(resolution="110m", lw=0.7, color="#8b877e")
     ax.spines["geo"].set_edgecolor(house.EDGE)
     if term == "mountain":
         label_ranges(ax, P["ranges_fc"], k)
 
-    d0 = init + pd.Timedelta(days=k)
-    span = f"{d0:%-d %b %H} UTC to {d0 + pd.Timedelta(days=1):%-d %b %H} UTC"
-    fig.text(
-        0.012, 0.962, f"{name} against normal · day {k + 1}, {span}", fontsize=14, fontweight="semibold", color=INK
-    )
-    fig.text(0.012, 0.922, f"IFS-ENS mean, run of {init:%-d %b %Y %H} UTC · red adds westerly momentum, blue removes it · "
-             "contours: sea-level pressure against normal, every 4 hPa", fontsize=9.5, color=MUTED)  # fmt: skip
-    cax = fig.add_axes([0.625, 0.205, 0.35, 0.022])
-    cb = fig.colorbar(im, cax=cax, orientation="horizontal", ticks=edges)
-    cb.ax.set_xticklabels([f"{v:g}".replace("-", "−") for v in edges])
-    cb.ax.tick_params(labelsize=8.5, length=0)
-    cb.outline.set_linewidth(0.4)
-    cb.set_label("torque density, 10⁶ N m per m²", fontsize=9.5)
+    heading(fig, f"{name} against normal", init, k)
+    scale(fig, im, edges, [0.625, 0.205, 0.35, 0.022])
     low = fig.add_axes([0.066, 0.06, 0.5, 0.165])
     line(low, P, key, k)
     low.set_title(f"Over the globe: {signed(P['fc']['G'][key][k])} Hadley", loc="left", fontsize=10.5,
                   fontweight="semibold", color=INK, pad=5)  # fmt: skip
-    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 84, "method": 6})
-    plt.close(fig)
+    save(fig, out)
+
+
+def close_ups(x: np.ndarray, msl: np.ndarray, grid: tuple, P: dict, init: pd.Timestamp, k: int, out: Path) -> None:
+    """The mountain torque over three ranges, the ground's height drawn in, and each range's torque through time against
+    the spread of its single days."""
+    lat, lon, high, (tlat, tlon, ground) = grid
+    edges, cmap, norm = shading(TERMS["mountain"][2])
+    R, obs = P["ranges_fc"], P["obs"]
+    code = {nm: c for c, nm in R["names"].items()}
+    past = pd.to_datetime(obs["dates"][-PAST:]) + pd.Timedelta(hours=12)
+    mids = pd.to_datetime(R["valid"])
+    with house.scaled(house.FRAME_TYPE):
+        fig = plt.figure(figsize=(12.6, 9.4), dpi=110)
+    p = np.where(high, np.nan, msl)
+    for i, (nm, (west, east, south, north)) in enumerate(CLOSE):
+        x0 = 0.052 + i * 0.322
+        mid = 0.5 * (west + east)
+        ax = fig.add_axes([x0, 0.40, 0.293, 0.46], projection=ccrs.PlateCarree(central_longitude=mid))
+        ax.set_extent([west - mid, east - mid, south, north], crs=ax.projection)
+        ax.set_aspect("auto")
+        X = lon - mid
+        im = ax.contourf(X, lat, x, levels=edges, cmap=cmap, norm=norm, extend="both")
+        contours(ax, X, lat, p)
+        ax.contour(tlon - mid, tlat, ground, levels=TERRAIN, colors="#7a5a3a", linewidths=[0.9, 1.5])
+        ax.coastlines(resolution="50m", lw=0.7, color="#8b877e")
+        lo0, lo1, la0, la1 = RANGES[nm]
+        ax.plot(
+            np.array([lo0, lo1, lo1, lo0, lo0]) - mid, [la0, la0, la1, la1, la0], color=MUTED, lw=1.0, ls=(0, (2, 1.5))
+        )
+        ax.spines["geo"].set_edgecolor(house.EDGE)
+        y, sd = np.array(R["series"][code[nm]], float), R["sd"][code[nm]]
+        ax.set_title(f"{LABELS[nm][0]} {signed(y[k] / sd, 1)}σ, {signed(y[k])} Hadley", loc="left", fontsize=11.5,
+                     fontweight="semibold", color=INK, pad=6)  # fmt: skip
+        low = fig.add_axes([x0, 0.185, 0.293, 0.165])
+        low.axhspan(-2 * sd, 2 * sd, color="#efece6", lw=0)
+        low.axhspan(-sd, sd, color="#e3dfd6", lw=0)
+        series(low, past, obs["ranges"][code[nm]][-PAST:], mids, y, k, 10)
+        if i == 0:
+            low.set_ylabel("Hadley")
+            low.legend(
+                loc="upper left", bbox_to_anchor=(0.0, -0.2), ncol=2, frameon=False, fontsize=9.5, borderaxespad=0
+            )
+    heading(fig, "Mountain torque close up", init, k)
+    fig.text(0.052, 0.068, "Brown: ground at 1500 and 3000 m\nGrey bands: ±1σ and ±2σ of a single day", fontsize=9.5,
+             color=MUTED, va="bottom", linespacing=1.4)  # fmt: skip
+    scale(fig, im, edges, [0.5, 0.082, 0.475, 0.02])
+    save(fig, out)
 
 
 def main() -> int:
@@ -185,6 +262,7 @@ def main() -> int:
     mids = [init + pd.Timedelta(hours=24 * k + 12) for k in range(n)]
     with xr.open_dataarray(OROG) as o:
         high = o.interp(latitude=lat, longitude=lon).values > HIGH
+        ground = (o.latitude.values[::2], o.longitude.values[::2], ndi.gaussian_filter(o.values, 1.5)[::2, ::2])
     high = ndi.binary_dilation(high)
     anim = Path(a.anim_dir)
     anim.mkdir(parents=True, exist_ok=True)
@@ -202,6 +280,13 @@ def main() -> int:
                 day = f"{init + pd.Timedelta(days=k + 1):%Y-%m-%d}"
                 frames.append({"idx": k, "file": fp.name, "date": day, "label": f"day {k + 1} · {mids[k]:%-d %b}"})
             regions[term] = {"label": name, "frames": frames}
+            if term == "mountain":
+                close = []
+                for f in frames:
+                    k, fp = f["idx"], anim / f"close_{f['idx'] + 1:02d}.webp"
+                    close_ups(smooth(x[k]) / 1e6, smooth(F["msl"][k]), (lat, lon, high, ground), P, init, k, fp)
+                    close.append(f | {"file": fp.name})
+                regions["close"] = {"label": "Close-ups", "frames": close}
     Path(a.manifest).write_text(json.dumps({"ver": int(pd.Timestamp.now().timestamp()), "regions": regions}))
     print(f"{sum(len(r['frames']) for r in regions.values())} frames in {anim}")
     return 0
