@@ -414,25 +414,22 @@ def frame(clim_paths: list[Path]) -> None:
 
 
 CDR = (
-    "https://www.ncei.noaa.gov/thredds/"  # NOAA HIRS OLR climate data record, daily, 1° (THREDDS catalog cdr/olr-daily)
+    "https://noaa-cdr-outgoing-longwave-radiation-daily-pds.s3.amazonaws.com/"  # NOAA HIRS OLR record, daily, 1 degree
 )
-CDR_FILE = re.compile(r"olr-daily_(v\d+r\d+)(-preliminary)?_(\d{8})_(\d{8})\.nc$")
+CDR_FILE = re.compile(r"OLR-Daily_(v\d+r\d+)(-preliminary)?_s(\d{8})_e(\d{8})\.nc$")
 
 
 def cdr_files(get) -> list[str]:
-    """Every file path of the record under the catalog and its sub-catalogs (one level)."""
-    paths, cats = [], ["catalog/cdr/olr-daily/catalog.xml"]
-    for depth in range(2):
-        nxt = []
-        for c in cats:
-            x = get(CDR + c, timeout=300).decode()  # NCEI's THREDDS can take minutes on a catalog
-            print(f"  catalog {c}", flush=True)
-            paths += [u for u in re.findall(r'urlPath="([^"]+)"', x) if CDR_FILE.search(u)]
-            if depth == 0:
-                base = c.rsplit("/", 1)[0] + "/"
-                nxt += [base + h for h in re.findall(r'xlink:href="([^"]+catalog\.xml)"', x) if "://" not in h]
-        cats = nxt
-    return sorted(set(paths))
+    """Every file of the record on NOAA's S3 mirror; of the preliminary ones, which each hold the year so far, the longest."""
+    keys = [
+        k
+        for k in re.findall(r"<Key>([^<]+)</Key>", get(f"{CDR}?list-type=2&prefix=data/").decode())
+        if CDR_FILE.search(k)
+    ]
+    longest = {}
+    for k in sorted(keys, key=lambda k: CDR_FILE.search(k)[4]):
+        longest[CDR_FILE.search(k).group(1, 2, 3)] = k
+    return sorted(longest.values())
 
 
 CDS_SET = "satellite-earth-radiation-budget"  # the same HIRS record on the Climate Data Store (interim to ~a year ago)
@@ -447,7 +444,7 @@ CDS_HIRS = {
 
 
 def ncei_files(days: pd.DatetimeIndex, tmp: Path) -> list[Path]:
-    """The record's files from NCEI's THREDDS server that cover the days: the newest version, its final files after its
+    """The record's files from NOAA's S3 mirror that cover the days: the newest version, its final files after its
     preliminary ones (so the final wins where both hold a day)."""
     sys.path.insert(0, str(HERE.parent / "lib"))
     from webget import get
@@ -462,7 +459,7 @@ def ncei_files(days: pd.DatetimeIndex, tmp: Path) -> list[Path]:
     out = []
     for i, (_, n) in enumerate(want):
         out.append(tmp / f"{i:03d}.nc")
-        out[-1].write_bytes(get(CDR + "fileServer/" + n, timeout=600))
+        out[-1].write_bytes(get(CDR + n, timeout=600))
     return out
 
 
