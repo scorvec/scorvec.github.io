@@ -280,7 +280,7 @@ window.plotly = function () {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script src="/assets/verification/vcharts.js?v=3ca678868a"></script>
+<script src="/assets/verification/vcharts.js?v=d8cd738ff2"></script>
 <script src="/assets/verification/vbuild.js?v=b6fce17093" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
@@ -880,7 +880,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
 <script>
 (function () {
   "use strict";
-  const COLORS = { GFS: "#3b88c4", IFS: "#1f4b6e", AIFS: "#b4541f", GDPS: "#6b4c9a", GEPS: "#2f7d4f" };   // the site's model colours (scripts/lib/palette.py MODEL); the GFS shares the GEFS's
+  const COLORS = { GFS: "#3b88c4", IFS: "#1f4b6e", AIFS: "#b4541f", GDPS: "#6b4c9a", GEPS: "#2f7d4f", WN2: "#a8438a" };   // the site's model colours (scripts/lib/palette.py MODEL); the GFS shares the GEFS's
   Object.assign(COLORS, { GEFS: COLORS.GFS, "IFS-ENS": COLORS.IFS, "AIFS-ENS": COLORS.AIFS });   // an ensemble, its centre's
   const FALLBACK = ["#3b88c4", "#1f4b6e", "#b4541f", "#2f7d4f", "#8a6a1f"];
   // Surface first, then upper air by quantity and from the ground up (1000 to 100 hPa); precipitation has its own card.
@@ -899,7 +899,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   const $ = id => document.getElementById(id);
   const color = (m, i) => COLORS[m] || FALLBACK[i % FALLBACK.length];
   // in the charts a centre keeps one marker shape as well as one colour, and the models one order
-  const SHAPES = { GFS: "circle", IFS: "square", AIFS: "triangle", GDPS: "diamond", GEFS: "circle", "IFS-ENS": "square", "AIFS-ENS": "triangle", GEPS: "diamond" };
+  const SHAPES = { GFS: "circle", IFS: "square", AIFS: "triangle", GDPS: "diamond", GEFS: "circle", "IFS-ENS": "square", "AIFS-ENS": "triangle", GEPS: "diamond", WN2: "down" };
   const ORDER = Object.keys(SHAPES), MEANS = new Set(ORDER.slice(4));   // the single runs, then the ensembles
   const ordered = ms => [...ms].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
   const who = m => ({ name: m, color: color(m, 4), shape: SHAPES[m] || "circle" });
@@ -1102,7 +1102,10 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       "information 2026; neither the European Commission nor ECMWF is responsible for any use of this information; read from " +
       "the ARCO-ERA5 store on Google Cloud, its 1991–2020 normals from WeatherBench 2. The sounding mirror's radiosondes: " +
       "NOAA/NWS SPC and the Iowa Environmental Mesonet, ECCC soundings and the WMO WIS 2.0 Global Cache (core data under the " +
-      "WMO Unified Data Policy).";
+      "WMO Unified Data Policy). WeatherNext 2, runs more than 48 hours old, read from Google Earth Engine: © 2026 Google LLC, " +
+      "whose machine learning models were used to create the experimental data, " +
+      "<a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, modified; it is intended for experimental " +
+      "modelling only and is not intended, validated, or approved for real world use.";
   }
 
   // Station maps: sequential colours for RMSE, diverging blue below zero and red above for bias, and the page's

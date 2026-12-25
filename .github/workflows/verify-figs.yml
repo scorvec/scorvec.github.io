@@ -39,7 +39,7 @@ jobs:
         run: |
           D="$RUNNER_TEMP/derived"
           scripts/verify/verifydb.sh list > "$RUNNER_TEMP/have.txt"
-          for k in stats gauge ens-stats ens-rel ens-gauge acc; do scripts/verify/verifydb.sh fetch "$k" all "$D"; done
+          for k in stats gauge ens-stats ens-rel ens-stats2 ens-rel2 ens-gauge acc; do scripts/verify/verifydb.sh fetch "$k" all "$D"; done
           scripts/verify/verifydb.sh fetch stn 90 "$D"
           scripts/verify/verifydb.sh fetch ens-stn 90 "$D"
           scripts/verify/verifydb.sh fetch rain 365 "$D"

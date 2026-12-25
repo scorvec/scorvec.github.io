@@ -118,6 +118,7 @@ jobs:
           scripts/verify/verifydb.sh fetch rain 365 "$RUNNER_TEMP/derived"
           scripts/verify/verifydb.sh fetch ens-stats all "$RUNNER_TEMP/derived"
           scripts/verify/verifydb.sh fetch ens-rel all "$RUNNER_TEMP/derived"
+          for k in ens-stats2 ens-rel2; do scripts/verify/verifydb.sh fetch "$k" all "$RUNNER_TEMP/derived"; done   # with WN2
           scripts/verify/verifydb.sh fetch ens-gauge all "$RUNNER_TEMP/derived"
           # the ensembles' global rain sums and IMERG's days (scripts/verify/ens_rain_global.py)
           names=$(grep -E '^(ens-grain-[a-z]+_[0-9]{10}|imerg_[0-9]{8})\.npz$' "$RUNNER_TEMP/have.txt" || true)
