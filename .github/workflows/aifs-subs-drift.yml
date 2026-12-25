@@ -2,6 +2,7 @@ name: AIFS-SUBS drift test
 # Dispatch-only: whether taking the hindcast's drift off the AIFS-SUBS charts makes them better, tested on years left out
 # (scripts/aifssubs/drift_test.py). One job per group of fields; each keeps its test and the drift itself as an artifact.
 # With tails=true instead: whether the hindcast makes days of extreme heating demand as often as they happen (tail_test.py).
+# With momentum=true: how far ahead the hindcast forecasts the angular momentum (aam_test.py).
 # With keep=true the drift of the fields the site corrects goes into release aifs-subs-ref-v1, where aifs-subs.yml reads it.
 on:
   workflow_dispatch:
@@ -14,6 +15,9 @@ on:
         default: "false"
       tails:
         description: "true: the test of the tail risk instead"
+        default: "false"
+      momentum:
+        description: "true: the test of the angular momentum instead"
         default: "false"
 permissions:
   contents: write
@@ -49,8 +53,34 @@ jobs:
           name: aifs-subs-tail-test
           path: aifssubs_tail_*
           retention-days: 30
+  momentum:
+    if: inputs.momentum == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+            scripts/mjo/data/reference
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs matplotlib
+      - name: Test
+        run: |
+          python -u scripts/aifssubs/aam_test.py read --out aifssubs_aam_hindcast.npz
+          python -u scripts/aifssubs/aam_test.py score --series aifssubs_aam_hindcast.npz --out aifssubs_aam_test.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: aifs-subs-aam-test
+          path: aifssubs_aam_*
+          retention-days: 30
   test:
-    if: inputs.tails != 'true'
+    if: inputs.tails != 'true' && inputs.momentum != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
