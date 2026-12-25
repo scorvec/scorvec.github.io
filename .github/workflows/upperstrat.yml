@@ -288,9 +288,6 @@ jobs:
             tar xf "$SNAP/outs.tar"
             # --sparse: the outputs sit outside the (file-list) sparse checkout, and a plain add refuses them
             while read -r f; do git add --sparse -f "$f"; done < "$SNAP/list"
-            # retired with the page's rework of December 2026; this line goes once they are off main
-            git rm -q --sparse --cached --ignore-unmatch 'assets/sst/runs/upperstrat_*' 'assets/sst/data/runs/upperstrat_*' \
-              'assets/sst/upperstrat_*_g[de][po]s_*.webp' 'assets/sst/upperstrat_sec_all_*.webp' 'assets/sst/upperstrat_ts_g*.webp'
             if git diff --staged --quiet; then echo "no changes"; exit 0; fi
             git commit -q -m "upperstrat: upper stratosphere, ${{ steps.cyc.outputs.date }} ${{ steps.cyc.outputs.hour }}Z cycle"
             if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
