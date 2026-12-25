@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The angular-momentum page's data (aam.html): length of day, the hemispheric budget, the mountain ranges, AAM by
-latitude, the phase orbits, the run-to-run view, the length-of-day forecast's own track record, the test of the
+latitude, the run-to-run view, the length-of-day forecast's own track record, the test of the
 measured day length against the atmosphere, what the oceans and land water add, and El Nino's push, in one JSON.
 
 Inputs, nothing fetched here:
@@ -8,15 +8,14 @@ Inputs, nothing fetched here:
   torque_daily_era5.csv.gz     ERA5 daily budget 1959 -> 2026-10-03 (torque_history_era5.py, torque-history.yml)
   torque_daily_recent.csv.gz   the same, extended every run to the latest ERA5T day (--append --start auto)
   --members                    this run's IFS-ENS members (aam.py --members-out)
-  --phase                      the by-latitude and orbit fragment (aam_phase.py --json-out)
+  --phase                      the by-latitude fragment (aam_phase.py --json-out)
   --torque                     the torque forecast (torque_map_anim.py: torque_ranges.json)
   aam_forecast_archive{,_ifs}.nc  every archived run's ensemble-mean AAM (AIFS-ENS to 2026-10-16, IFS-ENS since)
   torque_forecast_{archive,backfill}_ifs.nc  IFS-ENS runs' daily mountain and friction torque anomalies
   earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
+  torque_range_forecasts_ifs.csv.gz  every IFS-ENS run's mountain torque anomaly by range, added to here each run
   mtn_cold_surge.json          winter temperature composites around strong Rockies and Himalaya torque days
   nino_history.json            the ENSO pages' monthly Nino-3.4 and El Nino events (assets/sst/data)
-  enso_forecast.json, lod_outlook_hindcast.csv  the seasonal models' Nino-3.4: this month's issue (assets/sst/data)
-                               and their 1993-2016 hindcasts (build_lod_outlook_hindcast.py), for the outlook
   lod_prediction_archive.csv.gz  each day's IERS Bulletin A prediction (earth_rotation.py), from 2026-11-29
 
 Day length from angular momentum: dLOD = 86 400 s x dchi3, with chi3 = 0.998 h / (C_m Omega) for the winds and
@@ -50,6 +49,7 @@ RECENT = REF / "torque_daily_recent.csv.gz"
 ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
 # IFS-ENS runs' daily torque anomalies (torque_map_anim.py): the live runs, then the past ones torque-backfill.yml added
 TQ_ARCHIVES = (REF / "torque_forecast_archive_ifs.nc", REF / "torque_forecast_backfill_ifs.nc")
+RANGE_ARCHIVE = REF / "torque_range_forecasts_ifs.csv.gz"
 PRED_ARCHIVE = REF / "lod_prediction_archive.csv.gz"
 WATER_TAB = REF / "earth_rotation_water.csv.gz"
 NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"  # the ENSO pages' table
@@ -76,7 +76,9 @@ RANGES = {
 NORMAL = (1991, 2020)  # the ERA5 normals
 RANGE_HALF = 7  # days either side of a calendar day that count towards its lowest and highest value
 LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
-OFFSET_RUNS = 60  # forecast runs whose start is set beside ERA5
+OFFSET_RUNS = 60  # forecast runs set beside ERA5 for the standing offset
+RANGE_RUNS, RANGE_LEADS = 10, 5  # the runs, and the first days of each, that give the offset over a mountain range
+ABOVE_DAYS = 60  # the days counted against the record
 OBS_DAYS = 120  # observed window of the budget and range charts
 ABS_DAYS = 365  # observed window of the chart of the angular momentum itself: one turn of the seasons
 LOD_DAYS = 730  # daily window of the day-length chart
@@ -89,8 +91,6 @@ CHECK_LAGS = (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
 CHECK_N = 10  # the headline and year-by-year timescale, days
 CHECK_BLOCK = 30  # shortest bootstrap block, days (and at least twice the lag: overlapping changes share days)
 SURGE = REF / "mtn_cold_surge.json"  # winter temperatures around a strong mountain-torque day (build_mtn_cold_surge.py)
-OUTLOOK_HC = REF / "lod_outlook_hindcast.csv"  # the seasonal models' Nino-3.4 hindcasts (build_lod_outlook_hindcast.py)
-ENSO_FC = NINO.parent / "enso_forecast.json"  # the ENSO forecasts page's members, this month's issue
 ENSO_LAGS = tuple(range(-6, 13))  # months; positive: Nino-3.4 leads
 ENSO_BLOCK = 24  # bootstrap block, months (ENSO's memory)
 STEP_SIGMA = 10.0  # a one-day change this many robust standard deviations out is a break in a series, not a change
@@ -125,7 +125,7 @@ def seasonal_sd(dates, anom, fit_mask) -> callable:
 
 
 def seasonal_range(dates, y, fit_mask, half: int = RANGE_HALF) -> callable:
-    """The lowest and highest daily value by time of year over the normal years, each calendar day taking the days
+    """The lowest and highest daily value by time of year over the years of the mask, each calendar day taking the days
     within `half` of it in every year, then smoothed over the same span."""
     doy = np.asarray(noleap_doy(dates[fit_mask]), dtype=int) - 1
     v = np.asarray(y, dtype=float)[fit_mask]
@@ -144,6 +144,24 @@ def seasonal_range(dates, y, fit_mask, half: int = RANGE_HALF) -> callable:
         return lo[i], hi[i]
 
     return at_dates
+
+
+def record(e: pd.DataFrame) -> dict:
+    """The globe's momentum against every earlier year of ERA5: each of the last ABOVE_DAYS days beside the highest
+    daily value within RANGE_HALF days of its date in any year before."""
+    y = e["aam_G"].dropna()
+    last = y.iloc[-ABOVE_DAYS:]
+    old = y[y.index.year < last.index[0].year]
+    doy, at = (np.asarray(noleap_doy(d), dtype=int) for d in (old.index, last.index))
+    away = np.abs(at[:, None] - doy[None])
+    near = np.minimum(away, 365 - away) <= RANGE_HALF
+    high = np.array([old.to_numpy()[k].max() for k in near])
+    return {
+        "years": [int(old.index.year.min()), int(old.index.year.max())],
+        "days": len(last),
+        "above": int((last.to_numpy() > high).sum()),
+        "today": bool(last.iloc[-1] > high[-1]),
+    }
 
 
 def loclin(t: np.ndarray, y: np.ndarray, t_eval: np.ndarray, sigma: float) -> np.ndarray:
@@ -364,9 +382,10 @@ def budget(e: pd.DataFrame, fc: dict | None, tq: dict | None) -> tuple[dict, dic
 def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
     """The winds' angular momentum itself, not its anomaly, for the globe and each hemisphere: ERA5 over the last
     ABS_DAYS days, the 1991-2020 normal, its 1-sigma of a single day and the lowest and highest daily value of
-    those years by time of year (through the forecast's end), and the IFS-ENS members' mean and 10-90 % range."""
+    every year before by time of year (through the forecast's end), and the IFS-ENS members' mean and 10-90 % range."""
     norm = in_years(e.index, NORMAL)
     win = e.index > e.index[-1] - pd.Timedelta(days=ABS_DAYS)
+    before = e.index < e.index[win][0]
     end = pd.to_datetime(fc["valid"][-1]).normalize() if fc else e.index[-1]
     span = pd.date_range(e.index[win][0], max(end, e.index[-1]))
     out = {"dates": days(e.index[win]), "span": days(span)}
@@ -375,7 +394,7 @@ def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
     for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
         y, coef = e[f"aam_{reg}"], aux[f"aam_{reg}"]
         an = (y - harm_eval(coef, e.index)).to_numpy()
-        low, high = seasonal_range(e.index, y, norm & np.isfinite(y.to_numpy()))(span)
+        low, high = seasonal_range(e.index, y, before & np.isfinite(y.to_numpy()))(span)
         o = {
             "obs": r(y[win]),
             "normal": r(harm_eval(coef, span)),
@@ -438,6 +457,66 @@ def winds_offset(e: pd.DataFrame) -> dict:
     return out
 
 
+def bridge(e: pd.DataFrame, offset: dict, aux: dict, tqs: dict, init: pd.Timestamp) -> dict:
+    """The days between ERA5's last and the newest run, from the runs made since: each run's momentum at its start
+    (its analysis) and its torques over its first day, on ERA5's scale (the standing offsets taken off)."""
+    a = xr.open_dataset(ARCHIVES[-1][1]).sel(lead=0).fc_mean
+    t = pd.to_datetime(a.init.values)
+    keep = (t > e.index[-1] + pd.Timedelta(hours=12)) & (t <= init)
+    out = {"valid": [v.strftime("%Y-%m-%dT%H:%M") for v in t[keep]]}
+    q = xr.concat([xr.open_dataset(p)["anom"].load() for p in TQ_ARCHIVES if p.exists()], "init")
+    q = q.isel(init=~q.get_index("init").duplicated()).sortby("init").sel(day=1)
+    tq = pd.to_datetime(q.init.values)
+    kq = (tq >= e.index[-1] + pd.Timedelta(days=1)) & (tq < init)
+    out["torque_valid"] = [(v + pd.Timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M") for v in tq[kq]]
+    for reg, key in (("G", "global"), ("NH", "nh"), ("SH", "sh")):
+        m = a.sel(region=key).values[keep] + offset[key]
+        out[reg] = {"aam": r(m), "anom": r(m - harm_eval(aux[f"aam_{reg}"], t[keep]), 2)}
+        for term in ("mtn", "fric"):
+            off = tqs.get(reg, {}).get("bias", {}).get(term) or [0.0]
+            out[reg][term] = r(q.sel(region=reg, term=term).values[kq] - off[0], 2)
+    return out
+
+
+def range_forecasts(e: pd.DataFrame, tq: dict) -> dict:
+    """This run's mountain torque by range on ERA5's scale. The run joins the archive of the runs before it; the
+    forecasts' standing offset from ERA5 over each range (the mean difference over days 1 to RANGE_LEADS of the last
+    OFFSET_RUNS runs, once RANGE_RUNS of them are in ERA5: two models on two terrains, so nearly the same every day) is
+    taken off. Also the first day of every run since ERA5 ends, the same way."""
+    codes = list(RANGES)
+    if any(tq["ranges"].get(RANGES[c]) is None for c in codes):
+        return {}
+    init = stamp(tq["init"])
+    row = pd.DataFrame({c: tq["ranges"][RANGES[c]] for c in codes})
+    row.insert(0, "day", np.arange(1, len(row) + 1))
+    row.insert(0, "init", init)
+    old = pd.read_csv(RANGE_ARCHIVE, parse_dates=["init"]) if RANGE_ARCHIVE.exists() else row.iloc[:0]
+    arc = pd.concat([d for d in (old[old.init != init], row) if len(d)]).sort_values(["init", "day"])
+    arc.to_csv(RANGE_ARCHIVE, index=False)
+    arc = arc[arc.init.isin(sorted(arc.init.unique())[-OFFSET_RUNS:])]
+    mid = pd.DatetimeIndex(arc.init + pd.to_timedelta(arc.day * 24 - 12, unit="h"))  # each forecast day's middle
+    noon = e.index + pd.Timedelta(hours=12)
+    x, x0 = (np.asarray((t - noon[0]) / pd.Timedelta(days=1)) for t in (mid, noon))
+    norm = in_years(e.index, NORMAL)
+    since = ((arc.day == 1) & (mid > noon[-1]) & (arc.init < init)).to_numpy()
+    out = {
+        "series": {},
+        "offset": {},
+        "n_runs": 0,
+        "since": {"valid": [t.strftime("%Y-%m-%dT%H:%M") for t in mid[since]], "series": {}},
+    }
+    for c in codes:
+        y = e[f"rng_{c}"]
+        era = np.interp(x, x0, (y - harm_eval(harm_fit(e.index[norm], y[norm]), e.index)).to_numpy(), right=np.nan)
+        miss = pd.Series(arc[c].to_numpy() - era, index=arc.init)[(arc.day <= RANGE_LEADS).to_numpy()].dropna()
+        out["n_runs"] = int(miss.index.nunique())
+        off = float(miss.mean()) if out["n_runs"] >= RANGE_RUNS else 0.0
+        out["offset"][c] = round(off, 2)
+        out["series"][c] = r(row[c].to_numpy() - off, 2)
+        out["since"]["series"][c] = r(arc[c].to_numpy()[since] - off, 2)
+    return out
+
+
 def run_to_run(offset: dict, aux: dict, n: int = 14) -> dict:
     name, path = ARCHIVES[-1]
     a = xr.open_dataset(path)
@@ -457,27 +536,30 @@ def run_to_run(offset: dict, aux: dict, n: int = 14) -> dict:
 def skill(rot: pd.DataFrame) -> dict:
     """Each archived run's ensemble-mean change in day length (winds only: the archive holds no mass term), by lead,
     against two truths: the IERS's measured tide-free change over the same days, and the change in GFZ's atmospheric
-    share (the atmosphere alone). Skill against no change (persistence), with a block bootstrap over start dates
-    (BLOCK_DAYS-day blocks); a lead counts only with MIN_BLOCKS blocks and the 95% interval above zero."""
+    share (the atmosphere alone). Skill against the departure from normal at the start holding, so that the seasonal
+    cycle earns nothing, with a block bootstrap over start dates (BLOCK_DAYS-day blocks); a lead counts only with MIN_BLOCKS blocks and the 95% interval above zero."""
     truths = {
-        "lod": rot.lod_tf.where(rot.flag == "I").dropna(),
-        "atm": rot.atm.dropna(),
+        "lod": (rot.lod_tf.where(rot.flag == "I").dropna(), rot.normal),
+        "atm": (rot.atm.dropna(), rot.atm - rot.atm_anom),
     }
     out = {"leads": list(range(1, 16)), "block_days": BLOCK_DAYS}
-    for key, ob in truths.items():
-        out[key] = skill_vs(ob)
+    for key, (ob, normal) in truths.items():
+        out[key] = skill_vs(ob, normal.reindex(ob.index))
+    # the model the page shows: the running one once it has a record, else the one before it
+    ready = [n for n, _ in reversed(ARCHIVES) if any(any(out[k].get(n, {}).get("significant", ())) for k in truths)]
+    out["shown"] = ready[0] if ready else ARCHIVES[-1][0]
     return out
 
 
-def skill_vs(ob: pd.Series) -> dict:
+def skill_vs(ob: pd.Series, normal: pd.Series) -> dict:
     t0 = pd.Timestamp("2000-01-01")
     tday = (ob.index - t0).days.to_numpy(dtype=float)
 
-    def at(ts):
+    def at(ts, y=ob):
         x = (ts - t0) / pd.Timedelta(days=1)
         if not len(tday) or x < tday[0] or x > tday[-1]:
             return np.nan
-        return float(np.interp(x, tday, ob.to_numpy()))
+        return float(np.interp(x, tday, y.to_numpy()))
 
     rows = []
     for name, path in ARCHIVES:
@@ -491,13 +573,16 @@ def skill_vs(ob: pd.Series) -> dict:
             if not np.isfinite(o0) or not np.isfinite(g[i, 0]):
                 continue
             for j, lead in enumerate(leads):
-                oL = at(it + pd.Timedelta(days=int(lead))) if lead >= 1 else np.nan
+                end = it + pd.Timedelta(days=int(lead))
+                oL = at(end) if lead >= 1 else np.nan
                 if np.isfinite(oL) and np.isfinite(g[i, j]):
-                    rows.append((name, it, int(lead), K_MR * (g[i, j] - g[i, 0]), oL - o0))
+                    rows.append(
+                        (name, it, int(lead), K_MR * (g[i, j] - g[i, 0]), oL - o0, at(end, normal) - at(it, normal))
+                    )
     out = {}
     if not rows:
         return out
-    df = pd.DataFrame(rows, columns=["model", "init", "lead", "fc", "obs"])
+    df = pd.DataFrame(rows, columns=["model", "init", "lead", "fc", "obs", "ref"])
     for name, d in df.groupby("model"):
         res = {
             "n_runs": int(d.init.nunique()),
@@ -508,7 +593,7 @@ def skill_vs(ob: pd.Series) -> dict:
         cols = {k: [] for k in ("ss", "lo", "hi", "p", "r", "rmse", "rmse_persist", "n")}
         for lead in range(1, 16):
             m = (d.lead == lead).to_numpy()
-            f, o, b = d.fc.to_numpy()[m], d.obs.to_numpy()[m], blk[m]
+            f, o, ref, b = d.fc.to_numpy()[m], d.obs.to_numpy()[m], d.ref.to_numpy()[m], blk[m]
             ub = np.unique(b)
             if len(ub) < MIN_BLOCKS:
                 for k in cols:
@@ -518,15 +603,15 @@ def skill_vs(ob: pd.Series) -> dict:
             boots = []
             for _ in range(BOOT):
                 pick = np.concatenate([idx[k] for k in RNG.choice(ub, len(ub))])
-                boots.append(1 - np.mean((f[pick] - o[pick]) ** 2) / np.mean(o[pick] ** 2))
+                boots.append(1 - np.mean((f[pick] - o[pick]) ** 2) / np.mean((ref[pick] - o[pick]) ** 2))
             ql, qh = np.percentile(boots, [2.5, 97.5])
-            cols["ss"].append(round(float(1 - np.mean((f - o) ** 2) / np.mean(o**2)), 3))
+            cols["ss"].append(round(float(1 - np.mean((f - o) ** 2) / np.mean((ref - o) ** 2)), 3))
             cols["lo"].append(round(float(ql), 3))
             cols["hi"].append(round(float(qh), 3))
             cols["p"].append(boot_p(boots))
             cols["r"].append(round(float(np.corrcoef(f, o)[0, 1]), 3))
             cols["rmse"].append(round(float(np.sqrt(np.mean((f - o) ** 2))), 4))
-            cols["rmse_persist"].append(round(float(np.sqrt(np.mean(o**2))), 4))
+            cols["rmse_persist"].append(round(float(np.sqrt(np.mean((ref - o) ** 2))), 4))
             cols["n"].append(len(f))
         res.update(cols)
         res["significant"] = fdr(cols["p"], [x is not None and x > 0 for x in cols["ss"]])
@@ -595,75 +680,6 @@ def vs_bulletin_a(rot: pd.DataFrame) -> dict:
     out.update(cols)
     out["significant"] = fdr(cols["p"])
     return out
-
-
-# ── the months ahead, from the seasonal models' Nino-3.4 ─────────────────────
-def outlook(rot: pd.DataFrame) -> dict:
-    """The atmosphere's push on the day length in the months ahead: the same-month fit on Nino-3.4 (as enso) applied
-    to the multi-model mean Nino-3.4 forecast of this month's issue. It is tested first on the models' 1993-2016
-    hindcasts: every start month's forecast, through a fit made without the verifying year, against the atmosphere's
-    monthly mean, as the skill 1 - sum(err^2) / sum(obs^2) against the normal with a 95% interval from resampling the
-    years. Only the lead months whose interval lies above zero are given, each with the 95% range of its hindcast
-    errors; `beyond` marks a forecast Nino-3.4 outside the fitted months' range."""
-    if not (OUTLOOK_HC.exists() and ENSO_FC.exists() and NINO.exists()):
-        return {}
-    nh = json.loads(NINO.read_text())
-    n34 = pd.Series(
-        nh["series"]["nino34"]["anom"], index=pd.to_datetime([m + "-01" for m in nh["months"]]), dtype=float
-    )
-    daily = rot.atm_anom
-    atm = daily.resample("MS").mean().where(daily.resample("MS").count() >= 20)
-    df = pd.DataFrame({"atm": atm, "n34": n34}).dropna()
-    hc = pd.read_csv(OUTLOOK_HC)
-    years = np.sort(hc.year.unique())
-    base = df.n34[(df.index.year >= years[0]) & (df.index.year <= years[-1])]
-    off = base.groupby(
-        base.index.month
-    ).mean()  # the models' anomalies are from their hindcast years: onto the observed normal
-    hc["valid"] = [pd.Timestamp(y, m, 1) + pd.DateOffset(months=k - 1) for m, y, k in zip(hc.start, hc.year, hc.lead)]
-    hc["obs"] = hc.valid.map(df.atm)
-    fits = {y: np.polyfit(*df.loc[df.index.year != y, ["n34", "atm"]].to_numpy().T, 1) for y in set(hc.valid.dt.year)}
-    x = hc.n34 + hc.valid.dt.month.map(off)
-    hc["pred"] = [fits[v.year][1] + fits[v.year][0] * q for v, q in zip(hc.valid, x)]
-    hc = hc.dropna(subset=["obs", "pred"])
-    fc = json.loads(ENSO_FC.read_text())
-    members = [np.array(m["n34"], float) for m in fc["models"].values()]  # [lead, member] per model
-    mean = np.mean([m.mean(1) for m in members], axis=0)
-    slope, icpt = np.polyfit(df.n34, df.atm, 1)
-    out = {"issue": fc["issue"], "models": len(members), "hindcast": [int(years[0]), int(years[-1])], "months": []}
-    out["fit_max"] = round(float(df.n34.max()), 2)
-    rng = np.random.default_rng(1993)  # its own stream: a month at the edge of significance does not come and go
-    for k, month in enumerate(fc["valid_months"], start=1):
-        q = hc[hc.lead == k]
-        yr = q.year.to_numpy()
-        e2 = pd.Series((q.pred - q.obs).to_numpy() ** 2).groupby(yr).sum().reindex(years, fill_value=0.0).to_numpy()
-        o2 = pd.Series(q.obs.to_numpy() ** 2).groupby(yr).sum().reindex(years, fill_value=0.0).to_numpy()
-        picks = rng.integers(0, len(years), size=(BOOT, len(years)))
-        lo, hi = np.percentile(1 - e2[picks].sum(1) / o2[picks].sum(1), [2.5, 97.5])
-        if len(q) < MIN_BLOCKS * 12 or not lo > 0:
-            continue  # not shown: no skill over the normal at 95%
-        x0 = float(mean[k - 1] + off[pd.Timestamp(month + "-01").month])
-        e_lo, e_hi = np.percentile((q.obs - q.pred).to_numpy(), [2.5, 97.5])
-        pred = icpt + slope * x0
-        out["months"].append(
-            {
-                "month": month,
-                "lead": k,
-                "n34": round(x0, 2),
-                "pred": round(float(pred), 3),
-                "lo": round(float(pred + e_lo), 3),
-                "hi": round(float(pred + e_hi), 3),
-                "skill": round(float(1 - e2.sum() / o2.sum()), 3),
-                "skill_lo": round(float(lo), 3),
-                "skill_hi": round(float(hi), 3),
-                "n": len(q),
-                "beyond": bool(x0 > df.n34.max() or x0 < df.n34.min()),
-            }
-        )
-    tail = atm.dropna().iloc[-24:]
-    out["obs"] = {"months": [d.strftime("%Y-%m") for d in tail.index], "atm": r(tail.to_numpy())}
-    out["slope"] = round(float(slope), 4)
-    return out if out["months"] else {}
 
 
 # ── the torque forecasts against ERA5 ────────────────────────────────────────
@@ -1152,6 +1168,11 @@ def main() -> int:
             if off and cur and len(off) == len(cur):
                 bud["fc"][reg][t] = [None if v is None else round(v - b, 2) for v, b in zip(cur, off)]
                 bud["fc"]["offset_removed"] = True
+    if tq:
+        fixed = range_forecasts(e, tq)
+        for k in ("offset", "n_runs", "since"):
+            bud["ranges_fc"][k] = fixed.get(k)
+        bud["ranges_fc"]["series"] = fixed.get("series") or bud["ranges_fc"]["series"]
     doc = {
         "made": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC"),
         "init": fc["init"] if fc else None,
@@ -1163,6 +1184,8 @@ def main() -> int:
         },
         "lod": lod,
         "absolute": absolute(e, fc, aux),
+        "record": record(e),
+        "bridge": bridge(e, offset, aux, tqs, init),
         "budget": bud,
         "meter": meter(bud),
         "lod_fc": lod_forecast(fc, rot) if fc else {},
@@ -1173,7 +1196,6 @@ def main() -> int:
         "check": check(rot),
         "water": water(rot),
         "enso": enso(rot),
-        "outlook": outlook(rot),
         "surge": json.loads(SURGE.read_text()) if SURGE.exists() else {},
     }
     if ph:
@@ -1186,7 +1208,6 @@ def main() -> int:
             "fc_t": ph["fc_t"],
             "fc": [row[keep] for row in ph["fc"]],
         }
-        doc["orbit"] = ph["orbit"]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(clean(doc), separators=(",", ":"), allow_nan=False))
     print(f"wrote {a.out} ({Path(a.out).stat().st_size / 1e3:.0f} kB)")

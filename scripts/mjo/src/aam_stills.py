@@ -39,6 +39,8 @@ RAW, ATM, OCN, LAND = "#b3aea3", "#1b8a8f", "#2a6db0", "#c98500"
 MTN, FRIC = "#b4541f", "#2a6db0"
 DMDT = "#6a3d9a"  # the momentum's rate of change beside the torques: not the ink of the momentum itself
 FC_LS = (0, (4, 2))  # a forecast continuing an analysed line in its colour, after the mark
+SINCE_LS = (0, (1, 1.1))  # the runs' first days, until ERA5 arrives
+SINCE = "IFS-ENS runs’ first days"
 SD1, SD2 = "#e3dfd6", "#efece6"
 REGION = {"G": "Global", "NH": "Northern Hemisphere", "SH": "Southern Hemisphere"}
 REGION_COLOUR = {"G": INK, "NH": "#2a6db0", "SH": "#b4541f"}
@@ -218,6 +220,15 @@ def forecast_mark(ax, t, label: bool = True) -> None:
         )
 
 
+def bridged(ax, t, y, before, after, colour: str, lw: float = 1.8) -> None:
+    """The first day of each run since ERA5 ends, joined to ERA5's last value and to the newest forecast's first."""
+    ends = [q for q in (before, after) if q is not None and np.isfinite(q[1])]
+    x = np.concatenate([t, np.array([q[0] for q in ends], dtype="datetime64[m]")])
+    v = np.concatenate([y, [q[1] for q in ends]])
+    i = np.argsort(x)
+    ax.plot(x[i], v[i], color=colour, lw=lw, ls=SINCE_LS, zorder=2.6)
+
+
 def zero(ax) -> None:
     ax.axhline(0, color=ZERO, lw=1.1, zorder=1.5)
 
@@ -255,11 +266,12 @@ def aam(D: dict, out: Path) -> bool:
         WIDTH,
         6.4,
         [
-            line_key("analysed, then the forecast mean", INK),
+            line_key("ERA5, then the forecast mean", INK),
             band_key("members 10–90%", INK, 0.3),
             line_key("1991–2020 normal", INK, 1.3, (0, (5, 3))),
             band_key("±1σ of a single day", INK, 0.12),
-            line_key("lowest and highest, 1991–2020", INK, 1.1, RANGE_LS),
+            line_key(f"lowest and highest, {D['record']['years'][0]}–{D['record']['years'][1]}", INK, 1.1, RANGE_LS),
+            line_key(SINCE, INK, 1.8, SINCE_LS),
         ],
         right=2.6,
     )
@@ -279,6 +291,8 @@ def aam(D: dict, out: Path) -> bool:
             f = {k: arr(v) for k, v in R["fc"].items()}
             ax.fill_between(fc_t, f["p10"], f["p90"], color=colour, alpha=0.3, lw=0)
             ax.plot(fc_t, f["mean"], color=colour, lw=LW)
+            b = D["bridge"]
+            bridged(ax, days(b["valid"]), arr(b[reg]["aam"]), (obs_t[-1], end), (fc_t[0], f["mean"][0]), colour)
             end = f["mean"][-1]
         ends.append([end, end, f"{REGION[reg].replace('Global', 'Globe')} {end:.1f}", colour])
     # each line named at its end, the names moved apart where two lines end together
@@ -654,33 +668,6 @@ def enso_lags(D: dict, out: Path) -> bool:
     return True
 
 
-def outlook(D: dict, out: Path) -> bool:
-    O = D.get("outlook") or {}
-    M = O.get("months")
-    if not M:
-        return False
-    H = [line_key("measured (GFZ), monthly", INK, marker="o")]
-    H += [Line2D([], [], color=AIFS, marker="o", lw=1.6, ms=9, label="outlook, 95% range")]
-    F = Fig(
-        f"The atmosphere’s part of the length of day: the months ahead from {O['models']} seasonal models’ Niño-3.4",
-        WIDTH,
-        5.4,
-        H,
-    )
-    ax = F.axes()
-    ox, fx = days([f"{m}-15" for m in O["obs"]["months"]]), days([f"{m['month']}-15" for m in M])
-    ax.plot(ox, arr(O["obs"]["atm"]), color=INK, lw=2.4, marker="o", ms=5)
-    pred, lo, hi = (arr([m[k] for m in M]) for k in ("pred", "lo", "hi"))
-    ax.errorbar(fx, pred, yerr=[pred - lo, hi - pred], color=AIFS, lw=0, marker="o", ms=10, elinewidth=2.0, capsize=5)
-    zero(ax)
-    ax.set_xlim(ox[0] - np.timedelta64(20, "D"), fx[-1] + np.timedelta64(25, "D"))
-    ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: _month(v)))
-    ax.set_ylabel("day length from the atmosphere, ms")
-    F.save(out / "outlook.webp")
-    return True
-
-
 # ── the spin-up meter's days ahead, and the day-length forecasts' record ────────────────────────────────────────────
 def meter(D: dict, out: Path) -> bool:
     fc = (D.get("budget") or {}).get("fc")
@@ -717,8 +704,10 @@ def meter(D: dict, out: Path) -> bool:
     return True
 
 
-def skill(D: dict, out: Path, model: str) -> bool:
+def skill(D: dict, out: Path) -> bool:
+    """The day-length forecasts' skill: IFS-ENS's once enough of its runs are verified, AIFS-ENS's until then."""
     S = D.get("skill") or {}
+    model = S.get("shown")
     pair = [
         ((S.get(k) or {}).get(model), name, colour)
         for k, name, colour in (
@@ -730,7 +719,7 @@ def skill(D: dict, out: Path, model: str) -> bool:
     if not pair:
         return False
     F = Fig(
-        f"{model} forecasts of the change in the length of day: skill against no change",
+        f"{model} forecasts of the change in the length of day: skill over holding the departure from normal",
         WIDTH,
         5.0,
         [band_key(name, colour) for _, name, colour in pair],
@@ -751,8 +740,8 @@ def skill(D: dict, out: Path, model: str) -> bool:
     ax.set_xlim(leads[0] - 0.6, leads[-1] + 0.6)
     ax.grid(axis="x", visible=False)
     ax.set_xlabel("lead (days)")
-    ax.set_ylabel("skill against no change")
-    F.save(out / f"skill_{model.split('-')[0].lower()}.webp")
+    ax.set_ylabel("skill")
+    F.save(out / "skill.webp")
     return True
 
 
@@ -766,7 +755,11 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
     x = days([f"{d}T12:00" for d in B["obs"]["dates"]])
     above = [line_key("angular momentum (winds), ERA5", INK), line_key("mass term, ERA5", NORMAL, 1.6, "--")]
     if P:
-        above += [line_key("IFS-ENS mean", IFS), band_key("members 10–90%", IFS, 0.25)]
+        above += [
+            line_key("IFS-ENS mean", IFS),
+            band_key("members 10–90%", IFS, 0.25),
+            line_key(SINCE, INK, 1.8, SINCE_LS),
+        ]
     below = [
         line_key("change in angular momentum", DMDT),
         line_key("mountain torque with gravity-wave drag", MTN, 2.0),
@@ -798,9 +791,15 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
         tmid = days(fc.get("torque_mid") or fc["mid"])
         top.fill_between(valid, arr(P["mr_anom"]["p10"]), arr(P["mr_anom"]["p90"]), color=IFS, alpha=0.25, lw=0)
         top.plot(valid, arr(P["mr_anom"]["mean"]), color=IFS, lw=LW)
-        for key, colour in (("fric", FRIC), ("mtn", MTN)):
+        S = D["bridge"]
+        first = (valid[0], P["mr_anom"]["mean"][0])
+        if n == 1:
+            bridged(top, days(S["valid"]), arr(S[reg]["anom"]), (x[-1], O["aam"][-1]), first, INK)
+        for key, colour, last in (("fric", FRIC, O["fric"][-1]), ("mtn", MTN, O["mtn"][-1] + O["gwd"][-1])):
             if P.get(key):
                 low.plot(tmid, arr(P[key]), color=colour, lw=2.0, ls=FC_LS)
+                if n == 1:
+                    bridged(low, days(S["torque_valid"]), arr(S[reg][key]), (x[-1], last), (tmid[0], P[key][0]), colour)
         low.plot(mid, arr(P["dmdt"]["anom"]), color=DMDT, lw=2.4, ls=FC_LS)
         end = valid[-1]
         init = np.datetime64(D["init"][:16])
@@ -829,11 +828,12 @@ def ranges(D: dict, out: Path) -> bool:
     H = [
         line_key("ERA5", INK, 2.0),
         line_key("IFS-ENS mean", IFS),
+        line_key(SINCE, INK, 1.8, SINCE_LS),
         band_key("±1σ of a single day", SD1),
         band_key("±2σ", SD2),
     ]
     F = Fig(f"Mountain torque against normal, range by range · ERA5 and {run_name(D)}", WIDTH, 7.0, H)
-    ncol = 3
+    since, ncol = R.get("since"), 3
     nrow = -(-len(codes) // ncol)
     for i, c in enumerate(codes):
         r, k = divmod(i, ncol)
@@ -846,6 +846,8 @@ def ranges(D: dict, out: Path) -> bool:
         ax.plot(xo, obs, color=INK, lw=2.0)
         if fc.size:
             ax.plot(xf, fc, color=IFS, lw=LW)
+            if since:
+                bridged(ax, days(since["valid"]), arr(since["series"][c]), (xo[-1], obs[-1]), (xf[0], fc[0]), INK)
         zero(ax)
         ax.axvline(xf[0], color=MUTED, lw=1.0, ls=":")
         ax.set_xlim(xo[0], xf[-1])
@@ -1012,58 +1014,6 @@ def zonal(D: dict, out: Path) -> bool:
     return True
 
 
-def phase(D: dict, out: Path) -> bool:
-    O = D.get("orbit")
-    if not O:
-        return False
-    H = [
-        line_key("ERA5 and analyses, oldest palest", "#4a4744", 1.6, marker="o"),
-        line_key("IFS-ENS mean, ending at the star", IFS, marker="o"),
-    ]
-    F = Fig(f"Atmospheric angular momentum against its own tendency · {run_name(D)}", WIDTH, 7.0, H)
-    for i, (key, name) in enumerate((("nh", "Northern Hemisphere"), ("sh", "Southern Hemisphere"))):
-        o = O[key]
-        m, dm, k = arr(o["m"]), arr(o["dm"]), o["n_obs"]
-        ax = F.axes(x0=0.53 * i, w=0.47, top=0.32, square=True)
-        mx, my = 1.15 * max(1.0, np.nanmax(np.abs(m))), 1.2 * max(0.1, np.nanmax(np.abs(dm)))
-        ax.plot(m[:k], dm[:k], color="#9a958c", lw=1.6)
-        ax.scatter(
-            m[:k],
-            dm[:k],
-            s=34,
-            c=np.arange(k),
-            cmap=LinearSegmentedColormap.from_list("age", ["#e6e2da", "#4a4744"]),
-            zorder=3,
-        )
-        ax.plot(m[k - 1 :], dm[k - 1 :], color=IFS, lw=LW, marker="o", ms=4.5, zorder=4)
-        ax.plot(m[-1], dm[-1], color=IFS, marker="*", ms=17, zorder=5)
-        ax.axhline(0, color=ZERO, lw=1.0)
-        ax.axvline(0, color=ZERO, lw=1.0)
-        ax.set(xlim=(-mx, mx), ylim=(-my, my))
-        for xa, ya, text in (
-            (0.98, 0.98, "high and rising"),
-            (0.02, 0.98, "low and rising"),
-            (0.98, 0.02, "high and falling"),
-            (0.02, 0.02, "low and falling"),
-        ):
-            ax.text(
-                xa,
-                ya,
-                text,
-                transform=ax.transAxes,
-                ha="right" if xa > 0.5 else "left",
-                va="top" if ya > 0.5 else "bottom",
-                fontsize=9.5,
-                color=MUTED,
-            )
-        ax.set_title(name, loc="left", fontsize=11.5, fontweight="semibold", color=INK, pad=5)
-        ax.set_xlabel(f"against normal, {UNIT}")
-        if i == 0:
-            ax.set_ylabel("tendency, per day")
-    F.save(out / "phase.webp")
-    return True
-
-
 # ── every figure of the page ────────────────────────────────────────────────────────────────────────────────────────
 def figures() -> list:
     """(file stem, function, its arguments after the data and the folder), one per view of the page."""
@@ -1075,13 +1025,11 @@ def figures() -> list:
     jobs += [("water_lags", water_lags, ()), ("water_year", water_year, ())]
     jobs += [("enso_events", enso_events, ()), ("enso_link", enso_link, ()), ("enso_lags", enso_lags, ())]
     jobs += [
-        ("outlook", outlook, ()),
         ("meter", meter, ()),
         ("ranges", ranges, ()),
+        ("skill", skill, ()),
         ("zonal", zonal, ()),
-        ("phase", phase, ()),
     ]
-    jobs += [(f"skill_{m.split('-')[0].lower()}", skill, (m,)) for m in ("AIFS-ENS", "IFS-ENS")]
     for reg in REGION:
         jobs += [(f"budget_{reg}_{n}", budget, (reg, n)) for n in (1, 5)]
         jobs.append((f"runs_{reg}", runs, (reg,)))
