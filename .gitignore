@@ -134,6 +134,7 @@ scripts/strat/*
 !scripts/strat/build_vt100_clim.py
 !scripts/strat/reflection.py
 !scripts/strat/reflection_past.py
+!scripts/strat/reflection_schematic.py
 !scripts/strat/reflection_members.py
 !scripts/strat/build_reflection_after.py
 !scripts/strat/heatflux100_bias.py

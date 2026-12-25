@@ -269,6 +269,9 @@
 <template id="about-events">
 <p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5); this winter from the AIFS-ENS control&rsquo;s analyses (ECMWF open data, CC&nbsp;BY&nbsp;4.0)</p>
 </template>
+<template id="about-how">
+<p class="chart-sources">A drawing, not data</p>
+</template>
 <template id="about-refract">
 <p class="chart-sources">Matsuno, T. (1970), Vertical propagation of stationary planetary waves in the winter Northern Hemisphere, <i>J. Atmos. Sci.</i> 27, 871&ndash;883 &middot; Andrews, D.&nbsp;G., Holton, J.&nbsp;R. and Leovy, C.&nbsp;B. (1987), <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Perlwitz, J. and Harnik, N. (2003), Observational evidence of a stratospheric influence on the troposphere by planetary wave reflection, <i>J. Climate</i> 16, 3011&ndash;3026 &middot; NOAA GEFS (AWS Open Data) &middot; MERRA-2 (NASA GMAO) &middot; updated with each GEFS E&ndash;P flux run</p>
 </template>
@@ -317,7 +320,7 @@
   });
 })();
 </script>
-<script src="/assets/strat_nav.js?v=82c48b3e42"></script>
+<script src="/assets/strat_nav.js?v=11417abb14"></script>
 <script>
 window.STAGE = {
   guide: "/guides/reflection.html", groups: STRAT_NAV.groups("reflection"), oneList: true, many: 5,
@@ -329,7 +332,9 @@ window.STAGE = {
     after: { label: "What usually follows", a: { label: "Map", items: [["z500", "500 hPa height"], ["t2m", "2 m temperature"]] },
              img: function (a) { return "/assets/sst/reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-after" },
     members: { label: "Strongest minus weakest members", dom: function () { return "card-members"; }, gated: true, about: "about-members" },
-    events: { label: "Every event since 1959", img: function () { return "/assets/sst/reflection_events.webp"; }, bust: "hourly", fit: false, about: "about-events" }
+    events: { label: "Every event since 1959", img: function () { return "/assets/sst/reflection_events.webp"; }, bust: "hourly", fit: false, about: "about-events" },
+    how: { label: "How it works: a wave turned back, or absorbed", a: { label: "Wave", items: [["reflected", "Reflected"], ["absorbed", "Absorbed"]] },
+           img: function (a) { return "/assets/sst/reflection_schematic_" + (a || "reflected") + ".webp"; }, bust: "hourly", fit: false, about: "about-how" }
   }
 };
 </script>
