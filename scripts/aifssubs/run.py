@@ -79,7 +79,7 @@ OD_LAT, OD_LON = np.arange(90, -90.01, -0.25), np.arange(-180, 180, 0.25)  # the
 KEEP = (
     ["2t", "msl", "tp", "ttr", "10u", "10v", "tcw", "sf"]
     + [f"z_{lev}" for lev in (1000, 925, 850, 700, 500, 300, 250, 200, 100, 50, 10, 5, 2)]
-    + [f"t_{lev}" for lev in (850, 100, 70, 50, 10)]
+    + [f"t_{lev}" for lev in (850, 100, 70, 50, 30, 10, 5, 2)]
     + [f"{p}_{lev}" for p in "uv" for lev in (850, 200, 100, 50, 10)]
     + ["q_850", "w_500"]
 )

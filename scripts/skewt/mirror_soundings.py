@@ -1053,6 +1053,11 @@ def qc_levels(levels: list, stats: Counter, upper_part: bool = False, who: str =
     if sum(1 for L in levels if L["t"] is not None and L["p"] >= 20) < (3 if upper_part else WIS2_MIN_LEVELS):
         stats["qc_few"] += 1
         return None
+    if no_troposphere(levels):
+        stats["qc_no_troposphere"] += 1
+        if stats["qc_no_troposphere"] <= 8:
+            print(f"    QC {who}: stratospheric temperatures down to the surface — profile rejected", flush=True)
+        return None
     bad = deep_superadiabatic(levels)
     if bad:
         stats["qc_superadiabatic"] += 1
@@ -1091,6 +1096,19 @@ def deep_superadiabatic(levels: list, depth: float = 300.0, lapse: float = 0.015
         if z[i] < 200:
             j = i + 1  # the two windows differ: rescan for the next start
     return False
+
+
+def no_troposphere(levels: list) -> bool:
+    """True for a profile with no troposphere: the warmest air below 400 hPa is under -50 C and the air near 250 hPa is
+    less than 10 K colder. Real air that cold near the ground (the Antarctic plateau, Siberia) still cools by 20 K or
+    more to 250 hPa; this is the part of a sounding above 100 hPa sent with its pressures ten times too high."""
+    th = [L for L in levels if L["t"] is not None]
+    low = [L["t"] for L in th if L["p"] >= 400]
+    top = [L for L in th if L["p"] <= 300]
+    if not low or not top:
+        return False
+    aloft = min(top, key=lambda L: abs(L["p"] - 250))["t"]
+    return max(low) < -50 and max(low) - aloft < 10
 
 
 def standalone(levels: list) -> bool:
@@ -2215,8 +2233,17 @@ def main() -> int:
             except (IndexError, ValueError):
                 continue
             if ts >= cutoff and f.exists():
-                try:  # files written before the deep-superadiabatic check existed
-                    bad = deep_superadiabatic(levels_from_csv(f.read_text()))
+                try:  # files written before a check existed
+                    held = levels_from_csv(f.read_text())
+                    if no_troposphere(held):
+                        carried["dropped_no_troposphere"] += 1
+                        print(
+                            f"    dropped {fn} ({src}, {meta['fileby'].get(fn) or oldby.get(fn) or ''}): "
+                            "stratospheric temperatures down to the surface",
+                            flush=True,
+                        )
+                        continue
+                    bad = deep_superadiabatic(held)
                     if bad:
                         carried["dropped_superadiabatic"] += 1
                         print(

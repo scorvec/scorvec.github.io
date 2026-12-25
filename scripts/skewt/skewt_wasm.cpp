@@ -81,6 +81,11 @@ KEEP int compute_sounding(const float* pres, const float* hght,
     }
 }
 
+// ECAPE is given only for a parcel with this much CAPE (J/kg, the effective-inflow layer's own bar). Under it the
+// result is the storm-relative inflow's kinetic energy alone: a parcel with 16 J/kg of CAPE under a 60 m/s jet came
+// out at 500 J/kg, and ranked in its station's top 1 %.
+static const float ECAPE_MIN_CAPE = 100.0f;
+
 // compute_ecape4: the HRRR ECAPE grid (scripts/ecape/ecape_grid.cpp) needs only ML/MU CAPE and ML/MU ECAPE on 1.9
 // million columns an hour, not the whole explorer analysis of compute_sounding() (SB parcel and its ECAPE, DCAPE,
 // kinematics, composites, winter, PBL, SHIP). This is exactly the code path of compute_sounding_impl for those four
@@ -150,15 +155,15 @@ static int compute_ecape4_impl(const float* pres, const float* hght, const float
     buoyancy(mu_vt, vtmp.data(), buoy.data(), N);
     mu.cape_cinh(pres, hght, buoy.data(), N);
     out[5] = ml.cape; out[10] = mu.cape;
-    if (mu.cape > 0 || ml.cape > 0) {
+    if (mu.cape >= ECAPE_MIN_CAPE || ml.cape >= ECAPE_MIN_CAPE) {
         const float sfc = hght[0];
         std::vector<float> mse(N);
         for (int i = 0; i < N; ++i) {
             const float q = mixr[i] / (1.0f + mixr[i]);
             mse[i] = moist_static_energy(hght[i] - sfc, tmpk[i], q);
         }
-        if (mu.cape > 0) out[42] = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &mu);
-        if (ml.cape > 0) out[45] = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &ml);
+        if (mu.cape >= ECAPE_MIN_CAPE) out[42] = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &mu);
+        if (ml.cape >= ECAPE_MIN_CAPE) out[45] = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &ml);
     }
     return 0;
 }
@@ -358,11 +363,11 @@ static int compute_sounding_impl(const float* pres, const float* hght,
         mse[i] = moist_static_energy(hght[i] - sfc, tmpk[i], q);
     }
     float ecape = MISSING, ecape_sb = MISSING, ecape_ml = MISSING;
-    if (mu.cape > 0)
+    if (mu.cape >= ECAPE_MIN_CAPE)
         ecape = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &mu);
-    if (sb.cape > 0)
+    if (sb.cape >= ECAPE_MIN_CAPE)
         ecape_sb = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &sb);
-    if (ml.cape > 0)
+    if (ml.cape >= ECAPE_MIN_CAPE)
         ecape_ml = entrainment_cape(pres, hght, tmpk, mse.data(), uwin, vwin, N, &ml);
 
     // --- effective-layer Bunkers + Corfidi MCS vectors -----------------------

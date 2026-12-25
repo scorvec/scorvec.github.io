@@ -83,9 +83,38 @@ check(pool_n == out["hr"]["00"]["850t"]["n"][a] + out["hr"]["12"]["850t"]["n"][a
 check(max(out["hr"]["00"]["850t"]["max"][a], out["hr"]["12"]["850t"]["max"][a]) < 30, "06Z specials excluded")
 check(min(out["hr"]["12"]["850t"]["min"][a], out["hr"]["00"]["850t"]["min"][a]) > -40, "hourless launch excluded")
 n_win = 21 * len(years)
-check(out["hr"]["00"]["850t"]["n"][a] == n_win, out["hr"]["00"]["850t"]["n"][a])
-check(out["hr"]["12"]["850t"]["n"][a] > n_win, "14Z specials counted at 12Z")
+check(out["hr"]["00"]["850t"]["nr"][a] == n_win, out["hr"]["00"]["850t"]["nr"][a])
+check(out["hr"]["00"]["850t"]["n"][a] == 21 * B.BASE_YEARS, "percentiles from the last 30 years")
+check(out["base"] == [1990, 2019], out["base"])
+check(out["hr"]["12"]["850t"]["nr"][a] > n_win, "14Z specials counted at 12Z")
 check(out["nh"]["00"] == 365 * len(years) and out["nh"]["12"] == 365 * len(years) + 8 * len(years), out["nh"])
+
+# a warming station: the median is the last year's climate, the record low still the early years' as measured
+warm = dict(s, v={"850t": s["v"]["850t"] + 0.1 * (s["yr"] - 1980)})
+ow = B.station_tables("TEST0000003", warm)["hr"]["00"]["850t"]
+check(abs(ow["tr"] - 1.0) < 0.05, ow["tr"])  # 0.1 a year = 1.0 a decade
+check(abs(ow["p"][a][4] - 23.9) < 0.3, ow["p"][a][4])  # 20 + 0.1 x (2019 - 1980)
+check(ow["minY"][a] < 1990 and ow["min"][a] < ow["p"][a][0] - 1, (ow["minY"][a], ow["min"][a]))
+last5 = (warm["yr"] >= 2015) & (warm["hod"] == 0) & (np.abs(warm["doy"] - 181) <= 10)
+top = float((warm["v"]["850t"][last5] > ow["p"][a][7]).mean())
+check(0.02 < top < 0.09, f"the last five years sit {top:.0%} above the 95th percentile, not far more")
+check(out["hr"]["00"]["850t"]["tr"] == 0, "no trend, none taken out")
+wind = dict(s, v={"850spd": np.abs(warm["v"]["850t"])})
+check(B.station_tables("TEST0000004", wind)["hr"]["00"]["850spd"]["tr"] == 0, "wind speeds keep their trend")
+
+# a record no other year comes near is dropped; a record with company stays
+vv = rng.normal(0, 1, 21 * 40)
+yy = np.repeat(np.arange(1980, 2020), 21)
+check(B.lone_extremes(vv, yy).all(), "an ordinary window loses nothing")
+bad = np.append(vv, [25.0, 24.0, -30.0])
+keep = B.lone_extremes(bad, np.append(yy, [1995, 1995, 2003]))
+check(list(keep[-3:]) == [False, False, False] and keep[:-3].all(), "one year's garbled reports go, both sides")
+real = np.append(vv, [6.0, 7.5])  # a great event in one year, a greater one in another
+check(B.lone_extremes(real, np.append(yy, [1988, 2010])).all(), "an extreme with company in another year stays")
+few = B.lone_extremes(np.append(vv[:105], 25.0), np.append(yy[:105], 1984))
+check(few.all(), "under ten years: no test")
+zeros = np.append(np.where(rng.random(840) < 0.9, 0.0, rng.random(840) * 400), 4100.0)  # ECAPE at a cold station
+check(not B.lone_extremes(zeros, np.append(yy, 1972), 100.0)[-1], "a lone ECAPE of 4100 goes")
 
 # a 00Z-only station has no 12Z table
 only00 = {k: (v[s["hod"] == 0] if k != "v" else {"850t": v["850t"][s["hod"] == 0]}) for k, v in s.items()}

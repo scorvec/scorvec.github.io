@@ -190,16 +190,6 @@ PRODUCTS = {
         "(polar_descent.py): the Eulerian motion and the residual (TEM) one. Raw model output, no normal.",
         models=("ifs", "hres", "gefs"),
     ),
-    "upperstrat": Product(
-        "Upper stratosphere, northern vortex",
-        {
-            "u1": Key("u 1 hPa, 60°N", "m s⁻¹", 1, "#a33", "m s⁻¹", "u 1 hPa"),
-            "u10": Key("u 10 hPa, 60°N", "m s⁻¹", 1, "#a33", "m s⁻¹", "u 10 hPa"),
-            "t1": Key("polar-cap temperature, 1 hPa", "K", 1, None, "K", "cap T 1 hPa"),
-        },
-        note="Raw model output, nothing drift-corrected (as on the upper-stratosphere charts). GEFS 30 members + control "
-        "(NOAA); GFS, GDPS and GEOS FP single runs.",
-    ),
     "reach": Product(
         "Descent watch: the weak-vortex anomaly unbroken from 100 hPa down",
         {

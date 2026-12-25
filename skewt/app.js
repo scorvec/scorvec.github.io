@@ -244,7 +244,11 @@ function drawClimo(key) {
     : view.same ? ` · ${hzLabel(c)} launches (±${climo.tol} h)`
     : ` · ${view.hz}Z launches; this ${hzLabel(lastHourZ)} launch has no same-hour climatology`;
   document.getElementById("climo-sub").textContent =
-    `${meta[1]}${meta[2] ? " (" + meta[2] + ")" : ""} · record ${climo.yr0}–${climo.yr1}${hrs}`;
+    `${meta[1]}${meta[2] ? " (" + meta[2] + ")" : ""} · ` +
+    (climo.base ? `percentiles ${climo.base[0]}–${climo.base[1]}` +
+      (A.tr ? ` at ${climo.base[1]}'s level (trend ${A.tr > 0 ? "+" : "−"}${Math.abs(A.tr)} a decade)` : "") + ", records "
+      : "record ") +
+    `${climo.yr0}–${climo.yr1}${hrs}`;
 }
 
 // ---- fog diagnostics (BUFKIT-style radiation-fog screening) ----
@@ -988,7 +992,7 @@ function climoPct(key, v) {                          // -> {pct, rec} or null
   if (!A || s < 0 || !A.p[s] || A.p[s][0] === null || (A.n[s] || 0) < CLIMO_MIN_N)
     return null;
   const d = { p: A.p[s], min: A.min[s], max: A.max[s],
-              minY: A.minY[s], maxY: A.maxY[s], n: A.n[s] };
+              minY: A.minY[s], maxY: A.maxY[s], nr: (A.nr || A.n)[s] };   // nr: the soundings behind the records
   const X = [d.min, ...d.p, d.max], Y = [0, ...CLIMO_PCTS, 100];
   let pct = v <= X[0] ? 0 : v >= X[X.length - 1] ? 100 : 50;
   for (let i = 1; i < X.length; i++) {
@@ -1012,10 +1016,10 @@ function climoPct(key, v) {                          // -> {pct, rec} or null
   // hour, so the envelope's max over anchors and hours is the true
   // period-of-record extreme.
   let rec = null;
-  const by = CLIMO_MARGIN[key] ?? 0.5, all = d.n >= CLIMO_ALL_N;
+  const by = CLIMO_MARGIN[key] ?? 0.5, all = d.nr >= CLIMO_ALL_N;
   const fenced = CLIMO_FLOOR[key] !== undefined ||
     (v <= d.max + 3 * Math.max(d.p[8] - d.p[4], 1) && v >= d.min - 3 * Math.max(d.p[4] - d.p[0], 1));
-  const long = d.n >= CLIMO_REC_N && fenced && (!lastProf || lastProf.P.length >= CLIMO_REC_LEVELS);
+  const long = d.nr >= CLIMO_REC_N && fenced && (!lastProf || lastProf.P.length >= CLIMO_REC_LEVELS);
   if (long && d.max !== null && v >= d.max + by && v > d.p[5]) {
     rec = { t: "high", y: d.maxY, prev: d.max };
     const at = climoAllTime(key, "high");
@@ -1099,7 +1103,7 @@ function openRecords() {
     const atLo = lowMeaningful ? climoAllTime(k, "low") : null;
     if (!atHi) continue;
     const s = A ? climoSlot() : -1;
-    const wOk = s >= 0 && A.max[s] !== null && (A.n[s] || 0) >= CLIMO_MIN_N;
+    const wOk = s >= 0 && A.max[s] !== null && ((A.nr || A.n)[s] || 0) >= CLIMO_MIN_N;
     const wHi = wOk ? { v: A.max[s], y: A.maxY[s] } : null;
     const wLo = wOk && lowMeaningful ? { v: A.min[s], y: A.minY[s] } : null;
     const cur = climoNow[k];
@@ -1401,7 +1405,7 @@ const needFflate = () => fflateP || (fflateP = new Promise((ok, no) => {
 // this a cached WASM could pair with fresh JS — mismatched out[] indices and
 // silently wrong numbers, which is far worse than a crash. WASM_V is stamped by
 // scripts/skewt/stamp_assets.py.
-const WASM_V = "fbc32b90";
+const WASM_V = "f8a6eed8";
 const wasmReady = createSharp({
   locateFile: (f) => f.endsWith(".wasm") ? `${f}?v=${WASM_V}` : f,
   // SHARPlib's messages come after a failure compute() already handles (rc 2): a warning, not an error
@@ -2249,13 +2253,13 @@ function mapKeyHTML(boxId) {
   const dot = (c, rim, big) => `<i class="dot${big ? " big" : ""}" style="background:${c};box-shadow:0 0 0 1.5px ${rim}"></i>`;
   const ring = (c, w) => `<i class="ring" style="border-color:${c};border-width:${w}px"></i>`;
   return [
-    `<span>${dot(MK.live, MK.liveRim, 1)}live: reported at the last 00Z/12Z (real time: IEM in North America, WMO WIS 2.0 elsewhere)</span>`,
-    `<span>${dot(MK.off, MK.offRim, 1)}special off-hour release (06Z, 18Z…)</span>`,
-    `<span>${dot(MK.recent, MK.recentRim)}recent, not live: missed the last slot, or a station only NOAA's daily IGRA update carries (~1 day behind)</span>`,
-    `<span>${ring(MK.stale, 2)}active, nothing in the last 4 days</span>`,
-    `<span>${dot(MK.closed, MK.closedRim)}closed (archive only)</span>`,
-    `<span>${ring(MK.rec, 3)}record set today</span>`,
-    `<span>${ring(MK.p95, 2)}top / bottom 5 % for the date</span>`,
+    `<span>${dot(MK.live, MK.liveRim, 1)}live</span>`,
+    `<span>${dot(MK.off, MK.offRim, 1)}off-hour release</span>`,
+    `<span>${dot(MK.recent, MK.recentRim)}recent, not live</span>`,
+    `<span>${ring(MK.stale, 2)}nothing in 4 days</span>`,
+    `<span>${dot(MK.closed, MK.closedRim)}closed</span>`,
+    `<span>${ring(MK.rec, 3)}record</span>`,
+    `<span>${ring(MK.p95, 2)}top or bottom 5 %</span>`,
     `<span>${ring(MK.sel, 3)}selected</span>`,
     `<label><input type="checkbox" id="${boxId}"> show closed stations</label>`,
   ].join("");

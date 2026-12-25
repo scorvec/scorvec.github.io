@@ -1,0 +1,49 @@
+name: Upper-stratosphere temperature normal (MERRA-2 GMI replay)
+
+# scripts/strat/build_upper_t_clim.py: monthly-mean temperature at 5, 2 and 1 hPa, 2005-2019, from NASA's NCCS server,
+# fitted to a smooth daily curve per grid point; commits scripts/strat/reference/upper_t_clim.nc, which upperstrat.py
+# draws its temperature anomalies against. Dispatch only (once, or after a change to the fit).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upper-t-clim
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet numpy pandas xarray scipy netCDF4
+      - name: DAP client timeouts
+        run: printf 'HTTP.TIMEOUT=240\nHTTP.CONNECTTIMEOUT=60\n' | tee ~/.dodsrc > ~/.ncrc
+      - name: Build
+        run: python scripts/strat/build_upper_t_clim.py
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/strat/reference/upper_t_clim.nc
+          SNAP=$(mktemp -d); cp "$F" "$SNAP"/
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            cp "$SNAP/upper_t_clim.nc" "$F"
+            git add -f "$F"
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "Upper-stratosphere temperature normal (MERRA-2 GMI replay)"
+            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            echo "push $i rejected; resyncing"; sleep 5
+          done
+          echo "push failed after retries"; exit 1
