@@ -49,31 +49,6 @@
           font-size: 1rem; font-weight: 500; color: var(--ink2); }
   .gkey span { display: inline-flex; align-items: center; gap: 0.4rem; }
   .gkey i { display: inline-block; width: 18px; height: 10px; border-radius: 2px; }
-  .how { padding: 0 1.4rem 0.8rem; max-width: 1150px; }
-  @media (max-width: 600px) { .how { padding: 0 0.6rem 0.6rem; } }
-  .how h3 { margin: 1.1rem 0 0.35rem; font-size: 1.15rem; font-weight: 600; color: var(--ink); }
-  .how p, .how li { font-size: 1.05rem; line-height: 1.6; color: var(--ink2); }
-  .how ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
-  .how li { margin-bottom: 0.35rem; }
-  .how .eq { margin: 0.5rem 0; padding: 0.55rem 0.9rem; background: #faf9f6; border: 1px solid var(--rule); border-radius: 6px;
-             font-family: var(--f-serif); font-size: 1.2rem; color: var(--ink); text-align: center; }
-  .how .eq .katex-display { margin: 0.2rem 0; overflow-x: auto; overflow-y: hidden; }
-  .how .eq .katex { font-size: 1em; }
-  .how .eq small { display: block; font-family: var(--f-sans); font-size: 0.92rem; color: var(--ink2); margin-top: 0.2rem; }
-  @media (min-width: 1800px) {
-    .how { max-width: 1500px; } .how p, .how li { font-size: 1.2rem; } .how h3 { font-size: 1.3rem; }
-    .how .eq { font-size: 1.4rem; } .how .eq small { font-size: 1.05rem; } table.terms { font-size: 1.15rem; }
-  }
-  table.terms { border-collapse: collapse; width: 100%; margin: 0.4rem 0 0.2rem; font-size: 1.02rem; }
-  table.terms th, table.terms td { padding: 0.45rem 0.7rem 0.45rem 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; color: var(--ink2); }
-  table.terms th { font-weight: 600; color: var(--ink); white-space: nowrap; }
-  table.terms td.v { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); }
-  table.terms a { white-space: nowrap; }
-  @media (max-width: 700px) {
-    table.terms thead { display: none; }
-    table.terms tr { display: block; padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
-    table.terms th, table.terms td { display: block; border: 0; padding: 0.1rem 0; }
-  }
   table.rec { border-collapse: collapse; font-size: 1.08rem; margin: 0.4rem 0 0.6rem; font-variant-numeric: tabular-nums; }
   table.rec th, table.rec td { padding: 0.3rem 0.7rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
   table.rec th:first-child, table.rec td:first-child { text-align: left; }
@@ -293,8 +268,8 @@
       <div class="chip"><div class="l">length of day</div><div class="v" data-k="c_lod">&ndash;</div><div class="s" data-k="c_lod_s">over 86,400&nbsp;s</div></div>
       <div class="chip"><div class="l">against normal</div><div class="v" data-k="c_dev">&ndash;</div><div class="s" data-k="c_dev_s">tides removed</div></div>
       <div class="chip"><div class="l">the atmosphere&rsquo;s part</div><div class="v" data-k="c_atm">&ndash;</div><div class="s" data-k="c_atm_s">of the departure</div></div>
-      <div class="chip"><div class="l">next 15 days</div><div class="v" data-k="c_fc">&ndash;</div><div class="s" data-k="c_fc_s">IFS-ENS</div></div>
-      <div class="chip"><div class="l">spin-up today</div><div class="v" data-k="c_spin">&ndash;</div><div class="s" data-k="c_spin_s">global</div></div>
+      <div class="chip"><div class="l">the winds&rsquo; momentum</div><div class="v" data-k="c_aam">&ndash;</div><div class="s" data-k="c_aam_s">against normal</div></div>
+      <div class="chip"><div class="l">strongest mountain torque ahead</div><div class="v" data-k="c_mtn">&ndash;</div><div class="s" data-k="c_mtn_s">IFS-ENS</div></div>
     </div>
   </div>
 
@@ -315,60 +290,6 @@
     </section>
   </div>
   <div class="dom-holder">
-    <section class="chart-card" id="card-how">
-      <div class="chart-card-header"><h2>How it works</h2><p data-k="how_line">&ndash;</p></div>
-      <div class="how">
-        <p>The solid Earth and the air above it turn about the same axis and share one stock of angular momentum. Over
-        days to seasons almost nothing outside the pair changes that stock, so whatever the atmosphere gains the Earth
-        loses: when the winds speed up, the planet slows and the day gets longer.</p>
-        <div class="eq">Earth&rsquo;s spin + M = constant, &nbsp; M = M<sub>winds</sub> + M<sub>mass</sub>
-          <small>M is the atmosphere&rsquo;s angular momentum about the Earth&rsquo;s axis</small></div>
-        <div class="eq">change in M per day = T<sub>friction</sub> + T<sub>mountain</sub> + T<sub>gravity waves</sub>
-          <small>the atmosphere gains or loses momentum only where it touches the ground: these three torques</small></div>
-        <h3>How the angular momentum is calculated</h3>
-        <p>M is summed over every parcel of air: its mass times its distance from the axis times its eastward speed.
-        The speed has two parts, the wind over the ground and the ground&rsquo;s own rotation, which give the two terms:</p>
-        <div class="eq" data-tex="M_{\text{winds}}=\frac{a^{3}}{g}\int_{0}^{p_s}\!\!\int_{-\pi/2}^{\pi/2}\!\int_{0}^{2\pi}u\,\cos^{2}\!\phi\;d\lambda\,d\phi\,dp">M<sub>winds</sub> = (a<sup>3</sup>/g) &int;&int;&int; u cos<sup>2</sup>&phi; d&lambda; d&phi; dp
-          <small>the eastward wind u, weighted by distance from the axis, through the depth of the atmosphere</small></div>
-        <div class="eq" data-tex="M_{\text{mass}}=\frac{\Omega\,a^{4}}{g}\int_{-\pi/2}^{\pi/2}\!\int_{0}^{2\pi}p_s\,\cos^{3}\!\phi\;d\lambda\,d\phi">M<sub>mass</sub> = (&Omega; a<sup>4</sup>/g) &int;&int; p<sub>s</sub> cos<sup>3</sup>&phi; d&lambda; d&phi;
-          <small>the surface pressure p<sub>s</sub> (the weight of the air above each point) turning with the planet</small></div>
-        <p>a is the Earth&rsquo;s radius, g gravity, &Omega; the rotation rate, &phi; latitude, &lambda; longitude and p pressure.
-        On this page the integrals are taken from ERA5 (and from each IFS-ENS member for the forecast), over the globe or
-        over one hemisphere.</p>
-        <h3>The terms</h3>
-        <table class="terms">
-          <thead><tr><th>Term</th><th>What it is</th><th>A positive value means</th><th>Latest, against normal</th><th>See</th></tr></thead>
-          <tbody>
-            <tr><th>Wind term, M<sub>winds</sub></th><td>The momentum of air moving east faster than the ground: the jet streams above all.</td>
-              <td>Stronger westerlies than normal; a longer day.</td><td class="v" data-k="h_aam">&ndash;</td><td><a href="#zonal">By latitude</a></td></tr>
-            <tr><th>Mass term, M<sub>mass</sub></th><td>Where the air&rsquo;s weight sits: air nearer the equator is farther from the axis and carries more momentum.</td>
-              <td>More air over low latitudes than normal; a longer day.</td><td class="v" data-k="h_mass">&ndash;</td><td><a href="#budget">Budget</a></td></tr>
-            <tr><th>Friction torque</th><td>The drag between the surface wind and the ground. Easterly trade winds take momentum from the Earth; mid-latitude westerlies hand it back.</td>
-              <td>The atmosphere is gaining momentum by friction.</td><td class="v" data-k="h_fric">&ndash;</td><td><a href="#budget">Budget</a></td></tr>
-            <tr><th>Mountain torque</th><td>Pressure pushing on the terrain. Higher pressure on the east side of a range than the west pushes the Earth backwards and the air forwards.</td>
-              <td>The atmosphere is gaining momentum from the mountains.</td><td class="v" data-k="h_mtn">&ndash;</td><td><a href="#ranges">Mountain torques</a></td></tr>
-            <tr><th>Gravity-wave drag</th><td>The same push from terrain too small for the model&rsquo;s grid, which models estimate.</td>
-              <td>As the mountain torque.</td><td class="v" data-k="h_gwd">&ndash;</td><td><a href="#budget">Budget</a></td></tr>
-            <tr><th>Change in M</th><td>How fast the atmosphere is spinning up or down, measured from its winds and mass. It should equal the three torques; the gap is what the analysis does not capture.</td>
-              <td>The atmosphere is spinning up and the Earth is slowing.</td><td class="v" data-k="h_net">&ndash;</td><td><a href="#meter">Spin-up meter</a></td></tr>
-          </tbody>
-        </table>
-        <p>Torques are in Hadley (10<sup>18</sup>&nbsp;N&nbsp;m); momentum in 10<sup>25</sup>&nbsp;kg&nbsp;m<sup>2</sup>/s. 10<sup>25</sup> more
-        wind momentum is a day 0.166&nbsp;ms longer, and 1&nbsp;Hadley held for a day lengthens it by 1.43&nbsp;&micro;s.</p>
-        <h3>What a change in the Earth&rsquo;s spin means</h3>
-        <ul>
-          <li data-k="h_small">&ndash;</li>
-          <li data-k="h_clock">&ndash;</li>
-          <li><b>It measures the winds.</b> A longer day from the atmosphere means more westerly momentum in the air: stronger
-          subtropical jets, as in an El&nbsp;Ni&ntilde;o, or the stronger winds of northern winter. The day length is a
-          single number for the state of the whole circulation, measured independently of any weather model.</li>
-          <li><b>It does not cause weather, and not all of it is weather.</b> Nothing about it can be felt. The Moon&rsquo;s tides
-          lengthen the day by about 2&nbsp;ms a century and the Earth&rsquo;s core shifts it by milliseconds over decades, which is
-          why the page measures the day against a slowly moving normal with the tides removed.</li>
-        </ul>
-      </div>
-    </section>
-
     <section class="chart-card" id="card-aam">
       <div class="chart-card-header"><h2>Atmospheric angular momentum: the globe and each hemisphere</h2><p data-k="aam_line">&ndash;</p></div>
       <div class="pad"><img class="fig" id="fig_aam" alt="Atmospheric angular momentum over the last year for the globe and each hemisphere, with the normal and the IFS-ENS forecast" hidden></div>
@@ -392,11 +313,6 @@
     <section class="chart-card" id="card-enso">
       <div class="chart-card-header"><h2>El Ni&ntilde;o and the day length</h2><p data-k="enso_line">&ndash;</p></div>
       <div class="pad"><img class="fig" id="fig_enso" alt="El Ni&ntilde;o and the day length" hidden></div>
-    </section>
-
-    <section class="chart-card" id="card-outlook">
-      <div class="chart-card-header"><h2>The months ahead</h2><p data-k="outlook_line">&ndash;</p></div>
-      <div class="pad"><img class="fig" id="fig_outlook" alt="The months ahead" hidden></div>
     </section>
 
     <section class="chart-card" id="card-meter">
@@ -437,10 +353,6 @@
       <div class="pad"><img class="fig" id="fig_zonal" alt="Atmospheric angular momentum by latitude" hidden></div>
     </section>
 
-    <section class="chart-card" id="card-phase">
-      <div class="chart-card-header"><h2>Phase</h2><p data-k="phase_line">&ndash;</p></div>
-      <div class="pad"><img class="fig" id="fig_phase" alt="Angular momentum of each hemisphere against its tendency" hidden></div>
-    </section>
   </div>
 </main>
 
@@ -449,9 +361,7 @@
 <template id="about-check"><p class="chart-sources">IERS final values: Bulletin B UT1&minus;UTC (in finals2000A, about a month behind), zonal tides removed (IERS Conventions 2010) &middot; GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; updated twice daily</p></template>
 <template id="about-water"><p class="chart-sources">GFZ ESMGFZ v2 effective angular momentum functions, one consistent set forced by ECMWF operational analyses: atmosphere (AAM), ocean (OAM, MPIOM), land water (HAM, LISFLOOD) and barystatic sea level (SLAM) (Dobslaw et al. 2010; Dill 2008) &middot; IERS final values (Bulletin B), zonal tides removed &middot; updated weekly</p></template>
 <template id="about-enso"><p class="chart-sources">GFZ ESMGFZ effective atmospheric angular momentum functions from ECMWF operational analyses (Dobslaw et al. 2010) &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 box means on a fixed 1991&ndash;2020 base, OISST v2.1 for the latest months, as on the ENSO pages &middot; updated twice daily</p></template>
-<template id="about-aam"><p class="chart-sources">ERA5 daily wind term of the angular momentum (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
-<template id="about-how"><p class="chart-sources">Latest values: ERA5 daily budget (ARCO-ERA5, Copernicus C3S), anomalies on 1991&ndash;2020 &middot; day length: IERS Bulletin A, tides removed &middot; Barnes et al. (1983), Eubanks (1993)</p></template>
-<template id="about-outlook"><p class="chart-sources">Ni&ntilde;o-3.4 forecasts: Copernicus C3S seasonal systems (ECMWF, Met Office, M&eacute;t&eacute;o-France, NCEP, ECCC), this month&rsquo;s issue and their 1993&ndash;2016 hindcasts &middot; atmosphere&rsquo;s share of the day length: GFZ ESMGFZ &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 and OISST v2.1</p></template>
+<template id="about-aam"><p class="chart-sources">ERA5 daily wind term of the angular momentum (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; five weeks ahead: ECMWF AIFS-SUBS, run here daily &middot; normal and spread ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-meter"><p class="chart-sources">ECMWF IFS-ENS, 50 members: u on 14 levels and surface pressure (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal and spread: ERA5 1991&ndash;2020 daily budget (ARCO-ERA5, Copernicus C3S) &middot; updated twice daily</p></template>
 <template id="about-skill"><p class="chart-sources">Archived AIFS-ENS (June&ndash;October 2026) and IFS-ENS (since 16 October 2026) ensemble means &middot; IERS Bulletin A &middot; GFZ ESMGFZ &middot; updated twice daily</p></template>
 <template id="about-budget"><p class="chart-sources">ERA5 daily budget at 00, 06, 12 and 18&nbsp;UTC (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members: u, surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normals ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
@@ -459,7 +369,6 @@
 <template id="about-runs"><p class="chart-sources">ECMWF IFS-ENS ensemble means, each run as it was issued &middot; ERA5 &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-tqskill"><p class="chart-sources">ECMWF IFS-ENS, 50 members, 00&nbsp;UTC runs: surface pressure and eastward turbulent surface stress (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ERA5 daily budget (ARCO-ERA5, Copernicus C3S) &middot; anomalies on ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 <template id="about-zonal"><p class="chart-sources">ERA5 13-level u and surface pressure (ARCO-ERA5, Copernicus C3S) &middot; ECMWF IFS-ENS, 50 members (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
-<template id="about-phase"><p class="chart-sources">ERA5 &middot; ECMWF IFS-ENS analyses and ensemble mean &middot; normal ERA5 1991&ndash;2020 &middot; updated twice daily</p></template>
 
 <script>
 // the views of the stage (assets/stage.js) and the cards they mount; the charts draw on STAGE.onRender
@@ -468,30 +377,26 @@
   var REGION = { label: "Region", items: [["G", "Global"], ["NH", "Northern Hemisphere"], ["SH", "Southern Hemisphere"]] };
   window.STAGE = {
     guide: "/guides/aam.html",
+    aliases: { meter: "budget/spin", runs: "budget/runs", tqskill: "skill/torques", outlook: "enso", phase: "budget", how: "/guides/aam.html#how" },
     groups: [
-      { label: "Earth’s spin", ico: "\u{1F30D}", items: [
+      { label: "Atmosphere", ico: "\u{1F32C}", items: [
         ["aam", "Atmospheric angular momentum", "the globe and each hemisphere through the year"],
+        ["ranges", "Mountain torques", "range by range, and the maps"],
+        ["budget", "Momentum budget", "torques, spin-up and run to run"],
+        ["zonal", "By latitude", "latitude–time, and the cross-section loop"]] },
+      { label: "Length of day", ico: "\u{1F30D}", items: [
         ["lod", "Length of day", "measured, the atmosphere’s part, the forecast"],
         ["check", "Day length vs the atmosphere", "measured changes against GFZ’s"],
         ["water", "Oceans and land water", "what the water cycle adds"],
-        ["enso", "El Niño", "the day length in the big El Niños"],
-        ["outlook", "The months ahead", "the day length from El Niño forecasts"],
-        ["meter", "Spin-up meter", "how fast the atmosphere gains momentum"],
-        ["skill", "Forecast track record", "day-length forecasts against what happened"],
-        ["how", "How it works", "the budget’s terms, and what the spin means"]] },
-      { label: "The budget", ico: "⚖", items: [
-        ["budget", "Budget by hemisphere", "momentum, mountain and friction torques"],
-        ["ranges", "Mountain torques", "range by range, and the maps"],
-        ["runs", "Run to run", "the last 14 forecasts"],
-        ["tqskill", "Torque forecasts", "mountain and friction against ERA5"]] },
-      { label: "Where the momentum is", ico: "↕", items: [
-        ["zonal", "By latitude", "latitude–time, and the cross-section loop"],
-        ["phase", "Phase", "each hemisphere against its tendency"]] }
+        ["enso", "El Niño", "the day length in the big El Niños"]] },
+      { label: "Forecast record", ico: "\u2713", items: [
+        ["skill", "Forecast skill", "the day length and the torques"]] }
     ],
     products: {
-      how: { label: "How it works", dom: function () { return "card-how"; }, about: "about-how",
-        cap: function () { return ""; } },
-      aam: { label: "Atmospheric angular momentum", dom: function () { return "card-aam"; }, about: "about-aam",
+      aam: { label: "Atmospheric angular momentum",
+        a: function () {   // the weeks ahead only while there is a recent AIFS-SUBS run its hindcast covers
+          return window.STAGE.noWeeks ? null : { label: "View", items: [["year", "Past year and 15 days"], ["weeks", "Five weeks ahead"]] }; },
+        dom: function () { return "card-aam"; }, about: "about-aam",
         cap: function () { return ""; } },
       lod: { label: "Length of day",
         a: { label: "View", items: [["lod", "Day length"], ["dev", "Against normal"]] },
@@ -511,39 +416,31 @@
         a: { label: "View", items: [["events", "The big El Niños"], ["link", "Scatter"], ["lags", "By lead"]] },
         dom: function () { return "card-enso"; }, about: "about-enso",
         cap: function (a) { return { events: "", link: "Each dot a month.", lags: "Whiskers: 95% intervals; significant leads only." }[a]; } },
-      outlook: { label: "The months ahead", dom: function () { return "card-outlook"; }, about: "about-outlook",
-        cap: function () { return "Only months with proven skill are shown."; } },
-      meter: { label: "Spin-up meter", dom: function () { return "card-meter"; }, about: "about-meter",
-        cap: function () { return "IFS-ENS, today’s change in total atmospheric angular momentum."; } },
-      skill: { label: "Forecast track record",
-        a: { label: "Model", items: [["AIFS-ENS", "AIFS-ENS"], ["IFS-ENS", "IFS-ENS"]] },
-        dom: function () { return "card-skill"; }, about: "about-skill",
-        cap: function () { return "Only leads that beat no change at 95% are drawn."; } },
-      budget: { label: "Budget by hemisphere", a: REGION,
-        b: { label: "Days", items: [["1", "Daily"], ["5", "5-day mean"]] },
-        dom: function () { return "card-budget"; }, about: "about-budget",
-        cap: function () { return "Anomalies on 1991–2020."; } },
+      budget: { label: "Momentum budget",
+        a: { label: "View", items: [["torques", "Momentum and torques"], ["spin", "Spin-up"], ["runs", "Run to run"]] },
+        b: function (a) { return a === "spin" ? null : REGION; },
+        c: function (a) { return a === "torques" ? { label: "Days", items: [["1", "Daily"], ["5", "5-day mean"]] } : null; },
+        dom: function (a) { return { spin: "card-meter", runs: "card-runs" }[a] || "card-budget"; },
+        about: function (a) { return { spin: "about-meter", runs: "about-runs" }[a] || "about-budget"; },
+        cap: function (a) { return { torques: "Anomalies on 1991–2020.", spin: "IFS-ENS, today’s change in total atmospheric angular momentum.", runs: "" }[a]; } },
       ranges: { label: "Mountain torques",
         a: { label: "View", items: [["series", "By range"], ["maps", "Maps (loop)"]] },
         dom: function (a) { return a === "maps" ? null : "card-ranges"; },
         frame: function (a) { return a === "maps" ? "sst_anim.html?embed=1&manifest=torque_manifest.json&region=torque" : null; },
         about: "about-ranges",
         cap: function (a) { return a === "maps" ? "IFS-ENS, days 1–15; red adds westerly momentum." : ""; } },
-      runs: { label: "Run to run", a: REGION, dom: function () { return "card-runs"; }, about: "about-runs",
-        cap: function () { return ""; } },
-      tqskill: { label: "Torque forecasts",
-        a: { label: "View", items: [["skill", "Skill by day"], ["errors", "Errors"], ["last", "Last verified run"]] },
-        b: REGION,
-        dom: function () { return "card-tqskill"; }, about: "about-tqskill",
-        cap: function (a) { return { skill: "00 UTC runs; whiskers 95%, significant days only.", errors: "Root-mean-square, summed from day 1; whiskers 95%.", last: "" }[a]; } },
+      skill: { label: "Forecast skill",
+        a: { label: "View", items: [["day", "Day length"], ["torques", "Torques"], ["errors", "Torque errors"], ["last", "Last verified run"]] },
+        b: function (a) { return a === "day" ? null : REGION; },
+        dom: function (a) { return a === "day" ? "card-skill" : "card-tqskill"; },
+        about: function (a) { return a === "day" ? "about-skill" : "about-tqskill"; },
+        cap: function (a) { return { day: "Significant leads only; whiskers 95%.", torques: "00 UTC runs; whiskers 95%, significant days only.", errors: "Root-mean-square, summed from day 1; whiskers 95%.", last: "" }[a]; } },
       zonal: { label: "By latitude",
         a: { label: "View", items: [["chart", "Latitude–time"], ["loop", "Latitude–pressure (loop)"]] },
         dom: function (a) { return a === "loop" ? null : "card-zonal"; },
         frame: function (a) { return a === "loop" ? "sst_anim.html?embed=1&manifest=aam_zonal_manifest.json&region=aam_zonal" : null; },
         about: "about-zonal",
-        cap: function (a) { return a === "loop" ? "IFS-ENS mean, days 0–15." : ""; } },
-      phase: { label: "Phase", dom: function () { return "card-phase"; }, about: "about-phase",
-        cap: function () { return ""; } }
+        cap: function (a) { return a === "loop" ? "IFS-ENS mean, days 0–15." : ""; } }
     }
   };
 })();
@@ -558,7 +455,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   function num(v) { return typeof v === "number" && isFinite(v); }
-  function fmt(v, d, signed) { if (!num(v)) return "–"; var s = Math.abs(v).toFixed(d); return (v < 0 ? "−" : signed ? "+" : "") + s; }
+  function fmt(v, d, signed) { if (!num(v)) return "–"; var s = Math.abs(v).toFixed(d); if (+s === 0) return s; return (v < 0 ? "−" : signed ? "+" : "") + s; }
   function dmy(s) { var d = new Date(s.slice(0, 10) + "T12:00Z"); return d.getUTCDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]; }
   function addDays(s, n) { var d = new Date(s.slice(0, 10) + "T00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function setK(k, v) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.textContent = v; }); }
@@ -583,96 +480,57 @@
   var RKEY = { G: "global", NH: "nh", SH: "sh" };
 
   // ── header ────────────────────────────────────────────────────────────────
-  function drawOutlook() {
-    var O = D.outlook;
-    if (!O || !O.months || !O.months.length) { setK("outlook_line", "No month ahead has proven skill in this build."); return still("fig_outlook"); }
-    var M = O.months, last = M[M.length - 1], pct = function (v) { return Math.round(v * 100) + "%"; };
-    var names = M.map(function (m) { return MON[+m.month.slice(5) - 1]; });
-    var s = "From the " + O.models + " seasonal models’ Niño-3.4 forecast (" + fmt(last.n34, 1, true) + " °C in " + names[M.length - 1] + "), the atmosphere should keep the day " +
-      M.map(function (m, i) { return fmt(Math.abs(m.pred), 2) + " ms " + (m.pred > 0 ? "longer" : "shorter") + " than normal in " + names[i] + " (95%: " + fmt(m.lo, 2, true) + " to " + fmt(m.hi, 2, true) + ")"; }).join("; ") +
-      ". Over " + O.hindcast[0] + "–" + O.hindcast[1] + " this outlook explained " + (M.length > 1 ? Math.round(last.skill * 100) + "–" : "") + pct(M[0].skill) + " of the month-to-month variance.";
-    if (M.some(function (m) { return m.beyond; })) s += " The forecast Niño-3.4 is beyond any month the link was fitted on (" + fmt(O.fit_max, 1, true) + " °C at most), so this is an extrapolation.";
-    setK("outlook_line", s);
-    still("fig_outlook", "outlook");
-  }
-  function drawHow() {
-    typeset();
-    var n = D.lod.now, o = D.budget && D.budget.obs, g = o && o.G, i = g ? g.aam.length - 1 : -1;
-    var had = function (v) { return fmt(v, 0, true) + " Hadley"; };
-    if (g) {
-      setHtml("h_aam", fmt(g.aam[i], 1, true) + " × 10<sup>25</sup>");
-      setHtml("h_mass", fmt(g.aamm[i], 1, true) + " × 10<sup>25</sup>");
-      setK("h_fric", had(g.fric[i])); setK("h_mtn", had(g.mtn[i])); setK("h_gwd", had(g.gwd[i])); setK("h_net", had(g.dmdt[i]));
-      setHtml("how_line", "ERA5, " + dmy(o.dates[i]) + ": the atmosphere holds " + fmt(Math.abs(g.aam[i]), 1) + " × " + AAM_U + " " +
-        (g.aam[i] > 0 ? "more" : "less") + " wind momentum than normal and is " + (g.dmdt[i] > 0 ? "gaining" : "losing") + " it at " +
-        fmt(Math.abs(g.dmdt[i]), 0) + " Hadley; the day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal.");
-    } else setK("how_line", "The day is " + fmt(Math.abs(n.dev), 2) + " ms " + (n.dev > 0 ? "longer" : "shorter") + " than normal.");
-    var slow = n.dev > 0, a = Math.abs(n.dev);
-    setHtml("h_small", "<b>How small it is.</b> Today the day runs " + fmt(a, 2) + " ms " + (slow ? "longer" : "shorter") + " than normal: the Earth is turning " +
-      fmt(Math.abs(n.ppb), 1) + " parts per billion " + (slow ? "slower" : "faster") + ", and a point on the equator, moving at 465 m/s, ends the day about " +
-      fmt(a * 46.5, 0) + " cm " + (slow ? "short of" : "ahead of") + " where it would otherwise be.");
-    setHtml("h_clock", "<b>It adds up on the clock.</b> The day itself is " + fmt(Math.abs(n.lod), 2) + " ms " + (n.lod > 0 ? "longer" : "shorter") +
-      " than 86,400 s; held for a year that puts the Earth’s own time " + fmt(Math.abs(n.lod) * 0.365, 2) + " s " + (n.lod > 0 ? "behind" : "ahead of") +
-      " atomic clocks. Leap seconds exist to absorb that drift.");
-  }
-  var kxP = null;
-  function katex() {   // the equation renderer, loaded for the first view that has equations
-    if (!kxP) kxP = new Promise(function (ok, no) {
-      var base = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.";
-      var c = document.createElement("link"), j = document.createElement("script");
-      c.rel = "stylesheet"; c.href = base + "css"; c.crossOrigin = "anonymous";
-      c.integrity = "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+";
-      j.src = base + "js"; j.crossOrigin = "anonymous";
-      j.integrity = "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg";
-      j.onload = function () { ok(window.katex); }; j.onerror = no;
-      document.head.appendChild(c); document.head.appendChild(j);
-    });
-    return kxP;
-  }
-  function typeset() {   // an equation keeps its plain-text form if the renderer does not load
-    katex().then(function (K) {
-      Array.prototype.forEach.call(document.querySelectorAll(".eq[data-tex]"), function (e) {
-        var note = e.querySelector("small"), box = document.createElement("div");
-        K.render(e.getAttribute("data-tex"), box, { displayMode: true, throwOnError: false });
-        e.textContent = ""; e.appendChild(box); if (note) e.appendChild(note);
-        e.removeAttribute("data-tex");
-      });
-    }).catch(function () {});
-  }
-  function setHtml(k, v) { Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + k + '"]'), function (e) { e.innerHTML = v; }); }
   function header() {
-    var n = D.lod.now, fc = D.lod_fc || {}, m = D.meter;
+    var n = D.lod.now;
     setK("c_lod", fmt(n.lod, 2, true) + " ms");
     setK("c_lod_s", "over 86,400 s, " + dmy(D.lod.last_obs));
     setK("c_dev", fmt(n.dev, 2, true) + " ms");
     setK("c_dev_s", "spinning " + fmt(Math.abs(n.ppb), 1) + " ppb " + (n.dev > 0 ? "slower" : "faster"));
     setK("c_atm", fmt(n.atm, 2, true) + " ms");
     setK("c_atm_s", "GFZ, " + (D.lod.last_atm ? dmy(D.lod.last_atm) : "–"));
-    if (fc.change15) {
-      setK("c_fc", fmt(fc.change15.mean, 2, true) + " ms");
-      setK("c_fc_s", "IFS-ENS, 10–90%: " + fmt(fc.change15.p10, 2, true) + " to " + fmt(fc.change15.p90, 2, true));
+    var A = D.absolute, W = D.record, i = lastOf(A.G.obs);
+    setK("c_aam", fmt(100 * (A.G.obs[i] / A.G.normal[A.span.indexOf(A.dates[i])] - 1), 0, true) + "%");
+    setK("c_aam_s", "against normal, ERA5, " + dmy(A.dates[i]));
+    var P = topRange();
+    if (P) {
+      setK("c_mtn", fmt(P.z, 1, true) + "σ");
+      setK("c_mtn_s", P.name + ", " + dmy(P.day));
     }
-    if (m) {
-      setK("c_spin", fmt(m.G.now, 0, true) + " Hadley");
-      setK("c_spin_s", "day " + (m.G.now > 0 ? "lengthening " : "shortening ") + fmt(Math.abs(m.G.now * m.us_per_hadley), 0) + " µs a day");
-    }
-    // one sentence above the numbers: a record El Niño push when there is one (the El Niño view has the test), else
-    // the share of the day-length changes the atmosphere accounted for; the numbers themselves are the tiles below
+    // one sentence above the numbers: days above every earlier year, then a record El Niño push when there is one (the
+    // El Niño view has the test), else the share of the day-length changes the atmosphere accounted for; the numbers themselves are the tiles below
     var O = D.enso && D.enso.onset, now = D.check && D.check.now, s = "";
-    if (O && O.push_rank === 1) s = "Since El Niño set in (" + MON[parseInt(O.month.slice(5, 7), 10) - 1] + ") the atmosphere has made the day " +
+    if (W && W.above >= 5) s = "On " + W.above + " of the last " + W.days + " days in ERA5 the winds held more angular momentum than at that time of year in any year from " +
+      W.years[0] + " to " + W.years[1] + ".";
+    else if (O && O.push_rank === 1) s = "Since El Niño set in (" + MON[parseInt(O.month.slice(5, 7), 10) - 1] + ") the atmosphere has made the day " +
       fmt(O.push, 2) + " ms longer on average, the most for any " + O.months + "-month span since " + D.enso.fit[0] + ".";
     else if (now && now.significant) s = "Over the past year the atmosphere accounted for " + share(now.ve) + " of the " + D.check.n_head + "-day changes in the measured day length.";
     $("lede").textContent = s;
     setK("stamp", "IERS to " + dmy(D.lod.last_obs) + (D.init ? " · IFS-ENS " + D.init.slice(0, 10) + " " + D.init.slice(11, 13) + "Z" : "") + " · built " + D.made);
   }
 
+  function lastOf(v) { var i = v.length - 1; while (i > 0 && !num(v[i])) i--; return i; }
+  function topRange() {   // the strongest forecast day over any range, in standard deviations of a day
+    var R = D.budget.ranges_fc, best = null;
+    if (R) Object.keys(R.names).forEach(function (c) {
+      (R.series[c] || []).forEach(function (v, i) { var z = v / R.sd[c]; if (num(z) && (!best || Math.abs(z) > Math.abs(best.z))) best = { z: z, name: R.names[c], day: R.valid[i] }; });
+    });
+    return best;
+  }
+
   // ── the angular momentum itself ───────────────────────────────────────────
   // the wind term, not its anomaly: the seasonal cycle of each hemisphere and how the globe's total splits between them
-  function drawAam() {
+  function drawAam(a) {
+    var W = D.weeks || {};
+    if (a === "weeks" && W.valid) {
+      still("fig_aam", "aam_weeks");
+      var f = W.G.fc, n = f.mean.length, avg = function (v) { return v.slice(-7).reduce(function (s, x) { return s + x; }, 0) / 7; };
+      return setH("aam_line", "Globe, " + dmy(W.valid[n - 7]) + " to " + dmy(W.valid[n - 1]) + ": " + fmt(avg(f.mean), 1) + " " + AAM_U + " against a normal " +
+        fmt(avg(W.G.normal), 1) + ", from " + W.members + " AIFS-SUBS members.");
+    }
     var A = D.absolute; if (!A) return still("fig_aam");
-    still("fig_aam", "aam");
+    still("fig_aam", "aam_year");
     var words = [["G", "globe"], ["NH", "Northern Hemisphere"], ["SH", "Southern Hemisphere"]].map(function (q) {
-      var R = A[q[0]], e = R.obs.length - 1; while (e > 0 && !num(R.obs[e])) e--;
+      var R = A[q[0]], e = lastOf(R.obs);
       return q[1] + " " + fmt(R.obs[e], 1) + " (normal " + fmt(R.normal[A.span.indexOf(A.dates[e])], 1) + ")";
     });
     setH("aam_line", "ERA5, " + dmy(A.dates[A.dates.length - 1]) + ", in " + AAM_U + ": " + words.join("; ") + ".");
@@ -818,9 +676,9 @@
       return still("fig_tqskill", "tqskill_last_" + reg);
     }
     // skill: the significant days only; errors: every scored day
-    var drawn = parts.some(function (k) { return a === "skill" ? R[k].significant.some(Boolean) : R[k].rms.some(num); });
+    var drawn = parts.some(function (k) { return a === "torques" ? R[k].significant.some(Boolean) : R[k].rms.some(num); });
     if (!drawn) { setK("tq_line", REGN[reg] + ": not yet enough verified runs (" + span + ")."); return still("fig_tqskill"); }
-    if (a === "skill") {
+    if (a === "torques") {
       var B = R.both, upto = 0;
       while (upto < L.length && B.significant[upto]) upto++;
       var at = function (k, i) { return R[k].significant[i] ? share(R[k].ss[i]) : "none"; };
@@ -879,19 +737,19 @@
   }
 
   // ── track record ──────────────────────────────────────────────────────────
-  function drawSkill(a) {
-    var S = D.skill || {}, model = a || "AIFS-ENS", sl = (S.lod || {})[model], sa = (S.atm || {})[model];
+  function drawSkill() {
+    var S = D.skill || {}, model = S.shown, sl = (S.lod || {})[model], sa = (S.atm || {})[model];
     var any = function (s) { return s && s.significant.some(Boolean); };
     var ref = sl || sa, show = any(sl) || any(sa);
     $("t_skill").parentNode.style.display = show ? "" : "none";
     if (!ref) { setK("skill_line", "No archived " + model + " runs overlap the observations yet."); return still("fig_skill"); }
     setK("skill_line", model + ", " + ref.n_runs + " runs from " + dmy(ref.first) + " to " + dmy(ref.last) + ": " +
-         (any(sl) ? "the forecast change in day length beats no change at " + sl.significant.filter(Boolean).length + " of 15 leads against the IERS measurement." :
-          any(sa) ? "no lead beats no change against the IERS measurement yet, but " + sa.significant.filter(Boolean).length + " of 15 do against the atmosphere’s share (GFZ)." :
-          "no lead beats no change against the IERS measurement yet (too few runs or not significant)."));
-    still("fig_skill", show ? "skill_" + model.split("-")[0].toLowerCase() : null);
+         (any(sl) ? "the forecast change in day length beats holding the departure from normal at " + sl.significant.filter(Boolean).length + " of 15 leads against the IERS measurement." :
+          any(sa) ? "no lead beats holding the departure from normal against the IERS measurement yet, but " + sa.significant.filter(Boolean).length + " of 15 do against the atmosphere’s share (GFZ)." :
+          "no lead beats holding the departure from normal against the IERS measurement yet (too few runs or not significant)."));
+    still("fig_skill", show ? "skill" : null);
     if (!show) return;
-    var rows = "<tr><th>lead</th><th>skill (IERS), 95% interval</th><th>correlation</th><th>rms error / no change (ms)</th><th>skill (GFZ)</th></tr>";
+    var rows = "<tr><th>lead</th><th>skill (IERS), 95% interval</th><th>correlation</th><th>rms error / departure held (ms)</th><th>skill (GFZ)</th></tr>";
     S.leads.forEach(function (L, i) {
       if (!(sl && sl.significant[i]) && !(sa && sa.significant[i])) return;
       rows += "<tr><td>day " + L + "</td><td>" + (sl && sl.significant[i] ? fmt(sl.ss[i], 2) + ' <span class="ci">' + fmt(sl.lo[i], 2) + " to " + fmt(sl.hi[i], 2) + "</span>" : "–") +
@@ -939,7 +797,8 @@
     var peak = function (c) { return (R.series[c] || []).reduce(function (m, v) { return Math.abs(v) > Math.abs(m) ? v : m; }, 0) / (R.sd[c] || 1); };
     var top = Object.keys(R.names).sort(function (a, b) { return Math.abs(peak(b)) - Math.abs(peak(a)); })[0];
     setK("ranges_note", surgeNote(R));
-    setK("ranges_line", "Mountain torque anomaly by barrier, ERA5 for the last 60 days, then the IFS-ENS mean; the strongest forecast is " + R.names[top] + " at " + fmt(peak(top), 1, true) + "σ.");
+    setK("ranges_line", "Mountain torque anomaly by barrier, ERA5 for the last 60 days, then the IFS-ENS mean; the strongest forecast is " + R.names[top] + " at " + fmt(peak(top), 1, true) + "σ." +
+      (R.n_runs >= 10 ? " The forecasts’ standing offset from ERA5 is taken off (Himalaya " + fmt(R.offset.HIM, 0, true) + ", Andes " + fmt(R.offset.AND, 0, true) + " Hadley)." : ""));
     still("fig_ranges", "ranges");
   }
 
@@ -958,40 +817,24 @@
     still("fig_zonal", "zonal");
   }
 
-  // ── phase ─────────────────────────────────────────────────────────────────
-  function drawPhase() {
-    var O = D.orbit; if (!O) { setK("phase_line", "No phase data in this build."); return still("fig_phase"); }
-    var words = [["nh", "Northern Hemisphere"], ["sh", "Southern Hemisphere"]].map(function (h) {
-      var o = O[h[0]], e = o.m.length - 1;
-      return h[1] + " " + (o.m[e] > 0 ? "high" : "low") + " and " + (o.dm[e] > 0 ? "rising" : "falling") + " by day 15";
-    });
-    setK("phase_line", words.join("; ") + ".");
-    still("fig_phase", "phase");
-  }
-
   function render(s) {
     last = s; if (!D || !s) return;
     try {
-      if (s.p === "how") drawHow();
-      else if (s.p === "aam") drawAam();
+      if (s.p === "aam") drawAam(s.a);
       else if (s.p === "lod") drawLod(s.a, s.b);
       else if (s.p === "check") drawCheck(s.a, s.b);
       else if (s.p === "water") drawWater(s.a);
       else if (s.p === "enso") drawEnso(s.a);
-      else if (s.p === "outlook") drawOutlook();
-      else if (s.p === "meter") drawMeter();
-      else if (s.p === "skill") drawSkill(s.a);
-      else if (s.p === "budget") drawBudget(s.a, s.b);
+      else if (s.p === "budget") ({ spin: drawMeter, runs: function () { drawRuns(s.b); } }[s.a] || function () { drawBudget(s.b, s.c); })();
       else if (s.p === "ranges" && s.a !== "maps") drawRanges();
-      else if (s.p === "runs") drawRuns(s.a);
-      else if (s.p === "tqskill") drawTq(s.a, s.b || "G");
       else if (s.p === "zonal" && s.a !== "loop") drawZonal();
-      else if (s.p === "phase") drawPhase();
+      else if (s.p === "skill") { if (s.a === "day") drawSkill(); else drawTq(s.a, s.b || "G"); }
     } catch (e) { if (window.console) console.error(e); }
   }
   window.STAGE.onRender = render;
   fetch("assets/sst/data/aam_page.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (j) {
     D = j; header(); render(last);
+    if (!(j.weeks || {}).valid) { window.STAGE.noWeeks = true; if (window.STAGE.refresh) window.STAGE.refresh(); }
   }).catch(function (e) { $("lede").textContent = e === 404 ? "The page\u2019s data are not published yet." : "The data did not load."; });
 })();
 </script>
