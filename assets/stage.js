@@ -30,7 +30,8 @@
    A list item may stand for several products that belong together (a family): its fifth element is their option
    row {label, items: [[product id, pill label], ...]}, the item's own product first. The list then has one entry, a
    row above the product's own rows switches between the members (their shared choices carry over), and each member
-   keeps its own id in the hash, so links to it stay as they were.
+   keeps its own id in the hash, so links to it stay as they were. A member may be a view of another page ("/page.html#view").
+   STAGE.oneList = true: pages that share one list step through all of it, from page to page.
    Selection lives in the hash (#product/a/b/c); with the focus in the viewer ← → step the deepest option row and,
    in the list of plots, ↑ ↓ the product. */
 (function () {
@@ -42,18 +43,21 @@
   // one list (STAGE.open: the groups that stay open beside the selected one's)
   function away(id) { return id.charAt(0) === "/"; }
   var KEEP = S.open || [];
-  var ORDER = []; GROUPS.forEach(function (g) { g.items.forEach(function (p) { if (!away(p[0])) ORDER.push(p[0]); }); });
+  // (STAGE.oneList: the pages step through that list as one, so its links count and are stepped to as well)
+  var ORDER = []; GROUPS.forEach(function (g) { g.items.forEach(function (p) { if (S.oneList || !away(p[0])) ORDER.push(p[0]); }); });
   var FIND = GROUPS.reduce(function (n, g) { return n + g.items.length; }, 0) >= 12;
-  // families: member product id -> its list item's id and option row; ALL = every product behind the list
+  // families: member product id -> its list item's id and option row; ALL = every product of this page behind the list
   var FAM = {}, ALL = [];
   GROUPS.forEach(function (g) { g.items.forEach(function (p) {
-    if (away(p[0])) return;
-    if (!p[4]) { ALL.push(p[0]); return; }
-    p[4].items.forEach(function (m) { FAM[m[0]] = { lead: p[0], row: p[4] }; ALL.push(m[0]); });
+    (p[4] ? p[4].items : [p]).forEach(function (m) {
+      if (away(m[0])) return;
+      if (p[4]) FAM[m[0]] = { lead: p[0], row: p[4] };
+      ALL.push(m[0]);
+    });
   }); });
   function lead(id) { return FAM[id] ? FAM[id].lead : id; }
   function members(id) { return FAM[id] ? FAM[id].row.items.map(function (m) { return m[0]; }) : [id]; }
-  var sel = { p: ORDER[0], a: null, b: null, c: null };
+  var sel = { p: ALL[0], a: null, b: null, c: null };
   var $ = function (id) { return document.getElementById(id); };
   var mounted = null, mountedHome = null, mountedShown = false, pinMax = 0, wanted = null, deferHash = null;
   addEventListener("load", function () {
@@ -377,7 +381,7 @@
     if (items.length < 2) return null;
     host.setAttribute("role", "group");
     var l = document.createElement("span"); l.className = "seg-label"; l.textContent = fam.row.label || "Show"; l.id = host.id + "-l"; host.appendChild(l); host.setAttribute("aria-labelledby", l.id);
-    function go(id) { wanted = null; sel = { p: id, a: sel.a, b: sel.b, c: sel.c }; render(); }
+    function go(id) { if (away(id)) { location.href = id; return; } wanted = null; sel = { p: id, a: sel.a, b: sel.b, c: sel.c }; render(); }
     if (asMenu(items.length)) {
       var m = document.createElement("select"); m.className = "opt-menu"; m.setAttribute("aria-labelledby", l.id);
       items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; m.appendChild(o); });
@@ -456,8 +460,8 @@
   // gated products: a page whose cards hide themselves when their data is missing
   // (seasonal.html) marks them gated; a hidden one drops out of the rail and is never put on the stage
   // STAGE.allow(id): a page whose products depend on a choice made on it (the model, on subseasonal.html)
-  function available(id) { var q = P[id]; if (q && S.allow && !S.allow(id)) return false; if (!q || !q.gated || !q.dom) return !!q; var el = $(q.dom()); return !!el && !el.hidden; }
-  function firstAvailable() { for (var i = 0; i < ALL.length; i++) if (available(ALL[i])) return ALL[i]; return ORDER[0]; }
+  function available(id) { if (away(id)) return true; var q = P[id]; if (q && S.allow && !S.allow(id)) return false; if (!q || !q.gated || !q.dom) return !!q; var el = $(q.dom()); return !!el && !el.hidden; }
+  function firstAvailable() { for (var i = 0; i < ALL.length; i++) if (available(ALL[i])) return ALL[i]; return ALL[0]; }
   // The control that had the focus is rebuilt by a render (the option pills, the figure); the focus goes to its
   // successor (the pressed pill of the same row, the selected plot in the list, the new figure), so a keyboard user
   // keeps their place and the next arrow key still reaches the viewer.
@@ -613,7 +617,7 @@
     render();
   }
   function stepPlot(dir) {                 // past a row's end: the entry's next plot (its family), then the next entry
-    var ms = members(lead(sel.p)).filter(available), q = ms[ms.indexOf(sel.p) + dir];
+    var ms = members(sel.p).filter(available), q = ms[ms.indexOf(sel.p) + dir];
     if (q) choose(q); else stepProduct(dir);
   }
   function syncRail() {
@@ -734,7 +738,7 @@
     // a view moved to another page: its own state (#kelvin/hov) follows it when the new place is a bare view
     // ("/page.html#view", not a page or a view with a state of its own)
     var to = AL[h[0]], at = to.indexOf("#");
-    if (to.charAt(0) === "/") { location.replace(to + (h.length > 1 && at > 0 && to.indexOf("/", at) < 0 ? "/" + h.slice(1).join("/") : "")); return [ORDER[0]]; }
+    if (to.charAt(0) === "/") { location.replace(to + (h.length > 1 && at > 0 && to.indexOf("/", at) < 0 ? "/" + h.slice(1).join("/") : "")); return [ALL[0]]; }
     var n = AL[h[0]].split("/");
     if (h.length > 1) { n = n.concat(h.slice(1)); history.replaceState(null, "", "#" + n.join("/")); }
     return n;
@@ -783,7 +787,7 @@
   if (h[0] && P[h[0]]) {
     sel = fromHash(h);
     if (!available(h[0])) wanted = { p: h[0], a: sel.a, b: sel.b, c: sel.c, until: Date.now() + 12000 };
-  } else if (!available(ORDER[0])) wanted = { p: ORDER[0], a: null, b: null, c: null, until: Date.now() + 12000 };
+  } else if (!available(ALL[0])) wanted = { p: ALL[0], a: null, b: null, c: null, until: Date.now() + 12000 };
   // (no link: a first view that is a gated card still loading its data is opened once it shows, as a deep link is)
   render();
 })();

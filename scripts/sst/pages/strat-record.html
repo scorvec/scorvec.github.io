@@ -129,7 +129,7 @@
 window.STAGE = {
   guide: "/guides/strat-record.html",
   rows: ["View", "Level"],
-  groups: STRAT_NAV.groups("record"),
+  groups: STRAT_NAV.groups("record"), oneList: true, menuOver: 6, many: 4,
   products: {
   qbo: {label: "QBO from radiosondes", a: {label: "View", items: [["section","Time–height section"],["phase","Where the cycle is now"],["descent","How fast it descends"],["cycles","This cycle against the record"],["stations","Latest month by station"]]},
           dom: function (a) { return a === "stations" ? "dom-qbostations" : null; },

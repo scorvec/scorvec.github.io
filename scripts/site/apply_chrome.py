@@ -264,9 +264,9 @@ PRODUCTS = [
                         "Polar vortex and SSW outlook",
                         "Is a sudden warming coming in the next 15 days, what kind of event it is and whether it will reach the surface, with every chart "
                         "behind the answer: each model's vortex to day 15, GEPS and GEFS to day 35 and AIFS-SUBS to day 46, every member's 10 hPa height, the 100 hPa heat flux, "
-                        "waves 1 and 2, the E–P flux, the polar-cap height from the ground to 10 hPa, and the AO and NAO.",
+                        "waves 1 and 2, the E–P flux, the polar-cap height from the ground to 10 hPa, and the AO and NAO; and SEAS5 for the season ahead.",
                         "Twice daily",
-                        "Sudden-warming odds and the vortex, days 1–46",
+                        "Sudden-warming odds, every vortex forecast, the season ahead",
                     ),
                     (
                         "/stratosphere.html#z10m/aifssubs//one/1",
@@ -276,13 +276,6 @@ PRODUCTS = [
                         "wind, heat flux and Arctic Oscillation; or every member's 10 hPa height side by side.",
                         "Daily",
                         "One member at a time, from 10 hPa to the ground",
-                    ),
-                    (
-                        "/stratosphere.html#s5vortex",
-                        "The season ahead",
-                        "SEAS5's vortex, QBO, annular mode and sudden-warming risk for the months ahead.",
-                        "Monthly",
-                        "The winter's vortex and sudden-warming risk, SEAS5",
                     ),
                     (
                         "/strat-models.html",
@@ -301,19 +294,11 @@ PRODUCTS = [
                 [
                     (
                         "/strat-record.html#qbo",
-                        "The QBO and today's analyses",
-                        "The QBO from radiosondes since the 1950s and its zero-wind line forecast, the Brewer–Dobson circulation, the water-vapour tape "
-                        "recorder and the age of air.",
+                        "QBO and past winters",
+                        "The QBO from radiosondes since the 1950s and its zero-wind line forecast, every winter and sudden warming since 1980 with what "
+                        "followed at the surface, this winter's odds from the QBO and ENSO, and the Brewer–Dobson circulation.",
                         "Daily",
-                        "The QBO and the Brewer–Dobson circulation",
-                    ),
-                    (
-                        "/strat-record.html#shwinters",
-                        "History and studies",
-                        "Every winter and sudden warming since 1980 in MERRA-2 and 15,000 more in CMIP6, with what followed at the surface, and this "
-                        "winter's odds from the QBO and ENSO.",
-                        "Static",
-                        "Every winter and warming since 1980",
+                        "The QBO, every warming since 1980, the circulation",
                     ),
                 ],
             ),
@@ -915,9 +900,7 @@ CARD_STEMS = {
     "/torque-enso.html": "aam",
     "/solar-strat.html": "stratosphere_shwinters",
     "/stratosphere.html#z10m/aifssubs//one/1": "stratosphere_members",
-    "/stratosphere.html#s5vortex": "stratosphere_vortex35",
     "/strat-record.html#qbo": "stratosphere_qbo",
-    "/strat-record.html#shwinters": "stratosphere_shwinters",
 }
 
 

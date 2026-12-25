@@ -195,9 +195,8 @@
               <div>
                 <h3>Forecasts</h3>
                 <ul>
-                  <li><a href="/ssw.html" aria-current="page"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–46</span></a></li>
+                  <li><a href="/ssw.html" aria-current="page"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
                   <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
-                  <li><a href="/stratosphere.html#s5vortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex and sudden-warming risk, SEAS5</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
               </div>
@@ -206,8 +205,7 @@
               <div>
                 <h3>Analyses and history</h3>
                 <ul>
-                  <li><a href="/strat-record.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">The QBO and the Brewer–Dobson circulation</span></a></li>
-                  <li><a href="/strat-record.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
                 </ul>
               </div>
             </div>
@@ -374,7 +372,7 @@
         <span class="hfx-row"><span class="seg-label" id="rfxShowL">Show</span><span class="pills" id="rfxShow" role="group" aria-labelledby="rfxShowL"></span></span>
         <span class="hfx-row" id="rfxModelRow"><span class="seg-label" id="rfxModelL">Model</span><span class="pills" id="rfxModel" role="group" aria-labelledby="rfxModelL"></span></span>
       </div>
-      <div class="img-wrap hfx-wrap" id="rfxWrap"><a href="/stratosphere.html#refract"><img src="/assets/sst/refractive_gefs.webp" alt="Refractive index for waves 1 and 2 from GEFS, days 0 to 15" loading="lazy"></a></div>
+      <div class="img-wrap hfx-wrap" id="rfxWrap"></div>
       <div class="tblwrap"><table class="rec" id="t_ref"></table></div>
     </section>
 
@@ -391,6 +389,12 @@
     </section>
 
   </div>
+<template id="about-refract">
+<p class="chart-sources">Matsuno, T. (1970), Vertical propagation of stationary planetary waves in the winter Northern Hemisphere, <i>J. Atmos. Sci.</i> 27, 871&ndash;883 &middot; Andrews, D.&nbsp;G., Holton, J.&nbsp;R. and Leovy, C.&nbsp;B. (1987), <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Perlwitz, J. and Harnik, N. (2003), Observational evidence of a stratospheric influence on the troposphere by planetary wave reflection, <i>J. Climate</i> 16, 3011&ndash;3026 &middot; NOAA GEFS (AWS Open Data) &middot; MERRA-2 (NASA GMAO) &middot; updated with each GEFS E&ndash;P flux run</p>
+</template>
+<template id="about-region">
+<p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236 &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
+</template>
 </main>
 
 <script>
@@ -625,7 +629,7 @@
 </script>
 <script>
 // a view's charts behind two rows of buttons: what to show, then the models that have it. A show is
-// [id, label, models, kind ("img" | "frame"), path(model), hub view(model), aspect ratio of a frame]
+// [id, label, models, kind ("img" | "frame"), path(model), hub view(model) (none: the chart is shown here alone), aspect ratio of a frame]
 (function () {
   var NAME = { aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS", all: "Days 1–15, four ensembles" }, FOUR = ["aifs", "ifs", "gefs", "geps"];
   function loop(r, regions) { return "/sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + (regions ? "&regions=" + r + "&start=0" : ""); }
@@ -648,7 +652,7 @@
       var alt = sh[1] + (sel.m ? ", " + NAME[sel.m] : ""), el;
       if (sh[3] === "frame") { el = document.createElement("iframe"); el.title = alt; el.src = sh[4](sel.m); el.style.aspectRatio = sh[6]; }
       else {
-        el = document.createElement("a"); el.href = "/stratosphere.html#" + sh[5](sel.m);
+        el = document.createElement(sh[5] ? "a" : "div"); if (sh[5]) el.href = "/stratosphere.html#" + sh[5](sel.m);
         var img = document.createElement("img"); img.alt = alt; img.src = sh[4](sel.m) + "?v=" + new Date().toISOString().slice(0, 13); el.appendChild(img);
       }
       wrap.innerHTML = ""; wrap.appendChild(el);
@@ -668,9 +672,8 @@
     ["runs", "Run to run", FOUR, "img", function (m) { return "/assets/sst/runs/heatflux_" + m + ".webp"; }, function (m) { return "heatflux/nh/" + m + "/runs"; }],
     ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + m + "_heatflux100_nh.webp"; }, function (m) { return "heatflux35/nh/" + m; }]]);
   charts("rfx", [
-    ["refract", "Refractive index, GEFS", null, "img", function () { return "/assets/sst/refractive_gefs.webp"; }, function () { return "refract"; }],
-    ["reflect", "Regional reflection, every ensemble", null, "img", function () { return "/assets/sst/reflection_index.webp"; }, function () { return "reflect"; }],
-    ["epflux", "E–P flux, GEFS", null, "frame", function () { return loop("epflux_gefs", false); }, null, "1259/700"]]);
+    ["refract", "Refractive index, GEFS", null, "img", function () { return "/assets/sst/refractive_gefs.webp"; }],
+    ["reflect", "Regional reflection, every ensemble", null, "img", function () { return "/assets/sst/reflection_index.webp"; }]]);
   charts("sfx", [
     ["descent", "Propagation monitor, every ensemble", null, "img", function () { return "/assets/sst/ssw_imprint.webp"; }, function () { return "descent"; }],
     ["reach", "How far down", ["aifs", "ifs"], "img", function (m) { return "/assets/sst/dwatch_reach_" + m + ".webp"; }, function (m) { return "dwatch/reach/" + m; }],
@@ -678,7 +681,7 @@
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
-<script src="/assets/strat_nav.js?v=92e256cc4f"></script>
+<script src="/assets/strat_nav.js?v=fbc412f931"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
@@ -686,14 +689,14 @@
   // [id, gated: the card's script shows it once its data is here]
   var VIEWS = [["ssw", false], ["checklist", true], ["kind", false], ["reflect", false], ["surface", false]];
   var groups = STRAT_NAV.groups("outlook"), products = {};
-  groups.forEach(function (g) { g.items.forEach(function (p) {
-    var v = VIEWS.filter(function (q) { return q[0] === p[0]; })[0];
-    if (v) products[v[0]] = { label: p[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
-  }); });
-  window.STAGE = { guide: "/guides/ssw.html", groups: groups, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw" } };  // clock, weeks35: views retired 2026-12, their old links land here
+  groups.forEach(function (g) { g.items.forEach(function (p) { (p[4] ? p[4].items : []).forEach(function (m) {
+    var v = VIEWS.filter(function (q) { return q[0] === m[0]; })[0];
+    if (v) products[v[0]] = { label: p[1] + " " + m[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
+  }); }); });
+  window.STAGE = { guide: "/guides/ssw.html", groups: groups, oneList: true, many: 4, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw" } };  // clock, weeks35: views retired 2026-12, their old links land here
 })();
 </script>
-<script src="/assets/stage.js?v=26bc5391ad" defer></script>
+<script src="/assets/stage.js?v=f663f2a2ec" defer></script>
 
 <!-- sf:start -->
 <footer class="sf">

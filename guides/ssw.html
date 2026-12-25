@@ -181,9 +181,8 @@
               <div>
                 <h3>Forecasts</h3>
                 <ul>
-                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds and the vortex, days 1–46</span></a></li>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
                   <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
-                  <li><a href="/stratosphere.html#s5vortex"><span class="sh-t">The season ahead</span><span class="sh-d">The winter's vortex and sudden-warming risk, SEAS5</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
               </div>
@@ -192,8 +191,7 @@
               <div>
                 <h3>Analyses and history</h3>
                 <ul>
-                  <li><a href="/strat-record.html#qbo"><span class="sh-t">The QBO and today's analyses</span><span class="sh-d">The QBO and the Brewer–Dobson circulation</span></a></li>
-                  <li><a href="/strat-record.html#shwinters"><span class="sh-t">History and studies</span><span class="sh-d">Every winter and warming since 1980</span></a></li>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
                 </ul>
               </div>
             </div>
@@ -288,7 +286,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › SSW outlook</p>
   <h1>How a sudden stratospheric warming is forecast: methods</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/ssw.html">Open the SSW outlook</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>The answers</dt><dd><a href="#ssw">Is a sudden warming forecast?</a><a href="#kind">What kind of event</a><a href="#reflect">Reflection or absorption</a><a href="#surface">Will it reach the troposphere?</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>The answers</dt><dd><a href="#ssw">Is a sudden warming forecast?</a><a href="#kind">What kind of event</a><a href="#reflect">Reflection or absorption</a><a href="#refract">Refractive index</a><a href="#region">Regional reflection index</a><a href="#surface">Will it reach the troposphere?</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>Every number on this page is read from the stratosphere products&rsquo; own output; the figures open the full
@@ -406,6 +404,67 @@ decide. In CMIP6, a reflective upper stratosphere was followed by the opposite o
 <span data-r="mx_n">&ndash;</span> regional reflection events in ERA5 (December&ndash;March), the East Pacific
 Oscillation turned negative (<span data-r="mx_epo">&ndash;</span>) and North America cooled
 (<span data-r="mx_tna">&ndash;</span>).</p>
+</section>
+
+<section id="refract" data-fig="reflect">
+<h3>Refractive index</h3>
+<p class="open"><a href="/ssw.html#reflect">Open this figure</a></p>
+<p><b>Reading it.</b> The refractive index a&sup2;n&sup2; describes the planetary waves&rsquo; waveguide, the way a lens
+guides light. Stationary waves travel where it is <b>positive</b> (blue) and bend toward higher values. Where it
+is <b>negative</b> (grey, inside the red zero line) they cannot travel, and they fade over a short distance.
+Where the wind is easterly or zero (blank) they meet a <b>critical line</b> and are absorbed. The top row is
+wave-1 and the bottom row wave-2. Wave-2&rsquo;s guide is narrower (the k&sup2;/cos&sup2;&phi; term), so the
+polar cap closes to it first. Three patterns matter: a corridor of positive values from the tropopause up into
+the vortex lets waves reach and weaken it; positive values only on the subtropical side turn them away from
+the pole; and a negative layer over the polar cap, above a positive one, can turn them back down.</p>
+<p><b>Reflection or not.</b> The picture alone does not say whether waves are being reflected. Over a strong jet core
+the index stays positive, because the jet sharpens its own potential-vorticity gradient, and next to a critical
+line it runs off to &plusmn;infinity. So each wave-1 panel also gives the wind at 60&deg;N at 1&nbsp;hPa minus
+10&nbsp;hPa. A negative value (the wind weaker aloft) is the reflecting configuration (after Perlwitz and Harnik
+2003, whose index is 2 minus 10&nbsp;hPa over 58&ndash;74&deg;N); read it with the sign of the heat flux in the <i>Regional reflection index</i> and <i>Eddy heat
+flux</i> items.</p>
+<p><b>How it is computed.</b> Following Matsuno (1970) and Andrews, Holton and Leovy (1987):
+a&sup2;n&sup2;&nbsp;=&nbsp;a&nbsp;q&#772;<sub>&phi;</sub>/&#363;&nbsp;&minus;&nbsp;k&sup2;/cos&sup2;&phi;&nbsp;&minus;&nbsp;a&sup2;f&sup2;/(4N&sup2;H&sup2;),
+where q&#772;<sub>&phi;</sub>&nbsp;=&nbsp;2&Omega;&nbsp;cos&phi;&nbsp;&minus;&nbsp;[(&#363;&nbsp;cos&phi;)<sub>&phi;</sub>/(a&nbsp;cos&phi;)]<sub>&phi;</sub>&nbsp;&minus;&nbsp;(a&nbsp;f&sup2;/&rho;)(&rho;&nbsp;&#363;<sub>z</sub>/N&sup2;)<sub>z</sub>
+is the meridional gradient of the zonal-mean potential vorticity. It uses the GEFS ensemble-mean zonal wind
+(the control and 30 members) and the hemispheric-mean potential temperature for N&sup2;, on log-pressure height
+with H&nbsp;=&nbsp;7&nbsp;km, at days 0, 5, 10 and 15, from 300 to 1&nbsp;hPa. The wind is smoothed over
+3&deg; of latitude before the derivatives. The index is then smoothed over 3&deg; of latitude and with a
+1-2-1 filter in the vertical, and masked equatorward of 20&deg; and poleward of 82&deg;.</p>
+<p><b>Limits.</b> The index is linear and assumes the wind changes slowly compared with a wavelength, which fails near
+critical lines and sharp jets. The ensemble-mean wind is smoother than any one member&rsquo;s, so late leads
+show a broader, blander guide. On five MERRA-2 cases, the extent of negative index at 1&ndash;5&nbsp;hPa over
+58&ndash;74&deg;N did not separate three regional reflection onsets (25 January 2018, 4 February 2020, 6 February
+2025) from the absorbing Novembers of 2009 and 2016, which had as much. The 1 minus 10&nbsp;hPa shear was
+lower at all three onsets (&minus;2, &minus;1 and +17&nbsp;m/s, averaged over five days either side) than in
+2009 and 2016 (+28 and +35). That is why the panels give the shear, not a share of grey. Five cases are a check
+on the method, not a test of skill.</p>
+<p class="src"><b>Sources.</b> Matsuno, T. (1970), Vertical propagation of stationary planetary waves in the winter Northern Hemisphere, <i>J. Atmos. Sci.</i> 27, 871&ndash;883 &middot; Andrews, D.&nbsp;G., Holton, J.&nbsp;R. and Leovy, C.&nbsp;B. (1987), <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Perlwitz, J. and Harnik, N. (2003), Observational evidence of a stratospheric influence on the troposphere by planetary wave reflection, <i>J. Climate</i> 16, 3011&ndash;3026 &middot; NOAA GEFS (AWS Open Data) &middot; MERRA-2 (NASA GMAO) &middot; updated with each GEFS E&ndash;P flux run</p>
+</section>
+
+<section id="region" data-fig="reflect">
+<h3>Regional reflection index</h3>
+<p class="open"><a href="/ssw.html#reflect">Open this figure</a></p>
+<p>Planetary waves leave the troposphere mostly over Siberia and the North Pacific. When the stratosphere above turns
+them back, they come down over Canada, and the troposphere below answers with a ridge over Alaska and cold air
+over North America (Messori et&nbsp;al. 2022). The index is the contrast between the two: v*T* (the eddy heat
+flux, departures from the zonal mean) at 100&nbsp;hPa over <b>Siberia</b> (45&ndash;75&deg;N,
+140&ndash;200&deg;E) and over <b>Canada</b> (45&ndash;75&deg;N, 230&ndash;280&deg;E), each standardised by its ERA5
+1991&ndash;2020 day-of-year mean and standard deviation: RI&nbsp;=&nbsp;z(Siberia)&nbsp;&minus;&nbsp;z(Canada). An
+<b>event</b> is RI above 1 for ten days or more with the Siberian flux upward and the Canadian downward on
+average over it.</p>
+<p><b>What followed in ERA5.</b> Since 1990 there have been 32 such events in December&ndash;March, just under one a
+winter. Against random onsets in the same months, the East Pacific Oscillation fell to &minus;0.43&nbsp;sd over
+days 1&ndash;5 (p&nbsp;=&nbsp;0.006) and &minus;0.49&nbsp;sd over days 6&ndash;12 (p&nbsp;=&nbsp;0.002), and
+North America went from +1.6&nbsp;K warm before onset to &minus;1.9&nbsp;K over days 6&ndash;12
+(p&nbsp;=&nbsp;0.0005): the Pacific Trough to Alaskan Ridge sequence Messori et&nbsp;al. found.</p>
+<p><b>Reading it.</b> A large index can come from a burst of upward flux over Siberia alone, with little coming down
+over Canada; the lower panels show which box carries it. Their third criterion, a reflecting upper stratosphere
+(the wind at 60&deg;N weaker at 1&nbsp;hPa than at 10&nbsp;hPa), is checked on GEFS, the only ensemble here
+with winds that high. The share of members with an event needs the members&rsquo; own boxes, which each model&rsquo;s
+heat-flux run now carries. Messori&rsquo;s events are December&ndash;March; outside those months the index is
+shown for the record, and the ERA5 results above do not apply to it.</p>
+<p class="src"><b>Sources.</b> Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236 &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
 </section>
 
 <section id="surface">
