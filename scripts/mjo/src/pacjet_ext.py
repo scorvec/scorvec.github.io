@@ -21,8 +21,7 @@ NOAA publishes a 00Z run's days 16-35 about a day later, so the run is the previ
 A week in which both jet indices passed also gets the phase diagram (assets/sst/pacjet_gefs_phase.webp): its members
 in the plane of the two indices, the share of them in each phase (pacjet_core.phase_of of the weekly means) against
 ERA5's share of 7-day means in that phase in the week's month and its neighbours (binomial test of the members' count,
-Benjamini-Hochberg at FDR_Q over the phases), and the AIFS-ENS mean's days 0-15 leading in where it is read on the
-same month's patterns. With week 4's extension index as well, what the two weeks' mean indices imply over North America
+Benjamini-Hochberg at FDR_Q over the phases). With week 4's extension index as well, what the two weeks' mean indices imply over North America
 (build_pacjet_implied_wk.render -> assets/sst/pacjet_gefs_implied.webp), November to March.
 """
 
@@ -215,7 +214,7 @@ def render(doc: dict, skill: dict, out: Path) -> None:
     house.apply()
     names = [k for k in J.TARGETS if any(k in row["targets"] for row in doc["weeks"])]
     run = pd.Timestamp(doc["init"][:10])
-    fig, axes = plt.subplots(1, len(names), figsize=(4.6 * len(names) + 0.6, 5.6), squeeze=False)
+    fig, axes = plt.subplots(1, len(names), figsize=(5.4 * len(names) + 0.6, 6.4), squeeze=False)
     rng = np.random.default_rng(0)
     longest = max(sum(name in row["targets"] for row in doc["weeks"]) for name in skill["targets"])
     for ax, name in zip(axes[0], names, strict=True):
@@ -231,8 +230,8 @@ def render(doc: dict, skill: dict, out: Path) -> None:
             col = (house.WARM if t["mean"] > 0 else house.COOL) if t["sig"] else house.MUTED
             ax.plot([i, i], [t["p10"], t["p90"]], color=col, lw=2.2, zorder=3, solid_capstyle="round")
             ax.plot([i - 0.3, i + 0.3], [t["mean"]] * 2, color=col, lw=3.2, zorder=4, solid_capstyle="round")
-            lean = f"{t['above']:.0%} above normal" if t["mean"] > 0 else f"{1 - t['above']:.0%} below normal"
-            note = lean if t["sig"] else "no clear lean"
+            lean = f"{t['above']:.0%}\nabove normal" if t["mean"] > 0 else f"{1 - t['above']:.0%}\nbelow normal"
+            note = lean if t["sig"] else "no\nclear lean"
             ax.annotate(
                 note, (i, 1.0), xycoords=("data", "axes fraction"), xytext=(0, -4), textcoords="offset points",
                 ha="center", va="top", fontsize=9.5, color=col,
@@ -243,7 +242,7 @@ def render(doc: dict, skill: dict, out: Path) -> None:
             [f"Week {r['week']}\n{pd.Timestamp(r['from']):%-d %b} – {pd.Timestamp(r['to']):%-d %b}" for r in rows]
         )
         ax.set_xlim(-0.6, longest - 0.4)  # every panel the same scale
-        lim = 1.25 * max([*sd, *(abs(v) for r in rows for v in r["targets"][name]["members"])])
+        lim = 1.45 * max([*sd, *(abs(v) for r in rows for v in r["targets"][name]["members"])])
         ax.set_ylim(-lim, lim)
         ax.set_ylabel(NAMES[name][1])
         ms = skill["targets"][name]["msss"]
@@ -265,13 +264,13 @@ def render(doc: dict, skill: dict, out: Path) -> None:
         "way (sign test, 10 % false discovery rate). Grey band: ±1 standard deviation of ERA5's weekly values.",
         fontsize=9, color=house.MUTED,
     )  # fmt: skip
-    fig.tight_layout(rect=(0, 0.04, 1, 0.94))
+    fig.tight_layout(rect=(0, 0.09, 1, 0.95))
     house.clear(fig, 110)
     fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
 
 
-def render_phase(doc: dict, lead_in: Path, out: Path) -> None:
+def render_phase(doc: dict, out: Path) -> None:
     """The phase diagram of the weeks that carry both indices (the first of them drawn)."""
     import matplotlib
 
@@ -305,12 +304,6 @@ def render_phase(doc: dict, lead_in: Path, out: Path) -> None:
             px, py, PC.PHASE_LABEL[name], ha=ha, va=va, fontsize=11, fontweight="bold", color=PH_COL[name], zorder=8,
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5},
         )  # fmt: skip
-    lead = json.loads(lead_in.read_text()) if lead_in.exists() else {}
-    if lead.get("basis_month") == row["month"] and pd.Timestamp(lead["init"][:10]) >= run:
-        tr = np.array(lead["pc_mean"])
-        ax.plot(tr[:, 0], tr[:, 1], color=house.MUTED, lw=1.4, zorder=3, label="AIFS-ENS mean, days 0–15 (daily)")
-        ax.scatter(tr[0, 0], tr[0, 1], s=26, color="white", edgecolor=house.MUTED, zorder=4)
-        ax.scatter(tr[-1, 0], tr[-1, 1], s=26, color=house.MUTED, zorder=4)
     ax.scatter(
         x,
         y,
@@ -384,7 +377,7 @@ def main() -> int:
     fig = out / "pacjet_ext.webp"
     phase = out / "pacjet_gefs_phase.webp"
     if any("phase" in row for row in doc["weeks"]):
-        render_phase(doc, out / "data" / "pacjet_aifs.json", phase)
+        render_phase(doc, phase)
     else:
         phase.unlink(missing_ok=True)
     implied = out / "pacjet_gefs_implied.webp"

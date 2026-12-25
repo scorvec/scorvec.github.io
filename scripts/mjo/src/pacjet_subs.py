@@ -178,7 +178,7 @@ def live(a) -> int:
         return 0
     ref = xr.open_dataset(REF / "pacjet_ref.nc").load()
     with np.load(a.npz) as z, np.load(a.clim) as c:
-        u = GD.unpack("u200", z["w_u200"])[:, FIRST : FIRST + len(WEEKS)]
+        u = sector(GD.unpack("u200", z["w_u200"]))[:, FIRST : FIRST + len(WEEKS)]
         daily = sector(c["d_u200"].astype("float64"))
     clim = np.stack([daily[p - 1 : q].mean(0) for p, q in WEEKS])
     drift = np.stack([skill["targets"][k]["drift"] for k in NAMES], -1)
@@ -206,9 +206,7 @@ def live(a) -> int:
     if any(r["targets"] for r in doc["weeks"]):
         X.render(doc, skill, out / "pacjet_aifssubs_ext.webp")
     if any("phase" in r for r in doc["weeks"]):
-        X.render_phase(
-            doc, HERE.parents[2] / "assets" / "sst" / "data" / "pacjet_aifs.json", out / "pacjet_aifssubs_phase.webp"
-        )
+        X.render_phase(doc, out / "pacjet_aifssubs_phase.webp")
     (out / "data" / "pacjet_aifssubs.json").write_text(json.dumps(doc, separators=(",", ":")) + "\n")
     for r in doc["weeks"]:
         print(r["week"], r["from"], {k: (t["mean"], t["above"], t["sig"]) for k, t in r["targets"].items()})
