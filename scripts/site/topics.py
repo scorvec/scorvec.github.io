@@ -747,30 +747,30 @@ can be followed without averaging over a wavelength.</p>
 <h2>How to read it</h2>
 <ul>
 <li>Arrows arcing along the jet are a wave train; follow them to see where a disturbance will be felt next.</li>
-<li>Where the arrows converge and slow down, the wave amplifies: that is where ridges build and blocks form.</li>
-<li>A packet arcing from the subtropical Pacific toward North America is often tropical heating reaching the
-extratropics; the live map starts at 20° latitude.</li>
+<li>Arrows running into a ridge or trough feed it from upstream; arrows leaving it carry its energy on.</li>
+<li>Where the arrows converge, wave activity is building up. A ridge or a trough can grow there, though storms, heating
+and energy from below, which the horizontal flux leaves out, matter too.</li>
+<li>The background matters. Against the 1991–2020 normal, a standing wave such as El Niño's shows; against the last few
+weeks' mean it disappears and only what is changing is left.</li>
 </ul>
 
-<h2>The live forecast</h2>
+<h2>The live maps</h2>
 <p>The flux is computed at 250 hPa, the level of the jet core and the stationary-wave maximum, for each of the 51 AIFS
-ensemble members at every day to day 15, and then averaged. Because the flux is quadratic in $\psi'$, the flux of the
-ensemble mean would fade with lead time as the members decorrelate, while the mean of the members' fluxes keeps the
-packets that are actually forecast. Each member's $\psi'$ is smoothed with a 5-day running mean along the forecast,
-because the theory is for quasi-stationary waves. The basic state is the ERA5 (Hersbach et al., 2020) 1991–2020 climatology plus the 30-day
-mean anomaly of the AIFS analyses. The flux is masked equatorward of 20° and where the basic-state wind is below
-3 m/s, since the theory needs a westerly waveguide, and shading is hatched where fewer than 60 % of members agree on the
-sign of the divergence.</p>
+ensemble members from its 5-day mean $\psi'$, because the theory is for quasi-stationary waves, and then averaged.
+Because the flux is quadratic in $\psi'$, the flux of the ensemble mean would fade with lead time as the members
+decorrelate. The basic state is the ERA5 (Hersbach et al., 2020) 1991–2020 normal, and $\psi'$ the departure from it less its own
+mean around each latitude, since the flux is not indifferent to a constant added to $\psi'$. The flux
+is masked equatorward of 20° and where the normal wind is below 5 m/s, since the theory needs a westerly waveguide, and
+arrows are drawn only where the members agree on their direction.</p>
 """,
-        still="/assets/sst/waf.webp",
         figures=[
-            loop(
-                "waf_manifest.json",
-                "waf",
-                "Takaya–Nakamura wave activity flux at 250 hPa, AIFS-ENS member mean, days 0–15",
+            img(
+                "/assets/sst/wave_next.webp",
+                "250 hPa ridges and troughs with the Takaya–Nakamura wave activity flux, last 5 days and AIFS-ENS days 1–15",
+                "The last five days and the AIFS-ENS forecast: ridges red, troughs blue, arrows the wave activity flux.",
             ),
         ],
-        live=("/circulation.html#waf", "Open the wave activity flux in the circulation viewer"),
+        live=("/circulation.html#waf", "Open the wave pattern and El Niño's share of it"),
         related=["ep-flux", "mountain-torque", "dynamic-tropopause"],
         refs=[
             "Hoskins, B. J., and D. J. Karoly, 1981: The steady linear response of a spherical atmosphere to thermal and orographic forcing. <i>J. Atmos. Sci.</i>, 38, 1179–1196.",

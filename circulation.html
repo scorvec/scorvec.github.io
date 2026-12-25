@@ -274,7 +274,7 @@
 </template>
 
 <template id="about-waf">
-<p class="chart-sources">ECMWF AIFS-ENS 250 hPa u/v, 50 perturbed members (open data, CC&nbsp;BY&nbsp;4.0) &middot; Takaya &amp; Nakamura (2001, <i>J. Atmos. Sci.</i> 58, 608&ndash;627) eq.&nbsp;38, member-mean flux &middot; basic state &amp; &psi; climatology: ERA5 1991&ndash;2020 &middot; updated each 00/12Z cycle</p>
+<p class="chart-sources">ECMWF AIFS-ENS 250 hPa u/v, 50 perturbed members and the control (open data, CC&nbsp;BY&nbsp;4.0) &middot; normal and El Ni&ntilde;o&rsquo;s pattern: ERA5 &middot; Ni&ntilde;o-3.4: NOAA ERSSTv6 &middot; flux: Takaya &amp; Nakamura (2001, <i>J. Atmos. Sci.</i> 58, 608&ndash;627) eq.&nbsp;38 &middot; updated each 00/12Z cycle</p>
 </template>
 <template id="about-dt">
 <p class="chart-sources">ECMWF IFS control t/u/v on 700&ndash;100 hPa (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror), 0.25&deg; &middot; Ertel PV on pressure levels, 2-PVU surface by linear interpolation in PV, isentropic PV by interpolation in &theta; &middot; updated each 00/12Z cycle</p>
@@ -435,7 +435,7 @@
 <div class="jxs-leg" id="jxs-leg"></div>
 </div>
 <script src="/assets/jet_xsec.js?v=d380c84f43" defer></script>
-<script src="/assets/hbranch/drop.js?v=80a9b33320c7" defer></script>
+<script src="/assets/hbranch/drop.js?v=202612250856" defer></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script>
 var JETBR_SHOW = true;  // the jet-branch view of the North Pacific jet card; its leads follow scripts/mjo/data/reference/jet_branches_skill.json
@@ -447,7 +447,7 @@ window.STAGE = {
   },
   groups: [
   {label: "Tropical Pacific", ico: "\u{1F30A}", items: [["mslp","MSLP and 10 m wind","ensembles and single runs, to day 15"],["gdps_ir","GDPS simulated IR","forecast satellite loop"]]},
-  {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","250 hPa maps, jet axis, phases"],["waf","Wave activity flux","Rossby packets, 250 hPa"],["wcb","Warm conveyor belts","inflow, ascent and outflow, days 1–7"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
+  {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","250 hPa maps, jet axis, phases"],["waf","Wave pattern and El Niño","El Niño's share, and the wave activity flux"],["wcb","Warm conveyor belts","inflow, ascent and outflow, days 1–7"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
   {label: "Tropical circulation", ico: "\u{1F327}", items: [["walker","Walker circulation","analysis, forecasts, by basin"],["hadley","Hadley cells","the cells, outflow and descent, turnover, sea-level pressure"],["vpot","Velocity potential","200 hPa, irrotational wind"],["gdps150","GDPS 150 hPa","outflow layer, wind and height"],["gillrain","Rain-forced circulation","Gill model vs the observed χ200"],["rainfc","Rain forecast, weeks 1–2","bias-adjusted, four ensembles and their blend"],["troughs","Convergence and monsoon troughs","850 hPa convergence and trough axes, days 1–15"]/* season:sacz */,["sacz","South Atlantic Convergence Zone","chance and ingredients, days 1–46"]/* /season:sacz */]},
   {label: "Jets", ico: "\u2696", items: [["jets","Subtropical jets","strength and position"]]}
 ],
@@ -482,11 +482,13 @@ window.STAGE = {
   gdps150: {label: "GDPS 150 hPa wind and height", frame: function () { return "sst_anim.html?embed=1&manifest=gdps_outflow_manifest.json&region=gdps_outflow"; }, about: "about-gdps150", cap: function () { return "GDPS, days 1–10."; }},
   vpot: {label: "200 hPa velocity potential", frame: function () { return "sst_anim.html?embed=1&manifest=wind200_manifest.json&region=wind200"; }, about: "about-vpot", cap: function () { return "Ensemble mean."; }},
   wcb: {label: "Warm conveyor belts", a: {label: "View", items: [["belts","Belts"],["pv","Outflow and the tropopause"]]}, frame: function (a) { return (function (r) { return "sst_anim.html?embed=1&manifest=wcb_ifs_manifest.json&region=" + r + "&regions=" + r + "&start=0"; })(a === "pv" ? "wcb_ifs_pv" : "wcb_ifs"); }, about: "about-wcb", cap: function (a) { return a === "pv" ? "IFS-ENS, 50 members; orange builds the ridge, arrows the outflow wind, black the tropopause, red belt outflow." : "IFS-ENS, 50 members; coloured only where well above the usual frequency."; }},
-  waf: {label: "Wave activity flux", frame: function () { return "sst_anim.html?embed=1&manifest=waf_manifest.json&region=waf"; }, about: "about-waf", cap: function () { return "50 members' mean; red converging, hatched where members disagree."; }},
+  waf: {label: "Wave pattern and El Niño", a: {label: "View", items: [["share","El Niño's share"],["next","Where the waves are heading"],["regions","Region by region"]]},
+          img: function (a) { return "assets/sst/wave_" + (a || "share") + ".webp"; }, bust: "hourly", fit: false, about: "about-waf",
+          cap: function (a) { return {next: "Arrows: wave activity flux; hatched where members disagree.", regions: "Past 5-day means and every AIFS-ENS member to day 13."}[a] || "Hatched where El Niño's signal is not significant."; }},
   dt: {label: "Dynamic tropopause", a: {label: "Field", items: [["dt","θ on 2 PVU"],["dt_pv330","PV on 330 K"],["dt_pv350","PV on 350 K"],["cap","Polar-cap height"]]},
           b: function (a) { return a === "cap" ? null : {label: "Region", items: [["nh","Northern Hemisphere"],["npac","North Pacific"],["na","North America"],["atl","North Atlantic & Europe"],["asia","East Asia"],["sam","South America"],["tatl","Tropical Atlantic"]]}; },
           frame: function (a, b) { return a === "cap" ? null : (function (r) { return "sst_anim.html?embed=1&manifest=dt_manifest.json&region=" + r + "&regions=" + r; })(a + (b && b !== "nh" ? "_" + b : "")); },
-          img: function () { return "assets/sst/dt_cap.webp?v=80a9b33320c7"; }, fit: false, about: "about-dt",
+          img: function () { return "assets/sst/dt_cap.webp?v=202612250856"; }, fit: false, about: "about-dt",
           cap: function (a) { return a === "cap" ? "IFS control analyses, then IFS control, AIFS single, GFS and GDPS to day 10." : "IFS control, 6-hourly to day 10."; }},
   hadley: {label: "Hadley cells", a: {label: "Part", items: [["cells","The cells"],["branches","Outflow and descent"],["turnover","Turnover"],["slp","Sea-level pressure"]]},
           b: function (a) { return a === "branches" ? {label: "View", items: [["dt","Outflow on the tropopause, daily"],["map","Descent and ridges, weekly"],["fc","Descent and ridges, forecast"],["flow","Outflow and descent by basin"],["ridges","Ridges and highs by basin"]]}
@@ -499,15 +501,15 @@ window.STAGE = {
             if (a === "branches" && b === "fc") return "sst_anim.html?embed=1&manifest=hbranch_fc_manifest.json&region=hbranch_fc_" + c + "&regions=hbranch_fc_" + c + "&start=manifest";
             return b === "fc" ? "sst_anim.html?embed=1&manifest=mmsf_fc_manifest.json&region=mmsf_fc_" + c + "&regions=mmsf_fc_" + c + "&start=manifest" : b === "mmsf" ? "sst_anim.html?embed=1&manifest=mmsf_hist_manifest.json&region=mmsf_hist" : b === "map" ? "sst_anim.html?embed=1&manifest=hbranch_hist_manifest.json&region=hbranch_hist" : b === "dt" ? "sst_anim.html?embed=1&manifest=hbranch_dt_manifest.json&region=hbranch_dt" : null; }, fit: false,
           dom: function (a, b) { return b === "drop" ? "hbd-view" : null; },
-          img: function (a, b) { return {series: "assets/sst/hadley_timeseries.webp?v=202612250856", enso: "assets/sst/hadley_enso.webp?v=202612250856", djf: "assets/sst/hadley_djf_enso.webp?v=80a9b33320c7", flow: "assets/sst/hbranch_flow.webp?v=202612250850", ridges: "assets/sst/hbranch_ridges.webp?v=202612250850", turnover: "assets/sst/hbranch_turnover.webp?v=202612250242", traj: "assets/sst/hbranch_traj.webp?v=202612250242"}[b]; },
+          img: function (a, b) { return {series: "assets/sst/hadley_timeseries.webp?v=202612250856", enso: "assets/sst/hadley_enso.webp?v=202612250856", djf: "assets/sst/hadley_djf_enso.webp?v=202612250856", flow: "assets/sst/hbranch_flow.webp?v=202612250856", ridges: "assets/sst/hbranch_ridges.webp?v=202612250856", turnover: "assets/sst/hbranch_turnover.webp?v=202612250856", traj: "assets/sst/hbranch_traj.webp?v=202612250856"}[b]; },
           about: function (a) { return a === "cells" ? "about-hadley" : a === "slp" ? "about-hslp" : "about-hbranch"; },
           cap: function (a, b) { if (/^fc/.test(b || "")) return "Members less their model's drift, shown where 80% agree."; return {enso: "Every El Niño since 1963.", djf: "Every winter since 1959/60.", drop: "Click between 20°S and 20°N to drop a particle.", traj: "Week's median, 6° × 3° cells.", series: "Analyses and the three ensembles, against ERA5 1991–2020.", flow: "Analyses and the three ensembles, against ERA5 1991–2020.", ridges: "Analyses and the three ensembles, against ERA5 1991–2020.", turnover: "Back-trajectories against ERA5's, 1991–2020."}[b] || "Analyses against ERA5 1991–2020."; }},
   walker: {label: "Walker circulation", a: {label: "View", items: [["loop","Streamfunction loop"],["series","Strength and position"],["enso","El Niño years"],["djf","Winter against ENSO"],["fc_blend","Forecast: three ensembles"],["fc_aifs","Forecast: AIFS-ENS"],["fc_ifs","Forecast: IFS-ENS"],["fc_gefs","Forecast: GEFS"],["basins","By ocean basin"],["weekly","Weekly departure from Pacific forcing"]]},
           frame: function (a) { return a === "loop" ? "sst_anim.html?embed=1&manifest=walker_hist_manifest.json&region=walker_hist" : /^fc_/.test(a || "") ? "sst_anim.html?embed=1&manifest=walker_fc_manifest.json&region=walker_" + a + "&regions=walker_" + a + "&start=manifest" : null; }, fit: false,
-          img: function (a) { return a === "series" ? "assets/sst/walker_timeseries.webp?v=202612250856" : a === "enso" ? "assets/sst/walker_enso.webp?v=202612250856" : a === "djf" ? "assets/sst/walker_djf_enso.webp?v=80a9b33320c7" : "assets/sst/walker_" + (a === "basins" ? "basins" : "chi_weekly") + ".webp?v=80a9b33320c7"; },
+          img: function (a) { return a === "series" ? "assets/sst/walker_timeseries.webp?v=202612250856" : a === "enso" ? "assets/sst/walker_enso.webp?v=202612250856" : a === "djf" ? "assets/sst/walker_djf_enso.webp?v=202612250856" : "assets/sst/walker_" + (a === "basins" ? "basins" : "chi_weekly") + ".webp?v=202612250856"; },
           about: "about-walker", cap: function (a) { return a === "series" ? "Analyses and the three ensembles, against ERA5 1991–2020." : a === "enso" ? "Every El Niño since 1963." : a === "djf" ? "Every winter since 1959/60." : /^fc_/.test(a || "") ? "Members less their model's drift, shown where 80% agree." : a === "basins" ? "Regression and Gill model, ENSO removed." : a === "loop" ? "7-day mean analyses against ERA5." : "Weekly χ200 departure from the Pacific-forced part."; }},
   jets: {label: "Subtropical jets", a: {label: "View", items: [["loop","Cross-section loop"],["series","Strength and position"]]},
-          frame: function (a) { return a === "loop" ? "sst_anim.html?embed=1&manifest=jets_manifest.json&region=jets" : null; }, img: function () { return "assets/sst/jets.webp?v=80a9b33320c7"; },
+          frame: function (a) { return a === "loop" ? "sst_anim.html?embed=1&manifest=jets_manifest.json&region=jets" : null; }, img: function () { return "assets/sst/jets.webp?v=202612250856"; },
           about: "about-jets", cap: function (a) { return a === "loop" ? "Cores marked." : "Members and mean against the normal band."; }},
   pacjet: {label: "North Pacific jet", a: {label: "View", items: [["maps","Jet maps"],["axis","Jet axis"],["ext","Extension watch"],["weeks","Weeks 3–5"],["phase","Phase & impacts"],["torque","Torque (research)"]].concat(JETBR_SHOW ? [["branches","Jet branches"]] : [])},
           b: function (a) { return a === "maps" ? {label: "Period", items: [["wk1","Week 1"],["wk2","Week 2"],["loop","Day by day (loop)"]]}

@@ -105,7 +105,7 @@ PRODUCTS = [
                         "The flow aloft: the 2-PVU dynamic tropopause and PV on the 330 and 350 K isentropes from the IFS control (ECMWF's unperturbed 9 km "
                         "run), the North Pacific jet from every member with its extension and shift phases and what they usually bring downstream, the speed "
                         "and latitude of each hemisphere's subtropical jet core in the AIFS ensemble against the normal with the zonal-mean wind through the "
-                        "15-day forecast, and the Takaya–Nakamura wave activity flux at 250 hPa, the ensemble's quasi-stationary wave trains.",
+                        "15-day forecast, and the 250 hPa wave pattern: how much of it is El Niño, and the wave activity flux of the 15-day forecast.",
                         "Twice daily",
                         "Tropopause, Pacific and subtropical jets, wave trains",
                     ),
