@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """How the ensembles' teleconnection forecasts verify, for verification.html#telecon: each archived 00Z run's
 ensemble-mean index at days 1-15 against ERA5's index on the same day, from the hindcast table of telecon15.py (the
-same definitions as the forecasts of circulation.html#telecon15, before their calibration).
+same definitions as the forecasts of circulation.html#telecon15). Twice: as the models give them, and under "corrected"
+as that page corrects them, each run from the runs ERA5 had reached on its day (ensmaps_telecon.replay), over the
+windows it covers at every lead.
 
 Over each of WINDOWS (the newest days ERA5 has), per index and lead, on the days every model scored there has:
   * bias: the mean of forecast less ERA5, its 95 % interval and p from Student's t on the effective number of days
@@ -22,6 +24,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import ensmaps_telecon as E
 import pandas as pd
 import telecon15 as T
 
@@ -127,6 +130,7 @@ def main() -> None:
     if fc is None:
         raise SystemExit("the table holds no forecasts")
     fc["valid"] = fc["init"] + pd.to_timedelta(fc["lead_h"].astype(int), unit="h")
+    past = {m: E.pairs(fc.drop(columns="valid"), obs, m) for m in MODELS}
     obs = obs.set_index("valid").sort_index()
     out = {
         "generated": f"{pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M} UTC",
@@ -137,7 +141,21 @@ def main() -> None:
         f = fc[["model", "valid", "lead_h"]].assign(v=fc[s].astype(float))
         o = obs[s].astype(float)
         cards = {k: c for k, d in WINDOWS.items() if (c := window(f, o, d))}
-        out["indices"][s] = {"name": name, "windows": cards, "daily": daily(f, o)}
+        fixed = pd.concat(
+            pd.DataFrame({"model": m, "lead_h": h, "v": v.to_numpy(), "valid": v.index + pd.Timedelta(hours=h)})
+            for m, p in past.items()
+            for h in T.LEADS
+            if not (v := E.replay(p, s, h).dropna()).empty
+        )
+        out["indices"][s] = {
+            "name": name,
+            "windows": cards,
+            "daily": daily(f, o),
+            "corrected": {
+                "windows": {k: c for k, d in WINDOWS.items() if (c := window(fixed, o, d)) and None not in c["n"]},
+                "daily": daily(fixed, o),
+            },
+        }
         c = cards["90"]
         print(
             f"{s}: ERA5 {c['obs'][9]:+.2f}, day-10 bias "

@@ -749,6 +749,18 @@ def telecon():
         c1["n_eff"] < 0.4 * c1["n"],
         f"consecutive daily starts are partly one case: day 1's n_eff {c1['n_eff']:.0f} of {c1['n']}",
     )
+    pr = ET.pairs(fc, ob, "GEFS")
+    line = lambda g: np.polyfit(g["pna"], g["obs_pna"], 1)  # noqa: E731
+    d1, d10 = pr[pr["lead_h"] == 24], pr[pr["lead_h"] == 240]
+    check(np.allclose([c10["a"], c10["b"]], 0.5 * (line(ET.near(d10, t0)) + line(d10)))
+          and np.allclose([c1["a"], c1["b"]], line(ET.near(d1, t0))),
+          "past a week the season's fit and the whole year's count half each; before, the season's alone")  # fmt: skip
+    rp = ET.replay(pr, "pna", 240)
+    day = starts[600]
+    then = ob[ob["valid"] <= day - pd.Timedelta(days=ET.ERA5_LAG)]
+    c = ET.calibrate(fc[fc["init"] < day], then, "GEFS", day)["pna", 240]
+    check(np.isclose(rp[day], c["a"] * d10["pna"].iloc[600] + c["b"]) and rp.iloc[:30].isna().all(),
+          "a replayed run is corrected as it would have been on its day, from the days ERA5 had reached")  # fmt: skip
     allc = {"gefs": cal}
     ET.gate(allc)
     check(ET.skilful(c1) and ET.skilful(c10) and not ET.skilful(c15), "the gate passes days 1 and 10, not day 15")
