@@ -183,14 +183,31 @@ def whole_degrees(lat, lon):
 
 
 def smoothed(q: np.ndarray) -> np.ndarray:
-    """Zonal Fourier coefficients of (level, lat, lon), waves 0 to POLE_WAVES, smoothed over 3 deg of latitude and across
-    the poles, where a ring goes on as the one opposite."""
+    """Zonal Fourier coefficients of (level, lat, lon), waves 0 to POLE_WAVES, smoothed over POLE_SMOOTH deg of
+    latitude and across the poles, where a ring goes on as the one opposite."""
     from scipy.ndimage import gaussian_filter1d
 
     c = np.fft.rfft(q, axis=-1)[..., : POLE_WAVES + 1]
     far = c * (-1.0) ** np.arange(POLE_WAVES + 1)
-    c = np.concatenate([far[:, 12:0:-1], c, far[:, -2:-14:-1]], axis=1)
-    return gaussian_filter1d(c, 3.0, axis=1)[:, 12:-12]
+    n = int(4 * POLE_SMOOTH)
+    c = np.concatenate([far[:, n:0:-1], c, far[:, -2 : -n - 2 : -1]], axis=1)
+    return gaussian_filter1d(c, POLE_SMOOTH, axis=1)[:, n:-n]
+
+
+def layered(c: np.ndarray, lnp: np.ndarray) -> np.ndarray:
+    """(level, ...) smoothed over POLE_DEEP scale heights, each level weighed by the depth it stands for."""
+    k = np.exp(-0.5 * ((lnp[:, None] - lnp) / POLE_DEEP) ** 2) * np.abs(np.gradient(lnp))
+    return np.tensordot(k / k.sum(1, keepdims=True), c, 1)
+
+
+def three_days(x: np.ndarray) -> np.ndarray:
+    """(member or hemisphere, day, ...) as means of three days weighed 1-2-1, of two at either end."""
+    out = 2 * x
+    out[:, 1:] += x[:, :-1]
+    out[:, :-1] += x[:, 1:]
+    w = np.full(x.shape[1], 4.0, "float32")
+    w[[0, -1]] = 3.0 if len(w) > 1 else 2.0
+    return out / w.reshape(-1, *[1] * (x.ndim - 2))
 
 
 def over_pole(msg: dict) -> dict:
@@ -201,7 +218,8 @@ def over_pole(msg: dict) -> dict:
     the slope of the isentropes: omega* = omega + V . grad(theta) / (dtheta/dp), the vertical motion less the gliding
     along surfaces of constant theta; its zonal mean is the residual one of `residual` (to the terms that drops). What is
     left warms or cools the place, by -omega* (dtheta/dp) T/theta. The horizontal part is the irrotational wind that
-    omega* needs for continuity."""
+    omega* needs for continuity. Smoothed around the globe, in latitude and in height (`smoothed`, `layered`); the days
+    are averaged when every step is in (`three_days`)."""
     lat, lon = msg[("TMP", mb(POLE_LEVELS[0]))][1:]
     at = whole_degrees(lat, lon)
     t, u, v, om = (
@@ -218,7 +236,7 @@ def over_pole(msg: dict) -> dict:
     slope = np.minimum(slope, -0.05) / p  # d ln(theta)/dp; a mixed layer has next to none
     along = (u * eastward(th) / cos + v * np.gradient(th, phi, axis=1)) / A_EARTH
     along[:, [0, -1]] = along[:, [1, -2]].mean(-1, keepdims=True)
-    c = smoothed(om + along / slope)
+    c = layered(smoothed(om + along / slope), lnp)
     w = np.fft.irfft(c, n=n)
     chi = potential(-(np.gradient(c, lnp, axis=0) / p)[:, 1:-1] * A_EARTH**2, la)
     north = np.fft.irfft(np.gradient(chi, phi, axis=1) / A_EARTH, n=n)
@@ -299,7 +317,9 @@ POLE_LEVELS = [
 LOW = [L for L in POLE_LEVELS if L > 100.0]  # read for the slices across the pole alone
 POLE_LON = (0, 45, 90, 135)  # deg E, each with the longitude opposite
 POLE_REACH = 50  # deg of latitude on either side
-POLE_WAVES = 8
+POLE_WAVES = 5
+POLE_SMOOTH = 5.0  # deg of latitude, a Gaussian's width
+POLE_DEEP = 0.4  # scale heights
 POLE = ("w", "v", "q")  # omega*, Pa/s; the wind along the slice, m/s; the warming omega* gives, K a day
 
 
@@ -632,6 +652,8 @@ def fetch(a) -> int:
                     fields.append(step_fields(mp))
                 log(f"  {model} day {k}: NH u60 1 hPa {u[0, -1]:+.1f}  SH {u[1, -1]:+.1f}")
         fields = {k: np.stack([f[k] for f in fields], axis=1) for k in fields[0]} if fields else None
+        if fields and "pole" in fields:
+            fields["pole"] = three_days(fields["pole"])
         save(out, model, date, hour, U, T, ["det"], leads, fields=fields)
     else:
         if a.require_full:
@@ -687,6 +709,7 @@ def fetch(a) -> int:
         if nl < min(11, len(leads)):
             raise SystemExit(f"GEFS {date} {hour}Z: control + {need} members complete only to day {nl - 1}")
         keep = np.flatnonzero(thru[:, nl - 1])
+        cols["pole"] = three_days(cols["pole"][:, :nl])
         notes = []
         if len(keep) < len(mems):
             notes.append(f"{len(mems) - len(keep)} incomplete member(s) dropped")

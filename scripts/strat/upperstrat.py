@@ -796,7 +796,7 @@ def pole_sections(m, M, hemi, valid, lead):
         along, up = even(np.rad2deg(v / UD.A_EARTH) * 86400.0), even(-w / (levels[:, None] * 100.0) * 86400.0)
         under = fine[:, None] < ground
         along, up = np.ma.array(along, mask=under), np.ma.array(up, mask=under)
-        ax.streamplot(x, fine, along, up, color=INK, density=(1.4, 1.6), linewidth=1.0, arrowsize=1.1)
+        ax.streamplot(x, fine, along, up, color=INK, density=(1.0, 1.15), linewidth=1.2, arrowsize=1.3)
         ax.fill_between(x, y[0], np.maximum(ground, y[0]), color="#8d877d", lw=0, zorder=4)
         ax.axvline(0, color=INK, lw=0.8, ls=":")
         ax.set_xlim(x[0], x[-1])
@@ -812,8 +812,9 @@ def pole_sections(m, M, hemi, valid, lead):
             ax.set_ylabel("hPa", fontsize=9.5, color=INK)
     label = "temperature tendency from the residual vertical velocity ω*, K per day"
     colour_bar(fig, shaded, [0.25, 0.055, 0.5, 0.015], ticks=Q_LEV, label=label)
-    sub = "Lines: streamlines of the residual circulation (v*, ω*) in the slice" + " · hatched: ω* not significant" * (
-        m in ENSEMBLES
+    sub = (
+        "Three-day mean, smoothed · lines: streamlines of the residual circulation (v*, ω*) in the slice"
+        + " · hatched: ω* not significant" * (m in ENSEMBLES)
     )
     fig.suptitle(
         run_title(M, m, hemi, valid, lead), x=0.015, y=0.985, ha="left", fontsize=12.5, fontweight="bold", color=INK
