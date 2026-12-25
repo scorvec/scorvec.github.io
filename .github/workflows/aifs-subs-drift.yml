@@ -1,6 +1,7 @@
 name: AIFS-SUBS drift test
 # Dispatch-only: whether taking the hindcast's drift off the AIFS-SUBS charts makes them better, tested on years left out
 # (scripts/aifssubs/drift_test.py). One job per group of fields; each keeps its test and the drift itself as an artifact.
+# With tails=true instead: whether the hindcast makes days of extreme heating demand as often as they happen (tail_test.py).
 # With keep=true the drift of the fields the site corrects goes into release aifs-subs-ref-v1, where aifs-subs.yml reads it.
 on:
   workflow_dispatch:
@@ -11,10 +12,42 @@ on:
       keep:
         description: "true: put the t2m and pr drift into the release"
         default: "false"
+      tails:
+        description: "true: the test of the tail risk instead"
+        default: "false"
 permissions:
   contents: write
 jobs:
+  tails:
+    if: inputs.tails == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs matplotlib
+      - name: Test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -p aifssubs_drift_t2m.npz -D ref
+          python -u scripts/aifssubs/tail_test.py read --ref ref --out aifssubs_tail_series.npz
+          python -u scripts/aifssubs/tail_test.py score --ref ref --series aifssubs_tail_series.npz --out aifssubs_tail_test.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: aifs-subs-tail-test
+          path: aifssubs_tail_*
+          retention-days: 30
   test:
+    if: inputs.tails != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
