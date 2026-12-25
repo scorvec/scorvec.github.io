@@ -332,6 +332,7 @@ def outlook(ref: Ref, entry: dict, drip: dict | None) -> dict | None:
 
 # ========================================================================================================== figure ===
 TAIL = 45  # days of analysis before the newest run
+SMOOTH = 7  # days: the running mean the index is drawn as, observed and forecast
 
 
 def _drip(model: str) -> dict | None:
@@ -344,6 +345,17 @@ def analysis_series(ref: Ref) -> pd.Series:
     live = history_days()
     live = live[live.index > era5.index[-1]]
     return pd.concat([era5, live]).sort_index() if len(live) else era5
+
+
+def joined(obs: pd.Series, index: np.ndarray, valid: pd.DatetimeIndex) -> pd.DataFrame:
+    """Each member's SMOOTH-day centred means, the analyses before the run carried into its first days, so that the
+    forecast is on the observed line's footing and starts where that one ends: (day, member), from the last day the
+    analyses alone cannot fill to the last the run fills."""
+    past = obs[obs.index < valid[0]].iloc[-SMOOTH:]
+    days = pd.DataFrame(np.array(index).T, index=valid)
+    whole = pd.concat([pd.DataFrame(np.repeat(past.values[:, None], days.shape[1], 1), index=past.index), days])
+    m = whole.asfreq("D").rolling(SMOOTH, center=True).mean()
+    return m[m.index >= valid[0] - pd.Timedelta(days=SMOOTH // 2 + 1)].dropna(how="all")
 
 
 def render(doc: dict, ref: Ref, out: Path = FIGURE) -> None:
@@ -359,196 +371,132 @@ def render(doc: dict, ref: Ref, out: Path = FIGURE) -> None:
 
     house.apply()
 
-    INK, MUTED = "#1f2328", "#6f6b64"
+    INK = "#1f2328"
     models = [m for m in MODELS if m in doc["models"]]
     inits = {m: pd.Timestamp(doc["models"][m]["init"][:13].replace(" ", "T") + ":00") for m in models}
     t1 = max(inits.values())
     x0, x1 = (t1 - pd.Timedelta(days=TAIL)).normalize(), t1 + pd.Timedelta(days=15)
     drips = {m: _drip(m) for m in models}
-    fig = plt.figure(figsize=(14.2, 10.2), dpi=112)
+    fig = plt.figure(figsize=(13.4, 12.6), dpi=112)
     gs = fig.add_gridspec(
-        3, 2, width_ratios=[3.2, 1], left=0.06, right=0.985, top=0.885, bottom=0.135, hspace=0.32, wspace=0.16
+        4, 1, height_ratios=[1, 1, 1.5, 0.62], left=0.08, right=0.985, top=0.885, bottom=0.05, hspace=0.42
     )
-    rows = [fig.add_subplot(gs[i, 0]) for i in range(3)]
+    rows = [fig.add_subplot(gs[i]) for i in range(3)]
     for ax in rows[1:]:
         ax.sharex(rows[0])
-    side = fig.add_subplot(gs[:2, 1])
-    side_note = fig.add_subplot(gs[2, 1])
-    side_note.axis("off")
+    after = fig.add_subplot(gs[3])
 
     # rows 1-2: the polar cap at 10 and 100 hPa, GEOS FP analyses then each model's mean
     tail = next((d for d in drips.values() if d), None)
     for ax, lev, title in (
-        (rows[0], 10.0, "10 hPa polar cap: the vortex"),
-        (rows[1], 100.0, "100 hPa polar cap: the coupling level"),
+        (rows[0], 10.0, "The vortex: polar-cap height at 10 hPa"),
+        (rows[1], 100.0, "On the way down: polar-cap height at 100 hPa"),
     ):
         if tail:
             k = [float(x) for x in tail["levels"]].index(lev)
             td = pd.DatetimeIndex(tail["tail_days"])
-            ax.plot(td, [r[k] for r in tail["tail_sd"]], color=INK, lw=2.0, label="GEOS FP analysis")
+            ax.plot(td, [r[k] for r in tail["tail_sd"]], color=INK, lw=2.4)
         for m in models:
             d = drips[m]
             if not d or d.get("init") != doc["models"][m]["init"]:
                 continue
             k = [float(x) for x in d["levels"]].index(lev)
             t = [inits[m].normalize() + pd.Timedelta(hours=h) for h in d["lead_h"]]
-            ax.plot(
-                t,
-                [r[k] for r in d["forecast_mean_sd"]],
-                color=STYLE[m],
-                lw=1.8,
-                ls="--" if m == "hres" else "-",
-                label=MODELS[m],
-            )
-        ax.axhline(0, color="#9a958c", lw=0.8)
-        ax.axhline(1, color="#b3122b", lw=0.9, ls=":")
-        ax.set_ylabel("sd (high cap = weak vortex)", fontsize=9)
-        ax.set_title(title, loc="left", fontsize=10.5, fontweight="bold", color=INK)
+            ax.plot(t, [r[k] for r in d["forecast_mean_sd"]], color=STYLE[m], lw=2.2, ls="--" if m == "hres" else "-")
+        ax.set_ylabel("sd, up = weaker", fontsize=11)
+        ax.set_title(title, loc="left", fontsize=13, fontweight="bold", color=INK)
 
-    # row 3: the imprint index
+    # row 3: the imprint index, observed and forecast as the same running mean
     ax = rows[2]
     obs = analysis_series(ref)
-    o = obs[(obs.index >= x0 - pd.Timedelta(days=7)) & (obs.index <= t1)]
     sd7 = json.loads(ref.ds.attrs["sd7_by_month"])
     span = pd.date_range(x0, x1.normalize(), freq="D")
     # the monthly values at mid-month, interpolated through the year (cyclically)
     mid = np.array([15.0 + 30.44 * k for k in range(-1, 13)])
     band = np.interp(span.dayofyear.values, mid, [sd7[-1], *sd7, sd7[0]])
-    ax.fill_between(span, -band, band, color="#e6e3dc", lw=0, label="ERA5 ±1 sd (7-day means)")
-    if len(o):
-        ax.plot(o.index, o.values, color=INK, lw=0.7, alpha=0.45)
-        ax.plot(
-            o.index, o.rolling(7, center=True, min_periods=4).mean(), color=INK, lw=2.0, label="analysis, 7-day mean"
-        )
+    ax.fill_between(span, -band, band, color="#e6e3dc", lw=0, label="usual range (±1 sd)")
+    o = obs[obs.index <= t1].rolling(SMOOTH, center=True).mean().dropna()
+    o = o[o.index >= x0]
+    ax.plot(o.index, o.values, color=INK, lw=2.6)
     pooled = []
     for m in models:
         e = doc["models"][m]
-        t = pd.DatetimeIndex(e["valid"])
+        run = joined(obs, e["index"], pd.DatetimeIndex(e["valid"]))
         if m != "hres":
-            pooled.append(pd.DataFrame(np.array(e["index"]).T, index=t))
-        ax.plot(t, e["mean"], color=STYLE[m], lw=1.8, ls="--" if m == "hres" else "-", label=MODELS[m])
+            pooled.append(run)
+        ax.plot(run.index, run.mean(axis=1), color=STYLE[m], lw=2.2, ls="--" if m == "hres" else "-")
     if pooled:
         P = pd.concat(pooled, axis=1)
-        ax.fill_between(
-            P.index,
-            P.quantile(0.1, axis=1),
-            P.quantile(0.9, axis=1),
-            color="#5b6b7f",
-            alpha=0.16,
-            lw=0,
-            label="all members 10–90 %",
-        )
-    ax.axhline(0, color="#9a958c", lw=0.8)
-    ax.set_ylabel("index (1 = CMIP6 post-SSW mean)", fontsize=9)
+        lo, hi = P.quantile(0.1, axis=1), P.quantile(0.9, axis=1)
+        ax.fill_between(P.index, lo, hi, color="#5b6b7f", alpha=0.18, lw=0, label="four in five members")
+    ax.set_ylabel("index, 1 = typical after an SSW", fontsize=11)
     ax.set_title(
-        "Surface: the SSW imprint index (sea-level pressure on the CMIP6 post-SSW pattern)",
+        f"At the surface: how far sea-level pressure looks like the weeks after an SSW ({SMOOTH}-day means)",
         loc="left",
-        fontsize=10.5,
+        fontsize=13,
         fontweight="bold",
         color=INK,
     )
+    ax.legend(loc="upper left", fontsize=10.5, ncol=2, framealpha=0.9)
+    house.legend_room(ax)  # the axis grows so that the legend sits above the lines, not on them
+    import matplotlib.dates as mdates
+    from matplotlib.lines import Line2D
+
     for a in rows:
-        a.axvline(t1, color="#8a8680", lw=1)
+        a.axhline(0, color="#9a958c", lw=0.9)
+        a.axvline(t1, color="#8a8680", lw=1.2)
         a.set_xlim(x0, x1)
         a.grid(alpha=0.22)
-        a.legend(loc="upper left", fontsize=7.6, ncol=6, framealpha=0.9)
-        house.legend_room(a)  # the axis grows so that the legend sits above the lines, not on them
+        a.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+        a.tick_params(labelsize=11)
         for s in ("top", "right"):
             a.spines[s].set_visible(False)
-    for a in rows[:2]:
-        plt.setp(a.get_xticklabels(), visible=False)
-    import matplotlib.dates as mdates
 
-    rows[2].xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-
-    # side: the outlook beyond day 15
-    cp = json.loads(ref.ds.attrs["coupling"])
-    sk = json.loads(ref.ds.attrs["outlook_skill"])
+    # beneath: the outlook beyond day 15
+    base = 100 * json.loads(ref.ds.attrs["coupling"])["base_rate"]
     ens = [m for m in models if doc["models"][m].get("outlook")]
-    side.set_xlim(0, 100)
-    side.set_ylim(-0.6, max(len(ens), 1) - 0.4)
-    side.invert_yaxis()
-    side.axvline(100 * cp["base_rate"], color=INK, lw=1, ls=":")
-    for i, m in enumerate(ens):
-        ol = doc["models"][m]["outlook"]
-        side.barh(i, 100 * ol["p_positive"], color=STYLE[m], alpha=0.8, height=0.55)
-        spread = side.text(
-            1,
-            i + 0.43,
-            f"mean {ol['mean']:+.1f} (10–90 % {ol['p10']:+.1f} to {ol['p90']:+.1f})",
-            fontsize=7.8,
-            color=MUTED,
-            va="center",
-            zorder=4,
-        )
-        house.halo(spread)  # (the base-rate line runs through it)
-        house.halo(
-            side.text(
-                100 * ol["p_positive"] + 1,
-                i,
-                f"{100 * ol['p_positive']:.0f} %",
-                fontsize=9,
-                va="center",
-                color=INK,
-                zorder=4,
-            )
-        )
-    side.set_yticks(range(len(ens)), [MODELS[m] for m in ens], fontsize=9)
-    side.set_xlabel("% chance the index is positive", fontsize=9)
     win = doc["models"][ens[0]]["outlook"]["window"] if ens else None
-    side.set_title(
-        "After the forecast: "
-        + (f"{pd.Timestamp(win[0]):%d %b}–{pd.Timestamp(win[1]):%d %b}" if win else "days 16–45"),
+    for i, m in enumerate(ens):
+        p = 100 * doc["models"][m]["outlook"]["p_positive"]
+        after.barh(i, p, color=STYLE[m], alpha=0.85, height=0.62)
+        house.halo(after.text(p + 0.8, i, f"{p:.0f} %", fontsize=11, va="center", color=INK, zorder=4))
+    after.axvline(base, color=INK, lw=1.6, ls=":")
+    after.set_xlim(0, 100)
+    after.set_ylim(max(len(ens), 1) - 0.4, -0.6)
+    after.set_yticks(range(len(ens)), [MODELS[m] for m in ens], fontsize=11)
+    after.tick_params(axis="x", labelsize=11)
+    after.set_title(
+        f"{pd.Timestamp(win[0]):%-d %b} to {pd.Timestamp(win[1]):%-d %b}: chance the surface index is above zero, from each "
+        f"run's 100 hPa on day 15 (dotted: usual)"
+        if win
+        else "After the forecast: no outlook, the link is measured for November to April",
         loc="left",
-        fontsize=10.5,
+        fontsize=12.5,
         fontweight="bold",
         color=INK,
     )
-    note = (
-        f"From each run's day-15 100 hPa cap, through the\nERA5/MERRA-2 regression (Nov–Apr 1980–,\n{cp['n_winters']} winters). "
-        f"Dotted: the base rate, {100 * cp['base_rate']:.0f} %.\n"
-        f"Brier skill with the cap known, each winter\npredicted from the others: {sk['cap_1sd']['bss']:.2f} "
-        f"({sk['cap_1sd']['ci95'][0]:.2f}–{sk['cap_1sd']['ci95'][1]:.2f})\nwith the cap ≥ 1 sd from normal, "
-        f"{sk['all_days']['bss']:.2f} on every day;\na forecast cap has less."
-        if ens
-        else "No ensemble outlook: the coupling is\nmeasured for November–April."
-    )
-    side_note.text(0, 1.0, note, transform=side_note.transAxes, fontsize=8, color=MUTED, va="top", linespacing=1.45)
     for s in ("top", "right"):
-        side.spines[s].set_visible(False)
+        after.spines[s].set_visible(False)
 
     fig.text(
-        0.06,
-        0.975,
-        f"Downward propagation monitor — newest run {t1:%d %b %Y %HZ}",
-        fontsize=15,
+        0.08,
+        0.982,
+        f"Is the weak vortex reaching the surface? Newest run {t1:%-d %b %Y %HZ}",
+        fontsize=17,
         fontweight="bold",
         color=INK,
         va="top",
     )
-    fig.text(
-        0.06,
-        0.94,
-        "Does the stratosphere's anomaly reach the surface? The polar-cap height at 10 and 100 hPa, standardised as in "
-        "the dripping paint,\nthen the surface's SSW imprint index, and what the state at day 15 has meant for the month after.",
-        fontsize=9.6,
-        color=MUTED,
-        va="top",
-    )
-    tests = json.loads(ref.ds.attrs["imprint_tests"])
-    fig.text(
-        0.06,
-        0.012,
-        f"Index: the day's sea-level pressure anomaly (ERA5 1991–2020 baseline) projected on the CMIP6 nine-model mean "
-        f"sea-level pressure over days 1–60 after SSWs,\nrobust boxes only; after the {tests['d1_30']['n']} MERRA-2 SSWs "
-        f"since 1980 it averaged {tests['d1_30']['mean']:+.1f} over days 1–30 (p {tests['d1_30']['t_p']:.0e}).\n"
-        "Forecasts: ensemble means, daily 00/12Z instants, raw model output (no drift removed: on July–October 2026 runs "
-        "the models drift towards an SSW-like index, about +2 by day 15).\n"
-        "Sources: ECMWF open data (CC BY 4.0, Google Cloud mirror) · NOAA GEFS (AWS Open Data) · ECCC GEPS (MSC Datamart) · "
-        "ERA5 (C3S) · MERRA-2 and GEOS FP (NASA GMAO) · CMIP6 (WCRP).",
-        fontsize=7.6,
-        color=MUTED,
-        linespacing=1.45,
+    fig.legend(
+        handles=[
+            Line2D([], [], color=INK, lw=2.6, label="observed"),
+            *(Line2D([], [], color=STYLE[m], lw=2.4, ls="--" if m == "hres" else "-", label=MODELS[m]) for m in models),
+        ],
+        loc="upper left",
+        bbox_to_anchor=(0.073, 0.952),
+        ncol=len(models) + 1,
+        fontsize=11.5,
+        frameon=False,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=112, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
@@ -590,7 +538,8 @@ def run(models, date: str, hh: str, draw: bool = True) -> int:
     runs = _read(RUNS, {"runs": {}})
     for m, e in doc["models"].items():
         if e.get("outlook"):
-            runs["runs"].setdefault(e["init"], {})[m] = e["outlook"]
+            # the index by lead beside it: each model's drift can only be measured on runs that were kept
+            runs["runs"].setdefault(e["init"], {})[m] = {**e["outlook"], "index_mean": e["mean"]}
     _write(RUNS, runs)
     _write(OUT_JSON, doc)
     if draw and season:

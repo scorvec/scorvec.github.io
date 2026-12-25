@@ -214,31 +214,6 @@ PRODUCTS = {
         "April.",
         models=("aifs", "ifs", "gefs", "geps"),
     ),
-    "ring": Product(
-        "Descent watch: the westerlies' shift, 55–65°N minus 35–45°N",
-        {
-            "u500": Key("500 hPa, from the zonal-mean height", "m s⁻¹", 2, unit="m s⁻¹", short="500 hPa"),
-            "usfc": Key("sea level, from the pressure over low ground", "m s⁻¹", 2, unit="m s⁻¹", short="sea level"),
-        },
-        note="Geostrophic zonal wind anomaly from each member's height and pressure anomalies against ERA5 1991–2020, "
-        "raw model output (descent_watch.py); below zero = the westerlies shifted towards the equator, the negative "
-        "Arctic Oscillation.",
-        models=("aifs", "ifs", "gefs", "geps"),
-    ),
-    "absorb": Product(
-        "Descent watch: the planetary waves' driving of the westerlies, 45–75°N",
-        {
-            "w100": Key(
-                "wave driving, 100–50 hPa", "m s⁻¹ per day", 2, unit="m s⁻¹ per day", short="driving 100–50 hPa"
-            ),
-            "w50": Key("wave driving, 50–10 hPa", "m s⁻¹ per day", 2, unit="m s⁻¹ per day", short="driving 50–10 hPa"),
-            "u100": Key("zonal wind, 100–50 hPa", "m s⁻¹", 1, zero=None, unit="m s⁻¹", short="wind 100–50 hPa"),
-        },
-        note="Each member's E-P flux of zonal waves 1–3 through the walls of the box, as the westerly wind it adds per "
-        "day, and the box's own zonal wind (descent_watch.py); below zero = the waves slow the westerlies. Raw model "
-        "output, no normal. November to April.",
-        models=("gefs",),
-    ),
 }
 
 

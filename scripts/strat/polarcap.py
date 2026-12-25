@@ -49,7 +49,7 @@ Outputs, model m:
   assets/sst/vshape_{m}.webp                       every member's vortex shape each day, the shares beneath
   assets/sst/data/runs/{polarcap,telecon,nao,vshape}_{m}.json (+ hres)   the run records (run_record.py draws the
                                                    run-to-run figures)
-  assets/sst/dwatch_ring_{m}.webp, data/dwatch_{m}.json, data/runs/ring_{m}.json   an ensemble's descent watch
+  assets/sst/dwatch_ring_{m}.webp, data/dwatch_{m}.json   an ensemble's descent watch
                                                    (descent_watch.ring): the cap by sector, the westerlies' shift,
                                                    the members' values for its link test
   aifs1, a single run: its records and its z100_aifs1 and t10_aifs1 loops only (no plumes, sea-level maps or shape
@@ -838,7 +838,8 @@ def run(model: str, date: str, hh: str, figures: bool = True) -> int:
         else:
             done[m] = (fields, A, cp, tc, valid)
             try:  # the polar-cap figures stand whatever becomes of the watch
-                DW.ring(m, init, valid, A, CLAT, CLON, N.orog < HIGH, cap, agreed, CREDIT[m], figures)
+                if figures:
+                    DW.ring(m, init, valid, A, CLAT, CLON, N.orog < HIGH, cap, agreed, CREDIT[m])
             except Exception as e:  # noqa: BLE001
                 print(f"::warning::{m}: the descent watch's ring failed ({e!r})", flush=True)
     if not figures:

@@ -401,11 +401,10 @@ INK, MUTED = "#1f2328", "#6f6b64"
 CREDIT = {**PC.CREDIT, "gefs": "NOAA GEFS (AWS Open Data), v and T on the cap's edge from the pgrb2 files"}
 
 
-def column(model, init, valid, levels, cap_e, res, ctrl, obs, out: Path) -> None:
+def column(model, init, valid, levels, cap_e, res, obs, out: Path) -> None:
     """Time-height of the cap's descent - the residual descent where the model has it (res, (member, lead, level)),
     else the Eulerian one (cap_e, (member, lead, level)): GEOS FP's last TAIL_DAYS days, then the members' mean;
-    beneath, the cap's 10-100 and 100-300 hPa layers (with the residual, the Eulerian 10-100 hPa as well); ctrl the
-    control's cap of the same kind (1, lead, level)."""
+    beneath, the cap's 10-100 and 100-300 hPa layers."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -419,7 +418,6 @@ def column(model, init, valid, levels, cap_e, res, ctrl, obs, out: Path) -> None
     keep = [k for k in range(len(levels)) if np.isfinite((cap_e if res is None else res)[..., k]).any()]
     levels = [levels[k] for k in keep]  # the levels the model's descent is drawn on (GEFS: KIN_TOP down)
     cap_e, res = cap_e[..., keep], None if res is None else res[..., keep]
-    ctrl = None if ctrl is None else ctrl[..., keep]
     fc = cap_e if res is None else res  # (member, lead, level)
     cap = fc.mean(0)  # the residual is NaN below RES_BOTTOM in every member
     t_obs = obs.index[(obs.index < init.normalize()) & (obs.index >= init.normalize() - pd.Timedelta(days=TAIL_DAYS))] if obs is not None else []  # fmt: skip
@@ -433,20 +431,12 @@ def column(model, init, valid, levels, cap_e, res, ctrl, obs, out: Path) -> None
     ye = np.exp(np.r_[2 * yl[0] - mid[0], mid, 2 * yl[-1] - mid[-1]])
     fig = plt.figure(figsize=(13.4, 9.2), dpi=120)
     lab = RR.MODEL_LABEL[model]
-    what = "descent" if res is None else "residual descent"
-    fig.text(0.07, 0.975, f"{lab} · {what} over the polar cap (65–90°N), observed and forecast · run {init:%d %b %Y %HZ}",
-             fontsize=15, fontweight="bold", color=INK, va="top")  # fmt: skip
+    fig.text(0.07, 0.975, f"Is the air over the pole sinking? {lab}, run {init:%-d %b %Y %HZ}",
+             fontsize=17, fontweight="bold", color=INK, va="top")  # fmt: skip
     n = cap_e.shape[0]
-    kind = (
-        "Log-pressure vertical velocity, downward positive (red: the air sinks and warms by compression). Eulerian "
-        "motion: while waves carry heat poleward the cap-mean air rises, offsetting part of their warming."
-        if res is None
-        else "The residual (TEM) vertical velocity −(H/p) ω*, downward positive: the Eulerian motion plus the eddies' "
-        "heat-flux term on the cap's edge, the descent that carries a warming down."
-    )
-    fig.text(0.07, 0.935, f"{kind} Left of the line: GEOS FP analyses, daily means; right: "
-             f"{'the run' if n == 1 else f'the mean of {n} members'}, at the run's hour each day. Raw output, no normal.",
-             fontsize=9.4, color=MUTED, va="top", wrap=True)  # fmt: skip
+    kind = "the whole vertical motion" if res is None else "the residual circulation, the part that warms the vortex"
+    fig.text(0.07, 0.93, f"Sinking over 65–90°N (red): {kind}. Left, GEOS FP analyses; right, "
+             f"{'the run' if n == 1 else f'the mean of {n} members'}.", fontsize=11.5, color=MUTED, va="top")  # fmt: skip
     ax = fig.add_axes([0.07, 0.46, 0.84, 0.42])
     norm = matplotlib.colors.BoundaryNorm(RATE, 256, extend="both")
     for x0, Zs in ((xo, Zo), (xf, cap[1:])):  # one block per day: the analyses and the forecast are not blended
@@ -457,72 +447,45 @@ def column(model, init, valid, levels, cap_e, res, ctrl, obs, out: Path) -> None
     FD._paxis(ax, levels)
     ax.set_ylim(min(ye[0], 1000.0), ye[-1])
     ax.set_xlim(X[0] - 0.5, X[-1] + 0.5)
-    ax.text(-0.6, ye[-1], "analysis ", ha="right", va="bottom", fontsize=9, color=MUTED)
-    ax.text(0.6, ye[-1], " forecast", ha="left", va="bottom", fontsize=9, color=MUTED)
+    ax.text(-0.6, ye[-1], "analysis ", ha="right", va="bottom", fontsize=11, color=MUTED)
+    ax.text(0.6, ye[-1], " forecast", ha="left", va="bottom", fontsize=11, color=MUTED)
     ticks = list(range(int(np.ceil(X[0] / 7)) * 7, int(X[-1]) + 1, 7))
-    labels = [f"{init.normalize() + pd.Timedelta(days=t):%d %b}" for t in ticks]
+    labels = [f"{init.normalize() + pd.Timedelta(days=t):%-d %b}" for t in ticks]
     ax.set_xticks(ticks)
-    ax.set_xticklabels(labels, fontsize=8.5)
+    ax.set_xticklabels(labels, fontsize=11)
     cb = fig.colorbar(cf, cax=fig.add_axes([0.925, 0.46, 0.012, 0.42]), ticks=RATE, spacing="uniform", format="%g")
-    cb.ax.tick_params(labelsize=8)
-    cb.set_label("descent, mm/s (red = sinking)", fontsize=9)
-    ax2 = fig.add_axes([0.07, 0.19, 0.84, 0.2])
+    cb.ax.tick_params(labelsize=11)
+    cb.set_label("sinking, mm/s", fontsize=11.5)
+    ax2 = fig.add_axes([0.07, 0.175, 0.84, 0.2])
     col = RR.MODEL_COLOUR[model]
     for key, ls in (("strat", "-"), ("ut", "--")):
         top, bot = LAYERS[key]
         name = f"{top}–{bot} hPa"
         o = layer(Zo[:, :, None], levels, top, bot)[:, 0] if len(t_obs) else []
         if np.isfinite(o).any():  # the tail's residual starts with the days held with the edge terms
-            ax2.plot(xo, o, color=INK, lw=1.5, ls=ls, label=f"{name}, observed (GEOS FP)")
+            ax2.plot(xo, o, color=INK, lw=1.5, ls=ls, label=f"{name}, observed")
         f = layer(fc[:, 1:, :, None], levels, top, bot)[..., 0]  # (member, lead)
         if n > 1 and key == "strat":
             ax2.fill_between(
-                xf, *np.nanpercentile(f, [10, 90], 0), color=col, alpha=0.15, lw=0, label="members 10–90 %"
+                xf, *np.nanpercentile(f, [10, 90], 0), color=col, alpha=0.15, lw=0, label="four in five members"
             )
         ax2.plot(
             xf, np.nanmean(f, 0), color=col, lw=2.0, ls=ls, label=f"{name}, {'run' if n == 1 else 'members’ mean'}"
         )
-        if ctrl is not None:
-            c = layer(ctrl[:, 1:, :, None], levels, top, bot)[0, :, 0]
-            ax2.plot(
-                xf,
-                c,
-                color="#1f1f1f",
-                lw=1.2,
-                ls=":" if key == "ut" else "-.",
-                label=f"{name}, {RR.MODEL_LABEL[CONTROL[model]]}",
-            )
-    if res is not None:  # the Eulerian 10-100 hPa mean beside it: the eddies' term is the gap
-        top, bot = LAYERS["strat"]
-        e = layer(cap_e[:, 1:, :, None], levels, top, bot)[..., 0]
-        ax2.plot(
-            xf, np.nanmean(e, 0), color="#8a8680", lw=1.4, ls=":", label=f"{top}–{bot} hPa, Eulerian, members’ mean"
-        )
-        if obs is not None and len(t_obs):
-            eo = np.array([[obs.loc[t, (L, "Polar cap")] for L in levels] for t in t_obs])
-            ax2.plot(xo, layer(eo[:, :, None], levels, top, bot)[:, 0], color="#8a8680", lw=1.2, ls=":",
-                     label=f"{top}–{bot} hPa, Eulerian, observed")  # fmt: skip
     ax2.axhline(0, color="#555", lw=0.8)
     ax2.axvline(0, color=INK, lw=1.0)
     ax2.set_xlim(X[0] - 0.5, X[-1] + 0.5)
     ax2.set_xticks(ticks)
-    ax2.set_xticklabels(labels, fontsize=8.5)
-    ax2.set_ylabel("descent, mm/s", fontsize=10, color=INK)
+    ax2.set_xticklabels(labels, fontsize=11)
+    ax2.set_ylabel("sinking, mm/s", fontsize=11.5, color=INK)
     # under the panel, never on the data
-    ax2.legend(fontsize=8, ncol=3, frameon=False, loc="upper left", bbox_to_anchor=(0, -0.17))
-    ax2.set_title("The cap's stratosphere (10–100 hPa) and tropopause region (100–300 hPa), log-pressure means",
-                  loc="left", fontsize=10.2, fontweight="bold", color=INK)  # fmt: skip
+    ax2.legend(fontsize=11, ncol=3, frameon=False, loc="upper left", bbox_to_anchor=(0, -0.17))
+    ax2.set_title("Stratosphere (10–100 hPa) and around the tropopause (100–300 hPa)",
+                  loc="left", fontsize=13, fontweight="bold", color=INK)  # fmt: skip
     for a in (ax, ax2):
         for sp in ("top", "right"):
             a.spines[sp].set_visible(False)
-    how = (
-        "−(H/p) ω, H = 7 km, from each model's ω averaged onto 1.5° cells."
-        if res is None
-        else f"ω* over the cap = its Eulerian mean less cos φ0 [v′θ′]/(∂θ/∂p) / (a (1 − sin φ0)) on its edge, φ0 = {PHI0}°N"
-        + ("; GEFS's Eulerian mean from continuity of its edge wind." if model == "gefs" else ".")
-    )
-    fig.text(0.07, 0.008, textwrap.fill(f"{how} {CREDIT[model]} · GEOS FP (NASA GMAO).", 200), fontsize=8.2,
-             color=MUTED, linespacing=1.3)  # fmt: skip
+    fig.text(0.07, 0.008, f"{CREDIT[model]} · GEOS FP (NASA GMAO)", fontsize=11, color=MUTED)
     fig.savefig(out, dpi=120, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
     print(f"  wrote {out}", flush=True)
@@ -689,8 +652,7 @@ def run(model: str, date: str, hh: str, figures: bool = True) -> int:
     for m in (e for e in ENSEMBLES if e in got):
         lv, c, red = LEVELS_OF[m], got.get(CONTROL.get(m)), got[m]
         obs = observed(lv)
-        ctl = None if c is None else c.get("res") if "res" in red else c["cap"]  # never a mix of kinds
-        column(m, init, valid, lv, red["cap"], red.get("res"), ctl, obs, OUT / f"descent_{m}.webp")
+        column(m, init, valid, lv, red["cap"], red.get("res"), obs, OUT / f"descent_{m}.webp")
         if "series" in red:
             sectors(
                 m, init, valid, lv, red["series"], c["series"] if c else None, obs, OUT / f"descent_sectors_{m}.webp"

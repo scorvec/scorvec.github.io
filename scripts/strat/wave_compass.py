@@ -17,19 +17,16 @@ ERA5 RELATION (`relation`). Within WINDOW days of a run's calendar date, every E
 100 hPa wave-k heat flux over that day and the LEAD - 1 after it (reference/vt100_era5.nc, 45-75N):
   fit       flux = a + b 2 Re(N A*) + c |A|^2 by least squares; b is the interference's weight, and the page draws the
             expected flux only where its 90 % range (BOOT resamples of whole winters) is above zero
-  bins      for the largest third of anomalies (|A| at or above the window's 2/3 quantile), the mean flux in 30-degree
-            bins of the offset, each with its 90 % range from the same resampling, and the mean over all the window's
-            days
+  mean      the flux's mean over all the window's days, the usual value the expected flux is set against
 The window's days are grouped by winter (each window lies inside one shifted year), so the resampling keeps a winter's
 days, which are far from independent, together.
 
 PER RUN (`write`, called by wave_maps.py after an ensemble's loops): every member's 500 and 100 hPa wave-1 and wave-2
-coefficient for each day to day 15 and the 100 hPa members' mean (the wave's lean between the levels; ssw.html's
-checklist reads each member's own lean), the normal at 500 and 100 hPa and a Hotelling test of the members' mean
+coefficient for each day to day 15 (ssw.html's checklist reads each member's lean between the levels), the normal at
+500 hPa and a Hotelling test of the members' mean
 anomaly against zero (does the ensemble agree where the anomaly sits?), with the ERA5 relation for the run's date ->
 assets/sst/data/wave_compass_<model>.json. The page computes the expected flux member by member from the fit (the flux
-is quadratic, so the flux of the mean is not the mean flux) and turns every member's anomaly by the same angle when the
-reader moves the ridge.
+is quadratic, so the flux of the mean is not the mean flux).
 
 REFERENCE (`build`, offline from the local ERA5 store; scripts/strat/reference/wave_compass_era5.npz): the daily-mean
 500 hPa wave-1 and wave-2 coefficients over 55-65N (WeatherBench 2's 1.5 deg ERA5, the band and rfft scaling of
@@ -61,8 +58,6 @@ OUT = REPO / "assets" / "sst" / "data"
 WAVES = (1, 2)
 WINDOW = 30  # days either side of the run's calendar date
 LEAD = 5  # the flux over the 500 hPa day and the four after it
-BIG = 2 / 3  # the binned curve's anomalies: the window's largest third
-BIN = 30  # degrees of offset per bin
 BOOT, SEED = 1000, 7
 
 
@@ -141,31 +136,16 @@ def relation(day, k: int, ref=None) -> dict:
     np.add.at(XtX, g, X[:, :, None] * X[:, None, :])
     np.add.at(Xty, g, X * y[:, None])
     beta = np.linalg.solve(XtX.sum(0), Xty.sum(0))
-    offset = np.degrees(np.abs(np.angle(A * np.conj(N))))
-    big = np.abs(A) >= np.quantile(np.abs(A), BIG)
-    edges = np.arange(0, 180 + BIN, BIN)
-    b = np.clip(np.digitize(offset, edges) - 1, 0, len(edges) - 2)
-    sums, cnt = np.zeros((len(groups), len(edges) - 1)), np.zeros((len(groups), len(edges) - 1))
-    np.add.at(sums, (g[big], b[big]), y[big])
-    np.add.at(cnt, (g[big], b[big]), 1)
     pick = np.random.default_rng(SEED).integers(0, len(groups), (BOOT, len(groups)))
     w = np.stack([np.bincount(p, minlength=len(groups)) for p in pick]).astype("float64")  # (BOOT, groups) counts
     boot_beta = np.linalg.solve(np.einsum("bg,gij->bij", w, XtX), np.einsum("bg,gi->bi", w, Xty)[..., None])[..., 0]
-    with np.errstate(invalid="ignore", divide="ignore"):
-        boot_bins = (w @ sums) / (w @ cnt)
     b90 = np.percentile(boot_beta[:, 1], [5, 95])
-    bins = []
-    for i in range(len(edges) - 1):
-        n = int(cnt[:, i].sum())
-        lo, hi = np.nanpercentile(boot_bins[:, i], [5, 95]) if n else (np.nan, np.nan)
-        bins.append({"lo": int(edges[i]), "hi": int(edges[i + 1]), "n": n, "mean": round(float(sums[:, i].sum() / n), 2) if n else None,
-                     "lo90": round(float(lo), 2) if n else None, "hi90": round(float(hi), 2) if n else None})  # fmt: skip
     return {
         "window_days": WINDOW, "lead_days": [0, LEAD - 1], "years": [int(t.year.min()), int(t.year.max())],
         "n_days": len(y), "winters": len(groups), "mean": round(float(y.mean()), 2),
         "fit": {"a": _sig(beta[0]), "b": _sig(beta[1]), "c": _sig(beta[2]), "b90": [_sig(b90[0]), _sig(b90[1])],
                 "r": round(float(np.corrcoef(X @ beta, y)[0, 1]), 2)},
-        "linked": bool(b90[0] > 0), "big_m": round(float(np.quantile(np.abs(A), BIG)), 1), "bins": bins,
+        "linked": bool(b90[0] > 0),
     }  # fmt: skip
 
 
@@ -196,10 +176,8 @@ def write(init: pd.Timestamp, valid, c500: dict, c100: dict, model: str, label: 
         N = normal(valid, k)
         waves[str(k)] = {
             "normal": _pairs(N),
-            "normal_100": _pairs(normal(valid, k, 100)),
             "members": _pairs(c500[k]),
             "members_100": _pairs(c100[k]),
-            "mean_100": _pairs(np.mean(c100[k], 1)),
             "p_anomaly": [None if p is None else round(p, 4) for p in (agreement(c - n) for c, n in zip(c500[k], N))],
             "era5": relation(init, k, ref),
         }

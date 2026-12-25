@@ -5,8 +5,8 @@
 
 ridges      a 55-65N band profile cos(k (lon - lon0)) through build_wave_clim.band_coeff has its ridge where the page
             puts it, -arg(c)/k, at amplitude |c|, for wave-1 and wave-2
-relation    a synthetic ERA5 series whose flux follows the interference term gives a significant positive weight and
-            a binned flux falling from lined up to opposed; a flux that ignores the waves is not "linked"
+relation    a synthetic ERA5 series whose flux follows the interference term gives a significant positive weight; a
+            flux that ignores the waves is not "linked"
 agreement   members scattered round a common anomaly agree (small p), members with random phases do not
 write       the run's file carries every member and day, the normals and the relation, in the stated convention
 """
@@ -61,9 +61,7 @@ def relation():
     day = pd.Timestamp("2026-12-01")
     for k in WC.WAVES:
         r = WC.relation(day, k, series(True))
-        m = [b["mean"] for b in r["bins"]]
         check(r["linked"] and r["fit"]["b90"][0] > 0, f"wave-{k} linked: b {r['fit']['b']:.2e}, 90% {r['fit']['b90']}")
-        check(m[0] > r["mean"] > m[-1] and all(np.diff(m) < 0), f"wave-{k} bins fall from lined up to opposed: {m}")
         # 61 days a year, less the series' last LEAD - 1 days (no full flux window after them)
         check(r["n_days"] == 30 * 61 - (WC.LEAD - 1) and r["winters"] == 30,
               f"wave-{k} window: {r['n_days']} days in {r['winters']} winters")  # fmt: skip
@@ -98,9 +96,8 @@ def write():
     check(np.shape(w["members"]) == (16, 31, 2) and np.shape(w["normal"]) == (16, 2) and len(w["p_anomaly"]) == 16,
           "write: members (day, member, re/im), normals and tests per day")  # fmt: skip
     check(abs(w["members"][3][7][0] - round(c500[2][3, 7].real, 1)) < 1e-9, "write: member values to 0.1 m")
-    check(np.shape(w["members_100"]) == (16, 31, 2) and abs(w["mean_100"][3][1] - round(c100[2][3].mean().imag, 1)) < 1e-9,
-          "write: 100 hPa members and their mean")  # fmt: skip
-    check(w["era5"]["linked"] and len(w["era5"]["bins"]) == 6, "write: the ERA5 relation for the run's date")
+    check(np.shape(w["members_100"]) == (16, 31, 2), "write: 100 hPa members")
+    check(w["era5"]["linked"], "write: the ERA5 relation for the run's date")
 
 
 if __name__ == "__main__":

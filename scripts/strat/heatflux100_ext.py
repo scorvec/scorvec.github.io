@@ -305,7 +305,7 @@ def main() -> int:
         warn = HF.warning_meter(obs, mem["tot"], valid, wref, init) if north else None
         rec = (
             FR.block(era5, hemi, valid, mem, ctrl, obs, HF.member_paths(obs, mem["tot"], valid), init)
-            if medium
+            if medium or a.model == "aifssubs"  # its first 15 days, beside the days 1-15 ensembles
             else None
         )
         z_last = HF.render(

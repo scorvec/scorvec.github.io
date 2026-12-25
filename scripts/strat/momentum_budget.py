@@ -714,24 +714,24 @@ C = {
     "vad": "#eda100",
     "ana": "#e87ba4",
     "resid": "#8a8f96",
+    "rest": "#8a8f96",
     "k1": "#e34948",
     "k2": "#008300",
     "k3p": "#4a3aa7",
 }
 LAB = {
-    "dudt": "observed ∂ū/∂t",
-    "cor": "Coriolis on the residual flow  f̂ v̄*",
-    "epd": "resolved waves (EP-flux divergence)",
+    "dudt": "change in the wind",
+    "cor": "overturning circulation (Coriolis)",
+    "epd": "waves (EP-flux divergence)",
     "gwd": "gravity-wave drag",
-    "vad": "vertical advection  −w̄* ∂ū/∂z",
-    "ana": "analysis increment",
-    "resid": "residual (numerics, sampling)",
+    "rest": "everything else",
     "k1": "wave 1",
     "k2": "wave 2",
     "k3p": "waves 3+",
 }
 TERMS = ("dudt", "cor", "epd", "gwd", "vad", "ana", "resid")
-RESOLVED = ("dudt", "cor", "epd", "vad")  # what a forecast without tendencies still has
+SMALL = ("vad", "ana", "resid")  # drawn as one line, their sum
+RESOLVED = ("dudt", "cor", "epd")  # the drawn terms a forecast without tendencies still has
 
 
 def load_tail():
@@ -881,7 +881,7 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     t0 = max(days.min(), t_last - pd.Timedelta(days=DRAW_DAYS - 1))
     t1 = (fcd.max() if len(fcd) else t_last) + pd.Timedelta(days=1)
     fig = plt.figure(figsize=(12.4, 10.4), dpi=130)
-    POS = ([0.066, 0.81, 0.919, 0.083], [0.066, 0.445, 0.919, 0.30], [0.066, 0.15, 0.919, 0.165])
+    POS = ([0.066, 0.785, 0.919, 0.1], [0.066, 0.455, 0.919, 0.265], [0.066, 0.115, 0.919, 0.185])
     k = B.lev_index(L)
     doy_all = pd.date_range(t0, t1, freq="D")
     # vortex strength
@@ -894,7 +894,7 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
         B.at_day(R[f"u_{h}{L}_q90"], dd),
         color=BAND,
         lw=0,
-        label="MERRA-2 10–90 %",
+        label="usual range",
     )
     ax.plot(
         doy_all,
@@ -902,7 +902,7 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
         color=NORMAL,
         lw=1.3,
         ls=(0, (5, 3)),
-        label="MERRA-2 normal (1991–2019)",
+        label="normal",
     )
     ua = band_series(Z, days, lat, "ubar", h, L)
     uad = ua[ua.index >= t0]
@@ -912,21 +912,22 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
         uf = pd.concat([ua.iloc[-1:], uf[uf.index > t_last]])
         ax.plot(uf.index, uf.values, color=INK, lw=2.0, ls=(0, (2.5, 1.4)))
         _fc_shade(ax, t_last, t1)
-    ax.set_ylabel("ū, m s⁻¹", fontsize=9.5, color=INK)
+    ax.set_ylabel("m s⁻¹", fontsize=11.5, color=INK)
     _dates(ax, t0, t1)
-    ax.legend(fontsize=8.6, frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1.0, 1.0), borderaxespad=0.2)
-    ax.set_title(f"Vortex wind, {blab} at {L} hPa", loc="left", fontsize=11, fontweight="bold", color=INK)
+    ax.legend(fontsize=11, frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1.0, 1.0), borderaxespad=0.2)
+    ax.set_title(f"Vortex wind, {blab} at {L} hPa", loc="left", fontsize=13, fontweight="bold", color=INK)
     # the budget
     ax = fig.add_axes(POS[1])
     _style(ax)
     last30 = days > t_last - pd.Timedelta(days=WIN)
     n30 = int(np.isfinite(band_series(Z, days, lat, "epd", h, L)[last30]).sum())
     handles = []
-    for key in TERMS:
-        sa = band_series(Z, days, lat, key, h, L) * DAY
+    terms = {key: band_series(Z, days, lat, key, h, L) * DAY for key in TERMS}
+    terms["rest"] = sum(terms.pop(key) for key in SMALL)
+    for key, sa in terms.items():
         m30 = float(np.nanmean(sa[last30]))
         lw = 2.6 if key in ("dudt", "epd") else 1.6
-        ls = (0, (3, 2)) if key == "resid" else "-"
+        ls = (0, (3, 2)) if key == "rest" else "-"
         ss = smooth(sa, mode)
         ss = ss[ss.index >= t0]
         (ln,) = ax.plot(
@@ -947,27 +948,18 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     ax.axhline(0, color="#9aa1a9", lw=0.8)
     if len(fcd):
         _fc_shade(ax, t_last, t1)
-        ax.text(
-            t_last + pd.Timedelta(hours=30),
-            0.025,
-            "forecast: resolved terms only",
-            transform=ax.get_xaxis_transform(),
-            fontsize=8.5,
-            color=MUTED,
-            va="bottom",
-        )
     _dates(ax, t0, t1)
-    ax.set_ylabel("m s⁻¹ per day", fontsize=9.5, color=INK)
+    ax.set_ylabel("m s⁻¹ per day", fontsize=11.5, color=INK)
     ax.set_title(
-        f"Zonal momentum budget ({'trailing 7-day means' if mode == 's7' else 'daily means'}; legend: mean of the last {n30} days)",
+        f"What is changing the wind ({'7-day means' if mode == 's7' else 'daily'}; numbers: mean of the last {n30} days)",
         loc="left",
-        fontsize=11,
+        fontsize=13,
         fontweight="bold",
         color=INK,
     )
     ax.legend(
         handles=handles,
-        fontsize=8.6,
+        fontsize=11,
         frameon=False,
         ncol=3,
         loc="upper left",
@@ -980,12 +972,12 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     _style(ax)
     doy = B.cday(doy_all)
     clim = np.array([band(np.tensordot(B.harm([d])[0], R["epd_coef"], axes=1)[k], R["lat"], lo, hi) for d in doy]) * DAY
-    ax.plot(doy_all, clim, color=NORMAL, lw=1.3, ls=(0, (5, 3)), label="MERRA-2 normal of the total (00Z, 1991–2019)")
+    ax.plot(doy_all, clim, color=NORMAL, lw=1.3, ls=(0, (5, 3)), label="normal, all waves")
     for key in ("epd_k1", "epd_k2", "epd_k3p", "epd"):
         w = key.split("_")[-1] if key != "epd" else "epd"
         sa = band_series(Z, days, lat, key, h, L) * DAY
         m30 = float(np.nanmean(sa[last30]))
-        lab = (LAB[w] if w != "epd" else "all resolved waves") + f"  {m30:+.2f}"
+        lab = (LAB[w] if w != "epd" else "all waves") + f"  {m30:+.2f}"
         ss = smooth(sa, mode)
         ss = ss[ss.index >= t0]
         ax.plot(ss.index, ss.values, color=C[w], lw=2.4 if w == "epd" else 1.5, label=lab)
@@ -998,16 +990,16 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     if len(fcd):
         _fc_shade(ax, t_last, t1)
     _dates(ax, t0, t1)
-    ax.set_ylabel("m s⁻¹ per day", fontsize=9.5, color=INK)
+    ax.set_ylabel("m s⁻¹ per day", fontsize=11.5, color=INK)
     ax.set_title(
-        "Resolved-wave driving by zonal wavenumber (negative = decelerating the westerlies)",
+        "Which waves are doing it (below zero slows the westerlies)",
         loc="left",
-        fontsize=11,
+        fontsize=13,
         fontweight="bold",
         color=INK,
     )
     ax.legend(
-        fontsize=8.6,
+        fontsize=11,
         frameon=False,
         ncol=5,
         loc="upper left",
@@ -1017,27 +1009,23 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     )
     cyc = fc["cycle"] if fc is not None else None
     fig.suptitle(
-        f"GEOS FP · Momentum budget of the {'northern' if h == 'nh' else 'southern'} vortex · {blab}, {L} hPa",
+        f"What is driving the {'northern' if h == 'nh' else 'southern'} vortex? {blab}, {L} hPa",
         x=0.066,
         y=0.975,
         ha="left",
-        fontsize=15,
+        fontsize=17,
         fontweight="bold",
         color=INK,
     )
-    sub = f"Transformed Eulerian mean, daily means of 3-hourly analyses to {t_last:%b %-d}" + (
+    sub = f"GEOS FP analyses to {t_last:%b %-d}" + (
         f", then the {cyc[:4]}-{cyc[4:6]}-{cyc[6:8]} 00Z forecast (dashed, shaded)" if cyc and len(fcd) else ""
     )
-    fig.text(0.066, 0.94, sub, fontsize=10, color=MUTED, va="top")
-    c = cl
+    fig.text(0.066, 0.94, sub, fontsize=11.5, color=MUTED, va="top")
     foot = (
-        f"Closure over {c['n_days']} days: observed ∂ū/∂t against the sum of the five terms, slope {c['slope']:.2f}, r² {c['r2']:.2f}; "
-        f"residual rms {c['rms_residual']:.2f} against {c['rms_epd']:.2f} for the resolved waves (m s⁻¹ per day).\n"
-        f"Mean |analysis increment| {c['mean_abs_ana']:.2f}, mean |gravity-wave drag| {c['mean_abs_gwd']:.2f}.\n"
-        "GEOS FP publishes no forecast wind tendencies: after the line only the resolved terms and the forecast ∂ū/∂t are drawn, "
-        "and nothing stands in for the drag or the increment."
+        f"Over {cl['n_days']} days the terms add up to the observed change (slope {cl['slope']:.2f}, r² {cl['r2']:.2f}); "
+        f"what they miss is {cl['rms_residual']:.2f} against {cl['rms_epd']:.2f} m s⁻¹ per day for the waves."
     )
-    fig.text(0.066, 0.01, foot, fontsize=8.6, color=MUTED, va="bottom", linespacing=1.45)
+    fig.text(0.066, 0.01, foot, fontsize=11, color=MUTED, va="bottom")
     _save(fig, path)
 
 

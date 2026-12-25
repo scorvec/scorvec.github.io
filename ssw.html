@@ -379,7 +379,7 @@
     <section class="chart-card" id="card-surface">
       <div class="chart-card-header"><h2>Will it reach the troposphere?</h2>
         <p data-k="sfc_line">&ndash;</p>
-        <p id="dw" hidden><span data-k="dw_line"></span> <a href="/stratosphere.html#dwatch">Descent watch</a></p></div>
+        <p id="dw" hidden><span data-k="dw_line"></span> <a href="/stratosphere.html#dwatch">Members reaching 500 hPa</a></p></div>
       <div class="hfx-opts">
         <span class="hfx-row"><span class="seg-label" id="sfxShowL">Show</span><span class="pills" id="sfxShow" role="group" aria-labelledby="sfxShowL"></span></span>
         <span class="hfx-row" id="sfxModelRow"><span class="seg-label" id="sfxModelL">Model</span><span class="pills" id="sfxModel" role="group" aria-labelledby="sfxModelL"></span></span>
@@ -675,9 +675,9 @@
     ["refract", "Refractive index, GEFS", null, "img", function () { return "/assets/sst/refractive_gefs.webp"; }],
     ["reflect", "Regional reflection, every ensemble", null, "img", function () { return "/assets/sst/reflection_index.webp"; }]]);
   charts("sfx", [
-    ["descent", "Propagation monitor, every ensemble", null, "img", function () { return "/assets/sst/ssw_imprint.webp"; }, function () { return "descent"; }],
+    ["descent", "Surface imprint index, every ensemble", null, "img", function () { return "/assets/sst/ssw_imprint.webp"; }, function () { return "descent"; }],
     ["reach", "How far down", ["aifs", "ifs"], "img", function (m) { return "/assets/sst/dwatch_reach_" + m + ".webp"; }, function (m) { return "dwatch/reach/" + m; }],
-    ["ring", "Ring or sector", FOUR, "img", function (m) { return "/assets/sst/dwatch_ring_" + m + ".webp"; }, function (m) { return "dwatch/ring/" + m; }],
+    ["ring", "Where it reaches", FOUR, "img", function (m) { return "/assets/sst/dwatch_ring_" + m + ".webp"; }, function (m) { return "dwatch/ring/" + m; }],
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
