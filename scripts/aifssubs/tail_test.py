@@ -14,7 +14,8 @@ days as aifs_degdays.py does, the model's drift removed, and ERA5's own temperat
   ERA5     the same from ERA5: what the step from 00 UTC temperatures to CPC's daily mean does without any forecast
 
 Each with the scatter MISS of that step added and without. Ranges are 95 %, from resampling winters, hindcast and record
-together. Starts before the fit's first winter have no record and are left out.
+together. The hindcast's twenty years are a small sample of severe winters, so its spells are also set beside those of
+the start dates in every winter of the record ("all winters"), each resampled on its own. Starts before the fit's first winter have no record and are left out.
 """
 
 from __future__ import annotations
@@ -114,6 +115,18 @@ def rates(z, lead, level) -> dict:
     return out
 
 
+def every_winter(record, sign, level, lead):
+    """The share of the start dates with a spell in each winter of the record."""
+    out = []
+    for w in range(1991, 2021):
+        first = [pd.Timestamp(f"{w if md > '0701' else w + 1}-{md[:2]}-{md[2:]}") for md in STARTS]
+        z = np.stack([record.z.reindex(pd.date_range(d, periods=lead.stop + 1)[1:]).to_numpy() for d in first])
+        if not np.isfinite(z).all():
+            sys.exit(f"winter {w}: the record has gaps")
+        out.append((sign * z[:, lead] >= level).any(-1).mean())
+    return np.array(out)
+
+
 def score(a):
     s = np.load(a.series)
     record = T.Record(np.load(Path(a.ref) / "aifssubs_degdays_fit.npz"))
@@ -167,6 +180,17 @@ def score(a):
                         round(float(q), 4) for q in (now - was[m][0], *np.percentile(draws - was[m][1], (2.5, 97.5)))
                     ]
             rows[k] = row
+        rows["all winters"] = {}
+        for side, (sign, _) in T.SIDES.items():
+            x = every_winter(record, sign, a.sigmas, slice(lo - 1, hi))
+            now, draws = drawn(got["hindcast"][f"{side} spells"])
+            other = x[rng.integers(0, len(x), (DRAWS, len(x)))].mean(1)
+            rows["all winters"] |= {
+                f"{side} spells": [round(float(q), 4) for q in (x.mean(), *np.percentile(other, (2.5, 97.5)))],
+                f"{side} spells, hindcast less all winters": [
+                    round(float(q), 4) for q in (now - x.mean(), *np.percentile(draws - other, (2.5, 97.5)))
+                ],
+            }
         out["periods"][period] = rows
         print(f"\n{period}")
         for k, row in rows.items():

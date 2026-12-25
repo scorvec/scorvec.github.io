@@ -39,7 +39,7 @@ jobs:
         run: |
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -p aifssubs_drift_t2m.npz -D ref
           python -u scripts/aifssubs/tail_test.py read --ref ref --out aifssubs_tail_series.npz
-          for s in 2 3; do
+          for s in 2 2.5 3; do
             python -u scripts/aifssubs/tail_test.py score --ref ref --series aifssubs_tail_series.npz --sigmas "$s" --out "aifssubs_tail_test_$s.json"
           done
       - uses: actions/upload-artifact@v7
