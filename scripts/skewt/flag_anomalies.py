@@ -253,7 +253,7 @@ def main() -> int:
         if not anchors or not table:
             continue
         s = min(range(len(anchors)), key=lambda i: min(abs(anchors[i] - doy), 366 - abs(anchors[i] - doy)))
-        flags = []
+        flags, garbled = [], False  # one impossible value condemns the sounding: its other values share the fault
         for k, v in idx.items():
             A = table.get(k)
             if not A or not A["p"][s] or A["p"][s][0] is None or A["n"][s] < 30:
@@ -268,6 +268,7 @@ def main() -> int:
             pp = A["p"][s]
             if k in PHYS and not (PHYS[k][0] <= v <= PHYS[k][1]):
                 print(f"    {wmo} {k}: {v:.1f} physically implausible — skipped", file=sys.stderr)
+                garbled = garbled or k not in FLOOR  # the parcel helper's sentinel says nothing of the profile
                 continue
             if k in FLOOR and v < FLOOR[k]:
                 continue  # too small to be news
@@ -302,6 +303,7 @@ def main() -> int:
                             f"(env [{mna},{mxa}], spans {down:.1f}/{up:.1f}) — skipped",
                             file=sys.stderr,
                         )
+                        garbled = True
                         continue
                 rec = None
                 mx, mn = A["max"][s], A["min"][s]
@@ -331,7 +333,9 @@ def main() -> int:
                 if rec:
                     f["rec"] = rec
                 flags.append(f)
-        if flags:
+        if garbled:
+            print(f"    {wmo}: an impossible value in the sounding — none of it flagged", file=sys.stderr)
+        elif flags:
             flags.sort(key=lambda f: abs(f["pct"] - 50), reverse=True)
             anomalies[wmo] = {"dt": e.get("dt", ""), "flags": flags}
 
