@@ -1,14 +1,13 @@
-name: Gravity-wave torque in the forecast's momentum budget
+name: Gravity-wave torque of past forecasts
 
-# Tests the estimate of scripts/mjo/src/gwd_drag.py on past IFS control runs (scripts/mjo/src/gwd_budget.py): whether it
-# accounts for what the mountain and friction torques leave of the forecast's own change of momentum. Google Cloud mirror
-# only. Artifacts only. Dispatch only.
+# The gravity-wave and blocked-flow torque of past IFS control runs to day 15 (scripts/mjo/src/gwd_forecast.py), to be
+# scored against ERA5's at every lead. Google Cloud mirror only. Artifacts only. Dispatch only.
 on:
   workflow_dispatch:
     inputs:
       runs:
         description: runs per job
-        default: '10'
+        default: '15'
 
 permissions:
   contents: read
@@ -24,7 +23,7 @@ env:
 jobs:
   part:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -42,17 +41,17 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r scripts/mjo/requirements-mjo.txt
-      - name: The runs, six days apart
+      - name: The runs, four days apart
         working-directory: scripts/mjo
         env:
           START: ${{ matrix.start }}
           RUNS: ${{ inputs.runs }}
         run: |
           days=()
-          for ((i = 0; i < RUNS; i++)); do days+=("$(date -u -d "$START + $((6 * i)) days" +%Y%m%d)"); done
-          python src/gwd_budget.py --days "${days[@]}" --out part.csv
+          for ((i = 0; i < RUNS; i++)); do days+=("$(date -u -d "$START + $((4 * i)) days" +%Y%m%d00)"); done
+          python src/gwd_forecast.py --runs "${days[@]}" --out part.csv
       - uses: actions/upload-artifact@v7
         with:
-          name: gwdb-${{ matrix.start }}
+          name: gwdf-${{ matrix.start }}
           path: scripts/mjo/part.csv
           retention-days: 14
