@@ -245,7 +245,9 @@ function drawClimo(key) {
     : ` · ${view.hz}Z launches; this ${hzLabel(lastHourZ)} launch has no same-hour climatology`;
   document.getElementById("climo-sub").textContent =
     `${meta[1]}${meta[2] ? " (" + meta[2] + ")" : ""} · ` +
-    (climo.base ? `percentiles ${climo.base[0]}–${climo.base[1]}, records ` : "record ") +
+    (climo.base ? `percentiles ${climo.base[0]}–${climo.base[1]}` +
+      (A.tr ? ` at ${climo.base[1]}'s level (trend ${A.tr > 0 ? "+" : "−"}${Math.abs(A.tr)} a decade)` : "") + ", records "
+      : "record ") +
     `${climo.yr0}–${climo.yr1}${hrs}`;
 }
 

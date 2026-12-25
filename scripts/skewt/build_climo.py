@@ -12,9 +12,11 @@ same hour.
 Output (version 3): "hr" holds one table per synoptic hour ("00", "12"), each
 {index: {n, p, nr, min, max, minY, maxY}} over the anchors in "doy"; "nh" counts
 the soundings behind each hour. The percentiles "p" and their count "n" come
-from the station's last BASE_YEARS years ("base": first and last year), so a
-value is ranked against the present climate; the records and their count "nr"
-come from the whole archive. "idx" is the same reduction over both hours
+from the station's last BASE_YEARS years ("base": first and last year), each
+sample moved to the last year along the index's own trend where it has a
+significant one ("tr", per decade; 0 = none taken out), so a value is ranked
+against the present climate; the records and their count "nr" come from the
+whole archive, as measured. "idx" is the same reduction over both hours
 pooled, kept for readers that want an all-hours baseline; ranking and records
 use "hr". Launches more than HOUR_TOL hours from 00Z or 12Z (mostly event-driven
 specials) and launches with no hour are left out of every table.
@@ -63,6 +65,11 @@ FORMAT = 3
 # Percentiles rank a value against the station's most recent BASE_YEARS years: against the whole archive, decades of
 # warming put most of today's 500 hPa heights and temperatures in the top few percent. Records keep every year.
 BASE_YEARS = 30
+# ...and inside those 30 years the trend still counts where the weather varies little: in the tropics 15 years of
+# rising 500 hPa heights is the whole distance from the median to the 95th percentile. The baseline's samples are
+# moved to its last year along a linear trend of the yearly means, where that trend is significant at 5 %.
+TREND_KEYS = ("pwat", "850t", "700t", "500t", "850td", "700td", "h500", "thick", "fzl", "wbz")
+TREND_MIN_YEARS, TREND_MIN_PER_YEAR = 15, 30
 # Synoptic hours the climatology is split by, and how far (hours) a launch may
 # sit from one to count for it. +/-3 h keeps routine launches filed at their
 # actual hour (23Z, 11Z) and the 03Z/15Z schedule of the 1940s-50s US network;
@@ -473,12 +480,45 @@ def lone_extremes(vv: np.ndarray, yy: np.ndarray, floor: float = 1.0) -> np.ndar
     return keep
 
 
+def trend_per_year(vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.ndarray) -> float:
+    """Linear trend (per year) of the samples where `ok`, 0 unless significant at 5 %.
+
+    Each sample is taken as its departure from the mean of its own 5-day slot, so a year sampled in one season only
+    does not pass for a warm or a cold one; the yearly means of those departures (TREND_MIN_PER_YEAR soundings at
+    least) are regressed on the year, the test's degrees of freedom being the years less two."""
+    v, sl, yy = vals[ok].astype("float64"), (slot[ok] - 1) // DOY_STEP, yr[ok]
+    if len(v) == 0:
+        return 0.0
+    cnt = np.bincount(sl, minlength=74)
+    dep = v - (np.bincount(sl, weights=v, minlength=74) / np.maximum(cnt, 1))[sl]
+    years = [y for y in np.unique(yy) if (yy == y).sum() >= TREND_MIN_PER_YEAR]
+    if len(years) < TREND_MIN_YEARS:
+        return 0.0
+    x = np.array(years, dtype="float64")
+    y = np.array([dep[yy == t].mean() for t in years])
+    xc = x - x.mean()
+    slope = float((xc * y).sum() / (xc**2).sum())
+    dof = len(x) - 2
+    se = float(np.sqrt(((y - y.mean() - slope * xc) ** 2).sum() / dof / (xc**2).sum()))
+    return slope if se > 0 and abs(slope) / se >= 1.96 + 2.5 / dof else 0.0  # Student's t at 5 %, two-sided
+
+
 def _anchor_table(
-    vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.ndarray, fence: bool, base0: int, floor: float
+    vals: np.ndarray,
+    ok: np.ndarray,
+    slot: np.ndarray,
+    yr: np.ndarray,
+    fence: bool,
+    base0: int,
+    floor: float,
+    trend: bool,
 ) -> dict:
     """Percentiles and records at every DOY anchor from the samples where `ok`, each pooling +/-DOY_WIN days: the
-    percentiles from the years since `base0`, the records from every year."""
+    percentiles from the years since `base0`, moved to the last year along the trend; the records from every year."""
     n_l, p_l, nr_l, mn_l, mx_l, mnY_l, mxY_l = [], [], [], [], [], [], []
+    in_base = ok & (yr >= base0)
+    slope = trend_per_year(vals, in_base, slot, yr) if trend else 0.0
+    last = int(yr[ok].max()) if ok.any() else 0
 
     def empty(c):
         n_l.append(0)
@@ -512,7 +552,7 @@ def _anchor_table(
                     continue
         keep = lone_extremes(vv, yy, floor)
         vv, yy = vv[keep], yy[keep]
-        base = vv[yy >= base0]
+        base = vv[yy >= base0] + slope * (last - yy[yy >= base0])
         n_l.append(len(base))
         p_l.append([round(float(x), 1) for x in np.percentile(base, PCTS)] if len(base) >= 5 else [None] * len(PCTS))
         nr_l.append(len(vv))
@@ -521,7 +561,16 @@ def _anchor_table(
         mnY_l.append(int(yy[i0]))
         mx_l.append(round(float(vv[i1]), 1))
         mxY_l.append(int(yy[i1]))
-    return {"n": n_l, "p": p_l, "nr": nr_l, "min": mn_l, "max": mx_l, "minY": mnY_l, "maxY": mxY_l}
+    return {
+        "n": n_l,
+        "p": p_l,
+        "tr": round(slope * 10, 2),
+        "nr": nr_l,
+        "min": mn_l,
+        "max": mx_l,
+        "minY": mnY_l,
+        "maxY": mxY_l,
+    }
 
 
 def station_tables(gid: str, s: dict) -> dict | None:
@@ -572,9 +621,10 @@ def station_tables(gid: str, s: dict) -> dict | None:
                 ok = ok & ~bad
                 if ok.sum() < 20:
                     continue
-        pooled[k] = _anchor_table(vals, ok, slot, yr, fence, base0, LONE_FLOOR.get(k, 1.0))
+        how = (fence, base0, LONE_FLOOR.get(k, 1.0), k in TREND_KEYS)
+        pooled[k] = _anchor_table(vals, ok, slot, yr, *how)
         for h in SYN_HOURS:
-            t = _anchor_table(vals, ok & (cls == h), slot, yr, fence, base0, LONE_FLOOR.get(k, 1.0))
+            t = _anchor_table(vals, ok & (cls == h), slot, yr, *how)
             if max(t["n"]) >= MIN_N:
                 hours[f"{h:02d}"][k] = t
     hours = {h: t for h, t in hours.items() if t}

@@ -89,11 +89,18 @@ check(out["base"] == [1990, 2019], out["base"])
 check(out["hr"]["12"]["850t"]["nr"][a] > n_win, "14Z specials counted at 12Z")
 check(out["nh"]["00"] == 365 * len(years) and out["nh"]["12"] == 365 * len(years) + 8 * len(years), out["nh"])
 
-# a warming station: the median is the recent years', the record low still the early years'
+# a warming station: the median is the last year's climate, the record low still the early years' as measured
 warm = dict(s, v={"850t": s["v"]["850t"] + 0.1 * (s["yr"] - 1980)})
 ow = B.station_tables("TEST0000003", warm)["hr"]["00"]["850t"]
-check(abs(ow["p"][a][4] - 22.45) < 0.3, ow["p"][a][4])  # 20 + 0.1 x (2004.5 - 1980)
+check(abs(ow["tr"] - 1.0) < 0.05, ow["tr"])  # 0.1 a year = 1.0 a decade
+check(abs(ow["p"][a][4] - 23.9) < 0.3, ow["p"][a][4])  # 20 + 0.1 x (2019 - 1980)
 check(ow["minY"][a] < 1990 and ow["min"][a] < ow["p"][a][0] - 1, (ow["minY"][a], ow["min"][a]))
+last5 = (warm["yr"] >= 2015) & (warm["hod"] == 0) & (np.abs(warm["doy"] - 181) <= 10)
+top = float((warm["v"]["850t"][last5] > ow["p"][a][7]).mean())
+check(0.02 < top < 0.09, f"the last five years sit {top:.0%} above the 95th percentile, not far more")
+check(out["hr"]["00"]["850t"]["tr"] == 0, "no trend, none taken out")
+wind = dict(s, v={"850spd": np.abs(warm["v"]["850t"])})
+check(B.station_tables("TEST0000004", wind)["hr"]["00"]["850spd"]["tr"] == 0, "wind speeds keep their trend")
 
 # a record no other year comes near is dropped; a record with company stays
 vv = rng.normal(0, 1, 21 * 40)
