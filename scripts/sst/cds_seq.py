@@ -24,15 +24,9 @@ at the caller's deadline (start_by), so a run leaves what it could not place for
     from cds_seq import retrieve
     ok = retrieve("seasonal-original-pressure-levels", request, Path("out.grib"), "label")
 
-ONE EXCEPTION to one request at a time: an issue's daily and six-hourly forecast requests. Each waits hours in the CDS
-queue and then runs in minutes, so sent one after another an issue took days. The CDS itself allows a few requests of
-a dataset in its queue and rejects any beyond that ("Maximum number queued requests for this dataset has been
-reached"; 21 of 25 sent together on 2026-12-11 were rejected, three stood). CDS_SEQ_AHEAD sets how held() treats them:
-"queue" places the request (unless a job of the key holds it) while fewer than AHEAD_MAX of the key's jobs are queued or
-running, and raises Queued either way; "collect" downloads a request whose job has finished and raises Queued for
-one still queued or held by no job (waiting on one job would leave the other places in the queue empty); "check" raises Queued without touching the CDS (a run that only reports what is still owed, the files coming
-from elsewhere). A caller alternates queue and collect passes until nothing is owed (run_seas5.sh fetch-sub). Every
-other request, and every other client of the key, still waits for an idle key.
+There is no exception to one request at a time: ECMWF asks it of every user and may suspend a key that sends requests
+together. held() is the same rule for callers that send their own blocking request. With CDS_SEQ_AHEAD=check it raises
+Queued without touching the CDS: a run that only reports what is still owed, the files coming from elsewhere.
 """
 
 from __future__ import annotations
@@ -58,13 +52,12 @@ GH = os.environ.get("GH_BIN") or shutil.which("gh") or "gh"
 GH_REPO = os.environ.get("GITHUB_REPOSITORY", "scorvec/scorvec.github.io")
 IN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
 LOG = Path(os.environ.get("CDS_SEQ_LOG", REPO / "scripts" / "sst" / "data" / "cds_seq.jsonl"))
-AHEAD = os.environ.get("CDS_SEQ_AHEAD", "")  # "queue" | "collect" | "check": see the module text
-AHEAD_MAX = int(os.environ.get("CDS_SEQ_AHEAD_MAX", "3"))  # jobs of the key in the CDS queue at once, at most
+CHECK = os.environ.get("CDS_SEQ_AHEAD") == "check"  # list what is owed, ask the CDS for nothing
 OWED = os.environ.get("CDS_SEQ_OWED")  # a file that gets one line per request left on the CDS or not asked for
 
 
 class Queued(Exception):
-    """The request is not here yet and this pass does not wait for it (CDS_SEQ_AHEAD queue / check)."""
+    """The request is not here yet and this pass does not wait for it (CDS_SEQ_AHEAD=check)."""
 
 
 def _client():
@@ -274,34 +267,23 @@ def adopt(client, dataset: str, req: dict, skip: set | frozenset = frozenset()):
 
 
 def held(dataset: str, req: dict, tmp) -> bool:
-    """tmp written from a job of this key that already holds the request (adopt), awaited if it is still queued;
-    False when there is none or its results are gone, and the caller sends the request itself. Raw hindcast files
-    are not kept between runs, so this is what lets a later run pick up where an earlier one ran out of time."""
-    if AHEAD == "check":
+    """tmp written from a job of this key that already holds the request (adopt), awaited if it is still queued.
+    False when there is none or its results are gone: the caller then sends the request itself, the key being idle by
+    the time this returns. Raw hindcast files are not kept between runs, so this is what lets a later run pick up
+    where an earlier one ran out of time."""
+    if CHECK:
         _owed(tmp, "not fetched here")
     client = _client()
     remote = adopt(client, dataset, req)
-    if AHEAD == "queue":
-        if remote is None:
-            if len(key_busy(client)) >= AHEAD_MAX:
-                _owed(tmp, "the key's place in the CDS queue is taken")
-            remote = client.submit(dataset, req)
-        _owed(tmp, f"job {remote.request_id} ({remote.status})")
-    if remote is None:
-        if AHEAD == "collect":
-            _owed(tmp, "no job holds it yet")
-        return False
-    if AHEAD == "collect" and remote.status != "successful":  # the next pass places the following requests meanwhile
-        _owed(tmp, f"job {remote.request_id} is still {remote.status}")
-    print(f"    adopting the key's job {remote.request_id} ({remote.status})", flush=True)
-    try:
-        remote.download(str(tmp))
-    except Exception as e:  # noqa: BLE001
-        if AHEAD == "collect":
-            _owed(tmp, f"its job failed ({str(e)[:120]})")
-        print(f"    adopted job failed ({str(e)[:120]}) - sending the request anew", flush=True)
-        return False
-    return Path(tmp).exists() and Path(tmp).stat().st_size > 0
+    if remote is not None:
+        print(f"    adopting the key's job {remote.request_id} ({remote.status})", flush=True)
+        try:
+            remote.download(str(tmp))
+            return Path(tmp).exists() and Path(tmp).stat().st_size > 0
+        except Exception as e:  # noqa: BLE001
+            print(f"    adopted job failed ({str(e)[:120]}) - sending the request anew", flush=True)
+    wait_idle(client, Path(tmp).name, float("inf"))
+    return False
 
 
 def _owed(tmp, why: str) -> None:
@@ -400,9 +382,7 @@ def retrieve(
                 break
             if st in ("failed", "rejected", "dismissed", "deleted"):
                 break
-            why = (
-                [] if AHEAD else group_busy(strict=False)
-            )  # the designated fetcher of the issue's queue keeps its place
+            why = group_busy(strict=False)
             if probing and time.time() - sent >= PROBE:
                 why = ["the key's other requests (this one is not in the CDS cache)"]
             if why:  # an Actions CDS job started, or the probe has to queue: step aside
