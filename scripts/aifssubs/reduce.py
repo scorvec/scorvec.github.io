@@ -27,6 +27,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
                              wind and polar-cap temperature from 100 to 2 hPa, and the members' mean 5 and 2 hPa
                              height and temperature poleward of 20 deg, 1 deg, with the temperature's standard deviation,
                              and the mean temperature by level along 90E-90W across the pole and in the zonal mean
+  aifssubs_jet_<date>.npz    every member's weekly 200 hPa zonal wind, packed: the North Pacific jet's indices
+                             (scripts/mjo/src/pacjet_subs.py)
   aifssubs_sacz_<date>.npz   every member's ingredients of the South Atlantic Convergence Zone (scripts/lib/sacz.py)
 The runs start at 00 UTC. Day d is the model's state d days later (rain and outgoing longwave radiation are summed over
 the 24 h step), so the normals are of that hour.
@@ -312,6 +314,7 @@ def combine(paths, GD, R, base, ref, out):
     np.savez_compressed(
         out / f"aifssubs_sacz_{date}.npz", model="aifssubs", init=f"{base:%Y-%m-%dT%H}", first=1, x=stack("sacz")
     )
+    np.savez_compressed(out / f"aifssubs_jet_{date}.npz", w_u200=GD.pack("u200", full["w_u200"]))
     chi = {"q": np.round(stack("chi") * CHI_PACK).astype("int16"), "scale": CHI_PACK}
     np.savez_compressed(out / f"aifssubs_chi_{date}.npz", members=full["members"], **chi)
     mean = total("p_up") / n_ep

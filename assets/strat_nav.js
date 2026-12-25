@@ -18,8 +18,10 @@
       ["The season ahead", "seasonal ssw chance odds winter c3s ecmwf seas5 meteo-france dwd cmcc eccc ukmo jma monthly date timing", [
         ["hub","season","Vortex and warming chance"]]]]},
     {label: "Maps", items: [
-      ["Ensemble map loops", "map temperature warming loop geopotential winds 1 hpa stratopause mesosphere upper stratosphere", [
-        ["hub","t10","10 hPa temperature"],["hub","vwinds","Winds, days 1–15"],["hub","vloop35","Winds, days 1–35"],["hub","z100","100 hPa height"],["hub","upperstrat","Upper stratosphere"]]],
+      ["Ensemble map loops", "map temperature warming loop geopotential winds", [
+        ["hub","t10","10 hPa temperature"],["hub","vwinds","Winds, days 1–15"],["hub","vloop35","Winds, days 1–35"],["hub","z100","100 hPa height"]]],
+      ["Upper stratosphere", "stratopause mesosphere 1 hpa 2 hpa 5 hpa temperature isentropes potential temperature sinking descent vertical motion", [
+        ["hub","upperstrat","Upper stratosphere"]]],
       ["Zoomable model maps", "gfs gdps aifs geos potential vorticity pv level isentropic", "/strat-models.html"]]},
     {label: "Technical diagnostics", items: [
       ["Wave driving in detail", "percentile record compass wave phase torque momentum budget geos", [

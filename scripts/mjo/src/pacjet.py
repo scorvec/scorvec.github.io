@@ -9,8 +9,8 @@ stratosphere jobs already pull from the Google Cloud mirror):
                                                    share of member-days with a >= 50 m/s core against its normal
   assets/sst/anim/pacjet_{model}/F00..F15.webp    the same two panels day by day (+ pacjet_{model}_manifest.json)
   assets/sst/pacjet_{model}_axis.webp             each member's jet axis on days 3, 7, 10 and 14 against the ERA5 axis
-  assets/sst/pacjet_{model}_phase.webp            the Winters et al. (2019) jet-phase diagram (Oct-Apr only), phase
-                                                   odds by day and the measured skill of the phase indices by lead
+  assets/sst/pacjet_{model}_phase.webp            the two jet-phase indices (Winters et al. 2019; Oct-Apr only) against
+                                                   time, 20 analysed days into the members' 15, and the phase odds by day
   assets/sst/data/pacjet_{model}.json             the numbers behind them
   assets/sst/pacjet_torque.webp                   (--torque, AIFS only) the research view: ERA5 lagged regression of
                                                    the jet indices on the Himalayan mountain torque, and what it implies
@@ -84,7 +84,7 @@ MCOL = palette.MODEL
 INK, MUTED = "#1a1a1a", "#6f6b64"
 NDAY = 16  # steps 0, 24, ..., 360 h
 TAIL = 20  # analysis days drawn before day 0
-BEADS = [5, 10, 15]  # the forecast days marked on the phase diagram
+SKILLED = 0.6  # correlation of the ensemble mean with the analysis, below which a lead is marked as low in skill
 SPD_LEV = np.arange(20, 91, 5)
 SPD_COL = [
     "#e8f1fa",
@@ -601,11 +601,22 @@ def season_label(ref):
     return f"{pd.Timestamp(2001, start, 1):%b}–{pd.Timestamp(2001, end, 1):%b}"
 
 
+def skilled_days(model):
+    """{index: the last lead before its ensemble mean's measured correlation with the analysis falls under SKILLED}."""
+    if not F_SKILL.exists():
+        return {}
+    sk = json.loads(F_SKILL.read_text())
+    m = sk["models"].get(model, {})
+    blk = m.get("season") or m.get("all")
+    if not blk:
+        return {}
+    low = {k: [d for d, r in zip(sk["leads"], blk[k]["r"], strict=True) if r < SKILLED] for k in ("pc1", "pc2")}
+    return {k: (v[0] - 1 if v else sk["leads"][-1]) for k, v in low.items()}
+
+
 def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
-    """Phase diagram + phase odds by day + measured skill; a season note when the basis month is out of season."""
-    import house
-    import matplotlib.patheffects as pe
-    from matplotlib.collections import LineCollection
+    """The two jet indices against time, the analyses running into the members' forecast, over the phase odds by day; a
+    season note when the basis month is out of season."""
     from matplotlib.colors import to_rgb
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
@@ -671,215 +682,106 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
         fig.savefig(out, dpi=100, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
         plt.close(fig)
         return {"in_season": False, "basis_month": month}
-    W, H = 13.4, 7.6
+    W, H = 13.0, 10.6
     fig = plt.figure(figsize=(W, H))
-    W, H = 13.4, 8.2
-    fig.set_size_inches(W, H)
-    ax = fig.add_axes([0.05, 0.19, 0.64 * H / W, 0.64])
+    x0, width = 0.085, 0.80
+    rects = {"pc1": (0.625, 0.235), "pc2": (0.355, 0.235), "odds": (0.105, 0.185)}
     mean = pcs.mean(0)
-    _tdays, tpc = tail_pcs(month, init.normalize())
-    tail = np.vstack([tpc, mean[:1]]) if len(tpc) else mean[:1]
-    reach = max(
-        float(np.nanpercentile(np.abs(pcs[:, BEADS]), 90)),
-        float(np.abs(mean).max()),
-        float(np.abs(tail).max()),
-        float(np.abs(other["mean"]).max()) if other is not None else 0.0,
-    )
-    lim = float(np.clip(np.ceil(2 * (reach + 0.45)) / 2, 2.5, 4.5))
-    th = np.linspace(0, 2 * np.pi, 200)
-    ax.fill(np.cos(th), np.sin(th), color="#f2f2f2", zorder=0)
-    ax.plot(np.cos(th), np.sin(th), color="#9e9e9e", lw=1)
-    for a in (45, 135):
-        x = np.cos(np.radians(a)) * np.array([1, lim * 1.5])
-        y = np.sin(np.radians(a)) * np.array([1, lim * 1.5])
-        ax.plot(x, y, color="#9e9e9e", lw=0.8)
-        ax.plot(-x, -y, color="#9e9e9e", lw=0.8)
-    for name, (x, y, ha, va) in {
-        "extension": (lim * 0.97, 0, "right", "center"),
-        "poleward": (0, lim * 0.97, "center", "top"),
-        "retraction": (-lim * 0.97, 0, "left", "center"),
-        "equatorward": (0, -lim * 0.97, "center", "bottom"),
-    }.items():
-        ax.text(
-            x,
-            y,
-            PC.PHASE_LABEL[name],
-            ha=ha,
-            va=va,
-            fontsize=11,
-            fontweight="bold",
-            color=PH_COL[name],
-            zorder=8,
-            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.5),
+    tdays, tpc = tail_pcs(month, init.normalize())
+    past = np.r_[(tdays - init.normalize()).days.values, 0]
+    seen = np.vstack([tpc, mean[:1]]) if len(tpc) else mean[:1]
+    lead = np.arange(NDAY)
+    start = -TAIL - 0.6
+    quart = np.percentile(pcs, [10, 25, 75, 90], axis=0)
+    reach = max(np.abs(quart).max(), np.abs(seen).max(), np.abs(other["mean"]).max() if other is not None else 0.0)
+    lim = float(np.clip(np.ceil(2 * (reach + 0.25)) / 2, 2.0, 5.0))
+    skilled = skilled_days(model)
+    ticks = np.arange(-TAIL, NDAY, 5)
+    dates = [f"{init + pd.Timedelta(days=int(d)):%-d %b}" for d in ticks]
+
+    def frame(name, title):
+        y0, h = rects[name]
+        ax = fig.add_axes([x0, y0, width, h])
+        ax.set_xlim(start, NDAY - 0.4)
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([])
+        ax.axvline(0, color=INK, lw=1.2, zorder=5)
+        ax.set_title(title, fontsize=11.5, loc="left", fontweight="bold", color=INK)
+        for s_ in ("top", "right"):
+            ax.spines[s_].set_visible(False)
+        return ax
+
+    # each index against time: the analyses up to the run, then where the members go
+    col = MCOL[model]
+    for k, (name, title, up, down) in enumerate(
+        (
+            ("pc1", "Extended or retracted", "extension", "retraction"),
+            ("pc2", "Shifted poleward or equatorward", "poleward", "equatorward"),
         )
-    ax.text(0, -0.86, "neutral", ha="center", va="center", fontsize=9.5, color=MUTED, zorder=1)
-    # the analyses leading into day 0: ink, older days fainter
-    rgb = to_rgb(palette.ROLE["observed"])
-    if len(tail) > 1:
-        fade = np.linspace(0.15, 1.0, len(tail) - 1)
-        ax.add_collection(
-            LineCollection(
-                np.stack([tail[:-1], tail[1:]], axis=1),
-                colors=[(*rgb, f) for f in fade],
-                linewidths=0.9 + 1.0 * fade,
-                capstyle="round",
-                zorder=4,
-            )
-        )
-    keys = [
-        Line2D(
-            [], [], color=rgb, lw=1.9, marker="o", ms=7.5, mec="white", label=f"analyses, last {len(tpc)} days to day 0"
-        )
-    ]
-    # where half of the members are on the marked days, then each ensemble's mean track with those days numbered
-    for d in BEADS:
-        house.half(ax, pcs[:, d, 0], pcs[:, d, 1], MCOL[model], zorder=3)
-    tracks = [(model, nmem, mean, 2.8, 230, 8.5, 1.0)]
-    if other is not None:  # the other ensemble's mean: lighter, under this one's
-        tracks.insert(0, (other["model"], other["n"], other["mean"], 1.3, 130, 7.0, 0.8))
-    for key, n, mu, lw, bead, size, alpha in tracks:
-        col = MCOL[key]
-        ax.plot(
-            mu[:, 0],
-            mu[:, 1],
-            color=col,
-            lw=lw,
-            alpha=alpha,
-            zorder=6,
-            solid_capstyle="round",
-            solid_joinstyle="round",
-            path_effects=[pe.Stroke(linewidth=lw + 1.8, foreground="white"), pe.Normal()],
-        )
-        ax.scatter(mu[BEADS, 0], mu[BEADS, 1], s=bead, color=col, ec="white", lw=1.2, zorder=7)
-        for d in BEADS:
+    ):
+        ax = frame(name, title)
+        ax.axhspan(-1, 1, color="#f2f2f2", lw=0, zorder=0)
+        ax.axhline(0, color="#bbb", lw=0.8, zorder=1)
+        ax.fill_between(lead, quart[0, :, k], quart[3, :, k], color=col, alpha=0.14, lw=0, zorder=2)
+        ax.fill_between(lead, quart[1, :, k], quart[2, :, k], color=col, alpha=0.26, lw=0, zorder=2)
+        if other is not None:
+            ax.plot(lead, other["mean"][:, k], color=MCOL[other["model"]], lw=1.8, zorder=3)
+        ax.plot(past, seen[:, k], color=palette.ROLE["observed"], lw=2.4, zorder=4)
+        ax.plot(lead, mean[:, k], color=col, lw=3.0, zorder=4)
+        ax.scatter(0, mean[0, k], s=60, color=palette.ROLE["observed"], ec="white", lw=1.2, zorder=6)
+        ax.set_ylim(-lim, lim)
+        ax.set_yticks(np.arange(-int(lim), int(lim) + 1))
+        ax.set_ylabel("standard deviations", fontsize=10)
+        for y, side in ((0.5 + 0.25 * (lim + 1) / lim, up), (0.5 - 0.25 * (lim + 1) / lim, down)):
             ax.text(
-                mu[d, 0],
-                mu[d, 1],
-                str(d),
-                ha="center",
-                va="center_baseline",
-                fontsize=size,
-                fontweight="bold",
-                color="white",
-                zorder=8,
-            )
-        keys.append(Line2D([], [], color=col, lw=lw, label=f"{LABEL[key]} mean, {n} members"))
-    ax.scatter(*mean[0], s=110, color=rgb, ec="white", lw=1.4, zorder=9)
-    keys.append(
-        Patch(fc=(*to_rgb(MCOL[model]), 0.12), ec=(*to_rgb(MCOL[model]), 0.6), label="half of its members that day")
-    )
-    ax.set_xlim(-lim, lim)
-    ax.set_ylim(-lim, lim)
-    ax.set_aspect("equal")
-    ax.axhline(0, color="#ccc", lw=0.6, zorder=0)
-    ax.axvline(0, color="#ccc", lw=0.6, zorder=0)
-    ax.set_xlabel("PC1 (σ): + extended, − retracted", fontsize=10.5)
-    ax.set_ylabel("PC2 (σ): + poleward, − equatorward", fontsize=10.5)
-    ax.legend(
-        handles=keys[:1] + keys[:0:-1],
-        loc="upper center",
-        bbox_to_anchor=(0.5, -0.1),
-        ncol=2,
-        fontsize=8.8,
-        frameon=False,
-        columnspacing=1.6,
-    )
-    ax.tick_params(labelsize=9.5)
-    # phase odds by day
+                1.01, y, PC.PHASE_LABEL[side].replace(" ", "\n"), transform=ax.transAxes, va="center",
+                fontsize=11, fontweight="bold", color=PH_COL[side],
+            )  # fmt: skip
+        ax.text(1.01, 0.5, "Neutral", transform=ax.transAxes, va="center", fontsize=10.5, color=MUTED)
+        if name in skilled and skilled[name] < NDAY - 1:
+            ax.axvline(skilled[name] + 0.5, color=MUTED, lw=1.1, ls=(0, (4, 3)), zorder=3)
+        if name == "pc1":
+            for x, ha, word in ((-0.4, "right", "observed"), (0.4, "left", "forecast")):
+                ax.text(x, lim * 0.97, word, ha=ha, va="top", fontsize=10.5, color=INK, zorder=7)
+            keys = [
+                Line2D([], [], color=palette.ROLE["observed"], lw=2.4, label="analyses"),
+                Line2D([], [], color=col, lw=3.0, label=f"{LABEL[model]} mean"),
+                Patch(fc=(*to_rgb(col), 0.36), label="middle half of its members"),
+                Patch(fc=(*to_rgb(col), 0.14), label="middle 80 %"),
+            ]
+            if other is not None:
+                keys.append(Line2D([], [], color=MCOL[other["model"]], lw=1.8, label=f"{LABEL[other['model']]} mean"))
+            if skilled:
+                keys.append(Line2D([], [], color=MUTED, lw=1.1, ls=(0, (4, 3)), label="correlation under 0.6 after"))
+            fig.legend(
+                handles=keys, loc="upper left", bbox_to_anchor=(x0 - 0.008, 0.932), ncol=len(keys), fontsize=9.2,
+                frameon=False, columnspacing=1.4, handlelength=1.6,
+            )  # fmt: skip
+    # the phase the two make together: the day's phase in the analyses, then the members' shares
+    axp = frame("odds", "Phase, share of members")
     ph = PC.phase_of(pcs[..., 0], pcs[..., 1])  # (m, day)
-    axp = fig.add_axes([0.57, 0.56, 0.41, 0.26])
-    bottom = np.zeros(NDAY)
+    was = PC.phase_of(seen[:-1, 0], seen[:-1, 1])
     odds = {}
+    bottom = np.zeros(NDAY)
     for k, name in [(-1, "neutral"), *list(enumerate(PC.PHASES))]:
         f = (ph == k).mean(0) * 100
         odds[name] = np.round(f, 1).tolist()
-        axp.bar(
-            np.arange(NDAY),
-            f,
-            bottom=bottom,
-            color=PH_COL[name],
-            width=0.85,
-            edgecolor="white",
-            lw=0.5,
-            label=PC.PHASE_LABEL[name],
-        )
+        axp.bar(lead, f, bottom=bottom, color=PH_COL[name], width=0.86, edgecolor="white", lw=0.5)
+        axp.bar(past[:-1][was == k], 100, color=PH_COL[name], width=0.86, edgecolor="white", lw=0.5)
         bottom += f
-    axp.set_xlim(-0.6, NDAY - 0.4)
     axp.set_ylim(0, 100)
-    axp.set_xticks(range(NDAY))
-    axp.set_xticklabels([str(d) if d % 2 == 0 else "" for d in range(NDAY)], fontsize=9)
-    axp.set_ylabel("% of members", fontsize=10)
-    axp.tick_params(labelsize=9)
-    axp.set_title(
-        "Jet phase by forecast day 0–15 (share of members)", fontsize=11, loc="left", fontweight="bold", color=INK
-    )
-    axp.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=3, fontsize=8.6, frameon=False, handlelength=1.2)
-    for s_ in ("top", "right"):
-        axp.spines[s_].set_visible(False)
-    # skill strip
-    axs = fig.add_axes([0.57, 0.1, 0.41, 0.3])
-    sk = json.loads(F_SKILL.read_text()) if F_SKILL.exists() else None
-    mm = (sk or {}).get("models", {}).get(model, {})
-    blk = mm.get("season") or mm.get("all")
-    if blk:
-        L = np.array(sk["leads"])
-        for name, col, lab in (("pc1", "#c0392b", "PC1 extension"), ("pc2", "#2e86c1", "PC2 shift")):
-            q = blk[name]
-            axs.fill_between(L, q["r_lo"], q["r_hi"], color=col, alpha=0.18, lw=0)
-            axs.plot(L, q["r"], color=col, lw=2, marker="o", ms=3, label=f"{lab}, {LABEL[model]}")
-            axs.plot(L, q["pers_r"], color=col, lw=1.1, ls=(0, (3, 2)), alpha=0.9)
-        axs.plot([], [], color="#555", lw=1.1, ls=(0, (3, 2)), label="persistence of the day-0 analysis")
-        axs.axhline(0.6, color="#999", lw=0.7)
-        axs.set_ylim(min(0, np.nanmin([min(blk[k]["pers_r"]) for k in ("pc1", "pc2")]) - 0.05), 1)
-        axs.set_xlim(0.6, 15.4)
-        axs.set_xticks([1, 3, 5, 7, 9, 11, 13, 15])
-        axs.set_xlabel("lead (days)", fontsize=10)
-        axs.set_ylabel("correlation with the analysis", fontsize=10)
-        axs.tick_params(labelsize=9)
-        axs.legend(loc="lower left", fontsize=8.4, frameon=False)
-        axs.set_title(
-            f"Measured skill: {blk['n']} {'in-season ' if mm.get('season') else ''}runs, "
-            f"{pd.Timestamp(mm['first']):%b %Y}–{pd.Timestamp(mm['last']):%b %Y} (90% CI)",
-            fontsize=10.2,
-            loc="left",
-            fontweight="bold",
-            color=INK,
-        )
-    else:
-        axs.axis("off")
-        axs.text(
-            0.5,
-            0.5,
-            "skill not yet measured for this model",
-            ha="center",
-            va="center",
-            color=MUTED,
-            transform=axs.transAxes,
-        )
-    for s_ in ("top", "right"):
-        axs.spines[s_].set_visible(False)
+    axp.set_yticks([0, 50, 100])
+    axp.set_yticklabels(["0 %", "50 %", "100 %"])
+    axp.set_xticklabels(dates)
+    axp.legend(
+        handles=[Patch(fc=PH_COL[n], label=PC.PHASE_LABEL[n]) for n in (*PC.PHASES, "neutral")],
+        loc="upper left", bbox_to_anchor=(-0.008, -0.16), ncol=5, fontsize=9.6, frameon=False, handlelength=1.2,
+    )  # fmt: skip
     fig.text(
-        0.045,
-        0.975,
-        f"North Pacific jet phases: {run_name(model, nmem, init)}",
-        fontsize=14,
-        fontweight="bold",
-        va="top",
+        x0, 0.985, f"North Pacific jet phases: {run_name(model, nmem, init)}", fontsize=14, fontweight="bold", va="top",
         color=INK,
-    )
-    days = f"{', '.join(map(str, BEADS[:-1]))} and {BEADS[-1]}"
-    fig.text(
-        0.045,
-        0.935,
-        textwrap.fill(
-            f"250 hPa; {dlabel}. In σ of the {mname} ± 1 month spread; numbered: the ensemble mean on days {days}.",
-            165,
-        ),
-        fontsize=9.5,
-        va="top",
-        color=MUTED,
-        linespacing=1.3,
-    )
+    )  # fmt: skip
+    fig.text(x0, 0.952, f"250 hPa wind; {dlabel}", fontsize=9.8, va="top", color=MUTED)
     fig.savefig(out, dpi=100, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
     return {"in_season": True, "basis_month": month, "odds": odds}
