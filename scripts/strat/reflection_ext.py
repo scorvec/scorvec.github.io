@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""The regional reflection index (Messori et al. 2022) in the ensembles that outlast an event, AIFS-SUBS to day 46 and
-GEFS to day 35: skill on their past forecasts, and the figure.
+"""The regional reflection index (Messori et al. 2022) in the ensembles that outlast an event, AIFS-SUBS to day 46,
+GEFS and GEPS to day 35: skill on their past forecasts, and the figure.
 
 The index and the event are reflection_index.py's: RI = z(Siberia) - z(Canada) of v*T* at 100 hPa, and an event is RI
 above 1 for ten days or more with the Siberian flux upward and the Canadian downward on average over it. The 15-day
 ensembles are too short to hold most events.
 
     python reflection_ext.py archive --year 2005 --out rf_2005.npz        reflection-rf.yml: the GEFS reforecast's boxes
+    python reflection_ext.py s2s --month 12 --out s2s_12.npz              reflection-s2s.yml: the GEPS reforecast's
     python reflection_ext.py test --model aifssubs                        -> reference/reflection_aifssubs_skill.json
     python reflection_ext.py test --model gefs --parts rf_*.npz           -> reference/reflection_gefs_skill.json
     python reflection_ext.py live --model gefs --date 20261225 --npz boxes.npz --out-dir assets/gefs
 
 archive the GEFSv12 reforecast's Wednesday starts of December to February (control and three members), 00 UTC of every
         lead day at 0.5 deg, byte-ranged from NOAA's bucket.
+s2s     the GEPS reforecast's weekly starts of a month, twenty years, four members, at 1.5 deg.
 test    those, or AIFS-SUBS's hindcast (release aifs-subs-hindcast-v1: ten weekly starts, 22 December to 23 February,
         twenty years, two members), against ERA5's 00 UTC boxes (reference/vt100_era5.nc). The drift is one number per
         box and week, the mean error over the other winters scaled down by what sampling explains of it. Weekly means
@@ -42,7 +44,7 @@ import hindcast as HI
 
 SERIES = HERE / "reference" / "vt100_era5.nc"
 BOXES = ("sib", "can")
-MODELS = {"aifssubs": ("AIFS-SUBS", 101), "gefs": ("GEFS", 31)}  # name, live members
+MODELS = {"aifssubs": ("AIFS-SUBS", 101), "gefs": ("GEFS", 31), "geps": ("GEPS", 21)}  # name, live members
 RF_DAYS = range(1, 36)
 
 
@@ -52,7 +54,7 @@ def skill_file(model: str) -> Path:
 
 def in_season(model: str, init: pd.Timestamp) -> bool:
     """A start among the dates the model was tested on."""
-    return init.month in (12, 1, 2) if model == "gefs" else HI.start_weights(init, HI.STARTS) is not None
+    return init.month in (12, 1, 2) if model in ("gefs", "geps") else HI.start_weights(init, HI.STARTS) is not None
 
 
 def days_of(init: pd.Timestamp, n: int) -> pd.DatetimeIndex:
@@ -136,9 +138,79 @@ def archive(a) -> int:
     return 0
 
 
+def s2s_month(a) -> int:
+    """One month of GEPS reforecasts from the S2S archive (ECMWF Data Store): the winter of 2025/26's weekly issue dates,
+    each with 2001-2020, the control and three members, days 1-35 -> the same file as archive()'s."""
+    import os
+
+    import cdsapi
+
+    year = 2025 if a.month == 12 else 2026
+    dates = [
+        d for d in pd.date_range(f"{year}-{a.month:02d}-01", periods=31) if d.month == a.month and d.dayofweek == 3
+    ]
+    days = [f"{d:%d}" for d in dates]
+    grib = Path(a.out).with_suffix(".grib")
+    cdsapi.Client(url="https://ecds.ecmwf.int/api", key=os.environ["CDSAPI_KEY"]).retrieve(
+        "s2s-reforecasts",
+        {
+            "origin": "eccc",
+            "year": str(year),
+            "month": f"{a.month:02d}",
+            "day": days,
+            "time": "00:00",
+            "hyear": [str(y) for y in range(2001, 2021)],
+            "hmonth": f"{a.month:02d}",
+            "hday": days,
+            "level_type": "pressure",
+            "level_value": ["100_hpa"],
+            "variable": ["v_component_of_wind", "temperature"],
+            "forecast_type": ["control_forecast", "perturbed_forecast"],
+            "leadtime_hour": [str(24 * d) for d in RF_DAYS],
+            "area": [75, -180, 45, 180],
+            "data_format": "grib",
+        },
+        str(grib),
+    )
+    start, x = s2s_boxes(grib)
+    print(f"month {a.month}: {len(start)} starts of {20 * len(days)} complete")
+    np.savez_compressed(a.out, start=start, x=x)
+    return 0
+
+
+def s2s_boxes(path: Path, v: str = "v") -> tuple[list[str], np.ndarray]:
+    """(starts, (start, member, day, box) v*T*) of an S2S file, the starts with every member and day."""
+    import eccodes as ec
+
+    half, got = {}, {}
+    with open(path, "rb") as f:
+        while (g := ec.codes_grib_new_from_file(f)) is not None:
+            name, day = ec.codes_get(g, "shortName"), int(ec.codes_get(g, "endStep")) // 24
+            key = str(ec.codes_get(g, "dataDate")), int(ec.codes_get(g, "number")), day
+            if int(ec.codes_get(g, "level")) == 100 and name in (v, "t"):
+                shape = ec.codes_get(g, "Nj"), ec.codes_get(g, "Ni")
+                lat, lon = (np.unique(ec.codes_get_array(g, k)) for k in ("distinctLatitudes", "distinctLongitudes"))
+                if len(lon) * (lon[1] - lon[0]) < 359.9 or ec.codes_get(g, "jScansPositively"):
+                    raise ValueError("not whole circles from north to south")
+                x = ec.codes_get_values(g).reshape(shape)
+                first = ec.codes_get(g, "longitudeOfFirstGridPointInDegrees")
+                half.setdefault(key, {})[name] = x
+                if len(half[key]) == 2:
+                    pair = half.pop(key)
+                    lons = first + (lon[1] - lon[0]) * np.arange(shape[1])
+                    once = slice(0, round(360 / (lon[1] - lon[0])))  # a request to 180 may repeat 180 W
+                    reg = HF.regional(lat[::-1], lons[once], pair[v][:, once], pair["t"][:, once])
+                    got[key] = [reg[k] for k in BOXES]
+            ec.codes_release(g)
+    members = sorted({k[1] for k in got})
+    days = range(1, 36)
+    keep = [s for s in sorted({k[0] for k in got}) if all((s, m, d) in got for m in members for d in days)]
+    return keep, np.array([[[got[s, m, d] for d in days] for m in members] for s in keep], "float32")
+
+
 def past(a) -> tuple[list[pd.Timestamp], np.ndarray]:
     """(starts, (start, member, day, box) v*T*) of the model's past forecasts."""
-    if a.model == "gefs":
+    if a.parts:
         parts = [np.load(p) for p in sorted(a.parts)]
         parts = [p for p in parts if len(p["start"])]
         return [pd.Timestamp(str(s)) for p in parts for s in p["start"]], np.concatenate([p["x"] for p in parts])
@@ -380,6 +452,9 @@ def main() -> int:
     s.add_argument("--year", type=int, required=True)
     s.add_argument("--limit", type=int)
     s.add_argument("--out", required=True)
+    s = sub.add_parser("s2s")
+    s.add_argument("--month", type=int, choices=(12, 1, 2), required=True)
+    s.add_argument("--out", required=True)
     s = sub.add_parser("test")
     s.add_argument("--model", choices=MODELS, required=True)
     s.add_argument("--parts", nargs="+")
@@ -389,7 +464,7 @@ def main() -> int:
     s.add_argument("--npz", type=Path, required=True)
     s.add_argument("--out-dir", required=True)
     a = ap.parse_args()
-    return {"archive": archive, "test": test, "live": live}[a.cmd](a)
+    return {"archive": archive, "s2s": s2s_month, "test": test, "live": live}[a.cmd](a)
 
 
 if __name__ == "__main__":

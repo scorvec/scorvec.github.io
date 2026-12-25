@@ -1,0 +1,92 @@
+name: Regional reflection index - GEPS against its reforecast
+
+# scripts/strat/reflection_ext.py. Three requests to the ECMWF Data Store's S2S archive, one at a time (each waits hours in
+# its queue; a rerun of a job that ran out of time finds its request answered): the GEPS reforecast's weekly starts of
+# December, January and February, 2001-2020, the control and three members, v and T at 100 hPa, 45-75N, reduced to the
+# index's two boxes. The test job scores them against ERA5 and commits the drift and the weeks that pass
+# (scripts/strat/reference/reflection_geps_skill.json), which run_geps.sh's figure reads.
+# Secret: CDSAPI_KEY (the Data Store takes the CDS token). Licence: ECMWF S2S, non-commercial use.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ecds
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        month: [12, 1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat
+            scripts/gefs
+            scripts/aifssubs
+            scripts/lib
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cdsapi numcodecs -r scripts/mjo/requirements-mjo.txt
+      - run: python -u scripts/strat/reflection_ext.py s2s --month ${{ matrix.month }} --out s2s_${{ matrix.month }}.npz
+        env:
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reflection-s2s-${{ matrix.month }}
+          path: s2s_*.npz
+          retention-days: 30
+  test:
+    needs: archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat
+            scripts/gefs
+            scripts/aifssubs
+            scripts/lib
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numcodecs -r scripts/mjo/requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: reflection-s2s-*
+          path: parts
+          merge-multiple: true
+      - run: python -u scripts/strat/reflection_ext.py test --model geps --parts parts/s2s_*.npz
+      - name: Commit the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/strat/reference/reflection_geps_skill.json; cp "$F" "$RUNNER_TEMP/"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/$(basename "$F")" "$F"; git add -f "$F"
+            git diff --staged --quiet && exit 0
+            git commit -q -m "Regional reflection index: GEPS skill by week on its reforecast"
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::push failed"; exit 1

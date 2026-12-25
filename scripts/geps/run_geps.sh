@@ -92,8 +92,11 @@ par "weather regimes" "the previous regimes stay" "$PY" regimes_geps.py --cycle 
 par "MJO hindcast skill (replot)" "the previous skill figure stays" "$PY" mjo_hindcast.py --replot --doy-now "$DOY"
 par "MJO phase + Hovmoller" "the previous MJO figures stay" bash -c "cd '$SITE/scripts/mjo' && '$PY' '$HERE/mjo_geps.py' --cycle '$CYCLE'"
 par "MJO velocity-potential index and maps" "the previous VPM track and maps stay" bash -c "cd '$SITE/scripts/mjo' && '$PY' src/vpm_forecast.py --geps '$CYCLE'"
-par "100 hPa heat flux" "the previous figure stays" bash -c "cd '$SITE' && '$PY' scripts/strat/heatflux100_ext.py --model geps --date '$CYCLE' --out-dir '$OUTROOT/assets/geps'"
+par "100 hPa heat flux" "the previous figure stays" bash -c "cd '$SITE' && '$PY' scripts/strat/heatflux100_ext.py --model geps --date '$CYCLE' --boxes '$GEPS_WORK/geps_boxes_$CYCLE.npz' --out-dir '$OUTROOT/assets/geps'"
 par_wait
+# the regional reflection index, from the members' boxes the heat flux kept
+step "regional reflection index" "$PY" "$SITE/scripts/strat/reflection_ext.py" live --model geps --date "$CYCLE" --npz "$GEPS_WORK/geps_boxes_$CYCLE.npz" --out-dir "$OUTROOT/assets/geps" \
+  || echo "::warning::GEPS reflection index failed; the previous figure stays"
 # reads this run's vortex series, member regimes and RMM track, so after them
 step "regimes by the vortex" "$PY" vortex_regimes.py --cycle "$CYCLE" || echo "::warning::regimes by the vortex failed; the previous figures stay"
 
