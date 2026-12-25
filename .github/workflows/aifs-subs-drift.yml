@@ -65,6 +65,7 @@ jobs:
             scripts/gefs
             scripts/lib
             scripts/mjo/data/reference
+            assets/sst/data
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

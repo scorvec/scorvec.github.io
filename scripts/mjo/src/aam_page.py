@@ -77,6 +77,11 @@ NORMAL = (1991, 2020)  # the ERA5 normals
 RANGE_HALF = 7  # days either side of a calendar day that count towards its lowest and highest value
 LOD_NORMAL = (1993, 2020)  # the IERS series starts in 1992
 OFFSET_RUNS = 60  # forecast runs set beside ERA5 for the standing offset
+SUBS = (
+    Path(__file__).resolve().parents[3] / "assets/aifssubs/data/aifssubs_aam.json"
+)  # the AIFS-SUBS members' momentum (scripts/aifssubs/momentum.py)
+SUBS_TEST = REF / "aifssubs_aam_test.json"  # its hindcast's skill and drift (scripts/aifssubs/aam_test.py)
+SUBS_BACK, SUBS_OLD = 75, 4  # days of ERA5 drawn before it; days after which a run is too old to show
 RANGE_RUNS, RANGE_LEADS = 10, 5  # the runs, and the first days of each, that give the offset over a mountain range
 ABOVE_DAYS = 60  # the days counted against the record
 OBS_DAYS = 120  # observed window of the budget and range charts
@@ -406,6 +411,38 @@ def absolute(e: pd.DataFrame, fc: dict | None, aux: dict) -> dict:
             mr = np.asarray(fc[key]["mr"], dtype=float)
             o["fc"] = {"mean": r(mr.mean(0)), "p10": r(np.percentile(mr, 10, 0)), "p90": r(np.percentile(mr, 90, 0))}
         out[reg] = o
+    return out
+
+
+def weeks(e: pd.DataFrame, aux: dict) -> dict:
+    """The angular momentum of the coming weeks from AIFS-SUBS: the members' mean and 10-90 % range with the hindcast's
+    drift taken off, to the last day the hindcast adds to what is known at the start, beside the last SUBS_BACK days of
+    ERA5, the normal and the lowest and highest of earlier years. {} without a recent run."""
+    if not (SUBS.exists() and SUBS_TEST.exists()):
+        return {}
+    run, test = json.loads(SUBS.read_text()), json.loads(SUBS_TEST.read_text())
+    init, n = pd.Timestamp(run["init"]), test["last_day"]
+    if pd.Timestamp.now() - init > pd.Timedelta(days=SUBS_OLD) or not n:
+        return {}
+    win = e.index > e.index[-1] - pd.Timedelta(days=SUBS_BACK)
+    valid = pd.date_range(init + pd.Timedelta(days=1), periods=n)
+    span = pd.date_range(e.index[win][0], valid[-1])
+    norm, before = in_years(e.index, NORMAL), e.index.year < e.index[win][0].year
+    out = {"init": run["init"], "members": run["members"], "last_day": n, "dates": days(e.index[win])}
+    out |= {"span": days(span), "valid": days(valid)}
+    for reg in ("G", "NH", "SH"):
+        y, coef = e[f"aam_{reg}"], aux[f"aam_{reg}"]
+        an = (y - harm_eval(coef, e.index)).to_numpy()
+        low, high = seasonal_range(e.index, y, before & np.isfinite(y.to_numpy()))(span)
+        drift = np.array(test["drift"][reg][:n])
+        out[reg] = {
+            "obs": r(y[win]),
+            "normal": r(harm_eval(coef, span)),
+            "sd": r(seasonal_sd(e.index, an, norm & np.isfinite(an))(span)),
+            "low": r(low),
+            "high": r(high),
+            "fc": {k: r(np.array(run[reg][k][:n]) - drift) for k in ("mean", "p10", "p90")},
+        }
     return out
 
 
@@ -1184,6 +1221,7 @@ def main() -> int:
         },
         "lod": lod,
         "absolute": absolute(e, fc, aux),
+        "weeks": weeks(e, aux),
         "record": record(e),
         "bridge": bridge(e, offset, aux, tqs, init),
         "budget": bud,

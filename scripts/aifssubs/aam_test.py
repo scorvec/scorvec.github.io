@@ -11,13 +11,15 @@ term of the angular momentum, 1e25 kg m2/s, for the globe and each hemisphere, a
 and ERA5's from its own, so the model's drift is out, and predicts ERA5's weekly and daily means by regression fitted
 without the winter being predicted:
 
-  persistence  from ERA5's departure at the start alone (a damped persistence)
-  model        from the hindcast's alone
-  both         from the two
+  reference  from what is known at the start: ERA5's own departure, and the Nino-3.4 anomaly of the month before
+  both       from those and the hindcast's departure
 
-Skill is 1 - MSE / MSE of the normal; the gain is that of `both` over persistence. Ranges are 95 %, from resampling
-winters; a lead counts when its gain is above zero at Benjamini-Hochberg Q over the leads of a region. Two members stand
-in for the hundred of a live run, so the live skill should be somewhat higher.
+Skill is 1 - MSE / MSE of the normal; the gain is that of `both` over the reference. Ranges are 95 %, from resampling
+winters; a week counts when its gain is above zero at Benjamini-Hochberg Q over the weeks of its region, and `last_day`
+ends the weeks that count in every region without a break. HELD are the years the model was not trained on: too few to
+decide anything, but their gain is given beside the rest's. Two members stand in for the hundred of a live run, so the
+live skill should be somewhat higher. The hindcast's mean distance from ERA5 by lead day, all starts together, is the
+drift the page takes off.
 """
 
 from __future__ import annotations
@@ -33,29 +35,13 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "gefs"), str(HERE.parent / "lib")]
-REGIONS = ("G", "NH", "SH")
-A, G0 = 6.371e6, 9.80665
+from momentum import REGIONS, momentum
+
 REF = HERE.parent / "mjo" / "data" / "reference"
 WEEKS = {f"days {i}-{i + 6}": (i, i + 6) for i in range(1, 43, 7)}
 DRAWS, Q = 5000, 0.05
-
-
-def layers(lev) -> np.ndarray:
-    """The thickness of each level's layer, Pa: halfway to its neighbours, the lowest down to 1013 hPa."""
-    p = np.asarray(lev, dtype="float64")  # from the ground up
-    edges = np.concatenate([[1013.25], (p[1:] + p[:-1]) / 2, [0.0]])
-    return -np.diff(edges) * 100.0
-
-
-def momentum(u, bg, lev, lat) -> np.ndarray:
-    """(..., region): the wind term of the angular momentum, 1e25 kg m2/s, from zonal means (..., level, latitude)."""
-    phi = np.deg2rad(np.asarray(lat, dtype="float64"))
-    edge = np.concatenate([[np.pi / 2], (phi[1:] + phi[:-1]) / 2, [-np.pi / 2]])
-    column = (u * (1.0 - bg) * layers(lev)[:, None]).sum(-2)
-    ring = 2 * np.pi * A**3 / G0 * np.cos(phi) ** 2 * -np.diff(edge) * column / 1e25
-    north = ring[..., phi > 0].sum(-1)
-    south = ring[..., phi < 0].sum(-1)
-    return np.stack([north + south, north, south], -1)
+HELD = range(2007, 2012)
+NINO = HERE.parents[1] / "assets" / "sst" / "data" / "nino_history.json"
 
 
 def era5() -> pd.DataFrame:
@@ -135,51 +121,58 @@ def fdr(p) -> list[bool]:
     return [bool(v) for v in p <= (order[ok].max() if ok.any() else -1)]
 
 
+def nino(dates) -> np.ndarray:
+    """The Nino-3.4 anomaly of the month before each date."""
+    doc = json.loads(NINO.read_text())
+    by = dict(zip(doc["months"], doc["series"]["nino34"]["anom"]))
+    return np.array([[by[f"{d - pd.DateOffset(months=1):%Y-%m}"]] for d in dates], dtype="float64")
+
+
+def share(top, over, group, rng) -> tuple[list[float], float]:
+    """1 - sum(top) / sum(over) with its 95 % range over the groups resampled, and its two-sided chance of being zero."""
+    t, o = (np.array([v[group == g].sum() for g in np.unique(group)]) for v in (top, over))
+    pick = rng.integers(0, len(t), (DRAWS, len(t)))
+    spread = 1 - t[pick].sum(1) / o[pick].sum(1)
+    est = [1 - t.sum() / o.sum(), *np.percentile(spread, [2.5, 97.5])]
+    return [round(float(v), 3) for v in est], min(1.0, 2 * float(((spread <= 0).sum() + 1) / (DRAWS + 1)))
+
+
 def score(a):
     z = np.load(a.series)
     start, date = z["start"].astype(str), pd.to_datetime(z["date"].astype(str))
     winter = np.asarray(date.year - (date.month < 7))
+    held = np.isin(date.year, HELD)
     model, truth, first = (departures(z[k], start, winter) for k in ("model", "era5", "first"))
+    warm = departures(nino(date), start, winter)[:, 0]
     rng = np.random.default_rng(1)
-    names = np.unique(winter)
-    draws = rng.integers(0, len(names), (DRAWS, len(names)))
-    spans = WEEKS | {f"day {d}": (d, d) for d in range(1, model.shape[1] + 1)}
-    out = {"starts": len(start), "winters": len(names), "regions": {}}
+    out = {"starts": len(start), "winters": len(np.unique(winter)), "held_starts": int(held.sum()), "regions": {}}
+    counts = np.ones(len(WEEKS), bool)
     for r, reg in enumerate(REGIONS):
-        rows = {}
-        for name, (lo, hi) in spans.items():
+        rows, p = {}, []
+        for name, (lo, hi) in WEEKS.items():
             y, m = truth[:, lo - 1 : hi, r].mean(1), model[:, lo - 1 : hi, r].mean(1)
-            columns = {"persistence": [first[:, r]], "model": [m], "both": [first[:, r], m]}
-            miss = {k: (y - predicted(np.stack(c, 1), y, winter)) ** 2 for k, c in columns.items()}
-            miss["normal"] = y**2
-            by = {k: np.array([v[winter == w].sum() for w in names]) for k, v in miss.items()}
-            row = {"r": round(float(np.corrcoef(m, y)[0, 1]), 3)}
-            for k, over in (
-                ("persistence", "normal"),
-                ("model", "normal"),
-                ("both", "normal"),
-                ("gain", "persistence"),
-            ):
-                top = by["both" if k == "gain" else k]
-                spread = 1 - top[draws].sum(1) / by[over][draws].sum(1)
-                row[k] = [
-                    round(float(v), 3) for v in (1 - top.sum() / by[over].sum(), *np.percentile(spread, [2.5, 97.5]))
-                ]
-                if k == "gain":
-                    row["p"] = float(((spread <= 0).sum() + 1) / (DRAWS + 1))
-            rows[name] = row
-        for group in (list(WEEKS), [k for k in rows if k not in WEEKS]):
-            for k, ok in zip(group, fdr([rows[k]["p"] for k in group])):
-                rows[k]["adds"] = ok
+            known = [first[:, r], warm]
+            ref, both = ((y - predicted(np.stack(c, 1), y, winter)) ** 2 for c in (known, [*known, m]))
+            gain, chance = share(both, ref, winter, rng)
+            p.append(chance)
+            rows[name] = {
+                "r": round(float(np.corrcoef(m, y)[0, 1]), 3),
+                "reference": share(ref, y**2, winter, rng)[0],
+                "both": share(both, y**2, winter, rng)[0],
+                "gain": gain,
+                "gain_held": share(both[held], ref[held], date.year[held], rng)[0],
+            }
+        adds = np.array(fdr(p))
+        counts &= adds
+        for row, ok in zip(rows.values(), adds):
+            row["adds"] = bool(ok)
         out["regions"][reg] = rows
-        print(reg)
-        for k in [*WEEKS, "day 15", "day 20", "day 25", "day 30", "day 40"]:
-            v = rows[k]
-            print(
-                f"  {k:11s} r {v['r']:.2f}",
-                *(f"{n} {v[n]}" for n in ("persistence", "model", "both", "gain")),
-                v["adds"],
-            )
+        print(reg, *(f"  {k}: {v}" for k, v in rows.items()), sep="\n")
+    run = len(counts) if counts.all() else int(np.argmin(counts))
+    out["last_day"] = [0, *(hi for _, hi in WEEKS.values())][run]
+    drift = pd.DataFrame((z["model"] - z["era5"]).mean(0)).rolling(7, center=True, min_periods=1).mean()
+    out["drift"] = {reg: drift[r].round(3).tolist() for r, reg in enumerate(REGIONS)}
+    print("last day that adds:", out["last_day"])
     Path(a.out).write_text(json.dumps(out))
 
 

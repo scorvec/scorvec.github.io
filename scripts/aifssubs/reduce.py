@@ -13,7 +13,8 @@ to gather in one job (about 170 MB each), so each job that runs members reduces 
   aifssubs_clim_<date>.npz   d_<tag>: the ERA5 1991-2020 normal of the 00 UTC state on each valid day
   aifssubs_strat_<date>.npz  every member's 100 hPa eddy heat flux by latitude (total, wave 1, wave 2), the two regional
                              fluxes, the 65-90 N cap height by level, the zonal-mean 10 hPa temperature north of 60 N
-                             (t10, on t10_lat), and the members' mean E-P flux quadratics
+                             (t10, on t10_lat), the angular momentum (aam: globe, NH, SH), and the members' mean E-P
+                             flux quadratics
   aifssubs_z500_<date>.npz   every member's 500 hPa height on the 2.5 deg grid, packed
   aifssubs_z10_<date>.npz    every member's 10 hPa height north of 19.5 N, packed
   aifssubs_low_<date>.npz    every member's 100 hPa height and 2 m temperature (90-20 N) and sea-level pressure on the
@@ -178,6 +179,7 @@ def reduced(path):
     GD, _ = modules()
     import chi_strip
     import sacz
+    from momentum import momentum
 
     r = member(path, GD)
     if r is None:
@@ -190,6 +192,7 @@ def reduced(path):
     one["chi"] = chi_strip.strip(r["d_u200"], r["d_v200"])
     st, levs, ep = strat_member(path, GD.DAYS)
     one |= {f"s_{k}": v for k, v in st.items()}
+    one["s_aam"] = momentum(ep["ep_u"], ep["ep_bg"], ep["ep_lev"], ep["ep_lat"])
     return {k: v.astype("float32") for k, v in one.items()}, {t: r[f"d_{t}"] for t in GD.TABLE}, levs, ep
 
 

@@ -254,15 +254,18 @@ RANGE_LS = (0, (2, 2))  # the record's lowest and highest: shorter dashes than t
 
 
 # ── the winds' angular momentum ─────────────────────────────────────────────────────────────────────────────────────
-def aam(D: dict, out: Path) -> bool:
-    A = D.get("absolute")
+def aam(D: dict, out: Path, view: str) -> bool:
+    """The momentum itself: the last year and the IFS-ENS forecast ("year"), or the coming weeks from AIFS-SUBS ("weeks")."""
+    A = D.get({"year": "absolute", "weeks": "weeks"}[view])
     if not A:
         return False
     span, obs_t = days(A["span"]), days(A["dates"])
     fc_t = days(A["valid"]) if "valid" in A else None
     run = f" and {run_name(D)}" if fc_t is not None else ""
+    if view == "weeks":
+        run = f" and AIFS-SUBS, run of {dmy(A['init'], year=True)} 00 UTC"
     F = Fig(
-        f"Atmospheric angular momentum: the globe and each hemisphere · ERA5{run}",
+        f"Atmospheric angular momentum: {'the coming weeks' if view == 'weeks' else 'the globe and each hemisphere'} · ERA5{run}",
         WIDTH,
         6.4,
         [
@@ -317,10 +320,14 @@ def aam(D: dict, out: Path) -> bool:
         forecast_mark(ax, fc_t[0])
     zero(ax)
     ax.set_xlim(span[0], span[-1])
-    ax.xaxis.set_major_locator(mdates.MonthLocator())
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: _month(v)))
+    if view == "weeks":
+        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=(1, 15)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    else:
+        ax.xaxis.set_major_locator(mdates.MonthLocator())
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: _month(v)))
     ax.set_ylabel(f"atmospheric angular momentum, {UNIT}")
-    F.save(out / "aam.webp")
+    F.save(out / f"aam_{view}.webp")
     return True
 
 
@@ -1017,7 +1024,12 @@ def zonal(D: dict, out: Path) -> bool:
 # ── every figure of the page ────────────────────────────────────────────────────────────────────────────────────────
 def figures() -> list:
     """(file stem, function, its arguments after the data and the folder), one per view of the page."""
-    jobs = [("aam", aam, ()), ("check_lags", check_lags, ()), ("check_years", check_years, ())]
+    jobs = [
+        ("aam_year", aam, ("year",)),
+        ("aam_weeks", aam, ("weeks",)),
+        ("check_lags", check_lags, ()),
+        ("check_years", check_years, ()),
+    ]
     jobs += [(f"lod_{v}_{s}", lod, (v, s)) for v, s in itertools.product(("lod", "dev"), ("3m", "1y", "2y"))]
     jobs.append(("lod_lod_all", lod, ("lod", "all")))
     for n in (1, 5, 10, 30):
