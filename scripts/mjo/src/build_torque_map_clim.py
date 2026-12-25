@@ -40,6 +40,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import scipy.ndimage as ndi
 import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -51,6 +52,7 @@ MTN_HOURS = (0, 12)
 NCOEF = 5
 BLOCK = 5  # 0.25-degree points along a side of a cell
 FINE = 2  # and of a mountain-torque map cell
+REFERENCE = 8  # 0.25-degree points: the Gaussian on the sea-level pressure the maps are drawn from
 NY, NX = 720 // BLOCK, 1440 // BLOCK
 MAX_MISSING = 0.005  # a harmonic fit on ~11,000 days barely notices a few; more means the stream is broken
 STRESS = "mean_eastward_turbulent_surface_stress"
@@ -85,7 +87,13 @@ def column_torque(h: np.ndarray, sp: np.ndarray, msl: np.ndarray, dlam: float) -
         ( h (dmsl/dlambda + dp_s/dlambda) - (p_s - msl) dh/dlambda ) / 2.
     Around a latitude circle it is h dp_s/dlambda exactly, whatever msl is (msl's own part integrates to zero). Point by
     point it is free of the pair of opposite signs that a warm or cold column gives h dp_s/dlambda on every slope, where
-    the surface climbs through the pressure change with height, so a map of it needs little smoothing."""
+    the surface climbs through the pressure change with height, so a map of it needs little smoothing.
+
+    msl is smoothed first (0.25-degree fields): under a plateau it is an extrapolation, and 1 hPa between neighbouring
+    cells is worth 50 x 10^6 N m per m^2 there. At 2 degrees the first day of 41 IFS runs, the standing distance taken
+    off, is from ERA5 a third of an ordinary day's anomaly over Tibet and a sixth to a fifth over the other ranges;
+    unsmoothed, 0.63 and 0.3."""
+    msl = ndi.gaussian_filter(msl, REFERENCE, mode=("nearest", "wrap"))
     return 0.5 * (h * (east(msl, dlam) + east(sp, dlam)) - (sp - msl) * east(h, dlam))
 
 

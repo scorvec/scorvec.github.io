@@ -15,10 +15,6 @@ on:
       every:
         description: days between the runs taken
         default: '3'
-      form_test:
-        description: compare forms of the map instead (torque_map_form_test.py; artifact only, nothing committed)
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -54,26 +50,12 @@ jobs:
         run: |
           pip install -r scripts/mjo/requirements-mjo.txt
           pip install "zarr>=3" gcsfs
-      - name: Forms of the map
-        if: inputs.form_test
-        working-directory: scripts/mjo
-        run: |
-          python src/torque_map_form_test.py --start "${{ inputs.start }}" --end "${{ inputs.end }}" \
-            --every "${{ inputs.every }}" --out /tmp/forms.npz
-      - uses: actions/upload-artifact@v7
-        if: inputs.form_test
-        with:
-          name: torque-map-forms
-          path: /tmp/forms.npz
-          retention-days: 14
       - name: Forecast minus ERA5
-        if: ${{ !inputs.form_test }}
         working-directory: scripts/mjo
         run: |
           python src/build_torque_map_offset.py --start "${{ inputs.start }}" --end "${{ inputs.end }}" \
             --every "${{ inputs.every }}" --out data/reference/torque_map_offset.nc --runs-out /tmp/runs
       - uses: actions/upload-artifact@v7
-        if: ${{ !inputs.form_test }}
         with:
           name: torque-map-offset
           path: |
@@ -81,7 +63,6 @@ jobs:
             scripts/mjo/data/reference/torque_map_offset.nc
           retention-days: 14
       - name: Commit & push
-        if: ${{ !inputs.form_test }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
