@@ -1,0 +1,52 @@
+name: Andes surges, AIFS-ENS box
+
+# One-off case study: every AIFS-ENS member over South America, 6-hourly (scripts/mjo/src/andes_box.py). Artifacts only.
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: run date (YYYYMMDD)
+        required: true
+      time:
+        description: run hour (00 or 12)
+        default: '00'
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+
+jobs:
+  box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - { tag: a, steps: '0:90' }
+          - { tag: b, steps: '96:180' }
+          - { tag: c, steps: '186:270' }
+          - { tag: d, steps: '276:360' }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo/src
+            scripts/ecmwf
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet numpy requests eccodes
+      - env:
+          D: ${{ inputs.date }}
+          T: ${{ inputs.time }}
+        run: python scripts/mjo/src/andes_box.py --date "$D" --time "$T" --steps "${{ matrix.steps }}" --out box.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: andes-box-${{ matrix.tag }}
+          path: box.npz
+          retention-days: 7
