@@ -148,6 +148,14 @@ jobs:
       - name: What the gate passes today, from the table alone
         if: ${{ !cancelled() && hashFiles('tbl/fc.parquet') != '' }}
         run: python scripts/ensmaps/ensmaps_telecon.py skill --table tbl
+      - name: Keep a readable copy
+        if: ${{ !cancelled() && hashFiles('tbl/fc.parquet') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: telecon15-table
+          path: tbl/*.parquet
+          retention-days: 7
+          overwrite: true
       - name: A few runs' files against ERA5 (dispatch with qc)
         if: ${{ !cancelled() && inputs.qc }}
         env:
