@@ -15,12 +15,14 @@ window from day d-1 to day d:
             Hemisphere and -4 in the Southern), the trapezoid of its 12-hourly values over the window - the 00/12 UTC
             sampling of the ERA5 climatology, so its aliasing of the semidiurnal pressure tide cancels in the anomaly;
             the climatology is ERA5's pressure on ERA5's orography.
-The anomalies are against ERA5 1991-2020 (build_torque_map_clim.py), on 1.25-degree cells for the maps and on their
-5-degree blocks for the totals. Only anomalies are given: the absolute budget does not close (the resolved mountain torque
-is not converged with the grid, +3.1 Hadley at 0.25 degrees and -23.7 at 1.0, and 00/12 UTC sampling aliases the
-semidiurnal tide), and those errors sit in the mean and cancel in the difference. The parameterised gravity-wave and
-blocking drag stresses are not in open data. The model's remaining standing distance from ERA5 is in everything written
-here: aam_page.py measures it over the ranges and the hemispheres, build_torque_map_offset.py cell by cell.
+The anomalies are against ERA5 1991-2020 (build_torque_map_clim.py), on 5-degree blocks for the totals; the maps have
+friction on 1.25-degree cells and the mountain torque on 0.5-degree ones, in the form that is clean on a slope
+(column_torque: the same total around every latitude). Only anomalies are given: the absolute budget does not close
+(the resolved mountain torque is not converged with the grid, +3.1 Hadley at 0.25 degrees and -23.7 at 1.0, and 00/12
+UTC sampling aliases the semidiurnal tide), and those errors sit in the mean and cancel in the difference. The
+parameterised gravity-wave and blocking drag stresses are not in open data. The model's remaining standing distance
+from ERA5 is in everything written here: aam_page.py measures it over the ranges and the hemispheres,
+build_torque_map_offset.py cell by cell.
 --record-only stops at the archive (no msl), for past runs (torque-backfill.yml).
 
     python src/torque_forecast.py --date 20260602 --time 00 --series-out assets/sst/data/torque_ranges.json \
@@ -42,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import store as ecmwf  # shared ECMWF download manager
 from aam import DAILY_STEPS, SP_STEPS, append_run, member_mean, model_orography
-from build_torque_map_clim import cells, coarser, evaluate
+from build_torque_map_clim import FINE, cells, coarser, column_torque, evaluate
 from doycal import noleap_doy  # common-year day of year (29 Feb = 59.5)
 from pacjet_core import by_day
 
@@ -100,25 +102,20 @@ def _pressure(sp: xr.DataArray, h: np.ndarray, lat, lon, dlam) -> tuple[xr.DataA
     return x.copy(data=acc / sp.sizes["number"]), np.stack(blocks)
 
 
-def _msl_anomaly(cyc, days, end_h, init, lat, lon, clat, clon) -> np.ndarray:
-    """The members' mean sea-level pressure over each forecast day (the mean of its two ends) minus ERA5's normal for
-    the date, hPa, on the map cells."""
-    first = _open_ifs(ecmwf.ensure(cyc, ecmwf.Spec("ifs", "pf", "msl", "sfc", (), (0,))))
-    later = _open_ifs(ecmwf.sfc_path(cyc, "ifs", "pf", "msl"), "msl")
+def _day_means(x: np.ndarray) -> np.ndarray:
+    """12-hourly values from 0 h (time first) -> each forecast day's mean, the trapezoid over its 24 hours."""
+    return 0.25 * x[0:-1:2] + 0.5 * x[1::2] + 0.25 * x[2::2]
 
-    def mean(da):
-        x = da.isel(number=0, drop=True).copy(data=member_mean(da))
-        return cells(x.reindex(latitude=lat, longitude=lon, method="nearest").values) / 100.0
 
-    p = np.concatenate([mean(first).reshape(1, len(clat), len(clon)), mean(_at(later, end_h))])
+def _msl_normal(clat, clon, mids) -> np.ndarray:
+    """ERA5's normal sea-level pressure at each date, hPa, on the map cells."""
     with xr.open_dataset(MSL_CLIM) as c:
         m = c["mean"].sortby("latitude").pad(longitude=1, mode="wrap")
         x = m.longitude.values.copy()
         x[0], x[-1] = x[0] - 360, x[-1] + 360
         y = np.clip(clat, float(m.latitude[0]), float(m.latitude[-1]))  # its rows end short of the South Pole
         norm = m.assign_coords(longitude=x).interp(latitude=y, longitude=clon).values
-    mids = [init + pd.Timedelta(hours=24 * d - 12) for d in days]
-    return 0.5 * (p[:-1] + p[1:]) - np.stack([by_day(norm, t) for t in mids])
+    return np.stack([by_day(norm, t) for t in mids])
 
 
 def main() -> int:
@@ -219,8 +216,7 @@ def main() -> int:
         print(f"  torque archive {args.archive}: {append_run(Path(args.archive), run)} runs", flush=True)
     # every member's mountain torque anomaly over each range and the globe, the same trapezoid less the same normal
     at = [list(SP_STEPS).index(k) for k in range(0, end_h[-1] + 1, 12)]
-    b12 = blocks[:, at]
-    daily = 0.25 * b12[:, 0:-1:2] + 0.5 * b12[:, 1::2] + 0.25 * b12[:, 2::2]
+    daily = np.stack([_day_means(b) for b in blocks[:, at]])
     with xr.open_dataset(MAP_CLIM) as c:
         daily = daily - evaluate(coarser(c["mountain"].mean("hour").values), mids)[None]
     each = {nm: np.stack([box(d, b) for d in daily]) for nm, b in (RANGES | {"__global__": parts["G"]}).items()}
@@ -268,14 +264,22 @@ def main() -> int:
     )
     print(f"saved {out}")
     if args.fields_out:
+        # the mountain torque as it is mapped (column_torque, linear in the pressures: the members' means will do)
+        msl = mean(_open_ifs(ecmwf.ensure(cyc, ecmwf.Spec("ifs", "pf", "msl", "sfc", (), SP_STEPS))))
+        s12, m12 = (_at(x, range(0, end_h[-1] + 1, 12)).values for x in (spm, msl))
+        fine = np.stack([cells(column_torque(h.values, p, m, dlam), FINE) for p, m in zip(s12, m12)])
+        with xr.open_dataset(MAP_CLIM) as c:
+            at = {"map_lat": c.latitude_map.values, "map_lon": c.longitude_map.values}
+            fine = _day_means(fine) - evaluate(c["mountain_map"].values, mids)
         np.savez_compressed(
             args.fields_out,
             init=init.strftime("%Y-%m-%dT%HZ"),
             lat=clat,
             lon=clon,
-            mountain=mtn1.astype(np.float32),
+            **at,
+            mountain=fine.astype(np.float32),
             friction=fric1.astype(np.float32),
-            msl=_msl_anomaly(cyc, days, end_h, init, lat, lon, clat, clon).astype(np.float32),
+            msl=(_day_means(cells(m12)) / 100.0 - _msl_normal(clat, clon, mids)).astype(np.float32),
         )
         print(f"saved {args.fields_out}")
     return 0
