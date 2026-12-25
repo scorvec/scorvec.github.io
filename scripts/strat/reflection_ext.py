@@ -141,7 +141,7 @@ def past(a) -> tuple[list[pd.Timestamp], np.ndarray]:
     if a.model == "gefs":
         parts = [np.load(p) for p in sorted(a.parts)]
         parts = [p for p in parts if len(p["start"])]
-        return [pd.Timestamp(s) for p in parts for s in p["start"]], np.concatenate([p["x"] for p in parts])
+        return [pd.Timestamp(str(s)) for p in parts for s in p["start"]], np.concatenate([p["x"] for p in parts])
     import drift_test as DT
     import tail_test as TT
 
