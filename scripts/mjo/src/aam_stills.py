@@ -42,6 +42,8 @@ FC_LS = (0, (4, 2))  # a forecast continuing an analysed line in its colour, aft
 SINCE_LS = (0, (1, 1.1))  # the runs' first days, until ERA5 arrives
 SINCE = "IFS-ENS runs’ first days"
 SD1, SD2 = "#e3dfd6", "#efece6"
+SHARE = {"up": ("#e58a6b", "#a3201f"), "down": ("#7fb0d3", "#1f5a96")}  # members beyond one and two deviations
+PALE = 0.35  # what could be chance
 REGION = {"G": "Global", "NH": "Northern Hemisphere", "SH": "Southern Hemisphere"}
 REGION_COLOUR = {"G": INK, "NH": "#2a6db0", "SH": "#b4541f"}
 RUN_KEY = {"G": "global", "NH": "nh", "SH": "sh"}
@@ -829,12 +831,14 @@ def ranges(D: dict, out: Path) -> bool:
     R = B.get("ranges_fc")
     if not R:
         return False
+    each = (R.get("members") or {}).get("ranges", {})
     peak = lambda c: max(np.abs(arr(R["series"].get(c) or [0])) / (R["sd"].get(c) or 1))  # noqa: E731
     codes = sorted(R["names"], key=peak, reverse=True)
     xo, xf = days([f"{d}T12:00" for d in B["obs"]["dates"][-60:]]), days(R["valid"])
     H = [
         line_key("ERA5", INK, 2.0),
         line_key("IFS-ENS mean", IFS),
+        *([band_key("10–90% of members", IFS, 0.25)] if each else []),
         line_key(SINCE, INK, 1.8, SINCE_LS),
         band_key("±1σ of a single day", SD1),
         band_key("±2σ", SD2),
@@ -852,6 +856,8 @@ def ranges(D: dict, out: Path) -> bool:
         ax.axhspan(-sd, sd, color=SD1, lw=0)
         ax.plot(xo, obs, color=INK, lw=2.0)
         if fc.size:
+            if c in each:
+                ax.fill_between(xf, arr(each[c]["p10"]), arr(each[c]["p90"]), color=IFS, alpha=0.25, lw=0)
             ax.plot(xf, fc, color=IFS, lw=LW)
             if since:
                 bridged(ax, days(since["valid"]), arr(since["series"][c]), (xo[-1], obs[-1]), (xf[0], fc[0]), INK)
@@ -875,6 +881,51 @@ def ranges(D: dict, out: Path) -> bool:
         if k == 0:
             ax.set_ylabel("Hadley")
     F.save(out / "ranges.webp")
+    return True
+
+
+def ranges_share(D: dict, out: Path) -> bool:
+    """The share of the members beyond one and two standard deviations over each range, day by day, above normal upward
+    and below it downward, against how often ERA5 is there at this time of year; pale where it could be chance."""
+    R = (D.get("budget") or {}).get("ranges_fc") or {}
+    M = R.get("members")
+    if not M:
+        return False
+    x = np.floor(mdates.date2num(days(R["valid"][: M["days"]])))  # each bar on its day
+    H = [
+        band_key("members above +1σ", SHARE["up"][0]),
+        band_key("above +2σ", SHARE["up"][1]),
+        band_key("below −1σ", SHARE["down"][0]),
+        band_key("below −2σ", SHARE["down"][1]),
+        line_key("usual share beyond ±1σ", INK, 1.6, (0, (4, 2))),
+        band_key("pale: may be chance", MUTED, PALE),
+    ]
+    F = Fig(f"How many members have a strong mountain torque · {run_name(D)}, {M['n']} members", WIDTH, 7.0, H)
+    ncol, nrow = 3, -(-len(M["ranges"]) // 3)
+    top = max(max(m[k]) for m in M["ranges"].values() for k in ("up1", "down1"))
+    top = min(100, 10 * np.ceil((top + 4) / 10))
+    for i, (c, m) in enumerate(M["ranges"].items()):
+        r, k = divmod(i, ncol)
+        ax = F.axes(
+            x0=k / ncol + 0.035 * (k > 0), y0=(nrow - 1 - r) / nrow, w=1 / ncol - 0.035, h=1 / nrow - 0.14, bottom=0.45
+        )
+        for way, sign in ((1, "up"), (-1, "down")):
+            alpha = np.where(m[f"{sign}_differs"], 1.0, PALE)
+            for level, colour in zip((1, 2), SHARE[sign]):
+                y = way * arr(m[f"{sign}{level}"])
+                ax.bar(x, y, width=0.78, color=[(*to_rgb(colour), a) for a in alpha], lw=0, zorder=2 + level)
+            usual = way * arr(m[f"{sign}1_usual"])
+            ax.plot(x, usual, color=INK, lw=1.6, ls=(0, (4, 2)), zorder=6)
+        zero(ax)
+        ax.set_xlim(x[0] - 0.6, x[-1] + 0.6)
+        ax.set_ylim(-top, top)
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=3))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{abs(v):.0f}%"))
+        ax.set_title(R["names"][c], loc="left", fontsize=11, fontweight="semibold", color=INK, pad=4)
+        if k == 0:
+            ax.set_ylabel("below    above")
+    F.save(out / "ranges_share.webp")
     return True
 
 
@@ -1039,6 +1090,7 @@ def figures() -> list:
     jobs += [
         ("meter", meter, ()),
         ("ranges", ranges, ()),
+        ("ranges_share", ranges_share, ()),
         ("skill", skill, ()),
         ("zonal", zonal, ()),
     ]
