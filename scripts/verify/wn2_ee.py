@@ -99,7 +99,7 @@ def month_eecu_hours() -> float | None:
         "filter": 'metric.type="earthengine.googleapis.com/project/cpu/usage_time"',
         "interval.startTime": f"{start:%Y-%m-%dT%H:%M:%S}Z",
         "interval.endTime": f"{now:%Y-%m-%dT%H:%M:%S}Z",
-        "aggregation.alignmentPeriod": f"{max(60, int((now - start).total_seconds()))}s",
+        "aggregation.alignmentPeriod": "3600s",  # summed below: one period of the whole month overcounts
         "aggregation.perSeriesAligner": "ALIGN_SUM",
         "aggregation.crossSeriesReducer": "REDUCE_SUM",
     }
@@ -107,7 +107,8 @@ def month_eecu_hours() -> float | None:
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {creds.token}"})
     try:
         d = json.load(urllib.request.urlopen(req, timeout=60))
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        print(f"Cloud Monitoring: {e} {getattr(e, 'read', bytes)()[:300]!r}", flush=True)
         return None
     pts = [p for ts in d.get("timeSeries", []) for p in ts["points"]]
     return sum(float(p["value"].get("doubleValue", p["value"].get("int64Value", 0))) for p in pts) / 3600
