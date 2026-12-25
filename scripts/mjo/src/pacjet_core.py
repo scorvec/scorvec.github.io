@@ -20,7 +20,11 @@ it is "neutral"; outside, the phase is the axis nearest to the point: extension 
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 LEVEL = 250
 WORK_LAT = np.round(np.arange(10.0, 80.0 + 1e-6, 0.5), 3)
@@ -158,6 +162,30 @@ def harm_eval(coef, doy):
 def project(anom_eof, proj):
     """anom (..., 47, 133) on the 1.5 deg grid, proj (2, 47, 133) (zero outside the sector) -> PCs (..., 2) in sigma."""
     return np.einsum("...ij,kij->...k", np.nan_to_num(anom_eof), proj)
+
+
+def himalaya_torque(path):
+    """(the forecast torque_map_anim.py wrote, its Himalayan mountain torque in Hadley on ERA5's scale), or (None, None).
+    The model and ERA5 stand on different terrain, so the forecast sits a nearly constant distance from ERA5; the
+    angular-momentum page measures that distance (aam_page.py range_forecasts), beside the forecast's own file."""
+    path = Path(path) if path else None
+    if path is None or not path.exists():
+        return None, None
+    tq = json.loads(path.read_text())
+    if tq.get("ranges", {}).get("Himalaya/Tibet") is None:
+        return None, None
+    page = path.with_name("aam_page.json")
+    fc = (json.loads(page.read_text()).get("budget") or {}).get("ranges_fc") or {} if page.exists() else {}
+    return tq, np.array(tq["ranges"]["Himalaya/Tibet"], float) - (fc.get("offset") or {}).get("HIM", 0.0)
+
+
+def by_day(monthly, when):
+    """A field held by calendar month (12, ...) at a date, between the middles of the two nearest months, so that a
+    normal does not jump at the turn of a month."""
+    mid = when.normalize().replace(day=15)
+    other = mid + (1 if when >= mid else -1) * pd.DateOffset(months=1)
+    w = abs((when.normalize() - mid) / (other - mid))
+    return (1 - w) * monthly[mid.month - 1] + w * monthly[other.month - 1]
 
 
 def phase_of(pc1, pc2):

@@ -211,6 +211,7 @@ def render(doc: dict, skill: dict, out: Path) -> None:
     run = pd.Timestamp(doc["init"][:10])
     fig, axes = plt.subplots(1, len(names), figsize=(4.6 * len(names) + 0.6, 5.6), squeeze=False)
     rng = np.random.default_rng(0)
+    longest = max(sum(name in row["targets"] for row in doc["weeks"]) for name in skill["targets"])
     for ax, name in zip(axes[0], names, strict=True):
         rows = [row for row in doc["weeks"] if name in row["targets"]]
         sd = skill["targets"][name]["obs_sd"]
@@ -235,7 +236,7 @@ def render(doc: dict, skill: dict, out: Path) -> None:
         ax.set_xticklabels(
             [f"Week {r['week']}\n{pd.Timestamp(r['from']):%-d %b} – {pd.Timestamp(r['to']):%-d %b}" for r in rows]
         )
-        ax.set_xlim(-0.6, len(J.WEEKS) - 0.4)  # every panel keeps the three weeks' room
+        ax.set_xlim(-0.6, longest - 0.4)  # every panel the same scale
         lim = 1.25 * max([*sd, *(abs(v) for r in rows for v in r["targets"][name]["members"])])
         ax.set_ylim(-lim, lim)
         ax.set_ylabel(NAMES[name][1])

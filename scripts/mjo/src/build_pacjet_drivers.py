@@ -346,6 +346,7 @@ def main() -> int:
         "episodes": {
             "days": [int(b - a) for a, b in ons],
             "peak": [round(float(pc[a:b, 0].max()), 2) for a, b in ons],
+            "course": [np.round(pc[a:b, 0], 2).tolist() for a, b in ons],
         },
         "horizon": {"days": HORIZON, "p": round(float((cs[i + HORIZON + 1] > cs[i + 1]).mean()), 3)},
         "evolution": {
@@ -383,7 +384,7 @@ def render(out_dir=SITE) -> Path:
     import matplotlib.pyplot as plt
     from matplotlib.colors import BoundaryNorm
 
-    plt.rcParams.update({"font.size": 10.5, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": 10.5})
     Z = np.load(NPZ)
     st = json.loads(OUT.read_text())
     proj, pc_ = ccrs.PlateCarree(central_longitude=150), ccrs.PlateCarree()
@@ -440,8 +441,8 @@ def render(out_dir=SITE) -> Path:
     )  # fmt: skip
     bw = 0.36
     for x0, cs, lev, label in (
-        (0.03, cs_c, c_lev, "South of 20°N: 200 hPa velocity potential (10⁶ m² s⁻¹); green = more rising air and rain"),
-        (0.53, cs_p, p_lev, "North of 20°N: sea-level pressure (hPa); lines: 500 hPa height (every 15 m, dashed = lower)"),
+        (0.03, cs_c, c_lev, "South of 20°N: 200 hPa velocity potential (10⁶ m² s⁻¹), green = rising"),
+        (0.53, cs_p, p_lev, "North of 20°N: sea-level pressure (hPa); lines: 500 hPa height, every 15 m"),
     ):  # fmt: skip
         cax = fig.add_axes([x0 + (0.47 - bw) / 2, 0.78 / H, bw, 0.13 / H])
         cb = fig.colorbar(cs, cax=cax, orientation="horizontal", ticks=lev)

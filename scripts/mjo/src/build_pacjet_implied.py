@@ -128,7 +128,7 @@ def draw(Z, xs: dict, weeks: dict, panels, title: str, sub: str, note: str, out:
     import matplotlib.pyplot as plt
     from matplotlib.colors import BoundaryNorm
 
-    plt.rcParams.update({"font.size": 10.5, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": 10.5})
     proj, pc_ = ccrs.LambertConformal(central_longitude=-125, standard_parallels=(35, 60)), ccrs.PlateCarree()
     ext = [BI.DOM["lon"][0], BI.DOM["lon"][1], BI.DOM["lat"][0] + 3, BI.DOM["lat"][1] - 3]
     lon, lat = np.linspace(ext[0], ext[1], 60), np.linspace(ext[2], ext[3], 60)
@@ -199,14 +199,15 @@ def render(label: str, init: pd.Timestamp, pcs: np.ndarray, month: int, out: Pat
     mid = init + pd.Timedelta(days=sum(PRED_DAYS) // 2)
     weeks = {k: (mid + pd.Timedelta(days=off - 3), mid + pd.Timedelta(days=off + 3)) for k, off in WEEKS.items()}
     state = ", ".join(
-        f"{name} {v:+.1f} σ".replace("-", "−") for name, v in zip(("extension index", "poleward shift index"), x)
+        f"{name} {round(v, 1) + 0.0:+.1f} σ".replace("-", "−")
+        for name, v in zip(("extension index", "poleward shift index"), x)
     )
     note = (
         f"From ERA5 {BI.Y0}–{BI.Y1}, November to March: the week's anomaly that went with a jet like this one. Colour "
         f"only where that link held out of sample (seasons left out, false-discovery rate {ALPHA:.0%}, correlation at "
         f"least {R_MIN}). Lines: 500 hPa height (every 20 m, dashed = lower). The last week lies beyond the forecast."
     )
-    sub = f"Init {init:%Y-%m-%d %HZ}. Ensemble-mean jet, days {PRED_DAYS[0]}–{PRED_DAYS[1]}: {state}"
+    sub = f"Run of {init:%-d %b %Y %H} UTC. Ensemble-mean jet, days {PRED_DAYS[0]}–{PRED_DAYS[1]}: {state}"
     draw(np.load(NPZ), dict.fromkeys(WEEKS, x), weeks, PANELS, f"What the {label} jet implies", sub, note, out)
     return {
         "in_season": True,

@@ -185,7 +185,7 @@ def render(out_dir=SITE) -> list:
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
 
-    plt.rcParams.update({"font.size": 10.5, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": 10.5})
     ref = xr.open_dataset(REF / "pacjet_ref.nc").load()
     Z = np.load(NPZ)
     st = json.loads((REF / "pacjet_impacts.json").read_text())
@@ -289,9 +289,8 @@ def render(out_dir=SITE) -> list:
             0.2 / W,
             1 - 0.52 / H,
             textwrap.fill(
-                f"ERA5 1991–2020 composites over the {srange} days in each phase of the 250 hPa jet (Winters et al. 2019 phases: "
-                "the cold-season patterns, scaled to each month's spread), anomalies against the day-of-year normal with the season's "
-                "linear trend removed. Contours on the top row: the phase's 250 hPa wind pattern (every 3 m/s, negative dashed).",
+                "ERA5 1991–2020 composites, the seasonal cycle and trend removed. Lines on the top row: the phase's 250 hPa wind "
+                "pattern, every 3 m/s.",
                 wrapc,
             ),
             fontsize=10,
@@ -302,9 +301,7 @@ def render(out_dir=SITE) -> list:
             0.2 / W,
             0.08 / H,
             textwrap.fill(
-                "Colour only where significant: two-sided t-test on episode means (one value per run of consecutive phase days), "
-                "false discovery rate held at 10% over the map (Benjamini–Hochberg; Wilks 2016). White = no significant difference "
-                "from normal.",
+                "Colour only where significant (t-test on episode means, false discovery rate 10%).",
                 wrapc,
             ),
             fontsize=9.5,

@@ -76,7 +76,7 @@ def _mpl():
     import matplotlib.pyplot as plt
 
     house.apply()
-    plt.rcParams.update({"font.size": 10.5, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": 10.5})
     return plt, house
 
 
@@ -155,6 +155,20 @@ def _weak_from(model: str) -> int | None:
     return next((int(lead) for lead, r in zip(sk["leads"], blk["pc1"]["r"]) if r < R_USEFUL), None)
 
 
+def comparable(E: dict, D: dict, nday: int) -> tuple[list, list]:
+    """ERA5's episodes as this forecast could have seen them: each cut after the days a member's episode had between its
+    first day and the forecast's last, for every member with an episode, and only the ones that lasted as long as a
+    member's had by day 0. -> (days, peak index), empty when no member has an episode."""
+    days, peaks = [], []
+    for first in E["first"][np.isfinite(E["first"])].astype(int):
+        for course in D["episodes"]["course"]:
+            if len(course) > -first:
+                seen = course[: nday - first]
+                days.append(len(seen))
+                peaks.append(max(seen))
+    return days, peaks
+
+
 def _quartiles(x) -> list[float]:
     return [round(float(q), 2) for q in np.percentile(np.asarray(x, float), [25, 50, 75])]
 
@@ -166,7 +180,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
     if month not in D["months"]:
         note(
             out,
-            f"North Pacific jet extension watch — not run in {mname} ({label} init {init:%Y-%m-%d %HZ})",
+            f"North Pacific jet extension watch — not run in {mname} ({label}, run of {init:%-d %b %Y %H} UTC)",
             "The watch compares the forecast with ERA5's extension onsets of November to March, the months in which "
             "the jet's extension pattern is at its strongest. It runs for forecasts centred in those months; the jet "
             "maps and the jet-axis view carry the forecast in the meantime.",
@@ -185,6 +199,9 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
     under_way = E["state"] == "under_way"
     ext_share = 100 * E["ext"].mean(0)
     era_len, era_peak = D["episodes"]["days"], D["episodes"]["peak"]
+    seen_len, seen_peak = comparable(E, D, nday)
+    if not seen_len:
+        seen_len, seen_peak = era_len, era_peak
     doc = {
         "in_season": True,
         "state": E["state"],
@@ -271,17 +288,17 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
             lag[keep],
             np.array(D["evolution"]["lo"])[keep],
             np.array(D["evolution"]["hi"])[keep],
-            color=house.WARM,
+            color=house.MUTED,
             alpha=0.16,
             lw=0,
         )
         ax.plot(
             lag[keep],
             np.array(D["evolution"]["mid"])[keep],
-            color=house.WARM,
+            color=house.MUTED,
             lw=1.6,
             ls=(0, (5, 2)),
-            label=f"ERA5's {len(era_len)} onsets set at the members' median onset (median, middle half)",
+            label="ERA5's onsets, set at the members' median onset",
         )
     ax.plot(days, pcs[..., 0].T, color=colour, lw=0.5, alpha=0.22, zorder=2)
     ax.fill_between(days, *np.percentile(pcs[..., 0], [10, 90], axis=0), color=colour, alpha=0.16, lw=0, zorder=2)
@@ -315,7 +332,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
         axb.plot(
             [0, horizon],
             [base, base],
-            color=house.WARM,
+            color=house.MUTED,
             lw=1.4,
             ls=(0, (5, 2)),
             label=f"ERA5: an onset within {horizon} days ({base:.0f} %)",
@@ -329,10 +346,11 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
 
     # the episodes against ERA5's
     enough = has.sum() >= MIN_MEMBERS
+    cut = f", cut at day {nday - 1}" if has.any() else ""
     for rect, era, mine, bins, title, unit in (
         (
             [0.71, 0.555, 0.275, 0.28],
-            era_len,
+            seen_len,
             E["length"][has],
             np.arange(2.5, 19.5),
             "How long: days in the extension phase",
@@ -340,7 +358,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
         ),
         (
             [0.71, 0.09, 0.275, 0.28],
-            era_peak,
+            seen_peak,
             E["peak"][has],
             np.arange(0.8, 3.81, 0.2),
             "How strong: the episode's peak index",
@@ -358,7 +376,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
             color="#d4d1c9",
             edgecolor="white",
             lw=0.5,
-            label=f"ERA5, {len(era)} episodes (median {np.median(era):.3g} {unit})",
+            label=f"ERA5, {len(era_len)} episodes{cut} (median {np.median(era):.3g} {unit})",
         )
         if enough:
             h = np.histogram(np.minimum(mine, top), bins)[0]
@@ -382,7 +400,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
     fig.text(
         0.055,
         1 - 0.14 / H,
-        f"North Pacific jet extension watch — {label} {n} members, init {init:%Y-%m-%d %HZ}",
+        f"North Pacific jet extension watch: {label}, {n} members, run of {init:%-d %b %Y %H} UTC",
         fontsize=14,
         fontweight="bold",
         va="top",
@@ -395,7 +413,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
         0.1 / H,
         f"ERA5 1991–2020, November to March; the index in σ of the {mname} ± 1 month spread."
         + (
-            f" {going} members' episodes are still going on day {nday - 1} and are counted at their length so far."
+            f" {going} of the members' episodes still going on day {nday - 1}; ERA5's are cut at the same point."
             if going
             else ""
         ),
@@ -410,7 +428,7 @@ def render(model, label, colour, init, pcs, month, tail, out) -> dict:
 
 
 def _sigma(v: float) -> str:
-    return f"{v:+.1f} σ".replace("-", "−")
+    return f"{round(v, 1) + 0.0:+.1f} σ".replace("-", "−")
 
 
 def _effects(D: dict, state: str | None) -> list[dict]:
@@ -506,14 +524,13 @@ def _upstream(D: dict, model: str, init: pd.Timestamp) -> list[dict]:
 
 
 def _torque(D: dict, init: pd.Timestamp, month: int, torque_json) -> dict | None:
-    p = Path(torque_json)
-    if not (p.exists() and F_TORQ.exists()):
+    tq, hadley = PC.himalaya_torque(torque_json)
+    if tq is None or not F_TORQ.exists():
         return None
-    tq = json.loads(p.read_text())
     if abs(pd.Timestamp(tq["init"].rstrip("Z")) - init) > FRESH:
         return None
     sc = json.loads(F_TORQ.read_text())["torque_scale"][str(month)]
-    z = [(float(x) - sc["mean"]) / sc["sd"] for x in tq["ranges"]["Himalaya/Tibet"]]
+    z = [(float(x) - sc["mean"]) / sc["sd"] for x in hadley]
     valid = [pd.Timestamp(t) for t in tq["valid"]]
     state = _banded(z[0], "tq_hi", "tq_lo")
     return _row(

@@ -209,12 +209,12 @@ def drift_correction(model, init):
     the drift is reported as measured and within the noise, and nothing is subtracted."""
     zero = np.zeros((NDAY - 1, PC.WORK_LAT.size, PC.WORK_LON.size), "float32")
     if not F_DRIFT.exists():
-        return zero, "no drift correction (not yet measured)", {}
+        return zero, "drift not yet measured", {}
     with xr.open_dataset(F_DRIFT) as ds_:
         ds = ds_.load()
     key = f"corr_all_{model}"
     if key not in ds:
-        return zero, "no drift correction (accruing)", {}
+        return zero, "drift not yet measured", {}
     n = int(ds[key].attrs.get("cases", 0))
     sk = json.loads(F_SKILL.read_text()).get("models", {}).get(model, {}) if F_SKILL.exists() else {}
     info = {
@@ -224,7 +224,7 @@ def drift_correction(model, init):
         "cv_mse_change_pct": sk.get("cv_mse_change_pct"),
     }
     if not info["applied"]:
-        return zero, f"drift measured on {n} archived runs and within the noise: no correction", info
+        return zero, f"no drift correction needed ({n} runs checked)", info
     c = (
         ds[key]
         .interp(latitude=PC.WORK_LAT, longitude=PC.WORK_LON, method="linear", kwargs={"fill_value": None})
@@ -232,7 +232,7 @@ def drift_correction(model, init):
         .values.astype("float32")
     )
     info["mean_abs_d15"] = round(float(np.abs(c[-1]).mean()), 2)
-    return c, f"drift-corrected (lead-dependent 250 hPa u drift from {n} archived runs)", info
+    return c, f"model drift removed (from {n} runs)", info
 
 
 # ── indices ──────────────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ def _mpl():
 
     house.apply()
 
-    plt.rcParams.update({"font.size": 10.5, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": 10.5})
     return plt
 
 
@@ -331,6 +331,10 @@ def _cbar(fig, cf, rect, W, H, label, ticks=None):
     cb.ax.tick_params(labelsize=9)
 
 
+def run_name(model, nmem, init):
+    return f"{LABEL[model]}, {nmem} members, run of {init:%-d %b %Y %H} UTC"
+
+
 def _head(fig, W, H, title, sub):
     fig.text(0.55 / W, 1 - 0.14 / H, title, fontsize=14, fontweight="bold", va="top", color=INK)
     fig.text(
@@ -351,14 +355,15 @@ def _axis_line(ax, lon, ax_lat, smooth=True, **kw):
         ax.plot(seg[:, 0], seg[:, 1], transform=ccrs.PlateCarree(), **kw)
 
 
-def two_panel(model, nmem, spd, pcore, axis_mean, axis_norm, freq_norm, title, sub, foot, out, dpi=100):
-    """Mean speed (fill + isotachs + axes) above the >= 50 m/s share (fill + the normal-frequency contour)."""
+def two_panel(share_of, spd, pcore, axis_mean, axis_norm, freq_norm, title, sub, foot, out, dpi=100):
+    """Mean speed (fill + isotachs + axes) above the share, on ERA5's grid, of `share_of` with >= 50 m/s (fill + the
+    normal-frequency contour)."""
     import cartopy.crs as ccrs
     import matplotlib.patheffects as pe
     from matplotlib.colors import BoundaryNorm, ListedColormap
 
     plt = _mpl()
-    W, H, rects = _geom(2, top=1.42)
+    W, H, rects = _geom(2, top=1.05, bot=0.72)
     fig = plt.figure(figsize=(W, H))
     lon, lat = PC.WORK_LON, PC.WORK_LAT
     cmap = ListedColormap(SPD_COL)
@@ -394,10 +399,10 @@ def two_panel(model, nmem, spd, pcore, axis_mean, axis_norm, freq_norm, title, s
     ax.legend(loc="lower left", fontsize=9, framealpha=0.9, edgecolor="none")
     _cbar(fig, cf, rects[0], W, H, "m/s", ticks=SPD_LEV[::2])
     pmap = ListedColormap(P_COL)
-    ax2 = _map(fig, rects[1], f"Chance of a jet core ≥ {PC.CORE:.0f} m/s (share of the {nmem} members)")
+    ax2 = _map(fig, rects[1], f"Chance of a jet core ≥ {PC.CORE:.0f} m/s (share of the {share_of})")
     cf2 = ax2.contourf(
-        lon,
-        lat,
+        PC.EOF_LON,
+        PC.EOF_LAT,
         100 * pcore,
         levels=P_LEV,
         cmap=pmap,
@@ -419,7 +424,7 @@ def two_panel(model, nmem, spd, pcore, axis_mean, axis_norm, freq_norm, title, s
         )
         ax2.plot([], [], color="k", lw=1.5, ls=(0, (5, 3)), label=f"normal: ≥ {PC.CORE:.0f} m/s on 20% of days (ERA5)")
         ax2.legend(loc="lower left", fontsize=9, framealpha=0.9, edgecolor="none")
-    _cbar(fig, cf2, rects[1], W, H, "% of members")
+    _cbar(fig, cf2, rects[1], W, H, "%")
     _head(fig, W, H, title, sub)
     _foot(fig, W, H, foot)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -431,7 +436,8 @@ def two_panel(model, nmem, spd, pcore, axis_mean, axis_norm, freq_norm, title, s
 def render_weeks(model, init, valid, U, V, ref, dlabel, anim_dir, manifest, out_dir):
     spd = np.hypot(U, V)  # (m, 16, lat, lon)
     nmem = spd.shape[0]
-    core = spd >= PC.CORE
+    core = np.hypot(PC.to_eof(U), PC.to_eof(V)) >= PC.CORE  # on the grid of the ERA5 frequency it is set against
+    freq = ref.freq50.values
     foot = (
         f"ECMWF {LABEL[model]} open data (CC BY 4.0), 250 hPa u and v, {nmem} members, 0.5° · normals: ERA5 1991–2020 "
         f"(WeatherBench 2) · scorvec.com"
@@ -443,19 +449,22 @@ def render_weeks(model, init, valid, U, V, ref, dlabel, anim_dir, manifest, out_
         pc = core[:, sl].mean((0, 1))
         mid = valid[(d0 + d1) // 2]
         axis_norm = sel_doy(ref.axis_clim, [mid], dim="doy")[0]
-        fn = ref.freq50.sel(month=mid.month).values
+        fn = PC.by_day(freq, mid)
         title = (
-            f"North Pacific jet, week {wk[-1]} (days {d0}–{d1}, {valid[d0]:%-d %b}–{valid[d1]:%-d %b}) — {LABEL[model]} "
-            f"{nmem} members, init {init:%Y-%m-%d %HZ}"
+            f"North Pacific jet, week {wk[-1]} ({valid[d0]:%-d %b} – {valid[d1]:%-d %b}): {run_name(model, nmem, init)}"
         )
-        sub = (
-            f"250 hPa, {dlabel}. Top: the week's ensemble-mean wind speed and isotachs; magenta the jet axis (latitude of "
-            f"the fastest wind at each longitude, where it reaches {PC.AXIS_MIN:.0f} m/s) against the ERA5 normal axis for "
-            f"{mid:%-d %b} (dashed). Bottom: the share of member-days with wind ≥ {PC.CORE:.0f} m/s at each point, "
-            "against the normal 20% frequency line."
-        )
+        sub = f"{dlabel[0].upper()}{dlabel[1:]}; normal axis for {mid:%-d %b}."
         two_panel(
-            model, nmem, ms, pc, PC.jet_axis(ms), axis_norm, fn, title, sub, foot, out_dir / f"pacjet_{model}_{wk}.webp"
+            "member-days",
+            ms,
+            pc,
+            PC.jet_axis(ms),
+            axis_norm,
+            fn,
+            title,
+            sub,
+            foot,
+            out_dir / f"pacjet_{model}_{wk}.webp",
         )
         summ[wk] = {
             "max_mean_speed": round(float(ms.max()), 1),
@@ -474,20 +483,16 @@ def render_weeks(model, init, valid, U, V, ref, dlabel, anim_dir, manifest, out_
             ms = spd[:, d].mean(0)
             pc = core[:, d].mean(0)
             axis_norm = sel_doy(ref.axis_clim, [valid[d]], dim="doy")[0]
-            title = f"North Pacific jet, day {d} (valid {valid[d]:%a %-d %b %HZ}) — {LABEL[model]} {nmem} members, init {init:%Y-%m-%d %HZ}"
-            sub = (
-                f"250 hPa, {dlabel if d else 'day 0 (the initial state)'}. Top: ensemble-mean wind speed, isotachs, the mean "
-                "jet axis (magenta) and the ERA5 normal axis (dashed). Bottom: share of members with a ≥ 50 m/s core."
-            )
+            title = f"North Pacific jet, day {d} ({valid[d]:%a %-d %b, %H} UTC): {run_name(model, nmem, init)}"
+            sub = f"{dlabel[0].upper()}{dlabel[1:]}." if d else "The initial state."
             fp = anim_dir / f"F{d:02d}.webp"
             two_panel(
-                model,
-                nmem,
+                "members",
                 ms,
                 pc,
                 PC.jet_axis(ms),
                 axis_norm,
-                ref.freq50.sel(month=valid[d].month).values,
+                PC.by_day(freq, valid[d]),
                 title,
                 sub,
                 foot,
@@ -525,7 +530,7 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
     plt = _mpl()
     days = (3, 7, 10, 14)
     lat_rng = (15.0, 72.0)
-    W, H, rects = _geom(len(days), lat=lat_rng, top=1.45, gap=0.5)
+    W, H, rects = _geom(len(days), lat=lat_rng, top=1.05, gap=0.68, bot=0.72)
     fig = plt.figure(figsize=(W, H))
     spd = np.hypot(U, V)
     nmem = spd.shape[0]
@@ -535,8 +540,7 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
         ax = _map(fig, rects[k])
         ax.set_extent((PC.MAP_EXTENT[0], PC.MAP_EXTENT[1], lat_rng[0], lat_rng[1]), crs=ccrs.PlateCarree())
         axes = PC.jet_axis(spd[:, d])  # (m, lon)
-        m = valid[d].month
-        lo, hi = ref.axis_p10.sel(month=m).values, ref.axis_p90.sel(month=m).values
+        lo, hi = (PC.by_day(ref[f"axis_p{q}"].values, valid[d]) for q in (10, 90))
         okb = np.isfinite(lo) & np.isfinite(hi)
         ax.fill_between(
             PC.EOF_LON[okb], lo[okb], hi[okb], color="#9e9e9e", alpha=0.28, lw=0, transform=ccrs.PlateCarree(), zorder=2
@@ -561,7 +565,7 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
             ax.plot([], [], color=MCOL[model], lw=1.2, label="each member's axis")
             ax.plot([], [], color="#f39c12", lw=2.6, label="member median (where ≥ half have a core)")
             ax.plot([], [], color="k", lw=2.0, ls=(0, (5, 3)), label="ERA5 normal axis")
-            ax.fill_between([], [], [], color="#9e9e9e", alpha=0.35, label="ERA5 10–90% range for the month")
+            ax.fill_between([], [], [], color="#9e9e9e", alpha=0.35, label="ERA5 10–90% range")
             ax.legend(loc="lower left", fontsize=8.8, ncol=2, framealpha=0.92, edgecolor="none")
         east = (lon >= 150) & (lon <= 240)
         with np.errstate(all="ignore"):
@@ -571,15 +575,12 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
                     float(np.mean(np.isfinite(axes[:, (lon >= 180) & (lon <= 230)]).mean(1) > 0.5)), 2
                 ),
             }
-    nday_def = f"{PC.AXIS_MIN:.0f} m/s"
     _head(
         fig,
         W,
         H,
-        f"North Pacific jet axis, members on days 3, 7, 10 and 14 — {LABEL[model]} {nmem} members, init {init:%Y-%m-%d %HZ}",
-        f"250 hPa, {dlabel}. The axis is the latitude of the fastest wind at each longitude between 15 and 70°N, drawn only "
-        f"where it reaches {nday_def}; a line breaks where the fastest wind jumps between branches of a split flow. "
-        "Spread of the lines = forecast uncertainty in where the jet (and the storm track under it) will be.",
+        f"North Pacific jet axis, member by member: {run_name(model, nmem, init)}",
+        f"250 hPa; {dlabel}. A line is drawn only where the fastest wind reaches {PC.AXIS_MIN:.0f} m/s.",
     )
     _foot(
         fig,
@@ -621,7 +622,7 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
         fig.text(
             0.04,
             0.9,
-            f"North Pacific jet phases — not shown in {mname} ({LABEL[model]} init {init:%Y-%m-%d %HZ})",
+            f"North Pacific jet phases — not shown in {mname} ({run_name(model, nmem, init)})",
             fontsize=15,
             fontweight="bold",
             color=INK,
@@ -860,7 +861,7 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
     fig.text(
         0.045,
         0.975,
-        f"North Pacific jet phase diagram — {LABEL[model]} {nmem} members, init {init:%Y-%m-%d %HZ}",
+        f"North Pacific jet phases: {run_name(model, nmem, init)}",
         fontsize=14,
         fontweight="bold",
         va="top",
@@ -871,10 +872,7 @@ def render_phase(model, init, valid, pcs, ref, month, dlabel, out, other=None):
         0.045,
         0.935,
         textwrap.fill(
-            f"250 hPa, {dlabel}. Axes: the two leading cold-season patterns of the 250 hPa wind over 10–80°N 100°E–120°W "
-            f"(ERA5 1991–2020; Winters et al. 2019), in σ of the {mname} ± 1 month spread. Outside the grey circle a phase "
-            f"is named by the nearest axis. Numbered: the ensemble mean on days {days}; "
-            f"ellipses: half of the members on those days; black: the analyses of the last {TAIL} days, older days fainter.",
+            f"250 hPa; {dlabel}. In σ of the {mname} ± 1 month spread; numbered: the ensemble mean on days {days}.",
             165,
         ),
         fontsize=9.5,
@@ -926,10 +924,9 @@ def render_torque(init, pcs_mean, valid, out, torque_json):
             0.06,
             0.035,
             textwrap.fill(
-                f"Shading: 90% moving-block bootstrap interval ({tr['block_days']}-day blocks, {tr['n_boot']} draws). Dots: significant with "
-                f"the false discovery rate held at 10% over all lags and both indices. n = {win['n_days']} days (effective ≈ "
-                f"{min(win['n_eff_lag1'])} from the lag-1 autocorrelations).",
-                95,
+                f"Shading: 90% bootstrap interval. Dots: significant (false discovery rate 10%). {win['n_days']} days, "
+                f"about {min(win['n_eff_lag1'])} of them independent.",
+                78,
             ),
             fontsize=8.8,
             color=MUTED,
@@ -941,20 +938,20 @@ def render_torque(init, pcs_mean, valid, out, torque_json):
     # forecast side
     axt = fig.add_axes([0.55, 0.6, 0.42, 0.18])
     axf = fig.add_axes([0.55, 0.2, 0.42, 0.3], sharex=axt)
-    tq = json.loads(Path(torque_json).read_text()) if torque_json and Path(torque_json).exists() else None
+    tq, hadley = PC.himalaya_torque(torque_json)
     tz = None
-    if tq and "Himalaya/Tibet" in tq.get("ranges", {}):
+    if tq:
         tv = pd.to_datetime(tq["valid"])
         sc = tr["torque_scale"][str(month)]  # the regression predictor's own ERA5 window mean and sigma
-        tz = (np.array(tq["ranges"]["Himalaya/Tibet"], float) - sc["mean"]) / sc["sd"]
+        tz = (hadley - sc["mean"]) / sc["sd"]
         axt.axhspan(-1, 1, color="#000", alpha=0.05)
         axt.axhline(0, color="#777", lw=0.7)
         axt.plot(tv, tz, color="#8d5524", lw=2.2, marker="o", ms=3)
         axt.set_ylabel("σ", fontsize=10)
         axt.tick_params(labelsize=9, labelbottom=False)
         axt.set_title(
-            f"Himalaya/Tibet torque forecast, {tq.get('model', 'AIFS-ENS')} mean "
-            f"(init {pd.Timestamp(tq['init'][:10]):%-d %b} {tq['init'][-3:]})",
+            f"Himalayan torque forecast, {tq.get('model', 'AIFS-ENS')} mean, run of "
+            f"{pd.Timestamp(tq['init'][:10]):%-d %b} {tq['init'][-3:-1]} UTC",
             fontsize=11,
             loc="left",
             fontweight="bold",
@@ -1011,7 +1008,7 @@ def render_torque(init, pcs_mean, valid, out, torque_json):
     fig.text(
         0.06,
         0.975,
-        f"Research view: does the Himalayan mountain torque steer the North Pacific jet? — init {init:%Y-%m-%d %HZ}",
+        f"Does the Himalayan mountain torque steer the North Pacific jet? Run of {init:%-d %b %Y %H} UTC",
         fontsize=14,
         fontweight="bold",
         va="top",
@@ -1021,11 +1018,8 @@ def render_torque(init, pcs_mean, valid, out, torque_json):
         0.06,
         0.935,
         textwrap.fill(
-            "A burst of mountain torque over the Himalaya and Tibet changes the atmosphere's angular momentum and has been linked to "
-            "the East Asian jet downstream. Left: the ERA5 answer, as a signed regression of each jet index on the torque at every lag "
-            "(both standardised, so the slope is also the correlation). Right: this cycle's torque forecast, standardised exactly as the "
-            "ERA5 predictor (the same day-mean torque, that window's mean and σ), and, only where the regression is significant, the jet "
-            "anomaly it would imply on its own.",
+            "Left: how the jet followed the torque in ERA5. Right: this run's torque and, where that link is significant, "
+            "the jet it would imply on its own.",
             170,
         ),
         fontsize=9.5,
