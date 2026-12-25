@@ -290,6 +290,32 @@
   against the station's own archive. Everything runs client-side in your browser.</p>
   <a href="./" class="cta">← Open the explorer</a>
 
+  <h2>Using the explorer</h2>
+  <p><b>Find a station</b> by typing a city, WMO number (72357), ICAO code (KOUN) or country in the box above
+  the map &mdash; or press <b>/</b> &mdash; and the stations you open stay one click away under &ldquo;Recent&rdquo;.
+  In the sounding card the skew-T takes the left; on the right are the hodograph, a strip of <b>key numbers</b>
+  (CAPE, shear, helicity, composites, PWAT, freezing level; amber and red mark notable values) and the full index
+  tables, which scroll.</p>
+  <p><b style="color:#5a8fd8">Blue</b> stations reported at the last 00Z/12Z interval (real time: North America
+  from IEM, Canada from Environment and Climate Change Canada's MSC Datamart about one to two hours after launch,
+  the rest of the world from the WMO WIS 2.0 Global Cache, usually about two hours after launch &mdash; as
+  text-format TEMP messages where a service sends no BUFR, as most of Africa does);
+  <b style="color:#bf5af2">purple</b> ones launched off-hour (06Z, 15Z, 18Z…) — usually a special
+  release ahead of severe weather; <b style="color:#33c495">teal</b> have a recent sounding that is not live —
+  they missed the last slot, or only NOAA's daily IGRA update carries them, about a day behind (the
+  tooltip says which; opening one fetches that station's file from NOAA); <b style="color:#a3a9b2">hollow grey
+  rings</b> are active stations with nothing in the last four days; <b style="color:#e0533f">red</b> are closed
+  (archive only). A <b style="color:#e0533f">heavy red ring</b> marks a station whose newest sounding set a record, a thin
+  warm ring one in the top or bottom 5 % for the date. Click a station, then pick
+  <b>Latest</b> or <b>Archive</b>. The launch strip under the station name lists every release the
+  mirror holds for the last four days, specials included — click one to open it, or step through
+  launches with ◀ ▶. Recent launches load instantly; <b>the first click on a station can take a few
+  seconds, or longer for archived dates</b> (older soundings come from NOAA's global archive as one
+  per-station file, with a pulsing note showing progress) — then every other date at that station
+  is instant. The analysis runs entirely in your browser via SHARPlib compiled to WebAssembly.</p>
+  <p>Click the skew-T to open a full-resolution card built from the un-thinned profile with every reportable wind
+  level; the PNG button saves that same image.</p>
+
   <h2>1. Data sources</h2>
   <p>A sounding can arrive from seven places. The app tries them in order of freshness, and the
   status line names the source you're looking at — for WMO WIS 2.0 soundings, including the national
@@ -357,7 +383,9 @@
   The table shows CAPE and ECAPE per parcel plus the implied updraft speeds √(2·CAPE) and
   √(2·ECAPE) — the gap between them is the buoyancy entrainment takes away. The ECAPE/CAPE ratio
   can exceed 100%: the analytic formulation (Peters et al. 2023) is not clamped here and carries a
-  storm-relative inflow term alongside the entrainment loss, so a ratio above 1 means vigorous inflow more than pays for the mixing.</p>
+  storm-relative inflow term alongside the entrainment loss, so a ratio above 1 means vigorous inflow more than pays for the mixing.
+  ECAPE is given only for a parcel with at least 100 J/kg of CAPE: under that the number is the inflow's kinetic
+  energy, not instability.</p>
 
   <h3>Moist static energy</h3>
   <p><b>h</b> is the moist static energy at each level and <b>h*</b> what h would be if the level
@@ -431,7 +459,11 @@
   <h2>4. Climatology — where a value ranks</h2>
   <p>Each station's entire IGRA period of record is analysed once, offline, and reduced to
   percentile breakpoints and record extremes at 73 day-of-year anchors, each pooling a ±10-day
-  window across every year on record. The climatology is kept separately for 00Z and 12Z, and a
+  window. The percentiles come from the station's last 30 years, so a value is ranked against the present
+  climate: against the whole archive, decades of warming put most of today's 500 hPa heights and temperatures
+  in the top few percent. The records come from every year on record, less any that no other year comes near
+  (a mark that leads the runner-up year's by more than three times that year's own lead over the typical year
+  is a bad report). The climatology is kept separately for 00Z and 12Z, and a
   sounding is ranked only against launches at its own synoptic hour, so the diurnal cycle does not
   bias the ranks. Launches within 3 hours of 00Z or 12Z count for that hour; others (mostly special
   launches ahead of severe weather) are left out and are not ranked. The indices ranked: precipitable water, 850/700/500 hPa
@@ -465,7 +497,8 @@
   precipitable water, 2 m/s). A record needs at least 210 soundings in the window (ten years) and an all-time
   record 420; a full sounding (16 levels or more, no gap over 100 hPa at the level, a 500 hPa height within 60 m
   of the hydrostatic one); and it is no more than 36 hours old. A record-low dewpoint is not claimed under 5%
-  relative humidity, which older sondes could not report. The <b>★ Records</b> button on the map (its badge
+  relative humidity, which older sondes could not report. A sounding with any value outside what is physically
+  possible, or far past the station's whole archive, is a garbled report and none of it is flagged. The <b>★ Records</b> button on the map (its badge
   counts the stations that set a record in the last 48 h) opens the record watch: an interactive map, where
   stars are records (gold for all-time, red or blue for a warm or cold record for the date) and dots are the
   other flagged stations, beside a ranked list, most

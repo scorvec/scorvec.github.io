@@ -9,9 +9,12 @@ percentile breakpoints + record extremes, separately for each synoptic hour
 live/archived sounding's values rank against that station's own history at the
 same hour.
 
-Output (version 2): "hr" holds one table per synoptic hour ("00", "12"), each
-{index: {n, p, min, max, minY, maxY}} over the anchors in "doy"; "nh" counts
-the soundings behind each hour. "idx" is the same reduction over both hours
+Output (version 3): "hr" holds one table per synoptic hour ("00", "12"), each
+{index: {n, p, nr, min, max, minY, maxY}} over the anchors in "doy"; "nh" counts
+the soundings behind each hour. The percentiles "p" and their count "n" come
+from the station's last BASE_YEARS years ("base": first and last year), so a
+value is ranked against the present climate; the records and their count "nr"
+come from the whole archive. "idx" is the same reduction over both hours
 pooled, kept for readers that want an all-hours baseline; ranking and records
 use "hr". Launches more than HOUR_TOL hours from 00Z or 12Z (mostly event-driven
 specials) and launches with no hour are left out of every table.
@@ -56,7 +59,10 @@ PCTS = [1, 5, 10, 25, 50, 75, 90, 95, 99]
 # and common years; skewt/app.js and flag_anomalies.py look up the same way.
 DOY_STEP, DOY_WIN = 5, 10
 DOY = list(range(1, 366, DOY_STEP))
-FORMAT = 2
+FORMAT = 3
+# Percentiles rank a value against the station's most recent BASE_YEARS years: against the whole archive, decades of
+# warming put most of today's 500 hPa heights and temperatures in the top few percent. Records keep every year.
+BASE_YEARS = 30
 # Synoptic hours the climatology is split by, and how far (hours) a launch may
 # sit from one to count for it. +/-3 h keeps routine launches filed at their
 # actual hour (23Z, 11Z) and the 03Z/15Z schedule of the 1940s-50s US network;
@@ -110,6 +116,10 @@ PHYS = {
     "ship": (0, 15),
 }
 FENCE = 7.3  # the tail fence, in median-to-p10 (or p90) spans (fenced)
+# A record no other year comes near is a bad report: the top year's extreme is dropped when it leads the runner-up
+# year's by more than LONE_LEAD times the runner-up's own lead over the median year's extreme (lone_extremes).
+LONE_LEAD, LONE_YEARS = 3.0, 10
+LONE_FLOOR = {"h500": 10.0, "thick": 10.0, "fzl": 100.0, "wbz": 100.0, "ecape": 100.0, "ship": 0.5}  # others 1
 # Per-sounding values are cached, so re-aggregating (different window, new
 # percentiles) never re-downloads the 30-90 MB period-of-record file again.
 CACHE = Path(os.environ.get("CLIMO_CACHE", Path(tempfile.gettempdir()) / "climo_cache"))
@@ -441,13 +451,39 @@ def fenced(v: np.ndarray) -> np.ndarray:
     return (v >= q50 - FENCE * max(q50 - q10, 1.0)) & (v <= q50 + FENCE * max(q90 - q50, 1.0))
 
 
-def _anchor_table(vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.ndarray, fence: bool) -> dict:
-    """Percentiles and records at every DOY anchor from the samples where `ok`, each pooling +/-DOY_WIN days."""
-    n_l, p_l, mn_l, mx_l, mnY_l, mxY_l = [], [], [], [], [], []
+def lone_extremes(vv: np.ndarray, yy: np.ndarray, floor: float = 1.0) -> np.ndarray:
+    """Which samples of one window to keep once the records no other year comes near are out.
+
+    Each year's extreme is taken on both sides. While the top year's leads the runner-up year's by more than LONE_LEAD
+    times the runner-up's own lead over the median year's (`floor` at least), every sample of the top year beyond the
+    runner-up goes. A real extreme has company in other years (a station's deepest lows, its hottest spells); a
+    garbled report stands alone, far past all of them (80 mm of precipitable water where no other year passed 35)."""
+    keep = np.ones(len(vv), dtype=bool)
+    for sign in (1.0, -1.0):
+        w = sign * vv
+        for _ in range(5):
+            years = np.unique(yy[keep])
+            if len(years) < LONE_YEARS:
+                break
+            tops = np.sort([w[keep & (yy == y)].max() for y in years])
+            lead = max(tops[-2] - np.median(tops), floor)
+            if tops[-1] - tops[-2] <= LONE_LEAD * lead:
+                break
+            keep &= w <= tops[-2]
+    return keep
+
+
+def _anchor_table(
+    vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.ndarray, fence: bool, base0: int, floor: float
+) -> dict:
+    """Percentiles and records at every DOY anchor from the samples where `ok`, each pooling +/-DOY_WIN days: the
+    percentiles from the years since `base0`, the records from every year."""
+    n_l, p_l, nr_l, mn_l, mx_l, mnY_l, mxY_l = [], [], [], [], [], [], []
 
     def empty(c):
-        n_l.append(c)
+        n_l.append(0)
         p_l.append([None] * len(PCTS))
+        nr_l.append(c)
         mn_l.append(None)
         mx_l.append(None)
         mnY_l.append(None)
@@ -474,18 +510,22 @@ def _anchor_table(vals: np.ndarray, ok: np.ndarray, slot: np.ndarray, yr: np.nda
                 if c < 5:
                     empty(c)
                     continue
-        n_l.append(c)
-        p_l.append([round(float(x), 1) for x in np.percentile(vv, PCTS)])
+        keep = lone_extremes(vv, yy, floor)
+        vv, yy = vv[keep], yy[keep]
+        base = vv[yy >= base0]
+        n_l.append(len(base))
+        p_l.append([round(float(x), 1) for x in np.percentile(base, PCTS)] if len(base) >= 5 else [None] * len(PCTS))
+        nr_l.append(len(vv))
         i0, i1 = int(np.argmin(vv)), int(np.argmax(vv))
         mn_l.append(round(float(vv[i0]), 1))
         mnY_l.append(int(yy[i0]))
         mx_l.append(round(float(vv[i1]), 1))
         mxY_l.append(int(yy[i1]))
-    return {"n": n_l, "p": p_l, "min": mn_l, "max": mx_l, "minY": mnY_l, "maxY": mxY_l}
+    return {"n": n_l, "p": p_l, "nr": nr_l, "min": mn_l, "max": mx_l, "minY": mnY_l, "maxY": mxY_l}
 
 
 def station_tables(gid: str, s: dict) -> dict | None:
-    """The station's climatology JSON (format 2) from its per-sounding samples, or None."""
+    """The station's climatology JSON (format 3) from its per-sounding samples, or None."""
     doy, yr, V = s["doy"], s["yr"], s["v"]
     # the cache keeps the true day of year (tm_yday); pool on the 366-slot calendar
     dates = (yr.astype("int64") - 1970).astype("datetime64[Y]").astype("datetime64[D]") + (doy.astype("int64") - 1)
@@ -495,6 +535,7 @@ def station_tables(gid: str, s: dict) -> dict | None:
     if not syn.any():
         return None
 
+    base0 = int(yr[syn].max()) - BASE_YEARS + 1
     pooled: dict = {}
     hours: dict = {f"{h:02d}": {} for h in SYN_HOURS}
     for k in KEYS:
@@ -531,9 +572,9 @@ def station_tables(gid: str, s: dict) -> dict | None:
                 ok = ok & ~bad
                 if ok.sum() < 20:
                     continue
-        pooled[k] = _anchor_table(vals, ok, slot, yr, fence)
+        pooled[k] = _anchor_table(vals, ok, slot, yr, fence, base0, LONE_FLOOR.get(k, 1.0))
         for h in SYN_HOURS:
-            t = _anchor_table(vals, ok & (cls == h), slot, yr, fence)
+            t = _anchor_table(vals, ok & (cls == h), slot, yr, fence, base0, LONE_FLOOR.get(k, 1.0))
             if max(t["n"]) >= MIN_N:
                 hours[f"{h:02d}"][k] = t
     hours = {h: t for h, t in hours.items() if t}
@@ -549,6 +590,7 @@ def station_tables(gid: str, s: dict) -> dict | None:
         "idx": pooled,
         "yr0": int(yr[syn].min()),
         "yr1": int(yr[syn].max()),
+        "base": [max(base0, int(yr[syn].min())), int(yr[syn].max())],
     }
 
 
