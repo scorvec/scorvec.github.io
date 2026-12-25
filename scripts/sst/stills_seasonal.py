@@ -1200,6 +1200,9 @@ def main() -> None:
         a.out.resolve() != (ROOT / "assets" / "sst" / "charts").resolve()
     )  # a trial directory: the manifest is left alone
     man = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {"sets": {}}
+    for gone in set(man["sets"]) - set(SETS):  # a set no longer drawn
+        for old in man["sets"].pop(gone)["files"].values():
+            (a.out / old).unlink(missing_ok=True)
     for name in a.only or SETS:
         fn, inputs = SETS[name]
         if not (DATA / inputs[0]).exists():
