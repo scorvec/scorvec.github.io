@@ -1,0 +1,61 @@
+name: AMIP winters (static reference)
+
+# The monthly indices and coarse maps of every CMIP6 AMIP run (scripts/sst/amip_winters.py), streamed from the Pangeo
+# archive on Google Cloud: how much of a winter's circulation the observed sea-surface temperatures ask for. Kept as one
+# artifact; nothing is committed. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Runs per job, for a trial (blank: all)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amip-winters
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/sst
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet numpy xarray dask zarr cftime "gcsfs==2026.5.0"
+      - run: python -W ignore scripts/sst/amip_winters.py --part ${{ matrix.part }} --parts 6 --out amip ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.part }}
+          path: amip
+          retention-days: 7
+
+  join:
+    needs: extract
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: amip
+      - run: ls amip | wc -l
+      - uses: actions/upload-artifact@v7
+        with:
+          name: amip-winters
+          path: amip
+          retention-days: 90
