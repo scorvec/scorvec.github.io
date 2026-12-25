@@ -315,7 +315,7 @@ has no interval.</p>
 <section id="telecon">
 <h3>Teleconnections</h3>
 <p>Each ensemble's mean index at days 1&ndash;15, from every 00Z run, against the index of ERA5 on the same day. The
-indices are those of the <a href="/circulation.html#telecon15">days 1&ndash;15 forecasts</a> before their calibration:
+indices are those of the <a href="/circulation.html#telecon15">days 1&ndash;15 forecasts</a>, uncorrected or corrected:
 the Arctic Oscillation from sea-level pressure, the others from 500 hPa height, in standard deviations of the season's
 daily index. The period counts verifying days, which end about a week ago, when ERA5 does. An ensemble is scored at a
 lead where it has 80% of the period's days, and all of them on the same days.</p>
@@ -325,6 +325,11 @@ line is the error of forecasting zero every day: between it and zero the model w
 it the model was forecasting the wrong sign. Errors on neighbouring days are alike, so the interval and the test
 count fewer independent days than the period holds; a filled marker passes a 10% false-discovery rate over the
 chart.</p>
+<p><b>Corrected</b> is what the forecast page shows: each ensemble&rsquo;s mean adjusted by how its past runs compared with
+ERA5. Every run here was corrected only from what was known on its day, so the scores are those a reader would have
+had. An ensemble needs about 30 past runs from the same time of year, which leaves the newest ones out, and the longest
+period shows the last 365 days. A correction takes out a lean that returns each year, not one that came with a single spell.
+Taking off each model&rsquo;s error of the last 30 days instead made the forecasts worse over 2025 and 2026.</p>
 <p><b>Share of days with a negative index</b> compares how often each model's mean was below zero with how often it
 happened. <b>Correlation</b> says whether the ups and downs came at the right time, whatever the lean. The lower chart shows the
 forecasts made a chosen number of days ahead beside what happened. Small differences at day 1 are partly those between

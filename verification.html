@@ -728,6 +728,7 @@ window.plotly = function () {
     <h2>Do the models lean one way?</h2>
     <div class="controls">
       <label>Index<select id="tc-index"></select></label>
+      <label>Forecasts<select id="tc-kind"></select></label>
       <label>Lead, day by day<select id="tc-day"></select></label>
     </div>
     <div class="vfig" id="tc-fig" data-noswipe></div>
@@ -2485,13 +2486,15 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     const url = "/assets/verification/telecon.json";
     get(`${url}?v=${Math.floor(Date.now() / 3.6e6)}`).catch(() => null).then(d => {
       if (!d) { window.vcharts.clear($("tc-fig"), "The teleconnection scores could not be loaded."); return; }
-      const ti = $("tc-index"), td = $("tc-day"), us = d.days, observed = { name: "Observed", color: "#26241f", markers: false };
+      const ti = $("tc-index"), tk = $("tc-kind"), td = $("tc-day"), us = d.days, observed = { name: "Observed", color: "#26241f", markers: false };
       const share = p => `${Math.round(100 * p)}%`, period = { 10: "90", current: "180" }[W] || W;
       fill(ti, Object.keys(d.indices), k => d.indices[k].name);
+      fill(tk, ["raw", "corrected"], k => ({ raw: "Uncorrected", corrected: "Corrected" })[k]);
       fill(td, us.map(String), n => `day ${n}`);
       td.value = "10";
       const render = () => {
-        const x = d.indices[ti.value], w = x.windows[period], ms = ordered(Object.keys(w.models));
+        const x = tk.value === "corrected" ? d.indices[ti.value].corrected : d.indices[ti.value];
+        const w = x.windows[period] || x.windows["365"], ms = ordered(Object.keys(w.models));
         const line = (m, k, test) => ({ ...who(m), pts: points(us, w.models[m], test ? [k, "lo", "hi", "p"] : [k]) });
         window.vcharts.draw($("tc-fig"), tested({ height: 330, minWidth: 300, data: { href: url },
           legend: [...ms.map(who), observed, { name: "dashed: zero forecast every day", color: "#6f6b64", markers: false }], keys: [CI, zeroKey()],
@@ -2505,12 +2508,12 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         $("tc-note").textContent = `Ensemble means against ERA5. Averages: ${ymd(w.first)} to ${ymd(w.last)}; day by day: the newest ${x.daily.obs.length} days.`;
         const k = us.indexOf(+td.value), dd = x.daily, t0 = Date.UTC(+dd.first.slice(0, 4), +dd.first.slice(4, 6) - 1, +dd.first.slice(6, 8));
         const at = vs => vs.map((v, i) => ({ u: t0 + i * 864e5, v }));
-        $("tc-day-h").textContent = `${x.name}: what day ${td.value} said, and what happened`;
+        $("tc-day-h").textContent = `${d.indices[ti.value].name}: what day ${td.value} said, and what happened`;
         window.vcharts.draw($("tc-day-fig"), { height: 330, cols: 1, data: { href: url }, legend: [...ordered(Object.keys(dd.models)).map(who), observed],
           panels: [{ u: { type: "time" }, v: { label: "standard deviations" }, refs: [{ v: 0 }], markers: false,
             series: [...ordered(Object.keys(dd.models)).map(m => ({ ...who(m), pts: at(dd.models[m][k]) })), { ...observed, pts: at(dd.obs) }] }] });
       };
-      [ti, td].forEach(el => el.addEventListener("change", render));
+      [ti, tk, td].forEach(el => el.addEventListener("change", render));
       render();
     });
   }
