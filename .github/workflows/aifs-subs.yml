@@ -56,6 +56,7 @@ jobs:
             assets/site/cards
             assets/gefs/data
             assets/regimes/data
+            assets/sst/anim
             assets/sst/data
             assets/sst/runs
       - uses: actions/setup-python@v7
@@ -106,7 +107,7 @@ jobs:
             python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") $([ -s "$Z500" ] && echo --z500 "$Z500") $([ -s /tmp/subs/aifssubs_drift_t2m.npz ] && echo --drift /tmp/subs/aifssubs_drift_t2m.npz) --out-dir assets/aifssubs/anim ${{ inputs.card && '--card assets/site/cards/stratosphere_members.webp' || '' }} || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
           fi
           python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
-          python scripts/strat/bdc_forecast.py --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS Brewer-Dobson circulation failed: the previous figures stay"
+          python scripts/strat/bdc_forecast.py --date "$D" --npz "$S" --out-dir assets/sst/anim || echo "::warning::AIFS-SUBS Brewer-Dobson circulation failed: the previous loop stays"
       - name: US degree days by CPC's method (for start dates the winter hindcast covers)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -211,7 +212,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          dirs=$(find assets/aifssubs/anim -mindepth 1 -maxdepth 1 -type d | sort | tr '\n' ' ')
+          dirs=$(find assets/aifssubs/anim assets/sst/anim/bdc_aifssubs -maxdepth 1 -type d ! -path assets/aifssubs/anim 2>/dev/null | sort | tr '\n' ' ')
           echo "publishing: $dirs"
           [ -z "$dirs" ] || scripts/lib/publish_frames_ci.sh $dirs
       - name: Commit & push
@@ -222,7 +223,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # snapshot + clean resync each attempt (the gefs.yml pattern)
           SNAP=$(mktemp -d)
-          git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
+          git add -A assets/aifssubs assets/sst/anim assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
           git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
           git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
           git reset -q
@@ -231,7 +232,7 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar" 2>/dev/null || true
             while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
-            git add -A assets/aifssubs assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
+            git add -A assets/aifssubs assets/sst/anim assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
             # the run joins the MJO page's phase diagram, whose archive every ensemble's job adds to
             python scripts/mjo/src/phase_runs.py && git add assets/mjo/runs_rmm.json assets/mjo/runs_vpm.json \
               || echo "::warning::the MJO phase diagram goes without this run"

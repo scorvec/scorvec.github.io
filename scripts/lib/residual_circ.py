@@ -9,6 +9,7 @@ A_E, G, K, P0, OM = 6.371e6, 9.80665, 0.2857, 1000.0, 7.292e-5
 LAT = np.arange(-90.0, 91.0)  # the grid a week's streamfunction is computed on: derivatives depend on the grid
 SMOOTH = 2.0  # degrees, the Gaussian the zonal means and fluxes are smoothed with
 BASE = 200.0  # hPa: the fluxes are taken from here up
+SHOWN = (5.0, 100.0)  # hPa, the levels of the forecast
 
 
 def downward_control(lat, p_hpa, ubar, tbar, vT, uv, uw, X):
@@ -80,3 +81,16 @@ def weekly_psi(lat, lev, u, uv, vth, th, days):
     uv0 = UV.mean(0)
     psi = downward_control(LAT, p, U.mean(0), TH.mean(0) * ex, VTH.mean(0) * ex, uv0, 0 * uv0, -slope)[0]
     return p, psi
+
+
+def trailing_weeks(last: int):
+    """The rows of days d-6 to d for every day d from 7 to last."""
+    return [np.arange(d - 6, d + 1) for d in range(7, last + 1)]
+
+
+def daily_psi(lat, lev, u, uv, vth, th, weeks):
+    """weekly_psi of every one of weeks: (the shown levels, (week, level, latitude))."""
+    got = [weekly_psi(lat, lev, u, uv, vth, th, days) for days in weeks]
+    p = got[0][0]
+    keep = (p >= SHOWN[0]) & (p <= SHOWN[1])
+    return p[keep], np.array([x for _, x in got])[:, keep]

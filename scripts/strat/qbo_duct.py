@@ -998,7 +998,7 @@ def main():
     render_epflux(by_step, nmem, lat, S, base, "gefs", args.waves)
     render_refractive(by_step, nmem, lat, base)
     secondary_circ.render(by_step, nmem, lat, base, REPO)
-    bdc_forecast.gefs(by_member(st["each"], S), lat, base, REPO / "assets" / "sst")
+    bdc_forecast.gefs(by_member(st["each"], S), lat, base, REPO / "assets" / "sst" / "anim")
 
 
 if __name__ == "__main__":

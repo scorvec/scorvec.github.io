@@ -12,7 +12,7 @@ name: Stratosphere (vortex, waves 1 and 2, E-P flux from GEFS)
 #                        the Arctic's response is the whole ring (called by polarcap.py); nothing fetched (light job)
 #   aifsc             -> the AIFS-ENS control (member 0) on its own, as the IFS control: aifsc_drip.webp, wave and
 #                        vortex-wind loops, {z100,t10}_aifsc/, its run records (light job; its vortex record in heavy)
-#   qbo_duct.py --model gefs -> assets/sst/anim/epflux_gefs/, balance_gefs/   E-P flux loop and the circulation it drives, from GEFS (epflux job)
+#   qbo_duct.py --model gefs -> assets/sst/anim/epflux_gefs/, balance_gefs/, bdc_gefs/   E-P flux loop and the circulation it drives, from GEFS (epflux job)
 #                               + assets/sst/refractive_gefs.webp, data/refractive_gefs.json   wave-1/2 refractive index
 #   qbo_duct.py --model aifs -> scripts/strat/data/zmu_members_aifs.npz (zero line) + v250 for pacjet (heavy job)
 #   qbo_zeroline.py   -> assets/sst/qbo_zeroline_{70,50,30,10}.webp + data/qbo_zeroline{,_aifs}.json   (heavy job)
@@ -534,7 +534,7 @@ jobs:
           : > /tmp/ep.list
           for p in assets/sst/anim/epflux_gefs assets/sst/anim/epflux_gefs_manifest.json \
                    assets/sst/anim/balance_gefs assets/sst/anim/balance_gefs_manifest.json \
-                   assets/sst/bdc_gefs_w1.webp assets/sst/bdc_gefs_w2.webp \
+                   assets/sst/anim/bdc_gefs assets/sst/anim/bdc_gefs_manifest.json \
                    assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json; do
             [ -e "$p" ] && echo "$p" >> /tmp/ep.list
           done
@@ -590,7 +590,7 @@ jobs:
             if [ -f "$f" ]; then printf '  %-38s %s\n' "$f" "$(du -h "$f" | cut -f1)"
             else printf '  %-38s (not produced this run)\n' "$f"; fi
           done
-          for d in assets/sst/anim/epflux_gefs assets/sst/anim/balance_gefs assets/sst/anim/wave1_nh assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh assets/sst/anim/heatflux_map_aifs; do
+          for d in assets/sst/anim/epflux_gefs assets/sst/anim/balance_gefs assets/sst/anim/bdc_gefs assets/sst/anim/wave1_nh assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh assets/sst/anim/heatflux_map_aifs; do
             printf '  %-38s %s frames\n' "$d" "$(ls "$d"/*.webp 2>/dev/null | wc -l | tr -d ' ')"
           done
 
@@ -605,7 +605,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PRUNE: assets/sst/anim/epflux assets/sst/anim/epflux_ifs assets/sst/anim/vortex_10 assets/sst/anim/vortex_100 assets/sst/anim/descent_aifs assets/sst/anim/descent_aifsc
         run: |
-          scripts/lib/publish_frames_ci.sh assets/sst/anim/epflux_gefs assets/sst/anim/balance_gefs assets/sst/anim/wave1_nh \
+          scripts/lib/publish_frames_ci.sh assets/sst/anim/epflux_gefs assets/sst/anim/balance_gefs assets/sst/anim/bdc_gefs assets/sst/anim/wave1_nh \
             assets/sst/anim/wave1_sh assets/sst/anim/wave2_nh assets/sst/anim/wave2_sh assets/sst/anim/vortex_10_nh assets/sst/anim/vortex_10_sh assets/sst/anim/vortex_100_nh assets/sst/anim/vortex_100_sh \
             assets/sst/anim/pacjet_aifs assets/sst/anim/jets assets/sst/anim/polarcap_aifs assets/sst/anim/z100_aifs assets/sst/anim/t10_aifs assets/sst/anim/z10m_aifs assets/sst/anim/heatflux_map_aifs \
             assets/sst/anim/wave1_aifsc_nh assets/sst/anim/wave1_aifsc_sh assets/sst/anim/wave2_aifsc_nh assets/sst/anim/wave2_aifsc_sh \
@@ -628,7 +628,7 @@ jobs:
                    assets/sst/pacjet_aifs_*.webp assets/sst/pacjet_torque.webp assets/sst/pacjet_impacts_*.webp assets/sst/jets.webp \
                    assets/sst/pacjet_drivers.webp \
                    assets/sst/data/pacjet_aifs.json assets/sst/data/pacjet_analysis.json \
-                   assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json assets/sst/bdc_gefs_w*.webp \
+                   assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json \
                    assets/sst/data/runs/*_aifs.json assets/sst/runs/*_aifs.webp \
                    assets/sst/aifsc_drip.webp assets/sst/aifsc_drip_change.webp assets/sst/data/aifsc_drip.json \
                    assets/sst/data/runs/*_aifsc.json assets/sst/runs/*_aifsc.webp; do
