@@ -168,6 +168,7 @@ def render(out: Path = OUT) -> None:
     for m, v in ms.items():
         share = v["event_share"]
         lines.append(f"  {MODELS[m][0]}: {'—' if share is None else f'{100 * share:.0f} %'}")
+    lines += ["  (15 days seldom hold a whole event;", "  AIFS-SUBS runs to day 46)"]
     sh = gefs_shear()
     lines += ["", "Messori's third criterion, a reflecting", "upper stratosphere:"]
     lines += [f"  {x}" for x in sh] if sh else ["  (no GEFS upper-air run)"]

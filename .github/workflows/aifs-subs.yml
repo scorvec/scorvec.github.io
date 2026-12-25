@@ -71,7 +71,7 @@ jobs:
         run: |
           mkdir -p /tmp/subs
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
-          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_$D.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_*.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z500_$D.npz" || echo "::warning::no member 500 hPa heights for $D: the regime labels keep the previous run"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z10_$D.npz" || echo "::warning::no member 10 hPa heights for $D: the member sheets keep the previous run"
           gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_low_$D.npz" || echo "::warning::no member 100 hPa heights for $D: the one-member view goes without"
@@ -94,6 +94,7 @@ jobs:
           [ -s "$S" ] || exit 0
           python scripts/aifssubs/momentum.py "$D" --npz "$S" --out assets/aifssubs/data/aifssubs_aam.json || echo "::warning::AIFS-SUBS angular momentum failed: the previous run stays"
           python scripts/strat/heatflux100_ext.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS heat flux failed: the previous figure stays"
+          python scripts/strat/reflection_subs.py live --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS reflection index failed: the previous figure stays"
           python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
           # the run in the every-model vortex figure (strat-combine.yml draws it from the record after this workflow)
           python scripts/strat/nh_vortex.py --models aifssubs --cycle "${D}00" --subs /tmp/subs --record-only || echo "::warning::AIFS-SUBS vortex not recorded: the every-model figure keeps the previous run"
