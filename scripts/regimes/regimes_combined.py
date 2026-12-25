@@ -265,7 +265,7 @@ def main() -> int:
             obs=(obs[0], obs[1]) if obs else None,
             obs_label="observed",
             prev=prev,
-            prev_label=f"Previous issue, from {prev[0][0]:%b %-d}" if prev else None,
+            prev_label=f"issue from {prev[0][0]:%b %-d}" if prev else None,
             models=models,
             skills=skills,
             footer=foot,

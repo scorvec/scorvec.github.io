@@ -7,7 +7,7 @@ forecast   the members' regime labels regimes_ecmwf.py wrote for this run: the d
            The observed regimes of the last days are GEFS's analyses, as in the multi-model view.
 scenarios  each week's member patterns clustered as on the GEFS page (gefs_clusters: k-means, the number of clusters
            tested against random rotations, more strictly: NULL), matched with the regimes of the season most of the week falls in
-previous   the last run's daily shares, kept in the data file, drawn under the forecast
+previous   the last run's daily shares, kept in the data file, for the change under the forecast
 
   python scripts/regimes/regimes_aifssubs.py --date 20261221 --npz aifssubs_z500_20261221.npz --out assets/aifssubs
   -> OUT/aifssubs_regimes_{ea,na}_fc.webp, OUT/aifssubs_clusters_{ea,na}.webp, OUT/data/aifssubs_regimes.json
@@ -79,7 +79,7 @@ def forecast(rec: dict, ref: RC.Ref, base: dt.date, prev: dict, out: Path) -> di
             obs=obs[:2] if obs else None,
             obs_label="observed",
             prev=pv,
-            prev_label=f"Previous run, {RC.parse_date(prev['date']):%b %-d}" if pv else None,
+            prev_label=f"{RC.parse_date(prev['date']):%b %-d} run" if pv else None,
             footer=FOOT,
             n_label=f"% of {fam.shape[1]} members",
             vs_clim=vs,

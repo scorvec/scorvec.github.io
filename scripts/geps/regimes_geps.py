@@ -9,7 +9,7 @@ regime_core, regime_figure), the same code the GEFS page and the multi-model vie
               DAY'S season (Oct-Mar cold, Apr-Sep warm - not the init month's set held throughout), or "no
               regime" below pattern correlation 0.25
   observed    GEPS day-0 analyses (telecon/analysis) on the same projection, each day in its own season's set
-  previous    the previous extended cycle, same classification, drawn under the forecast
+  previous    the previous extended cycle, same classification, its change drawn under the forecast
   skill       the GEPS8 hindcast (scripts/regimes/data/regime_hindcast_geps.npz, season-aware): hit rate of the
               ensemble-mean regime by lead with a 95% year-block bootstrap interval, against persistence and
               climatology, starts within +-45 d of this date
@@ -147,7 +147,7 @@ def main() -> int:
                 obs=ob,
                 obs_label="observed (GEPS analyses)",
                 prev=pv,
-                prev_label=f"Previous run, {RC.parse_date(prev_cycle):%b %-d}" if pv is not None else None,
+                prev_label=f"{RC.parse_date(prev_cycle):%b %-d} run" if pv is not None else None,
                 skills=[skill] if skill else None,
                 footer=foot,
                 n_label="% of 21 members",

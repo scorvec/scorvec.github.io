@@ -6,7 +6,7 @@ page's regime product on GEFS (ported 2026-09-26, revamped 2026-09-28 with the s
               running mean along the lead, assigned to the nearest centroid of the set of EACH VALID DAY'S season
               (Oct-Mar cold, Apr-Sep warm; regime_core), or "no regime" below pattern correlation 0.25
   observed    GEFS's own analyses (12Z + next 00Z pair per day, gefs_patterns.observed_anoms), each day in its own set
-  previous    the most recent earlier run in the archive (normally yesterday's), drawn under the forecast on the common days
+  previous    the most recent earlier run in the archive (normally yesterday's), the change since drawn under the forecast
   skill       the GEFSv12 reforecast 2000-2019 (scripts/regimes/data/regime_hindcast_gefs.npz, season-aware): hit rate
               of the 4-member-mean regime by lead with a 95% year-block bootstrap interval, against persistence and
               climatology, starts within +-45 d of this date
@@ -128,7 +128,7 @@ def main() -> int:
             obs=ob,
             obs_label="observed (GEFS analyses)",
             prev=pv,
-            prev_label=f"Previous run, {GP.parse_date(prev_date):%b %-d}" if pv is not None else None,
+            prev_label=f"{GP.parse_date(prev_date):%b %-d} run" if pv is not None else None,
             skills=[skill] if skill else None,
             footer=foot,
             n_label=f"% of {n_members} members",

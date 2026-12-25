@@ -5,7 +5,7 @@ Layout (2026-09-28 revamp, user review of the North America figure):
   top      stacked daily probabilities by regime family, "no regime" at the bottom in grey; the last 14 observed days
            run straight into the forecast as full-height columns of the observed regime; the season boundary, where the other set takes over, is a
            labelled line (every day is classified with its own season's set - regime_core)
-  below it the previous run's shares on the same dates and in the same colours, a flatter copy of the panel above
+  below it each regime's change since the previous run by week, filled for a gain and outlined for a loss
   middle   (multi-model only) model agreement: each model's most likely regime per day, shaded by its probability
   bottom   left, the weekly heat-grid (regimes x weeks, full names, % in the cells; weeks whose hindcast skill is not
            significantly above the better of persistence and climatology are hatched and say so); right, the hindcast
@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 TAIL = 14
 SKILL_COLORS = {"geps": "#16335c", "gefs": "#0f7c7a"}
 FONT = 10.5
+ROW = 0.32  # inches: a regime's row of changes since the previous run
 
 
 def _mpl():
@@ -188,7 +189,7 @@ def render(
         at = np.array([(RC.parse_date(d) - init).days for d in prev[0]])
         both = (at >= 0) & (at < N)
         prev = (at[both], prev[1][:, both]) if both.any() else None
-    h_prev = (1.6 if n_mod else 1.9) if prev is not None else 0.0  # its heading, its panel and the gap under it
+    h_prev = ROW * len(present) + (0.5 if n_mod else 0.8) if prev is not None else 0.0  # heading, a row a regime, gap
     h_agree = (0.34 + 0.27 * n_mod) if n_mod else 0.0
     h_bottom = 0.62 + (0.8 if vs_clim and n_mod else 0.56 if vs_clim else 0.42) * len(present) + (0.2 if n_mod else 0.0)
     h_foot = (0.25 + 0.155 * k * (body.count("\n") + 1)) if footer else 0.15
@@ -297,26 +298,43 @@ def render(
     if minor_note:
         fig.text(lx, ly - n_leg_rows * 0.3 / H - 0.03 / H, minor_note, fontsize=FONT - 1, va="center", color=RC.MUTED)
 
-    # ── the previous run ─────────────────────────────────────────────────────────────────────────────────────────
+    # ── the change since the previous run ────────────────────────────────────────────────────────────────────────
     top = h_title + h_leg + h_main + 0.42
     if prev is not None:
-        y0, hh = yfrac(top + 0.3, 1.1)
+        moved = np.full(P.shape, np.nan)
+        moved[:, prev[0]] = (P[:, prev[0]] - prev[1]) * 100  # percentage points, on the days both runs cover
+        y0, hh = yfrac(top + 0.3, ROW * len(present))
         axp = fig.add_axes([L_, y0, R_ - L_, hh])
         axp.set_xlim(x0, N - 0.5)
-        axp.set_ylim(0, 100)
-        _stack(axp, *prev, order, cols, 0.7)
-        for w0, _ in weeks[1:]:
-            axp.axvline(w0 - 1.5, color="white", lw=2.2)
-        if boundary is not None:
-            axp.axvline((boundary - init).days - 0.5, color="#111", lw=1.1, ls=(0, (4, 2)))
-        axp.set(xticks=[], yticks=[0, 50, 100])
-        axp.tick_params(length=3)
-        for side in ("top", "right", "bottom"):
-            axp.spines[side].set_visible(False)
+        axp.set_ylim(len(present), 0)
+        axp.axis("off")
+        for r, f in enumerate(present):
+            axp.text(-0.8, r + 0.5, names[f], ha="right", va="center", fontsize=FONT - 0.5, color=RC.INK)
+            for w0, w1 in weeks:
+                v = moved[f, w0 - 1 : w1]
+                if 2 * np.isfinite(v).sum() < w1 - w0 + 1:  # less than half the week in common
+                    continue
+                c = int(np.rint(np.nanmean(v)))
+                a = 0.12 + 0.88 * min(abs(c) / 25, 1.0)
+                box = (w0 - 1.5 + 0.09, r + 0.07), min(w1, N) - w0 + 1 - 0.18, 0.86
+                fill = dict(facecolor=cols[f], alpha=a, lw=0) if c > 0 else dict(facecolor="white", lw=0)
+                axp.add_patch(Rectangle(*box, **fill))
+                if c < 0:
+                    axp.add_patch(Rectangle(*box, facecolor="none", edgecolor=cols[f], lw=0.8 + 1.6 * a))
+                axp.text(
+                    box[0][0] + box[1] / 2,
+                    r + 0.5,
+                    f"▲ +{c}" if c > 0 else f"▼ −{-c}" if c < 0 else "0",
+                    ha="center",
+                    va="center",
+                    fontsize=FONT,
+                    fontweight="bold" if c else "normal",
+                    color=_ink_on(cols[f], a) if c > 0 else RC.INK if c else RC.MUTED,
+                )
         fig.text(
             L_,
             1 - (top + 0.14) / H,
-            f"{prev_label}: the same days",
+            f"Change since the {prev_label}, weekly mean in percentage points",
             fontsize=FONT - 0.5,
             va="center",
             ha="left",
