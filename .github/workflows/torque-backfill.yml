@@ -103,6 +103,7 @@ jobs:
           for D in $DAYS; do
             start=$(date +%s)
             python src/torque_forecast.py --date "$D" --time 00 --record-only --archive /tmp/tq/runs.nc \
+              --members-archive /tmp/tq/members.nc \
               || echo "::warning::IFS-ENS ${D}00: no torques"
             echo "${D} 00Z: $(( $(date +%s) - start )) s"
             rm -rf ../ecmwf/cache/*  # one run's files at a time
@@ -115,6 +116,14 @@ jobs:
           path: /tmp/tq/runs.nc
           if-no-files-found: warn
           retention-days: 7
+
+      # every member's mountain torque by range, for testing the spread against ERA5 (torque_members_test.py)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tq-members-${{ strategy.job-index }}
+          path: /tmp/tq/members.nc
+          if-no-files-found: warn
+          retention-days: 30
 
   merge:
     needs: runs

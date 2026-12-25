@@ -87,6 +87,19 @@ def _at(da: xr.DataArray, hours) -> xr.DataArray:
     return da.isel(step=[int(np.flatnonzero(hrs == h)[0]) for h in hours])
 
 
+def _pressure(sp: xr.DataArray, h: np.ndarray, lat, lon, dlam) -> tuple[xr.DataArray, np.ndarray]:
+    """One pass over the members' surface pressure (each is decoded once): the members' mean, on ERA5's grid, and every
+    member's mountain torque density on the 5-degree blocks (member, step, lat, lon)."""
+    acc, blocks = 0.0, []
+    for m in range(sp.sizes["number"]):
+        x = sp.isel(number=m, drop=True).load().reindex(latitude=lat, longitude=lon, method="nearest")
+        x = x.transpose("step", "latitude", "longitude")
+        v = x.values.astype(np.float64)
+        acc = acc + v
+        blocks.append(coarser(cells(h * (np.roll(v, -1, axis=2) - np.roll(v, 1, axis=2)) / (2 * dlam))))
+    return x.copy(data=acc / sp.sizes["number"]), np.stack(blocks)
+
+
 def _msl_anomaly(cyc, days, end_h, init, lat, lon, clat, clon) -> np.ndarray:
     """The members' mean sea-level pressure over each forecast day (the mean of its two ends) minus ERA5's normal for
     the date, hPa, on the map cells."""
@@ -121,6 +134,7 @@ def main() -> int:
         "--fields-out", help="the anomaly maps and the sea-level pressure anomaly (npz, for torque_maps.py)"
     )
     ap.add_argument("--archive", default=str(TQ_ARCHIVE), help="the run archive the anomalies are added to ('' = none)")
+    ap.add_argument("--members-archive", help="every member's mountain torque by range is added to this file (netCDF)")
     ap.add_argument("--record-only", action="store_true", help="archive the run's anomalies and stop")
     args = ap.parse_args()
     init = pd.Timestamp(f"{args.date}T{args.time}:00")
@@ -148,7 +162,7 @@ def main() -> int:
     def mean(da):
         return grid(da.isel(number=0, drop=True).copy(data=member_mean(da)))
 
-    spm = mean(sp)
+    spm, blocks = _pressure(sp, h.values, lat, lon, dlam)
     ewm = mean(ewss)
 
     # friction: the model's own surface stress, the window mean from the accumulated ewss (N m^-2 s)
@@ -203,6 +217,19 @@ def main() -> int:
             attrs={"units": "Hadley (1e18 N m), ensemble-mean anomaly vs ERA5 1991-2020, each forecast day's mean"},
         )
         print(f"  torque archive {args.archive}: {append_run(Path(args.archive), run)} runs", flush=True)
+    # every member's mountain torque anomaly over each range and the globe, the same trapezoid less the same normal
+    at = [list(SP_STEPS).index(k) for k in range(0, end_h[-1] + 1, 12)]
+    b12 = blocks[:, at]
+    daily = 0.25 * b12[:, 0:-1:2] + 0.5 * b12[:, 1::2] + 0.25 * b12[:, 2::2]
+    with xr.open_dataset(MAP_CLIM) as c:
+        daily = daily - evaluate(coarser(c["mountain"].mean("hour").values), mids)[None]
+    each = {nm: np.stack([box(d, b) for d in daily]) for nm, b in (RANGES | {"__global__": parts["G"]}).items()}
+    if args.members_archive:
+        run = xr.Dataset(
+            {"mountain": (("range", "member", "day"), np.stack(list(each.values())).astype(np.float32))},
+            coords={"range": list(each), "member": np.arange(1, len(daily) + 1), "day": days, "init": init},
+        )
+        print(f"  members archive: {append_run(Path(args.members_archive), run)} runs", flush=True)
     if args.record_only:
         return 0
 
@@ -229,6 +256,7 @@ def main() -> int:
                 "units": "Hadley (1e18 N m), ensemble-mean mountain-torque anomaly vs ERA5 1991-2020",
                 "ranges": {nm: series(box(ma, b)) for nm, b in RANGES.items()},
                 "global": series(arows["G"]["mtn"]),
+                "members": {nm: [[round(float(v), 1) for v in m] for m in x] for nm, x in each.items()},
                 "sd": {k: round(v, 2) for k, v in rsd.items()},
                 # the hemispheric budget (the angular-momentum page): friction and mountain anomalies, and 1-sigma of
                 # their single-day sum at each valid date
