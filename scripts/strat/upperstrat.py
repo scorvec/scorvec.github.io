@@ -600,16 +600,24 @@ def ageo_maps(m, M, hemi, valid, lead):
         sure = np.abs(w) >= student_t.ppf(0.975, n - 1) * g["sd_w10"][h, k] / np.sqrt(n)
     fig = plt.figure(figsize=(10.4, 5.9), dpi=100)
     rects = [[0.015 + c * 0.5, 0.155, 0.47, 0.70] for c in (0, 1)]
-    left = map_panel(fig, rects[0], north, z, smooth(nat, gain), 10.0, "Ageostrophic wind, 10 hPa", levels=G_LEV)
+    left = map_panel(
+        fig, rects[0], north, z, smooth(nat, gain), 10.0, "Ageostrophic wind (arrows, m/s), 10 hPa", levels=G_LEV
+    )
     strength_arrows(fig.axes[-1], nat, *on_map(nat, north, ua, va), 210, 20)
     right = map_panel(
-        fig, rects[1], north, z, smooth(nat, w * 864.0), 10.0, "Its converging and spreading part", sure, levels=W10_LEV, cmap="PuOr_r"
+        fig, rects[1], north, z, smooth(nat, w * 864.0), 10.0, "Divergent ageostrophic wind (arrows, m/s), 10 hPa", sure, levels=W10_LEV, cmap="PuOr_r"
     )  # fmt: skip
     strength_arrows(fig.axes[-1], nat, *on_map(nat, north, uc, vc), 62, 5)
-    colour_bar(fig, left, [0.045, 0.105, 0.41, 0.022], ticks=G_LEV, label="the air slows (−), speeds up (+), m/s a day")
-    colour_bar(fig, right, [0.545, 0.105, 0.41, 0.022], ticks=W10_LEV, label="hPa a day: air rises (−), air sinks (+)")
-    sub = "Wind left over once the balanced wind along the height lines (black) is taken away"
-    sub += " · hatched: not significant" if m in ENSEMBLES else ""
+    colour_bar(fig, left, [0.045, 0.105, 0.41, 0.022], ticks=G_LEV, label="acceleration along the flow, m/s per day")
+    colour_bar(
+        fig,
+        right,
+        [0.545, 0.105, 0.41, 0.022],
+        ticks=W10_LEV,
+        label="vertical velocity ω, hPa per day (positive: down)",
+    )
+    sub = "Ageostrophic wind: total minus geostrophic · black: geopotential height, dam"
+    sub += " · hatched: ω not significant" if m in ENSEMBLES else ""
     heading(fig, run_title(M, m, hemi, valid, lead), sub, 0.015, 0.975)
     return fig
 
@@ -636,17 +644,17 @@ def sinking_maps(m, M, hemi, normal, valid, lead):
         z,
         w,
         1.0,
-        "Pressure the air gains, 1 hPa",
+        "Vertical velocity ω, 1 hPa",
         sure_w,
         levels=W_LEV,
         cmap="PuOr_r",
         warm=warm,
     )
-    colour_bar(fig, shaded, [0.045, 0.105, 0.41, 0.022], label="against the MERRA-2 2005–2019 normal, K")
-    colour_bar(fig, motion, [0.545, 0.105, 0.41, 0.022], ticks=W_LEV, label="hPa a day: air rises (−), air sinks (+)")
-    sub = (
-        "Air mostly sinks where the wind blows from cold to warm · red, blue: 10 K above, below normal · black: height"
+    colour_bar(fig, shaded, [0.045, 0.105, 0.41, 0.022], label="difference from the MERRA-2 2005–2019 normal, K")
+    colour_bar(
+        fig, motion, [0.545, 0.105, 0.41, 0.022], ticks=W_LEV, label="vertical velocity ω, hPa per day (positive: down)"
     )
+    sub = "Red, blue lines: temperature anomaly of +10, −10 K · black: geopotential height, dam"
     sub += " · hatched: not significant" if m in ENSEMBLES else ""
     heading(fig, run_title(M, m, hemi, valid, lead), sub, 0.015, 0.975)
     return fig

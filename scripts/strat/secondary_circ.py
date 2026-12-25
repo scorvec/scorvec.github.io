@@ -121,9 +121,9 @@ def frame(d: dict, north: bool, title: str, sub: str, credit: str):
     x, y = np.sort(sign * d["lat"][use]), -np.log(d["levs"][rows])
     fig = plt.figure(figsize=(12.4, 6.9), dpi=100)
     panels = (
-        ("The waves slow the wind", pick(d["force"]), F_LEV, "RdBu_r", "force of the waves, m/s a day"),
-        (f"The air sinks and warms · arrows: {PATH_D} days' path", pick(d["warming"]), W_LEV, "RdBu_r",
-         "warming by that sinking, K a day"),
+        ("E–P flux divergence, waves 1–3", pick(d["force"]), F_LEV, "RdBu_r", "zonal wind tendency, m/s per day"),
+        (f"Adiabatic warming · arrows: {PATH_D}-day air displacement", pick(d["warming"]), W_LEV, "RdBu_r",
+         "temperature tendency, K per day"),
     )  # fmt: skip
     for n, (name, q, levels, cmap, label) in enumerate(panels):
         ax = fig.add_axes([0.06 + 0.49 * n, 0.235, 0.435, 0.6])
@@ -175,7 +175,7 @@ def ledger(d: dict, north: bool, change: float) -> str:
     """The wind's account at 10 hPa, 60 degrees, in words, beside the change the forecast itself has (m/s a day)."""
     j, i = int(np.argmin(np.abs(d["lat"] - (60 if north else -60)))), int(np.argmin(np.abs(d["levs"] - 10)))
     a, b, c = (f"{v:+.1f}".replace("-", "−") for v in (np.nan_to_num(d["force"][i, j]), d["push"][i, j], change))
-    return f"At 10 hPa, 60°{'N' if north else 'S'}, m/s a day: waves {a}, circulation {b}, the wind's change in the forecast {c}"
+    return f"At 10 hPa, 60°{'N' if north else 'S'}, m/s per day: E–P flux divergence {a}, Coriolis force on the circulation {b}, forecast wind change {c}"
 
 
 def render(by_step: dict, nmem: int, lat: np.ndarray, base, repo, name: str = "GEFS") -> None:
@@ -202,7 +202,7 @@ def render(by_step: dict, nmem: int, lat: np.ndarray, base, repo, name: str = "G
         d = balanced(by_step[s], lat)
         fig = frame(
             d, north, f"{name}: the circulation the planetary waves drive, {valid:%a %-d %b %HZ} (day {s // 24})",
-            f"{ledger(d, north, change[n])} · black: wind, m/s", f"Run {base:%-d %b %Y %HZ}, mean of {nmem} members' wave fluxes, waves 1–3 · NOAA GEFS (AWS Open Data)",
+            f"{ledger(d, north, change[n])} · black: zonal wind, m/s", f"Run {base:%-d %b %Y %HZ}, mean of {nmem} members' wave fluxes, waves 1–3 · NOAA GEFS (AWS Open Data)",
         )  # fmt: skip
         fig.savefig(out / f"F{n:02d}.webp", dpi=100, pil_kwargs={"quality": 86, "method": 6})
         plt.close(fig)
