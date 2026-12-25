@@ -8,8 +8,9 @@ the GEOS FP analysis tail (reference seed + assets/sst/data/upperstrat_tail.json
 
   upperstrat_ts_{model}_{hemi}.webp    u(60) and polar-cap T at 1, 5 and 10 hPa: tail + forecast against MERRA-2
   upperstrat_sec_{model}_{hemi}.webp   height-time section 100 -> 1 hPa of u(60) and the cap-T anomaly
-  anim/upperstrat_{model}_{hemi}/F00..F10.webp + anim/upperstrat_maps_manifest.json
-                                       polar maps of height and temperature at 5 and 1 hPa, days 0-10
+  anim/upperstrat_{model}_{hemi}/F00...webp + anim/upperstrat_maps_manifest.json
+                                       polar maps of height and temperature at 5 and 1 hPa, every day of the run (GEFS:
+                                       the members' mean); compare-all days 0-10
   data/upperstrat.json                 the numbers: day-0 offsets from GEOS FP, day 0/5/10/last per level
 model = gefs | gfs | geos | gdps | all ("all" overlays / tiles every model that is present).
 
@@ -19,7 +20,8 @@ is defined: the same cycle as GEOS FP's, which is always its 00Z run. So a 12Z u
 12Z runs, GEOS FP still the day's 00Z) prints none. Maps of several models must share a valid time, so the
 compare-all loop is drawn only when every run verifies at the same hour (the 00Z update, even with GEFS on yesterday's
 00Z run); after a 12Z update it keeps the 00Z loop (its manifest entry and frames are left as they are), while every
-per-model loop is redrawn. Time series and sections overlay mixed cycles on the valid-time axis.
+per-model loop is redrawn, except GEFS's: its 12Z run stops at day 16, so the 35-day loop of the 00Z run stays.
+Time series and sections overlay mixed cycles on the valid-time axis.
 Nothing above 1 hPa is drawn: GEFS and GDPS publish nothing higher, and the top levels of every model are damped.
 
     python upperstrat.py --data scripts/strat/data/upperstrat --out assets/sst
@@ -107,6 +109,7 @@ def load_models(d: Path) -> dict:
             u60=z["u60"].astype("float64"),
             capT=z["capT"].astype("float64"),
             maps=z["maps"],
+            mean_maps=z["mean_maps"] if m == "gefs" else None,
             note=str(z["note"]),
         )
         log(
@@ -581,7 +584,7 @@ def map_scales(M):
     percentiles of all models' fields together, on the first step of the ladder that gives at most 18 bins."""
     for hi, hemi in enumerate(UD.HEMIS):
         for li, L in enumerate(UD.MAP_LEVELS):
-            v = np.concatenate([M[m]["maps"][hi, :, 1, li].ravel() for m in M])
+            v = np.concatenate([own_maps(M, m)[hi, :, 1, li].ravel() for m in M])
             v = v[np.isfinite(v)]
             if not len(v):
                 SCALE[(hemi, L)] = T_MAP[L]
@@ -635,12 +638,17 @@ def map_panel(fig, rect, north, Z, T, L, title, title_col=INK):
     return m
 
 
-def map_fields(M, m, hemi, valid):
-    """(Z, T) per MAP level for the model's map day that verifies at `valid`, or None."""
+def own_maps(M, m):
+    """The fields of a model's own loop: an ensemble's mean, a single run as it is."""
+    return M[m]["maps"] if M[m]["mean_maps"] is None else M[m]["mean_maps"]
+
+
+def map_fields(M, m, hemi, valid, maps):
+    """(Z, T) per MAP level for the day of `maps` that verifies at `valid`, or None."""
     k = (valid - M[m]["init"]).days
-    if k < 0 or k >= M[m]["maps"].shape[1]:
+    if k < 0 or k >= maps.shape[1]:
         return None
-    a = M[m]["maps"][hemi_i(hemi), k]  # (var z/t, level, lat, lon)
+    a = maps[hemi_i(hemi), k]  # (var z/t, level, lat, lon)
     if not np.isfinite(a).any():
         return None
     return {L: (a[0, li].astype("float64"), a[1, li].astype("float64")) for li, L in enumerate(UD.MAP_LEVELS)}
@@ -657,14 +665,14 @@ def render_maps(M, which, hemi, out_anim: Path, base_init):
         old.unlink()
     init = base_init if which == "all" else M[which]["init"]
     frames = []
-    for day in range(UD.MAP_DAYS):
+    for day in range(UD.MAP_DAYS if which == "all" else own_maps(M, which).shape[1]):
         valid = init + pd.Timedelta(days=day)
         if which == "all":
             fig = plt.figure(figsize=(14.4, 8.3), dpi=100)
             w = 0.905 / len(models)
             ms = None
             for k, m in enumerate(models):
-                f = map_fields(M, m, hemi, valid)
+                f = map_fields(M, m, hemi, valid, M[m]["maps"])
                 for r, L in enumerate(UD.MAP_LEVELS):
                     ax_rect = [0.02 + k * w, 0.475 - r * 0.43, w * 0.97, 0.40]
                     lead = (valid - M[m]["init"]).days
@@ -714,7 +722,7 @@ def render_maps(M, which, hemi, out_anim: Path, base_init):
                 linespacing=1.4,
             )
         else:
-            f = map_fields(M, which, hemi, valid)
+            f = map_fields(M, which, hemi, valid, own_maps(M, which))
             if f is None:
                 continue
             fig = plt.figure(figsize=(10.4, 5.9), dpi=100)
@@ -735,7 +743,8 @@ def render_maps(M, which, hemi, out_anim: Path, base_init):
                 cb.ax.tick_params(labelsize=7.5)
                 cb.set_label(f"temperature at {L:g} hPa, K", fontsize=8, labelpad=1)
             lead = "analysis" if day == 0 else f"day {day}"
-            src = f"{NAME[which]} control" if which == "gefs" else NAME[which]
+            src = f"{NAME[which]} mean" if which == "gefs" else NAME[which]
+            what = f"Mean of {len(M[which]['members'])} members, raw output" if which == "gefs" else "Raw output"
             fig.suptitle(
                 f"{src} {cyc(M[which]['init'])} · {hemi_word(hemi)} Hemisphere, 5 and 1 hPa — {lead}, "
                 f"valid {valid:%a %d %b %H}Z",
@@ -749,7 +758,7 @@ def render_maps(M, which, hemi, out_anim: Path, base_init):
             fig.text(
                 0.015,
                 0.915,
-                f"Raw output · contours every {Z_INT[5.0] / 10:.0f} dam (5 hPa) and {Z_INT[1.0] / 10:.0f} dam "
+                f"{what} · contours every {Z_INT[5.0] / 10:.0f} dam (5 hPa) and {Z_INT[1.0] / 10:.0f} dam "
                 f"(1 hPa) · {TOPS[which]}",
                 fontsize=9,
                 color=MUTED,
@@ -889,11 +898,14 @@ def main() -> int:
             map_whiches.append("all")
         else:
             log("  maps: compare-all keeps its earlier loop (the runs verify at different hours)")
+        held = man["regions"].get("upperstrat_gefs_nh", {}).get("n_frames", 0)
+        if "gefs" in M and own_maps(M, "gefs").shape[1] < held:
+            map_whiches.remove("gefs")
+            log(f"  maps: GEFS keeps its {held}-frame loop (this run is shorter)")
         map_scales(M)
         man.update(
             {
                 "ver": f"{base_init:%Y%m%d%H}",
-                "days": UD.MAP_DAYS,
                 "selectorLabel": "Model",
                 "default": "upperstrat_all_nh",
             }

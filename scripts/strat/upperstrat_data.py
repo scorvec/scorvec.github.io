@@ -15,7 +15,8 @@ reuses the day's 00Z read; see upperstrat.yml).
 
   gefs  NOAA GEFS, gec00 + gep01-30, 0.5 deg, days 0-35 from the 00Z run, 0-16 from 12Z (only the 00Z cycle runs to
         day 35). 1-7 and 20/30/70 hPa are in the pgrb2b files, 10/50/100 in pgrb2a. Byte-ranged from NOAA's S3 bucket
-        through the .idx files (the site rule for NOAA data: S3, never NOMADS). Maps from the control.
+        through the .idx files (the site rule for NOAA data: S3, never NOMADS). Maps: the members' mean at every
+        day, and the control to day 10 for the compare-all loop, which sets single runs side by side.
   gfs   NOAA GFS, pgrb2.0p25 (~22 MB of messages a step), days 0-16.
   gdps  ECCC GDPS, 15 km lat-lon GRIB2 from the dated MSC Datamart tree (hpfx.collab.science.gc.ca/YYYYMMDD/WXO-DD/...),
         days 0-10. Pressure levels 1, 5, 10, 20, 30, 50, 100 hPa only (no 2, 3, 7 or 70).
@@ -50,7 +51,7 @@ from webget import DEFAULT_UA
 
 LEV_ALL = [100.0, 70.0, 50.0, 40.0, 30.0, 20.0, 10.0, 7.0, 5.0, 4.0, 3.0, 2.0, 1.0]
 MAP_LEVELS = [5.0, 1.0]
-MAP_DAYS = 11  # days 0..10
+MAP_DAYS = 11  # days 0..10: the shortest runs' length, and so the compare-all loop's
 LAT_N = np.arange(20.0, 90.0 + 1e-6, 1.0)  # map grid, ascending; SH uses -LAT_N
 LON_1 = np.arange(0.0, 360.0 - 1e-6, 1.0)
 HEMIS = ("nh", "sh")
@@ -220,10 +221,7 @@ def _pack(zon: dict, levels, maps: dict | None):
 def gfs_step(date: str, hour: str, fh: int):
     levels = MODELS["gfs"]["levels"]
     url = f"{S3_GFS}/gfs.{date}/{hour}/atmos/gfs.t{hour}z.pgrb2.0p25.f{fh:03d}"
-    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD")]
-    domap = fh <= 24 * (MAP_DAYS - 1)
-    if domap:
-        want += [("HGT", mb(L)) for L in MAP_LEVELS]
+    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD")] + [("HGT", mb(L)) for L in MAP_LEVELS]
     msg = grib_messages(url, want)
     zon = {
         L: {
@@ -232,9 +230,7 @@ def gfs_step(date: str, hour: str, fh: int):
         }
         for L in levels
     }
-    maps = None
-    if domap:
-        maps = {(var, L): to_maps(*msg[(gv, mb(L))]) for L in MAP_LEVELS for var, gv in (("z", "HGT"), ("t", "TMP"))}
+    maps = {(var, L): to_maps(*msg[(gv, mb(L))]) for L in MAP_LEVELS for var, gv in (("z", "HGT"), ("t", "TMP"))}
     return _pack(zon, levels, maps)
 
 
@@ -242,15 +238,14 @@ GEFS_A = {10.0, 50.0, 100.0}
 
 
 def gefs_step(args):
-    date, hour, mem, fh, want_maps = args
+    date, hour, mem, fh = args
     levels = MODELS["gefs"]["levels"]
     base = f"{S3_GEFS}/gefs.{date}/{hour}/atmos"
     ua = f"{base}/pgrb2ap5/{mem}.t{hour}z.pgrb2a.0p50.f{fh:03d}"
     ub = f"{base}/pgrb2bp5/{mem}.t{hour}z.pgrb2b.0p50.f{fh:03d}"
     wa = [(v, mb(L)) for L in levels if L in GEFS_A for v in ("TMP", "UGRD")]
     wb = [(v, mb(L)) for L in levels if L not in GEFS_A for v in ("TMP", "UGRD")]
-    if want_maps:
-        wb += [("HGT", mb(L)) for L in MAP_LEVELS]
+    wb += [("HGT", mb(L)) for L in MAP_LEVELS]
     try:
         with ThreadPoolExecutor(2) as ex:
             fa, fb = ex.submit(grib_messages, ua, wa), ex.submit(grib_messages, ub, wb)
@@ -264,9 +259,7 @@ def gefs_step(args):
         }
         for L in levels
     }
-    maps = None
-    if want_maps:
-        maps = {(var, L): to_maps(*msg[(gv, mb(L))]) for L in MAP_LEVELS for var, gv in (("z", "HGT"), ("t", "TMP"))}
+    maps = {(var, L): to_maps(*msg[(gv, mb(L))]) for L in MAP_LEVELS for var, gv in (("z", "HGT"), ("t", "TMP"))}
     return mem, fh, _pack(zon, levels, maps), None
 
 
@@ -397,23 +390,21 @@ def geos_forecast(date: str):
         for i, h in enumerate(HEMIS):
             U[i, 0, k], T[i, 0, k] = z[h][:2]  # u60 and capT; dT is the analysis tail's alone
         if k < MAP_DAYS:
-            maps.append(g.maps(it))
+            maps.append(map_array(g.maps(it)))
         log(f"  geos day {k}: NH u60 1 hPa {U[0, 0, k, -1]:+.1f}  SH {U[1, 0, k, -1]:+.1f}  ({time.time() - t0:.0f}s)")
     return U, T, maps
 
 
 # ----------------------------------------------------------------------------------------------------- fetch ---
-def save(out_dir: Path, model: str, date: str, hour: str, U, T, maps, members: list[str], leads_h, note=""):
-    """U/T (hemi, member, lead, level); maps: list over map days of {(var, L): {hemi: arr}}."""
-    nd = len(maps)
-    M = np.full((2, nd, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32")  # hemi, day, var(z,t), level
-    for d, mp in enumerate(maps):
-        if mp is None:
-            continue
-        for i, h in enumerate(HEMIS):
-            for vi, var in enumerate(("z", "t")):
-                for li, L in enumerate(MAP_LEVELS):
-                    M[i, d, vi, li] = mp[(var, L)][h]
+def map_array(mp: dict) -> np.ndarray:
+    """One step's {(var, L): {hemi: arr}} as (hemi, var z/t, level, lat, lon)."""
+    return np.array([[[mp[(var, L)][h] for L in MAP_LEVELS] for var in ("z", "t")] for h in HEMIS], "float32")
+
+
+def save(out_dir: Path, model: str, date: str, hour: str, U, T, maps, members: list[str], leads_h, note="", mean=None):
+    """U/T (hemi, member, lead, level); maps, and mean (an ensemble's members' mean): map_array() of each day."""
+    M = np.stack(maps, axis=1)
+    extra = {} if mean is None else {"mean_maps": np.stack(mean, axis=1)}
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / f"{model}.npz"
     np.savez_compressed(
@@ -431,10 +422,11 @@ def save(out_dir: Path, model: str, date: str, hour: str, U, T, maps, members: l
         map_lat=LAT_N,
         map_lon=LON_1,
         note=note,
+        **extra,
     )
     log(
         f"wrote {p} ({p.stat().st_size / 1e6:.1f} MB): {U.shape[1]} member(s) x {U.shape[2]} days x {U.shape[3]} levels, "
-        f"{sum(m is not None for m in maps)} map days"
+        f"{len(maps if mean is None else mean)} map days"
     )
 
 
@@ -458,8 +450,7 @@ def fetch(a) -> int:
         with ThreadPoolExecutor(4 if model == "gfs" else 2) as ex:
             for k, (u, t, mp) in enumerate(ex.map(lambda fh: step(date, hour, fh), leads)):
                 U[:, 0, k], T[:, 0, k] = u, t
-                if k < MAP_DAYS:
-                    maps.append(mp)
+                maps.append(map_array(mp))
                 log(f"  {model} day {k}: NH u60 1 hPa {u[0, -1]:+.1f}  SH {u[1, -1]:+.1f}")
         save(out, model, date, hour, U, T, maps, ["det"], leads)
     else:
@@ -473,10 +464,10 @@ def fetch(a) -> int:
                 ) from None
         mems = (["gec00"] + [f"gep{i:02d}" for i in range(1, 31)])[: a.max_members]
         leads = leads[: a.max_days + 1]
-        jobs = [(date, hour, m, fh, m == "gec00" and fh <= 24 * (MAP_DAYS - 1)) for m in mems for fh in leads]
+        jobs = [(date, hour, m, fh) for m in mems for fh in leads]
         U = np.full((2, len(mems), len(leads), len(cfg["levels"])), np.nan)
         T = U.copy()
-        maps = [None] * MAP_DAYS
+        maps = np.full((len(mems), len(leads), 2, 2, len(MAP_LEVELS), len(LAT_N), len(LON_1)), np.nan, "float32")
         errs = []
         with ProcessPoolExecutor(a.procs) as ex:
             for n, (mem, fh, res, err) in enumerate(ex.map(gefs_step, jobs, chunksize=2)):
@@ -485,8 +476,7 @@ def fetch(a) -> int:
                     errs.append(f"{mem} f{fh:03d} {err}")
                     continue
                 U[:, mi, li], T[:, mi, li], mp = res
-                if mp is not None:
-                    maps[li] = mp
+                maps[mi, li] = map_array(mp)
                 if n % 100 == 0:
                     log(f"  gefs {n + 1}/{len(jobs)} ({time.time() - t0:.0f}s)")
         for e in errs[:8]:
@@ -516,10 +506,11 @@ def fetch(a) -> int:
             hour,
             U[:, keep][:, :, :nl],
             T[:, keep][:, :, :nl],
-            maps,
+            maps[0, : min(nl, MAP_DAYS)],
             [mems[i] for i in keep],
             leads[:nl],
             note="; ".join(notes),
+            mean=[maps[keep, li].mean(0) for li in range(nl)],
         )
     log(f"{model} {date} {hour}Z: {time.time() - t0:.0f}s")
     return 0
