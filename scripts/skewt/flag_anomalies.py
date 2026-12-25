@@ -307,19 +307,20 @@ def main() -> int:
                         continue
                 rec = None
                 mx, mn = A["max"][s], A["min"][s]
+                nrec = A.get("nr", A["n"])[s]  # the soundings behind the records: every year, not the ranking's 30
                 by = MARGIN.get(k, 0.5)
-                ok = can_record and A["n"][s] >= REC_MIN_N
+                ok = can_record and nrec >= REC_MIN_N
                 if k in ("850td", "700td") and low_ok and rh_at(P, T, D, int(k[:3])) < DRY_RH:
                     ok = False
                 if ok and high_ok and mx is not None and v >= mx + by:
                     rec = {"t": "high", "prev": mx, "y": A["maxY"][s]}
                     at = all_time(tables, k, "high")
-                    if A["n"][s] >= ALL_MIN_N and v >= at[0] + by:
+                    if nrec >= ALL_MIN_N and v >= at[0] + by:
                         rec.update(tier="all", prev=at[0], y=at[1])
                 elif ok and low_ok and mn is not None and v <= mn - by:
                     rec = {"t": "low", "prev": mn, "y": A["minY"][s]}
                     at = all_time(tables, k, "low")
-                    if A["n"][s] >= ALL_MIN_N and v <= at[0] - by:
+                    if nrec >= ALL_MIN_N and v <= at[0] - by:
                         rec.update(tier="all", prev=at[0], y=at[1])
                 if k in RECORD_ONLY and not rec:
                     continue  # these only speak when a record falls

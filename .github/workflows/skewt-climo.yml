@@ -1,11 +1,11 @@
 name: Skew-T climatology rebuild
 
-# Rebuilds the per-station sounding climatology the Skew-T Explorer ranks against (scripts/skewt/build_climo.py):
-# every IGRA v2 period-of-record file, reduced to day-of-year percentiles and records separately for 00Z and 12Z
-# (format 2), published as climo/{gid}.json on the skewt-climo branch that skewt/app.js reads. Dispatch only: it pulls
-# roughly 40 GB from NCEI across the shards, so it runs when the climatology's method changes, not on a schedule.
-# skewt/app.js reads the branch through the frames CDN, which caches it for a year: the purge job clears /skewt-climo/*
-# in the Bunny pull zone after a publish (purge_only: that job alone).
+# Rebuilds the per-station sounding climatology the Skew-T Explorer ranks against (scripts/skewt/build_climo.py): every
+# IGRA v2 period-of-record file, reduced to day-of-year percentiles (the last 30 years) and records (every year)
+# separately for 00Z and 12Z (format 3), published as climo/{gid}.json on the skewt-climo branch that skewt/app.js
+# reads. Dispatch only: it pulls roughly 40 GB from NCEI across the shards, so it runs when the climatology's method
+# changes, not on a schedule. skewt/app.js reads the branch through the frames CDN, which caches it for a year: the
+# purge job clears /skewt-climo/* in the Bunny pull zone after a publish (purge_only: that job alone).
 on:
   workflow_dispatch:
     inputs:
@@ -108,9 +108,9 @@ jobs:
           python - "$RUNNER_TEMP/new" <<'EOF'
           import json, sys
           from pathlib import Path
-          bad = [p.name for p in Path(sys.argv[1]).glob("*.json") if json.loads(p.read_text()).get("v") != 2]
+          bad = [p.name for p in Path(sys.argv[1]).glob("*.json") if json.loads(p.read_text()).get("v") != 3]
           if bad:
-              sys.exit(f"::error::{len(bad)} files are not format 2, e.g. {bad[:3]}")
+              sys.exit(f"::error::{len(bad)} files are not format 3, e.g. {bad[:3]}")
           EOF
       - name: Publish to the skewt-climo branch
         env:
@@ -127,18 +127,18 @@ jobs:
             echo "::error::only $NEW of the $OLD published stations rebuilt; nothing replaced"; exit 1
           fi
           cp "$RUNNER_TEMP/new"/*.json climo/
-          # a full rebuild leaves no file of the older pooled format behind: a station it could not rebuild has no
-          # climatology of its own synoptic hours to rank against
+          # a full rebuild leaves no file of an older format behind: a station it could not rebuild has no
+          # climatology of its last 30 years to rank against
           if [ "$FULL" = "true" ]; then
             for f in climo/*.json; do
-              [ -e "$RUNNER_TEMP/new/$(basename "$f")" ] || grep -q '"v":2' "$f" || git rm -q --cached "$f" && true
+              [ -e "$RUNNER_TEMP/new/$(basename "$f")" ] || grep -q '"v":3' "$f" || git rm -q --cached "$f" && true
             done
             git ls-files --others --exclude-standard climo | xargs -r rm -f
           fi
           git add climo
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "skewt climo: ${NEW} stations rebuilt (format 2, 00Z/12Z)"
+            commit -q -m "skewt climo: ${NEW} stations rebuilt (format 3, 00Z/12Z)"
           git push -q origin HEAD:skewt-climo
           {
             echo "### Skew-T climatology"
