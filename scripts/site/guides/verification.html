@@ -312,6 +312,26 @@ holds 30 events and 30 non-events, each of its points 30 cases, and a point wher
 has no interval.</p>
 </section>
 
+<section id="telecon">
+<h3>Teleconnections</h3>
+<p>Each ensemble's mean index at days 1&ndash;15, from every 00Z run, against the index of ERA5 on the same day. The
+indices are those of the <a href="/circulation.html#telecon15">days 1&ndash;15 forecasts</a> before their calibration:
+the Arctic Oscillation from sea-level pressure, the others from 500 hPa height, in standard deviations of the season's
+daily index. The period counts verifying days, which end about a week ago, when ERA5 does. An ensemble is scored at a
+lead where it has 80% of the period's days, and all of them on the same days.</p>
+<p><b>Forecast less observed.</b> Below zero, the model's index was too negative on average. An ensemble mean fades
+towards zero as skill runs out, so after a long positive spell every model looks too negative at long range. The dashed
+line is the error of forecasting zero every day: between it and zero the model was falling back towards normal, and past
+it the model was forecasting the wrong sign. Errors on neighbouring days are alike, so the interval and the test
+count fewer independent days than the period holds; a filled marker passes a 10% false-discovery rate over the
+chart.</p>
+<p><b>Share of days with a negative index</b> compares how often each model's mean was below zero with how often it
+happened. <b>Correlation</b> says whether the ups and downs came at the right time, whatever the lean. The lower chart shows the
+forecasts made a chosen number of days ahead beside what happened. Small differences at day 1 are partly those between
+each centre's analysis and ERA5. The GEPS archive starts in September 2026, and sea-level pressure for AIFS-ENS and GEPS
+in late September, so the longer periods leave them out.</p>
+</section>
+
 <section id="grainscores">
 <h3>Global rain: scores</h3>
 <p>The four ensembles' 24-hour rain is scored over the globe against IMERG, NASA's satellite rain analysis (GPM IMERG
