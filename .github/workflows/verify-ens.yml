@@ -62,7 +62,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Whether WN2 can be fetched today: its key answers and the month has Earth Engine time left. A job of its own, as
+  # GitHub drops any output of a job holding the key that contains a line of it, a lone brace among them.
+  earth-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ready: ${{ steps.e.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - id: e
+        env:
+          KEY: ${{ secrets.EE_SA_KEY_JSON }}
+          WANTED: ${{ !inputs.revise && contains(inputs.models || 'WN2', 'WN2') }}
+        run: |
+          if [ -z "$KEY" ] || [ "$WANTED" != true ]; then echo "WN2 not asked for, or no key"; exit 0; fi
+          pip install --quiet "$MVERIFY" earthengine-api gcsfs
+          umask 077; printf '%s' "$KEY" > "$RUNNER_TEMP/ee.json"
+          if EE_SA_KEY="$RUNNER_TEMP/ee.json" python scripts/verify/wn2_ee.py; then echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else echo "::warning::WN2 left out of this run: Earth Engine did not answer or has no time left"; fi
+
   plan:
+    needs: earth-engine
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     outputs:
       chunks: ${{ steps.p.outputs.chunks }}
@@ -79,7 +106,7 @@ jobs:
           FIRST: ${{ inputs.first || (github.event.schedule == '20 4 * * 0' && '20260513' || '') }}
           LAST: ${{ inputs.last }}
           MODELS: ${{ inputs.models || 'IFS-ENS AIFS-ENS GEFS GEPS WN2' }}
-          HAS_EE: ${{ secrets.EE_SA_KEY_JSON != '' && !inputs.revise }}
+          HAS_EE: ${{ needs.earth-engine.outputs.ready }}
           CHUNK: ${{ inputs.chunk || '2' }}
           IMERG: ${{ secrets.EARTHDATA_USERNAME != '' && !inputs.revise && '1' || '' }}
           REVISE: ${{ inputs.revise && '1' || '' }}
@@ -87,7 +114,7 @@ jobs:
           FIRST=${FIRST:-$(date -u -d '47 days ago' +%Y%m%d)}
           LAST=${LAST:-$(date -u -d '22 days ago' +%Y%m%d)}
           scripts/verify/verifydb.sh list > have.txt
-          [ "$HAS_EE" = true ] || MODELS=${MODELS//WN2/}
+          [ "$HAS_EE" = yes ] || MODELS=${MODELS//WN2/}
           python3 - "$FIRST" "$LAST" "$CHUNK" "$MODELS" have.txt "$IMERG" "$REVISE" >> "$GITHUB_OUTPUT" <<'EOF'
           import json, sys
           from datetime import date, datetime, timedelta
@@ -124,7 +151,7 @@ jobs:
 
   observations:
     needs: plan
-    if: needs.plan.outputs.chunks != '[]'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.chunks != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350   # a backfill's months of GHCNh take hours
     env:
@@ -175,6 +202,7 @@ jobs:
 
   match:
     needs: [plan, observations]
+    if: ${{ !cancelled() && needs.observations.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:

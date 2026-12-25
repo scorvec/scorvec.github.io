@@ -259,3 +259,19 @@ def static(path: Path, init_time: pd.Timestamp) -> Path:
     out.to_netcdf(part)
     part.rename(path)
     return path
+
+
+def check() -> None:
+    """Stop unless the key can read the archive and this month has Earth Engine time left."""
+    import ee
+
+    init()
+    day = ee.Date("2026-11-10T00:00:00Z")
+    runs = ee.ImageCollection(ASSET).filter(ee.Filter.date(day, day.advance(1, "minute")))
+    one = runs.filter(ee.Filter.eq("forecast_hour", 24)).filter(ee.Filter.eq("ensemble_member", "0")).first().getInfo()
+    print(f"WeatherNext 2 readable: {one['id'].rsplit('/', 1)[-1]}, {len(one['bands'])} bands", flush=True)
+    budget()
+
+
+if __name__ == "__main__":
+    check()
