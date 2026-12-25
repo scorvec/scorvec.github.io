@@ -14,6 +14,8 @@ and the temperature normal of the maps, MERRA-2 as well (reference/upper_t_clim.
   anim/upperstrat_sink_{model}_{hemi}/ the 1 hPa temperature anomaly beside the vertical motion at 1 hPa (GEFS, GFS)
   anim/upperstrat_isen_{model}_{hemi}/ isentropes across the pole and in the zonal mean, the day's against the run's
                                        first
+  anim/upperstrat_pole_{model}_{hemi}/ streamlines of the residual circulation on four slices across the pole, 1000 to
+                                       1 hPa (GEFS, GFS)
   anim/upperstrat_maps_manifest.json   the loops' frames
   data/upperstrat.json                 the numbers: day 0/5/10/last per level
 model = gefs | aifssubs | gfs, and gdps for the first maps; GEOS FP is drawn on the every-model chart alone.
@@ -76,6 +78,7 @@ X_AHEAD = 46  # every time series runs to day 46, the longest model's last, so t
 U_LEV = np.arange(-60, 101, 10)
 TA_LEV = np.arange(-20, 21, 2)
 A_MAP = np.array([*range(-50, 0, 5), *range(5, 51, 5)])  # K, white within 5 K of normal
+Q_LEV = [-20, -10, -5, -2, -1, -0.5, 0.5, 1, 2, 5, 10, 20]  # K a day
 C_SEC = np.array([-70, -60, -50, -40, -30, -20, -10, -5, 5, 10, 20, 30, 40, 50, 60, 70])  # K, the sections' change
 W_LEV = np.array([-3, -2, -1, -0.5, -0.2, -0.1, 0.1, 0.2, 0.5, 1, 2, 3])  # hPa a day, positive down
 W10_LEV = np.array([-20, -10, -6, -4, -2, -1, 1, 2, 4, 6, 10, 20])  # the same at 10 hPa
@@ -119,7 +122,20 @@ def load_models(d: Path) -> dict:
             map_levels=[float(x) for x in z["map_levels"]] if "map_levels" in z.files else [],
             **{
                 k: z[k] if k in z.files else None
-                for k in ("w", "sd_w", "ageo", "sd_w10", "cut", "zonal", "vres", "ores", "sd_ores")
+                for k in (
+                    "w",
+                    "sd_w",
+                    "ageo",
+                    "sd_w10",
+                    "cut",
+                    "zonal",
+                    "vres",
+                    "ores",
+                    "sd_ores",
+                    "pole",
+                    "pole_ps",
+                    "sd_pole",
+                )
             },
             note=str(z["note"]),
         )
@@ -516,7 +532,7 @@ def map_fields(M, m, hemi, valid, normal):
 def colour_bar(
     fig, mappable, rect, ticks=range(-50, 51, 10), label="temperature against the MERRA-2 2005–2019 normal, K"
 ):
-    cb = fig.colorbar(mappable, cax=fig.add_axes(rect), orientation="horizontal", ticks=ticks)
+    cb = fig.colorbar(mappable, cax=fig.add_axes(rect), orientation="horizontal", ticks=ticks, format="%g")
     cb.ax.tick_params(labelsize=8)
     cb.set_label(label, fontsize=9)
 
@@ -749,6 +765,63 @@ def isentrope_sections(m, M, hemi, valid, lead):
     return fig
 
 
+def pole_sections(m, M, hemi, valid, lead):
+    """The residual circulation on four slices across the pole, 1000 to 1 hPa: its streamlines over the warming its
+    vertical part gives."""
+    g = M[m]
+    k, h = at_day(g, valid), hemi_i(hemi)
+    x = np.arange(-UD.POLE_REACH, UD.POLE_REACH + 1.0)
+    levels = np.array(UD.POLE_LEVELS)
+    y = -np.log(levels)
+    fine = np.linspace(y[0], y[-1], 70)  # streamplot wants even steps
+    cm = ListedColormap(plt.get_cmap("RdBu_r")(np.linspace(0.02, 0.98, len(Q_LEV) + 1)))
+    norm = BoundaryNorm(Q_LEV, cm.N, extend="both")
+    ticks = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1]
+    fig = plt.figure(figsize=(12.4, 10.2), dpi=100)
+
+    def even(f):
+        return np.stack([np.interp(fine, y, c) for c in f.T], axis=1)
+
+    for n, lon in enumerate(UD.POLE_LON):
+        ax = fig.add_axes([0.06 + 0.49 * (n % 2), 0.535 - 0.405 * (n // 2), 0.435, 0.335])
+        w, v, q = g["pole"][h, k, n].astype("float64")
+        ground = -np.log(g["pole_ps"][h, k, n])
+        shaded = ax.contourf(x, y, q, levels=Q_LEV, cmap=cm, norm=norm, extend="both")
+        if g["sd_pole"] is not None:
+            count = len(g["members"])
+            sure = np.abs(q) >= student_t.ppf(0.975, count - 1) * g["sd_pole"][h, k, n] / np.sqrt(count)
+            with plt.rc_context({"hatch.linewidth": 0.5, "hatch.color": "#6f6b64"}):
+                ax.contourf(x, y, sure.astype(float), levels=[-1, 0.5], colors="none", hatches=["////"])
+        # degrees and scale heights a day: the lines run along the motion as the panel is drawn
+        along, up = even(np.rad2deg(v / UD.A_EARTH) * 86400.0), even(-w / (levels[:, None] * 100.0) * 86400.0)
+        under = fine[:, None] < ground
+        along, up = np.ma.array(along, mask=under), np.ma.array(up, mask=under)
+        ax.streamplot(x, fine, along, up, color=INK, density=(1.4, 1.6), linewidth=1.0, arrowsize=1.1)
+        ax.fill_between(x, y[0], np.maximum(ground, y[0]), color="#8d877d", lw=0, zorder=4)
+        ax.axvline(0, color=INK, lw=0.8, ls=":")
+        ax.set_xlim(x[0], x[-1])
+        ax.set_ylim(y[0], y[-1])
+        ax.set_yticks(-np.log(ticks), [str(t) for t in ticks])
+        ax.set_xticks(range(-40, 41, 20), [f"{90 - abs(t)}°{ns(hemi)}" for t in range(-40, 41, 20)])
+        ax.tick_params(labelsize=8.5, colors=INK)
+        far = "180°" if lon == 0 else f"{180 - lon}°W"
+        ax.set_title(
+            f"{lon}°{'E' if lon else ''} (left) to {far} (right)", loc="left", fontsize=11, fontweight="bold", color=INK
+        )
+        if n % 2 == 0:
+            ax.set_ylabel("hPa", fontsize=9.5, color=INK)
+    label = "temperature tendency from the residual vertical velocity ω*, K per day"
+    colour_bar(fig, shaded, [0.25, 0.055, 0.5, 0.015], ticks=Q_LEV, label=label)
+    sub = "Lines: streamlines of the residual circulation (v*, ω*) in the slice" + " · hatched: ω* not significant" * (
+        m in ENSEMBLES
+    )
+    fig.suptitle(
+        run_title(M, m, hemi, valid, lead), x=0.015, y=0.985, ha="left", fontsize=12.5, fontweight="bold", color=INK
+    )
+    fig.text(0.015, 0.945, sub, fontsize=9, color=MUTED)
+    return fig
+
+
 def write_loop(d: Path, init, days, draw):
     """The frames draw(valid, lead) gives for each day of a run, and their manifest entries."""
     d.mkdir(parents=True, exist_ok=True)
@@ -867,6 +940,8 @@ def main() -> int:
             if M[m]["w"] is not None:
                 loops["sink_"] = partial(sinking_maps, m, M, hemi, normal)
                 loops["ageo_"] = partial(ageo_maps, m, M, hemi)
+            if M[m]["pole"] is not None:
+                loops["pole_"] = partial(pole_sections, m, M, hemi)
             for kind, draw in loops.items():
                 key = f"upperstrat_{kind}{m}_{hemi}"
                 held = man["regions"].get(key, {}).get("n_frames", 0)

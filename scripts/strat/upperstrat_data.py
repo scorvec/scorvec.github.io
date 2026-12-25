@@ -138,40 +138,113 @@ def residual(t, v, om, levels, lat):
     return vs, os
 
 
-def converging(u: np.ndarray, v: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The irrotational part (m/s) of a global wind on a whole-degree grid, south pole first: the gradient of the
-    potential whose Laplacian is the wind's divergence, solved ring by ring in zonal wavenumber."""
+def potential(div: np.ndarray, lat: np.ndarray) -> np.ndarray:
+    """The potential (level, lat, wavenumber) whose Laplacian on the unit sphere is div, zonal Fourier coefficients on
+    the rings between the poles of a whole-degree grid, south pole first."""
     from scipy.linalg import solve_banded
 
     n, d = len(lat), np.deg2rad(lat[1] - lat[0])
     phi = np.deg2rad(lat)
-    cos, face = np.maximum(np.cos(phi), 1e-9), np.cos((phi[1:] + phi[:-1]) / 2)
-    east = lambda q: (np.roll(q, -1, 1) - np.roll(q, 1, 1)) / (2 * d)  # noqa: E731
-    flux = (v[1:] + v[:-1]) / 2 * face[:, None]
-    div = np.fft.rfft((east(u)[1:-1] + (flux[1:] - flux[:-1]) / d) / cos[1:-1, None] * A_EARTH, axis=1)
-    chi = np.zeros((n, div.shape[1]), complex)
-    c, lo, up = cos[1:-1], face[:-1] / (cos[1:-1] * d**2), face[1:] / (cos[1:-1] * d**2)
-    for m in range(div.shape[1]):
+    c, face = np.cos(phi[1:-1]), np.cos((phi[1:] + phi[:-1]) / 2)
+    lo, up = face[:-1] / (c * d**2), face[1:] / (c * d**2)
+    chi = np.zeros((len(div), n, div.shape[2]), complex)
+    for m in range(div.shape[2]):
         ab = np.zeros((3, n - 2))
         ab[0, 1:], ab[2, :-1] = up[:-1], lo[1:]
         ab[1] = -(lo + up) - (np.sin(m * d) / d / c) ** 2 - 1e-9
         if m == 0:  # no gradient across the poles
             ab[1, 0] += lo[0]
             ab[1, -1] += up[-1]
-        chi[1:-1, m] = solve_banded((1, 1), ab, div[:, m])
-    chi[0, 0], chi[-1, 0] = chi[1, 0], chi[-2, 0]
-    chi = np.fft.irfft(chi, n=u.shape[1], axis=1)
-    return east(chi) / (A_EARTH * cos[:, None]), np.gradient(chi, phi, axis=0) / A_EARTH
+        chi[:, 1:-1, m] = solve_banded((1, 1), ab, div[..., m].T).T
+    chi[:, 0, 0], chi[:, -1, 0] = chi[:, 1, 0], chi[:, -2, 0]
+    return chi
+
+
+def eastward(q: np.ndarray) -> np.ndarray:
+    """d/dlon of (..., lon) on a grid that goes round the globe."""
+    return (np.roll(q, -1, -1) - np.roll(q, 1, -1)) / (4 * np.pi / q.shape[-1])
+
+
+def converging(u: np.ndarray, v: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The irrotational part (m/s) of a global wind on a whole-degree grid, south pole first: the gradient of the
+    potential whose Laplacian is the wind's divergence."""
+    phi = np.deg2rad(lat)
+    cos, face = np.maximum(np.cos(phi), 1e-9), np.cos((phi[1:] + phi[:-1]) / 2)
+    flux = (v[1:] + v[:-1]) / 2 * face[:, None]
+    div = (eastward(u)[1:-1] + np.diff(flux, axis=0) / (phi[1] - phi[0])) / cos[1:-1, None] * A_EARTH
+    chi = np.fft.irfft(potential(np.fft.rfft(div, axis=1)[None], lat)[0], n=u.shape[1], axis=1)
+    return eastward(chi) / (A_EARTH * cos[:, None]), np.gradient(chi, phi, axis=0) / A_EARTH
+
+
+def whole_degrees(lat, lon):
+    """Where a NOAA grid holds the whole degrees, 90S to 90N and 0 to 359E."""
+    at = ((lat, np.arange(-90, 91)), (lon % 360, LON_1))
+    return np.ix_(*(np.array([int(np.argmin(np.abs(ax - x))) for x in want]) for ax, want in at))
+
+
+def smoothed(q: np.ndarray) -> np.ndarray:
+    """Zonal Fourier coefficients of (level, lat, lon), waves 0 to POLE_WAVES, smoothed over 3 deg of latitude and across
+    the poles, where a ring goes on as the one opposite."""
+    from scipy.ndimage import gaussian_filter1d
+
+    c = np.fft.rfft(q, axis=-1)[..., : POLE_WAVES + 1]
+    far = c * (-1.0) ** np.arange(POLE_WAVES + 1)
+    c = np.concatenate([far[:, 12:0:-1], c, far[:, -2:-14:-1]], axis=1)
+    return gaussian_filter1d(c, 3.0, axis=1)[:, 12:-12]
+
+
+def over_pole(msg: dict) -> dict:
+    """The residual circulation on slices across the pole, {"pole": {hemi: (POLE_LON, POLE, POLE_LEVELS, place)}, "pole_ps":
+    surface pressure, hPa}; places run from 40 deg on the slice's longitude over the pole to 40 deg on the opposite one.
+
+    The zonal mean takes out what air gains and loses again as it follows the waves. At one place the same is done with
+    the slope of the isentropes: omega* = omega + V . grad(theta) / (dtheta/dp), the vertical motion less the gliding
+    along surfaces of constant theta; its zonal mean is the residual one of `residual` (to the terms that drops). What is
+    left warms or cools the place, by -omega* (dtheta/dp) T/theta. The horizontal part is the irrotational wind that
+    omega* needs for continuity."""
+    lat, lon = msg[("TMP", mb(POLE_LEVELS[0]))][1:]
+    at = whole_degrees(lat, lon)
+    t, u, v, om = (
+        np.stack([msg[(k, mb(L))][0][at] for L in POLE_LEVELS]).astype("float64")
+        for k in ("TMP", "UGRD", "VGRD", "VVEL")
+    )
+    la = np.arange(-90.0, 91.0)
+    phi, p = np.deg2rad(la), np.array(POLE_LEVELS)[:, None, None] * 100.0
+    lnp = np.log(p[:, 0, 0])
+    n = len(LON_1)
+    cos = np.maximum(np.cos(phi), 1e-9)[:, None]
+    th = np.log(t * (1e5 / p) ** KAPPA)
+    slope = np.fft.irfft(smoothed(np.gradient(th, lnp, axis=0)), n=n)
+    slope = np.minimum(slope, -0.05) / p  # d ln(theta)/dp; a mixed layer has next to none
+    along = (u * eastward(th) / cos + v * np.gradient(th, phi, axis=1)) / A_EARTH
+    along[:, [0, -1]] = along[:, [1, -2]].mean(-1, keepdims=True)
+    c = smoothed(om + along / slope)
+    w = np.fft.irfft(c, n=n)
+    chi = potential(-(np.gradient(c, lnp, axis=0) / p)[:, 1:-1] * A_EARTH**2, la)
+    north = np.fft.irfft(np.gradient(chi, phi, axis=1) / A_EARTH, n=n)
+    warming = -w * slope * t * 86400.0
+    ps = msg[("PRES", "surface")][0][at][None] / 100.0
+    out = {"pole": {}, "pole_ps": {}}
+    for h, s in (("nh", 1), ("sh", -1)):
+        rows = [int(90 + s * x) for x in range(90 - POLE_REACH, 91)]
+
+        def cut(f, a, turn=1.0, rows=rows):
+            q = np.concatenate([f[:, rows, a], turn * f[:, rows[-2::-1], a + 180]], axis=1)
+            if turn < 0:  # poleward on one side, away from the pole on the other
+                q[:, POLE_REACH] = (q[:, POLE_REACH - 1] + q[:, POLE_REACH + 1]) / 2
+            return q
+
+        out["pole"][h] = np.array([[cut(w, a), cut(s * north, a, -1.0), cut(warming, a)] for a in POLE_LON])
+        out["pole_ps"][h] = np.array([cut(ps, a)[0] for a in POLE_LON])
+    return out
 
 
 def ageostrophic(msg: dict) -> dict:
     """{hemi: (AGEO, LAT_N, LON_1)} at AGEO_LEVEL: the wind less the geostrophic wind of the height field (east, north),
     the wind's converging part (east, north), the height and omega. The NOAA grids hold every whole degree."""
     lat, lon = msg[("HGT", mb(AGEO_LEVEL))][1:]
-    j, i = (
-        np.array([int(np.argmin(np.abs(ax - x))) for x in at]) for ax, at in ((lat, np.arange(-90, 91)), (lon, LON_1))
-    )
-    u, v, z, w = (msg[(k, mb(AGEO_LEVEL))][0][np.ix_(j, i)] for k in ("UGRD", "VGRD", "HGT", "VVEL"))
+    at = whole_degrees(lat, lon)
+    u, v, z, w = (msg[(k, mb(AGEO_LEVEL))][0][at] for k in ("UGRD", "VGRD", "HGT", "VVEL"))
     la = np.arange(-90.0, 91.0)
     phi, d = np.deg2rad(la), np.deg2rad(1.0)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -191,7 +264,7 @@ def column(msg: dict, levels) -> dict:
     lat, lon = msg[("TMP", mb(levels[0]))][1:]
     t, v, om = (np.stack([msg[(var, mb(L))][0] for L in levels]) for var in ("TMP", "VGRD", "VVEL"))
     east, west = (int(np.argmin(np.abs(lon % 360 - x))) for x in (90.0, 270.0))
-    out = {k: {} for k in COLUMN} | {"w": to_maps(*msg[("VVEL", "1 mb")]), "ageo": ageostrophic(msg)}
+    out = {k: {} for k in COLUMN} | {"w": to_maps(*msg[("VVEL", "1 mb")]), "ageo": ageostrophic(msg)} | over_pole(msg)
     for h, s in (("nh", 1.0), ("sh", -1.0)):
         rows = [int(np.argmin(np.abs(lat - s * x))) for x in LAT_N]
         out["cut"][h] = np.concatenate([t[:, rows, east], t[:, rows[-2::-1], west]], axis=1)
@@ -202,7 +275,32 @@ def column(msg: dict, levels) -> dict:
 
 AGEO_LEVEL = 10.0  # hPa
 AGEO = ("ua", "va", "uc", "vc", "z", "w")
-COLUMN = ("w", "ageo", "cut", "zonal", "vres", "ores")
+COLUMN = ("w", "ageo", "cut", "zonal", "vres", "ores", "pole", "pole_ps")
+POLE_LEVELS = [
+    1000.0,
+    850.0,
+    700.0,
+    500.0,
+    300.0,
+    200.0,
+    150.0,
+    100.0,
+    70.0,
+    50.0,
+    30.0,
+    20.0,
+    10.0,
+    7.0,
+    5.0,
+    3.0,
+    2.0,
+    1.0,
+]
+LOW = [L for L in POLE_LEVELS if L > 100.0]  # read for the slices across the pole alone
+POLE_LON = (0, 45, 90, 135)  # deg E, each with the longitude opposite
+POLE_REACH = 50  # deg of latitude on either side
+POLE_WAVES = 8
+POLE = ("w", "v", "q")  # omega*, Pa/s; the wind along the slice, m/s; the warming omega* gives, K a day
 
 
 # ------------------------------------------------------------------------------------------------ GRIB access ---
@@ -312,7 +410,7 @@ def _pack(zon: dict, levels, maps: dict | None):
 def gfs_step(date: str, hour: str, fh: int):
     levels = MODELS["gfs"]["levels"]
     url = f"{S3_GFS}/gfs.{date}/{hour}/atmos/gfs.t{hour}z.pgrb2.0p25.f{fh:03d}"
-    want = [(v, mb(L)) for L in levels for v in ("TMP", "UGRD", "VGRD", "VVEL")]
+    want = [(v, mb(L)) for L in (*LOW, *levels) for v in ("TMP", "UGRD", "VGRD", "VVEL")] + [("PRES", "surface")]
     want += [("HGT", mb(L)) for L in (*MAP_LEVELS, AGEO_LEVEL)]
     msg = grib_messages(url, want)
     zon = {
@@ -327,7 +425,12 @@ def gfs_step(date: str, hour: str, fh: int):
     return _pack(zon, levels, maps)
 
 
-GEFS_A = {10.0, 50.0, 100.0}
+GEFS_A = {  # the levels in the pgrb2a files; the rest are in pgrb2b
+    "TMP": {10.0, 50.0, 100.0, 200.0, 500.0, 700.0, 850.0, 1000.0},
+    "UGRD": {10.0, 50.0, 100.0, 200.0, 300.0, 500.0, 700.0, 850.0, 1000.0},
+    "VVEL": {850.0},
+}
+GEFS_A["VGRD"] = GEFS_A["UGRD"]
 
 
 def gefs_step(args):
@@ -336,10 +439,10 @@ def gefs_step(args):
     base = f"{S3_GEFS}/gefs.{date}/{hour}/atmos"
     ua = f"{base}/pgrb2ap5/{mem}.t{hour}z.pgrb2a.0p50.f{fh:03d}"
     ub = f"{base}/pgrb2bp5/{mem}.t{hour}z.pgrb2b.0p50.f{fh:03d}"
-    wa = [(v, mb(L)) for L in levels if L in GEFS_A for v in ("TMP", "UGRD", "VGRD")]
-    wa += [("HGT", mb(AGEO_LEVEL))]
-    wb = [(v, mb(L)) for L in levels if L not in GEFS_A for v in ("TMP", "UGRD", "VGRD")]
-    wb += [("HGT", mb(L)) for L in MAP_LEVELS] + [("VVEL", mb(L)) for L in levels]  # every level's is in pgrb2b
+    wa, wb = [("HGT", mb(AGEO_LEVEL)), ("PRES", "surface")], [("HGT", mb(L)) for L in MAP_LEVELS]
+    for v, first in GEFS_A.items():
+        for L in (*LOW, *levels):
+            (wa if L in first else wb).append((v, mb(L)))
     try:
         with ThreadPoolExecutor(2) as ex:
             fa, fb = ex.submit(grib_messages, ua, wa), ex.submit(grib_messages, ub, wb)
@@ -483,7 +586,7 @@ def step_fields(mp: dict) -> dict:
 
 def save(out_dir: Path, model: str, date: str, hour: str, U, T, members: list[str], leads_h, note="", fields=None):
     """U/T (hemi, member, lead, level); fields: {name: (hemi, day, ...)}, the maps of GEFS, GFS and GDPS and the sections of the first two (an
-    ensemble's are its members' mean; sd_t, sd_w, sd_w10 and sd_ores the members' standard deviation of the temperature
+    ensemble's are its members' mean; sd_t, sd_w, sd_w10, sd_ores and sd_pole the members' standard deviation of the temperature
     maps and of those fields)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / f"{model}.npz"
@@ -554,6 +657,8 @@ def fetch(a) -> int:
                 k: np.full((*size, len(cfg["levels"]), len(LAT_N)), np.nan, "float32")
                 for k in ("zonal", "vres", "ores")
             },
+            "pole": np.full((*size, len(POLE_LON), len(POLE), len(POLE_LEVELS), 2 * POLE_REACH + 1), np.nan, "float32"),
+            "pole_ps": np.full((*size, len(POLE_LON), 2 * POLE_REACH + 1), np.nan, "float32"),
         }
         errs = []
         with ProcessPoolExecutor(a.procs) as ex:
@@ -592,6 +697,7 @@ def fetch(a) -> int:
         for k in ("w", "ores"):
             fields[f"sd_{k}"] = np.stack([cols[k][keep, li].std(0, ddof=1) for li in range(nl)], axis=1)
         fields["sd_w10"] = np.stack([cols["ageo"][keep, li][:, :, -1].std(0, ddof=1) for li in range(nl)], axis=1)
+        fields["sd_pole"] = np.stack([cols["pole"][keep, li][:, :, :, -1].std(0, ddof=1) for li in range(nl)], axis=1)
         kept = [mems[i] for i in keep]
         u, t = U[:, keep][:, :, :nl], T[:, keep][:, :, :nl]
         save(out, model, date, hour, u, t, kept, leads[:nl], note="; ".join(notes), fields=fields)

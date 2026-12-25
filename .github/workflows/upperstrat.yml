@@ -59,7 +59,7 @@ env:
 jobs:
   upperstrat:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7
         with:
@@ -212,7 +212,7 @@ jobs:
       # 12Z: the cycle's 16-day run, complete or cut where it ends (a 12Z run never stands in for a 00Z 35-day one).
       - name: GEFS
         if: steps.need.outputs.gefs == 'true'
-        timeout-minutes: 45
+        timeout-minutes: 75
         env:
           SHOWN: ${{ steps.cyc.outputs.gefs_shown }}
         run: |
@@ -266,7 +266,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           DIRS=""
-          for m in gefs aifssubs gfs gdps sink_gefs sink_gfs ageo_gefs ageo_gfs isen_gefs isen_gfs isen_aifssubs; do
+          for m in gefs aifssubs gfs gdps sink_gefs sink_gfs ageo_gefs ageo_gfs pole_gefs pole_gfs isen_gefs isen_gfs isen_aifssubs; do
             for h in nh sh; do DIRS="$DIRS assets/sst/anim/upperstrat_${m}_${h}"; done
           done
           scripts/lib/publish_frames_ci.sh $DIRS
