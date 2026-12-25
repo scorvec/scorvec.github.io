@@ -125,51 +125,13 @@ def godas_points() -> pd.DataFrame:
 
 
 # ── ORAS5 ─────────────────────────────────────────────────────────────────────
-def _wait_cds_key():
-    """ONE CDS key: before every request wait (15-min checks) until no Actions run of the `seas5`
-    concurrency group (seas5*.yml, c3s*.yml) is queued or running."""
-    import shutil
-    import subprocess
-    import time
-
-    q = '[.[] | select(.workflowName | test("seas5|c3s"; "i"))] | length'
-    while True:
-        busy = 0
-        for st in ("in_progress", "queued", "waiting", "pending", "requested"):
-            r = subprocess.run(
-                [
-                    os.environ.get("GH_BIN") or shutil.which("gh") or "gh",
-                    "run",
-                    "list",
-                    "-R",
-                    "scorvec/scorvec.github.io",
-                    "--status",
-                    st,
-                    "--limit",
-                    "50",
-                    "--json",
-                    "workflowName",
-                    "--jq",
-                    q,
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            busy += int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip().isdigit() else 1
-        if not busy:
-            return
-        log(f"{datetime.now(UTC):%H:%MZ} CDS key in use by an Actions run; next check in 15 min")
-        time.sleep(900)
-
-
 def _cds_retrieve(req: dict, target: Path):
-    import cdsapi
+    """One request at a time on the shared key (cds_seq)."""
+    from cds_seq import retrieve
 
-    _wait_cds_key()
-    c = cdsapi.Client()
     log(f"CDS request -> {target.name}: {json.dumps(req)[:300]}")
-    c.retrieve("reanalysis-oras5", req, str(target))
+    if not retrieve("reanalysis-oras5", req, target, target.stem):
+        raise SystemExit(f"the Climate Data Store did not deliver {target.name}")
 
 
 def fetch_oras5():

@@ -465,12 +465,12 @@ def ncei_files(days: pd.DatetimeIndex, tmp: Path) -> list[Path]:
 
 def cds_files(days: pd.DatetimeIndex, tmp: Path) -> list[Path]:
     """The same record from the Climate Data Store: the months its constraints list for the days (thematic record, else
-    interim), one request at a time with the site's CDS key (CDSAPI_URL / CDSAPI_KEY)."""
+    interim), one request at a time on the site's CDS key (cds_seq; CDSAPI_URL / CDSAPI_KEY)."""
     import json
     import tarfile
     import zipfile
 
-    import cdsapi
+    from cds_seq import retrieve
 
     sys.path.insert(0, str(HERE.parent / "lib"))
     from webget import get
@@ -487,11 +487,12 @@ def cds_files(days: pd.DatetimeIndex, tmp: Path) -> list[Path]:
     if not months:
         raise SystemExit("the Climate Data Store holds none of the proxy's months of the OLR record")
     print(f"OLR CDR (CDS): {len(months)} months, {months[0]}..{months[-1]}", flush=True)
-    client, out = cdsapi.Client(quiet=True), []
+    out = []
     for y, m in months:
         target = tmp / f"cds_{y}{m}"
         req = {**CDS_HIRS, "climate_data_record_type": have[(y, m)], "year": [y], "month": [m]}
-        client.retrieve(CDS_SET, {**req, "day": [f"{d:02d}" for d in range(1, 32)]}, str(target))
+        if not retrieve(CDS_SET, {**req, "day": [f"{d:02d}" for d in range(1, 32)]}, target, f"OLR CDR {y}-{m}"):
+            raise SystemExit(f"the Climate Data Store did not deliver {y}-{m} of the OLR record")
         unpack = tmp / f"x_{y}{m}"
         if zipfile.is_zipfile(target):
             with zipfile.ZipFile(target) as z:

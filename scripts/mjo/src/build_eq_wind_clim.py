@@ -29,6 +29,7 @@ Modes:
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -105,12 +106,13 @@ def _fit_harmonics(clim_by_doy: np.ndarray, doys: np.ndarray) -> np.ndarray:
 
 
 def build_monthly():
-    import cdsapi
-
     if not MONTHLY_RAW.exists():
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sst"))
+        from cds_seq import retrieve
+
         REF.mkdir(parents=True, exist_ok=True)
         print("requesting ERA5 monthly 10u …", flush=True)
-        cdsapi.Client(quiet=True).retrieve(
+        ok = retrieve(
             "reanalysis-era5-single-levels-monthly-means",
             {
                 "product_type": "monthly_averaged_reanalysis",
@@ -122,8 +124,11 @@ def build_monthly():
                 "grid": GRID,
                 "format": "netcdf",
             },
-            str(MONTHLY_RAW),
+            MONTHLY_RAW,
+            "ERA5 monthly 10u",
         )
+        if not ok:
+            raise SystemExit("the Climate Data Store did not deliver the monthly 10 m wind")
     ds = xr.open_dataset(MONTHLY_RAW)
     uname = "u10" if "u10" in ds else next(iter(ds.data_vars))
     band = _band_series(ds[uname])

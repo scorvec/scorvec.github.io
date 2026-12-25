@@ -20,7 +20,7 @@ import pandas as pd
 import xarray as xr
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[0] / "lib"))
+sys.path[:0] = [str(HERE.parent / "lib"), str(HERE.parent / "sst")]
 import harmonic_clim as HC
 
 OUT = HERE / "reference" / "t10_clim.nc"
@@ -29,14 +29,14 @@ NHARM = 4  # the polar-night stratosphere's annual cycle is sharp: three harmoni
 
 
 def fetch(work: Path) -> Path:
-    import cdsapi
+    from cds_seq import retrieve
 
     f = work / "era5_t10_monthly_1991-2020.grib"
     if f.exists():
         return f
     work.mkdir(parents=True, exist_ok=True)
     print("requesting ERA5 monthly-mean temperature at 10 hPa, 1991-2020 ...", flush=True)
-    cdsapi.Client(timeout=900, quiet=True, progress=False, wait_until_complete=True, retry_max=1).retrieve(
+    ok = retrieve(
         "reanalysis-era5-pressure-levels-monthly-means",
         {
             "product_type": ["monthly_averaged_reanalysis"],
@@ -49,8 +49,11 @@ def fetch(work: Path) -> Path:
             "grid": [1.0, 1.0],
             "data_format": "grib",
         },
-        str(f),
+        f,
+        "ERA5 monthly T10",
     )
+    if not ok:
+        raise SystemExit("the Climate Data Store did not deliver the 10 hPa temperature")
     return f
 
 

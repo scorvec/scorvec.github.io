@@ -61,19 +61,19 @@ def save(parts: list[pd.DataFrame], last: pd.Period) -> None:
 
 
 def main() -> int:
-    import cdsapi
+    from cds_seq import retrieve
 
     last = (pd.Timestamp.now("UTC").tz_localize(None) - pd.Timedelta(days=RELEASE_DAY)).to_period("M") - 1
     have = pd.read_csv(OUT, index_col=0, dtype={0: str}) if OUT.exists() else None
     start = FIRST if have is None else last.year - 1
     asks = [(list(range(start, last.year)), list(range(1, 13)))] if start < last.year else []
     asks.append(([last.year], list(range(1, last.month + 1))))
-    client = cdsapi.Client(progress=False)  # not quiet: the log shows the request's queue state
     parts = [] if have is None else [have]
     with tempfile.TemporaryDirectory() as tmp:
-        for k, (years, months) in enumerate(asks):  # one request at a time
+        for k, (years, months) in enumerate(asks):  # one request at a time on the shared key (cds_seq)
             dest = Path(tmp) / f"u850_{k}.nc"
-            client.retrieve(DATASET, request(years, months), str(dest))
+            if not retrieve(DATASET, request(years, months), dest, f"u850 {years[0]}-{years[-1]}"):
+                raise SystemExit("the Climate Data Store did not deliver the 850 hPa wind")
             parts.append(profile(dest))
             save(parts, last)  # written after each request: a later one stuck in the queue keeps what came
     return 0
