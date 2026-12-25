@@ -20,6 +20,8 @@ reuses the day's 00Z read; see upperstrat.yml).
   gfs   NOAA GFS, pgrb2.0p25 (~22 MB of messages a step), days 0-16.
   gdps  ECCC GDPS, 15 km lat-lon GRIB2 from the dated MSC Datamart tree (hpfx.collab.science.gc.ca/YYYYMMDD/WXO-DD/...),
         days 0-10. Pressure levels 1, 5, 10, 20, 30, 50, 100 hPa only (no 2, 3, 7 or 70).
+  aifssubs  AIFS-SUBS, 101 members, days 1-46 from 00Z, to 2 hPa: not fetched here but written in this form with the
+        run itself (scripts/aifssubs/reduce.py, aifssubs_upper_<date>.npz on release aifs-subs-run).
   geos  NASA GMAO GEOS FP 00Z forecast (NCCS OPeNDAP fcast/inst3_3d_asm_Np), days 0-10, read SEQUENTIALLY and
         subset (only the rows and levels used): parallel OPeNDAP reads have silently returned corrupt data here before.
 
@@ -401,10 +403,24 @@ def map_array(mp: dict) -> np.ndarray:
     return np.array([[[mp[(var, L)][h] for L in MAP_LEVELS] for var in ("z", "t")] for h in HEMIS], "float32")
 
 
-def save(out_dir: Path, model: str, date: str, hour: str, U, T, maps, members: list[str], leads_h, note="", mean=None):
-    """U/T (hemi, member, lead, level); maps, and mean (an ensemble's members' mean): map_array() of each day."""
+def save(
+    out_dir: Path,
+    model: str,
+    date: str,
+    hour: str,
+    U,
+    T,
+    maps,
+    members: list[str],
+    leads_h,
+    note="",
+    mean=None,
+    sd=None,
+):
+    """U/T (hemi, member, lead, level); maps, and an ensemble's members' mean: map_array() of each day; sd: the
+    members' standard deviation of its temperatures."""
     M = np.stack(maps, axis=1)
-    extra = {} if mean is None else {"mean_maps": np.stack(mean, axis=1)}
+    extra = {} if mean is None else {"mean_maps": np.stack(mean, axis=1), "sd_t": np.stack(sd, axis=1)}
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / f"{model}.npz"
     np.savez_compressed(
@@ -511,6 +527,7 @@ def fetch(a) -> int:
             leads[:nl],
             note="; ".join(notes),
             mean=[maps[keep, li].mean(0) for li in range(nl)],
+            sd=[maps[keep, li][:, :, 1].std(0, ddof=1) for li in range(nl)],
         )
     log(f"{model} {date} {hour}Z: {time.time() - t0:.0f}s")
     return 0

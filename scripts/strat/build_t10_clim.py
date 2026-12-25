@@ -7,7 +7,7 @@ those twelve means (scripts/lib/harmonic_clim.py: the mean and NHARM annual harm
 Written: the coefficients coef in K.
 
   t10    10 hPa, 1991-2020 -> reference/t10_clim.nc (term, latitude, longitude), for t10_maps.py
-  upper  5 and 1 hPa, 2005-2024, poleward of 20 deg -> reference/upper_t_clim.nc (level, term, latitude, longitude),
+  upper  5, 2 and 1 hPa, 2005-2024, poleward of 20 deg -> reference/upper_t_clim.nc (level, term, latitude, longitude),
          for upperstrat.py: the years of its MERRA-2 normal, after the satellite record near the stratopause settled
 
     python scripts/strat/build_t10_clim.py --normal upper --work /tmp/t10      # needs a CDS key (~/.cdsapirc)
@@ -29,7 +29,7 @@ import harmonic_clim as HC
 
 NORMALS = {
     "t10": dict(levels=[10], years=range(1991, 2021), out=HERE / "reference" / "t10_clim.nc", edge=0),
-    "upper": dict(levels=[5, 1], years=range(2005, 2025), out=HERE / "reference" / "upper_t_clim.nc", edge=20),
+    "upper": dict(levels=[5, 2, 1], years=range(2005, 2025), out=HERE / "reference" / "upper_t_clim.nc", edge=20),
 }
 NHARM = 4  # the polar-night stratosphere's annual cycle is sharp: three harmonics left 0.55 K rms in the month means
 
@@ -98,7 +98,7 @@ def build(grib: Path, normal: str) -> xr.Dataset:
             "longitude": t.longitude.values,
         },
         attrs={
-            "source": f"ERA5 monthly-mean temperature at {' and '.join(map(str, n['levels']))} hPa, {span(n['years'])} "
+            "source": f"ERA5 monthly-mean temperature at {', '.join(map(str, n['levels']))} hPa, {span(n['years'])} "
             "(Copernicus Climate Change Service)",
             "method": f"mean + {NHARM} annual harmonics fitted to the month means (scripts/lib/harmonic_clim.py)",
             "units": "K",
