@@ -1,0 +1,61 @@
+name: Latest flow and ensemble rain over a box
+
+# One-off study input: the last weeks' daily winds and sea-level pressure over the tropical Americas
+# (scripts/mjo/src/flow_box.py) and one run's IFS-ENS and AIFS-ENS rain over a smaller box (ens_rain_box.py), Google
+# Cloud mirror only. Artifacts only. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: the 00 UTC run, YYYY-MM-DD
+        required: true
+      box:
+        description: west east south north, for the rain
+        default: '-79 -72 0 10'
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [flow, ifs, aifs-ens]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo
+            scripts/ecmwf
+            scripts/era5
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r scripts/mjo/requirements-mjo.txt
+      - working-directory: scripts/mjo
+        env:
+          RUN: ${{ inputs.run }}
+          BOX: ${{ inputs.box }}
+          PART: ${{ matrix.part }}
+        run: |
+          if [ "$PART" = flow ]; then
+            python src/flow_box.py --end "$(date -u -d "$RUN - 1 day" +%F)" --box -120 -30 -15 30 --out out.npz
+          else
+            python src/ens_rain_box.py --model "$PART" --start "$RUN" --end "$RUN" --box $BOX --out out.npz
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: now-${{ matrix.part }}
+          path: scripts/mjo/out.npz
+          retention-days: 7

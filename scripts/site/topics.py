@@ -455,8 +455,8 @@ own turbulent surface stress. Anomalies are used on purpose: the absolute budget
 closed. ERA5's own terms sum to −11 ± 0.6 Hadleys in the annual mean (sampled four times a day, 1991–2020) where the answer must be
 zero; the reanalysis adds angular momentum at every assimilation cycle, and the resolved
 mountain torque changes with grid spacing. Both errors sit in the mean and cancel in an anomaly. The open forecast
-data carry no gravity-wave stress, so that term stays in the residual between the net torque and the actual change in
-angular momentum.</p>
+data carry no gravity-wave stress; the forecast's is estimated from the wind, the stability and the terrain its grid cannot
+see.</p>
 <p>The forecast is IFS-ENS's rather than the AI ensemble's because its budget closes. A separate study tests whether a
 forecast's own torques account for its change in angular momentum:
 <a href="/aifs-aam-budget.html">does an AI weather model conserve angular momentum?</a> In winter 2025–26, with the version of the AIFS ensemble replaced in May 2026 (lead by lead, without correction for the 15 leads tested), the AIFS
@@ -616,7 +616,7 @@ the range's usual day-to-day swing gives the σ on the charts.</li>
 <h2>7. What it leaves out</h2>
 <ul>
 <li><b>Hills smaller than the grid.</b> The drag of gravity waves and of air blocked by small terrain is a separate
-term, which the open forecast data does not carry. In ERA5 the global gravity-wave torque swings by about 2 Hadleys
+term, which the open forecast data does not carry; the budget chart adds an estimate of it. In ERA5 the global gravity-wave torque swings by about 2 Hadleys
 from day to day, against 24 for the mountain torque.</li>
 <li><b>The absolute value depends on the grid.</b> The global mean from ERA5, sampled at 00 and 12 UTC, is about +3
 Hadleys computed at 0.25° and −24 at 1°. The departures from normal are far less sensitive.</li>

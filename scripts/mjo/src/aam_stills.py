@@ -804,11 +804,13 @@ def budget(D: dict, out: Path, reg: str, n: int) -> bool:
         first = (valid[0], P["mr_anom"]["mean"][0])
         if n == 1:
             bridged(top, days(S["valid"]), arr(S[reg]["anom"]), (x[-1], O["aam"][-1]), first, INK)
+        whole = lambda d, k: arr(d[k]) + (arr(d["gwd"]) if k == "mtn" and d.get("gwd") else 0.0)  # noqa: E731
         for key, colour, last in (("fric", FRIC, O["fric"][-1]), ("mtn", MTN, O["mtn"][-1] + O["gwd"][-1])):
             if P.get(key):
-                low.plot(tmid, arr(P[key]), color=colour, lw=2.0, ls=FC_LS)
+                y = whole(P, key)
+                low.plot(tmid, y, color=colour, lw=2.0, ls=FC_LS)
                 if n == 1:
-                    bridged(low, days(S["torque_valid"]), arr(S[reg][key]), (x[-1], last), (tmid[0], P[key][0]), colour)
+                    bridged(low, days(S["torque_valid"]), whole(S[reg], key), (x[-1], last), (tmid[0], y[0]), colour)
         low.plot(mid, arr(P["dmdt"]["anom"]), color=DMDT, lw=2.4, ls=FC_LS)
         end = valid[-1]
         init = np.datetime64(D["init"][:16])

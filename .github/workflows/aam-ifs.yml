@@ -185,11 +185,16 @@ jobs:
           python src/torque_forecast.py --date "$D" --time "$T" \
             --series-out ../../assets/sst/data/torque_ranges.json --fields-out /tmp/torque_fields.npz \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Torque forecast"
+      - name: Gravity-wave torque (estimated from the control run)
+        working-directory: scripts/mjo
+        run: |
+          python src/gwd_forecast.py --date "$D" --time "$T" --out /tmp/gwd.json \
+            || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Gravity-wave torque"
       - name: The page's data
         working-directory: scripts/mjo
         run: |
           python src/aam_page.py --members /tmp/aam_members.json --phase /tmp/aam_phase.json \
-            --torque ../../assets/sst/data/torque_ranges.json --out ../../assets/sst/data/aam_page.json \
+            --torque ../../assets/sst/data/torque_ranges.json --gwd /tmp/gwd.json --out ../../assets/sst/data/aam_page.json \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Angular-momentum page data"
       - name: The page's figures
         working-directory: scripts/mjo
@@ -222,7 +227,8 @@ jobs:
                scripts/mjo/data/reference/aam_latband_history.nc scripts/mjo/data/reference/earth_rotation.csv.gz \
                scripts/mjo/data/reference/earth_rotation_water.csv.gz scripts/mjo/data/reference/torque_daily_recent.csv.gz \
                scripts/mjo/data/reference/torque_forecast_archive_ifs.nc scripts/mjo/data/reference/lod_prediction_archive.csv.gz \
-               scripts/mjo/data/reference/torque_range_forecasts_ifs.csv.gz"
+               scripts/mjo/data/reference/torque_range_forecasts_ifs.csv.gz \
+               scripts/mjo/data/reference/gwd_forecast_archive.csv.gz"
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" --ignore-failed-read $OUT 2>/dev/null || true
           for i in 1 2 3 4 5; do

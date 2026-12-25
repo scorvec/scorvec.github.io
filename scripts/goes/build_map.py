@@ -10,6 +10,8 @@ each entry its lines, each a point count followed by the points as steps from th
 steps zigzag-coded, in half pixels (0.25 km).
 places.json: [name, x, y, rank, kind, big], the most important first; rank is the web-map zoom it is named from, kind 0
 country, 1 capital, 2 city; big: a million people or more.
+basins.bin, basins.json: the hydropower basins of Central and South America, a layer of their own (hydro_basins.json:
+each the HydroBASINS units that drain to its dam). Lines as above; names as [name, x, y, rank].
 
     python scripts/goes/build_map.py --out assets/goes/map
 """
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 import struct
 import sys
 from pathlib import Path
@@ -33,7 +36,7 @@ from grid import N, project
 CELLS = 8
 LAYERS = (("coast", "ne_10m_coastline"), ("coast", "ne_10m_lakes"), ("border", "ne_10m_admin_0_boundary_lines_land"),
           ("state", "ne_10m_admin_1_states_provinces_lines"))  # fmt: skip
-NAMES = ("coast", "border", "state")
+NAMES = ("coast", "border", "state", "basin")
 SIZES = (5e6, 2e6, 1e6, 5e5, 2e5, 1e5, 5e4)  # people for a city to be named from web-map zoom 2, 3, 4 ...
 STATES = {"USA", "CAN", "MEX", "BRA", "ARG"}
 
@@ -106,6 +109,27 @@ def pack(layers: dict[str, list[np.ndarray]], tol: float, least: float, dst: Pat
     print(f"{dst.name}: {sum(c[3] for c in head)} points, {dst.stat().st_size / 1e3:.0f} kB")
 
 
+def basins() -> tuple[list[np.ndarray], list]:
+    """Every basin's outline on the disc, and its name at the middle of it, the largest basins named first."""
+    lines, names = [], []
+    for b in json.loads((Path(__file__).parent / "hydro_basins.json").read_text())["basins"]:
+        rings = []
+        for r in b["rings"]:
+            a = np.radians(np.array(r, float))
+            rings.append(np.stack(project(a[:, 0], a[:, 1])[:2], 1))
+        lines += rings
+        x, y = middle(max(rings, key=len))
+        names.append([b["name"], round(x), round(y), round(9 - math.log2(b["km2"] / 1000) / 2, 2)])
+    return lines, sorted(names, key=lambda n: n[3])
+
+
+def middle(ring: np.ndarray) -> np.ndarray:
+    """The centre of a polygon's area."""
+    x, y = ring.T
+    cross = x * np.roll(y, -1) - np.roll(x, -1) * y
+    return np.array([((x + np.roll(x, -1)) * cross).sum(), ((y + np.roll(y, -1)) * cross).sum()]) / (3 * cross.sum())
+
+
 def places() -> list:
     out = []
     for f in get(NE.format("ne_10m_admin_0_countries"))["features"]:
@@ -151,6 +175,9 @@ def main() -> None:
         layers.setdefault(name, []).extend(lines_on_disc(name, source))
     pack(layers, 5.0, 24, a.out / "map0.bin")
     pack(layers, 0.6, 2, a.out / "map1.bin")
+    lines, names = basins()
+    pack({"basin": lines}, 1.2, 2, a.out / "basins.bin")
+    (a.out / "basins.json").write_text(json.dumps(names, separators=(",", ":"), ensure_ascii=False))
     rows = places()
     (a.out / "places.json").write_text(json.dumps(rows, separators=(",", ":"), ensure_ascii=False))
     print(f"places.json: {len(rows)} names, {(a.out / 'places.json').stat().st_size / 1e3:.0f} kB")
