@@ -736,7 +736,7 @@ def database(derived: Path, have: Path | None) -> dict:
         t = pd.concat([pd.read_parquet(f, columns=["model", "init"]).drop_duplicates() for f in files])
         out["models"] = {str(m): D.run_span(sorted(g["init"].unique())) for m, g in t.groupby("model", observed=True)}
     ens = {}
-    for name, code in Z.E.SCORED.items():
+    for name, code in Z.E.ENSEMBLES.items():
         # a run made again has its first version there too, as <init>.v1.parquet
         if inits := sorted(m[1] for n in names if (m := re.fullmatch(rf"ens-sfc-{code}_(\d{{10}})\.parquet", n))):
             ens[name] = D.run_span([pd.to_datetime(i, format="%Y%m%d%H") for i in inits])
@@ -1304,12 +1304,11 @@ MIN_BIN = 30  # cases a reliability bin needs before it is published; and the ev
 def ens_window(derived: Path, runs: int | None) -> tuple[pd.DataFrame, pd.DataFrame, list, dict] | None:
     """The window's per-run sums and reliability counts on the runs that every ensemble it scores has (``ens_verify
     .ens_card``'s), with the wind at each level from its components."""
-    sums = Z.E.run_sums(derived)
-    inits = list(sums)
+    inits = sorted(f.stem.split("_")[1] for f in derived.glob("ens-stats_*.parquet"))
     if not (use := D.picked(inits, runs)):  # a window once the database holds it (ens_verify.windows)
         return None
-    stats = pd.read_parquet([derived / f"ens-stats{sums[i]}_{i}.parquet" for i in use])
-    rel = pd.read_parquet([derived / f"ens-rel{sums[i]}_{i}.parquet" for i in use])
+    stats = pd.read_parquet([derived / f"ens-stats_{i}.parquet" for i in use])
+    rel = pd.read_parquet([derived / f"ens-rel_{i}.parquet" for i in use])
     models, used, left_out = D.window_runs(stats)
     if not used:
         return None

@@ -16,7 +16,6 @@ MODEL = {
     "gfs": "#5a6f2b",
     "geps": "#2f7d4f",
     "gdps": "#6b4c9a",
-    "wn2": "#a8438a",
     "geosfp": "#b0306a",
     "geos": "#b0306a",
 }

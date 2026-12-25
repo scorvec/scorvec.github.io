@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """The ensembles in the verification database: ECMWF's IFS and AIFS ensembles, NCEP's GEFS and ECCC's GEPS, every
-member, against the same observations as the deterministic models (scripts/verify/mverify_scores.py), to day 15; and
-Google DeepMind's WeatherNext 2 (WN2) from Earth Engine (wn2_ee.py), from WN2_START against the stations and radiosondes
-only (it has no 2 m dew point, and its rain is not fetched).
+member, against the same observations as the deterministic models (scripts/verify/mverify_scores.py), to day 15.
 
 Downloads only the fields that are scored, for every member (byte ranges from each file's index; a GEPS file holds one
 field's members), at 00Z of each day of the forecast:
@@ -18,7 +16,7 @@ Every model is averaged onto the deterministic scores' 0.5 deg grid first (mveri
 
 Pairs are matched as mverify_scores.matched does (all of them, ``kept`` marking mverify's default cuts), and the
 members of each case kept as one row (mverify.ensemble.summarise): ens-sfc-<m>_<init>.parquet (stations and gauges),
-ens-raob-<m>_ (radiosondes) and ens-rain-<m>_ (Stage IV cells), m = ifs, aifs, gefs, geps, wn2, written to --archive-out for
+ens-raob-<m>_ (radiosondes) and ens-rain-<m>_ (Stage IV cells), m = ifs, aifs, gefs, geps, written to --archive-out for
 the monthly releases verify-db-YYYY-MM (scripts/verify/verifydb.sh). One run of one model at a time, so a runner's disk
 holds any backfill. ``stats`` then sums each run's cases, on the sample every ensemble of the run has, into
 ens-stats_<init>.parquet (``run_stats``) and, station by station for the bias maps and the country series, into
@@ -27,8 +25,6 @@ keeps it (about 50 days). A run summed before the station sums existed gets them
 sample are kept beside them (ens-gauge_<init>.parquet, ``gauge_cases``): a 24 h gauge total can fail quality control
 after its run was archived (gauge_qc.py), and ``windows`` first makes the gauge sums again without the totals that
 have (``regauge``). An ensemble without a variable in a run leaves the others' sample of it alone (``sampled``).
-These sums are of the four and never wait for WN2: once a run has its WN2 cases as well, the sums of the five are made
-beside them (ens-stats2_ and ens-rel2_<init>.parquet), and a window reads those where a run has them (``run_sums``).
 
 ``match --revise`` matches runs the database holds again, for verifydb.sh revise; once every ensemble of such a run is
 revised, its sums are due again (``ready``).
@@ -57,9 +53,7 @@ import numpy as np
 import obs_check
 import pandas as pd
 
-ENSEMBLES = G.ENSEMBLES  # open data, whose sums are ens-stats_
-SCORED = {**ENSEMBLES, "WN2": "wn2"}  # and from Earth Engine
-WN2_START = "2026111000"  # WN2's first run in the database
+ENSEMBLES = G.ENSEMBLES
 LEADS = range(24, 361, 24)  # 00Z of every day to day 15
 RAIN_STEP = {"IFS-ENS": 12, "AIFS-ENS": 12, "GEFS": 6, "GEPS": 12}  # hours between the precipitation fields
 RAIN_ENDS = range(24, 361, 12)  # ends of the 24 h totals: the gauges' 00Z and 12Z days and Stage IV's 12Z days
@@ -184,37 +178,11 @@ def rain_leads(model: str) -> list[int]:
     return list(range(RAIN_STEP[model], max(LEADS) + 1, RAIN_STEP[model]))
 
 
-def wn2_cases(init: str, work: Path, store) -> dict[str, pd.DataFrame]:
-    """One WN2 run's cases: sfc (stations) and raob, from one file a lead (wn2_ee)."""
-    import wn2_ee as W
-    from mverify.ensemble import summarise
-
-    t = pd.to_datetime(init, format="%Y%m%d%H")
-    if not W.public(t, max(LEADS)):
-        raise RuntimeError(f"WN2 {init}: day 15 is not 48 h past yet (only the CC BY 4.0 data is fetched)")
-    W.init()
-    W.budget()
-    root = work / SCORED["WN2"] / init
-    static = W.static(root / "static.nc", t)
-    out: dict[str, list[pd.DataFrame]] = {"sfc": [], "raob": []}
-    for lead in LEADS:
-        f = W.write_lead(root / f"fields_{lead:03d}.nc", t, lead, W.lead_fields(t, lead))
-        fc = D.opened([static, f], "WN2")
-        for kind, network in (("sfc", "GHCNH"), ("raob", "RAOB")):
-            out[kind].append(summarise(D.matched(fc, store, [network])))
-        f.unlink()
-        print(f"WN2 {init} +{lead} h matched", flush=True)
-    shutil.rmtree(root)
-    return {k: D._cat(v) for k, v in out.items()}
-
-
 def run_cases(model: str, init: str, work: Path, store, scorer: G.Scorer | None = None) -> dict[str, pd.DataFrame]:
     """One run's cases (mverify.ensemble.summarise): sfc (stations and gauges), raob and rain (Stage IV cells); with
     ``scorer`` its days are scored against IMERG as well."""
     from mverify.ensemble import CELL, summarise
 
-    if model == "WN2":
-        return wn2_cases(init, work, store)
     root = work / ENSEMBLES[model] / init
     static = fetch(model, init, 0, "static", root / "static.grib2")
     out: dict[str, list[pd.DataFrame]] = {"sfc": [], "raob": [], "rain": []}
@@ -254,15 +222,7 @@ def run_rain(model: str, init: str, work: Path, scorer: G.Scorer) -> None:
 
 
 def file_of(kind: str, model: str, init: str) -> str:
-    return f"ens-{kind}-{SCORED[model]}_{init}.parquet"
-
-
-def run_sums(derived: Path) -> dict[str, str]:
-    """{init: "" or "2"}, the runs with sums in ``derived`` in order: "2" where those with WN2 are there."""
-    return {
-        i: "2" if (derived / f"ens-stats2_{i}.parquet").exists() else ""
-        for i in sorted(f.stem.split("_")[1] for f in derived.glob("ens-stats_*.parquet"))
-    }
+    return f"ens-{kind}-{ENSEMBLES[model]}_{init}.parquet"
 
 
 def held(model: str, init: str, have: set[str]) -> bool:
@@ -281,7 +241,7 @@ def match(a) -> None:
                 continue
             if not a.revise and obs_check.waits(store, init, LEADS[-1] // 24):
                 continue
-            scorer = G.Scorer(a.model, init, G.Truth(a.imerg)) if a.imerg and a.model in ENSEMBLES else None
+            scorer = G.Scorer(a.model, init, G.Truth(a.imerg)) if a.imerg else None
             for kind, frame in run_cases(a.model, init, a.work, store, scorer).items():
                 if not frame.empty:
                     frame.to_parquet(a.archive_out / file_of(kind, a.model, init), compression="zstd")
@@ -401,13 +361,14 @@ def gauge_cases(sfc: list[Path]) -> pd.DataFrame:
 
 def regauge(derived: Path) -> None:
     """The ensembles' gauge sums without the totals that have failed quality control, as mverify_scores.regauge:
-    the sums in ``derived`` (``run_sums``) of a run with a failed total among its gauge cases
-    (ens-gauge_<init>.parquet, the same with WN2, which has none) take their gauge rows from the cases that are left, and those of a run whose gauge
+    the ens-stats_ and ens-rel_<init>.parquet in ``derived`` of a run with a failed total among its gauge cases
+    (ens-gauge_<init>.parquet) take their gauge rows from the cases that are left, and those of a run whose gauge
     cases the database does not hold have none."""
     from mverify import scores
 
     failed = gauge_qc.Failed(derived)
-    for init, v in run_sums(derived).items():
+    for f in sorted(derived.glob("ens-stats_*.parquet")):
+        init = f.stem.split("_")[1]
         if (cases := failed.left(derived / f"ens-gauge_{init}.parquet")) is None:
             continue
         rng = np.random.default_rng(int(init))
@@ -415,7 +376,7 @@ def regauge(derived: Path) -> None:
         regions = [rc for rc in regions if not rc.empty]
         new = {"stats": [_sums(rc, rng) for rc in regions], "rel": [_reliability(rc) for rc in regions]}
         for kind, frames in new.items():
-            path = derived / f"ens-{kind}{v}_{init}.parquet"
+            path = derived / f"ens-{kind}_{init}.parquet"
             D.write_sums(D.with_gauges(pd.read_parquet(path), D._cat(frames)), path)
     print(f"ensemble gauges: {failed}", flush=True)
 
@@ -447,24 +408,9 @@ def ready(have: set[str], today: pd.Timestamp) -> dict[str, list[str]]:
     return out
 
 
-def ready_wn2(have: set[str], due: dict[str, list[str]]) -> dict[str, list[str]]:
-    """The runs whose sums with WN2 are due, with their ensembles: its cases are in, and the sums of the four are and
-    are not about to be made again."""
-    out = {}
-    for n in sorted(have):
-        init = n.split("_")[-1][:10]
-        if n != file_of("sfc", "WN2", init) or not held("WN2", init, have) or init in due:
-            continue
-        if f"ens-stats_{init}.parquet" in have and f"ens-stats2_{init}.parquet" not in have:
-            out[init] = [m for m in SCORED if held(m, init, have)]
-    return out
-
-
 def stats(a) -> None:
     have = set(a.have.read_text().split()) if a.have and a.have.exists() else set()
     due = ready(have, pd.Timestamp.now(tz="UTC").tz_localize(None).normalize())
-    wn2 = ready_wn2(have, due)
-    due |= wn2
     # the station sums alone are due
     summed = {i for i in due if f"ens-stats_{i}.parquet" in have and f"ens-stn_{i}.parquet" not in have}
     if a.list:  # the files each due run's sums are made from, for the workflow to download
@@ -482,11 +428,6 @@ def stats(a) -> None:
         }
         if init not in summed:
             s, r = run_stats({k: v for k, v in paths.items() if v}, init)
-            if init in wn2:
-                D.write_sums(s, a.archive_out / f"ens-stats2_{init}.parquet")
-                D.write_sums(r, a.archive_out / f"ens-rel2_{init}.parquet")
-                print(f"{init}: sums of {', '.join(models)}", flush=True)
-                continue
             D.write_sums(s, a.archive_out / f"ens-stats_{init}.parquet")
             D.write_sums(r, a.archive_out / f"ens-rel_{init}.parquet")
             D.write_gauges(gauge_cases(paths["sfc"]), a.archive_out, init, "ens-gauge")
@@ -615,14 +556,13 @@ def windows(a) -> None:
     from mverify import report
 
     regauge(a.derived)
-    sums = run_sums(a.derived)
-    inits = list(sums)
+    inits = sorted(f.stem.split("_")[1] for f in a.derived.glob("ens-stats_*.parquet"))
     for runs in WINDOWS:
         if len(inits) < (runs or D.ALL_MIN):
             continue
         use = inits[-runs:] if runs else inits
-        stats = pd.read_parquet([a.derived / f"ens-stats{sums[i]}_{i}.parquet" for i in use])
-        rel = pd.read_parquet([a.derived / f"ens-rel{sums[i]}_{i}.parquet" for i in use])
+        stats = pd.read_parquet([a.derived / f"ens-stats_{i}.parquet" for i in use])
+        rel = pd.read_parquet([a.derived / f"ens-rel_{i}.parquet" for i in use])
         if (card := ens_card(stats, rel)) is None:
             continue
         report.write_json(card, D.OUT_DIR / f"ens_scores_{runs or 'all'}.json")
@@ -640,7 +580,7 @@ def main() -> None:
     g = sub.add_parser("rain", help="the global rain sums alone, of runs matched before the database kept them")
     g.add_argument("--imerg", type=Path, required=True, help="IMERG's days (imerg_<YYYYMMDD>.npz)")
     for p in (m, g):
-        p.add_argument("--model", required=True, choices=list(SCORED if p is m else ENSEMBLES))
+        p.add_argument("--model", required=True, choices=list(ENSEMBLES))
         p.add_argument("--inits", nargs=2, required=True, metavar=("FIRST", "LAST"), help="00Z runs, YYYYMMDDHH")
         p.add_argument("--work", type=Path, required=True, help="download directory")
     s = sub.add_parser("stats", help="each run's sums once its ensembles are in")
@@ -648,7 +588,7 @@ def main() -> None:
     s.add_argument("--init", help="only this run (YYYYMMDDHH)")
     s.add_argument("--list", action="store_true", help="print each due run and the files its sums are made from")
     w = sub.add_parser("windows", help="the scorecards of windows of runs, from the runs' sums")
-    w.add_argument("--derived", type=Path, required=True, help="the ens-stats(2), ens-rel(2), ens-gauge and list files")
+    w.add_argument("--derived", type=Path, required=True, help="the ens-stats, ens-rel, ens-gauge and list files")
     for p in (m, g, s):
         p.add_argument("--have", type=Path, help="names of the files the database holds, one per line")
         p.add_argument("--archive-out", type=Path, required=True, help="where the files to add are written")
