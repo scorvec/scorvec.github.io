@@ -136,6 +136,8 @@ scripts/strat/*
 !scripts/strat/reflection_layer.py
 !scripts/strat/reflection_past.py
 !scripts/strat/wave_pattern.py
+!scripts/strat/wave_pattern_check.py
+!scripts/strat/wave_pattern.py
 !scripts/strat/reflection_schematic.py
 !scripts/strat/reflection_members.py
 !scripts/strat/build_reflection_after.py

@@ -1,0 +1,37 @@
+name: Week after a high reflection index - checked on CMIP6
+
+# scripts/strat/wave_pattern_check.py on the daily maps kept as artifacts by an earlier run. Prints its result. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'The run holding the wave_* artifacts'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat/wave_pattern.py
+            scripts/strat/wave_pattern_check.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wave_*
+          path: runs
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - run: python scripts/strat/wave_pattern_check.py --runs runs
