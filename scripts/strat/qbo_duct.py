@@ -96,6 +96,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
 
+import bdc_forecast
 import secondary_circ
 
 house.apply()
@@ -469,6 +470,7 @@ def compute_epflux_gefs(date, hh, steps, procs=None, members=None):
     mems = members or GEFS_MEMBERS
     jobs = [(date, hh, m, h, KMAX) for h in steps for m in mems]
     sums, levs_seen, lat, nbytes, t0 = {}, set(), None, 0, time.time()
+    each = {}  # member -> {(step, level): [uv, vth, th, u]}, the stratosphere's, for bdc_forecast.py
     done_by_step = {}
     import multiprocessing as mp
 
@@ -479,7 +481,7 @@ def compute_epflux_gefs(date, hh, steps, procs=None, members=None):
         for fu in as_completed(futs):
             j = futs[fu]
             try:
-                h, _mem, la, per, nb = fu.result()
+                h, mem, la, per, nb = fu.result()
             except Exception as e:  # noqa: BLE001
                 print(f"  GEFS {j[2]} f{j[3]:03d}: skipped ({str(e)[:80]})", flush=True)
                 continue
@@ -487,6 +489,8 @@ def compute_epflux_gefs(date, hh, steps, procs=None, members=None):
                 lat = la
             nbytes += nb
             for lev, q in per.items():
+                if lev in bdc_forecast.GEFS_LEVS:
+                    each.setdefault(mem, {})[(h, lev)] = q[1:5]
                 s = sums.setdefault((h, lev), [0, 0.0, 0.0, 0.0, 0.0, 0.0])
                 s[0] += 1
                 for i in range(1, 6):
@@ -507,7 +511,7 @@ def compute_epflux_gefs(date, hh, steps, procs=None, members=None):
         if s[0] == nmax:
             acc[(h, lev)] = [s[0]] + [x / s[0] for x in s[1:]]
     by_step, nmem = _finish(acc, levs_seen, lat, steps)
-    stats = dict(bytes=nbytes, seconds=time.time() - t0, jobs=len(jobs))
+    stats = dict(bytes=nbytes, seconds=time.time() - t0, jobs=len(jobs), each=each)
     return by_step, nmem, lat, stats
 
 
@@ -642,6 +646,19 @@ def render_frame(fields, lat, out, title, sub, credit, xlim=(-90.0, 90.0)):
     fig.savefig(out, dpi=115)
     plt.close(fig)
     return int(capped.sum())
+
+
+def by_member(each, steps):
+    """The members' quadratics as bdc_forecast.gefs takes them; a member short of a step or a level is left out."""
+    lev = np.array(bdc_forecast.GEFS_LEVS, float)
+    whole = {m: q for m, q in each.items() if all((s, p) in q for s in steps for p in lev)}
+    return {
+        m: (
+            lev,
+            {k: np.array([[q[(s, p)][i] for p in lev] for s in steps]) for i, k in enumerate(("uv", "vth", "th", "u"))},
+        )
+        for m, q in sorted(whole.items())
+    }
 
 
 def render_epflux(by_step, nmem, lat, S, base, model="gefs", waves="1-3"):
@@ -981,6 +998,7 @@ def main():
     render_epflux(by_step, nmem, lat, S, base, "gefs", args.waves)
     render_refractive(by_step, nmem, lat, base)
     secondary_circ.render(by_step, nmem, lat, base, REPO)
+    bdc_forecast.gefs(by_member(st["each"], S), lat, base, REPO / "assets" / "sst")
 
 
 if __name__ == "__main__":

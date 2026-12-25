@@ -64,7 +64,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import bdc_dc as B  # (shared constants, readers, statistics)
+import bdc_dc as B  # (shared readers, statistics; it puts scripts/lib on the path)
+from residual_circ import A_E, G, K, OM, P0
 
 OUT = HERE / "data" / "mbudget"
 TAIL = OUT / "tail"  # one npz per GEOS FP analysis day (the published cache)
@@ -72,7 +73,6 @@ FCST = OUT / "fcst"
 REF = HERE / "reference" / "mbudget_clim.npz"
 
 LEVS = B.LEVS
-A_E, G, K, P0, OM = B.A_E, B.G, B.K, B.P0, B.OM
 H_SCALE = 7000.0
 NV_LEV = slice(4, 43)  # native levels 5..43: 0.078 -> 226 hPa (brackets 0.1-200)
 P_NV = B.P_NATIVE[4:43]

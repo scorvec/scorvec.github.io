@@ -534,6 +534,7 @@ jobs:
           : > /tmp/ep.list
           for p in assets/sst/anim/epflux_gefs assets/sst/anim/epflux_gefs_manifest.json \
                    assets/sst/anim/balance_gefs assets/sst/anim/balance_gefs_manifest.json \
+                   assets/sst/bdc_gefs_w1.webp assets/sst/bdc_gefs_w2.webp \
                    assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json; do
             [ -e "$p" ] && echo "$p" >> /tmp/ep.list
           done
@@ -627,7 +628,7 @@ jobs:
                    assets/sst/pacjet_aifs_*.webp assets/sst/pacjet_torque.webp assets/sst/pacjet_impacts_*.webp assets/sst/jets.webp \
                    assets/sst/pacjet_drivers.webp \
                    assets/sst/data/pacjet_aifs.json assets/sst/data/pacjet_analysis.json \
-                   assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json \
+                   assets/sst/refractive_gefs.webp assets/sst/data/refractive_gefs.json assets/sst/bdc_gefs_w*.webp \
                    assets/sst/data/runs/*_aifs.json assets/sst/runs/*_aifs.webp \
                    assets/sst/aifsc_drip.webp assets/sst/aifsc_drip_change.webp assets/sst/data/aifsc_drip.json \
                    assets/sst/data/runs/*_aifsc.json assets/sst/runs/*_aifsc.webp; do

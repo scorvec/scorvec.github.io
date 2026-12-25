@@ -106,6 +106,7 @@ jobs:
             python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") $([ -s "$Z500" ] && echo --z500 "$Z500") $([ -s /tmp/subs/aifssubs_drift_t2m.npz ] && echo --drift /tmp/subs/aifssubs_drift_t2m.npz) --out-dir assets/aifssubs/anim ${{ inputs.card && '--card assets/site/cards/stratosphere_members.webp' || '' }} || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
           fi
           python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
+          python scripts/strat/bdc_forecast.py --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS Brewer-Dobson circulation failed: the previous figures stay"
       - name: US degree days by CPC's method (for start dates the winter hindcast covers)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

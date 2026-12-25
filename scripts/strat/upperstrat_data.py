@@ -358,7 +358,7 @@ def gefs_step(args):
     return mem, fh, _pack(zon, levels, maps), None
 
 
-GDPS_VAR = {"t": "AirTemp", "u": "WindU"}
+GDPS_VAR = {"t": "AirTemp", "u": "WindU", "z": "GeopotentialHeight"}
 
 
 def gdps_file(date: str, hour: str, fh: int, var: str, L: float):
@@ -371,7 +371,7 @@ def gdps_file(date: str, hour: str, fh: int, var: str, L: float):
 
 def gdps_step(date: str, hour: str, fh: int):
     levels = MODELS["gdps"]["levels"]
-    jobs = [(v, L) for L in levels for v in ("t", "u")]
+    jobs = [(v, L) for L in levels for v in ("t", "u")] + [("z", L) for L in MAP_LEVELS]
     with ThreadPoolExecutor(6) as ex:
         res = dict(zip(jobs, ex.map(lambda j: gdps_file(date, hour, fh, *j), jobs)))
     zon = {
@@ -381,7 +381,7 @@ def gdps_step(date: str, hour: str, fh: int):
         }
         for L in levels
     }
-    return _pack(zon, levels, None)
+    return _pack(zon, levels, {(v, L): to_maps(*res[(v, L)]) for L in MAP_LEVELS for v in ("z", "t")})
 
 
 class Geos:
@@ -477,12 +477,12 @@ def map_array(mp: dict) -> np.ndarray:
 
 
 def step_fields(mp: dict) -> dict:
-    """One step's maps and column() fields, each (hemi, ...)."""
-    return {"maps": map_array(mp), **{k: np.array([mp[k][h] for h in HEMIS], "float32") for k in COLUMN}}
+    """One step's maps and, where the model has them, its column() fields, each (hemi, ...)."""
+    return {"maps": map_array(mp), **{k: np.array([mp[k][h] for h in HEMIS], "float32") for k in COLUMN if k in mp}}
 
 
 def save(out_dir: Path, model: str, date: str, hour: str, U, T, members: list[str], leads_h, note="", fields=None):
-    """U/T (hemi, member, lead, level); fields: {name: (hemi, day, ...)}, the maps and sections of GEFS and GFS (an
+    """U/T (hemi, member, lead, level); fields: {name: (hemi, day, ...)}, the maps of GEFS, GFS and GDPS and the sections of the first two (an
     ensemble's are its members' mean; sd_t, sd_w, sd_w10 and sd_ores the members' standard deviation of the temperature
     maps and of those fields)."""
     out_dir.mkdir(parents=True, exist_ok=True)

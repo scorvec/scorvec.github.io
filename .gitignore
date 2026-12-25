@@ -129,6 +129,7 @@ scripts/strat/*
 !scripts/strat/heatflux_map.py
 !scripts/strat/strat_ens.py
 !scripts/strat/bdc_dc.py
+!scripts/strat/bdc_forecast.py
 !scripts/strat/momentum_budget.py
 !scripts/strat/build_vt100_clim.py
 !scripts/strat/heatflux100_bias.py
@@ -216,6 +217,8 @@ scripts/strat/*
 !scripts/strat/reference/cmip6_coupling_log.json
 !scripts/strat/reference/eddy_feedback.json
 !scripts/strat/reference/eddy_feedback_gefs.json
+!scripts/strat/reference/bdc_normal_merra2.npz
+!scripts/strat/reference/bdc_normal_aifssubs.npz
 
 # local archives, caches and runtime state
 local_archive/

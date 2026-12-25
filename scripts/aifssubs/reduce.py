@@ -138,6 +138,17 @@ UPPER_MAPS = [5.0, 2.0]
 KAPPA = 0.2854  # run.py's potential temperature
 
 
+PSI_WEEKS = ((1, 7), (8, 14), (15, 21), (22, 28), (29, 35), (36, 42), (43, 46))  # bdc_forecast.WEEKS
+
+
+def week_psi(ep, first, last):
+    """The residual circulation of a member's days first to last, (level from 2 to 200 hPa, latitude 90S -> 90N)."""
+    from residual_circ import weekly_psi
+
+    fields = (ep[f"ep_{k}"] for k in ("u", "uv", "vth", "th"))
+    return weekly_psi(ep["ep_lat"], ep["ep_lev"], *fields, np.arange(first - 1, last))[1]
+
+
 def upper_member(path, days):
     """A member's (u at 60 deg, polar-cap temperature), each (hemisphere, day, level of UPPER), and its maps (hemisphere,
     day, height or temperature, level of UPPER_MAPS, latitude 20 -> 90 deg, longitude), 1 deg; and its temperature by level (hemisphere, day,
@@ -241,6 +252,7 @@ def reduced(path):
     st, levs, ep = strat_member(path, GD.DAYS)
     one |= {f"s_{k}": v for k, v in st.items()}
     one["s_aam"] = momentum(ep["ep_u"], ep["ep_bg"], ep["ep_lev"], ep["ep_lat"])
+    one["s_psi"] = np.stack([week_psi(ep, a, b) for a, b in PSI_WEEKS])
     one["x_u60"], one["x_capT"], up, cut, zonal = upper_member(path, GD.DAYS)
     ep |= {"up": up.astype("float32"), "up_t2": up[:, :, 1] ** 2, "up_cut": cut, "up_zonal": zonal}
     return {k: v.astype("float32") for k, v in one.items()}, {t: r[f"d_{t}"] for t in GD.TABLE}, levs, ep

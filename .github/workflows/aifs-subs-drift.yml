@@ -4,6 +4,7 @@ name: AIFS-SUBS drift test
 # With tails=true instead: whether the hindcast makes days of extreme heating demand as often as they happen (tail_test.py).
 # With momentum=true: how far ahead the hindcast forecasts the angular momentum (aam_test.py).
 # With jet=true: how far ahead it forecasts the North Pacific jet (scripts/mjo/src/pacjet_subs.py; result committed).
+# With bdc=true: not a test, the hindcast's normal of the Brewer-Dobson circulation (bdc_forecast.py; committed).
 # With keep=true the drift of the fields the site corrects goes into release aifs-subs-ref-v1, where aifs-subs.yml reads it.
 on:
   workflow_dispatch:
@@ -23,9 +24,43 @@ on:
       jet:
         description: "true: the test of the North Pacific jet's indices instead (commits its result)"
         default: "false"
+      bdc:
+        description: "true: the hindcast's normal of the Brewer-Dobson circulation instead (commits it)"
+        default: "false"
 permissions:
   contents: write
 jobs:
+  bdc:
+    if: inputs.bdc == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+            scripts/strat
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy scipy pandas numcodecs matplotlib
+      - run: python -u scripts/strat/bdc_forecast.py normal-aifssubs
+      - name: Commit the normal
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/strat/reference/bdc_normal_aifssubs.npz; cp "$F" "$RUNNER_TEMP/"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/$(basename "$F")" "$F"; git add -f "$F"
+            git diff --staged --quiet && exit 0
+            git commit -q -m "Brewer-Dobson circulation: the AIFS-SUBS hindcast's normal by week"
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::push failed"; exit 1
   jet:
     if: inputs.jet == 'true'
     runs-on: ubuntu-latest
@@ -123,7 +158,7 @@ jobs:
           path: aifssubs_aam_*
           retention-days: 30
   test:
-    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true'
+    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true' && inputs.bdc != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:

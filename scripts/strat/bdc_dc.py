@@ -116,6 +116,7 @@ from quantmet.degdays import doy366
 from quantmet.stats import acf_inflation as _acf_inflation, benjamini_hochberg as bh_fdr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from residual_circ import downward_control, fill_tropics
 
 HERE = Path(__file__).resolve().parent
 M2DIR = HERE / "data" / "m2gmi_tem"  # MERRA-2 GMI tem_YYYY.npz + gwd_YYYY.npz (fetch_m2gmi_*.py)
@@ -130,7 +131,6 @@ ASSIM_UDT = f"{NCCS}/GEOS-5/fp/0.25_deg/assim/tavg3_3d_udt_Nv"
 FCAST_NP = f"{NCCS}/GEOS-5/fp/0.25_deg/fcast/inst3_3d_asm_Np"
 M2GMI_NP = f"{NCCS}/merra2_gmi/inst3_3d_met_Np"
 
-A_E, G, K, P0, OM = 6.371e6, 9.80665, 0.2857, 1000.0, 7.292e-5
 # Common pressure levels, top -> bottom (hPa): GEOS FP's Np levels from 0.1 to 200 hPa. MERRA-2 GMI also has 125 and 85
 # hPa; they are dropped so both analyses see the same vertical grid (derivatives and the integral are grid-dependent).
 LEVS = np.array([0.1, 0.3, 0.4, 0.5, 0.7, 1, 2, 3, 4, 5, 7, 10, 20, 30, 40, 50, 70, 100, 150, 200], float)
@@ -194,36 +194,6 @@ def log(*a):
 # ----------------------------------------------------------------------------------------------------------------------
 # Physics
 # ----------------------------------------------------------------------------------------------------------------------
-def downward_control(lat, p_hpa, ubar, tbar, vT, uv, uw, X):
-    """Steady downward control. Inputs on (lev, lat), p ascending (top -> bottom), eddy covariances with omega in Pa/s,
-    X = parameterized drag (m/s^2). Returns psi* (1e9 kg/s) from the total, the resolved EP-flux part and the X part."""
-    phi = np.deg2rad(lat)
-    c = np.cos(phi)
-    cc = np.where(np.abs(c) < 1e-3, 1e-3, c)
-    p = p_hpa * 100.0
-    th = tbar * (P0 / p_hpa)[:, None] ** K
-    vth = vT * (P0 / p_hpa)[:, None] ** K
-    th_p = th / p[:, None] * np.gradient(np.log(th), np.log(p), axis=0)  # through ln theta: theta curves sharply in p
-    th_p = np.where(th_p > -1e-7, -1e-7, th_p)  # stable floor: an unstable mean must not flip v*, w*
-    u_p = np.gradient(ubar, p, axis=0)
-    f = 2 * OM * np.sin(phi)
-    fhat = f[None, :] - np.gradient(ubar * c[None, :], phi, axis=1) / (A_E * cc[None, :])
-    Fphi = A_E * c[None, :] * (u_p * vth / th_p - uv)
-    Fp = A_E * c[None, :] * (fhat * vth / th_p - uw)
-    divF = np.gradient(Fphi * c[None, :], phi, axis=1) / (A_E * cc[None, :]) + np.gradient(Fp, p, axis=0)
-    D_ep = divF / (A_E * cc[None, :])
-    fh = np.where(np.abs(fhat) < 1e-6, np.nan, fhat)
-
-    def integ(Dx):
-        q = Dx / fh
-        cum = np.concatenate(
-            [np.zeros((1, q.shape[1])), np.cumsum(0.5 * (q[1:] + q[:-1]) * np.diff(p)[:, None], axis=0)]
-        )
-        return -(2 * np.pi * A_E * c[None, :] / G) * cum / 1e9
-
-    return integ(D_ep + X), integ(D_ep), integ(X)
-
-
 IDX_LEVS = (100, 70, 50)
 TURN_HALF = 2.0  # the index averages psi* over +-2 deg around each turnaround
 TURN_BAND = (15.0, 60.0)  # deg: where the turnaround latitudes are sought (the annual-mean extrema lie at 23-42 deg)
@@ -979,17 +949,6 @@ def norm_p(z):
     from math import erfc, sqrt
 
     return np.vectorize(lambda x: erfc(abs(x) / sqrt(2)) if np.isfinite(x) else np.nan)(z)
-
-
-def fill_tropics(psi, lat, edge=15.0):
-    """Replace |lat| < edge (downward control undefined as fhat -> 0) by linear interpolation in sin(lat) between the
-    edges - the profile of uniform tropical upwelling."""
-    out = psi.copy()
-    s = np.sin(np.deg2rad(lat))
-    i0, i1 = int(np.argmin(np.abs(lat + edge))), int(np.argmin(np.abs(lat - edge)))
-    w = (s[i0 + 1 : i1] - s[i0]) / (s[i1] - s[i0])
-    out[:, i0 + 1 : i1] = psi[:, [i0]] + (psi[:, [i1]] - psi[:, [i0]]) * w[None, :]
-    return out
 
 
 # ----------------------------------------------------------------------------------------------------------------------

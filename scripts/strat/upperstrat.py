@@ -16,7 +16,7 @@ and the temperature normal of the maps, MERRA-2 as well (reference/upper_t_clim.
                                        first
   anim/upperstrat_maps_manifest.json   the loops' frames
   data/upperstrat.json                 the numbers: day 0/5/10/last per level
-model = gefs | aifssubs | gfs; GEOS FP and GDPS are drawn on the every-model chart alone.
+model = gefs | aifssubs | gfs, and gdps for the first maps; GEOS FP is drawn on the every-model chart alone.
 
 Everything is RAW model output: no model's drift is removed. GEFS's 12Z run stops at day 16, so after it the 35-day
 loops of the 00Z run stay. Nothing above 1 hPa is drawn: GEFS and GDPS publish nothing higher, and the top levels of
@@ -64,7 +64,8 @@ CLIM = HERE / "reference" / "upperstrat_clim.nc"
 T_NORMAL = HERE / "reference" / "upper_t_clim.nc"
 ORDER = ["gefs", "aifssubs", "gfs", "geos", "gdps"]
 ENSEMBLES = ("gefs", "aifssubs")
-OWN = ("gefs", "aifssubs", "gfs")  # the models with charts of their own
+OWN = ("gefs", "aifssubs", "gfs")  # the models with sections of their own
+MAPPED = (*OWN, "gdps")  # those with maps
 NAME = {"gefs": "GEFS", "aifssubs": "AIFS-SUBS", "gfs": "GFS", "geos": "GEOS FP", "gdps": "GDPS"}
 COL = {m: palette.MODEL[m] for m in ORDER}
 INK, MUTED, GRID, CLIMC, BAND = "#1c2430", "#6f6b64", "#d9dde2", "#6f6b64", "#e6e8ec"
@@ -857,10 +858,12 @@ def main() -> int:
         man = json.loads(mpath.read_text()) if mpath.exists() else {"regions": {}}
         man.update({"ver": f"{max(M[m]['init'] for m in M):%Y%m%d%H}", "selectorLabel": "Model"})
         man["default"] = "upperstrat_gefs_nh"
-        man["regions"] = {k: v for k, v in man["regions"].items() if k.split("_")[-2] in OWN}
+        man["regions"] = {k: v for k, v in man["regions"].items() if k.split("_")[-2] in MAPPED}
         normal = Normal()
-        for m, hemi in itertools.product(own, UD.HEMIS):
-            loops = {"": partial(model_maps, m, M, hemi, normal), "isen_": partial(isentrope_sections, m, M, hemi)}
+        for m, hemi in itertools.product([m for m in MAPPED if m in M and M[m]["maps"] is not None], UD.HEMIS):
+            loops = {"": partial(model_maps, m, M, hemi, normal)}
+            if M[m]["cut"] is not None:
+                loops["isen_"] = partial(isentrope_sections, m, M, hemi)
             if M[m]["w"] is not None:
                 loops["sink_"] = partial(sinking_maps, m, M, hemi, normal)
                 loops["ageo_"] = partial(ageo_maps, m, M, hemi)
