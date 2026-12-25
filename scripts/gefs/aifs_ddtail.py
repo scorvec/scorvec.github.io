@@ -19,8 +19,8 @@ The index is the chance over all the days, kept run by run in the data file so t
     python aifs_ddtail.py --date 20261223 --work DIR --site SITE     (after aifs_degdays.py, with its files)
     -> assets/aifssubs/aifssubs_ddtail.webp, assets/aifssubs/data/aifssubs_ddtail.json
 
---record-only adds the run to the data file without the figure: the page goes without the product until the model's
-daily extremes have been tested member by member in its hindcast (hindcast.py daily).
+The figure leads with the cold tail; the warm one is in its first panel, its text and the data file. The model's hindcast
+has such days about as often as CPC's record of the same dates, cold and warm (scripts/aifssubs/tail_test.py).
 """
 
 from __future__ import annotations
@@ -127,10 +127,9 @@ def against(share: float, usual: float, n: int) -> str:
 
 
 def headline(total) -> str:
-    """The verdict in words, in one clause where both tails say the same."""
-    said = {"lower": "lower than normal", "higher": "higher than normal", "near": "near normal"}
-    cold, warm = (said[total[side]["verdict"]] for side in SIDES)
-    return f"Cold and warm tail risk both {cold}" if cold == warm else f"Cold tail risk {cold}, warm tail risk {warm}"
+    """The cold tail's verdict in words."""
+    said = {"lower": "below average", "higher": "above average", "near": "near average"}
+    return f"Cold tail risk {said[total['cold']['verdict']]} for this time of year"
 
 
 def periods(days, z, before, record: Record) -> list:
@@ -193,72 +192,53 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=4, frameon=False)
 
     ax = axes[1]
-    x, wide = np.arange(len(weeks)), 0.32
-    for k, (side, (_, side_colour)) in enumerate(SIDES.items()):
-        at = x + (k - 0.5) * (wide + 0.04)
-        ax.bar(at, [w[side]["chance"] for w in weeks], wide, color=side_colour, label=f"{side} day, this run")
-        ax.hlines(
-            [w[side]["usual"] for w in weeks],
-            at - wide / 2,
-            at + wide / 2,
+    x, wide, cold = np.arange(len(weeks)), 0.5, SIDES["cold"][1]
+    rows = [w["cold"] for w in weeks]
+    ax.bar(x, [r["chance"] for r in rows], wide, color=cold, label="this run")
+    ax.hlines([r["usual"] for r in rows], x - wide / 2, x + wide / 2, color=ink, lw=2.2, label="usual, 1991–2020")
+    held = [(a, r["was"]) for a, r in zip(x, rows) if "was" in r]
+    if held:
+        style = dict(s=70, facecolor="white", edgecolor=ink, lw=1.8, zorder=4, clip_on=False)
+        ax.scatter(*zip(*held), **style, label=f"{was:%-d %b} run")
+    for a, r in zip(x, rows):
+        y = max(r["chance"], r.get("was", 0))
+        y = r["usual"] if y < r["usual"] < y + 0.02 else y  # clear of the usual's mark
+        weight = "bold" if r.get("sure") else "normal"
+        ax.annotate(
+            percent(r["chance"]),
+            (a, y),
+            (0, 9),
+            textcoords="offset points",
+            ha="center",
+            fontsize=12,
+            fontweight=weight,
             color=ink,
-            lw=2.2,
-            label="usual, 1991–2020" if k else None,
         )
-        held = [(a, w[side]["was"]) for a, w in zip(at, weeks) if "was" in w[side]]
-        if held:
-            ax.scatter(
-                *zip(*held),
-                s=70,
-                facecolor="white",
-                edgecolor=ink,
-                lw=1.8,
-                zorder=4,
-                clip_on=False,
-                label=f"{was:%-d %b} run" if k else None,
-            )
-        for a, w in zip(at, weeks):
-            r = w[side]
-            y = max(r["chance"], r.get("was", 0))
-            y = r["usual"] if y < r["usual"] < y + 0.02 else y  # clear of the usual's mark
-            ax.annotate(
-                percent(r["chance"]),
-                (a, y),
-                (0, 9),
-                textcoords="offset points",
-                ha="center",
-                fontsize=12,
-                fontweight="bold" if r.get("sure") else "normal",
-                color=ink,
-            )
-    most = max(max(w[s]["chance"], w[s]["usual"], w[s].get("was", 0)) for w in weeks for s in SIDES)
-    ax.set_ylim(0, max(0.1, most * 1.25))
+    ax.set_ylim(0, max(0.1, 1.25 * max(max(r["chance"], r["usual"], r.get("was", 0)) for r in rows)))
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.yaxis.set_major_locator(MaxNLocator(6, steps=[1, 2, 5, 10]))  # whole per cents
     ax.set_xticks(x, [f"{pd.Timestamp(w['from']):%-d %b} – {pd.Timestamp(w['to']):%-d %b}" for w in weeks])
-    ax.set_title("Chance of at least one 2σ day, by week (bold: changed beyond chance)", loc="left")
+    ax.set_title("Chance of at least one cold day of 2σ or more, by week (bold: changed beyond chance)", loc="left")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False)
 
     ax = axes[2]
     when = pd.to_datetime([h["run"] for h in history])
-    for side, (_, side_colour) in SIDES.items():
-        n, share = np.array([h["members"] for h in history]), np.array([h[side] for h in history])
-        k = np.rint(share * n)
-        lo, hi = np.nan_to_num(beta.ppf(0.025, k, n - k + 1)), np.nan_to_num(beta.ppf(0.975, k + 1, n - k), nan=1.0)
-        nudge = pd.Timedelta(hours=1.5 if side == "warm" else -1.5)
-        ax.errorbar(
-            when + nudge,
-            share,
-            [share - lo, hi - share],
-            color=side_colour,
-            lw=2.4,
-            elinewidth=1.4,
-            capsize=4,
-            marker="o",
-            ms=8,
-            label=f"{side}, with its 95% range",
-        )
-        ax.plot(when, [h[f"{side}_usual"] for h in history], color=side_colour, ls="--", lw=1.8, label=f"usual, {side}")
+    n, share = np.array([h["members"] for h in history]), np.array([h["cold"] for h in history])
+    k = np.rint(share * n)
+    lo, hi = np.nan_to_num(beta.ppf(0.025, k, n - k + 1)), np.nan_to_num(beta.ppf(0.975, k + 1, n - k), nan=1.0)
+    ax.errorbar(
+        when,
+        share,
+        [share - lo, hi - share],
+        color=cold,
+        lw=2.4,
+        elinewidth=1.4,
+        capsize=4,
+        marker="o",
+        ms=8,
+        label="chance, with its 95% range",
+    )
+    ax.plot(when, [h["cold_usual"] for h in history], color=ink, ls="--", lw=1.8, label="usual, 1991–2020")
     ax.set_ylim(0, None)
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.xaxis.set_major_locator(mdates.DayLocator(interval=max(1, len(history) // 10)))
@@ -266,7 +246,7 @@ def figure(init, days, z, before, was, weeks, total, history, out: Path):
     ax.set_xlim(
         when[0] - pd.Timedelta(hours=14), max(when[-1], when[0] + pd.Timedelta(days=6)) + pd.Timedelta(hours=14)
     )
-    ax.set_title(f"Tail risk index run by run: chance of at least one 2σ day in days 1–{SPAN}", loc="left")
+    ax.set_title(f"Cold tail risk run by run: chance of at least one such day in days 1–{SPAN}", loc="left")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False)
 
     def words(side):
@@ -301,7 +281,6 @@ def main() -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--work", required=True, help="the directory aifs_degdays.py reads")
     ap.add_argument("--site", default=str(HERE.parents[1]))
-    ap.add_argument("--record-only", action="store_true", help="the data file only, no figure")
     a = ap.parse_args()
     init, work = pd.Timestamp(a.date), Path(a.work)
     out = Path(a.site) / "assets" / "aifssubs"
@@ -339,10 +318,7 @@ def main() -> int:
         if before:
             both = days.intersection(before[0])
             total[side] |= compare(z[..., days.get_indexer(both)], before[1][..., before[0].get_indexer(both)], sign)
-    if a.record_only:
-        (out / "aifssubs_ddtail.webp").unlink(missing_ok=True)
-    else:
-        figure(init, days, z, before, was, weeks, total, history, out / "aifssubs_ddtail.webp")
+    figure(init, days, z, before, was, weeks, total, history, out / "aifssubs_ddtail.webp")
     store.write_text(
         json.dumps(
             {
@@ -356,7 +332,7 @@ def main() -> int:
             }
         )
     )
-    page.write_text(json.dumps(meta | {"ddtail": not a.record_only}, indent=1))
+    page.write_text(json.dumps(meta | {"ddtail": headline(total)}, indent=1))
     print(total)
     return 0
 
