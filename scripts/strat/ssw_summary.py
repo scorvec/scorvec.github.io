@@ -621,17 +621,10 @@ def references() -> dict:
              for o in ("ssi_d1_30", "ssi_d31_60")}  # fmt: skip
     cmip6 = {f"{t['group']}/{t['outcome']}": {k: t[k] for k in ("mean", "p", "robust")} for t in c["tests"]
              if (t["group"], t["outcome"]) in keep}  # fmt: skip
-    rx = json.loads((REF / "reflection_index.json").read_text())
     return {
         "cmip6_models": len(c["model_years"]),
         "cmip6_model_years": int(sum(c["model_years"].values())),
         "cmip6": cmip6,
-        "messori_era5": {
-            "events": len(rx["events"]),
-            "period": rx["period"],
-            "epo_after": rx["epo_after"],
-            "tna_after": rx["tna_after"],
-        },
         "split_test": SPLIT_TEST,
     }
 

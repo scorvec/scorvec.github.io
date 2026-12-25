@@ -133,6 +133,9 @@ scripts/strat/*
 !scripts/strat/momentum_budget.py
 !scripts/strat/build_vt100_clim.py
 !scripts/strat/reflection.py
+!scripts/strat/reflection_past.py
+!scripts/strat/reflection_members.py
+!scripts/strat/build_reflection_after.py
 !scripts/strat/heatflux100_bias.py
 !scripts/strat/build_hf_warning.py
 !scripts/strat/build_strat_history.py

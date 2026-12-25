@@ -96,6 +96,9 @@ jobs:
           python scripts/aifssubs/momentum.py "$D" --npz "$S" --out assets/aifssubs/data/aifssubs_aam.json || echo "::warning::AIFS-SUBS angular momentum failed: the previous run stays"
           python scripts/strat/heatflux100_ext.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS heat flux failed: the previous figure stays"
           python scripts/strat/reflection_ext.py live --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS reflection index failed: the previous figure stays"
+          if [ -s "/tmp/subs/aifssubs_z500_$D.npz" ] && [ -s "/tmp/subs/aifssubs_low_$D.npz" ]; then
+            python scripts/strat/reflection_members.py --date "$D" --npz "$S" --z500 "/tmp/subs/aifssubs_z500_$D.npz" --low "/tmp/subs/aifssubs_low_$D.npz" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS reflection member maps failed: the previous figure stays"
+          fi
           python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
           # the run in the every-model vortex figure (strat-combine.yml draws it from the record after this workflow)
           python scripts/strat/nh_vortex.py --models aifssubs --cycle "${D}00" --subs /tmp/subs --record-only || echo "::warning::AIFS-SUBS vortex not recorded: the every-model figure keeps the previous run"

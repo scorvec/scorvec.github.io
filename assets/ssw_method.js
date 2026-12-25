@@ -45,8 +45,6 @@
     ref("cm_dir", "bottom-up " + cm("wk100_bu/ssi_d1_30") + " over days 1–30 and " + cm("wk100_bu/ssi_d31_60") + " over days 31–60; top-down " + cm("wk100_td/ssi_d1_30") + " and " + cm("wk100_td/ssi_d31_60") + " (imprint index)");
     ref("cm_shear", cm("shear_neg/ssi_d1_30"));
     ref("cm_abs", "absorbing " + cm("ssw_absorbing/ssi_d31_60") + ", reflecting " + cm("ssw_reflecting/ssi_d31_60") + " over days 31–60");
-    var mx = X.messori_era5, e1 = mx.epo_after.filter(function (w) { return w.days[0] === 1; })[0], t6 = mx.tna_after.filter(function (w) { return w.days[0] === 6; })[0];
-    ref("mx_n", mx.events); ref("mx_epo", e1 ? sg(e1.mean, 2) + "\u00A0sd over days 1–5, p " + e1.p : "–"); ref("mx_tna", t6 ? sg(t6.mean) + "\u00A0K over days 6–12, p " + t6.p : "–");
     var bs = F.skill; ref("bss", bs.all_days.bss.toFixed(2) + " on all days (95\u00A0% range " + bs.all_days.ci95[0].toFixed(2) + "–" + bs.all_days.ci95[1].toFixed(2) + "), "
       + bs.cap_1sd.bss.toFixed(2) + " when the cap is beyond 1\u00A0sd (" + bs.cap_1sd.ci95[0].toFixed(2) + "–" + bs.cap_1sd.ci95[1].toFixed(2) + ")");
     var ei = F.era5_after_ssw; ref("era5_imp", sg(ei.d1_30.mean, 2) + " over days 1–30 (" + ei.d1_30.n + " events, p " + ei.d1_30.t_p.toPrecision(2) + ") and " + sg(ei.d31_60.mean, 2) + " over days 31–60");

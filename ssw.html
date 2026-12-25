@@ -196,6 +196,7 @@
                 <h3>Forecasts</h3>
                 <ul>
                   <li><a href="/ssw.html" aria-current="page"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">Waves turned back down over Canada, and the cold after them</span></a></li>
                   <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
                   <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
                 </ul>
@@ -355,7 +356,8 @@
 
     <section class="chart-card" id="card-kind">
       <div class="chart-card-header"><h2>What kind of event</h2>
-        <p data-k="kind_line">&ndash;</p></div>
+        <p data-k="kind_line">&ndash;</p>
+        <p><span data-k="ref_line"></span> <a href="/reflection.html">Wave reflection</a></p></div>
       <div class="hfx-opts">
         <span class="hfx-row"><span class="seg-label" id="hfxShowL">Show</span><span class="pills" id="hfxShow" role="group" aria-labelledby="hfxShowL"></span></span>
         <span class="hfx-row" id="hfxModelRow"><span class="seg-label" id="hfxModelL">Model</span><span class="pills" id="hfxModel" role="group" aria-labelledby="hfxModelL"></span></span>
@@ -363,17 +365,6 @@
       <div class="img-wrap hfx-wrap" id="hfxWrap"><a href="/stratosphere.html#heatflux"><img src="/assets/sst/heatflux100_nh.webp" alt="100 hPa eddy heat flux, AIFS-ENS, days 1-15" loading="lazy"></a></div>
       <div class="tblwrap"><table class="rec" id="t_wave"></table></div>
       <div class="tblwrap"><table class="rec" id="t_dir"></table></div>
-    </section>
-
-    <section class="chart-card" id="card-reflect">
-      <div class="chart-card-header"><h2>Reflection or absorption</h2>
-        <p data-k="ref_line">&ndash;</p></div>
-      <div class="hfx-opts">
-        <span class="hfx-row"><span class="seg-label" id="rfxShowL">Show</span><span class="pills" id="rfxShow" role="group" aria-labelledby="rfxShowL"></span></span>
-        <span class="hfx-row" id="rfxModelRow"><span class="seg-label" id="rfxModelL">Model</span><span class="pills" id="rfxModel" role="group" aria-labelledby="rfxModelL"></span></span>
-      </div>
-      <div class="img-wrap hfx-wrap" id="rfxWrap"></div>
-      <div class="tblwrap"><table class="rec" id="t_ref"></table></div>
     </section>
 
     <section class="chart-card" id="card-surface">
@@ -389,12 +380,6 @@
     </section>
 
   </div>
-<template id="about-refract">
-<p class="chart-sources">Matsuno, T. (1970), Vertical propagation of stationary planetary waves in the winter Northern Hemisphere, <i>J. Atmos. Sci.</i> 27, 871&ndash;883 &middot; Andrews, D.&nbsp;G., Holton, J.&nbsp;R. and Leovy, C.&nbsp;B. (1987), <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Perlwitz, J. and Harnik, N. (2003), Observational evidence of a stratospheric influence on the troposphere by planetary wave reflection, <i>J. Climate</i> 16, 3011&ndash;3026 &middot; NOAA GEFS (AWS Open Data) &middot; MERRA-2 (NASA GMAO) &middot; updated with each GEFS E&ndash;P flux run</p>
-</template>
-<template id="about-region">
-<p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), 101 members run here each day &middot; GEFS reforecast 2000&ndash;2019 (NOAA, AWS Open Data) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
-</template>
 </main>
 
 <script>
@@ -569,11 +554,7 @@
     set("ref_line", (rv === "reflecting" ? "A reflecting layer with waves coming back down" : rv === "absorbing" ? "Absorption: strong upward wave flux into a vortex with no reflecting layer"
       : "Little upward wave activity") + ". In GEFS the wind at 60°N stays " + (R.shear_min >= 0 ? "stronger" : "weaker") + " at 1\u00A0hPa than at 10\u00A0hPa ("
       + sg(R.shear_min, 0) + " to " + sg(R.shear_max, 0) + "\u00A0m/s; normal " + sg(R.shear_normal, 0) + ")"
-      + "." + (R.event ? " In AIFS-SUBS " + R.event.events + " of " + R.event.members + " members have a regional reflection event by " + md(R.event.to) + "; " + pct(R.event.usual) + " of past winters had one in those weeks." : ""));
-    table("t_ref", ["model", "lowest zonal-mean flux (K\u00A0m/s)", "Siberia box, highest (sd)", "Canada box, lowest (sd)", "upward flux at least +" + j.thresholds.active_z + "\u00A0sd"],
-      ens.filter(function (m) { return W.models[m]; }).map(function (m) {
-        var v = W.models[m]; return [who(N[m], v.init), sg(v.flux_min), sg(v.z_sib_max), sg(v.z_can_min), R.active.indexOf(m) >= 0 ? "yes" : "no"];
-      }));
+      + "." + (R.event ? " In AIFS-SUBS " + R.event.events + " of " + R.event.members + " members have a wave reflection event over North America by " + md(R.event.to) + "; " + pct(R.event.usual) + " of past winters had one in those weeks." : ""));
 
     // surface
     var pp = F.p_positive_mean, sk = F.skill[F.regime], fw = (F.models[ens.filter(function (m) { return F.models[m]; })[0]] || {}).window;
@@ -671,9 +652,6 @@
     ["map", "Maps every 12 h", FOUR, "frame", function (m) { return loop("heatflux_map_" + m, true); }, null, "880/935"],
     ["runs", "Run to run", FOUR, "img", function (m) { return "/assets/sst/runs/heatflux_" + m + ".webp"; }, function (m) { return "heatflux/nh/" + m + "/runs"; }],
     ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + m + "_heatflux100_nh.webp"; }, function (m) { return "heatflux35/nh/" + m; }]]);
-  charts("rfx", [
-    ["refract", "Refractive index, GEFS", null, "img", function () { return "/assets/sst/refractive_gefs.webp"; }],
-    ["reflect", "Regional reflection", ["aifssubs", "gefs", "all"], "img", function (m) { return m === "all" ? "/assets/sst/reflection_index.webp" : "/assets/" + m + "/" + m + "_reflection.webp"; }]]);
   charts("sfx", [
     ["descent", "Surface imprint index, every ensemble", null, "img", function () { return "/assets/sst/ssw_imprint.webp"; }, function () { return "descent"; }],
     ["reach", "How far down", ["aifs", "ifs"], "img", function (m) { return "/assets/sst/dwatch_reach_" + m + ".webp"; }, function (m) { return "dwatch/reach/" + m; }],
@@ -681,19 +659,19 @@
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
-<script src="/assets/strat_nav.js?v=d8c906fa45"></script>
+<script src="/assets/strat_nav.js?v=82c48b3e42"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>
 (function () {
   // [id, gated: the card's script shows it once its data is here]
-  var VIEWS = [["ssw", false], ["checklist", true], ["kind", false], ["reflect", false], ["surface", false]];
+  var VIEWS = [["ssw", false], ["checklist", true], ["kind", false], ["surface", false]];
   var groups = STRAT_NAV.groups("outlook"), products = {};
   groups.forEach(function (g) { g.items.forEach(function (p) { (p[4] ? p[4].items : []).forEach(function (m) {
     var v = VIEWS.filter(function (q) { return q[0] === m[0]; })[0];
     if (v) products[v[0]] = { label: p[1] + " " + m[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
   }); }); });
-  window.STAGE = { guide: "/guides/ssw.html", groups: groups, oneList: true, many: 4, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw" } };  // clock, weeks35: views retired 2026-12, their old links land here
+  window.STAGE = { guide: "/guides/ssw.html", groups: groups, oneList: true, many: 4, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw", reflect: "/reflection.html", refract: "/reflection.html#refract" } };  // clock, weeks35: views retired 2026-12, their old links land here; reflect, refract: moved to their own page
 })();
 </script>
 <script src="/assets/stage.js?v=f663f2a2ec" defer></script>

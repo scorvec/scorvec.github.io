@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How stratospheric wave reflection is measured and forecast · Shawn Corvec</title>
+<meta name="description" content="How the regional reflection index is made and forecast: the heat flux over Siberia and Canada, what counts as an event, the tests of AIFS-SUBS and GEFS on past winters, the refractive index, and what followed the events since 1959.">
+<link rel="canonical" href="https://scorvec.com/guides/reflection.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How stratospheric wave reflection is measured and forecast">
+<meta property="og:description" content="How the regional reflection index is made and forecast: the heat flux over Siberia and Canada, what counts as an event, the tests of AIFS-SUBS and GEFS on past winters, the refractive index, and what followed the events since 1959.">
+<meta property="og:url" content="https://scorvec.com/guides/reflection.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "How stratospheric wave reflection is measured and forecast",
+ "description": "How the regional reflection index is made and forecast: the heat flux over Siberia and Canada, what counts as an event, the tests of AIFS-SUBS and GEFS on past winters, the refractive index, and what followed the events since 1959.",
+ "url": "https://scorvec.com/guides/reflection.html",
+ "inLanguage": "en",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "publisher": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "isPartOf": "https://scorvec.com/reflection.html"
+}
+</script>
+<script src="/assets/site.js?v=dfe58796df" defer></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=da5dac0750">
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
+  .topic .nums { border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+  .topic .nums :is(th, td) { padding: 0.4rem 1.6rem 0.4rem 0; text-align: left; border-bottom: 1px solid var(--rule); }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style><style>
+  .guide .lede { margin: 0 0 1.4rem; }
+  .guide .toc { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.95em; }
+  .guide .toc dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.3rem; margin: 0; }
+  .guide .toc dt { font-weight: 600; }
+  .guide .toc dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .guide .toc dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    .guide .toc dd { margin-bottom: 0.7rem; }
+  }
+  .guide section { scroll-margin-top: 1rem; }
+  .guide section:target { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin-left: calc(-0.9rem - 3px); }   /* the figure the reader came from */
+  .guide h3 { margin: 1.9rem 0 0.15rem; text-align: left; }
+  .guide pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide .open { font-size: 0.92em; margin: 0 0 0.6rem; }
+  .guide .src { font-size: 0.92em; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3" aria-current="page">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">Waves turned back down over Canada, and the cold after them</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Studies</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic guide">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Wave reflection page</p>
+  <h1>How stratospheric wave reflection is measured and forecast</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/reflection.html">Open the wave reflection page</a></p>
+<nav class="toc" aria-label="Figures"><dl><dt>Forecasts</dt><dd><a href="#chance">Chance of an event, and the index in every ensemble</a><a href="#refract">Can the stratosphere reflect?</a><a href="#members">What the members show</a></dd><dt>The record</dt><dd><a href="#after">What usually follows</a><a href="#events">Past events</a></dd></dl></nav>
+<section id="about">
+<h2>The page</h2>
+<p>Planetary waves climb from the troposphere into the winter stratosphere. Most are absorbed there and weaken the
+polar vortex; that is the road to a sudden warming. Some are turned back and come down again over Canada. The vortex can
+then stay strong while the weather below it changes, so reflection has a page of its own beside the
+<a href="/ssw.html">sudden-warming outlook</a>.</p>
+<p>Messori, G. et al. (2022), <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their 2024 corrigendum &middot; Perlwitz,
+J. and Harnik, N. (2003), <i>J. Climate</i> 16, 3011&ndash;3026.</p>
+</section>
+
+<h2>Forecasts</h2>
+<section id="chance">
+<h3>Chance of an event, and the index in every ensemble</h3>
+<p class="open"><a href="/reflection.html#chance">Open this figure</a></p>
+<p>Planetary waves leave the troposphere mostly over Siberia and the North Pacific. When the stratosphere above turns
+them back, they come down over Canada, and the troposphere below answers with a ridge over Alaska and cold air
+over North America (Messori et&nbsp;al. 2022). The index is the contrast between the two: v*T* (the eddy heat
+flux, departures from the zonal mean) at 100&nbsp;hPa over <b>Siberia</b> (45&ndash;75&deg;N,
+140&ndash;200&deg;E) and over <b>Canada</b> (45&ndash;75&deg;N, 230&ndash;280&deg;E). Each is averaged over 15 days centred
+on the day, then standardised by the mean and standard deviation of those averages in the December&ndash;March of
+1979/80 to 2020/21: RI&nbsp;=&nbsp;z(Siberia)&nbsp;&minus;&nbsp;z(Canada). An <b>event</b> is RI above 1 for ten days or
+more. This is the recipe of the authors&rsquo; 2024 corrigendum, and on ERA5 it finds all 45 of the events they list,
+nearly all within a day of their onset, and three short ones they do not.</p>
+<p><b>Reading it.</b> A 15-day mean needs a week either side, so each forecast is joined to the analysed days before it
+and its index stops a week before its last day. The curves for the last week before the start already lean on the
+forecast. Both boxes are compared with the whole winter&rsquo;s mean, not the day&rsquo;s, so the index runs highest in January
+and February, when the flux does. The Canadian flux is downward on average in winter: zero on its panel is that usual
+amount, not no flux. A large index can come from a burst of upward flux over Siberia alone; the lower panels show
+which box carries it. The authors&rsquo; third criterion, a reflecting upper stratosphere (the wind at 60&deg;N weaker at
+1&nbsp;hPa than at 10&nbsp;hPa), is checked on GEFS, the only ensemble here with winds that high. It is taken
+from the wind averaged round the whole latitude circle and over the members, to day 15 only; an event can be forecast without it, either
+after day 15 or where the upward burst over Siberia makes most of the index. Messori&rsquo;s events are
+December&ndash;March; outside those months the ERA5 results above do not apply.</p>
+<p><b>AIFS-SUBS.</b> A 15-day run gives the index only to day 8, too short to hold an event; AIFS-SUBS runs to day 46 and
+gives it to day 39. The curves stop at day 28, the last week in which its hindcast beats the climatology: over 200
+starts in twenty years the weekly index correlates with ERA5&rsquo;s, both less the normal for the date, at 0.99, 0.90,
+0.77 and 0.51 in weeks 1 to 4. When a member of the hindcast had an event in its 39 days, or one already under way, ERA5 had one
+84&nbsp;% of the time; when it had none, 22&nbsp;%. Where no event was under way at the start, the two figures are 66 and
+22&nbsp;%. The model has events about as often as ERA5 (62 and 61&nbsp;%). Most of those winters were in the model&rsquo;s
+training, which flatters these figures. &ldquo;Past winters&rdquo; are the same number of days from starts within ten days of the
+run&rsquo;s date in ERA5 since 1960. The figure is drawn for runs from mid-December to early March, the dates the hindcast
+covers.</p>
+<p><b>GEFS, days 1&ndash;35.</b> The same figure from the 31 members of the daily 00Z run, its index to day 28. NOAA&rsquo;s
+reforecast tests it on 257 starts over 21 winters (December&ndash;February, four members each): the weekly index
+correlates with ERA5&rsquo;s at 0.97, 0.85, 0.65 and 0.53 in weeks 1 to 4 and beats the climatology in all four. When a
+member had an event, ERA5 had one 79&nbsp;% of the time; when it had none, 21&nbsp;% (54 and 19&nbsp;% where none was under
+way at the start). The model has events about as often as ERA5 (43 and 46&nbsp;%). The two models&rsquo; figures are not a
+contest: the runs differ in length, dates and members.</p>
+<p class="src"><b>Sources.</b> Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), 101 members run here each day &middot; GEFS reforecast 2000&ndash;2019 (NOAA, AWS Open Data) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
+</section>
+
+<section id="refract">
+<h3>Can the stratosphere reflect?</h3>
+<p class="open"><a href="/reflection.html#refract">Open this figure</a></p>
+<p><b>Reading it.</b> The refractive index a&sup2;n&sup2; describes the planetary waves&rsquo; waveguide, the way a lens
+guides light. Stationary waves travel where it is <b>positive</b> (blue) and bend toward higher values. Where it
+is <b>negative</b> (grey, inside the red zero line) they cannot travel, and they fade over a short distance.
+Where the wind is easterly or zero (blank) they meet a <b>critical line</b> and are absorbed. The top row is
+wave-1 and the bottom row wave-2. Wave-2&rsquo;s guide is narrower (the k&sup2;/cos&sup2;&phi; term), so the
+polar cap closes to it first. Three patterns matter: a corridor of positive values from the tropopause up into
+the vortex lets waves reach and weaken it; positive values only on the subtropical side turn them away from
+the pole; and a negative layer over the polar cap, above a positive one, can turn them back down.</p>
+<p><b>Reflection or not.</b> The picture alone does not say whether waves are being reflected. Over a strong jet core
+the index stays positive, because the jet sharpens its own potential-vorticity gradient, and next to a critical
+line it runs off to &plusmn;infinity. So each wave-1 panel also gives the wind at 60&deg;N at 1&nbsp;hPa minus
+10&nbsp;hPa. A negative value (the wind weaker aloft) is the reflecting configuration (after Perlwitz and Harnik
+2003, whose index is 2 minus 10&nbsp;hPa over 58&ndash;74&deg;N); read it with the sign of the heat flux in the reflection index and the eddy heat flux.</p>
+<p><b>How it is computed.</b> Following Matsuno (1970) and Andrews, Holton and Leovy (1987):
+a&sup2;n&sup2;&nbsp;=&nbsp;a&nbsp;q&#772;<sub>&phi;</sub>/&#363;&nbsp;&minus;&nbsp;k&sup2;/cos&sup2;&phi;&nbsp;&minus;&nbsp;a&sup2;f&sup2;/(4N&sup2;H&sup2;),
+where q&#772;<sub>&phi;</sub>&nbsp;=&nbsp;2&Omega;&nbsp;cos&phi;&nbsp;&minus;&nbsp;[(&#363;&nbsp;cos&phi;)<sub>&phi;</sub>/(a&nbsp;cos&phi;)]<sub>&phi;</sub>&nbsp;&minus;&nbsp;(a&nbsp;f&sup2;/&rho;)(&rho;&nbsp;&#363;<sub>z</sub>/N&sup2;)<sub>z</sub>
+is the meridional gradient of the zonal-mean potential vorticity. It uses the GEFS ensemble-mean zonal wind
+(the control and 30 members) and the hemispheric-mean potential temperature for N&sup2;, on log-pressure height
+with H&nbsp;=&nbsp;7&nbsp;km, at days 0, 5, 10 and 15, from 300 to 1&nbsp;hPa. The wind is smoothed over
+3&deg; of latitude before the derivatives. The index is then smoothed over 3&deg; of latitude and with a
+1-2-1 filter in the vertical, and masked equatorward of 20&deg; and poleward of 82&deg;.</p>
+<p><b>Limits.</b> The index is linear and assumes the wind changes slowly compared with a wavelength, which fails near
+critical lines and sharp jets. The ensemble-mean wind is smoother than any one member&rsquo;s, so late leads
+show a broader, blander guide. On five MERRA-2 cases, the extent of negative index at 1&ndash;5&nbsp;hPa over
+58&ndash;74&deg;N did not separate three dates within regional reflection events (25 January 2018, 4 February 2020, 6 February
+2025) from the absorbing Novembers of 2009 and 2016, which had as much. The 1 minus 10&nbsp;hPa shear was
+lower on all three (&minus;2, &minus;1 and +17&nbsp;m/s, averaged over five days either side) than in
+2009 and 2016 (+28 and +35). That is why the panels give the shear, not a share of grey. Five cases are a check
+on the method, not a test of skill.</p>
+<p class="src"><b>Sources.</b> Matsuno, T. (1970), Vertical propagation of stationary planetary waves in the winter Northern Hemisphere, <i>J. Atmos. Sci.</i> 27, 871&ndash;883 &middot; Andrews, D.&nbsp;G., Holton, J.&nbsp;R. and Leovy, C.&nbsp;B. (1987), <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Perlwitz, J. and Harnik, N. (2003), Observational evidence of a stratospheric influence on the troposphere by planetary wave reflection, <i>J. Climate</i> 16, 3011&ndash;3026 &middot; NOAA GEFS (AWS Open Data) &middot; MERRA-2 (NASA GMAO) &middot; updated with each GEFS E&ndash;P flux run</p>
+</section>
+
+<section id="members">
+<h3>What the members show</h3>
+<p class="open"><a href="/reflection.html#members">Open this figure</a></p>
+<p>The 101 AIFS-SUBS members are ranked by their reflection index averaged over days 8&ndash;28, the days in which the
+index has skill. The maps are the weekly mean of the 33 members with the highest less that of the 33 with the lowest, for
+weeks 2 to 5: what goes with strong reflection in this run, week by week. Thirds are used rather than members with and
+without an event, because some runs have an event in nearly every member. Dots mark cells that pass a Welch test with the
+false-discovery rate held at 10&nbsp;% over each field&rsquo;s four maps. The view is left out when fewer than 5&nbsp;% of the cells pass
+in both fields. The colour steps are twice those of the maps of past events.</p>
+<p>The index is measured at 100&nbsp;hPa over the same weeks, and the waves it measures come from the weather below, so a
+difference shows what occurs together, not what the reflection caused.</p>
+<p class="src"><b>Sources.</b> Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), 101 members run here each day</p>
+</section>
+
+<h2>The record</h2>
+<section id="after">
+<h3>What usually follows</h3>
+<p class="open"><a href="/reflection.html#after">Open this figure</a></p>
+<p><b>What followed in ERA5.</b> Since 1959 there have been 77 such events in December&ndash;March, just over one a
+winter. Against random dates in the same months, the East Pacific Oscillation was 0.25&nbsp;sd lower over
+days 1&ndash;5 (p&nbsp;=&nbsp;0.013) and 0.42&nbsp;sd lower over days 6&ndash;12 (p&nbsp;=&nbsp;0.001). North America was
+1.5&nbsp;K warmer than on the random dates just before onset and 0.7&nbsp;K colder over days 6&ndash;12
+(p&nbsp;=&nbsp;0.04): the Pacific Trough to Alaskan Ridge sequence Messori et&nbsp;al. found, with a modest cooling
+on average. After day 12 neither differs from chance.</p>
+<p><b>The maps.</b> ERA5 anomalies from the 1991&ndash;2020 normal for the date, less each place&rsquo;s linear trend, averaged over
+the days around the onsets and compared with random dates in the same calendar months, one for each event, drawn a
+thousand times. Dots mark cells that pass with the false-discovery rate held at 10&nbsp;% over the four maps of
+20&ndash;80&deg;N, 150&deg;E&ndash;50&deg;W. Heights are low over Alaska and the Bering Sea before an event, and
+central North America is warm. By days 6&ndash;12 a ridge stands over Alaska with a trough over Hudson Bay, and it is
+cold in central Canada and parts of the northern and central Plains. The cooling farther east in the United States does
+not pass the test. The maps are averages over events that differ widely; one event can bring no cold at all.</p>
+<p class="src"><b>Sources.</b> Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 daily fields, 1.5&deg; (Copernicus Climate Change Service; WeatherBench&nbsp;2) &middot; built once from the record since 1959</p>
+</section>
+
+<section id="events">
+<h3>Past events</h3>
+<p class="open"><a href="/reflection.html#events">Open this figure</a></p>
+<p>Every event that lies wholly within one December&ndash;March, a row to a winter, coloured by its mean index. This
+winter&rsquo;s row runs to the last day whose 15-day mean is complete, a week before the newest analysis.</p>
+<p class="src"><b>Sources.</b> Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5); this winter from the AIFS-ENS control&rsquo;s analyses (ECMWF open data, CC&nbsp;BY&nbsp;4.0)</p>
+</section>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
+</article>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>
