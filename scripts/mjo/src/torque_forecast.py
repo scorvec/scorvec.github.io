@@ -102,7 +102,8 @@ def _msl_anomaly(cyc, days, end_h, init, lat, lon, clat, clon) -> np.ndarray:
         m = c["mean"].sortby("latitude").pad(longitude=1, mode="wrap")
         x = m.longitude.values.copy()
         x[0], x[-1] = x[0] - 360, x[-1] + 360
-        norm = m.assign_coords(longitude=x).interp(latitude=clat, longitude=clon).values
+        y = np.clip(clat, float(m.latitude[0]), float(m.latitude[-1]))  # its rows end short of the South Pole
+        norm = m.assign_coords(longitude=x).interp(latitude=y, longitude=clon).values
     mids = [init + pd.Timedelta(hours=24 * d - 12) for d in days]
     return 0.5 * (p[:-1] + p[1:]) - np.stack([by_day(norm, t) for t in mids])
 
