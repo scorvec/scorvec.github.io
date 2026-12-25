@@ -429,7 +429,8 @@ atmospheric angular momentum tracks the measured length of day.</p>
 <p>$$T_F = a^3\!\iint \tau_\lambda\cos^2\!\phi\;d\lambda\,d\phi$$</p>
 <p>Here $M$ is the atmosphere's angular momentum, $p_s$ the surface pressure, $h$ the surface height, $a$ the Earth's
 radius and $\tau_\lambda$ the eastward surface stress acting on the atmosphere. The two forms of $T_M$ are equal by
-integration by parts around each latitude circle. Torques are quoted in Hadleys: 1 Hadley = 10<sup>18</sup> N m.</p>
+integration by parts around each latitude circle. Torques are quoted in Hadleys: 1 Hadley = 10<sup>18</sup> N m.
+Step by step, with a worked example: <a href="/topics/mountain-torque-calculation.html">how mountain torque is calculated</a>.</p>
 
 <h2>How to read it</h2>
 <ul>
@@ -483,6 +484,151 @@ the IFS ensemble's explained 89% at every lead.</p>
             "Weickmann, K. M., and P. D. Sardeshmukh, 1994: The atmospheric angular momentum cycle associated with a Madden–Julian oscillation. <i>J. Atmos. Sci.</i>, 51, 3194–3208.",
             "Lott, F., A. W. Robertson, and M. Ghil, 2004: Mountain torques and Northern Hemisphere low-frequency variability. Part I: Hemispheric aspects. <i>J. Atmos. Sci.</i>, 61, 1259–1271.",
             "Egger, J., K. Weickmann, and K.-P. Hoinka, 2007: Angular momentum in the global atmospheric circulation. <i>Rev. Geophys.</i>, 45, RG4007.",
+            "Hersbach, H., and co-authors, 2020: The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146, 1999–2049.",
+        ],
+    ),
+    dict(
+        slug="mountain-torque-calculation",
+        term="How mountain torque is calculated",
+        short="Calculating mountain torque",
+        alt=[
+            "mountain torque calculation",
+            "mountain torque equation",
+            "how to compute mountain torque",
+            "pressure torque",
+            "resolved orographic drag",
+            "surface pressure torque",
+        ],
+        title="How mountain torque is calculated, step by step",
+        desc="Mountain torque from first principles: the push of the air on a slope, a worked example in Hadleys, "
+        "the two forms of the integral and why maps of them differ, and each step from an ensemble forecast to a chart.",
+        body=r"""
+<p>Mountain torque is the twist the air and the mountains give each other because pressure differs from one side of a
+range to the other. It takes one line to write and two fields to compute: the height of the ground and the pressure on
+it. Getting a trustworthy number out of that line is harder, because the answer is a small difference between very
+large ones. This page goes from the push on a single slope to the charts on this site. For what the torque does to the
+weather, start with <a href="/topics/mountain-torque.html">mountain and friction torque</a>.</p>
+
+<h2>1. The push on a slope</h2>
+<p>Air presses on the ground at a right angle to it. On flat ground that push is straight down; on a slope part of it
+is sideways. Per square metre of map, the eastward push of the air on the ground is $p_s\,\partial h/\partial x$: surface
+pressure times the slope. On the west flank the ground rises eastward and the air pushes the mountain east; on the
+east flank it pushes it west. With equal pressure on both sides the two cancel. With higher pressure to the west, the
+mountain is pushed east and, by Newton's third law, the air is pushed west.</p>
+<figure>
+<svg viewBox="0 0 720 270" role="img" aria-label="A mountain range with high pressure on its west side and low pressure on its east side: the air pushes the mountain east, the mountain pushes the air west" style="width:100%;height:auto;font-family:inherit">
+<path d="M40 220 H190 C260 220 300 80 360 80 C420 80 460 220 530 220 H680" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+<path d="M190 220 C260 220 300 80 360 80 C420 80 460 220 530 220 Z" fill="var(--rule)"/>
+<text x="110" y="130" text-anchor="middle" font-size="40" font-weight="700" fill="var(--cool)">H</text>
+<text x="610" y="130" text-anchor="middle" font-size="40" font-weight="700" fill="var(--warm)">L</text>
+<g stroke-width="7" fill="none"><path d="M165 165 H258" stroke="var(--cool)"/><path d="M522 165 H487" stroke="var(--warm)"/></g>
+<path d="M256 152 L280 165 L256 178 Z" fill="var(--cool)"/><path d="M489 152 L465 165 L489 178 Z" fill="var(--warm)"/>
+<path d="M430 40 H314" stroke="var(--ink)" stroke-width="4" fill="none"/><path d="M316 29 L294 40 L316 51 Z" fill="var(--ink)"/>
+<text x="444" y="46" font-size="22" fill="var(--ink)">it pushes the air west</text>
+<text x="360" y="170" text-anchor="middle" font-size="22" fill="var(--ink)">net push: east</text>
+<text x="40" y="250" font-size="22" fill="var(--ink)">west</text><text x="680" y="250" text-anchor="end" font-size="22" fill="var(--ink)">east</text>
+</svg>
+<figcaption>High pressure to the west, low to the east: a negative mountain torque, which slows the atmosphere's westerly rotation.</figcaption>
+</figure>
+<p>A torque is a force times its distance from the axis. At latitude $\phi$ the ground is $a\cos\phi$ from the Earth's
+axis, with $a$ the Earth's radius, so the same push counts for most at the equator and nothing at the poles.</p>
+
+<h2>2. A worked example</h2>
+<p>Take a range 2 km high and 3,000 km long from north to south, centred on 45°N, with the pressure 10 hPa higher along
+its west side than along its east.</p>
+<ul>
+<li><b>Force</b>: 1,000 Pa × 2,000 m × 3,000,000 m = 6 × 10<sup>12</sup> N.</li>
+<li><b>Distance from the axis</b>: 6,371 km × cos 45° = 4,505 km.</li>
+<li><b>Torque</b>: 6 × 10<sup>12</sup> N × 4.5 × 10<sup>6</sup> m = 2.7 × 10<sup>19</sup> N m, or <b>27 Hadleys</b>
+(1 Hadley = 10<sup>18</sup> N m). The air gets it with a minus sign.</li>
+<li><b>Held for a day</b>, it takes 0.23 × 10<sup>25</sup> kg m<sup>2</sup> s<sup>−1</sup> of angular momentum from the
+atmosphere, and shortens the day by about 0.04 milliseconds.</li>
+</ul>
+<p>That is a strong event: one standard deviation of a single day's torque over the Rockies is about 10 Hadleys.</p>
+
+<h2>3. The integral, in two forms</h2>
+<p>Adding up every slope on Earth gives the torque on the atmosphere:</p>
+<p>$$T_M = -a^2\!\iint p_s\,\frac{\partial h}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<p>Around a full circle of latitude, height and pressure both return to where they started, so integrating by parts
+moves the derivative from the ground to the pressure and changes nothing else:</p>
+<p>$$T_M = a^2\!\iint h\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<p>This second form is the usual one. It is better behaved on a computer, because adding a constant to the pressure
+does not change it at any point. It also shows that only the pressure's change from west to east matters, and only over high ground.</p>
+
+<h2>4. The difficulty: pressure carries a copy of the terrain</h2>
+<p>Surface pressure is the weight of the air overhead, so it falls by about 1 hPa for every 8 to 10 metres climbed. The
+weather's 10 hPa across a range sits on top of a 200 or 300 hPa drop up its slopes and the same rise down the far side.
+Multiplied by the height of the ground and added across the range, that copy of the terrain cancels exactly, but point
+by point it is enormous.</p>
+<figure><img src="/assets/sst/charts/aam/torque_section.webp" alt="Terrain, sea-level pressure and mountain torque density along 40°N from the Pacific to the Atlantic, in two forms, and their running sums" loading="lazy" style="width:100%;height:auto"><figcaption>Live: the first day of the newest IFS ensemble forecast along 40°N, not against normal. The black curve is the usual form; the orange one is the form in the next section. Note their different scales.</figcaption></figure>
+<p>Three things follow.</p>
+<ul>
+<li><b>The ground must be the model's own.</b> If the pressure comes from one model and the terrain from another, the
+copy does not cancel, and a torque is left that has nothing to do with weather. For the IFS forecast on ERA5's terrain it
+was about 11 Hadleys in the Northern Hemisphere (<a href="/guides/aam.html#terrain">the test</a>).</li>
+<li><b>One range's total is not meaningful by itself.</b> The two forms are equal around a whole circle, not inside a
+box: where the box's edge crosses high ground, part of the copy is left in. Over the Andes at 12 UTC on 2 January 2008
+(ERA5), the usual form adds up to −226 Hadleys and the form in the next section to −4.</li>
+<li><b>Its departure from normal is.</b> The terrain's copy is nearly the same every day, so subtracting the normal
+removes it. On that same day the two forms put the Andes at −5.7 and −5.8 Hadleys against the average for the time of
+year, and the Rockies at +41.5 and +42.3. This is why every range on this site is shown against normal.</li>
+</ul>
+
+<h2>5. The form used for maps</h2>
+<p>Subtracting the normal leaves one problem. A warm air column is taller than a cold one, so when a warm spell arrives
+the surface pressure changes more on the summit than in the valley. The usual form turns that into a pair of false
+opposite torques, one on each slope: they cancel in the total and spoil the map.</p>
+<p>The maps go back to the physics instead. At any height $z$ below the summit there is a pressure difference from one
+side of the range to the other; the torque is that difference added up from sea level to the ground:</p>
+<p>$$D = \int_0^h \left.\frac{\partial p}{\partial\lambda}\right|_z dz$$</p>
+<p>Letting the pressure change evenly with height, from its sea-level value $p_0$ to $p_s$ at the ground, the integral
+can be done by hand:</p>
+<p>$$D = \tfrac12\left[\,h\left(\frac{\partial p_0}{\partial\lambda} + \frac{\partial p_s}{\partial\lambda}\right) - (p_s - p_0)\,\frac{\partial h}{\partial\lambda}\right]$$</p>
+<p>Around a circle of latitude the terms in $p_0$ add to zero and those in $p_s$ add to exactly the usual form: the
+total is the same whatever $p_0$ is. In the chart above, both curves reach the same value at the Atlantic coast, where
+the ground is back at sea level. Between the coasts, the orange curve shows where the torque acts far more plainly.</p>
+<p>That freedom is useful, because sea-level pressure under a high plateau is an extrapolation, not a measurement. In
+Tibet, a difference of 1 hPa between neighbouring map cells is worth more than the weather. So $p_0$ is smoothed over
+about 2° first. In a test on 41 forecasts, that cut the maps' error over Tibet from 63% to 33% of an ordinary day's
+signal.</p>
+
+<h2>6. From a forecast to the charts</h2>
+<ol>
+<li><b>Pressure</b>: surface pressure from all 50 members of ECMWF's IFS ensemble, every 12 hours to day 15, on a 0.25°
+grid.</li>
+<li><b>Ground</b>: the model's own terrain, from the same forecast.</li>
+<li><b>Slope</b>: at each point, the pressure one cell east minus one cell west, divided by the distance between them in
+longitude, and multiplied by the height.</li>
+<li><b>A day's mean</b>: the values at the start, middle and end of each 24 hours, weighted ¼, ½, ¼.</li>
+<li><b>Averaging the members</b>: the torque is proportional to the pressure, so the torque of the average pressure is
+the average of the members' torques. (That is not true of gravity-wave drag, or of anything else that depends on the
+square of the wind.)</li>
+<li><b>The normal</b>: the same calculation on every day of ERA5, 1991–2020, at the same hours, fitted with a smooth
+yearly cycle and subtracted.</li>
+<li><b>The model's bias</b>: the forecast and ERA5 stand on different terrain, so a steady difference remains. It is
+measured on the first days of past forecasts and taken off, for each range and, on the maps, for each cell.</li>
+<li><b>Adding up</b>: each cell's value times its area, summed over the box around each range, in Hadleys. Dividing by
+the range's usual day-to-day swing gives the σ on the charts.</li>
+</ol>
+
+<h2>7. What it leaves out</h2>
+<ul>
+<li><b>Hills smaller than the grid.</b> The drag of gravity waves and of air blocked by small terrain is a separate
+term, which the open forecast data does not carry. In ERA5 the global gravity-wave torque swings by about 2 Hadleys
+from day to day, against 24 for the mountain torque.</li>
+<li><b>The absolute value depends on the grid.</b> The global mean from ERA5, sampled at 00 and 12 UTC, is about +3
+Hadleys computed at 0.25° and −24 at 1°. The departures from normal are far less sensitive.</li>
+<li><b>The daily pressure tide.</b> The sun's heating raises and lowers the pressure twice a day, and that pushes on the
+mountains too. The forecast and the normal use the same hours, so it cancels.</li>
+</ul>
+""",
+        figures=[],
+        live=("/aam.html#ranges", "Open today's mountain torques, range by range"),
+        related=["mountain-torque", "atmospheric-angular-momentum", "wave-activity-flux"],
+        refs=[
+            "White, R. M., 1949: The role of mountains in the angular-momentum balance of the atmosphere. <i>J. Meteor.</i>, 6, 353–355.",
+            "Lott, F., A. W. Robertson, and M. Ghil, 2004: Mountain torques and Northern Hemisphere low-frequency variability. Part I: Hemispheric aspects. <i>J. Atmos. Sci.</i>, 61, 1259–1271.",
+            "Lott, F., and M. J. Miller, 1997: A new subgrid-scale orographic drag parametrization: Its formulation and testing. <i>Quart. J. Roy. Meteor. Soc.</i>, 123, 101–127.",
             "Hersbach, H., and co-authors, 2020: The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146, 1999–2049.",
         ],
     ),

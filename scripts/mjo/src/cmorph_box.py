@@ -57,9 +57,10 @@ def main() -> int:
                         grid["lat"], grid["lon"] = lat[grid["j"]], lon[grid["i"]]
                         name = next(k for k in f if re.fullmatch("cmorph|precip.*", k, re.I))
                         fill = f[name].attrs.get("_FillValue", [-999])[0]
+                        scale = float(np.ravel(f[name].attrs.get("scale_factor", 1.0))[0])
                     x = f[name][0][np.ix_(grid["j"], grid["i"])].astype(np.float32)
                 x[(x == fill) | (x < 0)] = np.nan
-                out.append(x)
+                out.append(x * scale)
     blank = np.full((len(grid["j"]), len(grid["i"])), np.nan, np.float32)
     rain = np.stack([blank if x is None else x for x in out])
     print(
