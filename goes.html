@@ -260,6 +260,7 @@
       <span>new <span class="gv-age"></span> 10 min old</span>
       <label><input type="checkbox" id="s-map" checked> Borders</label>
       <label><input type="checkbox" id="s-names" checked> Names</label>
+      <label><input type="checkbox" id="s-basins"> Hydro basins</label>
       <span id="detail"></span>
       <a href="/guides/satellite.html#goes">Guide</a>
     </div>
@@ -272,7 +273,7 @@
   // The satellite's own fixed grid is the map (scripts/goes/grid.py): x, y in 0.5 km pixels, N across, so nothing is
   // projected here. Level z of the picture is 2^z tiles across; level 5 is the full resolution.
   var ROOT = "https://scorvec-store.b-cdn.net/assets/goes/", N = 21696, Z = 5, CELLS = 8;
-  var MAP = "?v=4";   // raised when the map is rebuilt: its files are kept by the browser
+  var MAP = "?v=5";   // raised when the map is rebuilt: its files are kept by the browser
   var $ = function (id) { return document.getElementById(id); };
   var box = $("gv"), cv = $("gl"), nm = $("names"), ctx = nm.getContext("2d");
   var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -318,12 +319,13 @@
     "uniform float w; uniform vec4 col; in float d; out vec4 o;\n" +
     "void main() { float e = abs(d) - w * .5, f = clamp(.5 - e, 0., 1.), h = clamp(1.5 - e, 0., 1.) * .45;\n" +
     "float al = (f + h * (1. - f)) * col.a; o = vec4(col.rgb * f * col.a, al); }");
-  var pGlm = program(VIEW + "uniform float s; uniform float lo; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float g;\n" +
-    "void main() { g = b.x; gl_Position = at(a); gl_PointSize = clamp(b.y * 255. * 2. * s, lo, lo * 5.) * mix(1.15, .8, g); }",
-    "in float g; out vec4 o;\n" +
-    "void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard;\n" +
-    "vec3 c = g < .3 ? mix(vec3(1., .98, .82), vec3(1., .82, .24), g / .3) : g < .7 ? mix(vec3(1., .82, .24), vec3(1., .48, .11), (g - .3) / .4) : mix(vec3(1., .48, .11), vec3(.76, .16, .06), (g - .7) / .3);\n" +
-    "float a = (smoothstep(1., .0, r) * .55 + smoothstep(.45, .2, r) * .6) * mix(1., .55, g); a = min(a, 1.); o = vec4(c * a, a * .75); }");
+  // a flash is a small disc with a dark rim, which shows on white cloud and on dark ground; a wide flash is drawn a little larger
+  var pGlm = program(VIEW + "uniform float d; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float g; out float r;\n" +
+    "void main() { g = b.x; r = d * mix(1., .75, g) * (1. + min(b.y * 2.5, .6)) * .5; gl_Position = at(a); gl_PointSize = 2. * r + 4.; }",
+    "uniform float rim; in float g; in float r; out vec4 o;\n" +
+    "void main() { float e = length(gl_PointCoord - .5) * (2. * r + 4.) - r, f = clamp(.5 - e, 0., 1.), h = clamp(rim + .5 - e, 0., 1.) * .7;\n" +
+    "vec3 c = g < .3 ? mix(vec3(1., .97, .55), vec3(1., .82, .16), g / .3) : g < .7 ? mix(vec3(1., .82, .16), vec3(1., .46, .08), (g - .3) / .4) : mix(vec3(1., .46, .08), vec3(.78, .14, .05), (g - .7) / .3);\n" +
+    "o = vec4(c * f, f + h * (1. - f)); }");
   var bare = gl.createVertexArray();
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 1);
 
@@ -429,11 +431,11 @@
   var base = null, detail = "";
 
   // ── the map: lines already on the grid (scripts/goes/build_map.py) ─────────────────────────────────────────────
-  var maps = [null, null], asked = [false, false], places = [];
-  var STYLE = [[1.5, [.86, .95, 1, .8]], [1.5, [1, .88, .45, .85]], [1, [1, 1, 1, .38]]];   // coast, border, state: width, colour
+  var maps = {}, asked = {}, places = [], basins = [];   // maps: by file, "map0", "map1", "basins"
+  var STYLE = [[1.5, [.86, .95, 1, .8]], [1.5, [1, .88, .45, .85]], [1, [1, 1, 1, .38]], [2, [.36, 1, .62, .95]]];   // coast, border, state, basin: width, colour
   function getMap(n) {
     if (asked[n]) return; asked[n] = true;
-    fetch(ROOT + "map/map" + n + ".bin" + MAP, { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
+    fetch(ROOT + "map/" + n + ".bin" + MAP, { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
       stats.bytes += buf.byteLength;
       var hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))).cells;
       var d = new Uint8Array(buf, 4 + hl), i = 0, total = head.reduce(function (s, c) { return s + c[3] - c[4]; }, 0), seg = new Uint16Array(total * 4), k = 0;
@@ -453,12 +455,20 @@
     }).catch(function () { asked[n] = false; });
   }
   function paintMap() {
-    var fine = view.s > .22; if (fine) getMap(1);
-    var m = fine && maps[1] || maps[0]; if (!m) return;
+    var fine = view.s > .22; if (fine) getMap("map1");
+    paintLines(fine && maps.map1 || maps.map0, [2, 0, 1]);
+  }
+  function getBasins() {
+    getMap("basins"); if (asked.names) return; asked.names = true;
+    fetch(ROOT + "map/basins.json" + MAP, { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { basins = d; draw(); }).catch(function () { asked.names = false; });
+  }
+  function paintLines(m, layers) {
+    if (!m) return;
     var r = span(), t = N / CELLS, pad = t * .1, k = Math.min(dpr, 2);
     gl.useProgram(pLine.p); place(pLine, 2); gl.uniform2f(pLine.u.px, W / 2, H / 2);
     gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
-    [2, 0, 1].forEach(function (layer) {
+    layers.forEach(function (layer) {
       if (layer === 2 && view.s / dpr < .07) return;
       gl.uniform1f(pLine.u.w, STYLE[layer][0] * k * (view.s / dpr < .07 ? .7 : 1)); gl.uniform4fv(pLine.u.col, STYLE[layer][1]);
       m.cells.forEach(function (c) {
@@ -470,11 +480,20 @@
   }
   function paintNames() {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
-    if (!$("s-names").checked) return;
+    var on = $("s-basins").checked; if (!$("s-names").checked && !on) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineJoin = "round"; ctx.textBaseline = "middle";
     var s = view.s / dpr, w = W / dpr, h = H / dpr, zoom = Math.log2(156543 * s / 500), taken = [], count = 0;   // web-map zoom, which the ranks are on
     var big = Math.max(0, Math.min(1, (zoom - 3) / 3));
-    for (var i = 0; i < places.length && count < 260; i++) {
+    if (on) {   // a basin's name in the middle of it, once the basin is wide enough to hold it
+      ctx.font = "600 15px 'Source Sans 3', Arial, sans-serif";
+      basins.forEach(function (p) {
+        if (p[3] > zoom + 1.5) return;
+        var tw = ctx.measureText(p[0]).width, x = (p[1] - view.x) * s + w / 2, y = (p[2] - view.y) * s + h / 2, b = [x - tw / 2 - 4, y - 10, x + tw / 2 + 4, y + 10];
+        if (b[2] < 0 || b[0] > w || b[3] < 0 || b[1] > h || taken.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; })) return;
+        taken.push(b); ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineWidth = 3.8; ctx.strokeText(p[0], x - tw / 2, y); ctx.fillStyle = "#8dffb8"; ctx.fillText(p[0], x - tw / 2, y);
+      });
+    }
+    for (var i = 0; $("s-names").checked && i < places.length && count < 260; i++) {
       var p = places[i], land = p[4] === 0;
       if (p[3] > zoom + (land ? .4 : 1.2)) continue;
       if (land && zoom > 7.5) continue;
@@ -510,7 +529,7 @@
   }
   function paintGlm() {
     var glm = frames[shown].glm; if (!glm || !glm.n || !$("s-glm").checked) return;
-    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.s, view.s); gl.uniform1f(pGlm.u.lo, Math.max(3, Math.min(9, 130 * view.s / dpr)) * dpr);
+    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.d, Math.max(2, Math.min(7, 2.6 + 1.1 * Math.log2(view.s / dpr / .04))) * dpr); gl.uniform1f(pGlm.u.rim, Math.min(dpr, 1.5));
     gl.bindVertexArray(glm.vao); gl.drawArrays(gl.POINTS, 0, glm.n);
   }
 
@@ -536,7 +555,7 @@
     if (ready.length) draw();
     gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT);
     pick(); if (shown < 0) return;
-    paintTiles(); if ($("s-map").checked) paintMap(); paintGlm(); paintNames(); gl.bindVertexArray(null);
+    paintTiles(); if ($("s-map").checked) paintMap(); if ($("s-basins").checked) { getBasins(); paintLines(maps.basins, [3]); } paintGlm(); paintNames(); gl.bindVertexArray(null);
     if (!stats.first && base) stats.first = performance.now() - stats.t0;
     forget(); load();
   }
@@ -612,7 +631,7 @@
   $("prev").onclick = function () { go(loop.indexOf(at) - 1); }; $("next").onclick = function () { go(loop.indexOf(at) + 1); };
   $("span").onchange = function () { setLoop(); draw(); };
   $("in").onclick = function () { zoom(2); }; $("out").onclick = function () { zoom(.5); }; $("home").onclick = home;
-  ["s-glm", "s-map", "s-names"].forEach(function (id) { $(id).onchange = draw; });
+  ["s-glm", "s-map", "s-names", "s-basins"].forEach(function (id) { $(id).onchange = draw; });
   new ResizeObserver(size).observe(box); addEventListener("resize", size); addEventListener("load", size); size();
   var from = location.hash.slice(1).split(",").map(Number);
   if (from.length === 3 && from.every(isFinite)) { fitted = false; view = clamp({ x: from[0], y: from[1], s: from[2] * dpr }); }
@@ -634,7 +653,7 @@
   fetch(ROOT + "latest.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
     var f = d.frames[0]; frames = [add(f.id, f.tiles.map(bytes))]; at = 0;
     fetch(f.preview).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (im) { base = { id: f.id, tex: texture(im), used: 0 }; draw(); });
-    draw(); getMap(0);
+    draw(); getMap("map0");
     fetch(ROOT + "map/places.json" + MAP, { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (p) { places = p; draw(); });
     list(); setInterval(function () { if (!document.hidden) list(); }, 60000);
   }).catch(function () { $("when").textContent = "The image could not be loaded. Please try again in a minute."; });

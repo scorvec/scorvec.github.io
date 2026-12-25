@@ -173,9 +173,8 @@ def infrared(path: str, y: int, x: int) -> np.ndarray:
 
 
 def tone(v: np.ndarray) -> np.ndarray:
-    """Reflectance to display: a gamma curve that keeps the land's contrast and rolls off over bright cloud."""
-    v = np.clip(v, 0, 1.25)
-    return np.clip(1.035 * (v * (1 + v / 1.5625) / (1 + v)) ** (1 / 2.1) * 1.08, 0, 1)
+    """Reflectance to display: a power curve that reaches white only at 1.31, above the brightest storm tops (1.0 to 1.2)."""
+    return np.clip(0.88 * np.maximum(v, 0) ** 0.47, 0, 1)
 
 
 def encode(a: np.ndarray, quality: int) -> bytes:
