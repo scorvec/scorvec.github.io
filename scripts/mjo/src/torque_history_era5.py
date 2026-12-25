@@ -4,7 +4,7 @@
 chunk of years, each streaming ARCO-ERA5 anonymously and reducing every field on the fly to a
 few dozen numbers per day.
 
-Definitions are the site's (torque_map_anim.py and its climatology, build_torque_map_clim.py),
+Definitions are the site's (torque_forecast.py and its climatology, build_torque_map_clim.py),
 torque ON the atmosphere, eastward = adds westerly AAM:
   friction  T_f = -sum a^3 cos^2(phi) tau_turb dlam dphi   (mean_eastward_turbulent_surface_stress)
   GWD       T_g = -sum a^3 cos^2(phi) tau_gwd  dlam dphi   (mean_eastward_gravity_wave_surface_stress)
@@ -20,7 +20,7 @@ daily mean; four synoptic hours remove both. The daily value is the mean of the 
 
 Regions: global and six latitude bands (rows exactly on a band edge split half to each side, so
 the bands add to the global total). Ranges: the site's RANGES boxes. `mtn5_<R>` reproduces
-torque_map_anim.box_net5 exactly (5-degree coarsened density summed over block centres in the
+torque_forecast.box_net5 exactly (5-degree coarsened density summed over block centres in the
 box); `mtn_<R>`, `fric_<R>`, `gwd_<R>` are exact 0.25-degree sums over the same 5-degree-aligned
 cells. `mtn1_*` and `mtn25_*` recompute the mountain torque after block-averaging BOTH h and p_s
 to 1 and 2.5 degrees - the resolution-sensitivity check for the CMIP6 comparison (CMIP6 models
@@ -66,7 +66,7 @@ FIELDS = {
     "tg": "mean_eastward_gravity_wave_surface_stress",
     "mf": "vertical_integral_of_eastward_mass_flux",
 }
-# the site's boxes (torque_map_anim.RANGES), lon0, lon1, lat0, lat1 on 0..360E
+# the site's boxes (torque_forecast.RANGES), lon0, lon1, lat0, lat1 on 0..360E
 RANGES = {
     "HIM": (70, 105, 25, 45),
     "ROC": (232, 258, 30, 62),
@@ -110,7 +110,7 @@ class Grid:
         self.cos2A3 = (A**3) * (cos**2)[:, None] * self.dl * self.dl
         self.cos3mass = OMEGA * (A**4) / G0 * (cos**3)[:, None] * self.dl * self.dl  # mass-term AM weight
         self.W = band_weights(self.lat)
-        # 5-degree blocks exactly as torque_map_anim (coarsen 20, boundary trim -> drops lat=90 row)
+        # 5-degree blocks exactly as torque_forecast (coarsen 20, boundary trim -> drops lat=90 row)
         self.clat = self.lat[:720].reshape(36, 20).mean(1)
         self.clon = self.lon.reshape(72, 20).mean(1)
         self.dA5 = (A**2) * np.cos(np.deg2rad(self.clat)) * (5 * DEG) ** 2
@@ -158,7 +158,7 @@ def _open():
 
 
 def mtn5_blocks(G: Grid, dpd: np.ndarray) -> np.ndarray:
-    """(36, 72) mountain torque of each 5-degree block, Hadley, exactly as torque_map_anim: the density h dp_s/dlam
+    """(36, 72) mountain torque of each 5-degree block, Hadley, exactly as torque_forecast: the density h dp_s/dlam
     block-averaged (coarsen 20, boundary trim) times the block area; summed over a box it is box_net5."""
     return (G.h * dpd)[:720].reshape(36, 20, 72, 20).mean((1, 3)) * G.dA5[:, None] / HU
 
@@ -270,7 +270,7 @@ def one_bands5(t: pd.Timestamp, G: Grid, t0: pd.Timestamp):
 
 
 def one_ranges5(t: pd.Timestamp, G: Grid, t0: pd.Timestamp):
-    """The site-exact 5-degree mountain torque of every range and of the globe (torque_map_anim.box_net5; the globe is
+    """The site-exact 5-degree mountain torque of every range and of the globe (torque_forecast.box_net5; the globe is
     the box 0-360E 90S-90N) at one time, from surface pressure alone - the ERA5 reference of the live by-range
     product (build_torque_range_sd.py). Any non-finite surface pressure rejects the time."""
     ds = _open()

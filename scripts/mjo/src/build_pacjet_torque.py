@@ -14,7 +14,7 @@ interval and a two-sided percentile p-value, and the p-values of all lags and bo
 false discovery rate of 10% (Benjamini-Hochberg; Wilks 2016). The effective sample size from the lag-1
 autocorrelations is reported as a cross-check.
 
-The torque is the live product's own (torque_map_anim.py, read by pacjet.py from torque_ranges.json): the
+The torque is the live product's own (torque_forecast.py, read by pacjet.py from torque_ranges.json): the
 Himalaya/Tibet day-mean mountain-torque anomaly, 5-degree h dp_s/dlam over 70-105E 25-45N, from ERA5 1991-2020
 (build_torque_range_sd.day_anomalies; high pressure west of the range and low east = braking, negative). Each month's
 window mean and sigma of it go into the output (torque_scale), and pacjet.py standardises the forecast with exactly

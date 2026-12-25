@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""ERA5 1991-2020 reference of the live by-range mountain torque (torque_map_anim.py): each range's day-mean
+"""ERA5 1991-2020 reference of the live by-range mountain torque (torque_forecast.py): each range's day-mean
 anomaly in the forecast's own form, and its 1-sigma -> data/reference/torque_range_sd.nc.
 
 Input: torque_ranges5_era5_1991_2020.csv.gz (torque-history.yml, mode ranges5: torque_history_era5.py --ranges5 at
 00 and 12 UTC every day), the site-exact 5-degree box sums of h dp_s/dlam over each RANGES box and the globe.
 
 The forecast's day d is the 24 h ending at init + d days: the trapezoid of the 12-hourly values over that window
-(weights 1/4, 1/2, 1/4) minus the ERA5 map climatology (torque_map_clim_coeffs.nc, the mean of its 00 and 12 UTC
+(weights 1/4, 1/2, 1/4) minus the ERA5 map climatology (torque_map_clim_1p25.nc, the mean of its 00 and 12 UTC
 coefficients) at the window's common-year day. The climatology is linear, so its box sum is the box-summed
 coefficients evaluated at that day. ERA5 days here are the 00-00 UTC windows, the forecast days of a 00 UTC run (a
 12 UTC run's are the same quantity half a day later): 1991-01-01 .. 2020-12-30, since the 31 December window would
@@ -27,16 +27,16 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from build_torque_map_clim import harmonics
+from build_torque_map_clim import coarser, harmonics
 from torque_history_era5 import RANGES
 
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 TABLE = REF / "torque_ranges5_era5_1991_2020.csv.gz"
-MAP_CLIM = REF / "torque_map_clim_coeffs.nc"
+MAP_CLIM = REF / "torque_map_clim_1p25.nc"
 OUT = REF / "torque_range_sd.nc"
 Y0, Y1 = 1991, 2020
 A, HU = 6.371e6, 1e18
-# torque_history_era5 codes -> torque_map_anim.RANGES names (the globe is torque_range_sd.nc's "__global__")
+# torque_history_era5 codes -> torque_forecast.RANGES names (the globe is torque_range_sd.nc's "__global__")
 NAMES = {
     "HIM": "Himalaya/Tibet",
     "ROC": "Rockies/W. N.America",
@@ -51,10 +51,10 @@ BOXES = RANGES | {"glob": (0, 360, -90, 90)}
 
 def _clim_boxes() -> np.ndarray:
     """(5, range) harmonic coefficients of each box's climatological torque, Hadley: the map climatology's mountain
-    density (mean of its hours, as torque_map_anim._map_clim) times the block area, summed over the box's blocks."""
+    density (mean of its hours, as torque_forecast._map_clim) times the block area, summed over the box's blocks."""
     with xr.open_dataset(MAP_CLIM) as c:
-        coef = c["mountain"].mean("hour").values  # (5, lat, lon)
-        clat, clon = c.latitude.values, c.longitude.values
+        coef = coarser(c["mountain"].mean("hour").values)  # (5, lat, lon), 5-degree blocks
+        clat, clon = (c[k].values.reshape(-1, 4).mean(1) for k in ("latitude", "longitude"))
     dA5 = (A**2) * np.cos(np.deg2rad(clat)) * np.deg2rad(abs(clon[1] - clon[0])) * np.deg2rad(abs(clat[1] - clat[0]))
     out = []
     for lo0, lo1, la0, la1 in (BOXES[k] for k in NAMES):

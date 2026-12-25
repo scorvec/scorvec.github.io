@@ -1048,7 +1048,7 @@ def main() -> int:
     ap.add_argument(
         "--torque",
         default=str(SITE / "data" / "torque_ranges.json"),
-        help="the torque forecast (torque_map_anim.py), drawn on the AIFS-ENS figures only",
+        help="the torque forecast (torque_forecast.py), drawn on the AIFS-ENS figures only",
     )
     a = ap.parse_args()
     t0 = time.time()

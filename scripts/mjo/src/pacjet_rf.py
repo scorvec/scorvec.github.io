@@ -10,7 +10,7 @@ the same model (GEFSv12, noaa-gefs-retrospective, anonymous) has a 35-day start 
               jet's 1.5 deg grid (pacjet_core.to_eof of the 0.5 deg points), and the surface pressure at 00 and 12 UTC
               as WEEKS means of the Himalayan mountain torque (torque: linear in the pressure, so the week's mean
               pressure gives the week's torque).
-  TORQUE      the sum over the box (BOX: 70-105E, 25-45N, torque_map_anim's Himalaya/Tibet) of h dp_s/dlambda times the
+  TORQUE      the sum over the box (BOX: 70-105E, 25-45N, torque_forecast's Himalaya/Tibet) of h dp_s/dlambda times the
               cell area, with the model's own orography h and its surface pressure both averaged over 2.5 deg blocks,
               in Hadley (1e18 N m): torque_history_era5's mtn25 of ERA5, the resolution at which the two can be
               compared (the absolute torque is not converged in resolution; its departures are).
@@ -69,7 +69,7 @@ LAST_H = 24 * WEEKS[-1][1]  # the runs end here: the last day has no 12 UTC
 LIVE = 31  # GEFS's live members: the control and 30
 TARGETS = ("pc1", "pc2", "torque")
 A, HU, DEG = 6.371e6, 1e18, np.pi / 180.0  # torque_history_era5's
-BOX = (70.0, 105.0, 25.0, 45.0)  # lon0, lon1, lat0, lat1: torque_map_anim.RANGES["Himalaya/Tibet"]
+BOX = (70.0, 105.0, 25.0, 45.0)  # lon0, lon1, lat0, lat1: torque_forecast.RANGES["Himalaya/Tibet"]
 BLOCK = 5  # 0.5 deg points per 2.5 deg block
 CLIM_YEARS = (1991, 2020)
 # the 0.5 deg global grid (90N..90S, 0..359.5E) of the reforecast's days 10-35 and of the live pgrb2a files

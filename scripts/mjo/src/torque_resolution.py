@@ -6,7 +6,7 @@ For the first perturbed member of each run asked for (ECMWF open data, Google Cl
 pressure-level fields are in another stream, and one member is enough for a level):
   the change of angular momentum over each forecast day (wind term on aam.LEVELS, mass term from surface pressure),
   the friction torque from the model's own turbulent surface stress, and the mountain torque h dp_s/dlambda four ways:
-    era5      0.25-degree surface pressure against ERA5's orography (what torque_map_anim.py does)
+    era5      0.25-degree surface pressure against ERA5's orography (what torque_forecast.py does)
     own25     0.25-degree surface pressure against the model's own orography at 0.25 degrees
     own10     0.1-degree surface pressure against the model's own orography at 0.1 degrees, 12-hourly
     own10_6h  the same from 6-hourly surface pressure

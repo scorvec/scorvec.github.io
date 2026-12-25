@@ -15,7 +15,7 @@ Monthly (Amon/fx), on each model's own grid:
 Daily (CFday ps, one member): the mountain torque per range and band, for event statistics.
 
 Regions are the ERA5 study's: global + six latitude bands, and the site's RANGES boxes in their
-block-aligned form (the 5-degree cells torque_map_anim.box_net5 sums), selected by cell centre.
+block-aligned form (the 5-degree cells torque_forecast.box_net5 sums), selected by cell centre.
 Units: torques Hadley (1e18 N m), AAM 1e25 kg m^2 s^-1, Nino-3.4 K.
 
     python scripts/mjo/src/torque_history_cmip6.py --catalog pangeo-cmip6.csv --model CESM2 --out out/

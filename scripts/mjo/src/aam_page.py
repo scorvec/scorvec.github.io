@@ -9,7 +9,7 @@ Inputs, nothing fetched here:
   torque_daily_recent.csv.gz   the same, extended every run to the latest ERA5T day (--append --start auto)
   --members                    this run's IFS-ENS members (aam.py --members-out)
   --phase                      the by-latitude fragment (aam_phase.py --json-out)
-  --torque                     the torque forecast (torque_map_anim.py: torque_ranges.json)
+  --torque                     the torque forecast (torque_forecast.py: torque_ranges.json)
   aam_forecast_archive{,_ifs}.nc  every archived run's ensemble-mean AAM (AIFS-ENS to 2026-10-16, IFS-ENS since)
   torque_forecast_{archive,backfill}_ifs.nc  IFS-ENS runs' daily mountain and friction torque anomalies
   earth_rotation_water.csv.gz  GFZ ESMGFZ v2 atmosphere, ocean, land water and sea level (earth_rotation.py --water)
@@ -47,7 +47,7 @@ ROT = REF / "earth_rotation.csv.gz"
 HIST = REF / "torque_daily_era5.csv.gz"
 RECENT = REF / "torque_daily_recent.csv.gz"
 ARCHIVES = (("AIFS-ENS", REF / "aam_forecast_archive.nc"), ("IFS-ENS", REF / "aam_forecast_archive_ifs.nc"))
-# IFS-ENS runs' daily torque anomalies (torque_map_anim.py): the live runs, then the past ones torque-backfill.yml added
+# IFS-ENS runs' daily torque anomalies (torque_forecast.py): the live runs, then the past ones torque-backfill.yml added
 TQ_ARCHIVES = (REF / "torque_forecast_archive_ifs.nc", REF / "torque_forecast_backfill_ifs.nc")
 RANGE_ARCHIVE = REF / "torque_range_forecasts_ifs.csv.gz"
 PRED_ARCHIVE = REF / "lod_prediction_archive.csv.gz"
@@ -1180,7 +1180,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--members", help="aam.py --members-out")
     ap.add_argument("--phase", help="aam_phase.py --json-out")
-    ap.add_argument("--torque", help="torque_map_anim.py --series-out")
+    ap.add_argument("--torque", help="torque_forecast.py --series-out")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
