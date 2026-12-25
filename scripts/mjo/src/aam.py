@@ -8,7 +8,7 @@ lower bound (so sub-surface levels over terrain are excluded), for each of the 5
 IFS-ENS perturbed members (open data, Google Cloud mirror; there is no control at
 pressure levels) → an absolute forecast plume. A physics model: its change of AAM
 closes against its own torques, where AIFS-ENS's does not (aifs-aam-budget.html),
-so the torque budget (torque_map_anim.py) is read from the same runs.
+so the torque budget (torque_forecast.py) is read from the same runs.
 
     python src/aam.py --date 20260601 --time 00 --out plots/aam.webp
 """

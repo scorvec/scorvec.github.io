@@ -4,7 +4,7 @@
 The forecast's surface pressure sits on the model's terrain and ERA5's on its own, and the mountain torque density
 h dp_s/dlambda of the two differs by a nearly constant pattern, dipoles along every steep slope. It is measured where the
 forecast has had least time to err: the first day of the control's 00 UTC runs (stream oper; the ensemble shares its grid
-and terrain since cycle 48r1) minus ERA5 over the same 24 hours, both in the form of torque_map_anim.py:
+and terrain since cycle 48r1) minus ERA5 over the same 24 hours, both in the form of torque_forecast.py:
   mountain  the trapezoid of h dp_s/dlambda at 0, 12 and 24 h, each on its own terrain;
   friction  -a cos(phi) tau, the model's from ewss accumulated over the day, ERA5's the mean of the stress at 00, 06, 12
             and 18 UTC (build_torque_map_clim.py).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The climatological spread of the net surface-torque anomaly, globe and each hemisphere, by day of year.
 
-torque_map_anim.py's budget series shows each forecast day's mean friction + mountain torque anomaly against ERA5
+torque_forecast.py's budget series shows each forecast day's mean friction + mountain torque anomaly against ERA5
 1991-2020, with IFS-ENS's own surface stress as the friction and h dp_s/dlambda as the mountain torque. Its ±1σ and
 ±2σ bands are this: the standard deviation of the same quantity in ERA5 - daily means (of four synoptic hours) of
 ERA5's own turbulent surface stress torque and its 0.25-degree mountain torque, summed over the latitude bands of

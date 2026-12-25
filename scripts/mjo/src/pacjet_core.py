@@ -165,7 +165,7 @@ def project(anom_eof, proj):
 
 
 def himalaya_torque(path):
-    """(the forecast torque_map_anim.py wrote, its Himalayan mountain torque in Hadley on ERA5's scale), or (None, None).
+    """(the forecast torque_forecast.py wrote, its Himalayan mountain torque in Hadley on ERA5's scale), or (None, None).
     The model and ERA5 stand on different terrain, so the forecast sits a nearly constant distance from ERA5; the
     angular-momentum page measures that distance (aam_page.py range_forecasts), beside the forecast's own file."""
     path = Path(path) if path else None

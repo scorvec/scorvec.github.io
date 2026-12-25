@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ERA5 1991-2020 torque-density map climatology of the live torque maps (torque_map_anim.py), from ARCO-ERA5.
+"""ERA5 1991-2020 torque-density map climatology of the live torque maps (torque_forecast.py), from ARCO-ERA5.
 
 Both terms in the forecast's own form, on the maps' 1.25-degree grid (the 0.25-degree density block-averaged, five
 points by five, the 90N row dropped); four by four of its cells make the 5-degree blocks the range and hemisphere totals

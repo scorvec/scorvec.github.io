@@ -463,16 +463,16 @@ ensemble's own torques explained 72% of its day-to-day change in angular momentu
 the IFS ensemble's explained 89% at every lead.</p>
 """,
         figures=[
-            loop("torque_manifest.json", "torque", "Friction and mountain torque-density anomalies, IFS-ENS days 1–15"),
-            img(
-                "/assets/sst/torque_timeseries.webp",
-                "Global and hemispheric friction and mountain torque anomalies against the change in atmospheric angular momentum, IFS-ENS forecast",
-                "The torques integrated over the globe and each hemisphere, against the actual change in angular momentum. Shading: "
-                "±1σ and ±2σ of the net anomaly in 1991–2020. The gap is the gravity-wave-drag torque, which the open data "
-                "do not carry, and, hemisphere by hemisphere, transport across the equator.",
+            loop(
+                "torque_manifest.json", "mountain&regions=mountain", "Mountain torque against normal, IFS-ENS days 1–15"
             ),
             img(
-                "/assets/sst/torque_ranges.webp",
+                "/assets/sst/charts/aam/budget_G_1.webp",
+                "Atmospheric angular momentum with the global mountain and friction torques, ERA5 and the IFS-ENS forecast",
+                "Angular momentum and the torques that change it, over the globe.",
+            ),
+            img(
+                "/assets/sst/charts/aam/ranges.webp",
                 "Mountain torque by mountain range: Rockies, Andes, Tibetan Plateau and others, IFS-ENS forecast",
                 "Which mountain ranges are doing the work.",
             ),

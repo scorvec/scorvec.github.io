@@ -3,7 +3,7 @@ name: Torque forecasts, backfill (past IFS-ENS runs)
 # Adds past IFS-ENS 00 UTC runs to torque_forecast_backfill_ifs.nc: each run's daily ensemble-mean mountain and
 # friction torque anomalies, globally and per hemisphere, which aam_page.py verifies against ERA5 (the angular-momentum
 # page's torque forecasts). aam-ifs.yml adds every new run to torque_forecast_archive_ifs.nc as it comes. Per run,
-# torque_map_anim.py --record-only reads the 50 members' surface pressure (12-hourly) and eastward turbulent surface
+# torque_forecast.py --record-only reads the 50 members' surface pressure (12-hourly) and eastward turbulent surface
 # stress (daily), ~1.2 GB from the Google Cloud mirror only (its 0.25-degree IFS-ENS record starts 2024-03-01), one
 # run's files on disk at a time. The chunk jobs commit nothing: they hand their runs to the last job, which merges them
 # into main's file and commits it.
@@ -102,7 +102,7 @@ jobs:
           mkdir -p /tmp/tq
           for D in $DAYS; do
             start=$(date +%s)
-            python src/torque_map_anim.py --date "$D" --time 00 --record-only --archive /tmp/tq/runs.nc \
+            python src/torque_forecast.py --date "$D" --time 00 --record-only --archive /tmp/tq/runs.nc \
               || echo "::warning::IFS-ENS ${D}00: no torques"
             echo "${D} 00Z: $(( $(date +%s) - start )) s"
             rm -rf ../ecmwf/cache/*  # one run's files at a time
