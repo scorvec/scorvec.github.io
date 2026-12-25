@@ -41,6 +41,7 @@ import xarray as xr
 
 from doycal import noleap_doy
 from quantmet.stats import benjamini_hochberg
+from scipy.stats import binomtest
 
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 ROT = REF / "earth_rotation.csv.gz"
@@ -82,6 +83,8 @@ SUBS = (
 )  # the AIFS-SUBS members' momentum (scripts/aifssubs/momentum.py)
 SUBS_TEST = REF / "aifssubs_aam_test.json"  # its hindcast's skill and drift (scripts/aifssubs/aam_test.py)
 SUBS_BACK, SUBS_OLD = 75, 4  # days of ERA5 drawn before it; days after which a run is too old to show
+SHARE_DAYS = 10  # the days on which the members' share beats how often it is usual (torque_members_test.py)
+SHARE_HALF = 30  # days either side of a date that count towards how often a torque is usual then
 RANGE_RUNS, RANGE_LEADS = 10, 5  # the runs, and the first days of each, that give the offset over a mountain range
 ABOVE_DAYS = 60  # the days counted against the record
 OBS_DAYS = 120  # observed window of the budget and range charts
@@ -515,6 +518,38 @@ def bridge(e: pd.DataFrame, offset: dict, aux: dict, tqs: dict, init: pd.Timesta
     return out
 
 
+def member_share(tq: dict, offset: dict, anomalies: dict, mids: pd.DatetimeIndex) -> dict:
+    """How many of the members put each range's torque one and two standard deviations above and below normal on each
+    of the first SHARE_DAYS days (percent), and how often ERA5 1991-2020 was there within SHARE_HALF days of the date: the deviation is
+    the year's, and the northern ranges swing more in winter. `differs`: the share beyond one is not the usual one
+    (binomial, false discovery rate 5 % over the ranges, days and signs)."""
+    out, tests = {"n": 0, "days": SHARE_DAYS, "ranges": {}}, []
+    mids = mids[:SHARE_DAYS]
+    for c, y in anomalies.items():
+        x, sd = np.array(tq["members"][RANGES[c]], float) - offset[c], tq["sd"][RANGES[c]]
+        z, usual = x[:, :SHARE_DAYS] / sd, y.to_numpy() / sd
+        doy, near = noleap_doy(y.index), []
+        for d in noleap_doy(mids):
+            gap = np.abs(doy - d)
+            near.append(usual[np.minimum(gap, 365 - gap) <= SHARE_HALF])
+        rows = {"p10": r(np.percentile(x, 10, axis=0), 2), "p90": r(np.percentile(x, 90, axis=0), 2)}
+        for sign, way in (("up", 1), ("down", -1)):
+            for k in (1, 2):
+                rows[f"{sign}{k}"] = r(100 * (way * z >= k).mean(0), 0)
+                rows[f"{sign}{k}_usual"] = r([100 * (way * v >= k).mean() for v in near], 1)
+            for i, v in enumerate(near):
+                hits = int((way * z[:, i] >= 1).sum())
+                tests.append(binomtest(hits, len(z), float((way * v >= 1).mean())).pvalue)
+        out["n"], out["ranges"][c] = len(z), rows
+    flat, n = fdr(tests), len(mids)
+    for i, rows in enumerate(out["ranges"].values()):
+        rows["up_differs"], rows["down_differs"] = (
+            flat[2 * i * n : (2 * i + 1) * n],
+            flat[(2 * i + 1) * n : (2 * i + 2) * n],
+        )
+    return out
+
+
 def range_forecasts(e: pd.DataFrame, tq: dict) -> dict:
     """This run's mountain torque by range on ERA5's scale. The run joins the archive of the runs before it; the
     forecasts' standing offset from ERA5 over each range (the mean difference over days 1 to RANGE_LEADS of the last
@@ -542,15 +577,20 @@ def range_forecasts(e: pd.DataFrame, tq: dict) -> dict:
         "n_runs": 0,
         "since": {"valid": [t.strftime("%Y-%m-%dT%H:%M") for t in mid[since]], "series": {}},
     }
+    normal = {}
     for c in codes:
         y = e[f"rng_{c}"]
-        era = np.interp(x, x0, (y - harm_eval(harm_fit(e.index[norm], y[norm]), e.index)).to_numpy(), right=np.nan)
+        anom = y - harm_eval(harm_fit(e.index[norm], y[norm]), e.index)
+        normal[c] = anom[norm]
+        era = np.interp(x, x0, anom.to_numpy(), right=np.nan)
         miss = pd.Series(arc[c].to_numpy() - era, index=arc.init)[(arc.day <= RANGE_LEADS).to_numpy()].dropna()
         out["n_runs"] = int(miss.index.nunique())
         off = float(miss.mean()) if out["n_runs"] >= RANGE_RUNS else 0.0
         out["offset"][c] = round(off, 2)
         out["series"][c] = r(row[c].to_numpy() - off, 2)
         out["since"]["series"][c] = r(arc[c].to_numpy()[since] - off, 2)
+    if tq.get("members"):
+        out["members"] = member_share(tq, out["offset"], normal, mid[(arc.init == init).to_numpy()])
     return out
 
 
@@ -1207,7 +1247,7 @@ def main() -> int:
                 bud["fc"]["offset_removed"] = True
     if tq:
         fixed = range_forecasts(e, tq)
-        for k in ("offset", "n_runs", "since"):
+        for k in ("offset", "n_runs", "since", "members"):
             bud["ranges_fc"][k] = fixed.get(k)
         bud["ranges_fc"]["series"] = fixed.get("series") or bud["ranges_fc"]["series"]
     doc = {

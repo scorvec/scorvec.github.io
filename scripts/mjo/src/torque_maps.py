@@ -338,7 +338,9 @@ def main() -> int:
                 regions["close"] = {"label": "Close-ups", "frames": close}
     if a.section:
         section(F, init, Path(a.section))
-    Path(a.manifest).write_text(json.dumps({"ver": int(pd.Timestamp.now().timestamp()), "regions": regions}))
+    Path(a.manifest).write_text(
+        json.dumps({"ver": int(pd.Timestamp.now().timestamp()), "dir": Path(a.anim_dir).name, "regions": regions})
+    )
     print(f"{sum(len(r['frames']) for r in regions.values())} frames in {anim}")
     return 0
 

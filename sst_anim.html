@@ -190,6 +190,8 @@
 <script src="assets/frames_root.js?v=37e1429f1f"></script>
 <script>
 const ANIM_BASE = new URLSearchParams(location.search).get("base") || "assets/sst/anim";
+// ?dir= names the frames' folder when several loops share one; otherwise it is the loop's own name
+const FRAME_DIR = new URLSearchParams(location.search).get("dir");
 // Frame webp live on the orphan `frames` branch, not on main — the daily churn
 // was ~6 GB/month of permanent history (see scripts/lib/publish_frames_ci.sh).
 // MANIFESTS stay on main, so the manifest fetch below is still same-origin and
@@ -211,7 +213,7 @@ function frameSrc(im, rid, f, ver, onFail) {   // onFail: every host failed (the
   // manifests without a render stamp (the SST loops until 2026-09-03) get an
   // hourly key so a re-render or a transient miss is not cached forever
   const q = `?v=${f.date}.${ver || Math.floor(Date.now() / 3.6e6)}`;
-  const rel = `${ANIM_BASE}/${rid}/${f.file}`;
+  const rel = `${ANIM_BASE}/${FRAME_DIR || rid}/${f.file}`;
   if (ON_FRAMES_BRANCH && window.frameLoad) {
     // the frames store (Bunny) -> frames.scorvec.com (Bunny CDN) -> raw.githubusercontent.com -> jsDelivr -> copy on main
     // (assets/frames_root.js); the chain is per-FRAME because imgEl is reused

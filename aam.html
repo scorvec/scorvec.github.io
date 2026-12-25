@@ -422,9 +422,9 @@
         about: function (a) { return { spin: "about-meter", runs: "about-runs" }[a] || "about-budget"; },
         cap: function (a) { return { torques: "Anomalies on 1991–2020.", spin: "IFS-ENS, today’s change in total atmospheric angular momentum.", runs: "" }[a]; } },
       ranges: { label: "Mountain torques",
-        a: { label: "View", items: [["series", "By range"], ["maps", "Maps (loop)"], ["close", "Close-ups (loop)"], ["friction", "Friction (loop)"]] },
-        dom: function (a) { return !a || a === "series" ? "card-ranges" : null; },
-        frame: function (a) { var r = { maps: "mountain", close: "close", friction: "friction" }[a]; return r ? "sst_anim.html?embed=1&manifest=torque_manifest.json&region=" + r + "&regions=" + r : null; },
+        a: { label: "View", items: [["series", "By range"], ["share", "Share of members"], ["maps", "Maps (loop)"], ["close", "Close-ups (loop)"], ["friction", "Friction (loop)"]] },
+        dom: function (a) { return !a || a === "series" || a === "share" ? "card-ranges" : null; },
+        frame: function (a) { var r = { maps: "mountain", close: "close", friction: "friction" }[a]; return r ? "sst_anim.html?embed=1&manifest=torque_manifest.json&dir=torque&region=" + r + "&regions=" + r : null; },
         about: "about-ranges",
         cap: function (a) { return ""; } },
       skill: { label: "Forecast skill",
@@ -789,9 +789,28 @@
     if (later > 0) s += ", then " + kel(later) + " " + later + " days later";
     return s + " (" + e.n + " events, ERA5 " + r.years[0] + "–" + r.years[1] + ").";
   }
-  function drawRanges() {
+  // the range, day and sign with the largest share of members beyond one deviation, of those that differ from the usual
+  function shareLine(R) {
+    var best = null, M = R.members;
+    Object.keys(M.ranges).forEach(function (c) {
+      ["up", "down"].forEach(function (s) {
+        M.ranges[c][s + "1"].forEach(function (v, i) {
+          if (M.ranges[c][s + "_differs"][i] && v > M.ranges[c][s + "1_usual"][i] && (!best || v > best.v)) best = { v: v, c: c, s: s, i: i, u: M.ranges[c][s + "1_usual"][i] };
+        });
+      });
+    });
+    if (!best) return "No range has more members beyond one standard deviation than is usual at this time of year.";
+    return "Most agreed: " + fmt(best.v, 0) + "% of members put " + R.names[best.c] + " more than 1σ " + (best.s === "up" ? "above" : "below") + " normal on " + dmy(R.valid[best.i]) + "; " + fmt(best.u, 0) + "% of days are at this time of year.";
+  }
+  function drawRanges(a) {
     var R = D.budget.ranges_fc;
     if (!R) { setK("ranges_line", "No torque forecast in this build."); return still("fig_ranges"); }
+    if (a === "share") {
+      setK("ranges_note", "");
+      if (!R.members) { setK("ranges_line", "No member torques in this build."); return still("fig_ranges"); }
+      setK("ranges_line", shareLine(R));
+      return still("fig_ranges", "ranges_share");
+    }
     var peak = function (c) { return (R.series[c] || []).reduce(function (m, v) { return Math.abs(v) > Math.abs(m) ? v : m; }, 0) / (R.sd[c] || 1); };
     var top = Object.keys(R.names).sort(function (a, b) { return Math.abs(peak(b)) - Math.abs(peak(a)); })[0];
     setK("ranges_note", surgeNote(R));
@@ -824,7 +843,7 @@
       else if (s.p === "water") drawWater(s.a);
       else if (s.p === "enso") drawEnso(s.a);
       else if (s.p === "budget") ({ spin: drawMeter, runs: function () { drawRuns(s.b); } }[s.a] || function () { drawBudget(s.b, s.c); })();
-      else if (s.p === "ranges" && (!s.a || s.a === "series")) drawRanges();
+      else if (s.p === "ranges" && (!s.a || s.a === "series" || s.a === "share")) drawRanges(s.a);
       else if (s.p === "zonal" && s.a !== "loop") drawZonal();
       else if (s.p === "skill") { if (s.a === "day") drawSkill(); else drawTq(s.a, s.b || "G"); }
     } catch (e) { if (window.console) console.error(e); }

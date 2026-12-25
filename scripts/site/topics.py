@@ -465,7 +465,9 @@ the IFS ensemble's explained 89% at every lead.</p>
 """,
         figures=[
             loop(
-                "torque_manifest.json", "mountain&regions=mountain", "Mountain torque against normal, IFS-ENS days 1–15"
+                "torque_manifest.json",
+                "mountain&regions=mountain&dir=torque",
+                "Mountain torque against normal, IFS-ENS days 1–15",
             ),
             img(
                 "/assets/sst/charts/aam/budget_G_1.webp",
