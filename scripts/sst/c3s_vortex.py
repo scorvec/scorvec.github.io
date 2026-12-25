@@ -13,8 +13,8 @@ days are asked for (one part k per calendar month, or per run of LAG_CHUNK days)
 date. A table is kept only if it is whole: every member has every day, one field each.
 
 A request waits hours in the CDS queue and runs in minutes to hours, so requests are few and large (HC_YEARS winters
-each), sent one at a time through cds_seq, and each table goes to the release as it lands. A run that ends while its
-request is queued leaves the job on the key and the next run takes it over.
+each), as many are kept in the queue as the CDS allows, and each table goes to the release as it lands. A run that ends while
+requests are queued leaves the jobs on the key and the next run takes it over.
 
     python c3s_vortex.py owed --have names.txt     # tables still missing, in the order they are fetched
     python c3s_vortex.py fetch --until EPOCH       # fetch them, starting nothing after EPOCH
@@ -35,7 +35,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from cds_seq import available, retrieve
+import cds_seq
+from cds_seq import available
 
 DATASET = "seasonal-original-pressure-levels"
 RAW = HERE / "data" / "c3s" / "vortex"
@@ -228,34 +229,77 @@ def upload(path: Path) -> None:
         print(f"::warning::{path.name} not uploaded: {r.stderr.strip()[:200]}", flush=True)
 
 
+def keep(u: dict, grib: Path) -> bool:
+    """A finished request's table, written and uploaded; False when the file is not whole."""
+    try:
+        t = reduce(grib, u["month"], int(u["req"]["leadtime_hour"][-1]))
+    except ValueError as e:
+        print(f"::warning::{u['name']} not used: {e}", flush=True)
+        return False
+    table = TABLES / f"{u['name']}.npz"
+    np.savez_compressed(table, **t)
+    print(f"  {u['name']}: {len(t['init'])} members kept", flush=True)
+    upload(table)
+    return True
+
+
 def fetch(issue: str, until: float) -> int:
+    """Keep the CDS queue as full as it allows: requests are sent in order until one is rejected because the queue is
+    full, finished ones are downloaded as they come, and the freed places are filled again."""
     TABLES.mkdir(parents=True, exist_ok=True)
+    RAW.mkdir(parents=True, exist_ok=True)
     todo = [u for u in wanted(issue) if not (TABLES / f"{u['name']}.npz").exists()]
+    todo = [u for u in todo if available(DATASET, u["req"]) is not False]
     print(f"issue {issue}: {len(todo)} table(s) to fetch", flush=True)
-    left = []
-    for u in todo:
-        dest, table = RAW / f"{u['name']}.grib", TABLES / f"{u['name']}.npz"
-        if time.time() > until or available(DATASET, u["req"]) is False:
-            left.append(u["name"])
-            continue
-        q = u["req"]
-        print(
-            f"{u['name']}: {len(q['year'])} year(s) x {len(q['day'])} day(s) x {len(q['leadtime_hour'])} steps",
-            flush=True,
-        )
-        if not retrieve(DATASET, q, dest, u["name"], tries=2, start_by=until):
-            left.append(u["name"])
-            continue
-        try:
-            t = reduce(dest, u["month"], int(q["leadtime_hour"][-1]))
-        except ValueError as e:
-            print(f"::warning::{u['name']} not used: {e}", flush=True)
-            left.append(u["name"])
-            continue
-        np.savez_compressed(table, **t)
-        print(f"  {len(t['init'])} members, {np.isfinite(t['u'][:, :, 0]).sum(1).min()}+ days each", flush=True)
-        upload(table)
-    print(f"still owed: {', '.join(left) or 'nothing'}", flush=True)
+    client = cds_seq._client()
+    jobs: dict[str, tuple[dict, object]] = {}
+    tries: dict[str, int] = {}
+    lost: list[str] = []
+    for u in list(todo):  # jobs an earlier run left on the key
+        if (remote := cds_seq.adopt(client, DATASET, u["req"])) is not None:
+            print(f"{u['name']}: taking over job {remote.request_id} ({remote.status})", flush=True)
+            jobs[u["name"]] = (u, remote)
+            todo.remove(u)
+    full_until = 0.0  # nothing is sent before this time, or before a job finishes, once the queue is full
+    while jobs or (todo and time.time() < until):
+        while todo and full_until <= time.time() < until:
+            u = todo.pop(0)
+            jobs[u["name"]] = (u, client.submit(DATASET, u["req"]))
+            print(f"{u['name']}: sent", flush=True)
+            time.sleep(8)  # a full queue rejects within seconds
+            if jobs[u["name"]][1].status == "rejected":
+                break
+        for name, (u, remote) in list(jobs.items()):
+            try:
+                status = remote.status
+                if status == "successful":
+                    grib = RAW / f"{name}.grib"
+                    remote.download(str(grib))
+                    if not keep(u, grib):
+                        lost.append(name)
+                elif status not in ("failed", "rejected", "dismissed"):
+                    continue
+            except Exception as e:  # noqa: BLE001  a status check or download that fails is tried again
+                tries[name] = tries.get(name, 0) + 1
+                print(f"  {name}: {str(e)[:150]}", flush=True)
+                if tries[name] < 10:
+                    continue
+                status = "lost"
+            del jobs[name]
+            if status == "successful":
+                full_until = 0.0
+                continue
+            why = "" if status == "lost" else cds_seq._reason(remote, status)
+            if cds_seq.FULL in why:
+                todo.insert(0, u)
+                full_until = time.time() + 600
+                print(f"  queue full with {len(jobs)} job(s) in it; {len(todo)} request(s) wait", flush=True)
+                continue
+            tries[name] = tries.get(name, 0) + 1
+            print(f"::warning::{name} {status}: {why}", flush=True)
+            (todo if tries[name] < 3 else lost).append(u if tries[name] < 3 else name)
+        time.sleep(30)
+    print(f"still owed: {', '.join([u['name'] for u in todo] + lost) or 'nothing'}", flush=True)
     return 0
 
 
