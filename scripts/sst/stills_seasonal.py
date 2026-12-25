@@ -1,8 +1,7 @@
-"""The seasonal page's time-series and city charts, and the stratosphere page's SEAS5 charts, as still figures drawn
-from the pages' published JSON.
+"""The seasonal page's time-series and city charts, as still figures drawn from the page's published JSON.
 
     python scripts/sst/stills_seasonal.py                 # every set whose inputs changed
-    python scripts/sst/stills_seasonal.py --only seas5    # one set: seas5, tele, strat, c3s, cansips, cities
+    python scripts/sst/stills_seasonal.py --only seas5    # one set: seas5, tele, c3s, cansips, cities
     python scripts/sst/stills_seasonal.py --force --out /tmp/charts
 
 Nothing is downloaded: each set reads files under assets/sst/data and writes WebP figures to assets/sst/charts, with
@@ -12,8 +11,6 @@ hash of the set's inputs and of this script, so an unchanged set is left alone).
   seas5    ENSO and ocean indices of ECMWF SEAS5: this issue's members, fan and mean against the last three issues,
            the hindcast spread and the observed index; monthly and 3-month running mean       (seas5_outlook.json)
   tele     SEAS5 teleconnection indices: calibrated to observations, and the raw members      (seas5_tele.json)
-  strat    SEAS5 on the stratosphere page: vortex wind, QBO, annular mode and 100 hPa wave indices
-                                                                                              (seas5_tele.json)
   c3s      every C3S system on one axis (ocean indices) and the population-weighted
            temperature fans, monthly and daily                        (c3s_indices.json, c3s_popt[_daily].json)
   cansips  the twelve-month CanSIPS Nino-3.4 plume      (cansips_dd.json, enso_forecast.json, nino_history.json)
@@ -457,14 +454,10 @@ def has_cal(e: dict) -> bool:
 
 def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key: str, cal: bool, path: Path) -> None:
     """One member index of an issue: the hindcast's spread, last issue's mean over the same months, the members' fan
-    (or the fit to observations) and the observed months. An index in its own units is drawn about the hindcast mean."""
-    absolute, wind = bool(e.get("absolute")), key.startswith(("u60", "qbo"))
-    both = has_cal(e) and not absolute  # the index has a calibrated sheet too: this one says which it is
+    (or the fit to observations) and the observed months."""
+    both = has_cal(e)  # the index has a calibrated sheet too: this one says which it is
     x = np.array([mnum(v) for v in e["valid"]])
-    base = arr(e["clim_mean"], len(x)) if absolute else np.zeros(len(x))
-    handles = [Patch(facecolor=CLIM, lw=0, label="hindcast mean ±1σ" if absolute else "hindcast ±1σ")]
-    if absolute:
-        handles.append(line_handle("hindcast mean", NORMAL, 1.6, ls=(0, (4, 2.2))))
+    handles = [Patch(facecolor=CLIM, lw=0, label="hindcast ±1σ")]
     if pe:
         handles.append(
             line_handle(
@@ -535,13 +528,9 @@ def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key:
     )
     ax = sh.axes()
     sdc = arr(e.get("clim_sd"), len(x))
-    ax.fill_between(x, base - sdc, base + sdc, color=CLIM, lw=0, zorder=1)
+    ax.fill_between(x, -sdc, sdc, color=CLIM, lw=0, zorder=1)
     drawn = [q["p10"], q["p90"], q["mean"]]
-    if absolute:
-        ax.plot(x, base, color=NORMAL, lw=1.6, ls=(0, (4, 2.2)), zorder=1.6)
-        drawn.append(base)
-    if wind or not absolute:
-        ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
+    ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
     n0 = f0
     if pe:  # over this issue's months only: its own first month is a forecast of a month now past
         px, py = np.array([mnum(v) for v in pe["valid"]]), arr(pe["mean"])
@@ -553,8 +542,7 @@ def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key:
         drawn.append(arr(e["mean"]))
     mean_line(ax, x, q["mean"], SEAS5)
     last = q["mean"][-1]
-    digits = 0 if e.get("units") == "m" else 1 if absolute else 2
-    end_label(ax, x[-1], last, signed(last, digits) if wind or not absolute else f"{last:.{digits}f}", SEAS5)
+    end_label(ax, x[-1], last, signed(last), SEAS5)
     if ot:
         ox, oy = np.array([mnum(r[0]) for r in ot]), arr([r[1] for r in ot])
         ax.plot(ox, oy, color=OBS, lw=2.4, marker="o", ms=4.5, zorder=7)
@@ -566,7 +554,7 @@ def index_sheet(e: dict, pe: dict | None, issue: str, previous: str | None, key:
         drawn.append(cy)
         n0 = min(n0, int(cx[0]))
     month_axis(ax, n0, int(x[-1]))
-    fit(ax, drawn, zero=wind or not absolute)
+    fit(ax, drawn)
     ax.set_ylabel(e.get("units", ""))
     sh.save(path)
 
@@ -579,7 +567,7 @@ def index_group(T: dict, keys: list[str], out: Path) -> dict:
         if not e:
             continue
         pe = (T.get("previous_indices") or {}).get(key)
-        for mode in ("cal", "raw") if has_cal(e) and not e.get("absolute") else ("raw",):
+        for mode in ("cal", "raw") if has_cal(e) else ("raw",):
             f = f"s5tele_{key}_{mode}.webp"
             index_sheet(e, pe, T["issue"], T.get("previous"), key, mode == "cal", out / f)
             files[f"s5tele/{key}/{mode}"] = f
@@ -589,12 +577,6 @@ def index_group(T: dict, keys: list[str], out: Path) -> dict:
 def tele(out: Path) -> dict:
     T = json.loads((DATA / "seas5_tele.json").read_text())
     return index_group(T, [k for g in ("tele", "nao") for k in T["groups"].get(g, [])], out)
-
-
-def strat(out: Path) -> dict:
-    """The stratosphere page's SEAS5 charts: the vortex, QBO, annular-mode and wave indices."""
-    T = json.loads((DATA / "seas5_tele.json").read_text())
-    return index_group(T, T["groups"].get("strat", []), out)
 
 
 # ── every C3S system ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1184,7 +1166,6 @@ def cities(out: Path) -> dict:
 SETS = {
     "seas5": (seas5, ["seas5_outlook.json"]),
     "tele": (tele, ["seas5_tele.json"]),
-    "strat": (strat, ["seas5_tele.json"]),
     "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json"]),
     "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json"]),
     "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_snow.json"]),

@@ -172,14 +172,6 @@ KINDS = {
         area=[90, -180, -30, 180],
         grid=[2.0, 2.0],
     ),
-    # stratospheric zonal wind: vortex (60°N/S at 10 hPa) and the QBO (equatorial 10–50 hPa)
-    "strat_u": dict(
-        dataset="seasonal-monthly-pressure-levels",
-        variable=["u_component_of_wind"],
-        pressure_level=["10", "30", "50"],
-        area=[90, -180, -90, 180],
-        grid=[2.0, 2.0],
-    ),
     # subtropical jet over the Pacific and the Americas
     "u200": dict(
         dataset="seasonal-monthly-pressure-levels",

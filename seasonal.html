@@ -42,8 +42,8 @@
 <link rel="stylesheet" href="/assets/outlook.css?v=73cb799e1b">
 <link rel="stylesheet" href="/assets/stage.css?v=6784474f86">
 <script>
-// SEAS5 stratosphere cards moved to the stratosphere page (2026-10-08): forward old deep links before the stage reads the hash
-(function () { var m = {"stratCard": "s5vortex", "sswCard": "s5ssw", "polar-stratosphere": "s5vortex", "stratLinkCard": "s5vortex"};
+// The SEAS5 stratosphere cards became the stratosphere page's season ahead: forward old deep links before the stage reads the hash
+(function () { var m = {"stratCard": "season", "sswCard": "season", "polar-stratosphere": "season", "stratLinkCard": "season"};
   var id = location.hash.replace(/^#/, "").split("/")[0]; if (m[id]) location.replace("/stratosphere.html#" + m[id]); })();
 </script>
 <style>
@@ -282,7 +282,7 @@
 </header>
 <!-- sh:end -->
 <script src="/assets/outlook-charts.js?v=4de680fb73"></script>
-<script src="/assets/seas5-cards.js?v=294b971147"></script>
+<script src="/assets/seas5-cards.js?v=638888a683"></script>
 <main id="main">
   <header>
     <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC&rsquo;s twelve-month CanSIPS feed, <span id="issueLabel">latest issue</span></div>
@@ -907,8 +907,7 @@ window.STAGE.onRender = function (sel) {
     document.getElementById("changeUpdated").textContent = "built " + J.generated;
   }
 
-  // the member-index plume and its table live in /assets/seas5-cards.js since 2026-10-08 (shared with the stratosphere
-  // page, which hosts the SEAS5 stratosphere cards that used to be here)
+  // the member-index plume and its table: /assets/seas5-cards.js
   function teleView(T) {
     if (!T) { document.getElementById("teleCard").hidden = true; return; }
     SEAS5Cards.teleFigs(T, "teleFigs");

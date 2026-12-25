@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SEAS5 teleconnection and stratospheric indices, member by member, month by month.
+"""SEAS5 teleconnection indices, member by member, month by month.
 
 Teleconnections use the same projectors as the GEPS subseasonal page
 (telecon/patterns.nc, built by build_telecon_patterns.py):
@@ -13,17 +13,10 @@ against SEAS5's own 1993–2016 hindcast, interpolated to the 2.5° NCEP grid th
 patterns live on. The result is on CPC's monthly scale (annual standard
 deviations), so it reads like the published index.
 
-Also, from the same fields and the stratospheric wind pull:
+Also, from the same fields:
   soi      Southern Oscillation index: msl Tahiti minus Darwin, in ERA5's 1991–2020
            standard deviation for the calendar month (the hindcast spread at each lead
            only when ERA5 is missing); skill and calibration against CPC's index.
-  u60n10 / u60s10   zonal-mean 10 hPa zonal wind at 60°N / 60°S (m/s), the
-           standard vortex strength; P(easterly) is the SSW-side probability.
-  qbo10/30/50       equatorial (5°S–5°N) zonal-mean zonal wind, SEAS5's own QBO.
-  nam_{10,50,100,500,1000}  polar-cap (65–90°N) height anomaly standardised by the
-           hindcast and sign-flipped, an annular-mode index by level.
-  wave1_100 / wave2_100   amplitude (m) of zonal wavenumbers 1 and 2 of 100 hPa
-           height along 60°N, the planetary-wave forcing.
 
 Skill: every index is also computed from the 24 hindcast years (ensemble mean per
 year) and, where ERA5 monthly fields are cached (seas5_ref.py lists the pulls), from ERA5 with
@@ -42,8 +35,6 @@ the GEPS telecon store or the ERA5 daily store):
                       at the store's end — the observed tail of the CPC-calibrated SOI/EqSOI keeps
                       moving because CPC's own files are re-read every run
   hc_tele_nh_{MM}     hindcast mean z500/msl fields + every index's 600 × 6 hindcast series
-  hc_tele_strat_{MM}  vortex-wind and QBO hindcast series
-  hc_tele_polar_{MM}  polar-cap NAM and wave-amplitude hindcast series
   is_tele_{YYYYMM}    this issue's summary (no members), next month's "previous issue" line
 """
 
@@ -65,7 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from localdirs import env_dir
 from seas5_outlook import ASSETS, DATA, fc_path, hc_path, previous_issues
-from seas5_build import G0, _summ, detrend_pair, load_field, valid_months
+from seas5_build import G0, _summ, load_field, valid_months
 import seas5_ref as R
 
 # the GEPS telecon store: read by derive_obs only (offline, once) — never by the build
@@ -193,30 +184,6 @@ def _hct(unit: str, ym: str) -> dict | None:
     return t
 
 
-def _zonal_at(vals, lat, lat0):
-    i = int(np.argmin(np.abs(lat - lat0)))
-    return np.nanmean(vals[:, :, i, :], axis=-1)  # [sample, lead]
-
-
-def _band_zonal(vals, lat, la0, la1):
-    m = (lat >= la0) & (lat <= la1)
-    w = np.cos(np.deg2rad(lat[m]))
-    return np.nansum(np.nanmean(vals[:, :, m, :], axis=-1) * w, axis=-1) / w.sum()
-
-
-def _cap(vals, lat, la0):
-    m = lat >= la0 if la0 > 0 else lat <= la0
-    w = np.cos(np.deg2rad(lat[m]))
-    return np.nansum(np.nanmean(vals[:, :, m, :], axis=-1) * w, axis=-1) / w.sum()
-
-
-def _wave_amp(vals, lat, lat0, k):
-    i = int(np.argmin(np.abs(lat - lat0)))
-    row = vals[:, :, i, :]
-    spec = np.fft.rfft(row, axis=-1)
-    return 2.0 * np.abs(spec[..., k]) / row.shape[-1]
-
-
 def _point(vals, lat, lon, la, lo):
     return vals[:, :, int(np.argmin(np.abs(lat - la))), int(np.argmin(np.abs(lon - lo)))]
 
@@ -260,10 +227,6 @@ def derive_hc_nh(month: str) -> None:
     del nhz, nhp, ahz, ahp
     out["soi_ht"] = _point(hp, lat, lon, -17.5, -149.5) - _point(hp, lat, lon, -12.5, 130.5)
     out["eqsoi_he"] = _boxm(hp, lat, lon, -5, 5, -130, -80) - _boxm(hp, lat, lon, -5, 5, 90, 140)
-    out["cap500"] = _cap(hz / G0, lat, 65)
-    del hz, hp
-    h1000, lat1, _ = load_field(hc_path("nh_z", month), "z", level=1000)
-    out["cap1000"] = _cap(h1000 / G0, lat1, 65)
     R.save(R.hc_ref("tele_nh", month), meta=dict(month=month, ids=pats.ids), **out)
 
 
@@ -304,31 +267,6 @@ def extend_tables(months: list[str]) -> None:
         print(f"  {ref.name}: added {', '.join(add) or 'nothing'}; the rest as held", flush=True)
 
 
-def derive_hc_strat(month: str) -> None:
-    """hc_tele_strat_{MM}: 60°N/60°S 10 hPa zonal-mean wind and the 10/30/50 hPa equatorial QBO band, 600 × 6."""
-    month = f"{int(month):02d}"
-    out = {}
-    hu, lat, _ = load_field(hc_path("strat_u", month), "u", level=10)
-    out["u60n10"], out["u60s10"] = _zonal_at(hu, lat, 60), _zonal_at(hu, lat, -60)
-    for lev in (10, 30, 50):
-        hu, lat, _ = load_field(hc_path("strat_u", month), "u", level=lev)
-        out[f"qbo{lev}"] = _band_zonal(hu, lat, -5, 5)
-    R.save(R.hc_ref("tele_strat", month), meta=dict(month=month), **out)
-
-
-def derive_hc_polar(month: str) -> None:
-    """hc_tele_polar_{MM}: 65–90°N cap mean height at 10/50/100 hPa and wave-1/2 amplitude at 100 hPa, 60°N."""
-    month = f"{int(month):02d}"
-    out = {}
-    for lev in (10, 50, 100):
-        hz, lat, _ = load_field(hc_path("polar_n", month), "z", level=lev)
-        out[f"cap{lev}"] = _cap(hz / G0, lat, 65)
-        if lev == 100:
-            for k in (1, 2):
-                out[f"wave{k}"] = _wave_amp(hz / G0, lat, 60, k)
-    R.save(R.hc_ref("tele_polar", month), meta=dict(month=month), **out)
-
-
 # ── per-issue indices ────────────────────────────────────────────────────────
 def compute(ym: str, pats: Patterns, with_members: bool, scale: dict | None = None) -> dict:
     """scale: {key: {calendar_month: σ}} from ERA5 (1991–2020) — the unit for the indices that have no
@@ -357,7 +295,7 @@ def compute(ym: str, pats: Patterns, with_members: bool, scale: dict | None = No
         return fi / sd, hi / sd, "hindcast spread at each lead"
 
     def entry(fc_idx, hc_idx, label, units, note, group, sign_note=None):
-        """fc_idx [sample, lead], hc_idx [sample, lead] (hindcast, anomaly or absolute as the index wants)."""
+        """fc_idx [sample, lead], hc_idx [sample, lead] (hindcast)."""
         fc_idx, hc_idx = cut(fc_idx, hc_idx)
         e = dict(
             label=label,
@@ -456,80 +394,6 @@ def compute(ym: str, pats: Patterns, with_members: bool, scale: dict | None = No
             "tele",
         )
         out["eqsoi"]["_hc"] = ha2
-    # stratospheric wind (hindcast side: hc_tele_strat)
-    u = _fc("strat_u", ym, "u", level=10)
-    TS = _hct("tele_strat", ym) if u else None
-    if u and TS is not None:
-        fu, lat, lon = u
-        for key, la, lab in (("u60n10", 60, "60°N 10 hPa zonal wind"), ("u60s10", -60, "60°S 10 hPa zonal wind")):
-            fi, hi = _zonal_at(fu, lat, la), TS[key]
-            e = entry(
-                fi,
-                hi,
-                lab,
-                "m/s",
-                "Zonal-mean zonal wind, the standard vortex-strength metric; below zero is an easterly (reversed) vortex.",
-                "strat",
-            )
-            e["p_easterly"] = np.nanmean(fi[:, : len(e["valid"])] < 0, axis=0).round(3).tolist()
-            e["absolute"] = True
-            e["_hc"] = hi
-            out[key] = e
-        for lev in (10, 30, 50):
-            fu, lat, lon = _fc("strat_u", ym, "u", level=lev)
-            fi, hi = _band_zonal(fu, lat, -5, 5), TS[f"qbo{lev}"]
-            e = entry(
-                fi,
-                hi,
-                f"QBO: equatorial {lev} hPa wind",
-                "m/s",
-                "5°S–5°N zonal-mean zonal wind, SEAS5's own QBO; westerly positive.",
-                "strat",
-            )
-            e["absolute"] = True
-            e["_hc"] = hi
-            out[f"qbo{lev}"] = e
-    # NAM by level and planetary waves
-    tabs = {
-        "polar_n": _hct("tele_polar", ym) if fc_path("polar_n", ym).exists() else None,
-        "nh_z": T if fc_path("nh_z", ym).exists() else None,
-    }
-    for lev, kind in ((10, "polar_n"), (50, "polar_n"), (100, "polar_n"), (500, "nh_z"), (1000, "nh_z")):
-        r = _fc(kind, ym, "z", level=lev)
-        if not r or tabs[kind] is None:
-            continue
-        fz, lat, lon = r
-        fc_cap, hc_cap = cut(_cap(fz / G0, lat, 65), tabs[kind][f"cap{lev}"])
-        fa, hr = detrend_pair(fc_cap, hc_cap, ym)  # heights carry the warming trend: anomaly vs the hindcast trend line
-        sd = np.nanstd(hr, axis=0)
-        fi = -fa / sd
-        hi = -hr / sd
-        e = entry(
-            fi,
-            hi,
-            f"NAM at {lev} hPa",
-            "σ",
-            "Polar-cap (65–90°N) height anomaly against the hindcast's linear trend (detrended), standardised and sign-flipped: positive = strong vortex / low polar heights.",
-            "strat",
-        )
-        e["_hc"] = hi
-        out[f"nam{lev}"] = e
-    r = _fc("polar_n", ym, "z", level=100)
-    if r and tabs["polar_n"] is not None:
-        fz, lat, lon = r
-        for k in (1, 2):
-            fi, hi = _wave_amp(fz / G0, lat, 60, k), tabs["polar_n"][f"wave{k}"]
-            e = entry(
-                fi,
-                hi,
-                f"Wave-{k} amplitude, 100 hPa, 60°N",
-                "m",
-                "Amplitude of the zonal wavenumber along 60°N: the planetary-wave forcing that precedes a warming.",
-                "strat",
-            )
-            e["absolute"] = True
-            e["_hc"] = hi
-            out[f"wave{k}_100"] = e
     return out
 
 
@@ -568,10 +432,8 @@ def _era5_indices_store(pats: Patterns):
     """(series, scale): series = {key: {(year, month): value}} observed indices in the SAME units as the
     model's; scale = {key: {month: σ}} the ERA5 1991–2020 calendar-month standard deviation used as
     the unit for AO/EPO/WPO/SOI. From the ERA5 daily store: the 0–90°N 500 hPa height and sea-level
-    pressure sets (1959–2026, monthly means of daily fields) for the CPC patterns, the AO and the NAM
-    rungs; the global pressure set (1991–2020) for the SOI. Anomalies are against the 1993–2016 mean of
-    each calendar month — the model's hindcast base. The stratospheric winds (10/30/50 hPa) are not in
-    the store, so u60N/u60S/QBO carry no observed reference until a CDS pressure-level file exists."""
+    pressure sets (1959–2026, monthly means of daily fields) for the CPC patterns and the AO; the global pressure set (1991–2020) for the SOI. Anomalies are against the 1993–2016 mean of
+    each calendar month — the model's hindcast base."""
     import era5_local
 
     if not era5_local.available():
@@ -646,32 +508,6 @@ def _era5_indices_store(pats: Patterns):
         eq = anom((_bx(-5, 5, -130, -80) - _bx(-5, 5, 90, 140)).astype(np.float64), yg, mg)
         scale["eqsoi"] = month_sd(eq, yg, mg)
         out["eqsoi"] = series(eq / np.array([scale["eqsoi"][k] for k in mg]), yg, mg)
-    for lev in (50, 100, 500, 1000):
-        zl = era5_local.monthly("z", lev)
-        if zl is None:
-            continue
-        yy, mm = ym_keys(zl)
-        m = zl.latitude.values >= 65
-        w = np.cos(np.deg2rad(zl.latitude.values[m]))
-        cap = np.nansum(np.nanmean(zl.values[:, m, :], axis=-1) * w, axis=-1) / w.sum()
-        # same construction as the model's NAM: anomaly against a linear trend (fit 1991–2020 per
-        # calendar month, extrapolated beyond), in units of the residual spread, sign-flipped
-        nam = np.full(cap.shape, np.nan)
-        for k in range(1, 13):
-            sel = mm == k
-            fit = sel & (yy >= 1991) & (yy <= 2020)
-            x = yy[fit] - yy[fit].mean()
-            yv = cap[fit]
-            b = (x * (yv - yv.mean())).sum() / (x**2).sum()
-            a0 = yv.mean()
-            resid_sd = np.std(yv - (a0 + b * x), ddof=2)
-            nam[sel] = -(cap[sel] - (a0 + b * (yy[sel] - yy[fit].mean()))) / resid_sd
-        out[f"nam{lev}"] = series(nam, yy, mm)
-        if lev == 100:
-            i = int(np.argmin(np.abs(zl.latitude.values - 60)))
-            spec = np.fft.rfft(zl.values[:, i, :], axis=-1)
-            for k in (1, 2):
-                out[f"wave{k}_100"] = series(2.0 * np.abs(spec[:, k]) / zl.shape[-1], yy, mm)
     return (out or None), (scale or None)
 
 
@@ -801,9 +637,9 @@ def _r_crit24() -> float:
     return round(skill_test(0.0, 24)[1], 2)
 
 
-def publish_cal(c: dict, x0: float, absolute: bool) -> None:
+def publish_cal(c: dict, x0: float) -> None:
     """Write what the page draws for one calibration cell already gated (c["no_skill"], gate_family): mu, the band
-    quantiles q and, for anomaly indices, P(≤ −THR) / P(≥ +THR).
+    quantiles q, P(≤ −THR) and P(≥ +THR).
     Skilful: the regression's predictive distribution at the forecast mean x0, Student t on n − 2 degrees of freedom
     (its centre at the nearest value the hindcast years reached: 24 years say nothing about a line beyond them, and a
     slope above one drew it out to −2.5 σ for a forecast four hindcast spreads from the mean),
@@ -824,9 +660,8 @@ def publish_cal(c: dict, x0: float, absolute: bool) -> None:
         scale, df = c["s"] * np.sqrt(1.0 + 1.0 / n + (x0 - c["xbar"]) ** 2 / c["sxx"]), n - 2
     c["mu"] = round(float(mu), 3)
     c["q"] = [round(float(mu + scale * tdist.ppf(q, df)), 3) for q in BAND_Q]
-    if not absolute:
-        c["p_neg"] = round(float(tdist.cdf((-THR - mu) / scale, df)), 3)
-        c["p_pos"] = round(float(tdist.sf((THR - mu) / scale, df)), 3)
+    c["p_neg"] = round(float(tdist.cdf((-THR - mu) / scale, df)), 3)
+    c["p_pos"] = round(float(tdist.sf((THR - mu) / scale, df)), 3)
 
 
 def gate_family(idx: dict) -> dict:
@@ -845,7 +680,7 @@ def gate_family(idx: dict) -> dict:
     ok = benjamini_hochberg(p, SKILL_FDR_Q) & (p <= SKILL_ALPHA)
     for (e, L, c), pp, k in zip(cells, p, ok):
         c["p"], c["r_crit"], c["no_skill"] = round(float(pp), 4), round(skill_test(0.0, c["n"])[1], 3), not bool(k)
-        publish_cal(c, e["mean"][L], bool(e.get("absolute")))
+        publish_cal(c, e["mean"][L])
     return {"cells": len(cells), "skilful": int(ok.sum())}
 
 
@@ -949,7 +784,7 @@ def add_skill(idx: dict, ym: str, era: dict | None, cpc: dict | None = None) -> 
                 )
             e["skill"] = r
             e["cal"] = cal
-        if fc is not None and not e.get("absolute"):
+        if fc is not None:
             member_odds(fc, e, e["cal"])
         else:
             e["p_neg05"] = e["p_pos05"] = None
@@ -1081,7 +916,7 @@ def skill_note(idx: dict, era) -> str | None:
     return (
         "correlation of the 24 hindcast years' ensemble mean with ERA5 (daily store) at the valid month"
         + (f"; {' and '.join(cpc_keys)} with CPC's published index" if cpc_keys else "")
-        + "; blank where ERA5 lacks the field (stratospheric winds)"
+        + "; blank where ERA5 lacks the field"
     )
 
 
@@ -1142,8 +977,6 @@ def derive_issue(ym: str) -> None:
 
 REF_UNITS = {
     "tele_nh": dict(raw=["m:nh_z", "m:nh_msl"], fn=derive_hc_nh),
-    "tele_strat": dict(raw=["m:strat_u"], fn=derive_hc_strat),
-    "tele_polar": dict(raw=["m:polar_n"], fn=derive_hc_polar),
 }
 ISSUE_UNITS = {"tele": derive_issue}
 OBS_UNITS = {"tele_patterns": derive_obs_patterns, "tele_era5": derive_obs_era5}
@@ -1243,7 +1076,6 @@ def main(argv=None) -> int:
         "groups": {
             "tele": [k for k in cur if cur[k]["group"] == "tele"],
             "nao": [k for k in cur if cur[k]["group"] == "nao"],
-            "strat": [k for k in cur if cur[k]["group"] == "strat"],
         },
         "indices": cur,
         "previous_indices": pv,

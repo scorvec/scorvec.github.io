@@ -57,9 +57,8 @@ AWS_SRC = {
     ("polar_s", "z_10"): ("pressure", "z", 10, 1.0),
     ("nh_z", "z_500"): ("pressure", "z", 500, 1.0),
     ("nh_msl", "msl"): ("single", "slp", None, 1.0),
-    ("strat_u", "u_10"): ("pressure", "u", 10, 1.0),
 }
-# The AWS copy holds no data at z 100 and z 1000 hPa (every chunk empty), nor z 50 / u 30 / u 50;
+# The AWS copy holds no data at z 100 and z 1000 hPa (every chunk empty), nor z 50;
 # those come from the CDS sub-daily hindcast, lead 7 only, one request per kind (levels together).
 CDS_SRC = {
     ("gl", "tprate"): (1, None, None, LEADS),
@@ -70,8 +69,6 @@ CDS_SRC = {
     ("polar_s", "z_50"): (0, ["50", "100"], None, (7,)),
     ("polar_s", "z_100"): (0, ["50", "100"], None, (7,)),
     ("nh_z", "z_1000"): (0, ["1000"], None, (7,)),
-    ("strat_u", "u_30"): (0, ["30", "50"], [4, -180, -4, 180], (7,)),  # QBO band only: the table reads 5°S–5°N
-    ("strat_u", "u_50"): (0, ["30", "50"], [4, -180, -4, 180], (7,)),
 }
 # Mean matching: the lead-6 test (Actions run 37673283305) found the AWS copy identical to the CDS monthly hindcast
 # for smooth fields (u60N 10 hPa, polar-cap z10, Niño boxes, z500: rms < 0.05 m / 0.001 K) but not where the grid
@@ -544,7 +541,7 @@ def check(month: str, out: Path | None = None) -> dict:
                     {L: np.nanstd(ym_ - slope[None] * yr[:, None, None], axis=0)},
                     z["lat"],
                 )
-    # 2. per-sample series: SST box means, polar caps, teleconnection points/caps, stratospheric winds
+    # 2. per-sample series: SST box means, polar caps, teleconnection points
     from seas5_build import BOXES, box_mean
 
     z = pz("sst")
@@ -589,28 +586,12 @@ def check(month: str, out: Path | None = None) -> dict:
         )
     z = pz("nh_z")
     if z is not None and t is not None:
-        from seas5_tele import _cap
-
-        for lev in [L for L in (500, 1000) if f"z_{L}" in z.files]:
-            v = np.full((z[f"z_{lev}"].shape[0], 6, *z[f"z_{lev}"].shape[2:]), np.nan, np.float32)
-            v[:, 4:6] = z[f"z_{lev}"][:, :2] / 9.80665
-            series_cmp(f"NAM cap 65N z{lev}", t[f"cap{lev}"], _cap(v, z["lat"], 65))
         field_cmp(
             "mean nh_z z500",
             {L: t["hz_m"][L - 1] for L in (5, 6)},
             {L: np.nanmean(z["z_500"][:, L - 5], 0) for L in (5, 6)},
             z["lat"],
         )
-    z = pz("strat_u")
-    t = R.load(R.hc_ref("tele_strat", month))
-    if z is not None and t is not None:
-        from seas5_tele import _zonal_at, _band_zonal
-
-        v = np.full((z["u_10"].shape[0], 6, *z["u_10"].shape[2:]), np.nan, np.float32)
-        v[:, 4:6] = z["u_10"][:, :2]
-        series_cmp("u60N 10 hPa", t["u60n10"], _zonal_at(v, z["lat"], 60))
-        series_cmp("u60S 10 hPa", t["u60s10"], _zonal_at(v, z["lat"], -60))
-        series_cmp("QBO 10 hPa", t["qbo10"], _band_zonal(v, z["lat"], -5, 5))
     res["_aws_stats"] = dict(AWS_STATS)
     if out:
         out.write_text(json.dumps(res, indent=1))

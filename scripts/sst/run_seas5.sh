@@ -25,7 +25,7 @@ set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 PY="${PYTHON:-python}"
 export MPLBACKEND=Agg
-CMD="${1:?usage: run_seas5.sh fetch|fetch-sub|fetch-l7|ssw|tables|build [YYYYMM]}"
+CMD="${1:?usage: run_seas5.sh fetch|fetch-sub|fetch-l7|tables|build [YYYYMM]}"
 ISSUE="${2:-$(date -u +%Y%m)}"
 MM="${ISSUE:4:2}"
 export SEAS5_ISSUE="$ISSUE"     # raw hindcast fetches take their lead-hour calendar from the issue year (leap Februaries)
@@ -68,7 +68,7 @@ fetch-sub)
   # SEAS5_SUB=check (a run that gets those files from elsewhere): nothing is asked of the CDS, the pass only lists
   # what is still owed. Unset: each sequential.
   SUBS=("seas5_popT.py fetch" "seas5_extremes.py fetch" "seas5_snow.py fetch"
-        "seas5_regimes_fetch.py forecast" "seas5_ssw.py fetch --only u10")
+        "seas5_regimes_fetch.py forecast" "seas5_ssw.py fetch")
   subs() { local s; for s in "${SUBS[@]}"; do "$PY" $s --issue "$ISSUE" || true; done; }   # $s: a script and its words
   export CDS_SEQ_OWED="${CDS_SEQ_OWED:-$(mktemp)}"
   case "${SEAS5_SUB:-}" in
@@ -88,9 +88,8 @@ fetch-sub)
   timed "fetch extremes (daily Tmax/Tmin)"            "$PY" seas5_extremes.py fetch --issue "$ISSUE"
   timed "fetch snowfall (daily, North America)"       "$PY" seas5_snow.py fetch --issue "$ISSUE"
   timed "fetch regimes (daily z500, 51 members)"      "$PY" seas5_regimes_fetch.py forecast --issue "$ISSUE"
-  # the polar-vortex product (one small daily u10 request; its monthly u100 comes with fetch-l7) publishes on its own
-  # (seas5.yml "Publish the polar-vortex product")
-  timed "fetch polar vortex (daily u10)"              "$PY" seas5_ssw.py fetch --issue "$ISSUE" --only u10
+  # the season ahead's ECMWF part (season-ahead.yml draws it)
+  timed "fetch polar vortex (daily u10)"              "$PY" seas5_ssw.py fetch --issue "$ISSUE"
   printf '%s\n' "${PENDING[@]:-}" | sed '/^$/d' > "$PENDING_FILE"
   [ ${#PENDING[@]} -eq 0 ] || echo "::notice::forecast fetches still owed: ${PENDING[*]}"
   [ ${#FAILED[@]} -eq 0 ] || echo "::warning::forecast fetches failed: ${FAILED[*]}"
@@ -102,7 +101,6 @@ fetch-l7)
   # 1.5–4.5 h each on 2026-10-07/08; no new request after the job has less than 120 min left (timeout 340 min),
   # and one still queued 30 min later is left on the CDS for the next run to adopt; the cache keeps what came.
   L7B=200; if [ -n "${JOB_T0:-}" ]; then L7B=$(( 340 - ( $(date +%s) - JOB_T0 ) / 60 - 120 )); fi
-  "$PY" seas5_ssw.py fetch --issue "$ISSUE" --only u100 || echo "::warning::monthly u100 forecast not fetched (the vortex card shows 10 hPa only)"
   if [ "$L7B" -gt 0 ]; then
     timeout --signal=INT --kill-after=60 "$(( L7B + 30 ))m" \
       "$PY" seas5_lead7.py forecast --issue "$ISSUE" --budget-min "$L7B" || echo "::warning::lead-7 fields incomplete — the next run continues"
@@ -110,10 +108,6 @@ fetch-l7)
     echo "::warning::no time left for the lead-7 fetch this run"
   fi
   exit 0
-  ;;
-ssw)
-  "$PY" seas5_ssw.py build --issue "$ISSUE"
-  exit $?
   ;;
 tables)
   ARGS=(hindcast --month "$MM")
@@ -132,7 +126,6 @@ build)
   step "threshold days"             "$PY" seas5_extremes_build.py "$ISSUE"
   step "cold-snap runs"             "$PY" seas5_runs.py --issue "$ISSUE"
   step "snowfall"                   "$PY" seas5_snow.py build --issue "$ISSUE"
-  step "polar vortex / SSW risk"    "$PY" seas5_ssw.py build --issue "$ISSUE"
   MISSING=$("$PY" seas5_ref.py missing --month "$MM")
   MISS7=$("$PY" seas5_lead7.py missing --issue "$ISSUE")
   OWED=""; [ -f "$PENDING_FILE" ] && OWED=$(paste -sd'|' "$PENDING_FILE")

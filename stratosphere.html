@@ -240,22 +240,6 @@
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder" id="dom-holder">
     <div id="z10-member" hidden></div>
-    <!-- the SEAS5 stratosphere cards (#stratCard, #sswCard); drawn
-         by /assets/seas5-cards.js from the same JSON, loaded on the Season group's first visit -->
-    <div id="dom-s5vortex" class="card s5card" hidden>
-      <div class="controls" id="stratPills"></div>
-      <div class="idx-note" id="stratNote">Loading the SEAS5 indices&hellip;</div>
-      <div class="map-grid" id="stratChart"></div>
-      <div style="overflow-x:auto"><table class="chg" id="stratTable"></table></div>
-      <div class="chart-card-footer"><span class="chart-updated" id="stratUpdated">&mdash;</span></div>
-    </div>
-    <div id="dom-s5ssw" class="card s5card" hidden>
-      <div class="idx-note" id="sswVerdict">Loading&hellip;</div>
-      <div style="overflow-x:auto"><table class="chg" id="sswTable"></table></div>
-      <div class="map-grid" id="sswFigs"></div>
-      <div id="sswSkill"></div>
-      <div class="chart-card-footer"><span class="chart-updated" id="sswUpdated">&mdash;</span></div>
-    </div>
     <!-- the wave driving against the ERA5 record: the heat-flux JSONs' "records" blocks (flux_records.py) -->
     <div id="dom-fluxrec" class="card" hidden>
       <div class="chips" id="frChips"></div>
@@ -277,11 +261,8 @@
       <p class="wc-run" id="wcNote"></p>
     </div>
   </div>
-<template id="about-s5ssw">
-<p class="chart-sources">ECMWF SEAS5: daily u 10 hPa (CDS sub-daily, 51 members; hindcast from the AWS SEAS5 daily copy, 1981&ndash;2016), monthly u 100 hPa (CDS, 1993&ndash;2016 hindcast) &middot; observed: MERRA-2 (NASA GMAO) 1980&ndash;2026, GEOS FP analyses this season</p>
-</template>
-<template id="about-s5vortex">
-<p class="chart-sources">ECMWF SEAS5 u and z at 10&ndash;1000 hPa, 2&deg; &middot; anomalies and spreads vs the 1993&ndash;2016 hindcast &middot; skill: hindcast ensemble mean vs ERA5</p>
+<template id="about-season">
+<p class="chart-sources">C3S seasonal systems of ECMWF, M&eacute;t&eacute;o-France, DWD, CMCC, ECCC, the UK Met Office and JMA: zonal wind at 10&nbsp;hPa, every member and day, from the Copernicus Climate Change Service (C3S) Climate Data Store; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of it &middot; SEAS5 hindcast: the daily copy on AWS &middot; observed: MERRA-2 since 1980 and GEOS&nbsp;FP this season (NASA GMAO)</p>
 </template>
 <template id="about-vortex">
 <p class="chart-sources">ECMWF AIFS-ENS zonal wind and geopotential at 10/100&nbsp;hPa and temperature at 10&nbsp;hPa (open data, CC BY 4.0) &middot; ECMWF AIFS single, zonal wind and geopotential height at 10/100&nbsp;hPa and temperature at 10&nbsp;hPa (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ECMWF IFS-ENS, all 50 perturbed members, 0.25&deg; (open data, CC&nbsp;BY&nbsp;4.0, from the Google Cloud mirror), zonal wind and geopotential height at 10/100&nbsp;hPa and temperature at 10&nbsp;hPa, and the IFS control&rsquo;s &middot; NOAA GEFS (30 members + control, 0.5&deg;, AWS Open Data) &middot; NASA GMAO GEOS FP forecasts and analyses (NCCS OPeNDAP) &middot; ECCC GEPS (20 members + control) and GDPS (Data Source: Environment and Climate Change Canada (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) &middot; reference: MERRA-2 1980&ndash;2026 day-of-year 10th&ndash;90th percentiles (NASA GMAO) &middot; updated daily &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
@@ -366,7 +347,7 @@
       ]
     }
     </script>
-<script src="/assets/strat_nav.js?v=fbc412f931"></script>
+<script src="/assets/strat_nav.js?v=6cd44ab81b"></script>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
 <script src="/assets/member_view.js?v=26c18dcdc2"></script>
 <script>
@@ -378,7 +359,7 @@ window.STAGE = {
   guide: "/guides/stratosphere.html",
   // the wave-1 maps became one product with wave-2; the polar-cap heights are the NAM; the record and background
   // charts have a page of their own
-  aliases: {refract: "/ssw.html#reflect", reflect: "/ssw.html#reflect", wave1: "waves/1", s5cap: "s5vortex", c3svortex: "s5vortex", c3svdaily: "s5vortex",
+  aliases: {refract: "/ssw.html#reflect", reflect: "/ssw.html#reflect", wave1: "waves/1", s5vortex: "season/daily", s5ssw: "season", s5cap: "season", c3svortex: "season", c3svdaily: "season/daily",
             qbo: "/strat-record.html#qbo", qbozl: "/strat-record.html#qbozl", bdc: "/strat-record.html#bdc", tape: "/strat-record.html#tape", aoa: "/strat-record.html#aoa", shwinters: "/strat-record.html#shwinters", shssw: "/strat-record.html#shssw", shdrip: "/strat-record.html#shdrip", shfollow: "/strat-record.html#shfollow", shtiming: "/strat-record.html#shtiming", shmbudget: "/strat-record.html#shmbudget", shqbo: "/strat-record.html#shqbo", shenso: "/strat-record.html#shenso", shseason: "/strat-record.html#shseason"},
   rows: ["Model", "Range", "View", "Level", "Hemisphere"],
   sticky: ["Model", "Hemisphere"],
@@ -395,10 +376,9 @@ window.STAGE = {
           frame: function (a) { var m = a === "geps" ? "geps" : "gefs"; return "sst_anim.html?base=assets/" + m + "/anim&manifest=" + m + "_strat_manifest.json&embed=1"; },
           ratio: function (a) { return a === "geps" ? "1189/555" : "1189/615"; }, about: "about-vloop35",
           cap: function (a) { return (a === "geps" ? "GEPS" : "GEFS") + ", days 1–35, drift removed; anomalies against ERA5 1991–2020."; }},
-  s5vortex: {label: "SEAS5: vortex, QBO and annular mode", dom: function () { return "dom-s5vortex"; }, about: "about-s5vortex",
-          cap: function () { return "SEAS5, 51 members, against the 1993–2016 hindcast."; }},
-  s5ssw: {label: "SEAS5: polar vortex and sudden-warming risk", dom: function () { return "dom-s5ssw"; }, about: "about-s5ssw",
-          cap: function () { return "SEAS5, 51 members, against its own and the observed base rate."; }},
+  season: {label: "The vortex and sudden-warming chance, season ahead", a: {label: "View", items: [["chance","Chance by month"],["daily","Day by day"],["centres","Each centre"],["when","When"]]},
+          img: function (a) { return "assets/sst/season_" + (a || "chance") + ".webp"; }, bust: "hourly", about: "about-season", fit: false,
+          cap: function (a) { return {daily: "Grey: every member. Below: each centre less its own normal.", centres: "Each line a member.", when: "Bars: all centres, equal weight."}[a] || "A bar beyond its black tick: more warmings than that model usually has."; }},
   vortex: {label: "Northern polar vortex", a: {label: "View", items: [["now","This run"],["temp","Temperature"],["members","Members"],["runs","Run to run"]]},
           b: function (a) { return a === "members" ? {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]} : null; },
           img: function (a, b) { var f = a === "members" ? "vortex_members_" + (b || "aifs") : a === "runs" ? "nh_vortex_runs" : a === "temp" ? "nh_vortex_temp" : "nh_vortex"; return "assets/sst/" + f + ".webp?v=80a9b33320c7"; }, about: "about-vortex", fit: false,
@@ -551,25 +531,10 @@ window.STAGE = {
 };
 </script>
 <script>
-/* Hub extras: the SEAS5 cards load on their first visit, not with the page. */
+/* The products drawn in the page, each loading its data on the first visit. */
 (function () {
   "use strict";
   function $(id) { return document.getElementById(id); }
-  var s5 = false;
-  function startS5() {
-    if (s5) return; s5 = true;
-    var go = function () {
-      var C = window.SEAS5Cards; if (!C) { $("stratNote").textContent = $("sswVerdict").textContent = "This product could not be loaded just now; try reloading in a minute."; return; }
-      Promise.all([C.getJSON("assets/sst/data/seas5_tele.json"), C.getJSON("assets/sst/data/seas5_ssw.json")]).then(function (r) {
-        var T = r[0], W = r[1];
-        if (T) C.indexCard(T, "strat", "stratPills", "stratNote", "stratChart", "stratTable", "stratUpdated", "u60n10");
-        else $("stratNote").textContent = "The SEAS5 stratosphere indices could not be loaded just now; try reloading in a minute.";
-        C.sswCard(W, { verdict: "sswVerdict", table: "sswTable", figs: "sswFigs", updated: "sswUpdated" });
-      });
-    };
-    if (window.SEAS5Cards) return go();
-    var sc = document.createElement("script"); sc.src = "/assets/seas5-cards.js?v=294b971147"; sc.onload = go; sc.onerror = go; document.head.appendChild(sc);
-  }
   var frData = null;
   function drawFluxRec(sel) {   // each run's members' peaks as dots over ERA5's own peaks for that time of year
     var runs = [["aifs", "AIFS-ENS", "#b4541f"], ["ifs", "IFS-ENS", "#1f4b6e"], ["gefs", "GEFS", "#3b88c4"], ["geps", "GEPS", "#2f7d4f"], ["aifssubs", "AIFS-SUBS", "#e07b00"]];
@@ -624,7 +589,6 @@ window.STAGE = {
     document.head.appendChild(sc);
   }
   window.STAGE.onRender = function (sel) {
-    if (sel.p === "s5vortex" || sel.p === "s5ssw") startS5();
     if (sel.p === "fluxrec") drawFluxRec(sel);
     if (sel.p === "compass") startCompass(sel);
     if (sel.p === "z10m") window.MemberView.show(sel.a, sel.b, sel.c === "one");
@@ -709,18 +673,6 @@ window.STAGE = {
 .wc-controls #wcDate { min-width: 6.5em; font-variant-numeric: tabular-nums; }
 .wc-run { font-size: var(--t-small); color: var(--muted); margin: 0.2rem 0 0; }   /* the run and how to use it, kept by the controls (a .note moves to the card's foot) */
 @media (min-width: 1400px) { .wc-fig figcaption, .wc-controls { font-size: 1rem; } }
-.s5card .idx-note { font-size: 0.875rem; color: var(--ink2); margin: 0.2rem 0 0.6rem; min-height: 1.2em; }
-.s5card .map-grid { display: grid; gap: 1rem; }
-.s5card .map-grid figure { margin: 0; background: #fff; border: 1px solid var(--rule); padding: 0.5rem; }
-.s5card .map-grid img { display: block; width: 100%; height: auto; }
-.s5card .map-grid figcaption { font-size: 0.875rem; color: var(--ink2); padding: 0.5rem 0.3rem 0.2rem; line-height: 1.5; }
-.s5card table.chg { border-collapse: collapse; width: 100%; max-width: 46rem; font-size: 0.9rem; margin: 0.4rem 0 0.6rem; }
-.s5card table.chg th, .s5card table.chg td { text-align: right; padding: 0.42rem 0.7rem; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-.s5card table.chg th:first-child, .s5card table.chg td:first-child { text-align: left; }
-.s5card table.chg th { font-weight: 600; color: var(--ink2); font-size: 0.875rem; letter-spacing: 0.02em; }
-.s5card table.chg td.up { color: var(--warm); font-weight: 600; }
-.s5card table.chg td.down { color: var(--cool); font-weight: 600; }
-.s5card table.chg td.flat { color: var(--muted); }
 #frChart svg { display: block; } #frChart text { font: 15px var(--f-sans); fill: var(--ink2); } #frChart .fr-name { font-weight: 600; fill: var(--ink); }
 #frChart line { stroke-width: 2; } #frChart .fr-grid { stroke: var(--rule); stroke-width: 1; } #frChart rect.fr-band { fill: #dcd8d0; }
 #frChart .fr-mid { stroke: #8a857c; } #frChart .fr-p99 { stroke: #8a857c; stroke-dasharray: 4 3; } #frChart .fr-rec { stroke: var(--warm); stroke-width: 3; } #frChart .fr-med { stroke: var(--ink); stroke-width: 3; }

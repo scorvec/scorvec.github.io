@@ -70,7 +70,6 @@ GROUPS = {
     "polar_s": [(PRESSURE, ["geopotential"], ["10", "50", "100"], 12)],
     "nh_z": [(PRESSURE, ["geopotential"], ["500", "1000"], 12)],
     "nh_msl": [(SINGLE, ["mean_sea_level_pressure"], None, 6)],
-    "strat_u": [(PRESSURE, ["u_component_of_wind"], ["10", "30", "50"], 12)],
     "water": [(SINGLE, ["evaporation"], None, "acc")],
 }
 # The CDS queue charges per request, not per byte (one pressure-level request can wait 230 min), so the
@@ -126,15 +125,6 @@ COMBINED = {
         grid=[2.0, 2.0],
         cadence=12,
         kinds={"polar_n": {"z": [10, 50, 100]}, "polar_s": {"z": [10, 50, 100]}, "nh_z": {"z": [500, 1000]}},
-    ),
-    "u2": dict(
-        dataset=PRESSURE,
-        variables=["u_component_of_wind"],
-        levels=["10", "30", "50"],
-        area=[90, -180, -90, 180],
-        grid=[2.0, 2.0],
-        cadence=12,
-        kinds={"strat_u": {"u": [10, 30, 50]}},
     ),
     # z 500, u 850, v 850 together: MARS takes the variable × level product, so z 850 and u/v 500 come along unused
     "p1": dict(

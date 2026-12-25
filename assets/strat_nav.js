@@ -15,8 +15,8 @@
         ["hub","heatflux","Heat flux, days 1–15"],["hub","heatflux35","Heat flux, extended range"],["hub","waves","Waves 1 and 2"],["hub","epflux","E–P flux"],["outlook","reflect","Reflection or absorption"]]],
       ["Will it reach the surface?", "dripping paint descent downward coupling polar cap height surface imprint ao nao arctic north atlantic oscillation sea level pressure arctic high blocking", [
         ["hub","fdrip15","Dripping paint, days 1–15"],["hub","fdrip","Dripping paint, extended range"],["outlook","surface","Chance of a response"],["hub","telecon","AO and NAO"],["hub","polarcap","Polar-cap pressure"]]],
-      ["The season ahead", "seas5 seasonal ssw annular mode qbo winter", [
-        ["hub","s5vortex","Vortex, QBO, annular mode"],["hub","s5ssw","Sudden-warming risk"]]]]},
+      ["The season ahead", "seasonal ssw chance odds winter c3s ecmwf seas5 meteo-france dwd cmcc eccc ukmo jma monthly date timing", [
+        ["hub","season","Vortex and warming chance"]]]]},
     {label: "Maps", items: [
       ["Ensemble map loops", "map temperature warming loop geopotential winds 1 hpa stratopause mesosphere upper stratosphere", [
         ["hub","t10","10 hPa temperature"],["hub","vwinds","Winds, days 1–15"],["hub","vloop35","Winds, days 1–35"],["hub","z100","100 hPa height"],["hub","upperstrat","Upper stratosphere"]]],
