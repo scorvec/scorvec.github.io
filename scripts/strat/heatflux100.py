@@ -497,6 +497,7 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
     ax.set_ylabel("[v′T′], K m s⁻¹", fontsize=10, color=INK)
     ax.set_title("Daily flux, all waves", loc="left", fontsize=11.5, fontweight="bold", color=INK)
     ax.legend(fontsize=8.5, frameon=True, framealpha=0.85, edgecolor="none", ncol=3, loc="upper left")
+    house.legend_room(ax)  # above the members' peaks, not over them
 
     # B: wave-1 and wave-2
     ax = fig.add_subplot(gs[0, 1])
