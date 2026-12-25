@@ -1,99 +1,82 @@
 #!/usr/bin/env python3
-"""Rossby wave-activity flux (Takaya–Nakamura 2001) at 250 hPa through the
-AIFS-ENS forecast — a live "wave-packet radar".
+"""How much of the northern wave pattern is El Niño, and where the rest is heading: three stills of the 250 hPa flow.
 
-Design: (1) the flux is computed PER MEMBER and averaged — W is quadratic in ψ′, so the
-flux of the ensemble mean fades with lead as members decorrelate, which reads as "waves
-dying" when they are merely uncertain; (2) 250 hPa instead of 200 —
-the mid-latitude jet core and the stationary-wave ψ maximum sit at 250–300 hPa, and 200 hPa
-is lowermost stratosphere poleward of ~50°N in winter; (3) ψ′ is low-passed with a 5-day
-running mean along the lead before the flux (TN01 is a quasi-stationary theory; fast synoptic
-packets enter the phase-independent form with error); (4) the shading is hatched where the
-members' signs do not agree significantly (two-sided sign test per cell over the 50 members and the
-control, BH-FDR at FDR_Q over the map); (5) the basic state is the ERA5 day-of-year climatology PLUS the
-30-day mean anomaly of the AIFS 0-h member-0 analyses (waf_basic.py), and ψ′ is taken against the
-same low-passed flow, so perturbation and basic state are consistent — in a year with a displaced
-jet the packets are steered by the waveguide that is actually there.
+ψ′ is the 250 hPa streamfunction less its ERA5 1991-2020 normal for the day (build_waf_clim.py), so a standing wave
+stays in it. The past is the AIFS-ENS 0-h control of each cycle (waf_basic.py), the forecast every member of the newest
+AIFS-ENS run (50 perturbed and the control), a field a day.
 
-W and its T15 divergence come from quantmet.waf.tn01_flux (0.4.1, div_method="zero"): the
-masked cells' divergence is set to zero before the truncation, so the mask-edge step does not
-leak into the filter. Against truncating the divergence as computed (the method used for frames
-before 2026-10-12), synthetic and live tests (scorvec/quantmet-tools#1) give a known-divergence
-error of 0.16 instead of 0.19 and a spurious divergence of a divergence-free flux of 0.06 instead
-of 0.12 (live 250 hPa flux, real mask); the shading differs by ~8 % rms. The arrows (W itself)
-and the mask are the same under both methods.
+  wave_share.webp    the pattern El Niño brings at its present strength (wave_nino.nc, build_wave_nino.py), the last
+                     30 days' mean, the difference, and the same three by region
+  wave_next.webp     the last 5 days and days 1-5, 6-10 and 11-15: ψ′ with the Takaya-Nakamura (2001) wave-activity
+                     flux, hatched and without arrows where the members' signs do not agree (sign test, BH-FDR)
+  wave_regions.webp  day by day, the match with El Niño's pattern and ψ′ in each region, past and forecast
 
-W is the phase-independent flux of quasi-stationary Rossby wave activity: its
-vectors point along the group velocity (where packet energy is HEADING, ducted
-along the jet waveguides), and its convergence marks where the downstream flow
-will amplify days later — the mechanism behind downstream development and
-blocking onset, and the conduit that turns tropical (El Niño / MJO) forcing
-into the PNA and other teleconnection arcs.
+El Niño's pattern is drawn only in the months it holds up in years left out of the fit (heldout_t >= T_MIN), and in a
+region only where that region's own regression is significant.
 
-    ψ′ = ψ − ψ_clim(doy)   (streamfunction anomaly; ∇²ψ = ζ inverted in
-                            spherical harmonics — same solver family as χ)
-    W  = p̂ cosφ / (2|U|) ·
-         [ U(ψ′ₓ² − ψ′ψ′ₓₓ) + V(ψ′ₓψ′ᵧ − ψ′ψ′ₓᵧ) ,
-           U(ψ′ₓψ′ᵧ − ψ′ψ′ₓᵧ) + V(ψ′ᵧ² − ψ′ψ′ᵧᵧ) ]        (TN01 eq. 38, horizontal)
+The flux is quadratic in ψ′, so it is made per member from the 5-day mean ψ′ (the theory is for quasi-stationary
+waves) and then averaged; W and its mask come from quantmet.waf.tn01_flux, about the climatological wind.
 
-with p̂ = 250/1000 and (U, V) the ERA5 1991–2020 day-of-year basic state
-(build_waf_clim.py). Masked where |lat| < 20° or the basic-state wind < 3 m/s
-(the quasi-stationary linear theory needs a westerly waveguide).
-
-Data cost: u and v at 250 hPa for all 50 perturbed members at the 16 daily frame steps
-(~2 × 400 MB per cycle); the store caches them for the cycle.
-
-    python src/waf.py --date 20260718 --time 00 \
-        --anim-dir assets/sst/anim/waf --manifest assets/sst/anim/waf_manifest.json \
-        --out assets/sst/waf.webp
+    python src/waf.py --date 20260718 --time 00 --history assets/sst/anim/waf --out-dir assets/sst
 """
 
 from __future__ import annotations
+
 import argparse
 import json
-import os
 import sys
-import warnings
 from pathlib import Path
+
+import matplotlib
 import numpy as np
 import pandas as pd
 import xarray as xr
-import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import house
 
 house.apply()
-import pyshtools as pysh
 import cartopy.crs as ccrs
+import pyshtools as pysh
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import store as ecmwf
-from wind200_vpot import _to_0360, _padded, _ddlon
 import waf_basic as wb
 from doycal import noleap_doy  # common-year day of year (29 Feb = 59.5)
-
-# The flux and its T15 divergence come from quantmet 0.4.1. div_method="zero" (sets the masked cells' divergence to
-# zero before the truncation) has a smaller error than "as_computed" in quantmet's synthetic tests
-# (tests/test_waf_divergence.py, CHANGELOG 0.4.1, scorvec/quantmet-tools#1).
 from quantmet.stats import benjamini_hochberg, sign_test
 from quantmet.waf import tn01_flux
+from wind200_vpot import _ddlon, _padded, _to_0360
 
 A = 6.371e6
 LMAX = 63  # ψ truncation (~2.8°): synoptic + planetary
-LFILT = 15  # ∇·W shown at planetary scale (T15, ≳2500 km)
-LEVEL = int(os.environ.get("WAF_LEVEL", "250"))
-UMIN, LATMIN = 3.0, 20.0  # basic-state westerly / tropics mask
-TSMOOTH = 5  # days: running mean of ψ′ along the lead (quasi-stationary)
-FDR_Q = 0.10  # the sign test's false discovery rate over each map
+LEVEL = 250
+UMIN, LATMIN = 5.0, 20.0  # basic-state wind and latitude below which the flux is not drawn
+FDR_Q = 0.10  # the sign tests' false discovery rate over each map
+PAST = 30  # days of the standing wave
+MIN_PAST = 20  # analyses it needs
+SHOWN = 45  # past days on the regions figure
+T_MIN = 2.5  # t of the held-out pattern correlations for El Niño's pattern to be drawn
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
-CLIM = REF / (
-    "waf_clim_coeffs.nc" if LEVEL == 200 else f"waf_clim_coeffs_{LEVEL}.nc"
-)  # U, V, ψ harmonic clims on the DH2 grid
+CLIM = REF / f"waf_clim_coeffs_{LEVEL}.nc"  # U, V, ψ harmonic clims on the DH2 grid
+PATTERN = REF / "wave_nino.nc"
+NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"
+SECTOR = (20.0, 80.0, 150.0, 300.0)  # south, north, west, east: where the match with El Niño's pattern is taken
+REGIONS = {  # south, north, west, east
+    "Gulf of Alaska": (45, 60, 190, 220),
+    "Subtropical Pacific": (20, 28, 200, 240),
+    "Western Canada": (48, 62, 232, 258),
+    "Southeast US": (27, 38, 265, 285),
+    "North Atlantic": (45, 60, 310, 340),
+}
+WINDOWS = ((1, 5), (6, 10), (11, 15))
+LEVELS = np.arange(-28, 29, 4)
+EL_NINO = "#2a7f62"  # El Niño's share, on every figure
+UNIT = "250 hPa ridge (+) and trough (−), 10⁶ m² s⁻¹"
 
 
 def streamfunction_psi(u2d: xr.DataArray, v2d: xr.DataArray, lmax: int = LMAX):
@@ -146,342 +129,326 @@ def eval_clim(coefs: np.ndarray, doy: float) -> np.ndarray:
     return np.tensordot(b, coefs, axes=(0, 0))
 
 
-def render(
-    psi_a, wx, wy, divw, Uc, Vc, lat, lon, title: str, sub: str, out: Path, vlim: float, agree=None, spd_fc=None
-):
-    """One row per hemisphere, 20-80 deg, sharing a colour bar.
+def box_mean(f: np.ndarray, lat: np.ndarray, lon: np.ndarray, box: tuple) -> np.ndarray:
+    """Area mean of f (..., lat, lon) over (south, north, west, east)."""
+    s, n, w, e = box
+    i, j = (lat >= s) & (lat <= n), (lon >= w) & (lon <= e)
+    c = np.cos(np.deg2rad(lat[i]))
+    return (f[..., i, :][..., j].mean(-1) * c).sum(-1) / c.sum()
 
-    A single global map spends a fifth of its height on the tropical band the
-    diagnostic masks by construction (no Rossby waveguide there) and more on
-    the polar caps the flux never reaches, which leaves the waveguides small.
-    Cropping to the two mid-latitude belts is the same data at roughly 1.6x the
-    scale, and stacking them keeps a single figure.
-    """
-    import textwrap
 
-    proj = ccrs.PlateCarree(central_longitude=180)
-    pc = ccrs.PlateCarree()
-    # Size the figure to the maps. Each strip is 360 x 60 degrees (6:1); a fixed
-    # figure size plus a long one-line footnote under bbox_inches="tight" leaves
-    # the maps in part of a wide image that the page scales down until they are
-    # unreadable.
-    W = 14.0
-    left, right, cbw = 0.045, 0.905, 0.012
-    map_w = (right - left) * W
-    strip_h = map_w / 6.0
-    top_in, gap_in, bot_in = 0.62, 0.30, 0.95
-    H = top_in + 2 * strip_h + gap_in + bot_in
-    fig = plt.figure(figsize=(W, H))
-    bottoms = [bot_in + strip_h + gap_in, bot_in]
-    # whole-number colour steps: vlim rounded up to a multiple of 10, ticks every 10
-    vtop = float(np.ceil(max(vlim, 10.0) / 10.0) * 10.0)
-    levels = np.linspace(-vtop, vtop, 21)
-    axes = []
-    for row, ((la0, la1), name) in enumerate(
-        (((20, 80), "Northern Hemisphere, 20–80°N"), ((-80, -20), "Southern Hemisphere, 20–80°S"))
-    ):
-        ax = fig.add_axes([left, bottoms[row] / H, right - left, strip_h / H], projection=proj)
-        # a full 360 on a dateline-centred map is set in the projection's own frame:
-        # cartopy 0.26 collapses the PlateCarree(-180, 180) form to a 0.2-degree strip
-        ax.set_extent([-180, 180, la0, la1], crs=proj)
-        cf = ax.contourf(lon, lat, -divw * 1e6, levels=levels, cmap="RdBu_r", extend="both", transform=pc)
-        if agree is not None:  # hatch where the members' sign of ∇·W is not significant (agree = 1 where it is)
-            ax.contourf(
-                lon,
-                lat,
-                np.where(np.isfinite(agree), agree, 1.0),
-                levels=[-0.5, 0.5],
-                colors="none",
-                hatches=["//"],
-                transform=pc,
-                zorder=2,
-            )
-        if spd_fc is not None:
-            # the REAL waveguide: the forecast's own 200 hPa jet at this lead
-            ax.contour(
-                spd_fc[2],
-                spd_fc[1],
-                spd_fc[0],
-                levels=[25, 35, 45],
-                colors="#1b5e20",
-                linewidths=[0.8, 1.1, 1.5],
-                alpha=0.85,
-                transform=pc,
-            )
-        # Arrows: the packets are the top quarter of the flux magnitude
-        s = max(1, lat.size // 30)
-        Wm = np.hypot(wx, wy)
-        show = Wm > np.nanpercentile(Wm, 75)
-        qx = np.where(show, wx, np.nan)[::s, ::s]
-        qy = np.where(show, wy, np.nan)[::s, ::s]
-        q = ax.quiver(
-            lon[::s],
-            lat[::s],
-            qx,
-            qy,
-            transform=pc,
-            color="#111",
-            width=0.0016,
-            scale=2200,
-            headwidth=3.6,
-            alpha=0.85,
-            pivot="tail",
-            zorder=6,
-        )
-        ax.coastlines(resolution="50m", lw=0.8, color="#1a1a1a", zorder=5)
-        gl = ax.gridlines(
-            crs=pc,
-            draw_labels=True,
-            linewidth=0.3,
-            color="#8a8a8a",
-            alpha=0.5,
-            xlocs=range(-180, 181, 60),
-            ylocs=[20, 40, 60, 80] if la0 > 0 else [-80, -60, -40, -20],
-        )
-        gl.top_labels = gl.right_labels = False
-        gl.bottom_labels = row == 1
-        gl.xlabel_style = gl.ylabel_style = {"size": 8, "color": "#333"}
-        ax.text(
-            0.006,
-            0.965,
-            name,
-            transform=ax.transAxes,
-            ha="left",
-            va="top",
-            fontsize=9.5,
-            fontweight="bold",
-            color="#111",
-            zorder=8,
-            bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85),
-        )
-        axes.append((ax, cf, q))
-    fig.text(left, 1 - 0.20 / H, title, ha="left", va="top", fontsize=12.5, fontweight="bold")
-    cax = fig.add_axes([right + 0.012, bot_in / H, cbw, (2 * strip_h + gap_in) / H])
-    cb = fig.colorbar(axes[0][1], cax=cax, ticks=np.arange(-vtop, vtop + 0.1, 10))
-    cb.set_label("−∇·W  (10⁻⁶ m s⁻²; red = convergence → amplification)", fontsize=8.5)
-    cb.ax.tick_params(labelsize=8)
-    axes[1][0].quiverkey(axes[1][2], 0.93, -0.20, 100, "W = 100 m²/s²", labelpos="E", fontproperties={"size": 8})
-    # the footnote wraps to the figure width, so it can never widen the image
-    fig.text(
-        left,
-        0.10 / H,
-        textwrap.fill(sub, width=205),
-        ha="left",
-        va="bottom",
-        fontsize=7.8,
-        color="#6f6b64",
-        linespacing=1.35,
+def match(f: np.ndarray, pattern: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """Pattern correlation of f (..., lat, lon) with `pattern` over SECTOR."""
+    s, n, w, e = SECTOR
+    i, j = (lat >= s) & (lat <= n), (lon >= w) & (lon <= e)
+    c = np.cos(np.deg2rad(lat[i]))[:, None] * np.ones(j.sum())
+    a, b = f[..., i, :][..., j], pattern[i][:, j]
+    a = a - (a * c).sum((-2, -1), keepdims=True) / c.sum()
+    b = b - (b * c).sum() / c.sum()
+    return (a * b * c).sum((-2, -1)) / np.sqrt((a * a * c).sum((-2, -1)) * (b * b * c).sum())
+
+
+class ElNino:
+    """El Niño's pattern on a date at the newest month's Niño-3.4: ψ′ and p on the grid, the regions' values."""
+
+    def __init__(self, day: pd.Timestamp, lat: np.ndarray, lon: np.ndarray):
+        h = json.loads(NINO.read_text())
+        series = h["series"]["nino34"]["anom"]
+        k = max(i for i, v in enumerate(series) if v is not None)
+        self.nino, self.month = series[k], h["months"][k]
+        ds = xr.open_dataset(PATTERN).load()
+        # the two months whose middles bracket the day, weighted by how near each is
+        mid = pd.Timestamp(day.year, day.month, 15)
+        other = mid + pd.DateOffset(months=1 if day >= mid else -1)
+        far = abs((day - mid).days) / abs((other - mid).days)
+        w = {mid.month: 1 - far, other.month: far}
+        t = dict(zip(ds.month.values.tolist(), ds.attrs["heldout_t"], strict=True))
+        self.reliable = all(t[m] >= T_MIN for m, v in w.items() if v > 0.05)
+        near = max(w, key=w.get)  # significance is the nearer month's own
+        mean = lambda v: sum(ds[v].sel(month=m) * f for m, f in w.items())  # noqa: E731
+        grid = {}
+        for v, f in (("slope", mean("slope")), ("p", ds["p"].sel(month=near))):
+            whole = xr.concat([f, f.isel(lon=0).assign_coords(lon=360.0)], dim="lon")
+            grid[v] = whole.interp(lat=lat, lon=lon).values
+        self.psi, self.p = grid["slope"] * self.nino, grid["p"]
+        r, p = mean("region_slope"), ds["region_p"].sel(month=near)
+        self.region = {
+            k: float(r.sel(region=k)) * self.nino if self.reliable and float(p.sel(region=k)) < 0.05 else None
+            for k in REGIONS
+        }
+
+    @property
+    def label(self) -> str:
+        return f"Niño-3.4 {self.nino:+.1f} °C in {pd.Timestamp(self.month + '-01'):%B}".replace("-3.4 -", "-3.4 −")
+
+
+def flux(psi: np.ndarray, day: pd.Timestamp, clim: xr.Dataset, lat: np.ndarray, lon: np.ndarray):
+    """(wx, wy) of ψ′ (..., lat, lon; 1e6 m2/s) about the day's climatological wind."""
+    doy = float(noleap_doy(day))
+    u, v = eval_clim(clim["U"].values, doy), eval_clim(clim["V"].values, doy)
+    r = tn01_flux(psi.astype("float64") * 1e6, u, v, lat, lon, p_hpa=LEVEL, umin=UMIN, lat_min=LATMIN)
+    return r.wx, r.wy
+
+
+def analyses(hist: xr.Dataset, init: pd.Timestamp, clim: xr.Dataset, lat, lon) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """ψ′ (1e6 m2/s) of the 00 UTC analyses up to the run's start, one a day, gaps of a day or two filled in time."""
+    t = pd.DatetimeIndex(hist.time.values)
+    keep = np.flatnonzero((t.hour == 0) & (t <= init) & (t > init - pd.Timedelta(days=SHOWN + 5)))
+    f = np.stack(
+        [
+            (wb.from3(hist.psi.values[i], lat, lon) - eval_clim(clim["psi"].values, float(noleap_doy(t[i])))) / 1e6
+            for i in keep
+        ]
     )
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=118, facecolor="white")
+    da = xr.DataArray(f, coords={"time": t[keep]}, dims=("time", "lat", "lon"))
+    full = pd.date_range(t[keep][0], init.normalize(), freq="D")
+    da = da.reindex(time=full).interpolate_na("time", limit=2)
+    return full, da.values.astype("float32")
+
+
+def panel(fig, cell, lat, lon, psi, title, faded=None, arrows=None, boxes=False):
+    """One map, 20-80 N from East Asia to the Atlantic; `faded` hatches the points it marks."""
+    pc = ccrs.PlateCarree()
+    proj = ccrs.PlateCarree(central_longitude=225)
+    ax = fig.add_subplot(cell, projection=proj)
+    ax.set_extent([-105, 120, 20, 80], crs=proj)
+    n = lat >= 18
+    kw = dict(transform=pc)
+    cf = ax.contourf(lon, lat[n], psi[n], levels=LEVELS, cmap="RdBu_r", extend="both", **kw)
+    ax.contour(lon, lat[n], psi[n], levels=LEVELS[LEVELS != 0], colors="#6a6a6a", linewidths=0.5, **kw)
+    if faded is not None:
+        ax.contourf(lon, lat[n], faded[n].astype(float), levels=[0.5, 1.5], colors="none", hatches=["///"], **kw)
+    if arrows is not None:
+        wx, wy, show = arrows
+        s = (slice(None, None, 4), slice(None, None, 4))
+        wx, wy = np.where(show, wx, np.nan)[s], np.where(show, wy, np.nan)[s]
+        q = ax.quiver(lon[::4], lat[::4], wx, wy, color="#111", scale=1100, width=0.0024, headwidth=3.8, zorder=6, **kw)
+        ax.quiverkey(q, 0.88, 1.055, 20, "20 m² s⁻²", labelpos="E", fontproperties={"size": 10})
+    if boxes:
+        for s0, n0, w0, e0 in REGIONS.values():
+            ax.plot([w0, e0, e0, w0, w0], [s0, s0, n0, n0, s0], color=house.INK, lw=1.4, zorder=7, **kw)
+    ax.set_aspect(1.4)  # the shapes of about 45 N
+    ax.coastlines(resolution="50m", lw=0.7, color="#1a1a1a", zorder=5)
+    ax.set_title(title, fontsize=12)
+    return cf
+
+
+def colour_bar(fig, cf, rect) -> None:
+    cb = fig.colorbar(cf, cax=fig.add_axes(rect), orientation="horizontal", ticks=LEVELS[1::2])
+    cb.set_label(UNIT)
+
+
+def share_figure(el: ElNino, past: np.ndarray, days: int, end, lat, lon, out: Path) -> None:
+    fig = plt.figure(figsize=(16, 8.6))
+    gs = fig.add_gridspec(2, 2, left=0.02, right=0.985, top=0.9, bottom=0.14, hspace=0.12, wspace=0.05)
+    seen = past[-days:].mean(0)
+    if el.reliable:
+        faded = np.where(np.isfinite(el.p), el.p >= 0.05, False)
+        cf = panel(fig, gs[0], lat, lon, el.psi, f"What El Niño usually brings ({el.label})", faded, boxes=True)
+        panel(fig, gs[1], lat, lon, seen, f"What the last {days} days brought", boxes=True)
+        panel(fig, gs[2], lat, lon, seen - el.psi, "The difference: not El Niño's usual share", boxes=True)
+    else:
+        cf = panel(fig, gs[0, :], lat, lon, seen, f"What the last {days} days brought", boxes=True)
+    ax = fig.add_subplot(gs[3] if el.reliable else gs[1, :])
+    y = np.arange(len(REGIONS))[::-1]
+    for i, (name, box) in zip(y, REGIONS.items(), strict=True):
+        v = float(box_mean(seen, lat, lon, box))
+        ax.barh(i - 0.19, v, 0.34, color=house.INK2)
+        ax.annotate(f"{v:+.0f}".replace("-", "−"), (v, i - 0.19), (5 if v >= 0 else -5, 0), textcoords="offset points",
+                    ha="left" if v >= 0 else "right", va="center", fontsize=10.5)  # fmt: skip
+        e = el.region[name]
+        if e is not None:
+            ax.barh(i + 0.19, e, 0.34, color=EL_NINO)
+            ax.annotate(f"{e:+.0f}".replace("-", "−"), (e, i + 0.19), (5 if e >= 0 else -5, 0),
+                        textcoords="offset points", ha="left" if e >= 0 else "right", va="center", fontsize=10.5)  # fmt: skip
+        elif el.reliable:
+            ax.annotate("no clear El Niño signal", (0, i + 0.19), (6, 0), textcoords="offset points", va="center",
+                        fontsize=10, color=house.MUTED)  # fmt: skip
+    ax.axvline(0, color=house.EDGE, lw=1)
+    ax.set_yticks(y, list(REGIONS))
+    ax.margins(x=0.16)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    ax.set_xlabel("10⁶ m² s⁻¹")
+    ax.set_title("By region", fontsize=12)
+    if el.reliable:
+        hands = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (EL_NINO, house.INK2)]
+        ax.legend(
+            hands,
+            ["El Niño's usual share", f"Last {days} days"],
+            loc="lower right",
+            bbox_to_anchor=(1.0, 1.0),
+            ncol=2,
+            fontsize=10,
+        )
+    p = ax.get_position()
+    ax.set_position([p.x0 + 0.115, p.y0 + 0.03, p.width - 0.125, p.height - 0.06])
+    colour_bar(fig, cf, [0.13, 0.085, 0.27, 0.018])
+    r = f" · match with El Niño's pattern {match(seen, el.psi, lat, lon):+.2f}" if el.reliable else ""
+    title = "How much of the pattern is El Niño?" if el.reliable else "The standing wave"
+    fig.text(0.02, 0.975, f"{title} · {end - pd.Timedelta(days=days - 1):%-d %b} to {end:%-d %b %Y}{r.replace('-', '−')}",
+             fontsize=15, fontweight="semibold", va="top")  # fmt: skip
+    house.source(fig, "ECMWF AIFS-ENS analyses · ERA5 1970–2026 (El Niño's pattern), normal 1991–2020")
+    house.clear(fig)
+    fig.savefig(out, dpi=110)
     plt.close(fig)
+
+
+def next_figure(past, fc, dates, init, clim, lat, lon, out: Path) -> None:
+    fig = plt.figure(figsize=(16, 8.6))
+    gs = fig.add_gridspec(2, 2, left=0.02, right=0.985, top=0.9, bottom=0.14, hspace=0.12, wspace=0.05)
+    now = past[-5:].mean(0)
+    wx, wy = flux(now, init, clim, lat, lon)
+    strong = np.nanpercentile(np.hypot(wx, wy)[lat > LATMIN], 60)  # weaker flux is left out, alike in every panel
+    north = (lat > LATMIN)[:, None]
+    panel(
+        fig,
+        gs[0],
+        lat,
+        lon,
+        now,
+        f"Last 5 days (to {init:%-d %b})",
+        arrows=(wx, wy, (np.hypot(wx, wy) > strong) & north),
+    )
+    for k, (a, b) in enumerate(WINDOWS, 1):
+        psi = fc[:, a - 1 : b].mean(1)
+        mid = dates[(a + b) // 2 - 1]
+        mx, my = flux(psi, mid, clim, lat, lon)
+        wx, wy = mx.mean(0), my.mean(0)
+        size = np.hypot(wx, wy)
+        along = (mx * wx + my * wy) / np.maximum(size, 1e-9)  # each member's flux along the mean's direction
+        ok = [
+            benjamini_hochberg(np.where(np.isfinite(f[0]), sign_test(f, axis=0).p, np.nan), FDR_Q) for f in (psi, along)
+        ]
+        title = f"Days {a}–{b} ({dates[a - 1]:%-d %b} to {dates[b - 1]:%-d %b})"
+        cf = panel(fig, gs[k], lat, lon, psi.mean(0), title, ~ok[0], (wx, wy, ok[1] & (size > strong) & north))
+    colour_bar(fig, cf, [0.35, 0.08, 0.3, 0.018])
+    fig.text(0.02, 0.975, f"Where the waves are heading · AIFS-ENS, {init:%-d %b %Y %HZ} run", fontsize=15,
+             fontweight="semibold", va="top")  # fmt: skip
+    house.source(fig, f"ECMWF AIFS-ENS, {fc.shape[0]} members · normal ERA5 1991–2020 · flux: Takaya & Nakamura (2001)")
+    house.clear(fig)
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+
+
+def regions_figure(el: ElNino, past, pdays, fc, dates, init, lat, lon, out: Path) -> None:
+    n = len(pdays)
+    days = pdays.append(dates)
+    # each member's own series: the analyses, then its forecast, as centred 5-day means
+    whole = np.concatenate([np.broadcast_to(past, (fc.shape[0], *past.shape)), fc], axis=1)
+    whole = np.stack([whole[:, i - 2 : i + 3].mean(1) for i in range(2, whole.shape[1] - 2)], axis=1)
+    days = days[2:-2]
+    split = n - 5  # the last mean of analyses only
+    views = {k: box_mean(whole, lat, lon, b) for k, b in REGIONS.items()}
+    if el.reliable:
+        views = {"Match with El Niño's pattern": match(whole, el.psi, lat, lon), **views}
+    fig, axes = plt.subplots(2, 3, figsize=(16, 8.4), sharex=True)
+    fig.subplots_adjust(left=0.05, right=0.985, top=0.87, bottom=0.12, hspace=0.24, wspace=0.17)
+    for ax in axes.flat[len(views) :]:
+        ax.set_visible(False)
+    top = max(np.nanpercentile(np.abs(v), 99.5) for k, v in views.items() if k in REGIONS) * 1.05
+    for ax, (name, v) in zip(axes.flat, views.items(), strict=False):
+        c = house.MODEL["aifs"]
+        lo, q1, md, q3, hi = np.nanpercentile(v[:, split:], [10, 25, 50, 75, 90], axis=0)
+        ax.fill_between(days[split:], lo, hi, color=c, alpha=0.18, lw=0)
+        ax.fill_between(days[split:], q1, q3, color=c, alpha=0.3, lw=0)
+        ax.plot(days[split:], md, color=c, lw=2.4)
+        ax.plot(days[: split + 1], v[0, : split + 1], color=house.INK, lw=2.4)
+        ax.axhline(0, color=house.EDGE, lw=1)
+        ax.axvline(init, color=house.MUTED, lw=1, ls=":")
+        if name in REGIONS:
+            ax.set_ylim(-top, top)
+            if el.region[name] is not None:
+                ax.axhline(el.region[name], color=EL_NINO, lw=2, ls="--")
+        else:
+            ax.set_ylim(-1, 1)
+        ax.set_title(name if name not in REGIONS or el.region[name] is not None or not el.reliable
+                     else f"{name} (no clear El Niño signal)", fontsize=12)  # fmt: skip
+        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=(1, 15)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+        ax.tick_params(labelbottom=True)
+        ax.spines[["top", "right"]].set_visible(False)
+    for ax in axes[:, 0]:
+        ax.set_ylabel("10⁶ m² s⁻¹")
+    if el.reliable:
+        axes[0, 0].set_ylabel("Pattern correlation")
+    hands = [plt.Line2D([], [], color=house.INK, lw=2.4), plt.Line2D([], [], color=house.MODEL["aifs"], lw=2.4),
+             plt.Rectangle((0, 0), 1, 1, color=house.MODEL["aifs"], alpha=0.35)]  # fmt: skip
+    names = ["Analyses", "AIFS-ENS median", "half and 80% of members"]
+    if el.reliable:
+        hands.append(plt.Line2D([], [], color=EL_NINO, lw=2, ls="--"))
+        names.append("El Niño's usual share")
+    fig.legend(hands, names, loc="upper right", bbox_to_anchor=(0.985, 0.985), ncol=len(hands), fontsize=10.5)
+    fig.text(0.05, 0.975, f"Region by region, 5-day means · {init:%-d %b %Y %HZ} run", fontsize=15, fontweight="semibold",
+             va="top")  # fmt: skip
+    house.source(fig, "ECMWF AIFS-ENS analyses and forecast · normal ERA5 1991–2020")
+    house.clear(fig)
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+
+
+def winds(cyc: ecmwf.Cycle, kind: str, steps: tuple) -> tuple[xr.DataArray, xr.DataArray]:
+    """u and v at LEVEL of the members ("pf") or the control ("cf"), a time axis first."""
+    out = []
+    for v in ("u", "v"):
+        path = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", kind, v, "pl", (LEVEL,), steps))
+        out.append(xr.open_dataset(path, engine="cfgrib", backend_kwargs={"indexpath": ""})[v].squeeze(drop=True))
+    return out[0], out[1]
+
+
+def forecast(cyc: ecmwf.Cycle, init: pd.Timestamp, clim: xr.Dataset, lat, lon) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """ψ′ (member, day, lat, lon; 1e6 m2/s) at 00 UTC of the 15 days after the run's start, the control last."""
+    import download_aifs
+
+    steps = [s for s in download_aifs.rmm_steps(cyc.time)[:16] if init + pd.Timedelta(hours=s) > init.normalize()]
+    dates = [init + pd.Timedelta(hours=s) for s in steps]
+    dates = pd.DatetimeIndex([d for d in dates if d > init and d.hour == 0][:15])
+    steps = tuple(int((d - init) / pd.Timedelta(hours=1)) for d in dates)
+    assert len(steps) == 15, f"{len(steps)} of 15 forecast days"
+    pu, pv = winds(cyc, "pf", steps)
+    cu, cv = winds(cyc, "cf", steps)
+    fields = [(pu.sel(number=k), pv.sel(number=k)) for k in pu.number.values] + [(cu, cv)]
+    out = np.empty((len(fields), len(steps), lat.size, lon.size), dtype="float32")
+    for i, d in enumerate(dates):
+        ref = eval_clim(clim["psi"].values, float(noleap_doy(d)))
+        lead = np.timedelta64(steps[i], "h")
+        for m, (u, v) in enumerate(fields):
+            out[m, i] = (streamfunction_psi(u.sel(step=lead), v.sel(step=lead))[0] - ref) / 1e6
+    return dates, out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
-    ap.add_argument("--anim-dir", default="assets/sst/anim/waf")
-    ap.add_argument("--manifest", default="assets/sst/anim/waf_manifest.json")
-    ap.add_argument("--out", default="assets/sst/waf.webp")
-    args = ap.parse_args()
-    if not CLIM.exists():
-        print(f"  clim {CLIM} missing — run build_waf_clim.py first; skipping.", file=sys.stderr)
-        return 0
-    c = _seam_filled(xr.open_dataset(CLIM))
-    clat, clon = c.latitude.values, c.longitude.values
-
-    import download_aifs
-
-    all_steps = list(download_aifs.rmm_steps(args.time))
-    frame_steps = tuple(all_steps[:16])
-    cyc = ecmwf.Cycle(args.date, args.time)
-    up = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "pf", "u", "pl", (LEVEL,), frame_steps))
-    vp = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "pf", "v", "pl", (LEVEL,), frame_steps))
-    ku = dict(engine="cfgrib", backend_kwargs={"indexpath": ""})
-    U = xr.open_dataset(up, **ku)["u"]
-    Vv = xr.open_dataset(vp, **ku)["v"]
-    if "isobaricInhPa" in U.dims:
-        U = U.sel(isobaricInhPa=LEVEL)
-        Vv = Vv.sel(isobaricInhPa=LEVEL)
-    U = U.squeeze(drop=True)
-    Vv = Vv.squeeze(drop=True)
-    # the control: its own file, the 51st member
-    ucf = xr.open_dataset(ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "cf", "u", "pl", (LEVEL,), frame_steps)), **ku)["u"]
-    vcf = xr.open_dataset(ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "cf", "v", "pl", (LEVEL,), frame_steps)), **ku)["v"]
-    if "isobaricInhPa" in ucf.dims:
-        ucf, vcf = ucf.sel(isobaricInhPa=LEVEL), vcf.sel(isobaricInhPa=LEVEL)
-    ucf, vcf = ucf.squeeze(drop=True), vcf.squeeze(drop=True)
-    init = pd.Timestamp(f"{args.date}T{args.time}:00")
-    steps_h = (U.step / np.timedelta64(1, "h")).round().astype(int).values
-    assert np.array_equal((ucf.step / np.timedelta64(1, "h")).round().astype(int).values, steps_h)
-    members = [*U.number.values.tolist(), 0]  # 0 = the control
-
-    def member(num: int, i: int):
-        """(u, v) of member num at step index i (0: the control's file)."""
-        if num == 0:
-            return ucf.isel(step=i), vcf.isel(step=i)
-        return U.sel(number=num).isel(step=i), Vv.sel(number=num).isel(step=i)
-
-    nstep = len(steps_h)
-
-    # low-passed analysis basic state: archive this cycle's 0-h control, then the 30-day mean anomaly
-    anom, n_an = None, 0
-    try:
-        ucp = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "cf", "u", "pl", (LEVEL,), (0,)))
-        vcp = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", "cf", "v", "pl", (LEVEL,), (0,)))
-        uc0 = xr.open_dataset(ucp, **ku)["u"].squeeze(drop=True)
-        vc0 = xr.open_dataset(vcp, **ku)["v"].squeeze(drop=True)
-        psi0, p0lat, p0lon = streamfunction_psi(uc0, vc0)
-        hist = wb.update_history(
-            Path(args.anim_dir) / wb.HIST_NAME,
-            wb.record(
-                wb.to3(uc0.values, uc0.latitude.values, uc0.longitude.values),
-                wb.to3(vc0.values, vc0.latitude.values, vc0.longitude.values),
-                wb.to3(psi0, p0lat, p0lon),
-                init,
-                LEVEL,
-            ),
-        )
-        anom, n_an = wb.lowpass_anomaly(hist, eval_clim, c, clat, clon, init)
-        print(
-            f"  basic state: {'clim + 30-d analysis anomaly' if anom else 'climatology only'} ({n_an} analyses in the window)",
-            flush=True,
-        )
-    except Exception as ex:  # noqa: BLE001
-        print(f"  basic-state history unavailable ({str(ex)[:80]}); climatology only", flush=True)
-    psi_ref = (
-        (lambda doy: eval_clim(c["psi"].values, doy) + anom["psi"])
-        if anom
-        else (lambda doy: eval_clim(c["psi"].values, doy))
-    )
-    U_ref = (
-        (lambda doy: eval_clim(c["U"].values, doy) + anom["u"]) if anom else (lambda doy: eval_clim(c["U"].values, doy))
-    )
-    V_ref = (
-        (lambda doy: eval_clim(c["V"].values, doy) + anom["v"]) if anom else (lambda doy: eval_clim(c["V"].values, doy))
-    )
-
-    # ψ′ per member and step (the expensive part: nmember × nstep inversions, ~0.1 s each)
-    psi_a = np.zeros((len(members), nstep, len(clat), len(clon)), dtype="float32")
-    for m, num in enumerate(members):
-        for i in range(nstep):
-            valid = init + pd.Timedelta(hours=int(steps_h[i]))
-            psi, plat, plon = streamfunction_psi(*member(num, i))
-            if m == 0 and i == 0:
-                assert np.allclose(plat, clat) and np.allclose(plon, clon), (
-                    "clim grid != live DH2 grid — rebuild waf_clim with the same LMAX"
-                )
-            psi_a[m, i] = psi - psi_ref(float(noleap_doy(valid)))
-    # quasi-stationary: running mean of ψ′ along the lead (TSMOOTH days, shrinking at the ends)
-    half = TSMOOTH // 2
-    psi_s = np.empty_like(psi_a)
-    for i in range(nstep):
-        psi_s[:, i] = psi_a[:, max(0, i - half) : min(nstep, i + half + 1)].mean(axis=1)
-    fields = []
-    for i, sh in enumerate(steps_h):
-        valid = init + pd.Timedelta(hours=int(sh))
-        doy = float(noleap_doy(valid))
-        Uc, Vc = U_ref(doy), V_ref(doy)
-        WX, WY, DV = [], [], []
-        for m in range(len(members)):
-            r = tn01_flux(
-                psi_s[m, i].astype("float64"),
-                Uc,
-                Vc,
-                clat,
-                clon,
-                p_hpa=LEVEL,
-                umin=UMIN,
-                lat_min=LATMIN,
-                div_lmax=LFILT,
-                div_method="zero",
-            )
-            WX.append(r.wx)
-            WY.append(r.wy)
-            DV.append(r.div)
-        WX, WY, DV = np.stack(WX), np.stack(WY), np.stack(DV)
-        with np.errstate(all="ignore"), warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN masked cells
-            wx, wy, divw = np.nanmean(WX, 0), np.nanmean(WY, 0), np.nanmean(DV, 0)
-        # two-sided sign test per cell on the members' ∇·W, BH-FDR over the map's cells
-        pv = np.where(np.isfinite(divw), sign_test(DV, axis=0).p, np.nan)
-        agree = np.where(np.isfinite(divw), benjamini_hochberg(pv, FDR_Q).astype(float), np.nan)
-        npf = len(members) - 1  # the perturbed members' mean and the control, each member weighted alike
-        um = (npf * U.isel(step=i).mean("number") + ucf.isel(step=i)) / len(members)
-        vm = (npf * Vv.isel(step=i).mean("number") + vcf.isel(step=i)) / len(members)
-        spd_fc = (np.hypot(um.values, vm.values), um.latitude.values, um.longitude.values)
-        fields.append((valid, psi_s[:, i].mean(0), wx, wy, divw, Uc, Vc, spd_fc, agree))
-    vlim = float(np.nanpercentile(np.abs(np.stack([f[4] for f in fields])) * 1e6, 99.0)) or 5.0
-
-    anim = Path(args.anim_dir)
-    anim.mkdir(parents=True, exist_ok=True)
-    for old in anim.glob("F*.webp"):
-        old.unlink()
-    basic = (
-        f"ERA5 clim + 30-day mean anomaly of the AIFS 0-h analyses ({n_an} analyses)"
-        if anom
-        else "ERA5 climatology (analysis history too short)"
-    )
-    sub = (
-        f"arrows = Takaya–Nakamura (2001) wave-activity flux, mean of {len(members)} members' fluxes · basic state and ψ′ reference = {basic} "
-        f"({TSMOOTH}-day running mean of ψ′ along the lead) · shading = −∇·W at planetary scale (T15; red ⇒ downstream amplification), "
-        f"hatched where the members' sign is not significant (sign test, FDR {FDR_Q:.0%}) · "  # (no "\n" here: the wrap folds it and the text would read "the sign green = …")
-        f"green = the ensemble-mean {LEVEL} hPa jet at this lead (25/35/45 m/s) — the waveguide the packets follow · "
-        "masked equatorward of 20° / basic-state wind < 3 m/s · each row is one hemisphere's 20–80° belt"
-    )
-    frames = []
-    for i, (valid, pa, wx, wy, divw, Uc, Vc, spd_fc, agree) in enumerate(fields):
-        fp = anim / f"F{i:02d}.webp"
-        # calendar days ahead: a 12Z run's 00Z frames sit at 12, 36, ... h
-        lead = (valid.normalize() - init.normalize()).days
-        render(
-            pa,
-            wx,
-            wy,
-            divw,
-            Uc,
-            Vc,
-            clat,
-            clon,
-            f"Rossby wave-activity flux (TN01) {LEVEL} hPa — AIFS-ENS, member-mean flux · "
-            f"init {init:%Y-%m-%d %HZ} · day {lead} (valid {valid:%a %b %d})",
-            sub,
-            fp,
-            vlim,
-            agree=agree,
-            spd_fc=spd_fc,
-        )
-        frames.append({"idx": i, "file": fp.name, "date": f"{valid:%Y-%m-%d}", "label": f"day {lead} · {valid:%b %d}"})
-    mani = {
-        "ver": int(pd.Timestamp.now().timestamp()),
-        "days": len(frames),
-        "regions": {
-            "waf": {"label": f"Wave-activity flux (TN01, {LEVEL} hPa)", "n_frames": len(frames), "frames": frames}
-        },
-    }
-    Path(args.manifest).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.manifest).write_text(json.dumps(mani))
-    # static latest = the analysis frame
-    valid, pa, wx, wy, divw, Uc, Vc, spd_fc, agree = fields[0]
-    render(
-        pa,
-        wx,
-        wy,
-        divw,
-        Uc,
-        Vc,
-        clat,
-        clon,
-        f"Rossby wave-activity flux (TN01) {LEVEL} hPa — analysis {init:%Y-%m-%d %HZ}",
-        sub,
-        Path(args.out),
-        vlim,
-        agree=agree,
-        spd_fc=spd_fc,
-    )
-    print(f"  wrote {len(frames)} frames + manifest; conv vlim ±{vlim:.0f}×10⁻⁶ m/s²")
+    ap.add_argument("--history", type=Path, default=Path("assets/sst/anim/waf"), help="folder of the analyses' record")
+    ap.add_argument("--out-dir", type=Path, default=Path("assets/sst"))
+    a = ap.parse_args()
+    clim = _seam_filled(xr.open_dataset(CLIM))
+    lat, lon = clim.latitude.values, clim.longitude.values
+    init = pd.Timestamp(f"{a.date}T{a.time}:00")
+    cyc = ecmwf.Cycle(a.date, a.time)
+    u, v = winds(cyc, "cf", (0,))
+    psi, plat, plon = streamfunction_psi(u, v)
+    assert np.allclose(plat, lat) and np.allclose(plon, lon), "the normal's grid is not the live one: rebuild it"
+    hist = wb.update_history(a.history / wb.HIST_NAME, wb.record(wb.to3(psi, plat, plon), init, LEVEL))
+    dates, fc = forecast(cyc, init, clim, lat, lon)
+    draw(hist, dates, fc, init, clim, lat, lon, a.out_dir)
     return 0
+
+
+def draw(hist, dates, fc, init, clim, lat, lon, out: Path) -> None:
+    pdays, past = analyses(hist, init, clim, lat, lon)
+    days = min(PAST, len(pdays))
+    if days < MIN_PAST or not np.isfinite(past).all():
+        raise SystemExit(f"{len(pdays)} days of analyses, some missing: the previous figures stay")
+    end = pdays[-1]
+    el = ElNino(end - pd.Timedelta(days=days // 2), lat, lon)
+    share_figure(el, past, days, end, lat, lon, out / "wave_share.webp")
+    next_figure(past, fc, dates, init, clim, lat, lon, out / "wave_next.webp")
+    regions_figure(el, past, pdays, fc, dates, init, lat, lon, out / "wave_regions.webp")
+    shares = {k: None if v is None else round(v, 1) for k, v in el.region.items()}
+    print(f"  {el.label}; El Niño's pattern {'drawn' if el.reliable else 'not reliable in this season'}: {shares}")
 
 
 if __name__ == "__main__":

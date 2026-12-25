@@ -256,7 +256,7 @@ jobs:
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "ENS cycle fetch (heavy pass)" "the builders use whatever is cached"
 
       # The Walker loop dir carries walker_chi_history.nc (tropical velocity potential per analysis), the WAF dir
-      # waf_basic_history.nc (0-h control u/v/psi for the low-passed basic state) and the Gill dir its IMERG cache:
+      # waf_basic_history.nc (the 0-h control's 250 hPa streamfunction, the wave figures' past) and the Gill dir its IMERG cache:
       # seeded before anything runs, so the appends have a past (the seed never overwrites a file this run wrote).
       - name: Seed the Walker, WAF and Gill frame dirs and their histories from the frames branch
         if: ${{ inputs.rmm_only != 'true' }}
@@ -274,7 +274,7 @@ jobs:
       #   ocean_kelvin    altimetry sea level (NOAA CoastWatch ERDDAP) + the scatterometer wind strip sst.yml keeps (seeded
       #                   above) + the equatorial 10 m wind the heavy pass fetched
       #   wind200_vpot    200 hPa velocity potential (u@200 from the RMM pull, v@200 fetched)
-      #   waf             wave-activity flux (u and v at 250 hPa; clim committed; basic-state history seeded above)
+      #   waf             the 250 hPa wave pattern, El Niño's share of it and the wave-activity flux (u and v; history seeded above)
       #   eq_hovmoller, soi_forecast, eqsoi_forecast, soi_history  the El Niño page's wind and SOI products
       #   walker, mmsf    the Walker and MMSF analysis histories (the Hadley and Walker loops are drawn by overturn.yml)
       #   wave_trackers   Kelvin and equatorial Rossby trackers (tropical-waves.html): the GMGSI OLR proxy store
@@ -304,8 +304,8 @@ jobs:
             --manifest ../../assets/sst/anim/okelvin_manifest.json --json ../../assets/sst/data/ocean_kelvin.json"
           par "200 hPa velocity potential" "the previous loop stays" bash -c "$M python src/wind200_vpot.py --date $D --time $T \
             --anim-dir ../../assets/sst/anim/wind200 --manifest ../../assets/sst/anim/wind200_manifest.json --out ../../assets/sst/wind200.webp"
-          par "Wave-activity flux" "the previous loop stays" bash -c "$M python src/waf.py --date $D --time $T \
-            --anim-dir ../../assets/sst/anim/waf --manifest ../../assets/sst/anim/waf_manifest.json --out ../../assets/sst/waf.webp"
+          par "Wave pattern and El Niño's share" "the previous figures stay" bash -c "$M python src/waf.py --date $D --time $T \
+            --history ../../assets/sst/anim/waf --out-dir ../../assets/sst"
           par "Equatorial 10 m wind Hovmöller" "the previous figure stays" bash -c "$M python src/eq_hovmoller.py --date $D --time $T \
             --data-dir data/u10 --out ../../assets/sst/eq_wind_hovmoller.webp --det-out ../../assets/sst/eq_wind_hovmoller_det.webp"
           par "SOI forecast" "the previous figure stays" bash -c "$M python src/soi_forecast.py --date $D --time $T --data-dir data/msl \
@@ -458,7 +458,7 @@ jobs:
                assets/sst/eq_wind_hovmoller.webp assets/sst/eq_wind_hovmoller_det.webp assets/sst/soi_forecast.webp assets/sst/soi_history.webp \
                assets/sst/eqsoi_forecast.webp assets/sst/data/eqsoi_forecast.json scripts/mjo/data/reference/eqsoi_history.json \
                assets/sst/anim/wind200 assets/sst/anim/wind200_manifest.json assets/sst/wind200.webp \
-               assets/sst/anim/waf assets/sst/anim/waf_manifest.json assets/sst/waf.webp \
+               assets/sst/wave_share.webp assets/sst/wave_next.webp assets/sst/wave_regions.webp \
                assets/sst/anim/mslp_wind_manifest.json \
                assets/sst/anim/kelvin_manifest.json assets/sst/kelvin_hov.webp assets/sst/data/kelvin_tracker.json \
                assets/sst/kelvin_trigger.webp assets/sst/data/kelvin_trigger.json \
