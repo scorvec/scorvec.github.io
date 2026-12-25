@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The 250 hPa wave pattern El Niño brings, by calendar month: the reference of waf.py's "how much is El Niño" views.
 
-For each calendar month, the ERA5 monthly-mean streamfunction anomaly north of 20 N is regressed on the same month's
-Niño-3.4 anomaly and the year together, 1970 on, so the warming trend is not credited to El Niño. The streamfunction is
-the geostrophic one, g z / f. Kept per month: the pattern per degree of Niño-3.4, its two-sided p at every point, and
-the standard deviation of the years about the fit; as attributes, how well the pattern fitted without a year matches
-that year's anomaly when Niño-3.4 was at least 1 degree from normal (the mean pattern correlation over SECTOR and its
-t over those years); and the same regression of each region's mean.
+For each calendar month, the ERA5 monthly-mean streamfunction anomaly north of 20 N, less its mean around each latitude
+(the waves alone), is regressed on the same month's Niño-3.4 anomaly and the year together, 1970 on, so the warming
+trend is not credited to El Niño. The streamfunction is the geostrophic one, g z / f. Kept per month: the pattern per
+degree of Niño-3.4, its two-sided p at every point, and the standard deviation of the years about the fit; as
+attributes, how well the pattern fitted without a year matches that year's anomaly when Niño-3.4 was at least 1 degree
+from normal (the mean pattern correlation over SECTOR and its t over those years); and the same regression of each
+region's mean.
 
     ERA5_STORE=... python src/build_wave_nino.py        # offline; writes data/reference/wave_nino.nc
 """
@@ -70,6 +71,7 @@ def main() -> int:
     lat, lon = z.latitude.values.astype(float), z.longitude.values.astype(float)
     psi = 9.80665 * z / (2 * 7.292e-5 * np.sin(np.deg2rad(z.latitude))) / 1e6  # 1e6 m2/s
     psi = psi - psi.sel(year=slice(*BASE)).mean("year")
+    psi = psi - psi.mean("longitude")  # the waves alone, as in waf.waves
     h = json.loads(NINO.read_text())
     nino = dict(zip(h["months"], h["series"]["nino34"]["anom"], strict=True))
     s, n, w, e = SECTOR

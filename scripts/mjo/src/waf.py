@@ -2,7 +2,8 @@
 """How much of the northern wave pattern is El Niño, and where the rest is heading: three stills of the 250 hPa flow.
 
 ψ′ is the 250 hPa streamfunction less its ERA5 1991-2020 normal for the day (build_waf_clim.py), so a standing wave
-stays in it. The past is the AIFS-ENS 0-h control of each cycle (waf_basic.py), the forecast every member of the newest
+stays in it, and less its own mean around each latitude (waves()): the flux is not indifferent to a constant added to
+ψ′, and a shift of the whole hemisphere, real or the model's drift, is no wave. The past is the AIFS-ENS 0-h control of each cycle (waf_basic.py), the forecast every member of the newest
 AIFS-ENS run (50 perturbed and the control), a field a day.
 
   wave_share.webp    the pattern El Niño brings at its present strength (wave_nino.nc, build_wave_nino.py), the last
@@ -74,7 +75,7 @@ REGIONS = {  # south, north, west, east
     "North Atlantic": (45, 60, 310, 340),
 }
 WINDOWS = ((1, 5), (6, 10), (11, 15))
-LEVELS = np.arange(-28, 29, 4)
+LEVELS = np.arange(-24, 25, 3)
 EL_NINO = "#2a7f62"  # El Niño's share, on every figure
 UNIT = "250 hPa ridge (+) and trough (−), 10⁶ m² s⁻¹"
 
@@ -127,6 +128,11 @@ def eval_clim(coefs: np.ndarray, doy: float) -> np.ndarray:
     w = 2 * np.pi * doy / 365.25
     b = np.array([1.0, np.cos(w), np.sin(w), np.cos(2 * w), np.sin(2 * w)])
     return np.tensordot(b, coefs, axes=(0, 0))
+
+
+def waves(f: np.ndarray) -> np.ndarray:
+    """f (..., lat, lon) on a closed circle (the last column repeats the first) less its mean around each latitude."""
+    return f - f[..., :-1].mean(-1, keepdims=True)
 
 
 def box_mean(f: np.ndarray, lat: np.ndarray, lon: np.ndarray, box: tuple) -> np.ndarray:
@@ -203,7 +209,7 @@ def analyses(hist: xr.Dataset, init: pd.Timestamp, clim: xr.Dataset, lat, lon) -
     da = xr.DataArray(f, coords={"time": t[keep]}, dims=("time", "lat", "lon"))
     full = pd.date_range(t[keep][0], init.normalize(), freq="D")
     da = da.reindex(time=full).interpolate_na("time", limit=2)
-    return full, da.values.astype("float32")
+    return full, waves(da.values.astype("float32"))
 
 
 def panel(fig, cell, lat, lon, psi, title, faded=None, arrows=None, boxes=False):
@@ -234,8 +240,12 @@ def panel(fig, cell, lat, lon, psi, title, faded=None, arrows=None, boxes=False)
 
 
 def colour_bar(fig, cf, rect) -> None:
-    cb = fig.colorbar(cf, cax=fig.add_axes(rect), orientation="horizontal", ticks=LEVELS[1::2])
+    cb = fig.colorbar(cf, cax=fig.add_axes(rect), orientation="horizontal", ticks=LEVELS[::2])
     cb.set_label(UNIT)
+
+
+def signed(v: float) -> str:
+    return f"{v:+.0f}".replace("-", "−") if round(v) else "0"
 
 
 def share_figure(el: ElNino, past: np.ndarray, days: int, end, lat, lon, out: Path) -> None:
@@ -254,12 +264,12 @@ def share_figure(el: ElNino, past: np.ndarray, days: int, end, lat, lon, out: Pa
     for i, (name, box) in zip(y, REGIONS.items(), strict=True):
         v = float(box_mean(seen, lat, lon, box))
         ax.barh(i - 0.19, v, 0.34, color=house.INK2)
-        ax.annotate(f"{v:+.0f}".replace("-", "−"), (v, i - 0.19), (5 if v >= 0 else -5, 0), textcoords="offset points",
+        ax.annotate(signed(v), (v, i - 0.19), (5 if v >= 0 else -5, 0), textcoords="offset points",
                     ha="left" if v >= 0 else "right", va="center", fontsize=10.5)  # fmt: skip
         e = el.region[name]
         if e is not None:
             ax.barh(i + 0.19, e, 0.34, color=EL_NINO)
-            ax.annotate(f"{e:+.0f}".replace("-", "−"), (e, i + 0.19), (5 if e >= 0 else -5, 0),
+            ax.annotate(signed(e), (e, i + 0.19), (5 if e >= 0 else -5, 0),
                         textcoords="offset points", ha="left" if e >= 0 else "right", va="center", fontsize=10.5)  # fmt: skip
         elif el.reliable:
             ax.annotate("no clear El Niño signal", (0, i + 0.19), (6, 0), textcoords="offset points", va="center",
@@ -267,6 +277,7 @@ def share_figure(el: ElNino, past: np.ndarray, days: int, end, lat, lon, out: Pa
     ax.axvline(0, color=house.EDGE, lw=1)
     ax.set_yticks(y, list(REGIONS))
     ax.margins(x=0.16)
+    ax.xaxis.set_major_locator(plt.MaxNLocator(6, integer=True))
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.tick_params(axis="y", length=0)
     ax.set_xlabel("10⁶ m² s⁻¹")
@@ -414,7 +425,7 @@ def forecast(cyc: ecmwf.Cycle, init: pd.Timestamp, clim: xr.Dataset, lat, lon) -
         lead = np.timedelta64(steps[i], "h")
         for m, (u, v) in enumerate(fields):
             out[m, i] = (streamfunction_psi(u.sel(step=lead), v.sel(step=lead))[0] - ref) / 1e6
-    return dates, out
+    return dates, waves(out)
 
 
 def main() -> int:
