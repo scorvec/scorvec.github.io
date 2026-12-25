@@ -201,6 +201,7 @@ jobs:
         run: |
           python src/torque_maps.py --fields /tmp/torque_fields.npz --page ../../assets/sst/data/aam_page.json \
             --anim-dir ../../assets/sst/anim/torque --manifest ../../assets/sst/anim/torque_manifest.json \
+            --section ../../assets/sst/charts/aam/torque_section.webp \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Torque maps"
 
       - name: Publish loop frames to the frames branch

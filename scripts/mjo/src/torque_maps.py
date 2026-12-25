@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import house
 from build_torque_map_clim import harmonics
-from torque_forecast import OROG, RANGES
+from torque_forecast import OROG, RANGES, A
 
 OFFSET = Path(__file__).resolve().parent.parent / "data" / "reference" / "torque_map_offset.nc"
 INK, MUTED = house.INK, house.MUTED
@@ -247,12 +247,56 @@ def close_ups(x: np.ndarray, msl: np.ndarray, grid: tuple, P: dict, init: pd.Tim
     save(fig, out)
 
 
+def section(F, init, out: Path) -> None:
+    """The first day's mountain torque along one latitude, ocean to ocean: the ground and the sea-level pressure, the
+    torque density in its two forms, each on its own scale, and their running sums from the west, which meet at the far
+    coast."""
+    lon, h, msl = (np.asarray(F[f"section_{k}"], float) for k in ("lon", "h", "msl"))
+    at = float(F["section_lat"])
+    x, step = lon - 360, np.deg2rad(lon[1] - lon[0])
+    forms = (
+        ("usual", "Torque density: height × slope of the surface pressure", INK, 1.8),
+        ("column", "Torque density: pressure slope through the depth of the terrain, as mapped", house.WARM, 2.6),
+    )
+    fig, ax = plt.subplots(4, 1, figsize=(9.6, 10.4), sharex=True)
+    fig.subplots_adjust(left=0.11, right=0.89, top=0.91, bottom=0.05, hspace=0.36)
+    ax[0].fill_between(x, 0, h / 1000, color="#cbbfa8", lw=0)
+    ax[0].set(ylabel="ground, km", ylim=(0, 1.35 * h.max() / 1000))
+    p = ax[0].twinx()
+    p.plot(x, msl / 100, color=IFS, lw=2.6)
+    p.set_ylabel("hPa", color=IFS)
+    p.spines["top"].set_visible(False)
+    ax[0].set_title("The ground (brown) and the sea-level pressure (blue)", loc="left", fontsize=11.5)
+    for k, (key, name, colour, lw) in enumerate(forms, 1):
+        y = np.asarray(F[f"section_{key}"], float)
+        ax[k].plot(x, y / 1e6, color=colour, lw=lw)
+        ax[k].set(ylabel="10⁶ N m per m²")
+        ax[k].set_title(name, loc="left", fontsize=11.5)
+        total = np.cumsum(y) * step * np.deg2rad(1) * A**2 * np.cos(np.deg2rad(at)) / 1e18
+        ax[3].plot(x, total, color=colour, lw=lw)
+    ax[3].set(ylabel="Hadley per 1° lat.", xlim=(x[0], x[-1]))
+    end = f"Both added up from the west: {total[-1]:+.1f} at the Atlantic coast"
+    ax[3].set_title(end.replace("-", "−"), loc="left", fontsize=11.5)
+    for a in ax:
+        a.grid(color=house.GRID, lw=0.8)
+        a.spines["top"].set_visible(False)
+    for a in ax[1:]:
+        a.axhline(0, color=house.ROLE["zero"], lw=1.2)
+        a.spines["right"].set_visible(False)
+    ax[3].xaxis.set_major_formatter(lambda v, _: f"{-v:.0f}°W")
+    title = f"Mountain torque along {at:.0f}°N · IFS-ENS, day 1 of the {init:%-d %b %Y %H} UTC run"
+    fig.suptitle(title, x=0.11, ha="left", fontsize=13.5, fontweight="semibold", color=INK)
+    fig.savefig(out, dpi=110, facecolor="white", pil_kwargs={"quality": 84, "method": 6})
+    plt.close(fig)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fields", required=True, help="torque_forecast.py --fields-out")
     ap.add_argument("--page", required=True, help="aam_page.json of the same run")
     ap.add_argument("--anim-dir", required=True)
     ap.add_argument("--manifest", required=True)
+    ap.add_argument("--section", help="the worked example of the mountain-torque explainer (webp)")
     a = ap.parse_args()
     house.apply()
     F = np.load(a.fields)
@@ -292,6 +336,8 @@ def main() -> int:
                     close_ups(x[k], msl[k], (lat, lon, high, at, ground), P, init, k, fp)
                     close.append(f | {"file": fp.name})
                 regions["close"] = {"label": "Close-ups", "frames": close}
+    if a.section:
+        section(F, init, Path(a.section))
     Path(a.manifest).write_text(json.dumps({"ver": int(pd.Timestamp.now().timestamp()), "regions": regions}))
     print(f"{sum(len(r['frames']) for r in regions.values())} frames in {anim}")
     return 0

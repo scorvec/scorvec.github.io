@@ -56,6 +56,7 @@ RANGE_SD = REF / "torque_range_sd.nc"  # per-barrier 1-sigma, for scale context
 HEMI_SD = REF / "torque_hemi_sd.nc"  # net-torque anomaly 1-sigma, G/NH/SH, by day of year (build_torque_hemi_sd.py)
 TQ_ARCHIVE = REF / "torque_forecast_archive_ifs.nc"  # every run's daily friction and mountain anomalies, G/NH/SH
 DAYS = list(range(1, 16))  # forecast days: the windows ending 24, 48 ... 360 h
+SECTION = (40.0, 230.0, 290.0)  # latitude, west and east end (Pacific to Atlantic) of the worked example
 # major orographic barriers (lon0, lon1, lat0, lat1) on 0..360°E — for the by-range breakdown
 RANGES = {
     "Himalaya/Tibet": (70, 105, 25, 45),
@@ -267,7 +268,12 @@ def main() -> int:
         # the mountain torque as it is mapped (column_torque, linear in the pressures: the members' means will do)
         msl = mean(_open_ifs(ecmwf.ensure(cyc, ecmwf.Spec("ifs", "pf", "msl", "sfc", (), SP_STEPS))))
         s12, m12 = (_at(x, range(0, end_h[-1] + 1, 12)).values for x in (spm, msl))
-        fine = np.stack([cells(column_torque(h.values, p, m, dlam), FINE) for p, m in zip(s12, m12)])
+        column = np.stack([column_torque(h.values, p, m, dlam) for p, m in zip(s12, m12)])
+        fine = np.stack([cells(x, FINE) for x in column])
+        # the first day along one latitude, coast to coast, not against normal: the explainer's worked example
+        j, west = int(np.abs(lat - SECTION[0]).argmin()), (lon >= SECTION[1]) & (lon <= SECTION[2])
+        one = {"lat": lat[j], "lon": lon[west], "h": h.values[j, west], "column": _day_means(column[:3])[0, j, west]}
+        one |= {"msl": _day_means(m12[:3])[0, j, west], "usual": mtnD.values[0, j, west]}
         with xr.open_dataset(MAP_CLIM) as c:
             at = {"map_lat": c.latitude_map.values, "map_lon": c.longitude_map.values}
             fine = _day_means(fine) - evaluate(c["mountain_map"].values, mids)
@@ -277,6 +283,7 @@ def main() -> int:
             lat=clat,
             lon=clon,
             **at,
+            **{f"section_{k}": v for k, v in one.items()},
             mountain=fine.astype(np.float32),
             friction=fric1.astype(np.float32),
             msl=(_day_means(cells(m12)) / 100.0 - _msl_normal(clat, clon, mids)).astype(np.float32),
