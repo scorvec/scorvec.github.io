@@ -1,0 +1,33 @@
+name: Regional reflection index - the reflecting layer and the cold, on CMIP6
+
+# scripts/strat/reflection_layer.py on the daily series of release cmip6-coupling-v1 (strat-coupling-cmip6.yml). The
+# result is printed and kept as an artifact; nothing is committed. Dispatch only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/strat/reflection_layer.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy pandas
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download cmip6-coupling-v1 -R "$GITHUB_REPOSITORY" -p cmip6_coupling_runs.tar
+          mkdir runs && tar -xf cmip6_coupling_runs.tar -C runs && rm cmip6_coupling_runs.tar
+          python scripts/strat/reflection_layer.py --runs runs --out layer.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reflection-layer
+          path: layer.json

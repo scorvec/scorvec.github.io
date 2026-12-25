@@ -133,6 +133,7 @@ scripts/strat/*
 !scripts/strat/momentum_budget.py
 !scripts/strat/build_vt100_clim.py
 !scripts/strat/reflection.py
+!scripts/strat/reflection_layer.py
 !scripts/strat/reflection_past.py
 !scripts/strat/reflection_schematic.py
 !scripts/strat/reflection_members.py
