@@ -20,7 +20,7 @@ higher at the exceptions at days 1-4, GEFS at those after day 13). Days 16-35 ar
 extended runs only (GEPS, GEFS, AIFS-SUBS); the axis ends at the last date two models cover.
 
 Observed tail: GEFS analyses (daily; GEPS's when the GEFS file is missing). Previous issue: the combined view of the
-previous day, kept in regimes_combined_history.json (10 issues).
+newest earlier start day, kept in regimes_combined_history.json (10 issues).
 
     python scripts/regimes/regimes_combined.py [--date YYYYMMDD] [--force]
     -> assets/regimes/regimes_{ea,na}_combined.webp, assets/regimes/data/regimes_combined.json (+ _history.json)
@@ -184,7 +184,10 @@ def main() -> int:
         hist = json.loads(hist_p.read_text())
     except Exception:  # noqa: BLE001
         hist = {}
-    prev_issue = max([k for k in hist if k < issue.isoformat()], default=None)
+    # an issue made after midnight UTC may start on the same day as the last one: compare with an earlier start
+    prev_issue = max(
+        [k for k, h in hist.items() if h and next(iter(h.values()))["start"] < d0.isoformat()], default=None
+    )
     js = {
         "issue": issue.isoformat(),
         "start": d0.isoformat(),
@@ -258,12 +261,11 @@ def main() -> int:
             subtitle=f"{mlabel} members, each model weighted equally; days 16–35 from "
             + " and ".join(j["label"] for _, j, _ in per if len(j["valid"]) > 15)
             + " only"
-            + (f"; observed: {obs[2]} analyses" if obs else "")
-            + (f"; outline: the {RC.parse_date(prev_issue):%b %-d} issue" if prev else ""),
+            + (f"; observed: {obs[2]} analyses" if obs else ""),
             obs=(obs[0], obs[1]) if obs else None,
             obs_label="observed",
             prev=prev,
-            prev_label=f"previous issue, {RC.parse_date(prev_issue):%b %-d} (outline)" if prev else None,
+            prev_label=f"Previous issue, from {prev[0][0]:%b %-d}" if prev else None,
             models=models,
             skills=skills,
             footer=foot,

@@ -3,9 +3,9 @@
 
 Layout (2026-09-28 revamp, user review of the North America figure):
   top      stacked daily probabilities by regime family, "no regime" at the bottom in grey; the last 14 observed days
-           run straight into the forecast as full-height columns of the observed regime; the previous run is a thin
-           step outline of its cumulative boundaries; the season boundary, where the other set takes over, is a
+           run straight into the forecast as full-height columns of the observed regime; the season boundary, where the other set takes over, is a
            labelled line (every day is classified with its own season's set - regime_core)
+  below it the previous run's shares on the same dates and in the same colours, a flatter copy of the panel above
   middle   (multi-model only) model agreement: each model's most likely regime per day, shaded by its probability
   bottom   left, the weekly heat-grid (regimes x weeks, full names, % in the cells; weeks whose hindcast skill is not
            significantly above the better of persistence and climatology are hatched and say so); right, the hindcast
@@ -55,6 +55,25 @@ def _ink_on(hexcol, alpha):
     lin = np.where(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
     return "white" if 1.05 / (lum + 0.05) > (lum + 0.05) / 0.075 else RC.INK  # whichever contrasts more
+
+
+def _stack(ax, x, P, order, cols, gap):
+    """Daily shares P (families, days) as stacked columns centred on the consecutive days x, bottom up in `order`, a
+    white line of width `gap` between the families."""
+    edges = np.r_[x - 0.5, x[-1] + 0.5]
+    tops = np.cumsum(np.nan_to_num(P[order]) * 100, axis=0)
+    for f, lo, hi in zip(order, np.vstack([np.zeros(len(x)), tops[:-1]]), tops):
+        ax.fill_between(
+            edges,
+            np.r_[lo, lo[-1]],
+            np.r_[hi, hi[-1]],
+            step="post",
+            color=cols[f],
+            lw=0.0,
+            alpha=0.95 if f != order[0] else 1.0,
+        )
+    for hi in tops[:-1]:
+        ax.step(edges, np.r_[hi, hi[-1]], where="post", color="white", lw=gap)
 
 
 def render(
@@ -154,7 +173,7 @@ def render(
             names[f] = ref.family_name(sk, f, tail_s or seasons_present) + " (observed tail)"
         items = [f for f in present if f != F] + tail_fams + [F]
     per_row = 4 if max(len(names[f]) for f in items) <= 24 else 3
-    n_leg_rows = int(np.ceil((len(items) + (1 if prev is not None and prev_label else 0)) / per_row))
+    n_leg_rows = int(np.ceil(len(items) / per_row))
     import textwrap
 
     k = house.type_scale()  # the type is k times larger on the same figure: fewer characters to a line, taller lines
@@ -165,10 +184,15 @@ def render(
         0.3 * n_leg_rows + (0.3 if minor_note else 0.0) + 0.3,
         3.35,
     )
+    if prev is not None:  # the days both runs cover
+        at = np.array([(RC.parse_date(d) - init).days for d in prev[0]])
+        both = (at >= 0) & (at < N)
+        prev = (at[both], prev[1][:, both]) if both.any() else None
+    h_prev = (1.6 if n_mod else 1.9) if prev is not None else 0.0  # its heading, its panel and the gap under it
     h_agree = (0.34 + 0.27 * n_mod) if n_mod else 0.0
     h_bottom = 0.62 + (0.8 if vs_clim and n_mod else 0.56 if vs_clim else 0.42) * len(present) + (0.2 if n_mod else 0.0)
     h_foot = (0.25 + 0.155 * k * (body.count("\n") + 1)) if footer else 0.15
-    H = h_title + h_leg + h_main + h_agree + (0.3 if n_mod else 0) + 0.5 + h_bottom + h_foot
+    H = h_title + h_leg + h_main + h_prev + h_agree + (0.3 if n_mod else 0) + 0.5 + h_bottom + h_foot
     fig = plt.figure(figsize=(W, H))
     L_, R_ = 1.95 / W, 1 - 0.3 / W
 
@@ -186,26 +210,7 @@ def render(
     ax.set_xlim(x0, N - 0.5)
     ax.set_ylim(0, 100)
     order = [F, *range(F)]  # 'no regime' at the bottom
-    edges = np.arange(N + 1) - 0.5
-    cum = np.zeros(N)
-    for f in order:
-        v = np.nan_to_num(P[f]) * 100
-        if f in present or v.any():
-            ax.fill_between(
-                edges,
-                np.r_[cum, cum[-1]],
-                np.r_[cum + v, (cum + v)[-1]],
-                step="post",
-                color=cols[f],
-                lw=0.0,
-                alpha=0.95 if f != F else 1.0,
-            )
-        cum = cum + v
-    # 2 px surface gap between the stacked fills
-    cum = np.zeros(N)
-    for f in order[:-1]:
-        cum = cum + np.nan_to_num(P[f]) * 100
-        ax.step(edges, np.r_[cum, cum[-1]], where="post", color="white", lw=0.9)
+    _stack(ax, np.arange(N), P, order, cols, 0.9)
     if obs is not None:
         od, ofam = obs
         for d, fam in zip(od, ofam):
@@ -235,24 +240,6 @@ def render(
         color=RC.INK,
         fontweight="bold",
     )
-    if prev is not None:
-        pdts, PP = prev
-        pidx = np.array([(RC.parse_date(d) - init).days for d in pdts])
-        keep = (pidx >= 0) & (pidx < N)
-        if keep.any():
-            pe = np.r_[pidx[keep] - 0.5, pidx[keep][-1] + 0.5]
-            c2 = np.zeros(keep.sum())
-            for j, f in enumerate(order[:-1]):
-                c2 = c2 + np.nan_to_num(PP[f][keep]) * 100
-                ax.step(
-                    pe,
-                    np.r_[c2, c2[-1]],
-                    where="post",
-                    color="#111",
-                    lw=0.9,
-                    alpha=0.85,
-                    label=prev_label if j == 0 else None,
-                )
     for w0, _ in weeks[1:]:
         if w0 - 1 < N:
             ax.axvline(w0 - 1.5, color="white", lw=2.2, zorder=3)
@@ -294,25 +281,10 @@ def render(
     ax.tick_params(length=3)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-    # legend of the families (and the previous-run outline), above the panel
+    # legend of the families, above the panel
     lx = L_
     ly = 1 - (h_title + 0.05) / H
     colw = (R_ - L_ - 0.02) / per_row
-    if prev is not None and prev_label:
-        j = len(items)
-        r, c = divmod(j, per_row)
-        xx, yy = lx + c * colw, ly - r * 0.3 / H
-        fig.lines.append(
-            plt.Line2D([xx, xx + 0.22 / W], [yy - 0.05 / H] * 2, transform=fig.transFigure, color="#111", lw=1.0)
-        )
-        fig.text(
-            xx + 0.3 / W,
-            yy - 0.05 / H,
-            prev_label if "outline" in prev_label else prev_label + " (outline)",
-            fontsize=FONT,
-            va="center",
-            color=RC.INK,
-        )
     for j, f in enumerate(items):
         r, c = divmod(j, per_row)
         xx, yy = lx + c * colw, ly - r * 0.3 / H
@@ -325,8 +297,35 @@ def render(
     if minor_note:
         fig.text(lx, ly - n_leg_rows * 0.3 / H - 0.03 / H, minor_note, fontsize=FONT - 1, va="center", color=RC.MUTED)
 
-    # ── model agreement ───────────────────────────────────────────────────────────────────────────────────────────
+    # ── the previous run ─────────────────────────────────────────────────────────────────────────────────────────
     top = h_title + h_leg + h_main + 0.42
+    if prev is not None:
+        y0, hh = yfrac(top + 0.3, 1.1)
+        axp = fig.add_axes([L_, y0, R_ - L_, hh])
+        axp.set_xlim(x0, N - 0.5)
+        axp.set_ylim(0, 100)
+        _stack(axp, *prev, order, cols, 0.7)
+        for w0, _ in weeks[1:]:
+            axp.axvline(w0 - 1.5, color="white", lw=2.2)
+        if boundary is not None:
+            axp.axvline((boundary - init).days - 0.5, color="#111", lw=1.1, ls=(0, (4, 2)))
+        axp.set(xticks=[], yticks=[0, 50, 100])
+        axp.tick_params(length=3)
+        for side in ("top", "right", "bottom"):
+            axp.spines[side].set_visible(False)
+        fig.text(
+            L_,
+            1 - (top + 0.14) / H,
+            f"{prev_label}: the same days",
+            fontsize=FONT - 0.5,
+            va="center",
+            ha="left",
+            color=RC.INK,
+            fontweight="bold",
+        )
+        top += h_prev
+
+    # ── model agreement ───────────────────────────────────────────────────────────────────────────────────────────
     if n_mod:
         y0, hh = yfrac(top, h_agree)
         axa = fig.add_axes([L_, y0, R_ - L_, hh])
