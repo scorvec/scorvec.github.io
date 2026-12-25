@@ -72,6 +72,15 @@ def step_url(date, mem, h):
     return f"{S3}/gefs.{date}/00/atmos/pgrb2ap5/{mem}.t00z.pgrb2a.0p50.f{h:03d}"
 
 
+def at_day35(date: str) -> bool:
+    """Whether the cycle's last member has reached 840 h: days 17-35 are published a day after the start."""
+    try:
+        get(step_url(date, "gep30", 840) + ".idx")
+        return True
+    except Exception:  # noqa: BLE001  (not on S3 yet)
+        return False
+
+
 def latest_cycle(explicit=None, weekdays=None) -> str | None:
     """Newest 00Z cycle that has reached 840 h. The page runs daily, so every run has a partner exactly 7 days earlier
     for the change maps."""
@@ -83,11 +92,8 @@ def latest_cycle(explicit=None, weekdays=None) -> str | None:
         if weekdays and day.weekday() not in weekdays:
             continue
         d = day.strftime("%Y%m%d")
-        try:
-            get(step_url(d, "gep30", 840) + ".idx")
+        if at_day35(d):
             return d
-        except Exception:  # noqa: BLE001
-            continue
     return None
 
 
@@ -1177,6 +1183,9 @@ def main() -> int:
     date = latest_cycle(a.date)
     if not date:
         print("no 00Z GEFS cycle at 840 h in the last week")
+        return 1
+    if a.date and a.stage != "draw" and not at_day35(date):
+        print(f"{date} has not reached day 35 in every member yet: the page keeps the run it has")
         return 1
     done = Path(a.site) / "assets" / "gefs" / "data" / "gefs.json"
     if not (a.date or a.force) and done.exists() and json.loads(done.read_text()).get("cycle") == date:
