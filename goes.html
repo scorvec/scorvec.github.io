@@ -319,12 +319,13 @@
     "uniform float w; uniform vec4 col; in float d; out vec4 o;\n" +
     "void main() { float e = abs(d) - w * .5, f = clamp(.5 - e, 0., 1.), h = clamp(1.5 - e, 0., 1.) * .45;\n" +
     "float al = (f + h * (1. - f)) * col.a; o = vec4(col.rgb * f * col.a, al); }");
-  var pGlm = program(VIEW + "uniform float s; uniform float lo; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float g;\n" +
-    "void main() { g = b.x; gl_Position = at(a); gl_PointSize = clamp(b.y * 255. * 2. * s, lo, lo * 5.) * mix(1.15, .8, g); }",
-    "in float g; out vec4 o;\n" +
-    "void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard;\n" +
-    "vec3 c = g < .3 ? mix(vec3(1., .98, .82), vec3(1., .82, .24), g / .3) : g < .7 ? mix(vec3(1., .82, .24), vec3(1., .48, .11), (g - .3) / .4) : mix(vec3(1., .48, .11), vec3(.76, .16, .06), (g - .7) / .3);\n" +
-    "float a = (smoothstep(1., .0, r) * .55 + smoothstep(.45, .2, r) * .6) * mix(1., .55, g); a = min(a, 1.); o = vec4(c * a, a * .75); }");
+  // a flash is a small disc with a dark rim, which shows on white cloud and on dark ground; a wide flash is drawn a little larger
+  var pGlm = program(VIEW + "uniform float d; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float g; out float r;\n" +
+    "void main() { g = b.x; r = d * mix(1., .75, g) * (1. + min(b.y * 2.5, .6)) * .5; gl_Position = at(a); gl_PointSize = 2. * r + 4.; }",
+    "uniform float rim; in float g; in float r; out vec4 o;\n" +
+    "void main() { float e = length(gl_PointCoord - .5) * (2. * r + 4.) - r, f = clamp(.5 - e, 0., 1.), h = clamp(rim + .5 - e, 0., 1.) * .7;\n" +
+    "vec3 c = g < .3 ? mix(vec3(1., .97, .55), vec3(1., .82, .16), g / .3) : g < .7 ? mix(vec3(1., .82, .16), vec3(1., .46, .08), (g - .3) / .4) : mix(vec3(1., .46, .08), vec3(.78, .14, .05), (g - .7) / .3);\n" +
+    "o = vec4(c * f, f + h * (1. - f)); }");
   var bare = gl.createVertexArray();
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 1);
 
@@ -528,7 +529,7 @@
   }
   function paintGlm() {
     var glm = frames[shown].glm; if (!glm || !glm.n || !$("s-glm").checked) return;
-    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.s, view.s); gl.uniform1f(pGlm.u.lo, Math.max(3, Math.min(9, 130 * view.s / dpr)) * dpr);
+    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.d, Math.max(2, Math.min(7, 2.6 + 1.1 * Math.log2(view.s / dpr / .04))) * dpr); gl.uniform1f(pGlm.u.rim, Math.min(dpr, 1.5));
     gl.bindVertexArray(glm.vao); gl.drawArrays(gl.POINTS, 0, glm.n);
   }
 
