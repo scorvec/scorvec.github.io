@@ -428,7 +428,7 @@ def weeks(e: pd.DataFrame, aux: dict) -> dict:
     valid = pd.date_range(init + pd.Timedelta(days=1), periods=n)
     span = pd.date_range(e.index[win][0], valid[-1])
     norm, before = in_years(e.index, NORMAL), e.index.year < e.index[win][0].year
-    out = {"init": run["init"], "members": run["members"], "last_day": n, "dates": days(e.index[win])}
+    out = {"init": f"{init:%Y-%m-%d}", "members": run["members"], "last_day": n, "dates": days(e.index[win])}
     out |= {"span": days(span), "valid": days(valid)}
     for reg in ("G", "NH", "SH"):
         y, coef = e[f"aam_{reg}"], aux[f"aam_{reg}"]
