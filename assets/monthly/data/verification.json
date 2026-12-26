@@ -5,6 +5,7 @@
   "label": "November 2026 (update)",
   "issued": "2026-10-26",
   "span": 1,
+  "lead": 1,
   "update": true,
   "z500": {
    "acc": 0.483,
@@ -51,6 +52,7 @@
   "label": "November 2026",
   "issued": "2026-10-17",
   "span": 1,
+  "lead": 1,
   "z500": {
    "acc": 0.281,
    "rmse": 49.217,
