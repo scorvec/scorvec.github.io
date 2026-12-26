@@ -570,3 +570,10 @@ html :is(p, li, dd, figcaption) code { overflow-wrap: anywhere; }
 :is(button.pill, .fig-toggle > button, .pills > button, .mm-seg > button):disabled { color: var(--muted); background: var(--bg); border-color: var(--edge); cursor: default; }
 .fig-toggle, .pills, .mm-seg { display: inline-flex; flex-wrap: wrap; row-gap: 0.3rem; }
 .ctlsep { display: inline-block; width: 0.75rem; overflow: hidden; color: transparent; }   /* a gap between two groups */
+
+/* the credit on what the browser draws: the map viewers (figures and soundings carry it in the picture) */
+.mv-map::after {
+  content: "scorvec.com"; position: absolute; right: 10px; bottom: 7px; z-index: 2; pointer-events: none;
+  font: 600 0.95rem/1.2 var(--serif); color: rgba(28, 28, 26, 0.62);
+  text-shadow: 0 0 3px rgba(251, 250, 246, 0.95), 0 0 3px rgba(251, 250, 246, 0.95);
+}
