@@ -14,16 +14,11 @@ HEATING. Where air near saturation rises, its vapour condenses at the rate the m
 (`heating`) is kept within MASK_CELLS of a belt's rising parcels, and is compared with the run's own precipitation
 there (the log's first check).
 
-EFFECT ON THE HEIGHTS. Heating lowers potential vorticity above its maximum and raises it below. In quasi-geostrophic
-form its rate is f d/dp (heating / (d theta0 / dp)), so a column gains none in all. For each map every grid point is
-followed WINDOW_H hours back along the wind of its pressure level and that rate summed on the way (`gathered`): the
-potential vorticity the belts of the last two days have put there. Inverting it (`invert`: spherical harmonics by the
-vertical modes of the stretching term) gives the height change, in metres, that goes with it. The log's second check
-carries the run's whole potential vorticity 48 h along the same winds without any heating, and compares what is then
-missing from the run's own field with what the belts account for.
+EFFECT ON THE HEIGHTS. wcb_twins.py runs a dry dynamical core from the IFS control's own states (`starts`) with that
+heating and without the belts' share of it; the maps shade the difference 48 h on.
 
-    python wcb_flow.py run --date 20261226 --out wcb_flow.npz
-    python wcb_flow.py render --flow wcb_flow.npz --out-dir assets/sst
+    python wcb_flow.py run --date 20261226 --out wcb_belts.npz --states wcb_states.npz
+    python wcb_flow.py render --belts wcb_belts.npz --change part1.npz part2.npz --out-dir out
 """
 
 from __future__ import annotations
@@ -56,12 +51,11 @@ START_LAT, START_P = (20.0, 60.0), 100.0 * np.arange(1000, 799, -50)
 RISE = 600.0e2
 MASK_CELLS = 2
 RH_LOW, RH_FULL = 0.75, 0.95  # of a 1 degree mean: no condensation below the first, all of it above the second
-F0 = 1.03e-4
 LV = 2.5e6
+CORE_LEV = (10, 50, *LEV[::-1].tolist())  # hPa, the levels of the core's start
+STARTS = range(-WINDOW_H, LAST_H - WINDOW_H + 1, 6)  # hours: wcb_twins.EVERY_H
 SUB = 3  # sub-steps of a parcel's 3 hours
 LAT, LON = E.ROWS, E.LON
-F = 2.0 * E.OMEGA * np.sin(np.deg2rad(LAT))[:, None]
-TROPICS = np.clip((LAT - 10.0) / 10.0, 0.0, 1.0)[:, None]  # no quasi-geostrophic balance near the equator
 
 
 # ── fetch ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -94,7 +88,7 @@ def fetch(job):
     for attempt in range(1, W.STEP_TRIES + 1):
         try:
             ((rel, idx),) = rf.oper_files(f"{at:%Y%m%d}", f"{at:%H}", "ifs", step, sources=W.SOURCES)
-            have = {(e["param"], int(e.get("levelist", 0)) if e["levtype"] == "pl" else 0): e for e in idx}
+            have = {(e["param"], int(e["levelist"]) if e["levtype"] == "pl" else 0): e for e in idx}
             rows = rf.fetch_rows(
                 rel, [have[k] for k in want], tuple(range(W.NORTH)), sources=W.SOURCES, each=W.box_mean
             )
@@ -107,6 +101,50 @@ def fetch(job):
             print(f"  hour {h}: attempt {attempt} failed ({type(e).__name__}: {str(e)[:120]})", flush=True)
             time.sleep(15 * attempt)
     raise SystemExit(f"hour {h} of the IFS control could not be fetched")
+
+
+def core_grid(values, lat, lon):
+    """A whole 0.25 degree field (rows from 90N) -> the core's T85 Gaussian grid (lon, lat from the south): the mean
+    of 5 by 5 points, then linear between them."""
+    from scipy.ndimage import uniform_filter1d
+
+    f = uniform_filter1d(uniform_filter1d(np.asarray(values, float), 5, axis=1, mode="wrap"), 5, axis=0, mode="nearest")
+    f = np.concatenate([f, f[:, :1]], axis=1)
+    y = 4 * (90.0 - np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(128)[0])))
+    x = 4 * ((np.arange(256) * 360 / 256 - lon[0]) % 360.0)
+    return map_coordinates(f, np.meshgrid(y, x), order=1).astype(np.float32)
+
+
+def start(job):
+    """The IFS control's state at the hour h for wcb_twins: u, v, t, z (level, lon, lat) on CORE_LEV, ps (Pa)."""
+    import rangefetch as rf
+
+    init, h = job
+    run, step = source(h)
+    at = pd.Timestamp(init) + pd.Timedelta(hours=run)
+    want = [(k, p) for k in ("u", "v", "t", "gh") for p in CORE_LEV] + [("sp", 0)]
+    for attempt in range(1, W.STEP_TRIES + 1):
+        try:
+            ((rel, idx),) = rf.oper_files(f"{at:%Y%m%d}", f"{at:%H}", "ifs", step, sources=W.SOURCES)
+            have = {(e["param"], int(e["levelist"]) if e["levtype"] == "pl" else 0): e for e in idx}
+            f = np.stack(
+                rf.fetch_rows(rel, [have[k] for k in want], tuple(range(W.NJ)), sources=W.SOURCES, each=core_grid)
+            )
+            n = len(CORE_LEV)
+            return h, dict(u=f[:n], v=f[n : 2 * n], t=f[2 * n : 3 * n], z=f[3 * n : 4 * n], ps=f[-1])
+        except Exception as e:  # noqa: BLE001  a transport failure: tried again, then the run ends
+            print(f"  start {h}: attempt {attempt} failed ({type(e).__name__}: {str(e)[:120]})", flush=True)
+            time.sleep(15 * attempt)
+    raise SystemExit(f"the state at hour {h} of the IFS control could not be fetched")
+
+
+def ground(z, ps):
+    """The surface height (m): the height at the surface pressure, linear in ln p between the levels (below the lowest,
+    by its last slope)."""
+    lp, x = np.log(np.array(CORE_LEV, float)), np.log(ps / 100.0)
+    k = np.clip(np.searchsorted(lp, x) - 1, 0, len(lp) - 2)
+    low, high = (np.take_along_axis(z, i[None], 0)[0] for i in (k, k + 1))
+    return low + (high - low) * (x - lp[k]) / (lp[k + 1] - lp[k])
 
 
 def fill(got):
@@ -213,107 +251,6 @@ def thickness():
     return half[:-1] - half[1:]
 
 
-def stretched(f, lapse):
-    """f d/dp (f / lapse) without the leading f: a theta-like field (level, ...) and d(theta0)/dp on the half levels;
-    nothing passes the top and the bottom, so the column's sum is zero."""
-    flux = 0.5 * (f[1:] + f[:-1]) / lapse.reshape(-1, *[1] * (f.ndim - 1))
-    flux = np.concatenate([np.zeros_like(flux[:1]), flux, np.zeros_like(flux[:1])])
-    return (flux[:-1] - flux[1:]) / thickness().reshape(-1, *[1] * (f.ndim - 1))
-
-
-def reference(t):
-    """theta0 on LEV and its slope on the half levels: the mean over 30-65N and every hour."""
-    band = (LAT >= 30) & (LAT <= 65)
-    w = np.cos(np.deg2rad(LAT[band]))[:, None]
-    mean = (t[:, :, band] * w).sum(axis=(0, 2, 3)) / (w.sum() * LON.size * t.shape[0])
-    th = mean * (1e5 / P) ** E.KAPPA
-    return th, np.minimum(np.diff(th) / np.diff(P), -1e-5)
-
-
-class Inversion:
-    """Potential vorticity (level, LAT, LON) -> height (m): (laplacian + f0^2 d/dp (1/sigma d/dp)) psi = q, by the
-    vertical modes and spherical harmonics; z = f psi / g."""
-
-    def __init__(self, lapse):
-        ph = 0.5 * (P[1:] + P[:-1])
-        gamma = -(ph / E.RD) * (1e5 / ph) ** E.KAPPA / lapse  # 1 / sigma on the half levels
-        d, k = thickness(), P.size
-        c = F0**2 * gamma / (P[:-1] - P[1:])
-        a = np.zeros((k, k))
-        for h in range(k - 1):
-            a[h, h] -= c[h]
-            a[h + 1, h + 1] -= c[h]
-            a[h, h + 1] += c[h]
-            a[h + 1, h] += c[h]
-        self.stretch = a / d[:, None]
-        r = np.sqrt(d)
-        self.lam, vec = np.linalg.eigh(a / np.outer(r, r))
-        self.to, self.back = vec.T * r, vec / r[:, None]
-
-    def __call__(self, q):
-        import pyshtools as pysh
-
-        full = np.zeros((P.size, 180, 360))
-        full[:, : LAT.size] = (self.to @ (q * TROPICS).reshape(P.size, -1)).reshape(q.shape)[:, ::-1]
-        deg = np.arange(90.0)
-        out = []
-        for lam, f in zip(self.lam, full):
-            c = pysh.expand.SHExpandDH(f, sampling=2)
-            c[:, 0] = 0.0
-            c[:, 1:] /= (lam - deg[1:] * (deg[1:] + 1) / E.R_EARTH**2)[None, :, None]
-            out.append(pysh.expand.MakeGridDH(c, sampling=2)[: LAT.size][::-1])
-        psi = (self.back @ np.stack(out).reshape(P.size, -1)).reshape(q.shape)
-        return F * psi / E.G
-
-
-def gathered(d, rate, k, keep=None):
-    """At the time index k: the rate (time, level, LAT, LON; per second) summed along each grid point's way over the
-    WINDOW_H hours before, on its pressure level; and, with `keep` (level, LAT, LON at the window's start), what the
-    air carried from there."""
-    lev, lat, lon = (x.ravel() for x in np.meshgrid(np.arange(P.size), LAT, LON, indexing="ij"))
-    total = 0.0
-    now = rate[k].ravel().astype(float)
-    dt = -1800.0 * STEP_H  # two sub-steps back between hours of the fields, by the midpoint rule
-
-    def step(n, g, there, seconds):
-        u, v = (sample((1 - g) * d[x][n] + g * d[x][n - 1], lev, *there) for x in ("ur", "vr"))
-        return move(lat, lon, u, v, seconds)
-
-    for n in range(k, k - WINDOW_H // STEP_H, -1):
-        for g in (0.0, 0.5):
-            lat, lon = step(n, g + 0.25, step(n, g, (lat, lon), dt / 2), dt)
-        then = sample(rate[n - 1], lev, lat, lon)
-        total = total + 1800.0 * STEP_H * (now + then)
-        now = then
-    shape = (P.size, LAT.size, LON.size)
-    return total.reshape(shape), None if keep is None else sample(keep, lev, lat, lon).reshape(shape)
-
-
-def rotational(u, v):
-    """The rotational part of a level's wind (LAT, LON), the one that carries quasi-geostrophic potential vorticity:
-    the wind less the irrotational wind of its divergence north of the equator."""
-    cos = np.maximum(np.cos(np.deg2rad(LAT)), 0.02)[:, None]
-    div = (np.roll(u, -1, -1) - np.roll(u, 1, -1)) / (2 * W.METRE * cos) + np.gradient(v * cos, W.METRE, axis=0) / cos
-    whole = np.zeros((180, 360))
-    whole[: LAT.size] = np.roll(div * np.clip((LAT + 5) / 10, 0, 1)[:, None], 180, axis=-1)[::-1]
-    chi = E.irrotational_wind(whole, lmax=89)  # on E.LAT
-    out = np.stack([u, v]).astype(np.float32)
-    out[:, 1:-1] -= chi
-    return out
-
-
-def vorticity(u, v):
-    cos = np.maximum(np.cos(np.deg2rad(LAT)), 0.02)[:, None]
-    dvdx = (np.roll(v, -1, -1) - np.roll(v, 1, -1)) / (2 * W.METRE * cos)
-    return dvdx - np.gradient(u * cos, W.METRE, axis=-2) / cos
-
-
-def whole_pv(d, k, theta0, lapse):
-    """The run's own quasi-geostrophic potential vorticity at the time index k."""
-    th = d["t"][k] * ((1e5 / P) ** E.KAPPA)[:, None, None] - theta0[:, None, None]
-    return F + vorticity(d["u"][k], d["v"][k]) + F * stretched(th, lapse)
-
-
 # ── the run ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 def fit(x, y, where):
     """Correlation of two maps over `where`, weighted by area, and the slope of y on x."""
@@ -325,17 +262,16 @@ def fit(x, y, where):
 
 
 def work_out(d):
-    """The fields of `fill` -> what the maps draw and the checks."""
+    """The fields of `fill` -> what the maps draw of the belts, and the heating for wcb_twins (the whole, and the rest
+    without the belts')."""
     t0 = time.time()
     hrs = hours()
     b = belts(d)
     on = rising(b)
     print(f"  {b['start'].size:,} belt parcels, {time.time() - t0:.0f} s", flush=True)
-    theta0, lapse = reference(d["t"])
     heat = np.stack([heating(d["t"][k], d["q"][k], d["w"][k]) for k in range(len(hrs))])
     exner = ((P / 1e5) ** E.KAPPA)[None, :, None, None]
     rain = (heat * exner * thickness()[None, :, None, None]).sum(axis=1) * E.CP / (LV * E.G) * 3600.0  # mm/h
-    heat *= on[:, None]
     own = np.flatnonzero((hrs >= 0) & (hrs < LAST_H))
     model = 1000.0 * (d["tp"][own + 1] - d["tp"][own]) / STEP_H
     ours, where = 0.5 * (rain[own] + rain[own + 1]), on[own] & on[own + 1]
@@ -346,61 +282,28 @@ def work_out(d):
         rain_slope=round(slope, 3),
     )
     print(f"  condensation in the belts against the run's precipitation: {check}", flush=True)
-    turning = np.array([[rotational(d["u"][k, j], d["v"][k, j]) for j in range(P.size)] for k in range(len(hrs))])
-    d["ur"], d["vr"] = turning[:, :, 0], turning[:, :, 1]
-    print(f"  rotational winds, {time.time() - t0:.0f} s", flush=True)
-    rate = np.stack([F * stretched(h, lapse) for h in heat])
-    spin = np.stack(
-        [
-            np.clip(F + vorticity(d["u"][k], d["v"][k]), 0.2 * F, 4 * F) * stretched(heat[k], lapse)
-            for k in range(len(hrs))
-        ]
-    )
-    solve = Inversion(lapse)
-    maps = np.flatnonzero((hrs >= 0) & (hrs <= LAST_H))
-    five, up = int(np.flatnonzero(LEV == 500)[0]), int(np.flatnonzero(LEV == 300)[0])
-    region = (LAT[:, None] >= 25) & (LAT[:, None] <= 70) & np.ones(LON.size, bool)
-    change, budget = [], []
-    for k in maps:
-        test = hrs[k] % 24 == 0
-        first = whole_pv(d, k - WINDOW_H // STEP_H, theta0, lapse) if test else None
-        pv, carried = gathered(d, rate, k, first)
-        z = solve(pv)
-        change.append(z[[five, up]])
-        if test:
-            left = solve(whole_pv(d, k, theta0, lapse) - carried)
-            z2 = solve(gathered(d, spin, k)[0])
-            near = region & (np.abs(z2[five]) >= 5)
-            print(f"  hour {hrs[k]:3d}, absolute vorticity: r, slope at 500 hPa {np.round(fit(z2[five], left[five], near), 2)}, at 300 "
-                  f"hPa {np.round(fit(z2[up], left[up], near), 2)}; largest {z2[five].max():+.0f} {z2[five].min():+.0f}, {z2[up].max():+.0f} "
-                  f"{z2[up].min():+.0f} m; what is left out: {left[five].std():.0f}, {left[up].std():.0f} m", flush=True)  # fmt: skip
-            left = solve(whole_pv(d, k, theta0, lapse) - carried)
-            near = region & (np.abs(z[five]) >= 5)
-            row = [int(hrs[k])] + [round(x, 2) for lev in (five, up) for x in fit(z[lev], left[lev], near)]
-            budget.append(row)
-            print(f"  hour {row[0]:3d}: belts' height change against what 48 h without heating leaves out, r and slope "
-                  f"at 500 hPa {row[1:3]}, at 300 hPa {row[3:]}; largest {z[five].max():+.0f} {z[five].min():+.0f} m, "
-                  f"at 300 hPa {z[up].max():+.0f} {z[up].min():+.0f} m", flush=True)  # fmt: skip
-    check["budget"] = budget
-    print(f"  worked out in {time.time() - t0:.0f} s", flush=True)
-    return dict(
-        hours=hrs[maps],
-        z500=d["z500"][maps].astype(np.float32),
-        msl=d["msl"][maps].astype(np.float32),
-        change=np.stack(change, axis=1).astype(np.float32),  # (500 and 300 hPa, time, LAT, LON)
-        start=hrs[b["start"]].astype(np.int16),
-        **{k: b[k].astype(np.float32) for k in ("lat", "lon", "p")},
-        check=json.dumps(check),
-    )
+    maps, used = (hrs >= 0) & (hrs <= LAST_H), (hrs >= STARTS[0]) & (hrs <= LAST_H + STEP_H)
+    seen = dict(hours=hrs[maps], z500=d["z500"][maps].astype(np.float32), msl=d["msl"][maps].astype(np.float32))
+    paths = dict(start=hrs[b["start"]].astype(np.int16), **{k: b[k].astype(np.float32) for k in ("lat", "lon", "p")})
+    heat = heat[used][:, ::-1].astype(np.float32)
+    forcing = dict(hour=hrs[used], ph=LEV[::-1].astype(float), heat=heat, rest=heat * ~on[used][:, None])
+    forcing |= dict(lat=LAT, lon=LON, map_hour=hrs[maps], z500=seen["z500"])
+    return dict(**seen, **paths, check=json.dumps(check)), forcing
 
 
-def run(date, out, workers=3):
+def run(date, out, states, workers=3):
     init = pd.Timestamp(f"{date} 00:00")
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=workers) as ex:
         got = dict(ex.map(fetch, [(str(init), h) for h in fetched()]))
-    print(f"IFS control {date} 00Z: {len(got)} hours fetched in {time.time() - t0:.0f} s", flush=True)
-    np.savez_compressed(out, init=np.datetime64(init, "s"), **work_out(fill(got)))
+        print(f"IFS control {date} 00Z: {len(got)} hours fetched in {time.time() - t0:.0f} s", flush=True)
+        begin = dict(ex.map(start, [(str(init), h) for h in STARTS]))
+    print(f"  {len(begin)} starts, {time.time() - t0:.0f} s", flush=True)
+    belt, forcing = work_out(fill(got))
+    np.savez_compressed(out, init=np.datetime64(init, "s"), **belt)
+    first = {k: np.stack([begin[h][k] for h in STARTS]) for k in ("u", "v", "t", "ps")}
+    oro = np.mean([ground(begin[h]["z"], begin[h]["ps"]) for h in STARTS], axis=0)
+    np.savez(states, start=np.array(STARTS), p=np.array(CORE_LEV, float), oro=oro, **first, **forcing)
 
 
 # ── the maps ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -463,7 +366,7 @@ def frame(f, i, shown, init, out):
     shades[CHANGE_LEV.size // 2, 3] = 0.0
     cmap, norm = from_levels_and_colors(CHANGE_LEV, shades, extend="both")
     lat, lon, z = finer(f["z500"][i] / 10.0)
-    _, _, dz = finer(f["change"][0, i])
+    _, _, dz = finer(f["change"][i])
     house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
     pm = A.shade(ax, lon, lat, dz, CHANGE_LEV, cmap, norm, extend="both")
     cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK, linewidths=1.3, zorder=5)
@@ -508,8 +411,8 @@ def frame(f, i, shown, init, out):
         fig,
         f"IFS control · {init:%-d %b %Y %HZ} run · hour {h}",
         f"Warm conveyor belts and the 500 hPa flow, {v:%a %-d %b %HZ}",
-        "Black: 500 hPa height (dam). Shading: what the belts’ heat of the past two days has added to it. "
-        "Dashed red: three of the lines without it.",
+        "Black: 500 hPa height (dam). Shading: its change from the belts’ diabatic heating of the past two days. "
+        "Dashed red: three of the lines without that heating.",
     )
     A.colour_bar(fig, pm, CHANGE_LEV, "", extend="both")
     H = fig.get_figheight()
@@ -521,7 +424,7 @@ def frame(f, i, shown, init, out):
     fig.text(
         0.03,
         0.78 / H,
-        "Height change at 500 hPa from the belts’ heat, m",
+        "500 hPa height change from diabatic heating, m",
         fontsize=10.5,
         fontweight="semibold",
         va="center",
@@ -543,15 +446,34 @@ def load(path):
         return {k: z[k] for k in z.files}
 
 
+def render(belt_path, change_paths, out_dir):
+    f = load(belt_path)
+    got = {int(h): c for p in change_paths for part in [load(p)] for h, c in zip(part["hours"], part["change"])}
+    f["change"] = np.stack([got[int(h)] for h in f["hours"]])
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    shown = ribbons(f)
+    for i in range(len(f["hours"])):
+        frame(f, i, shown, pd.Timestamp(f["init"][()]), out_dir / f"F{i:02d}.webp")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("run")
     s.add_argument("--date", required=True, help="YYYYMMDD of the 00 UTC run")
-    s.add_argument("--out", default="wcb_flow.npz")
+    s.add_argument("--out", default="wcb_belts.npz")
+    s.add_argument("--states", default="wcb_states.npz")
     s.add_argument("--workers", type=int, default=3)
+    s = sub.add_parser("render")
+    s.add_argument("--belts", required=True)
+    s.add_argument("--change", required=True, nargs="+", help="wcb_twins.py's parts")
+    s.add_argument("--out-dir", required=True)
     a = ap.parse_args()
-    run(a.date, a.out, a.workers)
+    if a.cmd == "render":
+        render(a.belts, a.change, a.out_dir)
+    else:
+        run(a.date, a.out, a.states, a.workers)
     return 0
 
 
