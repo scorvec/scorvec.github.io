@@ -10,6 +10,7 @@ Parts and what "done" means:
           previous issue (chg) for the same 7 x 4, once the two start months' yearly hindcast means are paired
           (c3s_ref hc_chg)
   terc    every system x variable has its issue table (c3s_ref is_terc, 7 x 2) and c3s_terciles.json holds this issue
+  look    c3s_look.json holds this issue, its table and its skill maps with every system the maps have (7)
   sixh    every system x region x forecast month has its daily table (c3s_ref is_sixh, 7 x 2 x 6)
 
     python scripts/sst/c3s_status.py --issue 202610 [--write]
@@ -78,8 +79,15 @@ def status(issue: str) -> dict:
     have = {"plume": plume, "maps": maps, "chg": chg, "terc": terc, "sixh": sixh}
     done = {k: have[k] >= want[k] for k in want}
     done["plume"] = done["plume"] and flav
-    done["terc"] = done["terc"] and _json("c3s_terciles.json").get("issue") == key
-    done["maps"] = done.pop("chg") and done["maps"]  # one part of c3s.yml builds both
+    T, L = _json("c3s_terciles.json"), _json("c3s_look.json")
+    done["terc"] = done["terc"] and T.get("issue") == key and "regions" in T
+    done["maps"] = done.pop("chg") and done["maps"] and "regions" in M  # one part of c3s.yml builds both
+    rows = (L.get("regions") or {}).get("rows") or [{}]
+    done["look"] = (
+        L.get("issue") == key
+        and rows[0].get("t2m", {}).get("of") == len(systems)
+        and len(L.get("skill", {})) == len(systems) + 1
+    )
     return {"issue": key, "have": have, "want": want, "done": done, "complete": all(done.values())}
 
 

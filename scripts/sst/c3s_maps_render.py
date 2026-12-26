@@ -61,6 +61,14 @@ PERIODS = {"m1": [0], "s1": [1, 2, 3], "s2": [4, 5]}
 # the same valid months in the issue before, one lead further out: what a change map compares with, where the six
 # leads reach
 NEXT = {f"{pid}_next": [i + 1 for i in ix] for pid, ix in PERIODS.items()}
+# the map views: name, [west, east, south, north] (None: the whole map) and the longitude at its centre
+REGIONS = {
+    "world": ("World", None, None),
+    "na": ("North America", [-170, -50, 10, 75], -110.0),
+    "eu": ("Europe", [-30, 50, 30, 72], 10.0),
+    "sa": ("South America", [-110, -10, -57, 15], -60.0),
+    "tropics": ("Tropics", [-180, 180, -30, 30], None),
+}
 # a change is drawn on half the anomaly's range
 CHANGE_SCALE = 0.5
 # share of the issue's systems with a field that a multi-model map of it needs
@@ -113,37 +121,28 @@ def on_grid(a: np.ndarray, lat, lon, lat2, lon2) -> np.ndarray:
     return f((la, lq)).astype(np.float32)
 
 
-def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = False):
-    """One map of an anomaly, or of its change from the previous issue; NaN cells (not significant, or no data) stay
+def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = False, region: str = "world"):
+    """One map of an anomaly, or of its change from the previous issue, over one of REGIONS; NaN cells (not significant, or no data) stay
     blank."""
     label, units, cmap, vmax, kind = SPEC[key]
-    fig, ax, H, pc = mapstyle.open_map(kind=kind)
+    fig, ax, H, _ = mapstyle.open_map(kind=kind, extent=REGIONS[region][1], central=REGIONS[region][2])
     lv = mapstyle.symmetric_levels(vmax * (CHANGE_SCALE if change else 1.0))
     bar = f"Change in the anomaly ({units})" if change else f"{label} anomaly ({units})"
-    if lon.max() > 180:  # 0-360 -> -180..180 for plotting
-        order = np.argsort(((lon + 180) % 360) - 180)
-        lon = ((lon + 180) % 360 - 180)[order]
-        v = v[:, order]
-    # Close the antimeridian: without a cyclic column contourf leaves a white seam down the
-    # dateline, which on a Pacific-centred map runs straight through the subject.
-    from cartopy.util import add_cyclic_point
-
-    v, lon = add_cyclic_point(v, coord=lon)
     out.parent.mkdir(parents=True, exist_ok=True)
     if key == "sst":
         # the site's shared SST palette and ladder (white +-0.2, 0.2 degC classes; same colours as SEAS5 and the
         # OISST loops) instead of thirds of a degree to +-2, and the shared change ladder for a change. The axes stay
         # white, land in the SST land colour: a blank ocean cell is one without a significant anomaly
         sty = mapstyle.sst_change_style() if change else mapstyle.sst_anom_style(5.0)
-        m = ax.contourf(
+        m = mapstyle.contourf(
+            ax,
             lon,
             lat,
-            np.ma.masked_invalid(v),
+            v,
             levels=sty["levels"],
             cmap=sty["cmap"],
             norm=sty["norm"],
             extend="both",
-            transform=pc,
         )
         mapstyle.features(ax, states=False, land_color=mapstyle.SST_LAND)
         mapstyle.heading(fig, H, title, sub)
@@ -151,7 +150,7 @@ def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = 
         mapstyle.sst_colorbar(cb, sty, bar, size=9, tick_size=8)
         mapstyle.save_webp_palette(fig, out, dpi=mapstyle.dpi(fig))
         return out
-    m = ax.contourf(lon, lat, np.ma.masked_invalid(v), levels=lv, cmap=cmap, extend="both", transform=pc)
+    m = mapstyle.contourf(ax, lon, lat, v, levels=lv, cmap=cmap, extend="both")
     mapstyle.features(ax)
     mapstyle.heading(fig, H, title, sub)
     cb = mapstyle.colorbar(fig, H, m, bar, levels=lv)
@@ -163,7 +162,7 @@ def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = 
 
 
 def test_note(frac: float, what: str = "anomaly") -> str:
-    return f"Shaded where significant ({frac:.0%} of the map); blank = no significant {what}"
+    return f"Shaded where significant ({frac:.0%} of the world map); blank = no significant {what}"
 
 
 def share(sig: np.ndarray, dom: np.ndarray) -> float:
@@ -243,11 +242,13 @@ def main() -> int:
         dom = np.isfinite(it["field"])
         sig = shift_signal(it["field"], it["terms"], dom)
         frac = share(sig, dom)
-        out = OUT / f"c3s_{mid}_{key}_{'chg_' if change else ''}{pid}.webp"
         note = test_note(frac, "change" if change else "anomaly")
-        draw(np.where(sig, it["field"], np.nan), it["lat"], it["lon"], key, title, sub.format(note), out, change)
-        made += 1
-        drawn.add(out.name)
+        v = np.where(sig, it["field"], np.nan)
+        for reg in REGIONS if mid == "mmm" else ("world",):
+            out = OUT / f"c3s_{mid}_{key}_{'chg_' if change else ''}{pid}{'' if reg == 'world' else '_' + reg}.webp"
+            draw(v, it["lat"], it["lon"], key, title, sub.format(note), out, change, reg)
+            made += 1
+            drawn.add(out.name)
         return round(frac, 3)
 
     for entry in MODELS:
@@ -321,14 +322,15 @@ def main() -> int:
     for mid in ["mmm", *(f"{e[0]}_{e[1]}" for e in MODELS)]:
         for key in keys:
             for pid in PERIODS:
-                for f in (OUT / f"c3s_{mid}_{key}_{pid}.webp", OUT / f"c3s_{mid}_{key}_chg_{pid}.webp"):
-                    if f.name not in drawn and f.exists():
+                for f in [*OUT.glob(f"c3s_{mid}_{key}_{pid}*.webp"), *OUT.glob(f"c3s_{mid}_{key}_chg_{pid}*.webp")]:
+                    if f.name not in drawn:
                         f.unlink()
 
     doc = {
         "issue": f"{issue[:4]}-{issue[4:6]}",
         "issue_label": issue_name,
         "previous_label": prev_label,
+        "regions": {k: v[0] for k, v in REGIONS.items()},  # views of the multi-model maps
         "source": "C3S seasonal-postprocessed-single-levels members (anomaly vs each model's 1993-2016 hindcast); "
         "hindcast spread and paired hindcast means from seasonal-monthly-single-levels",
         "test": "Welch t-test of the members against the hindcast's single-member spread (n_eff = hindcast years), "

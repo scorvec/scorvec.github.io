@@ -96,6 +96,21 @@ def features(
         gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#555"}
 
 
+def contourf(ax, lon, lat, v, **kw):
+    """Filled contours of [lat, lon] on one of these maps, drawn in the map's own longitudes by matplotlib itself:
+    cartopy's reprojection can turn a contour's polygon inside out where it cuts it at the map's edge, and one class
+    then covers the whole map."""
+    import numpy as np
+    from matplotlib.axes import Axes
+
+    x = (np.asarray(lon, float) - ax.projection.proj4_params["lon_0"] + 180.0) % 360.0 - 180.0
+    o = np.argsort(x)
+    x, v = x[o], np.asarray(v, float)[:, o]
+    x, v = np.concatenate([x[-1:] - 360, x, x[:1] + 360]), np.concatenate([v[:, -1:], v, v[:, :1]], axis=1)
+    ax.set_autoscale_on(False)
+    return Axes.contourf(ax, x, lat, np.ma.masked_invalid(v), **kw)
+
+
 def _sentences(text: str) -> list[str]:
     import re
 
