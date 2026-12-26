@@ -152,7 +152,7 @@ def pv_step(T, U, V, p_pa, lat, lon):
 # aspect, so any rect that is not itself square leaves the leftover as white margin. The rect below
 # is square by construction (MAP_S on both sides), so the masthead and colour bar get the only bands
 # that are not map.
-FIG_W, MAP_S, PAD_TOP, PAD_BOT = 9.6, 9.20, 1.12, 0.95  # the masthead; the colour bar and its label
+FIG_W, MAP_S, PAD_TOP, PAD_BOT = 9.6, 9.20, 1.35, 0.95  # the masthead; the colour bar and its label
 FIG_H = MAP_S + PAD_TOP + PAD_BOT
 
 
