@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-25 13:30 UTC",
+ "generated": "2026-12-26 14:42 UTC",
  "acc": {
   "NH_30": {
    "window": {
     "left_out": {},
     "runs": 30,
-    "first": "2026110900",
-    "last": "2026120800"
+    "first": "2026111000",
+    "last": "2026120900"
    },
    "data": "acc_NH_30.json"
   },
@@ -14,30 +14,30 @@
    "window": {
     "left_out": {},
     "runs": 90,
-    "first": "2026091000",
-    "last": "2026120800"
+    "first": "2026091100",
+    "last": "2026120900"
    },
    "data": "acc_NH_90.json"
   },
   "NH_180": {
    "window": {
     "left_out": {
-     "GDPS": 93
+     "GDPS": 94
     },
     "runs": 180,
-    "first": "2026061200",
-    "last": "2026120800"
+    "first": "2026061300",
+    "last": "2026120900"
    },
    "data": "acc_NH_180.json"
   },
   "NH_all": {
    "window": {
     "left_out": {
-     "GDPS": 93
+     "GDPS": 94
     },
-    "runs": 210,
+    "runs": 211,
     "first": "2026051300",
-    "last": "2026120800"
+    "last": "2026120900"
    },
    "data": "acc_NH_all.json"
   },
@@ -45,8 +45,8 @@
    "window": {
     "left_out": {},
     "runs": 30,
-    "first": "2026110900",
-    "last": "2026120800"
+    "first": "2026111000",
+    "last": "2026120900"
    },
    "data": "acc_SH_30.json"
   },
@@ -54,30 +54,30 @@
    "window": {
     "left_out": {},
     "runs": 90,
-    "first": "2026091000",
-    "last": "2026120800"
+    "first": "2026091100",
+    "last": "2026120900"
    },
    "data": "acc_SH_90.json"
   },
   "SH_180": {
    "window": {
     "left_out": {
-     "GDPS": 93
+     "GDPS": 94
     },
     "runs": 180,
-    "first": "2026061200",
-    "last": "2026120800"
+    "first": "2026061300",
+    "last": "2026120900"
    },
    "data": "acc_SH_180.json"
   },
   "SH_all": {
    "window": {
     "left_out": {
-     "GDPS": 93
+     "GDPS": 94
     },
-    "runs": 210,
+    "runs": 211,
     "first": "2026051300",
-    "last": "2026120800"
+    "last": "2026120900"
    },
    "data": "acc_SH_all.json"
   }
@@ -2836,9 +2836,9 @@
    }
   },
   "z500": {
-   "runs": 1008,
+   "runs": 1009,
    "first": "2024030100",
-   "last": "2026120300"
+   "last": "2026120400"
   }
  }
 }
