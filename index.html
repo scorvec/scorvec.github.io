@@ -277,6 +277,7 @@
     .nc .s, .nc .en-stats em, .ss-chart:not(.own) .ss-key { display: none; }  /* the key repeats the line-end names */
     .spark, .ss-chart .spark { flex-basis: 100px; min-height: 100px; }
     .ss-chart.own .spark { flex-basis: 160px; min-height: 160px; }
+    #en-spark { flex-basis: 130px; min-height: 130px; }
   }
   @media (max-width: 640px) {
     .nc { padding: 0.85rem 0.95rem 0.8rem; }
@@ -782,7 +783,7 @@
       const y0 = Math.floor(Math.min(-1, ...ys)), y1 = Math.ceil(Math.max(1, ...ys));
       const svg = document.getElementById('en-spark');
       svg.hidden = false;
-      const top = 8;
+      const top = 26;   // room for the chart's title
       const draw = () => {
         const r = svg.getBoundingClientRect(), W = Math.max(220, Math.round(r.width) || 320), L0 = 26, R0 = 8;
         const H = Math.max(100, Math.round(r.height) || 170), bot = H - 22;
@@ -814,7 +815,7 @@
         }
         g += `<path d="${line}" fill="none" stroke="#9a3f14" stroke-width="2.2" stroke-linejoin="round"/>` +
              `<circle cx="${f1(X(last[0]))}" cy="${f1(Y(last[1]))}" r="4" fill="#9a3f14" stroke="#fff" stroke-width="1.6"/>`;
-        g += `<text x="${L0 + 6}" y="${f1(Y(y1) + 18)}">Daily OISST, °C</text>`;
+        g += `<text x="${L0}" y="13">Daily OISST Niño-3.4 anomaly, °C</text>`;
         // month ticks along the bottom, every third month, the year at January and at the first tick
         const d0 = new Date(x0), ticks = [];
         for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() <= x1; d.setUTCMonth(d.getUTCMonth() + 1))
