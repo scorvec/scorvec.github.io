@@ -1,7 +1,8 @@
-"""The seasonal page's time-series and city charts, as still figures drawn from the page's published JSON.
+"""The seasonal page's time-series and city charts and the ENSO forecasts page's charts, as still figures drawn from the
+published JSON.
 
     python scripts/sst/stills_seasonal.py                 # every set whose inputs changed
-    python scripts/sst/stills_seasonal.py --only seas5    # one set: seas5, tele, c3s, cansips, cities
+    python scripts/sst/stills_seasonal.py --only seas5    # one set: seas5, tele, c3s, cansips, enso, cities
     python scripts/sst/stills_seasonal.py --force --out /tmp/charts
 
 Nothing is downloaded: each set reads files under assets/sst/data and writes WebP figures to assets/sst/charts, with
@@ -14,6 +15,9 @@ hash of the set's inputs and of this script, so an unchanged set is left alone).
   c3s      every C3S system on one axis (ocean indices) and the population-weighted
            temperature fans, monthly and daily                        (c3s_indices.json, c3s_popt[_daily].json)
   cansips  the twelve-month CanSIPS Nino-3.4 plume      (cansips_dd.json, enso_forecast.json, nino_history.json)
+  enso     the ENSO forecasts page: the C3S plume, the odds of each peak strength, issue by issue, the warmth along
+           the equator and past El Ninos   (enso_forecast.json, c3s_evolution.json, enso_flavour[_obs].json,
+                                            nino_history.json, enso_daily.json)
   cities   one sheet a city: threshold days, runs of extreme days and snowfall
                                                     (seas5_extremes.json, seas5_runs.json, seas5_snow.json)
 """
@@ -41,6 +45,10 @@ from matplotlib.patches import Patch, Rectangle
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
+from palette import EVENT
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from enso_models import keep
 
 ROOT = Path(os.environ.get("SST_SITE_ROOT") or Path(__file__).resolve().parents[2])
 DATA = ROOT / "assets" / "sst" / "data"
@@ -343,15 +351,45 @@ def month_nums(valid: list[str]) -> list[int]:
     return [int(v[5:7]) for v in valid]
 
 
+OISST_KEY = {"rnino34": "rel"}  # enso_daily.json's names, where they differ
+
+
+def oisst_monthly(H: dict, key: str) -> tuple[dict, str | None]:
+    """OISST's monthly means of a Niño index, complete months only, and the last month whose days are all final. The
+    models start near this satellite value; ERSSTv6 has run 0.4 °C and more below it in the 2026 event."""
+    p = DATA / "enso_daily.json"
+    if not p.exists():
+        return {}, None
+    J = json.loads(p.read_text())
+    v, scale = J["daily"].get(OISST_KEY.get(key, key)), H.get("roni_scale")
+    if not v or (key == "rnino34" and not scale):
+        return {}, None
+    days: dict[str, list] = {}
+    for d, x in zip(J["daily"]["dates"], v, strict=True):
+        if x is not None:
+            days.setdefault(d[:7], []).append(x)
+    out = {
+        m: float(np.mean(x)) * (scale[int(m[5:7]) - 1] if key == "rnino34" else 1.0)
+        for m, x in days.items()
+        if len(x) == calendar.monthrange(int(m[:4]), int(m[5:7]))[1]
+    }
+    final = J.get("final_through") or ""
+    return out, max((m for m in out if f"{m}-{calendar.monthrange(int(m[:4]), int(m[5:7]))[1]}" <= final), default=None)
+
+
 def nino_obs(H: dict, key: str, valid: list[str], smooth3: bool) -> dict | None:
     """The observed lead-in of a Niño index, averaged as the forecast beside it: monthly values, or the 3-month means
-    (CPC's ONI and RONI; centred means of the monthly record for the other boxes). ``y`` is the monthly record, which
-    completes the forecast's first 3-month mean; ``shown`` is what is drawn."""
+    (CPC's ONI and RONI; centred means of the monthly record for the other boxes). The monthly values are OISST's where it
+    has them. ``y`` holds them, and completes the forecast's first 3-month mean; ``shown`` is what is drawn."""
     s = (H.get("series") or {}).get(key)
     if not s:
         return None
     months, y = H["months"], arr(s["anom"])
-    shown, name, cut = y, "observed, monthly", H.get("regional_provisional_after")
+    sat, final = oisst_monthly(H, key)
+    if sat:
+        y = np.array([sat.get(m, np.nan) for m in months])
+    shown, name = y, "observed, monthly" + (" (OISST)" if sat else "")
+    cut = final if sat else H.get("regional_provisional_after")
     if smooth3:
         shown, name = _centre3(np.array([]), y), "observed, 3-month mean"
         if key in OFFICIAL:
@@ -1140,12 +1178,330 @@ def cities(out: Path) -> dict:
     return files
 
 
+# ── the ENSO forecasts page ──────────────────────────────────────────────────────────────────────────────────────────
+C3S_CREDIT = "C3S seasonal forecasts"
+ENSO_INDEX = {  # view -> the model files' key, the observed record's, the 3-month index, the name in a title
+    "n34": ("n34", "nino34", "oni", "Niño-3.4"),
+    "roni": ("rnino", "rnino34", "roni", "Relative Niño-3.4"),
+}
+STRENGTH = {0.5: "weak", 1.0: "moderate", 1.5: "strong", 2.0: "very strong"}
+PAST_EVENTS = (1982, 1997, 2009, 2015, 2023)
+
+
+def named_ends(sh: Sheet, ax, ends: list, x_text: float) -> None:
+    """Names beside the ends of lines, moved apart where the lines bunch: (x, y, text, colour, bold)."""
+    sh.fig.canvas.draw()
+    to_data = ax.transData.inverted()
+    py = [ax.transData.transform((ex, ey))[1] for ex, ey, *_ in ends]
+    for (ex, ey, text, col, bold), yy in zip(ends, spread(py, 17 * sh.fig.dpi / 72), strict=True):
+        ax.annotate(
+            text,
+            (ex, ey),
+            xytext=(x_text, to_data.transform((0, yy))[1]),
+            textcoords="data",
+            va="center",
+            ha="left",
+            fontsize=10.5,
+            fontweight="semibold" if bold else "normal",
+            color=col,
+            annotation_clip=False,
+            arrowprops={"arrowstyle": "-", "color": col, "lw": 0.7, "alpha": 0.6, "shrinkA": 1, "shrinkB": 3},
+        )
+
+
+def month_long(ym: str) -> str:
+    return f"{calendar.month_name[int(ym[5:7])]} {ym[:4]}"
+
+
+def three_months(n: int) -> str:
+    """The 3-month mean centred on month ``n`` -> 'Dec–Feb'."""
+    return f"{MON[(n - 1) % 12]}–{MON[(n + 1) % 12]}"
+
+
+def enso_members(F: dict, H: dict, idx: str) -> dict:
+    """{model: [member, lead]} on the 1991–2020 base, the systems of enso_models.py left out."""
+    fk, ok, *_ = ENSO_INDEX[idx]
+    shift = base_shift(H, ok, month_nums(F["valid_months"]))
+    return {m: rows(F["models"][m][fk], len(shift)) + shift for m in F["models"] if keep(m)}
+
+
+def far(v: np.ndarray) -> int:
+    """Where a series is furthest from zero."""
+    return int(np.nanargmax(np.abs(v)))
+
+
+def enso_plume(F: dict, H: dict, idx: str, path: Path) -> None:
+    """Every member, each system's mean, the average of the systems and the observed months before them."""
+    mem, valid = enso_members(F, H, idx), F["valid_months"]
+    means = {m: np.nanmean(a, axis=0) for m, a in mem.items()}
+    avg, x = np.mean(list(means.values()), axis=0), np.array([mnum(v) for v in valid])
+    k, (_, ok, _, name) = far(avg), ENSO_INDEX[idx]
+    ob = nino_obs(H, ok, valid, False)
+    handles = [line_handle(f"each member ({sum(map(len, mem.values()))})", house.MUTED, 0.9, alpha=0.7)]
+    handles += [line_handle("each model's average", house.MUTED, 2.4), line_handle("all models", house.ACCENT, 4)]
+    if ob:
+        handles += obs_handles(ob)[:1]
+    sh = Sheet(
+        f"{name} forecast to reach {signed(avg[k], 1)} °C in {month_long(valid[k])}",
+        f"{C3S_CREDIT}, {month_long(F['issue'])} issue. Monthly sea-surface temperature, departure from the 1991–2020 average.",
+        handles,
+        body=5.0,
+        right=2.5,
+    )
+    ax = sh.axes()
+    ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
+    ends = []
+    for m, a in mem.items():
+        col = SYSTEM["eccc_5"] if "CanSIPS" in m else F["models"][m]["color"]
+        ax.plot(x, a.T, color=col, lw=0.6, alpha=0.22, zorder=3)
+        ax.plot(x, means[m], color=col, lw=2.4, marker="o", ms=4.5, zorder=5)
+        ends.append((x[-1], means[m][-1], f"{m}  {signed(means[m][-1], 1)}", col, False))
+    ax.plot(x, avg, color=house.ACCENT, lw=4.2, marker="o", ms=7.5, mec="white", mew=1.1, zorder=6)
+    ends.append((x[-1], avg[-1], f"All models  {signed(avg[-1], 1)}", house.ACCENT, True))
+    n0, drawn = int(x[0]), list(mem.values())
+    if ob:
+        observed(ax, ob["months"], ob["shown"], ob["cut"])
+        n0 = min(n0, mnum(ob["months"][0]))
+        drawn.append(ob["shown"])
+    month_axis(ax, n0, int(x[-1]))
+    fit(ax, drawn, pad=0.05)
+    ax.set_ylabel("departure from average (°C)")
+    named_ends(sh, ax, ends, x[-1] + 0.62)
+    sh.save(path)
+
+
+def member_peaks(F: dict, H: dict, idx: str, sign: int) -> dict:
+    """{model: each member's highest (``sign`` 1) or lowest 3-month mean lying wholly inside the forecast}, through the
+    hindcast calibration where this issue's passed its test (enso_peak_calib.py)."""
+    P = DATA / "enso_peak_calib.json"
+    P = json.loads(P.read_text()) if P.exists() else {}
+    I = (P.get("indices") or {}).get(ENSO_INDEX[idx][2]) or {}
+    cal = I.get("calibration") if P.get("issue") == F["issue"] and I.get("applied") and sign > 0 else None
+    mem = enso_members(F, H, idx)
+    if cal:  # fitted on anomalies against the hindcast
+        shift = base_shift(H, ENSO_INDEX[idx][1], month_nums(F["valid_months"]))
+        mem = {m: a - shift for m, a in mem.items()}
+    pk = {m: sign * np.nanmax(sign * (a[:, :-2] + a[:, 1:-1] + a[:, 2:]) / 3, axis=1) for m, a in mem.items()}
+    if cal:
+        mu = float(np.mean([v.mean() for v in pk.values()]))
+        pk = {m: cal["a"] + cal["b"] * mu + cal["c"] * (v - mu) for m, v in pk.items()}
+    return pk
+
+
+def enso_odds(F: dict, H: dict, idx: str, path: Path) -> None:
+    """The share of members whose peak reaches each strength, every system counted equally."""
+    avg = np.mean([np.nanmean(a, axis=0) for a in enso_members(F, H, idx).values()], axis=0)
+    sign = 1 if avg[far(avg)] >= 0 else -1
+    pk = member_peaks(F, H, idx, sign)
+    levels, share = [], []
+    t = 0.5
+    while t <= 2.0 or (share[-1] >= 0.05 and t <= 5):
+        levels.append(t)
+        share.append(float(np.mean([np.mean(sign * v >= t) for v in pk.values()])))
+        t += 0.5
+    x, index = [mnum(v) for v in F["valid_months"]], ENSO_INDEX[idx][2].upper()
+    event = "El Niño" if sign > 0 else "La Niña"
+    sh = Sheet(
+        f"Chance that this {event} reaches each strength",
+        f"{C3S_CREDIT}, {month_long(F['issue'])} issue. Share of members whose {'highest' if sign > 0 else 'lowest'} 3-month "
+        f"average ({index}) between {three_months(x[1])} and {three_months(x[-2])} gets there.",
+        body=0.62 * len(levels) + 0.3,
+        left=2.6,
+        right=0.7,
+    )
+    ax = sh.axes(bottom=0.2)
+    y = np.arange(len(levels))
+    colour = house.WARM if sign > 0 else house.COOL
+    ax.barh(y, [1] * len(y), height=0.62, color=house.RULE, alpha=0.6, zorder=1)
+    ax.barh(y, share, height=0.62, color=colour, zorder=2)
+    for yy, p in zip(y, share, strict=True):
+        text = ">99%" if p >= 0.995 else "<1%" if p <= 0.005 else f"{round(100 * p)}%"
+        inside = p > 0.12
+        ax.text(p - 0.01 if inside else p + 0.01, yy, text, ha="right" if inside else "left", va="center", fontsize=12.5,
+                fontweight="semibold", color="white" if inside else house.INK, zorder=4)  # fmt: skip
+    ax.set_yticks(y)
+    ax.set_yticklabels([signed(sign * t, 1) + " °C" + (f"  {STRENGTH[t]}" if t in STRENGTH else "") for t in levels])
+    ax.tick_params(axis="y", length=0, labelsize=11.5)
+    ax.set_xlim(0, 1)
+    ax.set_xticks([])
+    ax.set_ylim(len(y) - 0.45, -0.55)
+    ax.grid(False)
+    ax.spines[["left", "bottom"]].set_visible(False)
+    sh.save(path)
+
+
+def enso_changes(H: dict, idx: str, path: Path) -> None:
+    """The average of the systems from each of the last twelve issues, and what was observed."""
+    issues = json.loads((DATA / "c3s_evolution.json").read_text())["issues"][-12:]
+    fk, ok, _, name = ENSO_INDEX[idx]
+    ramp = matplotlib.colors.LinearSegmentedColormap.from_list("issues", ["#c3cfda", "#3f6385"])
+    handles, lines = [], []
+    for i, e in enumerate(issues):
+        new = i == len(issues) - 1
+        col = house.WARM if new else ramp(i / max(1, len(issues) - 2))
+        y = arr(e[fk]) + base_shift(H, ok, month_nums(e["valid_months"]))
+        lines.append((np.array([mnum(v) for v in e["valid_months"]]), y, col, 4.0 if new else 2.2))
+        handles.append(line_handle(issue_name(e["issue"]), col, lines[-1][3]))
+    n0, n1 = int(lines[0][0][0]), int(lines[-1][0][-1])
+    sat, _ = oisst_monthly(H, ok)
+    obs = [(mnum(m), v) for m, v in sorted(sat.items()) if mnum(m) >= n0]
+    handles.append(line_handle("observed (OISST)", OBS, 2.8, marker="o", ms=5.5))
+    sh = Sheet(
+        f"{name}: each month's forecast against what happened",
+        f"{C3S_CREDIT}. One line for each monthly issue, the average of its models; °C from the 1991–2020 average.",
+        handles,
+        body=4.9,
+        right=0.4,
+    )
+    ax = sh.axes()
+    ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
+    for i, (x, y, col, lw) in enumerate(lines):
+        ax.plot(x, y, color=col, lw=lw, zorder=3 + i / 20, solid_capstyle="round")
+        ax.plot(x[0], y[0], marker="o", ms=5.5, color=col, zorder=4)
+    if obs:
+        ax.plot(*zip(*obs, strict=True), color=OBS, lw=2.8, marker="o", ms=5.5, zorder=7)
+    month_axis(ax, n0, n1)
+    fit(ax, [*(y for _, y, *_ in lines), [v for _, v in obs]])
+    ax.set_ylabel("departure from average (°C)")
+    sh.save(path)
+
+
+def enso_where(F: dict, path: Path) -> None:
+    """The temperature departure along the equator: the forecast season, the ocean now, and three past El Niños."""
+    J = json.loads((DATA / "enso_flavour.json").read_text())
+    P, O = J["profiles"], DATA / "enso_flavour_obs.json"
+    lon, centre = np.array(P["lon"]), {"SON": 10, "OND": 11, "NDJ": 12, "DJF": 1}
+    avg = np.mean([np.nanmean(rows(F["models"][m]["n34"], 6), axis=0) for m in F["models"] if keep(m)], axis=0)
+    peak = int(F["valid_months"][1 + far(avg[1:-1])][5:7])
+    s = min(P["forecast"], key=lambda q: min((centre[q] - peak) % 12, (peak - centre[q]) % 12))
+    by = np.array([arr(v) for m, v in P["forecast"][s]["models"].items() if keep(m)])
+    season = three_months(centre[s] - 1)
+    weeks = json.loads(O.read_text()).get("weeks") if O.exists() else None
+    handles = [line_handle(f"forecast, {season} (all models)", house.ACCENT, 4),
+               Patch(facecolor=house.ACCENT, alpha=0.18, lw=0, label="range of the models")]  # fmt: skip
+    if weeks:
+        a, b = (f"{int(weeks[-1][k][8:10])} {MON[int(weeks[-1][k][5:7]) - 1]}" for k in ("first", "last"))
+        handles.append(line_handle(f"now, {a} to {b}", OBS, 2.8))
+    past = [(y, f"{y}–{str(y + 1)[2:]}") for y in (1997, 2015, 2009)]
+    handles += [line_handle(lab, EVENT[y], 2.0, ls=(0, (4, 2.2))) for y, lab in past]
+    sh = Sheet(
+        "Where along the equator the warm water sits",
+        f"{C3S_CREDIT}, {month_long(J['issue'])} issue. Sea-surface temperature, departure from the 1991–2020 average; past "
+        f"El Niños in {season}.",
+        handles,
+        body=4.6,
+        right=0.4,
+    )
+    ax = sh.axes(bottom=0.75)
+    ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
+    ax.fill_between(lon, by.min(axis=0), by.max(axis=0), color=house.ACCENT, alpha=0.18, lw=0, zorder=2)
+    drawn = [by]
+    for y, lab in past:
+        v = arr(P["events"][lab][s])
+        ax.plot(lon, v, color=EVENT[y], lw=2.0, ls=(0, (4, 2.2)), zorder=4)
+        drawn.append(v)
+    ax.plot(lon, by.mean(axis=0), color=house.ACCENT, lw=4, zorder=6)
+    if weeks:
+        ax.plot(lon, arr(weeks[-1]["prof"]), color=OBS, lw=2.8, zorder=5)
+        drawn.append(arr(weeks[-1]["prof"]))
+    ax.set_xlim(lon[0], lon[-1])
+    ticks = np.arange(140, 281, 20)
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([f"{t}°E" if t < 180 else "180°" if t == 180 else f"{360 - t}°W" for t in ticks])
+    ax.text(0, -0.13, "Indonesia", transform=ax.transAxes, ha="left", va="top", fontsize=10.5, color=house.INK2)
+    ax.text(1, -0.13, "South America", transform=ax.transAxes, ha="right", va="top", fontsize=10.5, color=house.INK2)
+    fit(ax, drawn)
+    ax.set_ylabel("departure from average (°C)")
+    sh.save(path)
+
+
+def enso_history(F: dict, H: dict, idx: str, path: Path) -> None:
+    """This event and its forecast against the strongest El Niños since 1980, from the January it began to the July after."""
+    _, ok, off, _ = ENSO_INDEX[idx]
+    rec = dict(zip(H["months"], arr(H["series"][off]["anom"]), strict=True))
+    onset = (mnum(F["issue"]) - 6) // 12  # an event runs from one July to the next
+
+    def track(year: int, src: dict) -> np.ndarray:
+        return np.array([src.get(f"{year + i // 12}-{i % 12 + 1:02d}", np.nan) for i in range(19)], float)
+
+    lead = lead_in(nino_obs(H, ok, F["valid_months"], False), F["valid_months"])
+    avg = np.mean([np.nanmean(a, axis=0) for a in enso_members(F, H, idx).values()], axis=0)
+    fc = track(onset, dict(zip(F["valid_months"], _centre3(lead, avg), strict=True)))
+    now = track(onset, rec)
+    fc[np.isfinite(now)] = np.nan
+    x = np.arange(19)
+    label = f"{onset}–{str(onset + 1)[2:]}"
+    handles = [line_handle(f"{label}, observed", OBS, 3.4, marker="o", ms=6)]
+    handles.append(line_handle(f"{label}, forecast", house.ACCENT, 3.4, ls=(0, (2.6, 1.3)), marker="o", ms=6))
+    past = [y for y in PAST_EVENTS if y != onset]
+    handles += [line_handle(f"{y}–{str(y + 1)[2:]}", EVENT[y], 2.2) for y in past]
+    index = off.upper()
+    sh = Sheet(
+        f"This year's {index} against past El Niños",
+        f"3-month averages from NOAA CPC, each plotted at its middle month; the forecast is the average of the C3S models, "
+        f"{month_long(F['issue'])} issue.",
+        handles,
+        body=4.9,
+        right=0.4,
+    )
+    ax = sh.axes(bottom=0.7)
+    ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
+    drawn = [now, fc]
+    for y in past:
+        v = track(y, rec)
+        ax.plot(x, v, color=EVENT[y], lw=2.2, zorder=4)
+        drawn.append(v)
+    ax.plot(x, now, color=OBS, lw=3.4, marker="o", ms=6, zorder=7)
+    i, j = (np.flatnonzero(np.isfinite(v)) for v in (now, fc))
+    if i.size and j.size:  # joined to the last observed value
+        fc[i[-1]] = now[i[-1]]
+        k = np.flatnonzero(np.isfinite(fc))
+        ax.plot(x[k], fc[k], color=house.ACCENT, lw=3.4, ls=(0, (2.6, 1.3)), zorder=6)
+        ax.plot(x[k[1:]], fc[k[1:]], ls="none", marker="o", ms=6, color=house.ACCENT, zorder=6.1)
+    ax.set_xlim(-0.4, 18.4)
+    ax.set_xticks(x)
+    ax.set_xticklabels([MON[n % 12] + ("\nfirst year" if n == 0 else "\nnext year" if n == 12 else "") for n in x])
+    ax.tick_params(axis="x", length=0, pad=6)
+    ax.axvline(11.5, color=house.EDGE, lw=0.8, zorder=0.5)
+    fit(ax, drawn)
+    ax.set_ylabel(f"{index} (°C)")
+    sh.save(path)
+
+
+def enso(out: Path) -> dict:
+    F, H = json.loads((DATA / "enso_forecast.json").read_text()), nino_history()
+    files = {"where": "enso_where.webp"}
+    enso_where(F, out / files["where"])
+    for idx in ENSO_INDEX:
+        for view, draw in (
+            ("plume", lambda p, i=idx: enso_plume(F, H, i, p)),
+            ("odds", lambda p, i=idx: enso_odds(F, H, i, p)),
+            ("changes", lambda p, i=idx: enso_changes(H, i, p)),
+            ("history", lambda p, i=idx: enso_history(F, H, i, p)),
+        ):
+            f = files[f"{view}/{idx}"] = f"enso_{view}_{idx}.webp"
+            draw(out / f)
+    return files
+
+
 # ── the sets and the manifest ────────────────────────────────────────────────────────────────────────────────────────
 SETS = {
-    "seas5": (seas5, ["seas5_outlook.json", "nino_history.json"]),
+    "seas5": (seas5, ["seas5_outlook.json", "nino_history.json", "enso_daily.json"]),
     "tele": (tele, ["seas5_tele.json"]),
     "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json", "nino_history.json"]),
-    "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json"]),
+    "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json", "enso_daily.json"]),
+    "enso": (
+        enso,
+        [
+            "enso_forecast.json",
+            "c3s_evolution.json",
+            "enso_flavour.json",
+            "enso_flavour_obs.json",
+            "enso_peak_calib.json",
+            "nino_history.json",
+            "enso_daily.json",
+        ],
+    ),
     "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_snow.json"]),
 }
 
