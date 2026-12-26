@@ -329,6 +329,11 @@ jobs:
           SST_SITE_ROOT: ${{ github.workspace }}
         run: python scripts/sst/build_nino_history.py || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Nino-region history JSON"
 
+      - name: ENSO Longitude Index against past strong El Niños
+        env:
+          SST_SITE_ROOT: ${{ github.workspace }}
+        run: python scripts/sst/elindex.py || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "ENSO Longitude Index" "the previous figure stays"
+
       # ── MEI.v2 daily nowcast (moved here 2026-09-02) ─────────────
       # Regression of the bimonthly MEI.v2 on daily Niño-3.4 (the OISST means
       # this job already downloaded), the daily SOI and the equatorial 850 hPa
