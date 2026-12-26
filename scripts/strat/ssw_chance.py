@@ -87,9 +87,9 @@ def main() -> int:
     ax.tick_params(length=0, labelsize=10.5)
     ax.spines["left"].set_visible(False)
     ax.grid(axis="y")
-    # the medium-range ensembles end within days of each other, mostly near zero: one label where they agree
+    # the medium-range ensembles end within days of each other, mostly near zero: one label where they agree, a line for each run
     short = {m: y for m, y in ends.items() if y.index[-1] - day0 < pd.Timedelta(days=20)}
-    named = [(y.index[-1], y.iloc[-1], f"{runs[m]['name']}  {y.iloc[-1]:.0f}%\n{runs[m]['init']:%-d %b} run, {len(runs[m]['u'])} members", MODEL[m])
+    named = [(y.index[-1], y.iloc[-1], f"{runs[m]['name']}  {y.iloc[-1]:.0f}%\n{runs[m]['init']:%-d %b %HZ}, {len(runs[m]['u'])} members", MODEL[m])
              for m, y in ends.items() if m not in short or len(short) < 2 or np.ptp([v.iloc[-1] for v in short.values()]) >= 5]  # fmt: skip
     named.append(
         (normal.index[-1], normal.iloc[-1], f"Past winters  {normal.iloc[-1]:.0f}%\nsince 1980", ROLE["normal"])
@@ -98,7 +98,7 @@ def main() -> int:
         m = max(short, key=lambda k: short[k].index[-1])
         x, y = short[m].index[-1], short[m].iloc[-1]
         ax.plot([x], [y], "o", ms=7, color=MODEL[m], mec=house.PAPER, mew=1.5, zorder=9, clip_on=False)
-        t = ax.annotate(f"{' and '.join(runs[k]['name'] for k in short)}  {np.mean([v.iloc[-1] for v in short.values()]):.0f}%",
+        t = ax.annotate(chr(10).join(f"{runs[k]['name']}  {v.iloc[-1]:.0f}%, {runs[k]['init']:%-d %b %HZ}" for k, v in short.items()),
                         (x, y), xytext=(0, 10), textcoords="offset points", ha="right", fontsize=10.5, fontweight="semibold", zorder=10)  # fmt: skip
         house.halo(t, colour=house.PAPER, width=3.2)
     house.ends(ax, named)
