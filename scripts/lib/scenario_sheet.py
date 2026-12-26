@@ -60,7 +60,6 @@ def draw(weeks: list, spec: dict, lat, lon, base, model: str, reference: str, no
 
     house.apply()
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
 
     proj, data = ccrs.LambertConformal(np.mean(spec["lon"]), standard_parallels=(35, 55)), ccrs.PlateCarree()
     xlim, ylim = _limits(proj, spec)
@@ -84,7 +83,7 @@ def draw(weeks: list, spec: dict, lat, lon, base, model: str, reference: str, no
             ax.set(xlim=xlim, ylim=ylim)
             mesh = ax.contourf(lon, lat, field, levels=levels, cmap="RdBu_r", extend="both", transform=data)
             ax.contour(lon, lat, field, levels=levels[::2], colors="k", linewidths=0.4, transform=data)
-            ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.7, edgecolor="#333")
+            house.coasts(ax)
             for s in ax.spines.values():
                 s.set(edgecolor=colour, linewidth=line)
             ax.set_title(label, fontsize=10.4, fontweight="normal", loc="left", pad=5)

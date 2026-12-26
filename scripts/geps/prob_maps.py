@@ -233,7 +233,7 @@ def draw(tag, cycle, base, weeks, kind):
                 for c in getattr(cs, "collections", [cs]):
                     c.set_edgecolor(rm.NO_TRUTH)
                     c.set_linewidth(0.0)
-            ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.7, edgecolor="#1f1f1f", zorder=4)
+            house.coasts(ax, scale="50m")
             ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.4, edgecolor="#3a3a3a", zorder=4)
             ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#5a5a5a", zorder=4)
             d0 = base + pd.Timedelta(days=wk["w0"] - 1)

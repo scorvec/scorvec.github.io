@@ -236,7 +236,7 @@ def stamps_frame(out, lat, lon, fields, names, dom, cols, title):
         )
         ax.set_extent([w, e, s, n], crs=ccrs.PlateCarree())
         pm = _shade(ax, lo, la, f[k])
-        ax.coastlines(resolution="110m", linewidth=0.45, color="#222")
+        house.coasts(ax, lw=0.5)
         ax.add_feature(cfeature.STATES.with_scale("110m"), linewidth=0.2, edgecolor="#555")
         ax.spines["geo"].set_linewidth(0.4)
         fig.text(x / A.FRAME_W, (y + cell_h + 0.03) / H, f"{name} · max {float(f[k].max()):.1f} in", fontsize=A.TXT - 3)

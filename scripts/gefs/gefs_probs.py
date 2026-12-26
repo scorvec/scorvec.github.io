@@ -245,7 +245,7 @@ def draw(tag, base, weeks, kind, n_members, out: Path):
                 )
                 cs.set_edgecolor(SK.NO_TRUTH)
                 cs.set_linewidth(0.0)
-            ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.7, edgecolor="#1f1f1f", zorder=4)
+            house.coasts(ax, scale="50m")
             ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.4, edgecolor="#3a3a3a", zorder=4)
             ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#5a5a5a", zorder=4)
             ax.set_title(

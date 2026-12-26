@@ -230,7 +230,7 @@ def render(label, days, n_an, lat, lon, mean, init, nmem, show, out: Path) -> No
         z = np.ma.concatenate([mean[k], mean[k][:, :1]], -1)
         ax.add_feature(cfeature.LAND.with_scale("110m"), facecolor="#efede8", edgecolor="none", zorder=0)
         ax.contourf(lon_p, lat, z, levels=SHADE, cmap=K.VP_CMAP, norm=norm, extend="both", transform=ccrs.PlateCarree())
-        ax.coastlines("110m", lw=0.7, color="#4a4744")
+        house.coasts(ax)
         ax.set_extent([0, 359.99, -EDGE, EDGE], ccrs.PlateCarree())
         ax.plot([0, 359.99], [0, 0], color=house.MUTED, lw=0.5, ls=(0, (4, 4)), transform=ccrs.PlateCarree())
         ax.spines["geo"].set(edgecolor=house.RULE, linewidth=0.8)

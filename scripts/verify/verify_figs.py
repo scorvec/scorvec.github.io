@@ -437,7 +437,7 @@ def rain_figs(derived: Path, out: Path) -> dict:
     def base(ax):
         ax.set_extent(RAIN_EXTENT, pc)
         ax.add_feature(states, edgecolor="#8c887f", facecolor="none", lw=0.45)
-        ax.coastlines("50m", color="#5d5a54", lw=0.6)
+        house.coasts(ax, lw=0.6, scale="50m")
         ax.add_feature(cfeature.BORDERS.with_scale("50m"), edgecolor="#5d5a54", lw=0.6)
         ax.set_frame_on(False)
 
@@ -543,7 +543,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
         tested = np.isfinite(v)
         ax.pcolormesh(xe, ye, np.where(tested & ~sig, 1.0, np.nan), cmap=grey, transform=pc, rasterized=True)
         ax.pcolormesh(xe, ye, np.where(sig, v, np.nan), cmap=cmap, norm=norm, transform=pc, rasterized=True)
-        ax.coastlines("110m", color="#3d3a36", lw=0.6)
+        house.coasts(ax, lw=0.6)
         ax.set_frame_on(False)
         return f"{sig.sum() / max(tested.sum(), 1):.0%} of {int(tested.sum()):,} cells significant"
 
@@ -593,7 +593,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
     ax.set_extent(GRAIN_EXTENT, pc)
     im = ax.pcolormesh(xe, ye, z["obs"], cmap="YlGnBu", vmin=0, vmax=np.nanpercentile(z["obs"], 98), transform=pc,
                        rasterized=True)  # fmt: skip
-    ax.coastlines("110m", color="#3d3a36", lw=0.6)
+    house.coasts(ax, lw=0.6)
     ax.set_frame_on(False)
     fig.colorbar(im, cax=fig.add_axes((0.2, 0.13, 0.6, 0.026)), orientation="horizontal", extend="max").set_label(
         "mm a day"
@@ -866,7 +866,7 @@ def bias_panel(ax, field, cmap, norm) -> str:
                 colors=[NOT_SIG], transform=pc)  # fmt: skip
     ax.contourf(BIAS_LON, BIAS_LAT, np.where(sig, v, np.nan), levels=norm.boundaries, cmap=cmap, norm=norm,
                 extend="both", transform=pc)  # fmt: skip
-    ax.coastlines("110m", color="#5d5a54", lw=0.5)
+    house.coasts(ax, lw=0.5)
     ax.add_feature(cfeature.BORDERS.with_scale("110m"), edgecolor="#8c887f", lw=0.35)
     ax.set_frame_on(False)
     return f"{nsig / shown:.0%} of mapped cells significant" if shown else "no cells mapped"

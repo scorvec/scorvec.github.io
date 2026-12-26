@@ -263,6 +263,7 @@ def finer(lat, lon, *fields, step: float = 0.5, order: int = 3):
 
 def panel(ax, lat, lon, v, dom, levels, cmap, over=None, clev=None, clw=0.5):
     """One map: v (lat, lon) in filled bands, the field `over` contoured at clev on top. lon is a full circle."""
+    import house
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
     from matplotlib.axes import Axes
@@ -290,7 +291,7 @@ def panel(ax, lat, lon, v, dom, levels, cmap, over=None, clev=None, clw=0.5):
             f = np.where((xy[..., 0] > x0) & (xy[..., 0] < x1) & (xy[..., 1] > y0) & (xy[..., 1] < y1), f, np.nan)
         cs = Axes.contour(ax, xy[..., 0], xy[..., 1], f, levels=clev, colors="#1f1f1f", linewidths=clw)
         ax.clabel(cs, cs.levels[::2], inline=True, fontsize=6, fmt="%.0f")
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.6, edgecolor="#2e2e2e")
+    house.coasts(ax, lw=0.6, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.45, edgecolor="#4a4a4a")
     if dom.get("proj") != "polar":
         ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#7a7a7a")

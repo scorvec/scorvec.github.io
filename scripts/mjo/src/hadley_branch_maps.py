@@ -496,7 +496,7 @@ def _xn(lon: np.ndarray) -> np.ndarray:
 
 
 def geo(ax, title: str, extent: tuple = EXTENT):
-    ax.coastlines(linewidth=1.0, color="#111", zorder=5)
+    house.coasts(ax, lw=0.8, zorder=5)
     ax.set_extent([-180.0, 180.0, *extent], crs=PROJ)
     gl = ax.gridlines(
         draw_labels=True, linewidth=0.3, color="0.6", alpha=0.5, xlocs=range(-180, 181, 60), ylocs=[-30, 0, 30]
@@ -806,7 +806,7 @@ def basemap(out: Path):
     ax = fig.add_axes((0, 0, 1, 1), projection=PROJ)
     ax.set_extent([-180.0, 180.0, *BASE_EXTENT], crs=PROJ)
     ax.add_feature(cfeature.LAND, facecolor="#ece9e2", edgecolor="none")
-    ax.coastlines(linewidth=0.9, color="#222")
+    house.coasts(ax, lw=0.8)
     ax.gridlines(xlocs=range(-180, 181, 30), ylocs=range(-60, 61, 20), linewidth=0.4, color="#999", alpha=0.6)
     ax.axhspan(DROP_LAT[0], DROP_LAT[-1], color="#2b6cb0", alpha=0.06, lw=0)  # where a particle can be dropped
     ax.axhline(0.0, color="#777", lw=0.6)

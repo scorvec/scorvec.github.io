@@ -346,7 +346,7 @@ def draw_map(field, lat, lon, levels, colors, label, title, sub, out: Path, exte
         )
     ax.add_feature(cfeature.OCEAN, facecolor="#ffffff", zorder=2)
     ax.add_feature(cfeature.LAKES, facecolor="#ffffff", zorder=2)
-    ax.coastlines(resolution="50m", linewidth=0.5, color="#333", zorder=3)
+    house.coasts(ax, lw=0.5, zorder=3, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.3, edgecolor="#666", zorder=3)
     ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.2, edgecolor="#6f6b64", zorder=3)
     ax.apply_aspect()

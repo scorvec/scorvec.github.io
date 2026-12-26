@@ -680,7 +680,7 @@ def render(ym: str, var: str, ref: str, kind: str, panels, lat, lon, out_dir: Pa
         if var in LAND_ONLY:
             ax.add_feature(cfeature.OCEAN, facecolor="#fff", zorder=2)
             ax.add_feature(cfeature.LAKES, facecolor="#fff", zorder=2)
-        ax.coastlines(resolution="50m", linewidth=0.45, color="#222", zorder=3)
+        house.coasts(ax, lw=0.5, zorder=3, scale="50m")
         ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.25, edgecolor="#666", zorder=3)
         ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.15, edgecolor="#6f6b64", zorder=3)
         gl_ = ax.gridlines(

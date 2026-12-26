@@ -106,6 +106,8 @@ def _upsampled(field, sig, lat, lon, factor):
 
 def draw_map(path, field, sig, lat, lon, levels, cmap, unit, title, sub, foot, dry=None, extent=None, note_empty=None):
     """One map: the field shaded only where `sig`, blank elsewhere; dry cells (no % of normal) hatched."""
+    import house
+
     plt = _plt()
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
@@ -137,7 +139,7 @@ def draw_map(path, field, sig, lat, lon, levels, cmap, unit, title, sub, foot, d
     if dry is not None and dry.any():
         dz = zoom(dry.astype(float), 4, order=1)
         ax.contourf(lz, la, dz, levels=[0.5, 1.5], colors="none", hatches=["////"], transform=pc, zorder=2)
-    ax.coastlines(resolution="50m", linewidth=0.45, color="#222", zorder=3)
+    house.coasts(ax, lw=0.5, zorder=3, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.25, edgecolor="#666", zorder=3)
     ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.12, edgecolor=MUTED, zorder=3)
     gl = ax.gridlines(
@@ -483,6 +485,8 @@ def lonlab(x):
 def draw_nh(path, field, sig, clim, lat, lon, levels, unit, title, sub, foot, note_empty=None):
     """Flat Northern Hemisphere map (plate carree centred on 180, 0-90N): the field shaded only where `sig`, the seasonal
     climatological 500 hPa height as thin contours for orientation."""
+    import house
+
     plt = _plt()
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
@@ -535,7 +539,7 @@ def draw_nh(path, field, sig, clim, lat, lon, levels, unit, title, sub, foot, no
             zorder=2,
         )
         ax.clabel(cs, levels=[5200, 5500, 5800], fmt="%d", fontsize=6.5, inline=True)
-    ax.coastlines(resolution="110m", linewidth=0.45, color="#222", zorder=3)
+    house.coasts(ax, lw=0.5, zorder=3)
     gl = ax.gridlines(
         crs=pc,
         draw_labels=True,
@@ -666,6 +670,8 @@ def render_pdo_causal(made, index):
 
 
 def causal_panels(z, meta, clim, made, index):
+    import house
+
     plt = _plt()
     import cartopy.crs as ccrs
     import textwrap
@@ -709,7 +715,7 @@ def causal_panels(z, meta, clim, made, index):
             ax.contour(
                 lc, lat, cc, levels=np.arange(5000, 6000, 100), colors="#666", linewidths=0.35, alpha=0.7, transform=pc
             )
-        ax.coastlines(resolution="110m", linewidth=0.4, color="#222")
+        house.coasts(ax, lw=0.5)
         r = R[k]
         ax.text(0, 1.03, SHORT[k], transform=ax.transAxes, fontsize=9.6, fontweight="bold", va="bottom")
         ci = f", 95 % CI {r['ci95'][0]:+.1f} to {r['ci95'][1]:+.1f}" if "ci95" in r else ""
@@ -1220,6 +1226,8 @@ FLAV_DIFF = f" Per model: {FLAV_FIT}, so the difference is the kind of event, no
 def draw_models(path, v, k, z, meta, title, sub, foot):
     """Every model's own map of one class (or east minus central): each shaded where that model's own test across its
     events passes, a model with too few events left empty."""
+    import house
+
     plt = _plt()
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
@@ -1280,7 +1288,7 @@ def draw_models(path, v, k, z, meta, title, sub, foot):
                 color="#3d3a36",
                 bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#ccc", lw=0.5),
             )
-        ax.coastlines(resolution="110m", linewidth=0.35, color="#222", zorder=3)
+        house.coasts(ax, lw=0.5, zorder=3)
         n_a = e.get("n", 0)
         cnt = (
             f"{n_a:,} east / {e.get('n_b', 0):,} central" if k == "diff" else f"{n_a:,} event{'' if n_a == 1 else 's'}"

@@ -203,7 +203,7 @@ def render(anom, uchi, vchi, ufull, vfull, dlat, dlon, init, valid, tag: str, ou
     ax.clabel(cj, fmt="%d", fontsize=6.5, inline=True, inline_spacing=2)
     s = max(1, len(dlat) // 26)  # subsample the irrotational-wind vectors (sparser)
     ax.quiver(dlon[::s], dlat[::s], uchi[::s, ::s], vchi[::s, ::s], transform=PC, scale=420, width=0.0014, color="#222")
-    ax.coastlines(linewidth=0.5, color="0.35")
+    house.coasts(ax, lw=0.5)
     ax.axhline(0, color="0.55", lw=0.4, ls=":")
     # run / valid-time label on the map (persists through the animator embed)
     ax.text(

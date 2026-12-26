@@ -290,12 +290,13 @@ def _mpl():
 
 
 def _map(fig, rect, title=None):
+    import house
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
 
     ax = fig.add_axes(rect, projection=ccrs.PlateCarree(central_longitude=180))
     ax.set_extent(PC.MAP_EXTENT, crs=ccrs.PlateCarree())
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.6, edgecolor="#333", zorder=4)
+    house.coasts(ax, lw=0.6, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.35, edgecolor="#555", zorder=4)
     ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.2, edgecolor="#777", zorder=4)
     gl = ax.gridlines(

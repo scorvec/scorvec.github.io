@@ -234,7 +234,7 @@ def panel(fig, cell, lat, lon, psi, title, faded=None, arrows=None, boxes=False)
         for s0, n0, w0, e0 in REGIONS.values():
             ax.plot([w0, e0, e0, w0, w0], [s0, s0, n0, n0, s0], color=house.INK, lw=1.4, zorder=7, **kw)
     ax.set_aspect(1.4)  # the shapes of about 45 N
-    ax.coastlines(resolution="50m", lw=0.7, color="#1a1a1a", zorder=5)
+    house.coasts(ax, zorder=5, scale="50m")
     ax.set_title(title, fontsize=12)
     return cf
 

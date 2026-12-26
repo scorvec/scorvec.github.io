@@ -217,7 +217,7 @@ def render(job) -> str:
             )
             pm = ax.pcolormesh(lon_e, lat_e, np.ma.masked_invalid(anom), cmap=cmap, norm=norm, **kw)
     ax.add_feature(cfeature.LAKES.with_scale("50m"), facecolor=OCEAN, edgecolor="none")
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#6f6b64")
+    house.coasts(ax, lw=0.5, scale="50m")
     if region in ("na", "us", "eu"):
         ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.45, edgecolor="#8a857c")
     if region in ("na", "us"):

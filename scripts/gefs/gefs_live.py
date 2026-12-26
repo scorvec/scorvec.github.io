@@ -846,7 +846,6 @@ def _vloop_job(spec):
     rid, north, lev, T, Z, Zfull, U, V, base_iso, outdir = spec
     plt = _plt()
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
     import house
     from cartopy.util import add_cyclic_point
     from matplotlib.colors import BoundaryNorm, ListedColormap
@@ -880,7 +879,7 @@ def _vloop_job(spec):
         ):
             ax = fig.add_axes([0.014 + col * span, 0.19, span * 0.945, 0.64], projection=proj)
             ax.set_extent([-180, 180, lat0, lat1], crs=ccrs.PlateCarree())
-            ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.4, edgecolor="#555")
+            house.coasts(ax, lw=0.5)
             ax.gridlines(lw=0.3, color="#bbb", ylocs=[phi], draw_labels=False)
             gz_, lo_ = add_cyclic_point(Zfull[i], coord=lon)
             if key == "W":

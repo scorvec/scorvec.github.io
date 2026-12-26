@@ -227,7 +227,7 @@ def draw(d: dict, sector: str, title: str, foot: str, out: Path):
         ax.contourf(x, LAT, f["ground"].astype(float), levels=[0.5, 1.5], colors=[house.EDGE], zorder=1)
     if np.isfinite(f["conv"]).any():
         ax.contourf(x, LAT, f["conv"], levels=LEV, cmap=cmap, norm=norm, extend="both", zorder=2)
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), linewidth=0.7, edgecolor=house.INK, zorder=4)
+    house.coasts(ax, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.3, edgecolor=house.MUTED, zorder=4)
     speed = np.hypot(f["u"], f["v"])
     # matplotlib's own streamplot: the grid is already the axes' coordinates (cartopy's would regrid it)

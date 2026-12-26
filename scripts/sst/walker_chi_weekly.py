@@ -290,7 +290,7 @@ def render(out: Path, weeks: list, month_sst: dict, gill: dict, lat, lon, sig_sh
                 hatches=["////"],
                 transform=ccrs.PlateCarree(),
             )
-        ax.coastlines(lw=0.45, color="#444")
+        house.coasts(ax, lw=0.5)
         ax.add_feature(cfeature.LAND, facecolor="#eeeae2", zorder=0)
         ax.set_extent([0, 359.99, -30, 30], crs=ccrs.PlateCarree())
         if title:

@@ -185,7 +185,7 @@ def frame(term: str, x: np.ndarray, msl: np.ndarray, grid: tuple, P: dict, init:
     im = ax.contourf(X, ylat, field, levels=edges, cmap=cmap, norm=norm, extend="both")
     X, p = wrapped(np.where(high, np.nan, msl), lon)
     contours(ax, X, lat, p)
-    ax.coastlines(resolution="110m", lw=0.7, color="#8b877e")
+    house.coasts(ax)
     ax.spines["geo"].set_edgecolor(house.EDGE)
     if term == "mountain":
         label_ranges(ax, P["ranges_fc"], k)
@@ -222,7 +222,7 @@ def close_ups(x: np.ndarray, msl: np.ndarray, grid: tuple, P: dict, init: pd.Tim
         im = ax.contourf(ylon - mid, ylat, x, levels=edges, cmap=cmap, norm=norm, extend="both")
         contours(ax, X, lat, p)
         ax.contour(tlon - mid, tlat, ground, levels=TERRAIN, colors="#7a5a3a", linewidths=[0.9, 1.5])
-        ax.coastlines(resolution="50m", lw=0.7, color="#8b877e")
+        house.coasts(ax, scale="50m")
         lo0, lo1, la0, la1 = RANGES[nm]
         ax.plot(
             np.array([lo0, lo1, lo1, lo0, lo0]) - mid, [la0, la0, la1, la1, la0], color=MUTED, lw=1.0, ls=(0, (2, 1.5))
