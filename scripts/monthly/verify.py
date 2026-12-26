@@ -154,7 +154,7 @@ def figure(label: str, issued: str, o: dict, obs: dict, v: str, path: Path) -> N
     skill, and ERA5's, on one colour scale twice as wide as the forecast maps' (one observed month or season is far
     rougher than a forecast, and would sit in the end colours)."""
     fig = plt.figure(figsize=(8.6, 5.4))
-    panels = [(f"Forecast, issued {issued}", o[f"{v}_fc"], o[f"{v}_sig"]), ("Observed (ERA5)", obs[v], None)]
+    panels = [(f"Forecast, issued {issued}", o[f"{v}_fc"], R.dots(o, v)), ("Observed (ERA5)", obs[v], None)]
     R.panel_row(fig, panels, v, levels=2 * R.LEVELS[v])
     fig.text(0.01, 0.95, f"{label} · {R.NAME[v]}: forecast and observed", fontsize=12.5, fontweight="semibold")
     R.credit(fig, 0.012)

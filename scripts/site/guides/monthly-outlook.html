@@ -4,7 +4,7 @@
 (Anthropic&rsquo;s AI model) and should not be relied upon for anything.</p>
 <p>It is issued on the 15th of every month: each of the next seven calendar months (2&nbsp;m temperature, precipitation and 500&nbsp;hPa height over the
 Northern Hemisphere, as expected anomalies against 1991&ndash;2020 and as tercile probabilities), and Ni&ntilde;o-3.4 for the
-next twelve months. Every map is dotted where its own cross-validated hindcast shows significant skill, and every
+next twelve months. Every map is dotted where the forecast stands out from normal by its own hindcast&rsquo;s errors, and every
 forecast is scored against ERA5 once its target is over.</p>
 <p>ERA5 (Copernicus Climate Change Service, ECMWF) via the WeatherBench&nbsp;2 and ARCO-ERA5 copies on Google Cloud; C3S
 seasonal forecasts and hindcasts (Copernicus Climate Change Service); GEFS and its reforecast (NOAA); ERSSTv6 (NOAA
@@ -71,10 +71,18 @@ that stage&rsquo;s years.</p>
 <p><b>Probabilities, skill and updates.</b></p>
 <p>Each point&rsquo;s terciles are its 1991&ndash;2020 33rd and 67th percentiles. The forecast distribution is that point&rsquo;s own
 climatology, shifted by the forecast and narrowed by the hindcast&rsquo;s error relative to the climatological spread, so a
-skill-less forecast of zero is exactly a third each and precipitation keeps its skew. The maps are dotted where the
-hindcast has significant skill (one-sided 5&nbsp;%, false-discovery rate 10&nbsp;% across the hemisphere). Elsewhere the
-colours are still the forecast&rsquo;s lean, but the hindcast cannot tell it from chance, so the issued probabilities
-there, and the ones scored, are equal chances.</p>
+skill-less forecast of zero is exactly a third each and precipitation keeps its skew. The probabilities scored
+are set to equal chances where the hindcast has no significant skill (one-sided, false-discovery rate 10&nbsp;% across the
+hemisphere), counting the skill that comes from the warming trend.</p>
+<p>The dots mark where the forecast stands out from normal: the anomaly is at least 1.645 times the usual size of the
+hindcast&rsquo;s error at that point, which makes it 95&nbsp;% likely to fall on the side of normal shown. A point needs a
+hindcast that correlates with ERA5 at all. The warming trend counts here, since the forecast is against 1991&ndash;2020.
+Where the hindcast went this far from normal (rarely, and mostly for temperature), it had the right side about nine times
+in ten.</p>
+<p>The Skill view asks a different question: how well the method has told one year from another. The straight-line trend is
+taken out of both the hindcast and ERA5, and the black line encloses the points where what is left still correlates
+(one-sided, false-discovery rate 10&nbsp;% across the hemisphere). From May on almost none do: those months&rsquo; warmth is
+the trend.</p>
 <p>When the stratosphere changes course after the 15th, the first month can be re-issued as an update: its first week from
 the IFS-ENS and AIFS-ENS, the rest from the statistical forecast with their predicted vortex. The issue it updates stays
 on the record; the update is scored beside it.</p>
@@ -98,7 +106,7 @@ the maps (with GEFS blended in, only December gained; November and January to Ma
 <p>The area mean of the forecast maps over 39&ndash;47N, 80&ndash;69W (New York, New England, New Jersey and most of
 Pennsylvania). The range is the size of the hindcast&rsquo;s errors for the same mean, and the skill is the hindcast&rsquo;s
 correlation with ERA5. The odds are of the leading third of 1991&ndash;2020. A month whose correlation is not
-significant is in grey: its numbers are the forecast&rsquo;s lean, not a demonstrated one.</p>
+significant once the trend is taken out is in grey: its numbers are the forecast&rsquo;s lean, not a demonstrated one.</p>
 <p>What a strong El Ni&ntilde;o has meant there, with the warming trend taken out: in the ten strongest since 1959, March was
 the only month from January to July with a clear signal, about 1&nbsp;&deg;C warm (p&nbsp;=&nbsp;0.04 for that month alone, not
 allowing for seven months tried). April and May were near normal on average, and no month&rsquo;s precipitation signal was

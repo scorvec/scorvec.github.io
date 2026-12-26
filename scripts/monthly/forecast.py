@@ -179,6 +179,7 @@ def run(
             "r": r,
             "msss": msss,
             "sig": sig,
+            "beyond_sig": bh_mask(skill_p(cv, Y, detrend=True), 0.10),  # the skill view's line
             "sig_p": [p_skill],  # the tests behind the mask, for a blend that widens it (blend.stage)
             "rmse": rmse,
             "comp_r": comp_r,
@@ -216,12 +217,16 @@ def corr(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return (a * b).sum(0) / np.sqrt((a * a).sum(0) * (b * b).sum(0) + 1e-30)
 
 
-def skill_p(cv: np.ndarray, Y: np.ndarray) -> np.ndarray:
+def skill_p(cv: np.ndarray, Y: np.ndarray, detrend: bool = False) -> np.ndarray:
     """One-sided p of a positive correlation between a hindcast cv (years, P) and the observed Y, per point, the
     years counted as n (1 - a b) / (1 + a b) with a and b the two series' lag-1 autocorrelations (Bretherton et al.
     1999): a forecast and an observation that share a trend are not n separate years, and a t test on n - 2 passes
-    them on the trend alone."""
+    them on the trend alone. detrend: each series less its own straight line first, for skill at telling one year from
+    another beyond the trend."""
     n = len(cv)
+    if detrend:
+        t = np.arange(n) - (n - 1) / 2
+        cv, Y = (x - x.mean(0) - np.multiply.outer(t, t @ x / (t @ t)) for x in (cv, Y))
 
     def lag1(x):
         x = x - x.mean(0)
@@ -230,7 +235,15 @@ def skill_p(cv: np.ndarray, Y: np.ndarray) -> np.ndarray:
     ab = np.clip(lag1(cv) * lag1(Y), 0.0, 0.95)
     ne = np.clip(n * (1 - ab) / (1 + ab), 4.0, n)
     r = corr(cv, Y)
-    return stats.t.sf(r * np.sqrt((ne - 2) / np.maximum(1 - r * r, 1e-9)), ne - 2)
+    df = ne - 2 - detrend
+    return stats.t.sf(r * np.sqrt(df / np.maximum(1 - r * r, 1e-9)), df)
+
+
+def stands_out(o: dict) -> np.ndarray:
+    """Where the issued anomaly is on its side of normal with 95 % confidence: at least 1.645 times the hindcast's rms
+    error (at the issued stage's scale), and only where that hindcast correlates with ERA5 at all."""
+    ok = np.asarray(o.get("issued_r", o["r"])) > 0
+    return ok & (np.abs(o["fc"]) >= 1.645 * np.asarray(o["rmse"]) * o.get("err_scale", 1.0))
 
 
 def bh_union(ps: list, q: float) -> np.ndarray:
@@ -352,8 +365,10 @@ def save(res: dict, summary: dict, name: str) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     arrs = {}
     for v, o in res["vars"].items():
+        if "fc" in o:
+            arrs[f"{v}_fc_sig"] = stands_out(o)
         keys = ("fc", "p_below", "p_above", "p_below_raw", "p_above_raw", "tlo", "thi", "r", "sig", "rmse", "rpss")
-        keys = (*keys, "msss_trend", "comp", "contrib", "models_fc", "lead_fc", "mr_fc", "c3s_fc")
+        keys = (*keys, "beyond_sig", "msss_trend", "comp", "contrib", "models_fc", "lead_fc", "mr_fc", "c3s_fc")
         keys = (*keys, "c3s_beta", "c3s_blend_fc", "models_beta", "models_blend_fc", "issued_r")
         keys = (*keys, *(f"stat_{k}" for k in ("fc", "p_below", "p_above", "p_below_raw", "p_above_raw", "sig", "r")))
         for key in (*keys, "beta"):
@@ -407,6 +422,7 @@ def region_summary(res: dict, box: tuple) -> dict:
             "p_below": round(float(b[0]), 3),
             "r": round(float(np.corrcoef(cv, Y)[0, 1]), 3),
             "p": round(float(skill_p(cv[:, None], Y[:, None])[0]), 4),
+            "p_beyond": round(float(skill_p(cv[:, None], Y[:, None], detrend=True)[0]), 4),
             "years": [int(o.get("base_years", res["hindcast_years"])[k]) for k in (0, -1)],
             "clim_sd": round(float(clim.std()), 3),
             "terciles": [round(float(lo), 3), round(float(hi), 3)],

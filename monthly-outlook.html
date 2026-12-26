@@ -396,8 +396,8 @@
     $("mapImg").alt = when + ": " + VARS[st.var][0].replace("&nbsp;", " ") + ", " + VIEW[st.view];
     $("mapTitle").innerHTML = when + " &middot; " + VARS[st.var][0];
     var iv = s.vars[st.var].issued;
-    $("mapLine").innerHTML = all ? "Pick a month for its own map, inputs and skill &middot; dots: significant skill" : "Claude&rsquo;s forecast: " + inputs(s, st.var) + " &middot; hindcast " + iv.years[0] + "&ndash;" + iv.years[1] +
-      " ACC " + sgn(iv.acc, 2) + ", RPSS " + sgn(iv.rpss, 2) + " &middot; dots: significant skill";
+    $("mapLine").innerHTML = all ? "Pick a month for its own map, inputs and skill &middot; dots: 95&nbsp;% likely on this side of normal" : "Claude&rsquo;s forecast: " + inputs(s, st.var) + " &middot; hindcast " + iv.years[0] + "&ndash;" + iv.years[1] +
+      " ACC " + sgn(iv.acc, 2) + ", RPSS " + sgn(iv.rpss, 2) + " &middot; dots: 95&nbsp;% likely on this side of normal";
     document.querySelectorAll("#mapCtl .fig-toggle").forEach(function (box) {
       box.querySelectorAll("button").forEach(function (b) {
         b.classList.toggle("on", b.dataset.v === st[box.dataset.sel]);
@@ -466,13 +466,13 @@
     };
     var table = function (v, name, unit) {
       return '<table class="rec"><thead><tr><th></th><th>' + name + " (" + unit + ")</th><th>Odds</th><th>Past skill</th></tr></thead><tbody>" + keys.map(function (k) {
-        var r = S[k].regions.northeast.vars[v], no = r.p > 0.05 ? ' class="ns"' : "", t = S[k].target_label;
+        var r = S[k].regions.northeast.vars[v], no = (r.p_beyond === undefined ? r.p : r.p_beyond) > 0.05 ? ' class="ns"' : "", t = S[k].target_label;
         return '<tr><td><span class="lf">' + t + '</span><span class="ls">' + t.slice(0, 3) + "</span></td><td" + no + "><b>" + sgn(r.fc, 1) + "</b> &plusmn;" + r.half80.toFixed(1) +
           "</td><td" + no + ">" + lean(r, v) + "</td><td" + no + ">" + sgn(r.r, 2) + "</td></tr>";
       }).join("") + "</tbody></table>";
     };
     $("ne").innerHTML = table("t2m", "Temperature", "&deg;C") + table("prcp", "Precipitation", "mm/day");
-    $("neLine").innerHTML = "Mean over 39&ndash;47N, 80&ndash;69W, from 1991&ndash;2020, with its 80&nbsp;% range &middot; odds of the leading third &middot; past skill: hindcast correlation, grey where not significant (one-sided 5&nbsp;%)";
+    $("neLine").innerHTML = "Mean over 39&ndash;47N, 80&ndash;69W, from 1991&ndash;2020, with its 80&nbsp;% range &middot; odds of the leading third &middot; past skill: hindcast correlation, grey where not significant beyond the trend (one-sided 5&nbsp;%)";
     $("northeast").hidden = false;
   }
 
