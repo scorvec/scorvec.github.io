@@ -37,8 +37,6 @@ from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from quantmet.degdays import doy366
-from quantmet.stats import benjamini_hochberg as bh  # BH-FDR mask; was a local copy, identical (2026-10-12)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
@@ -228,6 +226,8 @@ def live_member(args):
 
 
 def load_clim(init: dt.date, cache: Path, window=15):
+    from quantmet.degdays import doy366  # here: ar_subs.py reads this module where quantmet is not installed
+
     cache.mkdir(parents=True, exist_ok=True)
     samples, ys = [], []
     doy0 = int(doy366(init))  # 366-slot calendar: 1 March is 60 every year
@@ -340,6 +340,7 @@ def live(date, work: Path, procs: int):
     t_fetch = time.time() - t0
     Cn, ys = load_clim(init, work / "clim")
     Cf = Cn.reshape(-1, *Cn.shape[2:]).astype("float32") / 112.0  # (start*member, week, lat, lon)
+    from quantmet.stats import benjamini_hochberg as bh
     from scipy.stats import mannwhitneyu
 
     doc = {
