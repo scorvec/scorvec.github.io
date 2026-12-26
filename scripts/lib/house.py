@@ -29,8 +29,10 @@ their size from frame to frame, and the maps keep their detailed palettes).
 from __future__ import annotations
 
 import contextlib
+import functools
 import itertools
 import os
+import re
 import textwrap
 from pathlib import Path
 
@@ -102,6 +104,7 @@ RC = {
 }
 
 
+@functools.cache
 def fonts() -> str:
     """Register the bundled Source Sans 3 and Source Serif 4 files; the text family's name to use (DejaVu Sans when
     its files are absent)."""
@@ -146,6 +149,9 @@ def _hooks() -> None:
             clear(self, dpi if isinstance(dpi, (int, float)) else None)
         else:
             labels(self)
+        # (a picture saved to memory, or under a number, is taken for a loop's frame)
+        loop = name is None or hasattr(name, "write") or re.fullmatch(r"[A-Z]?\d[\d-]*", Path(str(name)).stem)
+        sign(self, still=not (loop or getattr(self, "_house_frame", False) or "/anim/" in str(name)))
         where = str(Path(str(name)).parent) if name is not None and not hasattr(name, "write") else None
         frame = getattr(self, "_house_frame", False) or "/anim/" in str(name)
         given = kw.get("bbox_inches", mpl.rcParams["savefig.bbox"])
@@ -413,6 +419,55 @@ def dress(fig, still: bool = True) -> None:
         e = head.get_window_extent()
         room = (0.985 * fig.bbox.width - e.x0) / max(e.width, 1.0)
         head.set_fontsize(size * float(np.clip(room, 0.88, 1.2)))
+
+
+MARK = "scorvec.com"  # the credit every figure carries
+
+
+def sign(fig, still: bool = True) -> None:
+    """The site's name, small and half transparent, inside a panel of ``fig`` (once a figure). The place is chosen as
+    the figure is drawn, when everything else is on the canvas: the emptiest place along the top and bottom of its
+    large panels for a still (light on a dark one), the lower right of the largest for a loop's frame, so that it
+    stays put from frame to frame."""
+    from matplotlib.text import Text
+
+    if getattr(fig, "_house_mark", None) is not None:
+        return
+    fonts()
+
+    class Mark(Text):
+        def draw(self, renderer):
+            spot, dark = _mark_spot(fig, self, renderer, still)
+            self.set(position=spot, color=PAPER if dark else INK2, alpha=0.8 if dark else 0.55)
+            self.set_path_effects([] if dark else [patheffects.withStroke(linewidth=2, foreground=PAPER, alpha=0.7)])
+            super().draw(renderer)
+
+    m = fig._house_mark = Mark(0, 0, MARK, fontsize=9.5, fontfamily=SERIF, fontweight=600)
+    m.set(zorder=1e4, ha="left", va="bottom", transform=None, in_layout=False)
+    fig.add_artist(m)
+
+
+def _mark_spot(fig, mark, renderer, still: bool) -> tuple:
+    """Where ``sign``'s mark goes (its lower left corner, in pixels of the canvas), and whether it is dark there."""
+    w, h = mark.get_window_extent(renderer).size
+    pad = 0.07 * fig.dpi
+    boxes = [a.get_window_extent(renderer) for a in fig.axes if a.get_visible()]
+    boxes = [b for b in boxes if b.width > 1.5 * w and b.height > 3 * h] or [fig.bbox]
+    most = max(b.width * b.height for b in boxes)
+    if not still or not hasattr(renderer, "buffer_rgba"):
+        b = next(b for b in boxes if b.width * b.height == most)
+        return (b.x1 - w - pad, b.y0 + pad), False
+    seen = np.asarray(renderer.buffer_rgba())[..., :3].astype(float)
+    best, spot, dark = np.inf, None, False
+    for b in (b for b in reversed(boxes) if b.width * b.height > 0.6 * most):
+        for across, y in itertools.product((1, 0, 0.75, 0.5, 0.25), (b.y0 + pad, b.y1 - h - pad)):
+            x = b.x0 + pad + across * (b.width - w - 2 * pad)
+            rows = slice(max(int(seen.shape[0] - y - h), 0), max(int(seen.shape[0] - y), 0))
+            under = seen[rows, max(int(x), 0) : max(int(x + w), 0)]
+            busy = under.std(axis=(0, 1)).sum() if under.size else np.inf
+            if spot is None or busy < best - 1:  # a tie keeps the lower right
+                best, spot, dark = busy, (x, y), bool(under.size) and under.mean() < 120
+    return spot, dark
 
 
 def masthead(fig, kicker: str, title: str, sub: str, colour: str = ACCENT, left: float = 0.45) -> None:
