@@ -70,7 +70,7 @@ jobs:
           [ -s /tmp/drawn ] || { echo "nothing new"; exit "$FAILED"; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # the maps each drawn model wrote, as its ar_ext_<model>.json lists them; a map of that model no longer listed goes
+          # the maps each drawn model wrote, as its ar_ext_<model>.json lists them; a map no model lists any more goes
           list() { python -c "import json,sys; m=sys.argv[1]; d=json.load(open(f'assets/ar/ar_ext_{m}.json')); print(f'assets/ar/ar_ext_{m}.json', *('assets/ar/' + f for w in d['weeks'].values() for k in ('share', 'files') for f in w[k].values()))" "$1"; }
           OUT=""; for m in $(cat /tmp/drawn); do OUT="$OUT $(list "$m")"; done
           SNAP=$(mktemp -d); tar cf "$SNAP/outs.tar" $OUT
@@ -79,9 +79,8 @@ jobs:
             git reset --hard origin/main
             tar xf "$SNAP/outs.tar"
             git add $OUT
-            for m in $(cat /tmp/drawn); do
-              for f in $(git ls-files "assets/ar/ext_${m}_*.webp" "assets/ar/extf_${m}_*.webp"); do case " $OUT " in *" $f "*) ;; *) git rm -q "$f" ;; esac; done
-            done
+            KEEP=" $(for j in assets/ar/ar_ext_*.json; do m=${j#assets/ar/ar_ext_}; list "${m%.json}"; done | tr '\n' ' ')"
+            for f in $(git ls-files 'assets/ar/ext_*.webp' 'assets/ar/extf_*.webp' 'assets/ar/ar_ext*.json'); do case "$KEEP" in *" $f "*) ;; *) git rm -q "$f" ;; esac; done
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit "$FAILED"; fi
             git commit -m "data update: AR weeks 3-5 $(tr '\n' ' ' < /tmp/drawn)"
             if timeout 180 git push; then echo "Pushed on attempt $i."; exit "$FAILED"; fi
