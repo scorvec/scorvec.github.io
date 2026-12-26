@@ -558,12 +558,10 @@ def map_axes(dom, width=FRAME_W):
     return fig, ax, H
 
 
-def map_features(ax, step=10):
-    import cartopy.feature as cfeature
+def map_features(ax, step=10, anomaly=False):
+    import house
 
-    ax.coastlines(resolution="50m", linewidth=0.8, color="#111", zorder=6)
-    ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.55, edgecolor="#333", zorder=6)
-    ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.3, edgecolor="#555", zorder=6)
+    house.land(ax, **({"colour": house.LAND_PLAIN, "sea": house.PAPER} if anomaly else {}))
     gl = ax.gridlines(
         draw_labels=True,
         linewidth=0.35,

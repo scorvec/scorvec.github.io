@@ -292,7 +292,7 @@ def ext_figure(out, dom, title, anom, sig, clim_f, n_sig):
         zorder=4,
     )
     ax.clabel(cs, fmt="%d%%", fontsize=A.TXT - 2)
-    A.map_features(ax)
+    A.map_features(ax, anomaly=True)
     A.heading(fig, H, title)
     if n_sig == 0:
         ax.text(
