@@ -1,11 +1,15 @@
 {
- "target": "2027-01",
- "file": "outlook_202701.json",
  "issue": "2026-12",
- "seasons": [
-  "season_202701_l1.json",
-  "season_202702_l2.json",
-  "season_202703_l3.json"
+ "stamp": "20261226",
+ "target": "2027-01",
+ "months": [
+  "outlook_202701_20261226.json",
+  "outlook_202702_20261226.json",
+  "outlook_202703_20261226.json",
+  "outlook_202704_20261226.json",
+  "outlook_202705_20261226.json",
+  "outlook_202706_20261226.json",
+  "outlook_202707_20261226.json"
  ],
  "enso": "enso_202612.json"
 }
