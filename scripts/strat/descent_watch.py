@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Descent watch: is the stratosphere's weak-vortex anomaly reaching the troposphere in the days 1-15 ensembles? Three
+"""Descent watch: is the stratosphere's weak-vortex anomaly reaching the troposphere in the days 1-15 ensembles? Two
 measures, each from fields another product already holds (nothing is fetched):
 
   reach  per member and day, how far down the 65-90N cap height stands at THRESHOLD standard deviations or more above
@@ -17,35 +17,23 @@ measures, each from fields another product already holds (nothing is fetched):
          the westerlies that goes with a descent, the geostrophic zonal wind anomaly over 55-65N minus 35-45N: at 500
          hPa from the zonal-mean height, at sea level from the pressure over low ground. polarcap.py calls ring() with
          each member's anomalies (raw model output against ERA5 1991-2020).
-  link   inside one ensemble, do the members with the weaker lower-stratospheric vortex on days 6-10 have the higher
-         Arctic heights and pressure on days 11-15? The partial correlation across members of the days 11-15 cap (500
-         hPa height, sea-level pressure) with the days 6-10 cap height at 100 hPa, the member's own days 6-10 cap at
-         500 hPa and at sea level regressed out of both, so what its troposphere already held is not counted. A
-         Freedman-Lane permutation test (quantmet.stats.partial_corr_test), the ensembles and both targets held to a
-         false discovery rate of ALPHA. ring() files each member's five numbers, combined() tests every ensemble's
-         newest run and the ensembles pooled (each one's own means removed); ssw_summary.py keeps what passed.
 
 Outputs, model m:
   assets/sst/dwatch_reach_{m}.webp              the share of members by day and level against the base rate
   assets/sst/dwatch_ring_{m}.webp               the sectors and the westerlies' shift
-  assets/sst/data/dwatch_{m}.json               the days 11-15 sectors and the members' link values
   assets/sst/data/runs/reach_{m}.json           the run record (run_record.py draws the run-to-run figure)
-  --combined: assets/sst/data/dwatch.json       the links (strat-combine.yml)
-
-    python descent_watch.py --combined
 """
 
 from __future__ import annotations
 import sys
 
-import argparse
 import json
 import textwrap
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from quantmet.stats import benjamini_hochberg, partial_corr_test
+from quantmet.stats import benjamini_hochberg
 
 import run_record as RR
 
@@ -54,13 +42,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 HERE = Path(__file__).resolve().parent
 OUT = RR.REPO / "assets" / "sst"
 BASE = HERE / "reference" / "descent_base.json"
-ENSEMBLES = ("aifs", "ifs", "gefs", "geps")
 REACH_MODELS = ("aifs", "ifs")  # the ensembles whose reach is drawn
 CHAIN = (100.0, 200.0, 250.0, 300.0, 500.0, 700.0, 850.0)  # hPa, from the lower stratosphere down
 DEPTHS = (300.0, 500.0, 850.0)  # the levels of CHAIN the record and the lines follow
 THRESHOLD = 0.5  # sd of the day's normal
 ALPHA = 0.05
-EARLY, LATE = (6, 10), (11, 15)  # days: the stratosphere's window and the troposphere's
+LATE = (11, 15)  # days: the troposphere's window
 SECTORS = (  # east longitudes from, to
     (0.0, 60.0, "Barents–Kara, 0–60°E"),
     (60.0, 120.0, "Taymyr–Laptev, 60–120°E"),
@@ -78,8 +65,6 @@ WIND_PANELS = (
     ("u500", "500 hPa, from the zonal-mean height"),
     ("usfc", "sea level, from the pressure over low ground"),
 )
-LINK_TARGETS = ("y500", "ymsl")  # the days 11-15 cap: 500 hPa height, sea-level pressure
-LINK_CONTROLS = ("c500", "cmsl")
 
 
 def _minus(s: str) -> str:
@@ -228,12 +213,12 @@ def westerlies(z500: np.ndarray, msl: np.ndarray, lat: np.ndarray, low: np.ndarr
 
 
 def ring(model, init, valid, A: dict, lat, lon, low, cap, agreed, credit: str) -> None:
-    """File the days 11-15 sectors and the members' link values and draw the ring figure. A {field: (member, lead, lat, lon)} anomalies (polarcap.anomalies), `low` the cells of the
+    """Draw the ring figure. A {field: (member, lead, lat, lon)} anomalies (polarcap.anomalies), `low` the cells of the
     sea-level pressure cap, `cap` and `agreed` polarcap's cap mean and sign test."""
     lab = RR.MODEL_LABEL[model]
     wind = westerlies(A["z500"], A["msl"], lat, low)
     sec = {"z500": split(A["z500"], lon, cap), "msl": split(A["msl"], lon, cap, low)}
-    early, late = _days(valid, init, EARLY), _days(valid, init, LATE)
+    late = _days(valid, init, LATE)
     summary = {}
     for key, _, _, _, fmt in RING_PANELS:
         mean, ok = agreed(sec[key][:, late].mean(1))  # (1 + sectors,)
@@ -243,13 +228,6 @@ def ring(model, init, valid, A: dict, lat, lon, low, cap, agreed, credit: str) -
             "same": int((ok[1:] & (np.sign(mean[1:]) == np.sign(mean[0]))).sum()),
             "of": len(SECTORS),
         }
-    doc = {"model": model, "init": f"{init:%Y-%m-%dT%H}", "members": int(A["z500"].shape[0]), "late": summary}
-    if "z100" in A:
-        caps = {"x100": cap(A["z100"])[:, early], "c500": sec["z500"][:, early, 0], "cmsl": sec["msl"][:, early, 0],
-                "y500": sec["z500"][:, late, 0], "ymsl": sec["msl"][:, late, 0]}  # fmt: skip
-        doc["link"] = {k: np.round(v.mean(1), 2).tolist() for k, v in caps.items()}
-    (OUT / "data").mkdir(parents=True, exist_ok=True)
-    (OUT / "data" / f"dwatch_{model}.json").write_text(json.dumps(doc, separators=(",", ":"), allow_nan=False))
     print(f"  {lab} ring, days {LATE[0]}-{LATE[1]}: " + "; ".join(
         f"{name} cap {s['cap']:+g} {unit}, " + (f"{s['same']} of {s['of']} sectors with it" if s["agreed"] else
                                                "members split on its sign")
@@ -331,51 +309,3 @@ def _ring_figure(model, init, valid, sec, wind, summary, agreed, credit, out: Pa
     fig.savefig(out, dpi=105, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
     plt.close(fig)
     print(f"  wrote {out}", flush=True)
-
-
-# ── link: every ensemble's newest run ───────────────────────────────────────────────────────────────────────────
-def combined(max_age_days: float = 2.0) -> Path | None:
-    """The links of every ensemble's newest run (data/dwatch_{m}.json) and of the ensembles pooled -> data/dwatch.json."""
-    docs = {m: json.loads(f.read_text()) for m in ENSEMBLES if (f := OUT / "data" / f"dwatch_{m}.json").exists()}
-    docs = {m: d for m, d in docs.items() if d.get("link")}
-    if not docs:
-        return None
-    t1 = max(pd.Timestamp(d["init"]) for d in docs.values())
-    docs = {m: d for m, d in docs.items() if t1 - pd.Timestamp(d["init"]) <= pd.Timedelta(days=max_age_days)}
-    val = {m: {k: np.asarray(v, float) for k, v in d["link"].items()} for m, d in docs.items()}
-    who = np.concatenate([np.full(v["x100"].size, m) for m, v in val.items()])
-    pool = {k: np.concatenate([v[k] for v in val.values()]) for k in ("x100", *LINK_CONTROLS, *LINK_TARGETS)}
-    own = [(who == m).astype(float) for m in list(val)[1:]]  # each ensemble's own mean, beside the intercept
-    tests = {}
-    for target in LINK_TARGETS:
-        for m, v in val.items():
-            tests[target, m] = partial_corr_test(v["x100"], v[target], [v[c] for c in LINK_CONTROLS], rng=0)
-        if len(val) > 1:
-            covs = [*(pool[c] for c in LINK_CONTROLS), *own]
-            tests[target, "all"] = partial_corr_test(pool["x100"], pool[target], covs, rng=0)
-    passed = benjamini_hochberg(np.array([t["p_perm"] for t in tests.values()]), ALPHA)
-    link = {target: {} for target in LINK_TARGETS}
-    for ((target, m), t), ok in zip(tests.items(), passed):
-        link[target][m] = {"n": t["n"], "pass": bool(ok)}
-        if ok:
-            link[target][m] |= {"r": round(t["r"], 2), "ci": [round(c, 2) for c in t["ci"]]}
-    out = OUT / "data" / "dwatch.json"
-    doc = {"runs": {m: d["init"] for m, d in docs.items()}, "alpha": ALPHA, "link": link}
-    out.write_text(json.dumps(doc, separators=(",", ":"), allow_nan=False))
-    print(f"wrote {out}: " + "; ".join(f"{target} {m} " + (f"r {t['r']:+.2f}" if "r" in t else "no link")
-                                       for target, d in link.items() for m, t in d.items()), flush=True)  # fmt: skip
-    return out
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--combined", action="store_true", help="the links in every ensemble's newest run")
-    a = ap.parse_args()
-    if not a.combined:
-        ap.error("only --combined runs on its own (forecast_drip.py and polarcap.py feed each model's run)")
-    combined()
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
