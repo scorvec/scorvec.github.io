@@ -485,13 +485,25 @@ def profile(fig, box, f, i):
     ax.set_axisbelow(True)
 
 
+def label(ax, cs):
+    """Every other height line's value. matplotlib fails on a line that shrinks to a point; the map then goes without the
+    labels still to come."""
+    import house
+
+    try:
+        ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True)
+    except ValueError as e:
+        print(f"  height labels cut short: {e}", flush=True)
+    house.halo(*cs.labelTexts, width=1.8)
+
+
 def heights(ax, lon, lat, z):
     """The 500 hPa height lines (dam)."""
     import arlib as A
     import house
 
     cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK2, linewidths=1.25, zorder=5)
-    house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
+    label(ax, cs)
 
 
 def storms(ax, msl, domain):
@@ -645,7 +657,7 @@ def frame_heights(f, i, init, out, level="300"):
     pm = A.shade(ax, lon, lat, finer(f["forced" + level][i])[2], RISE_LEV, cmap, norm, extend="both")
     step = 12 if level == "300" else 6
     cs = A.lines(ax, lon, lat, z, np.arange(480, 1000, step), colors=house.MUTED, linewidths=0.9, zorder=5)
-    house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
+    label(ax, cs)
     own = finer(f["change" + level][i])[2]
     A.lines(ax, lon, lat, own, CHANGE_LEV, colors=MADE, linewidths=1.5, zorder=6)
     A.lines(ax, lon, lat, own, -CHANGE_LEV[::-1], colors="#1f4e8c", linewidths=1.5, linestyles="--", zorder=6)
