@@ -148,8 +148,10 @@ def figure(s: pd.Series, record: str, out: Path) -> None:
             )
     ax.plot(cur.index, cur, color=palette.EVENT_NOW, lw=3.4, zorder=5, label=f"{onset}–{(onset + 1) % 100:02d}")
     ax.plot(cur.index[-1], cur.iloc[-1], "o", ms=7, color=palette.EVENT_NOW, zorder=6)
-    ax.annotate(degrees(cur.iloc[-1]), (cur.index[-1], cur.iloc[-1]), xytext=(-9, 7), textcoords="offset points",
-                ha="right", fontsize=12, fontweight="semibold", color=house.INK, zorder=7)  # fmt: skip
+    rising = cur.iloc[-1] >= np.interp(cur.index[-1] - 1, cur.index, cur)  # the label keeps clear of the line
+    ax.annotate(degrees(cur.iloc[-1]), (cur.index[-1], cur.iloc[-1]), xytext=(-9, 7) if rising else (10, 0),
+                textcoords="offset points", ha="right" if rising else "left", va="bottom" if rising else "center",
+                fontsize=12, fontweight="semibold", color=palette.EVENT_NOW, zorder=7)  # fmt: skip
 
     ax.set_xlim(0, 24)
     ax.set_xticks(np.arange(25), minor=True)
