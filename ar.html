@@ -365,8 +365,8 @@
   var PTS = [["0", "30°N Baja"], ["1", "32.5° San Diego"], ["2", "35° Pt Conception"], ["3", "37.5° SF Bay"], ["4", "40° Cape Mendocino"],
              ["5", "42.5° S Oregon"], ["6", "45° Oregon"], ["7", "47.5° Olympic Pen."], ["8", "50° Vancouver Is."], ["9", "52.5° Haida Gwaii"], ["10", "55° SE Alaska"]];
   var REG = { pac: "North Pacific", na: "North America", wc: "West Coast close-up" };
-  var SIZE = { pac: "1600/822", na: "1600/999", wc: "1600/1191" };
-  var STAMPS = { pac: "1600/906", na: "1600/1073", wc: "1600/1002" };   // the 51-member sprites (ar_qpf.py STAMP_COLS)
+  var SIZE = { pac: "1610/1166", na: "1610/1268", wc: "1610/1543" };
+  var STAMPS = { pac: "1610/1315", na: "1610/1400", wc: "1610/1334" };   // the 51-member sprites (ar_qpf.py STAMP_COLS)
   function qpfShow(t) { return [["mean", "Mean"]].concat(t.map(function (x) { return ["ge" + String(x).replace(".", "p"), "Chance \u2265 " + x + " in"]; }), [["stamps", "All 51 members"], ["control", "IFS control"]]); }
   var QPF = { total: qpfShow([1, 2, 4, 8]), day: qpfShow([0.5, 1, 2, 4]) };   // ar_qpf.py THRESH_IN
   var LONG = { aifs: "ECMWF AIFS", ifs: "ECMWF IFS control", gfs: "NCEP GFS", gdps: "ECCC GDPS" };
@@ -377,15 +377,15 @@
   window.STAGE = {
     guide: "/guides/ar.html",
     groups: [
+      { label: "Maps, days 1–15", items: [["maps", "River maps", "water vapour transport, chance of a river"],
+                                     ["qpf", "Precipitation", "IFS-ENS, all 51 members, days 1–15"],
+                                     ["compare", "Four models side by side", "one time slider, days 1–7"]] },
+      { label: "Maps, weeks 3–5", items: [["extf", "How often a river is overhead", "AIFS-SUBS, GEFS and GEPS extended"],
+                                        ["ext", "Rivers against normal", "GEFS extended, significant only"]] },
       { label: "West Coast landfall", items: [["board", "Landfall board", "eleven points, days 1–15"],
                                               ["coast", "Along the coast", "latitude against time"],
                                               ["plume", "Member plumes", "IVT at each point"],
-                                              ["track", "Track record", "days 3, 5 and 7 against ERA5"]] },
-      { label: "Maps", items: [["maps", "IVT and the chance of an AR", "models to day 7, ensembles to day 15"],
-                               ["qpf", "Precipitation", "IFS-ENS, all 51 members, days 1–15"],
-                               ["compare", "Four models side by side", "one time slider, days 1–7"]] },
-      { label: "Weeks 3–5", items: [["extf", "How often a river is overhead", "AIFS-SUBS, GEFS and GEPS extended"],
-                                       ["ext", "Rivers against normal", "GEFS extended, significant only"]] }
+                                              ["track", "Track record", "days 3, 5 and 7 against ERA5"]] }
     ],
     // the views before 2026-12-03, so old links land on the same figure
     aliases: { det: "maps/det", ens: "maps/ens", pwat: "maps/pwat", loops: "maps/ens", detcoast: "coast", enscoast: "coast",
@@ -394,7 +394,7 @@
       board: { label: "Atmospheric rivers at the coast, days 1–15",
                dom: function () { return "dom-board"; },
                about: "about-board" },
-      maps: { label: "Integrated vapour transport and the chance of an AR",
+      maps: { label: "Atmospheric river maps",
               a: { label: "Show", items: [["det", "Model IVT, days 1–7"], ["ens", "Ensemble chance, days 1–15"], ["pwat", "Precipitable water"]] },
               b: function (a) { return a === "ens" ? { label: "Ensemble", items: SYS } : a === "pwat" ? { label: "Ensemble", items: [["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"]] } : { label: "Model", items: MODELS }; },
               c: function (a) { return { label: "Region", items: (a === "det" || !a ? ["pac", "na", "wc"] : ["pac", "na"]).map(function (r) { return [r, REG[r]]; }) }; },
@@ -447,7 +447,7 @@
   function j(u) { return fetch(u + "?v=" + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function hm(s) { return s ? s.replace("T", " ").replace(/:00Z$|Z$/, "Z") : "—"; }
-  function cur() { var h = location.hash.replace(/^#/, "").split("/"); return { p: h[0] || "board", a: h[1], b: h[2] }; }
+  function cur() { var h = location.hash.replace(/^#/, "").split("/"); return { p: h[0] || "maps", a: h[1], b: h[2] }; }
   function rerender() { var s = cur(); if (s.p === "board" || s.p === "plume" || s.p === "compare") window.STAGE.onRender({ p: s.p, a: s.a, b: s.b }); }
   Promise.all([j("assets/ar/anim/ar_det_manifest.json"), j("assets/ar/ar_ens.json"), j("assets/ar/anim/ar_ens_manifest.json")]).then(function (r) {
     DET = r[0]; ENS = r[1]; ENSM = r[2];
@@ -624,8 +624,8 @@
       // key and off the right edge)
       var el = document.getElementById("plumeChart"), cw = el.clientWidth || 800, narrow = cw < 720, tiny = cw < 520;
       var ttl = S.label + (narrow ? "<br>" : " · ") + p.name + (tiny ? "<br>" : " ") + "(" + p.lat + "°N, " + Math.abs(p.lon) + "°W) · run " + hm(S.init);
-      window.Plotly.react("plumeChart", tr, { margin: { l: 52, r: 12, t: tiny ? 70 : narrow ? 52 : 36, b: narrow ? 72 : 40 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff", shapes: shapes,
-        title: { text: ttl, font: { size: 13 }, x: 0.01, xanchor: "left" },
+      window.Plotly.react("plumeChart", tr, { margin: { l: 52, r: 12, t: tiny ? 70 : narrow ? 52 : 36, b: narrow ? 72 : 40 }, paper_bgcolor: "#fbfaf6", plot_bgcolor: "#fbfaf6", shapes: shapes,
+        title: { text: ttl, font: { size: 17, family: "'Source Serif 4', serif" }, x: 0.01, xanchor: "left" },
         yaxis: { title: "IVT (kg m⁻¹ s⁻¹)", rangemode: "tozero", gridcolor: "#eee" }, xaxis: { gridcolor: "#eee" },
         legend: narrow ? { orientation: "h", y: -0.14, x: 0, xanchor: "left", yanchor: "top", font: { size: 12 } }
                        : { orientation: "h", y: 1.0, x: 1, xanchor: "right", yanchor: "bottom", font: { size: 11 } },
