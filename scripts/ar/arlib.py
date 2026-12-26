@@ -39,12 +39,22 @@ UA = "scorvec.com data pipeline (+https://scorvec.com)"
 THR = (250, 500, 750, 1000, 1250)  # Ralph et al. (2019) intensity steps, kg m-1 s-1
 # the analysis box every model is cropped to: the North Pacific, North America, the Gulf and the western Atlantic
 CROP = dict(lat=(5.0, 72.0), lon=(120.0, 335.0))
-# map regions (sk: the IVT arrows' spacing in degrees); the ensemble maps use the first two
+# map regions. at, box: a Lambert conformal map centred there, its left, right, lower and upper edges in 1000 km; extent:
+# the longitudes and latitudes it reaches; sk: the IVT arrows' spacing in km. The ensemble maps use the first two
 DOMAINS = {
-    "pac": dict(label="North Pacific and the West Coast", extent=(130.0, 250.0, 15.0, 65.0), central=190.0, sk=2.5),
-    "na": dict(label="North America and the Gulf", extent=(225.0, 300.0, 15.0, 55.0), central=262.5, sk=1.75),
-    "wc": dict(label="West Coast close-up", extent=(200.0, 250.0, 27.0, 60.0), central=225.0, sk=1.25),
-}
+    "pac": dict(label="North Pacific and the West Coast", at=(-165, 40), box=(-4.3, 4.35, -2.2, 2.68), extent=(129.0, 267.0, 8.0, 65.0),
+                sk=230, towns=("Tokyo", "Honolulu", "San Francisco", "Seattle", "Anchorage")),
+    "na": dict(label="North America and the Gulf", at=(-97, 39), box=(-3.4, 2.55, -1.95, 1.8), extent=(214.0, 301.0, 15.0, 56.0),
+               sk=155, towns=("San Francisco", "Seattle", "Denver", "Houston", "Chicago", "Miami", "New York")),
+    "wc": dict(label="West Coast close-up", at=(-131, 43), box=(-2.2, 1.7, -1.55, 1.6), extent=(194.0, 257.0, 25.0, 58.0),
+               sk=100, towns=("San Diego", "San Francisco", "Portland", "Seattle", "Prince Rupert")),
+}  # fmt: skip
+TOWNS = {
+    "Tokyo": (139.7, 35.7), "Honolulu": (-157.9, 21.3), "San Francisco": (-122.4, 37.8), "Seattle": (-122.3, 47.6),
+    "Anchorage": (-149.9, 61.2), "Denver": (-105.0, 39.7), "Houston": (-95.4, 29.8), "Chicago": (-87.6, 41.9),
+    "Miami": (-80.2, 25.8), "New York": (-74.0, 40.7), "San Diego": (-117.2, 32.7), "Portland": (-122.7, 45.5),
+    "Prince Rupert": (-130.3, 54.3),
+}  # fmt: skip
 ENS_REGIONS = ("pac", "na")
 COAST = json.loads((HERE / "data" / "coast_transect.json").read_text())
 # the AR-scale points: every 2.5 deg of latitude from 30 to 55 N on the coastal transect, labelled with the nearest place
@@ -514,15 +524,10 @@ IVT_COL = [
     "#7e22ce",
     "#3b0a5e",
 ]
-INK, MUTED = "#1a1a1a", "#6f6b64"
-MAP_DPI = 100  # the maps' resolution (pixels per inch)
-# Every map and chart is FRAME_W inches wide: 1600 pixels, which fills the stage at native size on a wide monitor and is
-# scaled down on a laptop, so the type is set large enough (TXT points) to stay readable there. Margins in inches: the
-# latitude labels, the one title line, the longitude labels and the colour bar under the map.
-FRAME_W = 16.0
-TXT = 12.0
-PAD = dict(left=0.62, right=0.2, top=0.5, bottom=1.4)
-CBAR_Y = 0.64  # the colour bar's lower edge, inches from the bottom (its ticks and label sit under it)
+MAP_DPI = 115  # with FRAME_W: 1610 pixels, the stage's width on a wide monitor
+FRAME_W = 14.0
+FOOT = 0.9  # inches under a map: its colour bar and what it is of
+BLUE = "#246a92"  # the headings' colour
 
 
 def ivt_cmap():
@@ -533,9 +538,15 @@ def ivt_cmap():
     return cm, BoundaryNorm(IVT_LEV, cm.N)
 
 
-def map_axes(dom, width=FRAME_W):
-    """A figure holding one map of the region: the map's height follows the region's shape (plate carrée), and the
-    figure adds the title line above and the colour bar below. Returns (fig, ax, figure height in inches)."""
+def map_projection(dom):
+    import cartopy.crs as ccrs
+
+    lon, lat = dom["at"]
+    return ccrs.LambertConformal(central_longitude=lon, central_latitude=lat, standard_parallels=(25, 55))
+
+
+def map_axes(dom):
+    """A figure holding one map of the region under a masthead and over a colour bar (heading, colour_bar)."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -543,61 +554,77 @@ def map_axes(dom, width=FRAME_W):
     import house
 
     house.apply()
+    x0, x1, y0, y1 = dom["box"]
+    k = house.type_scale()  # the figure comes out smaller by it, its type at the size asked for
+    fig = plt.figure(figsize=(FRAME_W, k * (house.MAST + FOOT) + FRAME_W * 0.96 * (y1 - y0) / (x1 - x0)))
+    h = fig.get_figheight()
+    ax = fig.add_axes([0.02, (FOOT - 0.05) / h, 0.96, 1 - (house.MAST + FOOT) / h], projection=map_projection(dom))
+    ax.set_xlim(1e6 * x0, 1e6 * x1)
+    ax.set_ylim(1e6 * y0, 1e6 * y1)
+    return fig, ax
+
+
+def map_features(ax, dom, anomaly=False):
+    """Sea, land, coasts, a faint graticule and a few towns; ``anomaly``: the pale ground of a map in browns."""
     import cartopy.crs as ccrs
-
-    w, e, s, n = dom["extent"]
-    map_w = width - PAD["left"] - PAD["right"]
-    map_h = map_w * (n - s) / (e - w)
-    H = map_h + PAD["top"] + PAD["bottom"]
-    fig = plt.figure(figsize=(width, H))
-    ax = fig.add_axes(
-        [PAD["left"] / width, PAD["bottom"] / H, map_w / width, map_h / H],
-        projection=ccrs.PlateCarree(central_longitude=dom["central"]),
-    )
-    ax.set_extent([w, e, s, n], crs=ccrs.PlateCarree())
-    return fig, ax, H
-
-
-def map_features(ax, step=10, anomaly=False):
     import house
 
     house.land(ax, **({"colour": house.LAND_PLAIN, "sea": house.PAPER} if anomaly else {}))
-    gl = ax.gridlines(
-        draw_labels=True,
-        linewidth=0.35,
-        color="#6f6b64",
-        alpha=0.45,
-        xlocs=range(-180, 181, step),
-        ylocs=range(0, 91, step),
-        zorder=5,
-    )
-    gl.top_labels = gl.right_labels = False
-    gl.xlabel_style = gl.ylabel_style = {"size": TXT - 1, "color": "#333"}
+    ax.gridlines(color=house.BORDER, lw=0.4, alpha=0.45, linestyle=(0, (1, 3)), xlocs=range(-180, 181, 20), ylocs=range(10, 71, 10), zorder=5)  # fmt: skip
+    x0, x1, y0, y1 = (1e6 * v for v in dom["box"])
+    for name in dom["towns"]:
+        x, y = ax.projection.transform_point(*TOWNS[name], ccrs.PlateCarree())
+        if x0 < x < x1 and y0 < y < y1:
+            ax.plot(x, y, "o", ms=4.2, color=house.INK, mec="white", mew=0.9, zorder=8)
+            house.halo(ax.annotate(name, (x, y), xytext=(6, 2), textcoords="offset points", fontsize=9.6, zorder=8))
 
 
-def heading(fig, H, title):
-    """The one title line: what, which run and when (the method lives in the page's guide)."""
-    fig.text(PAD["left"] / fig.get_figwidth(), 1 - 0.13 / H, title, fontsize=TXT + 3, fontweight="bold", va="top")
+def heading(fig, kicker, title, sub):
+    """The masthead: which model and run, what and when, and how to read it (the method lives in the page's guide)."""
+    import house
+
+    house.masthead(fig, kicker.upper(), title, sub, BLUE, left=0.02 * fig.get_figwidth())
 
 
-def colour_bar(fig, H, mappable, ticks, label, extend="neither", ticklabels=None):
-    """A horizontal colour bar under the map, centred, with its label on one line."""
-    cax = fig.add_axes([0.2, CBAR_Y / H, 0.6, 0.17 / H])
+def colour_bar(fig, mappable, ticks, key, extend="neither", ticklabels=None):
+    """A colour bar under the panel at the left, and what it is of (``key``, one or two lines) beside it."""
+    h = fig.get_figheight()
+    cax = fig.add_axes([0.03, 0.46 / h, 0.5, 0.17 / h])
     cb = fig.colorbar(mappable, cax=cax, orientation="horizontal", extend=extend, ticks=ticks)
     if ticklabels is not None:
         cb.ax.set_xticklabels(ticklabels)
-    cb.ax.tick_params(labelsize=TXT - 1)
-    cb.set_label(label, fontsize=TXT)
+    cax.tick_params(length=0, labelsize=9.6)
+    fig.text(0.555, 0.545 / h, key, fontsize=10.5, fontweight="semibold", va="center", linespacing=1.3)
     return cb
 
 
-COAST_H = 8.4  # the coast charts' height in inches
+def on_map(ax, lon, lat):
+    """The grid's points in the map's own coordinates. Contours are drawn there by matplotlib's Axes: GeoAxes projects
+    every polygon by itself, many times slower."""
+    import cartopy.crs as ccrs
+
+    xyz = ax.projection.transform_points(ccrs.PlateCarree(), *np.meshgrid(lon, lat))
+    return xyz[..., 0], xyz[..., 1]
 
 
-def coast_axes(title, days):
-    """The coast chart, latitude along the coastal transect against time, on a FRAME_W-wide figure with the place names
-    on the left, the title line above and the colour bar below (colour_bar(fig, COAST_H, ...)); days: the run's length,
-    which sets the date labels. Returns (fig, ax)."""
+def shade(ax, lon, lat, f, levels, cmap, norm, extend="max", zorder=2):
+    from matplotlib.axes import Axes
+
+    return Axes.contourf(ax, *on_map(ax, lon, lat), f, levels=levels, cmap=cmap, norm=norm, extend=extend, zorder=zorder)  # fmt: skip
+
+
+def lines(ax, lon, lat, f, levels, zorder=4, **kw):
+    from matplotlib.axes import Axes
+
+    return Axes.contour(ax, *on_map(ax, lon, lat), f, levels=levels, zorder=zorder, **kw)
+
+
+COAST_H = 8.6  # the coast charts' height in inches
+
+
+def coast_axes(kicker, title, sub, days):
+    """The coast chart, latitude along the coastal transect against time, with the place names on the left, the masthead
+    above and the colour bar below; days: the run's length, which sets the date labels. Returns (fig, ax)."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -606,22 +633,21 @@ def coast_axes(title, days):
     import house
 
     house.apply()
-    left, right, top, bottom = 2.4, 0.3, 0.55, 1.95
     fig = plt.figure(figsize=(FRAME_W, COAST_H))
-    ax = fig.add_axes(
-        [left / FRAME_W, bottom / COAST_H, (FRAME_W - left - right) / FRAME_W, (COAST_H - top - bottom) / COAST_H]
-    )
+    w, h = fig.get_size_inches()
+    left, bottom = 2.0, FOOT + 0.55
+    ax = fig.add_axes([left / w, bottom / h, 1 - (left + 0.25) / w, 1 - (house.MAST + bottom) / h])
     tl, _ = transect()
     pts = coast_points()
     ax.set_yticks([p[0] for p in pts])
-    ax.set_yticklabels([f"{p[2].split(' (')[0].split(' / ')[0]}  {p[0]:g}°N" for p in pts], fontsize=TXT - 1)
+    ax.set_yticklabels([f"{p[2].split(' (')[0].split(' / ')[0]}  {p[0]:g}°N" for p in pts], fontsize=9.6)
     ax.set_ylim(tl.min(), tl.max())
     ax.xaxis.set_major_locator(mdates.DayLocator(interval=1 if days <= 8 else 2))
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%a %d\n%b"))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%a %-d\n%b"))
     ax.xaxis.set_minor_locator(mdates.HourLocator(byhour=[0, 6, 12, 18]) if days <= 8 else mdates.DayLocator())
-    ax.tick_params(axis="x", labelsize=TXT - 1)
+    ax.tick_params(axis="x", labelsize=9.6)
     ax.grid(True, axis="x", alpha=0.3)
-    fig.text(left / FRAME_W, 1 - 0.13 / COAST_H, title, fontsize=TXT + 3, fontweight="bold", va="top")
+    heading(fig, kicker, title, sub)
     return fig, ax
 
 
@@ -634,102 +660,52 @@ def block_mean(a, k):
     return a[:nj, :ni].reshape(nj // k, k, ni // k, k).mean((1, 3))
 
 
-def ivt_frame(out, lat, lon, ivt, ivte, ivtn, dom, title, msl=None, ar=None):
+def ivt_frame(out, lat, lon, ivt, ivte, ivtn, dom, head, msl=None, ar=None):
     """One IVT map: shaded magnitude, vectors where IVT >= 250, optional MSLP contours (every 4 hPa) and the outline of
-    the atmospheric rivers (ar = (lat, lon, mask) on the detection grid, ardetect). A grid finer than the map's pixels
-    is shaded in blocks of whole cells at least a pixel across; the arrows and the contours have their own spacing."""
+    the atmospheric rivers (ar = (lat, lon, mask) on the detection grid, ardetect). head: heading()'s three texts."""
     import matplotlib.pyplot as plt
     import cartopy.crs as ccrs
+    from matplotlib.axes import Axes
+    from scipy.ndimage import gaussian_filter, map_coordinates
+
+    import house
 
     pc = ccrs.PlateCarree()
-    fig, ax, H = map_axes(dom)
-    cm, nm = ivt_cmap()
+    fig, ax = map_axes(dom)
     w, e, s, n = dom["extent"]
     jj = (lat >= s - 1) & (lat <= n + 1)
     ii = (lon >= w - 1) & (lon <= e + 1)
     la, lo = lat[jj], lon[ii]
-
-    def sub_(a):
-        return a[np.ix_(jj, ii)]
-
-    mag = sub_(ivt)
-    px = ax.get_position().width * fig.get_figwidth() * MAP_DPI / (e - w) * abs(lo[1] - lo[0])  # pixels a cell
-    k = int(np.ceil(1.0 / px)) if px < 1.0 else 1
-    shade = block_mean(mag, k)
-    pm = ax.pcolormesh(
-        block_mean(lo, k),
-        block_mean(la, k),
-        np.where(shade >= IVT_LEV[0], shade, np.nan),
-        cmap=cm,
-        norm=nm,
-        transform=pc,
-        shading="nearest",
-        rasterized=True,
-        zorder=2,
-    )
+    mag, ue, un = (a[np.ix_(jj, ii)] for a in (ivt, ivte, ivtn))
+    step = abs(float(lo[1] - lo[0]))
+    k = max(1, int(np.rint((0.2 if e - w > 100 else 0.1) / step)))  # a finer grid shaded in blocks of about a pixel
+    pm = shade(ax, block_mean(lo, k), block_mean(la, k), block_mean(mag, k), IVT_LEV, *ivt_cmap())
     if msl is not None:
-        m = sub_(msl)
-        stride = max(1, int(np.rint(0.5 / abs(lo[1] - lo[0]))))
-        cs = ax.contour(
-            lo[::stride],
-            la[::stride],
-            m[::stride, ::stride],
-            levels=np.arange(940, 1061, 4),
-            colors="#2b2b2b",
-            linewidths=0.7,
-            alpha=0.75,
-            transform=pc,
-            zorder=4,
-        )
-        ax.clabel(cs, fmt="%d", fontsize=TXT - 3, inline=True)
-    sk = dom["sk"]
-    d = abs(lo[1] - lo[0])
-    st = max(1, int(np.rint(sk / d)))
-    ue, un, mg = sub_(ivte)[::st, ::st], sub_(ivtn)[::st, ::st], mag[::st, ::st]
-    ok = mg >= 250
-    # arrow length capped at 1000 (direction kept) so tropical cyclones, 2000-4000, do not cover the map
-    cap = np.where(mg > 1000, 1000.0 / np.maximum(mg, 1e-6), 1.0)
-    ue, un = ue * cap, un * cap
+        j = max(1, int(np.rint(0.5 / step)))
+        cs = lines(ax, lo[::j], la[::j], msl[np.ix_(jj, ii)][::j, ::j], np.arange(940, 1061, 4), colors=house.INK2, linewidths=0.6)  # fmt: skip
+        house.halo(*ax.clabel(cs, fmt="%d", fontsize=8, inline=True), colour="white", width=1.8)
+    # arrows on a grid that is even on the map
+    x0, x1, y0, y1 = (1e6 * v for v in dom["box"])
+    gx, gy = np.meshgrid(np.arange(x0, x1, 1e3 * dom["sk"]), np.arange(y0, y1, 1e3 * dom["sk"]))
+    at = pc.transform_points(ax.projection, gx, gy)
+    glon, glat = at[..., 0], at[..., 1]
+    rows = np.array([(glat - la[0]) / (la[1] - la[0]), (glon % 360.0 - lo[0]) / (lo[1] - lo[0])])
+    au, av = (map_coordinates(a, rows, order=1, cval=0.0) for a in (ue, un))
+    m = np.hypot(au, av)
+    ok = m >= 250
     if ok.any():
-        X, Y = np.meshgrid(lo[::st], la[::st])
-        ax.quiver(
-            X[ok],
-            Y[ok],
-            ue[ok],
-            un[ok],
-            transform=pc,
-            scale=26000,
-            width=0.0018,
-            headwidth=3.6,
-            color="#111",
-            alpha=0.9,
-            zorder=5,
-        )
+        # length capped at 1000 (direction kept) so tropical cyclones, 2000-4000, do not cover the map
+        cap = np.where(m > 1000, 1000.0 / np.maximum(m, 1e-6), 1.0)
+        qx, qy = ax.projection.transform_vectors(pc, glon[ok], glat[ok], (au * cap)[ok], (av * cap)[ok])
+        Axes.quiver(ax, gx[ok], gy[ok], qx, qy, scale=26000, width=0.0015, headwidth=3.8, color=house.INK, zorder=6)
     if ar is not None and ar[2].any():
-        from scipy.ndimage import gaussian_filter
-
         # the 0.5-deg mask smoothed a little so the outline does not follow the cell edges
-        ax.contour(
-            ar[1],
-            ar[0],
-            gaussian_filter(ar[2].astype("float32"), 0.7),
-            levels=[0.5],
-            colors=["#0b3d91"],
-            linewidths=2.0,
-            transform=pc,
-            zorder=4.5,
-        )
-    map_features(ax, step=5 if (e - w) <= 60 else 10)
-    heading(fig, H, title)
-    colour_bar(
-        fig,
-        H,
-        pm,
-        IVT_LEV,
-        "IVT (kg m⁻¹ s⁻¹) · blue outline: atmospheric rivers · arrows where IVT ≥ 250 · thin lines: sea-level pressure, 4 hPa",
-        extend="max",
-    )
-    fig.savefig(out, dpi=MAP_DPI, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+        edge = lines(ax, ar[1], ar[0], gaussian_filter(ar[2].astype("float32"), 1.0), [0.5], colors=["#0b3d91"], linewidths=2.2, zorder=7)  # fmt: skip
+        house.halo(edge, width=4.0)
+    map_features(ax, dom)
+    heading(fig, *head)
+    colour_bar(fig, pm, IVT_LEV, "Integrated vapour transport, kg m⁻¹ s⁻¹", extend="max")
+    fig.savefig(out, dpi=MAP_DPI, pil_kwargs={"quality": 72, "method": 6})
     plt.close(fig)
 
 
@@ -749,47 +725,26 @@ PROB_COL = [
 PROB_TICKS = ([*PROB_LEV[:-1], 1.0], ["5", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"])
 
 
-def prob_frame(out, lat, lon, prob, dom, title, label, contour=None):
+def prob_frame(out, lat, lon, prob, dom, head, key, contour=None):
+    """One map of a chance (0 to 1), shaded from 5 %; contour: another chance, dashed where it reaches one half."""
     import matplotlib.pyplot as plt
     from matplotlib.colors import BoundaryNorm, ListedColormap
-    import cartopy.crs as ccrs
 
-    pc = ccrs.PlateCarree()
-    fig, ax, H = map_axes(dom)
+    import house
+
+    fig, ax = map_axes(dom)
     cm = ListedColormap(PROB_COL)
-    nm = BoundaryNorm(PROB_LEV, cm.N)
     w, e, s, n = dom["extent"]
     jj = (lat >= s - 1) & (lat <= n + 1)
     ii = (lon >= w - 1) & (lon <= e + 1)
     la, lo = lat[jj], lon[ii]
-    p = prob[np.ix_(jj, ii)]
-    pm = ax.pcolormesh(
-        lo,
-        la,
-        np.where(p >= 0.05, p, np.nan),
-        cmap=cm,
-        norm=nm,
-        transform=pc,
-        shading="nearest",
-        rasterized=True,
-        zorder=2,
-    )
+    pm = shade(ax, lo, la, prob[np.ix_(jj, ii)], PROB_LEV, cm, BoundaryNorm(PROB_LEV, cm.N), extend="neither")
     if contour is not None:
-        ax.contour(
-            lo,
-            la,
-            contour[np.ix_(jj, ii)],
-            levels=[0.5],
-            colors=["#111"],
-            linewidths=1.4,
-            linestyles="--",
-            transform=pc,
-            zorder=5,
-        )
-    map_features(ax)
-    heading(fig, H, title)
-    colour_bar(fig, H, pm, PROB_TICKS[0], label, ticklabels=PROB_TICKS[1])
-    fig.savefig(out, dpi=MAP_DPI, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+        lines(ax, lo, la, contour[np.ix_(jj, ii)], [0.5], colors=[house.INK], linewidths=1.6, linestyles="--", zorder=7)
+    map_features(ax, dom)
+    heading(fig, *head)
+    colour_bar(fig, pm, PROB_TICKS[0], key, ticklabels=PROB_TICKS[1])
+    fig.savefig(out, dpi=MAP_DPI, pil_kwargs={"quality": 72, "method": 6})
     plt.close(fig)
 
 
@@ -800,8 +755,8 @@ def warm_features():
     import matplotlib.pyplot as plt
 
     for dom in DOMAINS.values():
-        fig, ax, _H = map_axes(dom)
-        map_features(ax)
+        fig, ax = map_axes(dom)
+        map_features(ax, dom)
         fig.savefig(io.BytesIO(), format="png", dpi=20)
         plt.close(fig)
 

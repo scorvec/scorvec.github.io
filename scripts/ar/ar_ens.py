@@ -542,9 +542,9 @@ def run_system(system, date, hh, work: Path):
 _R: dict = {}
 
 
-def _lab(init, t):
+def _lead(init, t):
     h = int((t - init) / pd.Timedelta(hours=1))
-    return f"valid {t:%a %d %b %HZ} (+{h} h)"
+    return f"+{h} h"
 
 
 def clim_hour(t) -> int:
@@ -565,8 +565,12 @@ def _render(job):
             LON_E,
             R["p"][k].astype("float32"),
             dom,
-            R["title"] + f" · valid {t:%a %d %b %HZ}",
-            "chance of an AR (% of members) · dashed: half the members in an AR with IVT 500, AR2 strength",
+            (
+                R["title"],
+                f"Chance of an atmospheric river, {t:%a %-d %b %HZ}",
+                f"{_lead(R['init'], t)}. Dashed: half the members have a river with transport of 500 or more.",
+            ),
+            "% of members with a river overhead",
             contour=R["c"][k].astype("float32"),
         )
     else:
@@ -578,10 +582,9 @@ def pwat_frame(out, R, k, dom):
     """The ensemble-mean precipitable-water anomaly against ERA5 1991-2020, the total contoured."""
     import matplotlib.pyplot as plt
     from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap
-    import cartopy.crs as ccrs
+    import house
 
-    pc = ccrs.PlateCarree()
-    fig, ax, H = A.map_axes(dom)
+    fig, ax = A.map_axes(dom)
     t = R["valid"][k]
     alev = [-30, -25, -20, -15, -10, -5, -2, 2, 5, 10, 15, 20, 25, 30]
     acm = LinearSegmentedColormap.from_list(
@@ -601,31 +604,18 @@ def pwat_frame(out, R, k, dom):
         ],
         N=len(alev) + 1,
     )
-    pm = ax.pcolormesh(
-        LON_E,
-        LAT_E,
-        R["a"][k],
-        cmap=acm,
-        norm=BoundaryNorm(alev, acm.N, extend="both"),
-        transform=pc,
-        shading="nearest",
-        rasterized=True,
-    )
-    cs = ax.contour(
-        LON_E, LAT_E, R["w"][k], levels=[25, 40], colors=["#333", "#000"], linewidths=[0.8, 1.3], transform=pc
-    )
-    ax.clabel(cs, fmt="%d mm", fontsize=A.TXT - 2)
-    A.map_features(ax, anomaly=True)
-    A.heading(fig, H, f"{R['label']} · precipitable water anomaly · run {R['init']:%d %b %HZ} · {_lab(R['init'], t)}")
-    A.colour_bar(
+    pm = A.shade(ax, LON_E, LAT_E, R["a"][k], alev, acm, BoundaryNorm(alev, acm.N, extend="both"), extend="both")
+    cs = A.lines(ax, LON_E, LAT_E, R["w"][k], [25, 40], colors=[house.INK2, house.INK], linewidths=[0.9, 1.6])
+    house.halo(*ax.clabel(cs, fmt="%d mm", fontsize=9), colour=house.PAPER)
+    A.map_features(ax, dom, anomaly=True)
+    A.heading(
         fig,
-        H,
-        pm,
-        alev,
-        f"anomaly (mm) against ERA5 1991–2020 ({clim_hour(t):02d}Z) · contours: precipitable water 25 and 40 mm",
-        extend="both",
+        f"{R['label']} mean · run {R['init']:%-d %b %HZ}",
+        f"Precipitable water against normal, {t:%a %-d %b %HZ}",
+        f"{_lead(R['init'], t)}. Normal: ERA5 1991–2020 at {clim_hour(t):02d}Z. Lines: precipitable water of 25 and 40 mm.",
     )
-    fig.savefig(out, dpi=A.MAP_DPI, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+    A.colour_bar(fig, pm, alev, "Precipitable water, difference from normal, mm", extend="both")
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 65, "method": 6})
     plt.close(fig)
 
 
@@ -663,24 +653,22 @@ def coast_figure(out, label, init, valid, coast_mem, coast_ar):
     p500 = (coast_ar & (coast_mem >= 500)).mean(0)
     mean = coast_mem.mean(0)
     t = pd.DatetimeIndex(valid)
-    fig, ax = A.coast_axes(f"{label} · chance of an AR at the coast · run {init:%d %b %HZ}, to day 15", 15)
+    fig, ax = A.coast_axes(
+        f"{label} · run {init:%-d %b %HZ}",
+        "Chance of an atmospheric river at the West Coast, days 1–15",
+        "By latitude. Blue lines: the members' mean transport at 250 and 500. Dashed: half the members have a river of 500 or more.",
+        15,
+    )
     cm = ListedColormap(A.PROB_COL)
     pm = ax.pcolormesh(
         t, tl, np.where(par >= 0.05, par, np.nan).T, cmap=cm, norm=BoundaryNorm(A.PROB_LEV, cm.N), shading="nearest"
     )
     cs = ax.contour(t, tl, mean.T, levels=[250, 500], colors=["#1b365d", "#08102a"], linewidths=[1.1, 1.7])
-    ax.clabel(cs, fmt="%d", fontsize=A.TXT - 2)
+    ax.clabel(cs, fmt="%d", fontsize=9)
     if (p500 >= 0.5).any():
         ax.contour(t, tl, p500.T, levels=[0.5], colors=["#111"], linewidths=1.3, linestyles="--")
-    A.colour_bar(
-        fig,
-        A.COAST_H,
-        pm,
-        A.PROB_TICKS[0],
-        "chance of an AR (% of members) · navy: ensemble-mean IVT 250 / 500 · dashed: half the members in an AR at 500",
-        ticklabels=A.PROB_TICKS[1],
-    )
-    fig.savefig(out, dpi=A.MAP_DPI, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
+    A.colour_bar(fig, pm, A.PROB_TICKS[0], "% of members with a river at the coast", ticklabels=A.PROB_TICKS[1])
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 80, "method": 6})
     plt.close(fig)
 
 
@@ -733,7 +721,8 @@ def combine(work: Path, procs: int):
             p=mm250,
             c=mm500,
             valid=list(common),
-            title=f"{len(mm_sys)} ensembles, equal weight · chance of an AR",
+            title=f"{len(mm_sys)} ensembles, equal weight · newest run {newest:%-d %b %HZ}",
+            init=newest,
         )
         for s, d in loaded.items():
             m = d["meta"]
@@ -744,14 +733,15 @@ def combine(work: Path, procs: int):
                 p=d["par"],
                 c=d["par500"],
                 valid=list(vt[s]),
-                title=f"{m['label']} · chance of an AR · run {vt[s][0]:%d %b %HZ}",
+                title=f"{m['label']} · {m['members']} members · run {vt[s][0]:%-d %b %HZ}",
+                init=vt[s][0],
             )
         for s, P in pw.items():
             loops[f"pwat_{s}_{rg}"] = dict(
                 kind="pwat",
                 sys=s,
                 region=rg,
-                label=f"{loaded[s]['meta']['label']} mean",
+                label=loaded[s]["meta"]["label"],
                 init=P["valid"][0],
                 **P,
             )
@@ -800,7 +790,7 @@ def combine(work: Path, procs: int):
         m = d["meta"]
         out = ASSETS / f"ens_coast_{s}.webp"
         coast_figure(
-            out, f"{m['label']} {m['members']} members", vt[s][0], vt[s], d["coast"].astype("float32"), d["coast_ar"]
+            out, f"{m['label']} · {m['members']} members", vt[s][0], vt[s], d["coast"].astype("float32"), d["coast_ar"]
         )
         figs[s] = out.name
     pts = A.coast_points()

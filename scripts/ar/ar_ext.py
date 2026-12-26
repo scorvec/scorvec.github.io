@@ -369,15 +369,6 @@ def fetch(model: str, date: str, procs: int, work: Path):
 
 
 # how the maps are drawn: a conic projection per region (its central meridian and latitude, the frame in 1000 km)
-VIEW = {
-    "pac": dict(at=(-165, 40), box=(-5.0, 5.6, -2.35, 2.75), towns=("Tokyo", "Honolulu", "San Francisco", "Seattle", "Anchorage")),
-    "na": dict(at=(-97, 39), box=(-3.5, 3.6, -1.95, 2.0), towns=("San Francisco", "Seattle", "Denver", "Houston", "Chicago", "Miami", "New York")),
-}  # fmt: skip
-TOWNS = {
-    "Tokyo": (139.7, 35.7), "Honolulu": (-157.9, 21.3), "San Francisco": (-122.4, 37.8), "Seattle": (-122.3, 47.6),
-    "Anchorage": (-149.9, 61.2), "Denver": (-105.0, 39.7), "Houston": (-95.4, 29.8), "Chicago": (-87.6, 41.9),
-    "Miami": (-80.2, 25.8), "New York": (-74.0, 40.7),
-}  # fmt: skip
 SHARE_LEV = [5, 10, 15, 20, 25, 30, 35, 40, 50, 60]
 SHARE_COL = ["#d5e9e4", "#8cc7c2", "#3f98a6", "#246a92", "#2c3f7c", "#3a1f5c", "#1f0f36"]
 ANOM_LEV = [-30, -20, -15, -10, -5, -2, 2, 5, 10, 15, 20, 30]
@@ -401,17 +392,10 @@ def ext_map(
     house.apply()
     import cartopy.crs as ccrs
 
-    pc, v = ccrs.PlateCarree(), VIEW[region]
-    x0, x1, y0, y1 = v["box"]
-    fig = plt.figure(figsize=(14, 1.25 * (house.MAST + 0.9) + 14 * 0.96 * (y1 - y0) / (x1 - x0)))
-    w, h = fig.get_size_inches()
-    proj = ccrs.LambertConformal(central_longitude=v["at"][0], central_latitude=v["at"][1], standard_parallels=(25, 55))
-    ax = fig.add_axes([0.02, 0.85 / h, 0.96, 1 - (house.MAST + 0.9) / h], projection=proj)
-    ax.set_xlim(1e6 * x0, 1e6 * x1)
-    ax.set_ylim(1e6 * y0, 1e6 * y1)
+    pc, dom = ccrs.PlateCarree(), A.DOMAINS[region]
+    fig, ax = A.map_axes(dom)
     north = LAT1 >= 20.0
     if sig is None:
-        house.land(ax)
         lev = SHARE_LEV
         cm = LinearSegmentedColormap.from_list("river", SHARE_COL)
         nm = BoundaryNorm(lev, cm.N, extend="max")
@@ -420,7 +404,6 @@ def ext_map(
         if np.nanmax(z) >= lev[0]:
             ax.contour(LON1, LAT1, z, lev, colors="white", linewidths=0.6, transform=pc, zorder=3)
     else:
-        house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
         lev = ANOM_LEV
         cm = ListedColormap(ANOM_COL)
         cm.set_under("#43230a")
@@ -432,24 +415,13 @@ def ext_map(
         z = np.where(north[:, None], gaussian_filter(normal, 1.0), np.nan)
         cs = ax.contour(LON1, LAT1, z, [5, 10, 20, 30, 40], colors=house.INK2, linewidths=0.8, transform=pc, zorder=4)
         house.halo(*ax.clabel(cs, fmt="%d%%", fontsize=9), colour=house.PAPER)
-    ax.gridlines(color=house.BORDER, lw=0.4, alpha=0.45, linestyle=(0, (1, 3)), xlocs=range(-180, 181, 20), ylocs=range(20, 71, 10), zorder=5)  # fmt: skip
-    for name in v["towns"]:
-        x, y = proj.transform_point(*TOWNS[name], pc)
-        if 1e6 * x0 < x < 1e6 * x1 and 1e6 * y0 < y < 1e6 * y1:
-            ax.plot(x, y, "o", ms=4.2, color=house.INK, mec="white", mew=0.9, zorder=8)
-            house.halo(ax.annotate(name, (x, y), xytext=(6, 2), textcoords="offset points", fontsize=9.6, zorder=8))
+    A.map_features(ax, dom, anomaly=sig is not None)
     if note:
         ax.text(0.5, 0.5, note, transform=ax.transAxes, ha="center", va="center", fontsize=12, zorder=10,
                 bbox=dict(facecolor="white", edgecolor=house.EDGE, boxstyle="round,pad=0.5"))  # fmt: skip
-    cax = fig.add_axes([0.03, 0.46 / h, 0.42, 0.17 / h])
-    cb = fig.colorbar(
-        pm, cax=cax, orientation="horizontal", ticks=lev, drawedges=True, extend="max" if sig is None else "both"
-    )
-    cb.dividers.set_color("white")
-    cax.tick_params(length=0, labelsize=9.6)
-    fig.text(0.47, 0.545 / h, key, fontsize=10.5, fontweight="semibold", va="center", linespacing=1.3)
-    house.masthead(fig, kicker, title, sub, "#246a92", left=0.02 * w)
-    fig.savefig(out, dpi=115, pil_kwargs={"quality": 88, "method": 6})
+    A.colour_bar(fig, pm, lev, key, "max" if sig is None else "both")
+    A.heading(fig, kicker, title, sub)
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
 
 

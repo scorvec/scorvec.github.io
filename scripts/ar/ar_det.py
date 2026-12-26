@@ -71,7 +71,12 @@ def _render(job):
     m = A.MODELS[R["model"]]
     h = STEPS[k]
     out = R["dirs"][dom_key] / f"F{k:02d}.webp"
-    title = f"{m['label']} · IVT · run {R['init']:%d %b %HZ} · {_frame_label(R['init'], h)}"
+    t = R["init"] + pd.Timedelta(hours=h)
+    head = (
+        f"{m['label']} · run {R['init']:%-d %b %HZ}",
+        f"Water vapour transport, {t:%a %-d %b %HZ}",
+        f"{'Analysis' if h == 0 else f'+{h} h'}. Blue outline: atmospheric rivers. Arrows where transport is 250 or more. Thin lines: sea-level pressure, 4 hPa.",
+    )
     A.ivt_frame(
         out,
         R["lat"],
@@ -80,7 +85,7 @@ def _render(job):
         R["ivte"][k],
         R["ivtn"][k],
         dom,
-        title,
+        head,
         msl=R["msl"][k],
         ar=(ARD.LAT, ARD.LON, R["ar"][k]),
     )
@@ -93,12 +98,17 @@ def coast_figure(out, m, init, valid, cser, tl):
 
     cm, nm = A.ivt_cmap()
     t = pd.DatetimeIndex(valid)
-    fig, ax = A.coast_axes(f"{m['label']} · IVT at the coast · run {init:%d %b %HZ}, 6-hourly to day 7", 7)
+    fig, ax = A.coast_axes(
+        f"{m['label']} · run {init:%-d %b %HZ}",
+        "Water vapour transport at the West Coast, days 1–7",
+        "Every 6 hours, by latitude. An atmospheric river needs 250 or more. Lines at 250, 500, 750 and 1000.",
+        7,
+    )
     pm = ax.pcolormesh(t, tl, np.where(cser >= A.IVT_LEV[0], cser, np.nan).T, cmap=cm, norm=nm, shading="nearest")
-    cs = ax.contour(t, tl, cser.T, levels=[250, 500, 750, 1000], colors="#111", linewidths=[0.8, 1.1, 1.4, 1.7])
-    ax.clabel(cs, fmt="%d", fontsize=A.TXT - 2)
-    A.colour_bar(fig, A.COAST_H, pm, A.IVT_LEV, "IVT (kg m⁻¹ s⁻¹) · AR at 250 · contours 250 / 500 / 750 / 1000", "max")
-    fig.savefig(out, dpi=A.MAP_DPI, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
+    cs = ax.contour(t, tl, cser.T, levels=[250, 500, 750, 1000], colors="#1f2328", linewidths=[0.8, 1.1, 1.4, 1.7])
+    ax.clabel(cs, fmt="%d", fontsize=9)
+    A.colour_bar(fig, pm, A.IVT_LEV, "Integrated vapour transport, kg m⁻¹ s⁻¹", "max")
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 80, "method": 6})
     plt.close(fig)
 
 

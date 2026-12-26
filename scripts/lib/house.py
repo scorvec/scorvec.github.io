@@ -556,7 +556,7 @@ def coasts(ax, lw: float = 0.7, zorder: float = 4, scale: str = "110m") -> None:
 
 def _extents(ax, renderer) -> list:
     """The boxes of one panel's frame, titles, axis labels and ticks, legend and texts, in pixels."""
-    parts = [ax.title, ax._left_title, ax._right_title, ax.get_legend(), *ax.texts]
+    parts = [ax.title, ax._left_title, ax._right_title, ax.get_legend(), *(t for t in ax.texts if not t.get_clip_on())]
     boxes = [a.get_window_extent(renderer) for a in parts if a is not None and a.get_visible()]
     boxes += [b for b in (ax.xaxis.get_tightbbox(renderer), ax.yaxis.get_tightbbox(renderer)) if b is not None]
     return [ax.bbox, *(b for b in boxes if b.width > 0 and b.height > 0)]
@@ -679,7 +679,8 @@ def _clear(fig, gap: float) -> None:
         # (a patch's get_transform includes its own shape's, which set_transform does not take)
         base = a.get_data_transform() if isinstance(a, mpatches.Patch) else a.get_transform()
         if base.contains_branch(fig.transFigure):  # in figure fractions: the same pixels, dy higher
-            dy = low if a in foot else down + up - drop.get(a, 0.0) if a in head else down
+            above = a in head or (a not in foot and not hasattr(a, "get_text") and a.get_window_extent(r).y0 > top)
+            dy = low if a in foot else down + up - drop.get(a, 0.0) if above else down
             a.set_transform(mtransforms.Affine2D().scale(1, h / h2).translate(0, dy / h2) + base)
     for leg in fig.legends:
         e = leg.get_window_extent(r)

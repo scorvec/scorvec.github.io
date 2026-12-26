@@ -54,7 +54,7 @@ PERIODS = ("total", "day")
 THRESH_IN = {"total": (1, 2, 4, 8), "day": (0.5, 1, 2, 4)}
 MIN_PERTURBED = 45  # of 50
 INCH = 1000.0 / 25.4  # inches per metre
-NORTH, SOUTH, LON0, LON1 = 66.0, 14.0, 129.0, 301.0  # the cut: a degree beyond the maps (arlib.DOMAINS)
+NORTH, SOUTH, LON0, LON1 = 66.0, 7.0, 128.0, 302.0  # the cut: a degree beyond the maps (arlib.DOMAINS)
 STEP_DEG = {"0p25": 0.25, "0p1": 0.1}
 GRID_LABEL = {"0p25": "0.25°", "0p1": "0.1°"}
 # amounts, inches of liquid: green under an inch, blue 1-2, purple 2-4, magenta 4-10, orange 10-20, brown beyond
@@ -183,66 +183,60 @@ def _sub(lat, lon, dom, f):
     return lat[jj], lon[ii], f[..., jj, :][..., ii]
 
 
-def _shade(ax, lon, lat, f, **kw):
-    import cartopy.crs as ccrs
-
-    cm, nm = qpf_cmap()
-    return ax.pcolormesh(
-        lon, lat, np.where(f >= QPF_LEV[0], f, np.nan), cmap=cm, norm=nm, transform=ccrs.PlateCarree(),
-        shading="nearest", rasterized=True, **kw,
-    )  # fmt: skip
+def _shade(ax, lon, lat, f):
+    return A.shade(ax, lon, lat, f, QPF_LEV, *qpf_cmap())
 
 
-def amount_frame(out, lat, lon, f, dom, title, block=1):
+def amount_frame(out, lat, lon, f, dom, head, block=1):
     """One field of amounts on one region; block > 1 shades it in blocks of that many cells (a 0.1-deg cell is smaller
     than a pixel on the North Pacific map)."""
     import matplotlib.pyplot as plt
 
-    fig, ax, H = A.map_axes(dom)
+    fig, ax = A.map_axes(dom)
     la, lo, f = _sub(lat, lon, dom, f)
     if block > 1:
         la, lo, f = A.block_mean(la, block), A.block_mean(lo, block), A.block_mean(f, block)
-    pm = _shade(ax, lo, la, f, zorder=2)
-    A.map_features(ax)
-    A.heading(fig, H, title)
-    A.colour_bar(fig, H, pm, QPF_LEV, "inches of liquid", "max", ticklabels=QPF_TICKS)
-    fig.savefig(out, dpi=A.MAP_DPI, facecolor="white", pil_kwargs={"quality": 70, "method": 6})
+    pm = _shade(ax, lo, la, f)
+    A.map_features(ax, dom)
+    A.heading(fig, *head)
+    A.colour_bar(fig, pm, QPF_LEV, "Precipitation, inches of liquid", "max", ticklabels=QPF_TICKS)
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 74, "method": 6})
     plt.close(fig)
 
 
-def stamps_frame(out, lat, lon, fields, names, dom, cols, title):
-    """Every member on one region, a small map each, the control first, under one heading and colour bar."""
+def stamps_frame(out, lat, lon, fields, names, dom, cols, head):
+    """Every member on one region, a small map each, the control first, under one masthead and over one colour bar."""
     import matplotlib.pyplot as plt
-    import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
+
     import house
 
     house.apply()
     la, lo, f = _sub(lat, lon, dom, fields)
-    w, e, s, n = dom["extent"]
+    x0, x1, y0, y1 = (1e6 * v for v in dom["box"])
     rows = int(np.ceil(len(names) / cols))
-    gap, lab, top, bottom = 0.06, 0.22, A.PAD["top"], 1.1  # inches; lab: the member's name above its map
-    cell_w = (A.FRAME_W - 0.2 - gap * (cols - 1)) / cols
-    cell_h = cell_w * (n - s) / (e - w)
-    H = top + rows * (cell_h + lab + gap) + bottom
-    fig = plt.figure(figsize=(A.FRAME_W, H))
+    k = house.type_scale()  # the figure comes out smaller by it
+    w = A.FRAME_W / k
+    gap, lab = 0.07, 0.22  # inches; lab: the member's name above its map
+    cell_w = (0.96 * w - gap * (cols - 1)) / cols
+    cell_h = cell_w * (y1 - y0) / (x1 - x0)
+    h = house.MAST + rows * (cell_h + lab + gap) + A.FOOT
+    fig = plt.figure(figsize=(A.FRAME_W, k * h))
     pm = None
-    for k, name in enumerate(names):
-        r, c = divmod(k, cols)
-        x = 0.1 + c * (cell_w + gap)
-        y = H - top - (r + 1) * (cell_h + lab + gap) + gap
-        ax = fig.add_axes(
-            [x / A.FRAME_W, y / H, cell_w / A.FRAME_W, cell_h / H], projection=ccrs.PlateCarree(dom["central"])
+    for i, name in enumerate(names):
+        row, col = divmod(i, cols)
+        x = 0.02 * w + col * (cell_w + gap)
+        y = h - house.MAST - (row + 1) * (cell_h + lab + gap) + gap
+        ax = fig.add_axes([x / w, y / h, cell_w / w, cell_h / h], projection=A.map_projection(dom))
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(y0, y1)
+        pm = _shade(ax, lo, la, f[i])
+        house.land(ax, "110m", states=False)
+        fig.text(
+            x / w, (y + cell_h + 0.03) / h, f"{name} · max {float(f[i].max()):.1f} in", fontsize=7.6, color=house.INK2
         )
-        ax.set_extent([w, e, s, n], crs=ccrs.PlateCarree())
-        pm = _shade(ax, lo, la, f[k])
-        house.coasts(ax, lw=0.5)
-        ax.add_feature(cfeature.STATES.with_scale("110m"), linewidth=0.2, edgecolor="#555")
-        ax.spines["geo"].set_linewidth(0.4)
-        fig.text(x / A.FRAME_W, (y + cell_h + 0.03) / H, f"{name} · max {float(f[k].max()):.1f} in", fontsize=A.TXT - 3)
-    A.heading(fig, H, title)
-    A.colour_bar(fig, H, pm, QPF_LEV, "inches of liquid · each map: one member", "max", ticklabels=QPF_TICKS)
-    fig.savefig(out, dpi=A.MAP_DPI, facecolor="white", pil_kwargs={"quality": 70, "method": 6})
+    A.heading(fig, *head)
+    A.colour_bar(fig, pm, QPF_LEV, "Precipitation, inches of liquid", "max", ticklabels=QPF_TICKS)
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 74, "method": 6})
     plt.close(fig)
 
 
@@ -251,25 +245,36 @@ def _render(job):
     R = _R
     dom = A.DOMAINS[rg]
     out = R["dirs"][(period, show, rg)] / f"W{day - 1}.webp"
-    when = f"{window_label(R['init'], period, day)} · run {R['init']:%d %b %HZ}"
+    end = R["init"] + pd.Timedelta(days=day)
+    span = f"day {day}" if period == "day" or day == 1 else f"days 1–{day}"
+    run = f"run {R['init']:%-d %b %HZ}"
+    sub = f"{'24 hours' if period == 'day' else 'Total since the run started,'} to {end:%a %-d %b %HZ}."
     if show == "control":
         f = R["control"][period][day]
         block = 2 if rg == "pac" and R["control_grid"] == "0p1" else 1
-        title = f"IFS control precipitation ({GRID_LABEL[R['control_grid']]} grid) · {when}"
-        amount_frame(out, R["clat"], R["clon"], f, dom, title, block)
+        head = (
+            f"IFS control · {run}",
+            f"Precipitation, {span}",
+            f"{sub} One run on a {GRID_LABEL[R['control_grid']]} grid.",
+        )
+        amount_frame(out, R["clat"], R["clon"], f, dom, head, block)
     else:
         f, names = R["members"][period][day], R["names"]
+        kicker = f"IFS-ENS · {len(names)} members · {run}"
         if show == "mean":
-            amount_frame(out, R["lat"], R["lon"], f.mean(0), dom, f"IFS-ENS mean precipitation · {when}")
+            head = (kicker, f"Mean precipitation, {span}", f"{sub} The members' mean, smoother than any one of them.")
+            amount_frame(out, R["lat"], R["lon"], f.mean(0), dom, head)
         elif show == "stamps":
-            title = f"IFS-ENS precipitation, all {len(names)} members · {when}"
-            stamps_frame(out, R["lat"], R["lon"], f, names, dom, STAMP_COLS[rg], title)
+            head = (
+                kicker,
+                f"Precipitation in every member, {span}",
+                f"{sub} Above each map: the member and its largest amount.",
+            )
+            stamps_frame(out, R["lat"], R["lon"], f, names, dom, STAMP_COLS[rg], head)
         else:
             t = next(t for t in THRESH_IN[period] if ge_key(t) == show)
-            A.prob_frame(
-                out, R["lat"], R["lon"], (f >= t).mean(0), dom, f"IFS-ENS chance of {t:g} in or more · {when}",
-                f"% of the {len(names)} members with {t:g} in or more",
-            )  # fmt: skip
+            head = (kicker, f"Chance of {t:g} in or more, {span}", sub)
+            A.prob_frame(out, R["lat"], R["lon"], (f >= t).mean(0), dom, head, f"% of members with {t:g} in or more")
     return out.stat().st_size
 
 
