@@ -1,7 +1,7 @@
 name: C3S multi-system seasonal (monthly)
 
 # The Copernicus C3S multi-system seasonal products: the ENSO forecasts page (enso_forecast.json plume, issue-by-issue
-# evolution, east/central flavour) and the C3S groups of seasonal.html (anomaly maps for
+# evolution, equator profiles) and the C3S groups of seasonal.html (anomaly maps for
 # every system + the multi-model mean, ocean indices, tercile maps, population-weighted monthly and daily temperature).
 #
 # DESIGN. Everything runs in Actions and nothing is downloaded twice:
@@ -17,8 +17,8 @@ name: C3S multi-system seasonal (monthly)
 #     layout under scripts/sst/data) that the local data store takes once, so offline work never fetches it again;
 #   * the static references (geonames places, the CPC 1993-2016 base) were built once offline from existing data stores;
 #   * the ENSO plume's hindcast climatology stays the committed c3s_nino34_clim.csv (a new start month adds rows);
-#     the flavour's hindcast test result is committed per start month (reference/enso_flavour_hindcast_MM.json), and
-#     so is the peak-odds calibration test (reference/enso_peak_calib_MM.json; sst.yml writes the page's verdict).
+#     the peak-odds calibration test is committed per start month (reference/enso_peak_calib_MM.json; sst.yml writes
+#     the page's verdict).
 #
 # WHEN. The C3S centres publish around the 10th-13th. Cron 9th-16th twice a day + the dispatcher (window=true);
 # each part is gated on assets/sst/data/c3s_status.json, so a run after the issue is complete exits in ~30 s, and an
@@ -283,7 +283,7 @@ jobs:
 
       # The rest of the plume part, after the maps: its requests are small, but each can wait an hour or more in the CDS
       # queue, and the maps must not wait behind them. The part counts as done once the flavour is this issue's.
-      - name: East/central flavour and peak-odds calibration
+      - name: Equator profiles and peak-odds calibration
         if: steps.gate.outputs.run == '1' && steps.enso.outputs.ready == '1' && steps.parts.outputs.do_enso == '1'
         run: |
           I=${{ steps.gate.outputs.issue }}; M=${{ steps.gate.outputs.month }}
@@ -292,11 +292,9 @@ jobs:
             local tl=$(( 340 - ( $(date +%s) - JOB_T0 ) / 60 - 30 ))
             [ "$tl" -gt 5 ] && timeout --signal=INT "${tl}m" "$@"
           }
-          # the flavour's hindcast test runs once per start month; its result is committed
-          if [ ! -f "scripts/sst/reference/enso_flavour_hindcast_${M}.json" ]; then
-            bounded python scripts/sst/c3s_enso_flavour.py --issue "$I" --fetch-hindcast || echo "::warning::hindcast strips incomplete; the test waits for them"
+          bounded python scripts/sst/c3s_enso_flavour.py --issue "$I" --fetch-hindcast || echo "::warning::hindcast strips incomplete; the test waits for them"
           fi
-          bounded python scripts/sst/c3s_enso_flavour.py --issue "$I" || echo "::warning::east/central build incomplete; keeping the previous issue (the next run continues)"
+          bounded python scripts/sst/c3s_enso_flavour.py --issue "$I" || echo "::warning::equator profiles incomplete; keeping the previous issue (the next run continues)"
           # the peak-odds calibration test runs once per start month on the plume's own hindcast files (any not on
           # disk are fetched one at a time); its result is committed, then the verdict for this issue is written
           bounded python scripts/sst/enso_peak_calib.py --fetch || echo "::warning::peak-odds calibration step incomplete; the page keeps the previous verdict"
@@ -434,7 +432,6 @@ jobs:
             assets/sst/data/c3s_status.json
             assets/sst/c3s/
             scripts/sst/c3s_nino34_clim.csv
-            scripts/sst/reference/enso_flavour_hindcast_*.json
             scripts/sst/reference/enso_peak_calib_*.json
             assets/sst/data/enso_peak_calib.json
             c3s_ref/is_*.npz
@@ -448,7 +445,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           OUTS="scripts/sst/c3s_nino34_clim.csv assets/sst/data/enso_forecast.json
                 assets/sst/data/c3s_evolution.json assets/sst/data/enso_flavour.json scripts/sst/reference/enso_flavour_eof.npz
-                scripts/sst/reference/enso_flavour_hindcast_*.json scripts/sst/reference/enso_peak_calib_*.json
+                scripts/sst/reference/enso_peak_calib_*.json
                 assets/sst/data/enso_peak_calib.json assets/sst/c3s
                 assets/sst/data/c3s_maps.json assets/sst/data/c3s_terciles.json assets/sst/data/c3s_look.json assets/sst/data/c3s_indices.json assets/sst/data/c3s_popt.json
                 assets/sst/data/c3s_popt_daily.json assets/sst/data/c3s_status.json"
