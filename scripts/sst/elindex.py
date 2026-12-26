@@ -4,12 +4,14 @@
 index     Williams & Patricola (2018): the mean longitude of the equatorial Pacific (5°S-5°N, 118°E-78°W) where the sea
           surface is at least as warm as the 5°S-5°N mean of all oceans, about the temperature deep convection needs.
           It says how far east the convection can sit, in one number that no fixed box or base period enters
-daily     NOAA OISST v2.1 on 2° cells (oisst_daily.reduce_year), 15-day means, from 1982. The finished years are in
+daily     NOAA OISST v2.1 on 2° cells (oisst_daily.reduce_year), the index of 15-day mean SST, from 1982. The finished years are in
           reference/elindex_daily.json; this year and the last are read from the yearly files oisst9120 keeps
 monthly   NOAA ERSSTv6 (build_nino_history.ersst_grid), from 1950. Its index runs a few degrees apart from OISST's in some
           events, so each view compares one record with itself
 events    onset years whose ONI peaked at 1.5 °C or more, January of that year to December of the next; the band is
           the middle 80 % of all finished years by calendar month
+share     how much of that Pacific belt counts as warm. The index is a mean longitude, so it also moves east when the
+          warm water in the west and centre is lost, as in April 1998; the share tells the two apart
 closest   the event with the smallest rms difference from June of the onset year to now
 
 outputs   assets/sst/elindex_daily.webp, assets/sst/elindex_monthly.webp
@@ -33,6 +35,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.patheffects import withStroke
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "lib"), str(HERE.parent / "monthly")]
@@ -51,50 +54,83 @@ SMOOTH = 15  # days
 MONTHS = "JFMAMJJASOND"
 
 
-def index(sst: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
-    """(time,) index in degrees east from sst (time, lat, lon), NaN over land."""
+def index(sst: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """From sst (time, lat, lon), NaN over land: the index (time,) in degrees east, and the share (time,) in % of the
+    equatorial Pacific's surface that counts as warm."""
     j = np.abs(lat) <= 5
     x, w = sst[:, j].astype(float), np.cos(np.deg2rad(lat[j]))[None, :, None]
     w = w * np.isfinite(x)
     x = np.where(np.isfinite(x), x, 0.0)
-    warm = w * (x >= ((x * w).sum((1, 2)) / w.sum((1, 2)))[:, None, None])
-    warm = warm * ((lon >= PACIFIC[0]) & (lon <= PACIFIC[1]))
-    return (warm * lon).sum((1, 2)) / warm.sum((1, 2))
+    pacific = w * ((lon >= PACIFIC[0]) & (lon <= PACIFIC[1]))
+    warm = pacific * (x >= ((x * w).sum((1, 2)) / w.sum((1, 2)))[:, None, None])
+    area = warm.sum((1, 2))
+    return (warm * lon).sum((1, 2)) / area, 100 * area / pacific.sum((1, 2))
+
+
+def frame(sst: np.ndarray, lat: np.ndarray, lon: np.ndarray, time: pd.DatetimeIndex) -> pd.DataFrame:
+    return pd.DataFrame(dict(zip(("index", "share"), index(sst, lat, lon), strict=True)), index=time)
+
+
+def belt(tables: tuple[np.ndarray, np.ndarray]) -> pd.DataFrame:
+    """The 5°S-5°N cells of oisst_daily's (dates, sst), one row per day."""
+    import oisst_daily as OD
+
+    dates, sst = tables
+    x = sst[:, np.abs(OD.LAT) <= 5]
+    return pd.DataFrame(x.reshape(len(x), -1), index=pd.DatetimeIndex(dates))
+
+
+def smoothed(b: pd.DataFrame) -> pd.DataFrame:
+    """Index and share of the 15-day centred mean SST: the mean is taken before the threshold, as the published index
+    does with monthly means. The newest days have shorter windows, at least 8 days."""
+    import oisst_daily as OD
+
+    lat = OD.LAT[np.abs(OD.LAT) <= 5]
+    m = b.asfreq("D").rolling(SMOOTH, center=True, min_periods=SMOOTH // 2 + 1).mean()
+    m = m[m.notna().any(axis=1)]
+    return frame(m.to_numpy().reshape(len(m), len(lat), -1), lat, OD.LON, m.index)
 
 
 def reference(tables: Path) -> None:
-    """reference/elindex_daily.json from the finished years' oisst2_<YYYY>.npz in `tables`."""
+    """reference/elindex_daily.json from the finished years' oisst2_<YYYY>.npz in `tables`: every day whose window is
+    whole, and the last days' SST for the windows that reach into the next year."""
     import oisst_daily as OD
 
     paths = [p for p in sorted(tables.glob("oisst2_*.npz")) if OD.complete(p, int(p.stem[-4:]))]
-    dates, sst = OD.load(paths)
-    out = {"start": str(dates[0]), "end": str(dates[-1]), "index": np.round(index(sst, OD.LAT, OD.LON), 2).tolist()}
-    n = (dt.date.fromisoformat(out["end"]) - dt.date.fromisoformat(out["start"])).days + 1
-    if n != len(dates):
-        raise SystemExit(f"{len(dates)} days between {dates[0]} and {dates[-1]}, not {n}")
+    b = belt(OD.load(paths))
+    n = (b.index[-1] - b.index[0]).days + 1
+    if n != len(b):
+        raise SystemExit(f"{len(b)} days between {b.index[0]:%F} and {b.index[-1]:%F}, not {n}")
+    s = smoothed(b).iloc[: -(SMOOTH // 2)].round(1)
+    tail = b.iloc[-(SMOOTH - 1) :].round(2)
+    out = {"start": f"{s.index[0]:%F}", "index": s["index"].tolist(), "share": s["share"].tolist()}
+    out |= {
+        "tail_start": f"{tail.index[0]:%F}",
+        "tail": [[None if v != v else v for v in r] for r in tail.values.tolist()],
+    }
     REF.write_text(json.dumps(out, separators=(",", ":")) + "\n")
 
 
-def daily() -> pd.Series:
-    """The daily index, 15-day centred means (shorter at the newest end, at least 8 days)."""
+def daily() -> pd.DataFrame:
+    """Index and share by day, from 15-day means of SST."""
     import oisst9120
     import oisst_daily as OD
 
     r = json.loads(REF.read_text())
-    s = pd.Series(r["index"], index=pd.date_range(r["start"], r["end"]))
-    for y in range(s.index[-1].year + 1, dt.datetime.now(dt.UTC).year + 1):
-        dates, sst = OD.reduce_year(oisst9120.ensure_mean(y))
-        s = pd.concat([s, pd.Series(index(sst, OD.LAT, OD.LON), index=pd.DatetimeIndex(dates))])
-    s = s.asfreq("D")
-    return s.rolling(SMOOTH, center=True, min_periods=SMOOTH // 2 + 1).mean()
+    done = pd.DataFrame({k: r[k] for k in ("index", "share")})
+    done.index = pd.date_range(r["start"], periods=len(done))
+    tail = pd.DataFrame(r["tail"], index=pd.date_range(r["tail_start"], periods=len(r["tail"])), dtype=float)
+    years = range(tail.index[-1].year + 1, dt.datetime.now(dt.UTC).year + 1)
+    new = smoothed(pd.concat([tail, *(belt(OD.reduce_year(oisst9120.ensure_mean(y))) for y in years)]))
+    return pd.concat([done, new[new.index > done.index[-1]]])
 
 
-def monthly() -> pd.Series:
+def monthly() -> pd.DataFrame:
     from build_nino_history import ersst_grid
 
     ds = ersst_grid().sel(time=slice("1950", None))
-    v = index(ds["sst"].values, ds["lat"].values, ds["lon"].values)
-    return pd.Series(v, index=pd.DatetimeIndex(ds["time"].values).to_period("M").to_timestamp())
+    time = pd.DatetimeIndex(ds["time"].values).to_period("M").to_timestamp()
+    return frame(ds["sst"].values, ds["lat"].values, ds["lon"].values, time)
 
 
 def event(s: pd.Series, y0: int) -> pd.Series:
@@ -116,67 +152,69 @@ def degrees(v: float) -> str:
     return f"{v:.0f}°E" if round(v) < 180 else "180°" if round(v) == 180 else f"{360 - v:.0f}°W"
 
 
-def figure(s: pd.Series, record: str, out: Path) -> None:
-    s = s.dropna()
-    last = s.index[-1]
-    onset = last.year if last.month >= 4 else last.year - 1
+def panel(ax, s: pd.Series, onset: int, label) -> tuple[pd.Series, dict[int, pd.Series]]:
+    """One measure through the current event and the past ones; returns both, on months since the onset January."""
     past = {y: event(s, y) for y in STRONG if s.index[0].year <= y < onset}
     cur = event(s, onset)
-    fig, ax = plt.subplots(figsize=(11.2, 6.6))
-    fig.subplots_adjust(left=0.075, right=0.97, top=0.83, bottom=0.17)
-
     full = s.loc[: f"{onset - 1}-12-31"]
     q = full.groupby(full.index.month).quantile([0.1, 0.9]).unstack()
     x = np.arange(24) + 0.5
-    ax.fill_between(
-        x, np.tile(q[0.1], 2), np.tile(q[0.9], 2), color=house.EDGE, alpha=0.35, lw=0, label="80 % of all years"
-    )
-    for y, e in past.items():
-        if y not in NAMED:
-            ax.plot(e.index, e, color=house.MUTED, lw=1.0, alpha=0.75, zorder=2)
+    band = (np.tile(q[0.1], 2), np.tile(q[0.9], 2))
+    ax.fill_between(x, *band, color=house.EDGE, alpha=0.35, lw=0, label="80 % of all years")
     others = [y for y in past if y not in NAMED]
+    for y in others:
+        ax.plot(past[y].index, past[y], color=house.MUTED, lw=1.0, alpha=0.75, zorder=2)
     ax.plot([], [], color=house.MUTED, lw=1.0, label=", ".join(str(y) for y in others))
-    for y in NAMED:
-        if y in past:
-            ax.plot(
-                past[y].index,
-                past[y],
-                color=palette.EVENT.get(y, house.COOL),
-                lw=2.2,
-                zorder=3,
-                label=f"{y}–{(y + 1) % 100:02d}",
-            )
-    ax.plot(cur.index, cur, color=palette.EVENT_NOW, lw=3.4, zorder=5, label=f"{onset}–{(onset + 1) % 100:02d}")
+    for y in (y for y in NAMED if y in past):
+        ax.plot(past[y].index, past[y], color=palette.EVENT[y], lw=2.2, zorder=3, label=winter(y))
+    ax.plot(cur.index, cur, color=palette.EVENT_NOW, lw=3.4, zorder=5, label=winter(onset))
     ax.plot(cur.index[-1], cur.iloc[-1], "o", ms=7, color=palette.EVENT_NOW, zorder=6)
     rising = cur.iloc[-1] >= np.interp(cur.index[-1] - 1, cur.index, cur)  # the label keeps clear of the line
-    ax.annotate(degrees(cur.iloc[-1]), (cur.index[-1], cur.iloc[-1]), xytext=(-9, 7) if rising else (10, 0),
-                textcoords="offset points", ha="right" if rising else "left", va="bottom" if rising else "center",
-                fontsize=12, fontweight="semibold", color=palette.EVENT_NOW, zorder=7)  # fmt: skip
-
+    ax.annotate(label(cur.iloc[-1]), (cur.index[-1], cur.iloc[-1]), xytext=(-9, 7) if rising else (9, 7),
+                textcoords="offset points", ha="right" if rising else "left", va="bottom",
+                fontsize=12, fontweight="semibold", color=palette.EVENT_NOW, zorder=7,
+                path_effects=[withStroke(linewidth=4, foreground=ax.figure.get_facecolor())])  # fmt: skip
     ax.set_xlim(0, 24)
     ax.set_xticks(np.arange(25), minor=True)
     ax.set_xticks(x, list(MONTHS * 2))
     ax.tick_params(axis="x", which="major", length=0)
     ax.axvline(12, color=house.EDGE, lw=1.0, zorder=1)
-    for x0, t in ((6, "Year El Niño forms"), (18, "Year after")):
-        ax.annotate(t, (x0, 0), xycoords=("data", "axes fraction"), xytext=(0, -24), textcoords="offset points",
-                    ha="center", va="top", fontsize=10.5, color=house.INK2)  # fmt: skip
-    ax.yaxis.set_major_locator(plt.MultipleLocator(10))
-    ax.yaxis.set_major_formatter(lambda v, _: degrees(v))
-    ax.set_ylabel("Longitude of the warm water")
+    ax.yaxis.set_major_formatter(lambda v, _: label(v))
     ax.grid(axis="y", color=house.GRID, lw=0.6)
+    return cur, past
+
+
+def winter(y: int) -> str:
+    return f"{y}–{(y + 1) % 100:02d}"
+
+
+def figure(s: pd.DataFrame, record: str, out: Path) -> None:
+    s = s.dropna()
+    last = s.index[-1]
+    onset = last.year if last.month >= 4 else last.year - 1
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(11.2, 9.6), height_ratios=(1.65, 1))
+    fig.subplots_adjust(left=0.085, right=0.97, top=0.885, bottom=0.105, hspace=0.2)
+    cur, past = panel(ax, s["index"], onset, degrees)
+    ax.yaxis.set_major_locator(plt.MultipleLocator(10))
+    ax.set_ylabel("Longitude of the warm water")
     ax.legend(loc="upper left", ncol=2, frameon=False, fontsize=10)
+    share, _ = panel(bx, s["share"], onset, lambda v: f"{v:.0f} %")
+    bx.set_ylabel("Pacific that is warm")
+    for x0, t in ((6, "Year El Niño forms"), (18, "Year after")):
+        bx.annotate(t, (x0, 0), xycoords=("data", "axes fraction"), xytext=(0, -24), textcoords="offset points",
+                    ha="center", va="top", fontsize=10.5, color=house.INK2)  # fmt: skip
 
     when = f"{last:%-d %B %Y}" if "OISST" in record else f"{last:%B %Y}"
-    near = closest(cur, past)
-    fig.text(0.012, 0.945, "How far east the warm water sits", fontsize=16, fontweight="semibold", family=house.SERIF)
-    fig.text(0.012, 0.885, f"ENSO Longitude Index to {when}: {degrees(cur.iloc[-1])}. Closest past event since June: "
-             f"{near}–{(near + 1) % 100:02d}", fontsize=11, color=house.INK2)  # fmt: skip
+    near = winter(closest(cur, past))
+    fig.text(0.012, 0.962, "How far east the warm water sits, and how much there is", fontsize=16, fontweight="semibold",
+             family=house.SERIF)  # fmt: skip
+    fig.text(0.012, 0.922, f"To {when}: {degrees(cur.iloc[-1])}, {share.iloc[-1]:.0f} % of the equatorial Pacific. "
+             f"Closest longitude since June: {near}", fontsize=11, color=house.INK2)  # fmt: skip
     house.source(fig, record)
     house.clear(fig, 130)
     fig.savefig(out, dpi=130, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
-    print(f"{out.name}: to {when}, {degrees(cur.iloc[-1])}, closest {near}")
+    print(f"{out.name}: to {when}, {degrees(cur.iloc[-1])}, {share.iloc[-1]:.0f} %, closest {near}")
 
 
 def main() -> int:
