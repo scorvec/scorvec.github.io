@@ -85,7 +85,7 @@
   /* the map a region's box is drawn on (assets/verification/vbuild.js) */
   #rg-map { width: 100%; height: min(40vh, 320px); border-radius: 8px; border: 1px solid var(--rule); background: #e9e8e4; position: relative; z-index: 0; isolation: isolate; }
   #rg-map.drawing, #rg-map.drawing .leaflet-interactive { cursor: crosshair; }
-  /* the summary's leaderboard: a model a row, its bar the share of variable-days with the smallest error (solid: alone,
+  /* the leaderboard of who leads: a model a row, its bar the share of variable-days with the smallest error (solid: alone,
      faint: tied), then the counts */
   .lb { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 0.6rem 1rem; align-items: center;
         margin: 1rem 0 1.5rem; font-variant-numeric: tabular-nums; }
@@ -515,6 +515,12 @@ window.plotly = function () {
   </div>
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder">
+  <section class="card" id="skill-card">
+    <h2>500 hPa height skill at day 7, Northern Hemisphere, last 90 days</h2>
+    <div class="vfig" id="sk-fig" data-noswipe></div>
+    <p class="note" id="sk-note">Loading the scores…</p>
+  </section>
+
   <section class="card" id="glance">
     <h2>Which model has the smallest error</h2>
     <div class="controls"><label>Region<select id="g-region"></select></label></div>
@@ -1044,7 +1050,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     summary();
     scorecard();
 
-    // ── the summary: the headline variables in one region. For each variable and day the models whose error is not
+    // ── who leads: the headline variables in one region. For each variable and day the models whose error is not
     // significantly larger than the smallest (the scorecard's paired test, false-discovery rate 10 % over the variables,
     // days and pairs of models shown): one model alone is one large dot in its colour, several are small dots; the
     // head-to-head counts each pair's significant wins over the same variables and days; the leaderboard above both
@@ -2031,6 +2037,23 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     const KIND = { single: "Single runs", means: "Ensemble means" };
     const date = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
     const keys = Object.keys(acc);
+    // the page's opening chart: the single runs' day 7 skill over the northern hemisphere by the date verified, the
+    // newest 90 days whatever the period chosen; after each name its mean (through Fisher's z) over the days all have
+    const recent = acc.NH_90 || acc.NH_all;
+    if (recent) chart("sk-fig", [recent.data], d => {
+      const s = d.series["7"], ms = s ? ordered(Object.keys(s.models)).filter(m => !MEANS.has(m)) : [];
+      if (!ms.length) return null;
+      const n = s.models[ms[0]].acc.length, from = Math.max(0, n - 90), t0 = Date.parse(s.first + "T00:00Z");
+      const all = Array.from({ length: n - from }, (_, i) => from + i).filter(i => ms.every(m => s.models[m].raw[i] != null));
+      const mean = m => Math.tanh(all.reduce((a, i) => a + Math.atanh(s.models[m].raw[i]), 0) / all.length).toFixed(2);
+      $("sk-note").textContent = `500 hPa height, 20–80°N, against ERA5, ${date(t0 + from * 864e5)} to ${date(t0 + (n - 1) * 864e5)}. ` +
+        `ERA5 arrives about a week late. After each name: the average over the ${all.length} days every model has.`;
+      return { cols: 1, height: 430, legend: ms.map(m => ({ ...who(m), note: all.length ? mean(m) : "" })),
+        panels: [{ title: `Anomaly correlation (1 is a perfect forecast), ${d.smooth_days}-day average, by the date forecast`,
+          u: { type: "time" }, v: { ceil: 1 }, markers: false, ends: true, tipHead: date,
+          refs: [{ v: d.useful, label: "limit of a useful forecast", soft: true }],
+          series: ms.map(m => ({ ...who(m), pts: s.models[m].acc.slice(from).map((v, i) => ({ u: t0 + (from + i) * 864e5, v })) })) }] };
+    });
     if (keys.length) {
       const ar = $("a-region"), ad = $("a-day"), ak = $("a-kind"), aa = $("a-as");
       fill(ak, Object.keys(KIND), k => KIND[k]);
@@ -2532,7 +2555,10 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     });
   }
   const figsP = fetch("/assets/verification/figs.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  figsP.then(f => { if (f) { drawFigs(f); dbCard(f); } });
+  figsP.then(f => {
+    if (f) { drawFigs(f); dbCard(f); }
+    if (!f?.acc?.NH_90 && !f?.acc?.NH_all) $("sk-note").textContent = "The scores could not be loaded.";
+  });
   const singleP = fetch(`/assets/verification/scores${suffix}.json`).then(r => {
     if (r.ok || W === "30") return r.json();
     const q = new URLSearchParams(location.search);   // a window the database is still too short for: the default one
@@ -2668,7 +2694,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // fetched once and redrawn for the comparison and score chosen
   function avView(sel) {
     const aifs = sel.p.startsWith("aifs");
-    document.querySelector(".vhead").hidden = aifs;
+    document.querySelector(".vhead").hidden = aifs || viewNow === "summary";   // the opening chart keeps its own 90 days
     if (!aifs) return;
     const frame = sel.p === "aifs_loops" && $(AV_CARDS[partOf(sel)]).querySelector("iframe");
     if (frame && !frame.getAttribute("src")) frame.src = frame.dataset.src;
@@ -2714,7 +2740,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // switch; the AIFS group, with its options and image views, goes in before the database
   const VIEWS = [
     ["Days 1–10: single runs", [
-      ["summary", "Summary", "who leads, and every model in one table", [["summary", "Who leads", "glance"], ["overview", "Every model", "overview-card"]]],
+      ["summary", "Summary", "day 7 skill, who leads, every model",
+        [["summary", "Day 7 skill", "skill-card"], ["leads", "Who leads", "glance"], ["overview", "Every model", "overview-card"]]],
       ["scores", "Scorecard", "one model against another", "scores"],
       ["byday", "Error by day", "headline variables, one variable, or by region",
         [["growth", "Headline variables", "growth-card"], ["lead", "One variable", "lead-card"], ["regions", "By region", "regions-card"]], true],
@@ -2747,7 +2774,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   window.STAGE = {
     guide: "/guides/verification.html",
     groups: [...VIEWS.slice(0, -1), AV_VIEWS, ...VIEWS.slice(-1)].map(([label, items]) => ({ label, items: items.map(v => v.slice(0, 3)) })),
-    aliases: { glance: "summary", method: "/guides/verification.html",
+    aliases: { glance: "summary/leads", method: "/guides/verification.html",
       ...Object.fromEntries(Object.entries(PARTS).flatMap(([id, parts]) => parts.filter(q => q !== id).map(q => [q, `${id}/${q}`]))) },
     products: Object.fromEntries([
       ...VIEWS.flatMap(([, items]) => items.map(([id, label, , card, gated]) =>
