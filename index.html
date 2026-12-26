@@ -278,7 +278,10 @@
     .spark, .ss-chart .spark { flex-basis: 100px; min-height: 100px; }
     .ss-chart.own .spark { flex-basis: 160px; min-height: 160px; }
   }
-  @media (max-width: 640px) { .nc { padding: 0.85rem 0.95rem 0.8rem; } }
+  @media (max-width: 640px) {
+    .nc { padding: 0.85rem 0.95rem 0.8rem; }
+    .en-stats small { font-size: 0.8rem; }
+  }
 
   /* ── The themes: each menu as a section of cards, a faded still of the page's figure behind each
      (apply_chrome.homepage_rows). ── */
@@ -573,7 +576,7 @@
     <a class="nc nc--en" href="/enso.html">
       <span class="en-top"><span class="k">El Niño and La Niña</span><span class="en-pill" id="en-pill" hidden></span></span>
       <span class="en-stats" aria-live="polite">
-        <span><b id="en-now">–</b><small>Niño-3.4 today, °C</small><em id="en-nowd"></em></span>
+        <span><b id="en-now">–</b><small>daily Niño-3.4 estimate, not official</small><em id="en-nowd"></em></span>
         <span><b id="en-roni">–</b><small id="en-ronil">RONI this season</small><em id="en-ronid"></em></span>
         <span><b id="en-pk">–</b><small id="en-pkl">expected peak, models</small><em id="en-pkd"></em></span>
       </span>
@@ -705,7 +708,7 @@
   const getJSON = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   const day = iso => new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-  // El Niño card: Niño-3.4 today; our RONI estimate for the season so far beside CPC's latest official season, whose
+  // El Niño card: the newest day's Niño-3.4 (OISST, not an official index); CPC's official RONI for its latest season, whose
   // strength in CPC's terms is the pill; the model-mean Niño-3.4 peak with the range of the model means (DWD left out,
   // as on the ENSO forecasts page) and its value on the RONI scale; the past year and the models' forecast, warm above
   // zero and cool below, the models' range shaded
@@ -713,7 +716,6 @@
     const sg = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
     const SEAS = 'JFMAMJJASONDJF';
     const season = ym => { const m = +ym.slice(5, 7), k = m - 2 < 0 ? 11 : m - 2; return SEAS.slice(k, k + 3); };
-    const nextMonth = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
     const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
     const strength = v => { const a = Math.abs(v); return a >= 2 ? 'Very strong' : a >= 1.5 ? 'Strong' : a >= 1 ? 'Moderate' : 'Weak'; };
     if (D && D.latest) {
@@ -721,20 +723,14 @@
       $set('en-now', sg(L.nino34));
       $set('en-nowd', `${day(L.date)}, ${L.nino34_d30 >= 0 ? 'up' : 'down'} ${Math.abs(L.nino34_d30).toFixed(1)} in 30 days` +
                       (D.final_through && L.date > D.final_through ? ', preliminary' : ''));
-      // a centred season is still open until its last month has closed
-      if (L.roni != null) {
-        // on CPC's scale: less what the estimate ran above CPC's value in the newest season both have
-        const pub = (O && (O.roni_2dp || O.roni)) || {}, M = D.monthly || { months: [], roni: [] };
-        const both = M.months.map((m, i) => [m, M.roni[i]]).filter(([m, x]) => x != null && pub[m] != null).pop();
-        $set('en-roni', sg(L.roni - (both ? both[1] - pub[both[0]] : 0)));
-        $set('en-ronil', `RONI estimate, ${season(L.oni_month)}${L.date.slice(0, 7) <= nextMonth(L.oni_month) ? ' so far' : ''}`);
-      }
     }
     if (O && O.roni) {
       const k = Object.keys(O.roni).sort().pop();
       if (k) {
         const v = O.roni[k], pill = document.getElementById('en-pill');
-        $set('en-ronid', `our estimate on CPC's scale; CPC's official ${sg(v)} for ${season(k)}`);
+        $set('en-roni', sg(v));
+        $set('en-ronil', `official RONI, ${season(k)}`);
+        $set('en-ronid', "NOAA CPC's 3-month index");
         pill.textContent = Math.abs(v) < 0.5 ? 'ENSO-neutral' : `${strength(v)} ${v > 0 ? 'El Niño' : 'La Niña'}`;
         pill.title = `CPC's official RONI for ${season(k)}: ${sg(v)} °C`;
         pill.className = 'en-pill' + (Math.abs(v) < 0.5 ? ' neutral' : v < 0 ? ' cool' : '');
@@ -766,7 +762,7 @@
           rel = `; ${sg(s3(rm, rb))} on the RONI scale` + (rb !== best ? ` (${season(F.valid_months[rb + 1])})` : '');
         }
         $set('en-pk', sg(bv));
-        $set('en-pkl', `expected peak, ${season(F.valid_months[best + 1])}`);
+        $set('en-pkl', `expected ONI peak, ${season(F.valid_months[best + 1])}`);
         $set('en-pkd', `${models.length} models, ${sg(Math.min(...pk))} to ${sg(Math.max(...pk))}${rel}`);
         $set('en-sub', `The peak is the 3-month mean of ${models.length} C3S models' Niño-3.4, on the same 1991–2020 base as ` +
                        'the observed line; the shading is their range.');
@@ -818,6 +814,7 @@
         }
         g += `<path d="${line}" fill="none" stroke="#9a3f14" stroke-width="2.2" stroke-linejoin="round"/>` +
              `<circle cx="${f1(X(last[0]))}" cy="${f1(Y(last[1]))}" r="4" fill="#9a3f14" stroke="#fff" stroke-width="1.6"/>`;
+        g += `<text x="${L0 + 6}" y="${f1(Y(y1) + 18)}">Daily OISST, °C</text>`;
         // month ticks along the bottom, every third month, the year at January and at the first tick
         const d0 = new Date(x0), ticks = [];
         for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() <= x1; d.setUTCMonth(d.getUTCMonth() + 1))
