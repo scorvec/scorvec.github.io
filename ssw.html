@@ -345,8 +345,7 @@
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder">
     <section class="chart-card" id="card-ssw">
-      <div class="chart-card-header"><h2>Is a sudden warming forecast?</h2>
-        <p data-k="ssw_line">&ndash;</p></div>
+      <div class="chart-card-header"><h2>Is a sudden warming forecast?</h2></div>
       <div class="hfx-opts">
         <span class="hfx-row"><span class="seg-label" id="vtxShowL">Show</span><span class="pills" id="vtxShow" role="group" aria-labelledby="vtxShowL"></span></span>
         <span class="hfx-row" id="vtxModelRow"><span class="seg-label" id="vtxModelL">Model</span><span class="pills" id="vtxModel" role="group" aria-labelledby="vtxModelL"></span></span>
@@ -430,7 +429,7 @@
     var ens = ["aifs", "ifs", "gefs", "geps"];
 
     // sudden warming
-    var share = S.share_mean, br = S.base_rate;
+    var share = S.share_mean;
     var sswWord = share == null ? "–" : share < 0.05 ? "No sudden warming" : share < 0.3 ? "A sudden warming in a minority of members"
       : share < 0.6 ? "A sudden warming is possible" : "A sudden warming is likely";
     set("c_ssw", pct(share)); set("c_ssw_s", "of members, four ensembles" + (j.ssw_season ? "" : "; outside Nov–Mar"));
@@ -441,11 +440,6 @@
       set("c_ext_s", "of " + ext.members + " AIFS-SUBS members; usual " + ext.base_rate.with_onset + " winters in " + ext.base_rate.winters);
     }
     var shown = ens.filter(function (m) { return S.models[m]; });
-    set("ssw_line", sswWord + " in " + span(j.window[0], j.window[1]) + ": the wind at 60°N, 10\u00A0hPa turns easterly in "
-      + pct(share) + " of members on average"
-      + (S.wmo_mean == null ? "" : ", with the pole warmer than 60°N the same day as well (the full WMO definition) in " + pct(S.wmo_mean)
-         + (S.wmo_models < shown.length ? " (" + S.wmo_models + " of the " + shown.length + " ensembles so far)" : ""))
-      + ". Since 1980, " + br.with_onset + " of " + br.winters + " winters had a sudden warming begin in these 15 days.");
     table("t_ssw", ["model", "members", "easterly at 10\u00A0hPa", "and the pole warmer (WMO)", "lowest u, mean (m/s)", "lowest u, 10th pct"],
       shown.map(function (m) {
         var v = S.models[m];
