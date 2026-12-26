@@ -653,7 +653,7 @@
       get(D + "verification_enso.json").catch(function () { return []; })]);
   }).then(function (r) {
     r[0].forEach(function (s, k) { S["m" + (k + 1)] = s; });
-    ver = r[4].stamp + "-" + S.m1.issued;
+    ver = r[4].drawn || r[4].stamp + "-2";
     $("keyBtns").innerHTML = (r[4].months ? '<button type="button" data-v="all"><span class="lf">All months</span><span class="ls">All</span></button>' : "") + Object.keys(S).map(function (k) {
       var t = S[k].target_short;
       return '<button type="button" data-v="' + k + '"><span class="lf">' + t + '</span><span class="ls">' + t.split(" ")[0] + "</span></button>";

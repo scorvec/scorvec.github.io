@@ -521,6 +521,10 @@ def main() -> int:
                 all_months_fig(months, var, region, kind, ASSETS / f"all_{var}_{region}_{kind}.webp")
     for key, name in zip(keys, latest["months"], strict=True):
         draw_target(key, name)
+    latest["drawn"] = (
+        f"{datetime.datetime.now(datetime.UTC):%Y%m%d%H%M}"  # the page asks for the figures under this version
+    )
+    (DATA / "latest.json").write_text(json.dumps(latest, indent=1))
     return 0
 
 
