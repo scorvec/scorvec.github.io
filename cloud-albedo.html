@@ -35,7 +35,7 @@
   .bar button:disabled { color: var(--muted); cursor: default; }
   .bar button[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
   .bar input[type=range] { flex: 1 1 12rem; min-width: 8rem; }
-  .bar output { font: 600 1rem var(--sans); color: var(--ink); min-width: 9rem; }
+  .bar output { font: 600 1rem var(--sans); color: var(--ink); min-width: 14rem; }
   .fine { font-size: 0.875rem; color: var(--muted); margin: 0.9rem 0 0; max-width: 110ch; }
   .fine a { color: var(--accent); }
   @media (max-width: 760px) {
@@ -43,7 +43,7 @@
     .grid { grid-template-columns: minmax(0, 1fr); }
     .bar button { min-height: 2.5rem; padding: 0 0.7rem; }
     .bar input[type=range] { touch-action: none; }
-    .bar output { order: -1; flex: 0 0 100%; text-align: center; }
+    .bar output { order: -1; flex: 0 0 100%; min-width: 0; text-align: center; }
   }
 </style>
 <script src="/assets/frames_root.js?v=37e1429f1f"></script>
@@ -285,7 +285,7 @@
   <figure><img src="/assets/radiation/trend_albedo.webp" alt="Map of significant albedo trends since 2000" loading="lazy"></figure>
 </div>
 <p class="fine"><a href="/guides/cloud-albedo.html">Methods</a></p>
-<p class="fine">Source: NASA Langley Research Center, CERES EBAF-TOA Edition 4.2.1 (doi:10.5067/TERRA-AQUA-NOAA20/CERES/EBAF-TOA_L3B004.2.1).</p>
+<p class="fine">Source: NASA Langley Research Center, CERES EBAF-TOA Edition 4.2.1 (doi:10.5067/TERRA-AQUA-NOAA20/CERES/EBAF-TOA_L3B004.2.1); preliminary months, CERES FLASHFlux (FLASH_TISA_NOAA20 Version 1A).</p>
 </main>
 
 <script>
@@ -294,7 +294,7 @@
   var el = function (id) { return document.getElementById(id); };
   var slider = el("month"), out = el("monthout"), prev = el("prev"), next = el("next");
   var buttons = [].slice.call(document.querySelectorAll("#span button")), images = [].slice.call(document.querySelectorAll("#maps img"));
-  var MAN = null, span = "m";
+  var MAN = null, FAST = null, LIST = [], span = "m";
 
   function name(ym) {
     return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -302,32 +302,40 @@
 
   // each map loads off-screen and replaces the shown one once it has arrived, so moving the slider never empties the page
   function show() {
-    var i = +slider.value, ym = MAN.months[i], key = span + "_" + ym;
-    out.textContent = (span === "y" ? "12 months to " : "") + name(ym);
+    // a month still under way has no 12-month map
+    var end = LIST.length - 1 - (span === "y" && FAST && FAST.partial === LIST[LIST.length - 1] ? 1 : 0);
+    slider.max = end;
+    var i = Math.min(+slider.value, end), ym = LIST[i], key = span + "_" + ym, early = MAN.months.indexOf(ym) < 0, from = early ? FAST : MAN;
+    slider.value = i;
+    out.textContent = (span === "y" ? "12 months to " : "") + name(ym) + (early ? ", preliminary" : "");
     slider.setAttribute("aria-valuetext", out.textContent);
-    prev.disabled = i === 0; next.disabled = i === MAN.months.length - 1;
+    prev.disabled = i === 0; next.disabled = i === end;
     buttons.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.s === span ? "true" : "false"); });
-    history.replaceState(null, "", i === MAN.months.length - 1 && span === "m" ? location.pathname : "#" + span + "/" + ym);
+    history.replaceState(null, "", i === end && span === "m" ? location.pathname : "#" + span + "/" + ym);
     images.forEach(function (im) {
-      var rel = MAN.dir + "/" + im.dataset.q + "_" + key + ".webp", nx = new Image();
+      var rel = from.dir + "/" + im.dataset.q + "_" + key + ".webp", nx = new Image();
       im.dataset.want = key;
       nx.addEventListener("load", function () {
         if (im.dataset.want !== key) return;
         im.src = nx.src;
         im.alt = (im.dataset.q === "cloud" ? "Cloud cover" : "Albedo") + " against normal, " + out.textContent;
       });
-      if (window.frameLoad) window.frameLoad(nx, rel, "", rel, null, MAN.frames_sha); else nx.src = "/" + rel;
+      if (window.frameLoad) window.frameLoad(nx, rel, "", rel, null, from.frames_sha); else nx.src = "/" + rel;
     });
   }
   function step(n) { slider.value = +slider.value + n; show(); }
 
-  fetch("/assets/radiation/anim/radiation_manifest.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
-    MAN = m;
+  function manifest(f) { return fetch("/assets/radiation/anim/" + f, { cache: "no-cache" }).then(function (r) { return r.json(); }); }
+
+  Promise.all([manifest("radiation_manifest.json"), manifest("flash_manifest.json").catch(function () { return null; })]).then(function (both) {
+    var m = both[0], last = m.months[m.months.length - 1];
+    MAN = m; FAST = both[1];
+    LIST = m.months.concat(FAST ? FAST.months.filter(function (x) { return x > last; }) : []);
     el("lede").textContent = "In the 12 months to " + m.latest + " the planet reflected " + m.numbers.share + " % of its sunlight, " + Math.abs(m.numbers.albedo).toFixed(2) +
       " points " + (m.numbers.albedo < 0 ? "below" : "above") + " normal, and gained " + m.numbers.imbalance.toFixed(2) + " W/m² of heat.";
-    slider.max = m.months.length - 1;
+    slider.max = LIST.length - 1;
     slider.value = slider.max;
-    var h = location.hash.slice(1).split("/"), at = m.months.indexOf(h[1]);
+    var h = location.hash.slice(1).split("/"), at = LIST.indexOf(h[1]);
     if (h[0] === "y" || h[0] === "m") span = h[0];
     if (at >= 0) slider.value = at;
     show();

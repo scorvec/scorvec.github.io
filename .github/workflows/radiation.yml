@@ -3,7 +3,7 @@ name: Cloud cover and albedo
 # cloud-albedo.html: NASA's CERES EBAF-TOA record (scripts/radiation/ceres_ebaf.py), one file of about 950 MB that is
 # posted again whole each month, some seven weeks after the month ends. Two looks a week stop at the check unless a new
 # file is up. Every figure is drawn again from it: the maps go to the frames branch, the charts and the manifest are
-# committed. `card` also redraws the homepage card's picture.
+# committed. The normals go to the release radiation-ref-v1 for radiation-fast.yml. `card` also redraws the homepage card's picture.
 on:
   schedule:
   - cron: '25 15 * * 2,5'
@@ -57,7 +57,12 @@ jobs:
         run: pip install --quiet numpy pandas xarray netcdf4 scipy pyproj matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" Pillow
       - name: Figures
         if: steps.check.outputs.stale == 'true'
-        run: python scripts/radiation/ceres_ebaf.py ${{ inputs.card && '--card' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/radiation/ceres_ebaf.py --ref ebaf_ref.npz ${{ inputs.card && '--card' || '' }}
+          gh release view radiation-ref-v1 >/dev/null 2>&1 || gh release create radiation-ref-v1 --latest=false --title "Cloud and albedo references" --notes "ebaf_ref.npz: CERES EBAF-TOA normals (2001-2020) and the months since January 2024 (ceres_ebaf.py). flash_monthly.npz: CERES FLASHFlux by month (flashflux.py)."
+          gh release upload radiation-ref-v1 ebaf_ref.npz --clobber
       - name: Publish frames to the orphan branch
         if: steps.check.outputs.stale == 'true'
         env:

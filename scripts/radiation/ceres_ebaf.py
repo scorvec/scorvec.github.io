@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cloud-albedo.html: global cloud cover, albedo, absorbed sunlight and energy imbalance from NASA's CERES EBAF-TOA.
 
-    python ceres_ebaf.py [--file EBAF.nc] [--card]
+    python ceres_ebaf.py [--file EBAF.nc] [--card] [--ref ebaf_ref.npz]
     python ceres_ebaf.py --check        # stale=true when NASA has posted a file the page was not built from
 
 EBAF-TOA is one netCDF file (about 950 MB) with every month since March 2000 on a 1-degree grid, posted again whole each
@@ -17,7 +17,8 @@ beside an old one:
 
 Normals are 2001-2020, by calendar month. A trend is a least-squares slope of monthly departures; its uncertainty uses
 the sample size left after the residuals' lag-1 autocorrelation, and the maps keep the cells that pass a 5 % false
-discovery rate.
+discovery rate. --ref also writes the normals and the months since January 2024, which flashflux.py measures its
+preliminary months against.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ MAPS = OUT / "anim" / "maps"
 MANIFEST = OUT / "anim" / "radiation_manifest.json"
 CARD = Path("assets/site/cards/cloud-albedo.webp")
 BASE = slice("2001-01", "2020-12")
+SCALE = 50  # steps per W/m2 or percentage point in the reference file
 MONTHS = 60  # how many months of maps the page keeps
 SUN_MIN = 25.0  # W/m2 of normal sunlight below which a month's albedo is not drawn (polar night)
 LIMITS = {"cloud_m": 30, "cloud_y": 12, "albedo_m": 15, "albedo_y": 6}
@@ -139,6 +141,26 @@ def month_maps(d) -> dict:
     return out
 
 
+def write_ref(d, path: Path) -> None:
+    """The normals by calendar month and the recent months, for flashflux.py; the months as int16 of 1/SCALE units."""
+    recent = d.sel(time=slice("2024-01", None))
+    base = d.sel(time=BASE)
+
+    def by_month(x):
+        return x.groupby("time.month").mean().values.astype("f4")
+
+    np.savez_compressed(
+        path,
+        scale=SCALE,
+        months=[f"{t.year}{t.month:02d}" for t in recent.indexes["time"]],
+        **{k: np.round(recent[k].values * SCALE).astype("i2") for k in ("sw", "solar", "cloud")},
+        normal_share=by_month(100 * base.sw / base.solar.where(base.solar > 5)),
+        normal_cloud=by_month(base.cloud),
+        normal_solar=by_month(base.solar),
+        normal_year=(100 * base.sw.sum("time") / base.solar.sum("time")).values.astype("f4"),
+    )
+
+
 def _webp(fig, path: Path, dpi: int, **kw) -> None:
     import io
 
@@ -233,13 +255,15 @@ def draw_series(path: Path, title: str, note: str, unit: str, colour: str, month
     _webp(fig, path, 120, bbox_inches="tight")
 
 
-def build(path: Path, made_from: str, card: bool) -> None:
+def build(path: Path, made_from: str, card: bool, ref: Path | None) -> None:
     import house
     import matplotlib
 
     matplotlib.use("Agg")
     house.apply()
     d = read(path)
+    if ref:
+        write_ref(d, ref)
     last = d.time[-1].dt
     label = f"{last.strftime('%B %Y').item()}"
     share = 100 * d.gsw / d.gsolar
@@ -317,6 +341,7 @@ def main() -> None:
     ap.add_argument("--check", action="store_true", help="print stale=true when a newer file is posted")
     ap.add_argument("--file", type=Path, help="an EBAF-TOA file already here, instead of a download")
     ap.add_argument("--card", action="store_true", help="also draw the homepage card's picture")
+    ap.add_argument("--ref", type=Path, help="also write the reference file flashflux.py uses")
     a = ap.parse_args()
     granule = newest()
     if a.check:
@@ -326,10 +351,10 @@ def main() -> None:
     if a.file:
         if a.file.name != granule["umm"]["GranuleUR"]:
             raise SystemExit(f"{a.file.name} is not the newest file, {granule['umm']['GranuleUR']}")
-        build(a.file, stamp(granule), a.card)
+        build(a.file, stamp(granule), a.card, a.ref)
         return
     with tempfile.TemporaryDirectory() as folder:
-        build(fetch(granule, folder), stamp(granule), a.card)
+        build(fetch(granule, folder), stamp(granule), a.card, a.ref)
 
 
 if __name__ == "__main__":
