@@ -64,9 +64,9 @@ on:
         required: false
         default: 'false'
       parts:
-        description: 'Comma list of enso,maps,terc,sixh'
+        description: 'Comma list of enso,maps,terc,look,sixh'
         required: false
-        default: 'enso,maps,terc,sixh'
+        default: 'enso,maps,terc,look,sixh'
       budget_min:
         description: 'Minutes the map-hindcast, tercile and 6-hourly steps may each spend starting downloads (each capped by the job time left)'
         required: false
@@ -121,11 +121,13 @@ jobs:
           import json
           try:
               st = json.load(open("assets/sst/data/c3s_status.json"))
-              try:  # the tercile maps' index must be this issue's as well
-                  terc = json.load(open("assets/sst/data/c3s_terciles.json")).get("issue")
-              except FileNotFoundError:
-                  terc = None
-              print(st.get("issue", "-").replace("-", "") or "-", "1" if st.get("complete") and terc == st.get("issue") else "0")
+              def current(name):  # the page's other two files must be this issue's as well
+                  try:
+                      return json.load(open(f"assets/sst/data/{name}.json")).get("issue") == st.get("issue")
+                  except FileNotFoundError:
+                      return False
+              done = st.get("complete") and current("c3s_terciles") and current("c3s_look")
+              print(st.get("issue", "-").replace("-", "") or "-", "1" if done else "0")
           except Exception:
               print("-", "0")
           EOF
@@ -141,7 +143,7 @@ jobs:
           fi
           PARTS="${{ inputs.parts }}"; [ -n "$PARTS" ] || PARTS="enso,maps,terc,sixh"
           echo "Issue $I (previous $P1); status issue=$SISSUE complete=$COMPLETE -> run=$RUN ($WHY); parts $PARTS"
-          { echo "issue=$I"; echo "month=${I:4:2}"; echo "p1=$P1"; echo "run=$RUN"; echo "why=$WHY"; echo "parts=,$PARTS,"; } >> "$GITHUB_OUTPUT"
+          { echo "issue=$I"; echo "month=${I:4:2}"; echo "p1=$P1"; echo "p2=$(prev "$P1")"; echo "p3=$(prev "$(prev "$P1")")"; echo "run=$RUN"; echo "why=$WHY"; echo "parts=,$PARTS,"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v7
         if: steps.gate.outputs.run == '1'
@@ -187,7 +189,8 @@ jobs:
           # maps compare with
           gh release download "$REF_TAG" --repo "$GITHUB_REPOSITORY" -D "$C3S_REF_DIR" --clobber \
             -p 'obs_*' -p "hc_terc_*_${M}.npz" -p "hc_anom_*_${M}.npz" -p "hc_chg_*_${M}.npz" -p "is_*_${I}*.npz" \
-            -p "is_anom_*_${P1}.npz" -p "hc_yem_*_${M}.npz" -p "hc_yem_*_${P1:4:2}.npz" \
+            -p "is_anom_*_${P1}.npz" -p "is_anom_*_${{ steps.gate.outputs.p2 }}.npz" \
+            -p "is_anom_*_${{ steps.gate.outputs.p3 }}.npz" -p "hc_yem_*_${M}.npz" -p "hc_yem_*_${P1:4:2}.npz" \
             || echo "::warning::not every $REF_TAG pattern downloaded (none published yet for this issue, or a fetch error)"
           touch "$RUNNER_TEMP/ref_marker"
           ls "$C3S_REF_DIR" | sed 's/_[0-9]*\.npz$//' | sort | uniq -c | head -40
@@ -200,7 +203,7 @@ jobs:
           ST=$(python scripts/sst/c3s_status.py --issue "${{ steps.gate.outputs.issue }}")
           echo "$ST" | tee -a "$GITHUB_OUTPUT"
           F="${{ inputs.force }}"; P="${{ steps.gate.outputs.parts }}"
-          for k in enso maps terc sixh; do
+          for k in enso maps terc look sixh; do
             key=$k; [ $k = enso ] && key=plume
             d=$(echo "$ST" | sed -n "s/^${key}_done=//p")
             if [[ "$P" == *",$k,"* ]] && { [ "$d" != "1" ] || [ "$F" = "true" ]; }; then echo "do_$k=1"; else echo "do_$k=0"; fi
@@ -341,6 +344,16 @@ jobs:
             echo "::warning::only $n/14 tercile tables; the maps wait for 11"
           fi
 
+      # what the maps leave to the reader: the table of regions, past skill, one season issue by issue, and the last
+      # forecast beside ERA5 (one small request for the newest month's means). Drawn after the maps and terciles
+      - name: Season at a glance, past skill, issue by issue, last forecast
+        if: always() && steps.gate.outputs.run == '1' && steps.enso.outputs.ready == '1' && steps.parts.outputs.do_look == '1'
+        run: |
+          I=${{ steps.gate.outputs.issue }}
+          CDS_SEQ_AHEAD= timeout --signal=INT 40m python scripts/sst/c3s_look.py recent --issue "$I" \
+            || echo "::warning::ERA5 monthly means not fetched; the last forecast keeps the months on hand"
+          python scripts/sst/c3s_look.py render --issue "$I" || echo "::warning::c3s_look failed; keeping the previous issue"
+
       - name: 6-hourly members -> population-weighted daily temperature
         id: sixh
         if: always() && steps.gate.outputs.run == '1' && steps.enso.outputs.ready == '1' && steps.parts.outputs.do_sixh == '1'
@@ -417,6 +430,7 @@ jobs:
             assets/sst/data/enso_flavour.json
             assets/sst/data/c3s_maps.json
             assets/sst/data/c3s_terciles.json
+            assets/sst/data/c3s_look.json
             assets/sst/data/c3s_indices.json
             assets/sst/data/c3s_popt.json
             assets/sst/data/c3s_popt_daily.json
@@ -440,7 +454,7 @@ jobs:
                 assets/sst/data/c3s_evolution.json assets/sst/data/enso_flavour.json scripts/sst/reference/enso_flavour_eof.npz
                 scripts/sst/reference/enso_flavour_hindcast_*.json scripts/sst/reference/enso_peak_calib_*.json
                 assets/sst/data/enso_peak_calib.json scripts/sst/reference/oisst_box_monthly.json assets/sst/c3s
-                assets/sst/data/c3s_maps.json assets/sst/data/c3s_terciles.json assets/sst/data/c3s_indices.json assets/sst/data/c3s_popt.json
+                assets/sst/data/c3s_maps.json assets/sst/data/c3s_terciles.json assets/sst/data/c3s_look.json assets/sst/data/c3s_indices.json assets/sst/data/c3s_popt.json
                 assets/sst/data/c3s_popt_daily.json assets/sst/data/c3s_status.json"
           # snapshot + clean resync each attempt (the mjo.yml pattern); merges, never rebases
           # `git add` aborts on a pathspec that matches nothing, so only existing paths are passed

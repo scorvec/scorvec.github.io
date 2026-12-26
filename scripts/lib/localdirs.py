@@ -3,6 +3,7 @@
     ERA5_STORE    the ERA5 store kept by scripts/era5/ (WeatherBench 2 daily layers, ARCO-ERA5 0.25 deg fields)
     DATA_ARCHIVE  archived model data and reference work folders (GEPS and GEFS hindcasts, CMIP6 extracts, ...)
     MJO_CACHE     the MJO and torque builders' caches (reduced ERA5 samples, ESMGFZ angular-momentum series)
+    SST_DATA      the ocean and seasonal builders' data folder (ERA5 monthly means, ERSST, OISST)
 
 A builder resolves its folders at start and stops with a clear message when a variable is unset:
 
@@ -24,6 +25,7 @@ WHAT = {
     "ERA5_STORE": "the ERA5 store (scripts/era5/)",
     "DATA_ARCHIVE": "the archive of model data and reference work folders",
     "MJO_CACHE": "the MJO and torque builders' cache folder",
+    "SST_DATA": "the ocean and seasonal builders' data folder",
 }
 
 

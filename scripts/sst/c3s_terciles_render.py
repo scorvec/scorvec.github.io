@@ -33,7 +33,7 @@ import c3s_grib
 import mapstyle as MS
 from c3s_nino34 import MODELS, system_weights
 from c3s_terciles import VARS, issue_table
-from c3s_maps_render import MONTHS, PERIODS, lead_note, on_grid, period_label
+from c3s_maps_render import MONTHS, PERIODS, REGIONS, lead_note, on_grid, period_label
 from seas5_build import DRY_FLOOR, TERC_BINS, TERC_BLANK_NOTE, TERC_PALETTES, TREND_NOTE, tercile_null, tercile_signal
 
 SITE = Path(os.environ.get("SST_SITE_ROOT", HERE.parents[1]))
@@ -158,14 +158,14 @@ def probs_from_bounds(f: np.ndarray, tb: dict, target_year: int | None, min_spre
     return {"above": above, "below": below, "normal": 1.0 - above - below, "extra": extra.astype("float32")}
 
 
-def draw(pr: dict, lat, lon, var: str, title: str, sub: str, out: Path, n_eff) -> None:
+def draw(pr: dict, lat, lon, var: str, title: str, sub: str, out: Path, n_eff, region: str = "world") -> None:
     """The most likely tercile where it reaches the first colour bin and the split passes tercile_signal (n_eff
     members)."""
     from matplotlib.colors import ListedColormap, BoundaryNorm
     from cartopy.util import add_cyclic_point
 
     above_c, below_c = (TERC_PALETTES[k] for k in PALETTES[var])
-    fig, ax, H, pc = MS.open_map(kind="atm")
+    fig, ax, H, pc = MS.open_map(kind="atm", extent=REGIONS[region][1], central=REGIONS[region][2])
     normal = pr["normal"]
     sig = tercile_signal(pr, n_eff, pr["extra"])
     for arr, other, cols in ((pr["above"], pr["below"], above_c), (pr["below"], pr["above"], below_c)):
@@ -282,16 +282,19 @@ def main() -> int:
             f"{pname} ({lead}) · {MONTHS[mo - 1]} {y} issue · {len(items)} systems from {nsys} centres, each centre weighted "
             f"equally{TREND_NOTE if var in DETREND else ''}. {TERC_BLANK_NOTE}"
         )
-        draw(
-            pr,
-            REF_LAT,
-            REF_LON,
-            var,
-            f"{TITLES[var]}: most likely tercile — multi-model",
-            sub,
-            OUT / f"c3s_terc_mmm_{var}_{pid}.webp",
-            1.0 / sum(wi**2 / p["n"] for wi, p in zip(w, items, strict=True)),  # the weighted mean's effective members
-        )
+        for reg in REGIONS:
+            draw(
+                pr,
+                REF_LAT,
+                REF_LON,
+                var,
+                f"{TITLES[var]}: most likely tercile — multi-model",
+                sub,
+                OUT / f"c3s_terc_mmm_{var}_{pid}{'' if reg == 'world' else '_' + reg}.webp",
+                1.0
+                / sum(wi**2 / p["n"] for wi, p in zip(w, items, strict=True)),  # the weighted mean's effective members
+                reg,
+            )
         pooled.setdefault(var, {})[pid] = len(items)
     if pooled:
         models.insert(0, {"id": "mmm", "label": "Multi-model", "fields": sorted(pooled), "n": pooled})
@@ -300,6 +303,7 @@ def main() -> int:
     doc = {
         "issue": f"{y}-{mo:02d}",
         "issue_label": f"{MONTHS[mo - 1]} {y}",
+        "regions": {k: v[0] for k, v in REGIONS.items()},  # views of the multi-model maps
         "models": models,
         "fields": {v: TITLES[v] for v in want},
         "detrended": list(DETREND),

@@ -49,6 +49,22 @@
 <style>
   .sub-h { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; margin: 1.4rem 0 0.3rem; }
   .idx-note { font-size: 0.875rem; color: var(--ink2); margin: 0.2rem 0 0.6rem; min-height: 1.2em; }
+  /* the season at a glance: one row a region, a tinted cell for each lean */
+  .gl-head { margin: 0.3rem 0 0.8rem; }
+  .gl { width: 100%; max-width: 62rem; border-collapse: separate; border-spacing: 0 3px; }
+  .gl th { text-align: left; font-weight: 500; padding: 0.35rem 0.7rem 0.35rem 0; }
+  .gl thead th, .gl-group th { font-weight: 600; color: var(--ink2); }
+  .gl-group th { padding-top: 0.9rem; color: var(--ink); }
+  .gl td { width: 33%; padding: 0.35rem 0.7rem; border-left: 6px solid #fff; }
+  .gl td b { display: block; font-weight: 600; }
+  .gl td small { display: block; font-size: 0.875rem; color: var(--ink2); }
+  .gl-none { background: #f6f4ef; } .gl-none b { font-weight: 500 !important; color: var(--ink2); }
+  .gl-warm { background: #fbe3d6; } .gl-warm.strong { background: #f3b99c; }
+  .gl-cold { background: #dfebf6; } .gl-cold.strong { background: #a9cbe8; }
+  .gl-wet { background: #dcefe9; } .gl-wet.strong { background: #a3d5c7; }
+  .gl-dry { background: #f3e6cc; } .gl-dry.strong { background: #dfc184; }
+  .gl td.unproven b { font-weight: 500; }
+  @media (max-width: 700px) { .gl td { width: 34%; padding: 0.3rem 0.45rem; border-left-width: 3px; } .gl th { padding-right: 0.3rem; font-size: 0.95rem; } }
   .map-grid { display: grid; gap: 1rem; }
   .map-grid figure { margin: 0; background: #fff; border: 1px solid var(--rule); padding: 0.5rem; }
   .map-grid img { display: block; width: 100%; height: auto; }
@@ -309,12 +325,34 @@
   </div>
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder">
+  <div class="card" id="glanceCard" data-label="The season at a glance" data-group="At a glance">
+    <h2>The season at a glance</h2>
+    <p class="gl-head" id="glHead"></p>
+    <table class="gl" id="glTable"></table>
+    <div class="chart-card-footer"><span class="chart-updated" id="glUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="lastCard" data-label="How the last forecast did" data-group="At a glance">
+    <h2>How the last forecast did</h2>
+    <div class="controls" id="lastField" data-l="Variable"></div>
+    <div class="controls" id="lastView" data-l="Region"></div>
+    <div class="map-grid" id="lastImg"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="lastUpdated">&mdash;</span></div>
+  </div>
+  <div class="card" id="runsMapCard" data-label="How the forecast has moved" data-group="At a glance">
+    <h2>The same season, forecast by forecast</h2>
+    <div class="controls" id="rmTarget" data-l="Season"></div>
+    <div class="controls" id="rmField" data-l="Variable"></div>
+    <div class="controls" id="rmView" data-l="Region"></div>
+    <div class="map-grid" id="rmImg"></div>
+    <div class="chart-card-footer"><span class="chart-updated" id="rmUpdated">&mdash;</span></div>
+  </div>
   <div class="card" id="c3sMapCard" data-label="Anomaly maps, every model" data-group="Every model">
     <h2>Anomaly maps &mdash; one system at a time, or their mean</h2>
     <div class="controls" id="c3sMapKind" data-l="Show"></div>
     <div class="controls" id="c3sMapModel" data-l="Model"></div>
     <div class="controls" id="c3sMapField" data-l="Variable"></div>
     <div class="controls" id="c3sMapPeriod" data-l="Period"></div>
+    <div class="controls" id="c3sMapView" data-l="Region"></div>
     <div class="map-grid" id="c3sMapImg"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sMapUpdated">&mdash;</span></div>
   </div>
@@ -323,6 +361,7 @@
     <div class="controls" id="c3sTercModel" data-l="Model"></div>
     <div class="controls" id="c3sTercField" data-l="Variable"></div>
     <div class="controls" id="c3sTercPeriod" data-l="Period"></div>
+    <div class="controls" id="c3sTercView" data-l="Region"></div>
     <div class="map-grid" id="c3sTercImg"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="c3sTercUpdated">&mdash;</span></div>
   </div>
@@ -553,8 +592,11 @@
 window.STAGE = {
   guide: "/guides/seasonal.html", cardMenus: true, menuOver: 6, many: 3,
   open: ["Maps", "El Niño and the oceans", "Circulation", "Where people live"],
-  groups: [{"label": "Maps", "items": [["c3sMapCard", "Anomaly maps", "temperature, rain, pressure, sea temperature", "", {"label": "Source", "items": [["c3sMapCard", "Every model"], ["changeCard", "SEAS5, more fields"], ["normCard", "SEAS5 against observed normals"], ["cs-maps", "CanSIPS, 12 months"]]}], ["c3sTercCard", "Chance of above or below normal", "the odds of each third", "terciles probabilities", {"label": "Source", "items": [["c3sTercCard", "Every model"], ["calibrated-terciles", "SEAS5, bias-corrected"], ["cs-terc", "CanSIPS"], ["cs-tails", "CanSIPS, warmest and coldest tenth"]]}]]}, {"label": "El Niño and the oceans", "items": [["c3sIdxCard", "Ocean indices", "Niño regions, PDO, AMO, IOD", "ENSO plume", {"label": "Source", "items": [["c3sIdxCard", "Every model"], ["enso-indices", "SEAS5 ENSO, by member"], ["pdo-amo-iod-atlantic-ni-o", "SEAS5 PDO, AMO, IOD, Atlantic"], ["cs-plume", "CanSIPS, 12 months"]]}]]}, {"label": "Circulation", "items": [["teleCard", "Teleconnection indices", "NAO, PNA, AO and more"], ["regimeCard", "Weather regimes", "how often each pattern occurs"]]}, {"label": "Where people live", "items": [["c3sPopCard", "Temperature where people live", "population-weighted", "", {"label": "Source", "items": [["c3sPopCard", "Every model, monthly"], ["c3sDayCard", "Every model, daily"], ["popCard", "SEAS5, daily"]]}], ["xdaysCard", "Cold and hot days", "days past a threshold, cold snaps", "threshold runs", {"label": "Show", "items": [["xdaysCard", "Days past a threshold"], ["runsCard", "Cold-snap risk"]]}], ["snowCard", "Snowfall", "big days and monthly totals"]]}],
+  groups: [{"label": "At a glance", "items": [["glanceCard", "The season at a glance", "odds by region, model agreement, past skill"], ["runsMapCard", "How the forecast has moved", "one season, issue by issue"], ["lastCard", "How the last forecast did", "forecast beside what happened"]]}, {"label": "Maps", "items": [["c3sMapCard", "Anomaly maps", "temperature, rain, pressure, sea temperature", "past skill change region", {"label": "Source", "items": [["c3sMapCard", "Every model"], ["changeCard", "SEAS5, more fields"], ["normCard", "SEAS5 against observed normals"], ["cs-maps", "CanSIPS, 12 months"]]}], ["c3sTercCard", "Chance of above or below normal", "the odds of each third", "terciles probabilities", {"label": "Source", "items": [["c3sTercCard", "Every model"], ["calibrated-terciles", "SEAS5, bias-corrected"], ["cs-terc", "CanSIPS"], ["cs-tails", "CanSIPS, warmest and coldest tenth"]]}]]}, {"label": "El Niño and the oceans", "items": [["c3sIdxCard", "Ocean indices", "Niño regions, PDO, AMO, IOD", "ENSO plume", {"label": "Source", "items": [["c3sIdxCard", "Every model"], ["enso-indices", "SEAS5 ENSO, by member"], ["pdo-amo-iod-atlantic-ni-o", "SEAS5 PDO, AMO, IOD, Atlantic"], ["cs-plume", "CanSIPS, 12 months"]]}]]}, {"label": "Circulation", "items": [["teleCard", "Teleconnection indices", "NAO, PNA, AO and more"], ["regimeCard", "Weather regimes", "how often each pattern occurs"]]}, {"label": "Where people live", "items": [["c3sPopCard", "Temperature where people live", "population-weighted", "", {"label": "Source", "items": [["c3sPopCard", "Every model, monthly"], ["c3sDayCard", "Every model, daily"], ["popCard", "SEAS5, daily"]]}], ["xdaysCard", "Cold and hot days", "days past a threshold, cold snaps", "threshold runs", {"label": "Show", "items": [["xdaysCard", "Days past a threshold"], ["runsCard", "Cold-snap risk"]]}], ["snowCard", "Snowfall", "big days and monthly totals"]]}],
   products: {
+    "glanceCard": { about: "about-glanceCard", label: "The season at a glance", gated: true, dom: function () { return "glanceCard"; } },
+    "runsMapCard": { about: "about-runsMapCard", label: "How the forecast has moved", gated: true, dom: function () { return "runsMapCard"; } },
+    "lastCard": { about: "about-lastCard", label: "How the last forecast did", gated: true, dom: function () { return "lastCard"; } },
     "c3sMapCard": { about: "about-c3sMapCard", label: "Anomaly maps, every model", gated: true, dom: function () { return "c3sMapCard"; } },
     "c3sTercCard": { about: "about-c3sTercCard", label: "Tercile probabilities, every model", gated: true, dom: function () { return "c3sTercCard"; } },
     "c3sIdxCard": { about: "about-c3sIdxCard", label: "Ocean indices", gated: true, dom: function () { return "c3sIdxCard"; } },
@@ -1058,15 +1100,16 @@ window.STAGE.onRender = function (sel) {
     // k: "" = the anomaly, "chg" = its change since the previous issue (the anomaly maps card only)
     // open on the first season: the first lead month is the issue month itself, already under way when the issue arrives
     var first = periodItems[0][0] === "m1" && periodItems[1] ? periodItems[1] : periodItems[0];
-    var sel = { m: block.models[0].id, f: fieldItems[0][0], p: first[0], k: "" };
+    var sel = { m: block.models[0].id, f: fieldItems[0][0], p: first[0], k: "", r: "world" };
     function any(o) { return !!o && Object.keys(o).length > 0; }
     // field -> periods a model has of the kind shown (sig: the anomaly maps, n: the terciles); null for a block
     // that lists fields only
-    function has(mod, k) { return k ? mod.chg || {} : mod.sig || mod.n || null; }
+    function has(mod, k) { return k ? mod[k] || {} : mod.sig || mod.n || null; }
     var kinds = [];
     if (state.kind) {
       if (block.models.some(function (m) { return any(m.sig); })) kinds.push(["", "Anomaly"]);
       if (block.models.some(function (m) { return any(m.chg); })) kinds.push(["chg", "Change since the " + CJ.previous_label + " issue"]);
+      if (block.models.some(function (m) { return any(m.skill); })) kinds.push(["skill", "Past skill"]);
       if (kinds.length) sel.k = kinds[0][0];
     }
     function draw() {
@@ -1080,14 +1123,19 @@ window.STAGE.onRender = function (sel) {
       if (!fs.some(function (it) { return it[0] === sel.f; })) sel.f = fs[0][0];
       var ps = periodItems.filter(function (it) { return !h || it[0] in h[sel.f]; });
       if (ps.length && !ps.some(function (it) { return it[0] === sel.p; })) sel.p = ps[0][0];
-      // the kind row only where there is a change to show: without one the card is the anomaly, as its heading says
-      if (kinds.some(function (it) { return it[0] === "chg"; })) pills(document.getElementById(state.kind), kinds, sel.k, function (v) { sel.k = v; draw(); });
+      // the kind row only where there is more than the anomaly to show
+      if (kinds.length > 1) pills(document.getElementById(state.kind), kinds, sel.k, function (v) { sel.k = v; draw(); });
       pills(document.getElementById(state.model), models.map(function (m) { return [m.id, m.label]; }), sel.m, function (v) { sel.m = v; draw(); });
       pills(document.getElementById(state.field), fs, sel.f, function (v) { sel.f = v; draw(); });
       pills(document.getElementById(state.period), ps, sel.p, function (v) { sel.p = v; draw(); });
+      // the multi-model maps are also drawn closer in; one system's cover the world
+      var views = sel.m === "mmm" && block.regions ? Object.keys(block.regions).map(function (k) { return [k, block.regions[k]]; }) : [];
+      var vh = document.getElementById(state.view);
+      vh.hidden = !views.length;
+      pills(vh, views, sel.r, function (v) { sel.r = v; draw(); });
       img.innerHTML = !ps.length ? "" : '<img loading="lazy" src="/assets/sst/c3s/' + prefix + sel.m + "_" + sel.f + "_" +
-        (sel.k ? sel.k + "_" : "") + sel.p + '.webp?v=' + (CJ.issue || "") + '" alt="' + mod.label +
-        (sel.k ? ", change since the previous issue" : "") + '">';
+        (sel.k ? sel.k + "_" : "") + sel.p + (views.length && sel.r !== "world" ? "_" + sel.r : "") + '.webp?v=' + (CJ.issue || "") + '" alt="' + mod.label +
+        (sel.k === "chg" ? ", change since the previous issue" : sel.k ? ", skill of past forecasts" : "") + '">';
       var u = document.getElementById(state.updated);
       if (u) u.textContent = own + " issue" + (stale ? " (previous)" : "");
     }
@@ -1109,13 +1157,60 @@ window.STAGE.onRender = function (sel) {
   window.C3S_FLAG_STALE = function (cardId, issue, label) {
     ready.then(function (j) { if (issue && j.issue && issue !== j.issue) flagStale(cardId, label || issue, j.issue_label || j.issue); }).catch(function () {});
   };
-  Promise.all([ready, terciles]).then(function (both) {
+  // regions, past skill, one season issue by issue, the last forecast (scripts/sst/c3s_look.py)
+  var look = fetch("/assets/sst/data/c3s_look.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  function hideCards(ids) { ids.forEach(function (id) { document.getElementById(id).hidden = true; }); }
+  function glance(L) {
+    var G = L.regions, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    var WORDS = { t2m: ["Warmer", "Colder", "warm", "cold"], tp: ["Wetter", "Drier", "wet", "dry"] };
+    function pct(p) { return p >= 0.995 ? "over 99%" : Math.round(100 * p) + "%"; }
+    function cell(c, key) {
+      var up = c.above > c.below, w = WORDS[key], small = c.skill ? "past skill " + c.r.toFixed(2) : "no proven skill";
+      if (!c.lean) return '<td class="gl-none"><b>No clear lean</b><small>' + small + "</small></td>";
+      var p = up ? c.above : c.below;
+      return '<td class="gl-' + w[up ? 2 : 3] + (p >= 0.7 ? " strong" : "") + (c.skill ? "" : " unproven") + '"><b>' + w[up ? 0 : 1] + " " + pct(p) + "</b><small>" + c.agree + " of " + c.of + " models \u00b7 " + small + "</small></td>";
+    }
+    document.getElementById("glHead").innerHTML = "<b>" + G.period + "</b> \u00b7 chance of the warmest or coldest, wettest or driest third of seasons. One in three is no signal.";
+    var h = "<thead><tr><th>Region</th><th>Temperature</th><th>Rain and snow</th></tr></thead>", was = "";
+    G.rows.forEach(function (r) {
+      if (r.group !== was) { h += '<tbody><tr class="gl-group"><th colspan="3">' + r.group + "</th></tr>"; was = r.group; }
+      h += "<tr><th>" + r.name + "</th>" + cell(r.t2m, "t2m") + cell(r.tp, "tp") + "</tr>";
+    });
+    document.getElementById("glTable").innerHTML = h;
+    document.getElementById("glUpdated").textContent = L.issue_label + " issue";
+  }
+  function pairs(o, keys) { return (keys || Object.keys(o)).map(function (k) { return [k, o[k]]; }); }
+  function stillPicker(ids, rows, src, alt, stamp) {   // rows: [host id, [[value, label], ...]]; one still for each choice
+    var sel = rows.map(function (r) { return r[1][0][0]; });
+    function draw() {
+      rows.forEach(function (r, i) { pills(document.getElementById(r[0]), r[1], sel[i], function (v) { sel[i] = v; draw(); }); });
+      document.getElementById(ids.img).innerHTML = '<img loading="lazy" src="/assets/sst/c3s/' + src(sel) + '" alt="' + alt(sel) + '">';
+      document.getElementById(ids.updated).textContent = stamp;
+    }
+    draw();
+  }
+  look.then(function (L) {
+    if (!L) { hideCards(["glanceCard", "lastCard", "runsMapCard"]); return; }
+    var v = "?v=" + L.issue, views = pairs(L.views);
+    if (L.regions) glance(L); else hideCards(["glanceCard"]);
+    if (L.runs && L.runs.fields) stillPicker({ img: "rmImg", updated: "rmUpdated" }, [["rmTarget", pairs(L.runs.targets)], ["rmField", pairs(L.fields, L.runs.fields)], ["rmView", views]],
+      function (s) { return "c3s_runs_" + s.join("_") + ".webp" + v; }, function (s) { return L.fields[s[1]] + ", " + L.runs.targets[s[0]] + ": the forecast issue by issue"; }, L.issue_label + " issue");
+    else hideCards(["runsMapCard"]);
+    if (L.last && L.last.fields) stillPicker({ img: "lastImg", updated: "lastUpdated" }, [["lastField", pairs(L.fields, L.last.fields)], ["lastView", views]],
+      function (s) { return "c3s_last_" + s.join("_") + ".webp" + v; }, function (s) { return L.fields[s[0]] + ", " + L.last.period + ": forecast and observed"; }, L.last.issue + " issue");
+    else hideCards(["lastCard"]);
+  });
+  Promise.all([ready, terciles, look]).then(function (both) {
     var j = both[0];
     CJ = j;
-    wire("c3sMapCard", { models: j.models, fields: j.fields, periods: j.periods }, "c3s_",
-         { kind: "c3sMapKind", model: "c3sMapModel", field: "c3sMapField", period: "c3sMapPeriod", img: "c3sMapImg", updated: "c3sMapUpdated" });
+    if (both[2] && both[2].issue === j.issue) j.models.forEach(function (m) {
+      var s = both[2].skill[m.id]; if (!s) return;
+      m.skill = {}; Object.keys(s).forEach(function (f) { m.skill[f] = {}; s[f].forEach(function (p) { m.skill[f][p] = 1; }); });
+    });
+    wire("c3sMapCard", { models: j.models, fields: j.fields, periods: j.periods, regions: j.regions }, "c3s_",
+         { kind: "c3sMapKind", model: "c3sMapModel", field: "c3sMapField", period: "c3sMapPeriod", view: "c3sMapView", img: "c3sMapImg", updated: "c3sMapUpdated" });
     wire("c3sTercCard", both[1] || j.terciles, "c3s_terc_",
-         { model: "c3sTercModel", field: "c3sTercField", period: "c3sTercPeriod", img: "c3sTercImg", updated: "c3sTercUpdated" });
+         { model: "c3sTercModel", field: "c3sTercField", period: "c3sTercPeriod", view: "c3sTercView", img: "c3sTercImg", updated: "c3sTercUpdated" });
     var pu = document.getElementById("c3sPlumeUpdated");
     if (pu) pu.textContent = j.issue_label || j.issue || "";
   }).catch(function () {
