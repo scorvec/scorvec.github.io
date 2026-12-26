@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference for reflection_past.py: 500 hPa height and 2 m temperature around the regional reflection events of
+"""Reference for reflection_past.py: 500 hPa height, sea-level pressure and 2 m temperature around the regional reflection events of
 reference/reflection_index.json, over the North Pacific and North America (SECTOR).
 
     python build_reflection_after.py      # -> reference/reflection_after.nc (inputs: ERA5_STORE, committed refs)
@@ -103,7 +103,7 @@ def composites(var: str, onsets: list[pd.Timestamp]) -> xr.Dataset:
 def main() -> int:
     ref = json.loads(BR.OUT.read_text())
     onsets = [pd.Timestamp(e["onset"]) for e in ref["events"]]
-    d = composites("z500", onsets).merge(composites("t2m", onsets), combine_attrs="override")
+    d = xr.merge([composites(v, onsets) for v in ("z500", "slp", "t2m")], combine_attrs="override")
     d.to_netcdf(OUT, encoding={k: {"zlib": True, "complevel": 9} for k in d.data_vars})
     print(f"wrote {OUT.name}, {OUT.stat().st_size // 1024} KB")
     return 0

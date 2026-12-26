@@ -3,8 +3,10 @@
 
     python reflection_past.py [--out-dir assets/sst]
 
-reflection_after_{z500,t2m}.webp  ERA5 around the events' onsets less random dates (reference/reflection_after.nc, from
+reflection_after_{z500,slp,t2m}.webp  ERA5 around the events' onsets less random dates (reference/reflection_after.nc, from
                                   build_reflection_after.py), dotted where significant
+reflection_model.webp             the same events run in AIFS-SUBS with and without the stratosphere's waves
+                                  (reference/reflection_twins.json, from build_reflection_twins.py)
 reflection_events.webp            every event since 1959, a row a winter, and this winter's index so far (reflection_index.
                                   analysis: ERA5, then the AIFS control's analyses)
 assets/site/cards/reflection.webp the homepage card's picture, when it is missing
@@ -30,6 +32,7 @@ import reflection as RI
 REPO = HERE.parents[1]
 FIELDS = {  # name -> title, colour levels, units, colour map
     "z500": ("500 hPa height", np.arange(-90, 91, 15), "m", "RdBu_r"),
+    "slp": ("Sea-level pressure", np.arange(-7, 7.1, 1), "hPa", "RdBu_r"),
     "t2m": ("2 m temperature", np.arange(-3.5, 3.6, 0.5), "K", "RdBu_r"),
 }
 
@@ -37,15 +40,13 @@ FIELDS = {  # name -> title, colour levels, units, colour map
 def sector(fig, at, lat, lon, x, sig, levels, cmap, extent=(192, 300, 22, 76)):
     """One map of the North Pacific and North America: the field in colour, the significant cells dotted -> the fill."""
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
     import house
 
     plate = ccrs.PlateCarree()
     ax = fig.add_subplot(at, projection=ccrs.LambertConformal(central_longitude=-112, standard_parallels=(35, 60)))
     ax.set_extent(extent, plate)
     fill = ax.contourf(lon, lat, x, levels=levels, cmap=cmap, extend="both", transform=plate)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.7, edgecolor=house.INK2)
-    ax.add_feature(cfeature.BORDERS.with_scale("110m"), lw=0.4, edgecolor=house.MUTED)
+    house.outlines(ax)
     house.stipple(ax, lon, lat, sig, transform=plate)
     return ax, fill
 
@@ -57,8 +58,8 @@ def after(out: Path) -> None:
     with xr.open_dataset(RI.REF / "reflection_after.nc") as f:
         d = f.load()
     for k, (name, levels, unit, cmap) in FIELDS.items():
-        fig = plt.figure(figsize=(14.0, 11.2), dpi=112)
-        gs = fig.add_gridspec(2, 2, left=0.03, right=0.97, top=0.87, bottom=0.115, hspace=0.12, wspace=0.04)
+        fig = plt.figure(figsize=(14.0, 11.2), dpi=112, facecolor=house.PAPER)
+        gs = fig.add_gridspec(2, 2, left=0.03, right=0.97, top=0.852, bottom=0.115, hspace=0.12, wspace=0.04)
         for n, (a0, a1) in enumerate(json.loads(d.attrs["windows"])):
             ax, fill = sector(
                 fig, gs[n], d.latitude, d.longitude, d[f"{k}_mean"][n], d[f"{k}_sig"][n].values == 1, levels, cmap
@@ -66,9 +67,63 @@ def after(out: Path) -> None:
             ax.set_title(f"Days {a0} to {a1}" if a0 > 0 else f"The {a1 - a0 + 1} days to onset", loc="left", fontsize=13, fontweight="bold")  # fmt: skip
         bar = fig.colorbar(fill, cax=fig.add_axes([0.25, 0.075, 0.5, 0.018]), orientation="horizontal")
         bar.set_label(f"{name}, difference from random winter dates ({unit})")
-        fig.text(0.03, 0.965, f"{name} around {d.attrs['events']} reflection events, {d.attrs['first']}–{d.attrs['last']}", fontsize=17, fontweight="bold", va="top")  # fmt: skip
-        fig.text(0.03, 0.925, "ERA5, mean of all events; dots where the difference is significant.", fontsize=12, color=house.INK2, va="top")  # fmt: skip
-        save(fig, out / f"reflection_after_{k}.webp")
+        house.masthead(
+            fig,
+            f"ERA5, {d.attrs['events']} EVENTS, {d.attrs['first']}–{d.attrs['last']}",
+            f"{name} around a reflection event, observed",
+            "Mean of all events less random dates in the same months; dots where the difference is significant.",
+        )
+        save(fig, out / f"reflection_after_{k}.webp", house.PAPER)
+
+
+BOXES = {  # reflection_twins.json's boxes -> title, units, half-width of the axis, decimals
+    "alaska": ("Alaska (55–70°N, 140–170°W)\n500 hPa height", "m", 110, 0),
+    "hudson": ("Hudson Bay (52–66°N, 75–95°W)\n500 hPa height", "m", 110, 0),
+    "west": ("Western N. America (45–65°N, 110–135°W)\nsea-level pressure (model: estimated)", "hPa", 5.5, 1),
+}
+ROWS = (  # key, label, colour
+    ("observed", "Observed (ERA5)", "#1f2328"),
+    ("model", "Model", "#a2542b"),
+    ("absorbed", "Model, waves absorbed\nabove 30 hPa", "#a2542b"),
+    ("waves_more", "Due to those waves", "#6f6b64"),
+)
+AT = (0, 1, 2, 3.35)  # their heights
+
+
+def model(out: Path) -> None:
+    """Days 7-13 after the events less their matched dates, observed and in the model with and without the stratosphere's
+    waves: the mean and its 95 % range, filled where the range leaves zero out."""
+    import house
+    import matplotlib.pyplot as plt
+
+    d = json.loads((RI.REF / "reflection_twins.json").read_text())
+    fig = plt.figure(figsize=(14.0, 6.6), dpi=112, facecolor=house.PAPER)
+    gs = fig.add_gridspec(1, 3, left=0.175, right=0.98, top=0.7, bottom=0.115, wspace=0.09)
+    for n, (k, (title, unit, half, places)) in enumerate(BOXES.items()):
+        ax = fig.add_subplot(gs[n])
+        ax.set_facecolor(house.PAPER)
+        for y, (row, _, colour) in zip(AT, ROWS, strict=True):
+            m, lo, hi = d["boxes"][k][row]
+            ax.plot([lo, hi], [y, y], color=colour, lw=3, solid_capstyle="butt", zorder=3)
+            ax.plot([m], [y], "o", ms=12, mfc=colour if lo * hi > 0 else house.PAPER, mec=colour, mew=2.2, zorder=4)
+            ax.text(m, y - 0.21, f"{m:+.{places}f}".replace("-", "−"), ha="center", va="bottom", fontsize=11.5, fontweight="semibold", color=house.INK)  # fmt: skip
+        ax.axvline(0, color=house.INK2, lw=1, zorder=1)
+        ax.axhline(2.68, color=house.RULE, lw=1, zorder=1)
+        ax.set_xlim(-half, half)
+        ax.set_ylim(3.75, -0.6)
+        ax.set_yticks(AT, [r[1] for r in ROWS] if n == 0 else [""] * 4, fontsize=11)
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="y", visible=False)
+        ax.set_title(title, loc="left", fontsize=11.5, fontweight="bold")
+        ax.set_xlabel(f"event less matched date ({unit})")
+    a, b = d["days"]
+    house.masthead(
+        fig,
+        f"ERA5 AND AIFS-SUBS, {d['pairs']} EVENTS SINCE 1959",
+        f"Days {a} to {b} after a reflection event, observed and in the model",
+        "Difference from dates with the same 500 hPa height over Alaska the week before. Bars: 95 % range; filled dots: the range leaves zero out.",
+    )
+    save(fig, out / "reflection_model.webp", house.PAPER)
 
 
 def season_day(t: pd.Timestamp) -> int:
@@ -125,11 +180,11 @@ def events(out: Path) -> None:
     save(fig, out / "reflection_events.webp")
 
 
-def save(fig, path: Path) -> None:
+def save(fig, path: Path, ground: str = "white") -> None:
     import matplotlib.pyplot as plt
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=112, facecolor="white", pil_kwargs={"quality": 88, "method": 6})
+    fig.savefig(path, dpi=112, facecolor=ground, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
     print(f"wrote {path}")
 
@@ -165,6 +220,7 @@ def main() -> int:
     a = ap.parse_args()
     house.apply()
     after(a.out_dir)
+    model(a.out_dir)
     events(a.out_dir)
     card(a.card)
     return 0
