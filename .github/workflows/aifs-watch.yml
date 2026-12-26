@@ -1,0 +1,36 @@
+name: AIFS watch
+
+# Daily check of ECMWF's Hugging Face account for a new AIFS model, or a change to the AIFS-SUBS checkpoint or package
+# versions this site runs (scripts/watch/aifs.py). Anything new opens one issue labelled aifs that mentions the repository
+# owner. Two slots a day, because some scheduled runs are dropped; a signal is reported once.
+on:
+  schedule:
+    - cron: '41 5 * * *'
+    - cron: '41 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: aifs-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/watch
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Check ECMWF's models; open an issue for anything new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WATCH_MENTION: ${{ github.repository_owner }}
+        run: python scripts/watch/aifs.py --issues

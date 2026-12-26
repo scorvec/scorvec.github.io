@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 
 BASELINE = Path(__file__).resolve().parent / "gfs_v17_baseline.json"
-LABEL = "gfs-v17"
+LABEL, SUBJECT, SCRIPT = "gfs-v17", "GFS v17", "gfs_v17.py"  # aifs.py sets its own, with BASELINE and SOURCES
 UA = {"User-Agent": "scorvec-gfs-watch/1.0 (+https://scorvec.com)"}
 NWS = "https://www.weather.gov/notification/"
 NCO = "https://www.nco.ncep.noaa.gov/pmb/changes/"
@@ -123,21 +123,21 @@ def issue_ids() -> set[str]:
 
 
 def open_issue(new: list[dict]) -> None:
-    gh("label", "create", LABEL, "--force", "--color", "1d76db", "--description", "GFS v17 upgrade watch")
+    gh("label", "create", LABEL, "--force", "--color", "1d76db", "--description", f"{SUBJECT} watch")
     lines = [f"- {s['title']}\n  {s['url']}" for s in new]
     mention = os.environ.get("WATCH_MENTION", "")
     body = "\n".join(
         [
-            "New signals about the GFS v17 upgrade:",
+            f"New signals about {SUBJECT}:",
             "",
             *lines,
             "",
-            (f"@{mention} " if mention else "") + "(found by scripts/watch/gfs_v17.py)",
+            (f"@{mention} " if mention else "") + f"(found by scripts/watch/{SCRIPT})",
             "",
             *(f"<!-- watch-id: {s['id']} -->" for s in new),
         ]
     )
-    title = f"GFS v17 watch: {new[0]['title'][:150]}" + (f" (+{len(new) - 1} more)" if len(new) > 1 else "")
+    title = f"{SUBJECT} watch: {new[0]['title'][:150]}" + (f" (+{len(new) - 1} more)" if len(new) > 1 else "")
     print(gh("issue", "create", "--title", title, "--body", body, "--label", LABEL).strip())
 
 
