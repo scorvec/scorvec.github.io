@@ -6,7 +6,7 @@
   oisst.nc    OISST v2.1 monthly means at 0.25 degree (NOAA PSL)
   ersst6.nc   ERSSTv6 at 2 degrees (NOAA PSL), the record of CPC's official ONI and RONI
   ersst5.nc   ERSSTv5, its predecessor (NOAA PSL)
-  tao.csv     monthly temperatures of the TAO/TRITON buoys (PMEL, through CoastWatch ERDDAP)
+  tao.csv     monthly temperatures of the TAO/TRITON buoys (PMEL, through CoastWatch ERDDAP, 26 December 2026; kept beside the study)
   mur.json    daily Niño-3.4 temperature of NASA's MUR analysis (release mur-series-v1)
 
 OISST is averaged onto ERSST's 2-degree cells before the two are compared; at a buoy each is interpolated to its position.
@@ -288,7 +288,7 @@ def main() -> None:
         "buoys_past_months": {"n": int((miss.index.year < NOW).sum()), "sd": r3(miss[miss.index.year < NOW].std()), "mean": r3(miss[miss.index.year < NOW].mean())},
         "buoys_equator": {str(k): r3(v) for k, v in equator.iterrows()},
         "beyond": {y: {"r": round(float(x.corr().iloc[0, 1]), 2), "slope": round(float(np.polyfit(x["margin"], x["gap"], 1)[0]), 2),
-                       "bins": {str(k): [round(v["mean"], 2), int(v["size"])] for k, v in x.groupby(pd.cut(x["margin"], [-9, 0, 0.5, 1, 1.5, 9]), observed=False)["gap"].agg(["mean", "size"]).iterrows()}}
+                       "bins": {str(k): [round(v["mean"], 2), int(v["size"])] for k, v in x.groupby(pd.cut(x["margin"], [-9, 0, 0.5, 1, 1.5, 9]), observed=False)["gap"].agg(["mean", "size"]).iterrows() if v["size"]}}
                    for y, x in tables.items()},
     }  # fmt: skip
     (args.out / "numbers.json").write_text(json.dumps(numbers, indent=1, ensure_ascii=False) + "\n")

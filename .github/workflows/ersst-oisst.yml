@@ -38,8 +38,7 @@ jobs:
           big=$!
           curl -sSfL --retry 3 --max-time 600 -o ersst6.nc $psl/noaa.ersst.v6/sst.mnmean.nc
           curl -sSfL --retry 3 --max-time 600 -o ersst5.nc $psl/noaa.ersst.v5/sst.mnmean.nc
-          curl -sSfL --retry 3 --max-time 300 -g -o tao.csv \
-            "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/pmelTaoMonSst.csv?station,longitude,latitude,time,T_25,QT_5025"
+          cp ../studies/ersst-oisst/tao.csv .
           gh release download mur-series-v1 -R "$GITHUB_REPOSITORY" -p nino34_series.json -O mur.json
           wait $big
           ls -la
