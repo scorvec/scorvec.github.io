@@ -196,6 +196,14 @@ GUIDES = [
         "normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.",
     ),
     dict(
+        slug="cloud-albedo",
+        title="Global cloud cover, albedo and energy imbalance: methods",
+        page="/cloud-albedo.html",
+        name="cloud cover and albedo page",
+        desc="How the global cloud cover and albedo figures are made from NASA's CERES satellites: what each quantity is, the "
+        "normals, the monthly maps, how trends are tested, and the limits of the record.",
+    ),
+    dict(
         slug="asos5",
         title="Five-minute airport temperatures (ASOS): methods",
         page="/asos5.html",

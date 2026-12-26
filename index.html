@@ -300,6 +300,7 @@
   .th[data-topic="circulation"] { --acc: #5b4a8a; }
   .th[data-topic="outlooks"] { --acc: #3f6b3a; }
   .th[data-topic="observations"] { --acc: #8a6a1c; }
+  .th[data-topic="climate"] { --acc: #9a3f4c; }
   .th[data-topic="research"] { --acc: #4f5d65; }
   .th-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 1.1rem;
              padding-bottom: 0.55rem; margin-bottom: 0.9rem; border-bottom: 2px solid var(--acc); }
@@ -499,6 +500,19 @@
                 <ul>
                   <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
                   <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Climate</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
                   <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
                 </ul>
               </div>
@@ -506,8 +520,8 @@
           </div>
         </li>
         <li class="sh-item sh-has-menu">
-          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Studies</button>
-          <div class="sh-menu sh-menu--cols" id="sh-g6">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Studies</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g7">
             <div class="sh-col">
               <div>
                 <h3>Studies</h3>
@@ -651,6 +665,12 @@
         <a class="card" href="/asos5.html"><img src="/assets/site/cards/asos5.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Five-minute airport observations</span><span class="c-note">22 major US airports, live</span><span class="c-when">Live</span></a>
         <a class="card" href="/records.html"><img src="/assets/site/cards/records.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Global temperature records</span><span class="c-note">Yesterday's, and today's so far</span><span class="c-when">Hourly</span></a>
         <a class="card" href="/snow.html"><img src="/assets/site/cards/snow.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Snow cover and depth</span><span class="c-note">IMS, ERA5 and SNODAS, against normal</span><span class="c-when">Daily</span></a>
+      </div>
+    </section>
+    <section class="th" data-topic="climate">
+      <header class="th-head"><h3>Climate</h3><p>How the planet and the United States have changed over the instrumental record</p></header>
+      <div class="cards">
+        <a class="card" href="/cloud-albedo.html"><span class="c-name">Cloud cover and albedo</span><span class="c-note">The planet's reflectivity since 2000</span><span class="c-when">Monthly</span></a>
         <a class="card" href="/climate.html"><img src="/assets/site/cards/climate.webp" alt="" loading="lazy" decoding="async"><span class="c-name">US climate trends</span><span class="c-note">Every county and month since 1895</span><span class="c-when">Monthly</span></a>
       </div>
     </section>

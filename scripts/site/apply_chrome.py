@@ -33,8 +33,8 @@ REPO = Path(__file__).resolve().parents[2]
 # stratosphere.html#...) that belong together share one entry, and the page's own section bar reaches the rest.
 PRODUCTS = [
     # SUBJECT-FIRST: Models (the maps and how the models score) / Weather patterns (days 1-15 outside the tropics,
-    # and the global budgets) / Tropics / Stratosphere / Long range / Observations / Studies. Lead time and kind of page
-    # only split a menu into its columns. The tropical-cyclone products are diagnostic only. Products only (the
+    # and the global budgets) / Tropics / Stratosphere / Long range / Observations / Climate / Studies. Lead time and
+    # kind of page only split a menu into its columns. The tropical-cyclone products are diagnostic only. Products only (the
     # person, the explainers and the methods live in PERSONAL) and never a group called "Weather" or "Research".
     # One page with a model switch holds GEPS and GEFS (?model=gefs); stratosphere.html holds every stratosphere
     # forecast, strat-record.html the QBO tracker, the analyses and the history.
@@ -408,6 +408,25 @@ PRODUCTS = [
                         "Daily",
                         "IMS, ERA5 and SNODAS, against normal",
                     ),
+                ],
+            ),
+        ],
+    ),
+    (
+        "Climate",
+        "How the planet and the United States have changed over the instrumental record",
+        [
+            (
+                "Long-term change",
+                [
+                    (
+                        "/cloud-albedo.html",
+                        "Cloud cover and albedo",
+                        "How cloudy and how reflective the planet is, month by month since 2000, from NASA's CERES satellites: global albedo, cloud "
+                        "cover, absorbed sunlight and energy imbalance, with maps against normal and where the trends are significant.",
+                        "Monthly",
+                        "The planet's reflectivity since 2000",
+                    ),
                     (
                         "/climate.html",
                         "US climate trends",
@@ -583,6 +602,7 @@ PAGES = [
     dict(path="ar.html", mode="after-body"),
     dict(path="records.html", mode="after-body"),  # yesterday's station records (scripts/records, records.yml)
     dict(path="snow.html", mode="after-body"),  # snow monitor (scripts/snow, snow.yml)
+    dict(path="cloud-albedo.html", mode="after-body"),  # CERES cloud and albedo (scripts/radiation, radiation.yml)
     dict(path="models.html", mode="after-body"),  # short-range model viewer (scripts/models), WebGL
     dict(path="samerica-models.html", mode="after-body"),  # South America viewer (scripts/models/samerica.py), WebGL
     dict(path="strat-models.html", mode="after-body"),  # stratosphere viewer (scripts/models/strat_maps.py), WebGL
@@ -874,6 +894,7 @@ HOME_ACCENT = {
     "Stratosphere": "circulation",
     "Long range": "outlooks",
     "Observations": "observations",
+    "Climate": "climate",
     "Studies": "research",
 }
 # One large card per theme, shown first in its section.
