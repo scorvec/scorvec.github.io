@@ -771,7 +771,7 @@ window.loadPlotly = function () {
     var lastX = x[x.length - 1], p = prelim(lastX);
     render(traces, x[0], lastX, false, { shapes: p.shapes, ann: p.ann, ends: abs ? ["nino34"] : ["rel", "oni", "nino34"],
                                          edge: p.shapes.length ? state.data.final_through : null });
-    note((abs ? "" : "Niño-3.4 minus the tropical mean is a daily value, not the official RONI, which is a 3-month index. ") +
+    note((abs ? "" : "Niño-3.4 minus the tropical mean is a daily value, not the official RONI. The strength labels (weak to very strong) apply only to 3-month means. ") +
          (p.shapes.length ? "The shaded strip on the right is preliminary OISST, final after about two weeks." : ""));
   }
   function drawMonthly() {
