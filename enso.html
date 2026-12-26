@@ -489,7 +489,7 @@ window.STAGE = {
             // the convection and wave views live on the tropical waves page
             olr: "/tropical-waves.html#olr", waves: "/tropical-waves.html#waves", trackers: "/tropical-waves.html#trackers", kelvin: "/tropical-waves.html#kelvin"},
   groups: [
-  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, with and without the tropical mean"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","daily, beyond ENSO"]]},
+  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, with and without the tropical mean"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","estimated daily, beyond ENSO"]]},
   {label: "1 km satellite SST", ico: "\u{1F6F0}", items: [["mur","1 km satellite SST loop","cold tongue since onset"],["mur34","1 km satellite Niño-3.4","against OISST"]]},
   {label: "Atmospheric response", ico: "\u{1F32C}", items: [["soi","Southern Oscillation Index","hourly, forecast, equatorial"],["soirec","SOI against the record","monthly and daily records"],["soi_seas","Seasonal SOI outlook","SEAS5, SOI and Equatorial SOI"],["mei","MEI.v2 nowcast","daily, analogs, history"],["ascat","ASCAT wind map","scatterometer, daily"],["eqwind","Zonal wind Hovmöller","equatorial strip, since 1 March"],["wwb","Westerly wind bursts","Tarawa monitor, past onsets"],["wind10","10 m wind forecast","ensembles and single runs, to day 15"],["heatrel","Heat given to the atmosphere","surface heat fluxes, against past El Niños"]]},
   {label: "Subsurface", ico: "\u{1F30A}", items: [["subtemp","Temperature section","TAO/TRITON, raw and detrended"],["hc","Heat content vs analogs","0–300 m, 1997 · 2015 · 2023"],["winddown","El Niño wind-down clock","peak, discharge, end against past events"],["okelvin","Ocean Kelvin waves","sea level, arrival dates"],["xsec","Cross-section vs analogs","same week of each event"],["cur_map","Surface currents","tropical Pacific"],["cur_sec","Undercurrent section","zonal current with depth"],["cur_hov","Current Hovmöller","equatorial strip"]]},
@@ -517,7 +517,7 @@ window.STAGE = {
           cap: function () { return "LongPaddock monthly and daily SOI, 1887–1989 base."; }},
   mei: {label: "MEI.v2 daily nowcast", a: {label: "View", items: [["nowcast","Nowcast"],["analogs","Analogs"],["history","History"],["validation","Validation"]]},
           img: function (a) { return "assets/sst/mei/mei_" + a + ".webp?v=327e08ec0307"; }, about: "about-mei", fit: false,
-          cap: function (a) { return {nowcast: "Daily estimate of NOAA's MEI.v2.", analogs: "Past events with the closest MEI path.", history: "Against the full MEI record.", validation: "The same nowcast run over 2015–16, against the official values."}[a]; }},
+          cap: function (a) { return {nowcast: "Estimated daily; NOAA's MEI.v2 is a 2-month index.", analogs: "Past events with the closest MEI path.", history: "Against the full MEI record.", validation: "The same nowcast run over 2015–16, against the official values."}[a]; }},
   okelvin: {label: "Ocean Kelvin waves", a: {label: "View", items: [["hov","Along the equator, with arrivals"],["map","Map, since March"]]},
           frame: function (a) { return a === "map" ? "sst_anim.html?embed=1&manifest=okelvin_manifest.json&region=okelvin" : null; },
           img: function () { return "assets/sst/ocean_kelvin.webp?v=202612262054"; }, ratio: function () { return "1652/560"; },
@@ -1033,10 +1033,10 @@ window.loadPlotly = function () {
       ]);
       extra = { ends: ["nino34"] };
     } else {
-      var roni = s("roni", "anom");
+      var roni = s("roni", "anom"), est = H.provisional_after ? ", then our estimate" : "";
       traces = fills("roni", x, roni).concat([
-        line("roni", x, roni, "RONI (CPC official)", RC.roni, { width: 2, graded: true, short: "RONI" }),
-        line("oni", x, s("oni", "anom"), "ONI (CPC official)", RC.oni, { width: 1.5, short: "ONI" }),
+        line("roni", x, roni, "RONI (CPC official" + est + ")", RC.roni, { width: 2, graded: true, short: "RONI" }),
+        line("oni", x, s("oni", "anom"), "ONI (CPC official" + est + ")", RC.oni, { width: 1.5, short: "ONI" }),
         line("nino34", x, s("nino34", "anom"), "Niño-3.4", RC.nino34, { width: 1.1, hidden: true }),
         line("nino4", x, s("nino4", "anom"), "Niño-4", RC.nino4, { width: 1.1, hidden: true }),
         line("nino3", x, s("nino3", "anom"), "Niño-3", RC.nino3, { width: 1.1, hidden: true }),

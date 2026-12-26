@@ -40,12 +40,24 @@ DATA = REPO / "assets" / "sst" / "data"
 RUNS = DATA / "runs"
 FIGS = REPO / "assets" / "sst" / "runs"
 KEEP_DAYS = 30
+WARMING_MONTHS = (
+    11,
+    12,
+    1,
+    2,
+    3,
+)  # a sudden warming begins in these (Charlton and Polvani 2007); later is the final warming
 SHOW = 8  # four days of 00/12Z runs (two of AIFS-ENS and GEFS, which run at 00, 06, 12 and 18Z)
 CHANGE = (6, 15)  # days of the newest run whose mean change against the run 24 h earlier is printed
 MODEL_LABEL = {"aifs": "AIFS-ENS", "aifsc": "AIFS-ENS control", "aifs1": "AIFS single", "ifs": "IFS-ENS", "hres": "IFS control",
                "gefs": "GEFS", "geps": "GEPS", "gdps": "GDPS", "geosfp": "GEOS FP", "gfs": "GFS", "geos": "GEOS FP",
                "aifssubs": "AIFS-SUBS"}  # fmt: skip
 MODEL_COLOUR = palette.MODEL
+
+
+def in_season(days: pd.DatetimeIndex) -> np.ndarray:
+    """Whether a reversal on each day can be a sudden warming."""
+    return np.isin(days.month, WARMING_MONTHS)
 
 
 @dataclass

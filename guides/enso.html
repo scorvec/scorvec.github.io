@@ -425,8 +425,9 @@ removed) projected onto the ERSST-derived PDO pattern and calibrated to NCEI's
 published monthly scale. Read it as a record of the atmosphere more than a driver of it: the Aleutian low and ENSO
 build most of the PDO within weeks, and its own forced effect on weather is small (see <i>The PDO: mostly
 driven by the atmosphere</i> under Impacts). The <b class="key" style="--key:#e8c04d">Indian Ocean Dipole</b> is the
-west-minus-east tropical Indian Ocean gradient (DMI, on Saji's boxes); events beyond &plusmn;0.4&thinsp;&deg;C
-shift Australian and East-African rainfall and often lean on ENSO. The
+west-minus-east tropical Indian Ocean gradient (DMI, on Saji's boxes); an event is a DMI held beyond &plusmn;0.4&thinsp;&deg;C
+for weeks, not a day past it. Events shift Australian and East-African rainfall and often lean on ENSO. The PDO is a monthly
+index and the DMI is usually quoted by the week or month, so the daily lines are estimates, not the published indices. The
 <b>Atlantic</b> set tracks the Atlantic Ni&ntilde;o (ATL3),
 the Tropical South Atlantic index, the subtropical dipole (SASD), and the
 <b class="key" style="--key:#ff8b7a">Tropical North Atlantic (TNA)</b> &mdash; the box average over
@@ -467,7 +468,7 @@ structure as analysis, not direct observation.</p>
 <section id="soi_h" data-fig="soi/hourly">
 <h3>Southern Oscillation Index: SOI, hourly estimate</h3>
 <p class="open"><a href="/enso.html#soi/hourly">Open this figure</a></p>
-<p>The Southern Oscillation Index is a Troup standardisation of the Tahiti-minus-Darwin sea-level-pressure difference. It is published only monthly, and even LongPaddock's daily version lags 1&ndash;2 days. This estimates it in near-real time from the hourly QNH in the Darwin (YPDN) and Tahiti / Faa&rsquo;a (NTAA) airport METARs, updated hourly by a GitHub Action.</p>
+<p>The Southern Oscillation Index is a Troup standardisation of the Tahiti-minus-Darwin sea-level-pressure difference. The SOI is usually quoted as a monthly value; LongPaddock also publishes a daily one, 1&ndash;2 days behind. This estimates it in near-real time from the hourly QNH in the Darwin (YPDN) and Tahiti / Faa&rsquo;a (NTAA) airport METARs, updated hourly by a GitHub Action.</p>
 <p><b>The formula (the Troup SOI, after Troup 1965, as LongPaddock computes it):</b></p>
 <p style="text-align:center; font-size:1.08em; margin:.35em 0 .15em">
 SOI = 10 &times; ( P<sub>diff</sub> &minus; <span style="border-top:1px solid; padding-top:1px">P<sub>diff</sub></span> ) &divide; &sigma;<sub>diff</sub>

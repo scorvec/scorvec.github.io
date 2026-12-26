@@ -786,7 +786,7 @@ def render_daily_three_metrics(n34, trop, out_path):
     t = pd.to_datetime(n34.index)
 
     fig, ax = plt.subplots(figsize=(12, 4.2), dpi=100)
-    ax.plot(t, n34.values, color="#d9402a", lw=1.5, label="Ni\u00f1o-3.4 anomaly (ONI-like)")
+    ax.plot(t, n34.values, color="#d9402a", lw=1.5, label="Ni\u00f1o-3.4 anomaly")
     ax.plot(t, trop.values, color="#2a8a4a", lw=1.5, label="Tropical-mean (20\u00b0S\u201320\u00b0N)")
     ax.plot(t, rel.values, color="#2b6fd6", lw=1.8, label="Relative = Ni\u00f1o-3.4 \u2212 tropical")
 
@@ -967,9 +967,11 @@ def render_pdo_daily(pdo, out_path):
     ax.plot(t, pdo.values, color="#555", lw=0.7, alpha=0.8, label="daily")
     ax.plot(t, sm.values, color="#141414", lw=2.0, label="31-day mean")
     _style_mode_axes(ax, t)
-    ax.set_ylabel("PDO index", fontsize=11)
+    ax.set_ylabel("On the PDO's scale", fontsize=11)
     span = f"{t[0]:%b %Y} – {t[-1]:%b %d, %Y}"
-    ax.set_title(f"Daily Pacific Decadal Oscillation — {span}", fontsize=11, loc="left", pad=8)
+    ax.set_title(
+        f"Pacific Decadal Oscillation pattern, estimated daily from OISST — {span}", fontsize=11, loc="left", pad=8
+    )
     legend_headroom(ax, ax.legend(loc="upper left", fontsize=8, framealpha=0.85, ncols=2))
     latest_box(ax, f"latest daily {pdo.iloc[-1]:+.2f}   31-day {sm.dropna().iloc[-1]:+.2f}")
     fig.text(
@@ -977,8 +979,8 @@ def render_pdo_daily(pdo, out_path):
         0.005,
         "Daily OISST v2.1 anomalies (global-mean removed) projected onto the "
         "ERSST v5 North Pacific EOF pattern, calibrated to NCEI's monthly PDO "
-        "(r=0.96, 1950–present). Daily values are noisier than the published "
-        "monthly index.",
+        "(r=0.96, 1950–present). The PDO itself is a monthly index; these daily "
+        "values are not it.",
         **_MODE_FOOTNOTE_KW,
     )
     mark_prelim(ax)
@@ -1001,7 +1003,7 @@ def render_iod_daily(w_ser, e_ser, out_path):
     _style_mode_axes(ax, t)
     ax.set_ylabel("SST anomaly (°C)", fontsize=11)
     span = f"{t[0]:%b %Y} – {t[-1]:%b %d, %Y}"
-    ax.set_title(f"Daily Indian Ocean Dipole — {span}", fontsize=11, loc="left", pad=8)
+    ax.set_title(f"Indian Ocean Dipole, estimated daily from OISST — {span}", fontsize=11, loc="left", pad=8)
     legend_headroom(ax, ax.legend(loc="upper left", fontsize=8, framealpha=0.85, ncols=3))
     latest_box(ax, f"latest DMI {dmi.iloc[-1]:+.2f} °C")
     fig.text(
@@ -1009,7 +1011,7 @@ def render_iod_daily(w_ser, e_ser, out_path):
         0.005,
         "Daily cosine-weighted box means from NOAA OISST v2.1 (anomalies vs "
         "1991–2020) · Saji DMI · ±0.4 °C dashed = BOM "
-        "event threshold · daily values are noisier than weekly/monthly DMI.",
+        "event threshold, which has to be held for weeks to count as an event.",
         **_MODE_FOOTNOTE_KW,
     )
     mark_prelim(ax)
@@ -1030,7 +1032,7 @@ def render_satl_daily(atl3, tsa, sasd, tna, out_path):
     _style_mode_axes(ax, t)
     ax.set_ylabel("SST anomaly (°C)", fontsize=11)
     span = f"{t[0]:%b %Y} – {t[-1]:%b %d, %Y}"
-    ax.set_title(f"Daily Atlantic Indices — {span}", fontsize=11, loc="left", pad=8)
+    ax.set_title(f"Atlantic indices, estimated daily from OISST — {span}", fontsize=11, loc="left", pad=8)
     legend_headroom(ax, ax.legend(loc="upper left", fontsize=8, framealpha=0.85, ncols=2))
     readout = (
         f"latest  ATL3 {atl3.iloc[-1]:+.2f}   TSA {tsa.iloc[-1]:+.2f}   "

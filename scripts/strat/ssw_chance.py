@@ -42,9 +42,9 @@ def newest(model: str) -> dict | None:
 
 
 def chance(run: dict) -> pd.Series:
-    """The share of members easterly on some day up to each date, in per cent."""
+    """The share of members easterly on some November-March day up to each date, in per cent."""
     later = run["valid"] > run["init"].normalize()
-    hit = (np.array(run["u"], float)[:, later] < 0).cumsum(1) > 0
+    hit = ((np.array(run["u"], float)[:, later] < 0) & SS.RR.in_season(run["valid"][later])).cumsum(1) > 0
     return pd.Series(100 * hit.mean(0), run["valid"][later])
 
 

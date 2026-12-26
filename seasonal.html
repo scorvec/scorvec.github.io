@@ -529,12 +529,12 @@
       <div class="chip"><div class="l">CanSIPS (ECCC)</div><div class="v neut">&mdash;</div><div class="s">loading the feed&hellip;</div></div>
     </div>
     <div class="controls" data-l="Index">
-      <button class="pill on" data-idx="n34">Ni&ntilde;o-3.4 (&rarr; ONI)</button>
-      <button class="pill" data-idx="roni">RONI</button>
+      <button class="pill on" data-idx="n34">Ni&ntilde;o-3.4</button>
+      <button class="pill" data-idx="roni">Relative Ni&ntilde;o-3.4</button>
     </div>
     <div class="controls" data-l="Show">
       <button class="pill on" data-sm="0">Monthly</button>
-      <button class="pill" data-sm="1">3-month (ONI convention)</button>
+      <button class="pill" data-sm="1">3-month (ONI, RONI)</button>
     </div>
     <div class="map-grid" id="csPlumeChart"></div>
     <div class="chart-card-footer"><span class="chart-updated" id="csPlumeUpdated">&mdash;</span></div>
@@ -1373,7 +1373,7 @@ window.STAGE.onRender = function (sel) {
     var V = null; Object.keys(st.cd.issues).sort().reverse().some(function (k2) { V = st.cd.issues[k2].validation; return !!V; });
     var chips = [
       { l: "CanSIPS issue " + E.issue, v: nM + " members", s: "12 monthly leads · posted " + (E.posted_utc || "").slice(0, 10), cls: "neut" },
-      { l: "Peak " + (useR ? "RONI" : "Niño-3.4") + " · " + valid[pk.i] + (pk.i >= NC3S ? " (CanSIPS only)" : ""), v: fmt(pk.v) + " °C",
+      { l: "Peak month, " + (useR ? "relative Niño-3.4" : "Niño-3.4") + " · " + valid[pk.i] + (pk.i >= NC3S ? " (CanSIPS only)" : ""), v: fmt(pk.v) + " °C",
         s: "members P10–P90: " + fmt(pool[Math.floor(0.1 * (pool.length - 1))], 1) + " … " + fmt(pool[Math.ceil(0.9 * (pool.length - 1))], 1), cls: pk.v >= 0.5 ? "warm" : "neut" },
       { l: "Month 12 · " + last, v: fmt(q.mean[q.mean.length - 1]) + " °C", s: "CanSIPS alone; no other system reaches it", cls: "neut" },
       { l: "Check vs C3S copy", v: V ? "≤ " + V[useR ? "rnino" : "n34"].max_abs_diff.toFixed(2) + " °C" : "—", s: V ? "ensemble means, months 1–6, " + V.c3s_issue + " issue" : "no common issue yet", cls: "neut" }

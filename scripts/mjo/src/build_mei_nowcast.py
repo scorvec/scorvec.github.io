@@ -350,7 +350,11 @@ def plot(info, daily: pd.DataFrame, years: list[int], fname="mei_nowcast.webp", 
     ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
     ax.set_ylabel("MEI.v2 (std units)")
-    head = "MEI.v2 daily nowcast" if live else f"MEI.v2 nowcast vs the {years[0]}–{years[-1]} El Niño"
+    head = (
+        "MEI.v2, estimated daily (the index itself is bimonthly)"
+        if live
+        else f"MEI.v2 nowcast vs the {years[0]}–{years[-1]} El Niño"
+    )
     ax.set_title(
         f"{head}  ·  from Niño-3.4, the SOI and the equatorial 850 hPa wind",
         fontsize=11,

@@ -2310,11 +2310,18 @@ window.STAGE = {
     if (!which || which === "hist") { if (D.hist) drawHist(); }
   }
   var WHICH = { cdIdx: "year", cdSmooth: "year", idx: "plume", smooth: "plume", season: "flavour", view: "flavour", evoIdx: "evo", evoSmooth: "evo", histIdx: "hist" };
+  // ONI and RONI are 3-month indices: with monthly values the choice is between the two Niño-3.4 anomalies
+  var IDX_OF = { smooth: "idx", cdSmooth: "cdIdx", evoSmooth: "evoIdx" };
+  function nameIndices(set, threeMonth) {
+    var names = threeMonth ? { n34: "ONI (Niño-3.4)", rnino: "RONI (relative)" } : { n34: "Niño-3.4", rnino: "Relative Niño-3.4" };
+    document.querySelectorAll('main.ef button[data-set="' + set + '"]').forEach(function (o) { o.textContent = names[o.dataset.v]; });
+  }
   document.querySelectorAll("main.ef button[data-set]").forEach(function (b) {
     b.addEventListener("click", function () {
       var k = b.dataset.set, v = b.dataset.v;
       state[k] = (k === "smooth" || k === "evoSmooth" || k === "cdSmooth") ? v === "1" : v;
       b.parentNode.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      if (IDX_OF[k]) nameIndices(IDX_OF[k], state[k]);
       redraw(WHICH[k]);
     });
   });

@@ -782,10 +782,12 @@ def load_subs(folder: Path, base: pd.Timestamp) -> dict:
 
 def _onset_window(u10: pd.DataFrame, init: pd.Timestamp) -> tuple[pd.DataFrame, pd.Series]:
     """(days 1 to SSW_DAYS of the run, the members westerly at its start). A warming BEGINS in the window, as in the
-    record's base rate: a member already easterly at the start is in a warming under way, not a new one."""
+    record's base rate: a member already easterly at the start is in a warming under way, not a new one, and a day
+    outside November-March is not a warming (it counts as westerly)."""
     start = u10[u10.index <= init]
     west = ~((start.iloc[-1] if len(start) else u10.iloc[0]) < 0)  # AIFS-SUBS holds no start state: its first day
-    return u10[(u10.index > init) & (u10.index <= init + pd.Timedelta(days=SSW_DAYS))], west
+    u = u10[(u10.index > init) & (u10.index <= init + pd.Timedelta(days=SSW_DAYS))]
+    return u.where(RR.in_season(u.index)[:, None] | u.isna(), np.inf), west
 
 
 def ssw_chance(u10: pd.DataFrame, init: pd.Timestamp) -> float | None:
@@ -936,7 +938,7 @@ def draw_members(m: str, fc: dict, clim: dict, obs: dict, out: Path) -> bool:
         ax.axvline(init, color="#8a8680", lw=1, zorder=4)
         if key == "u10":
             ax.axhline(0, color="#a33", lw=1.5, zorder=4)
-            ax.text(0.005, 0.04, f"{k} of {n} members{' (control included)' * inc} easterly on some day to day {SSW_DAYS} (red) — easterly here "
+            ax.text(0.005, 0.04, f"{k} of {n} members{' (control included)' * inc} easterly on some day to day {SSW_DAYS} (red) — easterly here, November to March "
                     "= a major sudden warming (the wind criterion)", transform=ax.transAxes, fontsize=8.5, color="#a33", style="italic", zorder=8,
                     bbox={"fc": "white", "ec": "none", "alpha": 0.85, "pad": 1.5})  # fmt: skip
         elif ax.get_ylim()[0] < 0:
@@ -978,7 +980,7 @@ CRITERIA = {
     "u10": (
         "ssw",
         "easterly at 10 hPa / 60°N = a major sudden warming (the wind criterion)",
-        "members easterly on some day to day {d} — easterly here = a major sudden warming (the wind criterion)",
+        "members easterly on some day to day {d} — easterly here, November to March = a major sudden warming (the wind criterion)",
     ),
     "dT10": (
         "wmo",

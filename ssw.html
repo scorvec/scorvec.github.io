@@ -321,7 +321,7 @@
 
       <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
-      <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic high, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance (a negative AO)</div></div>
+      <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic high, after day 15</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">chance (a negative-AO pattern)</div></div>
     </div>
   </div>
 
@@ -530,7 +530,7 @@
     // surface
     var pp = F.p_positive_mean, fw = (F.models[ens.filter(function (m) { return F.models[m]; })[0]] || {}).window;
     var fdays = fw ? span(fw[0], fw[1]) : "after day 15";
-    set("c_sfc_l", "Arctic high, " + fdays); set("c_sfc", pct(pp)); set("c_sfc_s", "chance (a negative AO); normal 50\u00A0%");
+    set("c_sfc_l", "Arctic high, " + fdays); set("c_sfc", pct(pp)); set("c_sfc_s", "chance (a negative-AO pattern); normal 50\u00A0%");
     var likely = pp == null ? null : pp >= 0.65 ? "much more likely than normal" : pp >= 0.55 ? "more likely than normal" : pp > 0.45 ? "about as likely as normal"
       : pp > 0.35 ? "less likely than normal" : "much less likely than normal";
     // the cards and the headline give the Arctic high only when the lower stratosphere is weak too: most ensembles' 100 hPa
