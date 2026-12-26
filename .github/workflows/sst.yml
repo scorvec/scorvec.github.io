@@ -176,12 +176,10 @@ jobs:
       - name: Re-apply the site chrome to the regenerated pages
         run: python scripts/site/apply_chrome.py
 
-      # ENSO forecasts page: this month's observed E and C so far (OISST, projected on the page's E/C
-      # patterns), each model's first-month check and the first-month-corrected view. Reads the
-      # offline-built enso_flavour.json; needs no Copernicus key. Best-effort: on failure the page keeps
-      # the previous day's file.
-      - name: ENSO forecasts, observed E and C so far (OISST)
-        run: python scripts/sst/enso_flavour_obs.py || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "ENSO forecasts, observed E and C" "the previous observed E/C stays"
+      # The last weeks' observed E and C and equator profile (OISST), for the monitor's east-or-central reading and the
+      # ENSO forecasts page. Best-effort: on failure the previous day's file stays.
+      - name: Observed E and C, weekly (OISST)
+        run: python scripts/sst/enso_flavour_obs.py || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Observed E and C, weekly" "the previous observed E/C stays"
 
       # ENSO forecasts page: whether the peak-strength odds show raw or calibrated for this issue's start month, from
       # the committed hindcast test (scripts/sst/reference/enso_peak_calib_MM.json, built by c3s.yml). No Copernicus

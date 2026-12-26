@@ -1,25 +1,10 @@
 #!/usr/bin/env python3
-"""How east-based is it RIGHT NOW? Daily OISST projected on the forecast page's E and C modes.
+"""How east-based is the event right now? Weekly OISST projected on the site's E and C modes.
 
-The monthly ERSST track behind the E-C chart ends at ERSST's newest (provisional) month, while the
-forecast starts in the issue month, so on its own the chart cannot show how far the models' FIRST
-month already departs from what is observed. This step closes the gap every day, in Actions, with
-no Copernicus key:
-
-  1. NOAA OISST v2.1 daily anomalies (1991-2020 base, oisst9120) over the Takahashi box, averaged
-     into the 2-degree ERSST cells the EOFs live on, and projected on the SAME patterns
-     (scripts/sst/reference/enso_flavour_eof.npz, written by c3s_enso_flavour.py).
-     The last few complete months plus the month so far, with the number of days and how many of
-     them are still preliminary.
-  2. The first-month check: each model's forecast for the newest observed month (with at least
-     MIN_DAYS days) against that month so far, for E, C, the warming centre and the Nino boxes.
-  3. A first-month-corrected view: each model's error in that month held constant at every
-     lead, and the page's verdict rule re-run on it (c3s_enso_flavour.season_summary). It rests on
-     the assumption that the offset persists; the page says so, and only the hindcast test in
-     c3s_enso_flavour.py can promote it.
-
-OISST reads the coastal warming stronger than ERSST (August 2026: E +3.7 against +3.2); the page
-marks where the observed track changes dataset.
+NOAA OISST v2.1 daily anomalies (1991-2020 base, oisst9120) over the Takahashi box, averaged into the 2-degree ERSST
+cells the EOFs live on and projected on the patterns of scripts/sst/reference/enso_flavour_eof.npz (written by
+c3s_enso_flavour.py): the last N_WEEKS 7-day means, for the El Nino monitor's east-or-central reading and the equator
+chart of the ENSO forecasts page. Runs daily in Actions; needs no Copernicus key.
 
     python scripts/sst/enso_flavour_obs.py      -> assets/sst/data/enso_flavour_obs.json
 """
@@ -40,21 +25,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import oisst9120 as O
 import c3s_enso_flavour as F
-from enso_models import EXCLUDE_SYSTEMS, EXCLUDE_NOTE
 
 SITE_ROOT = Path(os.environ["SST_SITE_ROOT"]).resolve() if os.environ.get("SST_SITE_ROOT") else HERE.parents[1]
 DATA = SITE_ROOT / "assets" / "sst" / "data"
 OUT = DATA / "enso_flavour_obs.json"
-FL_JSON = DATA / "enso_flavour.json"
 DAILY_JSON = DATA / "enso_daily.json"
-N_MONTHS = 4  # complete months before the current one
 N_WEEKS = 6  # weekly means, the newest ending on the newest day
-MIN_DAYS = 10  # a month needs this many days to stand in for the first-month check
-
-
-def _month_keys(today: pd.Timestamp) -> list[str]:
-    cur = today.to_period("M")
-    return [str(cur - k) for k in range(N_MONTHS, -1, -1)]
 
 
 def _daily_anoms(months: list[str]) -> xr.DataArray:
@@ -141,42 +117,23 @@ def _window(an, sel, lat, lon, grid, eof, final_through) -> dict:
     )
 
 
-def observed(today: pd.Timestamp) -> tuple[list[dict], list[dict]]:
-    """(months, weeks): the last N_MONTHS complete months and the month so far, and N_WEEKS 7-day
-    means ending on the newest day (days after NCEI's final_through are preliminary)."""
+def observed(today: pd.Timestamp) -> list[dict]:
+    """N_WEEKS 7-day means ending on the newest day (days after NCEI's final_through are preliminary)."""
     grid, eof = F.load_eof_reference()
-    months = _month_keys(today)
-    an = _daily_anoms(months)
+    first = today - pd.Timedelta(days=7 * N_WEEKS + 14)  # room for days not yet published
+    an = _daily_anoms([str(m) for m in pd.period_range(first, today, freq="M")])
     lat, lon = an["lat"].values.astype(float), an["lon"].values.astype(float)
-    # calendar days: the NCEI top-up days and PSL's own carry different times of day, and a 7-day window
-    # compared on raw timestamps silently lost one day a week in Actions (2026-09-27)
+    # calendar days: the NCEI top-up days and PSL's own carry different times of day
     t = pd.DatetimeIndex(an["time"].values).normalize()
-    final_through = None
-    if DAILY_JSON.exists():
-        final_through = json.loads(DAILY_JSON.read_text()).get("final_through")
-    out = []
-    for m in months:
-        sel = np.where(t.strftime("%Y-%m") == m)[0]
-        if not sel.size:
-            continue
-        w = _window(an, sel, lat, lon, grid, eof, final_through)
-        ndays = pd.Period(m).days_in_month
-        out.append(dict(month=m, days_in_month=int(ndays), complete=bool(w["days"] >= ndays), **w))
-        print(
-            f"  OISST {m} ({w['days']}/{ndays} d): E {w['E']:+.2f} C {w['C']:+.2f} centre {F._lonlab(w['lon'])} "
-            f"N1+2 {w['n12']:+.2f} N4 {w['n4']:+.2f}",
-            flush=True,
-        )
+    final_through = json.loads(DAILY_JSON.read_text()).get("final_through") if DAILY_JSON.exists() else None
     weeks = []
-    end = t.max()
     for k in range(N_WEEKS - 1, -1, -1):
-        hi = end - pd.Timedelta(days=7 * k)
+        hi = t.max() - pd.Timedelta(days=7 * k)
         lo = hi - pd.Timedelta(days=6)
         sel = np.where((t >= lo) & (t <= hi))[0]
         if len(sel) < 5:
             continue
         w = _window(an, sel, lat, lon, grid, eof, final_through)
-        w["mid"] = str((lo + pd.Timedelta(days=3)).date())
         w["preliminary"] = bool(w["preliminary_days"])
         weeks.append(w)
         print(
@@ -184,209 +141,19 @@ def observed(today: pd.Timestamp) -> tuple[list[dict], list[dict]]:
             + (" (preliminary)" if w["preliminary"] else ""),
             flush=True,
         )
-    return out, weeks
-
-
-def first_month(fl: dict, obs: list[dict]) -> dict | None:
-    """The newest observed month that is also a forecast month and has MIN_DAYS days."""
-    vm = fl["valid_months"]
-    cands = [o for o in obs if o["month"] in vm and o["days"] >= MIN_DAYS]
-    if not cands:
-        return None
-    o = cands[-1]
-    L = vm.index(o["month"])
-    rows = {}
-    for k, m in fl["models"].items():
-        lm = m.get("lead_means")
-        if not lm:
-            Em, Cm = round(float(np.mean(m["lead"]["E"][L])), 2), round(float(np.mean(m["lead"]["C"][L])), 2)
-            lm = {"E": [None] * len(vm), "C": [None] * len(vm)}
-            lm["E"][L], lm["C"][L] = Em, Cm
-        row = {q: (lm[q][L] if q in lm else None) for q in ("E", "C", "lon", "n12", "n34", "n4")}
-        row["dE"] = round(o["E"] - row["E"], 2)
-        row["dC"] = round(o["C"] - row["C"], 2)
-        rows[k] = row
-    return dict(
-        month=o["month"],
-        lead=L + 1,
-        days=o["days"],
-        complete=o["complete"],
-        preliminary_days=o["preliminary_days"],
-        obs={q: o[q] for q in ("E", "C", "lon", "n12", "n34", "n4")},
-        models=rows,
-    )
-
-
-def weights(fl: dict) -> dict | None:
-    """Pooled first-month persistence from c3s_enso_flavour.py's hindcast test for this start month, if run."""
-    ref = F.hindcast_ref_path(int(fl["issue"][5:7]))
-    if not ref.exists():
-        return None
-    hc = json.loads(ref.read_text())
-    return {"season": hc.get("damped"), "lead": hc.get("damped_lead"), "years": [hc["years"][0], hc["years"][-1]]}
-
-
-def corrected(fl: dict, chk: dict) -> tuple[dict, dict]:
-    """The verdict rule on members shifted by each model's first-month error (E and C only).
-
-    With the hindcast test in, the error is weighted by its pooled leave-one-year-out persistence
-    (per season, and per lead for the monthly strips); without it, it is held at full strength and
-    the page says the assumption is untested."""
-    w = weights(fl)
-    res, offs = {}, {"season": {}, "lead": {}, "method": "hindcast-weighted" if w else "full, untested", "weights": w}
-    for k, m in fl["models"].items():
-        d = chk["models"][k]
-        seas = {}
-        offs["season"][k], offs["lead"][k] = {}, []
-        for s, v in m["season"].items():
-            if w and s not in w["season"]:  # a season the hindcast test does not cover: no weighted correction
-                continue
-            bE = w["season"][s]["beta_E"] if w else 1.0
-            bC = w["season"][s]["beta_C"] if w else 1.0
-            oE, oC = round(bE * d["dE"], 3), round(bC * d["dC"], 3)
-            offs["season"][k][s] = {"E": oE, "C": oC}
-            seas[s] = {
-                "E": np.asarray(v["E"], float) + oE,
-                "C": np.asarray(v["C"], float) + oC,
-                "lon": np.asarray(v["lon"], float),
-            }
-            for q in ("n12", "n3", "n34", "n4"):  # the box means are not corrected
-                seas[s][q] = np.full(len(v["E"]), np.nan)
-        for L in range(len(fl["valid_months"])):
-            if L + 1 < chk["lead"]:  # noqa: SIM300  variable L (maths notation), not a constant
-                offs["lead"][k].append({"E": 0.0, "C": 0.0})
-                continue
-            lw = w["lead"].get(str(L + 2 - chk["lead"])) if w else None  # lead relative to the checked month
-            bE = lw["beta_E"] if lw else 1.0
-            bC = lw["beta_C"] if lw else 1.0
-            offs["lead"][k].append({"E": round(bE * d["dE"], 3), "C": round(bC * d["dC"], 3)})
-        res[k] = ({"season": seas}, m["color"])
-    out = {}
-    for s in fl["seasons"]:
-        ev = pd.DataFrame(
-            [
-                dict(label=e["label"], kind=e["kind"], E=e[s]["E"], C=e[s]["C"])
-                for e in fl["events"]
-                if e.get(s) and e[s].get("E") is not None
-            ]
-        )
-        S = F.season_summary(res, s, ev)
-        if S:
-            for q in ("n12", "n3", "n34", "n4"):
-                S["mmm"].pop(q, None)
-                for mm in S["model_means"].values():
-                    mm.pop(q, None)
-        out[s] = S
-    return out, offs
-
-
-def keep_models(fl: dict) -> dict:
-    """fl with the excluded systems removed (the C3S build's JSON may predate the exclusion)."""
-    fl = dict(fl)
-    fl["models"] = {k: v for k, v in fl["models"].items() if k not in EXCLUDE_SYSTEMS}
-    return fl
-
-
-def _events(fl: dict, s: str) -> pd.DataFrame:
-    return pd.DataFrame(
-        [
-            dict(label=e["label"], kind=e["kind"], E=e[s]["E"], C=e[s]["C"])
-            for e in fl["events"]
-            if e.get(s) and e[s].get("E") is not None
-        ]
-    )
-
-
-def _res(fl: dict, shift=None, drop=None) -> dict:
-    """season members per model as season_summary wants them; `shift` {model: {season: {E, C}}}."""
-    res = {}
-    for k, m in fl["models"].items():
-        if k == drop:
-            continue
-        seas = {}
-        for s, v in m["season"].items():
-            if shift is not None and s not in shift.get(k, {}):  # not corrected: kept out of the corrected view
-                continue
-            o = (shift or {}).get(k, {}).get(s, {"E": 0.0, "C": 0.0})
-            seas[s] = {
-                "E": np.asarray(v["E"], float) + o["E"],
-                "C": np.asarray(v["C"], float) + o["C"],
-                "lon": np.asarray(v["lon"], float),
-            }
-            for q in ("n12", "n3", "n34", "n4"):
-                seas[s][q] = np.full(len(v["E"]), np.nan)
-        res[k] = ({"season": seas}, m["color"])
-    return res
-
-
-def summaries(fl: dict, shift=None, drop=None) -> dict:
-    out = {}
-    for s in fl["seasons"]:
-        S = F.season_summary(_res(fl, shift, drop), s, _events(fl, s))
-        if S:
-            # the box means come from the C3S build (members carry none): model by model, and their average
-            lap = (fl.get("summary") or {}).get(s) or {}
-            for k, mm in S["model_means"].items():
-                src = (lap.get("model_means") or {}).get(k, {})
-                for q in ("n12", "n3", "n34", "n4"):
-                    mm[q] = src.get(q)
-            for q in ("n12", "n3", "n34", "n4"):
-                vals = [mm[q] for mm in S["model_means"].values() if mm.get(q) is not None]
-                S["mmm"][q] = round(float(np.mean(vals)), 2) if vals else None
-        out[s] = S
-    return out
-
-
-def lomo(fl: dict, shift=None) -> dict:
-    """The verdict with each model left out in turn, per season: class, verdict, east share, p."""
-    out = {}
-    for k in fl["models"]:
-        ss = summaries(fl, shift, drop=k)
-        out[k] = {
-            s: (dict(verdict=S["verdict"], klass=S["klass"], east=S["frac"]["east"], p=S["ttest"]["p"]) if S else None)
-            for s, S in ss.items()
-        }
-    return out
+    return weeks
 
 
 def main() -> int:
-    today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
-    obs, weeks = observed(today)
     doc = {
         "generated": pd.Timestamp.now("UTC").strftime("%Y-%m-%d %H:%M UTC"),
         "source": "NOAA OISST v2.1 daily, anomalies vs 1991–2020 (oisst9120), averaged into the 2° ERSST cells "
-        "and projected on the same E/C patterns as the forecast page",
-        "final_through": json.loads(DAILY_JSON.read_text()).get("final_through") if DAILY_JSON.exists() else None,
-        "months": obs,
-        "weeks": weeks,
-        "excluded": sorted(EXCLUDE_SYSTEMS),
-        "excluded_note": EXCLUDE_NOTE,
+        "and projected on the E/C patterns",
+        "weeks": observed(pd.Timestamp.now("UTC").tz_localize(None).normalize()),
     }
-    if FL_JSON.exists():
-        fl = keep_models(json.loads(FL_JSON.read_text()))
-        doc["issue"] = fl["issue"]
-        doc["raw"] = {"summary": F._clean(summaries(fl)), "leave_one_out": F._clean(lomo(fl))}
-        chk = first_month(fl, obs)
-        if chk:
-            doc["first_month"] = chk
-            _summ, offs = corrected(fl, chk)
-            doc["corrected"] = {
-                "offsets": offs,
-                "summary": F._clean(summaries(fl, offs["season"])),
-                "leave_one_out": F._clean(lomo(fl, offs["season"])),
-            }
-            ref = F.hindcast_ref_path(int(fl["issue"][5:7]))
-            if ref.exists():  # the hindcast verdict rides along daily; only the reference needs pushing
-                doc["hindcast"] = F._clean(F.hindcast_block(json.loads(ref.read_text()), F.peak_season(F.FC_JSON)))
-            s = doc["corrected"]["summary"].get("OND") or {}
-            print(
-                f"  first month {chk['month']} (lead {chk['lead']}, {chk['days']} d); corrected OND: "
-                f"{s.get('verdict')} {s.get('frac')} p {s.get('ttest', {}).get('p')}",
-                flush=True,
-            )
     OUT.parent.mkdir(parents=True, exist_ok=True)
     tmp = OUT.with_suffix(".tmp")
-    tmp.write_text(json.dumps(F._clean(doc), separators=(",", ":"), ensure_ascii=False, allow_nan=False))
+    tmp.write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
     os.replace(tmp, OUT)
     print(f"saved {OUT.name} ({OUT.stat().st_size // 1024} KB)")
     return 0
