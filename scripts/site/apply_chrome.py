@@ -852,8 +852,10 @@ def header_html(page: str, skin: str, skip: bool = False) -> str:
             f'          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="{mid}"'
             f"{' aria-current=page' if in_group else ''}>{title}</button>"
         )
-        out.append(f'          <div class="sh-menu sh-menu--cols" id="{mid}">')
-        for col in _split_columns(columns):
+        split = _split_columns(columns)
+        one = " sh-menu--one" if len(split) == 1 else ""
+        out.append(f'          <div class="sh-menu sh-menu--cols{one}" id="{mid}">')
+        for col in split:
             out.append('            <div class="sh-col">')
             for sub, its in col:
                 out.append(f"              <div>\n                <h3>{sub}</h3>\n                <ul>")
