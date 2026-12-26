@@ -11,9 +11,9 @@ checklist and the warming under way:
            run_record.py vortex_<model>.json from nh_vortex.py, and the kept runs before it), raw
            member counts, not calibrated; the share easterly with the 10 hPa temperature rising from 60N to the pole on
            the same day as well (the full WMO definition, McInturff 1978; null for a run recorded without the
-           temperature); and how often a MERRA-2 sudden warming began in the same 15 calendar days.
-           Charlton and Polvani (2007) count November-March onsets only.
-  EXTENDED the same chance over all the days of AIFS-SUBS's newest run (46), with the winters that had an onset on them.
+           temperature).
+  EXTENDED the same chance over all the days of AIFS-SUBS's newest run (46), with the winters that had an onset on them
+           (MERRA-2; Charlton and Polvani (2007) count November-March onsets only).
   STRENGTH every member's mean u(60N, 10 hPa) over days 11-15 of the same runs against that calendar window's mean in
            each MERRA-2 winter since 1980 (reference/m2_strat_daily.nc; no trend removed, the wind's is under
            0.3 m/s a decade): the members' mean less the normal (the MERRA-2 median), the share above the normal with
@@ -35,7 +35,7 @@ checklist and the warming under way:
            -1 sd. Upward flux at least 1 sd above normal into a vortex without that configuration is absorption.
   SURFACE  the members with the 100 hPa cap at +1 sd or more on day 15 (forecast_drip), and the SSW imprint outlook
            (ssw_imprint.py): the chance the surface pattern that follows sudden warmings is positive over the 30 days
-           after day 15, against its 50 % base rate, with the skill of the regime it is in (|cap| >= 1 sd or not).
+           after day 15, against its 50 % base rate, with its cross-validated skill.
   WATCH    the descent watch (descent_watch.py) over days 11-15 of each ensemble's newest run: the mean share of members
            whose polar-cap anomaly runs unbroken from 100 hPa down to 500 hPa, the share MERRA-2 shows on those dates,
            on how many of the days the run holds more than that (descent_watch's test), and the member-to-member links
@@ -383,7 +383,6 @@ def surface_part(descent: dict) -> dict:
     caps = [v["cap100_day15"] for v in out["models"].values()]
     out["p_positive_mean"] = _r(np.mean(ps)) if ps else None
     out["cap100_day15_mean"] = _r(np.mean(caps), 1) if caps else None
-    out["regime"] = "cap_1sd" if caps and abs(np.mean(caps)) >= ONE_SD else "all_days"
     return out
 
 
@@ -641,7 +640,6 @@ def main() -> int:
     inits = [v["init"] for part in (ssw, waves, descent) for v in part.values()]
     newest = max(pd.Timestamp(i.replace("Z", "")) for i in inits)
     shares = [v["share"] for v in ssw.values() if v["share"] is not None]
-    wmo = [v["wmo"] for v in ssw.values() if v["wmo"] is not None]
     w2 = [w["wave2_share"] for w in waves.values() if w["wave2_share"] is not None]
     w2m = float(np.mean(w2)) if w2 else None
     kinds = [v["kind"] for m, v in descent.items() if m in ENSEMBLES]
@@ -655,9 +653,6 @@ def main() -> int:
         "ssw": {
             "models": ssw,
             "share_mean": _r(np.mean(shares)) if shares else None,
-            "wmo_mean": _r(np.mean(wmo)) if wmo else None,
-            "wmo_models": len(wmo),
-            "base_rate": base_rate(newest),
             "extended": extended_part(newest),
         },
         "strength": strength_part(),
