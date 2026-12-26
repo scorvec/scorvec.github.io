@@ -471,7 +471,6 @@ class Normal:
 def map_panel(fig, rect, north, Z, A, L, title, sure=None, levels=A_MAP, cmap="RdBu_r", warm=None):
     """Height contoured over A, hatched outside `sure` (False where an ensemble's mean is not significant). A is on the
     latitude-longitude grid or already on the map's own, as `warm`, a temperature anomaly outlined at +10 and -10 K."""
-    import cartopy.feature as cfeature
     import cartopy.crs as ccrs
     import matplotlib.path as mpath
 
@@ -500,7 +499,7 @@ def map_panel(fig, rect, north, Z, A, L, title, sure=None, levels=A_MAP, cmap="R
     cs = ax.contour(nat.x, nat.y, z, levels=zl, colors="#14202e", linewidths=0.75)
     with contextlib.suppress(Exception):  # noqa: BLE001
         ax.clabel(cs, cs.levels[::2], fmt=lambda v: f"{v / 10:.0f}", fontsize=6.5, inline=True, inline_spacing=2)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.4, edgecolor="#4a5563")
+    house.coasts(ax, lw=0.5)
     ax.gridlines(
         crs=ccrs.PlateCarree(), lw=0.3, color="#9aa3ad", ylocs=[60 if north else -60], xlocs=[], draw_labels=False
     )

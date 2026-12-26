@@ -397,7 +397,7 @@ def panel(ax, u, v, z, lev, hemi):
         zorder=1,
     )
     cf.set_edgecolor("face")  # cartopy cuts the fill at 180 deg; stroking each piece in its colour hides the hairline
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor=COAST, linewidth=0.7, zorder=2)
+    house.coasts(ax, zorder=2)
 
     # Latitude rings and meridians, faint; 60 deg dashed and named: the sudden-warming diagnostic is the zonal-mean
     # zonal wind at 10 hPa there, so it is the latitude the reader is asked to judge.

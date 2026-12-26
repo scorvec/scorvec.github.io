@@ -44,7 +44,6 @@ import house
 
 house.apply()
 import cartopy.crs as ccrs
-import cartopy.feature as cfeature
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -133,7 +132,7 @@ def _frame(job):
         fld, valid, gz, cav, u60, uu = seq[i]
         ax = fig.add_axes([0.014 + col * span, 0.145, span * 0.945, 0.755], projection=proj)
         ax.set_extent([-180, 180, lat0, lat1], crs=ccrs.PlateCarree())
-        ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.4, edgecolor="#555")
+        house.coasts(ax, lw=0.5)
         ax.gridlines(lw=0.3, color="#bbb", ylocs=[phi], draw_labels=False)
         fc_, lo_ = sm.cyc(fld, clon)
         gz_, _ = sm.cyc(gz, clon)

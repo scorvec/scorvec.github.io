@@ -546,6 +546,14 @@ def outlines(ax, scale: str = "50m", states: bool = True) -> None:
         ax.add_feature(cfeature.STATES.with_scale(scale), lw=0.3, ec=BORDER, zorder=6)
 
 
+def coasts(ax, lw: float = 0.7, zorder: float = 4) -> None:
+    """The coastline of a hemisphere or a globe in the house look, and a quiet edge round the map."""
+    import cartopy.feature as cfeature
+
+    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=lw, ec=COAST, zorder=zorder)
+    ax.spines["geo"].set(edgecolor=EDGE, linewidth=1.0)
+
+
 def _extents(ax, renderer) -> list:
     """The boxes of one panel's frame, titles, axis labels and ticks, legend and texts, in pixels."""
     parts = [ax.title, ax._left_title, ax._right_title, ax.get_legend(), *ax.texts]

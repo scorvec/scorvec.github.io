@@ -300,7 +300,7 @@ def gallery(D, E, out):
         fc, lc = cyclic(f, lon)
         ax.contourf(lc, lat, fc, levels=lev, cmap=cmap, norm=norm, extend="both", transform=pc)
         ax.contour(lc, lat, fc, levels=[E["vortex_edge_m"] / 1000], colors=INK, linewidths=1.8, transform=pc)
-        ax.coastlines(lw=0.35, color="#555")
+        house.coasts(ax, lw=0.5)
         lab = f"{fmt_date(e['date'])}"
         sub = "unconfirmed" if e.get("marginal") else f"{e['type']}, {e['depth']}"
         ax.set_title(
@@ -701,7 +701,6 @@ def drip_u(R, src, s, out):
 # ---------------------------------------------------------------- surface maps
 def follows_map(D, E, s, w, out):
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
 
     n = E["sets"][s]
     lat, lon = D.lat.values, D.lon.values
@@ -728,7 +727,7 @@ def follows_map(D, E, s, w, out):
     if zsig.any():
         cs = ax.contour(lc, lat, zc, levels=zl, colors=INK, linewidths=0.9, transform=pc)
         ax.clabel(cs, fmt="%d", fontsize=7)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.6, edgecolor="#333")
+    house.coasts(ax)
     ax.gridlines(lw=0.4, color="#999", ylocs=[30, 45, 60, 75], xlocs=np.arange(-180, 181, 45))
     if not sig.any():
         ax.text(
@@ -845,7 +844,6 @@ def f_meta(F):
 
 def follows_map_cmip6(F, s, w, out, lim):
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
 
     lat, lon = F.lat.values, F.lon.values
     m, sig, _, _ = robust(F.tas.sel(set=s, window=w).values)
@@ -876,7 +874,7 @@ def follows_map_cmip6(F, s, w, out, lim):
         zl = [x for x in np.arange(-6, 6.01, 0.5) if abs(x) > 1e-9]
         cs = ax.contour(lc, la, zc, levels=zl, colors=INK, linewidths=0.9, transform=pc)
         ax.clabel(cs, fmt="%g", fontsize=7)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.6, edgecolor="#333")
+    house.coasts(ax)
     ax.gridlines(lw=0.4, color="#999", ylocs=[30, 45, 60, 75], xlocs=np.arange(-180, 181, 45))
     if not sig.any():
         ax.text(

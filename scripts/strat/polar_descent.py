@@ -557,7 +557,7 @@ def _lon(x: float) -> str:
 def map_frame(model, init, valid, n, levels, mean, ndesc, out: Path) -> None:
     """MAP_LEVELS side by side: the smoothed ensemble mean's descent, shaded where enough members agree on its sign."""
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
+    import house
     import matplotlib
 
     matplotlib.use("Agg")
@@ -582,7 +582,7 @@ def map_frame(model, init, valid, n, levels, mean, ndesc, out: Path) -> None:
         cf = ax.contourf(
             lon, lat, cyc(np.where(gate, m, np.nan)), levels=MAP_RATE, cmap="RdBu_r", extend="both", transform=pc
         )
-        ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#2b2b2b", linewidth=0.55)
+        house.coasts(ax)
         gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.5)
         gl.ylocator = plt.FixedLocator([60, 70, 80])
         ax.set_title(f"{L} hPa", fontsize=11.5, fontweight="bold")

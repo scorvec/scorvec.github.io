@@ -54,7 +54,6 @@ import house
 house.apply()
 import matplotlib as mpl
 import cartopy.crs as ccrs
-import cartopy.feature as cfeature
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.ticker import MaxNLocator
 from cartopy.util import add_cyclic_point
@@ -391,7 +390,7 @@ def main() -> int:
             for col, item in enumerate(fields):
                 ax = fig.add_axes([left + col * w, top - (r + 1) * h + 0.012, w * 0.97, h * 0.88], projection=proj)
                 ax.set_extent([-180, 180, lat0, lat1], crs=ccrs.PlateCarree())
-                ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.4, edgecolor="#555")
+                house.coasts(ax, lw=0.5)
                 ax.gridlines(lw=0.3, color="#bbb", ylocs=[phi], draw_labels=False)
                 if item is None:
                     ax.text(0.5, 0.5, "no data", transform=ax.transAxes, ha="center")

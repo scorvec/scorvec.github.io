@@ -502,7 +502,7 @@ def _panel(fig, pos, mean, anom, gate, levels, contour_step, label, title, high=
     """One polar panel: `anom` shaded where `gate` passes, grey elsewhere, and `mean` (None: nothing) contoured in
     black every `contour_step`."""
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
+    import house
     import matplotlib.pyplot as plt
     import vortex_winds as VW
     from matplotlib.axes import Axes
@@ -530,7 +530,7 @@ def _panel(fig, pos, mean, anom, gate, levels, contour_step, label, title, high=
         cs = Axes.contour(ax, x, y, cyc(mean), levels=np.arange(lo, hi + 1, contour_step), colors="#111",
                         linewidths=0.8, zorder=3)  # fmt: skip
         ax.clabel(cs, fmt="%d", fontsize=6.5, inline_spacing=2)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#2b2b2b", linewidth=0.55, zorder=4)
+    house.coasts(ax)
     gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.5, zorder=5)
     gl.ylocator = plt.FixedLocator([30, 45, 60, 75])
     ax.set_title(title, fontsize=11, fontweight="bold", pad=6)
@@ -652,7 +652,7 @@ def _vortices(fig, pos, z, states, title) -> None:
     """Every member's vortex: its contour at the split level of z (member, CLAT, CLON), coloured by its shape that
     day (vortex_shape.py), the splits drawn last."""
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
+    import house
     import matplotlib.pyplot as plt
     import vortex_shape as VS
     import vortex_winds as VW
@@ -668,7 +668,7 @@ def _vortices(fig, pos, z, states, title) -> None:
         f = _pole(z[i])
         ax.contour(lon, CLAT, np.concatenate([f, f[:, :1]], axis=1), levels=[VS.EDGE - VS.SPLIT_OFFSET],
                    colors=[VS.LINE_COLOUR[VS.STATES[states[i]]]], linewidths=lw, transform=pc, zorder=3)  # fmt: skip
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#2b2b2b", linewidth=0.55, zorder=4)
+    house.coasts(ax)
     gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.5, zorder=5)
     gl.ylocator = plt.FixedLocator([30, 45, 60, 75])
     ax.set_title(title, fontsize=11, fontweight="bold", pad=6)

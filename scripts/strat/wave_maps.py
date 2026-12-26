@@ -73,7 +73,6 @@ import house
 house.apply()
 import matplotlib.path as mpath
 import cartopy.crs as ccrs
-import cartopy.feature as cfeature
 from cartopy.util import add_cyclic_point
 import xarray as xr
 from quantmet.degdays import doy366
@@ -435,7 +434,7 @@ def panel(ax, z, lev, hemi, k, valid=None):
         transform=PC,
         zorder=3,
     )
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#0d0d0d", linewidth=0.9, zorder=4)
+    house.coasts(ax)
     gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.45, zorder=5)
     gl.ylocator = plt.FixedLocator([20, 40, 60, 80] if north else [-80, -60, -40, -20])
     lat60 = 60.0 if north else -60.0

@@ -22,7 +22,6 @@ from pathlib import Path
 
 import pyproj  # noqa: F401  (load pyproj's libproj before xarray/eccodes)
 import cartopy.crs as ccrs
-import cartopy.feature as cfeature
 import matplotlib
 
 matplotlib.use("Agg")
@@ -107,7 +106,7 @@ def render(anom: xr.DataArray, gh: xr.DataArray, hemi: str, init: pd.Timestamp, 
     cs = ax.contour(lon, z.latitude, cyc(z.values), levels=np.arange(lo, hi + 1, HEIGHT_STEP), colors="#111",
                     linewidths=0.9, transform=PC, zorder=3)  # fmt: skip
     ax.clabel(cs, fmt="%d", fontsize=7, inline_spacing=2)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), edgecolor="#2b2b2b", linewidth=0.6, zorder=2)
+    house.coasts(ax, zorder=2)
     gl = ax.gridlines(linewidth=0.3, color="#8a8a8a", alpha=0.5, zorder=4)
     gl.ylocator = plt.FixedLocator([40, 60, 80] if north else [-80, -60, -40])
     cb = fig.colorbar(cf, cax=fig.add_subplot(gs[0, 1]), ticks=LEVELS[::2])
