@@ -315,7 +315,8 @@ window.STAGE = {
     index: { label: "Reflection index, every ensemble", img: function () { return "/assets/sst/reflection_index.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
     after: { label: "After past events, observed", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
              img: function (a) { return "/assets/sst/reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-after" },
-    model: { label: "After past events, in the model", img: function () { return "/assets/sst/reflection_model.webp"; }, bust: "hourly", fit: false, about: "about-model" },
+    model: { label: "The stratosphere's effect, in the model", a: { label: "Show", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"], ["regions", "Three regions"]] },
+             img: function (a) { return a === "regions" ? "/assets/sst/reflection_model.webp" : "/assets/sst/reflection_waves_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-model" },
     events: { label: "Every event since 1959", img: function () { return "/assets/sst/reflection_events.webp"; }, bust: "hourly", fit: false, about: "about-events" }
   }
 };
