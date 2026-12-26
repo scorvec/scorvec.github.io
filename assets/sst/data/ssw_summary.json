@@ -1,5 +1,5 @@
 {
- "built": "2026-12-26 21:22Z",
+ "built": "2026-12-26 21:43Z",
  "newest_init": "2026-12-26 12Z",
  "window": [
   "2026-12-27",
@@ -1874,14 +1874,6 @@
    }
   },
   "share_mean": 0.0,
-  "wmo_mean": 0.0,
-  "wmo_models": 4,
-  "base_rate": {
-   "winters": 46,
-   "with_onset": 6,
-   "share": 0.13,
-   "period": "1980-01-01..2026-06-26"
-  },
   "extended": {
    "model": "aifssubs",
    "init": "2026-12-26 00Z",
@@ -2239,8 +2231,7 @@
    }
   },
   "p_positive_mean": 0.64,
-  "cap100_day15_mean": 0.6,
-  "regime": "all_days"
+  "cap100_day15_mean": 0.6
  },
  "event": null,
  "watch": {
@@ -2266,13 +2257,6 @@
     "days": 5,
     "any_day": 0.44
    }
-  },
-  "link": {},
-  "link_runs": {
-   "aifs": "2026-12-26 12Z",
-   "ifs": "2026-12-26 12Z",
-   "gefs": "2026-12-26 12Z",
-   "geps": "2026-12-26 12Z"
   }
  },
  "checklist": {
