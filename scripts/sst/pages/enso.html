@@ -269,7 +269,7 @@ window.STAGE = {
           cap: function () { return "CPC’s values solid; hatched, our OISST estimate put on CPC’s scale."; }},
   elindex: {label: "ENSO Longitude Index against past strong El Niños", a: {label: "View", items: [["daily","Day by day, since 1982"],["monthly","Monthly, since 1950"]]},
           img: function (a) { return "assets/sst/elindex_" + (a || "daily") + ".webp?v=__CACHE__"; }, about: "about-elindex", fit: false,
-          cap: function (a) { return a === "monthly" ? "Monthly means, with 1957, 1965 and 1972; the newest month comes early in the next." : "15-day means; the last two weeks are preliminary."; }},
+          cap: function (a) { return a === "monthly" ? "Monthly means, with 1957, 1965 and 1972. This record puts autumn 2026 well west of the daily one." : "15-day means; the last two weeks are preliminary."; }},
   beyond: {label: "Beyond ENSO", a: {label: "Index", items: [["pdo","PDO"],["iod","Indian Ocean Dipole"],["satl","Atlantic indices"]]},
           img: function (a) { return "assets/sst/" + a + "_daily.webp?v=__CACHE__"; }, about: "about-beyond",
           cap: function (a) { return {pdo: "Daily, OISST on the ERSST pattern.", iod: "Daily, Saji boxes.", satl: "Daily ATL3, TSA, TNA and the South Atlantic dipole."}[a]; }},
