@@ -38,9 +38,8 @@ checklist and the warming under way:
            after day 15, against its 50 % base rate, with its cross-validated skill.
   WATCH    the descent watch (descent_watch.py) over days 11-15 of each ensemble's newest run: the mean share of members
            whose polar-cap anomaly runs unbroken from 100 hPa down to 500 hPa, the share MERRA-2 shows on those dates,
-           on how many of the days the run holds more than that (descent_watch's test), and the member-to-member links
-           with the days 6-10 cap at 100 hPa that passed (dwatch.json). November-April, and only for the ensembles the
-           watch draws a reach for.
+           and on how many of the days the run holds more than that (descent_watch's test). November-April, and only for
+           the ensembles the watch draws a reach for.
   ONSET    each ensemble's reversal: the first day its ensemble-mean u(60N, 10 hPa) turns easterly (its recorded runs'
            first days, then its newest run), searched from LOOKBACK days before the newest run.
   EVENT    a sudden warming under way: the first day the mean of the ensembles' analysed u(60N, 10 hPa) (their recorded
@@ -387,10 +386,10 @@ def surface_part(descent: dict) -> dict:
 
 
 def watch_part(newest: pd.Timestamp) -> dict:
-    """The descent watch over days 11-15 (module docstring, WATCH): per ensemble with a recorded reach, and the links
-    of the combined figure that passed its test. Runs within WATCH_AGE days of the newest run of any ensemble only."""
+    """The descent watch over days 11-15 (module docstring, WATCH): per ensemble with a recorded reach.
+    Runs within WATCH_AGE days of the newest run of any ensemble only."""
     fresh = newest - pd.Timedelta(days=WATCH_AGE)
-    out = {"depth": WATCH_DEPTH, "days": list(WATCH_DAYS), "models": {}, "link": {}}
+    out = {"depth": WATCH_DEPTH, "days": list(WATCH_DAYS), "models": {}}
     key = f"r{WATCH_DEPTH}"
     for m in ENSEMBLES:
         rs = RR.runs("reach", m)
@@ -410,17 +409,6 @@ def watch_part(newest: pd.Timestamp) -> dict:
             "days": int(late.sum()),
             "any_day": _r(r.get("late")),
         }
-    link = _read("dwatch.json") or {}
-    runs = {m: i for m, i in link.get("runs", {}).items() if pd.Timestamp(i) >= fresh}
-    for y, tests in link.get("link", {}).items():
-        passed = {
-            m: {"r": t["r"], "ci": t["ci"], "n": t["n"]}
-            for m, t in tests.items()
-            if t["pass"] and (m in runs or (m == "all" and runs))
-        }
-        if passed:
-            out["link"][y] = passed
-    out["link_runs"] = {m: i.replace("T", " ") + "Z" for m, i in runs.items()}
     return out
 
 
