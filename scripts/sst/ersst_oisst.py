@@ -89,9 +89,16 @@ def at_buoys(d: dict, data: Path) -> pd.DataFrame:
     t["m"] = months(pd.to_datetime(t["time"]).dt.tz_localize(None))
     t = t[t["T_25"].notna() & (t["latitude"].abs() <= 9) & t["longitude"].between(150, 270)]
     t = t[t["m"].isin(d["oi"]["time"].values) & t["m"].isin(d["ersst6"]["time"].values)].copy()
-    at = {k: xr.DataArray(t[c].values, dims="p") for k, c in (("time", "m"), ("lat", "latitude"), ("lon", "longitude"))}
-    for k in ("fine", "ersst6"):
-        t[k] = d[k].sel(time=at["time"]).interp(lat=at["lat"], lon=at["lon"]).values - t["T_25"]
+    spots = t[["latitude", "longitude"]].drop_duplicates()
+    lat, lon = (xr.DataArray(spots[c].values, dims="spot") for c in ("latitude", "longitude"))
+    names = pd.MultiIndex.from_frame(spots)
+    rows = pd.MultiIndex.from_frame(t[["m", "latitude", "longitude"]])
+    for k in ("fine", "ersst6"):  # each buoy's whole series once, then its months
+        at = d[k].sel(time=slice("1977", None)).interp(lat=lat, lon=lon)
+        series = pd.DataFrame(
+            at.transpose("time", "spot").values, index=pd.DatetimeIndex(at["time"].values), columns=names
+        )
+        t[k] = series.stack(["latitude", "longitude"], future_stack=True).reindex(rows).values - t["T_25"].values
     return t
 
 
