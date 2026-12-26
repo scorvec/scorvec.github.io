@@ -327,7 +327,7 @@
     <div id="dailyChart" class="plot" style="height:440px"></div>
     <p class="note" id="dailyNote" style="margin-top:0.4rem"></p>
     <div class="img-wrap" id="dailyFallback" hidden>
-      <img src="assets/sst/daily_indices.webp?v=f3f5c64439ea" alt="Daily Niño-3.4, tropical-mean and relative SST indices" loading="lazy">
+      <img src="assets/sst/daily_indices.webp?v=31c18352cf28" alt="Daily Niño-3.4, tropical-mean and relative SST indices" loading="lazy">
     </div>
     </div>
   </div>
@@ -500,26 +500,26 @@ window.STAGE = {
           cap: function (a) { return {anomaly: "NOAA OISST v2.1, last 90 days, against 1991–2020.", absolute: "NOAA OISST v2.1, last 90 days.", relative: "Anomaly less the global mean.", tropical_rel: "Anomaly less the 20°S–20°N mean."}[a]; }},
   indices: {label: "Daily ENSO indices", dom: function () { return "dom-indices"; }, about: "about-indices",
           cap: function () { return "Box means against 1991–2020: daily from NOAA OISST v2.1, monthly from ERSSTv6 with CPC’s ONI and RONI."; }},
-  onironi: {label: "ONI vs RONI", img: function () { return "assets/sst/roni.webp?v=f3f5c64439ea"; }, about: "about-onironi", fit: false,
+  onironi: {label: "ONI vs RONI", img: function () { return "assets/sst/roni.webp?v=31c18352cf28"; }, about: "about-onironi", fit: false,
           cap: function () { return "CPC’s values solid; hatched, our OISST estimate put on CPC’s scale."; }},
   elindex: {label: "ENSO Longitude Index against past strong El Niños", a: {label: "View", items: [["daily","Day by day, since 1982"],["monthly","Monthly, since 1950"]]},
-          img: function (a) { return "assets/sst/elindex_" + (a || "daily") + ".webp?v=f3f5c64439ea"; }, about: "about-elindex", fit: false,
+          img: function (a) { return "assets/sst/elindex_" + (a || "daily") + ".webp?v=31c18352cf28"; }, about: "about-elindex", fit: false,
           cap: function (a) { return a === "monthly" ? "Monthly means, with 1957, 1965 and 1972. This record puts autumn 2026 well west of the daily one." : "15-day means; the last two weeks are preliminary."; }},
   beyond: {label: "Beyond ENSO", a: {label: "Index", items: [["pdo","PDO"],["iod","Indian Ocean Dipole"],["satl","Atlantic indices"]]},
-          img: function (a) { return "assets/sst/" + a + "_daily.webp?v=f3f5c64439ea"; }, about: "about-beyond",
+          img: function (a) { return "assets/sst/" + a + "_daily.webp?v=31c18352cf28"; }, about: "about-beyond",
           cap: function (a) { return {pdo: "Daily, OISST on the ERSST pattern.", iod: "Daily, Saji boxes.", satl: "Daily ATL3, TSA, TNA and the South Atlantic dipole."}[a]; }},
   mur: {label: "1 km satellite SST: cold tongue", frame: function () { return "sst_anim.html?embed=1&manifest=mur_manifest.json&region=mur_ct"; }, about: "about-mur",
           cap: function () { return "NASA JPL MUR, 1 km, one frame a day since the onset."; }},
-  mur34: {label: "1 km satellite Niño-3.4 against OISST", img: function () { return "assets/sst/mur_nino34.webp?v=f3f5c64439ea"; }, about: "about-mur34", fit: false,
+  mur34: {label: "1 km satellite Niño-3.4 against OISST", img: function () { return "assets/sst/mur_nino34.webp?v=31c18352cf28"; }, about: "about-mur34", fit: false,
           cap: function () { return "MUR against OISST."; }},
-  soirec: {label: "SOI against the record", img: function () { return "assets/sst/soi_history.webp?v=f3f5c64439ea"; }, about: "about-soirec", fit: false,
+  soirec: {label: "SOI against the record", img: function () { return "assets/sst/soi_history.webp?v=31c18352cf28"; }, about: "about-soirec", fit: false,
           cap: function () { return "LongPaddock monthly and daily SOI, 1887–1989 base."; }},
   mei: {label: "MEI.v2 daily nowcast", a: {label: "View", items: [["nowcast","Nowcast"],["analogs","Analogs"],["history","History"],["validation","Validation"]]},
-          img: function (a) { return "assets/sst/mei/mei_" + a + ".webp?v=f3f5c64439ea"; }, about: "about-mei", fit: false,
+          img: function (a) { return "assets/sst/mei/mei_" + a + ".webp?v=31c18352cf28"; }, about: "about-mei", fit: false,
           cap: function (a) { return {nowcast: "Daily estimate of NOAA's MEI.v2.", analogs: "Past events with the closest MEI path.", history: "Against the full MEI record.", validation: "The same nowcast run over 2015–16, against the official values."}[a]; }},
   okelvin: {label: "Ocean Kelvin waves", a: {label: "View", items: [["hov","Along the equator, with arrivals"],["map","Map, since March"]]},
           frame: function (a) { return a === "map" ? "sst_anim.html?embed=1&manifest=okelvin_manifest.json&region=okelvin" : null; },
-          img: function () { return "assets/sst/ocean_kelvin.webp?v=f3f5c64439ea"; }, ratio: function () { return "1652/560"; },
+          img: function () { return "assets/sst/ocean_kelvin.webp?v=31c18352cf28"; }, ratio: function () { return "1652/560"; },
           about: "about-okelvin", fit: false,
           cap: function (a) { return a === "map" ? "Satellite altimetry, last 200 days; K marks a crest, red warm, blue cold." : "Satellite altimetry along the equator."; }},
   ascat: {label: "ASCAT equatorial Pacific wind", frame: function () { return "sst_anim.html?embed=1&manifest=ascat_manifest.json&region=ascat"; }, about: "about-ascat",
@@ -527,7 +527,7 @@ window.STAGE = {
   eqwind: {label: "Equatorial zonal wind, Hovmöller", img: function () { return "assets/sst/eq_uwind_hov.webp"; }, bust: "hourly", about: "about-eqwind",
           cap: function () { return "Westerly bursts red, trade winds blue."; }},
   soi: {label: "Southern Oscillation Index", a: {label: "View", items: [["hourly","SOI, hourly estimate"],["forecast","SOI, ensemble forecast"],["eqsoi","Equatorial SOI, observed and forecast"]]},
-          img: function (a) { return a === "hourly" ? "assets/sst/soi_hourly.webp" : a === "forecast" ? "assets/sst/soi_forecast.webp?v=f3f5c64439ea" : "assets/sst/eqsoi_forecast.webp?v=f3f5c64439ea"; }, bust: "hourly",
+          img: function (a) { return a === "hourly" ? "assets/sst/soi_hourly.webp" : a === "forecast" ? "assets/sst/soi_forecast.webp?v=31c18352cf28" : "assets/sst/eqsoi_forecast.webp?v=31c18352cf28"; }, bust: "hourly",
           about: function (a) { return a === "eqsoi" ? "about-eqsoi" : a === "forecast" ? "about-soi_f" : "about-soi_h"; },
           cap: function (a) { return a === "hourly" ? "Hourly METARs, LongPaddock 1887–1989 base." : a === "forecast" ? "AIFS-ENS and IFS-ENS, member by member." : "CPC monthly, then the ensembles' daily forecast; negative favours El Niño."; }},
   soi_seas: {label: "Seasonal SOI outlook", dom: function () { return "dom-soi-seas"; }, about: "about-soi_seas",
@@ -536,15 +536,15 @@ window.STAGE = {
           dom: function (a) { return a === "tarawa" ? "dom-wwb" : null; }, img: function () { return "assets/sst/kiribati_history.webp"; }, bust: "hourly",
           about: function (a) { return a === "tarawa" ? "about-wwb_t" : "about-wwb_o"; }, cap: function (a) { return a === "tarawa" ? "Hourly wind at Tarawa and Kiritimati." : "This year against past El Niño onset years."; }},
   wind10: {label: "Equatorial 10 m wind forecast", a: {label: "Runs", items: [["ens","Ensemble means"],["det","Single runs"]]},
-          img: function (a) { return a === "det" ? "assets/sst/eq_wind_hovmoller_det.webp?v=f3f5c64439ea" : "assets/sst/eq_wind_hovmoller.webp?v=f3f5c64439ea"; }, about: "about-wind10",
+          img: function (a) { return a === "det" ? "assets/sst/eq_wind_hovmoller_det.webp?v=31c18352cf28" : "assets/sst/eq_wind_hovmoller.webp?v=31c18352cf28"; }, about: "about-wind10",
           cap: function (a) { return a === "det" ? "Single runs: AIFS-ENS member 0, AIFS single, IFS control, GDPS." : "AIFS-ENS and IFS-ENS ensemble means to day 15."; }},
   subtemp: {label: "Subsurface temperature section", a: {label: "Field", items: [["equatorial","Temperature and anomaly"],["equatorial_dt","Anomaly, trend removed"]]},
           frame: function (a) { return "sst_anim.html?embed=1&region=" + a + "&regions=" + a; }, about: "about-subtemp",
           cap: function (a) { return a === "equatorial" ? "TAO/TRITON, 5-day mean; 20 °C isotherm marked." : "Anomaly less each depth's 1991–2020 trend."; }},
-  hc: {label: "Heat content against analogs", img: function () { return "assets/sst/subsurface_events_hc.webp?v=f3f5c64439ea"; }, about: "about-hc", fit: false,
+  hc: {label: "Heat content against analogs", img: function () { return "assets/sst/subsurface_events_hc.webp?v=31c18352cf28"; }, about: "about-hc", fit: false,
           cap: function () { return "Eight TAO moorings; dashed where fewer than six report."; }},
   winddown: {label: "El Niño wind-down clock", a: {label: "View", items: [["clock","Ocean: the clock"],["atmos","Atmosphere"],["winds","Westerlies moving south"]]},
-          img: function (a) { return (a === "atmos" ? "assets/sst/enso_winddown_atmos.webp" : a === "winds" ? "assets/sst/enso_winddown_winds.webp" : "assets/sst/enso_winddown.webp") + "?v=f3f5c64439ea"; }, about: "about-winddown", fit: false,
+          img: function (a) { return (a === "atmos" ? "assets/sst/enso_winddown_atmos.webp" : a === "winds" ? "assets/sst/enso_winddown_winds.webp" : "assets/sst/enso_winddown.webp") + "?v=31c18352cf28"; }, about: "about-winddown", fit: false,
           cap: function (a) { return a === "atmos" ? "Central Pacific wind, date-line OLR and the equatorial SOI, months from the heat-content peak." : a === "winds" ? "850 hPa wind anomaly by latitude, 160°E–150°W; below: south of the equator less north." : "Months from the heat-content peak; bars: the strong El Niños since 1979."; }},
   heatrel: {label: "Heat given to the atmosphere", a: {label: "View", items: [["event","Against past El Niños"],["balance","Up or sideways"],["where","Where the ocean's heat went"],["daily","Day by day"],["parts","What it is made of"],["map30","Map: last 30 days"],["mapsum","Map: added up since June"],["world","Map: the flux itself"]]},
           b: function (a) {
@@ -552,13 +552,13 @@ window.STAGE = {
             return a === "daily" || a === "world" || a === "balance" ? null : {label: "Measure", items: (a === "parts" ? [] : [["air","Heat to the air"]]).concat([["net","Ocean's net loss"],["atm","Energy gained by the atmosphere"]])}; },
           c: function (a) { return a === "map30" || a === "mapsum" ? {label: "Area", items: [["glob","Global"],["pac","Tropical Pacific"]]} : null; },
           img: function (a, b, c) { var m = "_" + (b || "air"), F = {daily: "daily", balance: "balance", world: "map_global_air", where: b === "map" ? "where_map" : "where", parts: b === "atm" ? "parts_atm" : "parts", map30: "map_30d" + m + "_" + (c || "glob"), mapsum: "map_sum" + m + "_" + (c || "glob")};
-            return "assets/sst/heat_release_" + (F[a] || "event" + m) + ".webp?v=f3f5c64439ea"; }, about: "about-heatrel", fit: false,
+            return "assets/sst/heat_release_" + (F[a] || "event" + m) + ".webp?v=31c18352cf28"; }, about: "about-heatrel", fit: false,
           cap: function (a) { return {balance: "The equatorial Pacific's upper-ocean heat since its peak, and the part that left through the surface.",
             where: "Heat in the top 300 m of the Pacific, against normal.",
             daily: "Seven-day means; dashed: the newest days, from the GDPS.", parts: "Monthly anomalies by part; the line is their sum.",
             world: "Latent + sensible heat, the flux itself, GDPS.", map30: "Coloured only outside the 10th–90th percentile of the same months since 1979.",
             mapsum: "Coloured only outside the 10th–90th percentile of the same months since 1979."}[a] || "By month and as a running total since 1 June; the total depends on the normal used."; }},
-  xsec: {label: "Cross-section against analogs", img: function () { return "assets/sst/subsurface_events_xsec.webp?v=f3f5c64439ea"; }, about: "about-xsec", fit: false,
+  xsec: {label: "Cross-section against analogs", img: function () { return "assets/sst/subsurface_events_xsec.webp?v=31c18352cf28"; }, about: "about-xsec", fit: false,
           cap: function () { return "This week beside the same week of 1997, 2015 and 2023."; }},
   cur_map: {label: "Surface currents", frame: function () { return "sst_anim.html?embed=1&manifest=eq_cur_map_manifest.json&region=eq_cur_map"; }, about: "about-cur_map",
           cap: function () { return "Copernicus Marine analysis."; }},
@@ -567,41 +567,41 @@ window.STAGE = {
   cur_hov: {label: "Surface current Hovmöller", img: function () { return "assets/sst/eq_current_hov.webp"; }, bust: "hourly", about: "about-cur_hov", fit: false,
           cap: function () { return "Copernicus Marine analysis, along the equator."; }},
   imp_reg: {label: "ENSO regression maps", a: IMP_V, b: IMP_S, c: {label: "Source", items: [["cmip6","CMIP6, 16 models"],["obs","Observed"]]},
-          img: function (a, b, c) { return "assets/sst/enso_imp_reg_" + a + "_" + b + "_" + c + ".webp?v=f3f5c64439ea"; }, about: "about-imp_reg", fit: false,
+          img: function (a, b, c) { return "assets/sst/enso_imp_reg_" + a + "_" + b + "_" + c + ".webp?v=31c18352cf28"; }, about: "about-imp_reg", fit: false,
           cap: function (a, b, c) { return (c === "obs" ? (a === "pr" ? "GPCP" : "ERA5") : "CMIP6, 429 members") + "; significant only."; }},
   imp_comp: {label: "ENSO composites by event class (CMIP6)", a: IMP_V, b: IMP_S,
           c: {label: "Class", items: [["en","El Niño"],["sen","Strong"],["super","Super"],["ln","La Niña"],["sln","Strong La Niña"]]},
-          img: function (a, b, c) { return "assets/sst/enso_imp_comp_" + a + "_" + b + "_" + c + ".webp?v=f3f5c64439ea"; }, about: "about-imp_comp", fit: false,
+          img: function (a, b, c) { return "assets/sst/enso_imp_comp_" + a + "_" + b + "_" + c + ".webp?v=31c18352cf28"; }, about: "about-imp_comp", fit: false,
           cap: function (a, b) { return "CMIP6; shaded where the models robustly agree."; }},
   imp_obs: {label: "Observed ENSO composites", a: IMP_V, b: IMP_S, c: {label: "Class", items: [["en","El Niño"],["ln","La Niña"]]},
-          img: function (a, b, c) { return "assets/sst/enso_imp_obs_" + a + "_" + b + "_" + c + ".webp?v=f3f5c64439ea"; }, about: "about-imp_obs", fit: false,
+          img: function (a, b, c) { return "assets/sst/enso_imp_obs_" + a + "_" + b + "_" + c + ".webp?v=31c18352cf28"; }, about: "about-imp_obs", fit: false,
           cap: function (a, b) { return (a === "pr" ? "GPCP" : "ERA5") + "; significant only."; }},
   imp_super: {label: "Super El Niño over the Americas", a: {label: "View", items: [["life","Lifecycle"],["nonlin","Beyond linear"],["namon","North America by month"]]},
           b: function (a) { return a === "namon" ? {label: "Month", items: [["Nov","Nov"],["Dec","Dec"],["Jan","Jan"],["Feb","Feb"],["Mar","Mar"]]} : IMP_V; },
           c: function (a) { return a === "namon" ? null : IMP_PH; },
-          img: function (a, b, c) { return (a === "namon" ? "assets/sst/enso_imp_namon_" + b : "assets/sst/enso_imp_life_" + b + "_" + c + "_" + (a === "nonlin" ? "nonlin" : "super")) + ".webp?v=f3f5c64439ea"; },
+          img: function (a, b, c) { return (a === "namon" ? "assets/sst/enso_imp_namon_" + b : "assets/sst/enso_imp_life_" + b + "_" + c + "_" + (a === "nonlin" ? "nonlin" : "super")) + ".webp?v=31c18352cf28"; },
           about: "about-imp_super", fit: false,
           cap: function (a) { return "CMIP6 super El Niño winters (DJF Niño-3.4 ≥ +2 K)."; }},
   imp_asym: {label: "ENSO asymmetry", a: IMP_V, b: IMP_S, c: {label: "Events", items: [["asym","|index| ≥ 0.5 K"],["asym_strong","|index| ≥ 1.5 K"]]},
-          img: function (a, b, c) { return "assets/sst/enso_imp_asym_" + a + "_" + b + "_" + c + ".webp?v=f3f5c64439ea"; }, about: "about-imp_asym", fit: false,
+          img: function (a, b, c) { return "assets/sst/enso_imp_asym_" + a + "_" + b + "_" + c + ".webp?v=31c18352cf28"; }, about: "about-imp_asym", fit: false,
           cap: function (a, b) { return "El Niño plus La Niña; zero is a mirror image. Robust only."; }},
   imp_ec: {label: "East-based, basin-wide and central El Niño", a: {label: "View", items: [["comp","Composites by class"],["diff","East minus central"],["models","Model by model"],["reg","E and C regressions"],["place","Where events fall"]]},
           b: function (a) { return a === "place" ? null : a === "diff" ? IMP_VT : IMP_V; },
           c: function (a) { return a === "comp" ? IMP_EC : a === "models" ? IMP_ECM : a === "reg" ? IMP_ECR : null; },
-          img: function (a, b, c) { if (a === "place") return "assets/sst/enso_imp_ec_place.webp?v=f3f5c64439ea";
+          img: function (a, b, c) { if (a === "place") return "assets/sst/enso_imp_ec_place.webp?v=31c18352cf28";
                                     var f = "assets/sst/enso_imp_ec_" + b + "_DJF_";
-                                    if (a === "diff") return f + "diff.webp?v=f3f5c64439ea";
-                                    if (a === "models") return f + c + "_models.webp?v=f3f5c64439ea";
-                                    if (a === "reg") return f + c.charAt(0) + "_" + (c.length > 1 ? "obs" : "cmip6") + ".webp?v=f3f5c64439ea";
-                                    return f + c + ".webp?v=f3f5c64439ea"; },
+                                    if (a === "diff") return f + "diff.webp?v=31c18352cf28";
+                                    if (a === "models") return f + c + "_models.webp?v=31c18352cf28";
+                                    if (a === "reg") return f + c.charAt(0) + "_" + (c.length > 1 ? "obs" : "cmip6") + ".webp?v=31c18352cf28";
+                                    return f + c + ".webp?v=31c18352cf28"; },
           about: "about-imp_ec", fit: false,
           cap: function (a, b, c) { return a === "place" ? "CMIP6 and observed El Niño winters." : a === "models" ? "Each CMIP6 model; fewer than 8 events, no map." : a === "reg" ? (c.length > 1 ? "Observed" : "CMIP6") + "; significant only." : "CMIP6; robust only."; }},
   imp_pdocause: {label: "How much does the PDO drive the winter atmosphere?",
           a: {label: "View", items: [["all","Side by side"],["table","Numbers"],["covar_cmip6","Co-variability, CMIP6"],["covar_era5","Co-variability, ERA5"],["lag","Lagged"],["frank2","Frankignoul"],["amip","AMIP"],["dcpp_ipsl","IPSL pacemaker"],["dcpp_hadgem","HadGEM3 pacemaker"]]},
-          img: function (a) { return "assets/sst/enso_imp_pdocause_" + a + ".webp?v=f3f5c64439ea"; }, about: "about-imp_pdocause", fit: false,
+          img: function (a) { return "assets/sst/enso_imp_pdocause_" + a + ".webp?v=31c18352cf28"; }, about: "about-imp_pdocause", fit: false,
           cap: function (a) { return a.indexOf("covar") === 0 ? "Co-variability: cause and effect mixed." : a === "table" ? "With the Granger tests." : "Significant only."; }},
   imp_regions: {label: "ENSO impacts by region", a: IMP_VT, b: IMP_S,
-          img: function (a, b) { return "assets/sst/enso_imp_regions_" + a + "_" + b + ".webp?v=f3f5c64439ea"; }, about: "about-imp_regions", fit: false,
+          img: function (a, b) { return "assets/sst/enso_imp_regions_" + a + "_" + b + ".webp?v=31c18352cf28"; }, about: "about-imp_regions", fit: false,
           cap: function (a, b) { return "CMIP6 and observed; significant only."; }}
 }
 };
@@ -733,7 +733,7 @@ window.loadPlotly = function () {
   var BANDS = [[0.5, 1, "weak"], [1, 1.5, "moderate"], [1.5, 2, "strong"], [2, 99, "very strong"]];
   var HIST = null, histP = null;
   function loadHist() {
-    if (!histP) histP = fetch("assets/sst/data/nino_history.json?v=f3f5c64439ea")
+    if (!histP) histP = fetch("assets/sst/data/nino_history.json?v=31c18352cf28")
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
       .then(function (h) { HIST = h; return h; });
     return histP;
@@ -1090,19 +1090,19 @@ window.loadPlotly = function () {
   });
   // CPC's published values, so the strip can show the OFFICIAL number beside our
   // estimate of it. Best-effort: the chips render without it.
-  fetch("assets/sst/data/cpc_official.json?v=f3f5c64439ea")
+  fetch("assets/sst/data/cpc_official.json?v=31c18352cf28")
     .then(function (r) { return r.ok ? r.json() : null; })
     .catch(function () { return null; })
     .then(function (o) {
       window.CPCOFF = o;
       // the forecasts page's east/central measure (Takahashi E and C, latest OISST week); best-effort as well
-      return fetch("assets/sst/data/enso_flavour_obs.json?v=f3f5c64439ea")
+      return fetch("assets/sst/data/enso_flavour_obs.json?v=31c18352cf28")
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     })
     .then(function (fo) {
       window.FLOBS = fo;
-      return fetch("assets/sst/data/enso_daily.json?v=f3f5c64439ea")
+      return fetch("assets/sst/data/enso_daily.json?v=31c18352cf28")
         .then(function (r) { if (!r.ok) throw 0; return r.json(); })
         .then(function (d) {
           state.data = d;
@@ -1157,7 +1157,7 @@ window.loadPlotly = function () {
   }
   document.querySelectorAll("#dom-soi-seas .pill[data-ss-index]").forEach(function (b) { b.addEventListener("click", function () { st.index = b.dataset.ssIndex; document.querySelectorAll("#dom-soi-seas .pill[data-ss-index]").forEach(function (o) { o.classList.toggle("on", o === b); }); draw(); }); });
   document.querySelectorAll("#dom-soi-seas .pill[data-ss-view]").forEach(function (b) { b.addEventListener("click", function () { st.view = b.dataset.ssView; document.querySelectorAll("#dom-soi-seas .pill[data-ss-view]").forEach(function (o) { o.classList.toggle("on", o === b); }); draw(); }); });
-  fetch("assets/sst/data/seas5_tele.json?v=f3f5c64439ea").then(function (r) { return r.json(); }).then(function (j) { T = j; draw(); }).catch(function () { document.getElementById("soiSeasNote").textContent = "SEAS5 index file not available."; });
+  fetch("assets/sst/data/seas5_tele.json?v=31c18352cf28").then(function (r) { return r.json(); }).then(function (j) { T = j; draw(); }).catch(function () { document.getElementById("soiSeasNote").textContent = "SEAS5 index file not available."; });
   window.addEventListener("resize", function () { if (document.getElementById("soiSeasChart").offsetWidth) draw(); });
 })();
 </script>
