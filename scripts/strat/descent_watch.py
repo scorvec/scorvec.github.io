@@ -23,7 +23,7 @@ measures, each from fields another product already holds (nothing is fetched):
          500 hPa and at sea level regressed out of both, so what its troposphere already held is not counted. A
          Freedman-Lane permutation test (quantmet.stats.partial_corr_test), the ensembles and both targets held to a
          false discovery rate of ALPHA. ring() files each member's five numbers, combined() tests every ensemble's
-         newest run and the ensembles pooled (each one's own means removed); ssw.html's summary says what passed.
+         newest run and the ensembles pooled (each one's own means removed); ssw_summary.py keeps what passed.
 
 Outputs, model m:
   assets/sst/dwatch_reach_{m}.webp              the share of members by day and level against the base rate
