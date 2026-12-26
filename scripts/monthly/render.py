@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Draw the outlook figures of the newest issue (latest.json): the month and the three seasons (forecast.py).
+"""Draw the outlook figures of the newest issue (latest.json): its seven months (forecast.py).
 
     python scripts/monthly/render.py
 
-Figures (assets/monthly/, webp), per target key (m1 = the month, s1-s3 = the seasons from it) and variable (z500,
+Figures (assets/monthly/, webp), per target key (m1-m7, the months in order) and variable (z500,
 t2m, prcp):
     fc_<key>_<var>_<region>_<kind>.webp   region nh / na / eu, kind anom (expected anomaly) or prob (tercile
                                           probabilities), dotted where the hindcast has significant skill
-    ingredients_<key>_<var>.webp          each input times its weight (statistical, C3S, GEFS + GEPS): maps that
+    ingredients_<key>_<var>.webp          each input times its weight (statistical, C3S, the subseasonal runs): maps that
                                           add up to the issue, drawn beside them
     components_<key>_<var>.webp           the statistical forecast's six weighted components and their sum
     skill_<key>_<var>.webp                the issued forecast's hindcast correlation and the yearly scores
-    outlook_<YYYYMM>_<var>_<kind>.webp    the month's hemispheric maps of every issue, kept
+    outlook_<YYYYMM>_<issue>_<var>_<kind>.webp  the first month's hemispheric maps of every issue, kept
     update_<var>.webp                     an update's two parts (forecast.py --update)
 """
 
@@ -21,6 +21,7 @@ import argparse
 import calendar
 import datetime
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -50,11 +51,14 @@ ASSETS = REPO / "assets" / "monthly"
 DATA = ASSETS / "data"
 LAT0 = 20.0
 INK, MUTED = house.INK, house.MUTED
+NOTICE = "An experiment, generated entirely by Claude (AI). Not an official forecast from anyone: do not rely on it."
 CREDIT = "scorvec.com · Claude's long-range forecast · anomalies vs 1991–2020"
 
 LEVELS = {
     "z500": np.array([-90, -75, -60, -48, -36, -24, -15, -8, 8, 15, 24, 36, 48, 60, 75, 90], float),
-    "t2m": np.array([-4, -3, -2.5, -2, -1.5, -1, -0.6, -0.3, 0.3, 0.6, 1, 1.5, 2, 2.5, 3, 4], float),
+    "t2m": np.array(
+        [-7.5, -5.5, -4, -3, -2.5, -2, -1.5, -1, -0.6, -0.3, 0.3, 0.6, 1, 1.5, 2, 2.5, 3, 4, 5.5, 7.5], float
+    ),
     "prcp": np.array([-3, -2, -1.5, -1, -0.6, -0.3, -0.15, 0.15, 0.3, 0.6, 1, 1.5, 2, 3], float),
 }
 CMAP = {"z500": "RdBu_r", "t2m": "RdBu_r", "prcp": "BrBG"}
@@ -74,6 +78,13 @@ REGIONS = {
     "na": ("North America", ccrs.LambertConformal(central_longitude=-100, central_latitude=45), [-160, -55, 21, 72]),
     "eu": ("Europe", ccrs.LambertConformal(central_longitude=15, central_latitude=52), [-25, 55, 32, 72]),
 }
+
+
+def credit(fig, y: float, x: float = 0.5, extra: str = "") -> None:
+    """The credit line, and under it the notice every figure carries, so that a copied map keeps it."""
+    fig.text(x, y, CREDIT + extra, ha="center", fontsize=7.5, color=MUTED)
+    fig.text(x, y - 0.15 / fig.get_figheight(), NOTICE, ha="center", va="top", fontsize=8.5, fontweight="semibold",
+             color=house.WARM)  # fmt: skip
 
 
 def grid(v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -233,7 +244,7 @@ def outlook_map(o: dict, s: dict, var: str, region: str, kind: str, path: Path) 
     if not nh:
         what += f" · {REGIONS[region][0]}"
     head(fig, s, var, what, skill_line(s, var, kind), y0=b.y1 + 0.075, x0=b.x0)
-    fig.text(b.x0 + b.width / 2, b.y0 - 0.112, CREDIT, ha="center", fontsize=7.5, color=MUTED)
+    credit(fig, b.y0 - 0.112, b.x0 + b.width / 2)
     house.clear(fig, 105 if nh else 100)
     fig.savefig(path, dpi=105 if nh else 100, bbox_inches="tight", pad_inches=0.12,
                 pil_kwargs={"quality": 86, "method": 6})  # fmt: skip
@@ -313,8 +324,7 @@ def ingredients_fig(o: dict, s: dict, var: str, path: Path) -> None:
     fig.text(0.01, 0.95, f"{s['target_label']} · {NAME[var]}: what the forecast is made of", fontsize=12.5,
              fontweight="semibold")  # fmt: skip
     left = f" · tried and left out (no gain in the hindcast): {', '.join(out)}" if out else ""
-    fig.text(0.5, 0.012, CREDIT + " · ACC: cross-validated hindcast, 20–90N" + left, ha="center", fontsize=7.5,
-             color=MUTED)  # fmt: skip
+    credit(fig, 0.012, extra=" · ACC: cross-validated hindcast, 20–90N" + left)
     house.clear(fig, 88)
     fig.savefig(path, dpi=88, pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
@@ -343,7 +353,7 @@ def components_fig(o: dict, s: dict, var: str, path: Path) -> None:
     anom_bar(fig, [0.77, 0.27, 0.2, 0.025], var, f"{UNIT[var]}, component × weight")
     fig.text(0.01, 0.965, f"{s['target_label']} · {NAME[var]}: inside the statistical input", fontsize=12.5,
              fontweight="semibold")  # fmt: skip
-    fig.text(0.5, 0.012, CREDIT, ha="center", fontsize=7.5, color=MUTED)
+    credit(fig, 0.012)
     house.clear(fig, 85)
     fig.savefig(path, dpi=85, pil_kwargs={"quality": 82, "method": 6})
     plt.close(fig)
@@ -384,7 +394,7 @@ def skill_fig(o: dict, s: dict, var: str, path: Path) -> None:
         bx.spines[sp].set_visible(False)
     fig.text(0.01, 0.95, f"{s['target_label']} · {NAME[var]}: cross-validated hindcast skill", fontsize=12.5,
              fontweight="semibold")  # fmt: skip
-    fig.text(0.5, 0.008, CREDIT, ha="center", fontsize=7.5, color=MUTED)
+    credit(fig, 0.008)
     house.clear(fig, 90)
     fig.savefig(path, dpi=90, pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
@@ -407,7 +417,7 @@ def update_fig(o: dict, s: dict, var: str, path: Path) -> None:
     panel_row(fig, panels, var, bar=f"{TITLE[var]} ({UNIT[var]}), each part's own anomaly")
     fig.text(0.01, 0.95, f"{s['target_label']} · {NAME[var]}: the update's two parts", fontsize=12.5,
              fontweight="semibold")  # fmt: skip
-    fig.text(0.5, 0.012, CREDIT, ha="center", fontsize=7.5, color=MUTED)
+    credit(fig, 0.012)
     house.clear(fig, 90)
     fig.savefig(path, dpi=90, pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
@@ -440,9 +450,13 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
     latest = json.loads((DATA / "latest.json").read_text())
     ASSETS.mkdir(parents=True, exist_ok=True)
-    draw_target("m1", latest["file"])
-    for k, name in enumerate(latest.get("seasons", []), 1):
-        draw_target(f"s{k}", name)
+    shutil.copyfile(HERE / "notes.json", DATA / "notes.json")
+    keys = [f"m{k}" for k in range(1, len(latest["months"]) + 1)]
+    for p in ASSETS.glob("*_*.webp"):  # figures of keys this issue does not have
+        if (k := p.stem.split("_")[1]) not in keys and re.fullmatch(r"[ms]\d", k):
+            p.unlink()
+    for key, name in zip(keys, latest["months"], strict=True):
+        draw_target(key, name)
     return 0
 
 

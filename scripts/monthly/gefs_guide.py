@@ -62,6 +62,11 @@ NAME = "GEFS"
 COSW = np.cos(np.deg2rad(GR.LAT))[:, None] * np.ones((1, len(GR.LON)))
 
 
+def table(month: int, day: int = ISSUE_DAY) -> Path:
+    """The reforecast table of target month `month` for runs of the `day`th of the month before."""
+    return DATA / f"gefs_hc_{month:02d}{'' if day == ISSUE_DAY else f'_d{day}'}.npz"
+
+
 def issue_month(month: int) -> int:
     return 12 if month == 1 else month - 1
 
@@ -130,7 +135,7 @@ def predictors(wk: np.ndarray, wt: np.ndarray, wl: np.ndarray) -> tuple[np.ndarr
 
 
 # ------------------------------------------------------------------------------------------------- the hindcast
-def build(month: int, cache: Path, weekly: Path | None = None) -> Path:
+def build(month: int, cache: Path, weekly: Path | None = None, day: int = ISSUE_DAY) -> Path:
     """data/gefs_hc_<MM>.npz for target month `month`: years (target years), init (start dates), ndays (target
     window length), and per outlook variable v the (n, P) target anomalies, and v_lead the lead-in's for LEAD
     (float16: ample for anomalies). `weekly`: also write the per-year weekly anomalies there (for testing other
@@ -145,7 +150,7 @@ def build(month: int, cache: Path, weekly: Path | None = None) -> Path:
         starts = sorted({k.split("_")[0] for k in z.files if k.endswith("_members")})
         dates = [dt.date(int(s[:4]), int(s[4:6]), int(s[6:])) for s in starts]
         yr = np.array([d.year for d in dates])
-        x = np.array([(d - dt.date(d.year, mi, ISSUE_DAY)).days for d in dates], float)  # days from the 15th
+        x = np.array([(d - dt.date(d.year, mi, day)).days for d in dates], float)  # days from the issue date
         coarse = G.Coarsener(GR.LAT, GR.LON)
         sel = {}
         for y in YEARS:
@@ -177,7 +182,7 @@ def build(month: int, cache: Path, weekly: Path | None = None) -> Path:
         tl = [predictors(wk, win[0], win[1]) for wk, (_, _, win) in zip(wks[v], sel.values(), strict=True)]
         out_arrs[v] = np.stack([t for t, _ in tl])
         out_arrs[f"{v}_lead"] = np.stack([lead for _, lead in tl])
-    out = DATA / f"gefs_hc_{month:02d}.npz"
+    out = table(month, day)
     meta = {k: out_arrs[k] for k in ("years", "init", "ndays")}
     fields = {k: out_arrs[k].astype(np.float16) for k in (*TAGS, *(f"{v}_lead" for v in LEAD))}
     np.savez_compressed(out, **meta, **fields)
@@ -194,10 +199,10 @@ def build(month: int, cache: Path, weekly: Path | None = None) -> Path:
     return out
 
 
-def hindcast(month: int, v: str) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+def hindcast(month: int, v: str, issue: dt.date | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """(target years, (n, P) target-window anomalies, (n, P) lead-in anomalies or None) of the reforecast table,
     or None."""
-    p = DATA / f"gefs_hc_{month:02d}.npz"
+    p = table(month, issue.day if issue else ISSUE_DAY)
     if not p.exists():
         return None
     with np.load(p) as f:
@@ -240,6 +245,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", nargs="?", const="1,2,3,4,5,6,7,8,9,10,11,12", help="target months to tabulate")
     ap.add_argument("--weekly", help="also write the per-year weekly anomalies to this directory")
+    ap.add_argument("--issue-day", type=int, default=ISSUE_DAY, help="day of the month the runs start on")
     ap.add_argument("--live", help="YYYY-MM: print the live guidance")
     ap.add_argument("--cache", default=str(Path(tempfile.gettempdir()) / "gefs_guide"))
     a = ap.parse_args()
@@ -247,7 +253,7 @@ def main() -> int:
     cache.mkdir(parents=True, exist_ok=True)
     if a.build:
         for m in map(int, a.build.split(",")):
-            build(m, cache, Path(a.weekly) if a.weekly else None)
+            build(m, cache, Path(a.weekly) if a.weekly else None, a.issue_day)
     if a.live:
         y, m = map(int, a.live.split("-"))
         g = live(y, m, cache=cache)

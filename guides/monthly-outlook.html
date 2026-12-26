@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>How Claude&#x27;s long-range forecast is made · Shawn Corvec</title>
-<meta name="description" content="How Claude&#x27;s long-range forecast is made: the statistical forecast, the blend with C3S, GEFS and GEPS, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.">
+<meta name="description" content="How Claude&#x27;s long-range forecast is made: the statistical forecast, the blend with C3S and the subseasonal runs, the Northeast summary, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.">
 <link rel="canonical" href="https://scorvec.com/guides/monthly-outlook.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
 <meta property="og:title" content="How Claude&#x27;s long-range forecast is made">
-<meta property="og:description" content="How Claude&#x27;s long-range forecast is made: the statistical forecast, the blend with C3S, GEFS and GEPS, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.">
+<meta property="og:description" content="How Claude&#x27;s long-range forecast is made: the statistical forecast, the blend with C3S and the subseasonal runs, the Northeast summary, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.">
 <meta property="og:url" content="https://scorvec.com/guides/monthly-outlook.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -20,7 +20,7 @@
  "@context": "https://schema.org",
  "@type": "TechArticle",
  "headline": "How Claude's long-range forecast is made",
- "description": "How Claude's long-range forecast is made: the statistical forecast, the blend with C3S, GEFS and GEPS, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.",
+ "description": "How Claude's long-range forecast is made: the statistical forecast, the blend with C3S and the subseasonal runs, the Northeast summary, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.",
  "url": "https://scorvec.com/guides/monthly-outlook.html",
  "inLanguage": "en",
  "author": {
@@ -212,7 +212,7 @@
               <div>
                 <h3>Months and seasons</h3>
                 <ul>
-                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
                   <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
                 </ul>
               </div>
@@ -286,11 +286,12 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Long-range forecast</p>
   <h1>How Claude&#x27;s long-range forecast is made</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/monthly-outlook.html">Open the long-range forecast</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#maps">The forecast maps</a><a href="#enso">Ni&ntilde;o-3.4</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#maps">The forecast maps</a><a href="#northeast">The Northeast US, month by month</a><a href="#enso">Ni&ntilde;o-3.4</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
-<p>A forecast designed and run by Claude (Anthropic&rsquo;s AI model), issued unattended on the 15th of every month: the
-coming month and the three overlapping seasons from it (2&nbsp;m temperature, precipitation and 500&nbsp;hPa height over the
+<p><b>This is just an experiment.</b> It is not an official forecast from anyone. It was generated completely by Claude
+(Anthropic&rsquo;s AI model) and should not be relied upon for anything.</p>
+<p>It is issued on the 15th of every month: each of the next seven calendar months (2&nbsp;m temperature, precipitation and 500&nbsp;hPa height over the
 Northern Hemisphere, as expected anomalies against 1991&ndash;2020 and as tercile probabilities), and Ni&ntilde;o-3.4 for the
 next twelve months. Every map is dotted where its own cross-validated hindcast shows significant skill, and every
 forecast is scored against ERA5 once its target is over.</p>
@@ -332,23 +333,25 @@ patterns.</li>
 </ul>
 <p>At each point a non-negative regression of the observed anomaly on the components&rsquo; cross-validated hindcasts sets
 their weights, smoothed over about 2500&nbsp;km. The regressions train on the target pooled with the targets a month
-either side (about 200 cases); every hindcast year leaves out itself and its neighbours from every fit. A season is
-forecast directly as its own three-month mean, not as three months averaged.</p>
-<p><b>The blend with C3S, GEFS and GEPS.</b></p>
-<p><b>C3S</b> (every target): the multi-system mean of the seven C3S seasonal systems (ECMWF, UK Met Office, M&eacute;t&eacute;o-France,
-DWD, NCEP, and ECCC&rsquo;s two CanSIPS components counted as one; each centre weighing the same) from the issue
-published two days before ours, against each system&rsquo;s own 1993&ndash;2016 hindcast and moved to 1991&ndash;2020 with
-ERA5. At each point the issued forecast is a non-negative regression on the statistical forecast and the C3S mean,
-fitted on the 24 hindcast years 1993&ndash;2016 and smoothed like the consolidation. Tested on the September and October
-issues, the C3S mean beat the statistical forecast at every lead for all three variables (December&ndash;February
-temperature ACC 0.39 against 0.19; precipitation 0.32 against 0.27; 500&nbsp;hPa height from SEAS5 0.27 against 0.18),
-and the blend matched or beat C3S alone.</p>
-<p><b>GEFS and GEPS</b> (next month): the 35-day GEFS run of the 15th and GEPS&rsquo;s newest run (Mondays and Thursdays),
-which reach the 15th&ndash;19th of the month, averaged: their mean over the month&rsquo;s days they reach and (temperature)
-over their days before the month, blended on top with weights from their reforecasts (2001&ndash;2019 in common). Beside
-the statistical forecast, GEPS alone beat GEFS alone for all three variables and the two averaged did best:
-twelve-month mean hindcast ACC 0.18 for 500&nbsp;hPa height, 0.34 for temperature and 0.18 for precipitation, against
-GEFS&rsquo;s 0.15, 0.30 and 0.15. Either model alone stands in when the other has no run.</p>
+either side (about 200 cases); every hindcast year leaves out itself and its neighbours from every fit. To November
+2026 the page also issued three-month seasons; since the 26 December 2026 issue it gives months only, and a season is
+the mean of its months.</p>
+<p><b>The blend with C3S and the subseasonal runs.</b></p>
+<p><b>C3S</b> (the five months it reaches): the multi-system mean of the seven C3S seasonal systems (ECMWF, UK Met
+Office, M&eacute;t&eacute;o-France, DWD, NCEP, and ECCC&rsquo;s two CanSIPS components counted as one; each centre weighing the
+same), against each system&rsquo;s own 1993&ndash;2016 hindcast and moved to 1991&ndash;2020 with ERA5. Two weights, one for the
+statistical forecast and one for C3S, are fitted for all the issue&rsquo;s months together on the 24 hindcast years, each
+year scored with weights fitted without it. C3S is used for a variable only when the blend&rsquo;s error over those months is
+lower than the statistical forecast&rsquo;s with 95&nbsp;% confidence (a bootstrap over the years). For the December 2026
+issue that held for temperature (error variance 2&nbsp;% lower) and not for precipitation or 500&nbsp;hPa height. Weights
+fitted at every point for each month, used until then, trusted C3S more than 24 years can support.</p>
+<p><b>The subseasonal runs</b> (the first month, and the second where they reach it): the 35-day GEFS run and GEPS&rsquo;s
+newest run, averaged: their mean over the month&rsquo;s days they reach and (temperature) over their days before the month,
+blended on top with weights from their reforecasts. Issues made between late December and late February can add the
+46-day AIFS-SUBS runs of the three newest nights, against a hindcast of 20 winters started within days of the issue. How
+much this adds depends on the date. For January, runs of mid-December have a temperature pattern correlation of about
+0.24 with the month; runs of 26 December reach 0.50 (AIFS-SUBS), 0.48 (GEPS) and 0.41 (GEFS), and 0.56 averaged.
+AIFS-SUBS trained on some of its hindcast&rsquo;s years; on the five winters it did not see it scored no worse.</p>
 <p>A stage is issued for a variable only where it beats the forecast before it in its cross-validated hindcast. The
 Parts view shows each issued input multiplied by its weight at each point, maps that add up to the issued forecast
 drawn beside them, with each input&rsquo;s mean weight and its own hindcast score; an input that was tried and left out is
@@ -362,13 +365,14 @@ skill-less forecast of zero is exactly a third each and precipitation keeps its 
 hindcast has significant skill (one-sided 5&nbsp;%, false-discovery rate 10&nbsp;% across the hemisphere). Elsewhere the
 colours are still the forecast&rsquo;s lean, but the hindcast cannot tell it from chance, so the issued probabilities
 there, and the ones scored, are equal chances.</p>
-<p>When the stratosphere changes course after the 15th, the month can be re-issued as an update: its first week from
+<p>When the stratosphere changes course after the 15th, the first month can be re-issued as an update: its first week from
 the IFS-ENS and AIFS-ENS, the rest from the statistical forecast with their predicted vortex. The issue it updates stays
 on the record; the update is scored beside it.</p>
 <p>Under Forecast and observed, each scored forecast is drawn beside ERA5 on one colour scale, newest first. Pattern
 correlation is the uncentred anomaly correlation over 20&ndash;90&deg;N, and the trend alone is the forecast&rsquo;s own
-warming-trend component, the bar a forecast has to clear to show more than warming. The tally counts each issue once
-and leaves updates out.</p>
+warming-trend component, the bar a forecast has to clear to show more than warming. The tally counts each
+issue&rsquo;s first month (and the seasons issued in 2026) and leaves out updates, issues made after the 15th and the
+later months.</p>
 <p><b>Tested and left out.</b></p>
 <p>The MJO (even a perfect 15-day MJO forecast added about +0.01 to the 500&nbsp;hPa correlation in winter), the 10&nbsp;hPa
 vortex in place of 50&nbsp;hPa (&plusmn;0.007), a warming-index trend, 90-day windows, extratropical SST in the analogue, an
@@ -377,6 +381,21 @@ Ni&ntilde;o-3.4 (a lead-6 correlation of 0.74 against the regressions&rsquo; 0.8
 of the moorings (no better), OISST in place of ERSSTv6 for the last month&rsquo;s SST (equal to six months, 0.52 against 0.55 at
 twelve), the OISST window past six months (6&nbsp;% worse at eleven), GEFS&rsquo;s MJO forecast alone for Ni&ntilde;o-3.4 (5&nbsp;%, not significant, against GEPS&rsquo;s 11&ndash;14&nbsp;%) and the MJO forecast in
 the maps (with GEFS blended in, only December gained; November and January to March moved by &plusmn;0.02).</p>
+</section>
+
+<section id="northeast">
+<h3>The Northeast US, month by month</h3>
+<p class="open"><a href="/monthly-outlook.html#northeast">Open this figure</a></p>
+<p>The area mean of the forecast maps over 39&ndash;47N, 80&ndash;69W (New York, New England, New Jersey and most of
+Pennsylvania). The range is the size of the hindcast&rsquo;s errors for the same mean, and the skill is the hindcast&rsquo;s
+correlation with ERA5. The odds are of the leading third of 1991&ndash;2020. A month whose correlation is not
+significant is in grey: its numbers are the forecast&rsquo;s lean, not a demonstrated one.</p>
+<p>What a strong El Ni&ntilde;o has meant there, with the warming trend taken out: in the ten strongest since 1959, March was
+the only month from January to July with a clear signal, about 1&nbsp;&deg;C warm (p&nbsp;=&nbsp;0.04 for that month alone, not
+allowing for seven months tried). April and May were near normal on average, and no month&rsquo;s precipitation signal was
+significant. Twelve other December predictors (Atlantic and Pacific SST, snow cover, soil moisture, the QBO, the vortex
+and others) were screened against the temperature and precipitation of each month from January to July: none of the 168
+pairs passed a 10&nbsp;% false-discovery rate.</p>
 </section>
 
 <section id="enso">
@@ -407,6 +426,9 @@ it is the statistical model plus half their last difference, decaying 20&nbsp;% 
 statistical model alone at leads 7&ndash;9 and was no worse after). Its ranges are the hindcast&rsquo;s errors by start month and
 lead. RONI is CPC&rsquo;s official index since February 2026: relative Ni&ntilde;o-3.4 rescaled to Ni&ntilde;o-3.4&rsquo;s variance; the
 season odds use &plusmn;0.5&nbsp;&deg;C on the three-month mean.</p>
+<p><b>Which SST record.</b> The black line is ERSSTv6. Since August 2026 it has run about 0.5&nbsp;&deg;C below the satellite
+analysis (OISST) in Ni&ntilde;o-3.4, a gap that was at most 0.3&nbsp;&deg;C before. The models start from ocean analyses that see
+the satellite data, so for now the forecast line sits nearer OISST, and is scored too warm against ERSSTv6.</p>
 </section>
   <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
 </article>

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Issue the long-range outlook: the month after the issue and the three seasons from it (500 hPa height, 2 m
-temperature and precipitation anomalies and tercile probabilities, Northern Hemisphere), each the statistical
-forecast (mo_method.py) with its cross-validated hindcast, blended with the C3S multi-system mean and, for the month,
-the 35-day GEFS and GEPS runs of the 15th (blend.py).
+"""Issue the long-range outlook: each of the seven months after the issue (500 hPa height, 2 m temperature and
+precipitation anomalies and tercile probabilities, Northern Hemisphere), the statistical forecast (mo_method.py) with
+its cross-validated hindcast, blended with the C3S multi-system mean and, in the months they reach, the subseasonal runs
+(blend.py). A season is the mean of its months, for whoever needs one.
 
     python scripts/monthly/forecast.py                       # the issue for the month after today's
     python scripts/monthly/forecast.py --target 2026-11
-    python scripts/monthly/forecast.py --seasons-only        # the seasons alone, the month standing as issued
+    python scripts/monthly/forecast.py --late 2026-12-26     # a fresh issue after the 15th, with that day's runs
     python scripts/monthly/forecast.py --skill-all           # hindcast skill of every target month (no output)
     python scripts/monthly/forecast.py --target 2026-11 --update vortex_202611.json   # an update (below)
 
-Writes assets/monthly/data/outlook_<YYYYMM>.npz (fields) and .json (summary, analogues, weights, skill) for the month
-and season_<YYYYMM>_l<lead>.* for the seasons (YYYYMM their first month), and latest.json naming the newest issue's
+Writes assets/monthly/data/outlook_<YYYYMM>_<issue date>.npz (fields) and .json (summary, analogues, weights, skill) for
+each target month YYYYMM, and latest.json naming the newest issue's
 files (and enso_<YYYYMM>.json, enso_fc.py's Niño-3.4 forecast of the issue month, which runs first and also feeds the
 forecast-ENSO component). Rendering is render.py.
 
@@ -20,7 +20,7 @@ from the medium range and the predicted stratosphere (update.py): its days 1-7 f
 from the 8th from this method trained for those days, from the window ending on the 7th of the target month (ERA5,
 analyses and the two ensembles: update_data.py) and the vortex predicted over days 1-7 (vortex_window.py, every member
 of four ensembles). It is written as outlook_<YYYYMM>u<DD>.* beside the issue it updates, which stays on record and is
-scored as issued; the seasons stand.
+scored as issued; the later months stand.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import argparse
 import copy
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +45,9 @@ REPO = HERE.parents[1]
 OUT = REPO / "assets" / "monthly" / "data"
 HIND0 = 1981
 ACC_LAT = 20.0  # hemispheric scores over 20-90N
+MONTHS_AHEAD = 7
+REGIONS = {"northeast": ("Northeast US", (39, 47, 280, 291))}  # name, (south, north, west, east) cell centres
+INPUTS = {"stat": "stat_fc", "c3s": "c3s_fc", "models": "models_fc"}  # a region's inputs: name -> field
 CV_GAP = 1.5  # a hindcast leaves out every library sample within 1.5 years of its target month
 
 
@@ -291,7 +294,7 @@ def summarise(res: dict, issued: str) -> dict:
         "components": {c: M.NAMES[c] for c in M.COMPONENTS},
         "vars": {},
     }
-    for key in ("analogs", "ca_top", "indices", "c3s", "blend", "update", "enso"):
+    for key in ("analogs", "ca_top", "indices", "c3s", "blend", "update", "enso", "regions", "late"):
         if key in res:
             s[key] = res[key]
     for v, o in res["vars"].items():
@@ -361,19 +364,6 @@ def save(res: dict, summary: dict, name: str) -> None:
     (OUT / f"{name}.json").write_text(json.dumps(summary, indent=1))
 
 
-def season_name(ty: int, tm: int, lead: int) -> str:
-    """The file stem of a season outlook: its first month and its lead (months from the issue)."""
-    return f"season_{ty}{tm:02d}_l{lead}"
-
-
-def write_latest(**kw) -> None:
-    """latest.json: the newest issue's files (an update replaces the month's file and keeps the rest)."""
-    p = OUT / "latest.json"
-    cur = json.loads(p.read_text()) if p.exists() else {}
-    cur.update(kw)
-    p.write_text(json.dumps(cur, indent=1))
-
-
 def enso_live(issue: str, target_year: int):
     """The forecast-ENSO component's input with this issue's Niño-3.4 forecast (enso_fc.py writes it first), or the
     hindcast table alone when there is no issue (the component is then zero for the year being forecast)."""
@@ -391,47 +381,85 @@ def enso_live(issue: str, target_year: int):
     return EF.EnsoTable(live=live)
 
 
-def issue_all(A: M.Archive, ty: int, tm: int, issued: str, force: bool, seasons_only: bool = False) -> None:
-    """The issue for target month (ty, tm) on the 15th of the month before: the month itself and the three seasons
-    from it (lead 1-3), each the statistical forecast blended with C3S where that beats it, the month also with
-    GEFS and GEPS. seasons_only: the seasons alone, the month's outlook standing as issued."""
+def region_weights(box: tuple) -> np.ndarray:
+    """cos(latitude) over the outlook cells of a (south, north, west, east) box, summing to one."""
+    s, n, w, e = box
+    x = np.cos(np.deg2rad(G.LAT_NH))[:, None] * np.outer((s <= G.LAT_NH) & (n >= G.LAT_NH), (w <= G.LON) & (e >= G.LON))
+    return (x / x.sum()).ravel()
+
+
+def region_summary(res: dict, box: tuple) -> dict:
+    """One region's mean, per variable: the forecast, its tercile odds and 80 % half-range from the hindcast of the same
+    mean, that hindcast's correlation (one-sided p), and each input's own value."""
+    wr, out = region_weights(box), {}
+    for v, o in res["vars"].items():
+        cv, Y = o.get("base_cv", o["hind_cv"]) @ wr, o.get("base_obs", o["hind_obs"]) @ wr
+        err = (o["hind_obs"] - o["hind_cv"]) @ wr
+        if "base_cv" in o:  # the statistical errors' long record, at the size of the issued stage's own
+            err = err * min(1.0, float(np.sqrt(((Y - cv) ** 2).mean() / (err**2).mean())))
+        clim, fc = o["clim_anoms"] @ wr, float(o["fc"] @ wr)
+        lo, hi = np.percentile(clim, [100 / 3, 200 / 3])
+        b, a = terciles(np.array([fc]), err[:, None], np.array([lo]), np.array([hi]), clim[:, None])
+        out[v] = {
+            "fc": round(fc, 3),
+            "half80": round(1.2816 * float(np.sqrt((err**2).mean())), 3),
+            "p_above": round(float(a[0]), 3),
+            "p_below": round(float(b[0]), 3),
+            "r": round(float(np.corrcoef(cv, Y)[0, 1]), 3),
+            "p": round(float(skill_p(cv[:, None], Y[:, None])[0]), 4),
+            "years": [int(o.get("base_years", res["hindcast_years"])[k]) for k in (0, -1)],
+            "clim_sd": round(float(clim.std()), 3),
+            "terciles": [round(float(lo), 3), round(float(hi), 3)],
+            "inputs": {k: round(float(o[f] @ wr), 3) for k, f in INPUTS.items() if f in o},
+        }
+        out[v]["inputs"].setdefault("stat", round(fc, 3))
+    return out
+
+
+def issue_all(A: M.Archive, ty: int, tm: int, issued: str, force: bool, late: date | None = None) -> None:
+    """The issue whose first target month is (ty, tm): MONTHS_AHEAD calendar months, each the statistical forecast,
+    blended with C3S where that beats it over the issue's months together, and with the subseasonal runs in the months
+    they reach. Made on the 15th of the month before; late: an issue after that, with the runs of that date."""
     import blend as B  # blend imports this module
 
     iy, im = (ty, tm - 1) if tm > 1 else (ty - 1, 12)
     issue = f"{iy}{im:02d}"
-    done = (OUT / season_name(ty, tm, 1)).with_suffix(".json") if seasons_only else OUT / f"outlook_{ty}{tm:02d}.json"
-    if done.exists() and not force:
-        print(f"the {issue} issue was already made; --force re-issues it")
+    stamp = f"{late:%Y%m%d}" if late else f"{issue}15"
+    if (OUT / f"outlook_{ty}{tm:02d}_{stamp}.json").exists() and not force:
+        print(f"the {stamp} issue was already made; --force re-issues it")
         return
     E = enso_live(f"{iy}-{im:02d}", ty)
-    seasons = []
-    for span, lead in ((3, 1), (3, 2), (3, 3)) if seasons_only else ((1, 1), (3, 1), (3, 2), (3, 3)):
-        m0 = (tm - 1 + max(lead - 1, 0)) % 12 + 1
-        y0 = ty + (tm - 1 + max(lead - 1, 0)) // 12
+    ress = []
+    for lead in range(1, MONTHS_AHEAD + 1):
+        m0, y0 = (tm + lead - 2) % 12 + 1, ty + (tm + lead - 2) // 12
         E_k = E
-        if E is not None and E.live is not None:  # the season's year: the forecast fills that year's row
+        if E is not None and E.live is not None:  # the target's year: the forecast fills that year's row
             E_k = copy.copy(E)
             E_k.live = {**E.live, "year": y0}
-        res = run(y0, m0, A, lead=lead, span=span, enso=E_k)
+        res = run(y0, m0, A, lead=lead, enso=E_k)
         if "analogs" not in res:
             raise SystemExit(f"the predictor window for the {issue} issue is not complete in the archive")
-        res = B.apply_c3s(res, issue, m0, span)
-        if span == 1:
-            res = B.apply_models(res, y0, m0)
-        name = f"outlook_{y0}{m0:02d}" if span == 1 else season_name(y0, m0, lead)
         res["enso"] = {"used": E_k is not None and E_k.live is not None}
+        ress.append(res)
+        print(f"statistical forecast of {y0}-{m0:02d} done", flush=True)
+    B.apply_c3s(ress, issue)
+    files = []
+    for res in ress:
+        y0, m0 = map(int, res["target"].split("-"))
+        B.apply_models(res, y0, m0, issue=late)
+        res["regions"] = {k: {"name": nm, "vars": region_summary(res, box)} for k, (nm, box) in REGIONS.items()}
+        if late:
+            res["late"] = {"runs_of": late.isoformat()}
+        name = f"outlook_{y0}{m0:02d}_{stamp}"
         summary = summarise(res, issued)
         save(res, summary, name)
-        if span == 3:
-            seasons.append(f"{name}.json")
-        print(f"{name}: " + ", ".join(f"{v} ACC {summary['vars'][v]['nh_acc_mean']:+.3f}"
-                                      + (" +C3S" if res["c3s"].get(v, {}).get("issued") else "")
-                                      + (" +models" if res.get("blend", {}).get(v, {}).get("issued") else "")
+        files.append(f"{name}.json")
+        print(f"{name}: " + ", ".join(f"{v} ACC {summary['vars'][v]['issued']['acc']:+.3f} "
+                                      f"({' + '.join(summary['vars'][v]['issued']['inputs'])})"
                                       for v in M.TARGETS), flush=True)  # fmt: skip
     enso = f"enso_{issue}.json"
-    month = {} if seasons_only else {"file": f"outlook_{ty}{tm:02d}.json"}
-    write_latest(issue=f"{iy}-{im:02d}", target=f"{ty}-{tm:02d}", seasons=seasons,
-                 enso=enso if (OUT / enso).exists() else None, **month)  # fmt: skip
+    (OUT / "latest.json").write_text(json.dumps({"issue": f"{iy}-{im:02d}", "stamp": stamp, "target": f"{ty}-{tm:02d}",
+        "months": files, "enso": enso if (OUT / enso).exists() else None}, indent=1))  # fmt: skip
 
 
 def main() -> int:
@@ -439,7 +467,7 @@ def main() -> int:
     ap.add_argument("--target", help="YYYY-MM (default: the month after today's)")
     ap.add_argument("--skill-all", nargs="?", const="1,2,3,4,5,6,7,8,9,10,11,12", help="hindcast skill of months")
     ap.add_argument("--force", action="store_true", help="re-issue an outlook that already exists")
-    ap.add_argument("--seasons-only", action="store_true", help="issue the seasons alone (the month stands as issued)")
+    ap.add_argument("--late", type=date.fromisoformat, help="an issue after the 15th, with the runs of this date")
     ap.add_argument("--update", type=Path, help="an update: the vortex over the target's days 1-7 (vortex_window.py)")
     ap.add_argument("--data", type=Path, help="an update: its first week and window (update_data.py)")
     a = ap.parse_args()
@@ -473,7 +501,7 @@ def main() -> int:
     else:
         ty, tm = (now.year, now.month + 1) if now.month < 12 else (now.year + 1, 1)
     if not a.update:
-        issue_all(A, ty, tm, now.strftime("%Y-%m-%d"), a.force, a.seasons_only)
+        issue_all(A, ty, tm, now.strftime("%Y-%m-%d"), a.force, a.late)
         return 0
     tag = f"{ty}{tm:02d}u{now:%d}"
     if (OUT / f"outlook_{tag}.json").exists() and not a.force:
@@ -481,10 +509,13 @@ def main() -> int:
         return 0
     import update as U  # update imports this module
 
-    res = U.issue(ty, tm, A, a.update, a.data, OUT / f"outlook_{ty}{tm:02d}.json")
+    first = sorted(OUT.glob(f"outlook_{ty}{tm:02d}_*.json"), key=lambda q: q.stem)[-1]  # the newest issue of it
+    res = U.issue(ty, tm, A, a.update, a.data, first)
     summary = summarise(res, now.strftime("%Y-%m-%d"))
     save(res, summary, f"outlook_{tag}")
-    write_latest(file=f"outlook_{tag}.json")
+    p = OUT / "latest.json"
+    cur = json.loads(p.read_text())
+    p.write_text(json.dumps({**cur, "months": [f"outlook_{tag}.json", *cur["months"][1:]]}, indent=1))
     print(json.dumps(summary, indent=1)[:3000])
     return 0
 

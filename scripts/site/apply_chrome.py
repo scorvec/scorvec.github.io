@@ -328,12 +328,12 @@ PRODUCTS = [
                     (
                         "/monthly-outlook.html",
                         "Claude's long-range forecast",
-                        "A forecast designed and run by Claude, issued on the 15th: next month and the next three seasons of 2 m temperature, precipitation "
+                        "An experiment, not an official forecast: designed and run by Claude, issued on the 15th, each of the next seven months of 2 m temperature, precipitation "
                         "and 500 hPa height over the Northern Hemisphere, as anomalies and tercile probabilities, and Niño-3.4 for twelve months from SST "
-                        "and the TAO moorings' heat content. Claude's statistical forecasts are blended with the C3S seasonal systems, GEFS and GEPS where "
+                        "and the TAO moorings' heat content. Claude's statistical forecasts are blended with the C3S seasonal systems and the subseasonal runs where "
                         "the hindcast shows they help, dotted where it shows skill, with a running record against ERA5.",
                         "Monthly, on the 15th",
-                        "The month and three seasons ahead",
+                        "An experiment: seven months ahead",
                     ),
                     (
                         "/seasonal.html",

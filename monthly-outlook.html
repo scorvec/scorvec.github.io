@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Claude&rsquo;s long-range forecast &mdash; Shawn Corvec</title>
-<meta name="description" content="Claude's long-range forecast: next month and three seasons of temperature, precipitation and 500 hPa height, and Niño-3.4 for twelve months.">
+<meta name="description" content="An experiment, not an official forecast: Claude's own month-by-month outlook of temperature, precipitation and 500 hPa height for seven months, and Niño-3.4 for twelve.">
 <link rel="canonical" href="https://scorvec.com/monthly-outlook.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Claude's long-range forecast">
-<meta property="og:description" content="Claude's long-range forecast: next month and three seasons of temperature, precipitation and 500 hPa height, and Niño-3.4 for twelve months.">
+<meta property="og:description" content="An experiment, not an official forecast: Claude's own month-by-month outlook of temperature, precipitation and 500 hPa height for seven months, and Niño-3.4 for twelve.">
 <meta property="og:url" content="https://scorvec.com/monthly-outlook.html">
-<meta property="og:image" content="https://scorvec.com/assets/monthly/fc_s1_t2m_nh_anom.webp">
+<meta property="og:image" content="https://scorvec.com/assets/monthly/fc_m1_t2m_nh_anom.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,6 +22,8 @@
   /* monthly-outlook.html: Claude's long-range forecast (scripts/monthly/, monthly-outlook.yml); page rules on top of
      /assets/outlook.css. Everything that changes from issue to issue is filled from assets/monthly/data/. */
   main { max-width: min(94vw, 2000px); }
+  .page-header .mo-warn { max-width: none; border-left: 4px solid var(--warm); background: var(--panel); padding: 0.6rem 0.9rem; margin: 0.9rem 0 1rem;
+             font-size: 1rem; line-height: 1.5; color: var(--ink); }
   .mo-ctl { display: flex; flex-wrap: wrap; gap: 0.45rem 0.9rem; align-items: center; padding: 0 1.4rem 0.75rem; }
   .mo-ctl .fig-toggle { padding: 0; margin: 0; }
   .mo-map { text-align: center; padding: 0 0.6rem; }
@@ -51,7 +53,8 @@
   .mo-disc { border-top: 1px solid var(--rule); padding: 0.7rem 1.4rem; }
   .mo-disc summary { cursor: pointer; color: var(--ink); font-weight: 600; }
   .mo-disc p { font-size: 0.9rem; color: var(--ink2); line-height: 1.7; margin: 0.6rem 0 0; max-width: 115ch; }
-  .mo-disc .note { border-left: 3px solid var(--accent); background: var(--accent-light); padding: 0.6rem 0.9rem; }
+  .mo-disc .note p:first-child { margin-top: 0; }
+  .mo-disc .note { max-width: 115ch; border-left: 3px solid var(--accent); background: var(--accent-light); padding: 0.6rem 0.9rem; }
   .mo-tally { font-size: 1rem; color: var(--ink); margin: 0 0 0.8rem; }
   .mo-ver { margin: 0 0 1.4rem; max-width: 900px; }
   .mo-ver img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
@@ -61,6 +64,9 @@
   table.rec th, table.rec td { padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--rule); text-align: right; }
   table.rec th:first-child, table.rec td:first-child, table.rec th:nth-child(2), table.rec td:nth-child(2) { text-align: left; }
   table.rec th { font-weight: 600; color: var(--ink); }
+  #ne { display: flex; flex-wrap: wrap; gap: 0.6rem 3.5rem; }
+  #ne table.rec { font-size: 1rem; }
+  table.rec td.ns, table.rec td.ns b { color: var(--muted); font-weight: 400; }
   .tblwrap { overflow-x: auto; padding: 0 1.4rem 0.6rem; }
   .ls { display: none; }
   @media (max-width: 600px) {
@@ -69,6 +75,8 @@
     .mo-ctl { padding: 0 1.3rem 0.6rem; gap: 0.4rem 0.5rem; }
     .mo-odds { padding: 0.8rem 1.3rem 0.3rem; }
     .mo-disc, .tblwrap { padding-inline: 1.3rem; }
+    #ne table.rec { width: 100%; font-size: 0.9375rem; }
+    #ne table.rec th, #ne table.rec td { padding-inline: 0.3rem; }
   }
 </style>
 <script src="/assets/site.js?v=dfe58796df" defer></script>
@@ -196,7 +204,7 @@
               <div>
                 <h3>Months and seasons</h3>
                 <ul>
-                  <li><a href="/monthly-outlook.html" aria-current="page"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/monthly-outlook.html" aria-current="page"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
                   <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
                 </ul>
               </div>
@@ -268,9 +276,10 @@
 
 <main id="main">
   <div class="page-header">
-    <p class="eyebrow">Next month, the next three seasons and ENSO &middot; issued on the 15th</p>
+    <p class="eyebrow">The next seven months and ENSO &middot; issued on the 15th</p>
     <h1>Claude&rsquo;s long-range forecast</h1>
-    <p class="sub">Claude&rsquo;s own statistical forecast, blended with the C3S seasonal models, GEFS and GEPS wherever the hindcast shows they help.</p>
+    <p class="sub">Claude&rsquo;s own statistical forecast, blended with the C3S seasonal models and the subseasonal runs wherever the hindcast shows they help.</p>
+    <p class="mo-warn"><b>This is just an experiment.</b> It is not an official forecast from anyone. It was generated completely by Claude, an AI model, and should not be relied upon for anything.</p>
     <div class="chips">
       <div class="chip"><div class="l">issued</div><div class="v" data-k="issued">&ndash;</div><div class="s" data-k="issued_s">&nbsp;</div></div>
       <div class="chip"><div class="l" data-k="n34_l">Ni&ntilde;o-3.4</div><div class="v" data-k="n34_v">&ndash;</div><div class="s" data-k="n34_s">&nbsp;</div></div>
@@ -293,10 +302,19 @@
         <span class="chart-sources" id="mapLine">&nbsp;</span>
         <span class="chart-updated"><span data-k="stamp">&ndash;</span> &middot; <a href="/guides/monthly-outlook.html">Methods</a></span>
       </div>
-      <details class="mo-disc" id="discBox">
+      <details class="mo-disc" id="discBox" open>
         <summary>Discussion</summary>
         <div id="disc"><p>Loading&hellip;</p></div>
       </details>
+    </section>
+
+    <section class="chart-card" id="northeast" hidden>
+      <div class="chart-card-header"><h2>The Northeast US, month by month</h2></div>
+      <div class="tblwrap" id="ne"></div>
+      <div class="chart-card-footer">
+        <span class="chart-sources" id="neLine">&nbsp;</span>
+        <span class="chart-updated"><a href="/guides/monthly-outlook.html#northeast">Methods</a></span>
+      </div>
     </section>
 
     <section class="chart-card" id="enso">
@@ -333,13 +351,11 @@
   var VARS = { t2m: ["2&nbsp;m temperature", "&deg;C", 2], prcp: ["precipitation", "mm/day", 2], z500: ["500&nbsp;hPa height", "m", 1] };
   var VIEW = { anom: "anomaly", prob: "tercile probabilities", ingredients: "its parts, which add up to the forecast",
                components: "inside the statistical input", skill: "hindcast skill", update: "the update's two parts" };
-  var NAME = { TR: "the trend", IX: "the RONI/QBO/vortex regression", EN: "the forecast ENSO teleconnection",
-               CA: "the tropical constructed analogue", PE: "local persistence", AN: "the analogue years" };
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function $(id) { return document.getElementById(id); }
   function set(k, html) { document.querySelectorAll('[data-k="' + k + '"]').forEach(function (e) { e.innerHTML = html; }); }
-  function sgn(x, d) { return (x >= 0 ? "+" : "&minus;") + Math.abs(x).toFixed(d); }
+  function sgn(x, d) { if (+x.toFixed(d) === 0) x = 0; return (x >= 0 ? "+" : "&minus;") + Math.abs(x).toFixed(d); }
   function pct(p) { return (p > 0.995 ? "&gt;99" : p < 0.005 ? "&lt;1" : Math.round(100 * p)) + "&nbsp;%"; }
   function issueMonth(i) { return MONL[+i.replace("-", "").slice(4, 6) - 1]; }   // "2026-10" or "202610" -> "October"
   function get(u) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); }
@@ -349,7 +365,7 @@
   // ---------------------------------------------------------------------------------------------- the map viewer
   var S = {}, st = { key: "m1", var: "t2m", reg: "nh", view: "anom" }, ver = "";
   var h = location.hash.replace("#", "").split("/");
-  if (/^(m1|s[123])$/.test(h[0])) st.key = h[0];
+  if (/^m[1-7]$/.test(h[0])) st.key = h[0];
   if (VARS[h[1]]) st.var = h[1];
   if (["nh", "na", "eu"].indexOf(h[2]) >= 0) st.reg = h[2];
   if (VIEW[h[3]]) st.view = h[3];
@@ -420,8 +436,8 @@
   // ---------------------------------------------------------------------------------------- the discussion text
   function discussion(notes) {
     var s = S.m1, p = [], ix = s.indices || {};
-    var key = s.update ? s.target + "u" + s.issued.slice(8, 10) : s.target;
-    if (notes && notes[key]) p.push('<p class="note">' + notes[key] + "</p>");
+    var key = s.update || s.late ? s.target + "u" + s.issued.slice(8, 10) : s.target;
+    if (notes && notes[key]) p.push('<div class="note">' + notes[key] + "</div>");
     var n = ix.roni, enso = n <= -0.5 ? "La Ni&ntilde;a-like" : n >= 0.5 ? "El Ni&ntilde;o-like" : "near neutral";
     var qbo = ix.u50eq_raw <= -3 ? "easterly" : ix.u50eq_raw >= 3 ? "westerly" : "in transition";
     var vtx = ix.u50v >= 3 ? "stronger than normal" : ix.u50v <= -3 ? "weaker than normal" : "near normal";
@@ -431,18 +447,29 @@
         "&nbsp;m/s at 50&nbsp;hPa) and the lower vortex " + vtx + " (" + sgn(ix.u50v, 1) + "&nbsp;m/s from normal). Closest analogue years: " +
         (s.analogs || []).map(function (a) { return a[0]; }).join(", ") + ".</p>");
     }
-    ["m1", "s1", "s2", "s3"].forEach(function (k) {
-      var t = S[k];
-      if (!t) return;
-      var parts = ["t2m", "prcp", "z500"].filter(function (v) { return t.vars[v]; }).map(function (v) {
-        var iv = t.vars[v].issued, sv = t.vars[v];
-        var r = Object.keys(sv.contrib_rms || {}).sort(function (a, b) { return sv.contrib_rms[b] - sv.contrib_rms[a]; });
-        return VARS[v][0] + ": " + iv.inputs.join(" + ") + ", hindcast ACC " + sgn(iv.acc, 2) +
-          (r.length ? " (the statistical part mostly " + NAME[r[0]] + ")" : "");
-      });
-      p.push("<p><b>" + t.target_label + ".</b> " + parts.join("; ") + ".</p>");
-    });
     return p.join("");
+  }
+
+  // ------------------------------------------------------------------------------------------------ the Northeast
+  function northeast() {
+    var keys = Object.keys(S).filter(function (k) { return S[k].regions && S[k].regions.northeast; });
+    if (!keys.length) return;
+    var CAT = { t2m: ["warm", "cold"], prcp: ["wet", "dry"] };
+    var lean = function (r, v) {
+      var pn = 1 - r.p_above - r.p_below, top = Math.max(r.p_above, r.p_below, pn);
+      if (top < 0.4) return "even";
+      return top === pn ? "near normal " + pct(pn) : (top === r.p_above ? CAT[v][0] : CAT[v][1]) + " " + pct(top);
+    };
+    var table = function (v, name, unit) {
+      return '<table class="rec"><thead><tr><th></th><th>' + name + " (" + unit + ")</th><th>Odds</th><th>Past skill</th></tr></thead><tbody>" + keys.map(function (k) {
+        var r = S[k].regions.northeast.vars[v], no = r.p > 0.05 ? ' class="ns"' : "", t = S[k].target_label;
+        return '<tr><td><span class="lf">' + t + '</span><span class="ls">' + t.slice(0, 3) + "</span></td><td" + no + "><b>" + sgn(r.fc, 1) + "</b> &plusmn;" + r.half80.toFixed(1) +
+          "</td><td" + no + ">" + lean(r, v) + "</td><td" + no + ">" + sgn(r.r, 2) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    };
+    $("ne").innerHTML = table("t2m", "Temperature", "&deg;C") + table("prcp", "Precipitation", "mm/day");
+    $("neLine").innerHTML = "Mean over 39&ndash;47N, 80&ndash;69W, from 1991&ndash;2020, with its 80&nbsp;% range &middot; odds of the leading third &middot; past skill: hindcast correlation, grey where not significant (one-sided 5&nbsp;%)";
+    $("northeast").hidden = false;
   }
 
   // ------------------------------------------------------------------------------------------ the Niño-3.4 chart
@@ -578,21 +605,22 @@
       }).join("") + '</tbody></table><p class="chart-sources">Mean absolute error (&deg;C) against ERSSTv6 Ni&ntilde;o-3.4 over the months observed so far.</p>';
   }
 
-  // every scored forecast beside what happened, newest first; an update is listed but left out of the tally
+  // every scored forecast beside what happened, newest first; updates and the later months are left out of the tally
   function record(rows) {
     rows = rows.filter(function (r) { return r[recVar]; });
     if (!rows.length) return '<p class="chart-sources">No forecast of this variable scored yet: each is scored against ERA5 once its target is over.</p>';
-    var own = rows.filter(function (r) { return !r.update; }), n = own.length;
-    var mean = function (k) { return own.reduce(function (a, r) { return a + r[recVar][k]; }, 0) / n; };
-    var beat = own.filter(function (r) { return r[recVar].acc > r[recVar].acc_trend; }).length;
-    var h = '<p class="mo-tally"><b>' + n + "</b> forecast" + (n > 1 ? "s" : "") + " scored &middot; mean pattern correlation <b>" + sgn(mean("acc"), 2) +
-      "</b> &middot; sign right over " + share(mean("sign")) + " of the area &middot; beat the warming trend alone in " + beat + " of " + n + "</p>";
     var one = function (r) {
       var f = r.figures && r.figures[recVar];
       return '<figure class="mo-ver">' + (f ? '<img loading="lazy" src="' + A + f + '" alt="' + r.label + ": " +
         VARS[recVar][0].replace("&nbsp;", " ") + ', forecast and observed">' : "") +
-        "<figcaption><b>" + r.label + "</b> &middot; issued " + r.issued + " &middot; " + scoreLine(r[recVar]) + "</figcaption></figure>";
+        "<figcaption><b>" + r.label + "</b> &middot; issued " + r.issued + (r.lead > 1 ? ", " + r.lead + " months ahead" : "") + " &middot; " + scoreLine(r[recVar]) + "</figcaption></figure>";
     };
+    var own = rows.filter(function (r) { return !r.update && !(r.lead > 1 && r.span === 1); }), n = own.length;
+    if (!n) return rows.slice(0, SHOWN).map(one).join("");
+    var mean = function (k) { return own.reduce(function (a, r) { return a + r[recVar][k]; }, 0) / n; };
+    var beat = own.filter(function (r) { return r[recVar].acc > r[recVar].acc_trend; }).length;
+    var h = '<p class="mo-tally"><b>' + n + "</b> forecast" + (n > 1 ? "s" : "") + " scored &middot; mean pattern correlation <b>" + sgn(mean("acc"), 2) +
+      "</b> &middot; sign right over " + share(mean("sign")) + " of the area &middot; beat the warming trend alone in " + beat + " of " + n + "</p>";
     h += rows.slice(0, SHOWN).map(one).join("");
     if (rows.length > SHOWN) h += '<details class="mo-earlier"><summary>Earlier forecasts (' + (rows.length - SHOWN) + ")</summary>" +
       rows.slice(SHOWN).map(one).join("") + "</details>";
@@ -601,15 +629,14 @@
 
   // ------------------------------------------------------------------------------------------------- loading
   get(D + "latest.json").then(function (L) {
-    var files = [L.file].concat(L.seasons || []);
-    return Promise.all([Promise.all(files.map(function (f) { return get(D + f); })),
+    return Promise.all([Promise.all((L.months || [L.file]).map(function (f) { return get(D + f); })),
       L.enso ? get(D + L.enso).catch(function () { return null; }) : null,
       get(D + "notes.json").catch(function () { return {}; }),
       get(D + "verification.json").catch(function () { return []; }), L,
       get(D + "verification_enso.json").catch(function () { return []; })]);
   }).then(function (r) {
-    r[0].forEach(function (s, k) { S[k ? "s" + k : "m1"] = s; });
-    ver = S.m1.target + "-" + S.m1.issued;
+    r[0].forEach(function (s, k) { S["m" + (k + 1)] = s; });
+    ver = r[4].stamp + "-" + S.m1.issued;
     $("keyBtns").innerHTML = Object.keys(S).map(function (k) {
       var t = S[k].target_short;
       return '<button type="button" data-v="' + k + '"><span class="lf">' + t + '</span><span class="ls">' + t.split(" ")[0] + "</span></button>";
@@ -628,6 +655,7 @@
     E = r[1];
     chips(r[4], E);
     $("disc").innerHTML = discussion(r[2]);
+    northeast();
     $("rec").innerHTML = record(r[3]);
     $("recEnso").innerHTML = ensoRecord(r[5]);
     $("recBtns").addEventListener("click", function (ev) {

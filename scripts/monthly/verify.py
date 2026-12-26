@@ -3,8 +3,9 @@
 
     python scripts/monthly/verify.py
 
-For each assets/monthly/data/outlook_<YYYYMM>.npz with a complete target month (and each update of it,
-outlook_<YYYYMM>u<DD>.npz, scored as a row of its own) and each season, season_<YYYYMM>_l<lead>.npz, per variable
+For each assets/monthly/data/outlook_<YYYYMM>_<issue date>.npz with a complete target month (outlook_<YYYYMM>.npz before
+December 2026; an update, outlook_<YYYYMM>u<DD>.npz, is a row of its own) and each season issued to December 2026,
+season_<YYYYMM>_l<lead>.npz, per variable
 over 20-90N (area-weighted): the anomaly correlation (uncentred) and RMSE of the outlook, the same for the trend
 component alone (the no-skill-beyond-warming reference), the share of the area where the outlook had the sign right,
 and the ranked probability skill score of its tercile probabilities against climatology (1/3 each). The issued
@@ -156,7 +157,7 @@ def figure(label: str, issued: str, o: dict, obs: dict, v: str, path: Path) -> N
     panels = [(f"Forecast, issued {issued}", o[f"{v}_fc"], o[f"{v}_sig"]), ("Observed (ERA5)", obs[v], None)]
     R.panel_row(fig, panels, v, levels=2 * R.LEVELS[v])
     fig.text(0.01, 0.95, f"{label} · {R.NAME[v]}: forecast and observed", fontsize=12.5, fontweight="semibold")
-    fig.text(0.5, 0.012, R.CREDIT, ha="center", fontsize=7.5, color=R.MUTED)
+    R.credit(fig, 0.012)
     house.clear(fig, 100)
     fig.savefig(path, dpi=100, pil_kwargs={"quality": 85, "method": 6})
     plt.close(fig)
@@ -213,11 +214,18 @@ def main() -> int:
             "label": summ["target_label"],
             "issued": summ["issued"],
             "span": span,
+            "lead": summ.get("lead", 1),
         }
         if "update" in summ:
             row["label"] += " (update)"
             row["update"] = True
-        bench = None if span > 1 or any(f"{v}_c3s_fc" in o for v in variables) else c3s_benchmark(A, y, m)
+        if "late" in summ:  # an issue after the 15th: listed, the 15th's counts in the tally
+            row["update"] = True
+        bench = (
+            None
+            if span > 1 or row["lead"] > 1 or any(f"{v}_c3s_fc" in o for v in variables)
+            else c3s_benchmark(A, y, m)
+        )
         for v in variables:
             s = scores(o[f"{v}_fc"], obs[v], w)
             tr = scores(o[f"{v}_comp"][M.COMPONENTS.index("TR")], obs[v], w)

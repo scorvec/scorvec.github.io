@@ -70,15 +70,20 @@ def reduce(anom: np.ndarray, lat: np.ndarray, lon: np.ndarray, v: str, tw, lw) -
     return co(anom[tw].mean(0), "nh").ravel(), co(anom[lw].mean(0), "nh").ravel()
 
 
-def issue_start(starts, year: int, month: int):
-    """The newest start on or before the 15th of month (year, month), within SLACK days, or None."""
-    issue = dt.date(year, month, ISSUE_DAY)
+def table(month: int, day: int = ISSUE_DAY) -> Path:
+    """The reforecast table of target month `month` for runs of the `day`th of the month before."""
+    return DATA / f"geps_hc_{month:02d}{'' if day == ISSUE_DAY else f'_d{day}'}.npz"
+
+
+def issue_start(starts, year: int, month: int, day: int = ISSUE_DAY):
+    """The newest start on or before the `day`th of month (year, month), within SLACK days, or None."""
+    issue = dt.date(year, month, day)
     ok = [s for s in starts if issue - dt.timedelta(days=SLACK) <= s <= issue]
     return max(ok) if ok else None
 
 
 # ------------------------------------------------------------------------------------------------- the hindcast
-def build(month: int, store: Path) -> Path:
+def build(month: int, store: Path, day: int = ISSUE_DAY) -> Path:
     """data/geps_hc_<MM>.npz for target month `month`: years (target years), init, ndays, and per variable v the
     (n, P) target and v_lead lead-in anomalies about their 2001-2020 mean (float16), with those means (mean_v,
     mean_v_lead)."""
@@ -99,7 +104,7 @@ def build(month: int, store: Path) -> Path:
             continue
         with xr.open_dataset(files["t2m"]) as ds:
             starts = [pd.Timestamp(s).date() for s in ds["S"].values]
-        s0 = issue_start(starts, iy, im)
+        s0 = issue_start(starts, iy, im, day)
         win = windows(s0, dt.date(ty, month, 1)) if s0 else None
         if win is None:
             continue
@@ -124,15 +129,17 @@ def build(month: int, store: Path) -> Path:
         for key, a in ((v, np.array(t)), (f"{v}_lead", np.array(lead))):
             out[f"mean_{key}"] = a.mean(0).astype(np.float32)
             out[key] = (a - a.mean(0)).astype(np.float16)
-    p = DATA / f"geps_hc_{month:02d}.npz"
+    p = table(month, day)
     np.savez_compressed(p, **out)
     print(f"{p.name}: {len(years)} years ({years[0]}-{years[-1]}), target days {min(nd)}-{max(nd)}", flush=True)
     return p
 
 
-def hindcast(month: int, v: str) -> tuple[np.ndarray, np.ndarray, np.ndarray | None] | None:
+def hindcast(
+    month: int, v: str, issue: dt.date | None = None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None] | None:
     """(target years, (n, P) target, (n, P) lead-in or None) of the reforecast table, anomalies about their mean."""
-    p = DATA / f"geps_hc_{month:02d}.npz"
+    p = table(month, issue.day if issue else ISSUE_DAY)
     if not p.exists():
         return None
     with np.load(p) as f:
@@ -149,7 +156,7 @@ def live(year: int, month: int, issue: dt.date | None = None) -> dict | None:
     first = dt.date(year, month, 1)
     if issue is None:
         issue = dt.date(year - (month == 1), 12 if month == 1 else month - 1, ISSUE_DAY)
-    p = DATA / f"geps_hc_{month:02d}.npz"
+    p = table(month, issue.day)
     if not p.exists():
         return None
     means = dict(np.load(p))
@@ -176,6 +183,7 @@ def live(year: int, month: int, issue: dt.date | None = None) -> dict | None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", nargs="?", const="1,2,3,4,5,6,7,8,9,10,11,12", help="target months to tabulate")
+    ap.add_argument("--issue-day", type=int, default=ISSUE_DAY, help="day of the month the runs start on")
     ap.add_argument("--live", help="YYYY-MM: print the live guidance")
     a = ap.parse_args()
     if a.build:
@@ -183,7 +191,7 @@ def main() -> int:
 
         store = env_dir("DATA_ARCHIVE", "geps_subx")
         for m in map(int, a.build.split(",")):
-            build(m, store)
+            build(m, store, a.issue_day)
     if a.live:
         y, m = map(int, a.live.split("-"))
         g = live(y, m)

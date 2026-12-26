@@ -168,8 +168,8 @@ GUIDES = [
         title="How Claude's long-range forecast is made",
         page="/monthly-outlook.html",
         name="long-range forecast",
-        desc="How Claude's long-range forecast is made: the statistical forecast, the blend with C3S, GEFS and GEPS, "
-        "the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.",
+        desc="How Claude's long-range forecast is made: the statistical forecast, the blend with C3S and the subseasonal runs, "
+        "the Northeast summary, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.",
     ),
     dict(
         slug="climate",
