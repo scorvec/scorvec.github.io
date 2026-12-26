@@ -930,7 +930,7 @@ window.plotlyP = new Promise(function (ok, no) {
 <template id="about-plume">Copernicus C3S seasonal forecasts; each model&rsquo;s anomaly is taken against its own 1993&ndash;2016 hindcast. Months 7&ndash;12: CanSIPS from ECCC&rsquo;s Datamart, Data Source: Environment and Climate Change Canada. Observed: ONI and RONI from NOAA CPC; monthly Ni&ntilde;o-3.4 is the NOAA ERSSTv6 box mean computed here (CPC&rsquo;s monthly regional table froze in August 2026); open circles are this site&rsquo;s OISST v2.1 estimate for months not yet in those records.</template>
 <template id="about-year">CanSIPS (GEM5.2-NEMO + CanESM5) from ECCC&rsquo;s MSC Datamart, each model against its own 1993&ndash;2016 hindcast. Data Source: Environment and Climate Change Canada. Observed: ONI and RONI from NOAA CPC; monthly Ni&ntilde;o-3.4 is the NOAA ERSSTv6 box mean computed here.</template>
 <template id="about-flavour">E and C from NOAA ERSSTv6 (1979&ndash;2020 patterns, fixed 1991&ndash;2020 base); forecast: C3S member anomalies projected on the same patterns.</template>
-<template id="about-changes">Copernicus C3S seasonal forecasts, successive monthly issues. Observed: NOAA CPC.</template>
+<template id="about-changes">Copernicus C3S seasonal forecasts, successive monthly issues. Observed: NOAA CPC, ERSSTv6 and OISST v2.1.</template>
 <template id="about-history">NOAA CPC&rsquo;s published ONI and RONI; months after CPC&rsquo;s latest value are estimated from NOAA OISST and marked provisional.</template>
 <script>
 window.STAGE = {
@@ -1101,13 +1101,27 @@ window.STAGE = {
     });
   }
   // the observed line that matches a forecast: CPC's 3-month index beside 3-month means, the month's own value beside
-  // monthly ones (nino_history.json: ERSSTv6, then OISST monthly means), all on the 1991–2020 base
+  // monthly ones (nino_history.json: ERSSTv6, then OISST monthly means, on the 1991–2020 base)
   function monthlySeries(key) {
     var s = D.hist && D.hist.series[key === "rnino" ? "rnino34" : "nino34"];
     return s ? s.anom : null;
   }
   function obsSeries(key, threeMonth) {
     return !threeMonth ? monthlySeries(key) : key === "rnino" ? roniSeries() : oniSeries();
+  }
+  // OISST's own monthly means, complete months only, on the 1991–2020 base: ERSSTv6 has run 0.4 °C and more below it in
+  // this event, and the models start near the satellite value
+  var _oisst = {};
+  function oisstMonthly(key) {   // {month: °C}
+    if (_oisst[key]) return _oisst[key];
+    var d = D.daily && D.daily.daily, v = d && d[key === "rnino" ? "rel" : "nino34"], sc = D.hist && D.hist.roni_scale, acc = {}, out = {};
+    if (!v || (key === "rnino" && !sc)) return out;
+    d.dates.forEach(function (t, i) { if (fin(v[i])) (acc[t.slice(0, 7)] = acc[t.slice(0, 7)] || []).push(v[i]); });
+    Object.keys(acc).forEach(function (m) {
+      var mo = +m.slice(5, 7);
+      if (acc[m].length === new Date(+m.slice(0, 4), mo, 0).getDate()) out[m] = mean(acc[m]) * (key === "rnino" ? sc[mo - 1] : 1);
+    });
+    return (_oisst[key] = out);
   }
   function obsName(key, threeMonth) {
     return threeMonth ? "Observed " + (key === "rnino" ? "RONI" : "ONI") : "Observed " + (key === "rnino" ? "relative " : "") + "Niño-3.4 (monthly)";
@@ -1179,8 +1193,10 @@ window.STAGE = {
       });
     });
   }
-  // the observed month before lead 1, which completes the first 3-month mean
+  // the observed month before lead 1, which completes the first 3-month mean: OISST's, the nearer to the models' own start
   function bridgeFor(key, firstValid) {
+    var o = oisstMonthly(key)[addMonths(firstValid || D.fc.valid_months[0], -1)];
+    if (fin(o)) return [o];
     var s = monthlySeries(key), i = s ? D.hist.months.indexOf(addMonths(firstValid || D.fc.valid_months[0], -1)) : -1;
     return i >= 0 && fin(s[i]) ? [s[i]] : [];
   }
@@ -2139,11 +2155,9 @@ window.STAGE = {
       var b = [];
       b = bridgeFor(key, iss.valid_months[0]);
       function smoothed(arr) { return state.evoSmooth ? roll3(b.concat(arr)).slice(b.length) : arr.slice(); }
-      var mPrev = addMonths(iss.valid_months[0], -1);
-      function toX(arr, connect) {
+      function toX(arr) {
         var yByX = {};
         iss.valid_months.forEach(function (m, L) { yByX[m] = arr[L]; });
-        if (connect && fin(obsAt[mPrev])) yByX[mPrev] = obsAt[mPrev];
         return x.map(function (m) { return m in yByX ? yByX[m] : null; });
       }
       if (state.evoSpread && iss[key + "_p10"] && i >= nI - 3) {
@@ -2153,18 +2167,23 @@ window.STAGE = {
                       fillcolor: newest ? "rgba(138,75,42,0.16)" : "rgba(" + rgb.join(",") + ",0.16)",
                       legendgroup: iss.issue, showlegend: false, hoverinfo: "skip" });
       }
-      traces.push({ x: x, y: toX(smoothed(iss[key]), true), type: "scatter", mode: "lines", connectgaps: false,
+      traces.push({ x: x, y: toX(smoothed(iss[key])), type: "scatter", mode: "lines", connectgaps: false,
                     name: monLabel(iss.issue) + " issue", legendgroup: iss.issue,
                     line: { color: colour, width: newest ? 4 : 1.6 + 1.2 * t },
                     hovertemplate: "%{y:.2f} °C<extra>" + monLabel(iss.issue) + "</extra>" });
     });
     if (src) {
       var oy = x.map(function (m) { return fin(obsAt[m]) ? obsAt[m] : null; });
-      traces.push({ x: x, y: oy, type: "scatter", mode: "lines+markers", name: "Observed",
+      traces.push({ x: x, y: oy, type: "scatter", mode: "lines+markers", name: state.evoSmooth ? "Observed, NOAA CPC" : "Observed, ERSSTv6",
                     line: { color: INK, width: 2.4 },
                     marker: { size: 6.5, color: x.map(function (m) { return isProv(m, state.evoSmooth) ? "#fff" : INK; }), line: { color: INK, width: 1.8 } },
                     hovertemplate: "%{y:.2f} °C<extra>observed</extra>" });
     }
+    var sat = oisstMonthly(key), satY = x.map(function (m) { return fin(sat[m]) ? sat[m] : null; });
+    if (state.evoSmooth) satY = roll3(satY);
+    if (satY.some(fin)) traces.push({ x: x, y: satY, type: "scatter", mode: "lines+markers", name: "Observed, OISST (satellite)",
+                  line: { color: INK, width: 2.4, dash: "dot" }, marker: { size: 6.5, symbol: "diamond", color: INK },
+                  hovertemplate: "%{y:.2f} °C<extra>OISST</extra>" });
     var lay = layout({ shapes: thresholdShapes(x[0], x[x.length - 1], yExtent(traces)) });
     lay.xaxis.type = "category";
     var ev = narrow() ? 3 : 1;
