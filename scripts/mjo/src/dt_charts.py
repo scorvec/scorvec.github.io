@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import cycles
+import house
 import tclib as TC
 
 MODEL, MODEL_LAB = "ifs", "IFS control"
@@ -50,6 +51,7 @@ HEMI = {
 }
 THETAS = (330.0, 350.0)
 CENTRAL_LON = -140.0
+WIND_MIN = 20.0  # m/s: arrows from this speed up, the jets and the flow round the vortices
 # the hemispheric polar view plus six regional views, every field in each. lon in 0..360, a range may wrap.
 REGIONS = {
     "nh": dict(label="Northern Hemisphere"),
@@ -148,9 +150,9 @@ def pv_step(T, U, V, p_pa, lat, lon):
 # ── rendering ────────────────────────────────────────────────────────────────
 # Canvas geometry (inches). The map is a CIRCLE inscribed in a square, and a GeoAxes keeps an equal
 # aspect, so any rect that is not itself square leaves the leftover as white margin. The rect below
-# is square by construction (MAP_S on both sides), so the title and colour bar get the only bands
+# is square by construction (MAP_S on both sides), so the masthead and colour bar get the only bands
 # that are not map.
-FIG_W, MAP_S, PAD_TOP, PAD_BOT = 9.6, 9.40, 0.26, 0.90  # PAD_BOT: the colour bar and its label
+FIG_W, MAP_S, PAD_TOP, PAD_BOT = 9.6, 9.20, 1.12, 0.95  # the masthead; the colour bar and its label
 FIG_H = MAP_S + PAD_TOP + PAD_BOT
 
 
@@ -159,7 +161,6 @@ def _frame():
     import cartopy.crs as ccrs
     import matplotlib.path as mpath
     import matplotlib.pyplot as plt
-    import house
 
     house.apply()
 
@@ -170,14 +171,14 @@ def _frame():
     theta = np.linspace(0, 2 * np.pi, 200)
     circle = mpath.Path(np.vstack([np.sin(theta), np.cos(theta)]).T * 0.5 + 0.5)
     ax.set_boundary(circle, transform=ax.transAxes)
-    cax = fig.add_axes([0.22, 0.54 / FIG_H, 0.56, 0.115 / FIG_H])
+    cax = fig.add_axes([0.2, 0.62 / FIG_H, 0.6, 0.13 / FIG_H])
     return fig, ax, cax
 
 
 RG_W, RG_H = 11.8, 8.6  # initial size; _frame_region sets the height from the map's aspect
 
 
-RG_TOP, RG_BOT = 0.40, 0.80  # inches: title band; colour-bar band under the map
+RG_TOP, RG_BOT = 1.15, 0.92  # inches: the masthead; colour-bar band under the map
 
 
 def _frame_region(rg):
@@ -212,7 +213,7 @@ def _frame_region(rg):
     H = map_h + RG_BOT + RG_TOP
     fig.set_size_inches(RG_W, H)
     ax.set_position([0.012, RG_BOT / H, 0.976, map_h / H])
-    cax = fig.add_axes([0.2, 0.36 / H, 0.6, 0.172 / H])
+    cax = fig.add_axes([0.25, 0.6 / H, 0.5, 0.14 / H])
     return fig, ax, cax
 
 
@@ -240,8 +241,9 @@ def _by_hemisphere(lat, north, south):
 
 def _bar(fig, cf, cax, label):
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal")
-    cb.ax.tick_params(labelsize=7.6, pad=1.5)
-    cb.set_label(label, fontsize=7.6, labelpad=2)
+    cb.ax.tick_params(labelsize=8.6, pad=2, length=0)
+    cb.set_label(label, fontsize=9, labelpad=3)
+    cb.outline.set_visible(False)
     return cb
 
 
@@ -266,33 +268,35 @@ def _projected(ax, lo, la):
     return xyz[..., 0], xyz[..., 1]
 
 
+def _soft(cols, k=0.16):
+    """Colours mixed with a little of the figure's paper, so the lines and arrows over them stand out."""
+    from matplotlib.colors import to_rgb
+
+    return [tuple((1 - k) * np.array(to_rgb(c)) + k * np.array(to_rgb(house.PAPER))) for c in cols]
+
+
 def _cmaps():
     from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap
 
     n = len(DT_LEV) + 1
     dtc = LinearSegmentedColormap.from_list("dt", DT_ANCH)
-    dcm = ListedColormap([dtc(x) for x in np.linspace(0, 1, n)])
-    pcm = ListedColormap(PV_COLS)  # 11 bins + the >12 PVU extension
+    dcm = ListedColormap(_soft([dtc(x) for x in np.linspace(0, 1, n)]))
+    pcm = ListedColormap(_soft(PV_COLS))  # 11 bins + the >12 PVU extension
     return (dcm, BoundaryNorm(DT_LEV, n, extend="both")), (pcm, BoundaryNorm(PV_LEV, len(PV_COLS), extend="max"))
 
 
-def _decorate(ax, kind, polar, title):
-    import cartopy.feature as cfeature
+def _decorate(ax, polar):
 
-    # grey under the black pressure lines of the θ maps; black on the PV maps
-    coast, border = ("#5c5c5c", "#6e6e6e") if kind == "dt" else ("#000", "#222")
-    ax.coastlines(resolution="50m", lw=0.7 if kind == "dt" else 1.0, color=coast, zorder=6)
-    ax.add_feature(cfeature.BORDERS, lw=0.4, edgecolor=border, zorder=6)
-    if not polar:
-        ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#444", zorder=6)
+    house.outlines(ax, states=not polar)
+    ax.spines["geo"].set(edgecolor=house.EDGE, linewidth=1.0)
     ax.gridlines(
-        lw=0.3,
-        color="#6f6b64",
-        alpha=0.6,
+        lw=0.4,
+        color=house.BORDER,
+        alpha=0.45,
+        linestyle=(0, (1, 3)),
         ylocs=range(-80, 90, 10) if not polar else range(20, 90, 20),
         xlocs=range(-180, 181, 20 if not polar else 30),
     )
-    ax.set_title(title, fontsize=10.5 if not polar else 9.6, loc="left", fontweight="bold")
 
 
 def _pressure(ax, X, Y, p, la, polar):
@@ -305,16 +309,17 @@ def _pressure(ax, X, Y, p, la, polar):
     P = gaussian_filter1d(np.where(np.isfinite(p), p, LEVS[-1]), n, axis=0, mode="nearest")
     for j, c in enumerate(np.cos(np.deg2rad(la))):
         P[j] = gaussian_filter1d(P[j], min(n / max(c, 1e-3), P.shape[1] / 6), mode="wrap")
-    cs = ax.contour(X, Y, P, levels=[200, 300, 400, 500], colors="k", linewidths=[0.9, 1.2, 1.6, 2.0], zorder=7)
+    cs = ax.contour(X, Y, P, levels=[200, 300, 400, 500], colors=house.INK, linewidths=[0.9, 1.2, 1.6, 2.0], zorder=7)
     cs.set_path_effects([pe.withStroke(linewidth=3.0, foreground="white", alpha=0.75)])
     labels = ax.clabel(cs, fmt="%d", fontsize=8.5 if polar else 10, inline=True, inline_spacing=2)
     for s in labels:
         s.set(fontweight="bold", zorder=8, path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
 
 
-def _draw(ax, lat, lon, field, pcont, u, v, kind, polar, title):
-    """kind 'dt': θ shading + DT pressure contours; 'pv': PV shading + 2-PVU line. Arrows: wind on that surface."""
+def _draw(ax, lat, lon, field, pcont, u, v, kind, polar):
+    """kind 'dt': θ shading + DT pressure contours; 'pv': PV shading + 2-PVU line. Arrows: wind on that surface, WIND_MIN or more."""
     import cartopy.crs as ccrs
+    import matplotlib.patheffects as pe
 
     (dcm, dnorm), (pcm, pnorm) = _cmaps()
     if polar:
@@ -331,9 +336,11 @@ def _draw(ax, lat, lon, field, pcont, u, v, kind, polar, title):
         _pressure(ax, X, Y, C, la, polar)
     else:
         cf = ax.pcolormesh(X, Y, F, cmap=pcm, norm=pnorm, shading="nearest", rasterized=True)
-        ax.contour(X, Y, F, levels=[2], colors="k", linewidths=1.5)
+        cs = ax.contour(X, Y, F, levels=[2], colors=house.INK, linewidths=1.7, zorder=7)
+        cs.set_path_effects([pe.withStroke(linewidth=3.2, foreground="white", alpha=0.75)])
     qla_ = np.asarray(qla)
     qu = np.where(qla_[:, None] > 80, np.nan, qu)  # no arrows near the pole (they pile up there)
+    qu = np.where(np.hypot(qu, qv) >= WIND_MIN, qu, np.nan)
     if polar:  # equal-area-ish arrows: thin longitudes by 1/cos(lat)
         thin = np.maximum(1, np.round(1 / np.cos(np.deg2rad(np.clip(qla_, 0, 80))))).astype(int)
         qu = np.where((np.arange(qu.shape[1])[None, :] % thin[:, None]) == 0, qu, np.nan)
@@ -345,10 +352,11 @@ def _draw(ax, lat, lon, field, pcont, u, v, kind, polar, title):
         transform=ccrs.PlateCarree(),
         scale=1100 if polar else 1500,
         width=0.0022 if polar else 0.0015,
-        color="#111",
-        alpha=0.8,
+        color=house.INK2,
+        alpha=0.75,
+        zorder=6.5,
     )
-    _decorate(ax, kind, polar, title)
+    _decorate(ax, polar)
     return cf
 
 
@@ -403,6 +411,8 @@ def main() -> int:
         )
         valid = init + pd.Timedelta(hours=int(h))
         lab = ("analysis" if h == 0 else f"+{h} h") + f" · {valid:%a %d %b %HZ}"
+        kick = f"{MODEL_LAB} · RUN OF {init:%d %b %HZ}".upper()
+        when = f"{valid:%a} {valid.day} {valid:%b %HZ} ({'analysis' if h == 0 else f'+{h} h'})"
         for rg, R in REGIONS.items():
             polar = rg == "nh"
             hemi = R.get("hemi", "n")
@@ -411,17 +421,16 @@ def main() -> int:
             for f, _flab in FIELDS:
                 if f == "dt":
                     fld, pc, uu, vv, kind = dtr["theta"], dtr["p"], dtr["u"], dtr["v"], "dt"
-                    blab = f"θ on {pvt} (K) · lines: pressure (hPa) · arrows: wind · tropics: 100 hPa"
-                    ttl = f"Dynamic tropopause θ ({pvt}) · {R['label']} — {MODEL_LAB}, init {init:%d %b %HZ} · {lab}"
+                    blab = f"potential temperature on {pvt}, K (at 100 hPa in the tropics)"
+                    ttl = f"Dynamic tropopause, {when}"
+                    sub = f"Black lines: its pressure, hPa. Arrows: its wind, {WIND_MIN:.0f} m/s or more."
                 else:
                     iso = isr[330.0 if f == "dt_pv330" else 350.0]
                     th_ = 330 if f == "dt_pv330" else 350
                     fld, pc, uu, vv, kind = iso["pv"], None, iso["u"], iso["v"], "pv"
-                    blab = (
-                        f"{sg} on {th_} K (PVU{sign}) · black line: {pvt} (the dynamic tropopause on this surface)"
-                        f" · arrows: wind on {th_} K"
-                    )
-                    ttl = f"{sg} on {th_} K · {R['label']} — {MODEL_LAB}, init {init:%d %b %HZ} · {lab}"
+                    blab = f"{sg} on {th_} K, PVU{sign}"
+                    ttl = f"{'Potential vorticity' if sg == 'PV' else sg} on {th_} K, {when}"
+                    sub = f"Black line: {pvt}, the tropopause. Arrows: wind on {th_} K, {WIND_MIN:.0f} m/s or more."
                 if polar:
                     fig, ax, cax = _frame()
                     jn = lat >= 0.0  # the polar stereographic map: NH rows only (SH
@@ -432,12 +441,15 @@ def main() -> int:
                     la_, lo_, arrs = _subset(rg, lat, lon, fld, pc if pc is not None else fld, uu, vv)
                     if pc is None:
                         arrs[1] = None
-                cf = _draw(ax, la_, lo_, arrs[0], arrs[1], arrs[2], arrs[3], kind, polar, ttl)
+                cf = _draw(ax, la_, lo_, arrs[0], arrs[1], arrs[2], arrs[3], kind, polar)
+                house.masthead(fig, f"{kick} · {R['label'].upper()}", ttl, sub, left=0.2)
                 _bar(fig, cf, cax, blab)
                 kk = key(f, rg)
                 fp = dirs[kk] / f"F{k:02d}.webp"
                 # loop frames: WebP q65 method 6 (~30-35 % smaller than q82; text and contours unchanged at 1x)
-                fig.savefig(fp, dpi=100 if polar else 125, facecolor="white", pil_kwargs={"quality": 65, "method": 6})
+                fig.savefig(
+                    fp, dpi=100 if polar else 125, facecolor=house.PAPER, pil_kwargs={"quality": 65, "method": 6}
+                )
                 plt.close(fig)
                 entries[kk].append({"idx": k, "file": fp.name, "date": valid.strftime("%Y-%m-%d"), "label": lab})
         if k % 5 == 0:

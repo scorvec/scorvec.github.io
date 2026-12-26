@@ -241,6 +241,8 @@
   .en-stats > span[hidden] { display: none; }
   .en-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .en-stats small { font-size: 0.875rem; color: var(--prairie); line-height: 1.3; }
+  .en-stats .deg { white-space: nowrap; }
+  .en-stats .deg::after { content: "\00a0°C"; font-size: 0.55em; }
   .en-stats em { margin-top: 0.15rem; font-style: normal; font-size: 0.875rem; line-height: 1.35; color: var(--storm); }
   /* drawn at its real pixel width (viewBox = the element's width, height fixed): a fixed 320-wide viewBox stretched to
      a 560 px card would blow the labels up to ~17 px and the chart to 160 px */
@@ -577,9 +579,9 @@
     <a class="nc nc--en" href="/enso.html">
       <span class="en-top"><span class="k">El Niño and La Niña</span><span class="en-pill" id="en-pill" hidden></span></span>
       <span class="en-stats" aria-live="polite">
-        <span><b id="en-now">–</b><small>daily Niño-3.4 estimate, not official</small><em id="en-nowd"></em></span>
-        <span><b id="en-roni">–</b><small id="en-ronil">RONI this season</small><em id="en-ronid"></em></span>
-        <span><b id="en-pk">–</b><small id="en-pkl">expected peak, models</small><em id="en-pkd"></em></span>
+        <span><b class="deg" id="en-now">–</b><small>daily Niño-3.4 estimate, not official</small><em id="en-nowd"></em></span>
+        <span><b class="deg" id="en-roni">–</b><small id="en-ronil">RONI this season</small><em id="en-ronid"></em></span>
+        <span><b class="deg" id="en-pk">–</b><small id="en-pkl">expected peak, models</small><em id="en-pkd"></em></span>
       </span>
       <svg class="spark" id="en-spark" viewBox="0 0 320 170" role="img" aria-label="Niño-3.4 over the past year and the model forecast" hidden></svg>
       <span class="s" id="en-sub">Sea temperatures, the official indices and the seasonal models.</span>
