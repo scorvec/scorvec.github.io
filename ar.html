@@ -372,7 +372,7 @@
   var LONG = { aifs: "ECMWF AIFS", ifs: "ECMWF IFS control", gfs: "NCEP GFS", gdps: "ECCC GDPS" };
   var ENSC = { eaifs: "aifs", eifs: "ifs", gefs: "gefs", geps: "geps" };   // the coast chart's ensemble sources -> file names
   var WEEKS = { label: "Week", items: [["w34", "Weeks 3–4"], ["w3", "Week 3"], ["w4", "Week 4"], ["w5", "Week 5"]] };
-  var EXTM = [["aifssubs", "AIFS-SUBS"], ["gefs", "GEFS extended"]], EXTA = [["gefs", "GEFS extended"]];
+  var EXTM = [["aifssubs", "AIFS-SUBS"], ["gefs", "GEFS extended"]];
   function anim(manifest, region) { return "sst_anim.html?embed=1&base=assets/ar/anim&manifest=" + manifest + "&region=" + region + "&regions=" + region + "&start=0"; }
   window.STAGE = {
     guide: "/guides/ar.html",
@@ -381,7 +381,7 @@
                                      ["qpf", "Precipitation", "IFS-ENS, all 51 members, days 1–15"],
                                      ["compare", "Four models side by side", "one time slider, days 1–7"]] },
       { label: "Maps, weeks 3–5", items: [["extf", "How often a river is overhead", "AIFS-SUBS, GEFS and GEPS extended"],
-                                        ["ext", "Rivers against normal", "GEFS extended, significant only"]] },
+                                        ["ext", "Rivers against normal", "AIFS-SUBS and GEFS extended, significant only"]] },
       { label: "West Coast landfall", items: [["board", "Landfall board", "eleven points, days 1–15"],
                                               ["coast", "Along the coast", "latitude against time"],
                                               ["plume", "Member plumes", "IVT at each point"],
@@ -432,8 +432,8 @@
               about: "about-ext" },
       ext: { label: "River frequency against each model's own past forecasts, weeks 3–5", bust: "hourly",
              a: WEEKS, b: { label: "Region", items: [["pac", REG.pac], ["na", REG.na]] },
-             c: { label: "Model", items: EXTA },
-             img: function (a, b, c) { return "assets/ar/ext_" + (c || EXTA[0][0]) + "_" + a + "_" + b + ".webp"; },
+             c: { label: "Model", items: EXTM },
+             img: function (a, b, c) { return "assets/ar/ext_" + (c || "aifssubs") + "_" + a + "_" + b + ".webp"; },
              about: "about-ext" }
     },
     onRender: function (s) {
