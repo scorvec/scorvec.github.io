@@ -179,6 +179,7 @@ scripts/strat/*
 !scripts/strat/descent_watch.py
 !scripts/strat/build_descent_base.py
 !scripts/strat/ssw_summary.py
+!scripts/strat/ssw_chance.py
 !scripts/strat/cmip6_coupling.py
 !scripts/strat/cmip6_coupling_extract.py
 !scripts/strat/eddy_case.py
