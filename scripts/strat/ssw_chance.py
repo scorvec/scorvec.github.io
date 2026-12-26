@@ -29,11 +29,15 @@ MAX_AGE = pd.Timedelta(days=5)  # the extended GEPS runs on Mondays and Thursday
 
 
 def newest(model: str) -> dict | None:
-    """{init, valid, u: (members, times)}: the model's longest recent run."""
+    """{init, valid, u: (members, times), name}: the model's longest recent run."""
     rs = [r for r in SS.RR.runs("vortex", model) if r.get("u10_members")]
-    run = {"init": rs[-1]["init"], "valid": rs[-1]["valid"], "u": rs[-1]["u10_members"]} if rs else None
+    run = (
+        {"init": rs[-1]["init"], "valid": rs[-1]["valid"], "u": rs[-1]["u10_members"], "name": NAMES[model]}
+        if rs
+        else None
+    )
     if model in LONG and (d := SS._read(f"../../{LONG[model]}")):
-        run = {"init": d["init"], "valid": d["valid"], "u": d["u6010"]}
+        run = {"init": d["init"], "valid": d["valid"], "u": d["u6010"], "name": f"{NAMES[model]} extended"}
     return run and run | {"init": pd.Timestamp(run["init"]), "valid": pd.DatetimeIndex(run["valid"]).normalize()}
 
 
@@ -68,7 +72,7 @@ def main() -> int:
         y = chance(r)
         ends[m] = y
         ax.plot(y.index, y, color=MODEL[m], lw=3.4 if m == "aifssubs" else 2.2, zorder=5 if m == "aifssubs" else 4,
-                label=f"{NAMES[m]}, {r['init']:%-d %b} run, {len(r['u'])} members: {y.iloc[-1]:.0f}% by {y.index[-1]:%-d %b}")  # fmt: skip
+                label=f"{r['name']}, {r['init']:%-d %b} run, {len(r['u'])} members: {y.iloc[-1]:.0f}% by {y.index[-1]:%-d %b}")  # fmt: skip
     far = max(ends.values(), key=lambda y: y.index[-1])
     day0 = far.index[0] - pd.Timedelta(days=1)
     normal = pd.Series({t: 100 * SS.base_rate(day0, (t - day0).days)["share"] for t in far.index})
