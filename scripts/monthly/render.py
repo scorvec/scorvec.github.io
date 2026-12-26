@@ -101,7 +101,7 @@ def polar_ax(fig, rect):
     th = np.linspace(0, 2 * np.pi, 200)
     circle = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
     ax.set_boundary(circle, transform=ax.transAxes)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.45, edgecolor="#3a3a3a", zorder=4)
+    house.coasts(ax, lw=0.5)
     ax.gridlines(lw=0.3, color="#9aa3ad", alpha=0.6, xlocs=range(-180, 180, 30), ylocs=[30, 45, 60, 75])
     return ax
 
@@ -112,7 +112,7 @@ def map_ax(fig, rect, region: str):
     _, proj, ext = REGIONS[region]
     ax = fig.add_axes(rect, projection=proj)
     ax.set_extent(ext, crs=ccrs.PlateCarree())
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.5, edgecolor="#3a3a3a", zorder=4)
+    house.coasts(ax, lw=0.5, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.3, edgecolor="#777", zorder=4)
     if region == "na":
         ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.2, edgecolor="#999", zorder=4)

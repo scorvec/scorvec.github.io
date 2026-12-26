@@ -1084,7 +1084,7 @@ def _global_map(field, lat, lon, var, levels, cmap, cstep, title, sub, cb_label,
     if var in ("t2m", "tp", "sf", "sd", "sdp"):
         ax.add_feature(cfeature.OCEAN, facecolor="#ffffff", zorder=2)
         ax.add_feature(cfeature.LAKES, facecolor="#ffffff", zorder=2)
-    ax.coastlines(resolution="50m", linewidth=0.45, color="#222", zorder=3)
+    house.coasts(ax, lw=0.5, zorder=3, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.25, edgecolor="#666", zorder=3)
     if var != "sst":
         ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.15, edgecolor="#6f6b64", zorder=3)

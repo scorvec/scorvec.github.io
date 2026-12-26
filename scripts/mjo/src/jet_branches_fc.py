@@ -420,12 +420,12 @@ def cyclic(f):
 
 
 def nh_map(fig, rect, title):
+    import house
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
 
     ax = fig.add_axes(rect, projection=ccrs.PlateCarree(central_longitude=MAP_LON0))
     ax.set_extent((0, 359.99, JB.LAT[0], JB.LAT[-1]), crs=ccrs.PlateCarree())
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.6, edgecolor="#333", zorder=4)
+    house.coasts(ax, lw=0.6)
     gl = ax.gridlines(
         draw_labels=True, lw=0.3, color="#bbb", xlocs=range(-180, 181, 30), ylocs=range(10, 81, 10), zorder=3
     )

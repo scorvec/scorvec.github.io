@@ -496,13 +496,13 @@ def cyclic(f):
 
 def nh_map(fig, rect, title, centre=180.0, half=179.995):
     """A map of MAP_LAT, `half` degrees of longitude either side of `centre`."""
+    import house
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
 
     proj = ccrs.PlateCarree(central_longitude=centre)
     ax = fig.add_axes(rect, projection=proj)
     ax.set_extent((-half, half, *MAP_LAT), crs=proj)
-    ax.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.6, edgecolor="#333", zorder=4)
+    house.coasts(ax, lw=0.6)
     gl = ax.gridlines(
         draw_labels=True, lw=0.3, color="#bbb", xlocs=range(-180, 181, 30), ylocs=range(10, 81, 10), zorder=3
     )

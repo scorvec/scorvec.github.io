@@ -105,7 +105,7 @@ def draw(rows: list, lat, lon, olat, olon, out: Path) -> None:
             la, lo = (olat, olon) if low else (lat, lon)
             fills[k] = ax.contourf(lo, la, np.where(ok, m, np.nan), levels=levels["olr" if low else "z"], extend="both",
                                    cmap="BrBG_r" if low else "RdBu_r", transform=pc)  # fmt: skip
-            ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.8, edgecolor="#4a463f")
+            house.coasts(ax, lw=0.8, scale="50m")
             ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.4, edgecolor="#8a857b")
             n = 3
             if low:

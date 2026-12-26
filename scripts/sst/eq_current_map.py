@@ -95,7 +95,7 @@ def render_frame(day: xr.Dataset, dt: datetime, out: Path) -> None:
         arrowsize=0.7,
     )
     ax.add_feature(cfeature.LAND.with_scale("50m"), facecolor="0.7", zorder=3)
-    ax.coastlines("50m", color="0.3", linewidth=0.5, zorder=4)
+    house.coasts(ax, lw=0.5, scale="50m")
     ax.axhline(0, color="white", lw=0.5, ls=(0, (4, 3)), alpha=0.6, zorder=3)
     gl = ax.gridlines(draw_labels=True, linewidth=0.3, color="0.6", alpha=0.4, linestyle=":")
     gl.top_labels = gl.right_labels = False

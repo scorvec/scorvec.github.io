@@ -361,7 +361,7 @@ def render(out: Path, rows: list, fc_rows: list, init, lat, lon, cal: dict) -> N
             cf = ax.contourf(
                 gl_, glat, f / 1e6, levels=vp_lev, cmap=vp_cmap, norm=vnorm, extend="both", transform=ccrs.PlateCarree()
             )
-        ax.coastlines(lw=0.45, color="#444")
+        house.coasts(ax, lw=0.5)
         ax.add_feature(cfeature.LAND, facecolor="#efece6", zorder=0)
         ax.set_extent([0, 359.99, -30, 30], crs=ccrs.PlateCarree())
         ax.gridlines(draw_labels=False, lw=0.25, color="#bbb", xlocs=range(0, 360, 60), ylocs=[-20, 0, 20])

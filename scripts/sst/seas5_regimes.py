@@ -920,7 +920,6 @@ def render(doc, sk, cent, out_path):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
 
     sec = doc["sectors"][sk]
     sset = doc["main_set"]
@@ -969,7 +968,7 @@ def render(doc, sk, cent, out_path):
             extend="both",
             transform=ccrs.PlateCarree(),
         )
-        axm.add_feature(cfeature.COASTLINE.with_scale("110m"), lw=0.5, edgecolor="#333")
+        house.coasts(axm, lw=0.5)
         for sp in axm.spines.values():
             sp.set_edgecolor(COLS[k])
             sp.set_linewidth(2.0)

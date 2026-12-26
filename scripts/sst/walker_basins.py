@@ -494,7 +494,7 @@ def render(
             width=0.0022,
             color="#222",
         )
-        ax.coastlines(lw=0.5, color="#555")
+        house.coasts(ax, lw=0.5)
         ax.set_extent([0, 359.99, -30, 30], crs=ccrs.PlateCarree())
         ax.set_title(title, fontsize=8.8, loc="left", fontweight="bold")
         gl = ax.gridlines(draw_labels=True, lw=0.3, color="#bbb", x_inline=False, y_inline=False)
