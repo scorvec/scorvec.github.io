@@ -17,8 +17,8 @@ name: Warm conveyor belts (IFS-ENS)
 # artifact only, never published.
 #
 # The job `control` is separate, so neither holds the other up: the PV that diabatic heating makes and destroys in the
-# belts of the same day's IFS control, 3-hourly to day 6 (scripts/wcb/wcb_flow.py), frames under
-# assets/sst/anim/wcb_flow and their manifest.
+# belts of the same day's IFS control and the way their air takes, 3-hourly to day 6 (scripts/wcb/wcb_flow.py), frames
+# under assets/sst/anim/wcb_flow and wcb_paths and their manifest.
 on:
   workflow_dispatch:
     inputs:
@@ -217,13 +217,14 @@ jobs:
           name: wcb-control
           path: |
             assets/sst/anim/wcb_flow
+            assets/sst/anim/wcb_paths
             assets/sst/anim/wcb_flow_manifest.json
           retention-days: 7
       - name: Publish loop frames
         if: inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: scripts/lib/publish_frames_ci.sh assets/sst/anim/wcb_flow
+        run: scripts/lib/publish_frames_ci.sh assets/sst/anim/wcb_flow assets/sst/anim/wcb_paths
       # Never rebase: snapshot, reset to a fresh origin/main each attempt, lay the snapshot back on, commit, push.
       - name: Commit & push
         if: inputs.publish

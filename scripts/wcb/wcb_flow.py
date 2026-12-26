@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """How fast the heating in warm conveyor belts makes and destroys potential vorticity (PV), where it happens: North
-America, every STEP_H hours to day 6 (IFS control).
+America, every STEP_H hours to day 6 (IFS control); and the way the belts' air takes.
 
 DATA. The 00 UTC run of the IFS control (ECMWF open data, stream oper, Google Cloud mirror only) on LEV: wind,
 vertical velocity, temperature and humidity, with sea-level pressure, surface pressure and precipitation, 3-hourly to
@@ -312,6 +312,7 @@ def work_out(d):
         for name, f in (("heat", heat[k]), ("rate", rate[k])):
             out[name].append([86400.0 * np.sum(w * lev[part]) / max(w.sum(), 1e-9) for lev in f])
     out |= dict(pv300=pv[maps, int(np.flatnonzero(LEV == 300)[0])], z500=d["z500"][maps], msl=d["msl"][maps])
+    out |= dict(start=hrs[b["start"]], lat=b["lat"], lon=b["lon"], p=b["p"])
     return dict(hours=hrs[maps], check=json.dumps(check), **{k: np.asarray(x, np.float32) for k, x in out.items()})
 
 
@@ -325,13 +326,34 @@ def run(date, out, workers=3):
 
 
 # ── the maps ────────────────────────────────────────────────────────────────────────────────────────────────────────
-NAME = "wcb_flow"
+NAME, PATHS = "wcb_flow", "wcb_paths"
 DOMAIN = dict(at=(-97, 45), box=(-4.0, 4.0, -2.75, 2.95), towns=())
 PROFILE = ((22, 72), (-150, -45))  # latitudes, longitudes: where the profiles beside the map are the belts' mean
 RATE_LEV = np.array([-4, -3, -2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2, 3, 4])  # PVU a day
 MADE_LEV = [1, 2, 4]
 MADE, HEAT = "#b3261e", "#c77700"
+PATHS_DOMAIN = dict(at=(-97, 45), box=(-4.7, 4.7, -2.75, 2.95), towns=())
+CLIMB = ["#0b6e4f", "#4f9d3a", "#c9b52f", "#f0932b", "#8e44ad", "#4a1d7a"]  # a parcel's colour from the surface up
+CLIMB_P = (950e2, 250e2)
+TAIL = 8  # steps of a parcel's way drawn behind it
+APART = 320.0  # km between the parcels drawn that set out together
 FINE = 4  # contours drawn from the 1 degree fields refined this many times
+
+
+def ribbons(f):
+    """The parcels drawn, of all those in belts: starts 12 h apart, APART from one another when they are half way."""
+    rng = np.random.default_rng(0)
+    keep = []
+    half = f["lat"].shape[1] // 2
+    x = np.deg2rad(np.stack([f["lat"][:, half], f["lon"][:, half]]))
+    xyz = np.stack([np.cos(x[0]) * np.cos(x[1]), np.cos(x[0]) * np.sin(x[1]), np.sin(x[0])], axis=-1)
+    for s in np.unique(f["start"][f["start"] % 12 == 0]):
+        mine = []
+        for i in rng.permutation(np.flatnonzero(f["start"] == s)):
+            if not mine or (xyz[mine] @ xyz[i]).max() < np.cos(APART / 6371.0):
+                mine.append(i)
+        keep += mine
+    return np.array(keep, int)
 
 
 def finer(a, order=3):
@@ -379,8 +401,30 @@ def profile(fig, box, f, i):
     ax.set_axisbelow(True)
 
 
-def frame(f, i, init, out):
+def heights(ax, lon, lat, z):
+    """The 500 hPa height lines (dam)."""
+    import arlib as A
+    import house
+
+    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK2, linewidths=1.25, zorder=5)
+    house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
+
+
+def storms(ax, msl, domain):
+    """An L and its pressure at every storm well inside the map."""
     import cartopy.crs as ccrs
+
+    import house
+
+    x0, x1, y0, y1 = (1e6 * b for b in domain["box"])
+    for la, lo, hpa in lows(msl):
+        x, y = ax.projection.transform_point(lo, la, ccrs.PlateCarree())
+        if x0 + 2e5 < x < x1 - 2e5 and y0 + 2e5 < y < y1 - 2e5:
+            house.halo(ax.text(x, y, "L", fontsize=17, fontweight="bold", color=house.INK, ha="center", va="center", zorder=9),
+                       ax.text(x, y - 1.9e5, f"{hpa:.0f}", fontsize=9, color=house.INK, ha="center", va="center", zorder=9))  # fmt: skip
+
+
+def frame(f, i, init, out):
     import matplotlib.pyplot as plt
     from matplotlib.colors import from_levels_and_colors
 
@@ -405,17 +449,11 @@ def frame(f, i, init, out):
     up, low = (finer(f[k][i], order=1)[2] for k in ("upper", "lower"))
     house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
     pm = A.shade(ax, lon, lat, up, RATE_LEV, cmap, norm, extend="both")
-    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK2, linewidths=1.25, zorder=5)
-    house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
+    heights(ax, lon, lat, z)
     A.lines(ax, lon, lat, finer(f["pv300"][i])[2], [2], colors=house.INK, linewidths=2.2, zorder=6)
     A.lines(ax, lon, lat, low, MADE_LEV, colors=MADE, linewidths=[1.1, 1.7, 2.4], zorder=6.5)
     house.outlines(ax)
-    x0, x1, y0, y1 = (1e6 * b for b in DOMAIN["box"])
-    for la, lo, hpa in lows(f["msl"][i]):
-        x, y = ax.projection.transform_point(lo, la, ccrs.PlateCarree())
-        if x0 + 2e5 < x < x1 - 2e5 and y0 + 2e5 < y < y1 - 2e5:
-            house.halo(ax.text(x, y, "L", fontsize=17, fontweight="bold", color=house.INK, ha="center", va="center", zorder=9),
-                       ax.text(x, y - 1.9e5, f"{hpa:.0f}", fontsize=9, color=house.INK, ha="center", va="center", zorder=9))  # fmt: skip
+    storms(ax, f["msl"][i], DOMAIN)
     A.heading(
         fig,
         f"IFS control · {init:%-d %b %Y %HZ} run · hour {h}",
@@ -429,27 +467,104 @@ def frame(f, i, init, out):
     plt.close(fig)
 
 
+def frame_paths(f, i, shown, init, out):
+    """The way of the belts' air: each parcel's last day, coloured by its pressure."""
+    import cartopy.crs as ccrs
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from matplotlib.colors import LinearSegmentedColormap, Normalize
+    from scipy.interpolate import make_interp_spline
+
+    import arlib as A
+    import house
+
+    fig, ax = A.map_axes(PATHS_DOMAIN)
+    h = int(f["hours"][i])
+    v = init + pd.Timedelta(hours=h)
+    house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
+    lat, lon, z = finer(f["z500"][i] / 10.0)
+    heights(ax, lon, lat, z)
+    # the belts: each parcel's last TAIL steps, coloured by its height, wider towards its present place
+    climb = LinearSegmentedColormap.from_list("climb", CLIMB)
+    high = Normalize(0, 1)
+    pc = ccrs.PlateCarree()
+    segs, col, wid, heads = [], [], [], []
+    for k in shown:
+        n = (h - int(f["start"][k])) // STEP_H
+        if not 1 <= n < f["p"].shape[1]:
+            continue
+        a = max(0, n - TAIL)
+        xy = ax.projection.transform_points(
+            pc, f["lon"][k, a : n + 1].astype(float), f["lat"][k, a : n + 1].astype(float)
+        )[:, :2]
+        s = np.arange(n + 1 - a)
+        fine = np.linspace(0, s[-1], 5 * s[-1] + 1)
+        deg = min(3, s[-1])
+        xy = make_interp_spline(s, xy, k=deg)(fine)
+        up = (CLIMB_P[0] - np.interp(fine, s, f["p"][k, a : n + 1])) / (CLIMB_P[0] - CLIMB_P[1])
+        segs += list(np.stack([xy[:-1], xy[1:]], axis=1))
+        col += list(climb(np.clip(up[1:], 0, 1)))
+        wid += list(0.5 + 2.3 * (fine[1:] + TAIL - s[-1]) / TAIL)
+        heads.append((*xy[-1], *climb(np.clip(up[-1], 0, 1))))
+    wid = np.array(wid)
+    ax.add_collection(LineCollection(segs, colors="white", linewidths=wid + 1.3, zorder=7, capstyle="round", alpha=0.7))
+    ax.add_collection(LineCollection(segs, colors=col, linewidths=wid, zorder=7.1, capstyle="round"))
+    if heads:
+        e = np.array(heads)
+        ax.scatter(e[:, 0], e[:, 1], s=17, c=e[:, 2:], edgecolors="white", linewidths=0.7, zorder=7.2)
+    house.outlines(ax)
+    storms(ax, f["msl"][i], PATHS_DOMAIN)
+    A.heading(
+        fig,
+        f"IFS control · {init:%-d %b %Y %HZ} run · hour {h}",
+        f"Air rising in warm conveyor belts, {v:%a %-d %b %HZ}",
+        f"Each ribbon: one air parcel’s last {TAIL * STEP_H} hours, the dot where it is now. Grey: 500 hPa height (dam).",
+    )
+    H = fig.get_figheight()
+    cax = fig.add_axes([0.03, 0.46 / H, 0.42, 0.17 / H])
+    cb = fig.colorbar(plt.cm.ScalarMappable(high, climb), cax=cax, orientation="horizontal")
+    at = np.array([900, 700, 500, 300])
+    cb.set_ticks((CLIMB_P[0] / 100 - at) / (CLIMB_P[0] - CLIMB_P[1]) * 100, labels=[f"{x}" for x in at])
+    cax.tick_params(length=0, labelsize=9.6)
+    fig.text(
+        0.47,
+        0.54 / H,
+        "pressure of the air, hPa (rising to the right)",
+        fontsize=10.5,
+        fontweight="semibold",
+        va="center",
+    )
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 78, "method": 6})
+    plt.close(fig)
+
+
 def load(path):
     with np.load(path) as z:
         return {k: z[k] for k in z.files}
 
 
 def render(path, out_dir):
-    """The loop's frames and its manifest under out_dir (assets/sst)."""
+    """Both loops' frames and their manifest under out_dir (assets/sst)."""
     f = load(path)
     init = pd.Timestamp(f["init"][()])
     anim = Path(out_dir) / "anim"
-    (anim / NAME).mkdir(parents=True, exist_ok=True)
-    frames = []
-    for i, h in enumerate(f["hours"].tolist()):
-        v = init + pd.Timedelta(hours=h)
-        fn = f"F{i:02d}.webp"
-        frame(f, i, init, anim / NAME / fn)
-        frames.append(dict(idx=i, file=fn, date=f"{v:%Y-%m-%d}", label=f"hour {h} · valid {v:%a %b %d %HZ}"))
-    loop = dict(label="Diabatic heating and PV (IFS control)", n_frames=len(frames), frames=frames)
-    mani = dict(ver=int(time.time()), regions={NAME: loop})
-    (anim / f"{NAME}_manifest.json").write_text(json.dumps(mani))
-    print(f"  {len(frames)} map frames -> {anim / NAME}", flush=True)
+    shown = ribbons(f)
+    loops = {
+        NAME: ("Diabatic heating and PV (IFS control)", lambda i, out: frame(f, i, init, out)),
+        PATHS: ("Air paths in warm conveyor belts (IFS control)", lambda i, out: frame_paths(f, i, shown, init, out)),
+    }
+    regions = {}
+    for name, (label, draw) in loops.items():
+        (anim / name).mkdir(parents=True, exist_ok=True)
+        frames = []
+        for i, h in enumerate(f["hours"].tolist()):
+            v = init + pd.Timedelta(hours=h)
+            fn = f"F{i:02d}.webp"
+            draw(i, anim / name / fn)
+            frames.append(dict(idx=i, file=fn, date=f"{v:%Y-%m-%d}", label=f"hour {h} · valid {v:%a %b %d %HZ}"))
+        regions[name] = dict(label=label, n_frames=len(frames), frames=frames)
+        print(f"  {len(frames)} map frames -> {anim / name}", flush=True)
+    (anim / f"{NAME}_manifest.json").write_text(json.dumps(dict(ver=int(time.time()), regions=regions)))
 
 
 def main() -> int:
