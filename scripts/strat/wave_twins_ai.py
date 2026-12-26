@@ -1,69 +1,55 @@
 #!/usr/bin/env python3
-"""Which NeuralGCM releases resolve the stratosphere? Their layers, time step, inputs and speed.
+"""Does NeuralGCM v2 resolve the stratosphere? Its layers, the state between steps and its speed.
 
-python wave_twins_ai.py probe --model v1/deterministic_2_8_deg.pkl
+python wave_twins_ai.py --model /path/to/v2.0_coupled_atm_ocean_1_4_deg
 """
 
 from __future__ import annotations
 
 import argparse
-import pickle
+import re
 import time
+from pathlib import Path
 
-import gcsfs
 import jax
-import neuralgcm
 import numpy as np
-import xarray as xr
-from dinosaur import horizontal_interpolation, spherical_harmonic, xarray_utils
-
-ARCO = "gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
+from flax import nnx
+from terrax.core import api, checkpointing
 
 
-def load(name: str):
-    with gcsfs.GCSFileSystem(token="anon").open(f"gs://neuralgcm/models/{name}", "rb") as f:
-        return neuralgcm.PressureLevelModel.from_checkpoint(pickle.load(f))
-
-
-def era5(model, date: str) -> xr.Dataset:
-    """00Z of the date on the model's grid, with the forcing fields it asks for."""
-    ds = xr.open_zarr(ARCO, chunks=None, storage_options={"token": "anon"}, consolidated=True)
-    ds = ds[model.input_variables + model.forcing_variables].sel(time=[f"{date}T00"]).compute()
-    grid = spherical_harmonic.Grid(
-        latitude_nodes=ds.sizes["latitude"],
-        longitude_nodes=ds.sizes["longitude"],
-        latitude_spacing=xarray_utils.infer_latitude_spacing(ds.latitude),
-        longitude_offset=xarray_utils.infer_longitude_offset(ds.longitude),
-    )
-    regrid = horizontal_interpolation.ConservativeRegridder(grid, model.data_coords.horizontal, skipna=True)
-    return xarray_utils.fill_nan_with_nearest(xarray_utils.regrid(ds, regrid))
-
-
-def probe(name: str) -> None:
-    model = load(name)
-    vertical = model.model_coords.vertical
-    print(f"{name}: {type(vertical).__name__}, {model.model_coords.horizontal.nodal_shape}, step {model.timestep}")
-    print("layer edges, hPa at 1000 hPa surface:", (np.asarray(vertical.boundaries) * 1000).round(2).tolist())
-    print("inputs", model.input_variables, "forcings", model.forcing_variables)
-    ds = era5(model, "2014-01-01")
-    inputs = model.inputs_from_xarray(ds.isel(time=0))
-    forcings = model.forcings_from_xarray(ds.isel(time=0))
-    state = model.encode(inputs, forcings, jax.random.key(0))
-    print("state", jax.tree.map(lambda x: getattr(x, "shape", x), state.state))
-    advance = jax.jit(model.advance)
-    state = jax.block_until_ready(advance(state, forcings))
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--model", type=Path, required=True)
+    a = ap.parse_args()
+    config = (a.model / "fiddle_config" / "metadata").read_text(errors="ignore")
+    print("names in the config:", sorted(set(re.findall(r"\w*(?:Levels|LonLatGrid|SphericalHarmonicGrid)\w*", config))))
+    for m in list(re.finditer(r"HybridLevels|SigmaLevels|a_boundaries|b_boundaries", config))[:6]:
+        print("...", config[m.start() : m.start() + 700].replace("\n", " "))
     t0 = time.time()
-    for _ in range(4):
-        state = advance(state, forcings)
-    jax.block_until_ready(state)
+    model = checkpointing.load_model_checkpoint(str(a.model))
     print(
-        f"{(time.time() - t0) / 4:.2f} s a step, {(time.time() - t0) / 4 * (np.timedelta64(1, 'D') / model.timestep):.0f} s a day"
+        f"loaded in {time.time() - t0:.0f} s", type(model).__name__, api.InferenceModel.from_model_api(model).timestep
     )
+    seen = set()
+    for path, v in nnx.to_flat_state(nnx.state(model)):
+        x = v.get_value() if hasattr(v, "get_value") else v
+        for f in jax.tree.leaves(x, is_leaf=lambda q: hasattr(q, "axes")):
+            for c in getattr(f, "axes", {}).values():
+                if "evels" in type(c).__name__ and repr(c) not in seen:
+                    seen.add(repr(c))
+                    print(type(c).__name__, "at", ".".join(map(str, path))[:150], repr(c)[:900])
+    for name, part in nnx.iter_modules(model):
+        for k, c in vars(part).items():
+            if "Hybrid" in type(c).__name__ or "SigmaLevels" in type(c).__name__:
+                if repr(c) in seen:
+                    continue
+                seen.add(repr(c))
+                print("coordinate", ".".join(map(str, name)), k, type(c).__name__)
+                for q in ("a_boundaries", "b_boundaries", "boundaries"):
+                    if hasattr(c, q):
+                        print("  ", q, np.asarray(getattr(c, q)).round(4).tolist())
+    return 0
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("probe",))
-    ap.add_argument("--model", required=True)
-    a = ap.parse_args()
-    probe(a.model)
+    raise SystemExit(main())
