@@ -135,7 +135,7 @@ least 1, and basin-wide otherwise. In the week to 22 December 2026 E was 6.0 and
 east-based. The sea off Peru and Ecuador (the Niño-1+2 box) was 5.2 °C warmer than normal on 22 December, against 1.4 °C in the
 Niño-4 box near the Date Line.</p>
 <p>It matters because the rain and the weather far away respond to where the warmth is. The site compares
-<a href="/enso-forecasts.html#flavour">this event with past ones and the forecast for the season</a>, and shows
+<a href="/enso-forecasts.html#where">this event with past ones and the forecast for the season</a>, and shows
 <a href="/enso.html#imp_ec">what each kind has meant for the Americas</a>.</p>
 """,
         figures=[

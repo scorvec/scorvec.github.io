@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """C3S multi-model ENSO seasonal forecast — Niño-3.4 and relative Niño-3.4.
 
-The Copernicus Climate Change Service (C3S) multi-system seasonal ensemble, shown
-as a member plume plus one mean trajectory per originating centre, two indices ×
-two smoothings:
+Every member of the Copernicus Climate Change Service (C3S) multi-system seasonal ensemble, as the monthly anomaly of
+two indices, written to assets/sst/data/enso_forecast.json for the ENSO forecasts page (stills_seasonal.py draws it):
 
   Niño-3.4  — the traditional Niño-3.4 SST anomaly. Its 3-month running mean is the
               ONI.
@@ -13,11 +12,7 @@ two smoothings:
               running mean is the RONI. This removes the background tropical warming
               that inflates the traditional index.
 
-Each is drawn monthly (left) and as the 3-month running mean (right) → a 2×2 grid.
-Every panel shows the full spread of ALL members from ALL models (shaded plume:
-total range + 10–90% + 25–75%), each model's ensemble-mean line, and the bold
-multi-model mean. Each model is anomalized against its own 1993–2016 hindcast
-(drift/bias removed), putting all centres on one scale.
+Each model is anomalized against its own 1993–2016 hindcast (drift/bias removed), putting all centres on one scale.
 
 To keep every centre on the SAME initialization month, the issue is resolved by
 quorum: the most recent month for which at least QUORUM models have published (so
@@ -46,22 +41,11 @@ import pyproj  # noqa: F401  before eccodes (c3s_grib): c3s_ref, imported later,
 import argparse
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-import house
-
-house.apply()
-import matplotlib.dates as mdates
 
 import c3s_grib
 
@@ -385,231 +369,9 @@ def resolve_issue(explicit):
     raise SystemExit("no recent C3S issue with data found on the CDS")
 
 
-# ── observed history ─────────────────────────────────────────────────────────
-OBS_HISTORY = ASSETS / "data" / "nino_history.json"  # written by the ENSO monitor
-OBS_MONTHS = 12
-
-
-def observed_history(ym: str, months: int = OBS_MONTHS) -> dict | None:
-    """The observed indices for the months before the issue, each beside the forecast averaged the same way: the
-    monthly Niño-3.4 and relative Niño-3.4 (ERSSTv6 box means, then OISST monthly means) and CPC's 3-month ONI and
-    RONI, all on the 1991-2020 base (build_nino_history.py). ``shift`` moves the models' anomalies onto that base."""
-    if not OBS_HISTORY.exists():
-        return None
-    d = json.loads(OBS_HISTORY.read_text())
-    mo, ser = d["months"], d["series"]
-    # the issue month is forecast, not history: keep strictly earlier months
-    keep = [i for i, m in enumerate(mo) if m < f"{ym[:4]}-{ym[4:6]}"][-months:]
-    if not keep or "rnino34" not in ser:
-        return None
-    # where the record's own values end and the site's OISST v2.1 estimate begins
-    reg, off = d.get("regional_provisional_after"), d.get("provisional_after")
-    out = {"dates": [pd.Timestamp(f"{mo[i]}-01") for i in keep], "est_from": {}, "last": mo[keep[-1]]}
-    for key, src, after in (
-        ("n34", "nino34", reg),
-        ("rnino", "rnino34", reg),
-        ("oni", "oni", off),
-        ("roni", "roni", off),
-    ):
-        y = ser[src]["anom"]
-        out[key] = np.array([np.nan if y[i] is None else y[i] for i in keep], float)
-        out["est_from"][key] = next((k for k, i in enumerate(keep) if after and mo[i] > after), None)
-    out["shift"] = {"n34": d["base_shift"]["nino34"], "rnino": d["base_shift"]["rnino34"]}
-    return out
-
-
-# ── plotting ──────────────────────────────────────────────────────────────────
-def _panel(ax, results, key, valid, smooth3, title, ylab, want_labels=False, obs=None, obs_key=None):
-    """One panel: member plume + per-model means + multi-model mean. The 3-month panels smooth every member's own
-    trajectory, as the interactive chart does, so the plume is the spread of the members' 3-month means: centred,
-    whole windows only, the first one completed by the observed month before the issue when the record has it.
-    Returns (handles, labels) once, for a shared figure legend."""
-
-    bridge = np.array([])
-    if smooth3 and obs is not None:
-        y = obs[key]
-        if obs["dates"][-1] == valid[0] - pd.DateOffset(months=1) and np.isfinite(y[-1]):
-            bridge = y[-1:]
-    shift = [obs["shift"][key][t.month - 1] if obs is not None else 0.0 for t in valid]
-
-    def roll(x):
-        """(member, lead) -> each member's centred 3-month running mean."""
-        if bridge.size:
-            x = np.column_stack([np.full(len(x), bridge[0]), x])
-        return pd.DataFrame(x.T).rolling(3, center=True).mean().to_numpy().T[:, bridge.size :]
-
-    means, pooled = {}, [[] for _ in range(MAXLEAD)]
-    for label, (r, colour) in results.items():
-        mem = r[key]
-        cols = [mem[L] + shift[L - 1] for L in range(1, MAXLEAD + 1)]
-        if smooth3:
-            if len({c.size for c in cols}) != 1:  # members ordered by (number, start) at every lead, none missing
-                print(f"  {label}: member count changes with lead; left out of the 3-month panels", flush=True)
-                continue
-            x = roll(np.stack(cols, axis=1))
-            cols = [x[:, i] for i in range(MAXLEAD)]
-        means[label] = (np.array([c.mean() for c in cols]), colour)
-        for i, c in enumerate(cols):
-            pooled[i].append(c)
-    if not means:
-        ax.set_title(title, fontsize=10.5, fontweight="bold", loc="left")
-        return None
-    pooled = [np.concatenate(p) for p in pooled]
-
-    lo = np.array([np.min(p) for p in pooled])
-    hi = np.array([np.max(p) for p in pooled])
-    p10 = np.array([np.percentile(p, 10) for p in pooled])
-    p90 = np.array([np.percentile(p, 90) for p in pooled])
-    p25 = np.array([np.percentile(p, 25) for p in pooled])
-    p75 = np.array([np.percentile(p, 75) for p in pooled])
-    mmm = np.mean([m for m, _ in means.values()], axis=0)
-
-    h_range = ax.fill_between(valid, lo, hi, color="#5a6b7b", alpha=0.10, lw=0, zorder=1)
-    h_10_90 = ax.fill_between(valid, p10, p90, color="#5a6b7b", alpha=0.16, lw=0, zorder=1)
-    h_25_75 = ax.fill_between(valid, p25, p75, color="#5a6b7b", alpha=0.24, lw=0, zorder=1)
-    handles, labels = [], []
-    for label, (m, colour) in means.items():
-        (hln,) = ax.plot(valid, m, color=colour, lw=1.3, marker="o", ms=2.8, alpha=0.9, zorder=3)
-        handles.append(hln)
-        labels.append(label)
-    (h_mmm,) = ax.plot(valid, mmm, color="k", lw=2.8, zorder=5)
-
-    h_obs = None
-    if (
-        obs is not None
-        and obs_key
-        and obs.get(obs_key) is not None
-        and np.isfinite(np.asarray(obs[obs_key], float)).any()
-    ):
-        y = np.asarray(obs[obs_key], float)
-        k0 = (obs.get("est_from") or {}).get(obs_key)  # the first month that is the site's OISST estimate
-        k0 = len(y) if k0 is None else k0
-        (h_obs,) = ax.plot(obs["dates"][:k0], y[:k0], color="k", lw=2.0, marker="o", ms=3.2, zorder=6)
-        if k0 < len(y):  # the estimate: dashed, open markers, joined to the record's last month
-            j0 = max(k0 - 1, 0)
-            ax.plot(obs["dates"][j0:], y[j0:], color="k", lw=1.6, ls="--", zorder=6)
-            ax.plot(obs["dates"][k0:], y[k0:], color="k", ls="none", marker="o", ms=3.6, mfc="white", zorder=7)
-        # join the LAST OBSERVED month to the first forecast month so the eye does not read a
-        # break where there is only a change of source. Series end at different months
-        # (CPC's 3-month values one earlier), so find the last real value.
-        fin = np.where(np.isfinite(y))[0]
-        if fin.size:
-            j = fin[-1]
-            k = np.flatnonzero(np.isfinite(mmm))[0]
-            ax.plot([obs["dates"][j], valid[k]], [y[j], mmm[k]], color="k", lw=1.0, ls=":", zorder=6)
-        ax.axvline(valid[0] - pd.DateOffset(days=15), color="0.6", lw=0.8, ls="--", zorder=2)
-
-    ax.axhline(0, color="0.5", lw=0.8)
-    for g in (0.5, 1.0, 1.5, -0.5, -1.0, -1.5):
-        ax.axhline(g, color="0.75", lw=0.6, ls=":")
-    ax.set_title(title, fontsize=10.5, fontweight="bold", loc="left")
-    ax.set_ylabel(ylab)
-    ax.grid(True, axis="x", alpha=0.2)
-    ax.margins(x=0.02)
-
-    if want_labels:
-        handles += [h_mmm, h_25_75, h_10_90, h_range]
-        labels += ["Multi-model mean", "All members 25–75%", "10–90%", "Full range"]
-        if h_obs is not None:
-            handles.append(h_obs)
-            labels.append("Observed (monthly: ERSSTv6; 3-month: CPC ONI, RONI)")
-        return handles, labels
-    return None
-
-
-def plot(ym: str, results, out: Path):
-    if not results:
-        raise SystemExit("no models returned data")
-    issue = pd.Timestamp(int(ym[:4]), int(ym[4:]), 1)
-    valid = [issue + pd.DateOffset(months=L - 1) for L in range(1, MAXLEAD + 1)]
-
-    obs = observed_history(ym)
-    fig, axes = plt.subplots(2, 2, figsize=(12.6, 9.7), sharex=True)
-    legend = _panel(
-        axes[0, 0],
-        results,
-        "n34",
-        valid,
-        False,
-        "Niño-3.4 anomaly — monthly",
-        "Niño-3.4 (°C)",
-        want_labels=True,
-        obs=obs,
-        obs_key="n34",
-    )
-    _panel(
-        axes[0, 1],
-        results,
-        "n34",
-        valid,
-        True,
-        "Niño-3.4 anomaly — 3-month running mean  (ONI)",
-        "ONI (°C)",
-        obs=obs,
-        obs_key="oni",
-    )
-    _panel(
-        axes[1, 0],
-        results,
-        "rnino",
-        valid,
-        False,
-        "Relative Niño-3.4 — monthly",
-        "rNiño-3.4 (°C)",
-        obs=obs,
-        obs_key="rnino",
-    )
-    _panel(
-        axes[1, 1],
-        results,
-        "rnino",
-        valid,
-        True,
-        "Relative Niño-3.4 — 3-month running mean  (RONI)",
-        "RONI (°C)",
-        obs=obs,
-        obs_key="roni",
-    )
-
-    for ax in axes[1, :]:
-        ax.xaxis.set_major_locator(mdates.MonthLocator())
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
-        for lab in ax.get_xticklabels():
-            lab.set_rotation(45)
-            lab.set_ha("right")
-            lab.set_fontsize(8.5)
-
-    handles, labels = legend
-    nmem = sum(results[l][0]["n34"][1].size for l in results)
-    fig.suptitle(
-        f"C3S multi-model ENSO forecast — issued {issue:%b %Y}\n"
-        f"{len(results)} systems · {nmem} members · Niño-3.4 and relative Niño-3.4 "
-        f"(monthly + 3-month) · each model against its own hindcast, then on the 1991–2020 base",
-        fontsize=12.5,
-        fontweight="bold",
-    )
-    fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=8.5, frameon=False, bbox_to_anchor=(0.5, 0.05))
-    if obs is not None:
-        fig.text(
-            0.5,
-            0.012,
-            f"Observed: NOAA ERSSTv6 monthly means and CPC's 3-month ONI and RONI, to {obs['last']}; 1991–2020 base.",
-            ha="center",
-            va="bottom",
-            fontsize=8,
-            color="0.35",
-        )
-    fig.tight_layout(rect=(0, 0.16, 1, 0.945))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=120)
-    plt.close(fig)
-    print(f"saved {out} ({len(results)} models, {nmem} members, issue {ym})")
-
-
 def publish_forecast_json(ym: str, results: dict, out_path: Path) -> None:
-    """Every member trajectory as one JSON feed for the interactive forecasts
-    page — percentiles, per-model means and member ghosts are all client-side
-    arithmetic once the raw members ship.
+    """Every member trajectory as one JSON feed for the ENSO forecasts page's
+    charts.
 
     models.<label>.n34 / .rnino : [leads][members] anomalies in °C
     (rnino is already RONI-scaled per calendar month).
@@ -639,19 +401,17 @@ def publish_forecast_json(ym: str, results: dict, out_path: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--issue", help="YYYYMM (default: latest available, by quorum)")
-    ap.add_argument("--out", default=str(ASSETS / "c3s_nino34.webp"))
     ap.add_argument(
         "--require-quorum",
         action="store_true",
         help="with --issue: exit 3 and write nothing unless QUORUM systems have published it",
     )
     args = ap.parse_args()
-    print("C3S multi-model ENSO (Niño-3.4 + rNiño-3.4, monthly + 3-month)")
+    print("C3S multi-model ENSO (Niño-3.4 + rNiño-3.4)")
     ym, results = resolve_issue(args.issue)
     if args.require_quorum and len(results) < QUORUM:
         print(f"issue {ym}: {len(results)} system(s) published, quorum {QUORUM} — not built yet")
         return 3
-    plot(ym, results, Path(args.out))
     publish_forecast_json(ym, results, ASSETS / "data" / "enso_forecast.json")
     print(f"systems: {len(results)} ({', '.join(results)})")
     return 0

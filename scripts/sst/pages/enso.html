@@ -459,12 +459,12 @@ window.loadPlotly = function () {
       var step = Math.abs(roniE - off) < 0.2 ? "Holding steady" : Math.abs(roniE) > Math.abs(off) ? "Strengthening" : "Weakening";
       chips.push({ l: "Where it is heading", v: step, txt: true, cls: "neut", s: "our RONI estimate " + deg(roniE) + ", " + months(L.oni_month) });
     }
-    // east or central: the one definition the site uses (Takahashi et al. 2011 E and C, classes as on the forecasts page)
+    // east or central: the one definition the site uses (Takahashi et al. 2011 E and C, classes as in the guide)
     var FW = window.FLOBS && window.FLOBS.weeks && window.FLOBS.weeks[window.FLOBS.weeks.length - 1];
     if (FW && FW.E != null && FW.C != null && Math.abs(roniE) >= 0.5) {
       var EC = FW.E - FW.C;
       chips.push({ l: "Where the warmth is", v: EC >= 1 ? "Eastern Pacific" : EC > -1 ? "Across the Pacific" : "Central Pacific", txt: true, cls: "neut",
-        s: '<a href="/enso-forecasts.html#flavour">' + (EC >= 1 ? "east-based" : EC > -1 ? "basin-wide" : "central") + ", against past events</a>" });
+        s: '<a href="/enso-forecasts.html#where">' + (EC >= 1 ? "east-based" : EC > -1 ? "basin-wide" : "central") + ", against past events</a>" });
     }
     // behind "More numbers"
     chips.push(

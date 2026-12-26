@@ -1,7 +1,7 @@
 name: C3S multi-system seasonal (monthly)
 
 # The Copernicus C3S multi-system seasonal products: the ENSO forecasts page (enso_forecast.json plume, issue-by-issue
-# evolution, east/central flavour, the static c3s_nino34.webp) and the C3S groups of seasonal.html (anomaly maps for
+# evolution, east/central flavour) and the C3S groups of seasonal.html (anomaly maps for
 # every system + the multi-model mean, ocean indices, tercile maps, population-weighted monthly and daily temperature).
 #
 # DESIGN. Everything runs in Actions and nothing is downloaded twice:
@@ -422,7 +422,6 @@ jobs:
         with:
           name: c3s-outputs-${{ steps.gate.outputs.issue }}
           path: |
-            assets/sst/c3s_nino34.webp
             assets/sst/data/enso_forecast.json
             assets/sst/data/c3s_evolution.json
             assets/sst/data/enso_flavour.json
@@ -447,7 +446,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          OUTS="assets/sst/c3s_nino34.webp scripts/sst/c3s_nino34_clim.csv assets/sst/data/enso_forecast.json
+          OUTS="scripts/sst/c3s_nino34_clim.csv assets/sst/data/enso_forecast.json
                 assets/sst/data/c3s_evolution.json assets/sst/data/enso_flavour.json scripts/sst/reference/enso_flavour_eof.npz
                 scripts/sst/reference/enso_flavour_hindcast_*.json scripts/sst/reference/enso_peak_calib_*.json
                 assets/sst/data/enso_peak_calib.json assets/sst/c3s
