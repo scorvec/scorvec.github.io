@@ -22,7 +22,7 @@ rising parcels. The log's second check adds it up along each parcel's way and co
 IFS's own PV there; friction, radiation, melting and evaporation are left out of the sum.
 
     python wcb_flow.py run --date 20261226 --out wcb_belts.npz
-    python wcb_flow.py render --belts wcb_belts.npz --out-dir out
+    python wcb_flow.py render --belts wcb_belts.npz --out-dir assets/sst
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ RISE = 600.0e2
 MASK_CELLS = 2
 RH_LOW, RH_FULL = 0.75, 0.95  # of a 1 degree mean: no condensation below the first, all of it above the second
 LV = 2.5e6
-UPPER, LOWER = (400, 300, 250), (925, 850, 700)  # hPa, the layers mapped: above and below the strongest heating
+UPPER, LOWER = (500, 400, 300), (925, 850, 700)  # hPa, the layers mapped: above and below the strongest heating
 SUB = 3  # sub-steps of a parcel's 3 hours
 LAT, LON = E.ROWS, E.LON
 
@@ -325,9 +325,10 @@ def run(date, out, workers=3):
 
 
 # ── the maps ────────────────────────────────────────────────────────────────────────────────────────────────────────
+NAME = "wcb_flow"
 DOMAIN = dict(at=(-97, 45), box=(-4.0, 4.0, -2.75, 2.95), towns=())
 PROFILE = ((22, 72), (-150, -45))  # latitudes, longitudes: where the profiles beside the map are the belts' mean
-RATE_LEV = np.array([-6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6])  # PVU a day
+RATE_LEV = np.array([-4, -3, -2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2, 3, 4])  # PVU a day
 MADE_LEV = [1, 2, 4]
 MADE, HEAT = "#b3261e", "#c77700"
 FINE = 4  # contours drawn from the 1 degree fields refined this many times
@@ -404,7 +405,7 @@ def frame(f, i, init, out):
     up, low = (finer(f[k][i], order=1)[2] for k in ("upper", "lower"))
     house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
     pm = A.shade(ax, lon, lat, up, RATE_LEV, cmap, norm, extend="both")
-    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.MUTED, linewidths=0.9, zorder=5)
+    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK2, linewidths=1.25, zorder=5)
     house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
     A.lines(ax, lon, lat, finer(f["pv300"][i])[2], [2], colors=house.INK, linewidths=2.2, zorder=6)
     A.lines(ax, lon, lat, low, MADE_LEV, colors=MADE, linewidths=[1.1, 1.7, 2.4], zorder=6.5)
@@ -419,10 +420,10 @@ def frame(f, i, init, out):
         fig,
         f"IFS control · {init:%-d %b %Y %HZ} run · hour {h}",
         f"PV made and destroyed by diabatic heating in warm conveyor belts, {v:%a %-d %b %HZ}",
-        "Shading: PV change at 250–400 hPa. Red lines: PV made at 700–925 hPa (1, 2, 4 PVU a day). "
+        "Shading: PV change at 300–500 hPa. Red lines: PV made at 700–925 hPa (1, 2, 4 PVU a day). "
         "Black: 2 PVU at 300 hPa. Grey: 500 hPa height.",
     )
-    A.colour_bar(fig, pm, RATE_LEV, "PV change by heating at 250–400 hPa,\nPVU a day (blue: destroyed)", extend="both")
+    A.colour_bar(fig, pm, RATE_LEV, "PV change by heating at 300–500 hPa,\nPVU a day (blue: destroyed)", extend="both")
     profile(fig, side, f, i)
     fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 78, "method": 6})
     plt.close(fig)
@@ -434,11 +435,21 @@ def load(path):
 
 
 def render(path, out_dir):
+    """The loop's frames and its manifest under out_dir (assets/sst)."""
     f = load(path)
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for i in range(len(f["hours"])):
-        frame(f, i, pd.Timestamp(f["init"][()]), out_dir / f"F{i:02d}.webp")
+    init = pd.Timestamp(f["init"][()])
+    anim = Path(out_dir) / "anim"
+    (anim / NAME).mkdir(parents=True, exist_ok=True)
+    frames = []
+    for i, h in enumerate(f["hours"].tolist()):
+        v = init + pd.Timedelta(hours=h)
+        fn = f"F{i:02d}.webp"
+        frame(f, i, init, anim / NAME / fn)
+        frames.append(dict(idx=i, file=fn, date=f"{v:%Y-%m-%d}", label=f"hour {h} · valid {v:%a %b %d %HZ}"))
+    loop = dict(label="Diabatic heating and PV (IFS control)", n_frames=len(frames), frames=frames)
+    mani = dict(ver=int(time.time()), regions={NAME: loop})
+    (anim / f"{NAME}_manifest.json").write_text(json.dumps(mani))
+    print(f"  {len(frames)} map frames -> {anim / NAME}", flush=True)
 
 
 def main() -> int:
