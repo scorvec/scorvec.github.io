@@ -37,29 +37,33 @@ def left(hpa: float) -> float:
     return float(np.exp(-2.0 * np.clip(np.log(2 * TOP / hpa) / np.log(4), 0, 1)))
 
 
-def runner_class():
-    from anemoi.inference.runners.simple import SimpleRunner
+class Absorber:
+    """Weakens the waves of the state a runner hands to its next step, when `on`; counts the times it did."""
 
-    class Absorbing(SimpleRunner):
-        absorb, calls, rings = False, 0, None
+    def __init__(self, runner):
+        self.on, self.calls, self.rings = False, 0, None
+        ((_, handler),) = runner.tensor_handlers.items()
+        index, hand_over = (
+            handler.metadata.variable_to_input_tensor_index,
+            handler.copy_prognostic_fields_to_input_tensor,
+        )
+        if handler.metadata.multi_step_output != 1:
+            sys.exit("the model gives more than one time a step")
+        fields = [(index[f"{p}_{lev}"], left(lev)) for lev in R.LEVELS if left(lev) < 1 for p in "ztuv"]
 
-        def copy_prognostic_fields_to_input_tensor(self, input_tensor_torch, y_pred, check, *args, **kw):
-            x = super().copy_prognostic_fields_to_input_tensor(input_tensor_torch, y_pred, check, *args, **kw)
-            if self.absorb:
+        def absorbed(*args, **kw):
+            x = hand_over(*args, **kw)
+            if self.on:
                 self.calls += 1
-                index = self.checkpoint.variable_to_input_tensor_index
-                for lev in R.LEVELS:
-                    if (f := left(lev)) == 1.0:
-                        continue
-                    for p in "ztuv":
-                        field = x[0, -1, :, index[f"{p}_{lev}"]].clone()
-                        for a, b in self.rings:
-                            mean = field[a:b].mean()
-                            field[a:b] = mean + f * (field[a:b] - mean)
-                        x[0, -1, :, index[f"{p}_{lev}"]] = field
+                for i, factor in fields:
+                    field = x[0, -1, :, i].clone()
+                    for a, b in self.rings:
+                        mean = field[a:b].mean()
+                        field[a:b] = mean + factor * (field[a:b] - mean)
+                    x[0, -1, :, i] = field
             return x
 
-    return Absorbing
+        handler.copy_prognostic_fields_to_input_tensor = absorbed
 
 
 @functools.cache
@@ -85,12 +89,15 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("out"))
     a = ap.parse_args()
     R.stub_kernels()
+    from anemoi.inference.runners.simple import SimpleRunner
+
     load = torch.load  # the checkpoint is pickled for CUDA: load it on the CPU
     torch.load = lambda *args, **kw: load(*args, **(kw | {"map_location": "cpu"}))
     torch.set_num_threads(os.cpu_count())
     precision = "bf16" if R.native_half() else "32"
-    runner = runner_class()(a.checkpoint, device="cpu", precision=precision, allow_nans=True)
+    runner = SimpleRunner(a.checkpoint, device="cpu", precision=precision, allow_nans=True)
     R.to_pyg(runner.model)
+    absorber = Absorber(runner)
     a.out.mkdir(parents=True, exist_ok=True)
     print("left of the waves:", {lev: round(left(lev), 2) for lev in R.LEVELS if left(lev) < 1}, precision, flush=True)
     for date in a.dates.split(","):
@@ -101,18 +108,18 @@ def main() -> int:
             t0, runs = time.time(), {}
             for twin in ("free", "a30"):
                 torch.manual_seed(1000 * t.year + m)
-                runner.absorb, runner.calls = twin == "a30", 0
+                absorber.on, absorber.calls = twin == "a30", 0
                 kept = {k: [x] for k, x in first.items()}
                 for st in runner.run(
                     input_states={"date": t.to_pydatetime(), "fields": dict(fields)}, lead_time=24 * DAYS
                 ):
-                    if runner.rings is None:
-                        runner.rings = list(zip(*R.ep_rings(np.asarray(st["latitudes"]))))
+                    if absorber.rings is None:
+                        absorber.rings = list(zip(*R.ep_rings(np.asarray(st["latitudes"]))))
                     for k, unit in KEEP.items():
                         kept[k].append(on_grid(st["fields"][k] / unit))
                 runs[twin] = {k: np.stack(v) for k, v in kept.items()}
-            if runner.calls != DAYS - 1:
-                sys.exit(f"waves were absorbed {runner.calls} times, not {DAYS - 1}")
+            if absorber.calls != DAYS - 1:
+                sys.exit(f"waves were absorbed {absorber.calls} times, not {DAYS - 1}")
             out = {"lat": np.arange(0, 90.1, 1.5), "lon": np.arange(0, 360, 1.5)}
             for k, name in NAMES.items():
                 out[f"free_{name}"] = runs["free"][k]
