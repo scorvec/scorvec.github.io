@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""cloud-albedo.html, the months NASA's EBAF record has not reached: preliminary maps from CERES FLASHFlux.
+"""cloud-albedo.html, the months NASA's EBAF record has not reached: preliminary maps and global means from CERES
+FLASHFlux.
 
     python flashflux.py fetch --ref REFDIR [--since 202401]   # adds the days not yet in REFDIR/flash_monthly.npz
     python flashflux.py score --ref REFDIR                    # how well adjusted FLASHFlux months match EBAF
-    python flashflux.py maps --ref REFDIR
+    python flashflux.py maps --ref REFDIR                     # the preliminary maps, and the global charts carried on
 
 FLASHFlux (FLASH_TISA_NOAA20) is a daily 1-degree file, about four days behind. It is a quick-look product and sits at
 a different level from EBAF, so each preliminary month is adjusted at each place by the mean difference between the two
 over the months both hold (within WINDOW calendar months of the one wanted), and gives way to EBAF once that arrives.
-It is used for the maps alone: what the adjustment leaves in the global mean is too large for the global charts.
+The global charts take its global means, each adjusted by the same calendar month's mean difference.
 
 REFDIR holds the assets of the release radiation-ref-v1: ebaf_ref.npz (ceres_ebaf.py) and flash_monthly.npz, the sums
 and counts of each month's days with the production number of every day, so a day NASA replaces is noticed and its month
@@ -46,7 +47,7 @@ CLOUD = [
         ("High_Clouds", "high"),
     )
 ]
-QUANTITIES = ("sw", "solar", "cloud")
+QUANTITIES = ("sw", "solar", "lw", "cloud")
 
 
 def load(path: Path) -> dict:
@@ -57,7 +58,7 @@ def load(path: Path) -> dict:
 
 
 def read_day(path: Path) -> np.ndarray:
-    """A day's reflected sunlight, incoming sunlight and cloud cover on EBAF's grid (south to north, from 0 E)."""
+    """A day's reflected sunlight, incoming sunlight, outgoing infrared and cloud cover on EBAF's grid (south to north, from 0 E)."""
     import netCDF4
 
     with netCDF4.Dataset(path) as d:
@@ -67,7 +68,14 @@ def read_day(path: Path) -> np.ndarray:
 
         layers = np.stack([get(k) for k in CLOUD])  # as seen from above, so they add up
         cloud = np.where(np.isfinite(layers).any(0), np.nansum(layers, 0), np.nan)
-        x = np.stack([get("/Fluxes/TOA/All_Sky/toa_sw_all"), get("/Fluxes/TOA/All_Sky/insol_all"), cloud])
+        x = np.stack(
+            [
+                get("/Fluxes/TOA/All_Sky/toa_sw_all"),
+                get("/Fluxes/TOA/All_Sky/insol_all"),
+                get("/Fluxes/TOA/All_Sky/toa_lw_all"),
+                cloud,
+            ]
+        )
         return x[:, np.argsort(d["lat"][:])][:, :, np.argsort(np.asarray(d["lon"][:]) % 360)]
 
 
@@ -89,6 +97,8 @@ def fetch(ref: Path, since: str) -> int:
 
     path = ref / "flash_monthly.npz"
     have = load(path)
+    if list(have.get("quantities", [])) != list(QUANTITIES):
+        have = {"quantities": np.array(QUANTITIES)}  # an archive of other quantities starts again
     days = json.loads(str(have["days"])) if "days" in have else {}
     best = posted(since)
     wanted = {}
@@ -107,11 +117,11 @@ def fetch(ref: Path, since: str) -> int:
                 del days[d]
             have.pop(f"{month}_sum", None)
             todo = [d for d in best if d[:6] == month]
-        total = have.get(f"{month}_sum", np.zeros((3, 180, 360), "f4"))
+        total = have.get(f"{month}_sum", np.zeros((len(QUANTITIES), 180, 360), "f4"))
         count = (
-            have.get(f"{month}_n", np.zeros((3, 180, 360), "u1"))
+            have.get(f"{month}_n", np.zeros((len(QUANTITIES), 180, 360), "u1"))
             if f"{month}_sum" in have
-            else np.zeros((3, 180, 360), "u1")
+            else np.zeros((len(QUANTITIES), 180, 360), "u1")
         )
 
         def one(day, folder):
@@ -165,6 +175,8 @@ class Record:
         self.months = [str(m) for m in e["months"]]
         self.ebaf = {m: {q: e[q][i] / scale for q in QUANTITIES} for i, m in enumerate(self.months)}
         self.normal = {q: e[f"normal_{q}"] for q in ("share", "cloud", "solar", "year")}
+        self.time = e["time"]
+        self.world = {k: e[k] for k in C.GLOBAL}
         self.days = json.loads(str(f["days"]))
         self.flash = {}
         for k in f:
@@ -211,6 +223,25 @@ class Record:
             "albedo": np.where(lit, x["share"] - self.normal["share"][i], np.nan),
         }
 
+    def gap(self, month: str) -> np.ndarray:
+        """FLASHFlux less EBAF in a month's four global means (C.GLOBAL)."""
+        return world(self.flash[month]) - world(self.ebaf[month])
+
+    def world_adjusted(self, month: str, leave_out: str = "") -> np.ndarray:
+        """A FLASHFlux month's four global means at EBAF's level, from the same calendar month of other years."""
+        pairs = [m for m in self.months if m != leave_out and m[4:] == month[4:] and m in self.flash and self.whole(m)]
+        if not pairs:
+            raise SystemExit(f"{month}: no other year holds both records")
+        return world(self.flash[month]) - np.mean([self.gap(m) for m in pairs], 0)
+
+
+def world(x: dict) -> np.ndarray:
+    """The global means of a month's fields, in C.GLOBAL's order, over the cells with every quantity."""
+    ok = np.all([np.isfinite(x[q]) for q in QUANTITIES], 0)
+    w = np.cos(np.deg2rad(np.arange(-89.5, 90)))[:, None] * ok
+    sw, solar, lw, cloud = (float((np.nan_to_num(x[q]) * w).sum() / w.sum()) for q in QUANTITIES)
+    return np.array([sw, solar, solar - sw - lw, cloud])
+
 
 def score(ref: Path) -> None:
     """Every month both records hold, adjusted without itself, against EBAF: departures over 60S-60N, area-weighted."""
@@ -219,6 +250,17 @@ def score(ref: Path) -> None:
     w = np.cos(np.deg2rad(lat))[:, None] * (np.abs(lat) < 60)[:, None] * np.ones(360)
     months = [m for m in r.months if m in r.flash and r.whole(m)]
     print(f"{len(months)} months, {months[0]} to {months[-1]}")
+    got = np.array([r.world_adjusted(m, leave_out=m) for m in months])
+    true = np.array([world(r.ebaf[m]) for m in months])
+    for name, f in {
+        "albedo": lambda v: 100 * v[:, 0] / v[:, 1],
+        "absorbed sunlight": lambda v: v[:, 1] - v[:, 0],
+        "energy imbalance": lambda v: v[:, 2],
+        "cloud cover": lambda v: v[:, 3],
+    }.items():
+        e = f(got) - f(true)
+        k = int(np.abs(e).argmax())
+        print(f"global {name}: error sd {e.std(ddof=1):.3f}, worst {e[k]:+.3f} ({months[k]})")
     for q in ("cloud", "albedo"):
         for window in (0, 1, 2, 6):
             rows = []
@@ -238,6 +280,25 @@ def score(ref: Path) -> None:
                 print(
                     f"{q:6s} window {window}: n={len(t)} pattern r {t[:, 0].mean():.3f} (lowest {t[:, 0].min():.3f}), rms error {t[:, 1].mean():.2f} against departures of {t[:, 2].mean():.2f}, mean error sd {t[:, 3].std(ddof=1):.2f}"
                 )
+
+
+def draw_world(r: Record, months: list) -> None:
+    """The global charts carried on through the preliminary months."""
+    import matplotlib
+    import xarray as xr
+
+    matplotlib.use("Agg")
+    import house
+
+    house.apply()
+    ahead = np.array([r.world_adjusted(m) for m in months]).reshape(len(months), len(C.GLOBAL))
+    time = np.concatenate(
+        [r.time.astype("datetime64[ns]"), np.array([f"{m[:4]}-{m[4:]}-01" for m in months], "datetime64[ns]")]
+    )
+    g = xr.Dataset(
+        {k: ("time", np.concatenate([r.world[k], ahead[:, i]])) for i, k in enumerate(C.GLOBAL)}, {"time": time}
+    )
+    print("12-month means:", {k: round(v, 2) for k, v in C.draw_charts(g, len(r.time)).items()})
 
 
 def maps(ref: Path) -> None:
@@ -278,6 +339,8 @@ def maps(ref: Path) -> None:
                         field[q],
                     )
                 )
+    whole = [m for m in wanted if r.whole(m)]
+    draw_world(r, whole)
     for old in MAPS.glob("*.webp"):
         old.unlink()
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:

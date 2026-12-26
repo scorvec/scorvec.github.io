@@ -51,6 +51,7 @@ NAME = {"cloud": "Cloud cover", "albedo": "Albedo"}
 KEY = {"cloud": "brown is less cloud", "albedo": "red reflects less sunlight"}
 FIELDS = {
     "sw": "toa_sw_all_mon",
+    "lw": "toa_lw_all_mon",
     "solar": "solar_mon",
     "cloud": "cldarea_total_daynight_mon",
     "gsw": "gtoa_sw_all_mon",
@@ -58,6 +59,8 @@ FIELDS = {
     "gnet": "gtoa_net_all_mon",
     "gcloud": "gcldarea_total_daynight_mon",
 }
+
+GLOBAL = ("gsw", "gsolar", "gnet", "gcloud")
 
 
 def newest():
@@ -153,7 +156,9 @@ def write_ref(d, path: Path) -> None:
         path,
         scale=SCALE,
         months=[f"{t.year}{t.month:02d}" for t in recent.indexes["time"]],
-        **{k: np.round(recent[k].values * SCALE).astype("i2") for k in ("sw", "solar", "cloud")},
+        **{k: np.round(recent[k].values * SCALE).astype("i2") for k in ("sw", "solar", "lw", "cloud")},
+        **{k: d[k].values.astype("f8") for k in GLOBAL},
+        time=d.time.values.astype("datetime64[M]").astype("datetime64[D]").astype(str),
         normal_share=by_month(100 * base.sw / base.solar.where(base.solar > 5)),
         normal_cloud=by_month(base.cloud),
         normal_solar=by_month(base.solar),
@@ -227,7 +232,9 @@ def draw_card(field) -> None:
     plt.close(fig)
 
 
-def draw_series(path: Path, title: str, note: str, unit: str, colour: str, monthly, year) -> None:
+def draw_series(path: Path, title: str, note: str, unit: str, colour: str, monthly, year, early: bool) -> None:
+    """One global mean: its months (if given) and its 12-month mean, whose last point is open when `early`, that is
+    when it includes preliminary months."""
     import house
     import matplotlib.pyplot as plt
 
@@ -237,7 +244,9 @@ def draw_series(path: Path, title: str, note: str, unit: str, colour: str, month
         ax.plot(t, monthly, color=house.EDGE, lw=0.9)
     ax.axhline(0, color=house.MUTED, lw=0.9, ls="--")
     ax.plot(t, year, color=colour, lw=2.8)
-    ax.plot(t[-1], year[-1], "o", color=colour, ms=7, clip_on=False)
+    ax.plot(
+        t[-1], year[-1], "o", color=colour, mfc=house.PAPER if early else colour, mew=2, ms=7, clip_on=False, zorder=5
+    )
     ax.annotate(
         f"{float(year[-1]):+.2f}".replace("-", "\u2212"),
         (t[-1], float(year[-1])),
@@ -248,11 +257,46 @@ def draw_series(path: Path, title: str, note: str, unit: str, colour: str, month
         fontweight="semibold",
         annotation_clip=False,
     )
+    ax.annotate(
+        f"to {year.indexes['time'][-1]:%b %Y}",
+        (t[-1], float(year[-1])),
+        xytext=(9, -15),
+        textcoords="offset points",
+        va="center",
+        color=house.MUTED,
+        fontsize=10,
+        annotation_clip=False,
+    )
     ax.set_title(title, loc="left")
     ax.set_title(note, loc="right", fontsize=11, fontweight="normal", color=house.MUTED)
     ax.set_ylabel(unit)
     ax.set_xlim(t[0], t[-1])
     _webp(fig, path, 120, bbox_inches="tight")
+
+
+def draw_charts(g, measured: int) -> dict:
+    """The four global charts; g holds GLOBAL by month, the first `measured` of them EBAF's and any later ones
+    preliminary, which the trends leave out. Returns each chart's latest 12-month mean."""
+    import house
+
+    series = {
+        "albedo": (departures(100 * g.gsw / g.gsolar), "Albedo", "Percentage points from normal", house.INK),
+        "cloud": (departures(g.gcloud), "Cloud cover", "Percentage points from normal", house.COOL),
+        "absorbed": (departures(g.gsolar - g.gsw), "Absorbed sunlight", "W/m² from normal", house.WARM),
+        "imbalance": (g.gnet, "Energy imbalance", "W/m² gained by the planet", house.ACCENT),
+    }
+    latest = {}
+    for k, (x, title, unit, colour) in series.items():
+        year = x.rolling(time=12).mean()
+        slope, half, p = (float(v[0]) for v in trend(departures(x)[:measured].values[:, None]))
+        note = (
+            f"{slope:+.2f} \u00b1 {half:.2f} per decade".replace("-", "\u2212") if p < 0.05 else "no significant trend"
+        )
+        draw_series(
+            OUT / f"{k}.webp", title, note, unit, colour, None if k == "imbalance" else x, year, x.size > measured
+        )
+        latest[k] = float(year[-1])
+    return latest
 
 
 def build(path: Path, made_from: str, card: bool, ref: Path | None) -> None:
@@ -266,22 +310,8 @@ def build(path: Path, made_from: str, card: bool, ref: Path | None) -> None:
         write_ref(d, ref)
     last = d.time[-1].dt
     label = f"{last.strftime('%B %Y').item()}"
-    share = 100 * d.gsw / d.gsolar
-    series = {
-        "albedo": (departures(share), "Albedo", "Percentage points from normal", house.INK),
-        "cloud": (departures(d.gcloud), "Cloud cover", "Percentage points from normal", house.COOL),
-        "absorbed": (departures(d.gsolar - d.gsw), "Absorbed sunlight", "W/m² from normal", house.WARM),
-        "imbalance": (d.gnet, "Energy imbalance", "W/m² gained by the planet", house.ACCENT),
-    }
-    numbers = {}
-    for k, (x, title, unit, colour) in series.items():
-        year = x.rolling(time=12).mean()
-        slope, half, p = (float(v[0]) for v in trend(departures(x).values[:, None]))
-        note = (
-            f"{slope:+.2f} \u00b1 {half:.2f} per decade".replace("-", "\u2212") if p < 0.05 else "no significant trend"
-        )
-        draw_series(OUT / f"{k}.webp", title, note, unit, colour, None if k == "imbalance" else x, year)
-        numbers[k] = round(float(year[-1]), 2)
+    year = draw_charts(d[list(GLOBAL)], d.time.size)
+    numbers = {k: round(v, 2) for k, v in year.items()}
     numbers["share"] = round(float(100 * d.gsw[-12:].sum() / d.gsolar[-12:].sum()), 1)
 
     jobs = []

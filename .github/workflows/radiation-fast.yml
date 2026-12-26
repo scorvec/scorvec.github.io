@@ -2,8 +2,9 @@ name: Cloud cover and albedo, preliminary months
 
 # cloud-albedo.html, the months NASA's EBAF record has not reached: CERES FLASHFlux, a daily file of 6 MB about four
 # days behind (scripts/radiation/flashflux.py). Each run adds the new days to flash_monthly.npz in the release
-# radiation-ref-v1, where radiation.yml keeps EBAF's normals, and draws the preliminary maps again. The first run
-# reads the archive from `since` (some 6 GB); `score` prints how well adjusted FLASHFlux months match EBAF.
+# radiation-ref-v1, where radiation.yml keeps EBAF's normals, and draws the preliminary maps and the global
+# charts again. The first run reads the archive from `since` (some 6 GB); `score` prints how well adjusted FLASHFlux
+# months match EBAF.
 on:
   schedule:
   - cron: '40 18 * * *'
@@ -17,7 +18,7 @@ on:
         type: boolean
         default: false
       publish:
-        description: "Draw and publish the maps"
+        description: "Draw and publish the maps and charts"
         type: boolean
         default: true
 
@@ -84,7 +85,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Snapshot the outputs, then commit on a clean sync of origin/main each attempt, never a rebase: a collided
           # rebase can drop the build.
-          OUT="assets/radiation/anim/flash_manifest.json"
+          OUT="$(ls assets/radiation/{albedo,cloud,absorbed,imbalance}.webp) assets/radiation/anim/flash_manifest.json"
           SNAP=$(mktemp -d)
           tar cf "$SNAP/outs.tar" $OUT
           for i in 1 2 3 4 5; do
