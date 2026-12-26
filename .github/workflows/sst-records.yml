@@ -1,6 +1,6 @@
 name: Sea-surface temperature records side by side (dispatch)
 
-# The tropical Pacific from OISST, ERSSTv6, MUR and the TAO/TRITON buoys, monthly, as one artifact
+# The tropical Pacific from OISST, ERSSTv6, MUR and the TAO/TRITON buoys, monthly, as two artifacts
 # (scripts/sst/sst_records.py). OISST and ERSSTv6 come from the caches sst.yml keeps.
 
 on:
@@ -15,7 +15,11 @@ env:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        only: [noaa, mur]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,6 +28,7 @@ jobs:
         with:
           python-version: '3.11'
       - uses: actions/cache/restore@v6
+        if: matrix.only == 'noaa'
         with:
           path: |
             scripts/sst/data/sst.day.mean.ltm.1991-2020.nc
@@ -32,6 +37,7 @@ jobs:
           restore-keys: |
             oisst-data-
       - name: ERSSTv6 monthly grid
+        if: matrix.only == 'noaa'
         run: |
           mkdir -p scripts/sst/data
           curl -sSfL --retry 3 --max-time 300 -o scripts/sst/data/ersst_v6_mnmean.nc \
@@ -39,9 +45,9 @@ jobs:
       - name: Install dependencies
         run: pip install --quiet -r scripts/sst/requirements-sst.txt
       - name: Cut the records
-        run: python scripts/sst/sst_records.py --out out
+        run: python scripts/sst/sst_records.py --out out --only ${{ matrix.only }}
       - uses: actions/upload-artifact@v7
         with:
-          name: sst-records
+          name: sst-records-${{ matrix.only }}
           path: out/
           retention-days: 30

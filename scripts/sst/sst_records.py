@@ -1,11 +1,11 @@
 """Tropical Pacific sea-surface temperature from several records, monthly, cut to one small file.
 
-    python scripts/sst/sst_records.py --out DIR
+    python scripts/sst/sst_records.py --out DIR --only noaa|mur
 
   oisst.nc    NOAA OISST v2.1 monthly means of this year's complete months, from the cached daily file (oisst9120), with
               its 1991-2020 monthly climatology
   ersst6.nc   NOAA ERSSTv6, every month
-  mur.nc      NASA JPL MUR v4.1 monthly means at 0.25 degree, every year's August to November (CoastWatch ERDDAP)
+  mur.nc      NASA JPL MUR v4.1 monthly means at 0.25 degree, August to November of the strong El Niños (CoastWatch ERDDAP)
   tao.csv     the TAO/TRITON buoys' monthly sea-surface temperature, whole record (PMEL, through CoastWatch ERDDAP)
 
 A record that cannot be fetched is reported and left out. Run by sst-records.yml.
@@ -28,7 +28,7 @@ import oisst9120 as O
 
 LAT, LON = (-20, 20), (120, 290)
 ERDDAP = "https://coastwatch.pfeg.noaa.gov/erddap"
-MUR_YEARS = range(2002, pd.Timestamp.now().year + 1)
+MUR_YEARS = (2009, 2015, 2023, 2026)  # the strong El Niño autumns MUR covers
 
 
 def fetch(url: str, dest: Path, tries: int = 3) -> bool:
@@ -100,10 +100,13 @@ def mur(out: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
-    out = ap.parse_args().out
+    ap.add_argument("--only", choices=("noaa", "mur"), required=True)
+    args = ap.parse_args()
+    out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    fetch(f"{ERDDAP}/tabledap/pmelTaoMonSst.csv?station,longitude,latitude,time,T_25,QT_5025", out / "tao.csv")
-    for step in (oisst, ersst, mur):
+    if args.only == "noaa":
+        fetch(f"{ERDDAP}/tabledap/pmelTaoMonSst.csv?station,longitude,latitude,time,T_25,QT_5025", out / "tao.csv")
+    for step in (mur,) if args.only == "mur" else (oisst, ersst):
         try:
             step(out)
         except Exception as e:  # noqa: BLE001
