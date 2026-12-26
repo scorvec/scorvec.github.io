@@ -29,6 +29,7 @@
   .lines { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; color: var(--ink2); margin: 0 0 0.7rem; }
   .lines i { display: inline-block; width: 1.5rem; border-top: 3px solid var(--ink); vertical-align: middle; margin-right: 0.4rem; }
   .lines i.mo { border-top: 2px solid var(--edge); }
+  .lines i.pr { width: 0.75rem; height: 0.75rem; border: 2px solid var(--ink); border-radius: 50%; }
   .lines i.nm { border-top: 2px dashed var(--muted); }
   .bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0 0 0.8rem; }
   .bar button { font: 500 0.95rem var(--sans); color: var(--ink2); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
@@ -258,7 +259,7 @@
 <h1>Global cloud cover and albedo</h1>
 <p class="lede" id="lede">How cloudy and how reflective the planet is, measured by NASA&rsquo;s CERES satellites since 2000.</p>
 
-<div class="lines"><span><i></i>12-month mean</span><span><i class="mo"></i>each month</span><span><i class="nm"></i>normal (2001&ndash;2020), or zero for the imbalance</span></div>
+<div class="lines"><span><i></i>12-month mean</span><span><i class="mo"></i>each month</span><span><i class="nm"></i>normal (2001&ndash;2020), or zero for the imbalance</span><span><i class="pr"></i>includes preliminary months</span></div>
 <div class="grid" id="series">
   <figure><img src="/assets/radiation/albedo.webp" alt="Global albedo since 2000, departure from normal"></figure>
   <figure><img src="/assets/radiation/cloud.webp" alt="Global cloud cover since 2000, departure from normal"></figure>
