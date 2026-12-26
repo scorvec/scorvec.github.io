@@ -94,7 +94,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="/assets/site.css?v=2161f43a88">
+<link rel="stylesheet" href="/assets/site.css?v=86e91edb80">
 <style>
   /* Palette sampled from the photograph: sky, cloud, storm base, hills, prairie. */
   :root {
@@ -300,6 +300,7 @@
   .th[data-topic="circulation"] { --acc: #5b4a8a; }
   .th[data-topic="outlooks"] { --acc: #3f6b3a; }
   .th[data-topic="observations"] { --acc: #8a6a1c; }
+  .th[data-topic="climate"] { --acc: #9a3f4c; }
   .th[data-topic="research"] { --acc: #4f5d65; }
   .th-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 1.1rem;
              padding-bottom: 0.55rem; margin-bottom: 0.9rem; border-bottom: 2px solid var(--acc); }
@@ -472,7 +473,7 @@
               <div>
                 <h3>Months and seasons</h3>
                 <ul>
-                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">The month and three seasons ahead</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
                   <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
                 </ul>
               </div>
@@ -499,6 +500,19 @@
                 <ul>
                   <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
                   <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
                   <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
                 </ul>
               </div>
@@ -506,8 +520,8 @@
           </div>
         </li>
         <li class="sh-item sh-has-menu">
-          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Studies</button>
-          <div class="sh-menu sh-menu--cols" id="sh-g6">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
             <div class="sh-col">
               <div>
                 <h3>Studies</h3>
@@ -637,7 +651,7 @@
     <section class="th" data-topic="outlooks">
       <header class="th-head"><h3>Long range</h3><p>From weeks two to five out to the coming seasons</p></header>
       <div class="cards">
-        <a class="card" href="/monthly-outlook.html"><img src="/assets/site/cards/monthly_outlook.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Claude's long-range forecast</span><span class="c-note">The month and three seasons ahead</span><span class="c-when">Monthly, on the 15th</span></a>
+        <a class="card" href="/monthly-outlook.html"><img src="/assets/site/cards/monthly_outlook.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Claude's long-range forecast</span><span class="c-note">An experiment: seven months ahead</span><span class="c-when">Monthly, on the 15th</span></a>
         <a class="card" href="/subseasonal.html"><img src="/assets/site/cards/subseasonal.webp" alt="" loading="lazy" decoding="async"><span class="c-name">GEPS, GEFS and AIFS-SUBS</span><span class="c-note">Three extended ensembles, one switch, now with AIFS-SUBS</span><span class="c-when">GEFS and AIFS-SUBS daily, GEPS Mondays and Thursdays</span></a>
         <a class="card" href="/seasonal.html"><img src="/assets/site/cards/seasonal.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Seasonal model forecasts</span><span class="c-note">Seven C3S systems, CanSIPS to a year</span><span class="c-when">Monthly</span></a>
       </div>
@@ -651,6 +665,12 @@
         <a class="card" href="/asos5.html"><img src="/assets/site/cards/asos5.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Five-minute airport observations</span><span class="c-note">22 major US airports, live</span><span class="c-when">Live</span></a>
         <a class="card" href="/records.html"><img src="/assets/site/cards/records.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Global temperature records</span><span class="c-note">Yesterday's, and today's so far</span><span class="c-when">Hourly</span></a>
         <a class="card" href="/snow.html"><img src="/assets/site/cards/snow.webp" alt="" loading="lazy" decoding="async"><span class="c-name">Snow cover and depth</span><span class="c-note">IMS, ERA5 and SNODAS, against normal</span><span class="c-when">Daily</span></a>
+      </div>
+    </section>
+    <section class="th" data-topic="climate">
+      <header class="th-head"><h3>Climate</h3><p>How the planet and the United States have changed over the instrumental record</p></header>
+      <div class="cards">
+        <a class="card" href="/cloud-albedo.html"><span class="c-name">Cloud cover and albedo</span><span class="c-note">The planet's reflectivity since 2000</span><span class="c-when">Monthly</span></a>
         <a class="card" href="/climate.html"><img src="/assets/site/cards/climate.webp" alt="" loading="lazy" decoding="async"><span class="c-name">US climate trends</span><span class="c-note">Every county and month since 1895</span><span class="c-when">Monthly</span></a>
       </div>
     </section>

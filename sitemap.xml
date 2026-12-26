@@ -181,32 +181,32 @@
   <url><loc>https://scorvec.com/fci.html</loc><changefreq>daily</changefreq></url>
   <url>
     <loc>https://scorvec.com/guides/enso.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/circulation.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/aam.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/stratosphere.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/tropical-waves.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
@@ -226,12 +226,12 @@
   </url>
   <url>
     <loc>https://scorvec.com/guides/verification.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/subseasonal.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
@@ -241,7 +241,7 @@
   </url>
   <url>
     <loc>https://scorvec.com/guides/enso-forecasts.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
@@ -251,42 +251,47 @@
   </url>
   <url>
     <loc>https://scorvec.com/guides/monthly-outlook.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/climate.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/ens-anomalies.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/snow.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/asos5.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/strat-record.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/satellite.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://scorvec.com/guides/records.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://scorvec.com/guides/cloud-albedo.html</loc>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.6</priority>
   </url>
 </urlset>

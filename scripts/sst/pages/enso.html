@@ -105,6 +105,9 @@
 <template id="about-onironi">
 <p class="chart-sources">NOAA CPC ONI and RONI tables (ERSSTv6) &middot; NOAA OISST v2.1 daily for the estimate &middot; base 1991&ndash;2020</p>
 </template>
+<template id="about-elindex">
+<p class="chart-sources">NOAA OISST v2.1 daily &middot; NOAA ERSSTv6 monthly &middot; index after Williams &amp; Patricola (2018)</p>
+</template>
 <template id="about-beyond">
 <p class="chart-sources">NOAA OISST v2.1 daily &middot; base 1991&ndash;2020 &middot; PDO pattern: ERSST v5 North Pacific EOF, calibrated to NCEI over 1950&ndash;present (r&thinsp;=&thinsp;0.96) &middot; DMI: Saji boxes &middot; SASD: Morioka poles</p>
 </template>
@@ -250,7 +253,7 @@ window.STAGE = {
             // the convection and wave views live on the tropical waves page
             olr: "/tropical-waves.html#olr", waves: "/tropical-waves.html#waves", trackers: "/tropical-waves.html#trackers", kelvin: "/tropical-waves.html#kelvin"},
   groups: [
-  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, RONI, ONI estimate"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["beyond","PDO, IOD, South Atlantic","daily, beyond ENSO"]]},
+  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, RONI, ONI estimate"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","daily, beyond ENSO"]]},
   {label: "1 km satellite SST", ico: "\u{1F6F0}", items: [["mur","1 km satellite SST loop","cold tongue since onset"],["mur34","1 km satellite Niño-3.4","against OISST"]]},
   {label: "Atmospheric response", ico: "\u{1F32C}", items: [["soi","Southern Oscillation Index","hourly, forecast, equatorial"],["soirec","SOI against the record","monthly and daily records"],["soi_seas","Seasonal SOI outlook","SEAS5, SOI and Equatorial SOI"],["mei","MEI.v2 nowcast","daily, analogs, history"],["ascat","ASCAT wind map","scatterometer, daily"],["eqwind","Zonal wind Hovmöller","equatorial strip, since 1 March"],["wwb","Westerly wind bursts","Tarawa monitor, past onsets"],["wind10","10 m wind forecast","ensembles and single runs, to day 15"],["heatrel","Heat given to the atmosphere","surface heat fluxes, against past El Niños"]]},
   {label: "Subsurface", ico: "\u{1F30A}", items: [["subtemp","Temperature section","TAO/TRITON, raw and detrended"],["hc","Heat content vs analogs","0–300 m, 1997 · 2015 · 2023"],["winddown","El Niño wind-down clock","peak, discharge, end against past events"],["okelvin","Ocean Kelvin waves","sea level, arrival dates"],["xsec","Cross-section vs analogs","same week of each event"],["cur_map","Surface currents","tropical Pacific"],["cur_sec","Undercurrent section","zonal current with depth"],["cur_hov","Current Hovmöller","equatorial strip"]]},
@@ -264,6 +267,9 @@ window.STAGE = {
           cap: function () { return "Box means against 1991–2020: daily from NOAA OISST v2.1, monthly from ERSSTv6 with CPC’s ONI and RONI."; }},
   onironi: {label: "ONI vs RONI", img: function () { return "assets/sst/roni.webp?v=__CACHE__"; }, about: "about-onironi", fit: false,
           cap: function () { return "CPC’s values solid; hatched, our OISST estimate put on CPC’s scale."; }},
+  elindex: {label: "ENSO Longitude Index against past strong El Niños", a: {label: "View", items: [["daily","Day by day, since 1982"],["monthly","Monthly, since 1950"]]},
+          img: function (a) { return "assets/sst/elindex_" + (a || "daily") + ".webp?v=__CACHE__"; }, about: "about-elindex", fit: false,
+          cap: function (a) { return a === "monthly" ? "Monthly means, with 1957, 1965 and 1972; the newest month comes early in the next." : "15-day means; the last two weeks are preliminary."; }},
   beyond: {label: "Beyond ENSO", a: {label: "Index", items: [["pdo","PDO"],["iod","Indian Ocean Dipole"],["satl","Atlantic indices"]]},
           img: function (a) { return "assets/sst/" + a + "_daily.webp?v=__CACHE__"; }, about: "about-beyond",
           cap: function (a) { return {pdo: "Daily, OISST on the ERSST pattern.", iod: "Daily, Saji boxes.", satl: "Daily ATL3, TSA, TNA and the South Atlantic dipole."}[a]; }},

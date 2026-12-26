@@ -33,8 +33,8 @@ REPO = Path(__file__).resolve().parents[2]
 # stratosphere.html#...) that belong together share one entry, and the page's own section bar reaches the rest.
 PRODUCTS = [
     # SUBJECT-FIRST: Models (the maps and how the models score) / Weather patterns (days 1-15 outside the tropics,
-    # and the global budgets) / Tropics / Stratosphere / Long range / Observations / Studies. Lead time and kind of page
-    # only split a menu into its columns. The tropical-cyclone products are diagnostic only. Products only (the
+    # and the global budgets) / Tropics / Stratosphere / Long range / Observations / Climate / Studies. Lead time and
+    # kind of page only split a menu into its columns. The tropical-cyclone products are diagnostic only. Products only (the
     # person, the explainers and the methods live in PERSONAL) and never a group called "Weather" or "Research".
     # One page with a model switch holds GEPS and GEFS (?model=gefs); stratosphere.html holds every stratosphere
     # forecast, strat-record.html the QBO tracker, the analyses and the history.
@@ -328,12 +328,12 @@ PRODUCTS = [
                     (
                         "/monthly-outlook.html",
                         "Claude's long-range forecast",
-                        "A forecast designed and run by Claude, issued on the 15th: next month and the next three seasons of 2 m temperature, precipitation "
+                        "An experiment, not an official forecast: designed and run by Claude, issued on the 15th, each of the next seven months of 2 m temperature, precipitation "
                         "and 500 hPa height over the Northern Hemisphere, as anomalies and tercile probabilities, and Niño-3.4 for twelve months from SST "
-                        "and the TAO moorings' heat content. Claude's statistical forecasts are blended with the C3S seasonal systems, GEFS and GEPS where "
+                        "and the TAO moorings' heat content. Claude's statistical forecasts are blended with the C3S seasonal systems and the subseasonal runs where "
                         "the hindcast shows they help, dotted where it shows skill, with a running record against ERA5.",
                         "Monthly, on the 15th",
-                        "The month and three seasons ahead",
+                        "An experiment: seven months ahead",
                     ),
                     (
                         "/seasonal.html",
@@ -407,6 +407,25 @@ PRODUCTS = [
                         "area against its normal.",
                         "Daily",
                         "IMS, ERA5 and SNODAS, against normal",
+                    ),
+                ],
+            ),
+        ],
+    ),
+    (
+        "Climate",
+        "How the planet and the United States have changed over the instrumental record",
+        [
+            (
+                "Long-term change",
+                [
+                    (
+                        "/cloud-albedo.html",
+                        "Cloud cover and albedo",
+                        "How cloudy and how reflective the planet is, month by month since 2000, from NASA's CERES satellites: global albedo, cloud "
+                        "cover, absorbed sunlight and energy imbalance, with maps against normal and where the trends are significant.",
+                        "Monthly",
+                        "The planet's reflectivity since 2000",
                     ),
                     (
                         "/climate.html",
@@ -583,6 +602,7 @@ PAGES = [
     dict(path="ar.html", mode="after-body"),
     dict(path="records.html", mode="after-body"),  # yesterday's station records (scripts/records, records.yml)
     dict(path="snow.html", mode="after-body"),  # snow monitor (scripts/snow, snow.yml)
+    dict(path="cloud-albedo.html", mode="after-body"),  # CERES cloud and albedo (scripts/radiation, radiation.yml)
     dict(path="models.html", mode="after-body"),  # short-range model viewer (scripts/models), WebGL
     dict(path="samerica-models.html", mode="after-body"),  # South America viewer (scripts/models/samerica.py), WebGL
     dict(path="strat-models.html", mode="after-body"),  # stratosphere viewer (scripts/models/strat_maps.py), WebGL
@@ -832,8 +852,10 @@ def header_html(page: str, skin: str, skip: bool = False) -> str:
             f'          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="{mid}"'
             f"{' aria-current=page' if in_group else ''}>{title}</button>"
         )
-        out.append(f'          <div class="sh-menu sh-menu--cols" id="{mid}">')
-        for col in _split_columns(columns):
+        split = _split_columns(columns)
+        one = " sh-menu--one" if len(split) == 1 else ""
+        out.append(f'          <div class="sh-menu sh-menu--cols{one}" id="{mid}">')
+        for col in split:
             out.append('            <div class="sh-col">')
             for sub, its in col:
                 out.append(f"              <div>\n                <h3>{sub}</h3>\n                <ul>")
@@ -874,6 +896,7 @@ HOME_ACCENT = {
     "Stratosphere": "circulation",
     "Long range": "outlooks",
     "Observations": "observations",
+    "Climate": "climate",
     "Studies": "research",
 }
 # One large card per theme, shown first in its section.

@@ -168,8 +168,8 @@ GUIDES = [
         title="How Claude's long-range forecast is made",
         page="/monthly-outlook.html",
         name="long-range forecast",
-        desc="How Claude's long-range forecast is made: the statistical forecast, the blend with C3S, GEFS and GEPS, "
-        "the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.",
+        desc="How Claude's long-range forecast is made: the statistical forecast, the blend with C3S and the subseasonal runs, "
+        "the Northeast summary, the Niño-3.4 forecast, the probabilities, skill and updates, what was tested and left out, and the data.",
     ),
     dict(
         slug="climate",
@@ -194,6 +194,14 @@ GUIDES = [
         name="snow cover and depth page",
         desc="How the snow maps are made: NOAA's IMS analysis, ERA5 and SNODAS, what counts as snow-covered in each, the "
         "normals for the date, what makes snow or bare ground unusual, and the snow-covered area of each region.",
+    ),
+    dict(
+        slug="cloud-albedo",
+        title="Global cloud cover, albedo and energy imbalance: methods",
+        page="/cloud-albedo.html",
+        name="cloud cover and albedo page",
+        desc="How the global cloud cover and albedo figures are made from NASA's CERES satellites: what each quantity is, the "
+        "normals, the monthly maps, how trends are tested, and the limits of the record.",
     ),
     dict(
         slug="asos5",
