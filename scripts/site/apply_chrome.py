@@ -144,7 +144,7 @@ PRODUCTS = [
                         "/ar.html",
                         "Atmospheric rivers",
                         "Integrated vapour transport maps to day 7 from AIFS, IFS, GFS and GDPS; West Coast landfall and AR-scale ranks; AR probabilities to "
-                        "day 15 from four ensembles and their blend; GEFS weeks 3–5 AR-frequency anomalies where significant.",
+                        "day 15 from four ensembles and their blend; how often a river is overhead in weeks 3–5 from AIFS-SUBS, GEFS and GEPS.",
                         "Twice daily",
                         "Moisture plumes, landfall and their odds",
                     ),

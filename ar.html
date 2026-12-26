@@ -9,7 +9,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Atmospheric rivers — IVT maps, West Coast landfall and AR probabilities">
-<meta property="og:description" content="Deterministic IVT from four models to day 7, ensemble AR probabilities to day 15, and GEFS weeks 3–5 AR-frequency anomalies.">
+<meta property="og:description" content="Deterministic IVT from four models to day 7, ensemble AR probabilities to day 15, and river frequency in weeks 3–5 from AIFS-SUBS, GEFS and GEPS.">
 <meta property="og:url" content="https://scorvec.com/ar.html">
 <meta property="og:image" content="https://scorvec.com/assets/ar/det_coast_ifs.webp">
 <meta name="twitter:card" content="summary_large_image">
@@ -292,7 +292,7 @@
 <!-- sh:end -->
 <main id="main">
   <header>
-    <p class="kicker">Four models to day 7, four ensembles to day 15, GEFS weeks 3&ndash;5</p>
+    <p class="kicker">Four models to day 7, four ensembles to day 15, three to week 5</p>
     <h1>Atmospheric rivers</h1>
   </header>
 
@@ -357,6 +357,8 @@
   var QPF = { total: qpfShow([1, 2, 4, 8]), day: qpfShow([0.5, 1, 2, 4]) };   // ar_qpf.py THRESH_IN
   var LONG = { aifs: "ECMWF AIFS", ifs: "ECMWF IFS control", gfs: "NCEP GFS", gdps: "ECCC GDPS" };
   var ENSC = { eaifs: "aifs", eifs: "ifs", gefs: "gefs", geps: "geps" };   // the coast chart's ensemble sources -> file names
+  var WEEKS = { label: "Week", items: [["w34", "Weeks 3–4"], ["w3", "Week 3"], ["w4", "Week 4"], ["w5", "Week 5"]] };
+  var EXTM = [["aifssubs", "AIFS-SUBS"], ["gefs", "GEFS extended"]], EXTA = [["gefs", "GEFS extended"]];
   function anim(manifest, region) { return "sst_anim.html?embed=1&base=assets/ar/anim&manifest=" + manifest + "&region=" + region + "&regions=" + region + "&start=0"; }
   window.STAGE = {
     guide: "/guides/ar.html",
@@ -368,7 +370,8 @@
       { label: "Maps", items: [["maps", "IVT and the chance of an AR", "models to day 7, ensembles to day 15"],
                                ["qpf", "Precipitation", "IFS-ENS, all 51 members, days 1–15"],
                                ["compare", "Four models side by side", "one time slider, days 1–7"]] },
-      { label: "Weeks 3–5", items: [["ext", "AR frequency against the model's climate", "GEFS extended, significant only"]] }
+      { label: "Weeks 3–5", items: [["extf", "How often a river is overhead", "AIFS-SUBS, GEFS and GEPS extended"],
+                                       ["ext", "Rivers against normal", "GEFS extended, significant only"]] }
     ],
     // the views before 2026-12-03, so old links land on the same figure
     aliases: { det: "maps/det", ens: "maps/ens", pwat: "maps/pwat", loops: "maps/ens", detcoast: "coast", enscoast: "coast",
@@ -408,11 +411,15 @@
                b: { label: "Ensemble", items: SYS1 },
                dom: function () { return "dom-plume"; },
                about: "about-plume" },
-      ext: { label: "AR frequency against GEFS's own climate, weeks 3–5", bust: "hourly",
-             a: { label: "Week", items: [["w3", "Week 3"], ["w4", "Week 4"], ["w5", "Week 5"], ["w34", "Weeks 3–4"]] },
-             b: { label: "Region", items: [["pac", REG.pac], ["na", REG.na]] },
-             img: function (a, b) { return "assets/ar/ext_" + a + "_" + b + ".webp"; },
-             cap: function (a) { return extCap(a); },
+      extf: { label: "Share of the time inside an atmospheric river, weeks 3–5", bust: "hourly",
+              a: WEEKS, b: { label: "Region", items: [["pac", REG.pac], ["na", REG.na]] },
+              c: { label: "Model", items: EXTM.concat([["geps", "GEPS extended"]]) },
+              img: function (a, b, c) { return "assets/ar/extf_" + (c || "aifssubs") + "_" + a + "_" + b + ".webp"; },
+              about: "about-ext" },
+      ext: { label: "River frequency against each model's own past forecasts, weeks 3–5", bust: "hourly",
+             a: WEEKS, b: { label: "Region", items: [["pac", REG.pac], ["na", REG.na]] },
+             c: { label: "Model", items: EXTA },
+             img: function (a, b, c) { return "assets/ar/ext_" + (c || EXTA[0][0]) + "_" + a + "_" + b + ".webp"; },
              about: "about-ext" }
     },
     onRender: function (s) {
@@ -422,23 +429,16 @@
     }
   };
 
-  var DET = null, ENS = null, EXT = null, ENSM = null;
+  var DET = null, ENS = null, ENSM = null;
   function j(u) { return fetch(u + "?v=" + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function hm(s) { return s ? s.replace("T", " ").replace(/:00Z$|Z$/, "Z") : "—"; }
   function cur() { var h = location.hash.replace(/^#/, "").split("/"); return { p: h[0] || "board", a: h[1], b: h[2] }; }
   function rerender() { var s = cur(); if (s.p === "board" || s.p === "plume" || s.p === "compare") window.STAGE.onRender({ p: s.p, a: s.a, b: s.b }); }
-  function extCap(a) {
-    if (!EXT || !EXT.weeks || !EXT.weeks[a]) return "";
-    var w = EXT.weeks[a];
-    return w.n_sig ? "" : "No cell differs significantly from the reforecast's climate this week, so nothing is shaded.";
-  }
-
-  Promise.all([j("assets/ar/anim/ar_det_manifest.json"), j("assets/ar/ar_ens.json"), j("assets/ar/ar_ext.json"), j("assets/ar/anim/ar_ens_manifest.json")]).then(function (r) {
-    DET = r[0]; ENS = r[1]; EXT = r[2]; ENSM = r[3];
+  Promise.all([j("assets/ar/anim/ar_det_manifest.json"), j("assets/ar/ar_ens.json"), j("assets/ar/anim/ar_ens_manifest.json")]).then(function (r) {
+    DET = r[0]; ENS = r[1]; ENSM = r[2];
     if (ENS) document.getElementById("genLabel").textContent = "ensembles built " + ENS.generated + (DET ? " · models built " + DET.generated : "");
     rerender();
-    if (cur().p === "ext" && window.STAGE.refresh) window.STAGE.refresh();   // its caption reads the week's count
   });
 
   // ── the track record: shown, and in the rail, only once ar_track.json holds a significant score ──
