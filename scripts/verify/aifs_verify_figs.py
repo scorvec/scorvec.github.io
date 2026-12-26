@@ -195,7 +195,6 @@ def style():
 
     plt.rcParams.update(
         {
-            "font.family": "DejaVu Sans",
             "font.size": 10.5,
             "axes.spines.top": False,
             "axes.spines.right": False,

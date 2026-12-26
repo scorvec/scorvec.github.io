@@ -79,8 +79,6 @@ def _plt():
     import house
 
     house.apply()
-
-    plt.rcParams.update({"font.family": "DejaVu Sans"})
     return plt
 
 

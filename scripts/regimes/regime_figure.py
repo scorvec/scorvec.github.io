@@ -40,7 +40,7 @@ def _mpl():
 
     house.apply()
 
-    plt.rcParams.update({"font.size": FONT, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": FONT})
     return plt
 
 

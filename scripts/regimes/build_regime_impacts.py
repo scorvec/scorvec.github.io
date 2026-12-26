@@ -155,7 +155,7 @@ def main() -> int:
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
 
-    plt.rcParams.update({"font.size": 10.5, "font.family": "DejaVu Sans"})
+    plt.rcParams.update({"font.size": 10.5})
     ref = RC.Ref()
     r1 = np.load(RC.DATA / "r1_labels.npz")
     rt = pd.DatetimeIndex([pd.Timestamp(str(x)) for x in r1["t"]])
