@@ -20,6 +20,7 @@ from itertools import pairwise
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import house
 
 CENTRAL = {"sst": -160.0, "atm": -140.0}
 LAT = {"sst": (-70, 70), "atm": (-60, 85)}
@@ -44,7 +45,6 @@ def open_map(
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    import house
 
     house.apply()
     import cartopy.crs as ccrs
@@ -69,15 +69,17 @@ def open_map(
     return fig, ax, H, pc
 
 
-def features(ax, land_only: bool = False, states: bool = True, gridlines: bool = True, land_color: str = "#f1f0eb"):
+def features(
+    ax, land_only: bool = False, states: bool = True, gridlines: bool = True, land_color: str = house.LAND_PLAIN
+):
     import cartopy.feature as cfeature
 
     ax.add_feature(cfeature.LAND, facecolor=land_color, zorder=0)
     if land_only:
-        ax.add_feature(cfeature.OCEAN, facecolor="#ffffff", zorder=2)
-        ax.add_feature(cfeature.LAKES, facecolor="#ffffff", zorder=2)
-    ax.coastlines(resolution="50m", linewidth=0.45, color="#222", zorder=3)
-    ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.25, edgecolor="#666", zorder=3)
+        ax.add_feature(cfeature.OCEAN, facecolor=house.PAPER, zorder=2)
+        ax.add_feature(cfeature.LAKES, facecolor=house.PAPER, zorder=2)
+    ax.coastlines(resolution="50m", linewidth=0.5, color=house.COAST, zorder=3)
+    ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.3, edgecolor=house.BORDER, zorder=3)
     if states:
         ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=0.15, edgecolor="#6f6b64", zorder=3)
     if gridlines:

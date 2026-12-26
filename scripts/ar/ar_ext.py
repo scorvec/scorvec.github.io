@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
-"""Weeks 3-5 AR outlook from the GEFS extended run (00Z, 35 days), as anomalies of AR FREQUENCY against GEFS's own
-reforecast climatology, shown only where the forecast is distinguishable from that climatology.
+"""Weeks 3-5 AR outlook from the extended ensembles: how often a river is overhead, and that frequency as an anomaly against
+the model's own past forecasts, shown only where the forecast is distinguishable from them.
 
-AR frequency = the fraction of 6-hourly times in the week a point lies inside an atmospheric river: an ardetect object
+    gefs       GEFS extended 00Z (31 members, 6-hourly); climate: the GEFSv12 reforecast (below)
+    aifssubs   AIFS-SUBS 00Z (101 members, one state a day, counted by ar_subs.py where the model runs); climate: its own
+               hindcast, 20 years x 2 members (release ar-clim-subs-v1, ar-clim-subs.yml)
+    geps       GEPS extended 00Z, Mondays and Thursdays (21 members, 12-hourly): the frequency alone, as no GEPS reforecast
+               with moisture is held
+
+AR frequency = the fraction of the week's times a point lies inside an atmospheric river: an ardetect object
 (Guan and Waliser tests, 20N and north) in the proxy IVT* = K_EXT · PWAT · V850, the day 1-15 ensembles' rule.
-K_EXT is FIXED (not refitted per cycle as on the day 1-15 maps) so that the live run and the 2000-2019 reforecast use
+K_EXT is FIXED (not refitted per cycle as on the day 1-15 maps) so that the live runs and the past forecasts use
 the identical definition; its value is the mean of the per-cycle GEFS fits on the control's exact IVT (ar_ens.py).
-Weeks: day d = UTC day init + (d-1); week 3 = days 15-21 (steps 336..498 h), week 4 = days 22-28, week 5 = days 29-35
-(28 six-hourly samples each), and weeks 3-4 together.
+Weeks: day d = UTC day init + (d-1); week 3 = days 15-21 (steps 336..498 h), week 4 = days 22-28, week 5 = days 29-35,
+and weeks 3-4 together.
 
-Climatology (release ar-clim-v2, built by `ar_ext.py clim YEAR` in ar-clim.yml): GEFSv12 reforecast 2000-2019,
+GEFS climatology (release ar-clim-v2, built by `ar_ext.py clim YEAR` in ar-clim.yml): GEFSv12 reforecast 2000-2019,
 Wednesday 00Z 35-day starts, control + 4 perturbed members (p01-p04), per start x member x week the count of samples in a
 river on 1-deg cells (each the sum over its four 0.5-deg points, 0..112). For a forecast, every start within ±15
 days of the init's day of year (any year) is used: ~85 starts x 5 members.
 
-Significance (site rule: nothing insignificant is shown): per cell, a two-sided Mann-Whitney U test of the 31 member
-frequencies against the reforecast member frequencies (H0: the forecast members are draws from the model's
+Significance (site rule: nothing insignificant is shown): per cell, a two-sided Mann-Whitney U test of the member
+frequencies against the past forecasts' member frequencies (H0: the forecast members are draws from the model's
 climatological distribution), then Benjamini-Hochberg FDR at alpha 0.10 across the domain (Wilks 2016). Only cells
-that pass are shaded. "Significant" means distinguishable from GEFS's own climate, NOT demonstrated skill: week-3+ AR
-occurrence skill is low (DeFlorio et al. 2019).
+that pass are shaded. "Significant" means distinguishable from the model's own climate, NOT demonstrated skill: week-3+ AR
+occurrence skill is low (DeFlorio et al. 2019). The frequency maps are the forecast itself, drawn whole.
 
     python ar_ext.py clim 2019 --out out/                      # reforecast counts for one year -> out/arclim_2019.npz
-    python ar_ext.py live [--date YYYYMMDD] --work /tmp/arx    # -> assets/ar/ext_<week>_<region>.webp + ar_ext.json
+    python ar_ext.py newest --model geps                       # the newest complete run, YYYYMMDD
+    python ar_ext.py live --model gefs [--date YYYYMMDD]       # -> assets/ar/ext[f]_<model>_<week>_<region>.webp + ar_ext_<model>.json
 """
 
 from __future__ import annotations
@@ -64,6 +71,14 @@ REL_TAG = "ar-clim-v2"
 METHOD = "ardetect objects"
 REL_URL = "https://github.com/scorvec/scorvec.github.io/releases/download/" + REL_TAG + "/arclim_{y}.npz"
 YEARS = range(2000, 2020)
+NAME = {"gefs": "GEFS extended", "aifssubs": "AIFS-SUBS", "geps": "GEPS extended"}
+LEAST = {"gefs": 25, "aifssubs": 90, "geps": 18}  # members a map is drawn from
+PER = {"gefs": 112, "aifssubs": 28, "geps": 56}  # a cell's count when a river is overhead all week: times x 4 points
+OFTEN = {"gefs": "6-hourly times", "aifssubs": "days", "geps": "12-hourly times"}
+SUBS_RUN = "https://github.com/scorvec/scorvec.github.io/releases/download/aifs-subs-run/aifssubs_ar_{d}.npz"
+SUBS_CLIM = "https://github.com/scorvec/scorvec.github.io/releases/download/ar-clim-subs-v1/arsubs_{md}.npz"
+SUBS_STARTS = ("1222", "1229", "0105", "0112", "0119", "0126", "0202", "0209", "0216", "0223")
+GEPS_STEPS = tuple(range(336, 840, 12))
 
 
 def k_ext():
@@ -102,8 +117,8 @@ def decode_global(b):
     return v
 
 
-def counts(pwat, u, v):
-    """(84 steps, lat5, lon5) arrays -> uint8 (3 weeks, lat1, lon1) counts of samples inside a detected river (the
+def counts(pwat, u, v, steps=STEPS):
+    """(steps, lat5, lon5) arrays -> uint8 (3 weeks, lat1, lon1) counts of samples inside a detected river (the
     domain is wider than the maps, so rivers are judged on more than the part shown)."""
     kw = k_ext() * pwat
     ex = np.stack(
@@ -111,8 +126,8 @@ def counts(pwat, u, v):
     )
     out = np.zeros((3, len(LAT1), len(LON1)), "uint8")
     for wi, w in enumerate(WEEKS):
-        sel = [k for k, h in enumerate(STEPS) if week_of(h) == w]
-        c = ex[sel].sum(0)  # (lat5, lon5) 0..28
+        sel = [k for k, h in enumerate(steps) if week_of(h) == w]
+        c = ex[sel].sum(0)  # (lat5, lon5)
         out[wi] = c.reshape(len(LAT1), 2, len(LON1), 2).sum((1, 3))
     return out
 
@@ -225,181 +240,297 @@ def live_member(args):
     return mem, counts(arr["pwat"], arr["u"], arr["v"])
 
 
-def load_clim(init: dt.date, cache: Path, window=15):
+def near(day, init: dt.date, window=15) -> bool:
+    """Whether a start date lies within ``window`` days of the run's, whatever their years."""
     from quantmet.degdays import doy366  # here: ar_subs.py reads this module where quantmet is not installed
 
+    dd = abs(int(doy366(str(day))) - int(doy366(init)))  # 366-slot calendar: 1 March is 60 every year
+    return min(dd, 366 - dd) <= window
+
+
+def checked(z, what: str):
+    if abs(float(z["k"]) - k_ext()) > 1e-6:
+        raise SystemExit(f"{what}: k {float(z['k'])} != live k {k_ext()}: rebuild it or fix AR_K_EXT")
+    if "method" not in z.files or str(z["method"]) != METHOD:
+        raise SystemExit(f"{what} does not count {METHOD!r}: rebuild it")
+    return z
+
+
+def load_clim(model: str, init: dt.date, cache: Path):
+    """The model's past forecasts started near this date, (start, member, week, lat, lon) shares of the time, and the years they
+    are from; None for a model without any."""
+    if model == "geps":
+        return None
     cache.mkdir(parents=True, exist_ok=True)
+    if model == "gefs":
+        files = {f"arclim_{y}.npz": REL_URL.format(y=y) for y in YEARS}
+    else:
+        md = [m for m in SUBS_STARTS if near(f"{init.year}-{m[:2]}-{m[2:]}", init)]
+        files = {f"arsubs_{m}.npz": SUBS_CLIM.format(md=m) for m in md}
     samples, ys = [], []
-    doy0 = int(doy366(init))  # 366-slot calendar: 1 March is 60 every year
-    for y in YEARS:
-        p = cache / f"arclim_{y}.npz"
+    for name, url in files.items():
+        p = cache / name
         if not p.exists():
-            b = A.http_get(REL_URL.format(y=y), src="github-release", timeout=300)
-            if b is None:
-                raise SystemExit(f"climatology {REL_URL.format(y=y)} not found")
+            b = A.http_get(url, src="github-release", timeout=300)
+            if b is None and model == "gefs":
+                raise SystemExit(f"climatology {url} not found")
+            if b is None:  # a start date of the hindcast not built yet
+                continue
             p.write_bytes(b)
-        z = np.load(p)
-        if abs(float(z["k"]) - k_ext()) > 1e-6:
-            raise SystemExit(f"climatology k {float(z['k'])} != live k {k_ext()}: rebuild ar-clim or fix AR_K_EXT")
-        if "method" not in z.files or str(z["method"]) != METHOD:
-            raise SystemExit(f"climatology {p.name} does not count {METHOD!r}: rebuild ar-clim")
-        for i, s in enumerate(z["starts"]):
-            dd = abs(int(doy366(str(s))) - doy0)
-            if min(dd, 366 - dd) <= window:
-                samples.append(z["counts"][i])
-                ys.append(y)
-    return np.stack(samples), ys  # (start, member, week, lat, lon)
+        z = checked(np.load(p), name)
+        c, starts = z["counts"], z["starts"]
+        for i, start in enumerate(starts):
+            if near(start, init):
+                samples.append(c[i])
+                ys.append(int(str(start)[:4]))
+    if len(samples) < 40:
+        print(f"::warning::{NAME[model]}: {len(samples)} past forecasts near {init:%d %b}: no anomaly map")
+        return None
+    return np.stack(samples).astype("float32") / PER[model], ys
 
 
-def ext_figure(out, dom, title, anom, sig, clim_f, n_sig):
-    """One week's AR-frequency anomaly on one region; n_sig: significant cells on the whole domain."""
+def geps_run(date: str, work: Path):
+    """(member, week, lat, lon) counts of one extended GEPS run: every member is in each step's file."""
+    sys.path.insert(0, str(HERE.parent / "geps"))
+    import datamart
+    import eccodes as ec
+
+    got: dict = {}
+
+    def one(job):
+        var, h = job
+        b = datamart.get(datamart.url(date, var, h))
+        if b is None:
+            raise SystemExit(f"GEPS {date}: {var} at {h} h is missing")
+        at = 0
+        while (at := b.find(b"GRIB", at)) >= 0:
+            n = int.from_bytes(b[at + 8 : at + 16], "big")
+            with datamart._DECODE:
+                g = ec.codes_new_from_message(b[at : at + n])
+                m = ec.codes_get(g, "perturbationNumber")
+                ec.codes_release(g)
+                got[(var, m, h)] = to5(decode_global(b[at : at + n])).astype("float32")
+            at += n
+
+    names = ("PWAT_EATM_0", "UGRD_ISBL_0850", "VGRD_ISBL_0850")
+    with ThreadPoolExecutor(datamart.WORKERS) as ex:
+        list(ex.map(one, [(v, h) for v in names for h in GEPS_STEPS]))
+    mems = sorted({m for _, m, _ in got})
+    whole = [m for m in mems if all((v, m, h) in got for v in names for h in GEPS_STEPS)]
+    return np.stack(
+        [counts(*(np.stack([got[(v, m, h)] for h in GEPS_STEPS]) for v in names), GEPS_STEPS) for m in whole]
+    )
+
+
+def newest(model: str) -> str | None:
+    """The newest run of the model that reaches week 5, YYYYMMDD."""
+    if model == "gefs":
+        sys.path.insert(0, str(HERE.parent / "gefs"))
+        import gefs_live  # the GEFS page's resolver (00Z to 840 h)
+
+        return gefs_live.latest_cycle(None)
+    today = dt.datetime.now(dt.UTC).date()
+    days = [today - dt.timedelta(days=i) for i in range(6)]
+    if model == "aifssubs":
+        there = lambda d: A.http_get(SUBS_RUN.format(d=f"{d:%Y%m%d}"), (0, 63), src="github-release") is not None  # noqa: E731
+        return next((f"{d:%Y%m%d}" for d in days if there(d)), None)
+    sys.path.insert(0, str(HERE.parent / "geps"))
+    import datamart
+
+    last = [("VGRD_ISBL_0850", GEPS_STEPS[-1]), ("PWAT_EATM_0", GEPS_STEPS[-1])]
+    full = [d for d in days if d.weekday() in (0, 3)]
+    return next(
+        (d for d in (f"{d:%Y%m%d}" for d in full) if all(datamart.exists(datamart.url(d, v, h)) for v, h in last)), None
+    )
+
+
+def fetch(model: str, date: str, procs: int, work: Path):
+    """(member, week, lat, lon) shares of the time inside a river."""
+    if model == "gefs":
+        mems = ["gec00"] + [f"gep{i:02d}" for i in range(1, 31)]
+        with ProcessPoolExecutor(procs) as ex:
+            res = dict(ex.map(live_member, [(date, m) for m in mems]))
+        c = [res[m] for m in mems if res[m] is not None]
+    elif model == "geps":
+        c = geps_run(date, work)
+    else:
+        b = A.http_get(SUBS_RUN.format(d=date), src="github-release", timeout=300)
+        if b is None:
+            raise SystemExit(f"no AIFS-SUBS river counts for {date}")
+        p = work / f"aifssubs_ar_{date}.npz"
+        p.write_bytes(b)
+        z = checked(np.load(p), p.name)
+        if str(z["starts"][0]).replace("-", "") != date:
+            raise SystemExit(f"{p.name} holds the run of {z['starts'][0]}")
+        c = z["counts"][0]
+    if len(c) < LEAST[model]:
+        raise SystemExit(f"only {len(c)} complete members")
+    return np.stack(list(c)).astype("float32") / PER[model]
+
+
+# how the maps are drawn: a conic projection per region (its central meridian and latitude, the frame in 1000 km)
+VIEW = {
+    "pac": dict(at=(-165, 40), box=(-5.0, 5.6, -2.35, 2.75), towns=("Tokyo", "Honolulu", "San Francisco", "Seattle", "Anchorage")),
+    "na": dict(at=(-97, 39), box=(-3.5, 3.6, -1.95, 2.0), towns=("San Francisco", "Seattle", "Denver", "Houston", "Chicago", "Miami", "New York")),
+}  # fmt: skip
+TOWNS = {
+    "Tokyo": (139.7, 35.7), "Honolulu": (-157.9, 21.3), "San Francisco": (-122.4, 37.8), "Seattle": (-122.3, 47.6),
+    "Anchorage": (-149.9, 61.2), "Denver": (-105.0, 39.7), "Houston": (-95.4, 29.8), "Chicago": (-87.6, 41.9),
+    "Miami": (-80.2, 25.8), "New York": (-74.0, 40.7),
+}  # fmt: skip
+SHARE_LEV = [5, 10, 15, 20, 25, 30, 35, 40, 50, 60]
+SHARE_COL = ["#d5e9e4", "#8cc7c2", "#3f98a6", "#246a92", "#2c3f7c", "#3a1f5c", "#1f0f36"]
+ANOM_LEV = [-30, -20, -15, -10, -5, -2, 2, 5, 10, 15, 20, 30]
+ANOM_COL = ["#6b3a12", "#99602a", "#bf8f4f", "#dcbc86", "#efdfc0", "#fbfaf6", "#d5e9e4", "#93cbc6", "#479dab", "#26688f", "#2b3a78"]  # fmt: skip
+
+
+def ext_map(
+    out: Path, region: str, kicker: str, title: str, sub: str, field, key: str, sig=None, normal=None, note: str = ""
+):
+    """One region's map: the share of the time (``sig`` None), smooth, or the anomaly on the cells that pass, over
+    the climate's own frequency in contours."""
+    import matplotlib
+
+    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.colors import BoundaryNorm, ListedColormap
+    from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap
+    from scipy.ndimage import gaussian_filter
+
+    import house
+
+    house.apply()
     import cartopy.crs as ccrs
 
-    pc = ccrs.PlateCarree()
-    fig, ax, H = A.map_axes(dom)
-    lev = [-30, -20, -15, -10, -5, -2, 2, 5, 10, 15, 20, 30]
-    cols = [
-        "#8c510a",
-        "#bf812d",
-        "#dfc27d",
-        "#f0dcb0",
-        "#f6efe0",
-        "#ffffff",
-        "#dbe9f6",
-        "#a9cbe6",
-        "#6aa3d2",
-        "#3a76ad",
-        "#1b4f8a",
-    ]
-    cm = ListedColormap(cols)
-    cm.set_under("#5c3305")
-    cm.set_over("#0b2a55")
-    nm = BoundaryNorm(lev, cm.N)
-    a = np.where(sig, anom, np.nan)
-    pm = ax.pcolormesh(LON1, LAT1, a, cmap=cm, norm=nm, transform=pc, shading="nearest", rasterized=True, zorder=2)
-    clim_f = np.where(LAT1[:, None] >= 20.0, clim_f, np.nan)
-    ax.plot([LON1[0], LON1[-1]], [20.0, 20.0], color="#6f6b64", lw=0.6, ls=":", transform=pc, zorder=4)
-    cs = ax.contour(
-        LON1,
-        LAT1,
-        clim_f,
-        levels=[5, 10, 20, 30],
-        colors="#555",
-        linewidths=[0.7, 0.9, 1.1, 1.4],
-        transform=pc,
-        zorder=4,
-    )
-    ax.clabel(cs, fmt="%d%%", fontsize=A.TXT - 2)
-    A.map_features(ax)
-    A.heading(fig, H, title)
-    if n_sig == 0:
-        ax.text(
-            0.5,
-            0.5,
-            "No significant difference from the GEFS reforecast climatology this week",
-            transform=ax.transAxes,
-            ha="center",
-            va="center",
-            fontsize=A.TXT + 3,
-            color="#333",
-            bbox=dict(facecolor="white", edgecolor="#999", boxstyle="round,pad=0.5"),
-            zorder=10,
+    pc, v = ccrs.PlateCarree(), VIEW[region]
+    x0, x1, y0, y1 = v["box"]
+    fig = plt.figure(figsize=(14, 1.25 * (house.MAST + 0.9) + 14 * 0.96 * (y1 - y0) / (x1 - x0)))
+    w, h = fig.get_size_inches()
+    proj = ccrs.LambertConformal(central_longitude=v["at"][0], central_latitude=v["at"][1], standard_parallels=(25, 55))
+    ax = fig.add_axes([0.02, 0.85 / h, 0.96, 1 - (house.MAST + 0.9) / h], projection=proj)
+    ax.set_xlim(1e6 * x0, 1e6 * x1)
+    ax.set_ylim(1e6 * y0, 1e6 * y1)
+    north = LAT1 >= 20.0
+    if sig is None:
+        house.land(ax)
+        lev = SHARE_LEV
+        cm = LinearSegmentedColormap.from_list("river", SHARE_COL)
+        nm = BoundaryNorm(lev, cm.N, extend="max")
+        z = np.where(north[:, None], gaussian_filter(field, 1.0), np.nan)
+        pm = ax.contourf(LON1, LAT1, z, lev, cmap=cm, norm=nm, extend="max", transform=pc, zorder=2)
+        if np.nanmax(z) >= lev[0]:
+            ax.contour(LON1, LAT1, z, lev, colors="white", linewidths=0.6, transform=pc, zorder=3)
+    else:
+        house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
+        lev = ANOM_LEV
+        cm = ListedColormap(ANOM_COL)
+        cm.set_under("#43230a")
+        cm.set_over("#1f1748")
+        nm = BoundaryNorm(lev, cm.N)
+        pm = ax.pcolormesh(
+            LON1, LAT1, np.where(sig, field, np.nan), cmap=cm, norm=nm, transform=pc, rasterized=True, zorder=2
         )
-    A.colour_bar(
-        fig,
-        H,
-        pm,
-        lev,
-        "AR-frequency anomaly (percentage points of the week's 6-hourly times in a river), shaded where significant · "
-        "contours: the reforecast's frequency",
-        extend="both",
+        z = np.where(north[:, None], gaussian_filter(normal, 1.0), np.nan)
+        cs = ax.contour(LON1, LAT1, z, [5, 10, 20, 30, 40], colors=house.INK2, linewidths=0.8, transform=pc, zorder=4)
+        house.halo(*ax.clabel(cs, fmt="%d%%", fontsize=9), colour=house.PAPER)
+    ax.gridlines(color=house.BORDER, lw=0.4, alpha=0.45, linestyle=(0, (1, 3)), xlocs=range(-180, 181, 20), ylocs=range(20, 71, 10), zorder=5)  # fmt: skip
+    for name in v["towns"]:
+        x, y = proj.transform_point(*TOWNS[name], pc)
+        if 1e6 * x0 < x < 1e6 * x1 and 1e6 * y0 < y < 1e6 * y1:
+            ax.plot(x, y, "o", ms=4.2, color=house.INK, mec="white", mew=0.9, zorder=8)
+            house.halo(ax.annotate(name, (x, y), xytext=(6, 2), textcoords="offset points", fontsize=9.6, zorder=8))
+    if note:
+        ax.text(0.5, 0.5, note, transform=ax.transAxes, ha="center", va="center", fontsize=12, zorder=10,
+                bbox=dict(facecolor="white", edgecolor=house.EDGE, boxstyle="round,pad=0.5"))  # fmt: skip
+    cax = fig.add_axes([0.03, 0.46 / h, 0.42, 0.17 / h])
+    cb = fig.colorbar(
+        pm, cax=cax, orientation="horizontal", ticks=lev, drawedges=True, extend="max" if sig is None else "both"
     )
-    fig.savefig(out, dpi=A.MAP_DPI, facecolor="white", pil_kwargs={"quality": 80, "method": 6})
+    cb.dividers.set_color("white")
+    cax.tick_params(length=0, labelsize=9.6)
+    fig.text(0.47, 0.545 / h, key, fontsize=10.5, fontweight="semibold", va="center", linespacing=1.3)
+    house.masthead(fig, kicker, title, sub, "#246a92", left=0.02 * w)
+    fig.savefig(out, dpi=115, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
 
 
-def live(date, work: Path, procs: int):
-    t0 = time.time()
-    sys.path.insert(0, str(HERE.parent / "gefs"))
-    import gefs_live  # the GEFS page's resolver (00Z to 840 h)
+VIEWS = {"w3": [0], "w4": [1], "w5": [2], "w34": [0, 1]}
+WEEK_NAME = {"w3": "week 3", "w4": "week 4", "w5": "week 5", "w34": "weeks 3–4"}
 
-    date = gefs_live.latest_cycle(date)
-    if date is None:
-        raise SystemExit("no GEFS extended cycle reaching 840 h in the last week")
-    init = dt.date(int(date[:4]), int(date[4:6]), int(date[6:]))
-    print(f"== GEFS extended {date} 00Z, weeks 3-5, k = {k_ext()}", flush=True)
-    mems = ["gec00"] + [f"gep{i:02d}" for i in range(1, 31)]
-    with ProcessPoolExecutor(procs) as ex:
-        res = dict(ex.map(live_member, [(date, m) for m in mems]))
-    got = [m for m in mems if res[m] is not None]
-    if len(got) < 25:
-        raise SystemExit(f"only {len(got)} complete members")
-    F = np.stack([res[m] for m in got]).astype("float32") / 112.0  # (member, week, lat1, lon1)
-    t_fetch = time.time() - t0
-    Cn, ys = load_clim(init, work / "clim")
-    Cf = Cn.reshape(-1, *Cn.shape[2:]).astype("float32") / 112.0  # (start*member, week, lat, lon)
+
+def tested(f, c):
+    """(anomaly in percentage points, cells that pass, cells tested) of member shares ``f`` against past ones ``c``."""
     from quantmet.stats import benjamini_hochberg as bh
     from scipy.stats import mannwhitneyu
 
-    doc = {
-        "init": init.isoformat() + "T00Z",
-        "members": len(got),
-        "k": k_ext(),
-        "clim_starts": int(Cn.shape[0]),
-        "clim_years": sorted(set(ys)),
-        "clim_samples": int(Cf.shape[0]),
-        "weeks": {},
-    }
-    views = {"w3": [0], "w4": [1], "w5": [2], "w34": [0, 1]}
-    names = {"w3": "Week 3", "w4": "Week 4", "w5": "Week 5", "w34": "Weeks 3–4"}
-    for key, wk in views.items():
+    a, b = f.reshape(len(f), -1), c.reshape(len(c), -1)
+    # 20N and north only: ardetect finds no rivers south of it (the trade-wind moisture flux reaches 250 there
+    # most of the time), so the cells there are all zero
+    north = np.repeat((LAT1 >= 20.0)[:, None], len(LON1), axis=1).ravel()
+    test = ((a.std(0) > 0) | (b.std(0) > 0)) & north
+    p = np.full(a.shape[1], np.nan)
+    if test.any():
+        p[test] = mannwhitneyu(a[:, test], b[:, test], axis=0, alternative="two-sided").pvalue
+    anom = 100.0 * (f.mean(0) - c.mean(0))
+    anom[LAT1 < 20.0] = np.nan
+    return anom, bh(p).reshape(f.shape[1:]), int(test.sum())
+
+
+def live(model: str, date, work: Path, procs: int):
+    t0 = time.time()
+    date = date or newest(model)
+    if date is None:
+        raise SystemExit(f"no {NAME[model]} run reaching week 5 in the last days")
+    init = dt.date(int(date[:4]), int(date[4:6]), int(date[6:]))
+    print(f"== {NAME[model]} {date} 00Z, weeks 3-5, k = {k_ext()}", flush=True)
+    work.mkdir(parents=True, exist_ok=True)
+    F = fetch(model, date, procs, work)  # (member, week, lat1, lon1)
+    clim = load_clim(model, init, work / f"clim_{model}")
+    doc = {"model": model, "init": init.isoformat() + "T00Z", "members": len(F), "k": k_ext(), "weeks": {}}
+    if clim:
+        C, ys = clim
+        doc |= {"clim_starts": len(C), "clim_years": sorted(set(ys)), "clim_samples": int(C.shape[0] * C.shape[1])}
+        C = C.reshape(-1, *C.shape[2:])
+    kick = f"{NAME[model]}  ·  {len(F)} members  ·  run {init:%-d %b} 00Z".upper()
+    for key, wk in VIEWS.items():
         f = F[:, wk].mean(1)
-        c = Cf[:, wk].mean(1)  # member / sample frequency over the window
-        a, b = f.reshape(f.shape[0], -1), c.reshape(c.shape[0], -1)
-        # 20N and north only: ardetect finds no rivers south of it (the trade-wind moisture flux reaches 250 there
-        # most of the time), so the cells there are all zero
-        north = np.repeat((LAT1 >= 20.0)[:, None], len(LON1), axis=1).ravel()
-        test = ((a.std(0) > 0) | (b.std(0) > 0)) & north
-        p = np.full(a.shape[1], np.nan)
-        if test.any():
-            p[test] = mannwhitneyu(a[:, test], b[:, test], axis=0, alternative="two-sided").pvalue
-        sig = bh(p).reshape(f.shape[1:])
-        anom = 100.0 * (f.mean(0) - c.mean(0))
-        anom[LAT1 < 20.0] = np.nan
-        n_sig, n_test = int(sig.sum()), int(test.sum())
         d0 = init + dt.timedelta(days=WEEKS["w3" if key == "w34" else key][0] - 1)
         d1 = init + dt.timedelta(days=(WEEKS["w4"] if key == "w34" else WEEKS[key])[1] - 1)
-        ttl = f"GEFS {len(got)} members · AR frequency anomaly, {names[key]} ({d0:%d %b}–{d1:%d %b}) · run {init:%d %b} 00Z"
-        files = {}
-        for rg in A.ENS_REGIONS:
-            out = ASSETS / f"ext_{key}_{rg}.webp"
-            ext_figure(out, A.DOMAINS[rg], ttl, anom, sig, 100.0 * c.mean(0), n_sig)
-            files[rg] = out.name
-        doc["weeks"][key] = {
-            "label": names[key],
+        when = f"{d0:%-d %b}–{d1:%-d %b}"
+        wd = {
+            "label": WEEK_NAME[key].capitalize(),
             "from": d0.isoformat(),
             "to": d1.isoformat(),
-            "n_sig": n_sig,
-            "n_test": n_test,
-            "max_pos": round(float(np.nanmax(np.where(sig, anom, np.nan))) if n_sig else 0.0, 1),
-            "max_neg": round(float(np.nanmin(np.where(sig, anom, np.nan))) if n_sig else 0.0, 1),
-            "files": files,
+            "share": {},
+            "files": {},
         }
-        print(
-            f"  {key}: {n_sig}/{n_test} significant cells; anomaly range {np.nanmin(anom):.1f}..{np.nanmax(anom):.1f} pp",
-            flush=True,
-        )
-    import resource
-
-    doc.update(
-        generated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
-        download=A.LEDGER.report(),
-        runtime_s={"fetch": round(t_fetch), "total": round(time.time() - t0)},
-        peak_rss_MB=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
-    )
-    (ASSETS / "ar_ext.json").write_text(json.dumps(doc, separators=(",", ":")))
+        for rg in A.ENS_REGIONS:
+            out = ASSETS / f"extf_{model}_{key}_{rg}.webp"
+            ext_map(out, rg, kick, f"How often a river is overhead, {WEEK_NAME[key]}",
+                    f"Share of the {OFTEN[model]} inside an atmospheric river, {when}, averaged over every member.",
+                    100.0 * f.mean(0), "% of the time inside an atmospheric river")  # fmt: skip
+            wd["share"][rg] = out.name
+        if clim:
+            c = C[:, wk].mean(1)
+            anom, sig, n_test = tested(f, c)
+            for rg in A.ENS_REGIONS:
+                out = ASSETS / f"ext_{model}_{key}_{rg}.webp"
+                ext_map(out, rg, kick, f"Rivers against normal, {WEEK_NAME[key]}",
+                        f"Change in the share of time inside a river, {when}, against the model's own past forecasts; significant cells only.",
+                        anom, "percentage points of the time\nLines: the model's normal, %", sig, 100.0 * c.mean(0),
+                        "" if sig.any() else "No significant difference from the model's normal")  # fmt: skip
+                wd["files"][rg] = out.name
+            wd |= {"n_sig": int(sig.sum()), "n_test": n_test}
+            if sig.any():
+                wd |= {
+                    "max_pos": round(float(max(anom[sig].max(), 0)), 1),
+                    "max_neg": round(float(min(anom[sig].min(), 0)), 1),
+                }
+            print(
+                f"  {key}: {sig.sum()}/{n_test} significant cells; anomaly {np.nanmin(anom):.1f}..{np.nanmax(anom):.1f} pp"
+            )
+        doc["weeks"][key] = wd
+    doc |= {"generated": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "runtime_s": round(time.time() - t0)}
+    (ASSETS / f"ar_ext_{model}.json").write_text(json.dumps(doc, separators=(",", ":")))
     print("== ext:", json.dumps(doc), flush=True)
 
 
@@ -410,15 +541,20 @@ def main():
     a1.add_argument("year", type=int)
     a1.add_argument("--out", default="out")
     a1.add_argument("--procs", type=int, default=4)
+    a3 = sp.add_parser("newest")
+    a3.add_argument("--model", choices=sorted(NAME), required=True)
     a2 = sp.add_parser("live")
+    a2.add_argument("--model", choices=sorted(NAME), required=True)
     a2.add_argument("--date")
     a2.add_argument("--work", default=str(Path(tempfile.gettempdir()) / "arx"))
     a2.add_argument("--procs", type=int, default=4)
     a = ap.parse_args()
     if a.cmd == "clim":
         build_clim(a.year, Path(a.out), a.procs)
+    elif a.cmd == "newest":
+        print(newest(a.model) or "")
     else:
-        live(a.date, Path(a.work), a.procs)
+        live(a.model, a.date, Path(a.work), a.procs)
     return 0
 
 

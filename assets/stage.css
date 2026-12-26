@@ -56,12 +56,12 @@
 .opts .controls { margin-bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0; align-items: center; }
 .opts .controls:empty { display: none; }
 .seg-label { font-size: 1rem; font-weight: 600; color: var(--ink2); margin-right: 0.6rem; min-width: 5.2rem; }
-.stage { padding: 0.8rem 1.2rem 0.6rem; min-height: 320px; }
+.stage { padding: 0.8rem 1.2rem 0.6rem; min-height: 320px; background: var(--paper); }   /* the figures' own ground */
 /* the element IS the picture: it spans the stage and its height follows the aspect ratio. A figure
    too tall for the height budget is narrowed by stage.js (an explicit px width), never letterboxed
    inside an oversized box, which would make tall figures read as thumbnails on short screens. */
 .stage img { display: block; width: 100%; max-width: 100%; height: auto; margin: 0 auto; cursor: zoom-in; }
-.stage iframe { width: 100%; border: 0; display: block; background: #fff; margin: 0 auto; }
+.stage iframe { width: 100%; border: 0; display: block; background: var(--paper); margin: 0 auto; }
 .stage > .card, .stage > .chart-card { border: 0; box-shadow: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 /* a mounted card (a dom product) keeps the rules of the frame products: its maps fit the window (never taller than the
    viewport less the header, title and option rows), its explanatory text follows the figure, and its sources close it */

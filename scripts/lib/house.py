@@ -10,7 +10,14 @@
     house.half(ax, x, y, colour)       # the ellipse holding half of an ensemble's members at one lead
     house.halo(label)                  # a label that lines or hatching cross: they stop short of its letters
     house.place(ax, "day 10", xy, spots, avoid)   # a point's label at the first spot clear of markers and labels
+    house.masthead(fig, "GEFS · RUN 26 DEC 00Z", "Title", "What is drawn", colour)   # a redrawn figure's heading
+    house.ends(ax, [(x, y, "GEFS", colour), ...])     # lines named at their ends, clear of each other, for a legend
+    house.land(ax)                     # a map's ground: tinted land and sea, fine coasts and borders
     house.clear(fig)                   # last, before saving: the figure's own text stays off its panels
+
+The look, given to every figure when it is saved (dress()): the warm paper ground, the figure's title in the site's
+heading face (Source Serif 4) and set left with the lines under it, charts open at the top and right, colour bars
+without a frame.
 
 Type: Source Sans 3 from scripts/lib/fonts when the files are there (the site's text face, OFL), else DejaVu Sans;
 nothing below 8 pt at the canvas size. Colours: the site tokens (assets/site.css); titles set left, semibold; axis
@@ -28,14 +35,17 @@ import textwrap
 from pathlib import Path
 
 import matplotlib as mpl
+import matplotlib.colors
 import numpy as np
 from matplotlib import font_manager, patheffects
 from matplotlib import patches as mpatches
 from matplotlib import transforms as mtransforms
+from matplotlib.layout_engine import PlaceHolderLayoutEngine
 from palette import MODEL, ROLE  # noqa: F401  (the figures' model and role colours, read as house.MODEL / house.ROLE)
 
 FONTS = Path(__file__).resolve().parent / "fonts"
 FAMILY = "Source Sans 3"
+SERIF = "Source Serif 4"  # the figures' titles, as the pages' headings
 
 # the site tokens (assets/site.css html:root)
 INK = "#1c1c1a"
@@ -46,7 +56,13 @@ EDGE = "#c9c5bb"
 ACCENT = "#274b7a"
 WARM = "#b4541f"
 COOL = "#3f6f8f"
-GRID = "#e8e6e0"
+GRID = "#dedacf"
+PAPER = "#fbfaf6"  # the figures' ground (--paper on the pages)
+LAND = "#e6e0d2"  # not under an anomaly in browns, which it would read as
+LAND_PLAIN = "#efeeea"  # there
+SEA = "#eef2f1"
+COAST = "#5d574c"
+BORDER = "#8b8475"
 
 TYPE_SCALE = 1.25  # how much larger every figure's type is drawn against its panels (apply)
 FRAME_TYPE = 1.3  # the same for a loop's frames, which the pages show narrower than a still figure (scaled)
@@ -63,6 +79,10 @@ RC = {
     "axes.labelcolor": INK,
     "axes.edgecolor": EDGE,
     "axes.linewidth": 0.8,
+    "axes.facecolor": PAPER,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "grid.color": GRID,
     "xtick.labelsize": 9.5,
     "ytick.labelsize": 9.5,
     "xtick.color": EDGE,
@@ -76,16 +96,17 @@ RC = {
     "legend.fancybox": False,
     "figure.titlesize": 13.5,
     "figure.titleweight": "semibold",
-    "figure.facecolor": "white",
-    "savefig.facecolor": "white",
+    "figure.facecolor": PAPER,
+    "savefig.facecolor": PAPER,
     "text.color": INK,
 }
 
 
 def fonts() -> str:
-    """Register the bundled Source Sans 3 files; the family name to use (DejaVu Sans when they are absent)."""
+    """Register the bundled Source Sans 3 and Source Serif 4 files; the text family's name to use (DejaVu Sans when
+    its files are absent)."""
     files = sorted(FONTS.glob("SourceSans3-*.ttf")) + sorted(FONTS.glob("SourceSans3-*.otf"))
-    for f in files:
+    for f in files + sorted(FONTS.glob("SourceSerif4-*.ttf")):
         font_manager.fontManager.addfont(str(f))
     return FAMILY if files else "DejaVu Sans"
 
@@ -116,6 +137,9 @@ def _hooks() -> None:
         k = getattr(self, "_house_k", 1.0)
         dpi = dpi * k if isinstance(dpi, (int, float)) else dpi
         name = args[0] if args else kw.get("fname")
+        if kw.get("facecolor") in ("white", "w", "#fff", "#ffffff"):
+            kw["facecolor"] = PAPER
+        dress(self, still=not (getattr(self, "_house_frame", False) or "/anim/" in str(name)))
         # a still drawn at a larger type keeps its title and footnote off its panels by growing (clear); a loop's
         # frames keep one size, and their text is checked instead (audit)
         if k != 1 and not getattr(self, "_house_frame", False) and "/anim/" not in str(name):
@@ -324,6 +348,149 @@ def _findings(fig, r) -> list:
     return found
 
 
+WHITE = (1.0, 1.0, 1.0, 1.0)
+
+
+def _headline(fig):
+    """The figure's title: its suptitle, else the largest bold line set on its upper half, else its only panel's title."""
+    if fig._suptitle is not None and fig._suptitle.get_text().strip():
+        return fig._suptitle
+    bold = [
+        t
+        for t in fig.texts
+        if t.get_text().strip()
+        and t.get_window_extent().y0 > fig.bbox.height / 2
+        and (t.get_fontweight() in ("bold", "semibold") or (isinstance(w := t.get_fontweight(), int) and w >= 600))
+    ]
+    if bold:
+        return max(bold, key=lambda t: t.get_fontsize())
+    panels = [ax for ax in fig.axes if ax.get_visible() and not hasattr(ax, "_colorbar")]
+    titles = [t for ax in panels for t in (ax._left_title, ax.title) if t.get_text().strip()]
+    return titles[0] if len(panels) == 1 and titles else None
+
+
+def dress(fig, still: bool = True) -> None:
+    """The house look on a finished figure, once: the paper ground, the title in the heading face, the centred lines over
+    and under the panels set left with it, and colour bars without a frame. A still's title is also drawn larger where
+    the figure has the width for it; a loop's keeps its size from frame to frame."""
+    if getattr(fig, "_house_dressed", False):
+        return
+    fig._house_dressed = True
+    if fig.get_facecolor() == WHITE:
+        fig.set_facecolor(PAPER)
+    axes = [ax for ax in fig.axes if ax.get_visible()]
+    for ax in axes:
+        if ax.get_facecolor() == WHITE:
+            ax.set_facecolor(PAPER)
+        for t in ax.texts:  # a label's own white box
+            if t.get_bbox_patch() is not None and t.get_bbox_patch().get_facecolor()[:3] == WHITE[:3]:
+                t.get_bbox_patch().set_facecolor((*mpl.colors.to_rgb(PAPER), t.get_bbox_patch().get_facecolor()[3]))
+        if hasattr(ax, "_colorbar"):
+            ax._colorbar.outline.set_visible(False)
+    if getattr(fig, "_house_masthead", False):
+        return
+    head = _headline(fig)
+    if axes:
+        left = min(ax.bbox.x0 for ax in axes) / fig.bbox.width
+        top, low = max(ax.bbox.y1 for ax in axes), min(ax.bbox.y0 for ax in axes)
+        for t in fig.texts:
+            e = t.get_window_extent()
+            centred = t.get_ha() == "center" and abs(t.get_position()[0] - 0.5) < 0.03 and not t.get_rotation()
+            if centred and t.get_transform() == fig.transFigure and (e.y0 > top - e.height or e.y1 < low + e.height):
+                wide = e.width / fig.bbox.width
+                if 0.94 < wide < 1.1:  # a full line stays one line: a little smaller, not wrapped for its last word
+                    t.set_fontsize(t.get_fontsize() * 0.94 / wide)
+                    wide = 0.94
+                x = max(min(left, 0.97 - wide), 0.012)
+                t.set(ha="left", multialignment="left", x=x)
+    if head is None:
+        return
+    size = head.get_fontsize()
+    head.set_family([SERIF, FAMILY, "DejaVu Sans"])
+    head.set_color(INK)
+    head.set_fontweight("semibold" if size < 13 else "normal")
+    if still:
+        e = head.get_window_extent()
+        room = (0.985 * fig.bbox.width - e.x0) / max(e.width, 1.0)
+        head.set_fontsize(size * float(np.clip(room, 0.88, 1.2)))
+
+
+def masthead(fig, kicker: str, title: str, sub: str, colour: str = ACCENT, left: float = 0.45) -> None:
+    """The heading of a figure drawn in the house look, ``left`` inches from its left edge: a short rule and the
+    ``kicker`` (what model and run) in ``colour``, the title under them, and one line on what is drawn. It takes the top
+    MAST inches, which the figure leaves clear."""
+    w, h = fig.get_size_inches()
+    x = left / w
+    fig.add_artist(
+        mpatches.Rectangle((x, 1 - 0.27 / h), 0.44 / w, 0.045 / h, fc=colour, ec="none", transform=fig.transFigure)
+    )
+    fig.text(x + 0.54 / w, 1 - 0.248 / h, kicker, fontsize=9.6, color=colour, fontweight="semibold", va="center")
+    fig.text(x, 1 - 0.42 / h, title, fontsize=17.5, family=[SERIF, FAMILY, "DejaVu Sans"], color=INK, va="top")
+    fig.text(x, 1 - 0.82 / h, sub, fontsize=10.8, color=INK2, va="top")
+    fig._house_masthead = True
+
+
+MAST = 1.15  # the inches at the top of a figure that its masthead takes
+
+
+def ends(ax, lines: list, size: float = 10.5, gap: float = 3.0) -> None:
+    """Name lines where they end instead of in a legend: a dot on each (x, y, text, colour) and its text to the right,
+    moved up or down until ``gap`` points clear of the others. Call it with the panel's limits and size set."""
+    fig = ax.figure
+    fig.canvas.draw()
+    px = fig.dpi / 72
+    labs = []
+    for x, y, text, colour in lines:
+        ax.plot([x], [y], "o", ms=7, color=colour, mec=PAPER, mew=1.5, zorder=9, clip_on=False)
+        t = ax.annotate(
+            text,
+            (x, y),
+            xytext=(9, 0),
+            textcoords="offset points",
+            va="center",
+            fontsize=size,
+            fontweight="semibold",
+            color=INK,
+            annotation_clip=False,
+            zorder=10,
+            linespacing=1.15,
+        )
+        halo(t, colour=PAPER, width=3.2)
+        labs.append((t, t.get_window_extent()))
+    for _ in range(200):  # push overlapping neighbours apart, a point at a time
+        moved = False
+        for (t, e), (u, f) in itertools.combinations(labs, 2):
+            dy = [q.get_position()[1] * px for q in (t, u)]
+            y = [(e.y0 + e.y1) / 2 + dy[0], (f.y0 + f.y1) / 2 + dy[1]]
+            if e.x0 < f.x1 and f.x0 < e.x1 and abs(y[0] - y[1]) < (e.height + f.height) / 2 + gap * px:
+                s = 1 if y[0] >= y[1] else -1
+                t.set_position((9, t.get_position()[1] + s))
+                u.set_position((9, u.get_position()[1] - s))
+                moved = True
+        if not moved:
+            break
+
+
+def land(ax, scale: str = "50m", states: bool = True, colour: str = LAND, sea: str = SEA) -> None:
+    """A map's ground in the house look: tinted sea and land under the data, fine coasts and borders over it."""
+    import cartopy.feature as cfeature
+
+    ax.set_facecolor(sea)
+    ax.add_feature(cfeature.LAND.with_scale(scale), fc=colour, ec="none", zorder=1)
+    outlines(ax, scale, states)
+    ax.spines["geo"].set_visible(False)
+
+
+def outlines(ax, scale: str = "50m", states: bool = True) -> None:
+    """Coasts, borders and state lines in the house look, over a map's data."""
+    import cartopy.feature as cfeature
+
+    ax.add_feature(cfeature.COASTLINE.with_scale(scale), lw=0.75, ec=COAST, zorder=6)
+    ax.add_feature(cfeature.BORDERS.with_scale(scale), lw=0.5, ec=BORDER, zorder=6)
+    if states:
+        ax.add_feature(cfeature.STATES.with_scale(scale), lw=0.3, ec=BORDER, zorder=6)
+
+
 def _extents(ax, renderer) -> list:
     """The boxes of one panel's frame, titles, axis labels and ticks, legend and texts, in pixels."""
     parts = [ax.title, ax._left_title, ax._right_title, ax.get_legend(), *ax.texts]
@@ -404,7 +571,8 @@ def _clear(fig, gap: float) -> None:
     r = fig.canvas.get_renderer()
     if _fit(fig, r):
         fig.canvas.draw()
-    if fig.get_layout_engine() is not None:  # (it keeps the lines off the panels itself)
+    # an engine keeps the lines off the panels itself; the placeholder tight_layout() leaves behind does nothing more
+    if not isinstance(fig.get_layout_engine(), (type(None), PlaceHolderLayoutEngine)):
         return
     h, pad = fig.bbox.height, gap * fig.dpi / 72
     axes = [ax for ax in fig.axes if ax.get_visible()]

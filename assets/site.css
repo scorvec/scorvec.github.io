@@ -340,7 +340,8 @@ html:root {
    (outlook.css) overrides the accent for its family; a tinted panel sets --muted to --muted-tint. */
 html:root {
   --bg: #fafaf8;            /* the page */
-  --panel: #ffffff;         /* cards, tables, the stage */
+  --panel: #ffffff;         /* cards, tables */
+  --paper: #fbfaf6;         /* the stage, the figures' own ground (scripts/lib/house.py PAPER) */
   --surface: var(--panel);
   --ink: #1c1c1a;
   --ink2: #4a4744;          /* body copy inside cards */
