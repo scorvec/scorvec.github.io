@@ -90,9 +90,14 @@
 .ss-credits > summary, details.built > summary { cursor: pointer; width: fit-content; font-size: 0.875rem; color: var(--muted); }
 .ss-credits > summary ~ * { display: block; margin-top: 0.4rem; }
 details.built > summary { font-size: 0.95rem; }
-.lightbox { position: fixed; inset: 0; background: rgba(20,18,14,0.92); z-index: 50; display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+.lightbox { position: fixed; inset: 0; background: rgba(20,18,14,0.92); z-index: 10000; display: none; align-items: center; justify-content: center; cursor: zoom-out; }
 .lightbox.on { display: flex; }
-.lightbox img { max-width: 96vw; max-height: 94vh; box-shadow: 0 8px 40px rgba(0,0,0,0.5); }
+.lightbox img { max-width: 96vw; max-height: 94vh; box-shadow: 0 8px 40px rgba(0,0,0,0.5); touch-action: none; user-select: none; -webkit-user-select: none; }
+.lightbox.on { touch-action: none; overflow: hidden; }
+.lb-bar { position: absolute; top: 12px; right: 14px; display: flex; gap: 6px; cursor: default; }
+.lb-bar button { min-width: 44px; min-height: 44px; padding: 0 0.95rem; font: 600 1rem/1 var(--sans); color: #fff; background: rgba(0,0,0,0.62); border: 1px solid rgba(255,255,255,0.7); border-radius: 6px; cursor: pointer; }
+.lb-bar :is(.lb-in, .lb-out) { font-size: 1.4rem; padding: 0; }
+.lb-bar button:disabled { opacity: 0.45; cursor: default; }
 .dom-holder { display: none; }
 /* Desktop: the rows above the figure go to the figure. The opening line sits on the title's line (under it when
    there is no room), the introduction runs the page's width, and option groups share a line while they fit. */
