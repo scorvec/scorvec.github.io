@@ -63,6 +63,7 @@ LEVELS = {
     "prcp": np.array([-3, -2, -1.5, -1, -0.6, -0.3, -0.15, 0.15, 0.3, 0.6, 1, 1.5, 2, 3], float),
 }
 CMAP = {"z500": "RdBu_r", "t2m": "RdBu_r", "prcp": "BrBG"}
+FIRST = 0.17  # how far along its half of the colour map the band next to normal starts: a weak anomaly must still show
 UNIT = {"z500": "m", "t2m": "°C", "prcp": "mm/day"}
 TITLE = {"z500": "500 hPa height anomaly", "t2m": "2 m temperature anomaly", "prcp": "precipitation anomaly"}
 NAME = {"z500": "500 hPa height", "t2m": "2 m temperature", "prcp": "precipitation"}
@@ -119,10 +120,19 @@ def map_ax(fig, rect, region: str):
     return ax
 
 
+def band_colors(var: str, lv: np.ndarray) -> tuple[mcolors.ListedColormap, mcolors.BoundaryNorm]:
+    """One colour per band of the levels lv (symmetric about a white middle band) and one past each end."""
+    n = len(lv) // 2
+    side = np.linspace(FIRST, 1, n)
+    x = np.concatenate([0.5 - side[::-1] / 2, [0.5], 0.5 + side / 2])
+    return mcolors.ListedColormap(plt.get_cmap(CMAP[var])(x)), mcolors.BoundaryNorm(lv, 2 * n + 1, extend="both")
+
+
 def shade(ax, v, var, levels=None):
     f, lon = grid(v)
     lv = LEVELS[var] if levels is None else levels
-    m = ax.contourf(lon, G.LAT_NH, f, levels=lv, cmap=CMAP[var], extend="both", transform=ccrs.PlateCarree())
+    cmap, norm = band_colors(var, lv)
+    m = ax.contourf(lon, G.LAT_NH, f, levels=lv, cmap=cmap, norm=norm, extend="both", transform=ccrs.PlateCarree())
     m.set_edgecolor("face")
     return m
 
@@ -163,7 +173,8 @@ def draw_prob(ax, o, var):
 def anom_bar(fig, rect, var, label, levels=None):
     cax = fig.add_axes(rect)
     lv = LEVELS[var] if levels is None else levels
-    sm = plt.cm.ScalarMappable(cmap=CMAP[var], norm=mcolors.BoundaryNorm(lv, 256, extend="both"))
+    cmap, norm = band_colors(var, lv)
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both", ticks=lv)
     cb.ax.tick_params(labelsize=7.5, length=2)
     cb.outline.set_edgecolor(house.EDGE)
