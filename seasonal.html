@@ -1209,7 +1209,7 @@ window.STAGE.onRender = function (sel) {
     });
     wire("c3sMapCard", { models: j.models, fields: j.fields, periods: j.periods, regions: j.regions }, "c3s_",
          { kind: "c3sMapKind", model: "c3sMapModel", field: "c3sMapField", period: "c3sMapPeriod", view: "c3sMapView", img: "c3sMapImg", updated: "c3sMapUpdated" });
-    wire("c3sTercCard", both[1] || j.terciles, "c3s_terc_",
+    wire("c3sTercCard", both[1], "c3s_terc_",
          { model: "c3sTercModel", field: "c3sTercField", period: "c3sTercPeriod", view: "c3sTercView", img: "c3sTercImg", updated: "c3sTercUpdated" });
     var pu = document.getElementById("c3sPlumeUpdated");
     if (pu) pu.textContent = j.issue_label || j.issue || "";
