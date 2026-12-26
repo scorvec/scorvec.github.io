@@ -615,7 +615,7 @@ def pwat_frame(out, R, k, dom):
         LON_E, LAT_E, R["w"][k], levels=[25, 40], colors=["#333", "#000"], linewidths=[0.8, 1.3], transform=pc
     )
     ax.clabel(cs, fmt="%d mm", fontsize=A.TXT - 2)
-    A.map_features(ax)
+    A.map_features(ax, anomaly=True)
     A.heading(fig, H, f"{R['label']} · precipitable water anomaly · run {R['init']:%d %b %HZ} · {_lab(R['init'], t)}")
     A.colour_bar(
         fig,
