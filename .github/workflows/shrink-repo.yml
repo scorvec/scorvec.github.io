@@ -13,6 +13,10 @@ name: Collapse branch history
 # a collapse during its run costs it one retry. A clone with the old history refuses to merge the new one ("unrelated
 # histories"): list its unpushed commits with git log origin/main@{1}..HEAD, then git reset --keep origin/main.
 #
+# Retired work leaves the Actions tab the same week: every finished run of a workflow whose file is no longer on main is
+# deleted, with its log and artifacts (they cannot be recovered). So a one-off study ends by saving what it made and
+# removing its files. The runs of workflows still on main are never touched.
+#
 # The push is leased on the tip that was collapsed: a data commit that lands meanwhile makes the lease fail, and the
 # step retries from the new tip, so no commit is ever overwritten. When main is collapsed, every tag is re-pointed to
 # the new commit too (a tag left on an old commit would keep that history reachable); release assets belong to the
@@ -106,3 +110,33 @@ jobs:
                 done
           fi
           echo "GitHub garbage-collects the orphaned objects over the following days."
+
+  retired-runs:
+    if: ${{ github.event_name == 'schedule' || inputs.confirm == 'SHRINK' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Delete the finished runs of workflows no longer on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOST: 300                    # runs a week: a deletion is one request of the hour's 1000
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/contents/.github/workflows?ref=main" --jq '.[].path' | sort > live
+          [ "$(wc -l < live)" -ge 50 ] || { echo "::error::only $(wc -l < live) workflows read on main; nothing deleted"; exit 1; }
+          gh api "$api/actions/workflows?per_page=100" --paginate --jq '.workflows[] | select(.path | startswith(".github/workflows/")) | "\(.id) \(.path)"' > known
+          n=0
+          while read -r id path; do
+            if grep -qxF "$path" live; then continue; fi
+            gh api "$api/actions/workflows/$id/runs?per_page=100" --paginate --jq '.workflow_runs[] | select(.status == "completed") | .id' > runs
+            echo "$path: $(wc -l < runs) finished runs"
+            while read -r run; do
+              if [ "$n" -ge "$MOST" ]; then echo "the rest next week"; exit 0; fi
+              if gh api -X DELETE "$api/actions/runs/$run" --silent; then n=$((n + 1)); else echo "::warning::run $run was not deleted"; fi
+            done < runs
+          done < known
+          echo "$n runs deleted"
