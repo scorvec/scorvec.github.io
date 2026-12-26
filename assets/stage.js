@@ -15,6 +15,8 @@
        their file names, never come from a browser cache; the page calls STAGE.refresh() when its key arrives.
      An option row of more than MANY choices is one menu (a <select>) on narrow screens instead of a wall of pills;
      STAGE.many = n sets that number for the page, and STAGE.menuOver = n makes it one at any width past n choices.
+     STAGE.cardMenus = true gives the option rows inside a mounted card (.controls[data-l]) the same treatment: they
+     share lines while they fit, and a long one is a menu that presses the card's own buttons.
      gated:true (dom) -> the block's own script shows/hides it and a hidden one leaves the rail;
      ownHash:true (dom) -> the block keeps its own state after "#id/" in the hash and the stage leaves it; a function of
        (a,b,c) does so for the views it is true for, after "#id/a/" (a product whose parts mount different blocks).
@@ -331,6 +333,45 @@
   function keep(group, v) { if (STICKY.indexOf(group.label) >= 0) LAST[group.label] = v; }
   // a row of many choices is one menu: past MANY on a narrow screen, and at any width past the page's STAGE.menuOver
   function asMenu(n) { return (NARROW.matches && n > MANY) || n > (S.menuOver || Infinity); }
+  // STAGE.cardMenus: the rows of a mounted card. The card's script keeps writing its buttons; the menu mirrors them.
+  function cardRow(row) {
+    var old = row.querySelector(".opt-menu"), pills = Array.prototype.filter.call(row.children, function (b) { return b.classList.contains("pill"); });
+    var on = asMenu(pills.length) && !row.querySelector("input");
+    row.classList.toggle("as-menu", on);
+    if (!on) { if (old) old.remove(); return; }
+    var names = pills.map(function (b) { return b.textContent; }), at = pills.findIndex(function (b) { return b.classList.contains("on"); });
+    if (!old || old.dataset.names !== names.join("|")) {
+      if (old) old.remove();
+      old = document.createElement("select"); old.className = "opt-menu"; old.dataset.names = names.join("|"); old.setAttribute("aria-label", row.dataset.l);
+      names.forEach(function (n, i) { old.add(new Option(n, i)); });
+      old.onchange = function () {
+        var again = document.activeElement === this, b = row.querySelectorAll(":scope > .pill")[+this.value];
+        if (b) b.click();
+        if (again) setTimeout(function () { var m = row.querySelector(".opt-menu"); if (m) m.focus(); }, 0);
+      };
+      row.insertBefore(old, row.firstChild);
+    }
+    if (old.selectedIndex !== at) old.selectedIndex = at;
+  }
+  function cardMenus() {
+    var cards = document.querySelectorAll(".dom-holder > .card");
+    function rows(c) { return c.querySelectorAll(".controls[data-l]"); }
+    Array.prototype.forEach.call(cards, function (c) {
+      var first = c.querySelector(":scope > .controls[data-l]");
+      if (!first) return;
+      var box = document.createElement("div"); box.className = "card-rows";
+      c.insertBefore(box, first);
+      Array.prototype.forEach.call(c.querySelectorAll(":scope > .controls[data-l]"), function (r) { box.appendChild(r); });
+      Array.prototype.forEach.call(rows(c), cardRow);
+      new MutationObserver(function (list) {
+        var seen = [];
+        list.forEach(function (m) { var r = m.target.closest && m.target.closest(".controls[data-l]"); if (r && seen.indexOf(r) < 0) seen.push(r); });
+        seen.forEach(cardRow);
+      }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    });
+    NARROW.addEventListener("change", function () { Array.prototype.forEach.call(cards, function (c) { Array.prototype.forEach.call(rows(c), cardRow); }); });
+  }
+  if (S.cardMenus) cardMenus();
   function buttons(host, group, key) {
     host.innerHTML = ""; host.removeAttribute("role"); host.removeAttribute("aria-labelledby");
     host.style.order = "";

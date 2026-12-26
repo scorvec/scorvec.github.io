@@ -34,7 +34,7 @@ import mapstyle as MS
 from c3s_nino34 import MODELS, system_weights
 from c3s_terciles import VARS, issue_table
 from c3s_maps_render import MONTHS, PERIODS, lead_note, on_grid, period_label
-from seas5_build import DRY_FLOOR, TERC_BINS, TERC_PALETTES, TERC_TEST_NOTE, tercile_null, tercile_signal
+from seas5_build import DRY_FLOOR, TERC_BINS, TERC_BLANK_NOTE, TERC_PALETTES, TREND_NOTE, tercile_null, tercile_signal
 
 SITE = Path(os.environ.get("SST_SITE_ROOT", HERE.parents[1]))
 OUT = SITE / "assets" / "sst" / "c3s"
@@ -223,14 +223,8 @@ def main() -> int:
                 )
                 pname, lead = period_label(idx, y, mo), lead_note(idx)
                 sub = (
-                    f"{label} · {pname} ({lead}) · {MONTHS[mo - 1]} {y} issue · {meta['nmem'][pid]} members counted "
-                    f"against this system's own 1993–2016 hindcast ({meta['nsamp'][pid]} samples) at each grid point. "
-                    f"Coloured where a category reaches 40 % {TERC_TEST_NOTE}; near-normal is not drawn."
-                    + (
-                        "  Counted against the hindcast's linear trend extrapolated to this start."
-                        if var in DETREND
-                        else ""
-                    )
+                    f"{pname} ({lead}) · {MONTHS[mo - 1]} {y} issue · {meta['nmem'][pid]} members against the model's own "
+                    f"1993–2016 hindcast{TREND_NOTE if var in DETREND else ''}. {TERC_BLANK_NOTE}"
                 )
                 draw(
                     pr,
@@ -285,10 +279,8 @@ def main() -> int:
         idx = PERIODS[pid]
         pname, lead = period_label(idx, y, mo), lead_note(idx)
         sub = (
-            f"{nsys} C3S systems, each weighted equally · {pname} ({lead}) · {MONTHS[mo - 1]} {y} issue · "
-            "every system counted against its own 1993–2016 hindcast first. "
-            f"Coloured where a category reaches 40 % {TERC_TEST_NOTE}; near-normal is not drawn."
-            + ("  Counted against the hindcast's linear trend extrapolated to this start." if var in DETREND else "")
+            f"{pname} ({lead}) · {MONTHS[mo - 1]} {y} issue · {len(items)} systems from {nsys} centres, each centre weighted "
+            f"equally{TREND_NOTE if var in DETREND else ''}. {TERC_BLANK_NOTE}"
         )
         draw(
             pr,
@@ -304,9 +296,8 @@ def main() -> int:
     if pooled:
         models.insert(0, {"id": "mmm", "label": "Multi-model", "fields": sorted(pooled), "n": pooled})
 
-    doc_path = SITE / "assets" / "sst" / "data" / "c3s_maps.json"
-    doc = json.loads(doc_path.read_text()) if doc_path.exists() else {}
-    doc["terciles"] = {
+    # a file of its own: inside c3s_maps.json, a run that had started earlier put the previous issue's block back
+    doc = {
         "issue": f"{y}-{mo:02d}",
         "issue_label": f"{MONTHS[mo - 1]} {y}",
         "models": models,
@@ -315,7 +306,7 @@ def main() -> int:
         "n": "per model, field and period drawn: the members counted (multi-model: the systems averaged)",
         "periods": {p: period_label(PERIODS[p], y, mo) for p in PERIODS},
     }
-    doc_path.write_text(json.dumps(doc, separators=(",", ":")))
+    (SITE / "assets" / "sst" / "data" / "c3s_terciles.json").write_text(json.dumps(doc, separators=(",", ":")))
     print(f"wrote tercile maps for {len(models)} model(s) + the pooled map")
     return 0
 

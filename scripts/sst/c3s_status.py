@@ -9,7 +9,7 @@ Parts and what "done" means:
           tested, i.e. once its start month's hindcast spread (c3s_ref hc_anom) is in; and its change since the
           previous issue (chg) for the same 7 x 4, once the two start months' yearly hindcast means are paired
           (c3s_ref hc_chg)
-  terc    every system x variable has its issue table (c3s_ref is_terc, 7 x 2)
+  terc    every system x variable has its issue table (c3s_ref is_terc, 7 x 2) and c3s_terciles.json holds this issue
   sixh    every system x region x forecast month has its daily table (c3s_ref is_sixh, 7 x 2 x 6)
 
     python scripts/sst/c3s_status.py --issue 202610 [--write]
@@ -78,6 +78,7 @@ def status(issue: str) -> dict:
     have = {"plume": plume, "maps": maps, "chg": chg, "terc": terc, "sixh": sixh}
     done = {k: have[k] >= want[k] for k in want}
     done["plume"] = done["plume"] and flav
+    done["terc"] = done["terc"] and _json("c3s_terciles.json").get("issue") == key
     done["maps"] = done.pop("chg") and done["maps"]  # one part of c3s.yml builds both
     return {"issue": key, "have": have, "want": want, "done": done, "complete": all(done.values())}
 

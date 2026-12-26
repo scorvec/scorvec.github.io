@@ -219,7 +219,7 @@ def month_axis(ax, n0: int, n1: int) -> None:
 
 
 def fit(ax, series, zero: bool = True, pad: float = 0.08, floor: float | None = None) -> None:
-    """The y range of what is drawn (the hindcast's band never sets it), padded; zero kept in view for an anomaly."""
+    """The y range of what is drawn (a caller passes the hindcast's band only where cutting it would mislead), padded; zero kept in view for an anomaly."""
     v = np.concatenate([np.ravel(np.asarray(s, float)) for s in series if s is not None and np.size(s)])
     v = v[np.isfinite(v)]
     if not v.size:
@@ -416,7 +416,8 @@ def seas5(out: Path) -> dict:
             x, q = cur["x"], cur["q"]
             ax.fill_between(x, -cur["sd"], cur["sd"], color=CLIM, lw=0, zorder=1)
             ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
-            drawn = [q["p10"], q["p90"], q["mean"]]
+            # both halves of the band: cut at zero it reads as an offset
+            drawn = [q["p10"], q["p90"], q["mean"], -cur["sd"], cur["sd"]]
             for (_, s), (ls, a) in zip(past, styles, strict=True):
                 ax.plot(s["x"], s["q"]["mean"], color=SEAS5, lw=1.9, ls=ls, alpha=a, zorder=4)
                 drawn.append(s["q"]["mean"][s["x"] >= x[0] - HISTORY])
