@@ -179,11 +179,12 @@
   <input type="range" class="slider" id="slider" min="0" max="0" value="0" aria-label="Frame">
   <span class="frame-date" id="date" aria-live="off">&mdash;</span>
   <select id="speed" title="Playback speed" aria-label="Playback speed">
-    <option value="0.5">0.5&times;</option>
-    <option value="1" selected>1&times;</option>
-    <option value="2">2&times;</option>
-    <option value="4">4&times;</option>
+    <option value="0.5">Half speed</option>
+    <option value="1" selected>Normal speed</option>
+    <option value="2">Double speed</option>
+    <option value="4">4 times speed</option>
   </select>
+  <button class="btn" id="zoom" type="button" title="Enlarge this frame and zoom in" aria-label="Enlarge this frame and zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button>
   <span class="hint">Space play &middot; &larr; &rarr; step &middot; Home/End jump</span>
 </div>
 
@@ -353,21 +354,22 @@ if (imgEl.complete && imgEl.naturalWidth) postHeightSoon();
 addEventListener("load", postHeightSoon);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(postHeight);
 
-imgEl.addEventListener("click", (ev) => {        // click → larger version
+function enlarge(at) {                           // the frame on show, larger; at: the point clicked, as fractions
   // Embedded: ask the parent page to open its lightbox on the current frame
   // (lightbox.js listens for same-origin lb-show messages). Standalone or no
   // parent lightbox: open the raw frame, pinch-zoomable, in a new tab.
   if (document.body.classList.contains("embed")) {
     try {
       parent.postMessage({ type: "lb-show", src: imgEl.src,
-                           caption: dateEl ? dateEl.textContent : "", frame: idx,
-                           x: ev.offsetX / imgEl.clientWidth, y: ev.offsetY / imgEl.clientHeight },
+                           caption: dateEl ? dateEl.textContent : "", frame: idx, ...at },
                          location.origin);
       return;
     } catch (e) { /* cross-origin parent — fall through */ }
   }
   window.open(imgEl.src, "_blank");
-});
+}
+imgEl.addEventListener("click", (ev) => enlarge({ x: ev.offsetX / imgEl.clientWidth, y: ev.offsetY / imgEl.clientHeight }));
+document.getElementById("zoom").addEventListener("click", () => enlarge({}));
 imgEl.style.cursor = "zoom-in";
 // the control bar's own height changes when the row wraps (narrow cards) or
 // fonts finish loading — observe it directly so the parent never miscounts

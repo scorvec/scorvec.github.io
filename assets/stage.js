@@ -619,26 +619,87 @@
   }
 
   // The enlarged still: the page's #lightbox, made a modal dialog here. It takes the focus (its Close button), closes
-  // on Esc, a click anywhere or Close, keeps Tab inside, and gives the focus back to the figure that opened it.
-  var lb = $("lightbox"), lbReturn = null;
+  // on Esc, a click beside the picture or Close, keeps Tab inside, and gives the focus back to the figure that opened
+  // it. The picture zooms: the wheel, a pinch, + and - (keys or buttons), a click for 2.5 times and back; a drag or the
+  // arrow keys move it.
+  var lb = $("lightbox"), lbReturn = null, lbView = { k: 1, x: 0, y: 0 };
   function lbIsOpen() { return !!lb && lb.classList.contains("on"); }
+  // zoom to k times the fitted size, keeping the point (cx, cy) of the screen (else its middle) where it is
+  function lbZoom(k, cx, cy) {
+    var pic = lb.querySelector("img"), v = lbView, was = v.k;
+    k = Math.min(8, Math.max(1, k));
+    var dx = cx === undefined ? 0 : cx - innerWidth / 2, dy = cy === undefined ? 0 : cy - innerHeight / 2;
+    v.x = dx - (dx - v.x) * k / was; v.y = dy - (dy - v.y) * k / was; v.k = k;
+    lbMove(0, 0);
+    pic.style.cursor = k > 1 ? "grab" : "zoom-in";
+    lb.querySelector(".lb-out").disabled = k <= 1; lb.querySelector(".lb-in").disabled = k >= 8;
+  }
+  function lbMove(dx, dy) {                    // no further than the picture's own edges
+    var pic = lb.querySelector("img"), v = lbView;
+    var mx = Math.max(0, (pic.offsetWidth * v.k - innerWidth) / 2 + 24), my = Math.max(0, (pic.offsetHeight * v.k - innerHeight) / 2 + 24);
+    if (v.k === 1) mx = my = 0;
+    v.x = Math.min(mx, Math.max(-mx, v.x + dx)); v.y = Math.min(my, Math.max(-my, v.y + dy));
+    pic.style.transform = "translate(" + v.x + "px," + v.y + "px) scale(" + v.k + ")";
+  }
+  function lbBuild() {
+    lb._dialog = true;
+    lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); lb.setAttribute("aria-label", "Enlarged figure");
+    var bar = document.createElement("div"); bar.className = "lb-bar";
+    bar.innerHTML = '<button type="button" class="lb-out" aria-label="Zoom out">&minus;</button><button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-close">Close</button>';
+    lb.appendChild(bar);
+    var pic = lb.querySelector("img"), on = {}, moved = false, gap = 0;
+    pic.draggable = false;
+    bar.querySelector(".lb-out").onclick = function () { lbZoom(lbView.k / 1.5); };
+    bar.querySelector(".lb-in").onclick = function () { lbZoom(lbView.k * 1.5); };
+    bar.querySelector(".lb-close").onclick = lbClose;
+    lb.addEventListener("click", function (e) { if (e.target === lb && !moved) lbClose(); });
+    lb.addEventListener("wheel", function (e) { e.preventDefault(); lbZoom(lbView.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY); }, { passive: false });
+    lb.addEventListener("pointerdown", function (e) {
+      if (bar.contains(e.target)) return;
+      if (!Object.keys(on).length) moved = false;
+      on[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; gap = 0;
+      if (e.target === pic) pic.setPointerCapture(e.pointerId);
+    });
+    lb.addEventListener("pointermove", function (e) {
+      var p = on[e.pointerId]; if (!p) return;
+      var dx = e.clientX - p.x, dy = e.clientY - p.y, ids = Object.keys(on);
+      if (Math.abs(e.clientX - p.x0) + Math.abs(e.clientY - p.y0) > 6) moved = true;
+      p.x = e.clientX; p.y = e.clientY;
+      if (ids.length === 1) { if (moved) lbMove(dx, dy); return; }
+      var a = on[ids[0]], b = on[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
+      moved = true; lbMove(dx / 2, dy / 2);
+      if (gap) lbZoom(lbView.k * d / gap, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      gap = d;
+    });
+    ["pointerup", "pointercancel"].forEach(function (ev) {
+      lb.addEventListener(ev, function (e) {
+        if (!on[e.pointerId]) return;
+        delete on[e.pointerId]; gap = 0;
+        if (ev === "pointerup" && !moved && e.target === pic) lbZoom(lbView.k > 1 ? 1 : 2.5, e.clientX, e.clientY);
+      });
+    });
+    lb.addEventListener("keydown", function (e) {
+      var go = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
+      if (e.key === "Escape") { e.preventDefault(); lbClose(); }
+      else if (go) { e.preventDefault(); lbMove(go[0], go[1]); }
+      else if (e.key === "+" || e.key === "=") lbZoom(lbView.k * 1.5);
+      else if (e.key === "-") lbZoom(lbView.k / 1.5);
+      else if (e.key === "0") lbZoom(1);
+      else if (e.key === "Tab") {              // round the dialog's own buttons
+        e.preventDefault();
+        var bs = Array.prototype.filter.call(bar.querySelectorAll("button"), function (x) { return !x.disabled; });
+        bs[(bs.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+      }
+    });
+    addEventListener("resize", function () { if (lbIsOpen()) lbZoom(1); });
+  }
   function lbOpen(src, alt, from) {
     if (!lb) return;
-    if (!lb._dialog) {
-      lb._dialog = true;
-      lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); lb.setAttribute("aria-label", "Enlarged figure");
-      var x = document.createElement("button"); x.type = "button"; x.className = "lb-close"; x.textContent = "Close";
-      x.style.cssText = "position:absolute;top:12px;right:14px;font-family:inherit;font-weight:600;font-size:1rem;line-height:1;color:#fff;background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.7);border-radius:6px;padding:0.55rem 0.95rem;cursor:pointer";
-      lb.appendChild(x);
-      lb.addEventListener("click", lbClose);
-      lb.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") { e.preventDefault(); lbClose(); }
-        else if (e.key === "Tab") { e.preventDefault(); x.focus(); }         // the one control in the dialog
-      });
-    }
+    if (!lb._dialog) lbBuild();
     var pic = lb.querySelector("img"); pic.src = src; pic.alt = alt || "";
     lbReturn = from || null;
     lb.classList.add("on");
+    lbZoom(1);
     lb.querySelector(".lb-close").focus({ preventScroll: true });
   }
   function lbClose() {
@@ -722,7 +783,7 @@
     // lightbox.js, which answers the same message
     if (x.type === "lb-show") {
       // a product may take a click on its loop for itself: pick(a, b, c, x, y, frame), x and y as fractions of the picture
-      if (f && f.contentWindow === e.source && e.origin === location.origin && P[sel.p].pick && P[sel.p].pick(sel.a, sel.b, sel.c, x.x, x.y, x.frame)) return;
+      if (f && f.contentWindow === e.source && e.origin === location.origin && P[sel.p].pick && typeof x.x === "number" && P[sel.p].pick(sel.a, sel.b, sel.c, x.x, x.y, x.frame)) return;
       if (!window.LB_show && f && f.contentWindow === e.source && e.origin === location.origin && typeof x.src === "string")
         lbOpen(x.src, P[sel.p].label + (typeof x.caption === "string" && x.caption ? ", " + x.caption : ""), f);
       return;
