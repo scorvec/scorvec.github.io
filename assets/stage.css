@@ -98,6 +98,7 @@ details.built > summary { font-size: 0.95rem; }
    there is no room), the introduction runs the page's width, and option groups share a line while they fit. */
 /* Every list page opens the same way: one width, one title, one opening line, one number band. */
 .ss-host > :is(.page-header, header) > .sub, .ss-host > .lede { font-size: 1.1rem; font-weight: 400; line-height: 1.5; color: var(--ink2); }
+.ss-host > header { margin-bottom: 1.1rem; }
 @media (min-width: 1001px) {
   main:has(.ss-layout) { max-width: min(94vw, 2000px); padding: 2rem 2.2rem 2.5rem; }
   .ss-host > :is(.page-header, header) > h1, .ss-host > h1 { margin: 0 0 0.5rem; line-height: 1.15; }
@@ -259,7 +260,18 @@ details.built > summary { font-size: 0.95rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ss-sheet-box { animation: none; } }
 /* the option buttons themselves are site.css's segmented control */
-.opts .opt-menu { font: 600 0.9rem var(--sans); color: var(--accent); background: var(--surface); border: 1.5px solid var(--accent);
+:is(.opts, .card-rows) .opt-menu { font: 600 0.9rem var(--sans); color: var(--accent); background: var(--surface); border: 1.5px solid var(--accent);
   border-radius: 8px; min-height: 44px; padding: 0 0.6rem; max-width: 100%; flex: 1 1 auto; }
-.opts .opt-menu:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (min-width: 1001px) { .opts .opt-menu { flex: 0 0 auto; min-height: 38px; } }   /* a desktop menu (STAGE.menuOver) keeps to its words */
+:is(.opts, .card-rows) .opt-menu:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 1001px) { :is(.opts, .card-rows) .opt-menu { flex: 0 0 auto; min-height: 38px; } }   /* a desktop menu (STAGE.menuOver) keeps to its words */
+/* the option rows of a mounted card (STAGE.cardMenus): side by side while they fit; on a phone two menus share a line */
+.card-rows { display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; margin: 0.1rem 0 0.8rem; }
+.card-rows > .controls[data-l] { padding: 0; margin: 0; min-height: 0; }
+.card-rows > .controls[data-l]::before { position: static; margin-right: 0.6rem; }
+.card-rows .as-menu > .pill { display: none; }
+@media (max-width: 1000px) {
+  .card-rows { gap: 0.6rem 0.8rem; }
+  .card-rows > .controls[data-l]::before { flex: 0 0 100%; }
+  .card-rows > .as-menu { flex: 1 1 40%; min-width: 0; }
+  .card-rows > .as-menu > .opt-menu { flex: 1 1 100%; min-width: 0; }
+}

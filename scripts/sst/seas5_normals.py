@@ -51,7 +51,7 @@ from seas5_build import (
     seasons_for,
     TERC_BINS,
     TERC_PALETTES,
-    TERC_TEST_NOTE,
+    TERC_BLANK_NOTE,
     tercile_null,
     tercile_signal,
     TERC_SLOPE,
@@ -611,7 +611,7 @@ def render(ym: str, var: str, ref: str, kind: str, panels, lat, lon, out_dir: Pa
             + "."
         )
     if kind == "terc":
-        sub += f"  Coloured where a category reaches 40 % {TERC_TEST_NOTE}; near-normal not drawn."
+        sub += f"  {TERC_BLANK_NOTE}"
     if kind == "std":
         sub += "  Ensemble-mean anomaly divided by the reference's year-to-year standard deviation (±1σ is a typical year's swing)."
     order = np.argsort(lon)

@@ -409,7 +409,8 @@ def season_label(ym: str, leads) -> str:
 # Tercile probability bins: six steps to 100 % so a 95 % cell reads darker than an 82 % one.
 TERC_BINS = [0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.001]
 TERC_ALPHA, TERC_FDR_Q = 0.05, 0.10  # the tercile maps' signal test (tercile_signal)
-TERC_TEST_NOTE = "and only where the members' split differs significantly from one third each, allowing for the hindcast behind the bounds (chi-square, p < 0.05 and FDR q 0.10 over the map)"
+TERC_BLANK_NOTE = "Blank where no category reaches 40 % or the split could be chance."
+TREND_NOTE = ", the warming trend taken out"
 
 
 TERC_SLOPE = 2 * 0.36356**2  # d(sum of squared departures from 1/3) per unit variance of a shift, in climate sd
@@ -612,13 +613,7 @@ def render_terciles(ym: str, fields: dict, out_dir: Path) -> dict:
                 fig,
                 H,
                 f"SEAS5 {titles[var]}: most likely tercile · {lab} {yv} · {calendar.month_name[m0]} {y0} issue",
-                "Terciles from SEAS5's own 1993–2016 hindcast at each grid point (24 years × 25 members); the 51 members are counted against them, so bias and spread drift are removed first. "
-                f"Coloured where a category reaches 40 % {TERC_TEST_NOTE}; near-normal is not drawn."
-                + (
-                    "  Counted against the hindcast's linear trend extrapolated to this start, so the warming trend itself does not tilt the map."
-                    if var in ("t2m", "z500")
-                    else ""
-                ),
+                f"51 members against SEAS5's own 1993–2016 hindcast{TREND_NOTE if var in ('t2m', 'z500') else ''}. {TERC_BLANK_NOTE}",
             )
             out = out_dir / f"seas5_terc_{var}_{key}.webp"
             MS.save(fig, out, pixels=1540)

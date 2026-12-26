@@ -8,6 +8,7 @@
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function $(id) { return document.getElementById(id); }
   function mmm(ym) { return MON[parseInt(ym.slice(5), 10) - 1] + " " + ym.slice(0, 4); }
+  function issueLabel(ym) { return mmm(ym.slice(0, 4) + "-" + ym.slice(4)); }
   function fmt(v, d) { return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
   function pills(elId, keys, cur, onpick) {
     var el = $(elId); el.innerHTML = "";
@@ -80,7 +81,7 @@
     }
     function draw(k) {
       var e = T.indices[k];
-      $(noteId).textContent = e.note + (T.skill_note ? "  Skill r: " + T.skill_note + "." : "") + (hasCal(e) && IDX_MODE.cal ? "  Calibrated view: the observed index regressed on the hindcast ensemble mean for this month and lead (24 years); mean and spread from that fit" + (e.obs_source === "CPC" ? ", against CPC's published index." : ".") : "");
+      $(noteId).textContent = e.note;
       var calOn = hasCal(e) && IDX_MODE.cal;
       still(chartId, "s5tele/" + k + "/" + (calOn ? "cal" : "raw"), "SEAS5 " + e.label + (calOn ? ", calibrated to observations" : ", members") + ": fan, mean and hindcast spread by month");
       $(tableId).innerHTML = idxTable(T, k);

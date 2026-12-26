@@ -41,7 +41,7 @@ sys.path.insert(0, str(HERE))
 import mapstyle
 from c3s_maps import change_spread, hindcast_spread, issue_anom, prev_issue
 from c3s_nino34 import MODELS, system_weights
-from seas5_build import SHIFT_TEST_NOTE, shift_signal, welch_terms
+from seas5_build import shift_signal, welch_terms
 
 SITE = Path(os.environ.get("SST_SITE_ROOT", HERE.parents[1]))
 OUT = SITE / "assets" / "sst" / "c3s"
@@ -163,7 +163,7 @@ def draw(v, lat, lon, key: str, title: str, sub: str, out: Path, change: bool = 
 
 
 def test_note(frac: float, what: str = "anomaly") -> str:
-    return f"{SHIFT_TEST_NOTE}: {frac:.0%} of the map; blank = no significant {what}"
+    return f"Shaded where significant ({frac:.0%} of the map); blank = no significant {what}"
 
 
 def share(sig: np.ndarray, dom: np.ndarray) -> float:
@@ -227,6 +227,7 @@ def main() -> int:
     issue = a.issue
     prev = prev_issue(issue)
     y, mo = int(issue[:4]), int(issue[4:6])
+    issue_name = f"{MONTHS[mo - 1]} {y}"
     prev_label = f"{MONTHS[int(prev[4:6]) - 1]} {prev[:4]}"
     keys = [k for k in a.fields.split(",") if k in SPEC]
     models, made, drawn = [], 0, set()
@@ -276,8 +277,7 @@ def main() -> int:
                     terms = welch_terms(fc[f"sd_{pid}"], n, sdh, int(hc["meta"]["years"]))
                     it = dict(field=field, terms=terms, lat=lat, lon=lon, idx=idx, label=label)
                     sub = (
-                        f"{label} · {issue[:4]}-{issue[4:6]} issue · {pname} · ensemble mean of {n} members' "
-                        "anomalies against the model's own 1993–2016 hindcast (C3S postprocessed). {}."
+                        f"{pname} · {issue_name} issue · {n} members against the model's own 1993–2016 hindcast. {{}}."
                     )
                     sig_share.setdefault(key, {})[pid] = render(
                         mid, key, pid, it, f"{SPEC[key][0]} anomaly — {label}", sub, False
@@ -286,12 +286,7 @@ def main() -> int:
                 it = change_item(fc, old, chg, pid, idx, field, y, mo)
                 if it is not None:
                     it["label"] = label
-                    sub = (
-                        f"{label} · {issue[:4]}-{issue[4:6]} issue minus {prev[:4]}-{prev[4:6]} issue · {pname} · "
-                        f"change in the ensemble-mean anomaly for the same months ({n} members now, "
-                        f"{int(old['meta']['nmem'])} before); tested with both issues' member spread and the paired "
-                        "hindcast means. {}."
-                    )
+                    sub = f"{pname} · {issue_name} issue minus {prev_label}, same months. {{}}."
                     title = f"{SPEC[key][0]} anomaly, change since {prev_label} — {label}"
                     chg_share.setdefault(key, {})[pid] = render(mid, key, pid, it, title, sub, True)
                     cstack.setdefault((key, pid), []).append(it)
@@ -307,24 +302,15 @@ def main() -> int:
             if len(items) < max(2, int(np.ceil(MMM_QUORUM * nsys[key]))):
                 continue
             sw = system_weights([i["label"] for i in items])  # CanSIPS's two component models count as one system
-            nsys_m = round(sum(sw.values()))
+            pool = f"{len(items)} systems from {round(sum(sw.values()))} centres, each centre weighted equally"
             it = mmm_item([{**i, "w": sw[i["label"]]} for i in items])
             pname = f"{period_label(it['idx'], y, mo)} ({lead_note(it['idx'])})"
             if change:
                 title = f"{SPEC[key][0]} anomaly, change since {prev_label} — multi-model mean"
-                sub = (
-                    f"Mean of {nsys_m} C3S systems, equally weighted · {issue[:4]}-{issue[4:6]} issue minus "
-                    f"{prev[:4]}-{prev[4:6]} issue · {pname} · change in each model's ensemble-mean anomaly for the "
-                    "same months; tested with every system's member spread in both issues and its paired hindcast "
-                    "means. {}."
-                )
+                sub = f"{pname} · {issue_name} issue minus {prev_label}, same months · {pool}. {{}}."
             else:
                 title = f"{SPEC[key][0]} anomaly — multi-model mean"
-                sub = (
-                    f"Mean of {nsys_m} C3S systems, equally weighted · {issue[:4]}-{issue[4:6]} issue · {pname} "
-                    "· each model's ensemble-mean anomaly against its own 1993–2016 hindcast; tested with every "
-                    "system's member and hindcast spread. {}."
-                )
+                sub = f"{pname} · {issue_name} issue · {pool}. {{}}."
             shares.setdefault(key, {})[pid] = render("mmm", key, pid, it, title, sub, change)
     if mmm_share or mmm_chg:
         models.insert(
@@ -341,7 +327,7 @@ def main() -> int:
 
     doc = {
         "issue": f"{issue[:4]}-{issue[4:6]}",
-        "issue_label": f"{MONTHS[mo - 1]} {y}",
+        "issue_label": issue_name,
         "previous_label": prev_label,
         "source": "C3S seasonal-postprocessed-single-levels members (anomaly vs each model's 1993-2016 hindcast); "
         "hindcast spread and paired hindcast means from seasonal-monthly-single-levels",
@@ -356,14 +342,6 @@ def main() -> int:
     }
     (SITE / "assets" / "sst" / "data").mkdir(parents=True, exist_ok=True)
     doc_path = SITE / "assets" / "sst" / "data" / "c3s_maps.json"
-    # the tercile block is c3s_terciles_render's: keep it until that step rewrites it (the two run in
-    # separate, resumable steps of c3s.yml, and a map re-render must not drop the terciles)
-    try:
-        old = json.loads(doc_path.read_text())
-        if "terciles" in old:
-            doc["terciles"] = old["terciles"]
-    except Exception:  # noqa: BLE001
-        pass
     doc_path.write_text(json.dumps(doc, separators=(",", ":")))
     print(f"wrote {made} maps + c3s_maps.json ({len(models)} models)")
     return 0

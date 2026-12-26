@@ -412,6 +412,7 @@ jobs:
             assets/sst/data/c3s_evolution.json
             assets/sst/data/enso_flavour.json
             assets/sst/data/c3s_maps.json
+            assets/sst/data/c3s_terciles.json
             assets/sst/data/c3s_indices.json
             assets/sst/data/c3s_popt.json
             assets/sst/data/c3s_popt_daily.json
@@ -435,7 +436,7 @@ jobs:
                 assets/sst/data/c3s_evolution.json assets/sst/data/enso_flavour.json scripts/sst/reference/enso_flavour_eof.npz
                 scripts/sst/reference/enso_flavour_hindcast_*.json scripts/sst/reference/enso_peak_calib_*.json
                 assets/sst/data/enso_peak_calib.json scripts/sst/reference/oisst_box_monthly.json assets/sst/c3s
-                assets/sst/data/c3s_maps.json assets/sst/data/c3s_indices.json assets/sst/data/c3s_popt.json
+                assets/sst/data/c3s_maps.json assets/sst/data/c3s_terciles.json assets/sst/data/c3s_indices.json assets/sst/data/c3s_popt.json
                 assets/sst/data/c3s_popt_daily.json assets/sst/data/c3s_status.json"
           # snapshot + clean resync each attempt (the mjo.yml pattern); merges, never rebases
           # `git add` aborts on a pathspec that matches nothing, so only existing paths are passed
