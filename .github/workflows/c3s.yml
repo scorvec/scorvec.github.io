@@ -250,8 +250,6 @@ jobs:
               echo "ready=1" >> "$GITHUB_OUTPUT"; else echo "ready=0" >> "$GITHUB_OUTPUT"; fi
             exit 0
           fi
-          # the static figure's monthly relative-index line: extend the OISST box series (PSL OPeNDAP, sequential)
-          python scripts/sst/c3s_ref.py oisst || echo "::warning::OISST monthly update failed; the figure keeps the months it has"
           set +e
           python scripts/sst/c3s_nino34.py --issue "$I" --require-quorum
           rc=$?
@@ -437,7 +435,6 @@ jobs:
             assets/sst/data/c3s_status.json
             assets/sst/c3s/
             scripts/sst/c3s_nino34_clim.csv
-            scripts/sst/reference/oisst_box_monthly.json
             scripts/sst/reference/enso_flavour_hindcast_*.json
             scripts/sst/reference/enso_peak_calib_*.json
             assets/sst/data/enso_peak_calib.json
@@ -453,7 +450,7 @@ jobs:
           OUTS="assets/sst/c3s_nino34.webp scripts/sst/c3s_nino34_clim.csv assets/sst/data/enso_forecast.json
                 assets/sst/data/c3s_evolution.json assets/sst/data/enso_flavour.json scripts/sst/reference/enso_flavour_eof.npz
                 scripts/sst/reference/enso_flavour_hindcast_*.json scripts/sst/reference/enso_peak_calib_*.json
-                assets/sst/data/enso_peak_calib.json scripts/sst/reference/oisst_box_monthly.json assets/sst/c3s
+                assets/sst/data/enso_peak_calib.json assets/sst/c3s
                 assets/sst/data/c3s_maps.json assets/sst/data/c3s_terciles.json assets/sst/data/c3s_look.json assets/sst/data/c3s_indices.json assets/sst/data/c3s_popt.json
                 assets/sst/data/c3s_popt_daily.json assets/sst/data/c3s_status.json"
           # snapshot + clean resync each attempt (the mjo.yml pattern); merges, never rebases

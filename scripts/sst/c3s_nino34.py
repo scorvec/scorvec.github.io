@@ -390,168 +390,58 @@ OBS_HISTORY = ASSETS / "data" / "nino_history.json"  # written by the ENSO monit
 OBS_MONTHS = 12
 
 
-def observed_relative(months) -> np.ndarray | None:
-    """Observed MONTHLY relative Niño-3.4, built the way the models' is.
-
-    CPC publishes RONI only as a 3-month mean, so the monthly panel had no observed line.
-    The construction is not a mystery, though: relative Niño-3.4 is the Niño-3.4 anomaly
-    minus the 20°S–20°N tropical-mean anomaly, scaled by the calendar month's σ — exactly
-    what model_members() does to every member. Done here on OISST v2.1 monthly, the record
-    that produced the σ table itself (build_roni_sigma.py), with both anomalies on the
-    OBSERVED 1993–2016 mean so the line sits on the same base as the hindcast anomalies
-    beside it.
-
-    The two box means come from scripts/sst/reference/oisst_box_monthly.json (c3s_ref.py:
-    built once from the 2.2 GB PSL file, extended month by month over OPeNDAP in c3s.yml).
-    """
-    import numpy as _np
-    from c3s_ref import OISST_BOX
-
-    if not OISST_BOX.exists():
-        return None
-    c = json.loads(OISST_BOX.read_text())
-    keys = c["months"]
-    n34 = _np.array([_np.nan if v is None else v for v in c["n34"]], dtype=float)
-    trop = _np.array([_np.nan if v is None else v for v in c["trop"]], dtype=float)
-    yr = _np.array([int(k[:4]) for k in keys])
-    mo_ = _np.array([int(k[5:7]) for k in keys])
-
-    def anom(v):
-        out = _np.full_like(v, _np.nan)
-        for m in range(1, 13):
-            sel = mo_ == m
-            base = sel & (yr >= 1993) & (yr <= 2016)
-            if base.any():
-                out[sel] = v[sel] - _np.nanmean(v[base])
-        return out
-
-    tab = _roni_scale_table()
-    rel = (anom(n34) - anom(trop)) * _np.array([tab.get(int(m), 1.0) for m in mo_])
-    by = dict(zip(keys, rel))
-    return _np.array([by.get(m, _np.nan) for m in list(months)], dtype=float)
-
-
 def observed_history(ym: str, months: int = OBS_MONTHS) -> dict | None:
-    """The official observed indices for the months BEFORE the issue, on the models' base.
-
-    The models' anomalies are departures from their own 1993-2016 hindcast. The monthly
-    Niño-3.4 is the site's NOAA ERSSTv6 box mean on a 1991-2020 base (CPC's regional table
-    froze in August 2026; build_nino_history.py), and CPC publishes RONI on ERSSTv6, so
-    plotting either straight onto this figure would put two different climatologies on one
-    axis. The regional series carries ABSOLUTE SST as well, so Niño-3.4 is re-based here
-    exactly: anomaly = absolute minus the OBSERVED 1993-2016 mean for that calendar month. The shift is +0.05 °C in the annual
-    mean and up to +0.10 in late winter -- small, and the wrong way to be sloppy about on a
-    chart whose whole subject is a tenth of a degree.
-
-    RONI is the exception and is drawn as CPC publishes it: a relative index needs the
-    tropical-mean series to re-base, that series is not in this file, and for a difference
-    of two anomalies the base shift very largely cancels anyway.
-    """
+    """The observed indices for the months before the issue, each beside the forecast averaged the same way: the
+    monthly Niño-3.4 and relative Niño-3.4 (ERSSTv6 box means, then OISST monthly means) and CPC's 3-month ONI and
+    RONI, all on the 1991-2020 base (build_nino_history.py). ``shift`` moves the models' anomalies onto that base."""
     if not OBS_HISTORY.exists():
         return None
-    import numpy as _np
-
     d = json.loads(OBS_HISTORY.read_text())
-    mo = d.get("months") or []
-    ser = d.get("series") or {}
-    if not mo or "nino34" not in ser:
-        return None
-    n34 = ser["nino34"]
-    ab = _np.array(n34.get("abs") if isinstance(n34, dict) else n34, dtype=float)
-    yr = _np.array([int(m[:4]) for m in mo])
-    mm = _np.array([int(m[5:]) for m in mo])
-    clim = {}
-    for m in range(1, 13):
-        sel = (mm == m) & (yr >= 1993) & (yr <= 2016) & _np.isfinite(ab)
-        clim[m] = float(_np.nanmean(ab[sel])) if sel.any() else _np.nan
-    anom = _np.array([ab[i] - clim[mm[i]] for i in range(len(mo))])
-    # A month whose ABSOLUTE value is missing (one bridged from OISST) still has an anomaly:
-    # shift that onto the same base with the difference of the two climatologies, rather than
-    # leaving a hole in the middle of the observed line.
-    pub = _np.array((n34.get("anom") if isinstance(n34, dict) else None) or [_np.nan] * len(mo), dtype=float)
-    clim91 = {}
-    for m in range(1, 13):
-        sel = (mm == m) & (yr >= 1991) & (yr <= 2020) & _np.isfinite(ab)
-        clim91[m] = float(_np.nanmean(ab[sel])) if sel.any() else _np.nan
-    gap = ~_np.isfinite(anom) & _np.isfinite(pub)
-    for i in _np.where(gap)[0]:
-        shift = clim91[mm[i]] - clim[mm[i]]
-        if _np.isfinite(shift):
-            anom[i] = pub[i] + shift
-
-    def _ser(key):
-        v = ser.get(key)
-        if isinstance(v, dict):  # {"abs": [...], "anom": [...]}
-            v = v.get("anom", v.get("abs"))
-        return _np.array(v if v else [_np.nan] * len(mo), dtype=float)
-
-    roni = _ser("roni")
-    rel = observed_relative(mo)  # the monthly relative index CPC does not publish
-    # The ONI panel gets CPC's OWN published ONI rather than a running mean of the regional
-    # table -- that table lost 2026-07 entirely when it froze, and the official index is the
-    # thing a reader recognises. Shifted onto the 1993-2016 base with the 3-month mean of the
-    # monthly climatology differences, to match how the index itself is built.
-    oni_pub = _ser("oni")
-    shift = _np.array([clim91[m] - clim[m] if _np.isfinite(clim91[m] - clim[m]) else _np.nan for m in mm])
-    shift3 = pd.Series(shift).rolling(3, center=True, min_periods=1).mean().values
-    oni_obs = oni_pub + shift3
-    # and a lone missing month in the monthly series is bridged rather than left as a hole
-    fin = _np.isfinite(anom)
-    if (~fin).any() and fin.sum() > 2:
-        idx = _np.arange(len(anom))
-        anom = _np.where(fin, anom, _np.interp(idx, idx[fin], anom[fin]))
-        anom[: idx[fin][0]] = _np.nan
-        anom[idx[fin][-1] + 1 :] = _np.nan
+    mo, ser = d["months"], d["series"]
     # the issue month is forecast, not history: keep strictly earlier months
-    cut = [i for i, m in enumerate(mo) if m < f"{ym[:4]}-{ym[4:6]}"]
-    if not cut:
+    keep = [i for i, m in enumerate(mo) if m < f"{ym[:4]}-{ym[4:6]}"][-months:]
+    if not keep or "rnino34" not in ser:
         return None
-    keep = cut[-months:]
-    # where the record's own values end and the site's OISST v2.1 estimate begins (nino_history.json): the ERSSTv6
-    # box mean for Nino-3.4, CPC's ONI/RONI tables for the 3-month indices; the monthly relative index is OISST
-    # throughout
+    # where the record's own values end and the site's OISST v2.1 estimate begins
     reg, off = d.get("regional_provisional_after"), d.get("provisional_after")
-
-    def est_from(after):
-        return next((k for k, i in enumerate(keep) if after and mo[i] > after), None)
-
-    return {
-        "dates": [pd.Timestamp(int(mo[i][:4]), int(mo[i][5:]), 1) for i in keep],
-        "n34": anom[keep],
-        "oni": oni_obs[keep],
-        "roni": roni[keep],
-        "rel": (rel[keep] if rel is not None else None),
-        "est_from": {"n34": est_from(reg), "oni": est_from(off), "roni": est_from(off)},
-        "through": {"n34": reg, "oni": off, "roni": off},
-        "source": d.get("source", ""),
-        "last": mo[keep[-1]],
-    }
+    out = {"dates": [pd.Timestamp(f"{mo[i]}-01") for i in keep], "est_from": {}, "last": mo[keep[-1]]}
+    for key, src, after in (
+        ("n34", "nino34", reg),
+        ("rnino", "rnino34", reg),
+        ("oni", "oni", off),
+        ("roni", "roni", off),
+    ):
+        y = ser[src]["anom"]
+        out[key] = np.array([np.nan if y[i] is None else y[i] for i in keep], float)
+        out["est_from"][key] = next((k for k, i in enumerate(keep) if after and mo[i] > after), None)
+    out["shift"] = {"n34": d["base_shift"]["nino34"], "rnino": d["base_shift"]["rnino34"]}
+    return out
 
 
 # ── plotting ──────────────────────────────────────────────────────────────────
 def _panel(ax, results, key, valid, smooth3, title, ylab, want_labels=False, obs=None, obs_key=None):
     """One panel: member plume + per-model means + multi-model mean. The 3-month panels smooth every member's own
-    trajectory, as the interactive chart does, so the plume is the spread of the members' 3-month means: a centred
-    window, Niño-3.4's first one closed by the observed month before the issue when the record has it, and a window
-    running past the forecast's end averaging the months it has.
+    trajectory, as the interactive chart does, so the plume is the spread of the members' 3-month means: centred,
+    whole windows only, the first one completed by the observed month before the issue when the record has it.
     Returns (handles, labels) once, for a shared figure legend."""
 
     bridge = np.array([])
-    if smooth3 and key == "n34" and obs is not None and len(obs["dates"]):
-        y = np.asarray(obs["n34"], float)
+    if smooth3 and obs is not None:
+        y = obs[key]
         if obs["dates"][-1] == valid[0] - pd.DateOffset(months=1) and np.isfinite(y[-1]):
-            bridge = y[-1:]  # on the models' 1993-2016 base (observed_history)
+            bridge = y[-1:]
+    shift = [obs["shift"][key][t.month - 1] if obs is not None else 0.0 for t in valid]
 
     def roll(x):
         """(member, lead) -> each member's centred 3-month running mean."""
         if bridge.size:
             x = np.column_stack([np.full(len(x), bridge[0]), x])
-        return pd.DataFrame(x.T).rolling(3, center=True, min_periods=1).mean().to_numpy().T[:, bridge.size :]
+        return pd.DataFrame(x.T).rolling(3, center=True).mean().to_numpy().T[:, bridge.size :]
 
     means, pooled = {}, [[] for _ in range(MAXLEAD)]
     for label, (r, colour) in results.items():
         mem = r[key]
-        cols = [mem[L] for L in range(1, MAXLEAD + 1)]
+        cols = [mem[L] + shift[L - 1] for L in range(1, MAXLEAD + 1)]
         if smooth3:
             if len({c.size for c in cols}) != 1:  # members ordered by (number, start) at every lead, none missing
                 print(f"  {label}: member count changes with lead; left out of the 3-month panels", flush=True)
@@ -600,12 +490,13 @@ def _panel(ax, results, key, valid, smooth3, title, ylab, want_labels=False, obs
             ax.plot(obs["dates"][j0:], y[j0:], color="k", lw=1.6, ls="--", zorder=6)
             ax.plot(obs["dates"][k0:], y[k0:], color="k", ls="none", marker="o", ms=3.6, mfc="white", zorder=7)
         # join the LAST OBSERVED month to the first forecast month so the eye does not read a
-        # break where there is only a change of source. Series end at different months —
-        # OISST's monthly file lags the ERSSTv6 and CPC series by one — so find the last real value.
+        # break where there is only a change of source. Series end at different months
+        # (CPC's 3-month values one earlier), so find the last real value.
         fin = np.where(np.isfinite(y))[0]
         if fin.size:
             j = fin[-1]
-            ax.plot([obs["dates"][j], valid[0]], [y[j], mmm[0]], color="k", lw=1.0, ls=":", zorder=6)
+            k = np.flatnonzero(np.isfinite(mmm))[0]
+            ax.plot([obs["dates"][j], valid[k]], [y[j], mmm[k]], color="k", lw=1.0, ls=":", zorder=6)
         ax.axvline(valid[0] - pd.DateOffset(days=15), color="0.6", lw=0.8, ls="--", zorder=2)
 
     ax.axhline(0, color="0.5", lw=0.8)
@@ -621,7 +512,7 @@ def _panel(ax, results, key, valid, smooth3, title, ylab, want_labels=False, obs
         labels += ["Multi-model mean", "All members 25–75%", "10–90%", "Full range"]
         if h_obs is not None:
             handles.append(h_obs)
-            labels.append("Observed (ERSSTv6 Niño-3.4; CPC ONI, RONI)")
+            labels.append("Observed (monthly: ERSSTv6; 3-month: CPC ONI, RONI)")
         return handles, labels
     return None
 
@@ -666,7 +557,7 @@ def plot(ym: str, results, out: Path):
         "Relative Niño-3.4 — monthly",
         "rNiño-3.4 (°C)",
         obs=obs,
-        obs_key="rel",
+        obs_key="rnino",
     )
     _panel(
         axes[1, 1],
@@ -693,7 +584,7 @@ def plot(ym: str, results, out: Path):
     fig.suptitle(
         f"C3S multi-model ENSO forecast — issued {issue:%b %Y}\n"
         f"{len(results)} systems · {nmem} members · Niño-3.4 and relative Niño-3.4 "
-        f"(monthly + 3-month) · anomaly vs each model's 1993–2016 hindcast",
+        f"(monthly + 3-month) · each model against its own hindcast, then on the 1991–2020 base",
         fontsize=12.5,
         fontweight="bold",
     )
@@ -702,8 +593,7 @@ def plot(ym: str, results, out: Path):
         fig.text(
             0.5,
             0.012,
-            f"Observed: NOAA ERSSTv6 Niño-3.4 and CPC's ONI and RONI, to {obs['last']}; "
-            "Niño-3.4 and ONI on the models' 1993–2016 base.",
+            f"Observed: NOAA ERSSTv6 monthly means and CPC's 3-month ONI and RONI, to {obs['last']}; 1991–2020 base.",
             ha="center",
             va="bottom",
             fontsize=8,

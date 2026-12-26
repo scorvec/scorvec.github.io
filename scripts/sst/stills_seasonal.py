@@ -21,6 +21,7 @@ hash of the set's inputs and of this script, so an unchanged set is left alone).
 from __future__ import annotations
 
 import argparse
+import calendar
 import hashlib
 import json
 import os
@@ -322,52 +323,109 @@ def window(valid: list[str], obs_months: list[str]) -> list[int]:
 
 # ── SEAS5 ENSO and ocean indices ─────────────────────────────────────────────────────────────────────────────────────
 PREV_STYLE = [((0, (1, 1.6)), 0.55), ((0, (4, 2.2)), 0.7), ((0, (7, 2, 1.5, 2)), 0.85)]  # oldest first
-OBS_KEY = {"nino12": "nino12", "nino3": "nino3", "nino34": "nino34", "nino4": "nino4", "rnino34": "roni"}
+ENSO_BOXES = ("nino12", "nino3", "nino34", "nino4", "rnino34")
+OFFICIAL = {"nino34": ("oni", "ONI"), "rnino34": ("roni", "RONI")}  # their 3-month means, as CPC publishes them
 
 
-def _trail3(lead: list[float], a: np.ndarray) -> np.ndarray:
-    """The 3-month running mean ending on each month, bridged with the observed months before the first."""
-    full = np.concatenate([np.array(lead, float), a])
+def nino_history() -> dict:
+    p = DATA / "nino_history.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def base_shift(H: dict, key: str, months: list[int]) -> np.ndarray:
+    """What moves an anomaly against a model's 1993–2016 hindcast onto the 1991–2020 base of the observed record, for
+    each valid month (1-12); zero for an index that has no such record."""
+    s = (H.get("base_shift") or {}).get(key)
+    return np.array([s[m - 1] if s else 0.0 for m in months])
+
+
+def month_nums(valid: list[str]) -> list[int]:
+    return [int(v[5:7]) for v in valid]
+
+
+def nino_obs(H: dict, key: str, valid: list[str], smooth3: bool) -> dict | None:
+    """The observed lead-in of a Niño index, averaged as the forecast beside it: monthly values, or the 3-month means
+    (CPC's ONI and RONI; centred means of the monthly record for the other boxes). ``y`` is the monthly record, which
+    completes the forecast's first 3-month mean; ``shown`` is what is drawn."""
+    s = (H.get("series") or {}).get(key)
+    if not s:
+        return None
+    months, y = H["months"], arr(s["anom"])
+    shown, name, cut = y, "observed, monthly", H.get("regional_provisional_after")
+    if smooth3:
+        shown, name = _centre3(np.array([]), y), "observed, 3-month mean"
+        if key in OFFICIAL:
+            k, lab = OFFICIAL[key]
+            shown, name, cut = arr(H["series"][k]["anom"]), f"observed (CPC {lab})", H.get("provisional_after")
+    idx = window(valid, months)
+    if not idx:
+        return None
+    return {"months": [months[i] for i in idx], "y": y[idx], "shown": shown[idx], "cut": cut, "name": name}
+
+
+def obs_handles(ob: dict) -> list:
+    hs = [line_handle(ob["name"], OBS, 2.4, marker="o", ms=4.5)]
+    if any(ob["cut"] and m > ob["cut"] and np.isfinite(v) for m, v in zip(ob["months"], ob["shown"], strict=True)):
+        hs.append(
+            line_handle("our OISST v2.1 estimate (provisional)", OBS, 1.8, ls=(0, (4, 2.5)), marker="o", ms=5.5,
+                        mfc="white", mec=OBS)
+        )  # fmt: skip
+    return hs
+
+
+def lead_in(ob: dict | None, valid: list[str]) -> np.ndarray:
+    """The observed month before the forecast's first, where there is one."""
+    prev = [v for m, v in zip(ob["months"], ob["y"], strict=True) if mnum(m) + 1 == mnum(valid[0])] if ob else []
+    return np.array([v for v in prev if np.isfinite(v)])
+
+
+def averaged(v, shift: np.ndarray, lead: np.ndarray, smooth3: bool) -> np.ndarray:
+    """A forecast series from the issue's first month on, moved by ``shift``, monthly or as 3-month means."""
+    v = np.asarray(v, float)
+    v = v + shift[: len(v)]
+    return _centre3(lead, v) if smooth3 else v
+
+
+def _centre3(lead: np.ndarray, a: np.ndarray) -> np.ndarray:
+    """The centred 3-month mean, whole windows only; ``lead`` holds the observed months before the first."""
+    full = np.concatenate([lead, a])
     out = np.full(full.shape, np.nan)
-    for i in range(2, len(full)):
-        out[i] = full[i - 2 : i + 1].mean()
+    out[1:-1] = (full[:-2] + full[1:-1] + full[2:]) / 3
     return out[len(lead) :]
 
 
 def seas5(out: Path) -> dict:
     J = json.loads((DATA / "seas5_outlook.json").read_text())
     files, meta = {}, {m["key"]: m for m in J["index_meta"]}
-    O = J.get("observed") or {}
+    H = nino_history()
     prev = sorted(i for i in J["issues"] if i != J["issue"])[-3:]
     for key in [*J["enso_keys"], *J["other_keys"]]:
         if key not in J["indices"][J["issue"]]:
             continue
-        ok = OBS_KEY.get(key)
-        obs = (O["months"], arr(O[ok])) if ok and O.get(ok) and O.get("months") else None
         for sm in (0, 1):
 
-            def series(entry, key=key, sm=sm, obs=obs):
+            def series(entry, key=key, sm=sm):
                 e, valid = entry.get(key), entry["valid"]
                 if not e:
                     return None
-                lead = []
-                if sm and obs:
-                    tail = [(m, v) for m, v in zip(obs[0], obs[1], strict=True) if m < valid[0] and np.isfinite(v)][-2:]
-                    if tail and mnum(tail[-1][0]) + 1 == mnum(valid[0]):
-                        lead = [v for _, v in tail]
-                f = (lambda v: _trail3(lead, np.asarray(v, float))) if sm else (lambda v: np.asarray(v, float))
+                shift, lead = base_shift(H, key, month_nums(valid)), lead_in(nino_obs(H, key, valid, False), valid)
                 x = np.array([mnum(v) for v in valid])
-                mem = np.array([f(r) for r in rows(e["members"], len(valid))]) if e.get("members") else None
+                mem = (
+                    np.array([averaged(r, shift, lead, sm) for r in rows(e["members"], len(valid))])
+                    if e.get("members")
+                    else None
+                )
                 if sm and mem is not None:  # the fan of the 3-month means is the members' own, smoothed first
                     q = quant(mem)
                 else:
-                    q = {k: f(arr(e[k])) for k in ("mean", "p10", "p25", "p75", "p90")}
-                return {"x": x, "q": q, "members": mem, "sd": arr(e.get("clim_sd")), "valid": valid}
+                    q = {k: averaged(arr(e[k]), shift, lead, sm) for k in ("mean", "p10", "p25", "p75", "p90")}
+                return {"x": x, "q": q, "members": mem, "sd": arr(e.get("clim_sd")), "base": shift, "valid": valid}
 
             cur = series(J["indices"][J["issue"]])
             m = meta.get(key, {"label": key, "units": "", "note": ""})
             name, units = m["label"], m["units"]
-            handles = [Patch(facecolor=CLIM, lw=0, label="hindcast ±1σ")]
+            # the hindcast's spread is of monthly values, so it stays off the 3-month means
+            handles = [] if sm else [Patch(facecolor=CLIM, lw=0, label="hindcast ±1σ")]
             past = [(i, series(J["indices"][i])) for i in prev]
             past = [(i, s) for i, s in past if s]
             styles = PREV_STYLE[-len(past) :] if past else []
@@ -384,40 +442,21 @@ def seas5(out: Path) -> dict:
             )
             title = (
                 f"{name}{'' if key in ('pdo', 'amo', 'iod', 'tni') else ' anomaly'}, ECMWF SEAS5 {issue_name(J['issue'])} issue"
-                + (" · 3-month running mean" if sm else "")
+                + (f" · 3-month mean{f' ({OFFICIAL[key][1]})' if key in OFFICIAL else ''}" if sm else "")
             )
             # the observed lead-in is drawn before the sheet is laid out only to learn its legend entries
-            oi = window(cur["valid"], obs[0]) if obs else []
-            rel = key == "rnino34"
-            cut = O.get("provisional_after" if rel else "regional_provisional_after")
-            if oi:
-                om = [obs[0][i] for i in oi]
-                has_est = any(cut and mm > cut for mm in om)
-                handles.append(
-                    line_handle(
-                        "observed (CPC RONI, 3-month)" if rel else "observed (ERSSTv6)", OBS, 2.4, marker="o", ms=4.5
-                    )
-                )
-                if has_est:
-                    handles.append(
-                        line_handle(
-                            "our OISST v2.1 estimate (provisional)",
-                            OBS,
-                            1.8,
-                            ls=(0, (4, 2.5)),
-                            marker="o",
-                            ms=5.5,
-                            mfc="white",
-                            mec=OBS,
-                        )
-                    )
-            sh = Sheet(title, m.get("note", ""), handles)
+            ob = nino_obs(H, key, cur["valid"], bool(sm))
+            if ob:
+                handles += obs_handles(ob)
+            note = m.get("note", "").rstrip(". ") + (". Anomalies on the 1991–2020 base." if key in ENSO_BOXES else "")
+            sh = Sheet(title, note, handles)
             ax = sh.axes()
             x, q = cur["x"], cur["q"]
-            ax.fill_between(x, -cur["sd"], cur["sd"], color=CLIM, lw=0, zorder=1)
+            if not sm:
+                ax.fill_between(x, cur["base"] - cur["sd"], cur["base"] + cur["sd"], color=CLIM, lw=0, zorder=1)
             ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
             # both halves of the band: cut at zero it reads as an offset
-            drawn = [q["p10"], q["p90"], q["mean"], -cur["sd"], cur["sd"]]
+            drawn = [q["p10"], q["p90"], q["mean"], *([] if sm else [cur["base"] - cur["sd"], cur["base"] + cur["sd"]])]
             for (_, s), (ls, a) in zip(past, styles, strict=True):
                 ax.plot(s["x"], s["q"]["mean"], color=SEAS5, lw=1.9, ls=ls, alpha=a, zorder=4)
                 drawn.append(s["q"]["mean"][s["x"] >= x[0] - HISTORY])
@@ -427,14 +466,14 @@ def seas5(out: Path) -> dict:
                 drawn += [np.nanpercentile(cur["members"], 1, axis=0), np.nanpercentile(cur["members"], 99, axis=0)]
             mean_line(ax, x, q["mean"], SEAS5)
             n0 = int(x[0])
-            if oi:
-                om, oy = [obs[0][i] for i in oi], obs[1][oi]
-                observed(ax, om, oy, cut)
-                drawn.append(oy)
-                n0 = min(n0, mnum(om[0]))
-                last = np.flatnonzero(np.isfinite(oy))
+            if ob:
+                observed(ax, ob["months"], ob["shown"], ob["cut"])
+                drawn.append(ob["shown"])
+                n0 = min(n0, mnum(ob["months"][0]))
+                last = np.flatnonzero(np.isfinite(ob["shown"]))
                 if last.size:
-                    end_label(ax, mnum(om[last[-1]]), oy[last[-1]], signed(oy[last[-1]]), OBS)
+                    v = ob["shown"][last[-1]]
+                    end_label(ax, mnum(ob["months"][last[-1]]), v, signed(v), OBS)
             last = np.flatnonzero(np.isfinite(q["mean"]))
             end_label(ax, x[last[-1]], q["mean"][last[-1]], signed(q["mean"][last[-1]]), SEAS5)
             month_axis(ax, n0, int(x[-1]))
@@ -597,18 +636,27 @@ def cat_axis(ax, labels: list[str]) -> None:
 
 def c3s(out: Path) -> dict:
     files = {}
-    J = json.loads((DATA / "c3s_indices.json").read_text())
-    for ix in J["indices"]:
-        key = ix["key"]
+    J, H = json.loads((DATA / "c3s_indices.json").read_text()), nino_history()
+    months = [list(calendar.month_abbr).index(m.split()[0]) for m in J["months"]]
+    for entry in J["indices"]:
+        ix, key = dict(entry), entry["key"]
         got = [(m, arr(J["values"].get(m["id"], {}).get(key))) for m in J["models"]]
-        got = [(m, y) for m, y in got if y.size and np.isfinite(y).any()]
+        if key == "rnino34" and H.get("roni_scale"):  # stored unscaled (c3s_indices.py)
+            scale = np.array([H["roni_scale"][k - 1] for k in months])
+            got = [(m, y * scale if y.size else y) for m, y in got]
+            ix |= {
+                "label": "Relative Niño-3.4",
+                "note": "Niño-3.4 minus the 20°S–20°N tropical mean, RONI-scaled by calendar month",
+            }
+        got = [(m, y + base_shift(H, key, months)) for m, y in got if y.size and np.isfinite(y).any()]
         if not got:
             continue
         sh = Sheet(
             f"{ix['label']}, every C3S system · {J['issue_label']} issue",
-            f"{ix.get('note', '').rstrip('. ')}. Each line is a system's ensemble mean against its own 1993–2016 hindcast.".lstrip(
+            f"{ix.get('note', '').rstrip('. ')}. Each line is a system's ensemble mean against its own 1993–2016 hindcast".lstrip(
                 ". "
-            ),
+            )
+            + (", then on the 1991–2020 base." if key in ENSO_BOXES else "."),
             right=2.45,
         )
         ax = sh.axes()
@@ -752,71 +800,25 @@ def c3s(out: Path) -> dict:
 
 
 # ── CanSIPS twelve-month plume ───────────────────────────────────────────────────────────────────────────────────────
-def nino_obs(H: dict, rel: bool, valid: list[str], smooth3: bool) -> dict | None:
-    """The observed lead-in: monthly Nino-3.4 re-based onto 1993-2016 (the forecast's own base), or CPC's 3-month
-    RONI as published; ``shown`` is its centred 3-month mean when the forecast is drawn that way."""
-    s = (H.get("series") or {}).get("roni" if rel else "nino34")
-    if not s:
-        return None
-    months, a = H["months"], arr(s.get("anom") if isinstance(s, dict) else s)
-    if not rel and isinstance(s, dict) and s.get("abs"):
-        ab = arr(s["abs"])
-
-        def clim(y0, y1):
-            return {
-                k: np.nanmean(
-                    [v for m, v in zip(months, ab, strict=True) if y0 <= int(m[:4]) <= y1 and int(m[5:7]) == k]
-                )
-                for k in range(1, 13)
-            }
-
-        c91, c93 = clim(1991, 2020), clim(1993, 2016)
-        a = np.array([v + c91[int(m[5:7])] - c93[int(m[5:7])] for m, v in zip(months, a, strict=True)])
-    shown = a
-    if smooth3 and not rel:
-        shown = np.array(
-            [
-                np.nanmean(a[max(0, i - 1) : i + 2]) if np.isfinite(a[max(0, i - 1) : i + 2]).any() else np.nan
-                for i in range(len(a))
-            ]
-        )
-    idx = window(valid, months)
-    return {
-        "months": [months[i] for i in idx],
-        "y": a[idx],
-        "shown": shown[idx],
-        "cut": H.get("provisional_after") if rel else H.get("regional_provisional_after"),
-    }
-
-
-def _centre3(lead: np.ndarray, a: np.ndarray) -> np.ndarray:
-    full = np.concatenate([lead, a])
-    out = np.array([np.nanmean(full[max(0, i - 1) : i + 2]) for i in range(len(full))])
-    return out[len(lead) :]
-
-
 def cansips(out: Path) -> dict:
     C = json.loads((DATA / "cansips_dd.json").read_text())
     F = json.loads((DATA / "enso_forecast.json").read_text()) if (DATA / "enso_forecast.json").exists() else None
-    H = json.loads((DATA / "nino_history.json").read_text()) if (DATA / "nino_history.json").exists() else {}
+    H = nino_history()
     E = C["issues"][C["latest"]]
     valid, files = E["valid_months"], {}
     x = np.array([mnum(v) for v in valid])
     for idx in ("n34", "roni"):
         rel = idx == "roni"
+        key = "rnino34" if rel else "nino34"
+        shift = base_shift(H, key, month_nums(valid))
         mem = np.array(
             [[np.nan if v is None else v for v in r] for r in (E["rnino"] if rel else E["n34"])], float
         ).T  # [member, lead]
         for sm in (0, 1):
-            ob = nino_obs(H, rel, valid, bool(sm)) if H else None
-            ob = ob if ob and len(ob["months"]) else None
-            lead = ob["y"][np.isfinite(ob["y"])][-2:] if ob is not None else np.array([])
-
-            def f(a, sm=sm, lead=lead):
-                return _centre3(lead, np.asarray(a, float)) if sm else np.asarray(a, float)
-
-            q0 = quant(mem)
-            q = {k: f(v) for k, v in q0.items()}
+            ob = nino_obs(H, key, valid, bool(sm))
+            lead = lead_in(ob, valid)
+            sm_mem = np.array([averaged(r, shift, lead, sm) for r in mem])
+            q = quant(sm_mem)
             name = "Relative Niño-3.4" if rel else "Niño-3.4"
             handles = fan_handles(CANSIPS)
             handles.append(line_handle(f"members ({mem.shape[0]})", CANSIPS, 0.8, alpha=0.5))
@@ -835,7 +837,7 @@ def cansips(out: Path) -> dict:
                         for L in range(len(F["valid_months"]))
                     ]
                 )
-                ref = (np.array([mnum(v) for v in F["valid_months"]]), f(cy), len(labs))
+                ref = (np.array([mnum(v) for v in F["valid_months"]]), averaged(cy, shift, lead, sm), len(labs))
                 handles.append(
                     line_handle(
                         f"C3S multi-model mean ({len(labs)} systems, months 1–6)",
@@ -846,74 +848,49 @@ def cansips(out: Path) -> dict:
                         ms=4.5,
                     )
                 )
-            if ob is not None:
-                has_est = any(ob["cut"] and m > ob["cut"] for m in ob["months"])
-                handles.append(
-                    line_handle(
-                        "observed (CPC RONI, 3-month)" if rel else "observed (ERSSTv6, on 1993–2016)",
-                        OBS,
-                        2.4,
-                        marker="o",
-                        ms=4.5,
-                    )
-                )
-                if has_est:
-                    handles.append(
-                        line_handle(
-                            "our OISST v2.1 estimate (provisional)",
-                            OBS,
-                            1.8,
-                            ls=(0, (4, 2.5)),
-                            marker="o",
-                            ms=5.5,
-                            mfc="white",
-                            mec=OBS,
-                        )
-                    )
+            if ob:
+                handles += obs_handles(ob)
             sh = Sheet(
-                f"{name} anomaly, CanSIPS {issue_name(E['issue'])} issue" + (" · 3-month running mean" if sm else ""),
-                "Each of CanSIPS's two models against its own 1993–2016 hindcast. No other system on the page reaches months 7–12.",
+                f"{name} anomaly, CanSIPS {issue_name(E['issue'])} issue"
+                + (f" · 3-month mean ({OFFICIAL[key][1]})" if sm else ""),
+                "Each of CanSIPS's two models against its own hindcast, then on the 1991–2020 base. No other system on the page reaches months 7–12.",
                 handles,
             )
             ax = sh.axes()
-            ax.axvspan(x[6] - 0.5, x[-1] + 0.5, color=house.RULE, alpha=0.55, lw=0, zorder=0.4)
+            alone = x[5 if sm else 6]  # the first value that needs a month past the other systems' sixth
+            ax.axvspan(alone - 0.5, x[-1] + 0.5, color=house.RULE, alpha=0.55, lw=0, zorder=0.4)
             ax.axhline(0, color=ZERO, lw=1.3, zorder=1.5)
             for lev in (0.5, 1.0, 1.5, 2.0):
                 ax.axhline(lev, color=house.WARM, lw=0.9, ls=(0, (1, 3)), alpha=0.7, zorder=1.4)
                 ax.axhline(-lev, color=house.COOL, lw=0.9, ls=(0, (1, 3)), alpha=0.7, zorder=1.4)
             fan(ax, x, q, CANSIPS)
-            sm_mem = np.array([f(r) for r in mem])
             ax.plot(x, sm_mem.T, color=CANSIPS, lw=0.6, alpha=0.32, zorder=3)
             drawn = [q["p10"], q["p90"], np.nanpercentile(sm_mem, 1, axis=0), np.nanpercentile(sm_mem, 99, axis=0)]
             if ref:
                 ax.plot(ref[0], ref[1], color=C3S_REF, lw=2.0, ls=(0, (4, 2.2)), marker="D", ms=4.5, zorder=5)
                 drawn.append(ref[1])
             mx, my, n0 = x, q["mean"], int(x[0])
-            if ob is not None:
+            if ob:
                 n0 = min(n0, mnum(ob["months"][0]))
-                if mnum(ob["months"][-1]) < x[0] and np.isfinite(
-                    ob["shown"][-1]
-                ):  # the mean starts from the last observed month
-                    ax.plot(
-                        [mnum(ob["months"][-1]), x[0]],
-                        [ob["shown"][-1], my[0]],
-                        color=CANSIPS,
-                        lw=2.8,
-                        zorder=5.9,
-                        solid_capstyle="round",
-                    )
+                shown, first = ob["shown"], np.flatnonzero(np.isfinite(my))[0]
+                last = [i for i, m in enumerate(ob["months"]) if mnum(m) < mx[first] and np.isfinite(shown[i])]
+                if last:  # the mean starts from the last observed value
+                    i = last[-1]
+                    ax.plot([mnum(ob["months"][i]), mx[first]], [shown[i], my[first]], color=CANSIPS, lw=2.8, zorder=5.9,
+                            solid_capstyle="round")  # fmt: skip
             mean_line(ax, mx, my, CANSIPS)
-            end_label(ax, mx[-1], my[-1], signed(my[-1]), CANSIPS)
-            if ob is not None:
+            end = np.flatnonzero(np.isfinite(my))[-1]
+            end_label(ax, mx[end], my[end], signed(my[end]), CANSIPS)
+            if ob:
                 observed(ax, ob["months"], ob["shown"], ob["cut"])
                 drawn.append(ob["shown"])
             month_axis(ax, n0, int(x[-1]))
             fit(ax, drawn)
             ax.set_ylabel("anomaly (°C)")
             ax.text(
-                x[6] - 0.4,
+                alone - 0.4,
                 0.985,
-                "months 7–12: CanSIPS only",
+                "CanSIPS only",
                 transform=ax.get_xaxis_transform(),
                 va="top",
                 ha="left",
@@ -1165,9 +1142,9 @@ def cities(out: Path) -> dict:
 
 # ── the sets and the manifest ────────────────────────────────────────────────────────────────────────────────────────
 SETS = {
-    "seas5": (seas5, ["seas5_outlook.json"]),
+    "seas5": (seas5, ["seas5_outlook.json", "nino_history.json"]),
     "tele": (tele, ["seas5_tele.json"]),
-    "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json"]),
+    "c3s": (c3s, ["c3s_indices.json", "c3s_popt.json", "c3s_popt_daily.json", "nino_history.json"]),
     "cansips": (cansips, ["cansips_dd.json", "enso_forecast.json", "nino_history.json"]),
     "cities": (cities, ["seas5_extremes.json", "seas5_runs.json", "seas5_snow.json"]),
 }

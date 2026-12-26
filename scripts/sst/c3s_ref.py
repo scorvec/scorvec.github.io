@@ -38,18 +38,11 @@ artifact, c3s-raw-*):
   obs_c3s_cpc_clim.npz      CPC daily 1993-2016 national (population-weighted) mean per calendar
         month and region -- the base of the observed months on the population-weighted cards.
 
-Two small observed series are committed instead (they grow every month):
-  scripts/sst/reference/oisst_box_monthly.json   OISST v2.1 monthly Nino-3.4 and 20S-20N box
-        means, extended from PSL OPeNDAP (sequential) -- the monthly relative-index line on the
-        static plume figure.
+The `obs` tables were built once, outside Actions, from files already held (geonames, a CPC store) -- the seas5-ref-v1 precedent -- and are never rebuilt in Actions.
 
-The `obs` tables were built once, outside Actions, from files already held (geonames, a CPC store,
-the OISST file) -- the seas5-ref-v1 precedent -- and are never rebuilt in Actions.
-
-    python c3s_ref.py obs               # one-off bootstrap: places + CPC clim + OISST box series
+    python c3s_ref.py obs               # one-off bootstrap: places + CPC clim
     python c3s_ref.py hc --month 09     # one-off bootstrap: hc_terc / hc_anom / hc_yem tables from raw hindcasts on disk
     python c3s_ref.py ls
-    python c3s_ref.py oisst             # Actions: extend the OISST box series (PSL OPeNDAP)
     python c3s_ref.py cpc --issue 202610   # Actions: CPC daily for the six months before the issue
 """
 
@@ -69,8 +62,6 @@ sys.path.insert(0, str(HERE))
 
 REF = Path(os.environ["C3S_REF_DIR"]).resolve() if os.environ.get("C3S_REF_DIR") else HERE / "data" / "c3s" / "ref"
 TAG = "c3s-ref-v1"
-OISST_BOX = HERE / "reference" / "oisst_box_monthly.json"
-OISST_OPENDAP = "https://psl.noaa.gov/thredds/dodsC/Datasets/noaa.oisst.v2.highres/sst.mon.mean.nc"
 CPC_OPENDAP = "https://psl.noaa.gov/thredds/dodsC/Datasets/cpc_global_temp/{stat}.{year}.nc"
 CPC_VAR = {"tx": "tmax", "tn": "tmin"}
 
@@ -283,86 +274,16 @@ def derive_cpc_clim() -> None:
     )
 
 
-# ── OISST monthly box means (the plume figure's observed relative index) ─────
-def _box_means(sst):
-    """(Nino-3.4, 20S-20N) cos-weighted box means, as c3s_nino34.observed_relative."""
-
-    def box(la0, la1, lo0, lo1):
-        sub = sst.sel(lat=slice(la0, la1), lon=slice(lo0, lo1))
-        w = np.cos(np.deg2rad(sub.lat))
-        return sub.weighted(w.fillna(0)).mean(("lat", "lon")).compute()
-
-    return box(-5, 5, 190, 240), box(-20, 20, 0, 360)
-
-
-def derive_oisst_boxes(path: Path) -> None:
-    import xarray as xr
-
-    ds = xr.open_dataset(path, chunks={"time": 120})
-    n34, trop = _box_means(ds["sst"])
-    keys = [f"{y}-{m:02d}" for y, m in zip(n34.time.dt.year.values, n34.time.dt.month.values)]
-    doc = {
-        "months": keys,
-        "n34": [None if not np.isfinite(v) else float(v) for v in n34.values],
-        "trop": [None if not np.isfinite(v) else float(v) for v in trop.values],
-        "source": "NOAA OISST v2.1 monthly (PSL sst.mon.mean.nc): cos-weighted Nino-3.4 (5S-5N, 170-120W) and "
-        "20S-20N means, degC; extended monthly by c3s_ref.update_oisst_boxes",
-    }
-    OISST_BOX.write_text(json.dumps(doc, separators=(",", ":")))
-    print(f"  {OISST_BOX.name}: {keys[0]} .. {keys[-1]}")
-
-
-def update_oisst_boxes(redo: int = 3) -> bool:
-    """Append the months PSL has published since the series' last month (and re-read the last
-    `redo`, which OISST revises while its dailies are preliminary). One month per OPeNDAP read,
-    sequential. True when the file changed."""
-    import xarray as xr
-
-    guard_fetch("PSL OISST monthly")
-    doc = json.loads(OISST_BOX.read_text())
-    ds = xr.open_dataset(OISST_OPENDAP)
-    times = ds["time"].values
-    have = doc["months"]
-    start = have[-redo] if len(have) >= redo else have[0]
-    by = {m: (a, b) for m, a, b in zip(have, doc["n34"], doc["trop"])}
-    changed = False
-    for t in times:
-        key = str(t)[:7]
-        if key < start:
-            continue
-        sl = ds["sst"].sel(time=[t]).sel(lat=slice(-20, 20))
-        sl = sl.load()
-        if not np.isfinite(sl.values).any():
-            print(f"  OISST {key}: empty read; skipped", flush=True)
-            continue
-        n34, trop = _box_means(sl)
-        val = (float(n34.values[0]), float(trop.values[0]))
-        old = by.get(key)
-        if old is None or any(o is None or abs(o - v) > 1e-6 for o, v in zip(old, val)):
-            by[key] = val
-            changed = True
-            print(f"  OISST {key}: Nino-3.4 {val[0]:.3f}  20S-20N {val[1]:.3f}", flush=True)
-    ds.close()
-    if changed:
-        ks = sorted(by)
-        doc.update(months=ks, n34=[by[k][0] for k in ks], trop=[by[k][1] for k in ks])
-        OISST_BOX.write_text(json.dumps(doc, separators=(",", ":")))
-    return changed
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["obs", "hc", "ls", "oisst", "cpc"])
+    ap.add_argument("cmd", choices=["obs", "hc", "ls", "cpc"])
     ap.add_argument("--month", help="MM for `hc`")
     ap.add_argument("--issue", help="YYYYMM for `cpc`: the six observed months before it")
-    ap.add_argument("--only", default="", help="places,cpc,oisst for `obs`")
+    ap.add_argument("--only", default="", help="places,cpc for `obs`")
     a = ap.parse_args(argv)
     if a.cmd == "ls":
         for p in sorted(REF.glob("*.npz")):
             print(f"{p.stat().st_size / 1e6:8.2f} MB  {p.name}")
-        return 0
-    if a.cmd == "oisst":
-        update_oisst_boxes()
         return 0
     if a.cmd == "cpc":
         y, mo = int(a.issue[:4]), int(a.issue[4:6])
@@ -371,13 +292,11 @@ def main(argv=None) -> int:
             fetch_cpc(region, years)
         return 0
     if a.cmd == "obs":
-        want = set(a.only.split(",")) if a.only else {"places", "cpc", "oisst"}
+        want = set(a.only.split(",")) if a.only else {"places", "cpc"}
         if "places" in want:
             derive_places()
         if "cpc" in want:
             derive_cpc_clim()
-        if "oisst" in want:
-            derive_oisst_boxes(HERE / "data" / "sst.mon.mean.nc")
         return 0
     if a.cmd == "hc":
         from c3s_terciles import derive_hc_tables

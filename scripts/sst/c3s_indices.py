@@ -38,7 +38,7 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 # key -> (label, units, note). Kept to what an ensemble-mean anomaly field can honestly
 # support: no Trans-Niño (its standardisation needs the hindcast spread) and a relative
-# Niño-3.4 that is the plain tropical-mean subtraction rather than the RONI scaling.
+# Niño-3.4 stored as the plain tropical-mean subtraction: the chart (stills_seasonal.py) puts it on RONI's scale.
 INDICES = [
     ("nino12", "Niño-1+2", "°C", "0–10°S, 90–80°W — the coastal, east-based index"),
     ("nino3", "Niño-3", "°C", "5°N–5°S, 150–90°W — the eastern basin"),
@@ -46,9 +46,9 @@ INDICES = [
     ("nino4", "Niño-4", "°C", "5°N–5°S, 160°E–150°W — the central-western basin"),
     (
         "rnino34",
-        "Niño-3.4 minus the tropics",
+        "Relative Niño-3.4",
         "°C",
-        "Niño-3.4 less the 20°S–20°N mean: the part that is not basin-wide warming",
+        "Niño-3.4 minus the 20°S–20°N tropical mean, RONI-scaled by calendar month",
     ),
     ("pdo", "PDO", "index", "North Pacific EOF projection on the NCEI scale, global mean removed"),
     ("amo", "AMO (relative)", "°C", "North Atlantic 0–60°N minus the 60°S–60°N mean"),

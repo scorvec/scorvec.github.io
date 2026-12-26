@@ -1414,30 +1414,6 @@ def polar_caps(ym: str, members: bool = True) -> dict:
     return out
 
 
-# ── observed context ─────────────────────────────────────────────────────────
-def observed_indices() -> dict:
-    """Last 18 observed months of the Niño indices already on the site (nino_history.json): CPC's ERSSTv5 regional
-    table and RONI, continued by the site's OISST v2.1 estimate after the two boundaries carried along, so the page can
-    draw the estimate as an estimate."""
-    p = ASSETS / "data" / "nino_history.json"
-    if not p.exists():
-        return {}
-    d = json.loads(p.read_text())
-    months = d["months"][-18:]
-    out = {
-        "months": months,
-        "provisional_after": d.get("provisional_after"),
-        "regional_provisional_after": d.get("regional_provisional_after"),
-    }
-    for k in ("nino12", "nino3", "nino34", "nino4", "roni"):
-        ser = d["series"].get(k)
-        if isinstance(ser, dict):  # {"abs": [...], "anom": [...]}
-            ser = ser.get("anom", ser.get("abs"))
-        if ser:
-            out[k] = ser[-18:]
-    return out
-
-
 # What lead month 7 is made of (shown on the page under every product that reaches it)
 LEAD7_NOTE = (
     "Lead month 7 is not in the CDS monthly product (leads 1–6). Forecast: the same SEAS5 run's sub-daily fields "
@@ -1499,7 +1475,6 @@ def build(ym: str, n_prev: int = 3) -> None:
         "enso_keys": ENSO_KEYS,
         "other_keys": OTHER_KEYS,
         "indices": issues,
-        "observed": observed_indices(),
         "terciles": terc,
         "changes": changes,
         "maps": maps,

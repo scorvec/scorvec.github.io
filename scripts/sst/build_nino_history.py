@@ -21,7 +21,10 @@ Sources, and which one wins:
 
 Writes assets/sst/data/nino_history.json: the full monthly series for all four regions
 (absolute SST + anomaly) and ONI, plus an El Niño event table (onset year, DJF-peak
-month, peak ONI, strength) for every event since 1970. The interactive chart aligns
+month, peak ONI, strength) for every event since 1970. Two things let a forecast be drawn on the same footing:
+the MONTHLY relative Niño-3.4 (`rnino34`: CPC publishes it only as the 3-month RONI) and `base_shift`, the observed
+1993–2016 minus 1991–2020 mean per calendar month, which added to an anomaly against a model's 1993–2016 hindcast
+moves it onto the 1991–2020 base of these series and of the official indices. The interactive chart aligns
 events by month-offset from their peak (or by ENSO calendar) entirely client-side, so
 this file is the single source it needs.
 
@@ -51,6 +54,8 @@ NINO_BOXES = {
     "n4": ((-5, 5), (160, 210)),
     "n34": ((-5, 5), (190, 240)),
 }
+
+REGIONS = {"nino12": "n12", "nino3": "n3", "nino4": "n4", "nino34": "n34"}  # the JSON's names of the boxes
 
 # El Niño onset years since 1970 (year0 of the DJF event), per the CPC ONI record.
 # Strength + exact peak month are computed from the data, not hard-coded.
@@ -177,6 +182,16 @@ def tropical_anom(ds, index: pd.DatetimeIndex) -> pd.Series:
     return _anom_9120(_box_series(ds["sst"], ((-20, 20), (0, 360)))).reindex(index)
 
 
+def base_shift(ser: pd.Series) -> pd.Series:
+    """The 1993–2016 minus the 1991–2020 mean of each calendar month: what moves a hindcast-base anomaly to 1991–2020."""
+
+    def clim(y0, y1):
+        s = ser[(ser.index.year >= y0) & (ser.index.year <= y1)]
+        return s.groupby(s.index.month).mean()
+
+    return clim(1993, 2016) - clim(1991, 2020)
+
+
 def roni_scale() -> dict:
     """Per-calendar-month σ(ONI)/σ(relative) — the same table the live site
     uses (CPC/ECMWF method), so historical and current RONI share one scale."""
@@ -202,11 +217,14 @@ def main() -> int:
     # Historical RONI on the same fixed footing: the grid's Niño-3.4 anomaly minus its tropical-mean anomaly,
     # σ-scaled per calendar month, 3-month running mean. A FALLBACK only: the official CPC values below overwrite it
     # wherever CPC has published, which since 1950 is everywhere.
+    shifts = {k: base_shift(df[c]) for k, c in REGIONS.items()}
+    sc = roni_scale()
     try:
         trop = tropical_anom(ds, df.index)
-        sc = roni_scale()
         rel = (df["n34a"] - trop) * pd.Series([sc.get(t.month, 1.0) for t in df.index], index=df.index)
         roni = rel.rolling(3, center=True, min_periods=3).mean()
+        # the tropical mean's anomalies differ from its SST by the 1991–2020 mean alone, so they give the same shift
+        shifts["rnino34"] = (shifts["nino34"] - base_shift(trop)) * pd.Series(sc).reindex(range(1, 13), fill_value=1.0)
     except Exception as e:  # noqa: BLE001
         # The grid is only the FALLBACK side of RONI; CPC's official table below
         # covers every month since 1950, so an empty series still fills from it.
@@ -216,7 +234,7 @@ def main() -> int:
             f"tropical-mean/RONI fallback unavailable ({repr(e)[:80]}); RONI from CPC's official table only",
             file=sys.stderr,
         )
-        roni = pd.Series(np.nan, index=df.index)
+        rel = roni = pd.Series(np.nan, index=df.index)
 
     # ── CPC's OWN published values take precedence over the grid-derived pair ──
     # Applied across the WHOLE record, not just the tail: the two differ by base
@@ -254,11 +272,9 @@ def main() -> int:
     def col(name):
         return [round(float(v), 2) if pd.notna(v) else None for v in df[name].values]
 
-    series = {
-        "nino12": {"abs": col("n12"), "anom": col("n12a")},
-        "nino3": {"abs": col("n3"), "anom": col("n3a")},
-        "nino4": {"abs": col("n4"), "anom": col("n4a")},
-        "nino34": {"abs": col("n34"), "anom": col("n34a")},
+    series = {k: {"abs": col(c), "anom": col(f"{c}a")} for k, c in REGIONS.items()}
+    series |= {
+        "rnino34": {"anom": [round(float(v), 2) if pd.notna(v) else None for v in rel.values]},
         "oni": {"anom": [round(float(v), 2) if pd.notna(v) else None for v in oni.values]},
     }
     series["roni"] = {"anom": [round(float(v), 2) if pd.notna(v) else None for v in roni.values]}
@@ -329,8 +345,29 @@ def main() -> int:
             ("nino4", "abs"): "nino4_abs",
             ("nino12", "anom"): "nino12",
             ("nino12", "abs"): "nino12_abs",
+            ("rnino34", "anom"): "rel",  # unscaled day by day; the month's RONI scale goes on below
         }  # 1+2 and the Nino-3 SST were missing
         mon = efeed.get("monthly", {})
+
+        def bridge(k, part, m):
+            """OISST's value of a complete month (every day of it) or, for ONI and RONI, of a season; else None."""
+            if k in ("oni", "roni"):
+                return dict(zip(mon.get("months", []), mon.get(k, []))).get(m)
+            v = [daily[DMAP[k, part]][j] for j, mm in enumerate(ddates) if mm == m] if daily.get(DMAP[k, part]) else []
+            if len(v) < _cal.monthrange(int(m[:4]), int(m[5:]))[1] or None in v:
+                return None
+            return sum(v) / len(v) * (sc.get(int(m[5:]), 1.0) if k == "rnino34" else 1.0)
+
+        # OISST and the record can stand apart (0.5 °C and more in Niño-3.4 since August 2026): each bridged series
+        # is lowered by the gap in the newest month both have, so the join is a change of the ocean, not of the source
+        gaps = {}
+        for k, sub in series.items():
+            for part in sub:
+                both = [
+                    (i, bridge(k, part, m)) for i, m in enumerate(months) if m in ddates and sub[part][i] is not None
+                ]
+                both = [(i, v) for i, v in both if v is not None]
+                gaps[k, part] = both[-1][1] - sub[part][both[-1][0]] if both else 0.0
         for m in sorted({x for x in ddates if x > last_table}):
             idx = [i for i, mm in enumerate(ddates) if mm == m]
             y, mo = int(m[:4]), int(m[5:7])
@@ -348,15 +385,8 @@ def main() -> int:
                 for part in sub:
                     if sub[part][i] is not None:
                         continue
-                    val = None
-                    dk = DMAP.get((k, part))
-                    if dk and daily.get(dk):
-                        vals = [daily[dk][j] for j in idx if daily[dk][j] is not None]
-                        if len(vals) == len(idx):  # a whole month of days or nothing
-                            val = round(sum(vals) / len(vals), 2)
-                    elif k in ("oni", "roni") and part == "anom" and m in mon.get("months", []):
-                        val = mon[k][mon["months"].index(m)]
-                    sub[part][i] = val
+                    val = bridge(k, part, m)
+                    sub[part][i] = None if val is None else round(val - gaps[k, part], 2)
             regional_from = regional_from or last_table
             provisional_from = provisional_from or (official_through or last_table)
     except Exception as _e:  # noqa: BLE001
@@ -378,19 +408,22 @@ def main() -> int:
             "are the site's estimate (ERSSTv6 grid on a fixed 1991–2020 base, or OISST v2.1), full "
             "3-month seasons only. Regional Niño series: box means of the NOAA ERSSTv6 "
             "grid, fixed 1991–2020 base; months past regional_provisional_after are OISST v2.1 "
-            "monthly means on the same 1991–2020 base."
+            "monthly means on the same 1991–2020 base, less OISST's gap to the record in the newest month both have."
         ),
         "latest_month": months[-1],
         "metrics": {
             "nino12": "Niño-1+2",
             "nino3": "Niño-3",
             "nino34": "Niño-3.4",
+            "rnino34": "Relative Niño-3.4 (σ-scaled, monthly)",
             "nino4": "Niño-4",
             "oni": "ONI (Niño-3.4, 3-mo)",
             "roni": "RONI (relative, σ-scaled, 3-mo — fixed 1991–2020 base)",
         },
         "months": months,
         "series": series,
+        "roni_scale": [round(sc.get(m, 1.0), 4) for m in range(1, 13)],
+        "base_shift": {k: [round(float(s.get(m, 0.0)), 3) for m in range(1, 13)] for k, s in shifts.items()},
         "events": events,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -402,10 +402,10 @@ window.STAGE = {
   function mean(a) { var s = 0, n = 0; a.forEach(function (v) { if (fin(v)) { s += v; n++; } }); return n ? s / n : NaN; }
   function median(a) { var b = a.filter(fin).sort(function (x, y) { return x - y; }); if (!b.length) return NaN;
     var i = (b.length - 1) / 2; return (b[Math.floor(i)] + b[Math.ceil(i)]) / 2; }
-  function roll3(arr) {
-    return arr.map(function (_, i) {
-      var w = arr.slice(Math.max(0, i - 1), Math.min(arr.length, i + 2)).filter(fin);
-      return w.length ? w.reduce(function (a, b) { return a + b; }) / w.length : null;
+  function roll3(arr) {   // centred, whole windows only: a mean of two months is not a 3-month index
+    return arr.map(function (v, i) {
+      var w = [arr[i - 1], v, arr[i + 1]];
+      return w.every(fin) ? (w[0] + w[1] + w[2]) / 3 : null;
     });
   }
   // weighted percentile: [[value, weight], ...]
@@ -502,11 +502,22 @@ window.STAGE = {
       return m > lastOff && est[m] != null ? est[m] : null;
     });
   }
-  function provisionalAfter() {
-    return (D.hist && D.hist.provisional_after) || null;
+  // the observed line that matches a forecast: CPC's 3-month index beside 3-month means, the month's own value beside
+  // monthly ones (nino_history.json: ERSSTv6, then OISST monthly means), all on the 1991–2020 base
+  function monthlySeries(key) {
+    var s = D.hist && D.hist.series[key === "rnino" ? "rnino34" : "nino34"];
+    return s ? s.anom : null;
   }
-  function isProv(m) { var p = provisionalAfter(); return p ? m > p : false; }
-  function obsSeries(key) { return key === "rnino" || key === "roni" ? roniSeries() : oniSeries(); }
+  function obsSeries(key, threeMonth) {
+    return !threeMonth ? monthlySeries(key) : key === "rnino" ? roniSeries() : oniSeries();
+  }
+  function obsName(key, threeMonth) {
+    return threeMonth ? "Observed " + (key === "rnino" ? "RONI" : "ONI") : "Observed " + (key === "rnino" ? "relative " : "") + "Niño-3.4 (monthly)";
+  }
+  function isProv(m, threeMonth) {
+    var p = D.hist && (threeMonth ? D.hist.provisional_after : D.hist.regional_provisional_after);
+    return p ? m > p : false;
+  }
 
   // ── forecast arithmetic ───────────────────────────────────────────────────
   // The systems left out of everything here (scripts/sst/enso_models.py, stamped into the page at build time;
@@ -548,60 +559,32 @@ window.STAGE = {
     });
     return out;
   }
-  // The observed month(s) before lead 1 that close the first 3-month mean. Monthly Niño-3.4
-  // for ONI; there is no observed MONTHLY relative index, so RONI's first value is a
-  // two-month mean (the edge of a centred average).
-  // Monthly observed Niño-3.4: the site's NOAA ERSSTv6 box mean (nino_history.json; CPC's regional table
-  // froze in August 2026), with months it lacks filled from NOAA OISST daily means over complete months,
-  // on the same 1991–2020 base.
-  var _n34m = null;
-  function n34Monthly() {
-    if (_n34m) return _n34m;
-    var out = {};
-    if (D.daily && D.daily.daily && D.daily.daily.nino34) {
-      var acc = {};
-      D.daily.daily.dates.forEach(function (d, i) {
-        var v = D.daily.daily.nino34[i], m = d.slice(0, 7);
-        if (!fin(v)) return;
-        (acc[m] = acc[m] || []).push(v);
-      });
-      Object.keys(acc).forEach(function (m) {
-        var y = +m.slice(0, 4), mo = +m.slice(5, 7), nd = new Date(y, mo, 0).getDate();
-        if (acc[m].length >= nd - 1) out[m] = mean(acc[m]);
-      });
-    }
-    if (D.hist && D.hist.series.nino34) {
-      var s = D.hist.series.nino34.anom || D.hist.series.nino34;
-      D.hist.months.forEach(function (m, i) { if (fin(s[i])) out[m] = s[i]; });
-    }
-    _n34m = out;
-    return out;
+  // The models' anomalies are against their 1993–2016 hindcasts, the observed indices against 1991–2020: every model
+  // value is moved onto 1991–2020 once, as the data load, by the observed difference of the two climatologies for its
+  // calendar month (nino_history.json).
+  function baseShift(key, ym) {
+    var s = D.hist && D.hist.base_shift && D.hist.base_shift[key === "rnino" ? "rnino34" : "nino34"];
+    return s ? s[+ym.slice(5, 7) - 1] : 0;
   }
-  // The observed month that starts a smoothed model line is on the 1991–2020 base, the models' anomalies on their
-  // 1993–2016 hindcasts: move it onto 1993–2016 with the difference of the two climatologies of the observed Niño-3.4
-  // record, per calendar month, as the static plume figure does (c3s_nino34.py).
-  var _baseShift = null;
-  function baseShift(month) {
-    if (!_baseShift) {
-      _baseShift = {};
-      var ab = D.hist && D.hist.series.nino34 && D.hist.series.nino34.abs;
-      for (var m = 1; ab && m <= 12; m++) {
-        var a = [], b = [];
-        D.hist.months.forEach(function (k, i) {
-          var y = +k.slice(0, 4);
-          if (+k.slice(5, 7) !== m || !fin(ab[i])) return;
-          if (y >= 1991 && y <= 2020) a.push(ab[i]);
-          if (y >= 1993 && y <= 2016) b.push(ab[i]);
+  function rebase() {
+    ["n34", "rnino"].forEach(function (key) {
+      function move(holder, field, months) {
+        if (holder[field]) holder[field] = holder[field].map(function (v, L) {
+          var sh = baseShift(key, months[L]);
+          return Array.isArray(v) ? v.map(function (x) { return fin(x) ? x + sh : x; }) : fin(v) ? v + sh : v;
         });
-        if (a.length && b.length) _baseShift[m] = mean(a) - mean(b);
       }
-    }
-    return _baseShift[month];
+      Object.keys(D.fc.models).forEach(function (m) { move(D.fc.models[m], key, D.fc.valid_months); });
+      if (D.cd) Object.keys(D.cd.issues).forEach(function (i) { move(D.cd.issues[i], key, D.cd.issues[i].valid_months); });
+      if (D.evo) D.evo.issues.forEach(function (iss) {
+        [key, key + "_p10", key + "_p90"].forEach(function (f) { move(iss, f, iss.valid_months); });
+      });
+    });
   }
+  // the observed month before lead 1, which completes the first 3-month mean
   function bridgeFor(key, firstValid) {
-    if (key !== "n34") return [];
-    var mPrev = addMonths(firstValid || D.fc.valid_months[0], -1), v = n34Monthly()[mPrev], sh = baseShift(+mPrev.slice(5, 7));
-    return fin(v) && fin(sh) ? [v + sh] : [];
+    var s = monthlySeries(key), i = s ? D.hist.months.indexOf(addMonths(firstValid || D.fc.valid_months[0], -1)) : -1;
+    return i >= 0 && fin(s[i]) ? [s[i]] : [];
   }
   function smooth3(key) {
     var b = bridgeFor(key);
@@ -613,16 +596,9 @@ window.STAGE = {
     var P = D.pc, I = P && P.issue === D.fc.issue && P.indices && P.indices[key === "n34" ? "oni" : "roni"];
     return I && I.applied ? I.calibration : null;
   }
-  // A peak quoted "on the ONI" is on CPC's 1991–2020 base; the models' Niño-3.4 anomalies are on their 1993–2016
-  // hindcasts, so each valid month comes down by the difference of the two climatologies (baseShift). The relative
-  // index needs none (the shift of the tropical mean it subtracts nearly cancels it).
-  function oniShift(key, L) {
-    var sh = key === "n34" ? baseShift(+D.fc.valid_months[L].slice(5, 7)) : 0;
-    return fin(sh) ? sh : 0;
-  }
-  function season3(key, a, L) { return (a(L - 1) - oniShift(key, L - 1) + a(L) - oniShift(key, L) + a(L + 1) - oniShift(key, L + 1)) / 3; }
+  function season3(a, L) { return (a(L - 1) + a(L) + a(L + 1)) / 3; }
   // member peaks over the four 3-month seasons fully inside the forecast (SON..DJF); a hindcast calibration maps the
-  // models' own anomalies onto the observed index, so the base shift is applied only where there is none
+  // models' own anomalies onto the observed index, so it is given them without the base shift
   function peakOdds(key, thresholds) {
     var out = thresholds.map(function () { return 0; }), nm = labels().length, cal = peakCal(key);
     var peaks = labels().map(function (m) {
@@ -630,7 +606,7 @@ window.STAGE = {
       for (var i = 0; i < byLead[0].length; i++) {
         var best = -99;
         for (var L = 1; L + 1 < byLead.length; L++) {
-          var v = cal ? (byLead[L - 1][i] + byLead[L][i] + byLead[L + 1][i]) / 3 : season3(key, function (j) { return byLead[j][i]; }, L);
+          var v = season3(function (j) { return byLead[j][i] - (cal ? baseShift(key, D.fc.valid_months[j]) : 0); }, L);
           if (v > best) best = v;
         }
         pk.push(best);
@@ -649,7 +625,7 @@ window.STAGE = {
   function mmmPeak(key) {   // highest 3-month mean of the multi-model mean, fully in the forecast
     var mm = mmmOf(key), best = { v: -99, ym: null };
     for (var L = 1; L + 1 < mm.length; L++) {
-      var v = season3(key, function (j) { return mm[j]; }, L);
+      var v = season3(function (j) { return mm[j]; }, L);
       if (v > best.v) best = { v: v, ym: D.fc.valid_months[L] };
     }
     return best;
@@ -671,7 +647,7 @@ window.STAGE = {
     var out = { mean: [], p10: [], p25: [], p75: [], p90: [] };
     for (var L = 0; L < nL; L++) {
       var col = tr.map(function (t) { return t[L]; });
-      out.mean.push(mean(col)); out.p10.push(pctl(col, 0.10)); out.p25.push(pctl(col, 0.25));
+      out.mean.push(col.some(fin) ? mean(col) : null); out.p10.push(pctl(col, 0.10)); out.p25.push(pctl(col, 0.25));
       out.p75.push(pctl(col, 0.75)); out.p90.push(pctl(col, 0.90));
     }
     return out;
@@ -878,14 +854,10 @@ window.STAGE = {
   function drawPlume() {
     var F = D.fc, key = state.idx, valid = F.valid_months, nL = valid.length;
     var sm = state.smooth ? smooth3(key) : null;
-    // observed lead-in: last 8 months. 3-month mode: CPC ONI / RONI. Monthly mode: monthly
-    // Niño-3.4 for ONI; RONI has no observed monthly series, so its 3-month values stay (dotted).
-    var obsX = [], obsY = [], obsLabel = "", obsDotted = false;
+    // observed lead-in: the last 8 months, averaged as the forecast is
+    var obsX = [], obsY = [], obsLabel = obsName(key, state.smooth);
     if (D.hist) {
-      var src = null;
-      if (key === "n34" && !state.smooth) { var nm = n34Monthly(); src = D.hist.months.map(function (m) { return fin(nm[m]) ? nm[m] : null; }); obsLabel = "Observed Niño-3.4 (monthly)"; }
-      else if (key === "n34") { src = oniSeries(); obsLabel = "Observed ONI"; }
-      else { src = roniSeries(); obsLabel = "Observed RONI"; obsDotted = !state.smooth; if (obsDotted) obsLabel += " (3-month)"; }
+      var src = obsSeries(key, state.smooth);
       if (src) {
         var cut = D.hist.months.indexOf(addMonths(valid[0], -1));
         if (cut < 0) cut = D.hist.months.length - 1;
@@ -912,12 +884,13 @@ window.STAGE = {
     traces.push({ x: x, y: pad.concat(fan.p25).concat(extPad), type: "scatter", mode: "lines", line: { width: 0 }, fill: "tonexty",
                   fillcolor: "rgba(138,75,42,0.20)", name: "50% of members", hoverinfo: "skip" });
     if (ext.length) {
-      var cs = cdSeries(E, key, state.smooth), ex = [valid[nL - 1]].concat(ext);
-      var cutL = function (a) { return a.slice(nL - 1); };
+      // joined to the multi-model lines' last point: a 3-month mean stops one month before the monthly values do
+      var j0 = state.smooth ? nL - 2 : nL - 1, cs = cdSeries(E, key, state.smooth), ex = valid.slice(j0).concat(ext);
+      var cutL = function (a) { return a.slice(j0); };
       traces.push({ x: ex, y: cutL(cs.p90), type: "scatter", mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false });
       traces.push({ x: ex, y: cutL(cs.p10), type: "scatter", mode: "lines", line: { width: 0 }, fill: "tonexty", fillcolor: CD_FILL,
                     name: narrow() ? "CanSIPS only, 80%" : "CanSIPS alone, 80% of members", hoverinfo: "skip" });
-      traces.push({ x: ex, y: cutL(cs.mean), type: "scatter", mode: "lines+markers", name: narrow() ? "CanSIPS only, mean" : "CanSIPS alone, months " + (nL + 1) + "–" + (nL + ext.length),
+      traces.push({ x: ex, y: cutL(cs.mean), type: "scatter", mode: "lines+markers", name: narrow() ? "CanSIPS only, mean" : "CanSIPS alone, mean",
                     line: { color: CD_COLOR, width: 3, dash: "dash" }, marker: { size: ex.map(function (_, i) { return i ? 6 : 0; }), color: CD_COLOR },
                     hovertemplate: "%{y:.2f} °C<extra>CanSIPS only</extra>" });
     }
@@ -938,16 +911,16 @@ window.STAGE = {
     traces.push({ x: x, y: bridgePad.concat(S(mmm)).concat(extPad), type: "scatter", mode: "lines", name: "Average of all models",
                   line: { color: ACCENT, width: 4.5 }, hovertemplate: "<b>%{y:.2f} °C</b><extra>all models</extra>" });
     if (obsX.length) {
-      var open = obsX.map(function (m) { return isProv(m); });
+      var open = obsX.map(function (m) { return isProv(m, state.smooth); });
       traces.push({ x: obsX, y: obsY, type: "scatter", mode: "lines+markers", name: obsLabel,
-                    line: { color: INK, width: 2.4, dash: obsDotted ? "dot" : "solid" },
+                    line: { color: INK, width: 2.4 },
                     marker: { size: 7, color: open.map(function (o) { return o ? "#ffffff" : INK; }), line: { color: INK, width: 2 } },
                     hovertemplate: "%{y:.2f} °C<extra>observed</extra>" });
     }
     var shapes = thresholdShapes(x[0], x[x.length - 1], yExtent(traces));
     if (obsX.length) shapes.push({ type: "rect", xref: "x", yref: "paper", x0: -0.5, x1: obsX.length - 0.5, y0: 0, y1: 1,
                                    fillcolor: "rgba(26,26,26,0.04)", line: { width: 0 }, layer: "below" });
-    if (ext.length) shapes.push({ type: "rect", xref: "x", yref: "paper", x0: obsX.length + nL - 0.5, x1: x.length - 0.5, y0: 0, y1: 1,
+    if (ext.length) shapes.push({ type: "rect", xref: "x", yref: "paper", x0: obsX.length + nL - (state.smooth ? 1.5 : 0.5), x1: x.length - 0.5, y0: 0, y1: 1,
                                   fillcolor: CD_BAND, line: { width: 0 }, layer: "below" });
     var ann = obsX.length ? [
       { xref: "x", yref: "paper", x: (obsX.length - 1) / 2, y: 0.01, yanchor: "bottom", text: narrow() && ext.length ? "obs." : "observed", showarrow: false, font: { color: MUTED, size: 12.5 } },
@@ -967,13 +940,13 @@ window.STAGE = {
     el("plumeChart").style.height = (narrow() ? 520 : 500) + "px";
     Plotly.react("plumeChart", traces, lay, CONFIG);
     el("plume-updated").textContent = "Issued " + monthLong(F.issue) + ", built " + F.generated;
-    var prov = obsX.filter(isProv);
+    var prov = obsX.filter(function (m, i) { return fin(obsY[i]) && isProv(m, state.smooth); });
     el("plume-cap").innerHTML = (state.smooth
       ? "Values are centred 3-month averages, the ONI convention: the point at November is the October–December average. "
       : "Monthly values. ") + "The shading holds the middle 80% and middle 50% of members. " +
       (prov.length ? "Open circles are provisional observed months (" + prov.map(monLabel).join(", ") + "). " : "") +
-      (key === "rnino" && !roniSeries() ? "No observed RONI series is available this run, so none is drawn. " : "") +
-      (ext.length ? "After " + monLabel(valid[nL - 1]) + " only Canada&rsquo;s CanSIPS runs on (dashed, with its own 80% band, on the pink background): <b>one model, not a multi-model forecast</b>. The multi-model average and fan stop at month " + nL + ". " : "") +
+      (obsX.length ? "" : "No observed series is available this run, so none is drawn. ") +
+      (ext.length ? "After " + monLabel(valid[j0]) + " only Canada&rsquo;s CanSIPS runs on (dashed, with its own 80% band, on the pink background): <b>one model, not a multi-model forecast</b>. The multi-model average and fan stop there. " : "") +
       "Dotted lines mark ±0.5, 1.0, 1.5 … °C.";
   }
 
@@ -982,14 +955,11 @@ window.STAGE = {
     var E = D.cd && D.cd.latest ? cdOf(D.cd.latest) : null;
     el("year-body").hidden = !E; el("year-empty").hidden = !!E;
     if (!E) return;
-    var key = state.cdIdx, smooth = state.cdSmooth, valid = E.valid_months, nL = valid.length, NC3S = 6;
+    var key = state.cdIdx, smooth = state.cdSmooth, valid = E.valid_months, nL = valid.length, NC3S = smooth ? 5 : 6;   // the C3S systems' last month, or the last 3-month mean they complete
     var cs = cdSeries(E, key, smooth);
-    var obsX = [], obsY = [], obsLabel = "", obsDotted = false;
+    var obsX = [], obsY = [], obsLabel = obsName(key, smooth);
     if (D.hist) {
-      var src = null;
-      if (key === "n34" && !smooth) { var nm = n34Monthly(); src = D.hist.months.map(function (m) { return fin(nm[m]) ? nm[m] : null; }); obsLabel = "Observed Niño-3.4 (monthly)"; }
-      else if (key === "n34") { src = oniSeries(); obsLabel = "Observed ONI"; }
-      else { src = roniSeries(); obsLabel = "Observed RONI"; obsDotted = !smooth; if (obsDotted) obsLabel += " (3-month)"; }
+      var src = obsSeries(key, smooth);
       if (src) {
         var cut = D.hist.months.indexOf(addMonths(valid[0], -1));
         if (cut < 0) cut = D.hist.months.length - 1;
@@ -1012,16 +982,16 @@ window.STAGE = {
     tr.push({ x: x, y: bridge.concat(cs.mean), type: "scatter", mode: "lines+markers", name: narrow() ? "CanSIPS mean" : "CanSIPS average (" + E.members + " members)",
               line: { color: ACCENT, width: 4.5 }, marker: { size: 5, color: ACCENT }, hovertemplate: "<b>%{y:.2f} °C</b><extra>CanSIPS</extra>" });
     if (obsX.length) {
-      tr.push({ x: obsX, y: obsY, type: "scatter", mode: "lines+markers", name: obsLabel, line: { color: INK, width: 2.4, dash: obsDotted ? "dot" : "solid" },
-                marker: { size: 7, color: obsX.map(function (m) { return isProv(m) ? "#ffffff" : INK; }), line: { color: INK, width: 2 } },
+      tr.push({ x: obsX, y: obsY, type: "scatter", mode: "lines+markers", name: obsLabel, line: { color: INK, width: 2.4 },
+                marker: { size: 7, color: obsX.map(function (m) { return isProv(m, smooth) ? "#ffffff" : INK; }), line: { color: INK, width: 2 } },
                 hovertemplate: "%{y:.2f} °C<extra>observed</extra>" });
     }
     var shapes = thresholdShapes(x[0], x[x.length - 1], yExtent(tr));
     if (obsX.length) shapes.push({ type: "rect", xref: "x", yref: "paper", x0: -0.5, x1: obsX.length - 0.5, y0: 0, y1: 1, fillcolor: "rgba(26,26,26,0.04)", line: { width: 0 }, layer: "below" });
     shapes.push({ type: "rect", xref: "x", yref: "paper", x0: obsX.length + NC3S - 0.5, x1: x.length - 0.5, y0: 0, y1: 1, fillcolor: CD_BAND, line: { width: 0 }, layer: "below" });
     var ann = [{ xref: "x", yref: "paper", x: obsX.length + NC3S + (nL - NC3S - 1) / 2, y: 0.01, yanchor: "bottom",
-                 text: narrow() ? "CanSIPS only" : "months 7–12: CanSIPS only, no other system", showarrow: false, font: { color: "#8a2f6e", size: 12.5 } },
-               { xref: "x", yref: "paper", x: obsX.length + (NC3S - 1) / 2, y: 0.01, yanchor: "bottom", text: narrow() ? "1–6" : "months 1–6", showarrow: false, font: { color: MUTED, size: 12.5 } }];
+                 text: narrow() ? "CanSIPS only" : "CanSIPS only, no other system", showarrow: false, font: { color: "#8a2f6e", size: 12.5 } },
+               { xref: "x", yref: "paper", x: obsX.length + (NC3S - 1) / 2, y: 0.01, yanchor: "bottom", text: narrow() ? "all" : "all systems", showarrow: false, font: { color: MUTED, size: 12.5 } }];
     var lay = layout({ shapes: shapes, annotations: ann });
     lay.margin.r = narrow() ? 12 : 34;
     lay.xaxis.type = "category"; lay.xaxis.tickangle = 0; lay.xaxis.tickvals = x;
@@ -1035,9 +1005,10 @@ window.STAGE = {
         MONTHS_LONG[+E.issue.slice(5, 7) - 1] + " issue around the 10th to the 13th." : "");
     el("year-cap").innerHTML = (smooth ? "Centred 3-month averages, the ONI convention (the point at November is October–December). " : "Monthly values. ") +
       "The shading holds the middle 80% and 50% of CanSIPS&rsquo;s members, every member weighted equally. " +
-      "Months 7–12 (pink) come from CanSIPS alone; no other system on this page reaches them, so they are one model&rsquo;s forecast and its spread, not a consensus.";
+      "The values on pink come from CanSIPS alone; no other system on this page reaches them, so they are one model&rsquo;s forecast and its spread, not a consensus.";
     var rows = ["<tr><th>" + (smooth ? "Season" : "Month") + "</th><th>CanSIPS average</th><th>80% of members</th><th>Systems</th></tr>"];
     valid.forEach(function (m, L) {
+      if (cs.mean[L] == null) return;
       rows.push("<tr><td>" + (smooth ? seasonWords(m) + " " + m.slice(0, 4) : monLabel(m)) + "</td><td>" + sgn(cs.mean[L], 2) + " °C</td><td>" +
         sgn(cs.p10[L], 1) + " to " + sgn(cs.p90[L], 1) + "</td><td>" + (L < NC3S ? "C3S systems too" : "<b>CanSIPS only</b>") + "</td></tr>");
     });
@@ -1554,7 +1525,7 @@ window.STAGE = {
     var E = D.evo, key = state.evoIdx;
     if (!E || !E.issues.length) return;
     var issues = E.issues, obsAt = {};
-    var src = D.hist ? obsSeries(key) : null;
+    var src = D.hist ? obsSeries(key, state.evoSmooth) : null;
     if (src) D.hist.months.forEach(function (ym, i) { obsAt[ym] = src[i]; });
 
     var x = [], first = addMonths(issues[0].valid_months[0], -2),
@@ -1574,7 +1545,7 @@ window.STAGE = {
       function toX(arr, connect) {
         var yByX = {};
         iss.valid_months.forEach(function (m, L) { yByX[m] = arr[L]; });
-        if (connect && state.evoSmooth && fin(obsAt[mPrev])) yByX[mPrev] = obsAt[mPrev];
+        if (connect && fin(obsAt[mPrev])) yByX[mPrev] = obsAt[mPrev];
         return x.map(function (m) { return m in yByX ? yByX[m] : null; });
       }
       if (state.evoSpread && iss[key + "_p10"] && i >= nI - 3) {
@@ -1593,7 +1564,7 @@ window.STAGE = {
       var oy = x.map(function (m) { return fin(obsAt[m]) ? obsAt[m] : null; });
       traces.push({ x: x, y: oy, type: "scatter", mode: "lines+markers", name: "Observed",
                     line: { color: INK, width: 2.4 },
-                    marker: { size: 6.5, color: x.map(function (m) { return isProv(m) ? "#fff" : INK; }), line: { color: INK, width: 1.8 } },
+                    marker: { size: 6.5, color: x.map(function (m) { return isProv(m, state.evoSmooth) ? "#fff" : INK; }), line: { color: INK, width: 1.8 } },
                     hovertemplate: "%{y:.2f} °C<extra>observed</extra>" });
     }
     var lay = layout({ shapes: thresholdShapes(x[0], x[x.length - 1], yExtent(traces)) });
@@ -1603,7 +1574,6 @@ window.STAGE = {
     lay.xaxis.ticktext = lay.xaxis.tickvals.map(function (m, i) { return MONS[+m.slice(5, 7) - 1] + (m.slice(5, 7) === "01" || i === 0 ? " " + m.slice(2, 4) : ""); });
     lay.xaxis.tickangle = 0;
     lay.yaxis.title.text = (key === "n34" ? (state.evoSmooth ? "ONI" : "Niño-3.4") : (state.evoSmooth ? "RONI" : "relative Niño-3.4")) + " (°C)";
-    if (!state.evoSmooth) lay.yaxis.title.text += "; observed: 3-month";
     el("evoChart").style.height = (narrow() ? 560 : 500) + "px";
     Plotly.react("evoChart", traces, lay, CONFIG);
     var stale = issues.filter(function (iss) { return (iss.models || []).some(function (m) { return !kept(m); }); }).length;
@@ -1666,7 +1636,7 @@ window.STAGE = {
     var cur = byYear[curYear];
     traces.push({ x: MONS, y: cur, type: "scatter", mode: "lines+markers", name: curYear + " observed",
                   line: { color: INK, width: 3.2 },
-                  marker: { size: 7, color: MONS.map(function (_, i) { return isProv(curYear + "-" + ("0" + (i + 1)).slice(-2)) ? "#fff" : INK; }), line: { color: INK, width: 2 } },
+                  marker: { size: 7, color: MONS.map(function (_, i) { return isProv(curYear + "-" + ("0" + (i + 1)).slice(-2), true) ? "#fff" : INK; }), line: { color: INK, width: 2 } },
                   hovertemplate: "%{y:.2f} °C<extra>" + curYear + "</extra>" });
     if (D.fc) {
       var fKey = key === "roni" ? "rnino" : "n34", mm = mmmOf(fKey);
@@ -1761,6 +1731,7 @@ window.STAGE = {
   ]).then(function (res) {
     D.fc = res[0]; D.hist = res[1]; D.daily = res[2]; D.evo = res[3]; D.fl = res[4]; D.cpc = res[5]; D.flo = res[6]; D.cd = res[7];
     D.pc = res[8];
+    rebase();
     if (!roniSeries()) {
       // no RONI anywhere: hide the history chart's RONI choice rather than relabel ONI
       document.querySelectorAll('button[data-set="histIdx"][data-v="roni"]').forEach(function (b) { b.hidden = true; });

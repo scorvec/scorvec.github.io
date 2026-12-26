@@ -709,7 +709,7 @@
   // strength in CPC's terms is the pill; the model-mean Niño-3.4 peak with the range of the model means (DWD left out,
   // as on the ENSO forecasts page) and its value on the RONI scale; the past year and the models' forecast, warm above
   // zero and cool below, the models' range shaded
-  Promise.all(['/assets/sst/data/enso_daily.json', '/assets/sst/data/enso_forecast.json', '/assets/sst/data/cpc_official.json'].map(getJSON)).then(([D, F, O]) => {
+  Promise.all(['/assets/sst/data/enso_daily.json', '/assets/sst/data/enso_forecast.json', '/assets/sst/data/cpc_official.json', '/assets/sst/data/nino_history.json'].map(getJSON)).then(([D, F, O, H]) => {
     const sg = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
     const SEAS = 'JFMAMJJASONDJF';
     const season = ym => { const m = +ym.slice(5, 7), k = m - 2 < 0 ? 11 : m - 2; return SEAS.slice(k, k + 3); };
@@ -744,7 +744,12 @@
     let mmm = null, lo = null, hi = null;
     if (F && F.models) {
       const models = Object.entries(F.models).filter(([k]) => !/^DWD\b/.test(k)).map(([, v]) => v), nL = F.valid_months.length;
-      const per = models.map(m => m.n34.map(mean));  // each model's ensemble mean by lead
+      // each model's ensemble mean by lead, moved from its 1993–2016 hindcast onto the observed index's 1991–2020 base
+      const on = (rows, key) => {
+        const s = H && H.base_shift && H.base_shift[key];
+        return rows.map((r, l) => mean(r) + (s ? s[+F.valid_months[l].slice(5) - 1] : 0));
+      };
+      const per = models.map(m => on(m.n34, 'nino34'));
       mmm = [...Array(nL).keys()].map(l => mean(per.map(p => p[l])));
       lo = [...Array(nL).keys()].map(l => Math.min(...per.map(p => p[l])));
       hi = [...Array(nL).keys()].map(l => Math.max(...per.map(p => p[l])));
@@ -755,7 +760,7 @@
         const pk = per.map(p => s3(p, best));
         let rel = '';
         if (models.every(m => m.rnino)) {
-          const rp = models.map(m => m.rnino.map(mean)), rm = [...Array(nL).keys()].map(l => mean(rp.map(p => p[l])));
+          const rp = models.map(m => on(m.rnino, 'rnino34')), rm = [...Array(nL).keys()].map(l => mean(rp.map(p => p[l])));
           let rb = 0;
           for (let l = 1; l + 2 < nL; l++) if (s3(rm, l) > s3(rm, rb)) rb = l;
           rel = `; ${sg(s3(rm, rb))} on the RONI scale` + (rb !== best ? ` (${season(F.valid_months[rb + 1])})` : '');
@@ -763,8 +768,8 @@
         $set('en-pk', sg(bv));
         $set('en-pkl', `expected peak, ${season(F.valid_months[best + 1])}`);
         $set('en-pkd', `${models.length} models, ${sg(Math.min(...pk))} to ${sg(Math.max(...pk))}${rel}`);
-        $set('en-sub', `The peak is the 3-month mean of ${models.length} C3S models' Niño-3.4, each against its own 1993–2016 ` +
-                       'hindcast; the shading is their range.');
+        $set('en-sub', `The peak is the 3-month mean of ${models.length} C3S models' Niño-3.4, on the same 1991–2020 base as ` +
+                       'the observed line; the shading is their range.');
       }
     }
     if (D && D.daily && D.daily.nino34) {
