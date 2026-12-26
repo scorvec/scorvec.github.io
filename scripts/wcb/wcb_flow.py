@@ -276,7 +276,7 @@ def gathered(d, rate, k, keep=None):
     dt = -1800.0 * STEP_H  # two sub-steps back between hours of the fields, by the midpoint rule
 
     def step(n, g, there, seconds):
-        u, v = (sample((1 - g) * d[x][n] + g * d[x][n - 1], lev, *there) for x in "uv")
+        u, v = (sample((1 - g) * d[x][n] + g * d[x][n - 1], lev, *there) for x in ("ur", "vr"))
         return move(lat, lon, u, v, seconds)
 
     for n in range(k, k - WINDOW_H // STEP_H, -1):
@@ -289,13 +289,29 @@ def gathered(d, rate, k, keep=None):
     return total.reshape(shape), None if keep is None else sample(keep, lev, lat, lon).reshape(shape)
 
 
-def whole_pv(d, k, theta0, lapse):
-    """The run's own quasi-geostrophic potential vorticity at the time index k."""
-    u, v = d["u"][k], d["v"][k]
+def rotational(u, v):
+    """The rotational part of a level's wind (LAT, LON), the one that carries quasi-geostrophic potential vorticity:
+    the wind less the irrotational wind of its divergence north of the equator."""
+    cos = np.maximum(np.cos(np.deg2rad(LAT)), 0.02)[:, None]
+    div = (np.roll(u, -1, -1) - np.roll(u, 1, -1)) / (2 * W.METRE * cos) + np.gradient(v * cos, W.METRE, axis=0) / cos
+    whole = np.zeros((180, 360))
+    whole[: LAT.size] = np.roll(div * np.clip((LAT + 5) / 10, 0, 1)[:, None], 180, axis=-1)[::-1]
+    chi = E.irrotational_wind(whole, lmax=89)  # on E.LAT
+    out = np.stack([u, v]).astype(np.float32)
+    out[:, 1:-1] -= chi
+    return out
+
+
+def vorticity(u, v):
     cos = np.maximum(np.cos(np.deg2rad(LAT)), 0.02)[:, None]
     dvdx = (np.roll(v, -1, -1) - np.roll(v, 1, -1)) / (2 * W.METRE * cos)
+    return dvdx - np.gradient(u * cos, W.METRE, axis=-2) / cos
+
+
+def whole_pv(d, k, theta0, lapse):
+    """The run's own quasi-geostrophic potential vorticity at the time index k."""
     th = d["t"][k] * ((1e5 / P) ** E.KAPPA)[:, None, None] - theta0[:, None, None]
-    return F + dvdx - np.gradient(u * cos, W.METRE, axis=-2) / cos + F * stretched(th, lapse)
+    return F + vorticity(d["u"][k], d["v"][k]) + F * stretched(th, lapse)
 
 
 # ── the run ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -330,7 +346,16 @@ def work_out(d):
         rain_slope=round(slope, 3),
     )
     print(f"  condensation in the belts against the run's precipitation: {check}", flush=True)
+    turning = np.array([[rotational(d["u"][k, j], d["v"][k, j]) for j in range(P.size)] for k in range(len(hrs))])
+    d["ur"], d["vr"] = turning[:, :, 0], turning[:, :, 1]
+    print(f"  rotational winds, {time.time() - t0:.0f} s", flush=True)
     rate = np.stack([F * stretched(h, lapse) for h in heat])
+    spin = np.stack(
+        [
+            np.clip(F + vorticity(d["u"][k], d["v"][k]), 0.2 * F, 4 * F) * stretched(heat[k], lapse)
+            for k in range(len(hrs))
+        ]
+    )
     solve = Inversion(lapse)
     maps = np.flatnonzero((hrs >= 0) & (hrs <= LAST_H))
     five, up = int(np.flatnonzero(LEV == 500)[0]), int(np.flatnonzero(LEV == 300)[0])
@@ -343,6 +368,12 @@ def work_out(d):
         z = solve(pv)
         change.append(z[[five, up]])
         if test:
+            left = solve(whole_pv(d, k, theta0, lapse) - carried)
+            z2 = solve(gathered(d, spin, k)[0])
+            near = region & (np.abs(z2[five]) >= 5)
+            print(f"  hour {hrs[k]:3d}, absolute vorticity: r, slope at 500 hPa {np.round(fit(z2[five], left[five], near), 2)}, at 300 "
+                  f"hPa {np.round(fit(z2[up], left[up], near), 2)}; largest {z2[five].max():+.0f} {z2[five].min():+.0f}, {z2[up].max():+.0f} "
+                  f"{z2[up].min():+.0f} m; what is left out: {left[five].std():.0f}, {left[up].std():.0f} m", flush=True)  # fmt: skip
             left = solve(whole_pv(d, k, theta0, lapse) - carried)
             near = region & (np.abs(z[five]) >= 5)
             row = [int(hrs[k])] + [round(x, 2) for lev in (five, up) for x in fit(z[lev], left[lev], near)]
@@ -370,6 +401,146 @@ def run(date, out, workers=3):
         got = dict(ex.map(fetch, [(str(init), h) for h in fetched()]))
     print(f"IFS control {date} 00Z: {len(got)} hours fetched in {time.time() - t0:.0f} s", flush=True)
     np.savez_compressed(out, init=np.datetime64(init, "s"), **work_out(fill(got)))
+
+
+# ── the maps ────────────────────────────────────────────────────────────────────────────────────────────────────────
+DOMAIN = dict(at=(-97, 45), box=(-4.7, 4.7, -2.75, 2.95), towns=())
+CHANGE_LEV = np.array([-120, -90, -60, -40, -20, -10, 10, 20, 40, 60, 90, 120])  # m
+CLIMB = ["#0b6e4f", "#4f9d3a", "#c9b52f", "#f0932b", "#8e44ad", "#4a1d7a"]  # a parcel's colour from the surface up
+CLIMB_P = (950e2, 250e2)
+TAIL = 8  # steps of a parcel's way drawn behind it
+APART = 320.0  # km between the ribbons that set out together
+FINE = 4  # contours drawn from the 1 degree fields refined this many times
+
+
+def ribbons(f):
+    """The parcels drawn, of all those in belts: starts 12 h apart, APART from one another when they are half way."""
+    rng = np.random.default_rng(0)
+    keep = []
+    half = f["lat"].shape[1] // 2
+    x = np.deg2rad(np.stack([f["lat"][:, half], f["lon"][:, half]]))
+    xyz = np.stack([np.cos(x[0]) * np.cos(x[1]), np.cos(x[0]) * np.sin(x[1]), np.sin(x[0])], axis=-1)
+    for s in np.unique(f["start"][f["start"] % 12 == 0]):
+        mine = []
+        for i in rng.permutation(np.flatnonzero(f["start"] == s)):
+            if not mine or (xyz[mine] @ xyz[i]).max() < np.cos(APART / 6371.0):
+                mine.append(i)
+        keep += mine
+    return np.array(keep, int)
+
+
+def finer(a):
+    """A LAT x LON field over the maps' part of the world on a FINE times finer grid -> lat, lon, field."""
+    j = np.arange(np.flatnonzero(LAT == 5.0)[0], LAT.size - 1 + 1e-9, 1.0 / FINE)
+    i = np.arange(0.0, 200.0 + 1e-9, 1.0 / FINE)  # 180W to 20E
+    at = np.meshgrid(j, i, indexing="ij")
+    return LAT[0] + j, LON[0] + i, map_coordinates(a, at, order=3, mode="nearest")
+
+
+def lows(msl):
+    """The storms: sea-level pressure minima below 1004 hPa, deepest of the 7 degrees around -> [(lat, lon, hPa)]."""
+    from scipy.ndimage import gaussian_filter, minimum_filter
+
+    a = gaussian_filter(msl, 1.0, mode=("nearest", "wrap"))
+    j, i = np.nonzero((a == minimum_filter(a, 15, mode=("nearest", "wrap"))) & (a < 1004.0))
+    return [(LAT[y], LON[x], msl[y, x]) for y, x in zip(j, i) if 22 <= LAT[y] <= 75]
+
+
+def frame(f, i, shown, init, out):
+    import cartopy.crs as ccrs
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from matplotlib.colors import LinearSegmentedColormap, Normalize, from_levels_and_colors
+    from scipy.interpolate import make_interp_spline
+
+    import arlib as A
+    import house
+
+    fig, ax = A.map_axes(DOMAIN)
+    h = int(f["hours"][i])
+    v = init + pd.Timedelta(hours=h)
+    shades = plt.get_cmap("RdBu_r")(np.linspace(0.08, 0.92, CHANGE_LEV.size + 1))
+    shades[CHANGE_LEV.size // 2, 3] = 0.0
+    cmap, norm = from_levels_and_colors(CHANGE_LEV, shades, extend="both")
+    lat, lon, z = finer(f["z500"][i] / 10.0)
+    _, _, dz = finer(f["change"][0, i])
+    house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
+    pm = A.shade(ax, lon, lat, dz, CHANGE_LEV, cmap, norm, extend="both")
+    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK, linewidths=1.3, zorder=5)
+    house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
+    A.lines(ax, lon, lat, z - dz / 10.0, [528, 552, 570], colors="#b3261e", linewidths=1.5, linestyles=[(0, (5, 3))], zorder=6)  # fmt: skip
+    # the belts: each parcel's last TAIL steps, coloured by its height, wider towards its present place
+    climb = LinearSegmentedColormap.from_list("climb", CLIMB)
+    high = Normalize(0, 1)
+    pc = ccrs.PlateCarree()
+    segs, col, wid, heads = [], [], [], []
+    for k in shown:
+        n = (h - int(f["start"][k])) // STEP_H
+        if not 1 <= n < f["p"].shape[1]:
+            continue
+        a = max(0, n - TAIL)
+        xy = ax.projection.transform_points(
+            pc, f["lon"][k, a : n + 1].astype(float), f["lat"][k, a : n + 1].astype(float)
+        )[:, :2]
+        s = np.arange(n + 1 - a)
+        fine = np.linspace(0, s[-1], 5 * s[-1] + 1)
+        deg = min(3, s[-1])
+        xy = make_interp_spline(s, xy, k=deg)(fine)
+        up = (CLIMB_P[0] - np.interp(fine, s, f["p"][k, a : n + 1])) / (CLIMB_P[0] - CLIMB_P[1])
+        segs += list(np.stack([xy[:-1], xy[1:]], axis=1))
+        col += list(climb(np.clip(up[1:], 0, 1)))
+        wid += list(0.5 + 2.3 * (fine[1:] + TAIL - s[-1]) / TAIL)
+        heads.append((*xy[-1], *climb(np.clip(up[-1], 0, 1))))
+    wid = np.array(wid)
+    ax.add_collection(LineCollection(segs, colors="white", linewidths=wid + 1.3, zorder=7, capstyle="round", alpha=0.7))
+    ax.add_collection(LineCollection(segs, colors=col, linewidths=wid, zorder=7.1, capstyle="round"))
+    if heads:
+        e = np.array(heads)
+        ax.scatter(e[:, 0], e[:, 1], s=17, c=e[:, 2:], edgecolors="white", linewidths=0.7, zorder=7.2)
+    house.outlines(ax)
+    x0, x1, y0, y1 = (1e6 * b for b in DOMAIN["box"])
+    for la, lo, hpa in lows(f["msl"][i]):
+        x, y = ax.projection.transform_point(lo, la, pc)
+        if x0 + 2e5 < x < x1 - 2e5 and y0 + 2e5 < y < y1 - 2e5:
+            house.halo(ax.text(x, y, "L", fontsize=17, fontweight="bold", color="#b3261e", ha="center", va="center", zorder=9),
+                       ax.text(x, y - 1.9e5, f"{hpa:.0f}", fontsize=9, color="#b3261e", ha="center", va="center", zorder=9))  # fmt: skip
+    A.heading(
+        fig,
+        f"IFS control · {init:%-d %b %Y %HZ} run · hour {h}",
+        f"Warm conveyor belts and the 500 hPa flow, {v:%a %-d %b %HZ}",
+        "Black: 500 hPa height (dam). Shading: what the belts’ heat of the past two days has added to it. "
+        "Dashed red: three of the lines without it.",
+    )
+    A.colour_bar(fig, pm, CHANGE_LEV, "", extend="both")
+    H = fig.get_figheight()
+    cax = fig.add_axes([0.62, 0.46 / H, 0.35, 0.17 / H])
+    cb = fig.colorbar(plt.cm.ScalarMappable(high, climb), cax=cax, orientation="horizontal")
+    at = np.array([900, 700, 500, 300])
+    cb.set_ticks((CLIMB_P[0] / 100 - at) / (CLIMB_P[0] - CLIMB_P[1]) * 100, labels=[f"{x}" for x in at])
+    cax.tick_params(length=0, labelsize=9.6)
+    fig.text(
+        0.03,
+        0.78 / H,
+        "Height change at 500 hPa from the belts’ heat, m",
+        fontsize=10.5,
+        fontweight="semibold",
+        va="center",
+    )
+    fig.text(
+        0.62,
+        0.78 / H,
+        "Air in the belts: pressure, hPa (rising to the right)",
+        fontsize=10.5,
+        fontweight="semibold",
+        va="center",
+    )
+    fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 78, "method": 6})
+    plt.close(fig)
+
+
+def load(path):
+    with np.load(path) as z:
+        return {k: z[k] for k in z.files}
 
 
 def main() -> int:
