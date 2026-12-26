@@ -61,7 +61,11 @@ def anomaly(da: xr.DataArray) -> xr.DataArray:
 def load(data: Path) -> dict:
     out = {}
     with xr.open_dataset(data / "oisst.nc") as ds:
-        full = ds["sst"].sortby("lat").sel(lat=slice(-21, 21), lon=slice(119, 291)).load()
+        cut = ds["sst"].sel(lat=slice(-21, 21), lon=slice(119, 291))  # rows run south to north
+        # a few years at a time: the global file is ~2 GB
+        full = xr.concat(
+            [cut.isel(time=slice(k, k + 48)).load() for k in range(0, cut.sizes["time"], 48)], "time"
+        ).astype("float32")
     out["fine"] = full.assign_coords(time=months(full["time"].values))
     out["oi"] = two_degree(out["fine"])
     for k in ("ersst6", "ersst5"):
