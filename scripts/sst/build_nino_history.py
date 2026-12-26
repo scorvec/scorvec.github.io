@@ -332,7 +332,7 @@ def main() -> int:
         ddates = [d[:7] for d in daily["dates"]]
         import calendar as _cal
 
-        # The bridge starts after the last ERSST month, not after months[-1]: CPC-official ONI/RONI months appended
+        # The Niño boxes' bridge starts after the last ERSST month, not after months[-1]: CPC-official ONI/RONI months appended
         # above carry null regional values, and starting after them would leave the four Niño boxes blank there.
         # Those months get their regional values from the bridge; CPC's ONI/RONI stay where CPC published.
         last_table = f"{df.index[-1]:%Y-%m}"
@@ -368,7 +368,8 @@ def main() -> int:
                 ]
                 both = [(i, v) for i, v in both if v is not None]
                 gaps[k, part] = both[-1][1] - sub[part][both[-1][0]] if both else 0.0
-        for m in sorted({x for x in ddates if x > last_table}):
+        # CPC's newest season can be older than the grid's newest month: the seasons between are estimated too
+        for m in sorted({x for x in ddates if x > min(last_table, official_through or last_table)}):
             idx = [i for i, mm in enumerate(ddates) if mm == m]
             y, mo = int(m[:4]), int(m[5:7])
             if len(idx) < _cal.monthrange(y, mo)[1]:
@@ -387,7 +388,8 @@ def main() -> int:
                         continue
                     val = bridge(k, part, m)
                     sub[part][i] = None if val is None else round(val - gaps[k, part], 2)
-            regional_from = regional_from or last_table
+            if m > last_table:
+                regional_from = last_table
             provisional_from = provisional_from or (official_through or last_table)
     except Exception as _e:  # noqa: BLE001
         print(f"  provisional bridge skipped: {_e}")
