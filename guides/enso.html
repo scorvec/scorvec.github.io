@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>How the El Niño monitor works: daily ONI, RONI and Niño-3.4 · Shawn Corvec</title>
-<meta name="description" content="What each figure of the El Niño monitor shows and how it is made: the daily ONI and RONI estimates and their grading, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the impacts on the Americas.">
+<title>How the El Niño monitor works: ONI, RONI and daily Niño-3.4 · Shawn Corvec</title>
+<meta name="description" content="What each figure of the El Niño monitor shows and how it is made: the ONI and RONI and their grading, the daily Niño-3.4 values, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the impacts on the Americas.">
 <link rel="canonical" href="https://scorvec.com/guides/enso.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
-<meta property="og:title" content="How the El Niño monitor works: daily ONI, RONI and Niño-3.4">
-<meta property="og:description" content="What each figure of the El Niño monitor shows and how it is made: the daily ONI and RONI estimates and their grading, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the impacts on the Americas.">
+<meta property="og:title" content="How the El Niño monitor works: ONI, RONI and daily Niño-3.4">
+<meta property="og:description" content="What each figure of the El Niño monitor shows and how it is made: the ONI and RONI and their grading, the daily Niño-3.4 values, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the impacts on the Americas.">
 <meta property="og:url" content="https://scorvec.com/guides/enso.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -19,8 +19,8 @@
 {
  "@context": "https://schema.org",
  "@type": "TechArticle",
- "headline": "How the El Niño monitor works: daily ONI, RONI and Niño-3.4",
- "description": "What each figure of the El Niño monitor shows and how it is made: the daily ONI and RONI estimates and their grading, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the impacts on the Americas.",
+ "headline": "How the El Niño monitor works: ONI, RONI and daily Niño-3.4",
+ "description": "What each figure of the El Niño monitor shows and how it is made: the ONI and RONI and their grading, the daily Niño-3.4 values, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the impacts on the Americas.",
  "url": "https://scorvec.com/guides/enso.html",
  "inLanguage": "en",
  "author": {
@@ -298,13 +298,13 @@
 <main id="main">
 <article class="topic guide">
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › El Niño monitor</p>
-  <h1>How the El Niño monitor works: daily ONI, RONI and Niño-3.4</h1>
+  <h1>How the El Niño monitor works: ONI, RONI and daily Niño-3.4</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/enso.html">Open the El Niño monitor</a></p>
 <nav class="toc" aria-label="Figures"><dl><dt>SST &amp; indices</dt><dd><a href="#sstmaps">SST anomaly maps</a><a href="#indices">Daily indices, interactive</a><a href="#onironi">ONI vs RONI</a><a href="#elindex">How far east the warm water is</a><a href="#beyond">PDO, IOD, South Atlantic</a></dd><dt>Satellite views</dt><dd><a href="#mur">1 km satellite SST loop</a><a href="#mur34">1 km satellite Niño-3.4</a></dd><dt>Atmospheric response</dt><dd><a href="#soi_h">Southern Oscillation Index: SOI, hourly estimate</a><a href="#soi_f">Southern Oscillation Index: SOI, ensemble forecast</a><a href="#eqsoi">Southern Oscillation Index: Equatorial SOI, observed and forecast</a><a href="#soirec">SOI against the record</a><a href="#soi_seas">Seasonal SOI outlook</a><a href="#mei">MEI.v2 nowcast</a><a href="#ascat">ASCAT wind map</a><a href="#eqwind">Zonal wind Hovmöller</a><a href="#wwb_t">Westerly wind bursts: Tarawa monitor</a><a href="#wwb_o">Westerly wind bursts: Against past onsets</a><a href="#wind10">10 m wind forecast</a></dd><dt>Subsurface</dt><dd><a href="#subtemp">Temperature section</a><a href="#hc">Heat content vs analogs</a><a href="#heatrel">Heat given to the atmosphere</a><a href="#winddown">El Ni&ntilde;o wind-down clock</a><a href="#winddown_atmos">Wind-down clock: the atmosphere</a><a href="#winddown_winds">Wind-down clock: the westerlies moving south</a><a href="#okelvin">Ocean Kelvin waves</a><a href="#xsec">Cross-section vs analogs</a><a href="#cur_map">Surface currents</a><a href="#cur_sec">Undercurrent section</a><a href="#cur_hov">Current Hovmöller</a></dd><dt>Impacts on the Americas</dt><dd><a href="#imp_reg">Regression on Niño-3.4</a><a href="#imp_comp">Composites by event class</a><a href="#imp_obs">Observed composites</a><a href="#imp_super">Super El Niño</a><a href="#imp_asym">Asymmetry</a><a href="#imp_regions">By region</a><a href="#imp_ec">East-based vs central</a><a href="#imp_pdocause">How much does the PDO drive the winter atmosphere?</a></dd></dl></nav>
 <section id="about">
 <h2>The page and its grading</h2>
-<p>Daily estimates of the Oceanic Ni&ntilde;o Index and its warming-era replacement, RONI, ahead of the official monthly
-numbers &mdash; with every Ni&ntilde;o region, the tropical background, the satellite view, the equatorial winds and the
+<p>The Oceanic Ni&ntilde;o Index and its warming-era replacement, RONI, with our estimate of the season CPC has not published
+yet &mdash; and daily values for every Ni&ntilde;o region, the tropical background, the satellite view, the equatorial winds and the
 Southern Oscillation, and the subsurface ocean beneath it all. Computed from source data, updated every morning; one
 figure at a time, picked from the menu.</p>
 <p><b>Grading.</b> Graded on <b>RONI</b>: |RONI|&nbsp;&ge;&nbsp;0.5 El Ni&ntilde;o or La
@@ -332,7 +332,7 @@ itself <b>preliminary for about two weeks</b> before it is archived as final.</p
 the raw material behind every index on the monitor &mdash; animated over the last
 90 days. Global on top, the tropical Pacific below with the Ni&ntilde;o regions
 outlined; each frame is stamped with that day's Ni&ntilde;o-3.4 anomaly, tropical mean
-and &sigma;-scaled relative Ni&ntilde;o-3.4 &mdash; single days, so not ONI or RONI,
+and Ni&ntilde;o-3.4 minus that tropical mean &mdash; single days, so not ONI or RONI,
 which are 3-month means. The panel's buttons also offer two mean-removed
 variants: the
 <b>global-mean-removed</b> field, which strips the uniform background warming
@@ -349,17 +349,15 @@ see which basins the Pacific is warm or cool <i>against</i>.</p>
 <p class="open"><a href="/enso.html#indices">Open this figure</a></p>
 <p>Every index is a daily area-weighted SST average, so today's value exists
 today &mdash; no waiting for the month to close. <b style="color:#24578a">Ni&ntilde;o-3.4</b> (navy)
-is the raw material of ONI; the <b style="color:#a0461c">daily RONI</b> (rust), the daily relative Ni&ntilde;o-3.4,
-subtracts the same day's 20&deg;S&ndash;20&deg;N tropical mean and rescales by the CPC/ECMWF
-&sigma;-factor, so it reads on ONI's &plusmn;0.5&thinsp;&deg;C thresholds. <b>There is no official
-daily RONI</b>: RONI is a 3-month index, and what is drawn here is the daily quantity it is
-built from &mdash; useful because it moves today, not a published number. The
+is the raw material of ONI; <b style="color:#a0461c">Ni&ntilde;o-3.4 minus the tropical mean</b> (rust)
+takes off the same day's 20&deg;S&ndash;20&deg;N mean, a plain subtraction. <b>It is not the official RONI</b>, which is
+only ever a 3-month index and is also rescaled to ONI&rsquo;s variance, so RONI reads somewhat higher. The
 <b style="color:#7a6210">90-day mean</b> (gold) is likewise an estimate of ONI, not ONI itself. The keys above the chart add
 Ni&ntilde;o-1+2 / 3 / 4 and the tropical mean or take a line away; drag to zoom, double-click to reset; <b>Download CSV</b>
 gives every line of the view, shown or not. The grid runs every half degree, the edges of the strengths the page grades
 on (RONI: weak from 0.5, moderate from 1.0, strong from 1.5, very strong from 2.0&thinsp;&deg;C either way), named on the
-left, with the &plusmn;0.5&thinsp;&deg;C thresholds in warm and cool; the area under the relative index deepens with its
-value, and the hover names its strength. Our estimates are dashed (the ONI estimate), the official values solid.
+left, with the &plusmn;0.5&thinsp;&deg;C thresholds in warm and cool; the area under the rust line deepens with its
+value. On the monthly views the hover names RONI&rsquo;s strength. Our estimates are dashed (the ONI estimate), the official values solid.
 <b>Absolute SST</b> adds Ni&ntilde;o-3.4&rsquo;s 1991&ndash;2020 normal (dashed), the box&rsquo;s value minus its anomaly,
 and shades the departure from it, warm above and cool below, so the seasonal cycle and the anomaly show together.</p>
 <p><b>10 years</b> and <b>Since 1970</b> switch to the monthly record: the Ni&ntilde;o boxes from the NOAA ERSSTv6 grid, computed here on the
@@ -368,7 +366,7 @@ latest ERSSTv6 month), with CPC&rsquo;s official ONI and RONI, which are
 3-month values drawn at their centre month; RONI&rsquo;s area is shaded warm above zero and cool below, deeper with its value, and the strong and
 very strong El Ni&ntilde;os are named at their peak (event strengths from the peak ONI, the event table of the
 forecasts page). The note under the chart gives the month where each line switches to OISST. The daily feed itself begins in January 2025.</p>
-<p class="src"><b>Sources.</b> NOAA OISST v2.1 daily &middot; cosine-weighted box means &middot; base 1991&ndash;2020 &middot; RONI scale: per-month &sigma;(ONI)/&sigma;(relative), CPC/ECMWF method &middot; monthly: NOAA ERSSTv6 box means, CPC ONI and RONI</p>
+<p class="src"><b>Sources.</b> NOAA OISST v2.1 daily &middot; cosine-weighted box means &middot; base 1991&ndash;2020 &middot; monthly: NOAA ERSSTv6 box means, CPC ONI and RONI</p>
 </section>
 
 <section id="onironi">

@@ -171,7 +171,7 @@ PRODUCTS = [
                     (
                         "/enso.html",
                         "El Niño monitor",
-                        "Daily ONI and RONI, Niño-region sea surface temperatures, the subsurface and the winds, with SST anomaly maps and animation.",
+                        "ONI and RONI, daily Niño-region sea surface temperatures, the subsurface and the winds, with SST anomaly maps and animation.",
                         "Daily",
                         "ONI, RONI, the subsurface and winds",
                     ),

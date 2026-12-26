@@ -2,7 +2,7 @@
   <div class="page-header">
     <p class="eyebrow">Daily, from NOAA OISST v2.1, anomalies against 1991&ndash;2020</p>
     <h1>El Ni&ntilde;o monitor</h1>
-    <p class="sub" data-now="enso">Daily estimates of the ONI and RONI ahead of the official monthly numbers, with every Ni&ntilde;o region, the winds, the SOI and the ocean beneath.</p>
+    <p class="sub" data-now="enso">CPC&rsquo;s official ONI and RONI and our estimate of the next season, with daily values for every Ni&ntilde;o region, the winds, the SOI and the ocean beneath.</p>
     <div class="chips" id="chips"><div class="chip"><div class="l">Loading daily indices&hellip;</div><div class="v neut">&mdash;</div></div></div>
     <p class="chips-foot"><a href="/topics/roni.html">What these numbers mean</a><button type="button" class="chips-more" id="chipsMore" aria-expanded="false" aria-controls="chips" hidden>More numbers</button></p>
   </div>
@@ -100,7 +100,7 @@
 <p class="chart-sources">NOAA OISST v2.1 (PSL, NCEI fallback) &middot; 1/4&deg; &middot; anomalies vs 1991&ndash;2020 &middot; 90-day animation &middot; daily</p>
 </template>
 <template id="about-indices">
-<p class="chart-sources">NOAA OISST v2.1 daily &middot; cosine-weighted box means &middot; base 1991&ndash;2020 &middot; RONI scale: per-month &sigma;(ONI)/&sigma;(relative), CPC/ECMWF method &middot; monthly: NOAA ERSSTv6 box means, CPC ONI and RONI</p>
+<p class="chart-sources">NOAA OISST v2.1 daily &middot; cosine-weighted box means &middot; base 1991&ndash;2020 &middot; monthly: NOAA ERSSTv6 box means, CPC ONI and RONI</p>
 </template>
 <template id="about-onironi">
 <p class="chart-sources">NOAA CPC ONI and RONI tables (ERSSTv6) &middot; NOAA OISST v2.1 daily for the estimate &middot; base 1991&ndash;2020</p>
@@ -222,9 +222,9 @@
     {
       "@context": "https://schema.org",
       "@type": "WebPage",
-      "name": "El Niño monitor: daily ONI and RONI estimates, Niño indices, SST maps, the SOI and the subsurface",
+      "name": "El Niño monitor: ONI and RONI, daily Niño indices, SST maps, the SOI and the subsurface",
       "url": "https://scorvec.com/enso.html",
-      "description": "Daily estimates of ONI and RONI with interactive Niño-region SST index charts, global and tropical Pacific anomaly maps from NOAA OISST v2.1 and 1 km satellite SST, the SOI and MEI, westerly wind bursts, the TAO/TRITON subsurface, and the impacts of El Niño on the Americas.",
+      "description": "The official ONI and RONI and an estimate of the next season, with interactive daily Niño-region SST index charts, global and tropical Pacific anomaly maps from NOAA OISST v2.1 and 1 km satellite SST, the SOI and MEI, westerly wind bursts, the TAO/TRITON subsurface, and the impacts of El Niño on the Americas.",
       "image": "https://scorvec.com/assets/sst/roni.webp",
       "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec", "url": "https://scorvec.com/"},
       "author": {"@id": "https://scorvec.com/#person"},
@@ -253,7 +253,7 @@ window.STAGE = {
             // the convection and wave views live on the tropical waves page
             olr: "/tropical-waves.html#olr", waves: "/tropical-waves.html#waves", trackers: "/tropical-waves.html#trackers", kelvin: "/tropical-waves.html#kelvin"},
   groups: [
-  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, RONI, ONI estimate"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","daily, beyond ENSO"]]},
+  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, with and without the tropical mean"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","daily, beyond ENSO"]]},
   {label: "1 km satellite SST", ico: "\u{1F6F0}", items: [["mur","1 km satellite SST loop","cold tongue since onset"],["mur34","1 km satellite Niño-3.4","against OISST"]]},
   {label: "Atmospheric response", ico: "\u{1F32C}", items: [["soi","Southern Oscillation Index","hourly, forecast, equatorial"],["soirec","SOI against the record","monthly and daily records"],["soi_seas","Seasonal SOI outlook","SEAS5, SOI and Equatorial SOI"],["mei","MEI.v2 nowcast","daily, analogs, history"],["ascat","ASCAT wind map","scatterometer, daily"],["eqwind","Zonal wind Hovmöller","equatorial strip, since 1 March"],["wwb","Westerly wind bursts","Tarawa monitor, past onsets"],["wind10","10 m wind forecast","ensembles and single runs, to day 15"],["heatrel","Heat given to the atmosphere","surface heat fluxes, against past El Niños"]]},
   {label: "Subsurface", ico: "\u{1F30A}", items: [["subtemp","Temperature section","TAO/TRITON, raw and detrended"],["hc","Heat content vs analogs","0–300 m, 1997 · 2015 · 2023"],["winddown","El Niño wind-down clock","peak, discharge, end against past events"],["okelvin","Ocean Kelvin waves","sea level, arrival dates"],["xsec","Cross-section vs analogs","same week of each event"],["cur_map","Surface currents","tropical Pacific"],["cur_sec","Undercurrent section","zonal current with depth"],["cur_hov","Current Hovmöller","equatorial strip"]]},
@@ -485,8 +485,8 @@ window.loadPlotly = function () {
   // Daily views (3 months, 1 year, the whole daily feed) draw enso_daily.json; the long views (10 years, since
   // 1970) draw the MONTHLY history in nino_history.json (ERSSTv6 Niño box means, then OISST monthly means, with
   // CPC's official ONI and RONI), fetched the first time one is picked. Warm grey panel, a grey grid every half degree (the
-  // edges of the strengths RONI is graded on, named on the left), the ±0.5 thresholds in warm and cool, the relative
-  // index (RONI on the long views) over an area that deepens with its value, our estimates dashed, the keys above
+  // edges of the strengths RONI is graded on, named on the left), the ±0.5 thresholds in warm and cool, Niño-3.4
+  // less the tropical mean (RONI on the long views) over an area that deepens with its value, our estimates dashed, the keys above
   // the plot (HTML, so on a phone they wrap instead of growing the plot), end labels in ink beside a dot of the
   // line's colour, unified hover with the strength in words.
   // a warm grey panel with a darker grey grid; labels in the darker inks
@@ -726,7 +726,7 @@ window.loadPlotly = function () {
     loadPlotly().then(function (P) { return P.react("dailyChart", data, L, CONFIG); })
       .then(spreadLabels, function () { note("The chart library (cdn.jsdelivr.net) could not be loaded; reload the page to try again."); });
   }
-  // end labels of lines that finish close together (RONI and the ONI estimate, ~0.07 apart) were printed on top of
+  // end labels of lines that finish close together were printed on top of
   // each other: once Plotly has the y scale, push them apart to at least 15 px (the end labels alone: left-anchored
   // on the x axis, where the band and event labels are not)
   function spreadLabels(gd) {
@@ -751,15 +751,15 @@ window.loadPlotly = function () {
     var i0 = state.range === "all" ? 0 : Math.max(0, n - state.range);
     var x = dates.slice(i0);
     function s(k) { return D[k].slice(i0); }
-    var n34 = s("nino34_abs"), norm = normalOf(n34, s("nino34")), rd = s("roni_d");
+    var n34 = s("nino34_abs"), norm = normalOf(n34, s("nino34")), rel = s("rel");
     var traces = abs ? between("nino34", x, n34, norm).concat([
         line("nino34", x, n34, "Niño-3.4", RC.nino34, { width: 2.4 }),
         line("normal", x, norm, "Niño-3.4 normal (1991–2020)", RC.normal, { dash: "dash", width: 1.6, short: "Normal" }),
         line("nino4", x, s("nino4_abs"), "Niño-4", RC.nino4, { hidden: true }),
         line("nino3", x, s("nino3_abs"), "Niño-3", RC.nino3, { hidden: true }),
         line("nino12", x, s("nino12_abs"), "Niño-1+2", RC.nino12, { hidden: true })
-      ]) : fills("roni", x, rd).concat([
-        line("roni", x, rd, "RONI, day by day", RC.roni, { width: 2.6, graded: true, short: "Daily RONI" }),
+      ]) : fills("rel", x, rel).concat([
+        line("rel", x, rel, "Niño-3.4 minus the tropical mean", RC.roni, { width: 2.6, short: "Minus tropics" }),
         line("oni", x, s("oni90"), "ONI estimate (90-day)", RC.oni, { hidden: true, width: 2.2, dash: "dash", short: "ONI est." }),
         line("nino34", x, s("nino34"), "Niño-3.4", RC.nino34, { width: 1.6 }),
         line("nino4", x, s("nino4"), "Niño-4", RC.nino4, { hidden: true }),
@@ -768,9 +768,10 @@ window.loadPlotly = function () {
         line("trop", x, s("trop"), "Tropical mean (20°S–20°N)", RC.trop, { hidden: true, dash: "dot", width: 1.6, short: "Tropics" })
       ]);
     var lastX = x[x.length - 1], p = prelim(lastX);
-    render(traces, x[0], lastX, false, { shapes: p.shapes, ann: p.ann, ends: abs ? ["nino34"] : ["roni", "oni", "nino34"],
+    render(traces, x[0], lastX, false, { shapes: p.shapes, ann: p.ann, ends: abs ? ["nino34"] : ["rel", "oni", "nino34"],
                                          edge: p.shapes.length ? state.data.final_through : null });
-    note(p.shapes.length ? "The shaded strip on the right is preliminary OISST, final after about two weeks." : "");
+    note((abs ? "" : "Niño-3.4 minus the tropical mean is a daily value, not the official RONI, which is a 3-month index. ") +
+         (p.shapes.length ? "The shaded strip on the right is preliminary OISST, final after about two weeks." : ""));
   }
   function drawMonthly() {
     if (!HIST) {
