@@ -1,19 +1,48 @@
 name: NeuralGCM twin runs
 
-# scripts/strat/wave_twins_ai.py: Google's NeuralGCM (weights CC BY-SA 4.0, public bucket, anonymous) from ERA5 starts.
-# Nothing is committed. Dispatch only.
+# scripts/strat/wave_twins_ai.py: Google's NeuralGCM (weights CC BY-SA 4.0, public bucket, anonymous) from ERA5 starts
+# (public ARCO store, anonymous). Small daily maps are kept as artifacts; nothing is committed. Dispatch only.
 on:
   workflow_dispatch:
+    inputs:
+      dates:
+        description: 'Start dates, YYYY-MM-DD, comma-separated'
+        required: true
+      jobs:
+        description: 'Jobs to share them among'
+        default: '10'
+      v2:
+        description: 'Also print which layers NeuralGCM v2 runs on'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  probe:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      NAME: models/v2.0_coupled_atm_ocean_1_4_deg
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          DATES: ${{ inputs.dates }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          python3 -c "
+          import json, os
+          d, n = os.environ['DATES'].split(','), int(os.environ['JOBS'])
+          parts = [{'part': i, 'dates': ','.join(d[i::n])} for i in range(n) if d[i::n]]
+          print('matrix=' + json.dumps({'include': parts}))" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,6 +51,43 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - run: pip install --quiet neuralgcm xarray "zarr>=3" gcsfs
+      - env:
+          DATES: ${{ matrix.dates }}
+        run: python scripts/strat/wave_twins_ai.py --dates "$DATES" --out out
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ngcm_${{ matrix.part }}
+          path: out/
+          retention-days: 30
+
+  v2:
+    if: ${{ inputs.v2 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - run: pip install --quiet "neuralgcm @ git+https://github.com/neuralgcm/neuralgcm" gcsfs "jax<0.12"
-      - run: python -c "import gcsfs, os; gcsfs.GCSFileSystem(token='anon').get('neuralgcm/' + os.environ['NAME'], 'model', recursive=True)"
-      - run: python scripts/strat/wave_twins_ai.py --model "$PWD/model"
+      - run: |
+          python - <<'EOF'
+          import collections, gcsfs, jax
+          from flax import nnx
+          from terrax.core import checkpointing
+          gcsfs.GCSFileSystem(token="anon").get("neuralgcm/models/v2.0_coupled_atm_ocean_1_4_deg", "model", recursive=True)
+          model = checkpointing.load_model_checkpoint("model")
+          seen = collections.defaultdict(set)
+          for path, v in nnx.to_flat_state(nnx.state(model)):
+              x = v.get_value() if hasattr(v, "get_value") else v
+              for f in jax.tree.leaves(x, is_leaf=lambda q: hasattr(q, "axes")):
+                  for c in getattr(f, "axes", {}).values():
+                      if type(c).__name__ in ("SigmaLevels", "HybridLevels"):
+                          seen[type(c).__name__, c.shape].add(".".join(map(str, path[:4])))
+          for k, v in seen.items():
+              print("LAYERS", k, len(v), sorted(v)[:40])
+          for name, part in nnx.iter_modules(model):
+              if any(w in type(part).__name__ for w in ("PrimitiveEq", "Dycore", "Dynamic")):
+                  print("CORE", ".".join(map(str, name)), type(part).__name__, repr(part)[:600].replace("\n", " "))
+          EOF
