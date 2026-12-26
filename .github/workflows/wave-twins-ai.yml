@@ -1,0 +1,35 @@
+name: NeuralGCM twin runs
+
+# scripts/strat/wave_twins_ai.py: Google's NeuralGCM (weights CC BY-SA 4.0, public bucket, anonymous) from ERA5 starts.
+# Nothing is committed. Dispatch only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - v1/deterministic_2_8_deg.pkl
+          - v1/deterministic_1_4_deg.pkl
+          - v1/stochastic_1_4_deg.pkl
+          - v1_precip/stochastic_precip_2_8_deg.pkl
+          - v1_precip/stochastic_evap_2_8_deg.pkl
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/strat/wave_twins_ai.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet neuralgcm xarray "zarr>=3" gcsfs
+      - env:
+          MODEL: ${{ matrix.model }}
+        run: python scripts/strat/wave_twins_ai.py probe --model "$MODEL"
