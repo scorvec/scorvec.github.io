@@ -18,9 +18,7 @@ Each figure's explanation lives in the page's methods page (/guides/, scripts/si
 
 from __future__ import annotations
 
-import json
 import re
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -59,11 +57,11 @@ PAGES = [
         slug="forecasts",
         out="enso-forecasts.html",
         active="A_FORECASTS",
-        title="ENSO Forecasts &mdash; How Strong, When, How East-Based &middot; Shawn Corvec",
-        desc="The El Niño outlook of five C3S seasonal systems in plain language: every member, the odds of each peak "
-        "strength on ONI and RONI, and how east-based it will be.",
+        title="ENSO Forecasts &mdash; the C3S El Niño Plume &middot; Shawn Corvec",
+        desc="The latest El Niño and La Niña forecast of five C3S seasonal models: every member, the chance of each "
+        "strength, how the forecast has changed and how it compares with past El Niños.",
         canonical="https://scorvec.com/enso-forecasts.html",
-        image="https://scorvec.com/assets/sst/c3s_nino34.webp",
+        image="https://scorvec.com/assets/sst/charts/enso_plume_n34.webp",
     ),
     dict(
         slug="circulation",
@@ -157,14 +155,6 @@ def assemble(page: dict) -> str:
     return head + nav + body + foot
 
 
-def enso_exclude_json() -> str:
-    """The systems the ENSO forecasts page leaves out (enso_models.py, the one list), as a JSON array."""
-    sys.path.insert(0, str(HERE))
-    from enso_models import EXCLUDE_SYSTEMS
-
-    return json.dumps(sorted(EXCLUDE_SYSTEMS), ensure_ascii=False)
-
-
 def render_all(tokens: dict, site_root, only: list[str] | None = None) -> list[Path]:
     """Write every page into site_root, stamping the non-TAO data tokens.
     `tokens` = {cache, sst_day, roni_month} (pre-formatted strings).
@@ -183,7 +173,6 @@ def render_all(tokens: dict, site_root, only: list[str] | None = None) -> list[P
         for tok, key in (("__CACHE__", "cache"), ("__SST_DAY__", "sst_day"), ("__RONI_MONTH__", "roni_month")):
             if key in tokens:
                 html = html.replace(tok, tokens[key])
-        html = html.replace("__ENSO_EXCLUDE__", enso_exclude_json())
         out = site_root / page["out"]
         out.write_text(html, encoding="utf-8")
         written.append(out)

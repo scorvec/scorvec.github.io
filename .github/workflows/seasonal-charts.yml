@@ -1,9 +1,9 @@
 name: Seasonal page charts (no data access)
 
-# Draws the seasonal page's time-series and city charts and the ENSO forecasts page's charts as still figures from the JSON the pages already publish
-# (scripts/sst/stills_seasonal.py -> assets/sst/charts + assets/sst/data/seasonal_charts.json). Nothing is downloaded,
-# so it runs outside the `seas5` concurrency group, after each workflow that writes one of those files. A set whose
-# inputs have not changed is left alone, so most firings after the daily El Niño monitor commit nothing.
+# Draws the seasonal page's time-series and city charts and the ENSO forecasts page's charts as still figures from the
+# JSON the pages already publish (scripts/sst/stills_seasonal.py -> assets/sst/charts + assets/sst/data/
+# seasonal_charts.json). Nothing is downloaded, so it runs outside the `seas5` concurrency group, after each workflow
+# that writes one of those files. A set whose inputs have not changed is left alone.
 # `workflow_run` matches workflow NAMES: renaming one of these unhooks it here.
 
 on:

@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>How ENSO forecasts from C3S and CanSIPS are combined: methods · Shawn Corvec</title>
-<meta name="description" content="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to twelve months, ONI and RONI, the peak-strength odds and their calibration test, the east and central indices and the verdict&#x27;s tests, the first-month check, and the static figure.">
+<meta name="description" content="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to twelve months, Niño-3.4, ONI and RONI, the strength odds and their calibration test, the observed record beside each chart, and the base periods.">
 <link rel="canonical" href="https://scorvec.com/guides/enso-forecasts.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="author" content="Shawn Corvec">
 <meta property="og:type" content="article">
 <meta property="og:title" content="How ENSO forecasts from C3S and CanSIPS are combined: methods">
-<meta property="og:description" content="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to twelve months, ONI and RONI, the peak-strength odds and their calibration test, the east and central indices and the verdict&#x27;s tests, the first-month check, and the static figure.">
+<meta property="og:description" content="What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to twelve months, Niño-3.4, ONI and RONI, the strength odds and their calibration test, the observed record beside each chart, and the base periods.">
 <meta property="og:url" content="https://scorvec.com/guides/enso-forecasts.html">
 <meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
 <meta property="og:site_name" content="Shawn Corvec">
@@ -20,7 +20,7 @@
  "@context": "https://schema.org",
  "@type": "TechArticle",
  "headline": "How ENSO forecasts from C3S and CanSIPS are combined: methods",
- "description": "What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to twelve months, ONI and RONI, the peak-strength odds and their calibration test, the east and central indices and the verdict's tests, the first-month check, and the static figure.",
+ "description": "What each figure of the ENSO forecasts page shows and how it is made: the five C3S systems, CanSIPS on to twelve months, Niño-3.4, ONI and RONI, the strength odds and their calibration test, the observed record beside each chart, and the base periods.",
  "url": "https://scorvec.com/guides/enso-forecasts.html",
  "inLanguage": "en",
  "author": {
@@ -300,7 +300,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › ENSO forecasts page</p>
   <h1>How ENSO forecasts from C3S and CanSIPS are combined: methods</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/enso-forecasts.html">Open the ENSO forecasts page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#brief">The outlook in brief</a><a href="#plume">How strong will it get?</a><a href="#year">The next twelve months</a><a href="#flavour">How east-based will it be?</a><a href="#changes">How has the forecast changed?</a><a href="#history">How does it compare with past El Ni&ntilde;os?</a><a href="#static">The static figure</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>The figures</dt><dd><a href="#plume">Latest forecast</a><a href="#odds">How strong could it get?</a><a href="#year">The next twelve months</a><a href="#changes">How the forecast has changed</a><a href="#history">Compared with past El Ni&ntilde;os</a><a href="#where">Where the warm water sits</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>The page uses five of the seasonal forecast systems that the Copernicus Climate Change Service (C3S) collects:
@@ -311,17 +311,42 @@ site, for the same reason. Each model&rsquo;s anomaly is its
 forecast minus its own 1993&ndash;2016 hindcast average for the same start month and lead, which removes each
 model&rsquo;s drift and bias before anything is compared. The issue shown is the newest month for which at least four of the
 systems shown have published.</p>
-<p>The multi-model average weights each model equally, and so do the shaded spreads and every probability on this
+<p>The average of all models weights each model equally, and so does every probability on this
 page: NCEP&rsquo;s CFSv2, with about 120 members, counts the same as CanSIPS with 40.</p>
+</section>
+
+<section id="measures">
+<h2>Ni&ntilde;o-3.4, ONI and RONI</h2>
+<p><b>Ni&ntilde;o-3.4</b> is the sea-surface temperature of the central Pacific (5&deg;N&ndash;5&deg;S, 170&ndash;120&deg;W) as a
+departure from its average for the month. <b>Relative Ni&ntilde;o-3.4</b> takes away the departure of the whole tropics
+(20&deg;S&ndash;20&deg;N), so that general ocean warming does not count as El Ni&ntilde;o, and is rescaled month by month to
+keep the same thresholds. The 3-month averages of the two are the <b>ONI</b> and <b>RONI</b>; NOAA CPC made RONI its official ENSO
+index in February 2026. El Ni&ntilde;o starts at +0.5&nbsp;&deg;C; +1.0 is moderate, +1.5 strong and +2.0 very strong.</p>
+<p><b>The observed line.</b> Monthly charts use NOAA&rsquo;s satellite-based OISST, complete months only; a month with days that are
+still preliminary is drawn open. The models start close to this value. NOAA&rsquo;s other record, ERSSTv6, runs cooler in this
+event: in November 2026 OISST had Ni&ntilde;o-3.4 at +3.3&nbsp;&deg;C and ERSSTv6 at +2.8. The official ONI and RONI are built on
+ERSSTv6, so the past-events chart, which uses them, can show a jump from the last observed value to the forecast.</p>
+<p><b>Base periods.</b> Forecasts and monthly observations are departures from 1991&ndash;2020: each model is first taken against
+its own 1993&ndash;2016 hindcast, then moved by the observed difference between the two periods for that calendar month,
+0.1&nbsp;&deg;C or less. CPC&rsquo;s ONI uses 30-year bases that shift every five years. Its values since 2011 match
+1996&ndash;2025, about 0.07&nbsp;&deg;C above the same data on 1991&ndash;2020.</p>
 </section>
 
 <h2>The figures</h2>
 
-<section id="brief">
-<h3>The outlook in brief</h3>
-<p class="open"><a href="/enso-forecasts.html#brief">Open this figure</a></p>
-<p>The odds in the brief are the share of members whose own peak (the highest of the four three-month averages
-lying wholly inside the six months) reaches each level, each model weighted equally. Raw ensemble shares are often
+<section id="plume">
+<h3>Latest forecast</h3>
+<p class="open"><a href="/enso-forecasts.html#plume">Open this figure</a></p>
+<p>Each thin line is one member of one model, in that model&rsquo;s colour. The thicker line of the same colour is the
+model&rsquo;s average, and the heavy navy line is the average of all models. Values are monthly.</p>
+<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts (contains modified Copernicus Climate Change Service information 2026); observed: NOAA OISST v2.1.</p>
+</section>
+
+<section id="odds">
+<h3>How strong could it get?</h3>
+<p class="open"><a href="/enso-forecasts.html#odds">Open this figure</a></p>
+<p>The share of members whose own peak (the highest of the 3-month averages lying wholly inside the six months)
+reaches each level, each model weighted equally. Raw ensemble shares are often
 overconfident or biased, so they were tested on the same models&rsquo; hindcasts for each start month,
 1993&ndash;2016, built exactly as the forecast is (each member against its model&rsquo;s own hindcast average,
 leaving out the year being verified) and verified against CPC&rsquo;s official ONI and RONI over the same four
@@ -330,30 +355,7 @@ a rescaled spread: three numbers per index), fitted with each year left out in t
 probability skill score over +0.5, +1.0, +1.5, +2.0 and +2.5&nbsp;&deg;C, with a 95% block-bootstrap interval and
 a permutation test. Calibrated odds replace the raw shares only if they score better with the interval above zero
 and p below 0.05/24, allowing for the 24 tests (twelve start months, two indices).</p>
-<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts (contains modified Copernicus Climate Change Service information 2026); observed ONI and RONI from NOAA CPC.</p>
-</section>
-
-<section id="plume">
-<h3>How strong will it get?</h3>
-<p class="open"><a href="/enso-forecasts.html#plume">Open this figure</a></p>
-<p>Every model&rsquo;s average forecast, their combined average in bold, and the spread of all
-members as a shaded fan, with the observed index leading in from the left.</p>
-<p>ONI is the three-month running mean of the Ni&ntilde;o-3.4 anomaly (5&deg;N&ndash;5&deg;S, 170&ndash;120&deg;W).
-RONI is the Ni&ntilde;o-3.4 anomaly minus the 20&deg;S&ndash;20&deg;N average anomaly, rescaled month by month so
-it keeps ONI&rsquo;s thresholds. NOAA CPC made RONI its official ENSO index in February 2026. The observed values
-are CPC&rsquo;s published tables; CPC revises them for up to two months, and months after its latest value are
-estimated from NOAA OISST daily data, which is itself preliminary for about two weeks. Those months are drawn with
-open markers. The observed line is averaged as the forecast is: CPC&rsquo;s ONI or RONI beside 3-month means, the
-month&rsquo;s own Ni&ntilde;o-3.4 or relative Ni&ntilde;o-3.4 (ERSSTv6, then OISST) beside monthly values. A 3-month mean is
-drawn only where all three months exist, so those lines stop one month early. The first forecast 3-month
-mean includes the month before the issue, taken from OISST. The forecasts and the monthly observations sit on the
-1991&ndash;2020 base: each model is first taken against its own 1993&ndash;2016 hindcast, then moved by the observed difference between the two
-periods&rsquo; averages for that calendar month, 0.1&nbsp;&deg;C or less. CPC&rsquo;s ONI is on 30-year bases that shift every five years. Its values
-since 2011 match 1996&ndash;2025, which puts them about 0.07&nbsp;&deg;C above the same data on 1991&ndash;2020, and 0.02 to
-0.14&nbsp;&deg;C above it over the past year. A fixed-base ONI can run well above CPC&rsquo;s: from April&ndash;June to July&ndash;September
-2026, this site&rsquo;s fixed-base OISST estimate ran 0.06&ndash;0.39&nbsp;&deg;C above CPC&rsquo;s ONI, while the two
-RONIs agreed to within 0.08&nbsp;&deg;C. RONI is the fairer comparison with what CPC publishes.</p>
-<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts; each model&rsquo;s anomaly is taken against its own 1993&ndash;2016 hindcast. Months 7&ndash;12: CanSIPS from ECCC&rsquo;s Datamart, Data Source: Environment and Climate Change Canada. Observed: ONI and RONI from NOAA CPC; monthly Ni&ntilde;o-3.4 is the NOAA ERSSTv6 box mean computed here (CPC&rsquo;s monthly regional table froze in August 2026); open circles are this site&rsquo;s OISST v2.1 estimate for months not yet in those records.</p>
+<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts.</p>
 </section>
 
 <section id="year">
@@ -364,97 +366,40 @@ publishes the same 40-member forecast for twelve on its MSC Datamart, posted on 
 with its full 1990&ndash;2020 hindcast. That copy is read directly, each of its two models (GEM5.2-NEMO, members
 1&ndash;20, and CanESM5, 21&ndash;40) is taken against its own 1993&ndash;2016 hindcast for the same start month and
 lead, exactly as for the C3S systems, and the Ni&ntilde;o-3.4 box and the 20&deg;S&ndash;20&deg;N average for RONI
-use ocean cells only (the Datamart&rsquo;s sea temperature is filled over land). On the plume, CanSIPS alone
-continues past month six, drawn dashed over a shaded band, and the multi-model average and fan stop where the other
-systems stop.</p>
-<p>Canada&rsquo;s CanSIPS is the one system here that runs for a full year: 40 members from two
+use ocean cells only (the Datamart&rsquo;s sea temperature is filled over land).</p>
+<p>The shading holds the middle 80% and the middle half of the members. Canada&rsquo;s CanSIPS is the one system here that runs for a full year: 40 members from two
 models, read straight from Environment and Climate Change Canada. The other systems stop at six months, so
 <b>everything after month six is one model&rsquo;s view, not a multi-model forecast</b>, and is shaded to say so.</p>
-<p class="src"><b>Sources.</b> CanSIPS (GEM5.2-NEMO + CanESM5) from ECCC&rsquo;s MSC Datamart, each model against its own 1993&ndash;2016 hindcast. Data Source: Environment and Climate Change Canada. Observed: ONI and RONI from NOAA CPC; monthly Ni&ntilde;o-3.4 is the NOAA ERSSTv6 box mean computed here.</p>
-</section>
-
-<section id="flavour">
-<h3>How east-based will it be?</h3>
-<p class="open"><a href="/enso-forecasts.html#flavour">Open this figure</a></p>
-<p>El Ni&ntilde;os differ in where the warmth sits. <b>East-based</b> events, like 1982&ndash;83 and
-1997&ndash;98, warm the eastern Pacific all the way to the coast of South America. <b>Central-Pacific</b> events, like
-2009&ndash;10, keep the warmth near the date line. The two index numbers below, <b>E</b> for the eastern Pacific and
-<b>C</b> for the central Pacific (Takahashi and others, 2011), measure each in standard deviations of their normal
-variability, so the same scale places this forecast among every El Ni&ntilde;o since 1950.</p>
-<p>Following Takahashi, Montecinos, Goubanova and Dewitte (2011, <i>Geophysical Research Letters</i> 38, L10704):
-the two leading patterns (EOFs) of monthly sea-surface temperature anomalies over 10&deg;S&ndash;10&deg;N,
-140&deg;E&ndash;80&deg;W (Takahashi et al. used HadISST between the coasts), from NOAA ERSSTv6 on a fixed 1991&ndash;2020 base, trained on 1979&ndash;2020.
-The first is a basin-wide warming (66% of the variance), the second an east&ndash;west seesaw
-(14%). Rotating them by 45&deg; gives E = (PC1 &minus; PC2)/&radic;2 and C = (PC1 + PC2)/&radic;2,
-each in standard deviations. Every month since 1950 is projected on the same two patterns.</p>
-<p>Each model member&rsquo;s forecast anomaly field (C3S&rsquo;s own anomaly product, same hindcast base as above)
-is moved onto the 1991&ndash;2020 base using the observed difference between the two climatologies (a few
-hundredths of a degree) and projected on the observed patterns. On this page an event or a member is
-<b>east-based</b> when E exceeds C by at least 1, <b>central</b> when C exceeds E by at least 1, and <b>basin-wide</b>
-in between. With that rule 1982&ndash;83 and 1997&ndash;98 are east-based; 1972&ndash;73, 1991&ndash;92,
-2015&ndash;16 and 2023&ndash;24 basin-wide; 2002&ndash;03, 2004&ndash;05 and 2009&ndash;10 central. The impacts study on the
-<a href="/enso.html#imp_ec">El Ni&ntilde;o monitor</a> classes thousands of CMIP6 winters by the same rule on the same
-observed patterns; for those 65-year model runs it takes each winter&rsquo;s anomalies from the other winters within
-&plusmn;10 years, so that the models&rsquo; forced warming does not move winters between classes.</p>
-<p>The <b>centre of the warming</b> is the anomaly-weighted mean longitude of the stretch of the equator
-(2&deg;S&ndash;2&deg;N, smoothed over 10&deg; of longitude) that is within 30% of the warmest point. A bare
-maximum jumps between two near-equal humps: December&ndash;February 2023&ndash;24 reads 102&deg;W by its
-maximum but 131&deg;W this way.</p>
-<p><b>How the verdict is decided.</b> A class is named only when three things hold: the models, counted once each,
-agree on the direction of E minus C (one-sample t-test against zero, p &lt; 0.05); at least two-thirds of the
-members fall in the class; and all models but at most one have their average in it. A significant lean that
-misses the other two tests is reported as a lean, and anything else as a split. How well the models forecast the
-east&ndash;central balance has not been verified here.</p>
-<p>Every C3S forecast starts from the ocean on the first of its issue month, so its first month can be checked
-against the ocean while the month is still running. Each day, NOAA OISST daily anomalies (1991&ndash;2020 base)
-are averaged into the same 2&deg; cells, projected on the same two patterns, and compared with each model&rsquo;s
-forecast for that month. The observed track on the charts switches from ERSSTv6 to OISST after ERSST&rsquo;s last
-settled month, because ERSST&rsquo;s newest month is provisional; over 1982&ndash;2025 the two agree closely in
-E and C (correlation 0.985 and 0.982, mean difference under 0.01), although in mid-2026 OISST reads the coastal
-warming about 0.4&ndash;0.5 higher in E than ERSST&rsquo;s provisional months.</p>
-<p><b>First-month-corrected</b> shifts each model&rsquo;s members in E and C by that model&rsquo;s first-month
-error. Whether that error persists was tested on each model&rsquo;s own hindcasts for the same start month
-(1993&ndash;2016, raw sea-surface temperature, anomalies against the hindcast mean exactly as C3S takes them for the
-forecast), verified against ERSSTv6: the correction is weighted by how much of the first-month error carried
-forward, pooled over the models and fitted with each verified year left out.</p>
-<p>The page leads with the ocean as observed; the forecast as issued and the first-month-corrected forecast are
-shown side by side, neither ahead of the other. A linear regression of the observed E and C on each model&rsquo;s
-E and C, lead by lead and cross-validated the same way, was also tested.</p>
-<p><b>Caveat.</b> On the fixed base, the western Pacific&rsquo;s faster warming puts a slow upward drift into C
-(+0.16 standard deviations per decade since 1950) and very little into E
-(+0.03), so events from the 1950s to 1970s sit a little lower on C than they would
-against their own era&rsquo;s climate.</p>
-<p class="src"><b>Sources.</b> E and C from NOAA ERSSTv6 (1979&ndash;2020 patterns, fixed 1991&ndash;2020 base); forecast: C3S member anomalies projected on the same patterns.</p>
+<p class="src"><b>Sources.</b> CanSIPS (GEM5.2-NEMO + CanESM5) from ECCC&rsquo;s MSC Datamart. Data Source: Environment and Climate Change Canada. Observed: NOAA OISST v2.1.</p>
 </section>
 
 <section id="changes">
-<h3>How has the forecast changed?</h3>
+<h3>How the forecast has changed</h3>
 <p class="open"><a href="/enso-forecasts.html#changes">Open this figure</a></p>
-<p>One line for each monthly issue: the average of all models, with the middle 80% of members
-shaded around the newest issues. Older issues are paler. Click an issue in the legend to hide or show it. Each
-line starts at the issue&rsquo;s own first month; in the 3-month view that first point includes the observed month before
-it, from OISST.</p>
-<p>Two observed lines are drawn because the records disagree in this event. The solid one is CPC&rsquo;s official index
-(or ERSSTv6 in the monthly view); the dotted one is NOAA&rsquo;s satellite-based OISST. In November 2026 OISST had
-Ni&ntilde;o-3.4 at +3.3&nbsp;&deg;C and ERSSTv6 at +2.8. The models start close to the satellite value, so OISST is the
-fairer check on how a forecast did.</p>
-<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts, successive monthly issues. Observed: NOAA CPC, ERSSTv6 and OISST v2.1.</p>
+<p>One line for each of the last twelve monthly issues: the average of all models, starting at the issue&rsquo;s own first month.
+Older issues are paler and the newest is in orange. The black line is what was observed.</p>
+<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts, successive monthly issues; observed: NOAA OISST v2.1.</p>
 </section>
 
 <section id="history">
-<h3>How does it compare with past El Ni&ntilde;os?</h3>
+<h3>Compared with past El Ni&ntilde;os</h3>
 <p class="open"><a href="/enso-forecasts.html#history">Open this figure</a></p>
-<p>Each line is one year of the observed index, January to December. The strong and very strong
-El Ni&ntilde;os are drawn in colour; weaker ones can be added from the legend. This year is in bold black, and the
-dashed line continues it with this issue&rsquo;s forecast.</p>
-<p class="src"><b>Sources.</b> NOAA CPC&rsquo;s published ONI and RONI; months after CPC&rsquo;s latest value are estimated from NOAA OISST and marked provisional.</p>
+<p>The ONI or RONI of this event and of five strong El Ni&ntilde;os, from the January of the year each began to the July after.
+Each point is a 3-month average, plotted at its middle month. Observed values are CPC&rsquo;s published tables, which CPC revises
+for up to two months; a season it has not yet published is estimated here. The dashed line is this issue&rsquo;s forecast; its first
+value includes the observed month before the issue, from OISST.</p>
+<p class="src"><b>Sources.</b> NOAA CPC&rsquo;s published ONI and RONI; Copernicus C3S seasonal forecasts.</p>
 </section>
 
-<section id="static">
-<h3>The static figure</h3>
-<p>The same forecast as a four-panel image (Ni&ntilde;o-3.4 and relative Ni&ntilde;o-3.4, monthly and
-three-month), for saving or sharing:</p>
-<a href="/assets/sst/c3s_nino34.webp"><img src="/assets/sst/c3s_nino34.webp" loading="lazy" alt="Static four-panel C3S multi-model ENSO forecast figure" width="1512" height="1164"></a>
+<section id="where">
+<h3>Where the warm water sits</h3>
+<p class="open"><a href="/enso-forecasts.html#where">Open this figure</a></p>
+<p>The sea-surface temperature departure averaged over 2&deg;S&ndash;2&deg;N, from the western Pacific to the coast of South America:
+the forecast for the season of the peak, the range of the models&rsquo; averages, the last seven days (OISST) and the same season in
+three past El Ni&ntilde;os (ERSSTv6). El Ni&ntilde;os differ in where the warmth sits. <b>East-based</b> events, like
+1997&ndash;98, warm the eastern Pacific all the way to the coast; <b>central-Pacific</b> events, like 2009&ndash;10, keep it near the
+date line. How the site sorts them is in the <a href="/guides/enso.html#imp_ec">monitor&rsquo;s guide</a>.</p>
+<p class="src"><b>Sources.</b> Copernicus C3S seasonal forecasts; the ocean now: NOAA OISST v2.1; past events: NOAA ERSSTv6.</p>
 </section>
   <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
 </article>

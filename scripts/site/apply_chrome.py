@@ -178,7 +178,7 @@ PRODUCTS = [
                     (
                         "/enso-forecasts.html",
                         "ENSO forecasts",
-                        "Every member of five centres' seasonal models for Niño-3.4, with percentile fans and a record of how past forecasts did.",
+                        "The latest El Niño forecast from five centres' seasonal models: every member, the chance of each strength, and how the forecast has changed.",
                         "Monthly",
                         "Niño-3.4 from five centres",
                     ),
@@ -795,7 +795,7 @@ _GC_TAG = re.compile(r"[ \t]*<script\b[^>]*gc\.zgo\.at/count[^>]*>\s*</script>[ 
 # Subresource Integrity (sha384 of the exact file) for the pinned CDN files the pages load as tags: a <script> or
 # <link> with one of these URLs and no integrity attribute gets one, plus crossorigin, so the browser refuses a
 # changed copy. Code that loads one of them itself sets the same hash (the Plotly
-# loaders of ar, climate, enso, enso-forecasts and stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
+# loaders of ar, climate, enso and stratosphere). A new library version is a new URL: add its hash here or it simply loads without one.
 SRI = {
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js": "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
     "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js": "sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk",

@@ -1243,7 +1243,7 @@ def enso_plume(F: dict, H: dict, idx: str, path: Path) -> None:
         handles += obs_handles(ob)[:1]
     sh = Sheet(
         f"{name} forecast to reach {signed(avg[k], 1)} °C in {month_long(valid[k])}",
-        f"{C3S_CREDIT}, {month_long(F['issue'])} issue. Monthly sea-surface temperature, departure from the 1991–2020 average.",
+        f"{C3S_CREDIT}, {month_long(F['issue'])} issue. Monthly, °C above or below the 1991–2020 average.",
         handles,
         body=5.0,
         right=2.5,
