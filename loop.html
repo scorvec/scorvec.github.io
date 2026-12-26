@@ -13,7 +13,7 @@
   body { background: var(--bg); font-family: "Source Sans 3", -apple-system, sans-serif;
          color: var(--ink); overflow: hidden; }
   #frame { display: block; width: 100%; height: auto; user-select: none;
-           -webkit-user-drag: none; cursor: ew-resize; background: #fff; }
+           -webkit-user-drag: none; cursor: zoom-in; background: #fff; }
   #bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px;
          background: var(--bar); border-top: 1px solid var(--rule); }
   button { background: #fff; border: 1px solid var(--rule); color: var(--ink);
@@ -77,10 +77,11 @@
   <button id="fwd" type="button" title="Next frame (&rarr;)" aria-label="Next frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5l8 7-8 7"/></svg></button>
   <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Frame">
   <select id="speed" aria-label="Playback speed">
-    <option value="600">slow</option>
-    <option value="330" selected>normal</option>
-    <option value="180">fast</option>
+    <option value="600">Slow speed</option>
+    <option value="330" selected>Normal speed</option>
+    <option value="180">Fast speed</option>
   </select>
+  <button id="zoom" type="button" title="Enlarge this frame and zoom in" aria-label="Enlarge this frame and zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button>
   <span id="label">&mdash;</span>
 </div>
 <script src="assets/frames_root.js?v=37e1429f1f"></script>
@@ -170,20 +171,15 @@
     else if (e.key === "Home") { e.preventDefault(); setPlaying(false); show(0, true); engage(); }
     else if (e.key === "End") { e.preventDefault(); setPlaying(false); show(frames.length - 1, true); engage(); }
   });
-  // drag-scrub on the image
-  var dragging = false;
-  function dragTo(clientX) {
-    var r = img.getBoundingClientRect();
-    var f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-    show(Math.round(f * (frames.length - 1)), true);
+  // the picture, or the zoom button: the frame on show, enlarged by the page around the player (assets/stage.js)
+  function enlarge() {
+    if (!okFrame[cur]) return;
+    setPlaying(false);
+    if (window === parent) { window.open(img.src, "_blank"); return; }
+    parent.postMessage({ type: "lb-show", src: img.src, caption: frames[cur].label, frame: cur }, location.origin);
   }
-  img.addEventListener("pointerdown", function (e) {
-    if (!frames.length) return;
-    dragging = true; setPlaying(false); dragTo(e.clientX); engage();
-    img.setPointerCapture(e.pointerId);
-  });
-  img.addEventListener("pointermove", function (e) { if (dragging) dragTo(e.clientX); });
-  addEventListener("pointerup", function () { dragging = false; });
+  img.addEventListener("click", enlarge);
+  document.getElementById("zoom").addEventListener("click", enlarge);
 
   function fail(msg) {
     document.getElementById("load").innerHTML = '<div class="err">' + msg + "</div>";
@@ -200,7 +196,7 @@
       if (frames.length <= 15) document.getElementById("speed").value = "600";
       var ver = man.ver || 0;
       // On demand: nothing loads in the background. Opening the player fetches frame 0 and nothing else; it does not
-      // play by itself (only ?autoplay=1 asks for that). Play, a step, a scrub or a drag on the picture starts the
+      // play by itself (only ?autoplay=1 asks for that). Play, a step or a scrub starts the
       // progressive loader, which keeps slow connections usable: frames in play order from the one on screen, a few
       // at a time, so the next frame is the next to arrive, and playback waits for a frame that is still downloading.
       var cn = navigator.connection || {}, slow = !!(cn.saveData || /(^|-)2g|3g/.test(cn.effectiveType || ""));
