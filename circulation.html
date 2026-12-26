@@ -69,7 +69,7 @@
                 <h3>The flow aloft</h3>
                 <ul>
                   <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
-                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Inflow, ascent and outflow in 50 members</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
                   <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
                   <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
                 </ul>
@@ -284,7 +284,7 @@
 <p class="chart-sources">ECMWF AIFS-ENS 200 hPa u/v, 50-member mean (open data, CC&nbsp;BY&nbsp;4.0) &middot; velocity potential via spherical-harmonic inversion &middot; anomaly vs ERA5 1991&ndash;2020 &middot; updated each 00/12Z cycle</p>
 </template>
 <template id="about-wcb">
-<p class="chart-sources">ECMWF IFS-ENS, 00&nbsp;UTC run, 50 perturbed members (open data, CC&nbsp;BY&nbsp;4.0) &middot; identification: ELIAS&nbsp;2.0, Quinting &amp; Grams (2022, <i>Geosci. Model Dev.</i> 15, 715&ndash;730); networks, thresholds and trajectory climatology from Zenodo, doi:10.5281/zenodo.5154980 (CC&nbsp;BY&nbsp;4.0) &middot; updated daily</p>
+<p class="chart-sources">ECMWF IFS control and IFS-ENS, 00&nbsp;UTC runs, 50 perturbed members (open data, CC&nbsp;BY&nbsp;4.0) &middot; heating and PV: belts from trajectories &middot; member maps: ELIAS&nbsp;2.0, Quinting &amp; Grams (2022, <i>Geosci. Model Dev.</i> 15, 715&ndash;730); networks, thresholds and trajectory climatology from Zenodo, doi:10.5281/zenodo.5154980 (CC&nbsp;BY&nbsp;4.0) &middot; updated daily</p>
 </template>
 
 <template id="about-waf">
@@ -461,7 +461,7 @@ window.STAGE = {
   },
   groups: [
   {label: "Tropical Pacific", ico: "\u{1F30A}", items: [["mslp","MSLP and 10 m wind","ensembles and single runs, to day 15"],["gdps_ir","GDPS simulated IR","forecast satellite loop"]]},
-  {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","250 hPa maps, jet axis, phases"],["waf","Wave pattern and El Niño","El Niño's share, and the wave activity flux"],["wcb","Warm conveyor belts","inflow, ascent and outflow, days 1–7"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
+  {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","250 hPa maps, jet axis, phases"],["waf","Wave pattern and El Niño","El Niño's share, and the wave activity flux"],["wcb","Warm conveyor belts","heating and PV; inflow, ascent and outflow"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
   {label: "Tropical circulation", ico: "\u{1F327}", items: [["walker","Walker circulation","analysis, forecasts, by basin"],["hadley","Hadley cells","the cells, outflow and descent, turnover, sea-level pressure"],["vpot","Velocity potential","200 hPa, irrotational wind"],["gdps150","GDPS 150 hPa","outflow layer, wind and height"],["gillrain","Rain-forced circulation","Gill model vs the observed χ200"],["rainfc","Rain forecast, weeks 1–2","bias-adjusted, four ensembles and their blend"],["troughs","Convergence and monsoon troughs","850 hPa convergence and trough axes, days 1–15"]/* season:sacz */,["sacz","South Atlantic Convergence Zone","chance and ingredients, days 1–46"]/* /season:sacz */]},
   {label: "Jets", ico: "\u2696", items: [["jets","Subtropical jets","strength and position"]]}
 ],
@@ -495,7 +495,7 @@ window.STAGE = {
   gdps_ir: {label: "GDPS simulated infrared", frame: function () { return "sst_anim.html?embed=1&manifest=gdps_ir_manifest.json&region=gdps_ir"; }, about: "about-gdps_ir", cap: function () { return "GDPS forecast brightness temperature."; }},
   gdps150: {label: "GDPS 150 hPa wind and height", frame: function () { return "sst_anim.html?embed=1&manifest=gdps_outflow_manifest.json&region=gdps_outflow"; }, about: "about-gdps150", cap: function () { return "GDPS, days 1–10."; }},
   vpot: {label: "200 hPa velocity potential", frame: function () { return "sst_anim.html?embed=1&manifest=wind200_manifest.json&region=wind200"; }, about: "about-vpot", cap: function () { return "Ensemble mean."; }},
-  wcb: {label: "Warm conveyor belts", a: {label: "View", items: [["belts","Belts"],["pv","Outflow and the tropopause"]]}, frame: function (a) { return (function (r) { return "sst_anim.html?embed=1&manifest=wcb_ifs_manifest.json&region=" + r + "&regions=" + r + "&start=0"; })(a === "pv" ? "wcb_ifs_pv" : "wcb_ifs"); }, about: "about-wcb", cap: function (a) { return a === "pv" ? "IFS-ENS, 50 members; orange builds the ridge, arrows the outflow wind, black the tropopause, red belt outflow." : "IFS-ENS, 50 members; coloured only where well above the usual frequency."; }},
+  wcb: {label: "Warm conveyor belts", a: {label: "View", items: [["heat","Diabatic heating and PV"],["belts","Belts, 50 members"],["pv","Outflow and the tropopause"]]}, frame: function (a) { var r = {heat: "wcb_flow", pv: "wcb_ifs_pv"}[a] || "wcb_ifs"; return "sst_anim.html?embed=1&manifest=" + (a === "heat" ? "wcb_flow" : "wcb_ifs") + "_manifest.json&region=" + r + "&regions=" + r + "&start=0"; }, about: "about-wcb", cap: function (a) { return a === "heat" ? "IFS control, every 3 hours to day 6; beside the map, the mean over North America's belts." : a === "pv" ? "IFS-ENS, 50 members; orange builds the ridge, arrows the outflow wind, black the tropopause, red belt outflow." : "IFS-ENS, 50 members; coloured only where well above the usual frequency."; }},
   waf: {label: "Wave pattern and El Niño", a: {label: "View", items: [["share","El Niño's share"],["next","Where the waves are heading"],["regions","Region by region"]]},
           img: function (a) { return "assets/sst/wave_" + (a || "share") + ".webp"; }, bust: "hourly", fit: false, about: "about-waf",
           cap: function (a) { return {next: "Arrows: wave activity flux; hatched where members disagree.", regions: "Past 5-day means and every AIFS-ENS member to day 13."}[a] || "Hatched where El Niño's signal is not significant."; }},
