@@ -337,7 +337,7 @@
         <span class="hfx-row"><span class="seg-label" id="vtxShowL">Show</span><span class="pills" id="vtxShow" role="group" aria-labelledby="vtxShowL"></span></span>
         <span class="hfx-row" id="vtxModelRow"><span class="seg-label" id="vtxModelL">Model</span><span class="pills" id="vtxModel" role="group" aria-labelledby="vtxModelL"></span></span>
       </div>
-      <div class="img-wrap hfx-wrap" id="vtxWrap"><a href="/stratosphere.html#vortex"><img src="/assets/sst/nh_vortex.webp" alt="u at 60N at 10 and 100 hPa and the polar-cap height, every model, days 1-15" loading="lazy"></a></div>
+      <div class="img-wrap hfx-wrap" id="vtxWrap"><div><img src="/assets/sst/ssw_chance.webp" alt="Chance of a sudden warming by date, every ensemble against past winters" loading="lazy"></div></div>
       <div class="tblwrap"><table class="rec" id="t_ssw"></table></div>
       <p class="runs-h">Run by run: members easterly at 10&nbsp;hPa in each ensemble&rsquo;s last runs, and those meeting the WMO definition</p>
       <div class="tblwrap"><table class="rec" id="t_runs"></table></div>
@@ -630,7 +630,7 @@
     draw();
   }
   charts("vtx", [
-    ["now", "Every model", null, "img", function () { return "/assets/sst/nh_vortex.webp"; }, function () { return "vortex"; }],
+    ["chance", "Chance by date", null, "img", function () { return "/assets/sst/ssw_chance.webp"; }],
     ["members", "Model by model", FOUR, "img", function (m) { return "/assets/sst/vortex_members_" + m + ".webp"; }, function (m) { return "vortex/members/" + m; }],
     ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + (m === "geps" ? "" : m + "_") + "strat_nh_series.webp"; }, function (m) { return "vortex35/" + m + "/nh"; }],
     ["runs", "Run to run", ["aifssubs", "all"], "img", function (m) { return m === "all" ? "/assets/sst/nh_vortex_runs.webp" : "/assets/sst/runs/vortex_" + m + ".webp"; }, function (m) { return m === "all" ? "vortex/runs" : "vortex35/" + m + "/nh/runs"; }],
