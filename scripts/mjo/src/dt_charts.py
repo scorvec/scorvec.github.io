@@ -276,11 +276,13 @@ def _cmaps():
     return (dcm, BoundaryNorm(DT_LEV, n, extend="both")), (pcm, BoundaryNorm(PV_LEV, len(PV_COLS), extend="max"))
 
 
-def _decorate(ax, polar, title):
+def _decorate(ax, kind, polar, title):
     import cartopy.feature as cfeature
 
-    ax.coastlines(resolution="50m", lw=1.0, color="#000", zorder=6)
-    ax.add_feature(cfeature.BORDERS, lw=0.45, edgecolor="#222", zorder=6)
+    # grey under the black pressure lines of the θ maps; black on the PV maps
+    coast, border = ("#5c5c5c", "#6e6e6e") if kind == "dt" else ("#000", "#222")
+    ax.coastlines(resolution="50m", lw=0.7 if kind == "dt" else 1.0, color=coast, zorder=6)
+    ax.add_feature(cfeature.BORDERS, lw=0.4, edgecolor=border, zorder=6)
     if not polar:
         ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#444", zorder=6)
     ax.gridlines(
@@ -291,6 +293,23 @@ def _decorate(ax, polar, title):
         xlocs=range(-180, 181, 20 if not polar else 30),
     )
     ax.set_title(title, fontsize=10.5 if not polar else 9.6, loc="left", fontweight="bold")
+
+
+def _pressure(ax, X, Y, p, la, polar):
+    """The dynamic tropopause's pressure: black lines on a white edge, heavier the lower the tropopause, each with its
+    value. Smoothed over about 110 km first, so single-cell folds do not break the lines into specks."""
+    import matplotlib.patheffects as pe
+    from scipy.ndimage import gaussian_filter1d
+
+    n = 1.0 / abs(la[1] - la[0])  # grid rows in a degree
+    P = gaussian_filter1d(np.where(np.isfinite(p), p, LEVS[-1]), n, axis=0, mode="nearest")
+    for j, c in enumerate(np.cos(np.deg2rad(la))):
+        P[j] = gaussian_filter1d(P[j], min(n / max(c, 1e-3), P.shape[1] / 6), mode="wrap")
+    cs = ax.contour(X, Y, P, levels=[200, 300, 400, 500], colors="k", linewidths=[0.9, 1.2, 1.6, 2.0], zorder=7)
+    cs.set_path_effects([pe.withStroke(linewidth=3.0, foreground="white", alpha=0.75)])
+    labels = ax.clabel(cs, fmt="%d", fontsize=8.5 if polar else 10, inline=True, inline_spacing=2)
+    for s in labels:
+        s.set(fontweight="bold", zorder=8, path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
 
 
 def _draw(ax, lat, lon, field, pcont, u, v, kind, polar, title):
@@ -309,7 +328,7 @@ def _draw(ax, lat, lon, field, pcont, u, v, kind, polar, title):
     X, Y = _projected(ax, lo, la)
     if kind == "dt":
         cf = ax.pcolormesh(X, Y, F, cmap=dcm, norm=dnorm, shading="nearest", rasterized=True)
-        ax.contour(X, Y, C, levels=[200, 300, 400, 500], colors="k", linewidths=[0.5, 0.7, 0.9, 1.1], alpha=0.55)
+        _pressure(ax, X, Y, C, la, polar)
     else:
         cf = ax.pcolormesh(X, Y, F, cmap=pcm, norm=pnorm, shading="nearest", rasterized=True)
         ax.contour(X, Y, F, levels=[2], colors="k", linewidths=1.5)
@@ -329,7 +348,7 @@ def _draw(ax, lat, lon, field, pcont, u, v, kind, polar, title):
         color="#111",
         alpha=0.8,
     )
-    _decorate(ax, polar, title)
+    _decorate(ax, kind, polar, title)
     return cf
 
 
@@ -392,7 +411,7 @@ def main() -> int:
             for f, _flab in FIELDS:
                 if f == "dt":
                     fld, pc, uu, vv, kind = dtr["theta"], dtr["p"], dtr["u"], dtr["v"], "dt"
-                    blab = f"θ on {pvt} (K) · black: DT pressure 200–500 hPa · arrows: DT wind · tropics: θ at 100 hPa"
+                    blab = f"θ on {pvt} (K) · lines: pressure (hPa) · arrows: wind · tropics: 100 hPa"
                     ttl = f"Dynamic tropopause θ ({pvt}) · {R['label']} — {MODEL_LAB}, init {init:%d %b %HZ} · {lab}"
                 else:
                     iso = isr[330.0 if f == "dt_pv330" else 350.0]
