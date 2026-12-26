@@ -158,14 +158,15 @@ def ssw_part() -> dict:
 
 def extended_part(newest: pd.Timestamp) -> dict | None:
     """The chance past the window from the extended ensemble's newest recorded run: the share of its members with the wind
-    easterly on some day to the run's end, how many of the MERRA-2 winters had a warming begin on those dates, and
+    easterly on some November-March day to the run's end, how many of the MERRA-2 winters had a warming begin on those dates, and
     each kept run's chance. None without a run at most EXTENDED_MAX_AGE days old."""
     rs = [r for r in RR.runs("vortex", EXTENDED) if r.get("u10_members")]
     if not rs or newest - pd.Timestamp(rs[-1]["init"]) > pd.Timedelta(days=EXTENDED_MAX_AGE):
         return None
 
     def share(r):
-        return _r(float((np.array(r["u10_members"], float) < 0).any(1).mean()))
+        on = RR.in_season(pd.DatetimeIndex([t[:10] for t in r["valid"]]))
+        return _r(float((np.array(r["u10_members"], float)[:, on] < 0).any(1).mean()))
 
     d, last = pd.Timestamp(rs[-1]["init"]), pd.Timestamp(rs[-1]["valid"][-1])
     return {

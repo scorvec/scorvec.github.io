@@ -334,7 +334,7 @@
     <section class="chart-card" id="enso">
       <div class="chart-card-header"><h2 id="ensoTitle">Ni&ntilde;o-3.4</h2></div>
       <div class="mo-ctl">
-        <div class="fig-toggle" data-sel="idx" id="idxBtns" aria-label="Index"><button type="button" data-v="n34" class="on">Ni&ntilde;o-3.4</button><button type="button" data-v="roni">RONI</button></div>
+        <div class="fig-toggle" data-sel="idx" id="idxBtns" aria-label="Index"><button type="button" data-v="n34" class="on">Ni&ntilde;o-3.4</button><button type="button" data-v="roni">Relative Ni&ntilde;o-3.4</button></div>
         <div class="fig-toggle" id="sysBtn" aria-label="Systems"><button type="button" data-v="sys">C3S systems</button></div>
         <span class="mo-keys" id="ensoKeys"></span>
       </div>
@@ -582,7 +582,7 @@
 
   function ensoAll() {
     var e = E, sr = e.series[idx], sk = e.skill[idx], last = e.targets[e.targets.length - 1];
-    $("ensoTitle").innerHTML = (idx === "n34" ? "Ni&ntilde;o-3.4" : "RONI") + " to " + MONL[+last.slice(5) - 1] + " " + last.slice(0, 4);
+    $("ensoTitle").innerHTML = (idx === "n34" ? "Ni&ntilde;o-3.4" : "Relative Ni&ntilde;o-3.4") + ", monthly, to " + MONL[+last.slice(5) - 1] + " " + last.slice(0, 4);
     var hasC3 = sr.c3s.some(function (v) { return v !== null; });
     $("sysBtn").hidden = !hasC3;
     $("ensoKeys").innerHTML = [["Observed", COL.obs, ""], ["Claude", COL.claude, ""], ["50 / 80&nbsp;% range", COL.claude, "band"],
@@ -597,7 +597,7 @@
         return k + " " + dateLabel(e.inputs.mjo.runs[k].init).replace(/ \d{4}$/, ""); }).join(" + ") : "") +
       (c3m.length ? " &middot; C3S " + issueMonth(e.c3s.issue) + " issue, " + e.c3s.systems.length + " systems, to " + ym(c3m[c3m.length - 1]) : "") +
       " &middot; hindcast correlation by lead: " + [0, 2, 5, 8, 11].map(function (L) { return (L + 1) + "&nbsp;mo " + sk.r[L].toFixed(2); }).join(", ") +
-      " (" + sk.years[0] + "&ndash;" + sk.years[1] + ") &middot; odds: &plusmn;0.5&nbsp;&deg;C on the 3-month mean";
+      " (" + sk.years[0] + "&ndash;" + sk.years[1] + ") &middot; odds: &plusmn;0.5&nbsp;&deg;C on the 3-month mean (" + (idx === "n34" ? "as the ONI" : "as RONI") + ")";
     set("enso_stamp", "issued " + e.issued);
   }
 

@@ -727,7 +727,7 @@
         const pub = (O && (O.roni_2dp || O.roni)) || {}, M = D.monthly || { months: [], roni: [] };
         const both = M.months.map((m, i) => [m, M.roni[i]]).filter(([m, x]) => x != null && pub[m] != null).pop();
         $set('en-roni', sg(L.roni - (both ? both[1] - pub[both[0]] : 0)));
-        $set('en-ronil', `RONI, ${season(L.oni_month)}${L.date.slice(0, 7) <= nextMonth(L.oni_month) ? ' so far' : ''}`);
+        $set('en-ronil', `RONI estimate, ${season(L.oni_month)}${L.date.slice(0, 7) <= nextMonth(L.oni_month) ? ' so far' : ''}`);
       }
     }
     if (O && O.roni) {
@@ -860,7 +860,7 @@
       document.getElementById('ss-stats').classList.remove('two');
       $set('ss-sfc', pct(F.p_positive_mean));
       $set('ss-sl', `chance of an Arctic high, ${win ? days(win[0], win[1]) : 'after day 15'}`);
-      $set('ss-sd', 'a negative Arctic Oscillation; normal 50 %');
+      $set('ss-sd', 'a negative-AO pattern; normal 50 %');
     }
     // the vortex over days 11-15 of the newest runs against the same days in past winters (the outlook's vortex card)
     const V = j.strength, VM = V ? Object.values(V.models || {}) : [], v0 = VM[0];
