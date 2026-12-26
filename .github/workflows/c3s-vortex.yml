@@ -5,15 +5,16 @@ name: C3S polar vortex (daily members)
 # start month's hindcast. Tables go to the release c3s-daily-u10-v1 as they land; the raw GRIBs are kept as the 90-day
 # artifact c3s-raw-vortex.
 #
+# Dispatch only: a request can wait in the CDS queue for longer than a job may run, so the tables are normally fetched
+# outside Actions with the same script and uploaded to the same release.
+#
 # CDS: one key, so the fetch is in the `seas5` concurrency group with every other CDS workflow. A group holds one
-# pending run and a newer one replaces it, so the gate, outside the group, lets a scheduled run in only when no run of
+# pending run and a newer one replaces it, so the gate, outside the group, lets a run in only when no run of
 # the group is active: this workflow never pushes another out. Within it the requests go one at a
 # time (cds_seq.retrieve). One still queued when a run ends stays on the key and the next run takes it over.
 # Secrets: CDSAPI_URL, CDSAPI_KEY. Licence: Copernicus (C3S).
 
 on:
-  schedule:
-    - cron: "40 1,7,13,19 * 1,2,8-12 *"
   workflow_dispatch:
     inputs:
       issue:
@@ -53,7 +54,7 @@ jobs:
             for f in $(grep -lE '^\s*group:.*\bseas5\b' .github/workflows/*.yml); do
               N=$(gh run list --repo "$GITHUB_REPOSITORY" -w "$(basename "$f")" --limit 5 --json status,databaseId \
                 -q "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length")
-              if [ "$N" -gt 0 ]; then echo "$(basename "$f") is active: left for the next slot"; RUN=0; fi
+              if [ "$N" -gt 0 ]; then echo "$(basename "$f") is active: dispatch again once it is done"; RUN=0; fi
             done
           fi
           echo "run=$RUN" >> "$GITHUB_OUTPUT"

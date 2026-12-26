@@ -10,7 +10,8 @@ it. Actions jobs serialise through the `seas5` concurrency group (seas5.yml, sea
 
 Both checks run before a request is submitted; the second repeats every POLL seconds while the request is in flight,
 and if it trips the request is deleted on the CDS and resubmitted once the key is idle again, so an overlap lasts at
-most one poll interval. Retrieval is submit → poll → download, never a blocking retrieve(). Before submitting, a job
+most one poll interval. With CDS_SEQ_HOLD=1 a request in flight keeps its place in the CDS queue instead: check 1 makes
+the Actions run wait for it, so the two are never in flight together. Retrieval is submit → poll → download, never a blocking retrieve(). Before submitting, a job
 of the key that already holds the request (finished, running or queued; e.g. one a run left behind when it hit its
 time limit while the job waited in the CDS queue) is adopted instead: adopt(). A job that was lost, failed or would
 not download is not adopted again.
@@ -53,6 +54,7 @@ GH_REPO = os.environ.get("GITHUB_REPOSITORY", "scorvec/scorvec.github.io")
 IN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
 LOG = Path(os.environ.get("CDS_SEQ_LOG", REPO / "scripts" / "sst" / "data" / "cds_seq.jsonl"))
 CHECK = os.environ.get("CDS_SEQ_AHEAD") == "check"  # list what is owed, ask the CDS for nothing
+HOLD = os.environ.get("CDS_SEQ_HOLD") == "1"  # keep a request in flight when an Actions CDS job starts
 OWED = os.environ.get("CDS_SEQ_OWED")  # a file that gets one line per request left on the CDS or not asked for
 
 
@@ -382,7 +384,7 @@ def retrieve(
                 break
             if st in ("failed", "rejected", "dismissed", "deleted"):
                 break
-            why = group_busy(strict=False)
+            why = [] if HOLD else group_busy(strict=False)
             if probing and time.time() - sent >= PROBE:
                 why = ["the key's other requests (this one is not in the CDS cache)"]
             if why:  # an Actions CDS job started, or the probe has to queue: step aside
