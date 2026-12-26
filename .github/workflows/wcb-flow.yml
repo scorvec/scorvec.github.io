@@ -1,0 +1,50 @@
+name: Warm conveyor belts and the 500 hPa flow
+
+# The belts of the IFS control's 00 UTC run and what their heating does to the 500 hPa heights, 3-hourly to day 6
+# (scripts/wcb/wcb_flow.py). Dispatch only; an artifact only.
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'the 00 UTC run, YYYYMMDD (blank = today)'
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  ECMWF_SOURCES: google      # Google Cloud mirror only
+  ECMWF_MULTISOURCE: "0"
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt h5py
+      - name: Fetch and work out
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          set -euo pipefail
+          python scripts/wcb/test_wcb_flow.py
+          python scripts/wcb/wcb_flow.py run --date "${D:-$(date -u +%Y%m%d)}" --out wcb_flow.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wcb-flow
+          path: wcb_flow.npz
+          retention-days: 7
