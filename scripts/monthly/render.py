@@ -6,7 +6,8 @@
 Figures (assets/monthly/, webp), per target key (m1-m7, the months in order) and variable (z500,
 t2m, prcp):
     fc_<key>_<var>_<region>_<kind>.webp   region nh / na / eu, kind anom (expected anomaly) or prob (tercile
-                                          probabilities), dotted where the hindcast has significant skill
+                                          probabilities), dotted where the forecast stands out from normal
+    all_<var>_<region>_<kind>.webp        the same maps, every month of the issue side by side
     ingredients_<key>_<var>.webp          each input times its weight (statistical, C3S, the subseasonal runs): maps that
                                           add up to the issue, drawn beside them
     components_<key>_<var>.webp           the statistical forecast's six weighted components and their sum
@@ -62,6 +63,7 @@ LEVELS = {
     "prcp": np.array([-3, -2, -1.5, -1, -0.6, -0.3, -0.15, 0.15, 0.3, 0.6, 1, 1.5, 2, 3], float),
 }
 CMAP = {"z500": "RdBu_r", "t2m": "RdBu_r", "prcp": "BrBG"}
+FIRST = 0.17  # how far along its half of the colour map the band next to normal starts: a weak anomaly must still show
 UNIT = {"z500": "m", "t2m": "°C", "prcp": "mm/day"}
 TITLE = {"z500": "500 hPa height anomaly", "t2m": "2 m temperature anomaly", "prcp": "precipitation anomaly"}
 NAME = {"z500": "500 hPa height", "t2m": "2 m temperature", "prcp": "precipitation"}
@@ -118,16 +120,32 @@ def map_ax(fig, rect, region: str):
     return ax
 
 
+def band_colors(var: str, lv: np.ndarray) -> tuple[mcolors.ListedColormap, mcolors.BoundaryNorm]:
+    """One colour per band of the levels lv (symmetric about a white middle band) and one past each end."""
+    n = len(lv) // 2
+    side = np.linspace(FIRST, 1, n)
+    x = np.concatenate([0.5 - side[::-1] / 2, [0.5], 0.5 + side / 2])
+    return mcolors.ListedColormap(plt.get_cmap(CMAP[var])(x)), mcolors.BoundaryNorm(lv, 2 * n + 1, extend="both")
+
+
 def shade(ax, v, var, levels=None):
     f, lon = grid(v)
     lv = LEVELS[var] if levels is None else levels
-    m = ax.contourf(lon, G.LAT_NH, f, levels=lv, cmap=CMAP[var], extend="both", transform=ccrs.PlateCarree())
+    cmap, norm = band_colors(var, lv)
+    m = ax.contourf(lon, G.LAT_NH, f, levels=lv, cmap=cmap, norm=norm, extend="both", transform=ccrs.PlateCarree())
     m.set_edgecolor("face")
     return m
 
 
+def dots(o: dict, var: str) -> np.ndarray:
+    """Where the forecast stands out from normal (forecast.stands_out; an older issue's from its fields)."""
+    if f"{var}_fc_sig" in o:
+        return o[f"{var}_fc_sig"]
+    return (o.get(f"{var}_issued_r", o[f"{var}_r"]) > 0) & (np.abs(o[f"{var}_fc"]) >= 1.645 * o[f"{var}_rmse"])
+
+
 def skill_dots(ax, sig):
-    """Dots over the points with significant hindcast skill (house.stipple); the forecast's colours show everywhere."""
+    """Dots over the points of a mask (house.stipple); the forecast's colours show everywhere."""
     sg, lon = grid(sig.astype(float))
     house.stipple(ax, lon, G.LAT_NH, sg >= 0.5, transform=ccrs.PlateCarree())
 
@@ -136,7 +154,7 @@ def prob_layers(o: dict, var: str) -> list[tuple[np.ndarray, str]]:
     """The tercile-probability map as CPC draws it: where above (below) normal is the most likely category and
     reaches 40 %, its probability in that category's colours; elsewhere blank (near normal or equal chances). The
     probabilities before the skill test sets the points without skill to equal chances (p_*_raw): the dots say where
-    the hindcast backs them."""
+    the forecast stands out from normal."""
     pa, pb = 100 * o[f"{var}_p_above_raw"], 100 * o[f"{var}_p_below_raw"]
     pn = 100 - pa - pb
     up = np.where((pa >= 40) & (pa > pb) & (pa > pn), pa, np.nan)
@@ -155,7 +173,8 @@ def draw_prob(ax, o, var):
 def anom_bar(fig, rect, var, label, levels=None):
     cax = fig.add_axes(rect)
     lv = LEVELS[var] if levels is None else levels
-    sm = plt.cm.ScalarMappable(cmap=CMAP[var], norm=mcolors.BoundaryNorm(lv, 256, extend="both"))
+    cmap, norm = band_colors(var, lv)
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both", ticks=lv)
     cb.ax.tick_params(labelsize=7.5, length=2)
     cb.outline.set_edgecolor(house.EDGE)
@@ -211,7 +230,7 @@ def head(fig, s: dict, var: str, what: str, sub2: str, y0: float = 0.965, x0: fl
 def skill_line(s: dict, var: str, kind: str) -> str:
     iv = s["vars"][var]["issued"]
     y0, y1 = iv["years"]
-    out = f"Hindcast {y0}–{y1}, cross-validated: ACC {iv['acc']:+.2f}, RPSS {iv['rpss']:+.2f} · dots: significant skill"
+    out = f"Hindcast {y0}–{y1}, cross-validated: ACC {iv['acc']:+.2f}, RPSS {iv['rpss']:+.2f} · dots: 95 % likely on this side of normal"
     if var == "z500" and kind == "anom":
         out += " · contours: height (dam)"
     if kind == "prob":
@@ -228,7 +247,7 @@ def outlook_map(o: dict, s: dict, var: str, region: str, kind: str, path: Path) 
         shade(ax, fc, var)
     else:
         draw_prob(ax, o, var)
-    skill_dots(ax, o[f"{var}_sig"])
+    skill_dots(ax, dots(o, var))
     if var == "z500" and kind == "anom":
         full, lon2 = grid(o["z500_clim"] + fc)
         cs = ax.contour(lon2, G.LAT_NH, full / 10.0, levels=np.arange(480, 600, 6), colors=INK, linewidths=0.7,
@@ -248,6 +267,46 @@ def outlook_map(o: dict, s: dict, var: str, region: str, kind: str, path: Path) 
     house.clear(fig, 105 if nh else 100)
     fig.savefig(path, dpi=105 if nh else 100, bbox_inches="tight", pad_inches=0.12,
                 pil_kwargs={"quality": 86, "method": 6})  # fmt: skip
+    plt.close(fig)
+
+
+def all_months_fig(months: list, var: str, region: str, kind: str, path: Path) -> None:
+    """Every month's map on one sheet, the colour bar and the notice in the place after the last."""
+    nh, cols = region == "nh", 4
+    rows = -(-(len(months) + 1) // cols)
+    wd, ht = 4.1, 4.2 if nh else 3.05
+    H = rows * ht + 0.75
+    fig = plt.figure(figsize=(cols * wd, H))
+    for j, (s, o) in enumerate(months):
+        r, c = divmod(j, cols)
+        ax = map_ax(fig, [(c + 0.02) / cols, 1 - (0.75 + (r + 1) * ht - 0.08) / H, 0.96 / cols, (ht - 0.5) / H], region)
+        if kind == "anom":
+            shade(ax, o[f"{var}_fc"], var)
+        else:
+            draw_prob(ax, o, var)
+        skill_dots(ax, dots(o, var))
+        ax.set_title(s["target_label"], fontsize=12, fontweight="semibold", pad=5, loc="center")
+    s0 = months[0][0]
+    r, c = divmod(len(months), cols)
+    x, y = (c + 0.08) / cols, 1 - (0.75 + r * ht) / H
+    at = lambda inch: y - inch / H  # noqa: E731
+    if kind == "anom":
+        anom_bar(fig, [x, at(1.2), 0.84 / cols, 0.17 / H], var, f"{TITLE[var]} ({UNIT[var]})")
+    else:
+        prob_legend(fig, [x, at(1.2), 0.84 / cols, 0.17 / H], var)
+    for k, (t, col, wt) in enumerate((
+        ("Dots: 95 % likely on this side of normal", house.INK2, "normal"),
+        ("scorvec.com · anomalies vs 1991–2020", MUTED, "normal"),
+        ("An experiment, generated entirely by Claude (AI).", house.WARM, "semibold"),
+        ("Not an official forecast from anyone:", house.WARM, "semibold"),
+        ("do not rely on it.", house.WARM, "semibold"),
+    )):  # fmt: skip
+        fig.text(x, at(2.1 + 0.22 * k), t, fontsize=8.8, color=col, fontweight=wt)
+    what = TITLE[var] if kind == "anom" else f"{NAME[var]}, tercile probabilities"
+    fig.text(0.008, 1 - 0.36 / H, f"{s0['target_label']} to {months[-1][0]['target_label']} · {what} · {REGIONS[region][0]}",
+             fontsize=15, fontweight="semibold", color=INK)  # fmt: skip
+    house.clear(fig, 100)
+    fig.savefig(path, dpi=100, pil_kwargs={"quality": 84, "method": 6})
     plt.close(fig)
 
 
@@ -317,7 +376,7 @@ def ingredients_fig(o: dict, s: dict, var: str, path: Path) -> None:
     panels = [(f"{lab.replace(chr(10), f' × {wt:.2f}' + chr(10), 1)}", fld, None) for lab, fld, wt in parts]
     iv = s["vars"][var]["issued"]
     panels.append((f"= the issued forecast\nACC {iv['acc']:+.2f} ({iv['years'][0]}–{iv['years'][1]})",
-                   o[f"{var}_fc"], o[f"{var}_sig"]))  # fmt: skip
+                   o[f"{var}_fc"], dots(o, var)))  # fmt: skip
     n = len(panels)
     fig = plt.figure(figsize=(3.9 * n + 0.4, 5.4))
     panel_row(fig, panels, var, bar=f"{TITLE[var]} ({UNIT[var]}): input × weight, adding up to the issued map")
@@ -370,11 +429,11 @@ def skill_fig(o: dict, s: dict, var: str, path: Path) -> None:
     lv = np.array([-0.6, -0.45, -0.3, -0.15, -0.05, 0.05, 0.15, 0.3, 0.45, 0.6, 0.75])
     m = ax.contourf(lon, G.LAT_NH, f, levels=lv, cmap="PuOr_r", extend="both", transform=ccrs.PlateCarree())
     m.set_edgecolor("face")
-    sg, lon = grid(o[f"{var}_sig"].astype(float))
+    sg, lon = grid(o.get(f"{var}_beyond_sig", o[f"{var}_sig"]).astype(float))
     ax.contour(lon, G.LAT_NH, sg, levels=[0.5], colors=INK, linewidths=0.9, transform=ccrs.PlateCarree())
     cb = fig.colorbar(m, ax=ax, orientation="horizontal", fraction=0.05, pad=0.03, ticks=lv[::2])
     cb.ax.tick_params(labelsize=7.5)
-    cb.set_label("correlation with ERA5 · black line: significant (one-sided 5 %, FDR 10 %)", fontsize=8)
+    cb.set_label("correlation with ERA5 · black line: significant beyond the trend (FDR 10 %)", fontsize=8)
     ax.set_title(f"Issued forecast ({' + '.join(iv['inputs'])}), {iv['years'][0]}–{iv['years'][1]}", fontsize=9.5,
                  fontweight="semibold", pad=3, loc="center")  # fmt: skip
     bx = fig.add_axes([0.5, 0.2, 0.47, 0.63])
@@ -411,7 +470,7 @@ def update_fig(o: dict, s: dict, var: str, path: Path) -> None:
     panels = [
         (f"IFS-ENS and AIFS-ENS, {d0.day}–{d1.day} {d1:%b}\n{c.day} {c:%b} {c:%H}Z runs · weight {wt['first_week']:.2f}", o[f"{var}_mr_fc"], None),
         (f"Statistical, {d1.day + 1}–{last.day} {last:%b}, with the vortex\nof {d0.day}–{d1.day} {d1:%b} · weight {wt['rest']:.2f}", o[f"{var}_stat_fc"], None),
-        ("The month\n(the issued forecast)", o[f"{var}_fc"], o[f"{var}_sig"]),
+        ("The month\n(the issued forecast)", o[f"{var}_fc"], dots(o, var)),
     ]  # fmt: skip
     fig = plt.figure(figsize=(12.4, 5.4))
     panel_row(fig, panels, var, bar=f"{TITLE[var]} ({UNIT[var]}), each part's own anomaly")
@@ -455,6 +514,11 @@ def main() -> int:
     for p in ASSETS.glob("*_*.webp"):  # figures of keys this issue does not have
         if (k := p.stem.split("_")[1]) not in keys and re.fullmatch(r"[ms]\d", k):
             p.unlink()
+    months = [load(name) for name in latest["months"]]
+    for var in months[0][0]["vars"]:
+        for region in REGIONS:
+            for kind in ("anom", "prob"):
+                all_months_fig(months, var, region, kind, ASSETS / f"all_{var}_{region}_{kind}.webp")
     for key, name in zip(keys, latest["months"], strict=True):
         draw_target(key, name)
     return 0

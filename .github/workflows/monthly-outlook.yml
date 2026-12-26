@@ -218,12 +218,14 @@ jobs:
           git add -A scripts/monthly/data assets/monthly 2>/dev/null || true
           if git diff --staged --quiet; then echo "no changes"; echo "pushed=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           SNAP=$(mktemp -d)
-          git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T -
+          git diff --staged --name-only --diff-filter=d -z | tar cf "$SNAP/outs.tar" --null -T -
+          git diff --staged --name-only --diff-filter=D -z > "$SNAP/gone"
           git reset -q
           for i in 1 2 3 4 5; do
             if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
             git reset -q --hard origin/main
             tar xf "$SNAP/outs.tar"
+            xargs -0 -r rm -f < "$SNAP/gone"
             git add -A scripts/monthly/data assets/monthly
             if git diff --staged --quiet; then echo "no changes after resync"; echo "pushed=0" >> "$GITHUB_OUTPUT"; exit 0; fi
             git commit -q -m "monthly outlook: $(date -u +%Y-%m-%dT%H:%MZ)"

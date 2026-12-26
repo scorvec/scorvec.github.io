@@ -163,6 +163,7 @@ def finish(o: dict, years: np.ndarray, cv: np.ndarray, Y: np.ndarray, Xloo: np.n
         r = sc["blend"]["r_map"]
         o["sig_p"] = [*o["sig_p"], F.skill_p(cv, Y)]
         sig = F.bh_union(o["sig_p"], 0.10)
+        o["beyond_sig"] = F.bh_mask(F.skill_p(cv, Y, detrend=True), 0.10)
         b_, a_ = F.terciles(fc_b, err, lo, hi, clim)
         if "stat_fc" not in o:  # the statistical forecast, kept for the page and the record
             for key in ("fc", "p_below", "p_above", "p_below_raw", "p_above_raw", "sig"):

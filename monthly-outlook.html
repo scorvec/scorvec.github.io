@@ -11,7 +11,7 @@
 <meta property="og:title" content="Claude's long-range forecast">
 <meta property="og:description" content="An experiment, not an official forecast: Claude's own month-by-month outlook of temperature, precipitation and 500 hPa height for seven months, and Niño-3.4 for twelve.">
 <meta property="og:url" content="https://scorvec.com/monthly-outlook.html">
-<meta property="og:image" content="https://scorvec.com/assets/monthly/fc_m1_t2m_nh_anom.webp">
+<meta property="og:image" content="https://scorvec.com/assets/monthly/all_t2m_na_anom.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,9 +52,9 @@
   .mo-odds .n { font-variant-numeric: tabular-nums; }
   .mo-disc { border-top: 1px solid var(--rule); padding: 0.7rem 1.4rem; }
   .mo-disc summary { cursor: pointer; color: var(--ink); font-weight: 600; }
-  .mo-disc p { font-size: 0.9rem; color: var(--ink2); line-height: 1.7; margin: 0.6rem 0 0; max-width: 115ch; }
-  .mo-disc .note p:first-child { margin-top: 0; }
-  .mo-disc .note { max-width: 115ch; border-left: 3px solid var(--accent); background: var(--accent-light); padding: 0.6rem 0.9rem; }
+  .mo-disc p { font-size: 0.9rem; color: var(--ink2); line-height: 1.7; margin: 0.6rem 0 0; }
+  .mo-disc .note p { margin: 0 0 0.6rem; break-inside: avoid; }
+  .mo-disc .note { columns: 26rem; column-gap: 2.5rem; border-left: 3px solid var(--accent); background: var(--accent-light); padding: 0.6rem 0.9rem; }
   .mo-tally { font-size: 1rem; color: var(--ink); margin: 0 0 0.8rem; }
   .mo-ver { margin: 0 0 1.4rem; max-width: 900px; }
   .mo-ver img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
@@ -376,15 +376,16 @@
   function dateLabel(iso) { var t = new Date(iso.slice(0, 10) + "T00:00Z"); return t.getUTCDate() + " " + MON[t.getUTCMonth()] + " " + t.getUTCFullYear(); }
 
   // ---------------------------------------------------------------------------------------------- the map viewer
-  var S = {}, st = { key: "m1", var: "t2m", reg: "nh", view: "anom" }, ver = "";
+  var S = {}, st = { key: innerWidth > 600 ? "all" : "m1", var: "t2m", reg: "nh", view: "anom" }, ver = "";
   var h = location.hash.replace("#", "").split("/");
-  if (/^m[1-7]$/.test(h[0])) st.key = h[0];
+  if (/^(all|m[1-7])$/.test(h[0])) st.key = h[0];
   if (VARS[h[1]]) st.var = h[1];
   if (["nh", "na", "eu"].indexOf(h[2]) >= 0) st.reg = h[2];
   if (VIEW[h[3]]) st.view = h[3];
   var REGIONAL = { anom: 1, prob: 1 };
 
   function mapSrc() {
+    if (st.key === "all") return A + "all_" + st.var + "_" + st.reg + "_" + st.view + ".webp";
     if (REGIONAL[st.view]) return A + "fc_" + st.key + "_" + st.var + "_" + st.reg + "_" + st.view + ".webp";
     if (st.view === "update") return A + "update_" + st.var + ".webp";
     return A + st.view + "_" + st.key + "_" + st.var + ".webp";
@@ -399,19 +400,22 @@
   }
 
   function draw() {
-    var s = S[st.key];
+    var all = st.key === "all", s = S[all ? "m1" : st.key], ks = Object.keys(S);
     if (!s) return;
+    if (all && !REGIONAL[st.view]) st.view = "anom";
+    var when = all ? s.target_label + " to " + S[ks[ks.length - 1]].target_label : s.target_label;
     if (st.view === "update" && !(st.key === "m1" && s.update)) st.view = "anom";
     $("mapImg").src = mapSrc() + "?v=" + ver;
-    $("mapImg").alt = s.target_label + ": " + VARS[st.var][0].replace("&nbsp;", " ") + ", " + VIEW[st.view];
-    $("mapTitle").innerHTML = s.target_label + " &middot; " + VARS[st.var][0];
+    $("mapImg").alt = when + ": " + VARS[st.var][0].replace("&nbsp;", " ") + ", " + VIEW[st.view];
+    $("mapTitle").innerHTML = when + " &middot; " + VARS[st.var][0];
     var iv = s.vars[st.var].issued;
-    $("mapLine").innerHTML = "Claude&rsquo;s forecast: " + inputs(s, st.var) + " &middot; hindcast " + iv.years[0] + "&ndash;" + iv.years[1] +
-      " ACC " + sgn(iv.acc, 2) + ", RPSS " + sgn(iv.rpss, 2) + " &middot; dots: significant skill";
+    $("mapLine").innerHTML = all ? "Pick a month for its own map, inputs and skill &middot; dots: 95&nbsp;% likely on this side of normal" : "Claude&rsquo;s forecast: " + inputs(s, st.var) + " &middot; hindcast " + iv.years[0] + "&ndash;" + iv.years[1] +
+      " ACC " + sgn(iv.acc, 2) + ", RPSS " + sgn(iv.rpss, 2) + " &middot; dots: 95&nbsp;% likely on this side of normal";
     document.querySelectorAll("#mapCtl .fig-toggle").forEach(function (box) {
       box.querySelectorAll("button").forEach(function (b) {
         b.classList.toggle("on", b.dataset.v === st[box.dataset.sel]);
         if (box.dataset.sel === "reg") b.disabled = !REGIONAL[st.view];
+        if (box.dataset.sel === "view") b.disabled = all && !REGIONAL[b.dataset.v];
       });
     });
     var ub = document.querySelector('#viewBtns [data-v="update"]');
@@ -475,13 +479,13 @@
     };
     var table = function (v, name, unit) {
       return '<table class="rec"><thead><tr><th></th><th>' + name + " (" + unit + ")</th><th>Odds</th><th>Past skill</th></tr></thead><tbody>" + keys.map(function (k) {
-        var r = S[k].regions.northeast.vars[v], no = r.p > 0.05 ? ' class="ns"' : "", t = S[k].target_label;
+        var r = S[k].regions.northeast.vars[v], no = (r.p_beyond === undefined ? r.p : r.p_beyond) > 0.05 ? ' class="ns"' : "", t = S[k].target_label;
         return '<tr><td><span class="lf">' + t + '</span><span class="ls">' + t.slice(0, 3) + "</span></td><td" + no + "><b>" + sgn(r.fc, 1) + "</b> &plusmn;" + r.half80.toFixed(1) +
           "</td><td" + no + ">" + lean(r, v) + "</td><td" + no + ">" + sgn(r.r, 2) + "</td></tr>";
       }).join("") + "</tbody></table>";
     };
     $("ne").innerHTML = table("t2m", "Temperature", "&deg;C") + table("prcp", "Precipitation", "mm/day");
-    $("neLine").innerHTML = "Mean over 39&ndash;47N, 80&ndash;69W, from 1991&ndash;2020, with its 80&nbsp;% range &middot; odds of the leading third &middot; past skill: hindcast correlation, grey where not significant (one-sided 5&nbsp;%)";
+    $("neLine").innerHTML = "Mean over 39&ndash;47N, 80&ndash;69W, from 1991&ndash;2020, with its 80&nbsp;% range &middot; odds of the leading third &middot; past skill: hindcast correlation, grey where not significant beyond the trend (one-sided 5&nbsp;%)";
     $("northeast").hidden = false;
   }
 
@@ -650,11 +654,11 @@
   }).then(function (r) {
     r[0].forEach(function (s, k) { S["m" + (k + 1)] = s; });
     ver = r[4].stamp + "-" + S.m1.issued;
-    $("keyBtns").innerHTML = Object.keys(S).map(function (k) {
+    $("keyBtns").innerHTML = (r[4].months ? '<button type="button" data-v="all"><span class="lf">All months</span><span class="ls">All</span></button>' : "") + Object.keys(S).map(function (k) {
       var t = S[k].target_short;
       return '<button type="button" data-v="' + k + '"><span class="lf">' + t + '</span><span class="ls">' + t.split(" ")[0] + "</span></button>";
     }).join("");
-    if (!S[st.key]) st.key = "m1";
+    if (!S[st.key] && !(st.key === "all" && r[4].months)) st.key = "m1";
     document.querySelectorAll("#mapCtl .fig-toggle").forEach(function (box) {
       box.addEventListener("click", function (ev) {
         var b = ev.target.closest("button");
