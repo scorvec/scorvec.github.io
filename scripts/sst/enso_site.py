@@ -49,8 +49,8 @@ PAGES = [
         out="enso.html",
         active="A_OVERVIEW",
         layout="stage",
-        title="El Ni&ntilde;o Monitor &mdash; Daily ONI, RONI &amp; Ni&ntilde;o Indices &middot; Shawn Corvec",
-        desc="Daily ONI and RONI estimates, interactive Niño-index charts, OISST and 1 km satellite SST maps, the SOI, "
+        title="El Ni&ntilde;o Monitor &mdash; ONI, RONI &amp; Daily Ni&ntilde;o Indices &middot; Shawn Corvec",
+        desc="The official ONI and RONI, interactive daily Niño-index charts, OISST and 1 km satellite SST maps, the SOI, "
         "the MEI, the winds and the ocean beneath.",
         canonical="https://scorvec.com/enso.html",
         image="https://scorvec.com/assets/sst/roni.webp",

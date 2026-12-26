@@ -375,7 +375,7 @@ def _cbar(fig, im, style, rect, label):
 def render_2panel_frame(field, la, lo, kind, title, out_path, annotation=None, sub=None):
     """Global (top) + tropical Pacific (bottom) map of one field in one figure.
     The figure height follows the two panels' map aspect (no letterbox margins); absolute SST gets
-    26.5 / 28 / 30 °C isotherms; the anomaly product carries the ONI / tropical-mean / RONI readout."""
+    26.5 / 28 / 30 °C isotherms; the anomaly product carries the day's three numbers."""
     style = _kind_style(kind)
     W, L, R = 10.5, 0.02, 0.895  # inches; axes span L..R of the width
     aw = (R - L) * W
@@ -522,14 +522,12 @@ def render_product_anim(field_full, la, lo, product_id, n_days=ANIM_DAYS, annota
     pfx = _KIND_TITLE[cfg["kind"]]
     lat_vals, lon_vals = sel[la].values, sel[lo].values
     tasks, frames = [], []
-    sc = load_roni_scale()  # so the frames' relative Niño-3.4 is σ-scaled like the maps'
     for i in range(n):
         ann = None
         title = f"{pfx} — {st[i]:%Y-%m-%d}"
         if cfg["kind"] == "anom":
             # Each frame carries that day's readout.
-            n34, trop, rel = daily_nino_readout(sel.isel(time=i), la, lo)
-            ann = daily_readout(n34, trop, rel * sc.get(int(st[i].month), 1.0))
+            ann = daily_readout(*daily_nino_readout(sel.isel(time=i), la, lo))
         elif annotator is not None:
             ann = annotator(st[i])
         tasks.append(
@@ -580,23 +578,23 @@ def tropical_mean_removed(full, la, lo, lat_rng=TROP_MEAN_LAT):
     quantity everywhere — where the tropics are warm or cool *relative to the
     tropics as a whole*, with uniform tropical warming taken out. Unlike the
     global-mean-removed product it uses the same belt the index does, so the map
-    and the RONI number on the anomaly frames are the same subtraction."""
+    and the difference on the anomaly frames are the same subtraction."""
     return full - tropical_mean(full, la, lo, lat_rng)
 
 
 # ----------------------------------------------------------------------
 # ONI / RONI
 # ----------------------------------------------------------------------
-def daily_readout(n34, trop, rel_scaled):
+def daily_readout(n34, trop, rel):
     """The anomaly maps' single-day readout box. ONI and RONI are 3-month means, so one day's numbers are named for
     the daily quantities they are built from, not as the indices themselves."""
     rows = (
         ("Niño-3.4 anomaly", n34),
         ("Tropical mean, 20°S–20°N", trop),
-        ("Relative Niño-3.4, σ-scaled", rel_scaled),
+        ("Niño-3.4 minus tropical mean", rel),
     )
     w = max(len(name) for name, _ in rows) + 2
-    return "\n".join(f"{name:<{w}}{v:+.2f} °C".replace("-", "−") for name, v in rows)
+    return "\n".join(f"{name:<{w}}" + f"{v:+.2f} °C".replace("-", "−") for name, v in rows)
 
 
 def _box_anomaly_series(anom, la, lo, lat_rng, lon_rng):
@@ -1218,8 +1216,7 @@ def publish_enso_daily_json(mean_fields, la, lo, idx, valid, out_path):
 
     daily   : ~2 years of daily box series — anomaly AND absolute SST for the
               four Niño regions, the 20°S–20°N tropical mean, the relative
-              index (Niño-3.4 − tropical), the daily RONI (relative × the
-              CPC/ECMWF per-month σ-scale), a 90-day trailing mean of
+              index (Niño-3.4 − tropical), a 90-day trailing mean of
               Niño-3.4 as the running daily ONI estimate, and the Indian
               Ocean Dipole (DMI), which the MJO page's IOD correction reads
               (scripts/mjo/src/enso_rmm.py).
@@ -1235,9 +1232,6 @@ def publish_enso_daily_json(mean_fields, la, lo, idx, valid, out_path):
     b = {k: _cat(oisst9120.box_mean_series, r) for k, r in NINO_REGIONS.items()}
     trop = _cat(oisst9120.box_anom_series, TROPICAL)
     rel = a["nino34"] - trop
-    sc = load_roni_scale()
-    months = pd.DatetimeIndex(rel.index).month
-    roni_d = rel * pd.Series([sc.get(int(m), 1.0) for m in months], index=rel.index)
     oni90 = a["nino34"].rolling(90, min_periods=90).mean()
     dmi = _cat(oisst9120.box_anom_series, IOD_WEST) - _cat(oisst9120.box_anom_series, IOD_EAST)
 
@@ -1250,7 +1244,6 @@ def publish_enso_daily_json(mean_fields, la, lo, idx, valid, out_path):
         "dates": [d.strftime("%Y-%m-%d") for d in dates],
         "trop": rnd(trop),
         "rel": rnd(rel),
-        "roni_d": rnd(roni_d),
         "oni90": rnd(oni90),
         "dmi": rnd(dmi.reindex(dates)),
     }
@@ -1278,7 +1271,7 @@ def publish_enso_daily_json(mean_fields, la, lo, idx, valid, out_path):
         ("nino3", a["nino3"]),
         ("nino4", a["nino4"]),
         ("trop", trop),
-        ("roni_d", roni_d),
+        ("rel", rel),
         ("oni90", oni90),
     ]:
         sv = ser.dropna()
@@ -1384,12 +1377,8 @@ def main(argv=None) -> int:
     latest_month = idx["month"].iloc[-1]
     print(f"  latest monthly ONI {latest_oni:+.2f} degC, RONI {latest_roni:+.2f} degC ({latest_month:%Y-%m})")
 
-    # Relative Ni\u00f1o-3.4 for the map label: single-day relative \u00d7 this month's CPC/ECMWF scale s.
-    _sc = load_roni_scale()
-    day_roni = day_rel * _sc.get(int(valid.month), 1.0)
-
     # Daily current-conditions label for the maps (single-day values).
-    annotation = daily_readout(day_n34, day_trop, day_roni)
+    annotation = daily_readout(day_n34, day_trop, day_rel)
 
     # --- Maps (dateline-centered; asinh +/-7 degC scale, shared with the frames) ---
     render_sst_map(
@@ -1512,8 +1501,7 @@ def main(argv=None) -> int:
         "oni_latest_value": round(latest_oni, 3),
         "daily_nino34_anom": round(day_n34, 3),
         "daily_tropical_anom": round(day_trop, 3),
-        "daily_relative": round(day_rel, 3),  # raw Niño-3.4 − tropical-mean (unscaled)
-        "daily_roni": round(day_roni, 3),  # × σ-scale — matches the map/frame labels
+        "daily_relative": round(day_rel, 3),  # Niño-3.4 − tropical mean, as on the maps and frames
         "daily_pdo": round(float(pdo.iloc[-1]), 3),
         "daily_dmi": round(float(dmi.iloc[-1]), 3),
         "daily_atl3": round(float(atl3.iloc[-1]), 3),

@@ -39,11 +39,11 @@ GUIDES = [
     ),
     dict(
         slug="enso",
-        title="How the El Niño monitor works: daily ONI, RONI and Niño-3.4",
+        title="How the El Niño monitor works: ONI, RONI and daily Niño-3.4",
         page="/enso.html",
         name="El Niño monitor",
-        desc="What each figure of the El Niño monitor shows and how it is made: the daily ONI and RONI estimates and "
-        "their grading, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the "
+        desc="What each figure of the El Niño monitor shows and how it is made: the ONI and RONI and their "
+        "grading, the daily Niño-3.4 values, the satellite views, the winds and the Southern Oscillation, the subsurface ocean and the "
         "impacts on the Americas.",
     ),
     dict(
