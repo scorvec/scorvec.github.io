@@ -7,6 +7,7 @@ Figures (assets/monthly/, webp), per target key (m1-m7, the months in order) and
 t2m, prcp):
     fc_<key>_<var>_<region>_<kind>.webp   region nh / na / eu, kind anom (expected anomaly) or prob (tercile
                                           probabilities), dotted where the hindcast has significant skill
+    all_<var>_<region>_<kind>.webp        the same maps, every month of the issue side by side
     ingredients_<key>_<var>.webp          each input times its weight (statistical, C3S, the subseasonal runs): maps that
                                           add up to the issue, drawn beside them
     components_<key>_<var>.webp           the statistical forecast's six weighted components and their sum
@@ -251,6 +252,46 @@ def outlook_map(o: dict, s: dict, var: str, region: str, kind: str, path: Path) 
     plt.close(fig)
 
 
+def all_months_fig(months: list, var: str, region: str, kind: str, path: Path) -> None:
+    """Every month's map on one sheet, the colour bar and the notice in the place after the last."""
+    nh, cols = region == "nh", 4
+    rows = -(-(len(months) + 1) // cols)
+    wd, ht = 4.1, 4.2 if nh else 3.05
+    H = rows * ht + 0.75
+    fig = plt.figure(figsize=(cols * wd, H))
+    for j, (s, o) in enumerate(months):
+        r, c = divmod(j, cols)
+        ax = map_ax(fig, [(c + 0.02) / cols, 1 - (0.75 + (r + 1) * ht - 0.08) / H, 0.96 / cols, (ht - 0.5) / H], region)
+        if kind == "anom":
+            shade(ax, o[f"{var}_fc"], var)
+        else:
+            draw_prob(ax, o, var)
+        skill_dots(ax, o[f"{var}_sig"])
+        ax.set_title(s["target_label"], fontsize=12, fontweight="semibold", pad=5, loc="center")
+    s0 = months[0][0]
+    r, c = divmod(len(months), cols)
+    x, y = (c + 0.08) / cols, 1 - (0.75 + r * ht) / H
+    at = lambda inch: y - inch / H  # noqa: E731
+    if kind == "anom":
+        anom_bar(fig, [x, at(1.2), 0.84 / cols, 0.17 / H], var, f"{TITLE[var]} ({UNIT[var]})")
+    else:
+        prob_legend(fig, [x, at(1.2), 0.84 / cols, 0.17 / H], var)
+    for k, (t, col, wt) in enumerate((
+        ("Dots: significant skill in the hindcast", house.INK2, "normal"),
+        ("scorvec.com · anomalies vs 1991–2020", MUTED, "normal"),
+        ("An experiment, generated entirely by Claude (AI).", house.WARM, "semibold"),
+        ("Not an official forecast from anyone:", house.WARM, "semibold"),
+        ("do not rely on it.", house.WARM, "semibold"),
+    )):  # fmt: skip
+        fig.text(x, at(2.1 + 0.22 * k), t, fontsize=8.8, color=col, fontweight=wt)
+    what = TITLE[var] if kind == "anom" else f"{NAME[var]}, tercile probabilities"
+    fig.text(0.008, 1 - 0.36 / H, f"{s0['target_label']} to {months[-1][0]['target_label']} · {what} · {REGIONS[region][0]}",
+             fontsize=15, fontweight="semibold", color=INK)  # fmt: skip
+    house.clear(fig, 100)
+    fig.savefig(path, dpi=100, pil_kwargs={"quality": 84, "method": 6})
+    plt.close(fig)
+
+
 def panel_row(fig, panels: list, var: str, top: float = 0.82, bar: str = "", levels=None) -> None:
     """Hemispheric maps side by side (title, field) with one colour bar under them (levels: in place of the
     forecast maps' own)."""
@@ -455,6 +496,11 @@ def main() -> int:
     for p in ASSETS.glob("*_*.webp"):  # figures of keys this issue does not have
         if (k := p.stem.split("_")[1]) not in keys and re.fullmatch(r"[ms]\d", k):
             p.unlink()
+    months = [load(name) for name in latest["months"]]
+    for var in months[0][0]["vars"]:
+        for region in REGIONS:
+            for kind in ("anom", "prob"):
+                all_months_fig(months, var, region, kind, ASSETS / f"all_{var}_{region}_{kind}.webp")
     for key, name in zip(keys, latest["months"], strict=True):
         draw_target(key, name)
     return 0
