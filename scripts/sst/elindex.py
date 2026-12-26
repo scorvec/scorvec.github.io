@@ -173,7 +173,7 @@ def panel(ax, s: pd.Series, onset: int, label) -> tuple[pd.Series, dict[int, pd.
     ax.annotate(label(cur.iloc[-1]), (cur.index[-1], cur.iloc[-1]), xytext=(-9, 7) if rising else (9, 7),
                 textcoords="offset points", ha="right" if rising else "left", va="bottom",
                 fontsize=12, fontweight="semibold", color=palette.EVENT_NOW, zorder=7,
-                path_effects=[withStroke(linewidth=4, foreground=ax.figure.get_facecolor())])  # fmt: skip
+                path_effects=[withStroke(linewidth=2, foreground=ax.figure.get_facecolor())])  # fmt: skip
     ax.set_xlim(0, 24)
     ax.set_xticks(np.arange(25), minor=True)
     ax.set_xticks(x, list(MONTHS * 2))

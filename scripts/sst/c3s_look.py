@@ -187,12 +187,13 @@ def fetch_recent(issue: str) -> int:
             print(f"::warning::ERA5 monthly means of {y} {months} not fetched")
             continue
         got: dict[int, dict] = {}
-        for h, field, g in messages(dest, ("shortName", "dataDate")):
+        # by the date a field is valid at: a month's rain carries the last day of the month before as its dataDate
+        for h, field, g in messages(dest, ("shortName", "validityDate")):
             key = names.get(h["shortName"])
             if key is None:
                 continue
             la, lo = np.argsort(g.lat), np.argsort(np.mod(g.lon, 360.0))
-            r = got.setdefault(h["dataDate"] // 100 % 100, {"lat": g.lat[la], "lon": np.mod(g.lon, 360.0)[lo]})
+            r = got.setdefault(h["validityDate"] // 100 % 100, {"lat": g.lat[la], "lon": np.mod(g.lon, 360.0)[lo]})
             r[key] = checked(key, to_display(key, field[la][:, lo]), r["lat"]).astype(np.float32)
         for m, r in got.items():
             if set(ERA5) <= set(r):
