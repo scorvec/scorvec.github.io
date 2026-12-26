@@ -67,7 +67,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install -r requirements-mjo.txt
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: eqhours-*
           path: scripts/mjo/parts

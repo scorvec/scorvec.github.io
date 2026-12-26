@@ -79,7 +79,7 @@ jobs:
           pip install --quiet anemoi-inference==0.11.0 anemoi-models==0.9.6 anemoi-transform==0.4.1 anemoi-utils==0.5.6 \
             earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 numcodecs==0.15.1 scipy pandas requests
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: checkpoint
           path: model
@@ -112,7 +112,7 @@ jobs:
             scripts/ar
             scripts/ecmwf
             scripts/lib
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: arsubs_*
           path: got
