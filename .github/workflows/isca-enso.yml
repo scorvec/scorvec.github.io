@@ -59,7 +59,7 @@ jobs:
           repository: ExeClim/Isca
           ref: ${{ env.ISCA_SHA }}
           path: model
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: conda-incubator/setup-miniconda@v4
         with:
           python-version: '3.12'
           environment-file: model/ci/environment-py3.12_frozen.yml

@@ -142,14 +142,14 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install numpy pandas pyproj matplotlib==3.10.9
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: parts
           pattern: "{ims,era5}-*"
           merge-multiple: true
           run-id: ${{ inputs.from_run || github.run_id }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: parts
           pattern: snodas-*
