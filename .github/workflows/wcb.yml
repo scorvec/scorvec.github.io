@@ -218,7 +218,13 @@ jobs:
           path: |
             assets/sst/anim/wcb_flow
             assets/sst/anim/wcb_paths
+            assets/sst/anim/wcb_heights
             assets/sst/anim/wcb_flow_manifest.json
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wcb-belts
+          path: ${{ runner.temp }}/wcb_belts.npz
           retention-days: 7
       - name: Publish loop frames
         if: inputs.publish
