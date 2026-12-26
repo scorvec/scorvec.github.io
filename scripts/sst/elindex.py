@@ -193,24 +193,25 @@ def figure(s: pd.DataFrame, record: str, out: Path) -> None:
     last = s.index[-1]
     onset = last.year if last.month >= 4 else last.year - 1
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(11.2, 9.6), height_ratios=(1.65, 1))
-    fig.subplots_adjust(left=0.085, right=0.97, top=0.885, bottom=0.105, hspace=0.2)
+    fig.subplots_adjust(left=0.085, right=0.97, top=0.865, bottom=0.105, hspace=0.2)
     cur, past = panel(ax, s["index"], onset, degrees)
     ax.yaxis.set_major_locator(plt.MultipleLocator(10))
-    ax.set_ylabel("Longitude of the warm water")
+    ax.set_ylabel("ENSO Longitude Index")
     ax.legend(loc="upper left", ncol=2, frameon=False, fontsize=10)
     share, _ = panel(bx, s["share"], onset, lambda v: f"{v:.0f} %")
-    bx.set_ylabel("Pacific that is warm")
+    bx.set_ylabel("Share above threshold")
     for x0, t in ((6, "Year El Niño forms"), (18, "Year after")):
         bx.annotate(t, (x0, 0), xycoords=("data", "axes fraction"), xytext=(0, -24), textcoords="offset points",
                     ha="center", va="top", fontsize=10.5, color=house.INK2)  # fmt: skip
 
     when = f"{last:%-d %B %Y}" if "OISST" in record else f"{last:%B %Y}"
     near = winter(closest(cur, past))
-    fig.text(0.012, 0.962, "How far east the warm water sits, and how much there is", fontsize=16, fontweight="semibold",
+    fig.text(0.012, 0.962, "ENSO Longitude Index: where the Pacific is warm enough for deep convection", fontsize=16, fontweight="semibold",
              family=house.SERIF)  # fmt: skip
-    fig.text(0.012, 0.922, f"To {when}: {degrees(cur.iloc[-1])}, {share.iloc[-1]:.0f} % of the equatorial Pacific. "
-             f"Closest longitude since June: {near}", fontsize=11, color=house.INK2)  # fmt: skip
-    house.source(fig, record)
+    fig.text(0.012, 0.94, "Average longitude of the Pacific, 5°S–5°N, where the sea is at least as warm as the mean of all oceans in that "
+             f"belt.\nTo {when}: {degrees(cur.iloc[-1])}, over {share.iloc[-1]:.0f} % of the belt. "
+             f"Closest past event since June: {near}.", fontsize=11, color=house.INK2, va="top", linespacing=1.4)  # fmt: skip
+    house.source(fig, f"{record}. Index: Williams & Patricola (2018), Geophys. Res. Lett. 45, doi:10.1029/2018GL079203")
     house.clear(fig, 130)
     fig.savefig(out, dpi=130, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)

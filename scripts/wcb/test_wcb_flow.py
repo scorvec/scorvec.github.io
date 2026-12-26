@@ -44,20 +44,31 @@ def test_heating():
     assert abs(F.LV * -dq / (E.CP * (dT - E.KAPPA * T / p * dp)) - 1) < 0.05
 
 
-def test_core_grid():
-    """A smooth field comes out on the Gaussian grid where it should."""
-    lat, lon = 90.0 - 0.25 * np.arange(721), -180.0 + 0.25 * np.arange(1440)
-    y, x = np.deg2rad(lat)[:, None], np.deg2rad(lon)
-    got = F.core_grid(np.sin(y) + 0.3 * np.cos(y) * np.sin(x), lat, lon)
-    mu, x = np.polynomial.legendre.leggauss(128)[0], np.deg2rad(np.arange(256) * 360 / 256)[:, None]
-    assert np.abs(got - (mu + 0.3 * np.sqrt(1 - mu**2) * np.sin(x))).max() < 2e-3
+def test_pv_rate():
+    """Solid rotation on isentropic layers: PV is -g (zeta + f) dtheta/dp; heating that peaks at 500 hPa makes PV below
+    it and destroys PV above it, by the same rule."""
+    s = np.sin(np.deg2rad(F.LAT))[:, None]
+    u = np.broadcast_to(20.0 * np.cos(np.deg2rad(F.LAT))[:, None], SHAPE)
+    v, p = np.zeros(SHAPE), F.P[:, None, None]
+    turn = 2 * (7.2921e-5 + 20.0 / E.R_EARTH) * s
+    got = F.pv_rate(np.broadcast_to(300.0 - 5e-4 * (p - 1e5), SHAPE), u, v)
+    j = (F.LAT > -5) & (F.LAT < 88)
+    assert np.abs(got[:, j] / (1e6 * E.G * turn * 5e-4)[j] - 1)[:, F.LAT[j] > 5].max() < 5e-3
+    q = np.broadcast_to(1e-4 * np.exp(-(((p - 500e2) / 150e2) ** 2)), SHAPE)
+    at = F.pv_rate(q, u, v)[:, F.LAT == 45.0, 0].ravel()
+    assert at[F.LEV == 700] > 0 > at[F.LEV == 300]
+    west = np.broadcast_to(1e-4 * np.sin(np.deg2rad(F.LON)), SHAPE)  # no shear, no dq/dp: nothing
+    assert np.nanmax(np.abs(F.pv_rate(west, u, v))) < 1e-15
 
 
-def test_ground():
-    """The surface sits where the pressure profile puts it, below the lowest level too."""
-    z = (8000.0 * np.log(1000.0 / np.array(F.CORE_LEV)))[:, None, None]
-    assert np.abs(F.ground(z, np.array([[1020e2]])) + 8000 * np.log(1.02)).max() < 1e-6
-    assert np.abs(F.ground(z, np.array([[700e2]])) - 8000 * np.log(1 / 0.7)).max() < 1e-6
+def test_follow():
+    """A parcel in still PV that heating alone changes: the sum is the rate times the time."""
+    b = dict(start=np.array([0, 1]), lat=np.full((2, 17), 45.0), lon=np.full((2, 17), 10.0), p=np.full((2, 17), 500e2))
+    n = 18
+    rate = np.full((n, *SHAPE), 1.0 / 86400) * np.array([1.0] * n)[:, None, None, None]
+    pv = np.broadcast_to(np.arange(n)[:, None, None, None] * 3 / 24.0, (n, *SHAPE)).copy()
+    got = F.follow(b, pv, rate)
+    assert got[24][1:3] == (1.0, 1.0) and got[48][1:3] == (2.0, 2.0)
 
 
 if __name__ == "__main__":

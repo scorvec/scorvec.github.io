@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""What the warm conveyor belts do to the 500 hPa flow, over North America every STEP_H hours to day 6 (IFS control).
+"""How fast the heating in warm conveyor belts makes and destroys potential vorticity (PV), where it happens: North
+America, every STEP_H hours to day 6 (IFS control).
 
 DATA. The 00 UTC run of the IFS control (ECMWF open data, stream oper, Google Cloud mirror only) on LEV: wind,
 vertical velocity, temperature and humidity, with sea-level pressure, surface pressure and precipitation, 3-hourly to
 144 h and 6-hourly to END_H, each 0.25 degree field averaged to 1 degree (wcb_fc.box_mean). The BACK_H hours before the
-run are the 3 and 6 h forecasts of the runs before it, so the first map already holds two days of history.
+run are the 3 and 6 h forecasts of the runs before it, so the first map already has the belts that set out two days earlier.
 
 BELTS. Air parcels start every START_H hours below 800 hPa over every 1 degree column of START_LAT and are carried 48 h
 through the forecast winds, vertical motion included (`carry`). A parcel that rises RISE within the 48 h is in a warm
 conveyor belt, the definition of the trajectory climatologies (Madonna et al. 2014).
 
-HEATING. Where air near saturation rises, its vapour condenses at the rate the moist adiabat gives; that heating
-(`heating`) is kept within MASK_CELLS of a belt's rising parcels, and is compared with the run's own precipitation
-there (the log's first check).
+HEATING. Where air near saturation rises, its vapour condenses at the rate the moist adiabat gives (`heating`); it is
+compared with the run's own precipitation near the belts (the log's first check).
 
-EFFECT ON THE HEIGHTS. wcb_twins.py runs a dry dynamical core from the IFS control's own states (`starts`) with that
-heating and without the belts' share of it; the maps shade the difference 48 h on.
+PV. Heating changes the PV of the air it warms at the rate (`pv_rate`, PVU a day)
+    DPV/Dt = -g [ (zeta + f) dQ/dp - dv/dp dQ/dx + du/dp dQ/dy ],   Q = d(theta)/dt,
+the PV itself being the same expression with theta for Q. Most heating is in the middle troposphere, so PV is made
+below it and destroyed above it. The rate is worked out from all condensation and shown within MASK_CELLS of a belt's
+rising parcels. The log's second check adds it up along each parcel's way and compares that with the change of the
+IFS's own PV there; friction, radiation, melting and evaporation are left out of the sum.
 
-    python wcb_flow.py run --date 20261226 --out wcb_belts.npz --states wcb_states.npz
-    python wcb_flow.py render --belts wcb_belts.npz --change part1.npz part2.npz --out-dir out
+    python wcb_flow.py run --date 20261226 --out wcb_belts.npz
+    python wcb_flow.py render --belts wcb_belts.npz --out-dir out
 """
 
 from __future__ import annotations
@@ -46,14 +50,13 @@ LEV = np.array([1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100])  #
 P = 100.0 * LEV
 VARS = ("u", "v", "w", "t", "q")
 STEP_H, LAST_H, END_H = 3, 144, 192  # the maps' spacing and last lead; the belts of the last map need 48 h more
-BACK_H, WINDOW_H, START_H = 72, 48, 6
+BACK_H, WINDOW_H, START_H = 48, 48, 6
 START_LAT, START_P = (20.0, 60.0), 100.0 * np.arange(1000, 799, -50)
 RISE = 600.0e2
 MASK_CELLS = 2
 RH_LOW, RH_FULL = 0.75, 0.95  # of a 1 degree mean: no condensation below the first, all of it above the second
 LV = 2.5e6
-CORE_LEV = (10, 50, *LEV[::-1].tolist())  # hPa, the levels of the core's start
-STARTS = range(-WINDOW_H, LAST_H - WINDOW_H + 1, 6)  # hours: wcb_twins.EVERY_H
+UPPER, LOWER = (400, 300, 250), (925, 850, 700)  # hPa, the layers mapped: above and below the strongest heating
 SUB = 3  # sub-steps of a parcel's 3 hours
 LAT, LON = E.ROWS, E.LON
 
@@ -101,50 +104,6 @@ def fetch(job):
             print(f"  hour {h}: attempt {attempt} failed ({type(e).__name__}: {str(e)[:120]})", flush=True)
             time.sleep(15 * attempt)
     raise SystemExit(f"hour {h} of the IFS control could not be fetched")
-
-
-def core_grid(values, lat, lon):
-    """A whole 0.25 degree field (rows from 90N) -> the core's T85 Gaussian grid (lon, lat from the south): the mean
-    of 5 by 5 points, then linear between them."""
-    from scipy.ndimage import uniform_filter1d
-
-    f = uniform_filter1d(uniform_filter1d(np.asarray(values, float), 5, axis=1, mode="wrap"), 5, axis=0, mode="nearest")
-    f = np.concatenate([f, f[:, :1]], axis=1)
-    y = 4 * (90.0 - np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(128)[0])))
-    x = 4 * ((np.arange(256) * 360 / 256 - lon[0]) % 360.0)
-    return map_coordinates(f, np.meshgrid(y, x), order=1).astype(np.float32)
-
-
-def start(job):
-    """The IFS control's state at the hour h for wcb_twins: u, v, t, z (level, lon, lat) on CORE_LEV, ps (Pa)."""
-    import rangefetch as rf
-
-    init, h = job
-    run, step = source(h)
-    at = pd.Timestamp(init) + pd.Timedelta(hours=run)
-    want = [(k, p) for k in ("u", "v", "t", "gh") for p in CORE_LEV] + [("sp", 0)]
-    for attempt in range(1, W.STEP_TRIES + 1):
-        try:
-            ((rel, idx),) = rf.oper_files(f"{at:%Y%m%d}", f"{at:%H}", "ifs", step, sources=W.SOURCES)
-            have = {(e["param"], int(e["levelist"]) if e["levtype"] == "pl" else 0): e for e in idx}
-            f = np.stack(
-                rf.fetch_rows(rel, [have[k] for k in want], tuple(range(W.NJ)), sources=W.SOURCES, each=core_grid)
-            )
-            n = len(CORE_LEV)
-            return h, dict(u=f[:n], v=f[n : 2 * n], t=f[2 * n : 3 * n], z=f[3 * n : 4 * n], ps=f[-1])
-        except Exception as e:  # noqa: BLE001  a transport failure: tried again, then the run ends
-            print(f"  start {h}: attempt {attempt} failed ({type(e).__name__}: {str(e)[:120]})", flush=True)
-            time.sleep(15 * attempt)
-    raise SystemExit(f"the state at hour {h} of the IFS control could not be fetched")
-
-
-def ground(z, ps):
-    """The surface height (m): the height at the surface pressure, linear in ln p between the levels (below the lowest,
-    by its last slope)."""
-    lp, x = np.log(np.array(CORE_LEV, float)), np.log(ps / 100.0)
-    k = np.clip(np.searchsorted(lp, x) - 1, 0, len(lp) - 2)
-    low, high = (np.take_along_axis(z, i[None], 0)[0] for i in (k, k + 1))
-    return low + (high - low) * (x - lp[k]) / (lp[k + 1] - lp[k])
 
 
 def fill(got):
@@ -251,6 +210,31 @@ def thickness():
     return half[:-1] - half[1:]
 
 
+def pv_rate(q, u, v):
+    """-g [ (zeta + f) dq/dp - dv/dp dq/dx + du/dp dq/dy ] on (level, LAT, LON): Ertel PV (PVU) for q = theta, and
+    for the heating d(theta)/dt (K/s) its PV rate (PVU/s). The pole's row is left empty."""
+    lat = np.deg2rad(LAT)[:, None]
+    cos = np.where(LAT[:, None] < 90.0, np.cos(lat), np.nan)
+
+    def east(f):
+        return (np.roll(f, -1, axis=-1) - np.roll(f, 1, axis=-1)) / (2 * W.METRE * cos)
+
+    def north(f):
+        return np.gradient(f, W.METRE, axis=-2)
+
+    def down(f):
+        return np.gradient(f, P, axis=0)
+
+    zeta = east(v) - north(u * cos) / cos + 2 * 7.2921e-5 * np.sin(lat)
+    return -1e6 * E.G * (zeta * down(q) - down(v) * east(q) + down(u) * north(q))
+
+
+def layer(f, levels):
+    """The mean of (level, ...) over some of LEV, by their share of the column."""
+    k = [int(np.flatnonzero(x == LEV)[0]) for x in levels]
+    return np.average(f[k], axis=0, weights=thickness()[k])
+
+
 # ── the run ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 def fit(x, y, where):
     """Correlation of two maps over `where`, weighted by area, and the slope of y on x."""
@@ -261,17 +245,46 @@ def fit(x, y, where):
     return float(ab / np.sqrt(aa * bb)), float(ab / aa)
 
 
+def follow(b, pv, rate):
+    """Along the belts' parcels: the PV they gain in the IFS's fields and the gain that `rate` (PVU/s) adds up to, by
+    the hours since they set out -> {hour: (parcels, mean gain, mean sum, correlation)}."""
+    n = b["p"].shape[1]
+    have, adds = (np.empty(b["p"].shape) for _ in range(2))
+    for i in range(n):
+        at = b["start"] + i
+        lev = level_index(b["p"][:, i])
+        for k in np.unique(at):
+            m = at == k
+            where = lev[m], b["lat"][m, i], b["lon"][m, i]
+            have[m, i], adds[m, i] = sample(pv[k], *where), sample(rate[k], *where)
+    gain = have - have[:, :1]
+    total = np.zeros_like(gain)
+    total[:, 1:] = np.cumsum(0.5 * (adds[:, 1:] + adds[:, :-1]), axis=1) * 3600.0 * STEP_H
+    ok = (b["lat"] > START_LAT[0]).all(axis=1) & (b["lat"] < 80.0).all(axis=1) & np.isfinite(gain + total).all(axis=1)
+    out = {}
+    for h in (12, 24, 36, 48):
+        x, y = total[ok, h // STEP_H], gain[ok, h // STEP_H]
+        out[h] = (int(ok.sum()), *(round(float(z), 2) for z in (y.mean(), x.mean(), np.corrcoef(x, y)[0, 1])))
+    return out
+
+
 def work_out(d):
-    """The fields of `fill` -> what the maps draw of the belts, and the heating for wcb_twins (the whole, and the rest
-    without the belts')."""
+    """The fields of `fill` -> what the maps draw, and the two checks in the log."""
     t0 = time.time()
     hrs = hours()
     b = belts(d)
     on = rising(b)
     print(f"  {b['start'].size:,} belt parcels, {time.time() - t0:.0f} s", flush=True)
-    heat = np.stack([heating(d["t"][k], d["q"][k], d["w"][k]) for k in range(len(hrs))])
-    exner = ((P / 1e5) ** E.KAPPA)[None, :, None, None]
-    rain = (heat * exner * thickness()[None, :, None, None]).sum(axis=1) * E.CP / (LV * E.G) * 3600.0  # mm/h
+    exner = ((P / 1e5) ** E.KAPPA)[:, None, None]
+    heat, rate, pv = [], [], []
+    for k in range(len(hrs)):
+        t, u, v = (d[x][k].astype(float) for x in "tuv")
+        heat.append(heating(t, d["q"][k], d["w"][k]))
+        rate.append(pv_rate(heat[-1], u, v).astype(np.float32))
+        pv.append(pv_rate(t / exner, u, v).astype(np.float32))
+    heat, rate, pv = (np.stack(x) for x in (heat, rate, pv))
+    print(f"  heating and PV, {time.time() - t0:.0f} s", flush=True)
+    rain = (heat * exner[None] * thickness()[None, :, None, None]).sum(axis=1) * E.CP / (LV * E.G) * 3600.0  # mm/h
     own = np.flatnonzero((hrs >= 0) & (hrs < LAST_H))
     model = 1000.0 * (d["tp"][own + 1] - d["tp"][own]) / STEP_H
     ours, where = 0.5 * (rain[own] + rain[own + 1]), on[own] & on[own + 1]
@@ -282,62 +295,50 @@ def work_out(d):
         rain_slope=round(slope, 3),
     )
     print(f"  condensation in the belts against the run's precipitation: {check}", flush=True)
-    maps, used = (hrs >= 0) & (hrs <= LAST_H), (hrs >= STARTS[0]) & (hrs <= LAST_H + STEP_H)
-    seen = dict(hours=hrs[maps], z500=d["z500"][maps].astype(np.float32), msl=d["msl"][maps].astype(np.float32))
-    paths = dict(start=hrs[b["start"]].astype(np.int16), **{k: b[k].astype(np.float32) for k in ("lat", "lon", "p")})
-    heat = heat[used][:, ::-1].astype(np.float32)
-    forcing = dict(hour=hrs[used], ph=LEV[::-1].astype(float), heat=heat, rest=heat * ~on[used][:, None])
-    forcing |= dict(lat=LAT, lon=LON, map_hour=hrs[maps], z500=seen["z500"])
-    return dict(**seen, **paths, check=json.dumps(check)), forcing
+    check["pv"] = follow(b, pv, rate)
+    for h, (n, gain, total, c) in check["pv"].items():
+        print(f"  {h} h along {n:,} parcels: PV gained {gain:+.2f} PVU, from heating {total:+.2f}, r {c}", flush=True)
+    j = (PROFILE[0][0] <= LAT) & (PROFILE[0][1] >= LAT)
+    i = (PROFILE[1][0] <= LON) & (PROFILE[1][1] >= LON)
+    part = np.ix_(j, i)
+    area = np.cos(np.deg2rad(LAT[j]))[:, None]
+    out = {k: [] for k in ("upper", "lower", "heat", "rate")}
+    maps = np.flatnonzero((hrs >= 0) & (hrs <= LAST_H))
+    for k in maps:
+        near = np.where(on[k], 86400.0, np.nan)
+        out["upper"].append(layer(rate[k], UPPER) * near)
+        out["lower"].append(layer(rate[k], LOWER) * near)
+        w = area * on[k][part]
+        for name, f in (("heat", heat[k]), ("rate", rate[k])):
+            out[name].append([86400.0 * np.sum(w * lev[part]) / max(w.sum(), 1e-9) for lev in f])
+    out |= dict(pv300=pv[maps, int(np.flatnonzero(LEV == 300)[0])], z500=d["z500"][maps], msl=d["msl"][maps])
+    return dict(hours=hrs[maps], check=json.dumps(check), **{k: np.asarray(x, np.float32) for k, x in out.items()})
 
 
-def run(date, out, states, workers=3):
+def run(date, out, workers=3):
     init = pd.Timestamp(f"{date} 00:00")
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=workers) as ex:
         got = dict(ex.map(fetch, [(str(init), h) for h in fetched()]))
-        print(f"IFS control {date} 00Z: {len(got)} hours fetched in {time.time() - t0:.0f} s", flush=True)
-        begin = dict(ex.map(start, [(str(init), h) for h in STARTS]))
-    print(f"  {len(begin)} starts, {time.time() - t0:.0f} s", flush=True)
-    belt, forcing = work_out(fill(got))
-    np.savez_compressed(out, init=np.datetime64(init, "s"), **belt)
-    first = {k: np.stack([begin[h][k] for h in STARTS]) for k in ("u", "v", "t", "ps")}
-    oro = np.mean([ground(begin[h]["z"], begin[h]["ps"]) for h in STARTS], axis=0)
-    np.savez(states, start=np.array(STARTS), p=np.array(CORE_LEV, float), oro=oro, **first, **forcing)
+    print(f"IFS control {date} 00Z: {len(got)} hours fetched in {time.time() - t0:.0f} s", flush=True)
+    np.savez_compressed(out, init=np.datetime64(init, "s"), **work_out(fill(got)))
 
 
 # ── the maps ────────────────────────────────────────────────────────────────────────────────────────────────────────
-DOMAIN = dict(at=(-97, 45), box=(-4.7, 4.7, -2.75, 2.95), towns=())
-CHANGE_LEV = np.array([-120, -90, -60, -40, -20, -10, 10, 20, 40, 60, 90, 120])  # m
-CLIMB = ["#0b6e4f", "#4f9d3a", "#c9b52f", "#f0932b", "#8e44ad", "#4a1d7a"]  # a parcel's colour from the surface up
-CLIMB_P = (950e2, 250e2)
-TAIL = 8  # steps of a parcel's way drawn behind it
-APART = 320.0  # km between the ribbons that set out together
+DOMAIN = dict(at=(-97, 45), box=(-4.0, 4.0, -2.75, 2.95), towns=())
+PROFILE = ((22, 72), (-150, -45))  # latitudes, longitudes: where the profiles beside the map are the belts' mean
+RATE_LEV = np.array([-6, -4, -3, -2, -1, -0.5, 0.5, 1, 2, 3, 4, 6])  # PVU a day
+MADE_LEV = [1, 2, 4]
+MADE, HEAT = "#b3261e", "#c77700"
 FINE = 4  # contours drawn from the 1 degree fields refined this many times
 
 
-def ribbons(f):
-    """The parcels drawn, of all those in belts: starts 12 h apart, APART from one another when they are half way."""
-    rng = np.random.default_rng(0)
-    keep = []
-    half = f["lat"].shape[1] // 2
-    x = np.deg2rad(np.stack([f["lat"][:, half], f["lon"][:, half]]))
-    xyz = np.stack([np.cos(x[0]) * np.cos(x[1]), np.cos(x[0]) * np.sin(x[1]), np.sin(x[0])], axis=-1)
-    for s in np.unique(f["start"][f["start"] % 12 == 0]):
-        mine = []
-        for i in rng.permutation(np.flatnonzero(f["start"] == s)):
-            if not mine or (xyz[mine] @ xyz[i]).max() < np.cos(APART / 6371.0):
-                mine.append(i)
-        keep += mine
-    return np.array(keep, int)
-
-
-def finer(a):
+def finer(a, order=3):
     """A LAT x LON field over the maps' part of the world on a FINE times finer grid -> lat, lon, field."""
     j = np.arange(np.flatnonzero(LAT == 5.0)[0], LAT.size - 1 + 1e-9, 1.0 / FINE)
     i = np.arange(0.0, 200.0 + 1e-9, 1.0 / FINE)  # 180W to 20E
     at = np.meshgrid(j, i, indexing="ij")
-    return LAT[0] + j, LON[0] + i, map_coordinates(a, at, order=3, mode="nearest")
+    return LAT[0] + j, LON[0] + i, map_coordinates(np.nan_to_num(a), at, order=order, mode="nearest")
 
 
 def lows(msl):
@@ -349,94 +350,80 @@ def lows(msl):
     return [(LAT[y], LON[x], msl[y, x]) for y, x in zip(j, i) if 22 <= LAT[y] <= 75]
 
 
-def frame(f, i, shown, init, out):
+def profile(fig, box, f, i):
+    """Beside the map: the belts' mean heating and PV rate over North America, against pressure."""
+    import house
+
+    ax = fig.add_axes(box)
+    ax.set_facecolor("none")
+    top = ax.twiny()
+    ax.axvline(0, color=house.RULE, lw=1.2)
+    y = LEV
+    rate = f["rate"][i]
+    ax.fill_betweenx(y, 0, np.minimum(rate, 0), color="#2f6fb0", alpha=0.75, lw=0)
+    ax.fill_betweenx(y, 0, np.maximum(rate, 0), color=MADE, alpha=0.65, lw=0)
+    top.plot(f["heat"][i], y, color=HEAT, lw=2.4)
+    x = max(1.0, 1.1 * float(np.nanmax(np.abs(f["rate"]))))
+    q = max(5.0, 1.1 * float(np.nanmax(f["heat"])))
+    ax.set(xlim=(-x, x), ylim=(1000, 150), yticks=[1000, 850, 700, 500, 300, 200])
+    top.set_xlim(-q, q)
+    top.set_xticks([0, 5 * max(1, round(q / 10))])
+    ax.set_ylabel("hPa", labelpad=1)
+    ax.set_xlabel("PV change, PVU a day")
+    top.set_xlabel("heating, K a day", color=HEAT)
+    for a in (ax, top):
+        a.tick_params(length=0)
+        a.spines[:].set_visible(False)
+    ax.grid(axis="y", color=house.RULE, lw=0.8)
+    ax.set_axisbelow(True)
+
+
+def frame(f, i, init, out):
     import cartopy.crs as ccrs
     import matplotlib.pyplot as plt
-    from matplotlib.collections import LineCollection
-    from matplotlib.colors import LinearSegmentedColormap, Normalize, from_levels_and_colors
-    from scipy.interpolate import make_interp_spline
+    from matplotlib.colors import from_levels_and_colors
 
     import arlib as A
     import house
 
     fig, ax = A.map_axes(DOMAIN)
+    # the profile takes the map's right-hand side, and the figure the height the smaller map leaves
+    wide, tall = fig.get_size_inches()
+    b = ax.get_position()
+    below, over, high = b.y0 * tall, (1 - b.y1) * tall, 0.79 * b.height * tall
+    tall = below + high + over
+    fig.set_size_inches(wide, tall)
+    ax.set_position([b.x0, below / tall, 0.79 * b.width, high / tall])
+    side = [0.855, (below + 0.1 * high) / tall, 0.135, 0.76 * high / tall]
     h = int(f["hours"][i])
     v = init + pd.Timedelta(hours=h)
-    shades = plt.get_cmap("RdBu_r")(np.linspace(0.08, 0.92, CHANGE_LEV.size + 1))
-    shades[CHANGE_LEV.size // 2, 3] = 0.0
-    cmap, norm = from_levels_and_colors(CHANGE_LEV, shades, extend="both")
+    shades = plt.get_cmap("RdBu_r")(np.linspace(0.06, 0.94, RATE_LEV.size + 1))
+    shades[RATE_LEV.size // 2, 3] = 0.0
+    cmap, norm = from_levels_and_colors(RATE_LEV, shades, extend="both")
     lat, lon, z = finer(f["z500"][i] / 10.0)
-    _, _, dz = finer(f["change"][i])
+    up, low = (finer(f[k][i], order=1)[2] for k in ("upper", "lower"))
     house.land(ax, colour=house.LAND_PLAIN, sea=house.PAPER)
-    pm = A.shade(ax, lon, lat, dz, CHANGE_LEV, cmap, norm, extend="both")
-    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.INK, linewidths=1.3, zorder=5)
+    pm = A.shade(ax, lon, lat, up, RATE_LEV, cmap, norm, extend="both")
+    cs = A.lines(ax, lon, lat, z, np.arange(480, 601, 6), colors=house.MUTED, linewidths=0.9, zorder=5)
     house.halo(*ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline=True), width=1.8)
-    A.lines(ax, lon, lat, z - dz / 10.0, [528, 552, 570], colors="#b3261e", linewidths=1.5, linestyles=[(0, (5, 3))], zorder=6)  # fmt: skip
-    # the belts: each parcel's last TAIL steps, coloured by its height, wider towards its present place
-    climb = LinearSegmentedColormap.from_list("climb", CLIMB)
-    high = Normalize(0, 1)
-    pc = ccrs.PlateCarree()
-    segs, col, wid, heads = [], [], [], []
-    for k in shown:
-        n = (h - int(f["start"][k])) // STEP_H
-        if not 1 <= n < f["p"].shape[1]:
-            continue
-        a = max(0, n - TAIL)
-        xy = ax.projection.transform_points(
-            pc, f["lon"][k, a : n + 1].astype(float), f["lat"][k, a : n + 1].astype(float)
-        )[:, :2]
-        s = np.arange(n + 1 - a)
-        fine = np.linspace(0, s[-1], 5 * s[-1] + 1)
-        deg = min(3, s[-1])
-        xy = make_interp_spline(s, xy, k=deg)(fine)
-        up = (CLIMB_P[0] - np.interp(fine, s, f["p"][k, a : n + 1])) / (CLIMB_P[0] - CLIMB_P[1])
-        segs += list(np.stack([xy[:-1], xy[1:]], axis=1))
-        col += list(climb(np.clip(up[1:], 0, 1)))
-        wid += list(0.5 + 2.3 * (fine[1:] + TAIL - s[-1]) / TAIL)
-        heads.append((*xy[-1], *climb(np.clip(up[-1], 0, 1))))
-    wid = np.array(wid)
-    ax.add_collection(LineCollection(segs, colors="white", linewidths=wid + 1.3, zorder=7, capstyle="round", alpha=0.7))
-    ax.add_collection(LineCollection(segs, colors=col, linewidths=wid, zorder=7.1, capstyle="round"))
-    if heads:
-        e = np.array(heads)
-        ax.scatter(e[:, 0], e[:, 1], s=17, c=e[:, 2:], edgecolors="white", linewidths=0.7, zorder=7.2)
+    A.lines(ax, lon, lat, finer(f["pv300"][i])[2], [2], colors=house.INK, linewidths=2.2, zorder=6)
+    A.lines(ax, lon, lat, low, MADE_LEV, colors=MADE, linewidths=[1.1, 1.7, 2.4], zorder=6.5)
     house.outlines(ax)
     x0, x1, y0, y1 = (1e6 * b for b in DOMAIN["box"])
     for la, lo, hpa in lows(f["msl"][i]):
-        x, y = ax.projection.transform_point(lo, la, pc)
+        x, y = ax.projection.transform_point(lo, la, ccrs.PlateCarree())
         if x0 + 2e5 < x < x1 - 2e5 and y0 + 2e5 < y < y1 - 2e5:
-            house.halo(ax.text(x, y, "L", fontsize=17, fontweight="bold", color="#b3261e", ha="center", va="center", zorder=9),
-                       ax.text(x, y - 1.9e5, f"{hpa:.0f}", fontsize=9, color="#b3261e", ha="center", va="center", zorder=9))  # fmt: skip
+            house.halo(ax.text(x, y, "L", fontsize=17, fontweight="bold", color=house.INK, ha="center", va="center", zorder=9),
+                       ax.text(x, y - 1.9e5, f"{hpa:.0f}", fontsize=9, color=house.INK, ha="center", va="center", zorder=9))  # fmt: skip
     A.heading(
         fig,
         f"IFS control · {init:%-d %b %Y %HZ} run · hour {h}",
-        f"Warm conveyor belts and the 500 hPa flow, {v:%a %-d %b %HZ}",
-        "Black: 500 hPa height (dam). Shading: its change from the belts’ diabatic heating of the past two days. "
-        "Dashed red: three of the lines without that heating.",
+        f"PV made and destroyed by diabatic heating in warm conveyor belts, {v:%a %-d %b %HZ}",
+        "Shading: PV change at 250–400 hPa. Red lines: PV made at 700–925 hPa (1, 2, 4 PVU a day). "
+        "Black: 2 PVU at 300 hPa. Grey: 500 hPa height.",
     )
-    A.colour_bar(fig, pm, CHANGE_LEV, "", extend="both")
-    H = fig.get_figheight()
-    cax = fig.add_axes([0.62, 0.46 / H, 0.35, 0.17 / H])
-    cb = fig.colorbar(plt.cm.ScalarMappable(high, climb), cax=cax, orientation="horizontal")
-    at = np.array([900, 700, 500, 300])
-    cb.set_ticks((CLIMB_P[0] / 100 - at) / (CLIMB_P[0] - CLIMB_P[1]) * 100, labels=[f"{x}" for x in at])
-    cax.tick_params(length=0, labelsize=9.6)
-    fig.text(
-        0.03,
-        0.78 / H,
-        "500 hPa height change from diabatic heating, m",
-        fontsize=10.5,
-        fontweight="semibold",
-        va="center",
-    )
-    fig.text(
-        0.62,
-        0.78 / H,
-        "Air in the belts: pressure, hPa (rising to the right)",
-        fontsize=10.5,
-        fontweight="semibold",
-        va="center",
-    )
+    A.colour_bar(fig, pm, RATE_LEV, "PV change by heating at 250–400 hPa,\nPVU a day (blue: destroyed)", extend="both")
+    profile(fig, side, f, i)
     fig.savefig(out, dpi=A.MAP_DPI, pil_kwargs={"quality": 78, "method": 6})
     plt.close(fig)
 
@@ -446,15 +433,12 @@ def load(path):
         return {k: z[k] for k in z.files}
 
 
-def render(belt_path, change_paths, out_dir):
-    f = load(belt_path)
-    got = {int(h): c for p in change_paths for part in [load(p)] for h, c in zip(part["hours"], part["change"])}
-    f["change"] = np.stack([got[int(h)] for h in f["hours"]])
+def render(path, out_dir):
+    f = load(path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    shown = ribbons(f)
     for i in range(len(f["hours"])):
-        frame(f, i, shown, pd.Timestamp(f["init"][()]), out_dir / f"F{i:02d}.webp")
+        frame(f, i, pd.Timestamp(f["init"][()]), out_dir / f"F{i:02d}.webp")
 
 
 def main() -> int:
@@ -463,17 +447,15 @@ def main() -> int:
     s = sub.add_parser("run")
     s.add_argument("--date", required=True, help="YYYYMMDD of the 00 UTC run")
     s.add_argument("--out", default="wcb_belts.npz")
-    s.add_argument("--states", default="wcb_states.npz")
     s.add_argument("--workers", type=int, default=3)
     s = sub.add_parser("render")
     s.add_argument("--belts", required=True)
-    s.add_argument("--change", required=True, nargs="+", help="wcb_twins.py's parts")
     s.add_argument("--out-dir", required=True)
     a = ap.parse_args()
     if a.cmd == "render":
-        render(a.belts, a.change, a.out_dir)
+        render(a.belts, a.out_dir)
     else:
-        run(a.date, a.out, a.states, a.workers)
+        run(a.date, a.out, a.workers)
     return 0
 
 

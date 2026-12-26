@@ -1,6 +1,7 @@
-name: Warm conveyor belts and the 500 hPa flow
+name: Warm conveyor belts, heating and PV
 
-# The belts of the IFS control's 00 UTC run and what their heating does to the 500 hPa heights, 3-hourly to day 6
+# The PV that diabatic heating makes and destroys in the warm conveyor belts of the IFS control's 00 UTC run, 3-hourly
+# to day 6
 # (scripts/wcb/wcb_flow.py). Dispatch only; an artifact only.
 on:
   workflow_dispatch:
@@ -36,45 +37,21 @@ jobs:
             pip-mjo-${{ runner.os }}-
       - name: Python dependencies
         run: pip install -r scripts/mjo/requirements-mjo.txt h5py
-      - name: Fetch, find the belts and their heating
+      - name: Fetch, find the belts, their heating and its PV; draw
         env:
           D: ${{ inputs.date }}
         run: |
           set -euo pipefail
           python scripts/wcb/test_wcb_flow.py
-          python scripts/wcb/wcb_flow.py run --date "${D:-$(date -u +%Y%m%d)}" --out wcb_belts.npz --states wcb_states.npz
+          python scripts/wcb/wcb_flow.py run --date "${D:-$(date -u +%Y%m%d)}" --out wcb_belts.npz
+          python scripts/wcb/wcb_flow.py render --belts wcb_belts.npz --out-dir maps
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wcb-pv-maps
+          path: maps
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: wcb-belts
           path: wcb_belts.npz
-          retention-days: 7
-      - uses: actions/upload-artifact@v7
-        with:
-          name: wcb-states
-          path: wcb_states.npz
-          retention-days: 1
-
-  twins:
-    needs: belts
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      matrix:
-        part: [1, 2, 3, 4, 5]
-    env:
-      PIP_CONSTRAINT: ''   # the core's own numpy and jax
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - run: pip install --quiet "dinosaur @ git+https://github.com/neuralgcm/dinosaur" scipy
-      - uses: actions/download-artifact@v7
-        with:
-          name: wcb-states
-      - run: python scripts/wcb/wcb_twins.py run --states wcb_states.npz --part ${{ matrix.part }}/5 --out change${{ matrix.part }}.npz
-      - uses: actions/upload-artifact@v7
-        with:
-          name: wcb-change-${{ matrix.part }}
-          path: change${{ matrix.part }}.npz
           retention-days: 7
