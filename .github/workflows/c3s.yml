@@ -121,7 +121,11 @@ jobs:
           import json
           try:
               st = json.load(open("assets/sst/data/c3s_status.json"))
-              print(st.get("issue", "-").replace("-", "") or "-", "1" if st.get("complete") else "0")
+              try:  # the tercile maps' index must be this issue's as well
+                  terc = json.load(open("assets/sst/data/c3s_terciles.json")).get("issue")
+              except FileNotFoundError:
+                  terc = None
+              print(st.get("issue", "-").replace("-", "") or "-", "1" if st.get("complete") and terc == st.get("issue") else "0")
           except Exception:
               print("-", "0")
           EOF
