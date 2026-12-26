@@ -269,6 +269,14 @@ PRODUCTS = [
                         "Sudden-warming odds, every vortex forecast, the season ahead",
                     ),
                     (
+                        "/reflection.html",
+                        "Wave reflection",
+                        "The regional reflection index forecasts, in AIFS-SUBS, GEFS and every ensemble, and what followed the events since "
+                        "1959 in observations and in the model.",
+                        "Daily",
+                        "The reflection index now, and what followed past events",
+                    ),
+                    (
                         "/stratosphere.html#z10m/aifssubs//one/1",
                         "Every ensemble member",
                         "Step through the members of AIFS-SUBS, AIFS-ENS, IFS-ENS, GEFS and GEPS one at a time: maps of the 10, 100 and 500 hPa "
@@ -581,6 +589,7 @@ PAGES = [
     dict(path="stratosphere.html", mode="after-body", tabs="enso"),  # every stratosphere forecast
     dict(path="strat-record.html", mode="after-body", tabs="enso"),  # the QBO, the circulation and past winters
     dict(path="ssw.html", mode="site-header"),  # the days 1-15 sudden-warming summary (scripts/strat/ssw_summary.py)
+    dict(path="reflection.html", mode="site-header"),  # stratospheric wave reflection (scripts/strat/reflection_*.py)
     dict(path="aam.html", mode="site-header"),  # angular momentum and the length of day (scripts/mjo/src/aam_page.py)
     dict(path="tropical-waves.html", mode="after-body", tabs="enso"),  # every tropical-wave product
     dict(path="goes.html", mode="after-body"),  # GOES-East full-disc viewer (scripts/goes), WebGL

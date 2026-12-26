@@ -153,6 +153,14 @@ GUIDES = [
         "the surface imprint outlook and the descent watch.",
     ),
     dict(
+        slug="reflection",
+        title="How stratospheric wave reflection is measured and forecast",
+        page="/reflection.html",
+        name="wave reflection page",
+        desc="How the regional reflection index is made and forecast, what counts as an event, the tests of AIFS-SUBS and "
+        "GEFS on past winters, and what followed the events since 1959 in ERA5 and in the model.",
+    ),
+    dict(
         slug="aam",
         title="Angular momentum and the length of day: methods",
         page="/aam.html",

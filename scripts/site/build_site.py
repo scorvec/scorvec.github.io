@@ -47,8 +47,8 @@ ROOT_FILES = ("CNAME", "llms.txt", "robots.txt", "sitemap.xml")
 EXCLUDE = {
     "assets/verify/aifs_scores_v2.json",  # 12 MB of station scores: the input of scripts/verify, read by no page
 }
-# made by their jobs, but on no page for now: the regional reflection index
-HELD_BACK = re.compile(r"assets/.*(reflection|refractive_gefs)[^/]*\.(webp|json)$")
+# made by its job, but on no page for now: the refractive index
+HELD_BACK = re.compile(r"assets/.*refractive_gefs[^/]*\.(webp|json)$")
 
 
 def deployable(path: str) -> bool:

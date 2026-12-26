@@ -1,8 +1,8 @@
-/* The stratosphere pages' one list of plots, the same on ssw.html, stratosphere.html and strat-record.html
+/* The stratosphere pages' one list of plots, the same on ssw.html, reflection.html, stratosphere.html and strat-record.html
    (STAGE.oneList): an entry is a question, a "Show" row switches between its charts, and a chart that another page
    holds is a link to it. Entry: [name, search words, [[page, product id, name in the Show row], ...]]. */
 (function () {
-  var PAGE = {outlook: "/ssw.html", hub: "/stratosphere.html", record: "/strat-record.html"};
+  var PAGE = {outlook: "/ssw.html", hub: "/stratosphere.html", record: "/strat-record.html", reflection: "/reflection.html"};
   var LIST = [
     {label: "Forecasts", items: [
       ["Is a sudden warming coming?", "ssw sudden stratospheric warming odds chance probability summary precursors ingredients checklist index kind wave-1 wave-2 bottom-up top-down direction", [
@@ -13,6 +13,8 @@
         ["hub","z10m","Maps"],["hub","vshape","Split or displaced"]]],
       ["What is driving it?", "vt eddy heat flux warning meter wave driving wave1 wave2 planetary waves ep flux eliassen palm waveguide", [
         ["hub","heatflux","Heat flux, days 1–15"],["hub","heatflux35","Heat flux, extended range"],["hub","waves","Waves 1 and 2"],["hub","epflux","E–P flux"]]],
+      ["Are waves being reflected?", "reflection index siberia canada alaska ridge hudson bay north america messori downward wave events surface pressure", [
+        ["reflection","chance","Chance of an event"],["reflection","index","Every ensemble"],["reflection","after","After past events, observed"],["reflection","model","After past events, in the model"],["reflection","events","Past events"]]],
       ["Will it reach the surface?", "dripping paint descent downward coupling polar cap height surface imprint ao nao arctic north atlantic oscillation sea level pressure arctic high blocking", [
         ["hub","fdrip15","Dripping paint, days 1–15"],["hub","fdrip","Dripping paint, extended range"],["outlook","surface","Chance of a response"],["hub","telecon","AO and NAO"],["hub","polarcap","Polar-cap pressure"]]],
       ["The season ahead", "seasonal ssw chance odds winter c3s ecmwf seas5 meteo-france dwd cmcc eccc ukmo jma monthly date timing", [
