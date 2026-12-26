@@ -997,6 +997,8 @@ def footer_html(dark: bool) -> str:
         '    <div class="sf-group">\n      <p class="sf-h" role="heading" aria-level="2">This site</p>\n      <ul>\n'
         + li(site)
         + "\n      </ul>\n"
+        '      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to '
+        'the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>\n'
         '      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>\n'
         "    </div>\n"
         '    <div class="sf-group sf-group--me">\n      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>\n      <ul>\n'

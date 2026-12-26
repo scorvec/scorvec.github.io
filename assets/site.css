@@ -423,6 +423,8 @@ html body > header:not(.sh) > :is(.lede, .sub), html main > header:not(.sh) > :i
 html :is(main, .wrap, .page-header, main > header) > :is(.kicker, .eyebrow) { margin-bottom: 0.1rem; }
 
 .sf .sf-disclaimer { font-size: 0.9rem; color: var(--c-muted); max-width: 80ch; margin-top: 0.7rem; }
+.sf .sf-cite { font-size: 1rem; max-width: 80ch; margin-top: 0.7rem; }
+.sf .sf-cite a { color: var(--c-accent); font-weight: 600; white-space: nowrap; }
 .sf .sf-contact { font-size: 1rem; margin-top: 0.7rem; }
 .sf .sf-contact a { color: var(--c-accent); font-weight: 600; white-space: nowrap; }
 /* two groups: the site, and the person */

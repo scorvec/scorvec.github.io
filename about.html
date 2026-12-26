@@ -21,7 +21,7 @@
 </script>
 <!-- About page: the personal introduction and how to get in touch, kept apart from the product pages. The header's About menu
      and the footer's second group link to it. -->
-<link rel="stylesheet" href="/assets/site.css?v=e59db92ed6">
+<link rel="stylesheet" href="/assets/site.css?v=d05473cb60">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); }
@@ -30,8 +30,8 @@
   @media (min-width: 900px) {
     main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 3.2rem; align-items: start; }
     .me { grid-column: 1 / -1; }
-    #data { grid-column: 1; grid-row: 2 / span 3; }
-    .profiles, #privacy, #how { grid-column: 2; }
+    #data { grid-column: 1; grid-row: 2 / span 4; }
+    .profiles, #cite, #privacy, #how { grid-column: 2; }
   }
   .me { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1.6rem 2.2rem; align-items: start; }
   .me img { width: 8.5rem; height: 8.5rem; border-radius: 50%; object-fit: cover; display: block; border: 1px solid var(--rule); }
@@ -276,6 +276,15 @@
       <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
     </ul>
   </section>
+  <section class="notes" id="cite">
+    <h2>How to cite this site</h2>
+    <p>If you use a figure, number or text from this site, in print, online, in a talk or on social media, please give credit and link to the page it came from.</p>
+    <ul>
+      <li><b>Under a figure:</b> Figure: Shawn Corvec, scorvec.com. Data: the sources named on the page.</li>
+      <li><b>In a reference list:</b> Corvec, S. (year). <i>Page title</i>. scorvec.com. Page address, accessed day month year.</li>
+    </ul>
+    <p>Most pages redraw every day, so give the date, and the model run if the figure shows one. Keep the title and labels on a figure, and say so if you changed it. The text and figures are &copy;&nbsp;Shawn Corvec unless noted; the data behind them stay under their providers&rsquo; own terms, listed on this page. For anything beyond quoting or showing a figure with credit, please <a href="mailto:shawn@scorvec.com">ask</a>.</p>
+  </section>
   <section class="notes" id="data">
     <h2>Data and licences</h2>
     <p>Every product page names the data it uses. The licences that ask for a standard statement:</p>
@@ -311,6 +320,7 @@
         <li><a href="/guides/">Methods</a></li>
         <li><a href="/stats.html">Visitor stats</a></li>
       </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
       <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
     </div>
     <div class="sf-group sf-group--me">
