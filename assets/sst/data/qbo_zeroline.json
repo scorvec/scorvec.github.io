@@ -1,37 +1,37 @@
 {
- "as_of": "2026-12-25",
+ "as_of": "2026-12-26",
  "merra2_end": "2026-09-01",
- "geosfp_days": 149,
+ "geosfp_days": 150,
  "rule": "first zero crossing of [u] (sigma 2 deg smoothing) scanning equatorward from the strongest 25-45 deg westerlies whose easterly region reaches 1 m/s; censored at 45 deg in the other hemisphere",
  "levels": {
   "70": {
-   "nh": -3.0,
-   "sh": -18.95,
+   "nh": -3.96,
+   "sh": -18.33,
    "nh_flag": 0,
-   "nh_30d": -23.46
+   "nh_30d": -23.31
   },
   "50": {
-   "nh": -9.24,
-   "sh": -32.36,
+   "nh": -8.11,
+   "sh": -31.91,
    "nh_flag": 0,
-   "nh_30d": -9.43
+   "nh_30d": -9.4
   },
   "30": {
-   "nh": -8.35,
+   "nh": -8.79,
    "sh": null,
    "nh_flag": 0,
-   "nh_30d": -10.31
+   "nh_30d": -10.25
   },
   "10": {
-   "nh": 19.0,
+   "nh": 18.76,
    "sh": null,
    "nh_flag": 0,
-   "nh_30d": 21.96
+   "nh_30d": 21.91
   }
  },
  "forecasts": {
   "aifs_50": {
-   "init": "2026-12-26 06Z",
+   "init": "2026-12-26 12Z",
    "day15_p50": null,
    "day15_p10": null,
    "day15_p90": null,
@@ -45,10 +45,10 @@
    "day15_across": 1.0
   },
   "aifs_10": {
-   "init": "2026-12-26 06Z",
-   "day15_p50": 25.19,
-   "day15_p10": 21.0,
-   "day15_p90": 32.09,
+   "init": "2026-12-26 12Z",
+   "day15_p50": 27.17,
+   "day15_p10": 21.07,
+   "day15_p90": 32.35,
    "day15_across": 0.0
   },
   "ifs_10": {
