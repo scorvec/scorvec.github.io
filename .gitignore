@@ -146,6 +146,7 @@ scripts/strat/*
 !scripts/strat/build_reflection_after.py
 !scripts/strat/build_reflection_twins.py
 !scripts/strat/reference/reflection_twins.json
+!scripts/strat/reference/reflection_twins.nc
 !scripts/strat/heatflux100_bias.py
 !scripts/strat/build_hf_warning.py
 !scripts/strat/build_strat_history.py

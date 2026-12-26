@@ -7,6 +7,8 @@ reflection_after_{z500,slp,t2m}.webp  ERA5 around the events' onsets less random
                                   build_reflection_after.py), dotted where significant
 reflection_model.webp             the same events run in AIFS-SUBS with and without the stratosphere's waves
                                   (reference/reflection_twins.json, from build_reflection_twins.py)
+reflection_waves_{z500,slp,t2m}.webp  what the waves above 30 hPa do in the model after the events, on matched dates, and the
+                                  difference (reference/reflection_twins.nc)
 reflection_events.webp            every event since 1959, a row a winter, and this winter's index so far (reflection_index.
                                   analysis: ERA5, then the AIFS control's analyses)
 assets/site/cards/reflection.webp the homepage card's picture, when it is missing
@@ -126,6 +128,42 @@ def model(out: Path) -> None:
     save(fig, out / "reflection_model.webp", house.PAPER)
 
 
+WAVE_LEVELS = {"z500": np.arange(-70, 71, 10), "slp": np.arange(-3.5, 3.6, 0.5), "t2m": np.arange(-2.5, 2.6, 0.5)}
+
+
+def waves(out: Path) -> None:
+    """What the planetary waves above 30 hPa do to days 7-13 in AIFS-SUBS, the run as it is less the run with them
+    absorbed: after the events, on their matched dates, and the first less the second."""
+    import house
+    import matplotlib.pyplot as plt
+
+    with xr.open_dataset(RI.REF / "reflection_twins.nc") as f:
+        d = f.load()
+    meta = json.loads((RI.REF / "reflection_twins.json").read_text())
+    a, b = meta["days"]
+    for k, (name, _, unit, cmap) in FIELDS.items():
+        fig = plt.figure(figsize=(14.0, 9.4), dpi=112, facecolor=house.PAPER)
+        gs = fig.add_gridspec(2, 3, left=0.03, right=0.97, top=0.81, bottom=0.135, hspace=0.16, wspace=0.05)
+        for at, m, title, size in (
+            (gs[:, :2], "waves_events", "After a reflection event", 15),
+            (gs[0, 2], "waves_matched", "On matched ordinary dates", 12.5),
+            (gs[1, 2], "waves", "Event less ordinary", 12.5),
+        ):
+            x = d.sel(map=m)
+            sig = x[f"{k}_sig"].values == 1
+            ax, fill = sector(fig, at, d.latitude, d.longitude, x[f"{k}_mean"], sig, WAVE_LEVELS[k], cmap)
+            ax.set_title(title, loc="left", fontsize=size, fontweight="bold")
+        bar = fig.colorbar(fill, cax=fig.add_axes([0.25, 0.09, 0.5, 0.02]), orientation="horizontal")
+        bar.set_label(f"{name}, run with the waves less run without ({unit}{', estimated' if k == 'slp' else ''})")
+        house.masthead(
+            fig,
+            f"AIFS-SUBS, {meta['pairs']} EVENTS SINCE 1959, EACH RUN TWICE",
+            f"{name}: the effect of the stratosphere's waves, days {a} to {b}",
+            "The model as it is less the same run with planetary waves absorbed above 30 hPa. Dots where the difference is significant.",
+        )
+        save(fig, out / f"reflection_waves_{k}.webp", house.PAPER)
+
+
 def season_day(t: pd.Timestamp) -> int:
     """Days from 1 December, on a leap year's calendar."""
     return (pd.Timestamp(1999 if t.month >= 8 else 2000, t.month, t.day) - pd.Timestamp(1999, 12, 1)).days
@@ -221,6 +259,7 @@ def main() -> int:
     house.apply()
     after(a.out_dir)
     model(a.out_dir)
+    waves(a.out_dir)
     events(a.out_dir)
     card(a.card)
     return 0

@@ -3,18 +3,22 @@
 them absorbed (the runs of wave_twins_aifs.py).
 
     python build_reflection_twins.py --runs DIR --pairs pairs.json
-        # -> reference/reflection_twins.json (inputs: ERA5_STORE, the runs)
+        # -> reference/reflection_twins.json, reflection_twins.nc (inputs: ERA5_STORE, the runs)
 
 Each event is paired with a day of another winter that had the same 500 hPa height over Alaska in the week before, within
 15 days of the season, and no event near. Days 7-13, two members a date averaged. The runs carry no sea-level pressure:
 it is estimated at each point from 500 and 100 hPa height and 2 m temperature by a regression on ERA5's daily anomalies,
 fitted on the even winters and checked on the odd ones (`slp_check`). Ranges are 95 %, winters resampled.
+The .nc holds the same differences as maps (`observed`, `model`, `absorbed`: the run without the waves above 30 hPa,
+`waves`: `model` less `absorbed`, and its two halves, what the waves do after the events and on the matched dates) and what passes the false-discovery rate at 10 % over each map, by a t-test with the
+winters as its samples.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import build_reflection_after as BA
@@ -22,6 +26,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from localdirs import env_dir
+from quantmet.stats import benjamini_hochberg
+from scipy.stats import t as student
 
 OUT = BA.BR.HERE / "reference" / "reflection_twins.json"
 DAYS = (7, 13)
@@ -31,6 +37,7 @@ BOXES = {  # name -> field, south, north, west, east
     "hudson": ("z500", 52, 66, 265, 285),
     "west": ("slp", 45, 65, 225, 250),
 }
+MAPS = ("observed", "model", "absorbed", "waves", "waves_events", "waves_matched")
 RNG = np.random.default_rng(11)
 
 
@@ -54,6 +61,27 @@ def ranged(x: np.ndarray, w: np.ndarray) -> list[float]:
     k = RNG.integers(0, len(total), (6000, len(total)))
     lo, hi = np.percentile(total[k].sum(1) / count[k].sum(1), [2.5, 97.5])
     return [round(float(v), 2) for v in (x.mean(), lo, hi)]
+
+
+def tested(x: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The mean of the pairs' maps and its two-sided p; the pairs of one winter count as one sample."""
+    groups = np.unique(w)
+    m = x.mean(0)
+    off = np.stack([(x[w == g] - m).sum(0) for g in groups])
+    n = len(groups)
+    return m, 2 * student.sf(np.abs(m) / np.sqrt((off**2).sum(0) * n / (n - 1)) * len(x), n - 1)
+
+
+def maps(diff: dict) -> xr.Dataset:
+    """{field: [pairs' maps, one array for each of MAPS]} -> the means and what passes."""
+    out = {}
+    for k, (parts, ws) in diff.items():
+        m, p = (np.stack(v) for v in zip(*(tested(x, w) for x, w in zip(parts, ws, strict=True)), strict=True))
+        sig = np.stack([benjamini_hochberg(q.ravel(), 0.10).reshape(q.shape) for q in p])
+        print(k, {n: round(float(s.mean()), 3) for n, s in zip(MAPS, sig, strict=True)}, "of the cells significant")
+        dims = ("map", "latitude", "longitude")
+        out[f"{k}_mean"], out[f"{k}_sig"] = (dims, m.astype("float32")), (dims, sig.astype("int8"))
+    return xr.Dataset(out, {"map": list(MAPS), "latitude": LAT, "longitude": LON})
 
 
 def height100() -> xr.DataArray:
@@ -98,7 +126,7 @@ def main() -> int:
     ap.add_argument("--pairs", type=Path, required=True)
     a = ap.parse_args()
     pairs = [(p["event"], p["match"]) for p in json.loads(a.pairs.read_text())]
-    w = np.array([winter(pd.Timestamp(e)) for e, _ in pairs])
+    w, w_matched = (np.array([winter(pd.Timestamp(p[n])) for p in pairs]) for n in (0, 1))
 
     era5, t = {}, None
     for k in ("z500", "slp", "t2m", "z100"):
@@ -116,7 +144,8 @@ def main() -> int:
             x[p + "slp"] = np.einsum("ijk,ijk->ij", np.stack([x[p + k] for k in ("z500", "z100", "t2m")], -1), coef.reshape(len(LAT), len(LON), 3))  # fmt: skip
         return x
 
-    ev, ma = ([fields(p[n]) for p in pairs] for n in (0, 1))
+    with ThreadPoolExecutor(4) as pool:  # (reading the runs is nearly all of the time)
+        ev, ma = (list(pool.map(fields, [p[n] for p in pairs])) for n in (0, 1))
     rows = {}
     for name, b in BOXES.items():
         k = b[0]
@@ -133,6 +162,13 @@ def main() -> int:
             "waves_more": ranged(we - wm, w),
         }
         print(name, rows[name])
+    diff = {}
+    for k in ("z500", "slp", "t2m"):
+        obs = np.stack([seen(k, e) - seen(k, m) for e, m in pairs])
+        free, waves = (np.stack([x[q + k] - y[q + k] for x, y in zip(ev, ma, strict=True)]) for q in ("free_", "a30_"))
+        halves = [np.stack([x["a30_" + k] for x in s]) for s in (ev, ma)]
+        diff[k] = ([obs, free, free - waves, waves, *halves], [w] * 5 + [w_matched])
+    maps(diff).to_netcdf(OUT.with_suffix(".nc"), encoding={f"{k}_{v}": {"zlib": True, "complevel": 9} for k in diff for v in ("mean", "sig")})  # fmt: skip
     doc = {"pairs": len(pairs), "winters": len(set(w)), "days": DAYS, "slp_check": round(r, 2), "boxes": rows}
     OUT.write_text(json.dumps(doc, indent=1) + "\n")
     print(f"wrote {OUT.name}: r {r:.2f}")

@@ -61,7 +61,8 @@ jobs:
                assets/sst/runs/descent_all.webp
                assets/sst/data/dwatch.json assets/sst/runs/reach_all.webp
                assets/sst/reflection_after_z500.webp assets/sst/reflection_after_slp.webp assets/sst/reflection_after_t2m.webp
-               assets/sst/reflection_model.webp assets/sst/reflection_events.webp assets/sst/reflection_index.webp"
+               assets/sst/reflection_model.webp assets/sst/reflection_waves_z500.webp assets/sst/reflection_waves_slp.webp
+               assets/sst/reflection_waves_t2m.webp assets/sst/reflection_events.webp assets/sst/reflection_index.webp"
           draw() {
             python scripts/strat/nh_vortex.py --from-records || echo "::warning::the vortex figure did not draw; keeping the previous one"
             python scripts/strat/run_record.py combined vortex --out assets/sst/nh_vortex_runs.webp \
