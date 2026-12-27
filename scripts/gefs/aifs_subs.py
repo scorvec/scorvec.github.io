@@ -48,6 +48,7 @@ from mjo_drift import smooth
 NAME, PREFIX = "AIFS-SUBS", "aifssubs"
 MODEL_COLOUR = palette.MODEL["aifs"]  # ECMWF's AIFS family
 DRIFTING = ("t2m", "pr")
+VIEWS = SM.DOMAINS | {"eur": SM.EURASIA}
 LOOPS = ("zg500",)  # the fields with a daily loop
 # the trend figures: fields, views, how far back the runs go, and the fewest a line is fitted to
 TREND, TREND_VIEWS, TREND_SPAN, TREND_MIN = ("t2m", "pr", "zg500"), ("na", "nh"), dt.timedelta(hours=72), 3
@@ -174,7 +175,7 @@ def trend_figure(tag, maps, key, period: str, week: int, out: Path) -> str:
     (lat, lon)) per run, oldest first."""
     plt = L._plt()
     title, unit, cmap, _demean, scale = L.FIELDS[tag]
-    dom = SM.DOMAINS[key] | {"cols": (2 if len(maps) == 3 else 3,) * 2}
+    dom = VIEWS[key] | {"cols": (2 if len(maps) == 3 else 3,) * 2}
     rows = SM.in_view(L.R.LAT, dom)
     lat = L.R.LAT[rows]
     shown = [m[rows] * scale for _, m in maps]
@@ -353,7 +354,7 @@ def vortex(z, base: dt.date, out: Path) -> list:
 
 
 def render(date: str, work: Path, site: Path) -> None:
-    L.MODEL, L.PREFIX = NAME, PREFIX
+    L.MODEL, L.PREFIX, L.VIEWS = NAME, PREFIX, VIEWS
     base = start_of(date)
     out = site / "assets" / PREFIX
     (out / "data").mkdir(parents=True, exist_ok=True)
@@ -378,7 +379,7 @@ def render(date: str, work: Path, site: Path) -> None:
         note = (NOTE_OLR if tag == "olr" else NOTE_DRIFT if tag in drift else NOTE) + (
             "   ·   global mean removed per day" if L.FIELDS[tag][3] else ""
         )
-        for key, dom in SM.DOMAINS.items():
+        for key, dom in VIEWS.items():
             names.append(L.map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         names += L.week_maps(tag, wk, fc, base, titles, out)
         pa = on_days_of(base, len(a), *runs[0], tag, drift, work) if runs else None
@@ -390,7 +391,7 @@ def render(date: str, work: Path, site: Path) -> None:
                     continue
                 diffs.append(np.mean([a[d - 1] - pa[d - 1] for d in com], axis=0))
                 ttl.append(titles[i] + ("" if len(com) == w1 - w0 + 1 else f" ({len(com)} common days)"))
-            for key, dom in SM.DOMAINS.items():
+            for key, dom in VIEWS.items():
                 names.append(
                     L.map_figure(
                         tag,
