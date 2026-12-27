@@ -170,7 +170,8 @@ def pair(folders, levels):
     for name, (_, index, x), rows in zip(names, got, (i, j)):
         for n, k in FITS.items():
             xs[f"{name} blend for {n}"] = blended(x[rows], cases[k] & fair, flights, w, day, np.random.default_rng(0))
-        xs[f"{name} ti1"], xs[f"{name} ri"] = (x[rows, index.index(n)] for n in ("ti1", "ri"))
+        for n in ("ti1", "ri"):
+            xs[f"{name} {n}"] = x[rows, index.index(n if n in index else f"{n}_max")]  # the HRRR's: the box's largest
     out = {}
     half = len(xs) // 2
     for place, here in where.items():
