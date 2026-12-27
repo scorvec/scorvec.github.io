@@ -19,6 +19,12 @@ level's own slope. Each index is taken on the levels within REACH m of the aircr
   mixed   boundary layer top less the height above ground                          speed    wind speed
   steep   wsd x N / U^2, the wave's steepness           over    1 - N^2 / its box mean, 1 where the wave overturns
   wri     -Richardson number were the departures from the box mean BOOST times as large, as a finer model's would be
+  From the box's mean wind and stability alone, for the waves its terrain launches and the grid does not hold:
+  sat     N a / U of that wave carried up with its momentum flux, 1 where it breaks (indices.steepness)
+  satri   -Richardson number with that wave in it       satedr  cube root of the energy it gives up on the way, to scale
+  crit    N / U along the low wind, large under a level where that wind turns or dies and waves must break
+  scorer  Scorer parameter N^2 / U^2 - U_zz / U, 1/km^2; trap = its fall from the lowest 3 km above ground to the next 5,
+          which traps waves below and makes rotors
   edrw    EDR of the energy the waves give up where their momentum flux changes with height, (U . dF/dz / rho)^(1/3)
 
     python scripts/turbulence/hrrr_cases.py --part 0 8 --severe severe --edr edr/events.npz low/events.npz --out cases
@@ -36,7 +42,7 @@ from pathlib import Path
 import cases as C
 import numpy as np
 from gdps_turb import pressure
-from indices import KAPPA, RD, G
+from indices import KAPPA, RD, G, steepness
 
 HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
 LEVELS = 45
@@ -59,7 +65,8 @@ SPAN = 2  # levels up and down between which the waves' loss is taken
 LOWEST = 100.0  # m above ground
 OTHERS = 200
 FIELDS = ("tke", "w", "wgrad", "hvort", "vws", "ri", "def", "ti1", "speed")
-WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed", "steep", "over", "wri", "edrw")
+PROFILE = ("sat", "satri", "satedr", "crit", "scorer", "trap")
+WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed", "steep", "over", "wri", "edrw", *PROFILE)
 NAMES = (*(f"{n}_{k}" for n in FIELDS for k in ("max", "box")), *WHOLE)
 EXTRA = ("agl", "rough", "refc")
 
@@ -140,6 +147,9 @@ def air(b, p):
     f["theta"] = f["t"] * (1e5 / f["p"]) ** KAPPA
     f["w"] = -f["o"] * RD * f["t"] / (f["p"] * G)
     f["wsd"] = f["w"].std(axis=(1, 2))
+    s = slice(1, -1)
+    mean = [a[s].mean(axis=(1, 2)) for a in (f["z"], f["p"] / (RD * f["t"]), f["u"], f["v"], f["theta"])]
+    f["profile"] = profile(*mean, f["zs"].mean(), f["zs"].std())
     return f
 
 
@@ -192,6 +202,36 @@ def given_up(z, rho, u, v, fx, fy):
     return np.cbrt(np.maximum(lost / (rho[c] * dz), 0))
 
 
+def profile(z, rho, u, v, theta, ground, rough):
+    """{name of PROFILE: (level, ...)} from box means (level, ...), the mean height of the ground and its roughness."""
+    dz = np.maximum(np.gradient(z, axis=0), 5.0)
+
+    def up(a):
+        return np.gradient(a, axis=0) / dz
+
+    n2 = np.maximum(G * up(np.log(theta)), 1e-6)
+    launch = np.argmax(z > ground + 500.0, axis=0)
+    u0, v0 = (np.take_along_axis(a, launch[None], 0) for a in (u, v))
+    along = (u * u0 + v * v0) / np.maximum(np.hypot(u0, v0), 0.1)
+    blow = np.maximum(along, 2.0)
+    sat = steepness(u, v, n2, rho, z, rough, launch)
+    ri = n2 / np.maximum(up(u) ** 2 + up(v) ** 2, 1e-7)
+    carried = np.where(sat > 0, rho * np.maximum(along, 0.0) ** 3 * sat**2 / np.sqrt(n2), 0.0)
+    lost = np.maximum(-up(carried), 0.0) * (z > ground + 1000.0)
+    scorer = 1e6 * (n2 / blow**2 - up(up(along)) / blow)
+    high = z - ground
+    low, above = ((high > a) & (high <= b) for a, b in ((300.0, 3000.0), (3000.0, 8000.0)))
+    trap = [(scorer * dz * m).sum(axis=0) / np.maximum((dz * m).sum(axis=0), 1.0) for m in (low, above)]
+    return dict(
+        sat=sat,
+        satri=-np.clip(ri * (1 - sat) / (1 + np.sqrt(ri) * sat) ** 2, 0, 100),
+        satedr=np.cbrt(blow * lost / rho),
+        crit=np.sqrt(n2) / blow,
+        scorer=scorer,
+        trap=np.broadcast_to(trap[0] - trap[1], z.shape),
+    )
+
+
 def measures(f, height):
     """Every index at a height (m above the sea) over the middle of the box -> values in the order of NAMES, EXTRA."""
     c = HALF
@@ -228,6 +268,7 @@ def measures(f, height):
         over=over[near[1:]].max(),
         wri=wri[near[1:]].max(),
         edrw=given_up(f["z"][j].mean(axis=(1, 2)), rho, um, vm, fx, fy),
+        **{n: a[k - 1] for n, a in f["profile"].items()},
     )
     return [*out, *(whole[n] for n in WHOLE), agl, rough, f["refc"].max()]
 

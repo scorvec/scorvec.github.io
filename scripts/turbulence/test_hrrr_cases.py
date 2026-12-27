@@ -70,6 +70,20 @@ def test_waves():
     assert np.isclose(H.given_up(z, rho, u, v, np.linspace(-0.5, 0, 5), v), (40 * 0.5 / 2000) ** (1 / 3))
 
 
+def test_profile():
+    """Even wind and stability: the Scorer parameter is N^2 / U^2 and nothing is trapped. A wind that dies aloft breaks
+    the wave under the level where it does, and there alone gives its energy up."""
+    z = np.linspace(100, 16000, 60)
+    theta = 290 * np.exp(1e-4 * z / H.G)
+    rho, ones = 1.2 * np.exp(-z / 8000), np.ones(60)
+    got = H.profile(z, rho, 20 * ones, 0 * ones, theta, 0.0, 150.0)
+    assert np.allclose(got["scorer"], 0.25, rtol=0.02) and abs(got["trap"][0]) < 0.01
+    dies = np.where(z < 8000, 20.0, np.maximum(20 - (z - 8000) * 0.01, -5))
+    got = H.profile(z, rho, dies, 0 * ones, theta, 0.0, 150.0)
+    at = z[got["satedr"].argmax()]
+    assert 8000 < at < 10100 and got["sat"][z < 7000].max() < 1 and got["sat"][(z > 9500) & (z < 9900)].min() == 1
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

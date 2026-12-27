@@ -93,7 +93,7 @@ def everywhere(f, pool):
     total, count = np.zeros((len(H.FIELDS), *h.shape), np.float32), np.zeros(h.shape, np.float32)
     wcol = np.zeros(z.shape[1:], np.float32)
 
-    column = np.zeros((6, *z.shape), np.float32)  # z, density, u, v, u'w', v'w'
+    column = np.zeros((7, *z.shape), np.float32)  # z, density, u, v, u'w', v'w', theta
 
     def level(k):
         s = slice(k - 1, k + 2)
@@ -103,7 +103,7 @@ def everywhere(f, pool):
         u, v, w = (f[n][k] for n in "uvw")
         um, vm, wm = mean(u), mean(v), mean(w)
         fx, fy = mean(u * w) - um * wm, mean(v * w) - vm * wm
-        column[:, k] = mean(f["z"][k]), mean(f["p"][k] / (RD * f["t"][k])), um, vm, fx, fy
+        column[:, k] = mean(f["z"][k]), mean(f["p"][k] / (RD * f["t"][k])), um, vm, fx, fy, mean(f["theta"][k])
         whole = dict(
             wsd=np.sqrt(np.maximum(mean(w * w) - wm**2, 0)),
             flux=np.hypot(fx, fy),
@@ -136,13 +136,16 @@ def everywhere(f, pool):
             for n, a in whole.items():
                 out[at[n], q][one] = a[one]
     for k in range(1, H.LEVELS - 1):
-        lost = H.given_up(*column[:, max(k - H.SPAN, 1) : min(k + H.SPAN, H.LEVELS - 2) + 1])
+        lost = H.given_up(*column[:6, max(k - H.SPAN, 1) : min(k + H.SPAN, H.LEVELS - 2) + 1])
         for q in range(FLS.size):
             out[at["edrw"], q][nearest[q] == k] = lost[nearest[q] == k]
+    rough = np.sqrt(np.maximum(mean(zs * zs.astype(np.float64)) - mean(zs.astype(np.float64)) ** 2, 0))
+    above = H.profile(*column[[0, 1, 2, 3, 6], 1:-1], mean(zs), rough)
+    for n, a in above.items():
+        out[at[n]] = np.take_along_axis(a, nearest - 1, 0)
     for i, n in enumerate(H.FIELDS):
         out[at[f"{n}_box"]] = total[i] / np.maximum(count, 1)
     agl = h - thin(zs)
-    rough = np.sqrt(np.maximum(mean(zs * zs.astype(np.float64)) - mean(zs.astype(np.float64)) ** 2, 0))
     ridge = np.abs(f["z"] - zs - 1500.0).argmin(axis=0)[None]
     wind = np.hypot(*(np.take_along_axis(f[n], ridge, 0)[0] for n in "uv"))
     for n, a in dict(
