@@ -29,9 +29,9 @@ SAYS = ("tbInt1", "tbType1", "icgInt1", "icgType1")  # one of these filled: a wo
 
 
 def get(url, timeout, pause):
-    """The body of a page, asked at most three times, `pause` seconds after the last request."""
-    for attempt in range(3):
-        time.sleep(pause * (1 + 4 * attempt))
+    """The body of a page, asked at most four times, `pause` seconds after the last request and longer after a failure."""
+    for attempt in range(4):
+        time.sleep(pause + 15 * attempt)
         try:
             with urllib.request.urlopen(
                 urllib.request.Request(url, headers={"User-Agent": "weather-research"}), timeout=timeout

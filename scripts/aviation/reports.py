@@ -198,16 +198,23 @@ def main() -> int:
     a = ap.parse_args()
     now, out, failed = A.M.NOW, a.out, []
 
-    try:
-        end = now.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
-        got = [x for k in range(0, a.pilot, 2) for x in P.window(end - dt.timedelta(hours=k), min(2, a.pilot - k))]
-        whole = f"{end - dt.timedelta(hours=a.pilot):%Y%m%d%H}"
+    end = now.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
+    read = lost = 0
+    for k in range(0, a.pilot, 2):  # two hours at a time, so that one the server does not answer costs only itself
+        until, span = end - dt.timedelta(hours=k), min(2, a.pilot - k)
+        try:
+            got = P.window(until, span)
+        except (OSError, SystemExit) as err:
+            lost += 1
+            print(f"::warning::aviation reports, pilots to {until:%d %H} UTC: {err}", flush=True)
+            continue
+        read += len(got)
         for tag, rows in pilot(got).items():
-            if tag >= whole:
+            if tag >= f"{until - dt.timedelta(hours=span):%Y%m%d%H}":
                 save(out, "pilot", tag, rows)
-        print(f"pilot reports: {len(got)} read")
-    except (OSError, SystemExit) as err:
-        failed.append(f"pilot reports: {err}")
+    print(f"pilot reports: {read} read, {lost} windows lost", flush=True)
+    if not read:
+        failed.append("no pilot reports")
 
     try:
         for tag, x in amdar(a.amdar).items():

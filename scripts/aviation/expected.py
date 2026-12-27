@@ -46,6 +46,7 @@ AHEAD = 3
 QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough end
 STEPS = 80
 LOWEST = 200
+KEEP_H = 96
 COARSE = 2  # cells of the forecast a cell of the picture
 
 
@@ -187,6 +188,11 @@ def main() -> int:
         except (RuntimeError, AssertionError, OSError) as err:
             lost += 1
             print(f"::warning::expected turbulence, {valid}: {err}", flush=True)
+    index = a.out / "hours.json"
+    body = json.loads(index.read_text())
+    first = f"{dt.datetime.fromtimestamp(last - 3600 * KEEP_H, dt.UTC):%Y%m%d%H}"
+    body["layers"]["expected"] = sorted(f.stem for f in (a.out / "expected").glob("*.json") if f.stem >= first)
+    index.write_text(json.dumps(body, separators=(",", ":")))
     return int(lost == len(hours))
 
 
