@@ -1,5 +1,5 @@
 {
- "built": "2026-12-27 18:54Z",
+ "built": "2026-12-27 18:56Z",
  "newest_init": "2026-12-27 12Z",
  "window": [
   "2026-12-28",
@@ -948,18 +948,13 @@
     ]
    },
    "gefs": {
-    "init": "2026-12-27 06Z",
+    "init": "2026-12-27 12Z",
     "members": 31,
     "share": 0.0,
     "wmo": 0.0,
-    "u10_min_mean": 30.7,
-    "u10_min_p10": 26.6,
+    "u10_min_mean": 30.2,
+    "u10_min_p10": 24.8,
     "runs": [
-     [
-      "2026-11-27T06",
-      0.0,
-      0.0
-     ],
      [
       "2026-11-27T12",
       0.0,
@@ -1554,6 +1549,11 @@
       "2026-12-27T06",
       0.0,
       0.0
+     ],
+     [
+      "2026-12-27T12",
+      0.0,
+      0.0
      ]
     ]
    },
@@ -1952,17 +1952,17 @@
     "winters": 46
    },
    "gefs": {
-    "init": "2026-12-27 06Z",
+    "init": "2026-12-27 12Z",
     "members": 31,
     "days": [
      "2027-01-07",
      "2027-01-11"
     ],
-    "mean": 37.9,
+    "mean": 38.7,
     "normal": 36.9,
-    "anom": 1.1,
-    "above": 0.48,
-    "p": 1.0,
+    "anom": 1.8,
+    "above": 0.65,
+    "p": 0.15,
     "top10": 0.0,
     "bottom10": 0.0,
     "winters": 46
@@ -1985,7 +1985,7 @@
    }
   },
   "verdict": "normal",
-  "anom_mean": -1.5
+  "anom_mean": -1.4
  },
  "waves": {
   "models": {
@@ -2010,14 +2010,14 @@
     "z_sib_max": 1.0
    },
    "gefs": {
-    "init": "2026-12-27 06Z",
+    "init": "2026-12-27 12Z",
     "members": 31,
-    "wave2_share": 0.38,
-    "z_peak": 1.0,
-    "z_peak_day": 4,
-    "flux_min": 12.4,
+    "wave2_share": 0.42,
+    "z_peak": 1.1,
+    "z_peak_day": 15,
+    "flux_min": 13.7,
     "z_can_min": 0.1,
-    "z_sib_max": 0.7
+    "z_sib_max": 1.0
    },
    "geps": {
     "init": "2026-12-27 12Z",
@@ -2030,7 +2030,7 @@
     "z_sib_max": 1.1
    }
   },
-  "wave2_share_mean": 0.35,
+  "wave2_share_mean": 0.36,
   "kind": "wave-1"
  },
  "descent": {
@@ -2091,12 +2091,12 @@
     "kind": "top-down"
    },
    "gefs": {
-    "init": "2026-12-27 06Z",
+    "init": "2026-12-27 12Z",
     "members": 31,
     "now": false,
-    "cap100_day15": 0.2,
+    "cap100_day15": 0.1,
     "cap10_day15": 0.2,
-    "frac100_day15": 0.07,
+    "frac100_day15": 0.03,
     "cross100": "2026-11-19",
     "cross10": "2026-10-29",
     "kind": "top-down"
@@ -2163,15 +2163,15 @@
     "frac100_day15": 0.04
    },
    "gefs": {
-    "init": "2026-12-27 00Z",
-    "p_positive": 0.57,
+    "init": "2026-12-27 12Z",
+    "p_positive": 0.54,
     "base_rate": 0.5,
     "window": [
      "2027-01-12",
      "2027-02-10"
     ],
-    "cap100_day15": 0.3,
-    "frac100_day15": 0.07
+    "cap100_day15": 0.1,
+    "frac100_day15": 0.03
    },
    "geps": {
     "init": "2026-12-27 12Z",
@@ -2235,7 +2235,7 @@
    }
   },
   "p_positive_mean": 0.61,
-  "cap100_day15_mean": 0.5
+  "cap100_day15_mean": 0.4
  },
  "event": null,
  "watch": {
@@ -2628,45 +2628,45 @@
     "items": {
      "source": {
       "days": 15,
-      "value": -0.03,
+      "value": -0.23,
       "met": false,
-      "share": 0.42,
+      "share": 0.26,
       "members": 31,
       "tested": true
      },
      "tilt": {
       "days": 15,
-      "value": 92.8,
+      "value": 95.3,
       "met": true,
-      "share": 0.97,
+      "share": 0.94,
       "members": 31,
       "tested": true
      },
      "flux": {
       "days": 15,
-      "value": 0.38,
+      "value": 0.47,
       "met": false,
-      "share": 0.32,
+      "share": 0.48,
       "members": 31,
       "tested": true
      },
      "upward": {
       "days": 15,
-      "value": 11.7,
+      "value": 12.6,
       "met": true,
       "share": 1.0,
       "members": 31,
       "tested": true
      }
     },
-    "index": 0.96,
+    "index": 0.98,
     "parts": {
-     "source": 0.01,
-     "tilt": 1.64,
-     "flux": 1.02,
-     "upward": 1.17
+     "source": -0.31,
+     "tilt": 1.71,
+     "flux": 1.21,
+     "upward": 1.31
     },
-    "pct": 0.85,
+    "pct": 0.86,
     "runs": [
      [
       "2026-12-17T00",
@@ -2835,6 +2835,10 @@
      [
       "2026-12-27T06",
       0.96
+     ],
+     [
+      "2026-12-27T12",
+      0.98
      ]
     ]
    },
