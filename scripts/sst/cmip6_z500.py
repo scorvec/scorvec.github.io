@@ -18,6 +18,7 @@ import argparse
 import shutil
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +34,7 @@ import cmip6_enso_flavour as FL
 
 
 FORCED = HERE / "reference" / "cmip6_forced_members.csv"
+_NC = threading.Lock()  # netCDF reads are not thread-safe
 
 
 def level_500(v):
@@ -57,7 +59,7 @@ def forced_field(row) -> xr.DataArray:
             req = urllib.request.Request(url, headers={"User-Agent": "research/1.0"})
             with urllib.request.urlopen(req, timeout=300) as src, open(f, "wb") as out:
                 shutil.copyfileobj(src, out, 1 << 20)
-            with xr.open_dataset(f) as ds:
+            with _NC, xr.open_dataset(f) as ds:
                 parts.append(level_500(ds["zg"]).load())
     v = xr.concat(parts, "time").sortby("time")
     return v.assign_coords(lon=v.lon % 360).sortby("lon").sortby("lat")
