@@ -373,9 +373,9 @@ window.STAGE = {
           about: "about-imp_ec", fit: false,
           cap: function (a, b, c) { return a === "place" ? "CMIP6 and observed El Niño winters." : a === "models" ? "Each CMIP6 model; fewer than 8 events, no map." : a === "reg" ? (c.length > 1 ? "Observed" : "CMIP6") + "; dots: significant." : "CMIP6; dots: robust."; }},
   imp_pdocause: {label: "How much does the PDO drive the winter atmosphere?",
-          a: {label: "View", items: [["all","Side by side"],["table","Numbers"],["covar_cmip6","Co-variability, CMIP6"],["covar_era5","Co-variability, ERA5"],["lag","Lagged"],["frank2","Frankignoul"],["amip","AMIP"],["dcpp_ipsl","IPSL pacemaker"],["dcpp_hadgem","HadGEM3 pacemaker"]]},
+          a: {label: "View", items: [["all","Side by side"],["table","Numbers"],["enso_cmip6","ENSO itself, CMIP6"],["enso_era5","ENSO itself, ERA5"],["covar_cmip6","Co-variability, CMIP6"],["covar_era5","Co-variability, ERA5"],["lag","Lagged"],["frank2","Frankignoul"],["amip","AMIP"],["dcpp_ipsl","IPSL pacemaker"],["dcpp_hadgem","HadGEM3 pacemaker"]]},
           img: function (a) { return "assets/sst/enso_imp_pdocause_" + a + ".webp?v=__CACHE__"; }, about: "about-imp_pdocause", fit: false,
-          cap: function (a) { return a.indexOf("covar") === 0 ? "Co-variability: cause and effect mixed." : a === "table" ? "With the Granger tests." : "Dots: significant."; }},
+          cap: function (a) { return a.indexOf("covar") === 0 ? "Co-variability: cause and effect mixed. 1 = one standard deviation of normal winter variability." : a === "table" ? "With the Granger tests." : "1 = one standard deviation of normal winter variability; dots: significant."; }},
   imp_regions: {label: "ENSO impacts by region", a: IMP_VT, b: IMP_S,
           img: function (a, b) { return "assets/sst/enso_imp_regions_" + a + "_" + b + ".webp?v=__CACHE__"; }, about: "about-imp_regions", fit: false,
           cap: function (a, b) { return "CMIP6 and observed; significant only."; }}
