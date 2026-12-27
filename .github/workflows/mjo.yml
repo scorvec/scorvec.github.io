@@ -458,7 +458,7 @@ jobs:
                assets/sst/eq_wind_hovmoller.webp assets/sst/eq_wind_hovmoller_det.webp assets/sst/soi_forecast.webp assets/sst/soi_history.webp \
                assets/sst/eqsoi_forecast.webp assets/sst/data/eqsoi_forecast.json scripts/mjo/data/reference/eqsoi_history.json \
                assets/sst/anim/wind200 assets/sst/anim/wind200_manifest.json assets/sst/wind200.webp \
-               assets/sst/wave_share.webp assets/sst/wave_next.webp assets/sst/wave_heat.webp assets/sst/wave_regions.webp \
+               assets/sst/wave_share.webp assets/sst/wave_next.webp assets/sst/wave_heat.webp assets/sst/wave_swi.webp assets/sst/wave_regions.webp \
                assets/sst/anim/mslp_wind_manifest.json \
                assets/sst/anim/kelvin_manifest.json assets/sst/kelvin_hov.webp assets/sst/data/kelvin_tracker.json \
                assets/sst/kelvin_trigger.webp assets/sst/data/kelvin_trigger.json \
