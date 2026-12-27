@@ -1376,7 +1376,7 @@ const markerById = {};           // wmo id -> {m: circleMarker, n}: restyled whe
 let anomalies = {};              // wmo -> {dt, flags:[{k,lab,v,pct,sense}]} (record watch)
 let igraStations = {};           // gid -> station meta (all 2,921 incl. closed)
 let byWmo = {};                  // wmo id -> gid
-let current = null;              // selected: {gid, id, n, e}  (model soundings: {model: true, id, n})
+let current = null;              // selected: {gid, id, n, e}  (model soundings: {model: true, id, n}; aircraft: {air, i, id, n})
 // ?embed=model: the card alone, fed forecast soundings by models.html — see "model soundings" at the end
 const EMBED = new URLSearchParams(location.search).get("embed") === "model";
 const MS = { items: [], idx: 0, title: "", coords: "", model: "", pt: {}, kind: "model", stripLabel: "",   // kind "drop": recon.html dropsondes
@@ -1427,7 +1427,7 @@ const COARSE = window.matchMedia && matchMedia("(pointer:coarse)").matches;
 // split by SHAPE/SIZE (live = large with a light rim, special = larger still, stale = hollow ring, closed = small).
 const MK = { live: "#5a8fd8", liveRim: "#dbe8ff", off: "#bf5af2", offRim: "#f0dcff", recent: "#33c495",
              recentRim: "#1f7a5e", stale: "#a3a9b2", closed: "#e0533f", closedRim: "#7a1f1f",
-             rec: "#ff2d2d", p95: "#ff9a6e", sel: "#ffd60a" };
+             rec: "#ff2d2d", p95: "#ff9a6e", sel: "#ffd60a", air: "#f3ead7", airRim: "#3a3428" };
 // the same states as TEXT in a tooltip (Leaflet's tooltips are white): the marker colours fall under 4.5:1 there
 const TIP = { off: "#7d22b3", rec: "#b3001b" };
 const RAD = COARSE ? { closed: 5, active: 7, live: 10 } : { closed: 2.5, active: 4, live: 6 };
@@ -1520,6 +1520,8 @@ L.tileLayer(ESRI + "World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
 L.tileLayer(ESRI + "World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 10, opacity: 0.85 }).addTo(map);
 
 const closedLayer = L.layerGroup();          // stations with no data since 2024
+const airLayer = L.layerGroup();             // aircraft profiles (diamonds, drawn under the balloon stations)
+const airTrack = L.layerGroup();             // the flight path of the profile last opened
 const ACTIVE_YEAR = new Date().getUTCFullYear() - 1;   // "active" = reported within ~a year
 
 // Long-lived tabs and blocked networks must not fail silently: the
@@ -1684,7 +1686,7 @@ Promise.all([
 function shareLink() {
   if (!current || !current.id) return;
   const base = "https://scorvec.com/skewt/#" + current.id;
-  const url = mode === "archive"
+  const url = current.air ? `${base}/${lastValidDt.slice(0, 10)}/${lastValidDt.slice(11, 13)}` : mode === "archive"
     ? `${base}/${archDate}/${String(archHour).padStart(2, "0")}`
     : base;
   navigator.clipboard.writeText(url).then(() => {
@@ -2251,7 +2253,7 @@ document.getElementById("pin-btn").addEventListener("click", () => {
 // legend + closed-station toggle (Leaflet control)
 const legend = L.control({ position: "bottomleft" });
 // the colour key, written ONCE from MK: the legend card and the wide-screen toolbar key are the same list
-function mapKeyHTML(boxId) {
+function mapKeyHTML() {
   const dot = (c, rim, big) => `<i class="dot${big ? " big" : ""}" style="background:${c};box-shadow:0 0 0 1.5px ${rim}"></i>`;
   const ring = (c, w) => `<i class="ring" style="border-color:${c};border-width:${w}px"></i>`;
   return [
@@ -2263,33 +2265,29 @@ function mapKeyHTML(boxId) {
     `<span>${ring(MK.rec, 3)}record</span>`,
     `<span>${ring(MK.p95, 2)}top or bottom 5 %</span>`,
     `<span>${ring(MK.sel, 3)}selected</span>`,
-    `<label><input type="checkbox" id="${boxId}"> show closed stations</label>`,
+    `<span><i class="dia" style="background:${MK.air}"></i>aircraft</span>`,
+    `<label><input type="checkbox" class="show-closed"> show closed stations</label>`,
   ].join("");
 }
-{ const k = document.getElementById("map-key"); if (k) k.innerHTML = mapKeyHTML("show-closed-top"); }
+{ const k = document.getElementById("map-key"); if (k) k.innerHTML = mapKeyHTML(); }
 legend.onAdd = () => {
   const div = L.DomUtil.create("div");
   div.className += " maplegend";
   div.innerHTML =
-    '<span class="leg-chip" title="legend">ⓘ&nbsp;key</span><div class="leg-body">' + mapKeyHTML("show-closed") + '</div>';
+    '<span class="leg-chip" title="legend">ⓘ&nbsp;key</span><div class="leg-body">' + mapKeyHTML() + '</div>';
   div.addEventListener("click", e => {          // chip toggles on mobile; CSS gates visibility
-    if (e.target.id !== "show-closed" && e.target.tagName !== "LABEL")
+    if (!e.target.closest("label"))
       div.classList.toggle("expanded");
   });
   L.DomEvent.disableClickPropagation(div);
   return div;
 };
 legend.addTo(map);
-for (const id of ["show-closed", "show-closed-top"]) {
-  const box = document.getElementById(id);
-  if (!box) continue;
-  box.onchange = e => {
-    e.target.checked ? closedLayer.addTo(map) : map.removeLayer(closedLayer);
-    for (const o of ["show-closed", "show-closed-top"]) {   // keep both boxes in step
-      const b = document.getElementById(o); if (b && b !== e.target) b.checked = e.target.checked;
-    }
+for (const box of document.querySelectorAll(".show-closed"))
+  box.onchange = () => {
+    box.checked ? closedLayer.addTo(map) : map.removeLayer(closedLayer);
+    document.querySelectorAll(".show-closed").forEach(b => { b.checked = box.checked; });   // keep both boxes in step
   };
-}
 
 function highlight(marker) {
   if (selectedMarker)                      // restore BOTH weight and color, else
@@ -2380,6 +2378,7 @@ function renderLaunchStrip() {
   const el = document.getElementById("launches");
   if (!el) return;
   if (current && current.model) { renderModelStrip(el); return; }
+  if (current && current.air) { renderAirStrip(el); return; }
   if (!current || !current.id || !entries[current.id]) { el.innerHTML = ""; return; }
   // the strip is the MIRROR's window (the last ~4 days), plus whatever is on
   // screen — a full IGRA record would be thousands of chips
@@ -2518,6 +2517,8 @@ const COUNTRY = { US:"USA", CA:"Canada", MX:"Mexico", BR:"Brazil", AR:"Argentina
   PM:"Panama", CU:"Cuba", FJ:"Fiji" };
 function selectStation(s) {
   current = s;
+  document.body.classList.remove("air");
+  airTrack.clearLayers();
   if (s.gid && s.n) {                       // country from the IGRA FIPS prefix
     const c = COUNTRY[s.gid.slice(0, 2)];
     if (c && !s.n.includes(c))
@@ -2734,6 +2735,7 @@ let loadSeq = 0;
 async function loadSounding() {
   if (!current) return;
   if (current.model) { showModelHour(MS.idx); return; }
+  if (current.air) { showAircraft(current.i); return; }
   const seq = ++loadSeq;                 // stale-response guard
   const stale = () => seq !== loadSeq;
   await wasmReady;
@@ -2903,7 +2905,7 @@ async function loadSounding() {
 // per-launch retention (~4 days), then the ALREADY-CACHED IGRA text in archive
 // mode — never a fresh multi-MB download just for a trend arrow.
 async function queuePrev12() {
-  if (!current || !lastValidDt) return;
+  if (!current || !lastValidDt || current.air) return;
   const key = (current.id || current.gid || "?") + "|" + lastValidDt;
   if (key === prev12Key) return;                    // have it or fetching it
   prev12Key = key; prev12 = null;
@@ -3620,7 +3622,7 @@ function drawSkewT(prof, res) {
   }
   if (plotNote) {
     ctx.fillStyle = "#ffd60a"; ctx.font = "700 15px 'Source Sans 3', sans-serif";
-    ctx.fillText(plotNote, SK.l, SK.t + 4);
+    ctx.fillText(plotNote, SK.l + 8, SK.t + 18);
   }
 
   ctx.save();
@@ -3897,6 +3899,8 @@ function drawBarbs(ctx, prof, x0, yOf) {
 }
 
 // ---------- hodograph ----------
+const HODO_SEGS = [[0, 1000, "#ff453a"], [1000, 3000, "#ff9f0a"], [3000, 6000, "#30d158"], [6000, 9000, "#ffd60a"],
+                   [9000, 12000, "#bf5af2"]];   // m above ground, colour: the hodograph's and an aircraft's flight path
 function drawHodo(prof, res) {
   const cv = document.getElementById("hodo");
   const { W, H, ctx } = fitCanvas(cv);
@@ -3915,8 +3919,7 @@ function drawHodo(prof, res) {
   const span = Math.max(uMax - uMin, vMax - vMin, 30) * 1.25;
   // the legend rows at the top and the critical-angle line at the bottom get their own bands (so the trace and the
   // storm-motion labels never run under the legend text in the narrow panels)
-  const segs = [[0, 1000, "#ff453a"], [1000, 3000, "#ff9f0a"],
-                [3000, 6000, "#30d158"], [6000, 9000, "#ffd60a"], [9000, 12000, "#bf5af2"]];
+  const segs = HODO_SEGS;
   ctx.font = "600 15px 'Source Sans 3', sans-serif";
   let legRows = 1;
   { let lx = 12 + ctx.measureText("km AGL:").width + 10;
@@ -4056,6 +4059,7 @@ function drawHodo(prof, res) {
   ctx.fillStyle = "#9d9dbb"; ctx.font = "13px 'Source Sans 3', sans-serif";
   halo("rings: knots", 12, ly + 18);
   ctx.fillStyle = "rgba(100,210,255,0.85)"; ctx.font = "600 13px 'Source Sans 3', sans-serif";
+  if (current && current.air && !airFull(prof)) return;    // no inflow layer is worked out for it
   const eilLab = ["▬ effective inflow layer (air the storm ingests)", "▬ effective inflow layer", "▬ eff. inflow layer"]
     .find(t => ctx.measureText(t).width <= W - 20) || "▬ eff. inflow layer";
   halo(eilLab, 12, ly + 38);
@@ -4068,6 +4072,7 @@ const fmt = (v, d = 0, unit = "") =>
 function fillTables(prof, res) {
   const o = res.o;
   lastProf = prof; lastRes = res;
+  if (current && current.air && !airFull(prof)) { airTables(prof, res); return; }
   const hAt = pP => {
     const h = interpHagl(prof, pP);
     return h === null ? "—" : Math.round(h) + "m";
@@ -4551,16 +4556,19 @@ function jsKinematics(prof, o) {
 
 function render(prof) {
   sanitizeHeights(prof);                   // before ANY analysis touches it
-  fillDewpoints(prof);                     // a lone NaN would void PWAT, CRH, MSE…
+  // an aircraft profile without measured humidity, or ending low, gets no parcel or moisture analysis at all: the
+  // gaps stay gaps, and its own short tables are filled (airTables)
+  const limited = !!(current && current.air) && !airFull(prof);
+  if (!limited) fillDewpoints(prof);       // a lone NaN would void PWAT, CRH, MSE…
   fillWinds(prof);                         // interpolate wind gaps, never truncate
   const hasT = prof.T.some(v => isFinite(v));
   // a dropsonde released low (recon.html: a C-130 at 850 hPa) covers the boundary layer only: SHARPlib's parcel and
   // layer routines need levels it does not have (they fail), so it gets the charts and the wind analysis, zoomed in
   const topP = prof.P[prof.P.length - 1];
   const shallowDrop = MS.kind === "drop" && current && current.model && topP > 50000;
-  let res = hasT && !shallowDrop ? compute(prof) : { o: new Array(64).fill(MISSING),
+  let res = hasT && !shallowDrop && !limited ? compute(prof) : { o: new Array(64).fill(MISSING),
     sb: [], ml: [], mu: [] };
-  if (!hasT || shallowDrop) jsKinematics(prof, res.o);    // pibal: winds still give shear/SRH/Bunkers
+  if (!hasT || shallowDrop || limited) jsKinematics(prof, res.o);    // pibal: winds still give shear/SRH/Bunkers
   // a dropsonde ends at the aircraft (a G-IV releases near 150-200 hPa), often still in moist air: SHARPlib's
   // effective-inflow-layer search then finds no top and the whole analysis throws. Keep the winds rather than nothing.
   let dropFail = false;
@@ -4714,6 +4722,167 @@ function plotLabels(prof, res) {
   };
   drawRecents();
 })();
+
+// ---------- aircraft profiles ----------
+// Airliners' temperature and wind while climbing from or descending to an airport (scripts/skewt/mirror_aircraft.py),
+// from their own list and files. They never enter `entries`, so nothing about a balloon station (its latest launch, its
+// trend, its climatology ranks, the record watch) can come from one.
+const AIR_SRC = { MADIS: "NOAA MADIS", WIS2: "AMDAR via WMO WIS 2.0" };
+const AIR_WAY = { up: "climbing", down: "descending" };
+const AirMark = L.CircleMarker.extend({            // a diamond on the canvas
+  _updatePath() {
+    const r = this._renderer, c = r._ctx, p = this._point, a = this._radius;
+    if (!r._drawing || this._empty()) return;
+    c.beginPath(); c.moveTo(p.x, p.y - a); c.lineTo(p.x + a, p.y); c.lineTo(p.x, p.y + a); c.lineTo(p.x - a, p.y); c.closePath();
+    r._fillStroke(c, this);
+  },
+});
+const airBtn = document.getElementById("air-toggle");
+function showAir(on) {                             // the aircraft layer and the path last opened, on or off, kept for next time
+  for (const l of [airLayer, airTrack]) on ? l.addTo(map) : map.removeLayer(l);
+  if (on) airToBack();
+  airBtn.setAttribute("aria-pressed", on);
+  airBtn.classList.toggle("on", on);
+}
+airBtn.onclick = () => {
+  const on = !map.hasLayer(airLayer);
+  showAir(on);
+  try { localStorage.setItem("skewt-aircraft", on ? "1" : "0"); } catch (e) { /* storage blocked: this visit only */ }
+};
+function airToBack() { airLayer.eachLayer(m => m.bringToBack()); }   // a balloon station at the airport stays on top
+const airWhat = h => `${AIR_WAY[h[2]]}, ${h[3] ? "with humidity" : "no humidity"}`;
+const airFull = prof => isFinite(prof.D[0]) && prof.P[prof.P.length - 1] <= 30000;
+if (!EMBED) ghFetch("skewt-data", "aircraft.json", Date.now(), true).then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  for (const a of Object.values(d.entries)) {
+    const h = a.hours[a.hours.length - 1];
+    const m = new AirMark([a.la, a.lo], { radius: RAD.active + 1.5, weight: 1, color: MK.airRim, fillColor: MK.air, fillOpacity: 0.9 });
+    m.bindTooltip(`${escH(a.n)} (${escH(a.id)}) · aircraft, ${airWhat(h)} · ${escH(h[0])}Z (${Math.round(ageHours(h[0]))} h ago) · ${AIR_SRC[h[1]]}`);
+    m.on("click", () => { highlight(m); selectAircraft(a, a.hours.length - 1); });
+    m.addTo(airLayer);
+  }
+  let on = true;
+  try { on = localStorage.getItem("skewt-aircraft") !== "0"; } catch (e) { /* storage blocked */ }
+  airBtn.hidden = false;
+  showAir(on);
+  const [kind, id, day, hour] = location.hash.replace("#", "").split("/"), a = kind === "air" && d.entries[id];
+  if (!a) return;
+  const i = a.hours.findIndex(h => h[0].startsWith(`${day} ${hour}`));
+  selectAircraft(a, i < 0 ? a.hours.length - 1 : i);
+}).catch(e => console.warn("aircraft profiles", e));
+
+function selectAircraft(a, i) {
+  current = { air: a, i, id: "air/" + a.id, n: a.n };
+  document.body.classList.add("air");
+  climo = null; climoGid = null; prev12 = null; prev12Key = "";
+  openModal();
+  plotCoords = `${Math.abs(a.la).toFixed(2)}°${a.la >= 0 ? "N" : "S"}  ${Math.abs(a.lo).toFixed(2)}°${a.lo >= 0 ? "E" : "W"}  ${a.e} m`;
+  document.getElementById("stn-label").textContent = `${a.n} · ${a.id} · aircraft`;
+  showAircraft(i);
+}
+async function showAircraft(i) {
+  const a = current.air, h = a.hours[i], seq = ++loadSeq;
+  current.i = i;
+  setStatus("fetching aircraft profile…", true);
+  await wasmReady;
+  if (seq !== loadSeq) return;
+  if (wasmFailed) { setStatus(`analysis engine failed to load (${wasmFailed}) — reload the page`); return; }
+  const tag = h[0].replace(/[-: ]/g, "").slice(0, 10);
+  const r = await ghFetch("skewt-data", `aircraft/${a.id}_${tag}.csv`, h[0], true);
+  const text = r.ok ? await r.text() : "", prof = parseCSV(text);
+  if (seq !== loadSeq) return;
+  drawTrack(a, h, prof ? trackOf(text) : []);
+  lastValidDt = h[0]; lastDoy = doyOf(h[0]); lastHourZ = hourOf(h[0]);
+  if (!prof) { clearPlot("this aircraft profile could not be loaded"); renderLaunchStrip(); return; }
+  setStatus(`${h[0]}Z · ${prof.P.length} levels · aircraft ${airWhat(h)} (${AIR_SRC[h[1]]})`);
+  plotTitle = `${a.n} ${a.id} aircraft  ·  ${h[0]}Z`;
+  const top = Math.round(prof.P[prof.P.length - 1] / 100);
+  plotNote = !h[3] ? "No humidity measured" : airFull(prof) ? `CAPE counted up to ${top} hPa only` : `Ends at ${top} hPa: no parcel analysis`;
+  render(lastProfFull = prof);
+}
+// where the aircraft was at each level, lowest first
+function trackOf(text) {
+  const pts = text.trim().split("\n").slice(1).map(row => {
+    const c = row.split(",").map(parseFloat);
+    return { lo: c[1], la: c[2], h: c[4], t: c[5], wd: c[11], ws: c[12] };
+  });
+  return pts.filter(q => Math.abs(q.la) <= 90 && Math.abs(q.lo) <= 180 && isFinite(q.h));
+}
+let trackMap = null, trackBox = null;              // the card's own small map, made when first needed
+const TRACK_LAYER = L.layerGroup();
+function drawTrack(a, h, pts) {
+  const panel = document.getElementById("track-panel");
+  TRACK_LAYER.clearLayers(); airTrack.clearLayers();
+  // longitudes run on past 180 so that a path over the date line stays in one piece
+  for (let k = 0, last = a.lo; k < pts.length; k++) { pts[k].lo += 360 * Math.round((last - pts[k].lo) / 360); last = pts[k].lo; }
+  panel.hidden = pts.length < 2;
+  if (panel.hidden) return;
+  const top = pts[pts.length - 1], agl = q => Math.max(0, q.h - a.e), km = q => `${(agl(q) / 1000).toFixed(1)} km`;
+  const colour = z => (HODO_SEGS.find(([lo, hi]) => z >= lo && z < hi) || HODO_SEGS[HODO_SEGS.length - 1])[2];
+  for (const layer of [TRACK_LAYER, airTrack]) {
+    const line = pts.map(q => [q.la, q.lo]);
+    L.polyline(line, { color: "#0a0a14", weight: 7, opacity: 0.8, interactive: false }).addTo(layer);
+    for (let k = 1; k < pts.length; k++)
+      L.polyline([line[k - 1], line[k]], { color: colour((agl(pts[k - 1]) + agl(pts[k])) / 2), weight: 4, interactive: false }).addTo(layer);
+    for (const q of pts) {
+      const wind = isFinite(q.wd) && isFinite(q.ws) ? `, wind ${Math.round(q.wd)}°/${Math.round(q.ws * KT)} kt` : "";
+      L.circleMarker([q.la, q.lo], { radius: 6, stroke: false, fillOpacity: 0 })
+        .bindTooltip(`${km(q)} above the airport, ${q.t.toFixed(1)} °C${wind}`).addTo(layer);
+    }
+  }
+  const far = map.distance([pts[0].la, pts[0].lo], [top.la, top.lo]) / 1000;
+  document.getElementById("track-note").textContent = `${h[2] === "up" ? "Climbing away" : "Coming in"}: ${km(pts[0])} to ${km(top)} above the airport, the ends ${Math.round(far)} km apart. Colours: height, as in the hodograph.`;
+  if (!trackMap) {
+    trackMap = L.map("track-map", { scrollWheelZoom: false, dragging: !COARSE, maxZoom: 12, attributionControl: false });
+    for (const [name, opacity] of [["Base", 1], ["Reference", 0.85]])
+      L.tileLayer(`${ESRI}World_Dark_Gray_${name}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 12, maxNativeZoom: 10, opacity }).addTo(trackMap);
+    new ResizeObserver(() => { trackMap.invalidateSize(); if (trackBox) trackMap.fitBounds(trackBox, { padding: [28, 28], animate: false }); })
+      .observe(trackMap.getContainer());
+    Graticule.leaflet(trackMap, L, true);
+    TRACK_LAYER.addTo(trackMap);
+  }
+  L.marker([a.la, a.lo], { interactive: false, icon: L.divIcon({ className: "track-apt", html: `<i class="dia" style="background:${MK.air}"></i>${escH(a.id)}`, iconSize: null }) }).addTo(TRACK_LAYER);
+  trackBox = L.latLngBounds([[a.la, a.lo], ...pts.map(q => [q.la, q.lo])]);
+  trackMap.invalidateSize();
+  trackMap.fitBounds(trackBox, { padding: [28, 28], animate: false });
+}
+function renderAirStrip(el) {
+  let html = `<span class="lbl">aircraft</span>`, day = "";
+  current.air.hours.forEach((h, i) => {
+    const d = h[0].slice(0, 10), on = i === current.i;
+    if (i < current.air.hours.length - 24 && !on) return;
+    if (d !== day) { day = d; html += `<span class="day">${MON_S[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}</span>`; }
+    html += `<button data-air="${i}" class="${on ? "on" : ""}" aria-pressed="${on}" title="${escH(h[0])}Z, ${airWhat(h)}">${h[0].slice(11, 13)}Z</button>`;
+  });
+  el.innerHTML = html;
+}
+document.getElementById("launches").addEventListener("click", e => {
+  const b = e.target.closest("button[data-air]");
+  if (b && current && current.air) showAircraft(+b.dataset.air);
+});
+// the tables of a profile with no parcel or moisture analysis: temperature and wind only
+function airTables(prof, res) {
+  const o = res.o, num = v => v !== MISSING && isFinite(v), P = prof.P, top = P.length - 1;
+  const kt = (u, v) => num(u) ? `${Math.round(Math.hypot(u, v) * KT)} kt` : "—";
+  const wind = (u, v) => num(u) ? `${Math.round(dirOf(u, v))}/${Math.round(Math.hypot(u, v) * KT)} kt` : "—";
+  const chip = (k, v) => `<div class="kchip"><span class="kl">${k}</span><span class="kv">${v}</span></div>`;
+  const row = ([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  const w0 = windAt(prof, 0), shear = z => { const w = windAt(prof, z); return w && w0 ? kt(w[0] - w0[0], w[1] - w0[1]) : null; };
+  const deep = shear(6000) ? 6 : 3;
+  const fz = freezingLvlAgl(prof);
+  const fzTxt = isFinite(fz) ? `${(fz / 1000).toFixed(1)}<small>km AGL</small>` : prof.T[0] < 273.15 ? "below 0 °C" : "—";
+  document.getElementById("keystrip").innerHTML = chip("Freezing level", fzTxt) + chip(`Shear 0–${deep} km`, shear(deep * 1000) || "—") +
+    chip("Profile top", `${((prof.H[top] - prof.H[0]) / 1000).toFixed(1)}<small>km AGL</small>`);
+  document.getElementById("kin-table").innerHTML = [
+    ...[1, 3, 6].map(z => [`Shear 0–${z} km`, shear(z * 1000)]).filter(r => r[1]),
+    ...(num(o[26]) ? [["SRH 0–1 / 0–3 km", `${Math.round(o[26])} / ${Math.round(o[27])} m²/s²`],
+      ["Bunkers RM / LM", `${wind(o[22], o[23])} / ${wind(o[24], o[25])}`]] : [])].map(row).join("");
+  document.getElementById("kin-table3").innerHTML = [925, 850, 700, 600, 500, 400, 300, 250].filter(p => p * 100 < P[0] && p * 100 >= P[top])
+    .map(p => row([`${p} hPa`, `${(interpP(prof, "T", p * 100) - 273.15).toFixed(1)} °C, ${wind(interpP(prof, "U", p * 100), interpP(prof, "V", p * 100))}`])).join("");
+  for (const id of ["pcl-table", "kin-table-b", "kin-table2", "mse-table", "winter-table", "tropic-table"])
+    document.getElementById(id).innerHTML = "";
+  fitLayout();
+}
 
 // ---------- model soundings (click anywhere on models.html or samerica-models.html for a forecast sounding) ----------
 // The host page opens this page as <iframe src="/skewt/?embed=model"> in a dock, decodes the model column itself

@@ -142,6 +142,25 @@ runs taken as clusters of observations that share their weather, and its marker 
 no difference.</p>
 </section>
 
+<section id="aircraft">
+<h3>Against airliners</h3>
+<p>Airliners measure wind and temperature as they fly. Every report within half an hour of 00Z in NOAA's public MADIS
+archive, which opens two days late, is set against the 00Z runs' forecasts for that hour. Reports that fail MADIS's
+checks are left out, and winds measured in a turn. The rest are averaged in boxes of 1.5&deg; and 1,000&nbsp;ft, so
+that a busy airway counts no more than a quiet one: about 7,000 boxes a day, nearly four in five of them over North America.
+A box more than 8&nbsp;K or 25&nbsp;m/s from ERA5 is taken for a faulty sensor.</p>
+<p>The forecasts are read from the 1.5&deg; fields of the maps below, between 925 and 100&nbsp;hPa, so what is scored
+is the flow all the models resolve, not fine detail or shear. The grey line is ERA5 read the same way: the part of
+the error that comes from the coarse grid, the gaps between levels and the aircraft themselves, which no forecast here
+could avoid. In wind it is largest between 18,000 and 31,000&nbsp;ft, where the levels are furthest apart.</p>
+<p>The vector wind error counts errors of speed and direction together; the third panel is the error of the speed alone.
+ERA5 reads light there too, because averaging over a coarse grid and between levels flattens jets: a model's own lean is
+its distance from the grey line, not from zero.
+Intervals and tests take each day as one sample, with the scorecards' allowance for days that resemble the day before.
+Heights are pressure altitudes. The aircraft reports also feed the analyses every model starts from, which favours
+no one of them after the first day or two but makes short forecasts look a little better than they are.</p>
+</section>
+
 <section id="uppermaps">
 <h3>Upper-air maps</h3>
 <p>Each single run's error on the WMO 1.5&deg; grid (WeatherBench&nbsp;2's 240&nbsp;&times;&nbsp;121): height,

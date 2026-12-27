@@ -12,6 +12,7 @@ distance from the aircraft is the share that no forecast here could avoid.
 
     aircraft.py plan --have have.txt --files need.txt [--most 40]   the days to add, and the files they need
     aircraft.py day --day YYYYMMDD --fields DIR --archive-out DIR
+    aircraft.py score --derived DIR --out FILE                   the windows' scores, as the page reads them
 
 Files of the database (verifydb.sh, releases verify-upper-YYYY-MM): acobs_<day>.npz, the boxes; acstat_<day>.parquet, the
 day's sums by model, lead, region and band of heights, that windows of days are scored from.
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import json
 import sys
 import time
 import urllib.error
@@ -44,7 +46,11 @@ REGIONS = {"na": "North America", "else": "Elsewhere"}
 NA = (20, 65, -140, -55)
 BAD = {"latitudeDD": "XQ", "longitudeDD": "XQ", "altitudeDD": "XQ"}
 GIVE_UP = 45  # days: a file still missing then never comes
-FIRST = "20260523"  # day 10 of the database's first run
+WINDOWS = (30, 90, 180, 365, None)  # newest days; None: all of them
+SHARE = 0.95  # of a window's days a model needs to be in it
+LEAST = 200  # boxes a band needs in a window
+REF = "IFS"
+FIRST = "20260811"  # day 10 of the database's first run
 COLUMNS = ("lat", "lon", "p", "alt", "t", "u", "v", "nt", "nw")
 
 
@@ -202,6 +208,82 @@ def one(a) -> None:
     print(f"{day:%Y-%m-%d}: {len(r):,} reports, {len(b):,} boxes; wind error FL310-360 {line}", flush=True)
 
 
+def scored(s: pd.DataFrame, models: list[str], num: str, den: str, bias: str) -> dict:
+    """One quantity in one region at one lead: each model's scores by band, with intervals and tests over the days (see
+    verify_figs): RMSE, its difference from REF's (%), and the bias."""
+    import verify_figs as F
+
+    bands = range(len(BANDS_FT) - 1)
+
+    def table(m, column):
+        return s[s["model"] == m].pivot(index="valid", columns="band", values=column).sort_index().to_numpy(float)
+
+    ref, n = table(REF, num), table(REF, den)
+    out = {}
+    for m in models:
+        e2, e1 = table(m, num), table(m, bias)
+        got = {k: [] for k in ("rmse", "rlo", "rhi", "pct", "plo", "phi", "pp", "bias", "blo", "bhi", "bp")}
+        rho = {k: F.pooled_rho([F.ratio_resid(a[:, b], d[:, b]) for b in bands]) for k, a, d in (("r", e2, n), ("p", e2, ref), ("b", e1, n))}  # fmt: skip
+        for b in bands:
+            if n[:, b].sum() < LEAST:
+                for v in got.values():
+                    v.append(None)
+                continue
+            r = np.sqrt(F.ratio_ci(e2[:, b], n[:, b], rho["r"], log=True))
+            c = F.ratio_ci(e1[:, b], n[:, b], rho["b"])
+            values = dict(zip(("rmse", "rlo", "rhi", "bias", "blo", "bhi"), (*r, *c)))
+            values["bp"] = F.ratio_p(e1[:, b], n[:, b], rho["b"], 0.0)
+            if m != REF:
+                p = 100 * (np.sqrt(F.ratio_ci(e2[:, b], ref[:, b], rho["p"], log=True)) - 1)
+                values |= dict(
+                    zip(("pct", "plo", "phi"), p), pp=F.ratio_p(e2[:, b], ref[:, b], rho["p"], 1.0, log=True)
+                )
+            for k, v in got.items():
+                v.append(F.num(values.get(k, float("nan"))))
+        out[m] = got if m != REF else {k: v for k, v in got.items() if k[0] != "p"}
+    return out
+
+
+def score(a) -> None:
+    every = pd.concat([pd.read_parquet(f) for f in sorted(a.derived.glob("acstat_*.parquet"))], ignore_index=True)
+    leads = every[every["lead"] > 0].groupby(["valid", "model"])["lead"].nunique()
+    held = leads.unstack().eq(len(LEADS))  # the days each model has every lead
+    days = np.sort(held.index[held[REF]])
+    windows = {}
+    for w in WINDOWS:
+        if w and len(days) < w:
+            continue
+        full = held.loc[days[-w:] if w else days]
+        models = [m for m in U.MODELS if m in full and full[m].sum() >= SHARE * len(full)]
+        s = every[every["valid"].isin(full.index[full[models].all(axis=1)])]
+        kept = np.sort(s["valid"].unique())
+        regions = {}
+        for region in REGIONS:
+            here = s[s["region"] == region]
+            era = here[here["model"] == "ERA5"].groupby("band").sum()
+            regions[region] = {}
+            for q, cols in dict(wind=("w_e2", "nw", "s_e"), t=("t_e2", "nt", "t_e")).items():
+                n = era[cols[1]].where(era[cols[1]] >= LEAST)
+                near, lean = np.sqrt(era[cols[0]] / n), era[cols[2]] / n
+                regions[region][q] = dict(
+                    era5=[None if np.isnan(v) else round(float(v), 3) for v in near],
+                    era5_bias=[None if np.isnan(v) else round(float(v), 3) for v in lean],
+                    boxes=int(era[cols[1]].sum()),
+                    days={str(h // 24): scored(here[here["lead"] == h], models, *cols) for h in LEADS},
+                )
+        windows[str(w or "all")] = dict(
+            days=len(kept),
+            first=str(kept[0]),
+            last=str(kept[-1]),
+            models=models,
+            left_out=[m for m in U.MODELS if m in full and m not in models],
+            regions=regions,
+        )
+        print(f"{w or 'all'}: {len(kept)} days, {', '.join(models)}", flush=True)
+    out = dict(updated=f"{pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M UTC}", bands_ft=BANDS_FT, regions=REGIONS, windows=windows)  # fmt: skip
+    a.out.write_text(json.dumps(out, separators=(",", ":")) + "\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -213,8 +295,11 @@ def main() -> None:
     d.add_argument("--fields", type=Path, required=True)
     d.add_argument("--archive-out", type=Path, required=True)
     p.add_argument("--have", type=Path, required=True)
+    c = sub.add_parser("score")
+    c.add_argument("--derived", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
-    {"plan": plan, "day": one}[a.cmd](a)
+    {"plan": plan, "day": one, "score": score}[a.cmd](a)
 
 
 if __name__ == "__main__":

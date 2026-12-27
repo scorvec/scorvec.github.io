@@ -321,7 +321,8 @@
   tooltip says which; opening one fetches that station's file from NOAA); <b style="color:#a3a9b2">hollow grey
   rings</b> are active stations with nothing in the last four days; <b style="color:#e0533f">red</b> are closed
   (archive only). A <b style="color:#e0533f">heavy red ring</b> marks a station whose newest sounding set a record, a thin
-  warm ring one in the top or bottom 5 % for the date. Click a station, then pick
+  warm ring one in the top or bottom 5 % for the date. <b>Cream diamonds</b> are airports with an
+  <a href="#aircraft">aircraft profile</a>. Click a station, then pick
   <b>Latest</b> or <b>Archive</b>. The launch strip under the station name lists every release the
   mirror holds for the last four days, specials included — click one to open it, or step through
   launches with ◀ ▶. Recent launches load instantly; <b>the first click on a station can take a few
@@ -332,7 +333,7 @@
   level; the PNG button saves that same image.</p>
 
   <h2>1. Data sources</h2>
-  <p>A sounding can arrive from seven places. The app tries them in order of freshness, and the
+  <p>A balloon sounding can arrive from seven places. The app tries them in order of freshness, and the
   status line names the source you're looking at — for WMO WIS 2.0 soundings, including the national
   meteorological service that sent it.</p>
 
@@ -345,6 +346,8 @@
     <tr><td><b>WMO WIS 2.0</b> Global Cache</td><td>Global (~550 stations a day)</td><td>~2 h after launch (90 % within ~3.3 h)</td><td>Mostly high resolution (median ~590 levels), thinned to 260</td></tr>
     <tr><td><b>WMO GTS TEMP</b> (text) via WIS 2.0</td><td>Services sending no BUFR (most of Africa, parts of Asia)</td><td>~2 h after launch</td><td>Standard + significant levels (~30–80), parts A–D merged</td></tr>
     <tr><td><b>Mirror</b> (IEM + ECCC + WIS 2.0)</td><td>Global</td><td>hourly</td><td>As received, thinned to 260 levels</td></tr>
+    <tr><td><b>Aircraft</b> (NOAA MADIS)</td><td>Mostly US airports</td><td>48 h or more</td><td>~10–50 levels, few with humidity</td></tr>
+    <tr><td><b>Aircraft</b> (AMDAR via WMO WIS 2.0)</td><td>Japan, Korea, Hong Kong, New Zealand and airports they serve</td><td>~1 h</td><td>~10–80 levels, no humidity</td></tr>
     <tr><td><b>NOAA IGRA v2</b></td><td>Global, 1905–now</td><td>~1–2 day lag</td><td>Mandatory + significant</td></tr>
   </table>
   </div>
@@ -377,6 +380,16 @@
   NOAA directly) — those are about a day behind and never drawn as live. Complete UTC days of the North
   American launches are also bundled into a permanent, growing archive (the Archive date picker reaches it);
   the rest of the world's past launches come from IGRA v2.</p>
+  <p id="aircraft"><b>Aircraft profiles</b> are the temperatures and winds airliners report while climbing from or
+  descending to an airport. They are kept apart from the balloons: none is used for a station's latest sounding, records,
+  climatology or trends. For each airport and hour the best profile is shown, one with measured humidity first, then the one
+  with the most levels; each needs at least ten levels, 3 km of depth and a start within 400 m of the airport, and those with
+  impossible lapse rates are dropped; a profile ends where two levels are more than 2 km apart. An aircraft covers tens of kilometres on the way, so the profile is not a vertical
+  column: the flight path on its card, coloured by height, shows where each level was measured. The <b>Aircraft</b> button above the map
+  hides or shows them all. It reports pressure altitude, which gives the pressure; heights are rebuilt from the measured temperatures and are
+  approximate. Most aircraft measure no humidity: those profiles show temperature and wind only, with no CAPE, precipitable
+  water or cloud estimate. With humidity, the full analysis runs when the profile reaches 300 hPa, and CAPE counts only up
+  to its top. US airlines' data become public after 48 hours, so those profiles are at least two days old.</p>
 
   <h2>2. The physics engine</h2>
   <p>All analysis is <a href="https://github.com/keltonhalbert/SHARPlib" target="_blank" rel="noopener">SHARPlib</a>
