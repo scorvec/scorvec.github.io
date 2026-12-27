@@ -78,6 +78,21 @@ def _plt():
     return plt
 
 
+def fetch_features() -> None:
+    """The coastlines, borders and states the maps and loops draw, on disk before the render processes start: cartopy
+    downloads a missing Natural Earth shapefile on first use, and processes doing that at once read each other's
+    half-written files (struct.error in shapefile.py)."""
+    import cartopy.feature as cfeature
+
+    for feature, scale in (
+        (cfeature.COASTLINE, "50m"),
+        (cfeature.BORDERS, "50m"),
+        (cfeature.STATES, "50m"),
+        (cfeature.COASTLINE, "110m"),
+    ):
+        next(iter(feature.with_scale(scale).geometries()), None)
+
+
 def projection(dom):
     import cartopy.crs as ccrs
 

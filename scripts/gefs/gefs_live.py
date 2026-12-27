@@ -520,21 +520,6 @@ def _frames_job(spec):
     return f"{key}_{tag}", title, frames
 
 
-def fetch_features() -> None:
-    """The coastlines, borders and states the maps and loops draw, on disk before the render processes start: cartopy
-    downloads a missing Natural Earth shapefile on first use, and processes doing that at once read each other's
-    half-written files (struct.error in shapefile.py)."""
-    import cartopy.feature as cfeature
-
-    for feature, scale in (
-        (cfeature.COASTLINE, "50m"),
-        (cfeature.BORDERS, "50m"),
-        (cfeature.STATES, "50m"),
-        (cfeature.COASTLINE, "110m"),
-    ):
-        next(iter(feature.with_scale(scale).geometries()), None)
-
-
 def daily_loops(A, z, base, anim: Path, procs: int, day1: dt.date | None = None):
     """The daily loops of the fields in A, every domain, and each domain's manifest (fields in ANIM_ORDER). day1 is the
     valid date of the first day, the start date unless given."""
@@ -1105,7 +1090,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                         f"{FIELDS[tag][0]}: this run minus the previous run ({FIELDS[tag][1]})",
                     )
                 )
-    fetch_features()
+    SM.fetch_features()
     n_daily = daily_loops(A, z, base, anim, procs)
     trend = np.load(ref("strat_trend15.npz", cache, ref_dir))
     n_vortex = vortex_loop(z, C2, trend, base, anim, procs, Dr)

@@ -445,7 +445,7 @@ def main() -> int:
     ap.add_argument("--work", required=True, help="directory holding the run and normals files of the release")
     ap.add_argument("--site", default=str(HERE.parents[1]))
     a = ap.parse_args()
-    L.fetch_features()
+    SM.fetch_features()
     render(a.date, Path(a.work), Path(a.site))
     return 0
 
