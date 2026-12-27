@@ -6,7 +6,9 @@ THE FORECAST. The IFS control (0.25 degrees, ECMWF open data), 3 to 14 hours ahe
 share of the sky, at that height between 20 and 62N, that looks at least as rough: 0.05 is the roughest twentieth.
 Flight level 200 and up; the blend knows nothing of thunderstorms.
 
-EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest.
+EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest. A report's place and
+height are not exact and a forecast's zone can be a little off, so a report is judged by the air within NEAR_KM and
+NEAR_FL of it: a rough one by the roughest of it, a smooth one (which speaks against the forecast) by the calmest.
 
 BEHIND IT. storm: lightning within STORM_KM and half an hour (GOES mappers). said: the pilot names a mountain wave. hills:
 rough ground whose wave, carried up to here, would leave little stability. shear: strong shear and deformation.
@@ -17,7 +19,7 @@ rough ground whose wave, carried up to here, would leave little stability. shear
     python scripts/aviation/expected.py hours OUT                      OUT/expected/<hour>.json and .png, where due
 
 An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
-FL, layer, share, behind, kind, value, type of aircraft], kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
+FL, layer, share, behind, kind, value, type of aircraft, share nearby], kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
 layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
 
@@ -48,6 +50,7 @@ BLEND = HERE / "blend.json"
 FLAG, RAISED = 0.05, 0.20
 STORM_KM, ROUGH_M, STRONG = 60.0, 200.0, 0.90
 AHEAD = 3
+NEAR_KM, NEAR_FL = 75.0, 20  # the first counts the cell that air() already looks round
 QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough end
 STEPS = 80
 LOWEST = 200
@@ -59,7 +62,8 @@ def due(out, last):
     """The forecast hours of the last KEEP_H to work out: those not held, and those with reports newer than they are."""
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
-        made = json.loads(f.read_text())["made"] if f.exists() and f.with_suffix(".png").exists() else ""
+        held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
+        made = held["made"] if held.get("near") == [NEAR_KM, NEAR_FL] else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
             yield valid
@@ -209,6 +213,25 @@ def written(blend):
     BLEND.write_text(json.dumps(short, separators=(",", ":")) + "\n")
 
 
+def nearby(share, edges, k, y, x, fl, lat, smooth):
+    """The least share of the sky within reach of a report (for a smooth one the largest, at its own height)."""
+    cell = abs(lat[1] - lat[0])
+    reach = NEAR_KM / 111.2 / cell - 1
+    ks = (
+        [k]
+        if smooth
+        else [j for j in range(len(share)) if edges[j] - NEAR_FL <= fl <= edges[j + 1] + NEAR_FL or j == k]
+    )
+    best = share[k, y, x]
+    for dy in range(-int(reach), int(reach) + 1):
+        if not 0 <= y + dy < lat.size:
+            continue
+        half = int(np.sqrt(reach**2 - dy**2) / np.cos(np.deg2rad(lat[y + dy])))
+        there = share[np.ix_(ks, [y + dy], np.arange(x - half, x + half + 1) % share.shape[2])]
+        best = max(best, there.max()) if smooth else min(best, there.min())
+    return float(best)
+
+
 def hour(out, valid, blend):
     from PIL import Image
 
@@ -228,7 +251,9 @@ def hour(out, valid, blend):
         y, x = round((r["lat"] - lat[0]) / cell), round(r["lon"] % 360 / cell) % lon.size
         rank = dict(zip(blend["index"], ranks(v[k, y, x], blend["table"][:, k])))
         why = behind(r, rank, hills[y, x])
-        listed.append([round((r["time"] - valid) / 60), r["lat"], r["lon"], r["fl"], k, round(float(share[k, y, x]), 4), why, r["kind"], r["value"], r["type"]])  # fmt: skip
+        smooth = r["value"] <= 1 if r["kind"] == "p" else r["value"] < 0.1
+        near = nearby(share, edges, k, y, x, r["fl"], lat, smooth)
+        listed.append([round((r["time"] - valid) / 60), r["lat"], r["lon"], r["fl"], k, round(float(share[k, y, x]), 4), why, r["kind"], r["value"], r["type"], round(near, 4)])  # fmt: skip
     picture = np.concatenate(np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)[:, ::-COARSE, ::COARSE])
     tag = f"{dt.datetime.fromtimestamp(valid, dt.UTC):%Y%m%d%H}"
     folder = out / "expected"
@@ -236,11 +261,11 @@ def hour(out, valid, blend):
     Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
     body = dict(
         valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(edges)], lat=[float(lat[-1]), -COARSE * float(cell)],
-        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, rows=listed,
+        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, near=[NEAR_KM, NEAR_FL], rows=listed,
     )  # fmt: skip
     (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
     strong = [r for r in listed if (r[8] >= 3 if r[7] == "p" else r[8] >= 0.2)]
-    print(f"{tag} ({lead} h ahead): {len(rows)} reports, {len(strong)} moderate or worse, of which flagged {sum(r[5] <= FLAG for r in strong)}, raised {sum(FLAG < r[5] <= RAISED for r in strong)}", flush=True)  # fmt: skip
+    print(f"{tag} ({lead} h ahead): {len(rows)} reports, {len(strong)} moderate or worse, of which flagged {sum(r[10] <= FLAG for r in strong)} ({sum(r[5] <= FLAG for r in strong)} at the very place), raised {sum(FLAG < r[10] <= RAISED for r in strong)}", flush=True)  # fmt: skip
 
 
 def height(pa):
