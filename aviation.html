@@ -47,7 +47,7 @@
   .pop { position: absolute; z-index: 2; width: max-content; max-width: min(300px, calc(100% - 16px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,0.2); padding: 0.55rem 0.75rem 0.6rem; font-size: 0.95rem; line-height: 1.4; pointer-events: none; }
   .pop b { display: block; } .pop .v { color: var(--c); font-size: 1.35rem; font-weight: 600; line-height: 1.3; } .pop .k { font-weight: 600; }
   .pop .q { color: var(--muted); }
-  .legend { position: absolute; left: 10px; bottom: 10px; display: grid; grid-template-columns: auto auto; gap: 0.15rem 0.9rem; align-items: center; justify-items: start; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,0.12); font-size: 0.95rem; line-height: 1.25; pointer-events: none; padding: 0.45rem 0.8rem 0.5rem; }
+  .legend { position: absolute; left: 10px; bottom: 10px; display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.9rem; align-items: center; justify-items: start; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,0.12); font-size: 0.95rem; line-height: 1.25; pointer-events: none; padding: 0.45rem 0.8rem 0.5rem; }
   .legend b { font-weight: 600; } .legend .r { justify-self: start; } .legend img { display: block; } .legend i { width: 26px; height: 16px; border-radius: 3px; display: block; }
   .cause { display: grid; grid-template-columns: auto 1fr auto; gap: 0.35rem 0.9rem; align-items: center; max-width: 900px; } .cause i { display: flex; height: 1rem; } .cause u { display: block; } .cause b { min-width: 3rem; }
   .more { margin: 0.5rem 0 0; font-size: 0.95rem; } .more a { color: var(--accent); }
@@ -62,6 +62,8 @@
   #list button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c); text-underline-offset: 0.18em; }
   .tag { display: inline-block; border-radius: 999px; padding: 0.12rem 0.7rem; font-size: 0.95rem; font-weight: 600; color: var(--deep); background: var(--soft); }
   .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
+  .ac { display: block; color: var(--muted); font-size: 0.9rem; }
+  .legend .bar { grid-column: 1 / -1; justify-self: stretch; } .bar div { display: flex; } .bar i, .bar span { flex: 1; width: auto; } .bar i { height: 0.8rem; margin: 0.25rem 0 0.1rem; border-radius: 0; }
   .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
   @media (max-width: 760px), (pointer: coarse) { .zoom button { width: 44px; height: 44px; } .zoom.wide { display: block; } }
   @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } }
@@ -326,6 +328,16 @@
   function clock(t) { return new Date(t).toISOString().slice(11, 16); }
   function day(t) { var d = new Date(t); return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]; }
   function span(t) { return day(t - STEP / 2) + ", " + clock(t - STEP / 2) + "\u2013" + clock(t + STEP / 2) + " UTC"; }
+  // the pilot's code for the aircraft -> its name, by size
+  var FLEET = {
+    "Wide-body": "A306 Airbus A300|A310 Airbus A310|A330 Airbus A330|A332 Airbus A330-200|A333 Airbus A330-300|A338 Airbus A330-800|A339 Airbus A330-900|A340 Airbus A340|A342 Airbus A340-200|A343 Airbus A340-300|A345 Airbus A340-500|A346 Airbus A340-600|A350 Airbus A350|A359 Airbus A350-900|A35K Airbus A350-1000|A388 Airbus A380|B744 Boeing 747-400|B747 Boeing 747|B748 Boeing 747-8|B762 Boeing 767-200|B763 Boeing 767-300|B764 Boeing 767-400|B767 Boeing 767|B772 Boeing 777-200|772 Boeing 777-200|B773 Boeing 777-300|B777 Boeing 777|B77L Boeing 777-200LR or freighter|B77W Boeing 777-300ER|77W Boeing 777-300ER|B787 Boeing 787|B788 Boeing 787-8|788 Boeing 787-8|B789 Boeing 787-9|789 Boeing 787-9|B78X Boeing 787-10|MD11 McDonnell Douglas MD-11",
+    "Narrow-body": "A318 Airbus A318|A319 Airbus A319|A320 Airbus A320|A321 Airbus A321|A19N Airbus A319neo|A20N Airbus A320neo|A21N Airbus A321neo|BCS1 Airbus A220-100|BCS3 Airbus A220-300|B712 Boeing 717|B733 Boeing 737-300|B734 Boeing 737-400|B735 Boeing 737-500|B736 Boeing 737-600|B737 Boeing 737-700|B738 Boeing 737-800|B739 Boeing 737-900|B37M Boeing 737 MAX 7|B38M Boeing 737 MAX 8|38M Boeing 737 MAX 8|B39M Boeing 737 MAX 9|B3XM Boeing 737 MAX 10|B752 Boeing 757-200|B753 Boeing 757-300|MD82 McDonnell Douglas MD-82|MD83 McDonnell Douglas MD-83|MD88 McDonnell Douglas MD-88|MD90 McDonnell Douglas MD-90",
+    "Regional jet": "CRJ Bombardier CRJ|CRJ1 Bombardier CRJ100|CRJ2 Bombardier CRJ200|CRJ7 Bombardier CRJ700|CRJ9 Bombardier CRJ900|CR9 Bombardier CRJ900|CRJX Bombardier CRJ1000|E135 Embraer 135|E145 Embraer 145|E45X Embraer 145XR|E170 Embraer 170|E175 Embraer 175|E75 Embraer 175|E75L Embraer 175|E75S Embraer 175|E190 Embraer 190|E195 Embraer 195|E290 Embraer E190-E2|E295 Embraer E195-E2|J328 Dornier 328JET",
+    "Turboprop": "DH8A Dash 8-100|DH8B Dash 8-200|DH8C Dash 8-300|DH8D Dash 8-400|AT43 ATR 42|AT45 ATR 42|AT46 ATR 42|AT72 ATR 72|AT75 ATR 72|AT76 ATR 72|SF34 Saab 340|B190 Beech 1900|SW4 Swearingen Metro|PC12 Pilatus PC-12|BE20 Beech King Air 200|B350 Beech King Air 350|BE9L Beech King Air 90|BE9T Beech King Air 90|TBM7 TBM 700|TBM8 TBM 850|TBM9 TBM 900|MU2 Mitsubishi MU-2|P180 Piaggio Avanti|C208 Cessna Caravan|C441 Cessna Conquest|P46T Piper Meridian|M600 Piper M600",
+    "Business jet": "C25A Cessna CJ2|C25B Cessna CJ3|C25C Cessna CJ4|C25M Cessna M2|C501 Cessna Citation I|C510 Cessna Mustang|C525 Cessna CitationJet|C550 Cessna Citation II|C55B Cessna Citation Bravo|C560 Cessna Citation V|C56X Cessna Citation Excel|C650 Cessna Citation III|C680 Cessna Citation Sovereign|C68A Cessna Citation Latitude|C700 Cessna Citation Longitude|C750 Cessna Citation X|CL30 Challenger 300|CL35 Challenger 350|CL60 Challenger 600|GLEX Bombardier Global Express|GL5T Bombardier Global 5000|GL7T Bombardier Global 7500|GLF4 Gulfstream IV|GLF5 Gulfstream V|GLF6 Gulfstream G650|GA5C Gulfstream G500|GA6C Gulfstream G600|GALX Gulfstream G200|G280 Gulfstream G280|E50P Embraer Phenom 100|E55P Embraer Phenom 300|E545 Embraer Praetor 500|E550 Embraer Praetor 600|F2TH Dassault Falcon 2000|F900 Dassault Falcon 900|FA20 Dassault Falcon 20|FA50 Dassault Falcon 50|FA7X Dassault Falcon 7X|FA8X Dassault Falcon 8X|H25B Hawker 800|BE40 Beechjet 400|PRM1 Beech Premier|LJ35 Learjet 35|LJ40 Learjet 40|LJ45 Learjet 45|LJ60 Learjet 60|LJ75 Learjet 75|SF50 Cirrus Vision Jet|HDJT HondaJet|PC24 Pilatus PC-24|EA50 Eclipse 500"
+  }, PLANE = {};
+  Object.keys(FLEET).forEach(function (g) { FLEET[g].split("|").forEach(function (x) { var i = x.indexOf(" "); PLANE[x.slice(0, i)] = x.slice(i + 1) + " (" + g.toLowerCase() + ")"; }); });
+  function plane(q) { return q.kind === "e" ? "Airliner, type not given" : PLANE[q.a] || (/^(|ALL|MULT|UNKN|ZZZZ|NMRS)$/.test(q.a) ? "Aircraft type not given" : "Aircraft code " + q.a); }
   function level(q) { return "FL" + q.fl; }
   function pct(a, b) { return b ? Math.round(100 * a / b) + "%" : "\u2013"; }
 
@@ -372,19 +384,21 @@
     if (q.sev) { c.fillStyle = hue; c.fill(); }
   }
   function size(q) { return (q.v === 3 ? 5 : q.sev ? 10 : 7.5) * (W < 700 ? 0.85 : V.z > 3 ? 1.2 : 1); }
+  // the share of the sky at least as rough, and its colour
+  var TONE = [[0.2, 251, 229, 178], [0.1, 246, 199, 122], [0.05, 234, 150, 66], [0.02, 206, 101, 38], [0.01, 150, 56, 22]];
   // the forecast's picture for the hour -> a canvas in the map's own projection, shaded where the sky is among the roughest
   function shade(img, d) {
     var w = img.naturalWidth, n = d.levels.length, h = img.naturalHeight / n, a = document.createElement("canvas"), c = a.getContext("2d", { willReadFrequently: true });
     a.width = w; a.height = img.naturalHeight; c.drawImage(img, 0, 0); var p = c.getImageData(0, 0, w, h * n).data;
     var top = my(d.lat[0]), low = my(d.lat[0] + d.lat[1] * (h - 1)), out = document.createElement("canvas"), X = 2 * w, Y = Math.round((low - top) * X);
-    out.width = X; out.height = Y; var o = out.getContext("2d"), im = o.createImageData(X, Y), q = im.data, one = -Math.log10(d.flag) * d.steps, two = -Math.log10(d.raised) * d.steps;
+    out.width = X; out.height = Y; var o = out.getContext("2d"), im = o.createImageData(X, Y), q = im.data, cut = TONE.map(function (t) { return -Math.log10(t[0]) * d.steps; });
     var at = function (j, i) { var m = 0; for (var k = 0; k < n; k++) if (ST.h < 0 || k === ST.h) m = Math.max(m, p[4 * ((k * h + j) * w + i % w)]); return m; };
     for (var y = 0; y < Y; y++) {
       var lat = Math.atan(Math.sinh((0.5 - top - (y + 0.5) / X) * 2 * Math.PI)) * 180 / Math.PI, j = Math.max(0, Math.min(h - 1.001, (lat - d.lat[0]) / d.lat[1])), j0 = Math.floor(j), fj = j - j0;
       for (var x = 0; x < X; x++) {
         var i = ((x + 0.5) / X * 360 - 180 - d.lon[0] + 720) % 360 / d.lon[1], i0 = Math.floor(i), fi = i - i0;
         var v = (1 - fj) * ((1 - fi) * at(j0, i0) + fi * at(j0, i0 + 1)) + fj * ((1 - fi) * at(j0 + 1, i0) + fi * at(j0 + 1, i0 + 1)), e = 4 * (y * X + x);
-        if (v >= one) { q[e] = 233; q[e + 1] = 150; q[e + 2] = 74; q[e + 3] = 165; } else if (v >= two) { q[e] = 244; q[e + 1] = 208; q[e + 2] = 150; q[e + 3] = 130; }
+        for (var t = TONE.length - 1; t >= 0; t--) if (v >= cut[t]) { q[e] = TONE[t][1]; q[e + 1] = TONE[t][2]; q[e + 2] = TONE[t][3]; q[e + 3] = 185; break; }
       }
     }
     o.putImageData(im, 0, 0); return { cv: out, top: top, h: Y / X };
@@ -451,7 +465,7 @@
   function sky(q) { return q.share <= 0.05 ? "In the roughest " + (q.share < 0.01 ? "1" : Math.ceil(q.share * 100)) + "% of the sky" : q.share <= 0.2 ? "In the roughest " + Math.ceil(q.share * 100) + "%" : Math.round(q.share * 100) + "% of the sky looked as rough"; }
   function pick(q) {
     picked = q;
-    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smoother than forecast"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>Forecast: " + sky(q).replace(/^In/, "in") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot" + (q.a ? ", " + esc(q.a) : "")) + "</span>";
+    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smoother than forecast"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>" + esc(plane(q)) + "<br>Forecast: " + sky(q).replace(/^In/, "in") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot") + "</span>";
     draw();
   }
   function zoom(f, px, py) {
@@ -554,7 +568,7 @@
     var last = HOURS.slice(Math.max(0, ST.at - 7), ST.at + 1);
     Promise.all(last.map(read)).then(function (all) {
       if (mine !== turn) return;
-      D = all[all.length - 1]; picked = null; SHADE = null; B.z = 0;
+      D = all[all.length - 1]; picked = load.keep || null; load.keep = null; SHADE = null; B.z = 0;
       if (!D) { shown = []; draw(); return; }
       load.day = [].concat.apply([], all.filter(Boolean).map(function (d) { return d.reports; })); load.hours = 3 * last.length;
       $("heights").innerHTML = [["-1", "All"]].concat(D.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; })).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === ST.h) + "\">" + b[1] + "</button>"; }).join("");
@@ -576,13 +590,13 @@
   }
   function svg(q, s) { var c = document.createElement("canvas"); c.width = c.height = 52; var x = c.getContext("2d"); x.scale(2, 2); sign(x, 13, 13, q, s); return "<img alt=\"\" width=\"26\" height=\"26\" src=\"" + c.toDataURL() + "\">"; }
   function key() {
-    $("key").innerHTML = "<i style=\"background:#eeb27c\"></i><span>Forecast: roughest 5%" + (ST.h < 0 ? " at any of the heights" : " at this height") + "</span><i style=\"background:#f3e0c0\"></i><span>The next 15%</span>" + [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected", "Partly expected", "A surprise"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (D.reports.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "");
+    $("key").innerHTML = "<div class=\"bar\">Forecast: share of the sky as rough" + (ST.h < 0 ? ", roughest height" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>" + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div></div>" + [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: in the roughest 5%", "Partly expected: 5 to 20%", "A surprise: outside both"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (D.reports.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "");
   }
   function list() {
     var top = load.day.filter(function (q) { return q.v === 2 && wanted(q); }).sort(function (a, b) { return b.sev - a.sev || b.share - a.share; }), n = ST.all ? Math.min(top.length, 200) : 10;
     list.rows = top; $("listh").textContent = top.length ? "The surprises, severe first" : "No surprises in these hours";
     $("list").innerHTML = top.length ? "<thead><tr><th>Report</th><th>Height</th><th>Time (UTC)</th><th class=\"g\">Place</th><th>Forecast</th><th class=\"g\">Likely cause</th></tr></thead><tbody>" + top.slice(0, n).map(function (q, i) {
-      return "<tr class=\"v" + (q.sev ? 2 : 1) + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + title(q) + "</button>" + (q.a ? "<span class=\"g\">, " + esc(q.a) + "</span>" : "") + "</td><td class=\"n\">" + level(q) + "</td><td class=\"n\">" + day(q.t0) + ", " + clock(q.t0) + "</td><td class=\"n g\">" + Math.abs(q.y).toFixed(1) + "\u00b0N, " + Math.abs(q.lon).toFixed(1) + "\u00b0" + (q.lon < 0 ? "W" : "E") + "</td><td>" + sky(q) + "</td><td class=\"g\">" + WHY[q.why] + "</td></tr>";
+      return "<tr class=\"v" + (q.sev ? 2 : 1) + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + title(q) + "</button>" + "<span class=\"ac\">" + esc(plane(q)) + "</span></td><td class=\"n\">" + level(q) + "</td><td class=\"n\">" + day(q.t0) + ", " + clock(q.t0) + "</td><td class=\"n g\">" + Math.abs(q.y).toFixed(1) + "\u00b0N, " + Math.abs(q.lon).toFixed(1) + "\u00b0" + (q.lon < 0 ? "W" : "E") + "</td><td>" + sky(q) + "</td><td class=\"g\">" + WHY[q.why] + "</td></tr>";
     }).join("") + "</tbody>" : "";
     $("all").hidden = top.length <= 10; $("all").textContent = ST.all ? "Show the first 10" : "Show " + (top.length > 200 ? "the first 200 of " : "all ") + top.length;
   }
@@ -592,8 +606,8 @@
   $("all").onclick = function () { ST.all = !ST.all; list(); };
   $("list").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    var q = list.rows[+b.dataset.i], i = HOURS.indexOf(tag(Math.round(q.t0 / STEP) * STEP)); if (i >= 0 && i !== ST.at) { ST.at = i; load(); }
-    stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
+    var q = list.rows[+b.dataset.i], i = HOURS.indexOf(tag(Math.round(q.t0 / STEP) * STEP)); if (i >= 0 && i !== ST.at) { ST.at = i; load.keep = q; load(); }
+    pick(q); stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
   });
   fetch(ROOT + "hours.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
     IDX = m; HOURS = m.layers.expected; $("end").max = ST.at = HOURS.length - 1; while (ST.at && ms(HOURS[ST.at]) + STEP / 2 > Date.parse(m.made)) ST.at -= 1; fit(); $("zus").click(); load();
