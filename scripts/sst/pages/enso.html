@@ -115,6 +115,9 @@
 <template id="about-onironi">
 <p class="chart-sources">NOAA CPC ONI and RONI tables (ERSSTv6) &middot; NOAA OISST v2.1 daily for the estimate &middot; base 1991&ndash;2020</p>
 </template>
+<template id="about-records">
+<p class="chart-sources">NOAA OISST v2.1, ERSSTv6 and ERSSTv5 (PSL) &middot; COBE-SST2, JMA (PSL) &middot; HadSST.4, UK Met Office &middot; MUR 0.25&deg; v4.2, NASA JPL (PO.DAAC) &middot; CMC 0.1&deg;, Canadian Meteorological Centre (GHRSST, NASA PO.DAAC) &middot; GIOPS, Environment and Climate Change Canada &middot; AMSR2 v8.2, Remote Sensing Systems &middot; TAO/TRITON, NOAA PMEL &middot; <a href="/ersst-oisst.html">why ERSST and OISST disagree</a></p>
+</template>
 <template id="about-elindex">
 <p class="chart-sources">NOAA OISST v2.1 daily &middot; NOAA ERSSTv6 monthly &middot; index: <a href="https://doi.org/10.1029/2018GL079203">Williams &amp; Patricola (2018)</a></p>
 </template>
@@ -263,7 +266,7 @@ window.STAGE = {
             // the convection and wave views live on the tropical waves page
             olr: "/tropical-waves.html#olr", waves: "/tropical-waves.html#waves", trackers: "/tropical-waves.html#trackers", kelvin: "/tropical-waves.html#kelvin"},
   groups: [
-  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, with and without the tropical mean"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","estimated daily, beyond ENSO"]]},
+  {label: "SST & indices", ico: "\u{1F321}", items: [["indices","Daily indices, interactive","Niño-3.4, with and without the tropical mean"],["records","Every SST record side by side","nine records and the buoys"],["sstmaps","SST anomaly maps","global, tropics, relative"],["onironi","ONI vs RONI","3-month convention, OISST estimate"],["elindex","How far east the warm water is","ENSO Longitude Index, against past strong El Niños"],["beyond","PDO, IOD, South Atlantic","estimated daily, beyond ENSO"]]},
   {label: "1 km satellite SST", ico: "\u{1F6F0}", items: [["mur","1 km satellite SST loop","cold tongue since onset"],["mur34","1 km satellite Niño-3.4","against OISST"]]},
   {label: "Atmospheric response", ico: "\u{1F32C}", items: [["soi","Southern Oscillation Index","hourly, forecast, equatorial"],["soirec","SOI against the record","monthly and daily records"],["soi_seas","Seasonal SOI outlook","SEAS5, SOI and Equatorial SOI"],["mei","MEI.v2 nowcast","daily, analogs, history"],["ascat","ASCAT wind map","scatterometer, daily"],["eqwind","Zonal wind Hovmöller","equatorial strip, since 1 March"],["wwb","Westerly wind bursts","Tarawa monitor, past onsets"],["wind10","10 m wind forecast","ensembles and single runs, to day 15"],["heatrel","Heat given to the atmosphere","surface heat fluxes, against past El Niños"]]},
   {label: "Subsurface", ico: "\u{1F30A}", items: [["subtemp","Temperature section","TAO/TRITON, raw and detrended"],["hc","Heat content vs analogs","0–300 m, 1997 · 2015 · 2023"],["winddown","El Niño wind-down clock","peak, discharge, end against past events"],["okelvin","Ocean Kelvin waves","sea level, arrival dates"],["xsec","Cross-section vs analogs","same week of each event"],["cur_map","Surface currents","tropical Pacific"],["cur_sec","Undercurrent section","zonal current with depth"],["cur_hov","Current Hovmöller","equatorial strip"]]},
@@ -275,6 +278,9 @@ window.STAGE = {
           cap: function (a) { return {anomaly: "NOAA OISST v2.1, last 90 days, against 1991–2020.", absolute: "NOAA OISST v2.1, last 90 days.", relative: "Anomaly less the global mean.", tropical_rel: "Anomaly less the 20°S–20°N mean."}[a]; }},
   indices: {label: "Daily ENSO indices", dom: function () { return "dom-indices"; }, about: "about-indices",
           cap: function () { return "Box means against 1991–2020: daily from NOAA OISST v2.1, monthly from ERSSTv6 with CPC’s ONI and RONI."; }},
+  records: {label: "Every SST record side by side", a: {label: "View", items: [["daily","Day by day"],["monthly","Month by month"],["maps","Maps"],["diff","Maps, less OISST"],["table","Numbers"]]},
+          img: function (a) { return "assets/sst/sst_records_" + (a || "daily") + ".webp?v=__CACHE__"; }, about: "about-records", fit: false,
+          cap: function (a) { return {daily: "Actual temperature. ERSSTv6 is monthly and sets the official indices.", monthly: "Buoys: OISST’s box mean moved by the buoys’ difference from it.", maps: "Same scale and months for all; white where a record has nothing.", diff: "Brown: warmer than OISST. Purple: cooler.", table: "Newest month OISST and ERSSTv6 both have."}[a || "daily"]; }},
   onironi: {label: "ONI vs RONI", img: function () { return "assets/sst/roni.webp?v=__CACHE__"; }, about: "about-onironi", fit: false,
           cap: function () { return "CPC’s values solid; hatched, our OISST estimate put on CPC’s scale."; }},
   elindex: {label: "ENSO Longitude Index against past strong El Niños", a: {label: "View", items: [["daily","Day by day, since 1982"],["monthly","Monthly, since 1950"]]},

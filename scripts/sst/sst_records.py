@@ -5,7 +5,7 @@ records   OISST v2.1, ERSSTv6, ERSSTv5 (NOAA PSL), COBE-SST2 (JMA, through PSL),
           v4.2 (NASA JPL) and CMC 0.1° (Canadian Meteorological Centre; its 0.2° version before 2016), both daily GHRSST files
           from NASA PO.DAAC, GIOPS (Environment and Climate Change Canada's ocean analysis and forecast, the mean of its first
           24 hours at 0.5 m; its server holds about 50 days, so the record starts on 6 November 2026) and AMSR2 v8.2
-          (Remote Sensing Systems, microwave). TAO/TRITON buoys beside them (PMEL, through ERDDAP)
+          (Remote Sensing Systems, microwave). TAO/TRITON buoys beside them (PMEL)
 store     --ref, the release sst-records-v1: <record>.npz holds monthly means on 1° cells (a coarser record on its own) and the
           Niño-3.4 mean from the record's own grid; <record>_days.npz the daily box means
           and the sums of the months they fill; state.json the PSL and Met Office files' dates
@@ -56,7 +56,8 @@ FILES = {
     "hadsst4": "https://www.metoffice.gov.uk/hadobs/hadsst4/data/data/HadSST.4.2.0.0_median.nc",
 }
 RSS = "https://data.remss.com/amsr2/ocean/L3/v08.2"
-ERDDAP = "https://coastwatch.pfeg.noaa.gov/erddap"
+PMEL = "https://www.pmel.noaa.gov"
+BUOY_DAYS = 15
 GIOPS = (
     "https://hpfx.collab.science.gc.ca/{d}/WXO-DD/model_giops/netcdf/lat_lon/3d/00/024/"
     "CMC_giops_votemper_depth_all_latlon0.2x0.2_24h-mean_{d}00_P024.nc"
@@ -343,10 +344,51 @@ def update_amsr2(ref: Path) -> Days:
 
 
 def update_buoys(ref: Path) -> None:
-    q = "station,longitude,latitude,time,T_25,QT_5025&time>=2025-01-01&latitude>=-5&latitude<=5&longitude>=190&longitude<=240"
-    raw = get(f"{ERDDAP}/tabledap/pmelTaoMonSst.csv?" + urllib.parse.quote(q, safe="&=")).decode()
-    if raw.count("\n") > 20:
-        (ref / "buoys.csv").write_text(raw)
+    """Each mooring's monthly means (BUOY_DAYS days or more of quality 1-3) of its daily temperature at 1 m, 5S-5N and
+    170-120W, from PMEL's delivery page: a request makes a file, and the page answers with its address."""
+    last = dt.datetime.now(dt.UTC).date()
+    ask = {
+        "script": "disdel/nojava.csh",
+        "P1": "deliv",
+        "P2": "sst",
+        "P3": "dy",
+        "P10": "one",
+        "P11": "ascii",
+        "P4": 2025,
+        "P5": 1,
+        "P6": "01",
+        "P7": last.year,
+        "P8": last.month,
+        "P9": f"{last.day:02d}",
+        "P12": "None",
+        "P13": "tt",
+        "P14": "anonymous",
+        "P15": "anonymous",
+        "P16": "anonymous",
+        "P17": "disdel",
+        "P18": "190",
+        "P19": "240",
+        "P20": "-5",
+        "P21": "5",
+        "P22": "html",
+    }
+    page = get(f"{PMEL}/cgi-tao/cover.cgi?{urllib.parse.urlencode(ask)}").decode("latin-1")
+    if not (link := re.search(r'href="\s*(/cache-tao/[^"]*sst_xyt_dy\.ascii)', page)):
+        raise RuntimeError("no file on PMEL's delivery page")
+    text = get(PMEL + link[1]).decode("latin-1")
+    lon, lat = ([float(x) for x in re.search(rf"^ *{k} *=(.+)$", text, re.M)[1].split()] for k in ("Lon", "Lat"))
+    months: dict[tuple, list[float]] = {}
+    for block in text.split("Time")[1:]:
+        when, *rows = block.strip().splitlines()
+        month = "{:04d}-{:02d}".format(*map(int, when.split()[:2]))
+        for y, row in zip(lat, rows, strict=True):
+            cells = row.split()  # value, quality and source of each longitude
+            for x, v, quality in zip(lon, cells[::3], cells[1::3], strict=True):
+                if x <= 240 and quality in "123":
+                    months.setdefault((x, y, month), []).append(float(v))
+    lines = [f"{x},{y},{m},{np.mean(v):.3f}" for (x, y, m), v in sorted(months.items()) if len(v) >= BUOY_DAYS]
+    if len(lines) > 20:
+        (ref / "buoys.csv").write_text("\n".join(["longitude,latitude,month,sst", *lines]) + "\n")
 
 
 def update(ref: Path) -> None:

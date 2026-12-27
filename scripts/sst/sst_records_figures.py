@@ -95,8 +95,7 @@ def buoys(ref: Path, oi: dict) -> pd.Series:
     """Monthly buoys less OISST at their positions, averaged over the box's moorings (five or more)."""
     if not (ref / "buoys.csv").exists():
         return pd.Series(dtype=float)
-    t = pd.read_csv(ref / "buoys.csv", skiprows=[1]).dropna(subset=["T_25"])
-    t["m"] = t["time"].str[:7]
+    t = pd.read_csv(ref / "buoys.csv").rename(columns={"month": "m"})
     at = {m: k for k, m in enumerate(oi["months"])}
     t = t[t["m"].isin(at)]
     near = []
@@ -105,7 +104,7 @@ def buoys(ref: Path, oi: dict) -> pd.Series:
         x = oi["sst"][at[r.m]]
         w = np.where(np.isfinite(x), w, 0)
         near.append(float(np.nansum(x * w) / w.sum()) if w.sum() > 0.5 else np.nan)
-    t["gap"] = t["T_25"] - near
+    t["gap"] = t["sst"] - near
     g = t.groupby("m")["gap"].agg(["mean", "size"])
     return g.loc[g["size"] >= 5, "mean"]
 
@@ -119,6 +118,8 @@ def end_labels(ax, ends: list, gap: float) -> None:
             if (d := gap - (y[k] - y[k - 1])) > 0:
                 y[k] += d / 2
                 y[k - 1] -= d / 2
+    down = max(0.0, y[-1] + gap / 2 - ax.get_ylim()[1])  # inside the panel
+    y = [v - down for v in y]
     for (y0, text, c), yy in zip(ends, y, strict=True):
         ax.annotate(
             text,
@@ -130,7 +131,7 @@ def end_labels(ax, ends: list, gap: float) -> None:
             color=c,
             fontsize=11,
             weight="semibold",
-            arrowprops=dict(arrowstyle="-", color=c, lw=0.8, shrinkA=0, shrinkB=0),
+            arrowprops=dict(arrowstyle="-", color=c, lw=0.8, shrinkA=0, shrinkB=0, relpos=(0, 0.5)),
             annotation_clip=False,
         )
 
