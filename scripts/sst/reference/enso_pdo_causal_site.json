@@ -5,6 +5,8 @@
    "agree": "16/16",
    "AL_box": -15.59,
    "sig_frac": 0.703,
+   "AL_sd": 33.0,
+   "AL_box_sds": -0.47,
    "pattern_r_vs_covar": 1.0
   },
   "covar_era5": {
@@ -16,6 +18,8 @@
    ],
    "AL_box": -18.08,
    "sig_frac": 0.08,
+   "AL_sd": 31.2,
+   "AL_box_sds": -0.58,
    "pattern_r_vs_covar": 0.89
   },
   "lag": {
@@ -27,6 +31,8 @@
    ],
    "AL_box": -0.89,
    "sig_frac": 0.31,
+   "AL_sd": 33.0,
+   "AL_box_sds": -0.03,
    "pattern_r_vs_covar": -0.162
   },
   "frank2": {
@@ -38,6 +44,8 @@
    "tau1_p": 3.3568105133491166e-06,
    "AL_box": -0.69,
    "sig_frac": 0.278,
+   "AL_sd": 33.0,
+   "AL_box_sds": -0.02,
    "pattern_r_vs_covar": -0.223
   },
   "amip": {
@@ -60,6 +68,8 @@
    },
    "AL_box": -3.45,
    "sig_frac": 0.063,
+   "AL_sd": 34.9,
+   "AL_box_sds": -0.1,
    "pattern_r_vs_covar": 0.175
   },
   "dcpp_ipsl": {
@@ -81,6 +91,12 @@
    "per_K": 22.55,
    "AL_box": -12.91,
    "sig_frac": 0.0,
+   "AL_sd": 30.7,
+   "AL_box_sds": -0.42,
+   "ci95_sds": [
+    -0.83,
+    -0.01
+   ],
    "pattern_r_vs_covar": 0.474
   },
   "dcpp_hadgem": {
@@ -102,6 +118,12 @@
    "per_K": 7.77,
    "AL_box": -3.17,
    "sig_frac": 0.092,
+   "AL_sd": 29.0,
+   "AL_box_sds": -0.11,
+   "ci95_sds": [
+    -0.69,
+    0.48
+   ],
    "pattern_r_vs_covar": 0.034
   }
  },
