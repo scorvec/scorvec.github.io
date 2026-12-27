@@ -44,6 +44,7 @@ import sys
 import tempfile
 import textwrap
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -594,6 +595,22 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
     return summ
 
 
+def axis_lines(U, V):
+    """The members' median jet axis and its middle 80 % on every day, each 2.5 degrees of longitude where at least half
+    of them have a core, for the figure of every model (pacjet_all.py)."""
+    keep = slice(None, None, round(2.5 / (PC.WORK_LON[1] - PC.WORK_LON[0])))
+    out = {"lon": PC.WORK_LON[keep].tolist(), "median": [], "p10": [], "p90": []}
+    for d in range(U.shape[1]):
+        axes = PC.jet_axis(np.hypot(U[:, d], V[:, d]))[:, keep]
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # a longitude where no member has a core
+            q = np.nanpercentile(axes, [50, 10, 90], axis=0)
+        q[:, np.isfinite(axes).mean(0) < 0.5] = np.nan
+        for name, line in zip(("median", "p10", "p90"), q, strict=True):
+            out[name].append([None if np.isnan(v) else round(float(v), 1) for v in line])
+    return out
+
+
 def season_label(ref):
     """'Oct–May' for a season that wraps the year end."""
     ok = [bool(ref.in_season.sel(month=m)) for m in range(1, 13)]
@@ -986,6 +1003,7 @@ def main() -> int:
         a.model, init, valid, U, V, ref, dlabel, anim, out_dir / "anim" / f"pacjet_{a.model}_manifest.json", out_dir
     )
     doc["axis"] = render_axis(a.model, init, valid, U, V, ref, dlabel, out_dir / f"pacjet_{a.model}_axis.webp")
+    doc["axis"]["lines"] = axis_lines(U, V)
     other = None
     om = "ifs" if a.model == "aifs" else "aifs"
     op = out_dir / "data" / f"pacjet_{om}.json"

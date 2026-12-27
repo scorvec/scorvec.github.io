@@ -11,13 +11,12 @@ attributes say m, the README and a value check say mm). Anomaly = the day minus 
 (31-day circular smoothing) minus a linear trend fitted per grid point and season over the 30 years, so a regime that
 happened to be more common late in the period does not inherit the warming.
 
-SIGNIFICANCE (only composites that pass the test are shown). Regime days come in episodes (mean length ~7-8
+SIGNIFICANCE (coloured everywhere, dotted where the test passes). Regime days come in episodes (mean length ~7-8
 days) and neighbouring days are not independent, so the test is on EPISODES: every run of consecutive days in one
 regime is averaged into one value, and a two-sided t-test across episodes asks whether the composite differs from
 zero at each grid point: the composite is the episodes' mean weighted by their days (exactly the mean over the days),
 its standard error the cluster-robust one across episodes, on episodes - 1 degrees of freedom. The field of p-values is then controlled for multiplicity with the false
-discovery rate (Benjamini-Hochberg, alpha_FDR = 0.10, Wilks 2016) over the grid points of the map. Colour is shown
-only where the FDR test passes; elsewhere the map is left white.
+discovery rate (Benjamini-Hochberg, alpha_FDR = 0.10, Wilks 2016) over the grid points of the map.
 
 PATTERNS. The eight centroids per sector with named regimes (shared family colours), a fixed 20 m colour ladder, and
 the share of days in each regime by calendar month (1991-2020).
@@ -215,10 +214,8 @@ def main() -> int:
                     y0 = (bot + (1 - r) * (mh + 0.25)) / H
                     ax = fig.add_axes([x0, y0, mw / W, mh / H], projection=proj)
                     ax.set_extent([dom["lon"][0], dom["lon"][1], dom["lat"][0], dom["lat"][1]], ccrs.PlateCarree())
-                    shown = np.where(ok, mean, np.nan)
-                    cf = ax.contourf(
-                        lon, lat, shown, levels=lev, cmap=cmap, extend="both", transform=ccrs.PlateCarree()
-                    )
+                    cf = ax.contourf(lon, lat, mean, levels=lev, cmap=cmap, extend="both", transform=ccrs.PlateCarree())
+                    house.dots(ax, lat, lon, ok)
                     ax.contour(
                         clon,
                         clat,
@@ -253,18 +250,6 @@ def main() -> int:
                             fontsize=11.5,
                             fontweight="bold",
                             color=RC.INK,
-                        )
-                    if not sig.any():
-                        ax.text(
-                            0.5,
-                            0.5,
-                            "no significant signal",
-                            transform=ax.transAxes,
-                            ha="center",
-                            va="center",
-                            fontsize=10,
-                            color=RC.MUTED,
-                            bbox=dict(facecolor="white", lw=0, alpha=0.8),
                         )
                     if c == ncol - 1:
                         cax = fig.add_axes(
@@ -304,9 +289,9 @@ def main() -> int:
                 0.2 / W,
                 0.08 / H,
                 textwrap.fill(
-                    "Colour only where significant: two-sided t-test across regime episodes (runs of consecutive "
+                    "Dots: significant, two-sided t-test across regime episodes (runs of consecutive "
                     "regime days, each weighted by its days), false discovery rate held at 10% over the map (Benjamini–Hochberg; "
-                    "Wilks 2016). White = no significant difference from normal.",
+                    "Wilks 2016). Colour without dots is within the noise.",
                     wrapc,
                 ),
                 fontsize=9.5,

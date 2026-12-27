@@ -22,7 +22,7 @@
        (a,b,c) does so for the views it is true for, after "#id/a/" (a product whose parts mount different blocks).
      pick(a,b,c,x,y,frame) (frame) -> takes a click on the loop's picture (x, y as fractions of it) instead of the
        enlarged view when it returns true.
-   STAGE.aliases maps old ids to products, or to a product and its options ("product/a"); an old link's own state after
+   STAGE.aliases maps old ids (or a product's old view, "product/a") to products, or to a product and its options ("product/a"); an old link's own state after
    the id (#oldid/x/y) follows it (#product/a/x/y). An alias to a URL ("/page.html#view") sends the old link to the
    page the product moved to. STAGE.onRender(sel) runs after each render. An optional #stage-stamp element shows the
    stamp the figure on stage reports for itself.
@@ -835,7 +835,13 @@
   // an old id is read as its new place; with its own state (#tcshear/<storm>/...) the hash is rewritten once to the new
   // place followed by that state, so the mounted block finds it there
   function hashParts() {
-    var h = location.hash.replace(/^#/, "").split("/");
+    var h = location.hash.replace(/^#/, "").split("/"), moved = null;
+    [3, 2].forEach(function (k) {   // a view that moved within its product, with the choices after it
+      if (moved || h.length < k || !P[h[0]] || !AL[h.slice(0, k).join("/")]) return;
+      moved = AL[h.slice(0, k).join("/")].split("/").concat(h.slice(k).filter(Boolean));
+      history.replaceState(null, "", "#" + moved.join("/"));
+    });
+    if (moved) return moved;
     if (!(h[0] && !P[h[0]] && AL[h[0]])) return h;
     // a view moved to another page: its own state (#kelvin/hov) follows it when the new place is a bare view
     // ("/page.html#view", not a page or a view with a state of its own)

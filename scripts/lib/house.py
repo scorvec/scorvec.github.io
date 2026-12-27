@@ -680,6 +680,29 @@ def _degrees(v: float, sides: str) -> str:
     return f"{abs(v):g}°{side}"
 
 
+def dots(ax, lat, lon, sig, size: float = 1.0) -> None:
+    """A dot on the cells of `sig` over a map's shading, thinned where they would run into one another; a line in the
+    map's corner where nothing passes the test."""
+    import cartopy.crs as ccrs
+
+    i, j = np.nonzero(sig)
+    xy = ax.projection.transform_points(ccrs.PlateCarree(), np.asarray(lon)[j], np.asarray(lat)[i])[:, :2]
+    box = ax.get_position()
+    width = box.width * ax.figure.get_figwidth() * 72  # points
+    west, east = ax.get_xlim()
+    middle = ax.projection.transform_points(
+        ccrs.PlateCarree(), np.mean(lon) + np.array([0, abs(lon[1] - lon[0])]), np.full(2, np.mean(lat))
+    )
+    pitch = width * np.hypot(*(middle[1] - middle[0])[:2]) / (east - west)
+    skip = max(1, int(np.ceil(3.2 / pitch)))
+    keep = (i % skip == skip // 2) & (j % skip == skip // 2)
+    if keep.any():
+        ax.scatter(*xy[keep].T, s=1.7 * size, c=INK, lw=0, zorder=3)
+    if not i.size:
+        ax.text(0.015, 0.02, "Nothing significant", transform=ax.transAxes, fontsize=8, color=INK2, va="bottom",
+                bbox=dict(fc="white", ec="none", alpha=0.85, pad=1.5), zorder=9)  # fmt: skip
+
+
 def _ticked(axis) -> bool:
     """Whether a map carries tick labels of its own along this axis."""
     return axis.get_visible() and any(t.get_visible() and t.get_text().strip() for t in axis.get_ticklabels())
@@ -745,7 +768,7 @@ def _grid_names(ax, places: list, polar: bool, oval: bool = False) -> None:
             at, ha, va = px[np.argmin(np.abs(lat[ok] + 45))], "center", "center"
         else:
             at, ha, va = px[np.argmin(px[:, 1])] + (0.3 * em, 0.4 * em), "left", "bottom"
-        if not (parallel or polar or oval) and at[1] > box.y0 + 0.12 * box.height:
+        if not (parallel or polar or oval) and px[:, 1].min() > box.y0 + 0.12 * box.height:
             continue  # it leaves by a side, where the latitudes are named
         text = ax.text(*ax.transAxes.inverted().transform(at), name, transform=ax.transAxes, fontsize=9, color=INK2,
                        ha=ha, va=va, zorder=8.5)  # fmt: skip

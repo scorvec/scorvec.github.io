@@ -12,8 +12,8 @@ Two timings: the SAME days the jet is in the phase, and 3-7 DAYS LATER (the down
 
 SIGNIFICANCE (site rule). Phase days come in episodes, so the test is on episodes: each run of consecutive phase days is
 one value (the mean over its days, or over its days shifted by 3-7), a two-sided one-sample t-test across episodes at
-each grid point, and the Benjamini-Hochberg false discovery rate held at 10% over the map (Wilks 2016). Colour only where
-it passes; "no significant signal" where nothing does.
+each grid point, and the Benjamini-Hochberg false discovery rate held at 10% over the map (Wilks 2016). Coloured
+everywhere, dotted where it passes.
 
     python src/build_pacjet_impacts.py            (offline) -> data/reference/pacjet_impacts.{npz,json}
     python src/build_pacjet_impacts.py --render   -> assets/sst/pacjet_impacts_{lag0,lag3_7}.webp (pacjet.py calls this
@@ -149,7 +149,8 @@ def main() -> int:
                 mean = E.mean(0)
                 _, pv = stats.ttest_1samp(E, 0.0, axis=0)
                 ok = benjamini_hochberg(np.where(inside, pv, np.nan), ALPHA)
-                out[f"{tag}_{name}_{var}"] = np.where(ok, mean, np.nan).astype("float32")
+                out[f"{tag}_{name}_{var}"] = mean.astype("float32")
+                out[f"{tag}_{name}_{var}_sig"] = ok
                 stats_out["phases"].setdefault(tag, {}).setdefault(name, {})[var] = {
                     "episodes": len(E),
                     "days": int(mask.sum()),
@@ -219,6 +220,7 @@ def render(out_dir=SITE) -> list:
                     [DOM["lon"][0] - 360, DOM["lon"][1] - 360, DOM["lat"][0], DOM["lat"][1]], ccrs.PlateCarree()
                 )
                 cf = ax.contourf(lon, lat, shown, levels=lev, cmap=cmap, extend="both", transform=ccrs.PlateCarree())
+                house.dots(ax, lat, lon, Z[f"{tag}_{name}_{var}_sig"])
                 ax.add_feature(cfeature.COASTLINE.with_scale("50m"), lw=0.6, edgecolor="#333")
                 ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.35, edgecolor="#555")
                 ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.2, edgecolor="#777")
@@ -257,18 +259,6 @@ def render(out_dir=SITE) -> list:
                         fontweight="bold",
                         color=INK,
                     )
-                if not np.isfinite(shown).any():
-                    ax.text(
-                        0.5,
-                        0.5,
-                        "no significant signal",
-                        transform=ax.transAxes,
-                        ha="center",
-                        va="center",
-                        fontsize=10,
-                        color=MUTED,
-                        bbox=dict(facecolor="white", lw=0, alpha=0.85),
-                    )
                 if c == ncol - 1:
                     cax = fig.add_axes([(left + ncol * (mw + gap)) / W, y0 + 0.06 * mh / H, 0.14 / W, 0.88 * mh / H])
                     cb = fig.colorbar(cf, cax=cax, ticks=(lev[::2] if var != "prcp" else lev))
@@ -301,7 +291,7 @@ def render(out_dir=SITE) -> list:
             0.2 / W,
             0.08 / H,
             textwrap.fill(
-                "Colour only where significant (t-test on episode means, false discovery rate 10%).",
+                "Dots: significant (t-test on episode means, false discovery rate 10%). Colour without dots is within the noise.",
                 wrapc,
             ),
             fontsize=9.5,
