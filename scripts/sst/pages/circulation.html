@@ -90,6 +90,9 @@
 <template id="about-jets">
 <p class="chart-sources">ECMWF AIFS-ENS 13-level zonal wind, member 0 + 50 perturbed members (open data, CC BY 4.0) &middot; clim: ERA5 1991&ndash;2020 harmonic day-of-year normal &plusmn;1&sigma; (WeatherBench2 / Copernicus C3S) &middot; updated daily</p>
 </template>
+<template id="about-jetall">
+<p class="chart-sources">ECMWF AIFS-ENS and IFS-ENS open data (CC BY 4.0), Google Cloud mirror &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC BY 4.0), run here from the 00&nbsp;UTC IFS analysis &middot; NOAA GEFS (NOAA Open Data on AWS) &middot; normals and phases: ERA5 1991&ndash;2020 via WeatherBench&nbsp;2 (Copernicus C3S) &middot; phases after Winters, Keyser &amp; Bosart (2019, <i>Wea. Forecasting</i> 34, 199&ndash;219) &middot; redrawn as each model&rsquo;s run lands</p>
+</template>
 <template id="about-pacjet">
 <p class="chart-sources">ECMWF AIFS-ENS (control + 50 members) and IFS-ENS (50 members) 250&nbsp;hPa u and v, open data (CC BY 4.0), Google Cloud mirror &middot; normals, phases and impacts: ERA5 1991&ndash;2020 daily 250&nbsp;hPa wind, 500&nbsp;hPa height, 2&nbsp;m temperature and precipitation via WeatherBench&nbsp;2 (Copernicus C3S) &middot; drift and skill: 220 archived runs per model, July 2025&ndash;September 2026 &middot; torque: ERA5 1991&ndash;2020 0.25&deg; surface pressure (ARCO-ERA5, Google Cloud public data) and the IFS-ENS forecast over 70&ndash;105&deg;E 25&ndash;45&deg;N &middot; phases after Winters, Keyser &amp; Bosart (2019, <i>Wea. Forecasting</i> 34, 199&ndash;219) and Jaffe, Martin, Vimont &amp; Lorenz (2011, <i>J. Climate</i> 24, 2846&ndash;2860) &middot; FDR: Wilks (2016, <i>Bull. Amer. Meteor. Soc.</i> 97, 2263&ndash;2273) &middot; updated twice daily</p>
 </template>
@@ -377,6 +380,9 @@ window.STAGE = {
   guide: "/guides/circulation.html",
   aliases: {hbranch: "hadley/branches",     // the outflow and descent views joined the Hadley cells product
             natemp: "/ens-anomalies.html#ifs/t2m/anom/P1",   // the ensemble anomaly maps are the world ensemble viewer
+            // the jet's views by model sit under one heading
+            "pacjet/axis": "pacjet/model/axis", "pacjet/weeks": "pacjet/model/weeks", "pacjet/phase/diagram": "pacjet/model/diagram",
+            "pacjet/torque": "pacjet/ext/torque",
             aam: "/aam.html#lod", torque: "/aam.html#budget",   // angular momentum and the torques have a page of their own
             /* season:tc */
             // the tropical-cyclone products became parts of one (a deep link's own state, #tcshear/<storm>/..., follows)
@@ -385,7 +391,7 @@ window.STAGE = {
   },
   groups: [
   {label: "Tropical Pacific", ico: "\u{1F30A}", items: [["mslp","MSLP and 10 m wind","ensembles and single runs, to day 15"],["gdps_ir","GDPS simulated IR","forecast satellite loop"]]},
-  {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","250 hPa maps, jet axis, phases"],["waf","Wave pattern and El Niño","El Niño's share, and the wave activity flux"],["wcb","Warm conveyor belts","heating and PV; inflow, ascent and outflow"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
+  {label: "Mid-latitude weather", ico: "\u{1F5FA}", items: [["dt","Dynamic tropopause","θ on 2 PVU, hemisphere and five regions"],["pacjet","North Pacific jet","every model, maps, the weather it brings"],["waf","Wave pattern and El Niño","El Niño's share, and the wave activity flux"],["wcb","Warm conveyor belts","heating and PV; inflow, ascent and outflow"],["telecon15","Teleconnections, days 1–15","AO, NAO, PNA, EPO and more, four ensembles"]]},
   /* season:tc */
   {label: "Tropical cyclones", ico: "\u{1F300}", items: [["tc","Tropical cyclones","storms and odds, maps, phase space, shear, track record"]]},
   /* /season:tc */
@@ -463,21 +469,31 @@ window.STAGE = {
   jets: {label: "Subtropical jets", a: {label: "View", items: [["loop","Cross-section loop"],["series","Strength and position"]]},
           frame: function (a) { return a === "loop" ? "sst_anim.html?embed=1&manifest=jets_manifest.json&region=jets" : null; }, img: function () { return "assets/sst/jets.webp?v=__CACHE__"; },
           about: "about-jets", cap: function (a) { return a === "loop" ? "Cores marked." : "Members and mean against the normal band."; }},
-  pacjet: {label: "North Pacific jet", a: {label: "View", items: [["maps","Jet maps"],["axis","Jet axis"],["ext","Extension watch"],["weeks","From week 3"],["phase","Phase & impacts"],["torque","Torque (research)"]].concat(JETBR_SHOW ? [["branches","Jet branches"]] : [])},
+  pacjet: {label: "North Pacific jet", a: {label: "View", items: [["all","Every model"],["maps","Jet maps"],["model","One model"],["ext","Extension watch"],["phase","Weather it brings"]].concat(JETBR_SHOW ? [["branches","Jet branches"]] : [])},
           b: function (a) { return a === "maps" ? {label: "Period", items: [["wk1","Week 1"],["wk2","Week 2"],["loop","Day by day (loop)"]]}
-                                  : a === "ext" ? {label: "Show", items: [["tracker","Tracker"],["drivers","What favours it"],["before","Before an onset (ERA5)"]]}
-                                  : a === "phase" ? {label: "Show", items: [["diagram","Phase forecast"],["implied","What the forecast implies"],["lag0","What each phase brings"],["lag3_7","… 3–7 days later"]]}
+                                  : a === "model" ? {label: "Show", items: [["diagram","Jet phases"],["axis","Jet axis"],["weeks","Weeks 3–5"]]}
+                                  : a === "ext" ? {label: "Show", items: [["tracker","Tracker"],["drivers","What favours it"],["before","Before an onset (ERA5)"],["torque","Mountain torque (research)"]]}
+                                  : a === "phase" ? {label: "Show", items: [["implied","From this forecast"],["lag0","Each phase, same days"],["lag3_7","Each phase, 3–7 days later"]]}
                                   : a === "branches" ? {label: "Show", items: [["loop","Maps by lead (loop)"],["xsec","Cross-section"],["events","Superposition events by region"]]} : null; },
-          c: function (a, b) { return (a === "maps" || a === "axis" || a === "weeks" || (a === "phase" && (b === "diagram" || b === "implied")) || (a === "ext" && b !== "before")) ? {label: "Model", items: a === "weeks" ? [["aifssubs","AIFS-SUBS"],["gefs","GEFS"]] : [["aifs","AIFS-ENS"],["ifs","IFS-ENS"]].concat(a === "phase" && b === "diagram" ? [["aifssubs","AIFS-SUBS, week 3"],["gefs","GEFS, week 3"]] : a === "phase" && b === "implied" ? [["gefs","GEFS, weeks 3–4"]] : [])} : null; },
+          c: function (a, b) { var daily = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"]];
+                               var items = a === "maps" || (a === "ext" && (b === "tracker" || b === "drivers")) || (a === "model" && b === "axis") ? daily
+                                         : a === "model" && b === "weeks" ? [["aifssubs","AIFS-SUBS"],["gefs","GEFS"]]
+                                         : a === "model" ? daily.concat([["aifssubs","AIFS-SUBS, week 3"],["gefs","GEFS, week 3"]])
+                                         : a === "phase" && b === "implied" ? daily.concat([["gefs","GEFS, weeks 3–4"]]) : null;
+                               return items && {label: "Model", items: items}; },
           frame: function (a, b, c) { return a === "maps" && b === "loop" ? "sst_anim.html?embed=1&manifest=pacjet_" + c + "_manifest.json&region=pacjet_" + c
                                        : a === "branches" && b === "loop" ? "sst_anim.html?embed=1&manifest=jetbr_ifs_manifest.json&region=jetbr_ifs" : null; },
           ratio: function () { return "1170/870"; },
           dom: function (a, b) { return a === "ext" && b === "drivers" ? "pjd-view" : a === "branches" && b === "xsec" ? "jxs-view" : null; },
-          img: function (a, b, c) { return a === "phase" && b === "diagram" && c === "aifssubs" ? "assets/aifssubs/pacjet_aifssubs_phase.webp" : a === "maps" ? "assets/sst/pacjet_" + c + "_" + b + ".webp" : a === "axis" ? "assets/sst/pacjet_" + c + "_axis.webp"
-                                         : a === "ext" ? (b === "tracker" ? "assets/sst/pacjet_" + c + "_event.webp" : "assets/sst/pacjet_drivers.webp")
-                                         : a === "phase" ? (b === "diagram" || b === "implied" ? "assets/sst/pacjet_" + c + "_" + (b === "diagram" ? "phase" : "implied") + ".webp" : "assets/sst/pacjet_impacts_" + b + ".webp")
-                                         : a === "branches" ? "assets/sst/jetbr_ifs_events.webp" : a === "weeks" ? (c === "gefs" ? "assets/sst/pacjet_ext.webp" : "assets/aifssubs/pacjet_aifssubs_ext.webp") : "assets/sst/pacjet_torque.webp"; }, bust: "hourly", fit: false,
-          about: function (a) { return a === "branches" ? "about-jetbr" : a === "ext" ? "about-jetext" : a === "weeks" ? "about-jetweeks" : "about-pacjet"; }, cap: function (a, b) { return {maps: "Ensemble mean.", axis: "Every member against the ERA5 normal axis.", ext: "ERA5-based; significant only.", weeks: "Every member; only the weeks with skill.", phase: b === "diagram" ? "The last 20 days, then the members." : "ERA5; significant only.", torque: "Research view; significant only.", branches: "IFS-ENS against the ERA5 rate; drawn only where it beats it."}[a]; }}
+          img: function (a, b, c) { var dir = c === "aifssubs" ? "assets/aifssubs/pacjet_" : "assets/sst/pacjet_";
+                                    return a === "all" ? dir + "all.webp" : a === "maps" ? dir + c + "_" + b + ".webp"
+                                         : a === "model" ? dir + (b === "weeks" ? (c === "gefs" ? "ext" : c + "_ext") : c + (b === "axis" ? "_axis" : "_phase")) + ".webp"
+                                         : a === "ext" ? dir + (b === "tracker" ? c + "_event" : b === "torque" ? "torque" : "drivers") + ".webp"
+                                         : a === "phase" ? dir + (b === "implied" ? c + "_implied" : "impacts_" + b) + ".webp" : "assets/sst/jetbr_ifs_events.webp"; }, bust: "hourly", fit: false,
+          about: function (a, b) { return a === "all" ? "about-jetall" : a === "branches" ? "about-jetbr" : a === "ext" && b !== "torque" ? "about-jetext" : a === "model" && b === "weeks" ? "about-jetweeks" : "about-pacjet"; },
+          cap: function (a, b) { return {all: "Each model's newest run.", maps: "Ensemble mean.", ext: b === "torque" ? "Research view; significant only." : "ERA5-based; significant only.",
+                                         model: b === "axis" ? "Every member against the ERA5 normal axis." : b === "weeks" ? "Every member; only the weeks with skill." : "The analyses, then the members.",
+                                         phase: b === "implied" ? "ERA5; only where the link has skill." : "ERA5; dots where significant.", branches: "IFS-ENS against the ERA5 rate; drawn only where it beats it."}[a]; }}
 }
 };
 
