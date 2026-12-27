@@ -40,7 +40,7 @@ from scipy.ndimage import maximum_filter, minimum_filter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import indices as X
-from edr_events import km
+from edr_events import jumpy, km
 from gdps_turb import decode, pressure
 from gdps_turb import fields as gdps
 
@@ -230,7 +230,8 @@ def load(severe, edr, lowest=200):
         ]
     lists = [np.load(f) for f in edr]
     for z, (kind, p) in product(lists, ((2, "kept_"), (3, "some_"))):
-        for t, la, lo, al, e in zip(*(z[p + k] for k in ("time", "lat", "lon", "alt", "edr"))):
+        good = ~np.isin(z[p + "plane"], [*z["faulty"], *jumpy(z["kept_plane"], z["kept_edr"])])
+        for t, la, lo, al, e in zip(*(z[p + k][good] for k in ("time", "lat", "lon", "alt", "edr"))):
             kept.append(dict(kind=kind, time=t, lat=la, lon=lo, alt=al, value=e, wave=0, storm=0))
     return [r for r in kept if SOUTH + 1 <= r["lat"] <= NORTH - 1], np.concatenate([z["some_time"] for z in lists])
 

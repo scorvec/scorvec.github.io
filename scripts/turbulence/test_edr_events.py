@@ -21,6 +21,13 @@ def test_events():
     assert e[1] == e[2] == e[3] and len({e[0], e[1], e[4]}) == 3
 
 
+def test_jumpy():
+    """Ten severe readings among twenty strong ones are a fault; two among forty are weather."""
+    plane = np.repeat(["a", "b"], [20, 40])
+    edr = np.concatenate([np.repeat([0.5, 0.25], 10), np.repeat([0.5, 0.25], [2, 38])])
+    assert list(E.jumpy(plane, edr)) == ["a"]
+
+
 def test_join():
     """an aircraft that is always rough is set apart, one rough reading from another is kept"""
     with tempfile.TemporaryDirectory() as d:

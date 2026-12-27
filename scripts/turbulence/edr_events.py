@@ -37,6 +37,7 @@ NUMBERS = dict(
 )  # fmt: skip
 NEAR_KM, NEAR_S, NEAR_M = 150.0, 2700.0, 1500.0  # readings this close to one another are one event
 FAULTY_SHARE, FAULTY_LEAST = 0.05, 5  # an aircraft with this share of strong readings, and at least so many
+JUMPY_SHARE, JUMPY_LEAST = 0.2, 10  # the same of severe ones among its strong ones
 
 
 def fetch(at):
@@ -123,6 +124,13 @@ def month(name, out, band):
     )
 
 
+def jumpy(plane, edr):
+    """Aircraft whose readings of KEEP or more are too often severe: a sensor that jumps, not rough air."""
+    codes, at = np.unique(plane, return_inverse=True)
+    n, s = np.bincount(at), np.bincount(at, edr >= SEVERE - 1e-4)
+    return codes[(s >= JUMPY_LEAST) & (s > JUMPY_SHARE * n)]
+
+
 def km(la, lo, la1, lo1):
     a, b, c = np.radians(la), np.radians(la1), np.radians(lo - lo1)
     return 6371 * 2 * np.arcsin(np.sqrt(np.sin((a - b) / 2) ** 2 + np.cos(a) * np.cos(b) * np.sin(c / 2) ** 2))
@@ -161,6 +169,7 @@ def join(out):
     faulty = sorted(p for p, (n, s) in sent.items() if s >= FAULTY_LEAST and s > FAULTY_SHARE * n)
     boxed = np.sum([g["boxes"] for g in got], axis=0)
     kept = {k[5:]: v for k, v in a.items() if k.startswith("kept_")}
+    faulty = sorted({*faulty, *jumpy(kept["plane"], kept["edr"])})
     bad = np.isin(kept["plane"], faulty)
     good = (kept["edr"] >= STRONG - 1e-4) & ~bad
     strong = {k: v[good] for k, v in kept.items()}
