@@ -1,0 +1,92 @@
+name: Cloud cover and albedo
+
+# cloud-albedo.html: NASA's CERES EBAF-TOA record (scripts/radiation/ceres_ebaf.py), one file of about 950 MB that is
+# posted again whole each month, some seven weeks after the month ends. Two looks a week stop at the check unless a new
+# file is up. Every figure is drawn again from it: the maps go to the frames branch, the charts and the manifest are
+# committed. The normals go to the release radiation-ref-v1 for radiation-fast.yml. `card` also redraws the homepage card's picture.
+on:
+  schedule:
+  - cron: '25 15 * * 2,5'
+  workflow_dispatch:
+    inputs:
+      card:
+        description: "Also redraw the homepage card picture"
+        type: boolean
+        default: false
+
+env:
+  # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py). Unset secrets leave these empty and frames go
+  # to the `frames` branch alone; the repository variable FRAMES_BRANCH=off retires the branch (frames_env.sh).
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  FRAMES_BRANCH: ${{ vars.FRAMES_BRANCH }}
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radiation
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MPLBACKEND: Agg
+      EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+      EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Anything new?
+        id: check
+        run: |
+          set -o pipefail
+          pip install --quiet numpy earthaccess
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python scripts/radiation/ceres_ebaf.py --check | tee -a "$GITHUB_OUTPUT"
+      - name: Install Python dependencies
+        if: steps.check.outputs.stale == 'true'
+        run: pip install --quiet numpy pandas xarray netcdf4 scipy pyproj matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" Pillow
+      - name: Figures
+        if: steps.check.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/radiation/ceres_ebaf.py --ref ebaf_ref.npz ${{ inputs.card && '--card' || '' }}
+          gh release view radiation-ref-v1 >/dev/null 2>&1 || gh release create radiation-ref-v1 --latest=false --title "Cloud and albedo references" --notes "ebaf_ref.npz: CERES EBAF-TOA normals (2001-2020) and the months since January 2024 (ceres_ebaf.py). flash_monthly.npz: CERES FLASHFlux by month (flashflux.py)."
+          gh release upload radiation-ref-v1 ebaf_ref.npz --clobber
+      - name: Publish frames to the orphan branch
+        if: steps.check.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/lib/publish_frames_ci.sh assets/radiation/anim/maps
+      - name: Commit & push
+        if: steps.check.outputs.stale == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Snapshot the outputs, then commit on a clean sync of origin/main each attempt, never a rebase: a collided
+          # rebase can drop the build.
+          OUT="$(ls assets/radiation/*.webp) assets/radiation/anim/radiation_manifest.json"
+          if [ "${{ inputs.card }}" = "true" ]; then OUT="$OUT assets/site/cards/cloud-albedo.webp"; fi
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $OUT
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            git add $OUT
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -m "data update: cloud cover and albedo $(date -u +%Y-%m-%d)"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

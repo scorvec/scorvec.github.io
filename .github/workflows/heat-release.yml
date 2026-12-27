@@ -1,0 +1,130 @@
+name: heat-release
+# The El Niño heat-release view (enso.html): how much heat the tropical Pacific is giving the atmosphere, in charts
+# and maps. Every day the tables in the release heat-release-v1 grow and the figures are drawn from them: JRA-3Q's
+# new months and days (NSF NCAR's Geoscience Data Exchange), then the GDPS days JRA-3Q has not reached (the 00Z
+# run's first 24 hours, from ECCC's file server). Until the JRA-3Q tables exist the GDPS days are drawn on their
+# own, as fluxes and not anomalies. The second firing is a backstop: it fetches only what is still missing and
+# commits only what changed.
+on:
+  schedule:
+  - cron: "50 6 * * *"
+  - cron: "50 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: heat-release
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150   # a first run fetches every month from 1979 and ninety days; a daily run one day
+    env:
+      MPLBACKEND: Agg
+      GH_TOKEN: ${{ github.token }}
+      HEAT_RELEASE_DIR: ${{ github.workspace }}/heat_release_store
+      TAG: heat-release-v1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/sst/
+            /scripts/lib/
+            /scripts/constraints.txt
+            /assets/sst/data/nino_history.json
+            /assets/sst/data/subsurface_hc.json
+            /assets/sst/heat_release_*
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-heat-release-${{ runner.os }}-v1
+      - name: Install dependencies
+        run: pip install --quiet numpy pandas eccodes netCDF4 matplotlib==3.10.9 cartopy==0.25.0 "shapely>=2.0" scipy Pillow
+
+      - name: The tables so far
+        run: |
+          mkdir -p "$HEAT_RELEASE_DIR"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "El Niño heat release: flux tables" \
+              --notes "Surface heat fluxes on a 1° tropical grid: JRA-3Q monthly and daily means (Japan Meteorological Agency, via NSF NCAR's Geoscience Data Exchange, CC BY-NC-SA 4.0) daily means from ECCC's GDPS, and the 0-300 m mean temperature from NCEP's GODAS (NOAA PSL). Written by heat-release.yml."
+          fi
+          gh release download "$TAG" --pattern '*.npz' --dir "$HEAT_RELEASE_DIR" --repo "$GITHUB_REPOSITORY" || echo "::warning::no tables in the release yet"
+          ls -l "$HEAT_RELEASE_DIR"
+
+      # Each table is written as it grows, so a fetch cut short keeps what arrived.
+      - name: New JRA-3Q months and days
+        id: jra3q
+        timeout-minutes: 100
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python scripts/sst/heat_release_jra3q.py | tee jra3q.log
+
+      - name: Keep the JRA-3Q tables
+        run: |
+          if [ "${{ steps.jra3q.outcome }}" != "success" ]; then echo "::warning::the JRA-3Q fetch stopped early; what arrived is kept"; fi
+          # the monthly table is large and changes once a month
+          files=""
+          if grep -q "months written" jra3q.log; then files="$HEAT_RELEASE_DIR/jra3q_monthly.npz"; fi
+          if grep -q "^daily: 2" jra3q.log && [ -f "$HEAT_RELEASE_DIR/jra3q_daily.npz" ]; then files="$files $HEAT_RELEASE_DIR/jra3q_daily.npz"; fi
+          if [ -z "$files" ]; then echo "nothing new"; exit 0; fi
+          gh release upload "$TAG" $files --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: New GDPS days
+        id: gdps
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python scripts/sst/heat_release_gdps.py | tee gdps.log
+
+      - name: Keep the GDPS tables
+        run: |
+          if [ ! -f "$HEAT_RELEASE_DIR/gdps_daily.npz" ]; then echo "::warning::no GDPS table yet"; exit 0; fi
+          if grep -q "^0 new days" gdps.log; then echo "nothing new"; exit 0; fi
+          gh release upload "$TAG" "$HEAT_RELEASE_DIR"/gdps_*.npz --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: New ocean months
+        id: godas
+        timeout-minutes: 60   # a first run fetches 47 years, about 95 MB each; later ones the current year once a month
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python scripts/sst/heat_release_ocean.py | tee godas.log
+
+      - name: Keep the ocean table
+        run: |
+          if [ "${{ steps.godas.outcome }}" != "success" ]; then echo "::warning::the GODAS fetch stopped early; what arrived is kept"; fi
+          if ! grep -q "^godas: [0-9]*, to" godas.log; then echo "nothing new"; exit 0; fi
+          gh release upload "$TAG" "$HEAT_RELEASE_DIR/godas_monthly.npz" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Draw
+        run: python scripts/sst/heat_release.py
+
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Snapshot the outputs, then commit on a clean sync of origin/main each attempt, never a rebase
+          SNAP=$(mktemp -d)
+          cp assets/sst/heat_release_*.webp "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP"/heat_release_*.webp assets/sst/
+            git add assets/sst/heat_release_*.webp
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -m "data update: El Niño heat release $(date -u +%Y-%m-%d)"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

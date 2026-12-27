@@ -1,0 +1,105 @@
+name: Polar vortex, season ahead
+
+# The season ahead on stratosphere.html (scripts/sst/season_ahead.py): the chance of a sudden warming month by month,
+# the vortex day by day and the dates, from every member of the C3S systems. It reads tables other jobs keep on
+# releases (SEAS5: seas5-sub-v1 and seas5-ref-v1; the others: c3s-daily-u10-v1) and asks the CDS for nothing, so it runs
+# outside the `seas5` group. A system is drawn once its forecast and hindcast are both there: after each fetch, and once
+# a day for this season's analyses. `workflow_run` matches workflow NAMES: renaming one of these unhooks it here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Issue YYYYMM (empty = the newest with any table)"
+        default: ""
+  schedule:
+    - cron: "25 14 * 1,2,9-12 *"
+  workflow_run:
+    workflows:
+      - "C3S polar vortex (daily members)"
+      - "ECMWF SEAS5 seasonal outlook (monthly)"
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: season-ahead
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: "1"
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SST_SITE_ROOT: ${{ github.workspace }}
+      C3SVX_DIR: ${{ github.workspace }}/tables
+      SEAS5_REF_DIR: ${{ github.workspace }}/seas5_ref
+      SEAS5_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/sst
+            scripts/lib
+            scripts/constraints.txt
+            scripts/strat/reference
+            assets/sst/data/upperstrat_tail.json
+            assets/sst/season_*.webp
+            assets/sst/data/season_ahead.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          pip install --quiet numpy pandas scipy xarray cfgrib eccodes cdsapi requests matplotlib==3.10.9 \
+            cartopy==0.25.0 'shapely>=2.1.2' 'pyproj>=3.7.2' Pillow netCDF4 h5netcdf
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: Take the issue's tables
+        id: take
+        run: |
+          names() { gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'; }
+          names seas5-sub-v1 > sub.txt; names c3s-daily-u10-v1 > c3s.txt
+          ISSUE="${{ inputs.issue }}"
+          if [ -z "$ISSUE" ]; then
+            ISSUE=$( { sed -n 's/^ssw\.fc_u10_\([0-9]\{6\}\)\.grib$/\1/p' sub.txt; sed -n 's/^fc_.*_\([0-9]\{6\}\)_p[0-9]*\.npz$/\1/p' c3s.txt; } | sort | tail -1)
+          fi
+          MM=${ISSUE:4:2}; echo "issue $ISSUE"
+          mkdir -p "$C3SVX_DIR" "$SEAS5_REF_DIR" scripts/sst/data/seas5/ssw
+          if grep -qx "ssw.fc_u10_$ISSUE.grib" sub.txt; then
+            gh release download seas5-sub-v1 --repo "$GITHUB_REPOSITORY" -p "ssw.fc_u10_$ISSUE.grib" -O "scripts/sst/data/seas5/ssw/fc_u10_$ISSUE.grib"
+          fi
+          gh release download seas5-ref-v1 --repo "$GITHUB_REPOSITORY" -D "$SEAS5_REF_DIR" -p "hc_ssw_$MM.npz" \
+            || echo "::warning::no SEAS5 vortex hindcast for start month $MM (seas5-lead7.yml, mode aws)"
+          if grep -qE "^(fc_.*_${ISSUE}|hc_.*_${MM}_.*)_p[0-9]+\.npz$" c3s.txt; then
+            gh release download c3s-daily-u10-v1 --repo "$GITHUB_REPOSITORY" -D "$C3SVX_DIR" -p "fc_*_${ISSUE}_p*.npz" -p "hc_*_${MM}_*_p*.npz"
+          fi
+          ls "$C3SVX_DIR" "$SEAS5_REF_DIR" scripts/sst/data/seas5/ssw
+          echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
+      - name: Draw
+        run: python scripts/sst/season_ahead.py --issue "${{ steps.take.outputs.issue }}"
+      - name: Commit & push
+        run: |
+          OUTS="assets/sst/season_*.webp assets/sst/data/season_ahead.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $OUTS
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then sleep 5; continue; fi
+            git reset -q --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            git add -A $OUTS
+            if git diff --staged --quiet; then echo "No changes"; exit 0; fi
+            git commit -q -m "data update: polar vortex, season ahead (${{ steps.take.outputs.issue }})"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          exit 1

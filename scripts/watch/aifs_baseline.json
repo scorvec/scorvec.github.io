@@ -1,0 +1,16 @@
+[
+ "model:ecmwf/aifs-ens-1.0",
+ "model:ecmwf/aifs-ens-2.0",
+ "model:ecmwf/aifs-single-0.2.1",
+ "model:ecmwf/aifs-single-1.0",
+ "model:ecmwf/aifs-single-1.1",
+ "model:ecmwf/aifs-single-2.0",
+ "model:ecmwf/aifs-subs-0.1",
+ "subs:aifs-subs-crps-0.1.ckpt:429d5679ce056ee9",
+ "subs:anemoi-inference==0.11.0",
+ "subs:anemoi-models==0.9.6",
+ "subs:anemoi-transform==0.4.1",
+ "subs:anemoi-utils==0.5.6",
+ "subs:torch-geometric==2.6.1",
+ "subs:torch==2.7.0"
+]

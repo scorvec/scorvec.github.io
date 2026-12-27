@@ -1,0 +1,63 @@
+name: AIFS-SUBS degree-day tables
+# Dispatch-only, into release aifs-subs-ref-v1: the regression from the 00 UTC temperature to CPC's daily mean per climate
+# division behind the AIFS-SUBS degree days (scripts/aifssubs/degdays_fit.py); or, with series=true, the equatorial bands
+# and the divisions' temperatures of every hindcast (scripts/aifssubs/mjo_degdays.py), and from them the drift of the MJO
+# index and the model's skill for it (scripts/aifssubs/mjo_drift.py). The temperature's drift is aifs-subs-drift.yml's.
+on:
+  workflow_dispatch:
+    inputs:
+      series:
+        description: "true: the hindcast series and the MJO index's drift instead of the fit"
+        default: "false"
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+jobs:
+  series:
+    if: inputs.series == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+            scripts/mjo/data/reference
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install --quiet -c scripts/constraints.txt numpy pandas pyproj eccodes xarray netCDF4
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - run: |
+          mkdir -p /tmp/dd
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -D /tmp/dd
+          gh release download rmm-era5-v1 --repo "$GITHUB_REPOSITORY" -p era5_rmm_bands.npz -D /tmp/dd
+          python scripts/aifssubs/mjo_degdays.py --fit /tmp/dd/aifssubs_degdays_fit.npz --bands /tmp/dd/era5_rmm_bands.npz --out aifssubs_hcseries.npz
+          gh release download gefs-ref-v1 --repo "$GITHUB_REPOSITORY" -p gefs_mjo_ref.npz -D /tmp/dd
+          python scripts/aifssubs/mjo_drift.py --series aifssubs_hcseries.npz --ref /tmp/dd --out aifssubs_rmm_drift.npz
+          gh release upload aifs-subs-ref-v1 aifssubs_hcseries.npz aifssubs_rmm_drift.npz --clobber --repo "$GITHUB_REPOSITORY"
+  fit:
+    if: inputs.series != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install --quiet numpy pandas scipy numcodecs==0.15.1
+          pip install --quiet torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu      # run.py, whose ERA5 reader the fit uses
+      - name: Fit to CPC's daily mean
+        run: |
+          python scripts/aifssubs/degdays_fit.py --work /tmp/dd --out aifssubs_degdays_fit.npz
+          gh release upload aifs-subs-ref-v1 aifssubs_degdays_fit.npz --clobber --repo "$GITHUB_REPOSITORY"

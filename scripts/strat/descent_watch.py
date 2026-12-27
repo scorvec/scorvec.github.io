@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Descent watch: is the stratosphere's weak-vortex anomaly reaching the troposphere in the days 1-15 ensembles? Two
+measures, each from fields another product already holds (nothing is fetched):
+
+  reach  per member and day, how far down the 65-90N cap height stands at THRESHOLD standard deviations or more above
+         its normal at every level of CHAIN from 100 hPa, on that day: one unbroken column. The share of members whose
+         column reaches each level is set against how often MERRA-2 shows such a column on that calendar day
+         (reference/descent_base.json, build_descent_base.py): a one-sided binomial test of the member count against
+         the upper end of that rate (the 95th percentile over resampled winters: the record is about 46 winters), the
+         days and levels of a run held to a false discovery rate of ALPHA. The members are draws from the run's own
+         forecast distribution, so the test says the FORECAST chance of a column is above the usual one; in the first
+         days, when the analysed state already holds a column, that is true of nearly every member. forecast_drip.py calls reach() with its
+         standardised heights (AIFS-ENS and IFS-ENS: REACH_MODELS). No drift with lead is removed, so a model that
+         drifts in the troposphere can add to the count. November to April.
+  ring   whether the cap's anomaly at 500 hPa and at sea level is the whole ring or one sector: the cap split into
+         SECTORS, the ensemble mean coloured where enough members share its sign (polarcap.agreed), and the shift of
+         the westerlies that goes with a descent, the geostrophic zonal wind anomaly over 55-65N minus 35-45N: at 500
+         hPa from the zonal-mean height, at sea level from the pressure over low ground. polarcap.py calls ring() with
+         each member's anomalies (raw model output against ERA5 1991-2020).
+
+Outputs, model m:
+  assets/sst/dwatch_reach_{m}.webp              the share of members by day and level against the base rate
+  assets/sst/dwatch_ring_{m}.webp               the sectors and the westerlies' shift
+  assets/sst/data/runs/reach_{m}.json           the run record (run_record.py draws the run-to-run figure)
+"""
+
+from __future__ import annotations
+import sys
+
+import json
+import textwrap
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from quantmet.stats import benjamini_hochberg
+
+import run_record as RR
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+
+HERE = Path(__file__).resolve().parent
+OUT = RR.REPO / "assets" / "sst"
+BASE = HERE / "reference" / "descent_base.json"
+REACH_MODELS = ("aifs", "ifs")  # the ensembles whose reach is drawn
+CHAIN = (100.0, 200.0, 250.0, 300.0, 500.0, 700.0, 850.0)  # hPa, from the lower stratosphere down
+DEPTHS = (300.0, 500.0, 850.0)  # the levels of CHAIN the record and the lines follow
+THRESHOLD = 0.5  # sd of the day's normal
+ALPHA = 0.05
+LATE = (11, 15)  # days: the troposphere's window
+SECTORS = (  # east longitudes from, to
+    (0.0, 60.0, "Barents–Kara, 0–60°E"),
+    (60.0, 120.0, "Taymyr–Laptev, 60–120°E"),
+    (120.0, 180.0, "East Siberian, 120–180°E"),
+    (180.0, 240.0, "Chukchi–Beaufort, 180–120°W"),
+    (240.0, 300.0, "Canadian Arctic, 120–60°W"),
+    (300.0, 360.0, "Greenland–Norwegian, 60–0°W"),
+)
+JET = ((55.0, 65.0), (35.0, 45.0))  # deg N: the westerlies' index is the first band minus the second
+G, OMEGA, RE = 9.80665, 7.2921e-5, 6.371e6
+RHO = 1.25  # kg m-3: air at sea level
+NEUTRAL, MUTED, FAINT = "#d9d6d0", "#6f6b64", "#b9b5ad"
+RING_PANELS = (("z500", "500 hPa height", "m", 160.0, "{:+.0f}"), ("msl", "sea-level pressure", "hPa", 16.0, "{:+.1f}"))
+WIND_PANELS = (
+    ("u500", "500 hPa, from the zonal-mean height"),
+    ("usfc", "sea level, from the pressure over low ground"),
+)
+
+
+def _minus(s: str) -> str:
+    return s.replace("-", "−")
+
+
+def _days(valid: pd.DatetimeIndex, init: pd.Timestamp, window: tuple) -> np.ndarray:
+    day = (valid - init) / pd.Timedelta(days=1)
+    return (day >= window[0]) & (day <= window[1])
+
+
+# ── reach: the unbroken column, member by member ────────────────────────────────────────────────────────────────
+def connected(z: np.ndarray, threshold: float = THRESHOLD) -> np.ndarray:
+    """z (..., level) down CHAIN -> True at a level when every level from the first to it is at the threshold or more."""
+    return np.logical_and.accumulate(z >= threshold, axis=-1)
+
+
+def base_rate(valid: pd.DatetimeIndex, key: str = "rate") -> np.ndarray:
+    """MERRA-2's rate of a column down to each level of CHAIN on each valid day, (day, level); NaN outside November to
+    April. key "upper": the 95th percentile of that rate over resampled winters."""
+    d = json.loads(BASE.read_text())
+    if tuple(d["chain_hpa"]) != CHAIN or d["threshold_sd"] != THRESHOLD:
+        raise SystemExit(f"{BASE.name} was built for another chain or threshold: rebuild it (build_descent_base.py)")
+    return np.array([d[key].get(f"{t:%m-%d}", [np.nan] * len(CHAIN)) for t in valid], float)
+
+
+def reach(model: str, init: pd.Timestamp, levels, Z: np.ndarray, valid, credit: str, out: Path) -> None:
+    """Record and draw the run's reach from Z (member, day, level), the cap heights in standard deviations at `levels`
+    (hPa) and the valid times."""
+    from scipy.stats import binom
+
+    lab = RR.MODEL_LABEL[model]
+    levels = [float(L) for L in levels]
+    deep = next((k for k, L in enumerate(CHAIN) if L not in levels), len(CHAIN))
+    depths = [L for L in DEPTHS if CHAIN.index(L) < deep]
+    if not depths:
+        print(f"  {lab}: not every level from 100 to {DEPTHS[0]:.0f} hPa: no reach", flush=True)
+        return
+    valid = pd.DatetimeIndex(valid)
+    base, upper = base_rate(valid)[:, :deep], base_rate(valid, "upper")[:, :deep]
+    season = np.isfinite(base[:, 0])
+    z = Z[:, season][:, :, [levels.index(L) for L in CHAIN[:deep]]]
+    z = z[np.isfinite(z).all((1, 2))]
+    if not season.any() or z.shape[0] < 2:
+        print(f"  {lab}: no reach (outside November to April, or fewer than two whole members)", flush=True)
+        return
+    valid, base, upper, n = valid[season], base[season], upper[season], z.shape[0]
+    hit = connected(z)  # (member, day, level)
+    count = hit.sum(0)
+    # P(this many members or more | the upper end of the base rate)
+    more = benjamini_hochberg(binom.sf(count - 1, n, upper), ALPHA)
+    share = 100.0 * count / n
+    key = {L: f"r{L:.0f}" for L in depths}
+    col = {L: CHAIN.index(L) for L in depths}
+    scalars = {
+        "base": {key[L]: np.round(100.0 * base[:, col[L]], 1).tolist() for L in depths},
+        "more": {key[L]: more[:, col[L]].astype(int).tolist() for L in depths},
+    }
+    late = _days(valid, init, LATE)
+    if 500.0 in depths and late.any():
+        scalars["late"] = round(float(hit[:, late, col[500.0]].any(1).mean()), 3)
+    frames = {key[L]: pd.DataFrame(100.0 * hit[:, :, col[L]].T, index=valid) for L in depths}
+    RR.record("reach", model, init, RR.entry("reach", frames, scalars))
+    RR.render("reach", model)
+    print(f"  {lab} reach, {n} members: " + "; ".join(
+        f"{L:.0f} hPa days {LATE[0]}-{LATE[1]} {share[late, col[L]].mean():.0f} % (usual "
+        f"{100 * base[late, col[L]].mean():.0f} %, more than usual on {more[late, col[L]].sum()} of {late.sum()} days)"
+        for L in depths if late.any()), flush=True)  # fmt: skip
+    _reach_figure(model, init, valid, share, more, base, n, credit, out)
+
+
+def _reach_figure(model, init, valid, share, more, base, n, credit, out: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import house
+
+    house.apply()
+    from matplotlib.colors import LinearSegmentedColormap
+
+    nd, deep = share.shape
+    fig, ax = plt.subplots(figsize=(12.6, 6.6))
+    cmap = LinearSegmentedColormap.from_list("reach", ["#f6f3ee", "#ecc3a4", "#cf7a45", "#8f3d12", "#5a2408"])
+    ax.imshow(share.T, aspect="auto", cmap=cmap, vmin=0, vmax=100, interpolation="nearest",
+              extent=(-0.5, nd - 0.5, deep - 0.5, -0.5))  # fmt: skip
+    for i in range(nd):
+        for j in range(deep):
+            ax.text(i, j, f"{share[i, j]:.0f}", ha="center", va="center", fontsize=12.5 if more[i, j] else 11.5,
+                    fontweight="bold" if more[i, j] else "normal",
+                    color="white" if share[i, j] >= 55 else (house.INK if more[i, j] else MUTED))  # fmt: skip
+    for v in np.arange(-0.5, nd, 1):
+        ax.axvline(v, color="white", lw=0.8)
+    for v in np.arange(-0.5, deep, 1):
+        ax.axhline(v, color="white", lw=0.8)
+    ax.set_yticks(range(deep))
+    ax.set_yticklabels([f"{L:.0f} hPa (usually {100 * base[:, j].mean():.0f} %)" for j, L in enumerate(CHAIN[:deep])],
+                       fontsize=11.5)  # fmt: skip
+    ax.set_xticks(range(nd), [f"{t:%-d %b}" for t in valid], fontsize=11)
+    ax.tick_params(length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    fig.suptitle(f"How far down does the weak vortex reach? {RR.MODEL_LABEL[model]}, run {init:%-d %b %Y %HZ}",
+                 fontsize=16, fontweight="bold", x=0.03, ha="left", y=0.98)  # fmt: skip
+    fig.text(0.03, 0.905, f"% of the {n} members with polar-cap heights {THRESHOLD} sd or more above normal at every level "
+             "from 100 hPa down; bold: more than usual", fontsize=11.5, color="0.25")  # fmt: skip
+    fig.text(0.03, 0.015, f"{credit}; usual: MERRA-2 (NASA GMAO).", fontsize=11, color=MUTED)
+    fig.subplots_adjust(left=0.185, right=0.985, top=0.86, bottom=0.12)
+    house.clear(fig, 105)
+    fig.savefig(out, dpi=105, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
+    plt.close(fig)
+    print(f"  wrote {out}", flush=True)
+
+
+# ── ring: sectors, the westerlies' shift, and each member's link values ─────────────────────────────────────────
+def split(x: np.ndarray, lon: np.ndarray, cap, keep: np.ndarray | None = None) -> np.ndarray:
+    """(member, lead, 1 + len(SECTORS)): the cap mean of x (member, lead, lat, lon) over the cells `keep`, then each
+    sector's; `cap` is polarcap.cap."""
+    every = np.ones(x.shape[-2:], bool) if keep is None else keep
+    parts = [every] + [every & ((lon >= a) & (lon < b))[None, :] for a, b, _ in SECTORS]
+    return np.stack([cap(x, k) for k in parts], axis=-1)
+
+
+def westerlies(z500: np.ndarray, msl: np.ndarray, lat: np.ndarray, low: np.ndarray) -> dict:
+    """{u500, usfc: (member, lead)} in m/s: the geostrophic zonal wind anomaly over JET's first band minus its second,
+    from the zonal-mean 500 hPa height anomaly (m) and from the sea-level pressure anomaly (hPa) over the cells `low`
+    whose neighbours to the north and south are low too. Below zero = the westerlies shifted towards the equator."""
+    phi = np.deg2rad(lat)
+    f = 2 * OMEGA * np.sin(phi)
+    w = np.cos(phi)
+    u5 = -G / (f * RE) * np.gradient(z500.mean(-1), phi, axis=-1)
+    us = -np.gradient(100.0 * msl, phi, axis=-2) / (RHO * RE * f[:, None])
+    flat = low.copy()
+    flat[1:-1] &= low[:-2] & low[2:]
+    flat[[0, -1]] = False
+
+    def band(u, south, north, keep=None):
+        rows = (lat >= south) & (lat <= north)
+        if keep is None:
+            return (u[..., rows] * w[rows]).sum(-1) / w[rows].sum()
+        ww = w[rows, None] * keep[rows]
+        return (u[..., rows, :] * ww).sum((-2, -1)) / ww.sum()
+
+    (s1, n1), (s2, n2) = JET
+    return {"u500": band(u5, s1, n1) - band(u5, s2, n2), "usfc": band(us, s1, n1, flat) - band(us, s2, n2, flat)}
+
+
+def ring(model, init, valid, A: dict, lat, lon, low, cap, agreed, credit: str) -> None:
+    """Draw the ring figure. A {field: (member, lead, lat, lon)} anomalies (polarcap.anomalies), `low` the cells of the
+    sea-level pressure cap, `cap` and `agreed` polarcap's cap mean and sign test."""
+    lab = RR.MODEL_LABEL[model]
+    wind = westerlies(A["z500"], A["msl"], lat, low)
+    sec = {"z500": split(A["z500"], lon, cap), "msl": split(A["msl"], lon, cap, low)}
+    late = _days(valid, init, LATE)
+    summary = {}
+    for key, _, _, _, fmt in RING_PANELS:
+        mean, ok = agreed(sec[key][:, late].mean(1))  # (1 + sectors,)
+        summary[key] = {
+            "cap": float(fmt.format(mean[0])),
+            "agreed": bool(ok[0]),
+            "same": int((ok[1:] & (np.sign(mean[1:]) == np.sign(mean[0]))).sum()),
+            "of": len(SECTORS),
+        }
+    print(f"  {lab} ring, days {LATE[0]}-{LATE[1]}: " + "; ".join(
+        f"{name} cap {s['cap']:+g} {unit}, " + (f"{s['same']} of {s['of']} sectors with it" if s["agreed"] else
+                                               "members split on its sign")
+        for (key, name, unit, _, _), s in zip(RING_PANELS, summary.values())), flush=True)  # fmt: skip
+    _ring_figure(model, init, valid, sec, wind, summary, agreed, credit, OUT / f"dwatch_ring_{model}.webp")
+
+
+def _ring_figure(model, init, valid, sec, wind, summary, agreed, credit, out: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.dates as mdates
+    import matplotlib.pyplot as plt
+    import house
+
+    house.apply()
+
+    col, lab = RR.MODEL_COLOUR[model], RR.MODEL_LABEL[model]
+    nl, rows = len(valid), 1 + len(SECTORS)
+    late = _days(valid, init, LATE)
+    fig = plt.figure(figsize=(12.6, 8.2))
+    gs = fig.add_gridspec(2, 2, hspace=0.46, wspace=0.34)
+    for j, (key, name, unit, vmax, fmt) in enumerate(RING_PANELS):
+        ax = fig.add_subplot(gs[0, j])
+        mean, ok = agreed(sec[key])  # (lead, 1 + sectors)
+        ax.set_facecolor(NEUTRAL)
+        im = ax.imshow(np.ma.masked_invalid(np.where(ok, mean, np.nan).T), aspect="auto", cmap="RdBu_r", vmin=-vmax,
+                       vmax=vmax, interpolation="nearest", extent=(-0.5, nl - 0.5, rows - 0.5, -0.5))  # fmt: skip
+        for v in np.arange(-0.5, nl, 1):
+            ax.axvline(v, color="white", lw=0.6)
+        for v in np.arange(-0.5, rows, 1):
+            ax.axhline(v, color="white", lw=2.6 if v == 0.5 else 0.6)
+        ax.set_yticks(range(rows))
+        ax.set_yticklabels(["whole cap, 65–90°N", *(s[2] for s in SECTORS)] if j == 0 else [], fontsize=8.8)
+        ax.set_xticks(range(0, nl, 2))
+        ax.set_xticklabels([f"{t:%-d %b}" for t in valid[::2]], fontsize=8.5)
+        ax.tick_params(length=0)
+        for s in ax.spines.values():
+            s.set_visible(False)
+        cb = fig.colorbar(im, ax=ax, pad=0.02, fraction=0.045, extend="both")
+        cb.set_label(f"{unit}, where the members agree on the sign", fontsize=8.5)
+        cb.ax.tick_params(labelsize=8)
+        s = summary[key]
+        ax.set_title(f"{name} anomaly, sector by sector", fontsize=11, fontweight="bold", loc="left", pad=16)
+        ax.text(0, 1.02, _minus(
+            f"days {LATE[0]}–{LATE[1]}: whole cap {fmt.format(s['cap'])} {unit}, {s['same']} of {s['of']} sectors share "
+            "its sign" if s["agreed"] else f"days {LATE[0]}–{LATE[1]}: the members do not agree on the cap's sign"),
+            transform=ax.transAxes, fontsize=9, color="0.25")  # fmt: skip
+    for j, (key, name) in enumerate(WIND_PANELS):
+        ax = fig.add_subplot(gs[1, j])
+        u = wind[key]
+        for row in u:
+            ax.plot(valid, row, color=col, lw=0.8, alpha=0.35, zorder=3)
+        ax.plot(valid, u.mean(0), color=col, lw=2.8, zorder=5, label=f"{lab} mean, {u.shape[0]} members")
+        lm = u[:, late].mean(1)
+        ax.axhline(0, color="#8a8680", lw=1.0, zorder=2)
+        ax.set_title(f"Westerlies' shift: {name}", fontsize=11, fontweight="bold", loc="left", pad=16)
+        ax.text(0, 1.02, _minus(f"days {LATE[0]}–{LATE[1]}: members' mean {lm.mean():+.1f} m s⁻¹, "
+                                f"{100 * (lm < 0).mean():.0f} % of the members below zero"), transform=ax.transAxes,
+                fontsize=9, color="0.25")  # fmt: skip
+        ax.set_ylabel("m s⁻¹, 55–65°N minus 35–45°N", fontsize=9.5)
+        ax.grid(alpha=0.22)
+        ax.tick_params(labelsize=9)
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=2))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+        ax.legend(fontsize=8.5, loc="upper left", framealpha=0.9)
+    fig.suptitle(f"The whole Arctic, or one sector? {lab}, run {init:%-d %b %Y %HZ}", fontsize=13.5,
+                 fontweight="bold", x=0.07, ha="left", y=0.985)  # fmt: skip
+    fig.text(0.07, 0.945, "a descent from the stratosphere lifts heights and pressure around the whole Arctic and "
+             "shifts the westerlies towards the equator (below zero); a block lifts one or two sectors", fontsize=9.5,
+             color="0.25")  # fmt: skip
+    fig.text(0.07, 0.008, textwrap.fill(
+        "Ensemble-mean anomalies against ERA5 1991–2020, raw model output, a sector coloured only where enough members "
+        "share its sign for a two-sided sign test at 5 %; sea-level pressure over ground below 500 m. Winds are "
+        "geostrophic, from the anomalies' gradients, not the models' own winds: the zonal-mean westerly anomaly over "
+        f"55–65°N minus 35–45°N. {credit}.", 185), fontsize=8, color=MUTED, linespacing=1.4)  # fmt: skip
+    fig.subplots_adjust(left=0.17, right=0.97, top=0.875, bottom=0.1)
+    house.clear(fig, 105)
+    fig.savefig(out, dpi=105, facecolor="white", pil_kwargs={"quality": 86, "method": 6})
+    plt.close(fig)
+    print(f"  wrote {out}", flush=True)

@@ -1,0 +1,46 @@
+name: Tropical radiosonde record
+# Dispatch-only: temperatures at 200-30 hPa from every long-record IGRA station within 15 degrees of the equator
+# (scripts/strat/sonde_tropics.py), kept as one file on release sonde-tropics-v1 for the studies that read it.
+on:
+  workflow_dispatch:
+    inputs:
+      stations:
+        description: "only the first N stations (0 = all)"
+        default: "0"
+
+permissions:
+  contents: write          # the release asset
+
+concurrency:
+  group: sonde-tropics
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/strat
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy
+      - name: Read the archive
+        run: python scripts/strat/sonde_tropics.py --out /tmp/sonde_tropics.npz --stations "${{ inputs.stations }}"
+      - name: Keep the record (release sonde-tropics-v1)
+        if: inputs.stations == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view sonde-tropics-v1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create sonde-tropics-v1 --repo "$GITHUB_REPOSITORY" --title "Tropical radiosonde record" \
+                 --notes "Temperatures at 200-30 hPa from IGRA v2 stations within 15 degrees of the equator (NOAA NCEI, public domain); scripts/strat/sonde_tropics.py."
+          gh release upload sonde-tropics-v1 /tmp/sonde_tropics.npz --clobber --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v7
+        if: inputs.stations != '0'
+        with:
+          name: sonde-tropics-trial
+          path: /tmp/sonde_tropics.npz
+          retention-days: 3

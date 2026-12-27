@@ -1,0 +1,94 @@
+name: Pilot reports (kept)
+
+# scripts/turbulence/pireps.py. Every day NOAA's last two days of pilot reports are added to the month's file in release
+# pireps-v1 (NOAA itself keeps 30 days). `iem`: past months from the Iowa Environmental Mesonet, as an artifact. `severe`: the run
+# holding that artifact, from which severe.py picks the severe reports of large jets (artifact too).
+on:
+  schedule:
+    - cron: '25 5 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'NOAA: days back from now (29 at most); 0 = none'
+        default: '2'
+      iem:
+        description: 'Past months from the Mesonet, "202411 202412"'
+        default: ''
+      severe:
+        description: 'The run whose Mesonet months are read for severe reports'
+        default: ''
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: pireps
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: pireps-v1
+
+jobs:
+  noaa:
+    if: ${{ github.event_name == 'schedule' || inputs.days != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/turbulence
+      - run: python3 scripts/turbulence/test_pireps.py
+      - name: Add the new reports
+        env:
+          DAYS: ${{ inputs.days || '2' }}
+        run: |
+          mkdir pireps
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > names; then
+            for m in $(date -u +%Y%m) $(date -u -d '-30 days' +%Y%m); do
+              if grep -q "pireps-$m" names; then gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "pireps-$m.json.gz" -D pireps --clobber; fi
+            done
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --latest=false --title "Pilot reports" --notes "NOAA Aviation Weather Center pilot reports, a file a month (scripts/turbulence/pireps.py)."
+          fi
+          python3 scripts/turbulence/pireps.py noaa --days "$DAYS" --out pireps
+          gh release upload "$TAG" pireps/*.json.gz --clobber --repo "$GITHUB_REPOSITORY"
+  iem:
+    if: ${{ inputs.iem != '' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/turbulence
+      - run: python3 scripts/turbulence/pireps.py iem $MONTHS --out iem
+        env:
+          MONTHS: ${{ inputs.iem }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pireps-iem
+          path: iem
+          retention-days: 90
+  severe:
+    if: ${{ inputs.severe != '' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/turbulence
+      - run: pip install --quiet numpy
+      - run: python3 scripts/turbulence/test_severe.py
+      - name: The severe reports
+        env:
+          RUN: ${{ inputs.severe }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n pireps-iem -D iem
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p 'pireps-*.json.gz' -D pireps
+          python3 scripts/turbulence/severe.py --iem iem --noaa pireps --out severe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: severe
+          path: severe
+          retention-days: 90

@@ -1,0 +1,136 @@
+name: AR climatology of AIFS-SUBS (its hindcast -> release ar-clim-subs-v1)
+
+# One-off builder for AIFS-SUBS in the weeks 3-5 AR outlook (ar-ext.yml): the hindcast's starts run again from ERA5, two
+# members to day 34, each reduced to its weekly counts of days inside a detected river (scripts/ar/ar_subs.py). One file a
+# start date, twenty years; a start date is released when all its years are in.
+on:
+  workflow_dispatch:
+    inputs:
+      starts:
+        description: 'start dates, MMDD,MMDD (of the hindcast: 1222,1229,0105,0112,0119,0126,0202,0209,0216,0223)'
+        required: true
+      parallel:
+        description: 'jobs at once'
+        default: '6'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ar-clim-subs
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.p.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/aifssubs
+      - run: pip install --quiet numpy huggingface_hub
+      - id: p
+        env:
+          STARTS: ${{ inputs.starts }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, os, sys
+          sys.path.insert(0, "scripts/aifssubs")
+          from hindcast import STARTS, YEARS
+          md = os.environ["STARTS"].split(",")
+          assert set(md) <= set(STARTS), "not a start date of the hindcast"
+          print("jobs=" + json.dumps([{"md": s, "part": i, "years": " ".join(map(str, YEARS[i::5]))} for s in md for i in range(5)]))
+          EOF
+      - name: Checkpoint (Hugging Face, ecmwf/aifs-subs-0.1, CC BY 4.0), fetched once for every job
+        run: |
+          python3 -c "from huggingface_hub import hf_hub_download as g; g('ecmwf/aifs-subs-0.1', 'aifs-subs-crps-0.1.ckpt', local_dir='model')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checkpoint
+          path: model/aifs-subs-crps-0.1.ckpt
+          retention-days: 3
+          compression-level: 0
+
+  run:
+    needs: plan
+    name: ${{ matrix.job.md }} part ${{ matrix.job.part }}
+    runs-on: ubuntu-24.04-arm      # every one has fast bfloat16
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/ar
+            scripts/ecmwf
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          pip install --quiet torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet anemoi-inference==0.11.0 anemoi-models==0.9.6 anemoi-transform==0.4.1 anemoi-utils==0.5.6 \
+            earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 numcodecs==0.15.1 scipy pandas requests
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - uses: actions/download-artifact@v7
+        with:
+          name: checkpoint
+          path: model
+      - env:
+          MD: ${{ matrix.job.md }}
+          YEARS: ${{ matrix.job.years }}
+        run: |
+          mkdir -p counts
+          for y in $YEARS; do
+            python -W ignore scripts/aifssubs/run.py "$y-${MD:0:2}-${MD:2}T00" --analysis era5 --checkpoint model/aifs-subs-crps-0.1.ckpt \
+              --work work --save runs --members 2 --days 34 --seed "${y}00"
+            python -W ignore scripts/ar/ar_subs.py counts --runs runs --out "counts/arsubs_${MD}_$y.npz"
+            rm -rf runs
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arsubs_${{ matrix.job.md }}_${{ matrix.job.part }}
+          path: counts/
+          retention-days: 30
+
+  release:
+    needs: run
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/ar
+            scripts/ecmwf
+            scripts/lib
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: arsubs_*
+          path: got
+          merge-multiple: true
+      - run: |
+          pip install --quiet numpy scipy pandas requests
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STARTS: ${{ inputs.starts }}
+        run: |
+          T=ar-clim-subs-v1; fail=0
+          gh release view $T -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create $T -R "$GITHUB_REPOSITORY" --latest=false \
+            --title "AR climatology of AIFS-SUBS" --notes "AIFS-SUBS hindcast: weekly counts of days in a detected river for the weeks 3-5 AR outlook (scripts/ar/ar_subs.py)."
+          for md in ${STARTS//,/ }; do
+            n=$(ls got/arsubs_"$md"_*.npz 2>/dev/null | wc -l)
+            if [ "$n" -lt 20 ]; then echo "::error::$md: $n of 20 years"; fail=1; continue; fi
+            python scripts/ar/ar_subs.py join got/arsubs_"$md"_*.npz --out "arsubs_$md.npz"
+            gh release upload $T "arsubs_$md.npz" -R "$GITHUB_REPOSITORY" --clobber || fail=1
+          done
+          exit $fail

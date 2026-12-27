@@ -1,0 +1,59 @@
+name: Map boundaries
+
+# Rebuilds the vector boundaries the model-map pages draw (assets/models/geo*.json: coastlines, lakes, borders,
+# states and counties) from Natural Earth and us-atlas with scripts/models/build_geo.py, and commits them. The files
+# are static: run this only when the builder changes. Commits only its own files.
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Which page's files: na = models.html, sa = samerica-models.html, polar = strat-models.html"
+        type: choice
+        options: [all, na, sa, polar]
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: geo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Build
+        env:
+          REGION: ${{ inputs.region }}
+        run: |
+          if [ "$REGION" = all ] || [ "$REGION" = na ]; then python scripts/models/build_geo.py --out assets/models/geo.json; fi
+          if [ "$REGION" = all ] || [ "$REGION" = sa ]; then python scripts/models/build_geo.py --region sa --out assets/models/geo_sa.json; fi
+          if [ "$REGION" = all ] || [ "$REGION" = polar ]; then python scripts/models/build_geo.py --region polar --out assets/models/geo_polar.json; fi
+      - name: Commit & push
+        env:
+          REGION: ${{ inputs.region }}
+        run: |
+          git config user.name "Shawn Corvec"
+          git config user.email "26825570+scorvec@users.noreply.github.com"
+          # Snapshot the outputs, then commit on a clean sync of origin/main each attempt (the mjo.yml pattern), never
+          # a rebase: a collided rebase can drop the build.
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" assets/models/geo*.json
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            git add assets/models/geo*.json
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git diff --staged --stat
+            git commit -m "Map boundaries rebuilt ($REGION)"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

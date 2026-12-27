@@ -1,0 +1,59 @@
+name: Twin runs with and without returning stratospheric waves
+
+# scripts/strat/wave_twins.py: a dry dynamical core started from ERA5 (public ARCO store, anonymous). Small daily height
+# maps are kept as artifacts; nothing is committed. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: 'Start dates, YYYY-MM-DD, comma-separated'
+        required: true
+      jobs:
+        description: 'Jobs to share them among'
+        default: '15'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          DATES: ${{ inputs.dates }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          python3 -c "
+          import json, os
+          d, n = os.environ['DATES'].split(','), int(os.environ['JOBS'])
+          parts = [{'part': i, 'dates': ','.join(d[i::n])} for i in range(n) if d[i::n]]
+          print('matrix=' + json.dumps({'include': parts}))" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/strat/wave_twins.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet "dinosaur @ git+https://github.com/neuralgcm/dinosaur" xarray "zarr>=3" gcsfs scipy
+      - env:
+          DATES: ${{ matrix.dates }}
+        run: python scripts/strat/wave_twins.py run --dates "$DATES" --out out
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: twins_${{ matrix.part }}
+          path: out/
+          retention-days: 30

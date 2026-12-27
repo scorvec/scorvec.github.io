@@ -1,0 +1,131 @@
+name: Angular momentum and conservation budgets of the forecasts (study input)
+
+# scripts/aambudget: for a run of 00 UTC cycles, the angular-momentum budget of AIFS-ENS, IFS-ENS and AIFS single
+# (four runs of each ensemble and the single run, days 1-15), their global mass, water and energy, and ERA5's own
+# budget over the same days. The input of the conservation study (aifs-aam-budget.html), here so a later season or a
+# later model version can be set beside the first. A measurement: nothing is committed; every cycle's reduced file
+# and the ERA5 file are artifacts, kept 90 days. Per cycle ~1.5 GB of byte ranges from the Google Cloud mirror; ERA5
+# from Google's public ARCO-ERA5 bucket.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: first 00 UTC cycle (YYYYMMDD)
+        required: true
+      cycles:
+        description: number of cycles
+        default: '23'
+      every:
+        description: days between cycles
+        default: '3'
+      chunk:
+        description: cycles per job
+        default: '6'
+      era5:
+        description: ERA5's budget over the same days (needs ERA5 to the last cycle's day 15)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aam-budget-${{ inputs.start }}
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+      first: ${{ steps.p.outputs.first }}
+      last: ${{ steps.p.outputs.last }}
+    steps:
+      - id: p
+        env:
+          START: ${{ inputs.start }}
+          CYCLES: ${{ inputs.cycles }}
+          EVERY: ${{ inputs.every }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          set -euo pipefail
+          days=()
+          for ((i = 0; i < CYCLES; i++)); do days+=("$(date -u -d "$START + $((i * EVERY)) day" +%Y%m%d)"); done
+          rows=()
+          for ((i = 0; i < ${#days[@]}; i += CHUNK)); do rows+=("{\"days\":\"${days[*]:i:CHUNK}\"}"); done
+          echo "chunks=[$(IFS=,; echo "${rows[*]}")]" >> "$GITHUB_OUTPUT"
+          echo "first=$(date -u -d "$START" +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "last=$(date -u -d "${days[${#days[@]} - 1]} + 16 day" +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "${#days[@]} cycles in ${#rows[@]} jobs, ${days[0]} to ${days[${#days[@]} - 1]}"
+
+  forecasts:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/ecmwf
+            scripts/constraints.txt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: pip install --quiet numpy xarray netCDF4 h5netcdf eccodes requests "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: The cycles
+        env:
+          DAYS: ${{ matrix.days }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086  the days are a list
+          python scripts/aambudget/fetch_forecasts.py --out /tmp/aamb/fc $DAYS
+          # shellcheck disable=SC2086
+          python scripts/aambudget/fetch_conservation.py --out /tmp/aamb/cons $DAYS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: aam-budget-forecasts-${{ inputs.start }}-${{ strategy.job-index }}
+          path: /tmp/aamb
+          if-no-files-found: warn
+          retention-days: 90
+
+  era5:
+    needs: plan
+    if: inputs.era5
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/mjo/data/reference/era5_orography.nc
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas xarray "zarr>=3" gcsfs netCDF4 h5netcdf "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: ERA5's budget
+        run: |
+          python scripts/aambudget/era5_budget.py --start "${{ needs.plan.outputs.first }}" \
+            --end "${{ needs.plan.outputs.last }}" --out /tmp/aamb/era5_budget.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aam-budget-era5-${{ inputs.start }}
+          path: /tmp/aamb/era5_budget.npz
+          retention-days: 90

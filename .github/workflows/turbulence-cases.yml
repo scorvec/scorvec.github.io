@@ -1,0 +1,86 @@
+name: Turbulence cases (severe reports against ordinary flights)
+
+# scripts/turbulence/cases.py: the air of past forecasts at the severe reports of large jets and at ordinary
+# flights. Artifact only; nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      severe:
+        description: 'The run of "Pilot reports" that holds the artifact severe'
+        required: true
+      edr:
+        description: 'The run of "Turbulence events" that holds the artifact edr-events'
+        required: true
+      model:
+        description: 'The forecasts read'
+        type: choice
+        options: [gfs, ifs, ifs-0p1, gdps]
+        default: gfs
+      others:
+        description: 'Hours drawn besides those with a severe report'
+        default: '300'
+      parts:
+        description: 'A JSON list of the parts of 8 to read'
+        default: '[0, 1, 2, 3, 4, 5, 6, 7]'
+      most:
+        description: 'Hours a part (a trial); empty for all'
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.model == 'gdps' && 2 || 4 }}
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4
+      - run: python scripts/turbulence/test_cases.py
+      - uses: actions/download-artifact@v7
+        with:
+          name: severe
+          path: severe
+          run-id: ${{ inputs.severe }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: edr-events
+          path: edr
+          run-id: ${{ inputs.edr }}
+          github-token: ${{ github.token }}
+      - name: Read the forecasts and the lightning
+        env:
+          PART: ${{ matrix.part }}
+          MOST: ${{ inputs.most }}
+          MODEL: ${{ inputs.model }}
+          OTHERS: ${{ inputs.others }}
+        run: |
+          workers=3
+          case "$MODEL" in
+            ifs-0p1) workers=2 ;;
+            gdps) workers=1 ;;
+          esac
+          python scripts/turbulence/cases.py --model "$MODEL" --others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} --out cases
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cases-${{ matrix.part }}
+          path: cases
+          retention-days: 90
