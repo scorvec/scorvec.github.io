@@ -90,8 +90,16 @@ def fields(date, step, region=None, winds_only=False, workers=3, hour="00"):
     if not winds_only:
         names |= {(k, 0): v for k, v in SURFACE.items()}
     root = f"{DM.BASE}/{date}/WXO-DD/model_gdps/15km/{hour}/{step:03d}/{date}T{hour}Z_MSC_GDPS_"
+
+    def get(name):
+        return DM.get(f"{root}{name}_LatLon0.15_PT{step:03d}H.grib2")
+
+    first, *rest = names
+    got = {first: get(names[first])}
+    if got[first] is None:
+        raise RuntimeError(f"{date} {hour}Z hour {step}: not there")  # one question, not one for every file
     with ThreadPoolExecutor(workers) as ex:
-        got = dict(zip(names, ex.map(lambda n: DM.get(f"{root}{n}_LatLon0.15_PT{step:03d}H.grib2"), names.values())))
+        got |= zip(rest, ex.map(lambda k: get(names[k]), rest))
     gone = [names[k] for k, b in got.items() if b is None]
     if gone:
         raise RuntimeError(f"{date} hour {step}: {len(gone)} files missing, first {gone[0]}")
