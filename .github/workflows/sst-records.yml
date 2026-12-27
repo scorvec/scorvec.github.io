@@ -2,17 +2,18 @@ name: SST records side by side
 
 # The El Niño monitor's view of every sea-surface temperature record in the ERSST and OISST study (enso.html#records):
 # scripts/sst/sst_records.py adds the new days and months to release sst-records-v1, sst_records_figures.py draws.
-# 15:10 UTC: after CMC (07:46 the next day), OISST's day (sst.yml, 13:50) and MUR (13:47).
-# `backfill` fills CMC from 1991 and MUR from 2002 first (once; some 40 GB read, reduced as it goes).
+# 15:10 UTC: after CMC (07:46 the next day) and OISST's day (sst.yml, 13:50).
+# `backfill` fills CMC from 1991 or MUR from September 2002 first (once; 15-25 GB read, reduced as it goes).
 on:
   schedule:
   - cron: '10 15 * * *'
   workflow_dispatch:
     inputs:
       backfill:
-        description: "Fill the CMC and MUR histories first (only on an empty store)"
-        type: boolean
-        default: false
+        description: "Fill this record's history first (only where the store has none)"
+        type: choice
+        options: ['', cmc, mur]
+        default: ''
   push:
     branches: [main]
     paths: [scripts/sst/sst_records_figures.py]
@@ -41,7 +42,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['1991 1997', '1998 2004', '2005 2010', '2011 2015', '2016 2018', '2019 2021', '2022 2024', '2025 2026', mur]
+        part: >-
+          ${{ fromJSON(inputs.backfill == 'cmc' && '["1991 1997", "1998 2004", "2005 2010", "2011 2015", "2016 2018", "2019 2021", "2022 2024", "2025 2026"]'
+          || '["2002 2006", "2007 2011", "2012 2016", "2017 2021", "2022 2026"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,9 +54,7 @@ jobs:
           python-version: '3.11'
       - run: pip install --quiet $PACKAGES
       - name: Read the part
-        run: |
-          if [ "${{ matrix.part }}" = mur ]; then python scripts/sst/sst_records.py backfill-mur --ref part
-          else python scripts/sst/sst_records.py backfill-cmc --ref part --years ${{ matrix.part }}; fi
+        run: python scripts/sst/sst_records.py backfill --ref part --record ${{ inputs.backfill }} --years ${{ matrix.part }}
       - uses: actions/upload-artifact@v7
         with:
           name: sst-part-${{ strategy.job-index }}
@@ -80,7 +81,6 @@ jobs:
           mkdir -p ref
           if gh release view sst-records-v1 >/dev/null 2>&1; then gh release download sst-records-v1 --dir ref
           else gh release create sst-records-v1 --latest=false --title "SST records" --notes "Monthly 1-degree means and daily Niño-3.4 of the records on enso.html#records (scripts/sst/sst_records.py)."; fi
-          gh release download mur-series-v1 -p nino34_series.json -O mur.json
       - uses: actions/download-artifact@v7
         if: inputs.backfill
         with:
@@ -88,9 +88,7 @@ jobs:
           path: parts
       - name: Join the backfill
         if: inputs.backfill
-        run: |
-          python scripts/sst/sst_records.py merge --ref ref --parts parts
-          cp parts/*/mur.npz ref/
+        run: python scripts/sst/sst_records.py merge --ref ref --parts parts
       - name: New days and months
         if: github.event_name != 'push'
         run: |
@@ -98,7 +96,7 @@ jobs:
           python scripts/sst/sst_records.py update --ref ref
           find ref -type f -newer before -print0 | xargs -0 -r gh release upload sst-records-v1 --clobber
       - name: Draw
-        run: python scripts/sst/sst_records.py draw --ref ref --mur mur.json
+        run: python scripts/sst/sst_records.py draw --ref ref
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Niño-3.4 and the tropical Pacific in every sea-surface temperature record of the ERSST and OISST study, kept current.
 
-records   OISST v2.1, ERSSTv6, ERSSTv5 (NOAA PSL), COBE-SST2 (JMA, through PSL), HadSST.4 (Met Office), MUR v4.1 (NASA JPL,
-          through CoastWatch ERDDAP), CMC 0.1° (Canadian Meteorological Centre, GHRSST through NASA PO.DAAC; the 0.2° version
-          before 2016), GIOPS (Environment and Climate Change Canada's ocean analysis and forecast, the mean of its first
+records   OISST v2.1, ERSSTv6, ERSSTv5 (NOAA PSL), COBE-SST2 (JMA, through PSL), HadSST.4 (Met Office), MUR 0.25°
+          v4.2 (NASA JPL) and CMC 0.1° (Canadian Meteorological Centre; its 0.2° version before 2016), both daily GHRSST files
+          from NASA PO.DAAC, GIOPS (Environment and Climate Change Canada's ocean analysis and forecast, the mean of its first
           24 hours at 0.5 m; its server holds about 50 days, so the record starts on 6 November 2026) and AMSR2 v8.2
           (Remote Sensing Systems, microwave). TAO/TRITON buoys beside them (PMEL, through ERDDAP)
 store     --ref, the release sst-records-v1: <record>.npz holds monthly means on 1° cells (a coarser record on its own) and the
-          Niño-3.4 mean from the record's own grid; cmc_days.npz, giops_days.npz and amsr2_days.npz the daily box means
+          Niño-3.4 mean from the record's own grid; <record>_days.npz the daily box means
           and the sums of the months they fill; state.json the PSL and Met Office files' dates
 normal    a record's own mean for the calendar month over its years within 1991-2020, plus OISST's difference between those
           years and all thirty: the full base period for the long records, the same reference for the short ones.
@@ -16,10 +16,9 @@ buoys     the mean difference between the buoys in the box and OISST at their po
 figures   assets/sst/sst_records_{daily,monthly,maps,diff,table}.webp
 
   python scripts/sst/sst_records.py update --ref DIR
-  python scripts/sst/sst_records.py backfill-cmc --ref DIR --years 1991 1998     # one part, for `merge`
-  python scripts/sst/sst_records.py backfill-mur --ref DIR
+  python scripts/sst/sst_records.py backfill --ref DIR --record cmc --years 1991 1998     # one part, for `merge`
   python scripts/sst/sst_records.py merge --ref DIR --parts DIR
-  python scripts/sst/sst_records.py draw --ref DIR --mur nino34_series.json
+  python scripts/sst/sst_records.py draw --ref DIR
 """
 
 from __future__ import annotations
@@ -63,7 +62,10 @@ GIOPS = (
     "CMC_giops_votemper_depth_all_latlon0.2x0.2_24h-mean_{d}00_P024.nc"
 )
 GIOPS_FIRST, AMSR2_FIRST = dt.date(2026, 11, 6), dt.date(2026, 6, 1)
-CMC = {"new": ("CMC0.1deg-CMC-L4-GLOB-v3.0", 2016), "old": ("CMC0.2deg-CMC-L4-GLOB-v2.0", 1991)}
+GHRSST = {  # PO.DAAC collections and their first years here
+    "cmc": (("CMC0.2deg-CMC-L4-GLOB-v2.0", 1991), ("CMC0.1deg-CMC-L4-GLOB-v3.0", 2016)),
+    "mur": (("MUR25-JPL-L4-GLOB-v04.2", 2002),),
+}
 AGENT = {"User-Agent": "sst-records/1.0"}
 
 
@@ -231,17 +233,18 @@ def update_files(ref: Path) -> None:
         print(f"{name}: through {got[0][-1]}", flush=True)
 
 
-def cmc_days(ref: Path, first: dt.date, last: dt.date, version: str, name: str = "cmc_days.npz") -> Days:
-    """The CMC analyses of these days that the store lacks."""
+def ghrsst_days(path: Path, collection: str, first: dt.date, last: dt.date) -> Days:
+    """The daily analyses of these days that the store lacks."""
     import earthaccess
 
-    held = Days(ref / name)
+    held = Days(path)
     earthaccess.login(strategy="environment")
     session = earthaccess.get_requests_https_session()
     grid = None
     for year in range(first.year, last.year + 1):
         a, b = max(first, dt.date(year, 1, 1)), min(last, dt.date(year, 12, 31))
-        found = earthaccess.search_data(short_name=CMC[version][0], temporal=(f"{a}T00:00:00", f"{b}T23:59:59"))
+        span = (f"{a - dt.timedelta(1)}", f"{b + dt.timedelta(1)}")  # a MUR day starts at 21 UTC the day before
+        found = earthaccess.search_data(short_name=collection, temporal=span)
         urls = {}
         for g in found:
             u = next(x for x in g.data_links() if x.endswith(".nc"))
@@ -258,7 +261,7 @@ def cmc_days(ref: Path, first: dt.date, last: dt.date, version: str, name: str =
                     return r.content
                 except OSError:
                     if k == 3:
-                        print(f"::warning::CMC {d} did not download", flush=True)
+                        print(f"::warning::{collection} {d} did not download", flush=True)
             return None
 
         days = sorted(urls)
@@ -273,7 +276,7 @@ def cmc_days(ref: Path, first: dt.date, last: dt.date, version: str, name: str =
                         water = grid.cut(ds["mask"][0].values).astype(int) & 1
                     x = np.where(water == 1, x - 273.15, np.nan)
                     held.add(d, grid.cells(x), grid.box(x))
-        print(f"CMC {year}: {len(days)} new days", flush=True)
+        print(f"{collection} {year}: {len(days)} new days", flush=True)
     held.save()
     return held
 
@@ -339,39 +342,6 @@ def update_amsr2(ref: Path) -> Days:
     return held
 
 
-def update_mur(ref: Path) -> None:
-    """MUR's monthly means, every 0.25° of its 0.01° cells, a month to a request."""
-    have = load(ref / "mur.npz")
-    rows = {m: (have["sst"][k], have["n34"][k]) for k, m in enumerate(have["months"])} if have else {}
-    times = get(f"{ERDDAP}/griddap/jplMURSST41mday.csv?" + urllib.parse.quote("time")).decode().split()[2:]
-    grid = None
-    for t in times:
-        if t[:7] in rows:
-            continue
-        parts = []
-        for w, e in ((120.12, 179.87), (-179.88, -70.13)):
-            q = urllib.parse.quote(f"sst[({t})][(-29.88):25:(29.87)][({w}):25:({e})]", safe="")
-            try:
-                raw = get(f"{ERDDAP}/griddap/jplMURSST41mday.nc?{q}", timeout=240)
-            except OSError as err:
-                print(f"::warning::MUR {t[:7]}: {err}", flush=True)
-                break
-            with tempfile.NamedTemporaryFile(suffix=".nc") as f:
-                f.write(raw)
-                f.flush()
-                with xr.open_dataset(f.name) as ds:
-                    parts.append(ds["sst"].isel(time=0).load())
-        if len(parts) < 2:
-            continue
-        x = xr.concat([p.assign_coords(longitude=p["longitude"] % 360) for p in parts], "longitude")
-        grid = grid or Grid(x["latitude"].values, x["longitude"].values)
-        x = grid.cut(x.values)
-        rows[t[:7]] = grid.cells(x), grid.box(x)
-    months = sorted(rows)
-    put(ref, "mur", months, np.stack([rows[m][0] for m in months]), [rows[m][1] for m in months])
-    print(f"mur: {months[0]} to {months[-1]}, {len(months)} months", flush=True)
-
-
 def update_buoys(ref: Path) -> None:
     q = "station,longitude,latitude,time,T_25,QT_5025&time>=2025-01-01&latitude>=-5&latitude<=5&longitude>=190&longitude<=240"
     raw = get(f"{ERDDAP}/tabledap/pmelTaoMonSst.csv?" + urllib.parse.quote(q, safe="&=")).decode()
@@ -389,9 +359,10 @@ def update(ref: Path) -> None:
     update_files(ref)
     now = dt.datetime.now(dt.UTC).date()
     since = (now.replace(day=1) - dt.timedelta(1)).replace(day=1)
-    tried("CMC", lambda: cmc_days(ref, since, now, "new"))
+    for name, versions in GHRSST.items():
+        tried(name, lambda n=name, c=versions[-1][0]: ghrsst_days(ref / f"{n}_days.npz", c, since, now))
     tried("GIOPS", lambda: update_giops(ref))
-    for name in ("cmc", "giops"):
+    for name in (*GHRSST, "giops"):
         rows = Days(ref / f"{name}_days.npz").monthly()
         if rows:
             put(
@@ -402,44 +373,36 @@ def update(ref: Path) -> None:
                 [rows[m][1] for m in sorted(rows)],
             )
     tried("AMSR2", lambda: update_amsr2(ref))
-    tried("MUR", lambda: update_mur(ref))
     tried("buoys", lambda: update_buoys(ref))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", choices=("update", "backfill-cmc", "backfill-mur", "merge", "draw"))
+    ap.add_argument("what", choices=("update", "backfill", "merge", "draw"))
     ap.add_argument("--ref", type=Path, required=True)
     ap.add_argument("--parts", type=Path)
-    ap.add_argument("--mur", type=Path)
+    ap.add_argument("--record", choices=GHRSST)
     ap.add_argument("--years", type=int, nargs=2)
     a = ap.parse_args()
     a.ref.mkdir(parents=True, exist_ok=True)
     if a.what == "update":
         update(a.ref)
-    elif a.what == "backfill-mur":
-        update_mur(a.ref)
-    elif a.what == "backfill-cmc":
+    elif a.what == "backfill":
         y0, y1 = a.years
-        name = f"cmc_part_{y0}.npz"
-        version = "new" if y0 >= CMC["new"][1] else "old"
+        collection = [c for c, since in GHRSST[a.record] if since <= y0][-1]
         end = min(dt.date(y1, 12, 31), dt.datetime.now(dt.UTC).date())
-        part = cmc_days(a.ref, dt.date(y0, 1, 1), end, version, name)
-        if y0 <= 2016 <= y1:  # the year both versions cover: how far apart they are
-            with tempfile.TemporaryDirectory() as t:
-                other = "old" if version == "new" else "new"
-                b = cmc_days(Path(t), dt.date(2016, 1, 1), dt.date(2016, 12, 31), other)
-            gap = (pd.Series(part.n34) - pd.Series(b.n34)).dropna()
-            print(f"CMC {version} less {other}, 2016: {gap.mean():+.3f} ± {gap.std():.3f} °C, {len(gap)} days")
+        ghrsst_days(a.ref / f"{a.record}_part_{y0}.npz", collection, dt.date(y0, 1, 1), end)
     elif a.what == "merge":
-        held = Days(a.ref / "cmc_days.npz")
-        for p in sorted(a.parts.rglob("cmc_part_*.npz")):
-            held.merge(Days(p))
-        held.save()
+        for name in GHRSST:
+            if parts := sorted(a.parts.rglob(f"{name}_part_*.npz")):
+                held = Days(a.ref / f"{name}_days.npz")
+                for p in parts:
+                    held.merge(Days(p))
+                held.save()
     else:
         import sst_records_figures
 
-        sst_records_figures.draw(a.ref, a.mur, ASSETS)
+        sst_records_figures.draw(a.ref, ASSETS)
 
 
 if __name__ == "__main__":

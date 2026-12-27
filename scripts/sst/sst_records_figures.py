@@ -28,7 +28,7 @@ NAMES = {
 }
 WHAT = {
     "oisst": "NOAA: satellites, buoys, ships, floats",
-    "mur": "NASA: satellites and buoys, 1 km",
+    "mur": "NASA: satellites and buoys",
     "cmc": "Canada: satellites, buoys, ships",
     "giops": "Canada: ocean model fitted to observations",
     "amsr2": "Microwave satellite alone",
@@ -257,7 +257,7 @@ def fig_table(rows: list, month: str, out: Path) -> None:
     save(fig, out, "table")
 
 
-def draw(ref: Path, mur: Path, out: Path) -> None:
+def draw(ref: Path, out: Path) -> None:
     house.apply()
     recs = {k: r for k in NAMES if (r := load(ref / f"{k}.npz"))}
     for r in recs.values():
@@ -273,9 +273,8 @@ def draw(ref: Path, mur: Path, out: Path) -> None:
     site = json.loads((out / "data" / "enso_daily.json").read_text())["daily"]
     when = pd.to_datetime(site["dates"])
     oi = pd.Series(site["nino34_abs"], when, dtype=float)
-    m = json.loads(mur.read_text())
-    daily = {"oisst": oi.dropna(), "mur": pd.Series(m["sst"], pd.to_datetime(m["dates"]), dtype=float).dropna()}
-    for k in ("cmc", "giops", "amsr2"):
+    daily = {"oisst": oi.dropna()}
+    for k in ("mur", "cmc", "giops", "amsr2"):
         s = pd.Series(Days(ref / f"{k}_days.npz").n34, dtype=float)
         if len(s):
             daily[k] = pd.Series(s.values, pd.to_datetime(s.index)).asfreq("D")
