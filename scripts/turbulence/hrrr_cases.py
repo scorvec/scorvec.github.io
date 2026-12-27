@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""The air of past HRRR forecasts, on the model's own levels, at the severe reports of large jets and at ordinary flights.
+
+DATA. HRRR forecasts cases.LEADS hours ahead from the native-level files in NOAA's archive on AWS: wind, temperature,
+height, vertical motion and turbulent energy on the first LEVELS hybrid levels, which follow the ground, and a few
+fields at the surface. The reports, the hours drawn and the lightning are as in cases.py, at every height.
+
+INDICES. Round each report a box of 2 x HALF + 1 cells of 3 km is cut out. Slopes along a level are corrected for the
+level's own slope. Each index is taken on the levels within REACH m of the aircraft, as its largest value within 15 km
+(`_max`) and its mean over the box (`_box`); those of the box as a whole have one value:
+
+  tke     the model's own turbulent energy            w       |vertical motion|
+  wgrad   |horizontal gradient of vertical motion|     hvort   |horizontal vorticity|, vertical motion included
+  vws     vertical wind shear                          ri      -Richardson number
+  def     deformation                                  ti1     vws x def
+  wsd     standard deviation of the vertical motion    flux    |mean of u'w' and v'w'|, the waves' momentum flux
+  wcol    the largest wsd of the column up to 12 km    sf      EDR from the wind's differences over LAG cells
+  orog    terrain roughness x the wind 1,500 m up      gust    surface gust        shallow  -height above ground
+  mixed   boundary layer top less the height above ground                          speed    wind speed
+
+    python scripts/turbulence/hrrr_cases.py --part 0 8 --severe severe --edr edr/events.npz low/events.npz --out cases
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import re
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+import cases as C
+import numpy as np
+from gdps_turb import pressure
+from indices import KAPPA, RD, G
+
+HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
+LEVELS = 45
+VARS = dict(UGRD="u", VGRD="v", TMP="t", HGT="z", VVEL="o", TKE="tke")
+SURFACE = {
+    ("PRES", "surface"): "ps",
+    ("HGT", "surface"): "zs",
+    ("GUST", "surface"): "gust",
+    ("HPBL", "surface"): "hpbl",
+    ("REFC", "entire atmosphere"): "refc",
+}
+NX, NY, DX = 1799, 1059, 3000.0
+LAT0, LON0, LAT1, LON1, R = 38.5, -97.5, 21.138123, -122.719528, 6371229.0
+HALF, NEAR, LAG = 15, 5, 4  # cells
+REACH = 300.0  # m
+BANDS, BAND = 9, 1524.0  # 5,000 ft bands, from the sea
+COLUMNS_DRAWN = 30  # random places an hour stands for in the ranks, times its weight
+LOWEST = 100.0  # m above ground
+OTHERS = 200
+FIELDS = ("tke", "w", "wgrad", "hvort", "vws", "ri", "def", "ti1", "speed")
+WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed")
+NAMES = (*(f"{n}_{k}" for n in FIELDS for k in ("max", "box")), *WHOLE)
+EXTRA = ("agl", "rough", "refc")
+
+
+def cell(lat, lon):
+    """The row and column (fractions) of a place on the HRRR's Lambert grid."""
+    n = np.sin(np.deg2rad(LAT0))
+
+    def xy(la, lo):
+        rho = R * np.cos(np.deg2rad(LAT0)) / n * (np.tan(np.pi / 4 + np.deg2rad(LAT0) / 2) / np.tan(np.pi / 4 + np.deg2rad(la) / 2)) ** n  # fmt: skip
+        a = n * np.deg2rad(lo - LON0)
+        return rho * np.sin(a), -rho * np.cos(a)
+
+    (x, y), (x0, y0) = xy(np.asarray(lat, float), np.asarray(lon, float)), xy(LAT1, LON1)
+    return (y - y0) / DX, (x - x0) / DX
+
+
+def inside(lat, lon):
+    j, i = cell(lat, lon)
+    return (j > HALF) & (j < NY - 1 - HALF) & (i > HALF) & (i < NX - 1 - HALF)
+
+
+def decode(body):
+    import eccodes
+
+    g = eccodes.codes_new_from_message(body)
+    try:
+        assert eccodes.codes_get(g, "Ni") == NX and eccodes.codes_get(g, "jScansPositively") == 1
+        return eccodes.codes_get_values(g).reshape(NY, NX).astype(np.float32)
+    finally:
+        eccodes.codes_release(g)
+
+
+def boxes(valid, rows, cols, pool):
+    """{field: (level, place, y, x)} and {surface field: (place, y, x)} round each place, and the lead (h)."""
+    t = dt.datetime.fromtimestamp(valid, dt.UTC)
+    lead = C.LEADS[(t.hour % 12) // 3]
+    run = t - dt.timedelta(hours=lead)
+    url = f"{HRRR}/hrrr.{run:%Y%m%d}/conus/hrrr.t{run:%H}z.wrfnatf{lead:02d}.grib2"
+    text = C.get(url + ".idx")
+    if text is None:
+        raise RuntimeError(f"no {url}")
+    lines = [x.split(":") for x in text.decode().splitlines()]
+    ends = [int(x[1]) - 1 for x in lines[1:]] + [""]
+    parts = []
+    for x, end in zip(lines, ends):
+        m = re.fullmatch(r"(\d+) hybrid level", x[4])
+        if m and x[3] in VARS and int(m[1]) <= LEVELS:
+            parts.append(((VARS[x[3]], int(m[1]) - 1), (int(x[1]), end)))
+        elif (x[3], x[4]) in SURFACE:
+            parts.append(((SURFACE[x[3], x[4]], None), (int(x[1]), end)))
+    span = np.arange(-HALF, HALF + 1)
+    j, i = rows[:, None, None] + span[None, :, None], cols[:, None, None] + span[None, None, :]
+    out = {k: np.empty((LEVELS, *np.broadcast_shapes(j.shape, i.shape)), np.float32) for k in VARS.values()}
+    got = 0
+    for (k, q), body in pool.map(lambda p: (p[0], C.get(url, p[1])), parts):
+        a = decode(body)[j, i]
+        if q is None:
+            out[k] = a
+        else:
+            out[k][q] = a
+        got += 1
+    if got != LEVELS * len(VARS) + len(SURFACE):
+        raise RuntimeError(f"{got} fields in {url}")
+    return out, lead
+
+
+def air(b, p):
+    """The column round place p with its pressure (Pa), potential temperature and vertical motion (m/s)."""
+    f = {k: v[:, p] if v.ndim == 4 else v[p] for k, v in b.items()}
+    z = np.concatenate([f["zs"][None], f["z"]])
+    tm = np.concatenate([f["t"][:1], 0.5 * (f["t"][1:] + f["t"][:-1])])
+    f["p"] = f["ps"] * np.exp(-np.cumsum(G * np.diff(z, axis=0) / (RD * tm), axis=0))
+    f["theta"] = f["t"] * (1e5 / f["p"]) ** KAPPA
+    f["w"] = -f["o"] * RD * f["t"] / (f["p"] * G)
+    f["wsd"] = f["w"].std(axis=(1, 2))
+    return f
+
+
+def measures(f, height):
+    """Every index at a height (m above the sea) over the middle of the box -> values in the order of NAMES, EXTRA."""
+    c = HALF
+    zc = f["z"][:, c, c]
+    k = int(np.clip(np.argmin(np.abs(zc - height)), 1, LEVELS - 2))
+    on = np.flatnonzero(np.abs(zc - height) <= REACH)
+    lo, hi = max(min(k, *on), 1) if on.size else k, min(max(k, *on), LEVELS - 2) if on.size else k
+    s = slice(lo - 1, hi + 2)
+    u, v, w, z, th = (f[n][s] for n in ("u", "v", "w", "z", "theta"))
+    mid = slice(1, -1)
+    dz = np.maximum(z[2:] - z[:-2], 10.0)
+
+    def up(a):
+        return (a[2:] - a[:-2]) / dz
+
+    zx, zy = np.gradient(z[mid], DX, axis=2), np.gradient(z[mid], DX, axis=1)
+
+    def flat(a):
+        """The slopes of a at a constant height."""
+        g = up(a)
+        return np.gradient(a[mid], DX, axis=2) - zx * g, np.gradient(a[mid], DX, axis=1) - zy * g
+
+    (ux, uy), (vx, vy), (wx, wy) = flat(u), flat(v), flat(w)
+    uz, vz = up(u), up(v)
+    s2 = uz**2 + vz**2
+    n2 = G * up(np.log(th))
+    vws, de = np.sqrt(s2), np.hypot(ux - vy, vx + uy)
+    fields = dict(
+        tke=f["tke"][lo : hi + 1],
+        w=np.abs(w[mid]),
+        wgrad=np.hypot(wx, wy),
+        hvort=np.hypot(wy - vz, uz - wx),
+        vws=vws,
+        ri=-np.clip(n2 / np.maximum(s2, 1e-7), -5, 100),
+        ti1=vws * de,
+        speed=np.hypot(u[mid], v[mid]),
+    )
+    fields["def"] = de
+    near = np.s_[:, c - NEAR : c + NEAR + 1, c - NEAR : c + NEAR + 1]
+    out = [q for n in FIELDS for q in (fields[n][near].max(), fields[n].mean())]
+    uk, vk, wk = (f[n][k] for n in "uvw")
+    drop = wk - wk.mean()
+    apart = [np.mean((a[LAG:] - a[:-LAG]) ** 2) + np.mean((a[:, LAG:] - a[:, :-LAG]) ** 2) for a in (uk, vk)]
+    ground = f["zs"][c, c]
+    ridge = int(np.argmin(np.abs(zc - ground - 1500.0)))
+    rough, agl = f["zs"].std(), height - ground
+    whole = dict(
+        wsd=f["wsd"][k],
+        flux=np.hypot((uk * drop).mean(), (vk * drop).mean()),
+        wcol=f["wsd"][zc <= 12000.0].max(),
+        sf=np.sqrt(sum(apart) / 4) / (LAG * DX) ** (1 / 3),
+        orog=rough * np.hypot(f["u"][ridge], f["v"][ridge]).mean(),
+        gust=f["gust"][c - NEAR : c + NEAR + 1, c - NEAR : c + NEAR + 1].max(),
+        shallow=-agl,
+        mixed=f["hpbl"].mean() - agl,
+    )
+    return [*out, *(whole[n] for n in WHOLE), agl, rough, f["refc"].max()]
+
+
+def above_sea(f, r):
+    """An aircraft's height (m): what it reads below 18,000 ft, where altimeters are set to the pressure at the sea, if a
+    pilot gives it; else the model's height of its pressure altitude."""
+    if r["kind"] < 2 and r["alt"] < 5486:
+        return r["alt"]
+    lp = np.log(f["p"][:, HALF, HALF])
+    return float(np.interp(-np.log(pressure(r["alt"])), -lp, f["z"][:, HALF, HALF]))
+
+
+def one(job):
+    """An hour's rows with the air at each -> (table, points for the ranks)."""
+    valid, weight, rows = job
+    rng = np.random.default_rng(valid)
+    n = round(COLUMNS_DRAWN * weight)
+    j, i = (np.round(x).astype(int) for x in cell([r["lat"] for r in rows], [r["lon"] for r in rows]))
+    j = np.concatenate([j, rng.integers(HALF, NY - HALF, n)])
+    i = np.concatenate([i, rng.integers(HALF, NX - HALF, n)])
+    try:
+        with ThreadPoolExecutor(12) as pool:
+            b, lead = boxes(valid, j, i, pool)
+            far = C.lightning(rows, *C.flashes(valid, pool))
+    except (RuntimeError, AssertionError, OSError) as err:
+        print(f"  {valid}: {err}", flush=True)
+        return None
+    out = []
+    for q, (r, d) in enumerate(zip(rows, far)):
+        f = air(b, q)
+        h = above_sea(f, r)
+        got = measures(f, max(h, float(f["zs"][HALF, HALF]) + 10.0))
+        band = min(int(max(h, 0) // BAND), BANDS - 1)
+        out.append((r["kind"], r["time"], r["lat"], r["lon"], r["alt"], r["value"], r["wave"], r["storm"], valid, lead, weight, band, d, *got[-3:], *got[:-3]))  # fmt: skip
+    points = np.full((len(NAMES), BANDS, n), np.nan, np.float32)
+    for q in range(n):
+        f = air(b, len(rows) + q)
+        for k, h in enumerate((np.arange(BANDS) + rng.random(BANDS)) * BAND):
+            if h > f["zs"][HALF, HALF] + LOWEST:
+                points[:, k, q] = measures(f, h)[:-3]
+    return np.array(out, np.float64), points
+
+
+COLUMNS = (*C.REPORT, *EXTRA, *(f"i_{n}" for n in NAMES))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--part", type=int, nargs=2, default=(0, 1), metavar=("I", "N"))
+    ap.add_argument("--most", type=int, help="stop after so many hours (a trial)")
+    ap.add_argument("--others", type=int, default=OTHERS)
+    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--severe", type=Path, default=Path("severe"))
+    ap.add_argument("--edr", type=Path, nargs="+", default=[Path("edr/events.npz")])
+    ap.add_argument("--out", type=Path, default=Path("cases"))
+    a = ap.parse_args()
+    rows, sampled = C.load(a.severe, a.edr, lowest=0)
+    ok = inside(np.array([r["lat"] for r in rows]), np.array([r["lon"] for r in rows]))
+    t0 = time.time()
+    with ProcessPoolExecutor(a.workers) as ex:
+        return C.gather([r for r, k in zip(rows, ok) if k], sampled, a, lambda jobs: ex.map(one, jobs), COLUMNS, t0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

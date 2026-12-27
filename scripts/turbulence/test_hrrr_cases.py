@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""hrrr_cases.py: places on the grid, and the indices on levels that slope over a hill."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hrrr_cases as H
+
+SIDE = 2 * H.HALF + 1
+X = (np.arange(SIDE) - H.HALF) * H.DX
+
+
+def column(hill=0.0):
+    """Isothermal air at 270 K over a hill, on levels that follow it."""
+    zs = np.broadcast_to(500.0 + hill * np.exp(-((X / 15e3) ** 2)), (SIDE, SIDE)).astype(float)
+    s = np.linspace(0, 1, H.LEVELS + 1)[1:, None, None] ** 1.5
+    z = zs + s * (16e3 - zs)
+    f = dict(z=z, zs=zs, t=np.full(z.shape, 270.0), u=0.002 * z, v=np.zeros(z.shape), o=np.zeros(z.shape), tke=np.full(z.shape, 0.1))  # fmt: skip
+    f |= dict(ps=95000 * np.exp(-H.G * (zs - 500) / (H.RD * 270)), gust=zs * 0 + 9, hpbl=zs * 0 + 800, refc=zs * 0)
+    return {k: v[:, None] if v.ndim == 3 else v[None] for k, v in f.items()}
+
+
+def test_cell():
+    """The first cell, and Denver against pyproj's answer for the same grid."""
+    j, i = H.cell(21.138123, -122.719528)
+    assert abs(j) < 1e-6 and abs(i) < 1e-6
+    from pyproj import Proj
+
+    q = Proj(proj="lcc", lat_1=38.5, lat_2=38.5, lat_0=38.5, lon_0=-97.5, R=H.R)
+    x0, y0 = q(H.LON1, H.LAT1)
+    x, y = q(-104.7, 39.8)
+    assert np.allclose(H.cell(39.8, -104.7), ((y - y0) / 3000, (x - x0) / 3000), atol=1e-3)
+    assert H.inside(39.8, -104.7) and not H.inside(60.0, -150.0)
+
+
+def test_slopes():
+    """A wind that only changes with height has no deformation, however the levels slope; its Ri is N^2 / S^2."""
+    for hill in (0.0, 1500.0):
+        f = H.air(column(hill), 0)
+        got = dict(zip((*H.NAMES, *H.EXTRA), H.measures(f, 5000.0)))
+        n2 = H.G**2 * H.KAPPA / (H.RD * 270)
+        assert np.isclose(-got["ri_box"], n2 / 0.002**2, rtol=0.03), got["ri_box"]
+        assert np.isclose(got["vws_max"], 0.002, rtol=0.01) and got["def_max"] < 3e-6
+        assert got["w_max"] == 0 and got["wsd"] == 0
+        assert np.isclose(got["agl"], 4500 - hill)
+
+
+def test_heights():
+    """A pilot low down reads the height itself; an airliner's pressure height is found in the column."""
+    f = H.air(column(), 0)
+    assert H.above_sea(f, dict(kind=0, alt=2000.0)) == 2000.0
+    want = np.interp(-np.log(H.pressure(9000.0)), -np.log(f["p"][:, 15, 15]), f["z"][:, 15, 15])
+    assert np.isclose(H.above_sea(f, dict(kind=2, alt=9000.0)), want)
+
+
+if __name__ == "__main__":
+    for name, f in list(globals().items()):
+        if name.startswith("test_"):
+            f()
+            print("ok", name)

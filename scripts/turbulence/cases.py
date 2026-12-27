@@ -31,6 +31,8 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -214,23 +216,23 @@ def told(r, kind):
     return numbers | dict(kind=kind, alt=30.48 * float(r["fl"]), value=float(r["grade"]))
 
 
-def load(severe, edr):
-    """Every row there is, by kind, and the times of the EDR list's random sample."""
+def load(severe, edr, lowest=200):
+    """Every row there is from flight level `lowest` up, by kind, and the times of the EDR lists' random samples."""
     with (severe / "events.csv").open() as h:
         reports = sorted(csv.DictReader(h), key=lambda r: int(r["grade"]))
-    strongest = {r["event"]: r for r in reports if float(r["fl"]) >= 200}  # it stands for its event
+    strongest = {r["event"]: r for r in reports if float(r["fl"]) >= lowest}  # it stands for its event
     kept = [told(r, 0) for r in strongest.values()]
     with gzip.open(severe / "reports.csv.gz", "rt", newline="") as h:
         kept += [
             told(r, 1)
             for r in csv.DictReader(h)
-            if r["size"] == "large" and 200 <= float(r["fl"]) <= 450 and int(r["grade"]) < 5
+            if r["size"] == "large" and lowest <= float(r["fl"]) <= 450 and int(r["grade"]) < 5
         ]
-    z = np.load(edr)
-    for kind, p in ((2, "kept_"), (3, "some_")):
+    lists = [np.load(f) for f in edr]
+    for z, (kind, p) in product(lists, ((2, "kept_"), (3, "some_"))):
         for t, la, lo, al, e in zip(*(z[p + k] for k in ("time", "lat", "lon", "alt", "edr"))):
             kept.append(dict(kind=kind, time=t, lat=la, lon=lo, alt=al, value=e, wave=0, storm=0))
-    return [r for r in kept if SOUTH + 1 <= r["lat"] <= NORTH - 1], z["some_time"]
+    return [r for r in kept if SOUTH + 1 <= r["lat"] <= NORTH - 1], np.concatenate([z["some_time"] for z in lists])
 
 
 def hours(rows, sampled, others=OTHERS):
@@ -242,9 +244,9 @@ def hours(rows, sampled, others=OTHERS):
     return dict.fromkeys(severe, 1.0) | {int(h): rest.size / pick.size for h in pick}
 
 
-def one(job):
+def one(model, job):
     """An hour's rows with the air at each -> (table, points for the ranks)."""
-    model, valid, weight, rows = job
+    valid, weight, rows = job
     lev = np.array(LEVELS[model])
     p = 100.0 * lev
     try:
@@ -294,7 +296,40 @@ def one(job):
     return np.array(out, np.float64).reshape(len(out), -1), points
 
 
-COLUMNS = ("kind", "time", "lat", "lon", "alt", "value", "wave", "storm", "valid", "lead", "weight", "layer", "lightning_km", *CIRCUMSTANCES, *(f"i_{n}" for n in NAMES))  # fmt: skip
+REPORT = ("kind", "time", "lat", "lon", "alt", "value", "wave", "storm", "valid", "lead", "weight", "layer", "lightning_km")  # fmt: skip
+COLUMNS = (*REPORT, *CIRCUMSTANCES, *(f"i_{n}" for n in NAMES))
+
+
+def gather(rows, sampled, a, run, columns, t0):
+    """Draw the hours, have `run` read this part's as (hour, weight, rows), and write the part's file."""
+    want = hours(rows, sampled, a.others)
+    by = {h: [] for h in want}
+    for r in rows:
+        h = STEP * round(r["time"] / STEP)
+        if h in by:
+            by[h].append(r)
+    mine = sorted(want)[a.part[0] :: a.part[1]][: a.most]
+    count = np.bincount([r["kind"] for h in want for r in by[h]], minlength=4)
+    print(f"{len(want)} hours, {len(mine)} in this part; rows " + ", ".join(f"{k} {n}" for k, n in zip(KINDS, count)))
+    table, points = [], []
+    for i, got in enumerate(run([(int(h), want[h], by[h]) for h in mine if by[h]]), 1):
+        if got:
+            table.append(got[0])
+            points.append(got[1])
+        if i % 10 == 0:
+            print(f"  {i} of {len(mine)}, {time.time() - t0:.0f} s", flush=True)
+    print(f"{len(table)} of {len(mine)} hours read")
+    if not table:
+        return 1
+    a.out.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        a.out / f"part{a.part[0]:02d}.npz",
+        table=np.concatenate(table),
+        points=np.concatenate(points, axis=-1),
+        columns=np.array(columns),
+        lost=len(mine) - len(table),
+    )
+    return 0 if len(table) > 0.8 * len(mine) else 1
 
 
 def main() -> int:
@@ -305,37 +340,13 @@ def main() -> int:
     ap.add_argument("--others", type=int, default=OTHERS)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--severe", type=Path, default=Path("severe"))
-    ap.add_argument("--edr", type=Path, default=Path("edr/events.npz"))
+    ap.add_argument("--edr", type=Path, nargs="+", default=[Path("edr/events.npz")])
     ap.add_argument("--out", type=Path, default=Path("cases"))
     a = ap.parse_args()
     rows, sampled = load(a.severe, a.edr)
-    want = hours(rows, sampled, a.others)
-    by = {h: [] for h in want}
-    for r in rows:
-        h = STEP * round(r["time"] / STEP)
-        if h in by:
-            by[h].append(r)
-    mine = sorted(want)[a.part[0] :: a.part[1]][: a.most]
-    count = np.bincount([r["kind"] for h in want for r in by[h]], minlength=4)
-    print(f"{len(want)} hours, {len(mine)} in this part; rows " + ", ".join(f"{k} {n}" for k, n in zip(KINDS, count)))
-    t0, table, points = time.time(), [], []
+    t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
-        for i, got in enumerate(ex.map(one, [(a.model, int(h), want[h], by[h]) for h in mine]), 1):
-            if got:
-                table.append(got[0])
-                points.append(got[1])
-            if i % 10 == 0:
-                print(f"  {i} of {len(mine)}, {time.time() - t0:.0f} s", flush=True)
-    a.out.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        a.out / f"part{a.part[0]:02d}.npz",
-        table=np.concatenate(table),
-        points=np.concatenate(points, axis=-1),
-        columns=np.array(COLUMNS),
-        lost=len(mine) - len(table),
-    )
-    print(f"{len(table)} of {len(mine)} hours read")
-    return 0 if len(table) > 0.9 * len(mine) else 1
+        return gather(rows, sampled, a, lambda jobs: ex.map(partial(one, a.model), jobs), COLUMNS, t0)
 
 
 if __name__ == "__main__":

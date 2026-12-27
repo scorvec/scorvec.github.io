@@ -27,12 +27,15 @@ BLOCK, FOLDS, BOOT = 6, 8, 300  # days in a block; groups of blocks; resamples
 FITS = dict(EDR="EDR 0.22+", severe="severe, large jets")
 
 
-def load(folder):
+def load(folder, levels=(0, 600)):
+    """The rows between two flight levels, the names of the indices and their ranks as -log10(1 - rank)."""
     got = [np.load(f) for f in sorted(folder.glob("**/part*.npz"))]
     print(f"{len(got)} parts, hours lost {sum(int(g['lost']) for g in got)}")
     names = [str(c) for c in got[0]["columns"]]
     table = np.concatenate([g["table"] for g in got])
     points = np.sort(np.concatenate([g["points"] for g in got], axis=-1), axis=-1)
+    fl = table[:, names.index("alt")] / 30.48
+    table = table[(fl >= levels[0]) & (fl < levels[1])]
     d = {n: table[:, i] for i, n in enumerate(names)}
     index = [n[2:] for n in names if n.startswith("i_")]
     layer = d["layer"].astype(int)
@@ -40,7 +43,8 @@ def load(folder):
     for i, n in enumerate(index):
         for k in range(points.shape[1]):
             m = layer == k
-            x[m, i] = np.searchsorted(points[i, k], d[f"i_{n}"][m]) / points.shape[-1]
+            sample = points[i, k][np.isfinite(points[i, k])]  # none where the ground is higher
+            x[m, i] = np.searchsorted(sample, d[f"i_{n}"][m]) / max(sample.size, 1)
     return d, index, -np.log10(1.0005 - x)
 
 
@@ -110,9 +114,9 @@ def show(title, got):
         print(f"  {n:22s} {m:.3f}  [{lo:.3f}, {hi:.3f}]")
 
 
-def single(folder):
+def single(folder, levels):
     """One model: every index and the blends."""
-    d, index, x = load(folder)
+    d, index, x = load(folder, levels)
     rng = np.random.default_rng(0)
     w, day = d["weight"], d["time"] // 86400
     (cases, others), where, (seen, fair) = groups(d), places(d), clear(d)
@@ -149,9 +153,9 @@ def worst(v, case, null, w):
     return [round(float((v[case] >= v[o][np.searchsorted(c, q)]).mean()), 3) for q in (0.01, 0.05, 0.1, 0.2)]
 
 
-def pair(folders):
+def pair(folders, levels):
     """Two models on the same reports: the blends and TI1 of each, and the second less the first."""
-    got = [load(f) for f in folders]
+    got = [load(f, levels) for f in folders]
     names = [f.name for f in folders]
     keys = [np.column_stack([d[k] for k in ("kind", "time", "lat", "lon", "alt", "value")]) for d, _, _ in got]
     code = np.unique(np.concatenate(keys), axis=0, return_inverse=True)[1].ravel()
@@ -185,9 +189,11 @@ def pair(folders):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("folder", type=Path, nargs="+")
+    ap.add_argument("--levels", type=int, nargs=2, default=(0, 600), help="flight levels scored: from, to below")
     ap.add_argument("--out", type=Path, default=Path("score.json"))
     a = ap.parse_args()
-    a.out.write_text(json.dumps(pair(a.folder) if len(a.folder) == 2 else single(a.folder[0])))
+    got = pair(a.folder, a.levels) if len(a.folder) == 2 else single(a.folder[0], a.levels)
+    a.out.write_text(json.dumps(got))
     return 0
 
 
