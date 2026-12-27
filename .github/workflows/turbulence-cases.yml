@@ -16,6 +16,9 @@ on:
         type: choice
         options: [gfs, ifs, ifs-0p1, gdps, hrrr]
         default: gfs
+      ahead:
+        description: 'The shortest lead in hours; the longest is 9 h more'
+        default: '12'
       low:
         description: 'HRRR: the run of "Turbulence events" (band low) that holds the EDR below FL200'
         default: ''
@@ -83,13 +86,14 @@ jobs:
           MOST: ${{ inputs.most }}
           MODEL: ${{ inputs.model }}
           OTHERS: ${{ inputs.others }}
+          AHEAD: ${{ inputs.ahead }}
         run: |
           workers=3
           case "$MODEL" in
             ifs-0p1) workers=2 ;;
             gdps) workers=1 ;;
           esac
-          shared=(--others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} --out cases)
+          shared=(--ahead "$AHEAD" --others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} --out cases)
           if [ "$MODEL" = hrrr ]; then
             lists=(edr/events.npz)
             if [ -f low/events.npz ]; then lists+=(low/events.npz); fi

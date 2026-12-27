@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The air of past forecasts at every severe report from a large jet, and at ordinary flights at the same hours.
 
-DATA. Forecasts LEADS hours ahead: the GFS at 0.25 degrees (NOAA's archive on AWS), or the IFS control at 0.25 or, since
+DATA. Forecasts `ahead` to `ahead` + 9 hours ahead, from the runs of 00 and 12 UTC: the GFS at 0.25 degrees (NOAA's archive on AWS), or the IFS control at 0.25 or, since
 the autumn of 2026, 0.1 degrees (ECMWF open data, Google mirror), or the GDPS at 0.15 (ECCC, the last 50 days). Wind,
 temperature and height on the model's LEVELS and surface pressure, and the wind three hours earlier; from the GFS also
 CAPE, convective rain, the top of convective cloud and the tropopause. Pilots' reports: severe.py. Airliners' EDR:
@@ -51,7 +51,7 @@ LEVELS = {
 LEVELS |= {"ifs-0p1": LEVELS["ifs"], "gdps": LEVELS["gfs"]}
 FIRST = 4  # the layers kept start at 500 hPa
 HALF = {275, 225, 175}  # the levels in the GFS archive's second file
-LEADS = (12, 15, 18, 21)
+AHEAD = 12  # h: the shortest of the four leads, 3 h apart, that a run of every 12 h needs
 SOUTH, NORTH = 10.0, 72.0
 STEP, WITHIN = 10800, 5400  # s: between forecast hours, from a report to its hour
 OTHERS, SEED = 300, 7
@@ -89,9 +89,11 @@ def wanted(name, level, span):
         and name in ("UGRD", "VGRD", "TMP", "HGT")
     ):
         return dict(UGRD="u", VGRD="v", TMP="t", HGT="z")[name], int(m[1])
-    if name == "ACPCP" and not span.startswith("0-"):
-        hours = re.match(r"(\d+)-(\d+) hour", span)
-        return "conv_rain", int(hours[2]) - int(hours[1])
+    if name == "ACPCP" and (hours := re.match(r"(\d+)-(\d+) hour", span)):
+        start, end = int(hours[1]), int(hours[2])
+        return (
+            ("conv_rain", end - start) if start or end <= 6 else None
+        )  # past 6 h the total since the start is there too
     one = {
         ("PRES", "surface"): "ps",
         ("CAPE", "surface"): "cape",
@@ -134,12 +136,17 @@ def ifs(run, lead, grid):
     return parts
 
 
-def fields(model, valid, pool):
+def forecast(valid, ahead=AHEAD):
+    """The run whose forecast for an hour (Unix time) is `ahead` to `ahead` + 9 hours old, and its lead."""
+    t = dt.datetime.fromtimestamp(valid, dt.UTC)
+    lead = ahead + (t.hour - ahead) % 12
+    return t - dt.timedelta(hours=lead), lead
+
+
+def fields(model, valid, pool, ahead=AHEAD):
     """The forecast for an hour (Unix time) -> {u, v, t, z, and u0, v0 three hours before: (level, lat, lon), and the
     rest on (lat, lon)}, lat, lon."""
-    t = dt.datetime.fromtimestamp(valid, dt.UTC)
-    lead = LEADS[(t.hour % 12) // 3]
-    run = t - dt.timedelta(hours=lead)
+    run, lead = forecast(valid, ahead)
     if model == "gdps":
         at = dict(region=(SOUTH, NORTH, 0.0, 360.0), hour=f"{run:%H}")
         out, lat, lon = gdps(f"{run:%Y%m%d}", lead, **at)
@@ -245,14 +252,14 @@ def hours(rows, sampled, others=OTHERS):
     return dict.fromkeys(severe, 1.0) | {int(h): rest.size / pick.size for h in pick}
 
 
-def one(model, job):
+def one(model, ahead, job):
     """An hour's rows with the air at each -> (table, points for the ranks)."""
     valid, weight, rows = job
     lev = np.array(LEVELS[model])
     p = 100.0 * lev
     try:
         with ThreadPoolExecutor(12) as pool:
-            f, lat, lon, lead = fields(model, valid, pool)
+            f, lat, lon, lead = fields(model, valid, pool, ahead)
             got, full = flashes(valid, pool)
     except (RuntimeError, AssertionError, OSError) as err:
         print(f"  {valid}: {err}", flush=True)
@@ -336,6 +343,7 @@ def gather(rows, sampled, a, run, columns, t0):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", choices=tuple(LEVELS), default="gfs")
+    ap.add_argument("--ahead", type=int, default=AHEAD, help="h: the shortest lead")
     ap.add_argument("--part", type=int, nargs=2, default=(0, 1), metavar=("I", "N"))
     ap.add_argument("--most", type=int, help="stop after so many hours (a trial)")
     ap.add_argument("--others", type=int, default=OTHERS)
@@ -347,7 +355,7 @@ def main() -> int:
     rows, sampled = load(a.severe, a.edr)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
-        return gather(rows, sampled, a, lambda jobs: ex.map(partial(one, a.model), jobs), COLUMNS, t0)
+        return gather(rows, sampled, a, lambda jobs: ex.map(partial(one, a.model, a.ahead), jobs), COLUMNS, t0)
 
 
 if __name__ == "__main__":
