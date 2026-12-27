@@ -808,6 +808,22 @@ window.plotly = function () {
     <img class="fig" id="gr-obs" alt="" loading="lazy">
   </section>
 
+  <section class="card" id="dropspread-card" hidden>
+    <h2>Dropouts: did the spread warn of them?</h2>
+    <p class="note" id="ds-note"></p>
+    <img class="fig" id="ds-fig" alt="How often a run became a dropout, by fifth of the ensemble's spread">
+  </section>
+
+  <section class="card" id="dropmaps-card" hidden>
+    <h2>Dropouts: the weather and the error</h2>
+    <div class="controls">
+      <label>Region<select id="dm-region"></select></label>
+      <label>Case<select id="dm-case"></select></label>
+    </div>
+    <p class="note" id="dm-note"></p>
+    <img class="fig" id="dm-fig" alt="">
+  </section>
+
   <section class="card" id="weeks-card" hidden>
     <h2>Weeks 1–5: GEFS and GEPS</h2>
     <div class="controls">
@@ -1922,6 +1938,33 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     }
   }
 
+  // the worst day 5 forecasts of the IFS-ENS and GEFS means (scripts/verify/dropouts.py)
+  function drawDropouts(d) {
+    const rg = $("dm-region"), cs = $("dm-case"), src = name => `/assets/verification/dropouts_${name}.webp?v=${d.last}`;
+    const day = t => ymd(t.replaceAll("-", "")), span = `${d.runs.toLocaleString("en-US")} runs, ${day(d.first)} to ${day(d.last)}`;
+    ownDates("dropspread-card", span);
+    ownDates("dropmaps-card", span);
+    $("ds-note").textContent = "A dropout is a run in the worst 5% at day 5 for the season.";
+    $("ds-fig").src = src("chance");
+    fill(rg, Object.keys(d.regions), k => d.regions[k].name.replace(/^the /, ""));
+    const cases = () => fill(cs, ["mean", ...d.regions[rg.value].worst.map(c => c.init)], v => (v === "mean" ? "Average of all" : day(v)));
+    const render = () => {
+      const g = d.regions[rg.value], c = g.worst.find(x => x.init === cs.value), ms = Object.keys(g.usual);
+      $("dm-fig").src = src(c ? `case_${c.init.replaceAll("-", "")}` : rg.value);
+      $("dm-fig").alt = c ? `Weather and day 5 error of the run of ${day(c.init)}` : `Average of the ${g.cases} dropouts over ${g.name}`;
+      $("dm-note").textContent = c
+        ? `Day 5 error over ${g.name}: ${ms.map(m => `${m} ${Math.round(c.rmse[m])} m (usually ${Math.round(g.usual[m])})`).join(", ")}. ` +
+          `Its spread was higher than in ${ms.map(m => `${c.spread[m]}% of ${m} runs`).join(" and ")}.`
+        : `${g.cases} dropouts at least 5 days apart. ${g.pattern ? "Dots: significant." : "No one weather pattern stands out before them. Dots: significant."}`;
+    };
+    rg.addEventListener("change", () => { cases(); render(); });
+    cs.addEventListener("change", render);
+    rg.value = "na";
+    cases();
+    render();
+    $("dropspread-card").hidden = $("dropmaps-card").hidden = false;
+  }
+
   // what the database holds: each model's runs, from the night's figures (figs.json)
   function dbCard(figs) {
     const db = figs.database || {}, rows = [...Object.entries(db.models || {}), ...Object.entries(db.ensembles || {})];
@@ -2650,6 +2693,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   });
   fetch("/assets/verification/weeks.json").then(r => r.ok ? r.json() : null).then(wk => { if (wk) drawWeeks(wk); }).catch(() => {});
   fetch("/assets/verification/upper.json").then(r => r.ok ? r.json() : null).then(u => { if (u) drawUpper(u); }).catch(() => {});
+  fetch("/assets/verification/dropouts.json").then(r => r.ok ? r.json() : null).then(d => { if (d) drawDropouts(d); }).catch(() => {});
   fetch("/assets/verification/aircraft.json").then(r => r.ok ? r.json() : null).then(a => { if (a) drawAircraft(a); }).catch(() => {});
 
   // A short list of choices (up to seven short names) is drawn as the site's segmented buttons; the <select> stays,
@@ -2811,6 +2855,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       ["ens", "Scorecard", "one ensemble against another", "ens-card", true],
       ["ensday", "Error, spread and probabilities", "CRPS by day, rank histograms, reliability",
         [["enslead", "Error and spread", "enslead-card"], ["ensrel", "Probabilities", "ensrel-card"]], true],
+      ["dropouts", "Dropouts", "the worst day 5 forecasts, and what came before",
+        [["dropspread", "Did the spread warn?", "dropspread-card"], ["dropmaps", "Weather and error", "dropmaps-card"]], true],
       ["telecon", "Teleconnections", "AO, NAO, PNA: which way the models lean", "telecon-card"],
       ["grain", "Global rain", "against IMERG: too wet or too dry, skill, heavy days",
         [["grainmaps", "Bias maps", "grainmap-card"], ["grainscores", "Scores", "grain-card"]], true]]],

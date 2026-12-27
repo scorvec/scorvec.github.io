@@ -341,6 +341,31 @@ holds 30 events and 30 non-events, each of its points 30 cases, and a point wher
 has no interval.</p>
 </section>
 
+<section id="dropspread">
+<h3>Dropouts: the spread</h3>
+<p>Now and then a forecast fails far beyond its usual error, often in several models at once. Here a dropout is a 00Z
+run whose day 5 ensemble mean is among the worst 5% for 500&nbsp;hPa height over a region, by RMSE against ERA5, once the
+seasonal cycle of the error is taken out. The runs are every one of the IFS-ENS and GEFS in the database since March
+2024.</p>
+<p>The same runs are sorted into fifths by how far apart the members were at day 5, their spread over the region, also
+less its seasonal cycle. If spread meant nothing every bar would stand at 5% (dashed). The whiskers are 95% intervals from
+resampling blocks of ten days. With the seasons removed, day 5 errors follow a bell curve closely: dropouts are the bad
+end of ordinary variation, not a separate kind of failure, and the ensembles usually know when they are more likely.</p>
+</section>
+
+<section id="dropmaps">
+<h3>Dropouts: weather and error</h3>
+<p>The cases of each region are ranked on the two models' scores together; of runs less than five days apart only the
+worst is kept. The average map sets them against as many runs drawn at random from the same time of year, thousands of
+times. The error maps show how much larger than usual the two models' error was at days 2, 3 and 5: follow them back
+to see where it began. Dots mark cells that pass a 10% false-discovery rate over the map.</p>
+<p>The height maps, two days before the start, at the start and at day 5, are drawn only for a region where at least 2% of a
+map passes. Where they are missing the cases began in different kinds of weather, and an average would mislead.</p>
+<p>The six worst cases can be opened one by one. Colours in the top row are the height against the 1991&ndash;2020
+normal, in the bottom row each ensemble mean's day 5 forecast less what happened; the lines are the height itself every
+120&nbsp;m, in the bottom row what happened on day 5.</p>
+</section>
+
 <section id="telecon">
 <h3>Teleconnections</h3>
 <p>Each ensemble's mean index at days 1&ndash;15, from every 00Z run, against the index of ERA5 on the same day. The

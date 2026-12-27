@@ -301,7 +301,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Model verification page</p>
   <h1>How weather models are scored: verification methods</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/verification.html">Open the model verification page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Day 7 skill</a><a href="#leads">Who leads</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#aircraft">Against airliners</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#telecon">Teleconnections</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Day 7 skill</a><a href="#leads">Who leads</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#aircraft">Against airliners</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#dropspread">Dropouts: the spread</a><a href="#dropmaps">Dropouts: weather and error</a><a href="#telecon">Teleconnections</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>NOAA's GFS, ECMWF's physics model (the IFS control, the single unperturbed run of the IFS), ECMWF's AI model (AIFS)
@@ -663,6 +663,33 @@ test against no skill passes a 10% false-discovery rate over the chart and as a 
 ensemble lies on the diagonal. A curve is drawn once the sample
 holds 30 events and 30 non-events, each of its points 30 cases, and a point where the event never came, or always did,
 has no interval.</p>
+</section>
+
+<section id="dropspread">
+<h3>Dropouts: the spread</h3>
+<p class="open"><a href="/verification.html#dropspread">Open this figure</a></p>
+<p>Now and then a forecast fails far beyond its usual error, often in several models at once. Here a dropout is a 00Z
+run whose day 5 ensemble mean is among the worst 5% for 500&nbsp;hPa height over a region, by RMSE against ERA5, once the
+seasonal cycle of the error is taken out. The runs are every one of the IFS-ENS and GEFS in the database since March
+2024.</p>
+<p>The same runs are sorted into fifths by how far apart the members were at day 5, their spread over the region, also
+less its seasonal cycle. If spread meant nothing every bar would stand at 5% (dashed). The whiskers are 95% intervals from
+resampling blocks of ten days. With the seasons removed, day 5 errors follow a bell curve closely: dropouts are the bad
+end of ordinary variation, not a separate kind of failure, and the ensembles usually know when they are more likely.</p>
+</section>
+
+<section id="dropmaps">
+<h3>Dropouts: weather and error</h3>
+<p class="open"><a href="/verification.html#dropmaps">Open this figure</a></p>
+<p>The cases of each region are ranked on the two models' scores together; of runs less than five days apart only the
+worst is kept. The average map sets them against as many runs drawn at random from the same time of year, thousands of
+times. The error maps show how much larger than usual the two models' error was at days 2, 3 and 5: follow them back
+to see where it began. Dots mark cells that pass a 10% false-discovery rate over the map.</p>
+<p>The height maps, two days before the start, at the start and at day 5, are drawn only for a region where at least 2% of a
+map passes. Where they are missing the cases began in different kinds of weather, and an average would mislead.</p>
+<p>The six worst cases can be opened one by one. Colours in the top row are the height against the 1991&ndash;2020
+normal, in the bottom row each ensemble mean's day 5 forecast less what happened; the lines are the height itself every
+120&nbsp;m, in the bottom row what happened on day 5.</p>
 </section>
 
 <section id="telecon">
