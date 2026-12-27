@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Aircraft reports of turbulence set against the forecast: was it expected, and what is likely behind it.
+
+THE FORECAST. The IFS control (0.25 degrees, ECMWF open data), 3 to 14 hours ahead: indices of clear-air turbulence
+(scripts/turbulence/indices.py) in one blend, fitted to what airliners measured in two winters. A blend counts as the
+share of the sky, at that height between 20 and 62N, that looks at least as rough: 0.05 is the roughest twentieth.
+Flight level 200 and up; the blend knows nothing of thunderstorms.
+
+EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest.
+
+BEHIND IT. storm: lightning within STORM_KM and half an hour (GOES mappers). said: the pilot names a mountain wave. hills:
+rough ground whose wave, carried up to here, would leave little stability. shear: strong shear and deformation.
+
+    python scripts/aviation/expected.py fit --cases DIR                 blend.json, beside this file
+    python scripts/aviation/expected.py hours OUT --back 48             OUT/expected/<hour>.json and .png
+
+An hour's file: {valid, run, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
+FL, layer, share, behind, kind, value, type of aircraft], kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
+layers' rarity, -log10(share) x STEPS, one under another, north up.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "turbulence"))
+import cases as C
+import indices as X
+import severe as V
+from gdps_turb import logistic, pressure
+from scipy.ndimage import maximum_filter
+
+BLEND = HERE / "blend.json"
+FLAG, RAISED = 0.05, 0.20
+STORM_KM, ROUGH_M, STRONG = 60.0, 200.0, 0.90
+AHEAD = 3
+QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough end
+STEPS = 80
+LOWEST = 200
+COARSE = 2  # cells of the forecast a cell of the picture
+
+
+def rarity(rank):
+    return -np.log10(1.0005 - rank)
+
+
+def fit(folder):
+    """The blend on every report of the two winters (out of days unseen it scored as the guide says)."""
+    import score as S
+
+    d, index, x = S.load(folder, (LOWEST, 600))
+    fair = S.clear(d)[1]
+    rng = np.random.default_rng(0)
+    rough = np.flatnonzero((d["kind"] == 2) & fair)
+    flights = np.flatnonzero((d["kind"] == 3) & fair)
+    rough = rng.choice(rough, min(4000, rough.size), replace=False)
+    flights = rng.choice(flights, 4 * rough.size, p=d["weight"][flights] / d["weight"][flights].sum())
+    q = np.concatenate([rough, flights])
+    b = logistic(x[q], np.repeat([1.0, 0.0], [rough.size, flights.size]))[1]
+    points = np.concatenate([np.load(f)["points"] for f in sorted(folder.glob("**/part*.npz"))], axis=-1)
+    points = np.where(np.isfinite(points), points, np.nan)
+    table = np.moveaxis(np.nanquantile(points, QUANTILES, axis=-1), 0, -1)
+    m, s = x[q].mean(0), x[q].std(0) + 1e-9
+    sky = np.stack([total(points[:, k].T, table[:, k], (m, s, b)) for k in range(points.shape[1])])
+    body = dict(index=index, mean=m, sd=s, weights=b, table=table, sky=np.quantile(sky, QUANTILES, axis=1).T)
+    short = {k: v if k == "index" else np.vectorize(lambda z: float(f"{z:.5g}"))(v).tolist() for k, v in body.items()}
+    BLEND.write_text(json.dumps(short, separators=(",", ":")) + "\n")
+
+
+def ranks(v, table):
+    """Values (..., index) of a layer -> their ranks among the winters' air."""
+    return np.stack([np.interp(v[..., i], t, QUANTILES, left=0.0) for i, t in enumerate(table)], axis=-1)
+
+
+def total(v, table, blend):
+    m, s, b = blend
+    return b[0] + ((rarity(ranks(np.nan_to_num(v, nan=-1e9), table)) - m) / s) @ b[1:]
+
+
+def share_of_sky(v, k, blend):
+    """The share of the layer's air that looks at least as rough as values (..., index)."""
+    score = total(v, blend["table"][:, k], (blend["mean"], blend["sd"], blend["weights"]))
+    return 1 - np.interp(score, blend["sky"][k], QUANTILES, left=0.0)
+
+
+def behind(row, rank, rough):
+    """The likely cause of a report from its lightning, the pilot's words and the air's ranks."""
+    if row["far"] <= STORM_KM:
+        return "storm"
+    if row["wave"]:
+        return "said"
+    if rank["waveri"] >= STRONG and rough >= ROUGH_M:
+        return "hills"
+    return "shear" if rank["ti1"] >= STRONG else ""
+
+
+def told(out, valid):
+    """The turbulence reports within an hour and a half of a forecast hour, from the files of reports.py."""
+    rows = []
+    for h in range(-2, 2):
+        at = valid + 3600 * h
+        for layer in ("pilot", "edr"):
+            f = out / layer / f"{dt.datetime.fromtimestamp(at, dt.UTC):%Y%m%d%H}.json"
+            for r in json.loads(f.read_text())["rows"] if f.exists() else []:
+                t = at + 60 * r[0]
+                if not -C.WITHIN <= t - valid < C.WITHIN or not r[3] or r[3] < LOWEST or r[3] > 450:
+                    continue
+                if not C.SOUTH + 1 <= r[1] <= C.NORTH - 1:
+                    continue
+                x = dict(time=t, lat=r[1], lon=r[2], fl=r[3], kind=layer[0], wave=0, type="", value=r[4])
+                if layer == "pilot":
+                    grade = V.grade(r[6])
+                    if grade is None:
+                        continue
+                    x |= dict(value=grade, wave=int(bool(r[10])) if len(r) > 10 else 0, type=r[9])
+                rows.append(x)
+    return rows
+
+
+def hour(out, valid, blend):
+    from PIL import Image
+
+    p = 100.0 * np.array(C.LEVELS["ifs"])
+    rows = told(out, valid)
+    with ThreadPoolExecutor(12) as pool:
+        f, lat, lon, lead = C.fields("ifs", valid, pool, AHEAD)
+        flashes = C.flashes(valid, pool)
+    for r, d in zip(rows, C.lightning(rows, *flashes)):
+        r["far"] = d if np.isfinite(d) else 9999.0
+    got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
+    v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
+    v = maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
+    share = np.stack([share_of_sky(v[k], k, blend) for k in range(len(v))])
+    edges = [round(float(height(q)) / 30.48) for q in p[C.FIRST :]]
+    hills = maximum_filter(X.rough(X.ground(f["z"], p, f["ps"]), 7), 3, mode=("nearest", "wrap"))
+    cell, listed = lat[1] - lat[0], []
+    for r in rows:
+        k = int(np.clip(np.searchsorted(-p[C.FIRST :], -float(pressure(30.48 * r["fl"]))) - 1, 0, len(v) - 1))
+        y, x = round((r["lat"] - lat[0]) / cell), round(r["lon"] % 360 / cell) % lon.size
+        rank = dict(zip(blend["index"], ranks(v[k, y, x], blend["table"][:, k])))
+        why = behind(r, rank, hills[y, x])
+        listed.append([round((r["time"] - valid) / 60), r["lat"], r["lon"], r["fl"], k, round(float(share[k, y, x]), 4), why, r["kind"], r["value"], r["type"]])  # fmt: skip
+    picture = np.concatenate(np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)[:, ::-COARSE, ::COARSE])
+    tag = f"{dt.datetime.fromtimestamp(valid, dt.UTC):%Y%m%d%H}"
+    folder = out / "expected"
+    folder.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
+    body = dict(
+        valid=tag, lead=lead, levels=[list(q) for q in pairwise(edges)], lat=[float(lat[-1]), -COARSE * float(cell)],
+        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, rows=listed,
+    )  # fmt: skip
+    (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
+    strong = [r for r in listed if (r[8] >= 3 if r[7] == "p" else r[8] >= 0.2)]
+    print(f"{tag} ({lead} h ahead): {len(rows)} reports, {len(strong)} moderate or worse, of which flagged {sum(r[5] <= FLAG for r in strong)}, raised {sum(FLAG < r[5] <= RAISED for r in strong)}", flush=True)  # fmt: skip
+
+
+def height(pa):
+    """Metres of pressure altitude of a pressure (Pa) in the standard atmosphere."""
+    return 44330.8 * (1 - (pa / 101325) ** 0.190263) if pa > 22632 else 11000 + 6341.6 * np.log(22632 / pa)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("what", choices=("fit", "hours"))
+    ap.add_argument("out", nargs="?", type=Path)
+    ap.add_argument("--cases", type=Path)
+    ap.add_argument("--back", type=int, default=12, help="hours")
+    a = ap.parse_args()
+    if a.what == "fit":
+        fit(a.cases)
+        return 0
+    blend = {k: v if k == "index" else np.array(v) for k, v in json.loads(BLEND.read_text()).items()}
+    last = int(dt.datetime.now(dt.UTC).timestamp() + C.WITHIN) // C.STEP * C.STEP
+    lost, hours = 0, range(last, last - 3600 * a.back, -C.STEP)
+    for valid in hours:
+        try:
+            hour(a.out, valid, blend)
+        except (RuntimeError, AssertionError, OSError) as err:
+            lost += 1
+            print(f"::warning::expected turbulence, {valid}: {err}", flush=True)
+    return int(lost == len(hours))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

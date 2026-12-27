@@ -36,6 +36,7 @@ sys.path[:0] = [str(HERE.parent / d) for d in ("turbulence", "skewt")]
 import edr_events as E
 import mirror_aircraft as A
 import pireps as P
+import severe as V
 
 OPEN_H = 48  # the archive's hold on airlines' data
 KEEP_H = 96
@@ -56,7 +57,8 @@ def start(tag):
 
 
 def pilot(got):
-    """{hour: rows} of NOAA's reports: [min, lat, lon, FL, base, top, turbulence, icing, wind shear, type of aircraft]."""
+    """{hour: rows} of NOAA's reports: [min, lat, lon, FL, base, top, turbulence, icing, wind shear, type of aircraft,
+    a mountain wave named]."""
     out = defaultdict(dict)
     for x in got:
         words = [x.get(k) or "" for k in WORDS]
@@ -68,6 +70,7 @@ def pilot(got):
         level = level if level else next((e for e in ends if e), None)
         kind = "" if x["pirepType"] == "AIREP" else (x.get("acType") or "")[:4]
         tag = hour_of(x["obsTime"])
+        named = int(bool(V.WAVE.search((x.get("rawOb") or "").upper())))
         row = [
             int(x["obsTime"] % 3600 // 60),
             round(x["lat"], 2),
@@ -77,6 +80,7 @@ def pilot(got):
             *words,
             shear,
             kind,
+            named,
         ]
         out[tag][json.dumps(row)] = row  # a report sent twice counts once
     return {tag: sorted(rows.values(), key=lambda r: r[0]) for tag, rows in out.items()}

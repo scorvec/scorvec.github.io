@@ -1,7 +1,7 @@
 name: Aviation reports
 
-# scripts/aviation/reports.py: pilot reports, airliners' measured turbulence and AMDAR temperatures and winds by the hour,
-# as an artifact.
+# scripts/aviation/reports.py: pilot reports, airliners' measured turbulence and AMDAR temperatures and winds by the hour;
+# scripts/aviation/expected.py: the turbulence among them against the forecast. As an artifact.
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +15,10 @@ on:
         description: "Hours of AMDAR messages"
         default: "12"
 
+      expected:
+        description: "Hours of reports set against the forecast"
+        default: "12"
+
 permissions:
   contents: read
 
@@ -24,7 +28,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
     steps:
@@ -32,20 +36,28 @@ jobs:
         with:
           sparse-checkout: |
             scripts/aviation
+            scripts/geps
+            scripts/lib
             scripts/skewt
             scripts/turbulence
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install --quiet numpy netCDF4 eccodes
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow
       - run: python scripts/aviation/test_reports.py
+      - run: python scripts/aviation/test_expected.py
       - name: Read the reports
         env:
           MADIS: ${{ inputs.madis }}
           PILOT: ${{ inputs.pilot }}
           AMDAR: ${{ inputs.amdar }}
         run: python -u scripts/aviation/reports.py aviation --madis "$MADIS" --pilot "$PILOT" --amdar "$AMDAR" 2> >(grep -v ECCODES >&2)
+      - name: Set them against the forecast
+        env:
+          BACK: ${{ inputs.expected }}
+        run: python -u scripts/aviation/expected.py hours aviation --back "$BACK" 2> >(grep -v ECCODES >&2)
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: aviation
           path: aviation
