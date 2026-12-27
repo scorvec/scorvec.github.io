@@ -88,8 +88,8 @@ def decode(body):
         eccodes.codes_release(g)
 
 
-def boxes(valid, rows, cols, pool):
-    """{field: (level, place, y, x)} and {surface field: (place, y, x)} round each place, and the lead (h)."""
+def listed(valid):
+    """The file valid then, its lead (h) and [((field, level or None), bytes)] of what is read from it."""
     t = dt.datetime.fromtimestamp(valid, dt.UTC)
     lead = C.LEADS[(t.hour % 12) // 3]
     run = t - dt.timedelta(hours=lead)
@@ -106,19 +106,23 @@ def boxes(valid, rows, cols, pool):
             parts.append(((VARS[x[3]], int(m[1]) - 1), (int(x[1]), end)))
         elif (x[3], x[4]) in SURFACE:
             parts.append(((SURFACE[x[3], x[4]], None), (int(x[1]), end)))
+    if len(parts) != LEVELS * len(VARS) + len(SURFACE):
+        raise RuntimeError(f"{len(parts)} fields in {url}")
+    return url, lead, parts
+
+
+def boxes(valid, rows, cols, pool):
+    """{field: (level, place, y, x)} and {surface field: (place, y, x)} round each place, and the lead (h)."""
+    url, lead, parts = listed(valid)
     span = np.arange(-HALF, HALF + 1)
     j, i = rows[:, None, None] + span[None, :, None], cols[:, None, None] + span[None, None, :]
     out = {k: np.empty((LEVELS, *np.broadcast_shapes(j.shape, i.shape)), np.float32) for k in VARS.values()}
-    got = 0
     for (k, q), body in pool.map(lambda p: (p[0], C.get(url, p[1])), parts):
         a = decode(body)[j, i]
         if q is None:
             out[k] = a
         else:
             out[k][q] = a
-        got += 1
-    if got != LEVELS * len(VARS) + len(SURFACE):
-        raise RuntimeError(f"{got} fields in {url}")
     return out, lead
 
 
@@ -134,15 +138,8 @@ def air(b, p):
     return f
 
 
-def measures(f, height):
-    """Every index at a height (m above the sea) over the middle of the box -> values in the order of NAMES, EXTRA."""
-    c = HALF
-    zc = f["z"][:, c, c]
-    k = int(np.clip(np.argmin(np.abs(zc - height)), 1, LEVELS - 2))
-    on = np.flatnonzero(np.abs(zc - height) <= REACH)
-    lo, hi = max(min(k, *on), 1) if on.size else k, min(max(k, *on), LEVELS - 2) if on.size else k
-    s = slice(lo - 1, hi + 2)
-    u, v, w, z, th = (f[n][s] for n in ("u", "v", "w", "z", "theta"))
+def local(u, v, w, z, th, tke):
+    """{name: values} of FIELDS on every level but the first and last of those given."""
     mid = slice(1, -1)
     dz = np.maximum(z[2:] - z[:-2], 10.0)
 
@@ -162,7 +159,7 @@ def measures(f, height):
     n2 = G * up(np.log(th))
     vws, de = np.sqrt(s2), np.hypot(ux - vy, vx + uy)
     fields = dict(
-        tke=f["tke"][lo : hi + 1],
+        tke=tke[mid],
         w=np.abs(w[mid]),
         wgrad=np.hypot(wx, wy),
         hvort=np.hypot(wy - vz, uz - wx),
@@ -171,7 +168,18 @@ def measures(f, height):
         ti1=vws * de,
         speed=np.hypot(u[mid], v[mid]),
     )
-    fields["def"] = de
+    return fields | {"def": de}
+
+
+def measures(f, height):
+    """Every index at a height (m above the sea) over the middle of the box -> values in the order of NAMES, EXTRA."""
+    c = HALF
+    zc = f["z"][:, c, c]
+    k = int(np.clip(np.argmin(np.abs(zc - height)), 1, LEVELS - 2))
+    on = np.flatnonzero(np.abs(zc - height) <= REACH)
+    lo, hi = max(min(k, *on), 1) if on.size else k, min(max(k, *on), LEVELS - 2) if on.size else k
+    s = slice(lo - 1, hi + 2)
+    fields = local(*(f[n][s] for n in ("u", "v", "w", "z", "theta", "tke")))
     near = np.s_[:, c - NEAR : c + NEAR + 1, c - NEAR : c + NEAR + 1]
     out = [q for n in FIELDS for q in (fields[n][near].max(), fields[n].mean())]
     uk, vk, wk = (f[n][k] for n in "uvw")
