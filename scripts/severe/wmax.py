@@ -6,16 +6,20 @@
 An hour counts as a severe environment by the criteria of Taszarek et al. (2020, J. Climate 33, 10263-10286): WMAXSHEAR
 above WMS_MIN, CAPE above CAPE_MIN and shear above SHEAR_MIN. They took the CAPE of a parcel mixed over the lowest 500 m;
 ECMWF's open data has the most-unstable parcel's only, which is never the smaller, so the criteria are met more easily
-here.
+here. The ingredients alone cover much of the tropics on most days, so the main map also asks for storms in the model,
+by the convective rain the same group's global study asks of a thunderstorm environment (Taszarek et al. 2021, npj Clim.
+Atmos. Sci. 4, 35): RAIN_MIN, there over an hour, here the mean of the STEP hours that begin or end with the severe
+state, which is harder to reach.
 
-From the Google Cloud mirror of ECMWF's open data only, 0.25 deg, every STEP hours: most-unstable CAPE, the 10 m wind
-and the wind at LEVELS, of the 50 perturbed members and of the IFS control (which the ensemble files leave out). The
+From the Google Cloud mirror of ECMWF's open data only, 0.25 deg, every STEP hours: most-unstable CAPE, convective
+rain, the 10 m wind and the wind at LEVELS, of the 50 perturbed members and of the IFS control (which the ensemble files leave out). The
 wind 6 km above the ground is interpolated in ln p between LEVELS, at the pressure the standard atmosphere has 6 km
 above the model's surface: the 500 hPa wind in its place is good near sea level only (ERA5, 21 days of July-August 2026:
 correlation 0.99 below 50 m, 0.83 and 28 % too little shear at 1000-1500 m). Ground above HIGH_M is left out, since its
 6 km lies above the last level.
 
 A day is the four states 06, 12, 18 and 24 UTC. Drawn for each day and region (REGIONS), W<day-1>.webp:
+    wmax_storms_<region>/    the share of the members with convective rain in a severe environment
     wmax_chance_<region>/    the share of the members with a severe environment at any of the four
     wmax_median_<region>/    the members' median of the day's highest WMAXSHEAR
     wmax_control_<region>/   the control's highest WMAXSHEAR
@@ -48,13 +52,15 @@ import subx_maps as SM
 SOURCES = ["google"]
 DAYS, STEP = 10, 6
 LEVELS = (500, 400, 300)  # hPa, downward in pressure
-MEMBERS, MIN_MEMBERS, BATCH = 50, 45, 10
+MEMBERS, BATCH = 50, 10
 WMS_MIN, CAPE_MIN, SHEAR_MIN = 500.0, 150.0, 10.0  # m2 s-2, J/kg, m/s
+RAIN_MIN = 0.25  # mm/h
 DEPTH, HIGH_M = 6000.0, 3100.0
 SOUTH = -62.0
 LAT = 90.0 - 0.25 * np.arange(round((90.0 - SOUTH) / 0.25) + 1)
+LAT_TROPICS = np.abs(LAT) <= 30.0
 NOT_SET = 9999.0  # GRIB's missing value: a column without an unstable parcel
-SURFACE = ("mucape", "10u", "10v")
+SURFACE = ("mucape", "10u", "10v", "cp")
 KEYS = (*((p, None) for p in SURFACE), *((c, lev) for lev in LEVELS for c in "uv"))
 ANIM = Path(os.environ.get("SST_SITE_ROOT", ROOT)) / "assets" / "sst" / "anim"
 
@@ -72,7 +78,8 @@ REGIONS = {
     "aus": dict(label="Australia and New Zealand", extent=(108, 180, -48, -5), central=144, **_REGIONAL),
 }
 SHOWS = {
-    "chance": "Chance of a severe-storm environment",
+    "storms": "Chance of storms in a severe environment",
+    "chance": "Chance of a severe environment, storms or not",
     "median": "WMAXSHEAR, members' median",
     "control": "WMAXSHEAR, IFS control",
 }
@@ -134,7 +141,7 @@ def ground(date, wire):
 
 
 def states(date, step, wire):
-    """(member, fields by KEYS) of one step: the control (0), then every perturbed member that has them all."""
+    """(member, fields by KEYS) of one step: the control (0), then the perturbed members."""
     ((rel, idx),) = rf.oper_files(date, "00", "ifs", step, sources=SOURCES)
     want = [e for e in idx if _key(e) in KEYS]
     if len(want) != len(KEYS):
@@ -145,7 +152,7 @@ def states(date, step, wire):
         if e.get("type") == "pf" and _key(e) in KEYS:
             held.setdefault(int(e["number"]), []).append(e)
     full = sorted(m for m, es in held.items() if len(es) == len(KEYS))
-    if len(full) < MIN_MEMBERS:
+    if len(full) != MEMBERS:
         raise RuntimeError(f"step {step}: {len(full)} complete perturbed members")
     rel = rf.path_for(date, "00", "ifs", step, "ef") + ".grib2"
     for i in range(0, len(full), BATCH):
@@ -156,26 +163,28 @@ def states(date, step, wire):
             yield m, dict(zip(map(_key, es[k]), got[k]))
 
 
-def one_day(date, day, w, high, wire):
-    """{show: (lat, lon)} of a day, and the number of perturbed members in it."""
+def one_day(date, day, w, high, before, wire):
+    """{show: (lat, lon)} of a day. before: every member's severe points and rain since the start of the run at the
+    state the day begins with, moved on to the one it ends with."""
     shape = (MEMBERS + 1, *high.shape)
-    peak, severe, seen = np.zeros(shape, np.float32), np.zeros(shape, bool), np.zeros(MEMBERS + 1, int)
-    steps = range(24 * (day - 1) + STEP, 24 * day + 1, STEP)
-    for step in steps:
+    peak = np.zeros(shape, np.float32)
+    severe, storm = np.zeros(shape, bool), np.zeros(shape, bool)
+    for step in range(24 * (day - 1) + STEP, 24 * day + 1, STEP):
         for m, f in states(date, step, wire):
             wms, bad = index(f, w)
+            rain = f[("cp", None)] * 1000.0  # m to mm
+            wet = rain - before["rain"][m] > RAIN_MIN * STEP
             np.maximum(peak[m], wms, out=peak[m])
             severe[m] |= bad
-            seen[m] += 1
-    ens = np.flatnonzero(seen[1:] == len(steps)) + 1
-    if len(ens) < MIN_MEMBERS:
-        raise RuntimeError(f"day {day}: {len(ens)} perturbed members with every state")
+            storm[m] |= wet & (bad | before["severe"][m])
+            before["severe"][m], before["rain"][m] = bad, rain
     out = {
-        "chance": 100.0 * severe[ens].mean(axis=0),
-        "median": np.median(peak[ens], axis=0),
+        "storms": 100.0 * storm[1:].mean(axis=0),
+        "chance": 100.0 * severe[1:].mean(axis=0),
+        "median": np.median(peak[1:], axis=0),
         "control": peak[0],
     }
-    return {k: np.where(high, np.nan, v).astype(np.float32) for k, v in out.items()}, len(ens)
+    return {k: np.where(high, np.nan, v).astype(np.float32) for k, v in out.items()}
 
 
 # ── frames ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -198,16 +207,17 @@ def frame(job):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    show, region, day, field, init, members, path = job
+    show, region, day, field, init, path = job
     house.apply()
     dom = REGIONS[region]
-    levels = SHARE_LEV if show == "chance" else WMS_LEV
+    share = show in ("storms", "chance")
+    levels = SHARE_LEV if share else WMS_LEV
     keep = SM.in_view(LAT, dom)
     fig, ax, cax = SM.loop_figure(dom)
     ax.set_facecolor("#cfccc5")  # the ground left out
     mesh = SM.panel(ax, LAT[keep], np.arange(0, 360, 0.25), field[keep], dom, levels, colours(levels))
     valid = init + dt.timedelta(days=day - 1)
-    model = "IFS control" if show == "control" else f"IFS-ENS, {members} members"
+    model = "IFS control" if show == "control" else f"IFS-ENS, {MEMBERS} members"
     ax.set_title(
         f"{dom['label']} — {SHOWS[show]}\n{model}, init {init:%b %d} 00Z · day {day}, {valid:%a %d %b}",
         fontsize=11,
@@ -217,7 +227,7 @@ def frame(job):
     )
     cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=levels)
     cb.ax.xaxis.set_label_position("top")
-    cb.set_label("% of members" if show == "chance" else "m² s⁻², the day's highest of four states", fontsize=9)
+    cb.set_label("% of members" if share else "m² s⁻², the day's highest of four states", fontsize=9)
     cb.ax.tick_params(labelsize=7.5, pad=1.5)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=dom["dpi"], facecolor="white", pil_kwargs={"quality": 70, "method": 6})
@@ -225,8 +235,25 @@ def frame(job):
     return path.stat().st_size
 
 
+def card(field, path: Path):
+    """The homepage card's picture: South America's chance, square and without words."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    dom = dict(REGIONS["sam"], extent=(-82, -34, -45, 3))
+    keep = SM.in_view(LAT, dom)
+    fig = plt.figure(figsize=(4.8, 4.8))
+    ax = fig.add_axes([0, 0, 1, 1], projection=SM.projection(dom))
+    ax.set_facecolor("#cfccc5")
+    SM.panel(ax, LAT[keep], np.arange(0, 360, 0.25), field[keep], dom, SHARE_LEV, colours(SHARE_LEV))
+    fig.savefig(path, dpi=100, pil_kwargs={"quality": 80, "method": 6})
+    plt.close(fig)
+
+
 def draw(days: dict, init: dt.datetime, out: Path, procs: int, meta: dict):
-    """Every loop's frames and the manifest from {day: (fields, members)}."""
+    """Every loop's frames and the manifest from {day: fields}."""
     jobs, regions = [], {}
     for show, name in SHOWS.items():
         for region, dom in REGIONS.items():
@@ -234,10 +261,10 @@ def draw(days: dict, init: dt.datetime, out: Path, procs: int, meta: dict):
             for old in (out / rid).glob("W*.webp"):
                 old.unlink()
             frames = []
-            for i, (day, (fields, members)) in enumerate(sorted(days.items())):
+            for i, (day, fields) in enumerate(sorted(days.items())):
                 valid = init + dt.timedelta(days=day - 1)
                 fn = f"W{day - 1}.webp"
-                jobs.append((show, region, day, fields[show], init, members, out / rid / fn))
+                jobs.append((show, region, day, fields[show], init, out / rid / fn))
                 frames.append(
                     {"idx": i, "file": fn, "date": f"{valid:%Y-%m-%d}", "label": f"day {day} · {valid:%a %b %d}"}
                 )
@@ -245,7 +272,7 @@ def draw(days: dict, init: dt.datetime, out: Path, procs: int, meta: dict):
     SM.fetch_features()
     with mp.get_context("fork").Pool(procs) as pool:
         size = sum(pool.imap_unordered(frame, jobs, chunksize=2))
-    doc = {"ver": int(time.time()), "init": f"{init:%Y-%m-%dT%HZ}", "default": "wmax_chance_glb", **meta}
+    doc = {"ver": int(time.time()), "init": f"{init:%Y-%m-%dT%HZ}", "default": "wmax_storms_glb", **meta}
     (out / "wmax_manifest.json").write_text(json.dumps(doc | {"regions": regions}, separators=(",", ":")))
     print(f"  {len(jobs)} frames, {size / 1e6:.0f} MB", flush=True)
 
@@ -256,18 +283,27 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=DAYS)
     ap.add_argument("--procs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--out", type=Path, default=ANIM)
+    ap.add_argument("--card", type=Path, help="also draw the homepage card's picture here")
     a = ap.parse_args()
     t0, wire = time.time(), {}
     z = ground(a.date, wire)
     w, high = top_weights(z), z > HIGH_M
+    shape = (MEMBERS + 1, *z.shape)
+    before = {"severe": np.zeros(shape, bool), "rain": np.zeros(shape, np.float32)}
     days = {}
     for day in range(1, a.days + 1):
-        days[day] = one_day(a.date, day, w, high, wire)
-        top = np.nanmax(days[day][0]["chance"])
-        print(f"  day {day}: {days[day][1]} members, chance to {top:.0f} %, {time.time() - t0:.0f} s", flush=True)
-    meta = {"members": min(n for _, n in days.values()), "download_MB": round(sum(wire.values()) / 1e6)}
+        days[day] = one_day(a.date, day, w, high, before, wire)
+        cover = [100 * np.nanmean(days[day][k][LAT_TROPICS] >= 50) for k in ("storms", "chance")]
+        print(
+            f"  day {day}: 30S-30N at 50 % or more, storms {cover[0]:.1f} %, environment {cover[1]:.1f} %, "
+            f"{time.time() - t0:.0f} s",
+            flush=True,
+        )
+    meta = {"members": MEMBERS, "download_MB": round(sum(wire.values()) / 1e6)}
     print(f"  {meta['download_MB']} MB fetched in {time.time() - t0:.0f} s", flush=True)
     draw(days, dt.datetime.strptime(a.date, "%Y%m%d"), a.out, a.procs, meta)
+    if a.card:
+        card(days[min(2, a.days)]["storms"], a.card)
     return 0
 
 

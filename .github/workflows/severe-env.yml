@@ -17,6 +17,10 @@ on:
         description: 'redraw even when the page already shows this run'
         type: boolean
         default: false
+      card:
+        description: "also redraw the homepage card's picture"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -85,7 +89,7 @@ jobs:
         if: steps.plan.outputs.go == 'true'
         run: |
           python scripts/severe/test_wmax.py
-          python scripts/severe/wmax.py --date ${{ steps.plan.outputs.date }}
+          python scripts/severe/wmax.py --date ${{ steps.plan.outputs.date }} ${{ inputs.card && '--card assets/site/cards/circulation_wmax.webp' || '' }}
       - name: Publish frames
         if: steps.plan.outputs.go == 'true'
         env:
@@ -97,12 +101,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          OUT=assets/sst/anim/wmax_manifest.json
-          SNAP=$(mktemp -d); cp "$OUT" "$SNAP/manifest.json"
+          OUTS="assets/sst/anim/wmax_manifest.json ${{ inputs.card && 'assets/site/cards/circulation_wmax.webp' || '' }}"
+          SNAP=$(mktemp -d); tar cf "$SNAP/outs.tar" $OUTS
           for i in 1 2 3 4 5; do
             if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
             git reset -q --hard origin/main
-            cp "$SNAP/manifest.json" "$OUT"; git add "$OUT"
+            tar xf "$SNAP/outs.tar"; git add $OUTS
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -q -m "Severe-storm environments (IFS-ENS): ${{ steps.plan.outputs.date }} 00Z"
             if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
