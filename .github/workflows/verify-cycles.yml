@@ -1,8 +1,8 @@
 name: Verification, every cycle's runs
 
-# Every 00, 06, 12 and 18Z run of GFS, IFS, AIFS and the GEFS mean (scripts/verify/cycles.py), in release
-# verify-cycles-v1, a file per model and month. The daily run makes the newest month again, and the one before while
-# ERA5 still lacks some of it; a dispatch with a first month fills the months the release lacks.
+# Every 00, 06, 12 and 18Z run of GFS, IFS, AIFS and the means of GEFS, IFS-ENS and AIFS-ENS (scripts/verify/cycles.py),
+# in release verify-cycles-v1, a file per model and month. The daily run makes the newest month again, and the one before
+# while ERA5 still lacks some of it; a dispatch with a first month fills the months the release lacks.
 on:
   schedule:
   - cron: '20 9 * * *'
@@ -54,12 +54,13 @@ jobs:
               d = (d + dt.timedelta(32)).replace(day=1)
           jobs = []
           for what, stem, since in (("GFS", "cyc-gfs", "202403"), ("IFS", "cyc-ifs", "202403"), ("GEFS", "cyc-gefs", "202403"),
-                                    ("AIFS", "cyc-aifs", "202503"), ("truth", "era5", "202403")):
+                                    ("AIFS", "cyc-aifs", "202503"), ("IFS-ENS", "cyc-ifsens", "202403"),
+                                    ("AIFS-ENS", "cyc-aifsens", "202507"), ("truth", "era5", "202403")):
               due = [m for m in months if m >= since and (m in fresh or f"{stem}_{m}.npz" not in have)]
               run = []
               for m in due:  # up to three months in a row to a job
                   y, k = divmod(int(m[:4]) * 12 + int(m[4:]) - 2, 12)
-                  if run and run[-1] == f"{y}{k + 1:02d}" and len(run) < 3:
+                  if run and run[-1] == f"{y}{k + 1:02d}" and len(run) < (1 if what == "IFS-ENS" else 3):
                       run.append(m)
                   else:
                       if run:
