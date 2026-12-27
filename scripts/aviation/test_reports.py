@@ -3,6 +3,8 @@
 
 import datetime as dt
 import json
+import tempfile
+from pathlib import Path
 
 import numpy as np
 import reports as R
@@ -25,7 +27,7 @@ def test_pilot():
 
 
 def air(n, **more):
-    a = {k: np.zeros(n) for k in ("edr", "lat", "lon", "ft", "t", "ws", "wd")}
+    a = {k: np.zeros(n) for k in ("edr", "lat", "lon", "ft")}
     return a | dict(time=np.full(n, T0 + 120), plane=np.array([str(i) for i in range(n)])) | more
 
 
@@ -37,17 +39,26 @@ def test_edr():
     assert R.edr_rows("2026010106", stuck) == []
 
 
-def test_air():
-    """one of a box, a report with a wind before one without; no names"""
-    a = air(3, ws=np.array([np.nan, 10.0, 20.0]), lat=np.array([0.1, 0.2, 40.0]))
-    rows = R.air_rows("2026010106", a, "m")
-    assert [r[6] for r in rows] == [19, 39] and rows[0][0] == 2
-
-
 def test_due():
     now = dt.datetime(2026, 1, 5, 6, 30, tzinfo=dt.UTC)
     got = R.due({"2026010305"}, now, 3)
     assert [f"{h:%Y%m%d%H}" for h in got] == ["2026010304", "2026010303", "2026010302"]
+
+
+def test_save_and_expire():
+    """an hour with nothing new keeps its stamp; an old one goes"""
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)
+        R.save(out, "pilot", "2026010106", [[1]])
+        R.NOW += dt.timedelta(hours=1)
+        f = out / "pilot/2026010106.json"
+        was = f.read_text()
+        R.save(out, "pilot", "2026010106", [[1]])
+        assert f.read_text() == was
+        R.save(out, "pilot", "2026010106", [[1], [2]])
+        assert f.read_text() != was
+        R.save(out, "pilot", "2026010206", [])
+        assert R.expire(out, "pilot", "2026010200") == ["2026010206"] and not f.exists()
 
 
 if __name__ == "__main__":

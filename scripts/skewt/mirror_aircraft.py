@@ -258,9 +258,8 @@ def listed() -> list:
             return out
 
 
-def reports(blob: bytes, cruise: bool = False) -> list:
-    """[(aircraft, way, time, la, lo, level)] of the climbing and descending reports in a message, and with `cruise` of
-    every other one that gives a temperature."""
+def reports(blob: bytes) -> list:
+    """[(aircraft, way, time, la, lo, level)] of the climbing and descending reports in a message."""
     import eccodes as ec
 
     out, at = [], blob.find(b"BUFR")
@@ -296,7 +295,7 @@ def reports(blob: bytes, cruise: bool = False) -> list:
                        column("longitude"), column("flightLevel", "height"), column("airTemperature"),
                        column("dewpointTemperature"), column("windDirection"), column("windSpeed"))  # fmt: skip
             for name, phase, t, la, lo, alt, temp, dew, wd, ws in rows:
-                if None in (*t, la, lo, alt, temp) or not (cruise or (name and phase in UP | DOWN)):
+                if None in (*t, la, lo, alt, temp) or not (name and phase in UP | DOWN):
                     continue
                 level = dict(
                     alt=alt, t=temp - 273.15, td=None if dew is None else dew - 273.15, wd=wd, ws=ws, la=la, lo=lo

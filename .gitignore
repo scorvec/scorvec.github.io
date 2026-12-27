@@ -309,3 +309,5 @@ assets/sst/anim/.aifs_anim.lock
 scripts/monthly/data/c3s_em/
 # the deploy artifact (scripts/site/build_site.py)
 _site/
+# turbulence reports against the forecast (scripts/aviation; on the frames store)
+assets/aviation/

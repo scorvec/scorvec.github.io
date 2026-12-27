@@ -1,23 +1,23 @@
-name: Aviation reports
+name: Turbulence reports against the forecast
 
-# scripts/aviation/reports.py: pilot reports, airliners' measured turbulence and AMDAR temperatures and winds by the hour;
-# scripts/aviation/expected.py: the turbulence among them against the forecast. As an artifact.
+# aviation.html: pilot reports and airliners' measured turbulence of the last four days (scripts/aviation/reports.py) set
+# against the IFS forecast (scripts/aviation/expected.py). Everything goes to the frames store; only the homepage card's
+# picture is committed, when `card` asks for it.
 on:
+  schedule:
+    - cron: '14,44 * * * *'
   workflow_dispatch:
     inputs:
-      madis:
-        description: "Hours of the MADIS archive"
-        default: "24"
       pilot:
-        description: "Hours of pilot reports"
-        default: "24"
-      amdar:
-        description: "Hours of AMDAR messages"
-        default: "12"
-
-      expected:
-        description: "Hours of reports set against the forecast"
-        default: "12"
+        description: "Hours of pilot reports to ask for"
+        default: "4"
+      madis:
+        description: "Most hours of measured turbulence to fetch"
+        default: "8"
+      card:
+        description: "Also redraw the homepage card picture"
+        type: boolean
+        default: false
       sky:
         description: "Instead: how much of the sky is as rough as a score, from this many hours of the two winters"
         default: ""
@@ -31,14 +31,24 @@ permissions:
 
 concurrency:
   group: aviation-${{ inputs.sky && 'sky' || 'reports' }}
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
 
 jobs:
   build:
     if: ${{ !inputs.sky }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
     env:
-      PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+      FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+      FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+      FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+      FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+      FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,36 +56,48 @@ jobs:
             scripts/aviation
             scripts/geps
             scripts/lib
-            scripts/skewt
             scripts/turbulence
+            assets/records
+            assets/site/cards
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
       - run: python scripts/aviation/test_reports.py
       - run: python scripts/aviation/test_expected.py
+      - name: The days so far
+        run: python scripts/lib/frames_store.py seed assets/aviation
       - name: Read the reports
         env:
-          MADIS: ${{ inputs.madis }}
-          PILOT: ${{ inputs.pilot }}
-          AMDAR: ${{ inputs.amdar }}
-        run: python -u scripts/aviation/reports.py aviation --madis "$MADIS" --pilot "$PILOT" --amdar "$AMDAR" 2> >(grep -v ECCODES >&2)
+          PILOT: ${{ inputs.pilot || '4' }}
+          MADIS: ${{ inputs.madis || '8' }}
+        run: python -u scripts/aviation/reports.py assets/aviation --pilot "$PILOT" --madis "$MADIS" || echo "::warning::no pilot reports read"
       - name: Set them against the forecast
-        env:
-          BACK: ${{ inputs.expected }}
-        run: python -u scripts/aviation/expected.py hours aviation --back "$BACK" 2> >(grep -v ECCODES >&2)
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: aviation
-          path: aviation
-          retention-days: 7
+        run: python -u scripts/aviation/expected.py hours assets/aviation 2> >(grep -v ECCODES >&2)
+      - name: Publish
+        run: python scripts/lib/frames_store.py sync assets/aviation
+      - name: The homepage card
+        if: ${{ inputs.card }}
+        run: |
+          pip install --quiet matplotlib
+          python scripts/aviation/aviation_card.py assets/aviation assets/records/world.json "$RUNNER_TEMP/aviation.webp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/aviation.webp" assets/site/cards/aviation.webp
+            git add assets/site/cards/aviation.webp
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "data update: aviation card"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1
   sky:
     if: ${{ inputs.sky }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
     steps:
       - uses: actions/checkout@v7
         with:

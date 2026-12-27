@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""What aircraft report, hour by hour, for the aviation reports map.
+"""What aircraft report of turbulence, hour by hour, for the page that sets it against the forecast.
 
   * `pilot`: pilot reports with a word on turbulence, icing or low-level wind shear, those of none included. NOAA's
     Aviation Weather Center, within minutes.
-  * `edr`: the turbulence airliners measure (eddy dissipation rate, m2/3 s-1), and `air`, their temperature and wind.
-    NOAA's public MADIS archive: open once 48 hours old, so an hour is asked for only when all of it is.
-  * `air` again: the AMDAR reports Japan, Korea, Hong Kong and New Zealand share as core data on the WMO's exchange, within
-    the hour or so.
+  * `edr`: the turbulence airliners measure (eddy dissipation rate, m2/3 s-1). NOAA's public MADIS archive: open once 48
+    hours old, so an hour is asked for only when all of it is.
 
-THINNED. Every EDR of EDR_ALL or more is kept and, of the calmer ones, the strongest in each box of an hour; of the
-temperatures and winds one in each (coarser) box. No aircraft, flight or airline identifier is written: a position report
-gives its flight number where a pilot report gives the type of aircraft, so its type is left empty.
+THINNED. Every EDR of EDR_ALL or more is kept and, of the calmer ones, the strongest in each box of an hour. No aircraft,
+flight or airline identifier is written: a position report gives its flight number where a pilot report gives the type of
+aircraft, so its type is left empty.
 
 Files: OUT/<layer>/<YYYYMMDDHH>.json, {made, rows}, a row starting [minutes from the hour, lat, lon, flight level], and
-OUT/hours.json, {made, open: hours MADIS holds back, layers: {layer: [hours]}}.
+OUT/hours.json, {made, layers: {layer: [hours]}}. What is older than KEEP_H is deleted.
 
-    python scripts/aviation/reports.py OUT [--madis 24] [--pilot 3]
+    python scripts/aviation/reports.py OUT [--madis 8] [--pilot 4]
 """
 
 from __future__ import annotations
@@ -24,7 +22,6 @@ import argparse
 import datetime as dt
 import json
 import sys
-import urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -32,20 +29,20 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / d) for d in ("turbulence", "skewt")]
+sys.path.insert(0, str(HERE.parent / "turbulence"))
 import edr_events as E
-import mirror_aircraft as A
 import pireps as P
 import severe as V
 
 OPEN_H = 48  # the archive's hold on airlines' data
 KEEP_H = 96
 EDR_ALL = 0.10
-EDR_BOX, AIR_BOX = (1.0, 4000.0), (1.5, 5000.0)  # degrees, ft
+EDR_BOX = (1.0, 4000.0)  # degrees, ft
 STUCK, STUCK_LEAST = 0.20, 5  # an aircraft whose usual reading in an hour is this high, of so many, has a bad sensor
+NOW = dt.datetime.now(dt.UTC)
 WORDS = ("tbInt1", "icgInt1")
-FT, KT = 3.28084, 1.943844
-NUMBERS = dict(time="timeObs", lat="latitude", lon="longitude", alt="altitude", edr="maxEDR", t="temperature", ws="windSpeed", wd="windDir")  # fmt: skip
+FT = 3.28084
+NUMBERS = dict(time="timeObs", lat="latitude", lon="longitude", alt="altitude", edr="maxEDR")
 
 
 def hour_of(t):
@@ -105,10 +102,6 @@ def listed(tag, a, index, *columns):
     return sorted(rows, key=lambda r: r[0])
 
 
-def number(v, digits=0):
-    return None if not np.isfinite(v) else round(float(v), digits) if digits else round(float(v))
-
-
 def edr_rows(tag, a):
     """[min, lat, lon, FL, EDR]: all from EDR_ALL up, and the strongest of each box below it."""
     ok = (a["edr"] >= 0) & (a["edr"] < 1.5)
@@ -126,16 +119,8 @@ def edr_rows(tag, a):
     return listed(tag, a, [*strong, *calm], lambda n: round(float(a["edr"][n]), 2))
 
 
-def air_rows(tag, a, source):
-    """[min, lat, lon, FL, temperature C, wind direction, wind kt, source]: one of each box."""
-    i = np.flatnonzero(np.isfinite(a["t"]))
-    whole = np.isfinite(a["ws"][i])
-    i = first_of(i[np.argsort(~whole, kind="stable")], boxes(a["lat"], a["lon"], a["ft"], AIR_BOX))
-    return listed(tag, a, i, lambda n: number(a["t"][n]), lambda n: number(a["wd"][n]), lambda n: number(a["ws"][n] * KT), lambda n: source)  # fmt: skip
-
-
 def madis(body):
-    """An hour's reports that pass MADIS's own checks of place and height, a failed temperature or wind made NaN."""
+    """An hour's reports that pass MADIS's own checks of place and height."""
     from netCDF4 import Dataset, chartostring
 
     with Dataset("acars", memory=body) as d:
@@ -145,11 +130,9 @@ def madis(body):
             return np.isin(np.ma.filled(d[name][:], b" ").astype("U1"), ["X", "Q"])
 
         ok = ~(failed("latitudeDD") | failed("longitudeDD") | failed("altitudeDD"))
-        a["t"][failed("temperatureDD") | (a["t"] < 180) | (a["t"] > 330)] = np.nan
-        a["ws"][failed("windSpeedDD") | failed("windDirDD") | (a["ws"] < 0) | (a["ws"] > 130)] = np.nan
         a["plane"] = np.char.strip(chartostring(d["en_tailNumber"][:]).astype("U12"))
     ok &= (np.abs(a["lat"]) <= 90) & (np.abs(a["lon"]) <= 180) & (a["alt"] > -500) & (a["alt"] < 16000)
-    a["ft"], a["t"] = a["alt"] * FT, a["t"] - 273.15
+    a["ft"] = a["alt"] * FT
     return {k: v[ok] for k, v in a.items()}
 
 
@@ -160,43 +143,31 @@ def due(have, now, most):
     return [h for h in hours if f"{h:%Y%m%d%H}" not in have][:most]
 
 
-def amdar(hours):
-    """{hour: reports} of the AMDAR messages of the last `hours`."""
-    keys = [k for k, came in A.listed() if came > A.M.NOW - dt.timedelta(hours=hours)]
-
-    def fetch(k):
-        try:
-            return A.reports(
-                A.M.get(A.M.WIS2_BASE + urllib.parse.quote(k), timeout=30, tries=2, backoff=2), cruise=True
-            )
-        except Exception as err:  # noqa: BLE001 - one bad message costs only itself
-            print(f"  {type(err).__name__}: an AMDAR message left out", flush=True)
-            return []
-
-    out = defaultdict(list)
-    with ThreadPoolExecutor(8) as pool:
-        for rows in pool.map(fetch, keys):
-            for _, _, when, la, lo, x in rows:
-                if abs(when - A.M.NOW) < dt.timedelta(hours=KEEP_H) and when < A.M.NOW + dt.timedelta(minutes=10):
-                    out[f"{when:%Y%m%d%H}"].append((when.timestamp(), la, lo, x["alt"] * FT, x["t"], x["wd"], x["ws"]))
-    names = ("time", "lat", "lon", "ft", "t", "wd", "ws")
-    return {tag: dict(zip(names, np.array(r, float).T, strict=True)) for tag, r in out.items()}
-
-
 def save(out, layer, tag, rows):
-    (out / layer).mkdir(parents=True, exist_ok=True)
-    body = dict(made=f"{A.M.NOW:%Y-%m-%dT%H:%MZ}", rows=rows)
-    (out / layer / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
+    """An hour's file, left as it is when nothing in it is new: `made` tells expected.py what to look at again."""
+    f = out / layer / f"{tag}.json"
+    if f.exists() and json.loads(f.read_text())["rows"] == rows:
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(dict(made=f"{NOW:%Y-%m-%dT%H:%MZ}", rows=rows), separators=(",", ":")))
+
+
+def expire(out, layer, first):
+    """The hours held of a layer, those before `first` deleted."""
+    held = sorted((out / layer).glob("*.*"))
+    for f in held:
+        if f.stem < first:
+            f.unlink()
+    return sorted({f.stem for f in held if f.stem >= first})
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
-    ap.add_argument("--madis", type=int, default=24, help="the archive's hours a run")
-    ap.add_argument("--pilot", type=int, default=3, help="hours of pilot reports asked for again")
-    ap.add_argument("--amdar", type=float, default=4, help="hours of AMDAR messages read again")
+    ap.add_argument("--madis", type=int, default=8, help="the archive's hours a run")
+    ap.add_argument("--pilot", type=int, default=4, help="hours of pilot reports asked for again")
     a = ap.parse_args()
-    now, out, failed = A.M.NOW, a.out, []
+    now, out = NOW, a.out
 
     end = now.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
     read = lost = 0
@@ -213,18 +184,6 @@ def main() -> int:
             if tag >= f"{until - dt.timedelta(hours=span):%Y%m%d%H}":
                 save(out, "pilot", tag, rows)
     print(f"pilot reports: {read} read, {lost} windows lost", flush=True)
-    if not read:
-        failed.append("no pilot reports")
-
-    try:
-        for tag, x in amdar(a.amdar).items():
-            rows = air_rows(tag, x, "w")
-            f = out / "live" / f"{tag}.json"
-            if not f.exists() or len(json.loads(f.read_text())["rows"]) < len(rows):
-                save(out, "live", tag, rows)
-    except (OSError, RuntimeError) as err:
-        failed.append(f"AMDAR: {err}")
-
     have = {f.stem for f in (out / "edr").glob("*.json")}
     with ThreadPoolExecutor(2) as pool:
         for at, body in pool.map(E.fetch, due(have, now, a.madis)):
@@ -232,20 +191,14 @@ def main() -> int:
             if isinstance(body, str):
                 print(f"  {tag}: {body}")
                 continue
-            x = madis(body)
-            save(out, "edr", tag, edr_rows(tag, x))
-            save(out, "air", tag, air_rows(tag, x, "m"))
+            save(out, "edr", tag, edr_rows(tag, madis(body)))
 
     first = f"{now - dt.timedelta(hours=KEEP_H):%Y%m%d%H}"
-    layers = {
-        n: sorted(f.stem for f in (out / n).glob("*.json") if f.stem >= first) for n in ("pilot", "edr", "air", "live")
-    }
-    index = dict(made=f"{now:%Y-%m-%dT%H:%MZ}", open=OPEN_H, layers=layers)
+    layers = {n: expire(out, n, first) for n in ("pilot", "edr")}
+    index = dict(made=f"{now:%Y-%m-%dT%H:%MZ}", layers=layers)
     (out / "hours.json").write_text(json.dumps(index, separators=(",", ":")))
     print({n: len(h) for n, h in layers.items()})
-    for f in failed:
-        print(f"::warning::aviation reports, {f}")
-    return int(len(failed) == 2)
+    return int(not read)
 
 
 if __name__ == "__main__":

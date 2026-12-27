@@ -14,9 +14,9 @@ rough ground whose wave, carried up to here, would leave little stability. shear
     python scripts/aviation/expected.py fit --cases DIR                 blend.json, beside this file
     python scripts/aviation/expected.py sky --many 90                   and in it, how much of the sky is as rough
     python scripts/aviation/expected.py drift --many 40                 is it still so in the last 30 days
-    python scripts/aviation/expected.py hours OUT --back 48             OUT/expected/<hour>.json and .png
+    python scripts/aviation/expected.py hours OUT                      OUT/expected/<hour>.json and .png, where due
 
-An hour's file: {valid, run, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
+An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
 FL, layer, share, behind, kind, value, type of aircraft], kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
 layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
@@ -35,11 +35,13 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "turbulence"))
+sys.path[:0] = [str(HERE.parent / "turbulence"), str(HERE)]
 import cases as C
 import indices as X
+import reports as R
 import severe as V
 from gdps_turb import logistic, pressure
+from reports import KEEP_H
 from scipy.ndimage import maximum_filter
 
 BLEND = HERE / "blend.json"
@@ -49,9 +51,18 @@ AHEAD = 3
 QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough end
 STEPS = 80
 LOWEST = 200
-KEEP_H = 96
 PLACES = 4000
 COARSE = 2  # cells of the forecast a cell of the picture
+
+
+def due(out, last):
+    """The forecast hours of the last KEEP_H to work out: those not held, and those with reports newer than they are."""
+    for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
+        f = out / "expected" / f"{R.hour_of(valid)}.json"
+        made = json.loads(f.read_text())["made"] if f.exists() and f.with_suffix(".png").exists() else ""
+        news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
+        if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
+            yield valid
 
 
 def rarity(rank):
@@ -224,7 +235,7 @@ def hour(out, valid, blend):
     folder.mkdir(parents=True, exist_ok=True)
     Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
     body = dict(
-        valid=tag, lead=lead, levels=[list(q) for q in pairwise(edges)], lat=[float(lat[-1]), -COARSE * float(cell)],
+        valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(edges)], lat=[float(lat[-1]), -COARSE * float(cell)],
         lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, rows=listed,
     )  # fmt: skip
     (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
@@ -242,7 +253,6 @@ def main() -> int:
     ap.add_argument("what", choices=("fit", "sky", "drift", "hours"))
     ap.add_argument("out", nargs="?", type=Path)
     ap.add_argument("--cases", type=Path)
-    ap.add_argument("--back", type=int, default=12, help="hours")
     ap.add_argument("--many", type=int, default=90, help="hours of the winters the sky is taken from")
     a = ap.parse_args()
     if a.what == "fit":
@@ -257,7 +267,7 @@ def main() -> int:
         drift(blend, a.many)
         return 0
     last = int(dt.datetime.now(dt.UTC).timestamp() + C.WITHIN) // C.STEP * C.STEP
-    lost, hours = 0, range(last, last - 3600 * a.back, -C.STEP)
+    lost, hours = 0, list(due(a.out, last))
     for valid in hours:
         try:
             hour(a.out, valid, blend)
@@ -266,10 +276,9 @@ def main() -> int:
             print(f"::warning::expected turbulence, {valid}: {err}", flush=True)
     index = a.out / "hours.json"
     body = json.loads(index.read_text())
-    first = f"{dt.datetime.fromtimestamp(last - 3600 * KEEP_H, dt.UTC):%Y%m%d%H}"
-    body["layers"]["expected"] = sorted(f.stem for f in (a.out / "expected").glob("*.json") if f.stem >= first)
+    body["layers"]["expected"] = R.expire(a.out, "expected", R.hour_of(last - 3600 * KEEP_H + 1))
     index.write_text(json.dumps(body, separators=(",", ":")))
-    return int(lost == len(hours))
+    return int(lost > 0 and lost == len(hours))
 
 
 if __name__ == "__main__":
