@@ -680,9 +680,33 @@ def _degrees(v: float, sides: str) -> str:
     return f"{abs(v):g}°{side}"
 
 
+def _ticked(axis) -> bool:
+    """Whether a map carries tick labels of its own along this axis."""
+    return axis.get_visible() and any(t.get_visible() and t.get_text().strip() for t in axis.get_ticklabels())
+
+
+def _map_below(ax) -> bool:
+    """Whether the same longitudes run on in another map close under this one, a strip in a stack: the foot of the
+    stack names them once."""
+    box, near = ax.get_window_extent(), 0.35 * ax.figure.dpi
+    for other in ax.figure.axes:
+        if (
+            other is ax
+            or not other.get_visible()
+            or type(getattr(other, "projection", None)) is not type(ax.projection)
+        ):
+            continue
+        b = other.get_window_extent()
+        aligned = abs(b.x0 - box.x0) < 2 and abs(b.x1 - box.x1) < 2 and np.allclose(ax.get_xlim(), other.get_xlim())
+        if aligned and -2 < box.y0 - b.y1 < near:
+            return True
+    return False
+
+
 def _grid_names(ax, places: list, polar: bool, oval: bool = False) -> None:
     """The graticule's values just inside the map's edge: latitudes at the left, longitudes along the foot (round the
-    rim of a polar map, at 45°S on an oval world map); none on a small panel, and none over other text."""
+    rim of a polar map, at 45°S on an oval world map); none on a small panel, none over other text, and none the map's
+    own ticks or the foot of its stack already give."""
     fig = ax.figure
     renderer = fig.canvas.get_renderer()
     box = ax.get_window_extent(renderer)
@@ -700,8 +724,11 @@ def _grid_names(ax, places: list, polar: bool, oval: bool = False) -> None:
     ]
     mark = 9 * fig.dpi / 72  # the site's name keeps the lower right corner (sign)
     taken.append(mtransforms.Bbox([[box.x1 - 8 * mark, box.y0], [box.x1, box.y0 + 2.2 * mark]]))
+    given = {True: _ticked(ax.yaxis), False: _ticked(ax.xaxis) or (_straight(ax) and _map_below(ax))}
     middle, em = np.array([box.x0 + box.width / 2, box.y0 + box.height / 2]), 9 * fig.dpi / 72
     for name, xy, lat, parallel in places:
+        if given[parallel]:
+            continue
         px = ax.transData.transform(np.nan_to_num(xy, nan=-1e30))
         ok = np.isfinite(xy).all(axis=1)
         ok &= ax.patch.contains_points(px)

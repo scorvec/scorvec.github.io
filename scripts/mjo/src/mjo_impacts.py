@@ -44,7 +44,7 @@ v1 (single-day lags, centred three-month windows, mean + 3 fixed harmonics + a l
 agreement) is kept in the archive's cmip6_mjo/comp_v1; its January/April/July/October windows are exactly DJF/MAM/JJA/SON.
 Precipitation and snowfall also as % of the period's normal (cells with a normal under 0.5 / 0.1 mm/day not scored).
 
-Tests (the site rule: only significant cells are drawn):
+Tests (every tested cell is drawn, the significant ones dotted):
   CMIP6  each model's composite (members pooled and day-weighted, so a model counts once whatever its number of
          members; a model needs >= 30 active days in the phase-month); across-model one-sample t-test,
          Benjamini-Hochberg FDR 10 % over the map AND >= 60 % of the models agreeing on the sign (7 of 11; the first
@@ -113,6 +113,8 @@ FIELDS = (
 )
 SRCFILE = {"u850": "ua"}  # a field stored in another variable's reduction file (<model>_<member>_ua.npz)
 MIN_DAYS, MIN_EVENTS, AGREE, ALPHA = 30, 8, 0.6, 0.10
+# the committed reference rounds each variable to this step, a tenth of its finest colour step or less
+STEP = {"tas": 0.005, "pr": 0.01, "prpct": 0.2, "u850": 0.02, "u250": 0.05, "psl": 0.05, "chi": 0.05, "z500": 0.2}
 AGREE_ALT = 2 / 3  # a stricter sign-agreement rule, whose robust area the reference reports alongside (robust_area)
 # Model screen, FIXED before any composite is looked at (Ahn et al. 2020, Le et al. 2021 find good-MJO CMIP6 models at an
 # east/west ratio of ~2 and a propagation pattern r of ~0.8 against observations). Fallback if fewer than 6 pass: 1.8 / 0.75.
@@ -1035,6 +1037,7 @@ def _cmip6_test(S, Dd):
 
     S = np.where((Dd >= MIN_DAYS)[:, None, :, :, None], S, np.nan)
     n = np.sum(np.isfinite(S), axis=0)
+    # the mean is left blank where fewer than 5 models have the cell: no test
     with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # cells no model tests: all-NaN slices
         mm = np.nanmean(S, axis=0)
@@ -1046,6 +1049,7 @@ def _cmip6_test(S, Dd):
     fdr = np.zeros(p.shape, bool)
     for ix in np.ndindex(p.shape[:3]):
         fdr[ix] = benjamini_hochberg(p[ix], ALPHA)
+    mm = np.where(n < 5, np.nan, mm)
     return mm, fdr & (agree >= AGREE - 1e-9), fdr, agree, n
 
 
@@ -1065,10 +1069,33 @@ def _obs_test(M, SE, NE):
     return sig
 
 
+def drawn(R):
+    """What the renderer draws of the reference: no snowfall, single months or observed ENSO split (too few cases to
+    tell), each field rounded to STEP. -> (arrays, the periods kept)."""
+    keep = [i for i, (k, _, _) in enumerate(PERIODS) if not (k[0] == "m" and k[1:].isdigit())]
+    whole = [i for i in keep if PERIODS[i][0] not in PERIOD_ENSO]
+    if keep[: len(whole)] != whole:
+        raise ValueError("the periods split by ENSO state come after the whole ones")
+    out = {}
+    for k, full in R.items():
+        v = full
+        data, _, name = k.partition("_")
+        if k.endswith("_raw") or name.startswith("prsn"):
+            continue
+        if data in ("obs", "cmip6"):  # the period is the last axis of the counts, the one before the cells of the rest
+            axis = v.ndim - 1 if k.endswith(("_events", "_nmod")) else v.ndim - 2
+            v = np.take(v, whole if data == "obs" else keep, axis=axis)
+        if v.dtype == np.float16:
+            step = STEP[name.split("_")[0]]
+            v = (np.round(v.astype(np.float64) / step) * step).astype(np.float16)
+        out[k] = v
+    return out, [[PERIODS[i][0], PERIODS[i][1]] for i in keep]
+
+
 def reference(models):
-    """Multi-model means + robust masks, observed composites + FDR masks -> the committed reference: by MJO phase
-    group (window = site lag, group = phases 1-8 then TRIPLES) under <data>_<field>, and by Kelvin-wave passage under
-    <data>kw_<field> as (base, window, period, cells)."""
+    """Multi-model means, observed composites and their masks -> the committed reference: by MJO phase group (window =
+    site lag, group = phases 1-8 then TRIPLES) under <data>_<field>, and by Kelvin-wave passage under <data>kw_<field>
+    as (base, window, period, cells); <the same>_sig the robust (CMIP6) or significant (observed) cells."""
     from cmip6_mjo_extract import GRIDS
 
     O = np.load(COMP / "OBS.npz")
@@ -1123,7 +1150,8 @@ def reference(models):
                     summ.setdefault("models_used", {})[name] = used
                     if kw:
                         # (base, window, period, cells): a base reads like an MJO lag, a window like a phase
-                        R[f"cmip6kw_{name}"] = np.where(sig, mm, np.nan).astype(np.float16).transpose(1, 0, 2, 3)
+                        R[f"cmip6kw_{name}"] = mm.astype(np.float16).transpose(1, 0, 2, 3)
+                        R[f"cmip6kw_{name}_sig"] = sig.transpose(1, 0, 2, 3)
                         R[f"cmip6kw_{name}_nmod"] = nmod.transpose(1, 0, 2)
                         w = np.repeat(np.cos(np.deg2rad(lat)), sig.shape[-1] // len(lat))
                         shr = (sig * w).sum(-1).mean(0) / w.sum()  # (base, period), mean over the windows
@@ -1138,7 +1166,8 @@ def reference(models):
                         summ["robust_area_three"][name] = area_share(sig[:, 8:], lat)
                         summ["robust_frac_seasons"][name] = round(float(np.mean(sig[:, :8][:, :, SEAS])), 3)
                         summ["robust_frac"][name] = round(float(np.mean(sig[:, :8])), 3)
-                        R[f"cmip6_{name}"] = np.where(sig, mm, np.nan).astype(np.float16)
+                        R[f"cmip6_{name}"] = mm.astype(np.float16)
+                        R[f"cmip6_{name}_sig"] = sig
                         R[f"cmip6_{name}_raw"] = mm.astype(np.float16)
                         R[f"cmip6_{name}_nmod"] = nmod
                 # observed
@@ -1147,12 +1176,15 @@ def reference(models):
                     Nm = O[f"{fld}_normal"][None, None, :cut]
                     M, SE = pct_of_normal(M, Nm, PCT_MIN[var]), pct_of_normal(SE, Nm, PCT_MIN[var])
                 sig = _obs_test(M, SE, NE)
+                shown = np.where((NE >= MIN_EVENTS)[None, :, :, None], M, np.nan)
                 if kw:
-                    R[f"obskw_{name}"] = np.where(sig, M, np.nan).astype(np.float16).transpose(1, 0, 2, 3)
+                    R[f"obskw_{name}"] = shown.astype(np.float16).transpose(1, 0, 2, 3)
+                    R[f"obskw_{name}_sig"] = sig.transpose(1, 0, 2, 3)
                     R[f"obskw_{name}_events"] = NE.astype(np.int16)  # (base, period)
                     summ["kelvin_obs_sig_frac"][name] = round(float(np.mean(sig)), 3)
                 else:
-                    R[f"obs_{name}"] = np.where(sig, M, np.nan).astype(np.float16)
+                    R[f"obs_{name}"] = shown.astype(np.float16)
+                    R[f"obs_{name}_sig"] = sig
                     R[f"obs_{name}_raw"] = M.astype(np.float16)
                     R[f"obs_{name}_events"] = NE.astype(np.int16)
                     summ["obs_sig_frac"][name] = round(float(np.mean(sig[:, :8])), 3)
@@ -1265,10 +1297,10 @@ def reference(models):
         "boot": 2000,
     }
     summ["ensocheck"] = json.loads((ARC / "ensocheck.json").read_text()) if (ARC / "ensocheck.json").exists() else {}
-    # the committed reference carries only what the renderer draws (masked fields + counts); the unmasked composites that
-    # the comparisons above used stay in the archive
+    # the committed reference carries only what the renderer draws; the composites of every period stay in the archive
+    arrays, summ["periods"] = drawn(R)
     np.savez_compressed(COMP / "reference_raw.npz", **{k: v for k, v in R.items() if k.endswith("_raw")})
-    np.savez_compressed(REF / "mjo_impacts_site.npz", **{k: v for k, v in R.items() if not k.endswith("_raw")})
+    np.savez_compressed(REF / "mjo_impacts_site.npz", **arrays)
     (REF / "mjo_impacts_site.json").write_text(json.dumps(summ, indent=1))
     print(json.dumps(summ, indent=1))
 
