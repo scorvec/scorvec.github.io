@@ -489,6 +489,14 @@ PRODUCTS = [
                         "Why the atmosphere spins up",
                     ),
                     (
+                        "/ersst-oisst.html",
+                        "Two ocean records, one El Niño",
+                        "Why NOAA's OISST and ERSST sea-surface temperatures part by half a degree in the 2026 El Niño: maps, the moored buoys as "
+                        "the judge, five El Niño autumns compared, and what it means for the official ONI and RONI.",
+                        "Static",
+                        "Why OISST and ERSST disagree in 2026",
+                    ),
+                    (
                         "/solar-strat.html",
                         "The solar cycle and the stratosphere",
                         "Does the Sun change the winter polar vortex? The three proposed routes tested on observations: ultraviolet and ozone, particle "
@@ -619,6 +627,7 @@ PAGES = [
     # snowbands.html: retired, now a noindex redirect stub to models.html#hrrr/sbing (no chrome)
     dict(path="aifs-aam-budget.html", mode="after-body"),  # static study, built offline
     dict(path="torque-enso.html", mode="after-body"),  # static study, scripts/mjo/src/torque_enso_page.py
+    dict(path="ersst-oisst.html", mode="after-body"),  # static study, figures by scripts/sst/ersst_oisst.py
     dict(path="solar-strat.html", mode="after-body"),  # static study, scripts/strat/solar_strat_page.py
     dict(path="about.html", mode="after-body"),  # the person: bio, contact, publications, profiles
     dict(path="climate.html", mode="after-body"),
@@ -930,6 +939,7 @@ CARD_STEMS = {
     "/mjo.html#mi": "mjo",
     "/aifs-aam-budget.html": "verification",
     "/torque-enso.html": "aam",
+    "/ersst-oisst.html": "enso",
     "/solar-strat.html": "stratosphere_shwinters",
     "/stratosphere.html#z10m/aifssubs//one/1": "stratosphere_members",
     "/strat-record.html#qbo": "stratosphere_qbo",

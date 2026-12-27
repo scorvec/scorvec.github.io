@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why OISST and ERSST disagree on the 2026 El Niño · Shawn Corvec</title>
+<meta name="description" content="OISST ran 0.5 °C warmer than ERSST in the Niño-3.4 region in September–November 2026, the largest gap since 1981. The buoys, and the previous version of ERSST, side with OISST.">
+<link rel="canonical" href="https://scorvec.com/ersst-oisst.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Why do NOAA's two ocean temperature records disagree on the 2026 El Niño?">
+<meta property="og:description" content="OISST ran 0.5 °C warmer than ERSST in the Niño-3.4 region in September–November 2026, the largest gap since 1981. The buoys, and the previous version of ERSST, side with OISST.">
+<meta property="og:url" content="https://scorvec.com/ersst-oisst.html">
+<meta property="og:image" content="https://scorvec.com/studies/ersst-oisst/maps.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Why do NOAA's two ocean temperature records disagree on the 2026 El Niño?",
+ "name": "Why do NOAA's two ocean temperature records disagree on the 2026 El Niño?",
+ "description": "OISST ran 0.5 °C warmer than ERSST in the Niño-3.4 region in September–November 2026, the largest gap since 1981. The buoys, and the previous version of ERSST, side with OISST.",
+ "url": "https://scorvec.com/ersst-oisst.html",
+ "inLanguage": "en",
+ "datePublished": "2026-12-26",
+ "dateModified": "2026-12-26",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "image": [
+  "https://scorvec.com/studies/ersst-oisst/maps.webp"
+ ],
+ "keywords": "ERSSTv6, OISST, Niño-3.4, ONI, RONI, El Niño 2026, sea-surface temperature, TAO buoys"
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="/assets/site.js?v=dfe58796df" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=86e91edb80">
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .study { font-size: clamp(1.12rem, 0.98rem + 0.36vw, 1.75rem); max-width: clamp(46rem, 22rem + 42vw, 100rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* text and column both grow with the window: 21 px on a 960 px column at 1440 px, 23 px on 1160 px at 1920, 25 px on 1430 px at 2560 */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .study figcaption, .study .tcap { font-size: 0.86em; }   /* beats site.css "html figcaption" (rem) so captions scale with the text */
+  .study .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .study .crumbs a { color: inherit; }
+  .study h1 { text-align: left; margin: 0 0 0.5rem; }
+  .study .dek { color: var(--muted); font-size: 1.05em; margin: 0 0 1.4rem; }
+  .study h2 { margin: 3rem 0 0.8rem; text-align: left; }
+  .study h3 { margin: 2.2rem 0 0.6rem; text-align: left; }
+  .study p, .study li { line-height: 1.75; }   /* open leading: these pages are long reads */
+  .study p { margin: 0 0 1.15em; }
+  .study ul { padding-left: 1.2rem; }
+  .study li { margin: 0.7rem 0; }
+  .study a { color: var(--accent); text-underline-offset: 0.2em; }
+  .study .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .lede { border: 1px solid var(--rule); border-left: 4px solid var(--accent); background: #fff;
+          padding: 0.2rem 1.2rem 0.4rem; margin: 0 0 1.6rem; }
+  .lede h2 { margin-top: 0.9rem; }
+  .study .lede { font-size: 1em; max-width: none; }   /* site.css sizes .lede in rem, larger than the text */
+  figure { margin: 1.6rem 0 2rem; }
+  .study svg.art { display: block; width: 100%; height: auto; font-family: inherit; }   /* the cartoons */
+  .art-narrow { display: none; }   /* a wide drawing's phone form: the same drawing in two halves, one above the other */
+  @media (max-width: 600px) {
+    .art-wide { display: none; }
+    .art-narrow { display: block; }
+    .art-narrow svg + svg { margin-top: 0.4rem; }
+    .study .katex-display { font-size: 0.85em; }   /* a display equation fits the column */
+  }
+  figure img { display: block; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* the file's own width (its width attribute), never upscaled */
+  figcaption, .tcap { color: #6f6b64; font-size: 0.92em; margin-top: 0.5rem; line-height: 1.5; }
+  .tw { overflow-x: auto; margin: 0.8rem 0 0; }
+  .study .tw, .study .katex-display { width: max-content; min-width: 100%; max-width: calc(100vw - 3rem); box-sizing: border-box;
+                                      position: relative; left: 50%; transform: translateX(-50%); }   /* wide tables and equations run past the text column, centred, before they scroll */
+  table.res { border-collapse: collapse; width: 100%; font-size: 0.92em; font-variant-numeric: tabular-nums; }
+  table.res th, table.res td { padding: 0.35rem 0.55rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  table.res th[scope=row], table.res thead th:first-child, table.res tr.grp th { text-align: left; }
+  table.res thead th { border-bottom: 2px solid #29321f; }
+  table.res tr.grp th { padding-top: 0.8rem; font-weight: 700; border-bottom: none; }
+  table.res tr.diff th, table.res tr.diff td { font-weight: 600; }
+  .ns { color: #6f6b64; font-style: italic; font-weight: 400 !important; }
+  .sig, .ci { color: #6f6b64; font-weight: 400; font-size: 0.92em; }
+  .refs { font-size: 0.95em; } .refs li { margin: 0.4rem 0; }
+  .credits { font-size: 0.92em; }
+  .byline { color: #6f6b64; font-size: 0.92em; margin-top: 2.2rem; }
+  #lb { position: fixed; inset: 0; background: rgba(20, 22, 18, 0.88); display: none; align-items: center; justify-content: center;
+        z-index: 1000; cursor: zoom-out; padding: 1rem; }
+  #lb.on { display: flex; }
+  #lb img { max-width: 100%; max-height: 100%; background: #fff; }
+  @media (max-width: 600px) { .study { padding: 1.2rem 1rem 2.5rem; } table.res { font-size: 0.85em; } }
+  @media (max-width: 600px) {   /* no sideways scrolling: each row is its label on one line and its three values under it */
+    .study .tw { width: auto; min-width: 0; max-width: 100%; left: auto; transform: none; overflow-x: visible; }
+    table.res, table.res thead, table.res tbody { display: block; }
+    table.res tr { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+    table.res thead tr { border-bottom: 2px solid #29321f; align-items: flex-end; }
+    table.res thead { position: sticky; top: 65px; z-index: 1; background: var(--bg); }   /* the column headings stay under the site header */
+    table.res tr.grp { border-bottom: none; }
+    table.res th, table.res td, table.res thead th { flex: 1 1 0; min-width: 0; white-space: normal; border-bottom: none; padding: 0.15rem 0.2rem 0.3rem; text-align: left; }
+    table.res th[scope=row], table.res tr.grp th, table.res thead th:first-child { flex: 0 0 100%; padding-bottom: 0; }
+    table.res th[scope=row] { padding-top: 0.4rem; }
+    table.res thead th:first-child:empty { display: none; }
+    table.res .sig, table.res .ci { display: block; font-size: 0.92em; }
+  }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7" aria-current="page">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html" aria-current="page"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+
+<article class="study">
+  <p class="crumbs"><a href="/">Home</a> › Studies › Two ocean records, one El Niño</p>
+  <h1>Why do NOAA's two ocean temperature records disagree on the 2026 El Niño?</h1>
+  <p class="dek">CPC's official El Niño numbers come from ERSST. Most daily and weekly numbers, this site's included, come from OISST. They normally agree
+  closely. In autumn 2026 they did not.</p>
+
+  <section class="lede">
+  <h2>The short answer</h2>
+  <ul>
+    <li><b>The gap is unprecedented in the 45 years both records cover.</b> OISST put Niño-3.4 0.54 °C warmer than ERSST in September–November 2026.
+    The largest earlier 3-month gap in that direction was 0.30 °C.</li>
+    <li><b>The buoys side with OISST.</b> On the equator at 140°W they averaged 30.3 °C. OISST was 0.1 °C below them, ERSST 1.3 °C below.</li>
+    <li><b>So does the previous version of ERSST.</b> ERSSTv5, built from the same kinds of readings and also without satellites, gives +3.14 °C, against
+    +3.18 °C in OISST and +2.64 °C in version 6.</li>
+    <li><b>The shortfall is therefore new in version 6.</b> The main suspect is its new way of filling in the map, a neural network that learned from earlier decades.
+    It falls short most where the ocean is furthest beyond the old record.</li>
+    <li><b>The official numbers probably understate this event,</b> by about half a degree. It is the strongest autumn since 1982 in every record.</li>
+  </ul>
+  </section>
+
+  <h2>How unusual the gap is</h2>
+  <figure><a class="zoom" href="/studies/ersst-oisst/gap.webp"><img src="/studies/ersst-oisst/gap.webp" width="1430" height="624" alt="Line chart of the Niño-3.4 difference between OISST and ERSSTv6 since 1981, rising to 0.54 °C in autumn 2026" loading="lazy"></a>
+  <figcaption>The difference in Niño-3.4 between the two records, each measured against its own 1991–2020 average. Shaded: earlier strong El Niños.</figcaption></figure>
+
+  <p>A strong El Niño alone does not open a gap. In the same months of 1982, 1997, 2015 and 2023 OISST and ERSSTv6 were within 0.15 °C.
+  Version 5 usually ran a little warmer than OISST in these events. This autumn it matches it.</p>
+  <div class="tw"><table class="res">
+  <thead><tr><th>Niño-3.4 anomaly, Sep–Nov (°C)</th><th>OISST</th><th>ERSSTv5</th><th>ERSSTv6</th><th>OISST minus v6</th></tr></thead>
+  <tbody>
+  <tr><th scope="row">1982</th><td>+1.62</td><td>+1.79</td><td>+1.61</td><td>0.00</td></tr>
+  <tr><th scope="row">1997</th><td>+2.04</td><td>+2.29</td><td>+2.17</td><td>−0.13</td></tr>
+  <tr><th scope="row">2015</th><td>+2.30</td><td>+2.42</td><td>+2.24</td><td>+0.06</td></tr>
+  <tr><th scope="row">2023</th><td>+1.72</td><td>+1.78</td><td>+1.70</td><td>+0.01</td></tr>
+  <tr class="diff"><th scope="row">2026</th><td>+3.18</td><td>+3.14</td><td>+2.64</td><td>+0.54</td></tr>
+  </tbody></table></div>
+  <p class="tcap">All on one 1991–2020 base, so the ERSST values differ slightly from CPC's official ONI, which uses a different 30 years.</p>
+
+  <h2>Where they differ</h2>
+  <figure><a class="zoom" href="/studies/ersst-oisst/maps.webp"><img src="/studies/ersst-oisst/maps.webp" width="1430" height="1118" alt="Three maps of the tropical Pacific in autumn 2026: OISST anomaly, ERSSTv6 anomaly and their difference" loading="lazy"></a>
+  <figcaption>Both records at ERSST's 2° resolution. Purple: ERSST cooler than OISST.</figcaption></figure>
+
+  <p>ERSST is more than 1.2 °C cooler near 140°W, in the eastern half of the Niño-3.4 box, and cooler again off Ecuador and Peru. West of about
+  160°W it is slightly warmer. No earlier event shows anything like it.</p>
+  <figure><a class="zoom" href="/studies/ersst-oisst/events.webp"><img src="/studies/ersst-oisst/events.webp" width="1430" height="1494" alt="Five maps of ERSSTv6 minus OISST, for the autumns of 1982, 1997, 2015, 2023 and 2026" loading="lazy"></a>
+  <figcaption>ERSSTv6 minus OISST in five El Niño autumns, on one scale.</figcaption></figure>
+
+
+  <h2>What the buoys say</h2>
+  <figure><a class="zoom" href="/studies/ersst-oisst/buoys.webp"><img src="/studies/ersst-oisst/buoys.webp" width="1430" height="702" alt="Sea-surface temperature along the equator in autumn 2026 from OISST, ERSSTv6 and the moored buoys" loading="lazy"></a>
+  <figcaption>Temperatures along the equator, with the moored TAO/TRITON buoys that reported in all three months.</figcaption></figure>
+
+  <p>OISST is within 0.25 °C of every buoy on the equator. ERSST is 0.8 to 1.3 °C too cool from 140°W to 95°W and 0.3 to 0.5 °C too warm at the
+  dateline and 170°W.</p>
+  <p>Across all 16 or so buoys in the Niño-3.4 box, ERSST averaged 0.50 °C too cool, against 0.15 °C in 1997 and 0.20 °C in 2015. OISST was 0.11 °C too cool.</p>
+  <p>Both records take in buoy readings, so the buoys are not a fully independent judge. But that makes ERSST's miss harder to explain, not easier.
+  NASA's MUR satellite analysis agrees too: 29.9 °C for the box, the same as OISST, against 29.4 °C in ERSST.</p>
+
+  <h2>Why it looks like version 6</h2>
+  <p>Versions 5 and 6 draw on the same kinds of readings: ships, buoys and Argo floats, no satellites. They differ mainly in what is done with them. Since version 5 has no shortfall
+  this autumn, the cause should be among the things that changed:</p>
+  <ul>
+    <li><b>A neural network now fills in the map.</b> Version 5 fitted a set of fixed patterns. Version 6's network learned from maps of 1950–2012, with values scaled by the largest anomaly
+    in the historical data. An event outside that range asks it to go beyond what it learned.</li>
+    <li><b>Smaller changes.</b> Version 6 also screens ship readings against their neighbours, filters out detail finer than 200 km, and no longer averages over three months.</li>
+  </ul>
+  <p>The shape of the shortfall fits the network. It grows with distance past the old record:</p>
+  <figure><a class="zoom" href="/studies/ersst-oisst/beyond.webp"><img src="/studies/ersst-oisst/beyond.webp" width="1430" height="727" alt="Line chart: ERSSTv6 minus OISST against how far OISST exceeded ERSST's earlier record, for five El Niño autumns" loading="lazy"></a>
+  <figcaption>How far ERSST falls short, by how far the ocean was past ERSST's own record for that month up to the year before.</figcaption></figure>
+
+  <p>Where OISST was more than 1.5 °C above ERSST's old record, ERSST came in 1.1 °C cooler. Near the old record the two agreed. Part of this slope is built in, because
+  any place OISST reads high will tend to look further past the record. That is why the earlier events slope too. But 2026 is the steepest, and has by far the most ocean beyond the record.</p>
+  <p>The events the network learned from, 1982 and 1997, show smaller shortfalls at the same distance past the record than 2015 and 2026, which it had not seen.
+  That fits too, but it is five events, not proof.</p>
+  <p>Other explanations fit less well:</p>
+  <ul>
+    <li><b>No satellites.</b> Version 5 has none either, and it agrees with OISST.</li>
+    <li><b>Good readings rejected as outliers.</b> Both versions throw out a reading more than 4.5 standard deviations from a first guess. October's warmth came close to that along the equator,
+    but the same rule did not hold version 5 back.</li>
+    <li><b>Coarse resolution.</b> Both versions use the same 2° grid, and OISST is averaged onto it here.</li>
+    <li><b>Preliminary data.</b> OISST's daily values are revised after about two weeks. The 11 days checked in December changed by 0.06 °C or less, in both directions, and September to November were already final.</li>
+  </ul>
+
+  <h2>What it means for the official numbers</h2>
+  <p>CPC moved its index to ERSSTv6 in <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/lanina/enso_evolution-status-fcsts-web.pdf">August 2026</a>, just as the gap was opening, so the official numbers carry
+  the shortfall. If the buoys, OISST and version 5 are right, Niño-3.4 was about half a degree warmer in September–November than
+  the official record shows. The ranking does not change: 2026 is the strongest of these autumns in all three. ERSST is still
+  made for comparing events across many decades, but for how warm the ocean is this winter, OISST looks closer to the truth.</p>
+
+  <h2>What this cannot show</h2>
+  <ul>
+    <li>Which step of version 6 is responsible. Only NOAA can rerun it one step at a time, and I found no NOAA statement on the cause.</li>
+    <li>Whether ERSST will be revised. Its values could change if NOAA reprocesses these months.</li>
+    <li>How the gap behaves in the rest of the event. This study stops at November 2026.</li>
+  </ul>
+
+  <h2>Data and method</h2>
+  <p class="credits">OISST v2.1, ERSSTv6 and ERSSTv5 monthly means from NOAA PSL; TAO/TRITON monthly buoy temperatures from NOAA PMEL through CoastWatch ERDDAP; MUR v4.1 from NASA JPL.
+  OISST was averaged onto ERSST's 2° cells. Anomalies are from each record's own 1991–2020 months. Niño-3.4 is 5°S–5°N, 170°W–120°W.
+  <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/sst/ersst_oisst.py">Code</a> · <a href="/studies/ersst-oisst/numbers.json">Main numbers</a></p>
+  <ul class="refs">
+    <li>Huang, B., and coauthors, 2025: Extended Reconstructed Sea Surface Temperature Version 6 (ERSSTv6): Part I. An Artificial Neural Network Approach. <i>J. Climate</i>. <a href="https://doi.org/10.1175/JCLI-D-23-0707.1">doi:10.1175/JCLI-D-23-0707.1</a></li>
+    <li>Huang, B., and coauthors, 2025: ERSSTv6: Part II. Upgrades on Quality Control and Large-scale Filter. <i>J. Climate</i>. <a href="https://doi.org/10.1175/JCLI-D-24-0185.1">doi:10.1175/JCLI-D-24-0185.1</a></li>
+  </ul>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 26 December 2026; not updated since.</p>
+  <p class="ai-note"><b>Made with Claude Code.</b> This study is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
+</article>
+</main>
+<div id="lb" role="dialog" aria-label="Enlarged figure"><img alt=""></div>
+<script>
+(function () {
+  var lb = document.getElementById("lb"), im = lb.querySelector("img");
+  document.querySelectorAll("a.zoom").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      if (innerWidth < 700) return;            // phones: open the image itself (pinch-zoom)
+      e.preventDefault(); im.src = a.href; im.alt = a.querySelector("img").alt; lb.classList.add("on");
+    });
+  });
+  lb.addEventListener("click", function () { lb.classList.remove("on"); });
+  addEventListener("keydown", function (e) { if (e.key === "Escape") lb.classList.remove("on"); });
+})();
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

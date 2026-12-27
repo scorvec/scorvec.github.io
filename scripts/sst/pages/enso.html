@@ -4,6 +4,7 @@
     <h1>El Ni&ntilde;o monitor</h1>
     <p class="sub" data-now="enso">CPC&rsquo;s official ONI and RONI and our estimate of the next season, with daily values for every Ni&ntilde;o region, the winds, the SOI and the ocean beneath.</p>
     <div class="chips" id="chips"><div class="chip"><div class="l">Loading daily indices&hellip;</div><div class="v neut">&mdash;</div></div></div>
+    <p class="rec-note"><b class="ast" aria-hidden="true">*</b><span><b>NOAA&rsquo;s two ocean records disagree to an unusual degree.</b> In September&ndash;November 2026 OISST ran 0.5&nbsp;&deg;C warmer than ERSST, the record behind the official numbers: the widest gap since 1981. The buoys side with OISST. <a href="/ersst-oisst.html">Why they disagree</a></span></p>
     <p class="chips-foot"><a href="/topics/roni.html">What these numbers mean</a><button type="button" class="chips-more" id="chipsMore" aria-expanded="false" aria-controls="chips" hidden>More numbers</button></p>
   </div>
   <style>
@@ -23,6 +24,13 @@
   .ix-range-menu { display: none; margin-left: auto; min-height: 36px; padding: 0 0.5rem; font: 600 0.88rem var(--f-sans); color: var(--accent);
                    background: var(--panel); border: 1.5px solid var(--accent); border-radius: 6px; }
   .ix-range-menu:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* the starred note under the band: the official chips carry the same star */
+  .rec-note { display: flex; align-items: flex-start; gap: 0.7rem; margin: 0 0 0.4rem; padding: 0.6rem 0.9rem; font-size: 1rem; line-height: 1.45; color: var(--ink);
+    background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--warm); }
+  .rec-note .ast { flex: none; font: 700 2.6rem/1 var(--f-serif, serif); height: 1.7rem; color: var(--warm); }
+  .rec-note a { color: var(--accent); font-weight: 600; text-underline-offset: 0.18em; white-space: nowrap; }
+  .ss-host .page-header .chip .ast { color: var(--warm); font-size: 1.35em; line-height: 0; vertical-align: -0.12em; }
+  .ss-host .page-header .chip--strength .ast { color: inherit; }
   .chips-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.4rem; margin: -0.35rem 0 0.9rem; font-size: var(--t-small); }
   .chips-foot a, .chips-more { min-height: 40px; display: inline-flex; align-items: center; padding: 0; font: 600 1em var(--f-sans); color: var(--accent);
     background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.18em; }
@@ -36,6 +44,7 @@
      controls on one row and its keys short */
   @media (max-width: 640px) {
     .ss-host .page-header .chips:not(.open) { margin-bottom: 0; }
+    .ss-host > .page-header > .rec-note { order: 1; margin: 0.4rem 0 0.3rem; font-size: 0.94rem; }
     .ss-host > .page-header > .chips-foot { order: 1; margin: 0 0 0.3rem; }
     #dom-indices .controls { display: flex; align-items: center; flex-wrap: nowrap; }
     #dom-indices .pill[data-range], #dom-indices .controls .ctlsep { display: none; }
@@ -450,9 +459,9 @@ window.loadPlotly = function () {
     var chips = [], mk = O && O.roni ? Object.keys(O.roni).sort().pop() : null, day = dayName(L.date);
     // CPC's two official numbers, then two answers in words: where it is heading and where the warmth is
     var off = mk ? ((fine(O) || {})[mk] != null ? fine(O)[mk] : O.roni[mk]) : null;
-    if (mk) chips.push({ l: "Official RONI · " + months(mk), v: deg(off), s: strengthName(off), cls: tone(off), strength: strengthClass(off) });
+    if (mk) chips.push({ l: 'Official RONI <b class="ast">*</b> · ' + months(mk), v: deg(off), s: strengthName(off), cls: tone(off), strength: strengthClass(off) });
     if (mk && O.oni && O.oni[mk] != null)
-      chips.push({ l: "Official ONI · " + months(mk), v: deg(O.oni[mk]), s: "older index, tropical warmth left in", cls: tone(O.oni[mk]) });
+      chips.push({ l: 'Official ONI <b class="ast">*</b> · ' + months(mk), v: deg(O.oni[mk]), s: "older index, tropical warmth left in", cls: tone(O.oni[mk]) });
     // Our estimate of the next season, not CPC's: OISST v2.1 on a fixed 1991-2020 base, put on CPC's scale; its last month is
     // still running. A step under 0.2 °C from one season to the next counts as steady.
     if (off != null && roniE != null && L.oni_month > mk) {
