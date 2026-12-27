@@ -19,6 +19,14 @@ def test_wanted():
     assert C.wanted("PRES", "convective cloud top level", "") == ("conv_top", 0)
 
 
+def test_forecast():
+    for ahead in (3, 12, 24, 36):
+        for h in range(0, 48, 3):
+            run, lead = C.forecast(h * 3600, ahead)
+            assert run.hour % 12 == 0 and ahead <= lead <= ahead + 9 and run.timestamp() / 3600 + lead == h
+    assert C.wanted("ACPCP", "surface", "0-6 hour acc fcst") == ("conv_rain", 6)
+
+
 def test_hours():
     """An hour with an event stands for itself; the drawn ones share the rest."""
     sampled = C.STEP * np.arange(1000, 2000)
