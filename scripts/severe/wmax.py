@@ -225,6 +225,23 @@ def frame(job):
     return path.stat().st_size
 
 
+def card(field, path: Path):
+    """The homepage card's picture: South America's chance, square and without words."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    dom = dict(REGIONS["sam"], extent=(-82, -34, -45, 3))
+    keep = SM.in_view(LAT, dom)
+    fig = plt.figure(figsize=(4.8, 4.8))
+    ax = fig.add_axes([0, 0, 1, 1], projection=SM.projection(dom))
+    ax.set_facecolor("#cfccc5")
+    SM.panel(ax, LAT[keep], np.arange(0, 360, 0.25), field[keep], dom, SHARE_LEV, colours(SHARE_LEV))
+    fig.savefig(path, dpi=100, pil_kwargs={"quality": 80, "method": 6})
+    plt.close(fig)
+
+
 def draw(days: dict, init: dt.datetime, out: Path, procs: int, meta: dict):
     """Every loop's frames and the manifest from {day: (fields, members)}."""
     jobs, regions = [], {}
@@ -256,6 +273,7 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=DAYS)
     ap.add_argument("--procs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--out", type=Path, default=ANIM)
+    ap.add_argument("--card", type=Path, help="also draw the homepage card's picture here")
     a = ap.parse_args()
     t0, wire = time.time(), {}
     z = ground(a.date, wire)
@@ -268,6 +286,8 @@ def main() -> int:
     meta = {"members": min(n for _, n in days.values()), "download_MB": round(sum(wire.values()) / 1e6)}
     print(f"  {meta['download_MB']} MB fetched in {time.time() - t0:.0f} s", flush=True)
     draw(days, dt.datetime.strptime(a.date, "%Y%m%d"), a.out, a.procs, meta)
+    if a.card:
+        card(days[min(2, a.days)][0]["chance"], a.card)
     return 0
 
 
