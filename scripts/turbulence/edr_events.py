@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Every strong turbulence reading airliners sent by themselves over a span of months, with a sample of the rest.
 
-DATA. The eddy dissipation rate (EDR, m2/3 s-1) in NOAA's public MADIS aircraft archive, one file an hour, FL200-450.
+DATA. The eddy dissipation rate (EDR, m2/3 s-1) in NOAA's public MADIS aircraft archive, one file an hour, FL200-450
+(`high`) or 1,000 ft to FL200 (`low`).
 The archive names an aircraft only by a code of its own, which is kept to find faulty sensors.
 
 KEPT. Of each month: every reading of at least KEEP; a share SAMPLE of all readings, whatever their EDR; how many
@@ -26,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 MADIS = "https://madis-data.ncep.noaa.gov/madisPublic1/data/archive"
-LOW, HIGH = 6096.0, 13716.0  # m: FL200, FL450
+BANDS = dict(high=(6096.0, 13716.0), low=(304.8, 6096.0))  # m of pressure altitude
 KEEP, SAMPLE = 0.22, 0.002
 STRONG, SEVERE = 0.30, 0.45  # EDR of the events; severe for a large aircraft
 BOX, LAYER = 5, 1524.0
@@ -57,26 +58,32 @@ def fetch(at):
     return at, why
 
 
-def read(body):
-    """The readings with an EDR at FL200-450 -> {name: values}, among them `plane`, the archive's code for it."""
+def read(body, band):
+    """The readings with an EDR in a band of heights -> {name: values}, among them `plane`, the archive's code for it."""
     from netCDF4 import Dataset, chartostring
 
     with Dataset("acars", memory=body) as d:
         got = {k: np.ma.filled(d[v][:].astype(float), np.nan) for k, v in NUMBERS.items() if v in d.variables}
         plane = chartostring(d["en_tailNumber"][:])
-    ok = (got["edr"] >= 0) & (got["edr"] < 1.5) & (got["alt"] >= LOW) & (got["alt"] <= HIGH) & np.isfinite(got["lat"])
+    ok = (
+        (got["edr"] >= 0)
+        & (got["edr"] < 1.5)
+        & (got["alt"] >= band[0])
+        & (got["alt"] < band[1])
+        & np.isfinite(got["lat"])
+    )
     return {k: v[ok] for k, v in got.items()} | {"plane": np.char.strip(plane[ok].astype("U12"))}
 
 
-def boxes(a):
+def boxes(a, band):
     """Counts of the readings by latitude, longitude and height."""
     return np.histogramdd(
         np.column_stack([a["lat"], a["lon"], a["alt"]]),
-        bins=(np.arange(-90, 91, BOX), np.arange(-180, 181, BOX), np.arange(LOW, HIGH + LAYER, LAYER)),
+        bins=(np.arange(-90, 91, BOX), np.arange(-180, 181, BOX), np.arange(band[0], band[1] + LAYER, LAYER)),
     )[0].astype(np.int32)
 
 
-def month(name, out):
+def month(name, out, band):
     """One month of files -> name.npz."""
     y, m = int(name[:4]), int(name[4:])
     first = dt.datetime(y, m, 1)
@@ -89,7 +96,7 @@ def month(name, out):
                 if isinstance(body, str):
                     missing.append(f"{at:%d %H} {body}")
                     continue
-                a = read(body)
+                a = read(body, band)
                 n = a["edr"].size
                 if not n:
                     missing.append(f"{at:%d %H} no EDR in it")
@@ -98,7 +105,7 @@ def month(name, out):
                 kept.append({k: v[strong] for k, v in a.items()})
                 pick = rng.random(n) < SAMPLE
                 some.append({k: v[pick] for k, v in a.items()})
-                total = total + boxes(a)
+                total = total + boxes(a, band)
                 for code, s in ((a["plane"], 0), (a["plane"][strong], 1)):
                     for p, c in zip(*np.unique(code, return_counts=True)):
                         planes.setdefault(p, [0, 0])[s] += int(c)
@@ -190,11 +197,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("what", choices=("month", "join"))
     ap.add_argument("month", nargs="?", help="YYYYMM")
+    ap.add_argument("--band", choices=tuple(BANDS), default="high")
     ap.add_argument("--out", default="edr")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    month(a.month, out) if a.what == "month" else join(out)
+    month(a.month, out, BANDS[a.band]) if a.what == "month" else join(out)
     return 0
 
 

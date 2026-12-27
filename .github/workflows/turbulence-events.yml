@@ -8,6 +8,11 @@ on:
       months:
         description: 'A JSON list of months, ["202511", "202512"]'
         required: true
+      band:
+        description: 'high: FL200-450; low: 1,000 ft to FL200'
+        type: choice
+        options: [high, low]
+        default: high
 
 permissions:
   contents: read
@@ -36,7 +41,7 @@ jobs:
           python-version: '3.12'
       - run: pip install --quiet numpy netCDF4
       - run: python scripts/turbulence/test_edr_events.py
-      - run: python scripts/turbulence/edr_events.py month ${{ matrix.month }} --out edr
+      - run: python scripts/turbulence/edr_events.py month ${{ matrix.month }} --band ${{ inputs.band }} --out edr
       - uses: actions/upload-artifact@v7
         with:
           name: edr-${{ matrix.month }}
