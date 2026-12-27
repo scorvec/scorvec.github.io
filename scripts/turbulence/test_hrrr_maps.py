@@ -22,7 +22,12 @@ def air(side=93):
     wave = M.uniform_filter(rng.normal(size=z.shape), (3, 5, 5)) * 5
     f = dict(z=z, zs=zs, t=(288 - 0.006 * np.minimum(z, 11e3)).astype(np.float32), u=0.003 * z + wave, v=2 * wave[::-1])
     f |= dict(
-        o=wave * 3, tke=np.abs(wave), ps=1e5 * np.exp(-zs / 8000), gust=zs * 0 + 9, hpbl=zs * 0 + 800, refc=zs * 0
+        o=wave * 3,
+        tke=np.abs(wave),
+        ps=1e5 * np.exp(-zs / 8000),
+        gust=zs * 0 + 9,
+        hpbl=zs * 0 + 800,
+        **dict.fromkeys(H.STORM, zs * 0),
     )
     return {k: v.astype(np.float32) for k, v in f.items()}
 

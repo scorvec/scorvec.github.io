@@ -19,7 +19,12 @@ def column(hill=0.0):
     s = np.linspace(0, 1, H.LEVELS + 1)[1:, None, None] ** 1.5
     z = zs + s * (16e3 - zs)
     f = dict(z=z, zs=zs, t=np.full(z.shape, 270.0), u=0.002 * z, v=np.zeros(z.shape), o=np.zeros(z.shape), tke=np.full(z.shape, 0.1))  # fmt: skip
-    f |= dict(ps=95000 * np.exp(-H.G * (zs - 500) / (H.RD * 270)), gust=zs * 0 + 9, hpbl=zs * 0 + 800, refc=zs * 0)
+    f |= dict(
+        ps=95000 * np.exp(-H.G * (zs - 500) / (H.RD * 270)),
+        gust=zs * 0 + 9,
+        hpbl=zs * 0 + 800,
+        **dict.fromkeys(H.STORM, zs * 0),
+    )
     return {k: v[:, None] if v.ndim == 3 else v[None] for k, v in f.items()}
 
 

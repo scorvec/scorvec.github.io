@@ -27,6 +27,10 @@ level's own slope. Each index is taken on the levels within REACH m of the aircr
           which traps waves below and makes rotors
   edrw    EDR of the energy the waves give up where their momentum flux changes with height, (U . dF/dz / rho)^(1/3)
 
+STORMS. The fields STORM of the model's thunderstorms are kept beside the indices, as the largest value within 15 km
+(`_max`) and in the box (`_box`): reflectivity, the strongest updraft and downdraft of the hour, echo top, the column's
+water and lightning.
+
     python scripts/turbulence/hrrr_cases.py --part 0 8 --severe severe --edr edr/events.npz low/events.npz --out cases
 """
 
@@ -53,6 +57,11 @@ SURFACE = {
     ("GUST", "surface"): "gust",
     ("HPBL", "surface"): "hpbl",
     ("REFC", "entire atmosphere"): "refc",
+    ("MAXUVV", "100-1000 mb above ground"): "updraft",
+    ("MAXDVV", "100-1000 mb above ground"): "downdraft",
+    ("RETOP", "cloud top"): "etop",
+    ("VIL", "entire atmosphere"): "vil",
+    ("LTNG", "entire atmosphere"): "ltng",
 }
 NX, NY, DX = 1799, 1059, 3000.0
 LAT0, LON0, LAT1, LON1, R = 38.5, -97.5, 21.138123, -122.719528, 6371229.0
@@ -68,7 +77,8 @@ FIELDS = ("tke", "w", "wgrad", "hvort", "vws", "ri", "def", "ti1", "speed")
 PROFILE = ("sat", "satri", "satedr", "crit", "scorer", "trap")
 WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed", "steep", "over", "wri", "edrw", *PROFILE)
 NAMES = (*(f"{n}_{k}" for n in FIELDS for k in ("max", "box")), *WHOLE)
-EXTRA = ("agl", "rough", "refc")
+STORM = ("refc", "updraft", "downdraft", "etop", "vil", "ltng")
+EXTRA = ("agl", "rough", *(f"{n}_{k}" for n in STORM for k in ("max", "box")))
 
 
 def cell(lat, lon):
@@ -270,7 +280,11 @@ def measures(f, height):
         edrw=given_up(f["z"][j].mean(axis=(1, 2)), rho, um, vm, fx, fy),
         **{n: a[k - 1] for n, a in f["profile"].items()},
     )
-    return [*out, *(whole[n] for n in WHOLE), agl, rough, f["refc"].max()]
+    storm = []
+    for n in STORM:
+        a = np.maximum(-f[n] if n == "downdraft" else f[n], 0)  # no echo is below nought
+        storm += [a[near[1:]].max(), a.max()]
+    return [*out, *(whole[n] for n in WHOLE), agl, rough, *storm]
 
 
 def above_sea(f, r):
@@ -303,13 +317,13 @@ def one(job):
         h = above_sea(f, r)
         got = measures(f, max(h, float(f["zs"][HALF, HALF]) + 10.0))
         band = min(int(max(h, 0) // BAND), BANDS - 1)
-        out.append((r["kind"], r["time"], r["lat"], r["lon"], r["alt"], r["value"], r["wave"], r["storm"], valid, lead, weight, band, d, *got[-3:], *got[:-3]))  # fmt: skip
+        out.append((r["kind"], r["time"], r["lat"], r["lon"], r["alt"], r["value"], r["wave"], r["storm"], valid, lead, weight, band, d, *got[len(NAMES):], *got[:len(NAMES)]))  # fmt: skip
     points = np.full((len(NAMES), BANDS, n), np.nan, np.float32)
     for q in range(n):
         f = air(b, len(rows) + q)
         for k, h in enumerate((np.arange(BANDS) + rng.random(BANDS)) * BAND):
             if h > f["zs"][HALF, HALF] + LOWEST:
-                points[:, k, q] = measures(f, h)[:-3]
+                points[:, k, q] = measures(f, h)[: len(NAMES)]
     return np.array(out, np.float64), points
 
 
