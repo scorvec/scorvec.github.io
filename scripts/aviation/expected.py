@@ -12,6 +12,7 @@ BEHIND IT. storm: lightning within STORM_KM and half an hour (GOES mappers). sai
 rough ground whose wave, carried up to here, would leave little stability. shear: strong shear and deformation.
 
     python scripts/aviation/expected.py fit --cases DIR                 blend.json, beside this file
+    python scripts/aviation/expected.py sky --many 90                   and in it, how much of the sky is as rough
     python scripts/aviation/expected.py hours OUT --back 48             OUT/expected/<hour>.json and .png
 
 An hour's file: {valid, run, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
@@ -25,7 +26,8 @@ import argparse
 import datetime as dt
 import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
 
@@ -47,6 +49,7 @@ QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough e
 STEPS = 80
 LOWEST = 200
 KEEP_H = 96
+PLACES = 4000
 COARSE = 2  # cells of the forecast a cell of the picture
 
 
@@ -71,10 +74,7 @@ def fit(folder):
     points = np.where(np.isfinite(points), points, np.nan)
     table = np.moveaxis(np.nanquantile(points, QUANTILES, axis=-1), 0, -1)
     m, s = x[q].mean(0), x[q].std(0) + 1e-9
-    sky = np.stack([total(points[:, k].T, table[:, k], (m, s, b)) for k in range(points.shape[1])])
-    body = dict(index=index, mean=m, sd=s, weights=b, table=table, sky=np.quantile(sky, QUANTILES, axis=1).T)
-    short = {k: v if k == "index" else np.vectorize(lambda z: float(f"{z:.5g}"))(v).tolist() for k, v in body.items()}
-    BLEND.write_text(json.dumps(short, separators=(",", ":")) + "\n")
+    written(dict(index=index, mean=m, sd=s, weights=b, table=table))
 
 
 def ranks(v, table):
@@ -127,19 +127,69 @@ def told(out, valid):
     return rows
 
 
+def air(valid, blend):
+    """The forecast for an hour, its grid, its lead and the indices (layer, lat, lon, index), each the largest of the
+    cells round, as at a report."""
+    p = 100.0 * np.array(C.LEVELS["ifs"])
+    with ThreadPoolExecutor(12) as pool:
+        f, lat, lon, lead = C.fields("ifs", valid, pool, AHEAD)
+    got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
+    v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
+    return f, lat, lon, lead, maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
+
+
+def scores(blend, valid):
+    """The blend at random places of an hour (layer, place), 20-62N; None if the forecast is not there."""
+    try:
+        _, lat, lon, _, v = air(valid, blend)
+    except (RuntimeError, AssertionError, OSError) as err:
+        print(f"  {valid}: {err}", flush=True)
+        return None
+    rng = np.random.default_rng(valid)
+    wide = np.flatnonzero((lat >= 20) & (lat <= 62))
+    chance = np.cos(np.deg2rad(lat[wide]))
+    y, x = rng.choice(wide, PLACES, p=chance / chance.sum()), rng.integers(0, lon.size, PLACES)
+    kept = blend["mean"], blend["sd"], blend["weights"]
+    return np.stack([total(v[k, y, x], blend["table"][:, k], kept) for k in range(len(v))])
+
+
+def sky(blend, many):
+    """What share of the sky is as rough as a score, from `many` hours drawn from the two winters."""
+    every = [t for y in (2024, 2025) for t in range(stamp(y, 11, 15), stamp(y + 1, 4, 15), C.STEP)]
+    pick = np.random.default_rng(1).choice(every, many, replace=False)
+    with ProcessPoolExecutor(3) as pool:
+        got = [x for x in pool.map(partial(scores, blend), [int(t) for t in pick]) if x is not None]
+    print(f"{len(got)} of {many} hours read")
+    if len(got) < 0.8 * many:
+        raise SystemExit("too few hours")
+    whole = np.concatenate(got, axis=1)
+    blend["sky"] = np.quantile(whole, QUANTILES, axis=1).T
+    each = [
+        [float((np.interp(x[k], blend["sky"][k], QUANTILES) >= 1 - FLAG).mean()) for k in range(len(x))] for x in got
+    ]
+    print("share flagged by hour, 5th and 95th of 100:", np.percentile(np.mean(each, axis=1), [5, 95]).round(3))
+
+
+def stamp(*day):
+    return int(dt.datetime(*day, tzinfo=dt.UTC).timestamp())
+
+
+def written(blend):
+    """blend.json, five figures a number."""
+    short = {k: v if k == "index" else np.vectorize(lambda z: float(f"{z:.5g}"))(v).tolist() for k, v in blend.items()}
+    BLEND.write_text(json.dumps(short, separators=(",", ":")) + "\n")
+
+
 def hour(out, valid, blend):
     from PIL import Image
 
     p = 100.0 * np.array(C.LEVELS["ifs"])
     rows = told(out, valid)
+    f, lat, lon, lead, v = air(valid, blend)
     with ThreadPoolExecutor(12) as pool:
-        f, lat, lon, lead = C.fields("ifs", valid, pool, AHEAD)
         flashes = C.flashes(valid, pool)
     for r, d in zip(rows, C.lightning(rows, *flashes)):
         r["far"] = d if np.isfinite(d) else 9999.0
-    got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
-    v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
-    v = maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
     share = np.stack([share_of_sky(v[k], k, blend) for k in range(len(v))])
     edges = [round(float(height(q)) / 30.48) for q in p[C.FIRST :]]
     hills = maximum_filter(X.rough(X.ground(f["z"], p, f["ps"]), 7), 3, mode=("nearest", "wrap"))
@@ -171,15 +221,20 @@ def height(pa):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("what", choices=("fit", "hours"))
+    ap.add_argument("what", choices=("fit", "sky", "hours"))
     ap.add_argument("out", nargs="?", type=Path)
     ap.add_argument("--cases", type=Path)
     ap.add_argument("--back", type=int, default=12, help="hours")
+    ap.add_argument("--many", type=int, default=90, help="hours of the winters the sky is taken from")
     a = ap.parse_args()
     if a.what == "fit":
         fit(a.cases)
         return 0
     blend = {k: v if k == "index" else np.array(v) for k, v in json.loads(BLEND.read_text()).items()}
+    if a.what == "sky":
+        sky(blend, a.many)
+        written(blend)
+        return 0
     last = int(dt.datetime.now(dt.UTC).timestamp() + C.WITHIN) // C.STEP * C.STEP
     lost, hours = 0, range(last, last - 3600 * a.back, -C.STEP)
     for valid in hours:

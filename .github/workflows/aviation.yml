@@ -18,15 +18,19 @@ on:
       expected:
         description: "Hours of reports set against the forecast"
         default: "12"
+      sky:
+        description: "Instead: how much of the sky is as rough as a score, from this many hours of the two winters"
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: aviation
+  group: aviation-${{ inputs.sky && 'sky' || 'reports' }}
 
 jobs:
   build:
+    if: ${{ !inputs.sky }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -61,4 +65,30 @@ jobs:
         with:
           name: aviation
           path: aviation
+          retention-days: 7
+  sky:
+    if: ${{ inputs.sky }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes
+      - run: python -u scripts/aviation/expected.py sky --many "$MANY" 2> >(grep -v ECCODES >&2)
+        env:
+          MANY: ${{ inputs.sky }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: blend
+          path: scripts/aviation/blend.json
           retention-days: 7
