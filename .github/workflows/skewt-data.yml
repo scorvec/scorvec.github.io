@@ -147,6 +147,21 @@ jobs:
             echo '{}' > /tmp/skewt-data/anomalies.json
           fi
 
+      # Airliners' temperature and wind profiles (NOAA MADIS once 48 h old, ~0.3 MB an hour; WIS 2.0 AMDAR, <= 400 small
+      # GETs), in aircraft.json and aircraft/ beside the soundings and read by none of the steps above. Whatever goes
+      # wrong here, the soundings still publish and the last run's profiles stand.
+      - name: Aircraft profiles
+        continue-on-error: true
+        timeout-minutes: 7
+        run: |
+          pip install --quiet netCDF4 || echo "::warning::netCDF4 unavailable: no MADIS profiles this run"
+          if ! timeout 330 python scripts/skewt/mirror_aircraft.py /tmp/skewt-data prev-data; then
+            echo "::warning::aircraft profiles failed this run"
+            if [ ! -f /tmp/skewt-data/aircraft.json ] && [ -f prev-data/aircraft.json ]; then
+              cp -R prev-data/aircraft prev-data/aircraft.json /tmp/skewt-data/
+            fi
+          fi
+
       - name: Force-push data branch (single parentless commit)
         run: |
           cd /tmp/skewt-data
@@ -174,7 +189,7 @@ jobs:
           # api.github.com is rate-limited, e.g. corporate networks); without
           # a purge its branch cache can serve these up to ~12 h stale, which
           # breaks the record map + "Extreme today" panel on those networks.
-          for f in manifest.json anomalies.json; do
+          for f in manifest.json anomalies.json aircraft.json; do
             curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@skewt-data/$f" >/dev/null 2>&1 || true
           done
 
