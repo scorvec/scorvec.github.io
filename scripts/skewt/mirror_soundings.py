@@ -146,7 +146,8 @@ def _f(v, fmt):
 
 
 def to_csv(levels: list, launch: datetime, la: float, lo: float, elev: float) -> str | None:
-    """levels: [{p (hPa), h (m|None), t (C|None), td (C|None), wd, ws (m/s)|None, et (s)|None}]."""
+    """levels: [{p (hPa), h (m|None), t (C|None), td (C|None), wd, ws (m/s)|None, et (s)|None}], each with its own la and lo
+    where it was measured away from la, lo (aircraft)."""
     winds = sorted(
         (
             (L["p"], -L["ws"] * math.sin(math.radians(L["wd"])), -L["ws"] * math.cos(math.radians(L["wd"])))
@@ -200,7 +201,7 @@ def to_csv(levels: list, launch: datetime, la: float, lo: float, elev: float) ->
         et = L.get("et")
         ts = launch + timedelta(seconds=et) if _num(et) and et >= 0 else launch
         rows.append(
-            f"{ts:%Y-%m-%d %H:%M:%S},{lo:.4f},{la:.4f},{p:.1f},{h:.0f},{t:.1f},"
+            f"{ts:%Y-%m-%d %H:%M:%S},{L.get('lo', lo):.4f},{L.get('la', la):.4f},{p:.1f},{h:.0f},{t:.1f},"
             f"{_f(td, '.1f')},{_f(ice, '.1f')},{_f(rh, '.0f')},{_f(rhi, '.0f')},"
             f"{_f(mr, '.2f')},{_f(wd, '.0f')},{_f(ws, '.1f')}"
         )

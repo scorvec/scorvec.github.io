@@ -22,10 +22,10 @@ aircraft reports its pressure altitude, which is a pressure; heights are built f
 Most aircraft measure no humidity: the dewpoint is then "nan".
 
 Outputs, beside the balloon mirror's:
-  aircraft.json   {generated, state, entries: {id: {id, n, la, lo, e, hours: [[time, source, way, humidity, levels]]}}}
+  aircraft.json   {generated, format, state, entries: {id: {id, n, la, lo, e, hours: [[time, source, way, humidity, levels]]}}}
                   id = the airport's code; time "YYYY-MM-DD HH:MM" at the ground; source "MADIS" | "WIS2"; way "up" |
                   "down"; humidity 1 where measured
-  aircraft/{id}_{YYYYMMDDHH}.csv   the columns of mirror_soundings.py
+  aircraft/{id}_{YYYYMMDDHH}.csv   the columns of mirror_soundings.py, each level at the aircraft's own position
 
     python scripts/skewt/mirror_aircraft.py OUT [PREVIOUS]
 """
@@ -53,12 +53,13 @@ import mirror_soundings as M
 MADIS = "https://madis-data.ncep.noaa.gov/madisPublic1/data/archive/{0:%Y/%m/%d}/point/acarsProfiles/netcdf/{0:%Y%m%d_%H}00.gz"
 CLOSED_H = 48  # airlines' data are public after this
 KEEP_H = {"WIS2": M.RETAIN_H, "MADIS": CLOSED_H + M.RETAIN_H}  # both stay listed for RETAIN_H
-MADIS_MAX = int(os.environ.get("SKEWT_MADIS_MAX", "6"))  # hourly files a run
+MADIS_MAX = int(os.environ.get("SKEWT_MADIS_MAX", "24"))  # hourly files a run
 MADIS_TRIES = 4
 WIS2_PREFIX = "data/jp-jma-gts-to-wis2/data/core/I/U/A/"
 WIS2_MAX = int(os.environ.get("SKEWT_AMDAR_MAX", "400"))  # messages a run
 WIS2_BACK_H = (2.5, 8.0)  # hours of messages read again at least and at most: a climb comes in several
 BUDGET_S = 240
+FORMAT = 2  # of the files: profiles of an earlier one are read again
 UP, DOWN = {5, 7, 8, 9, 10}, {6, 11, 12, 13, 14}  # BUFR 008004 and 008009
 MIN_LEVELS, MIN_DEPTH, MAX_START = 10, 3000.0, 400.0  # m of depth, m from the airport up to the lowest level
 SPACING, GAP = 30.0, 2000.0  # m between levels: at least; at most, the profile ends below a longer gap
@@ -207,7 +208,9 @@ def read_madis(body: bytes, places: list, stats: Counter) -> list:
             stats["no airport"] += 1
             continue
         rows = [
-            {"alt": float(alt[i, k])} | {n: float(a[i, k]) if np.isfinite(a[i, k]) else None for n, a in fields.items()}
+            {"alt": float(alt[i, k])}
+            | {n: float(a[i, k]) if np.isfinite(a[i, k]) else None for n, a in fields.items()}
+            | {"la": float(track[0][i, k]), "lo": float(track[1][i, k])}
             for k in np.flatnonzero(ok)
         ]
         when = datetime.fromtimestamp(at[i], UTC)
@@ -294,7 +297,9 @@ def reports(blob: bytes) -> list:
             for name, phase, t, la, lo, alt, temp, dew, wd, ws in rows:
                 if not name or phase not in UP | DOWN or None in (*t, la, lo, alt, temp):
                     continue
-                level = dict(alt=alt, t=temp - 273.15, td=None if dew is None else dew - 273.15, wd=wd, ws=ws)
+                level = dict(
+                    alt=alt, t=temp - 273.15, td=None if dew is None else dew - 273.15, wd=wd, ws=ws, la=la, lo=lo
+                )
                 moment = datetime(*(int(x) for x in t), tzinfo=UTC)
                 out.append((name, "up" if phase in UP else "down", moment, la, lo, level))
         finally:
@@ -372,6 +377,8 @@ def carried(prev: Path | None, out: Path) -> dict:
     if prev is None or not (prev / "aircraft.json").exists():
         return have
     old = json.loads((prev / "aircraft.json").read_text())
+    if old.get("format") != FORMAT:
+        return have
     have["state"] |= old.get("state") or {}
     for i, e in old["entries"].items():
         hours = []
@@ -391,7 +398,12 @@ def carried(prev: Path | None, out: Path) -> dict:
 def written(out: Path, have: dict) -> None:
     for e in have["entries"].values():
         e["hours"].sort()
-    body = {"generated": f"{M.NOW:%Y-%m-%d %H:%M} UTC", "state": have["state"], "entries": have["entries"]}
+    body = {
+        "generated": f"{M.NOW:%Y-%m-%d %H:%M} UTC",
+        "format": FORMAT,
+        "state": have["state"],
+        "entries": have["entries"],
+    }
     part = out / "aircraft.part"
     part.write_text(json.dumps(body, separators=(",", ":")))
     part.replace(out / "aircraft.json")

@@ -1520,7 +1520,8 @@ L.tileLayer(ESRI + "World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
 L.tileLayer(ESRI + "World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 10, opacity: 0.85 }).addTo(map);
 
 const closedLayer = L.layerGroup();          // stations with no data since 2024
-const airLayer = L.layerGroup().addTo(map);  // aircraft profiles (diamonds, drawn under the balloon stations)
+const airLayer = L.layerGroup();             // aircraft profiles (diamonds, drawn under the balloon stations)
+const airTrack = L.layerGroup();             // the flight path of the profile last opened
 const ACTIVE_YEAR = new Date().getUTCFullYear() - 1;   // "active" = reported within ~a year
 
 // Long-lived tabs and blocked networks must not fail silently: the
@@ -2252,7 +2253,6 @@ document.getElementById("pin-btn").addEventListener("click", () => {
 // legend + closed-station toggle (Leaflet control)
 const legend = L.control({ position: "bottomleft" });
 // the colour key, written ONCE from MK: the legend card and the wide-screen toolbar key are the same list
-const MAP_LAYERS = { closed: closedLayer, air: airLayer };
 function mapKeyHTML() {
   const dot = (c, rim, big) => `<i class="dot${big ? " big" : ""}" style="background:${c};box-shadow:0 0 0 1.5px ${rim}"></i>`;
   const ring = (c, w) => `<i class="ring" style="border-color:${c};border-width:${w}px"></i>`;
@@ -2265,8 +2265,8 @@ function mapKeyHTML() {
     `<span>${ring(MK.rec, 3)}record</span>`,
     `<span>${ring(MK.p95, 2)}top or bottom 5 %</span>`,
     `<span>${ring(MK.sel, 3)}selected</span>`,
-    `<label><input type="checkbox" data-layer="air" checked><i class="dia" style="background:${MK.air}"></i>aircraft</label>`,
-    `<label><input type="checkbox" data-layer="closed"> show closed stations</label>`,
+    `<span><i class="dia" style="background:${MK.air}"></i>aircraft</span>`,
+    `<label><input type="checkbox" class="show-closed"> show closed stations</label>`,
   ].join("");
 }
 { const k = document.getElementById("map-key"); if (k) k.innerHTML = mapKeyHTML(); }
@@ -2283,12 +2283,10 @@ legend.onAdd = () => {
   return div;
 };
 legend.addTo(map);
-for (const box of document.querySelectorAll("[data-layer]"))
+for (const box of document.querySelectorAll(".show-closed"))
   box.onchange = () => {
-    const name = box.dataset.layer;
-    box.checked ? MAP_LAYERS[name].addTo(map) : map.removeLayer(MAP_LAYERS[name]);
-    if (name === "air" && box.checked) airToBack();
-    document.querySelectorAll(`[data-layer="${name}"]`).forEach(b => { b.checked = box.checked; });   // keep both boxes in step
+    box.checked ? closedLayer.addTo(map) : map.removeLayer(closedLayer);
+    document.querySelectorAll(".show-closed").forEach(b => { b.checked = box.checked; });   // keep both boxes in step
   };
 
 function highlight(marker) {
@@ -2520,6 +2518,7 @@ const COUNTRY = { US:"USA", CA:"Canada", MX:"Mexico", BR:"Brazil", AR:"Argentina
 function selectStation(s) {
   current = s;
   document.body.classList.remove("air");
+  airTrack.clearLayers();
   if (s.gid && s.n) {                       // country from the IGRA FIPS prefix
     const c = COUNTRY[s.gid.slice(0, 2)];
     if (c && !s.n.includes(c))
@@ -3900,6 +3899,8 @@ function drawBarbs(ctx, prof, x0, yOf) {
 }
 
 // ---------- hodograph ----------
+const HODO_SEGS = [[0, 1000, "#ff453a"], [1000, 3000, "#ff9f0a"], [3000, 6000, "#30d158"], [6000, 9000, "#ffd60a"],
+                   [9000, 12000, "#bf5af2"]];   // m above ground, colour: the hodograph's and an aircraft's flight path
 function drawHodo(prof, res) {
   const cv = document.getElementById("hodo");
   const { W, H, ctx } = fitCanvas(cv);
@@ -3918,8 +3919,7 @@ function drawHodo(prof, res) {
   const span = Math.max(uMax - uMin, vMax - vMin, 30) * 1.25;
   // the legend rows at the top and the critical-angle line at the bottom get their own bands (so the trace and the
   // storm-motion labels never run under the legend text in the narrow panels)
-  const segs = [[0, 1000, "#ff453a"], [1000, 3000, "#ff9f0a"],
-                [3000, 6000, "#30d158"], [6000, 9000, "#ffd60a"], [9000, 12000, "#bf5af2"]];
+  const segs = HODO_SEGS;
   ctx.font = "600 15px 'Source Sans 3', sans-serif";
   let legRows = 1;
   { let lx = 12 + ctx.measureText("km AGL:").width + 10;
@@ -4059,6 +4059,7 @@ function drawHodo(prof, res) {
   ctx.fillStyle = "#9d9dbb"; ctx.font = "13px 'Source Sans 3', sans-serif";
   halo("rings: knots", 12, ly + 18);
   ctx.fillStyle = "rgba(100,210,255,0.85)"; ctx.font = "600 13px 'Source Sans 3', sans-serif";
+  if (current && current.air && !airFull(prof)) return;    // no inflow layer is worked out for it
   const eilLab = ["▬ effective inflow layer (air the storm ingests)", "▬ effective inflow layer", "▬ eff. inflow layer"]
     .find(t => ctx.measureText(t).width <= W - 20) || "▬ eff. inflow layer";
   halo(eilLab, 12, ly + 38);
@@ -4736,6 +4737,18 @@ const AirMark = L.CircleMarker.extend({            // a diamond on the canvas
     r._fillStroke(c, this);
   },
 });
+const airBtn = document.getElementById("air-toggle");
+function showAir(on) {                             // the aircraft layer and the path last opened, on or off, kept for next time
+  for (const l of [airLayer, airTrack]) on ? l.addTo(map) : map.removeLayer(l);
+  if (on) airToBack();
+  airBtn.setAttribute("aria-pressed", on);
+  airBtn.classList.toggle("on", on);
+}
+airBtn.onclick = () => {
+  const on = !map.hasLayer(airLayer);
+  showAir(on);
+  try { localStorage.setItem("skewt-aircraft", on ? "1" : "0"); } catch (e) { /* storage blocked: this visit only */ }
+};
 function airToBack() { airLayer.eachLayer(m => m.bringToBack()); }   // a balloon station at the airport stays on top
 const airWhat = h => `${AIR_WAY[h[2]]}, ${h[3] ? "with humidity" : "no humidity"}`;
 const airFull = prof => isFinite(prof.D[0]) && prof.P[prof.P.length - 1] <= 30000;
@@ -4748,7 +4761,10 @@ if (!EMBED) ghFetch("skewt-data", "aircraft.json", Date.now(), true).then(r => r
     m.on("click", () => { highlight(m); selectAircraft(a, a.hours.length - 1); });
     m.addTo(airLayer);
   }
-  airToBack();
+  let on = true;
+  try { on = localStorage.getItem("skewt-aircraft") !== "0"; } catch (e) { /* storage blocked */ }
+  airBtn.hidden = false;
+  showAir(on);
   const [kind, id, day, hour] = location.hash.replace("#", "").split("/"), a = kind === "air" && d.entries[id];
   if (!a) return;
   const i = a.hours.findIndex(h => h[0].startsWith(`${day} ${hour}`));
@@ -4773,8 +4789,9 @@ async function showAircraft(i) {
   if (wasmFailed) { setStatus(`analysis engine failed to load (${wasmFailed}) — reload the page`); return; }
   const tag = h[0].replace(/[-: ]/g, "").slice(0, 10);
   const r = await ghFetch("skewt-data", `aircraft/${a.id}_${tag}.csv`, h[0], true);
-  const prof = r.ok ? parseCSV(await r.text()) : null;
+  const text = r.ok ? await r.text() : "", prof = parseCSV(text);
   if (seq !== loadSeq) return;
+  drawTrack(a, h, prof ? trackOf(text) : []);
   lastValidDt = h[0]; lastDoy = doyOf(h[0]); lastHourZ = hourOf(h[0]);
   if (!prof) { clearPlot("this aircraft profile could not be loaded"); renderLaunchStrip(); return; }
   setStatus(`${h[0]}Z · ${prof.P.length} levels · aircraft ${airWhat(h)} (${AIR_SRC[h[1]]})`);
@@ -4782,6 +4799,52 @@ async function showAircraft(i) {
   const top = Math.round(prof.P[prof.P.length - 1] / 100);
   plotNote = !h[3] ? "No humidity measured" : airFull(prof) ? `CAPE counted up to ${top} hPa only` : `Ends at ${top} hPa: no parcel analysis`;
   render(lastProfFull = prof);
+}
+// where the aircraft was at each level, lowest first
+function trackOf(text) {
+  const pts = text.trim().split("\n").slice(1).map(row => {
+    const c = row.split(",").map(parseFloat);
+    return { lo: c[1], la: c[2], h: c[4], t: c[5], wd: c[11], ws: c[12] };
+  });
+  return pts.filter(q => Math.abs(q.la) <= 90 && Math.abs(q.lo) <= 180 && isFinite(q.h));
+}
+let trackMap = null, trackBox = null;              // the card's own small map, made when first needed
+const TRACK_LAYER = L.layerGroup();
+function drawTrack(a, h, pts) {
+  const panel = document.getElementById("track-panel");
+  TRACK_LAYER.clearLayers(); airTrack.clearLayers();
+  // longitudes run on past 180 so that a path over the date line stays in one piece
+  for (let k = 0, last = a.lo; k < pts.length; k++) { pts[k].lo += 360 * Math.round((last - pts[k].lo) / 360); last = pts[k].lo; }
+  panel.hidden = pts.length < 2;
+  if (panel.hidden) return;
+  const top = pts[pts.length - 1], agl = q => Math.max(0, q.h - a.e), km = q => `${(agl(q) / 1000).toFixed(1)} km`;
+  const colour = z => (HODO_SEGS.find(([lo, hi]) => z >= lo && z < hi) || HODO_SEGS[HODO_SEGS.length - 1])[2];
+  for (const layer of [TRACK_LAYER, airTrack]) {
+    const line = pts.map(q => [q.la, q.lo]);
+    L.polyline(line, { color: "#0a0a14", weight: 7, opacity: 0.8, interactive: false }).addTo(layer);
+    for (let k = 1; k < pts.length; k++)
+      L.polyline([line[k - 1], line[k]], { color: colour((agl(pts[k - 1]) + agl(pts[k])) / 2), weight: 4, interactive: false }).addTo(layer);
+    for (const q of pts) {
+      const wind = isFinite(q.wd) && isFinite(q.ws) ? `, wind ${Math.round(q.wd)}°/${Math.round(q.ws * KT)} kt` : "";
+      L.circleMarker([q.la, q.lo], { radius: 6, stroke: false, fillOpacity: 0 })
+        .bindTooltip(`${km(q)} above the airport, ${q.t.toFixed(1)} °C${wind}`).addTo(layer);
+    }
+  }
+  const far = map.distance([pts[0].la, pts[0].lo], [top.la, top.lo]) / 1000;
+  document.getElementById("track-note").textContent = `${h[2] === "up" ? "Climbing away" : "Coming in"}: ${km(pts[0])} to ${km(top)} above the airport, the ends ${Math.round(far)} km apart. Colours: height, as in the hodograph.`;
+  if (!trackMap) {
+    trackMap = L.map("track-map", { scrollWheelZoom: false, dragging: !COARSE, maxZoom: 12, attributionControl: false });
+    for (const [name, opacity] of [["Base", 1], ["Reference", 0.85]])
+      L.tileLayer(`${ESRI}World_Dark_Gray_${name}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 12, maxNativeZoom: 10, opacity }).addTo(trackMap);
+    new ResizeObserver(() => { trackMap.invalidateSize(); if (trackBox) trackMap.fitBounds(trackBox, { padding: [28, 28], animate: false }); })
+      .observe(trackMap.getContainer());
+    Graticule.leaflet(trackMap, L, true);
+    TRACK_LAYER.addTo(trackMap);
+  }
+  L.marker([a.la, a.lo], { interactive: false, icon: L.divIcon({ className: "track-apt", html: `<i class="dia" style="background:${MK.air}"></i>${escH(a.id)}`, iconSize: null }) }).addTo(TRACK_LAYER);
+  trackBox = L.latLngBounds([[a.la, a.lo], ...pts.map(q => [q.la, q.lo])]);
+  trackMap.invalidateSize();
+  trackMap.fitBounds(trackBox, { padding: [28, 28], animate: false });
 }
 function renderAirStrip(el) {
   let html = `<span class="lbl">aircraft</span>`, day = "";

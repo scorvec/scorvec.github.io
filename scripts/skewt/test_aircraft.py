@@ -23,7 +23,15 @@ def climb(n=20, top=9000.0, start=230.0, spread=None, lapse=6.5):
     step = (top - start) / (n - 1)
     temps = [15 - lapse * k * step / 1000 for k in range(n)]
     return [
-        {"alt": start + k * step, "t": t, "td": None if spread is None else t - spread, "wd": 270.0, "ws": 10.0 + k}
+        {
+            "alt": start + k * step,
+            "t": t,
+            "td": None if spread is None else t - spread,
+            "wd": 270.0,
+            "ws": 10.0 + k,
+            "la": 40.0,
+            "lo": -90.1,
+        }
         for k, t in enumerate(temps)
     ]
 
@@ -109,6 +117,7 @@ def test_files_kept_and_dropped():
         assert files == [f"KAAA_{M._tag(WHEN)}.csv"]
         head, row = (second / "aircraft" / files[0]).read_text().splitlines()[:2]
         assert head == M.HEADER.strip() and row.split(",")[6] == "nan"
+        assert row.split(",")[1:3] == ["-90.1000", "40.0000"]  # where the aircraft was, not the airport
         assert A.added(second, again, A.best_of([profile(climb(n=12))], Counter())) == 0  # fewer levels: not replaced
 
 

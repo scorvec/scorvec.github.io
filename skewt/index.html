@@ -332,6 +332,17 @@
                border: 2px solid; margin: 0 7px 0 0; box-sizing: border-box; }
   .key .dia, .maplegend .dia { display: inline-block; flex: none; width: 9px; height: 9px; margin: 0 7px 0 2px; transform: rotate(45deg); }
   .key label { cursor: pointer; }
+  #air-toggle .dia, .track-apt .dia { display: inline-block; width: 9px; height: 9px; margin-right: 8px; transform: rotate(45deg); }
+  #air-toggle .dia { background: #f3ead7; }
+  #air-toggle.on { background: var(--accent); color: #08222e; }
+  #air-toggle.on .dia { background: #08222e; }
+  /* the flight path of an aircraft profile: a small map under its tables */
+  body:not(.air) .track-panel, .track-panel[hidden] { display: none !important; }
+  .track-panel { display: flex; flex-direction: column; flex: 1 0 210px; padding: 8px 10px; }
+  #track-map { flex: 1 1 130px; min-height: 130px; background: #15151f; border-radius: 6px; }
+  .track-panel p { margin: 6px 0 0; color: #c8c8dc; font-size: 0.875rem; line-height: 1.4; }
+  .track-apt { color: #f3ead7; font: 600 14px "Source Sans 3", sans-serif; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; margin: -7px 0 0 -6px; }
+  body.air .tables-wrap { flex-grow: 0; }
   /* an aircraft profile: no archive, records, climatology, fog or cloud panel, and no empty tables */
   body.air .dlg-head .seg, body.air #modal .arch-controls, body.air #climo-btn, body.air #rec-btn, body.air #fog-btn,
   body.air #cloud-btn, body.air #modal .tbl:has(> table:empty) { display: none !important; }
@@ -395,6 +406,7 @@
     .main #skewt { aspect-ratio: 19 / 21; }
     .main #hodo  { aspect-ratio: 14 / 15; }
     .tables-wrap { overflow-y: visible; max-height: none; min-height: 0; }
+    #track-map { height: 300px; }
     .controls .station { min-width: 0; flex-basis: 100%; }
     table.params { font-size: 14px; }
     table.params td { overflow-wrap: anywhere; padding: 3px 4px; }
@@ -646,6 +658,7 @@
     <button data-act="dnext" title="next launch">▶</button>
     <span class="hours"></span>
   </span>
+  <button id="air-toggle" aria-pressed="true" hidden title="show or hide the temperature and wind profiles measured by airliners"><i class="dia" aria-hidden="true"></i>Aircraft</button>
   <span id="status"></span>
   <span class="key" id="map-key" style="margin-left:auto"></span>
   <button id="anom-toggle" class="rw-btn" title="today's record-breaking and most extreme soundings, each ranked against its own station's archive"><span class="rw-ic" aria-hidden="true">★</span><span class="rw-lb">Records</span><span class="rw-n" id="rw-n" hidden></span></button>
@@ -814,6 +827,9 @@
           <table class="params kin" id="kin-table3"></table></div>
       </div>
         </div>
+        <div class="panel track-panel" id="track-panel" hidden><h3>Flight path</h3>
+          <div id="track-map" role="img" aria-label="Map of the aircraft's path, coloured by height"></div>
+          <p id="track-note"></p></div>
       </div>
     </div>
     </div>
@@ -846,6 +862,6 @@
 </div>
 <script src="/assets/graticule.js?v=10f3c5f104" defer></script>
 <script src="sharplib.js?v=b0b91b2bf3" defer></script>
-<script src="app.js?v=d320e1e2a6" defer></script>
+<script src="app.js?v=4338e84b85" defer></script>
 </body>
 </html>
