@@ -111,10 +111,12 @@ def _upsampled(field, lat, lon, factor):
 
 
 def _dots(ax, field, sig, lat, lon, size=1.6, untested="Not tested"):
-    """A dot at every scored grid point where `sig`; a map without one says so, in a corner, and a map without a scored
+    """A dot at every scored grid point where `sig` (None: a single case, no test); a map without one says so, in a corner, and a map without a scored
     point says why in its middle (`untested`)."""
     import cartopy.crs as ccrs
 
+    if sig is None:
+        return
     ok = np.isfinite(field)
     a, b = np.nonzero(sig & ok)
     ax.scatter(lon[b], lat[a], s=size, c="#1c1c1a", linewidths=0, alpha=0.75, transform=ccrs.PlateCarree(), zorder=2.5)
@@ -486,6 +488,7 @@ def main() -> int:
     if (REF / "enso_z500_site.npz").exists():
         render_z500(made, index)
     render_compare(made, index)
+    render_super_summer(made, index)
     if (REF / "enso_pdo_causal_site.npz").exists():
         render_pdo_causal(made, index)
     if (REF / "enso_flavour_impacts_cmip6.npz").exists() and (REF / "enso_flavour_impacts_obs.npz").exists():
@@ -618,24 +621,25 @@ def draw_z(path, field, sig, clim, lat, lon, levels, unit, title, sub, foot, unt
     plt.close(fig)
 
 
-def draw_pair(path, panels, across, draw, projection, aspect, levels, unit, title, sub, foot):
-    """Two maps on one scale, side by side (`across`) or one over the other. `panels`: (name, field, sig) twice;
+def draw_panels(path, panels, across, draw, projection, aspect, levels, unit, title, sub, foot):
+    """Maps on one scale, side by side (`across`) or one over the other. `panels`: (name, field, sig) each;
     `draw(ax, field, sig)` fills a panel, `aspect` is its height over its width."""
     import textwrap
 
     plt = _plt()
-    W = 11.0
-    pw = (W - 1.2) / 2 if across else W - 0.8
+    n = len(panels)
+    W = 11.0 if n < 3 else 13.0
+    pw = (W - 0.65 - 0.55 * (n - 1)) / n if across else W - 0.8
     mh = pw * aspect
     subl, footl = textwrap.wrap(sub, 135), textwrap.wrap(foot, 170)
     top, gap = 0.42 + 0.19 * len(subl) + 0.36, 0.55
     fh = 0.14 * len(footl) + 0.1
     bot = fh + 0.88
-    H = top + bot + (mh if across else 2 * mh + gap)
+    H = top + bot + (mh if across else n * mh + (n - 1) * gap)
     fig = plt.figure(figsize=(W, H))
     for k, (name, field, sig) in enumerate(panels):
         x = 0.5 + (k * (pw + 0.55) if across else 0)
-        y = bot + (0 if across else (1 - k) * (mh + gap))
+        y = bot + (0 if across else (n - 1 - k) * (mh + gap))
         ax = fig.add_axes([x / W, y / H, pw / W, mh / H], projection=projection)
         mappable = draw(ax, field, sig)
         ax.set_title(name, fontsize=10.5, fontweight="bold", loc="left", pad=5)
@@ -696,7 +700,7 @@ def render_compare(made, index):
             return _panel(ax, field, sig, lat, lon, lev, cmap, EXT, dry)
 
         name = f"enso_imp_reg_{v}_{tag}_both"
-        draw_pair(
+        draw_panels(
             OUT / f"{name}.webp",
             [(f"Observed ({source[v]})", *f["obs"]), (f"CMIP6, mean of {e['models']} models", *f["cmip6"])],
             not hgt,
@@ -795,6 +799,42 @@ CAUSAL_TEST = {
     "dcpp_ipsl": "Welch t-test of pos vs neg winters per grid point, FDR 10 %",
     "dcpp_hadgem": "Welch t-test of pos vs neg winters per grid point, FDR 10 %",
 }
+
+
+def render_super_summer(made, index):
+    """The summer after a super, east-based El Niño: the two observed cases and the models' mean, from
+    reference/enso_super_summer_site.{npz,json} (cmip6_super_summer.py)."""
+    import cartopy.crs as ccrs
+
+    z = np.load(REF / "enso_super_summer_site.npz")
+    meta = json.loads((REF / "enso_super_summer_site.json").read_text())
+    lat, lon = z["lat"], z["lon"]
+    for v in ("tas", "pr"):
+        lev, cmap = LEV[f"comp_{v}"], "BrBG" if v == "pr" else "RdBu_r"
+
+        def draw(ax, field, sig, v=v, lev=lev, cmap=cmap):
+            dry = dry_mask(None, "JJA", lat, lon) if v == "pr" else None
+            return _panel(ax, field, sig, lat, lon, lev, cmap, EXT, dry)
+
+        name = f"enso_imp_summer_{v}"
+        draw_panels(
+            OUT / f"{name}.webp",
+            [(f"Observed, {y} ({OBSNAME[v]})", z[f"{v}|{y}|f"], None) for y in meta["cases"]]
+            + [(f"CMIP6, mean of {len(meta['models'])} models", z[f"{v}|cmip6|f"], z[f"{v}|cmip6|s"])],
+            True,
+            draw,
+            ccrs.PlateCarree(),
+            (EXT[3] - EXT[2]) / (EXT[1] - EXT[0]),
+            lev,
+            UNIT[f"comp_{v}"],
+            f"JJA {VNAME[v]} in the summer after a super, east-based El Niño",
+            f"Winters with DJF Niño-3.4 ≥ +2.0 K and E − C ≥ 1, minus neutral winters · the two observed cases and "
+            f"{meta['events']} in {len(meta['models'])} CMIP6 models",
+            f"{CMIP_DOTS} Each observed summer is a single case and is not tested. Quadratic trend removed."
+            + " Hatched: normal under 0.3 mm/day, not scored." * (v == "pr"),
+        )
+        index["maps"][name] = {k: meta[k] for k in ("models", "events", "cases")}
+        made.append(name)
 
 
 def render_pdo_causal(made, index):

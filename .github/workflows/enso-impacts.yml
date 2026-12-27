@@ -22,6 +22,8 @@ on:
       - scripts/sst/reference/enso_z500_site.json
       - scripts/sst/reference/enso_compare_site.npz
       - scripts/sst/reference/enso_compare_site.json
+      - scripts/sst/reference/enso_super_summer_site.npz
+      - scripts/sst/reference/enso_super_summer_site.json
       - scripts/sst/reference/enso_pdo_causal_site.npz
       - scripts/sst/reference/enso_pdo_causal_site.json
       - scripts/sst/reference/enso_flavour_impacts_cmip6.npz
