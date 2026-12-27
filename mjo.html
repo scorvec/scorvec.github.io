@@ -404,7 +404,7 @@
 
   <section class="mi" id="mjo-impacts">
   <h2>MJO impacts by phase and season</h2>
-  <p class="lede">11 CMIP6 models (63 members, 1979&ndash;2014), the observed record for comparison. Shaded only where the models agree; blank means no significant signal.</p>
+  <p class="lede">11 CMIP6 models (63 members, 1979&ndash;2014), the observed record for comparison. Dots mark where the models agree; colours without dots are within the noise.</p>
   <div class="mi-ctl">
     <label>Composite <select id="mi-c"><option value="mjo">MJO phases</option><option value="mjo3">MJO phases, three at a time</option><option value="kw90w">Kelvin waves crossing 90&deg;W</option><option value="kw60w">Kelvin waves crossing 60&deg;W</option></select></label>
     <label>Field <select id="mi-f"><option value="tas_na">2 m temperature · North America</option><option value="tas_sa">2 m temperature · South America</option><option value="pr_na">Precipitation (mm/day) · North America</option><option value="pr_sa">Precipitation (mm/day) · South America</option><option value="prpct_na">Precipitation (% of normal) · North America</option><option value="prpct_sa">Precipitation (% of normal) · South America</option><option value="prsn_na">Snowfall (mm of water) · North America</option><option value="prsnpct_na">Snowfall (% of normal) · North America</option><option value="pr_band">Precipitation (mm/day) · tropics</option><option value="prpct_band">Precipitation (% of normal) · tropics</option><option value="u850_band">850 hPa zonal wind · tropics</option><option value="chi_trop">200 hPa velocity potential · 45°S–45°N</option><option value="z500_nh">500 hPa height · Northern Hemisphere</option><option value="psl_nh">Sea-level pressure · Northern Hemisphere</option><option value="u250_nh">250 hPa zonal wind · Northern Hemisphere</option></select></label>
@@ -525,7 +525,7 @@ window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "Phase diag
   }
 };
 </script>
-<script src="/assets/stage.js?v=fdb9769809" defer></script>
+<script src="/assets/stage.js?v=aaf31f8944" defer></script>
 <script>
   // Size the animator iframe to its exact content height (plot + slider) so the slider is
   // never clipped — sst_anim.html posts its height; we match it and drop the fixed aspect-ratio.

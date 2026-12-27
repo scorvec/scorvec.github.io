@@ -110,7 +110,7 @@ def impacts_section():
     return f"""
   <section class="mi" id="mjo-impacts">
   <h2>MJO impacts by phase and season</h2>
-  <p class="lede">{n_mod} CMIP6 models ({n_mem} members, 1979&ndash;2014), the observed record for comparison. Shaded only where the models agree; blank means no significant signal.</p>
+  <p class="lede">{n_mod} CMIP6 models ({n_mem} members, 1979&ndash;2014), the observed record for comparison. Dots mark where the models agree; colours without dots are within the noise.</p>
   <div class="mi-ctl">
     <label>Composite <select id="mi-c">{opts_c}</select></label>
     <label>Field <select id="mi-f">{opts_f}</select></label>

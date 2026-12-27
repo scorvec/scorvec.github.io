@@ -7,8 +7,8 @@ Per (field, data, period, lag): an animator region of 8 frames = RMM phases 1-8 
 one-frame strip of all eight phases, and a strip of the phases three at a time (8-1-2, 1-2-3, ...). Per (field, data,
 season, base longitude): a strip of the composite around a Kelvin wave's passage, two days a panel. Periods = the
 seasons DJF/MAM/JJA/SON, the extended winter NDJFM and, for the models, the ENSO-split seasons (Kelvin waves: the
-seasons and NDJFM); lags are windows (days -2..+2, +8..+12). The reference also holds snowfall, single months and the
-observed ENSO split, which too few cases support: not drawn. Only significant cells are shaded (the reference carries NaN elsewhere).
+seasons and NDJFM); lags are windows (days -2..+2, +8..+12). Snowfall, single months and the observed ENSO split, which
+too few cases support, are not in the reference. Every tested cell is shaded and the significant ones dotted.
 
     python scripts/mjo/src/mjo_impacts_render.py [--procs 4] [--only tas_na] [--shard 0/4]
     python scripts/mjo/src/mjo_impacts_render.py --merge mjo_impacts_regions_*.json   # -> the manifest
@@ -223,7 +223,7 @@ def _note(z, meta, name, data, li, p, m, mode="phase"):
         yrs = f"{per[:4]}–{per[12:16]}" if per else ("1997–2024" if gpcp else "1979–2024")
         src = ("GPCP 1DD" if gpcp else "ERA5" + (" 200 hPa" if name == "chi_trop" else "")) + ", " + yrs
         return ev >= 8, (
-            f"{src} · {ev} {kind} · shaded only where significant: "
+            f"{src} · {ev} {kind} · dots where significant: "
             f"event-block bootstrap, false-discovery rate 10 % over the map"
         )
     if mode == "kw":
@@ -231,7 +231,7 @@ def _note(z, meta, name, data, li, p, m, mode="phase"):
     else:
         nm = int(z[f"cmip6_{name}_nmod"][li, p + (8 if mode == "three" else 0), m])
     return nm >= 5, (
-        f"mean of {nm} CMIP6 models{' (250 hPa)' if name == 'chi_trop' else ''}, 1979–2014 · shaded only where robust: "
+        f"mean of {nm} CMIP6 models{' (250 hPa)' if name == 'chi_trop' else ''}, 1979–2014 · dots where robust: "
         "across-model t-test, "
         f"false-discovery rate 10 % over the map, and ≥ {_agree_text(meta)} of the models agree on the sign"
     )
@@ -276,8 +276,39 @@ def _fine(lat, lon, F, lon_0):
     return v, (max(x[0] - hx, -180), min(x[-1] + hx, 180), max(y[0] - hy, -90), min(y[-1] + hy, 90))
 
 
-def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
-    """One map; lw scales the coast, border and state lines (the small maps of the strip take thinner ones)."""
+def _dots(ax, lat, lon, G, crs, lw):
+    """A dot on the cells of G, thinned to every second or third one where they would run into one another."""
+    width = ax.get_position().width * ax.figure.get_figwidth() * 72  # points
+    (west, east), pitch = ax.get_xlim(), abs(lon[1] - lon[0])
+    skip = max(1, int(np.ceil(3.2 * lw**0.3 / (width * pitch / (east - west)))))
+    keep = np.zeros(G.shape, bool)
+    keep[skip // 2 :: skip, skip // 2 :: skip] = True
+    i, j = np.nonzero(G & keep)
+    if i.size:
+        ax.scatter(lon[j], lat[i], s=1.7 * lw, c="#1a1a1a", lw=0, transform=crs, zorder=3)
+
+
+def _flag(ax, tested, G, untested, size):
+    """What a map without dots says: across its middle that it is not tested, in its corner that nothing passes."""
+    if tested and G.any():
+        return
+    at = (0.5, 0.5, "center", "center") if not tested else (0.012, 0.03, "left", "bottom")
+    ax.text(
+        *at[:2],
+        "Nothing significant" if tested else untested,
+        transform=ax.transAxes,
+        ha=at[2],
+        va=at[3],
+        fontsize=size,
+        color=MUTED if not tested else "#3d3a36",
+        bbox=dict(fc="white", ec="none", alpha=0.85, pad=1.5),
+        zorder=9,
+    )
+
+
+def _draw(ax, fig, lat, lon, F, G, spec, crs, lw=1.0):
+    """One map, F shaded and G dotted; lw scales the coast, border and state lines and the dots (the small maps of the
+    strip take thinner ones)."""
     import matplotlib.pyplot as plt
     import house
 
@@ -313,6 +344,7 @@ def _draw(ax, fig, lat, lon, F, spec, crs, lw=1.0):
         ax.add_feature(cf.BORDERS.with_scale("110m"), lw=0.35 * lw, edgecolor="#555")
     if spec["grid"] == "na":
         ax.add_feature(cf.STATES.with_scale("110m"), lw=0.2 * lw, edgecolor="#777")
+    _dots(ax, lat, lon, G, crs, lw)
     return m
 
 
@@ -331,9 +363,10 @@ def render_one(job):
     spec = FIELD[name]
     g = spec["grid"]
     lat, lon = z[f"lat_{g}"], z[f"lon_{g}"]
-    A = z[f"{data}{'kw' if mode == 'kw' else ''}_{name}"][li].astype(np.float32)  # (panel, period, cells)
+    key = f"{data}{'kw' if mode == 'kw' else ''}_{name}"
+    A, sig = z[key][li].astype(np.float32), z[f"{key}_sig"][li]  # (panel, period, cells)
     if mode == "three":
-        A = A[8:]
+        A, sig = A[8:], sig[8:]
     proj = ccrs.PlateCarree(central_longitude=0 if g in ("na", "sa") else 180)
     crs = ccrs.PlateCarree()
     per = meta["periods"][m][0]
@@ -353,36 +386,14 @@ def render_one(job):
         top, bot = 0.95, 0.72  # inches: header, colour bar
         H = mh + top + bot
     for p in range(8 if loop else 0):
-        F = A[p, m].reshape(len(lat), len(lon))
+        F, G = (x[p, m].reshape(len(lat), len(lon)) for x in (A, sig))
         tested, note = _note(z, meta, name, data, li, p, m)
         fig = plt.figure(figsize=(W, H), dpi=100)
         ax = fig.add_axes([0.15 / W, bot / H, mw / W, mh / H], projection=proj)
         ax.set_extent(spec["ext"] or [-180, 180, 0, 90], crs=crs)
-        mesh = _draw(ax, fig, lat, lon, F, spec, crs)
-        if not tested:
-            ax.text(
-                0.5,
-                0.5,
-                "Not tested (too few events)" if data == "obs" else "Not tested (fewer than 5 models)",
-                transform=ax.transAxes,
-                ha="center",
-                va="center",
-                fontsize=12,
-                color=MUTED,
-                bbox=dict(fc="white", ec="none", alpha=0.85),
-            )
-        elif not np.isfinite(F).any():
-            ax.text(
-                0.5,
-                0.5,
-                "No significant signal",
-                transform=ax.transAxes,
-                ha="center",
-                va="center",
-                fontsize=12,
-                color=MUTED,
-                bbox=dict(fc="white", ec="none", alpha=0.85),
-            )
+        mesh = _draw(ax, fig, lat, lon, F, G, spec, crs)
+        few = "Not tested (too few events)" if data == "obs" else "Not tested (fewer than 5 models)"
+        _flag(ax, tested, G, few, 12 if not tested else 10)
         fig.text(
             0.15 / W,
             1 - 0.1 / H,
@@ -394,7 +405,7 @@ def render_one(job):
         fig.text(
             0.15 / W,
             1 - 0.38 / H,
-            f"{spec['var'].capitalize()} anomaly · " + note,
+            f"{spec['var'][0].upper() + spec['var'][1:]} anomaly · " + note,
             fontsize=9.5,
             color=MUTED,
             va="top",
@@ -449,7 +460,7 @@ def render_one(job):
             pw = {"na": 2.9, "sa": 1.95, "nh": 3.5, "trop": 3.5, "band": 8.6}[g]
         ph_ = pw / asp
         tit = 0.0 if num else 0.24  # inches: a map's title row
-        head = 0.9 if phone else 0.62  # inches: the header (two title lines and the note on a phone)
+        head = 1.02 if phone else 0.62  # inches: the header (two title lines and the note on a phone)
         foot = 0.74 if phone else 0.1 if g == "na" else 0.76  # inches: the colour bar
         SW = cols * pw + (cols - 1) * gx + left + 0.08
         SH = head + rows * (ph_ + tit) + (rows - 1) * 0.06 + foot
@@ -464,21 +475,10 @@ def render_one(job):
             ax.set_extent(spec["ext"] or [-180, 180, 0, 90], crs=crs)
             ax.spines["geo"].set_edgecolor("#bdb9b0")
             ax.spines["geo"].set_linewidth(0.5)
-            F = A[p, m].reshape(len(lat), len(lon))
-            mesh = _draw(ax, fig, lat, lon, F, spec, crs, lw=0.5 if phone else 0.6)
+            F, G = (x[p, m].reshape(len(lat), len(lon)) for x in (A, sig))
+            mesh = _draw(ax, fig, lat, lon, F, G, spec, crs, lw=0.5 if phone else 0.6)
             tested, _ = _note(z, meta, name, data, li, p, m, mode)
-            if not tested or not np.isfinite(F).any():
-                ax.text(
-                    0.5,
-                    0.5,
-                    "not tested" if not tested else "no significant signal",
-                    transform=ax.transAxes,
-                    ha="center",
-                    va="center",
-                    fontsize=fs["flag"],
-                    color=MUTED,
-                    bbox=dict(fc="white", ec="none", alpha=0.85),
-                )
+            _flag(ax, tested, G, "Not tested", fs["flag"] if not tested else fs["flag"] - 2)
             title, margin = panel_title(meta, mode, p, short)
             if phone or g == "sa":  # narrow maps
                 title = title.replace("W. Hemisphere", "W. Hem.")
@@ -573,7 +573,7 @@ def region_entries(meta, job, frames):
         out[rid(name, data, per, lag, True, mode, li) + sfx] = {
             "label": f"{lab} · {what}",
             "n_frames": 1,
-            "frames": [{"idx": 0, "file": "F01.webp", "date": "strip", "label": what.capitalize()}],
+            "frames": [{"idx": 0, "file": "F01.webp", "date": "strip", "label": what[0].upper() + what[1:]}],
         }
     return out
 
