@@ -25,6 +25,9 @@ level's own slope. Each index is taken on the levels within REACH m of the aircr
   crit    N / U along the low wind, large under a level where that wind turns or dies and waves must break
   scorer  Scorer parameter N^2 / U^2 - U_zz / U, 1/km^2; trap = its fall from the lowest 3 km above ground to the next 5,
           which traps waves below and makes rotors
+  through the least upward flux of momentum the model's own waves carry (against the low wind) on the way from 1,500 m
+          above the ground to here: more than nought only where they rise unbroken; resat = their steepness here from it
+  clear   the least Scorer parameter on that way, small where waves are turned back
   edrw    EDR of the energy the waves give up where their momentum flux changes with height, (U . dF/dz / rho)^(1/3)
 
 STORMS. The fields STORM of the model's thunderstorms are kept beside the indices, as the largest value within 15 km
@@ -70,11 +73,12 @@ REACH = 300.0  # m
 BANDS, BAND = 9, 1524.0  # 5,000 ft bands, from the sea
 COLUMNS_DRAWN = 30  # random places an hour stands for in the ranks, times its weight
 BOOST = 2.0
+RISE, WAVENUMBER = 1500.0, 2 * np.pi / 20e3  # m above ground where waves are clear of it; 1/m
 SPAN = 2  # levels up and down between which the waves' loss is taken
 LOWEST = 100.0  # m above ground
 OTHERS = 200
 FIELDS = ("tke", "w", "wgrad", "hvort", "vws", "ri", "def", "ti1", "speed")
-PROFILE = ("sat", "satri", "satedr", "crit", "scorer", "trap")
+PROFILE = ("sat", "satri", "satedr", "crit", "scorer", "trap", "through", "clear", "resat")
 WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed", "steep", "over", "wri", "edrw", *PROFILE)
 NAMES = (*(f"{n}_{k}" for n in FIELDS for k in ("max", "box")), *WHOLE)
 STORM = ("refc", "updraft", "downdraft", "etop", "vil", "ltng")
@@ -159,7 +163,8 @@ def air(b, p):
     f["wsd"] = f["w"].std(axis=(1, 2))
     s = slice(1, -1)
     mean = [a[s].mean(axis=(1, 2)) for a in (f["z"], f["p"] / (RD * f["t"]), f["u"], f["v"], f["theta"])]
-    f["profile"] = profile(*mean, f["zs"].mean(), f["zs"].std())
+    flux = [(f[n][s] * f["w"][s]).mean(axis=(1, 2)) - m * f["w"][s].mean(axis=(1, 2)) for n, m in zip("uv", mean[2:4])]
+    f["profile"] = profile(*mean, *flux, f["zs"].mean(), f["zs"].std())
     return f
 
 
@@ -212,8 +217,9 @@ def given_up(z, rho, u, v, fx, fy):
     return np.cbrt(np.maximum(lost / (rho[c] * dz), 0))
 
 
-def profile(z, rho, u, v, theta, ground, rough):
-    """{name of PROFILE: (level, ...)} from box means (level, ...), the mean height of the ground and its roughness."""
+def profile(z, rho, u, v, theta, fx, fy, ground, rough):
+    """{name of PROFILE: (level, ...)} from box means (level, ...; fx, fy: u'w' and v'w'), the mean height of the ground
+    and its roughness."""
     dz = np.maximum(np.gradient(z, axis=0), 5.0)
 
     def up(a):
@@ -232,7 +238,16 @@ def profile(z, rho, u, v, theta, ground, rough):
     high = z - ground
     low, above = ((high > a) & (high <= b) for a, b in ((300.0, 3000.0), (3000.0, 8000.0)))
     trap = [(scorer * dz * m).sum(axis=0) / np.maximum((dz * m).sum(axis=0), 1.0) for m in (low, above)]
+    way = high > RISE
+
+    def least(a):
+        return np.where(way, np.minimum.accumulate(np.where(way, a, np.inf), axis=0), 0.0)
+
+    through = np.maximum(least(-rho * (fx * u0 + fy * v0) / np.maximum(np.hypot(u0, v0), 0.1)), 0.0)
     return dict(
+        through=through,
+        clear=least(scorer),
+        resat=np.sqrt(2 * through * np.sqrt(n2) / (rho * WAVENUMBER * blow**3)),
         sat=sat,
         satri=-np.clip(ri * (1 - sat) / (1 + np.sqrt(ri) * sat) ** 2, 0, 100),
         satedr=np.cbrt(blow * lost / rho),
