@@ -489,6 +489,7 @@ def main() -> int:
         render_z500(made, index)
     render_compare(made, index)
     render_super_summer(made, index)
+    render_nina_summer(made, index)
     if (REF / "enso_pdo_causal_site.npz").exists():
         render_pdo_causal(made, index)
     if (REF / "enso_flavour_impacts_cmip6.npz").exists() and (REF / "enso_flavour_impacts_obs.npz").exists():
@@ -752,7 +753,62 @@ def render_compare(made, index):
             made.append(name)
 
 
-CLEV = [-40, -30, -20, -15, -10, -6, -3, -1, 1, 3, 6, 10, 15, 20, 30, 40]
+def render_nina_summer(made, index):
+    """The summer between an El Niño winter and a La Niña one, observed and modelled, from
+    reference/enso_nina_summer_site.{npz,json} (cmip6_nina_summer.py)."""
+    import cartopy.crs as ccrs
+
+    z = np.load(REF / "enso_nina_summer_site.npz")
+    meta = json.loads((REF / "enso_nina_summer_site.json").read_text())
+    lat, lon = z["lat"], z["lon"]
+    for v in ("tas", "pr"):
+        lev, cmap = LEV[f"comp_{v}"], "BrBG" if v == "pr" else "RdBu_r"
+
+        def draw(ax, field, sig, v=v, lev=lev, cmap=cmap):
+            dry = dry_mask(None, "JJA", lat, lon) if v == "pr" else None
+            return _panel(ax, field, sig, lat, lon, lev, cmap, EXT, dry)
+
+        years = meta[f"summers_{v}"]
+        name = f"enso_imp_ninasummer_{v}"
+        draw_panels(
+            OUT / f"{name}.webp",
+            [
+                (f"Observed, {len(years)} summers ({OBSNAME[v]})", z[f"{v}|obs|f"], z[f"{v}|obs|s"]),
+                (f"CMIP6, mean of {len(meta['models'])} models", z[f"{v}|cmip6|f"], z[f"{v}|cmip6|s"]),
+            ],
+            True,
+            draw,
+            ccrs.PlateCarree(),
+            (EXT[3] - EXT[2]) / (EXT[1] - EXT[0]),
+            lev,
+            UNIT[f"comp_{v}"],
+            f"JJA {VNAME[v]} when El Niño turns to La Niña",
+            f"Summers between a DJF at or above +0.5 K and one at or below −0.5 K, minus summers after neutral winters · "
+            f"observed {', '.join(map(str, years))} · {meta['events']:,} events in {meta['members']} model runs",
+            "Dots: significant. Observed: Welch t-test, FDR 10 % over the map. CMIP6: across-model t-test, FDR 10 %, and "
+            "≥ 80 % of the models agreeing on the sign. Undotted colours are within the noise. Quadratic trend removed."
+            + " Hatched: normal under 0.3 mm/day, not scored."
+            * (v == "pr"),
+        )
+        index["maps"][name] = {k: meta[k] for k in ("models", "events", "members")} | {"summers": years}
+        made.append(name)
+
+
+CLEV = [-1, -0.7, -0.5, -0.35, -0.2, -0.1, -0.05, 0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 1]
+CUNIT = "standard deviations of normal winter variability, per sd of the PDO"
+
+
+def _sds(x):
+    """A signed number of standard deviations, with a true minus."""
+    return f"{x:+.2f}".replace("-", "\u2212")
+
+
+def _box(r):
+    """The Aleutian box of one estimate: in standard deviations of its winters, and in metres."""
+    ci = f" (95 % CI {_sds(r['ci95_sds'][0])} to {_sds(r['ci95_sds'][1])})" if "ci95_sds" in r else ""
+    return f"Aleutian box {_sds(r['AL_box_sds'])} sd{ci}, {r['AL_box']:+.1f} m".replace("-", "\u2212")
+
+
 CAUSAL = [
     (
         "covar_cmip6",
@@ -790,6 +846,7 @@ CAUSAL = [
         "DCPP-C NexTrop: the Pacific pattern imposed north of the tropics only, (pos − neg) / 2 per sd of the imposed PDO",
     ),
 ]
+CSPREAD = {"covar_era5": "ERA5, 1960–2026", "dcpp_ipsl": "that model", "dcpp_hadgem": "that model"}
 CAUSAL_TEST = {
     "covar_cmip6": "robust: across-model t-test FDR 10 % and ≥ 80 % sign agreement",
     "covar_era5": "OLS t-test per grid point, FDR 10 %",
@@ -839,7 +896,7 @@ def render_super_summer(made, index):
 
 def render_pdo_causal(made, index):
     """The PDO's forced effect: same-winter co-variability against four causal estimates (lagged, Frankignoul, AMIP,
-    DCPP-C pacemakers), from reference/enso_pdo_causal_site.{npz,json} (cmip6_pdo_causality.py site)."""
+    DCPP-C pacemakers), each over the normal winter-to-winter standard deviation at the point, from reference/enso_pdo_causal_site.{npz,json} (cmip6_pdo_causality.py site)."""
     z = np.load(REF / "enso_pdo_causal_site.npz")
     meta = json.loads((REF / "enso_pdo_causal_site.json").read_text())
     lat, lon = z["lat"], z["lon"]
@@ -848,22 +905,19 @@ def render_pdo_causal(made, index):
     clim = zc["clim_obs|DJF"][np.isin(zc["lat"], lat)] if zc is not None and "clim_obs|DJF" in zc.files else None
     for k, title, sub in CAUSAL:
         r = R[k]
-        extra = f" · Aleutian box {r['AL_box']:+.1f} gpm per sd" + (
-            f" (95 % CI {r['ci95'][0]:+.1f} to {r['ci95'][1]:+.1f})" if "ci95" in r else ""
-        )
         draw_z(
             OUT / f"enso_imp_pdocause_{k}.webp",
-            z[f"{k}|f"],
+            z[f"{k}|f"] / z[f"{k}|sd"],
             z[f"{k}|s"],
             clim,
             lat,
             lon,
             CLEV,
-            "500 hPa height, gpm per sd of the ENSO-free PDO",
+            CUNIT,
             f"{title} · DJF 500 hPa height",
-            sub + extra,
-            f"Dots: significant ({CAUSAL_TEST[k]}). Undotted colours are within the noise. One colour scale for every view so the "
-            "amplitudes compare. Contours: ERA5 DJF mean height every 100 m.",
+            f"{sub} · {_box(r)}",
+            f"Dots: significant ({CAUSAL_TEST[k]}). Undotted colours are within the noise. Normal variability is the "
+            f"standard deviation of winter-mean height at each point in {CSPREAD.get(k, 'the same models')}. Contours: ERA5 DJF mean height every 100 m.",
         )
         made.append(f"enso_imp_pdocause_{k}")
         index["maps"][f"enso_imp_pdocause_{k}"] = r
@@ -886,13 +940,12 @@ def causal_panels(z, meta, clim, made, index):
     proj = ccrs.PlateCarree(central_longitude=180)
     cm = ListedColormap(plt.get_cmap("RdBu_r")(np.linspace(0.06, 0.94, 256)))
     norm = BoundaryNorm(CLEV, cm.N, extend="both")
-    W = 13.0
-    pw = 6.1
-    ph = pw * 80 / 360
-    gap = 0.5
-    top = 0.78
-    bot = 1.0
-    H = top + 4 * (ph + gap) + bot
+    W, pw = 15.0, 4.7
+    ph = pw * 180 / 360
+    gap = 0.72
+    top = 0.85
+    bot = 1.1
+    H = top + 3 * (ph + gap) + bot
     SHORT = {
         "covar_cmip6": "CMIP6 · co-variability",
         "covar_era5": "ERA5 · co-variability",
@@ -904,12 +957,12 @@ def causal_panels(z, meta, clim, made, index):
     }
     fig = plt.figure(figsize=(W, H))
     for i, (k, _title, _) in enumerate(CAUSAL):
-        r_, c_ = divmod(i, 2)
-        x0 = 0.25 + c_ * (pw + 0.35)
+        r_, c_ = divmod(i, 3)
+        x0 = 0.25 + c_ * (pw + 0.2)
         y0 = H - top - (r_ + 1) * (ph + gap) + 0.08
         ax = fig.add_axes([x0 / W, y0 / H, pw / W, ph / H], projection=proj)
-        ax.set_extent([-180, 180, 10, 90], crs=proj)
-        f, s_ = z[f"{k}|f"], z[f"{k}|s"]
+        ax.set_extent([-180, 180, -90, 90], crs=proj)
+        f, s_ = z[f"{k}|f"] / z[f"{k}|sd"], z[f"{k}|s"]
         fc, lc = add_cyclic_point(f, coord=lon)
         mappable = ax.contourf(lc, lat, fc, levels=CLEV, cmap=cm, norm=norm, extend="both", transform=pc)
         _dots(ax, f, s_, lat, lon, size=0.9)
@@ -920,34 +973,29 @@ def causal_panels(z, meta, clim, made, index):
             )
         house.coasts(ax, lw=0.5)
         r = R[k]
-        ax.text(0, 1.03, SHORT[k], transform=ax.transAxes, fontsize=9.6, fontweight="bold", va="bottom")
-        ci = f", 95 % CI {r['ci95'][0]:+.1f} to {r['ci95'][1]:+.1f}" if "ci95" in r else ""
+        ax.text(0, 1.11, SHORT[k], transform=ax.transAxes, fontsize=9.6, fontweight="bold", va="bottom")
         ax.text(
-            1,
-            1.03,
-            f"Aleutian box {r['AL_box']:+.1f}{ci}",
+            0,
+            1.02,
+            _box(r),
             transform=ax.transAxes,
             fontsize=8.2,
             color="#3d3a36",
-            ha="right",
             va="bottom",
         )
-    # the eighth slot: the verdict
-    x0 = 0.25 + (pw + 0.35)
-    y0 = H - top - 4 * (ph + gap) + 0.08
+    # the last two slots: the verdict
+    x0 = 0.25 + (pw + 0.2)
+    y0 = H - top - 3 * (ph + gap) + 0.08
     fig.text(
         x0 / W,
         (y0 + ph) / H,
         "\n".join(
             textwrap.wrap(
-                "Verdict: "
-                + "; ".join(
-                    f"{nm} {R[k]['AL_box']:+.1f} gpm per sd in the Aleutian box "
-                    f"({'significant' if R[k]['p'] < 0.05 else 'not significant'}, p = {R[k]['p']:.2f})"
-                    for nm, k in (("lagged", "lag"), ("AMIP", "amip"))
-                )
-                + f", against {R['covar_cmip6']['AL_box']:+.1f} in the same-winter map. The two pacemaker models disagree: "
-                f"{R['dcpp_ipsl']['AL_box']:+.1f} and {R['dcpp_hadgem']['AL_box']:+.1f}, with wide intervals.",
+                f"In the Aleutian box the same-winter map moves the models by {_sds(R['covar_cmip6']['AL_box_sds'])} of a normal "
+                f"winter's standard deviation. The ocean's own share: {_sds(R['lag']['AL_box_sds'])} lagged "
+                f"({'significant' if R['lag']['p'] < 0.05 else 'not significant'}), {_sds(R['amip']['AL_box_sds'])} in AMIP "
+                f"({'significant' if R['amip']['p'] < 0.05 else 'not significant'}). The two pacemaker models disagree, "
+                f"{_sds(R['dcpp_ipsl']['AL_box_sds'])} and {_sds(R['dcpp_hadgem']['AL_box_sds'])}, with wide intervals.",
                 70,
             )
         ),
@@ -968,7 +1016,7 @@ def causal_panels(z, meta, clim, made, index):
     fig.text(
         0.25 / W,
         1 - 0.44 / H,
-        "DJF 500 hPa height per standard deviation of the ENSO-free PDO · top row: same-winter co-variability, "
+        "DJF 500 hPa height per sd of the ENSO-free PDO, in standard deviations of normal winter variability · first two maps: same-winter co-variability, "
         "for contrast only · the rest: four estimates of the forced response · dots: significant",
         fontsize=9,
         color="#3d3a36",
@@ -976,13 +1024,14 @@ def causal_panels(z, meta, clim, made, index):
     )
     cax = fig.add_axes([0.3, 0.62 / H, 0.4, 0.12 / H])
     cb = fig.colorbar(mappable, cax=cax, orientation="horizontal", extend="both", spacing="uniform", ticks=CLEV)
-    cb.set_label("gpm per sd of the ENSO-free PDO", fontsize=8.5, labelpad=1)
+    cb.set_label(CUNIT, fontsize=8.5, labelpad=1)
+    cb.ax.set_xticklabels([f"{t:g}" for t in CLEV])
     cb.ax.tick_params(labelsize=7, pad=1)
     fig.text(
         0.25 / W,
         0.1 / H,
         "Tests: CMIP6 across-model t-test FDR 10 % and ≥ 80 % sign agreement; ERA5 OLS t-test FDR 10 %; pacemakers "
-        "Welch t-test of pos vs neg winters FDR 10 %. Contours: ERA5 DJF mean height every 100 m.",
+        "Welch t-test of pos vs neg winters FDR 10 %. Normal variability: each source's own winters. Contours: ERA5 DJF mean height every 100 m.",
         fontsize=7.4,
         color=MUTED,
         va="bottom",
@@ -1009,48 +1058,56 @@ def causal_table(meta, made, index):
     rows = [
         (
             "Same-winter co-variability, CMIP6",
+            _sds(R["covar_cmip6"]["AL_box_sds"]),
             f"{R['covar_cmip6']['AL_box']:+.1f}",
             f"{R['covar_cmip6']['agree']} models, {pf(R['covar_cmip6']['p'])}",
             "for contrast",
         ),
         (
             "Same-winter co-variability, ERA5",
+            _sds(R["covar_era5"]["AL_box_sds"]),
             f"{R['covar_era5']['AL_box']:+.1f}",
             f"{pf(R['covar_era5']['p'])}, 1960–2026",
             "for contrast",
         ),
         (
             "Lagged: SON PDO → DJF, atmosphere held fixed",
+            _sds(R["lag"]["AL_box_sds"]),
             f"{R['lag']['AL_box']:+.1f}",
             f"{R['lag']['agree']} models, {pf(R['lag']['p'])}",
             reading(R["lag"]["p"]),
         ),
         (
             "Frankignoul lagged covariance, 2 months",
+            _sds(R["frank2"]["AL_box_sds"]),
             f"{R['frank2']['AL_box']:+.1f}",
             f"{R['frank2']['agree']} models, {pf(R['frank2']['p'])}",
             reading(R["frank2"]["p"]),
         ),
         (
             "Frankignoul lagged covariance, 3 months",
+            _sds(R["frank2"]["tau3"] / R["frank2"]["AL_sd"]),
             f"{R['frank2']['tau3']:+.1f}",
             f"{pf(R['frank2']['tau3_p'])}",
             reading(R["frank2"]["tau3_p"]),
         ),
         (
             "AMIP, observed SST prescribed",
+            _sds(R["amip"]["AL_box_sds"]),
             f"{R['amip']['AL_box']:+.1f}",
             f"{R['amip']['agree']} models, {pf(R['amip']['p'])}",
             reading(R["amip"]["p"]),
         ),
         (
             "Pacemaker IPSL-CM6A-LR",
+            _sds(R["dcpp_ipsl"]["AL_box_sds"]),
             f"{R['dcpp_ipsl']['AL_box']:+.1f}",
             f"95 % CI {R['dcpp_ipsl']['ci95'][0]:+.1f} to {R['dcpp_ipsl']['ci95'][1]:+.1f}, {pf(R['dcpp_ipsl']['p'])}",
             f"{reading(R['dcpp_ipsl']['p'])}, box only",
         ),
         (
             "Pacemaker HadGEM3-GC31-MM",
+            _sds(R["dcpp_hadgem"]["AL_box_sds"]),
             f"{R['dcpp_hadgem']['AL_box']:+.1f}",
             f"95 % CI {R['dcpp_hadgem']['ci95'][0]:+.1f} to {R['dcpp_hadgem']['ci95'][1]:+.1f}, {pf(R['dcpp_hadgem']['p'])}",
             reading(R["dcpp_hadgem"]["p"]),
@@ -1069,14 +1126,14 @@ def causal_table(meta, made, index):
     fig.text(
         0.02,
         1 - 0.44 / H,
-        "DJF 500 hPa height averaged over 30–65°N, 160°E–140°W, gpm per standard deviation of the ENSO-free PDO",
+        "DJF 500 hPa height averaged over 30–65°N, 160°E–140°W, per standard deviation of the ENSO-free PDO",
         fontsize=8.8,
         color="#3d3a36",
         va="top",
     )
-    xs = [0.02, 0.47, 0.57, 0.82]
+    xs = [0.02, 0.44, 0.55, 0.62, 0.86]
     y = 1 - 0.85 / H
-    for x, h in zip(xs, ["estimate", "gpm / sd", "test", "reading"]):
+    for x, h in zip(xs, ["estimate", "in winter sd", "metres", "test", "reading"]):
         fig.text(x, y, h, fontsize=8.6, fontweight="bold", va="top")
     for i, row in enumerate(rows):
         yy = y - (0.34 + 0.3 * i) / H
@@ -1088,7 +1145,7 @@ def causal_table(meta, made, index):
                 fontsize=8.4,
                 va="top",
                 color="#7a3b12" if i < 2 else "#111",
-                fontweight="bold" if (j == 1 and i < 2) else "normal",
+                fontweight="bold" if (j in (1, 2) and i < 2) else "normal",
             )
     yg = y - (0.34 + 0.3 * len(rows) + 0.25) / H
     fig.text(
@@ -1118,7 +1175,8 @@ def causal_table(meta, made, index):
         0.02,
         "\n".join(
             textwrap.wrap(
-                f"Scale: one sd of the ENSO-free PDO is about {abs(meta['K_per_sd']):.2f} K of SST at the pattern's centre (35–45°N, 170°E–150°W) "
+                f"Winter sd: the standard deviation of the box from winter to winter, about {R['covar_cmip6']['AL_sd']:.0f} m in the "
+                f"models and {R['covar_era5']['AL_sd']:.0f} m in ERA5. Scale: one sd of the ENSO-free PDO is about {abs(meta['K_per_sd']):.2f} K of SST at the pattern's centre (35–45°N, 170°E–150°W) "
                 "in the models, so a 20 gpm per sd bound is roughly 45 gpm per K there; atmospheric models have given 10–20 gpm per K for "
                 "extratropical SST anomalies (Kushnir et al. 2002). Tests: CMIP6 across-model one-sample t-test; ERA5 OLS t-test; pacemakers "
                 "Welch t-test of the Aleutian-box mean, pos against neg winters. Frankignoul lagged covariance at 1 month: "

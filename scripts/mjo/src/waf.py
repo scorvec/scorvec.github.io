@@ -12,6 +12,8 @@ AIFS-ENS run (50 perturbed and the control), a field a day.
                      flux, hatched and without arrows where the members' signs do not agree (sign test, BH-FDR)
   wave_heat.webp     the same windows beside the wave train that has followed tropical outflow like that of the ten days
                      before each (wave_heat.nc, build_wave_heat.py), with that outflow drawn along the equator
+  wave_swi.webp      the normal stationary wave beside the last 5 days and days 1-5 and 6-10, and the stationary wave
+                     index of zonal waves 1 to 3 (swi(); wave_swi.nc, build_wave_swi.py), analyses and every member
   wave_regions.webp  day by day, the match with El Niño's pattern and ψ′ in each region, past and forecast
 
 El Niño's pattern is drawn only in the months it holds up in years left out of the fit (heldout_t >= T_MIN), and in a
@@ -38,6 +40,7 @@ import xarray as xr
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+from matplotlib.path import Path as Path2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import house
@@ -69,6 +72,9 @@ REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 CLIM = REF / f"waf_clim_coeffs_{LEVEL}.nc"  # U, V, ψ harmonic clims on the DH2 grid
 PATTERN = REF / "wave_nino.nc"
 HEAT = REF / "wave_heat.nc"  # the wave train that follows the tropical outflow (build_wave_heat.py)
+SWI = REF / "wave_swi.nc"  # the stationary wave index's mean and spread by calendar day (build_wave_swi.py)
+SWI_WAVES = (1, 2, 3)
+SWI_LAT = (20.0, 80.0)
 HEAT_LAT = 15.0  # the source: the outflow this near the equator
 NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"
 SECTOR = (20.0, 80.0, 150.0, 300.0)  # south, north, west, east: where the match with El Niño's pattern is taken
@@ -81,6 +87,7 @@ REGIONS = {  # south, north, west, east
 }
 WINDOWS = ((1, 5), (6, 10), (11, 15))
 LEVELS = np.arange(-24, 25, 3)
+WHOLE_LEVELS = np.arange(-48, 49, 6)  # the whole wave, normal included
 HEAT_LEVELS = np.arange(-12, 12.1, 1.5)
 HEAT_MONTHS = (11, 12, 1, 2, 3)  # the months wave_heat.nc was tested in (enso_site.SEASONS shows the view then)
 OUTFLOW = np.arange(-12, 12.1, 2)  # 1e-6 s-1
@@ -166,6 +173,16 @@ def box_mean(f: np.ndarray, lat: np.ndarray, lon: np.ndarray, box: tuple) -> np.
     i, j = (lat >= s) & (lat <= n), (lon >= w) & (lon <= e)
     c = np.cos(np.deg2rad(lat[i]))
     return (f[..., i, :][..., j].mean(-1) * c).sum(-1) / c.sum()
+
+
+def swi(anomaly: np.ndarray, normal: np.ndarray, lat: np.ndarray) -> np.ndarray:
+    """Stationary wave index (..., wave), not yet scaled: `anomaly` (..., lat, lon) projected on the normal stationary
+    wave over SWI_LAT, one zonal wavenumber at a time, over the normal's own square (after Goss et al. 2016). 0 is the
+    normal wave, 1 twice it, -1 none of it. Both are waves() on a closed circle."""
+    j = (lat >= SWI_LAT[0]) & (lat <= SWI_LAT[1])
+    c = np.cos(np.deg2rad(lat[j]))[:, None]
+    a, n = (np.fft.rfft(f[..., j, :-1], axis=-1)[..., list(SWI_WAVES)] for f in (anomaly, normal))
+    return (c * (a * n.conj()).real).sum(-2) / (c * np.abs(n) ** 2).sum(-2)
 
 
 def match(f: np.ndarray, pattern: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
@@ -516,6 +533,80 @@ def heat_figure(tropics: Tropics, past, fc, dates, init, lat, lon, out: Path) ->
     plt.close(fig)
 
 
+def swi_figure(past, pdays, fc, dates, init, clim, lat, lon, out: Path) -> None:
+    days = pdays[-PAST:].append(dates)
+    normal = np.stack([waves(eval_clim(clim["psi"].values, float(noleap_doy(d)))) / 1e6 for d in days])
+    with xr.open_dataset(SWI) as d:
+        ref = d.sel(doy=[int(noleap_doy(t)) for t in days]).load()
+    n = len(days) - len(dates)
+    whole = np.concatenate([np.broadcast_to(past[-n:], (fc.shape[0], n, *fc.shape[2:])), fc], axis=1)
+    index = np.stack([swi(whole[:, i], normal[i], lat) for i in range(len(days))], axis=1)
+    index = (index - ref["mean"].values) / ref["sd"].values
+
+    fig = plt.figure(figsize=(16, 10.4))
+    pc = ccrs.PlateCarree()
+    turn = np.linspace(0, 2 * np.pi, 200)
+    disc = Path2D(np.c_[np.sin(turn), np.cos(turn)] * 0.5 + 0.5)
+    north = lat >= 15
+    recent = slice(n - 5, n)
+    maps = [
+        ("Normal stationary wave", f"ERA5 1991–2020, {days[n - 5]:%-d} to {days[n - 1]:%-d %b}", normal[recent].mean(0), None),
+        ("Last 5 days", f"{days[n - 5]:%-d %b} to {days[n - 1]:%-d %b}", (past[-5:] + normal[recent]).mean(0), None),
+    ]  # fmt: skip
+    for a, b in WINDOWS[:2]:
+        psi = fc[:, a - 1 : b].mean(1)
+        agree = benjamini_hochberg(sign_test(psi, axis=0).p, FDR_Q)
+        mean = psi.mean(0) + normal[n + a - 1 : n + b].mean(0)
+        maps.append((f"Days {a}–{b}", f"{dates[a - 1]:%-d %b} to {dates[b - 1]:%-d %b}", mean, ~agree))
+    for i, (name, when, f, faded) in enumerate(maps):
+        rect = [0.01 + 0.285 * (i % 2), 0.515 - 0.405 * (i // 2), 0.27, 0.35]
+        ax = fig.add_axes(rect, projection=ccrs.NorthPolarStereo(central_longitude=-90))
+        ax.set_extent([-180, 180, SWI_LAT[0], 90], pc)
+        ax.set_boundary(disc, transform=ax.transAxes)
+        kw = dict(transform=pc)
+        cf = ax.contourf(lon, lat[north], f[north], levels=WHOLE_LEVELS, cmap="RdBu_r", extend="both", **kw)
+        ax.contour(lon, lat[north], f[north], levels=WHOLE_LEVELS[WHOLE_LEVELS != 0], colors="#6a6a6a", linewidths=0.5, **kw)  # fmt: skip
+        if faded is not None:
+            ax.contourf(lon, lat[north], faded[north].astype(float), levels=[0.5, 1.5], colors="none", hatches=["///"], **kw)  # fmt: skip
+        house.coasts(ax, zorder=5)
+        ax.set_title(f"{name}\n{when}", fontsize=12)
+    cb = fig.colorbar(cf, cax=fig.add_axes([0.1, 0.075, 0.36, 0.014]), orientation="horizontal", ticks=WHOLE_LEVELS[::2])  # fmt: skip
+    cb.set_label(UNIT)
+
+    c = house.MODEL["aifs"]
+    top = max(3.0, float(np.abs(np.percentile(index, [2, 98], axis=0)).max()) * 1.05)
+    first = None
+    for i, k in enumerate(SWI_WAVES):
+        ax = fig.add_axes([0.645, 0.655 - 0.273 * i, 0.34, 0.2], sharex=first)
+        first = first or ax
+        v = index[..., i]
+        lo, q1, md, q3, hi = np.percentile(v[:, n - 1 :], [10, 25, 50, 75, 90], axis=0)
+        ax.fill_between(days[n - 1 :], lo, hi, color=c, alpha=0.18, lw=0)
+        ax.fill_between(days[n - 1 :], q1, q3, color=c, alpha=0.3, lw=0)
+        ax.plot(days[n - 1 :], md, color=c, lw=2.4)
+        ax.plot(days[:n], v[0, :n], color=house.INK, lw=2.4)
+        ax.axhline(0, color=house.EDGE, lw=1)
+        ax.axvline(init, color=house.MUTED, lw=1, ls=":")
+        ax.set_ylim(-top, top)
+        ax.set_title(f"Wave {k}: {round(float(v[0, n - 1]), 1) + 0.0:+.1f} now".replace("-", "−"), fontsize=12)
+        ax.set_ylabel("Std. deviations")
+        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=(1, 10, 20)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+        ax.spines[["top", "right"]].set_visible(False)
+    hands = [plt.Line2D([], [], color=house.INK, lw=2.4), plt.Line2D([], [], color=c, lw=2.4),
+             plt.Rectangle((0, 0), 1, 1, color=c, alpha=0.35)]  # fmt: skip
+    names = ["Analyses", "AIFS-ENS median", "half and 80% of members"]
+    fig.legend(hands, names, loc="upper right", bbox_to_anchor=(0.985, 0.985), ncol=3, fontsize=10.5)
+    fig.text(
+        0.02, 0.975, f"The stationary wave · {init:%-d %b %Y %HZ} run", fontsize=15, fontweight="semibold", va="top"
+    )
+    fig.text(0.645, 0.925, "Stationary wave index: + strengthens the normal wave", fontsize=12, fontweight="semibold", va="top")  # fmt: skip
+    house.source(fig, f"ECMWF AIFS-ENS analyses and forecast, {fc.shape[0]} members · normal ERA5 1991–2020 · index after Goss et al. (2016)")  # fmt: skip
+    house.clear(fig)
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+
+
 def waves_closed(f: np.ndarray) -> np.ndarray:
     """f (..., lat, lon) with its first column repeated at the end."""
     return np.concatenate([f, f[..., :1]], -1)
@@ -637,6 +728,7 @@ def draw(hist, tropics: Path, cyc, dates, fc, init, clim, lat, lon, out: Path) -
     el = ElNino(end - pd.Timedelta(days=days // 2), lat, lon)
     share_figure(el, past, days, end, lat, lon, out / "wave_share.webp")
     next_figure(past, fc, dates, init, clim, lat, lon, out / "wave_next.webp")
+    swi_figure(past, pdays, fc, dates, init, clim, lat, lon, out / "wave_swi.webp")
     try:  # the other figures stand without it
         if init.month in HEAT_MONTHS:
             heat_figure(Tropics(tropics, cyc, init), past, fc, dates, init, lat, lon, out / "wave_heat.webp")
