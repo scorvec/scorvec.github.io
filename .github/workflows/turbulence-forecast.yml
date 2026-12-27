@@ -1,0 +1,55 @@
+name: Turbulence forecast (drafts)
+
+# scripts/turbulence/forecast.py: the turbulence forecast for the hours given, on the scale of past reports. Artifact
+# only; nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: 'The run of "Turbulence cases" the scale is fitted on (IFS 0.25, two winters)'
+        required: true
+      ranks:
+        description: 'The run whose random places are on the forecast''s own grid (IFS 0.1)'
+        required: true
+      valid:
+        description: 'Hours, "YYYYMMDDHH YYYYMMDDHH"; read 12-21 h ahead'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4
+      - name: Forecast
+        env:
+          CASES: ${{ inputs.cases }}
+          RANKS: ${{ inputs.ranks }}
+          VALID: ${{ inputs.valid }}
+        run: |
+          gh run download "$CASES" --repo "$GITHUB_REPOSITORY" -p 'cases-*' -D cases
+          gh run download "$RANKS" --repo "$GITHUB_REPOSITORY" -p 'cases-*' -D ranks
+          read -ra hours <<< "$VALID"
+          python scripts/turbulence/forecast.py --cases cases --ranks ranks --valid "${hours[@]}" --out forecast
+      - uses: actions/upload-artifact@v7
+        with:
+          name: forecast
+          path: forecast
+          retention-days: 30
