@@ -1,5 +1,5 @@
 {
- "made": "2026-12-27T12:54Z",
+ "made": "2026-12-27T18:23Z",
  "last_mls_day": "2026-09-17",
  "last_geosfp_day": "2026-12-26",
  "band": "10S-10N",
@@ -520,30 +520,30 @@
    "years": "1991-2019 (29 years)"
   },
   "bdc_dc_100": {
-   "geosfp_30d": 0.351,
-   "merra2_normal_same_days": 0.369,
-   "p": 0.71,
+   "geosfp_30d": 0.368,
+   "merra2_normal_same_days": 0.371,
+   "p": 0.955,
    "window": [
-    "2026-11-27",
-    "2026-12-26"
+    "2026-11-28",
+    "2026-12-27"
    ]
   },
   "bdc_dc_70": {
-   "geosfp_30d": 0.337,
+   "geosfp_30d": 0.333,
    "merra2_normal_same_days": 0.271,
-   "p": 0.115,
+   "p": 0.138,
    "window": [
-    "2026-11-27",
-    "2026-12-26"
+    "2026-11-28",
+    "2026-12-27"
    ]
   },
-  "geosfp_direct_70": 0.303,
-  "geosfp_dc_70": 0.324,
-  "geosfp_direct_100": 0.389,
+  "geosfp_direct_70": 0.297,
+  "geosfp_dc_70": 0.318,
+  "geosfp_direct_100": 0.386,
   "geosfp_dc_100": 0.412,
   "geosfp_window": [
-   "2026-09-17",
-   "2026-12-25"
+   "2026-09-18",
+   "2026-12-26"
   ]
  },
  "entry": {
