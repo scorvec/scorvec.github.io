@@ -86,9 +86,9 @@ def wanted(name, level, span):
     if (
         (m := re.fullmatch(r"(\d+) mb", level))
         and int(m[1]) in LEVELS["gfs"]
-        and name in ("UGRD", "VGRD", "TMP", "HGT")
+        and name in ("UGRD", "VGRD", "TMP", "HGT", "RH")
     ):
-        return dict(UGRD="u", VGRD="v", TMP="t", HGT="z")[name], int(m[1])
+        return dict(UGRD="u", VGRD="v", TMP="t", HGT="z", RH="r")[name], int(m[1])
     if name == "ACPCP" and (hours := re.match(r"(\d+)-(\d+) hour", span)):
         start, end = int(hours[1]), int(hours[2])
         return (
@@ -103,8 +103,8 @@ def wanted(name, level, span):
     return (one, 0) if one else None
 
 
-def gfs(run, lead):
-    """The messages to read -> [(key, address, first byte, last byte)]."""
+def gfs(run, lead, humid=False):
+    """The messages to read, with the humidity of the levels if `humid` -> [(key, address, first byte, last byte)]."""
     parts = []
     for name in ("pgrb2", "pgrb2b"):
         url = f"{GFS}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.{name}.0p25.f{lead:03d}"
@@ -115,7 +115,7 @@ def gfs(run, lead):
         ends = [int(r[1]) - 1 for r in rows[1:]] + [""]
         for r, end in zip(rows, ends):
             key = wanted(r[3], r[4], r[5])
-            if key and (key[0] not in "uvtz" or (key[1] in HALF) == (name == "pgrb2b")):
+            if key and (humid or key[0] != "r") and (key[0] not in "uvtzr" or (key[1] in HALF) == (name == "pgrb2b")):
                 parts.append((key, url, int(r[1]), end))
     return parts
 
