@@ -34,7 +34,7 @@ mapped cell by cell, the ratio of totals and the frequency of wet days tested in
 archived (gauge_qc.py), so each run's scored gauge pairs are kept on their own (gauge_<init>.parquet,
 ``gauge_pairs``) and its gauge sums are made again from them, without the totals that have failed, every time the
 windows are built (``regauge``). --archive-only adds runs without scoring
-(.github/workflows/verify-backfill.yml): a model a source no longer holds for a run (GDPS after ~50 days) is left out
+(.github/workflows/verify-backfill.yml; the 06, 12 and 18Z runs, verify-cycle-pairs.yml): a model a source no longer holds for a run (GDPS after ~50 days) is left out
 of that run; with --revise it matches runs the database holds again, for verifydb.sh revise, but only with every model.
 --windows-only rebuilds the windows from the database's sums (--derived) and scores nothing.
 
@@ -127,6 +127,25 @@ GDPS_UPPER = [
 GDPS_STATIC = ["GeopotentialHeight_Sfc", "LandWaterProportion_Sfc"]
 MODELS = {"GFS": "gfs", "IFS": "ifs", "AIFS": "aifs-single", "GDPS": "gdps"}
 UA = "scorvec.com data pipeline (+https://scorvec.com)"  # the site's honest User-Agent (scripts/lib/webget.py)
+
+
+def models_of(init: str) -> list[str]:
+    """The models that make the run (GDPS starts at 00 and 12Z only)."""
+    return [m for m in MODELS if m != "GDPS" or init[8:] in ("00", "12")]
+
+
+def leads_of(model: str, init: str, upper: bool = False) -> list[int]:
+    """The steps of a run that are scored: every 12 h to day 10, and for a 06 or 18Z run those that end at 00 and 12Z,
+    when the radiosondes fly, with step 0 for the surface files' terrain; IFS ends those runs at day 6."""
+    if init[8:] in ("00", "12"):
+        return list(LEADS)
+    return [*([] if upper else [0]), *range(6, 145 if model == "IFS" else 241, 12)]
+
+
+def name_of(kind: str, init: str) -> str:
+    """A run's file of the database. The 06, 12 and 18Z runs are kinds of their own (cyc-sfc_, ...), which nothing
+    that scores the 00Z runs reads."""
+    return f"{'' if init[8:] == '00' else 'cyc-'}{kind}_{init}.parquet"
 
 
 def get(url: str, rng: str | None = None) -> bytes:
@@ -333,7 +352,7 @@ def upper_pairs(init: str, work: Path, store) -> Path:
         return out
     root = work / "upper"
     print(f"{init}: downloading the pressure levels", flush=True)
-    download([(m, init, ld) for m in MODELS for ld in LEADS], root, upper=True)
+    download([(m, init, ld) for m in models_of(init) for ld in leads_of(m, init, upper=True)], root, upper=True)
     pairs = pd.concat(
         [
             matched(opened(fs, m), store, ["RAOB"])
@@ -441,7 +460,10 @@ def run_stats(paths: list[Path], init: str) -> tuple[pd.DataFrame, pd.DataFrame]
         groups.setdefault(variable_group(name), []).append(name)
     stats, stations = [], []
     for members in groups.values():
-        p = common_sample(data.to_table(filter=ds.field("variable").isin(members) & ds.field("kept")).to_pandas())
+        p = data.to_table(filter=ds.field("variable").isin(members) & ds.field("kept")).to_pandas()
+        # one sample for all steps, or of the models that reach each: IFS ends its 06 and 18Z runs at day 6
+        steps = [p] if init[8:] == "00" else [g for _, g in p.groupby("lead_h")]
+        p = _cat([common_sample(g) for g in steps])
         if p.empty:
             continue
         for region in scores.REGIONS:
@@ -503,14 +525,15 @@ def regauge(derived: Path) -> None:
 
 
 def runs(first: str, last: str) -> list[str]:
-    """The 00Z runs from ``first`` to ``last`` (YYYYMMDDHH)."""
+    """The runs from ``first`` to ``last`` (YYYYMMDDHH), one a day at the hour of the first."""
     a, b = (pd.to_datetime(x, format="%Y%m%d%H") for x in (first, last))
     return [t.strftime("%Y%m%d%H") for t in pd.date_range(a, b, freq="1D")]
 
 
 def held(init: str, have: set[str]) -> bool:
     """Whether the database has the run: its pairs and their sums (rain pairs only where Stage IV covers it)."""
-    return {f"{k}_{init}.parquet" for k in ("sfc", "raob", "stats", "stn")} <= have
+    kinds = ("sfc", "raob", "stats", "stn") if init[8:] == "00" else ("sfc", "raob", "stats")
+    return {name_of(k, init) for k in kinds} <= have
 
 
 def revised(name: str, have: set[str]) -> bool:
@@ -521,7 +544,8 @@ def revised(name: str, have: set[str]) -> bool:
 def archive(inits: list[str], work: Path, sfc: dict, rain: dict, dest: Path, have: set[str]) -> list[str]:
     """Each run's files of the database, sfc_, raob_ and rain_<init>.parquet (the pairs), stats_ and stn_ (their
     sums, ``run_stats``) and gauge_ (``gauge_pairs``), into ``dest`` unless the database ``have``s them; the workflow
-    uploads them to the monthly release verify-db-YYYY-MM."""
+    uploads them to the monthly release verify-db-YYYY-MM. Of a 06, 12 or 18Z run the pairs and stats_ alone, as
+    cyc-<kind>_ (``name_of``), to verify-cyc-YYYY-MM."""
     dest.mkdir(parents=True, exist_ok=True)
     done = []
     for init in inits:
@@ -535,10 +559,12 @@ def archive(inits: list[str], work: Path, sfc: dict, rain: dict, dest: Path, hav
             print(f"::warning::{init}: no Stage IV windows, archived without rain pairs", flush=True)
         for kind, f in {**pairs, "rain": rain.get(init)}.items():
             if f:
-                shutil.copyfile(f, dest / f"{kind}_{init}.parquet")
-        for kind, frame in zip(("stats", "stn"), run_stats(list(pairs.values()), init), strict=True):
-            write_sums(frame, dest / f"{kind}_{init}.parquet")
-        write_gauges(gauge_pairs(pairs["sfc"]), dest, init)
+                shutil.copyfile(f, dest / name_of(kind, init))
+        stats, stn = run_stats(list(pairs.values()), init)
+        write_sums(stats, dest / name_of("stats", init))
+        if init[8:] == "00":
+            write_sums(stn, dest / name_of("stn", init))
+            write_gauges(gauge_pairs(pairs["sfc"]), dest, init)
         done.append(init)
     return done
 
@@ -779,7 +805,7 @@ def windows(derived: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--db", help="mverify observation database")
-    ap.add_argument("--inits", nargs=2, metavar=("FIRST", "LAST"), help="00Z runs, YYYYMMDDHH")
+    ap.add_argument("--inits", nargs=2, metavar=("FIRST", "LAST"), help="runs, YYYYMMDDHH, a day apart")
     ap.add_argument("--work", type=Path, help="download directory")
     ap.add_argument("--clean", action="store_true", help="delete the surface files once scored (small disks)")
     ap.add_argument(
@@ -809,11 +835,11 @@ def main() -> None:
     if a.archive_only:  # one run at a time, so a runner's disk holds any length of backfill
         with ObsStore.open(a.db, read_only=True) as store:
             for init in inits:
-                if held(init, have) and (not a.revise or revised(f"sfc_{init}.parquet", have)):
+                if held(init, have) and (not a.revise or revised(name_of("sfc", init), have)):
                     continue
                 if not a.revise and obs_check.waits(store, init, LEADS[-1] // 24):
                     continue
-                download([(m, init, ld) for m in MODELS for ld in LEADS], a.work, upper=False)
+                download([(m, init, ld) for m in models_of(init) for ld in leads_of(m, init)], a.work, upper=False)
                 gone = [m for m, d in MODELS.items() if not any((a.work / d).glob(f"{init}_*.grib2"))]
                 if a.revise and gone:  # the run the database holds may have them
                     print(f"::warning::{init}: {', '.join(gone)} no longer on the source, not revised", flush=True)

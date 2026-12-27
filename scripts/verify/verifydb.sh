@@ -17,7 +17,8 @@
 # ensemble run's strong cyclone tracks (storm-ens-<m>_<init>.npz) and ERA5's (era5-storm_<day>.npz) by
 # scripts/ensmaps/storm_track.py, in releases verify-track-YYYY-MM; IMERG's days on the common grid
 # (imerg_<day>.npz) and every ensemble run's global rain sums against them (ens-grain-<m>_<init>.npz) by
-# scripts/verify/ens_rain_global.py, in releases verify-rain-YYYY-MM. A second copy is kept in the
+# scripts/verify/ens_rain_global.py, in releases verify-rain-YYYY-MM; the single models' 06, 12 and 18Z runs, matched as
+# the 00Z ones (cyc-sfc_, cyc-raob_, cyc-rain_, cyc-stats_<init>.parquet), in releases verify-cyc-YYYY-MM. A second copy is kept in the
 # site's object store, under verify-db/YYYY-MM/ (the month in the file's name). No file is ever deleted in either place.
 # One that has to be made again (observations that came late, a model field read wrongly) keeps its first version beside
 # it as <kind>_<init>.v1.parquet, which nothing here reads (revise), and is itself in <the month's release>-revised, as is
@@ -43,12 +44,13 @@ R=${GITHUB_REPOSITORY:?}
 # (16 MB) and GitHub's answer timed out (HTTP 504).
 assets() {
   gh_wait gh api --paginate "repos/$R/releases?per_page=10" \
-    -q '.[] | select(.tag_name | test("^verify-(db|z500|upper|weeks|ar|track|rain)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest) \(.id)"' |
+    -q '.[] | select(.tag_name | test("^verify-(db|cyc|z500|upper|weeks|ar|track|rain)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest) \(.id)"' |
     awk '{ d = substr($2, index($2, "_") + 1); f = ($2 ~ /^(z500-|ens-z500|era5-z500_|acc_|ens-msl-|era5-msl_)/) ? "verify-z500" : "verify-db"
            f = ($2 ~ /^(upa-|era5-upa_|acobs_|acstat_)/) ? "verify-upper" : f
            f = ($2 ~ /^(ar-|era5-ar_)/) ? "verify-ar" : f
            f = ($2 ~ /^(wcb-|era5-wcb_|storm-|era5-storm_)/) ? "verify-track" : f
            f = ($2 ~ /^(ens-grain-|imerg_)/) ? "verify-rain" : f
+           f = ($2 ~ /^cyc-/) ? "verify-cyc" : f
            f = ($2 ~ /^wk-/) ? "verify-weeks-" substr(d, 1, 4) : f "-" substr(d, 1, 4) "-" substr(d, 5, 2)
            if ($1 == f || $1 == f "-revised") print }'
 }
@@ -86,7 +88,7 @@ gh_wait() {
 }
 # the release a file belongs in: the 500 hPa and sea-level pressure kinds in verify-z500-, the upper-air fields in
 # verify-upper-, the atmospheric rivers' in verify-ar-, the warm conveyor belts' and the cyclones' in verify-track-,
-# the global rain against IMERG in verify-rain-, the rest in verify-db-, by the month in its name;
+# the global rain against IMERG in verify-rain-, the 06, 12 and 18Z runs' pairs in verify-cyc-, the rest in verify-db-, by the month in its name;
 # the weekly kinds in verify-weeks-, by its year
 tag_of() {
   local d=${1#*_} p=verify-db
@@ -96,6 +98,7 @@ tag_of() {
   [[ $1 =~ ^(ar-|era5-ar_) ]] && p=verify-ar
   [[ $1 =~ ^(wcb-|era5-wcb_|storm-|era5-storm_) ]] && p=verify-track
   [[ $1 =~ ^(ens-grain-|imerg_) ]] && p=verify-rain
+  [[ $1 == cyc-* ]] && p=verify-cyc
   echo "$p-${d:0:4}-${d:4:2}"
 }
 # NAME... as "TAG -p NAME -p NAME ...", one line per release: the one HELD (assets' lines) has the file in, else its month's
@@ -145,6 +148,9 @@ case "${1:-}" in
       elif [[ $tag == verify-ar-* ]]; then
         title="Atmospheric rivers database $month"
         notes="Every atmospheric-river run's coast (scripts/ar/ar_track.py): ar-det-<m>_<init>.npz (AIFS, IFS control, GFS, GDPS at 00Z and 12Z, 6-hourly to day 7) and ar-ens-<m>_<init>.npz (AIFS-ENS, IFS-ENS, GEFS, GEPS, every member, to day 15): IVT 1000-300 hPa at the 11 coastal points and along the coastal transect, and whether each is in a detected river (scripts/ar/ardetect.py, within a cell of its 0.5-degree grid); era5-ar_<day>.npz, ERA5 at 00, 06, 12 and 18Z the same way, with its IVT components and rivers on the detection grid. ar.html scores them."
+      elif [[ $tag == verify-cyc-* ]]; then
+        title="Verification database $month, 06, 12 and 18Z"
+        notes="The 06, 12 and 18Z runs of the month matched with the observations as the 00Z ones of verify-db-$month are (scripts/verify/mverify_scores.py): cyc-sfc_<init>.parquet against surface stations (GHCNh), cyc-raob_ against radiosondes (IGRA2), cyc-rain_ 24 h totals against Stage IV, one row per pair, and cyc-stats_, the pairs' sums. GFS, IFS control and AIFS, and GDPS at 12Z; the 06 and 18Z runs at the steps that end at 00 and 12Z, IFS's to day 6."
       elif [[ $tag == verify-rain-* ]]; then
         title="Global rain database $month"
         notes="The ensembles' 24 h rain over the globe against NASA's IMERG (scripts/verify/ens_rain_global.py): imerg_<day>.npz (GPM IMERG Late daily, 00Z to 00Z, averaged onto the 0.5 degree common grid between 60S and 60N, mm) and ens-grain-<m>_<init>.npz (IFS-ENS, AIFS-ENS, GEFS and GEPS at 00Z, days 1-15: area-weighted sums per region and day of the fair CRPS, the ensemble mean's error and the members' variance, rank histograms and reliability counts per threshold, and per 1 degree cell and lead group the mean, the analysis and the CRPS). verification.html scores them."
