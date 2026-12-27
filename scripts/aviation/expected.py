@@ -13,6 +13,7 @@ rough ground whose wave, carried up to here, would leave little stability. shear
 
     python scripts/aviation/expected.py fit --cases DIR                 blend.json, beside this file
     python scripts/aviation/expected.py sky --many 90                   and in it, how much of the sky is as rough
+    python scripts/aviation/expected.py drift --many 40                 is it still so in the last 30 days
     python scripts/aviation/expected.py hours OUT --back 48             OUT/expected/<hour>.json and .png
 
 An hour's file: {valid, run, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
@@ -170,6 +171,23 @@ def sky(blend, many):
     print("share flagged by hour, 5th and 95th of 100:", np.percentile(np.mean(each, axis=1), [5, 95]).round(3))
 
 
+def drift(blend, many):
+    """The share flagged over the last 30 days and over the same dates of the two winters: a changed model shows here."""
+    end = dt.datetime.now(dt.UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    rng = np.random.default_rng(2)
+    with ProcessPoolExecutor(3) as pool:
+        for year in sorted({2024, 2025, end.year - (end.month < 7)}):
+            last = int((end - dt.timedelta(days=round(365.25 * (end.year - (end.month < 7) - year)))).timestamp())
+            pick = last - C.STEP * rng.choice(240, many, replace=False)
+            got = [x for x in pool.map(partial(scores, blend), [int(t) for t in pick]) if x is not None]
+            for share in (FLAG, RAISED):
+                each = [
+                    np.mean([np.interp(x[k], blend["sky"][k], QUANTILES) >= 1 - share for k in range(len(x))])
+                    for x in got
+                ]
+                print(f"winter of {year}, {len(got)} hours: {share:.2f} of the sky is {np.mean(each):.3f}, hours {np.percentile(each, 5):.3f} to {np.percentile(each, 95):.3f}", flush=True)  # fmt: skip
+
+
 def stamp(*day):
     return int(dt.datetime(*day, tzinfo=dt.UTC).timestamp())
 
@@ -221,7 +239,7 @@ def height(pa):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("what", choices=("fit", "sky", "hours"))
+    ap.add_argument("what", choices=("fit", "sky", "drift", "hours"))
     ap.add_argument("out", nargs="?", type=Path)
     ap.add_argument("--cases", type=Path)
     ap.add_argument("--back", type=int, default=12, help="hours")
@@ -234,6 +252,9 @@ def main() -> int:
     if a.what == "sky":
         sky(blend, a.many)
         written(blend)
+        return 0
+    if a.what == "drift":
+        drift(blend, a.many)
         return 0
     last = int(dt.datetime.now(dt.UTC).timestamp() + C.WITHIN) // C.STEP * C.STEP
     lost, hours = 0, range(last, last - 3600 * a.back, -C.STEP)
