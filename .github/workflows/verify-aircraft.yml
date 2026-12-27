@@ -1,0 +1,59 @@
+name: Forecasts against airliners
+
+# Adds what airliners measured at 00Z of each day (NOAA's public MADIS archive, two days behind) to the verification
+# database, with the errors of GFS, the IFS control, AIFS and GDPS against it (scripts/verify/aircraft.py;
+# acobs_<day>.npz and acstat_<day>.parquet in releases verify-upper-YYYY-MM). The forecasts are the database's own
+# (verify-upper.yml, which runs before). A day is added once ERA5 and every run valid on it are held; days the database
+# has are skipped, the newest missing ones first.
+on:
+  schedule:
+    - cron: '40 11 * * *'
+  workflow_dispatch:
+    inputs:
+      most:
+        description: 'Days added at most'
+        default: '40'
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  MVERIFY: "mverify[grib,zarr] @ git+https://github.com/scorvec/nwp_verification@f81968d42a703f0e42eb75acd526fadd3ba567e9"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verify-aircraft
+  cancel-in-progress: false
+
+jobs:
+  days:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet "$MVERIFY" netCDF4
+      - run: python scripts/verify/test_aircraft.py
+      - name: Add the days the database lacks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOST: ${{ inputs.most || '40' }}
+        run: |
+          W="$RUNNER_TEMP"
+          scripts/verify/verifydb.sh list > "$W/have.txt"
+          days=$(python scripts/verify/aircraft.py plan --have "$W/have.txt" --files "$W/need.txt" --most "$MOST")
+          echo "days: ${days:-none}; $(wc -w < "$W/need.txt") files"
+          [ -n "$days" ] || exit 0
+          # shellcheck disable=SC2046  # the file names are meant to split
+          scripts/verify/verifydb.sh get "$W/fields" $(cat "$W/need.txt")
+          failed=""
+          for d in $days; do   # a day that fails is left for the next pass
+            python scripts/verify/aircraft.py day --day "$d" --fields "$W/fields" --archive-out "$W/db-new" \
+              || { echo "::warning::$d failed, left for the next pass"; failed="$failed $d"; }
+          done
+          if [ -d "$W/db-new" ]; then scripts/verify/verifydb.sh upload "$W/db-new"; fi
+          if [ -n "$failed" ]; then echo "::error::days not added:$failed"; exit 1; fi

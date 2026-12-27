@@ -8,7 +8,8 @@
 # correlations (acc_<init>.parquet) and the ensembles' and ERA5's sea-level pressure (ens-msl-<m>_, era5-msl_) by
 # scripts/verify/z500_acc.py, in releases of their own, verify-z500-YYYY-MM (a month of every kind would pass GitHub's
 # 1000 files a release); every single run's upper air on nine levels (upa-<m>_<init>.npz) and ERA5's
-# (era5-upa_<day>.npz) by scripts/verify/upper_fields.py, in releases verify-upper-YYYY-MM; the days 1-35 runs' weekly
+# (era5-upa_<day>.npz) by scripts/verify/upper_fields.py, and what airliners measured each day (acobs_<day>.npz) with
+# those runs' errors against it (acstat_<day>.parquet) by scripts/verify/aircraft.py, in releases verify-upper-YYYY-MM; the days 1-35 runs' weekly
 # anomalies (wk-gefs_, wk-geps_<init>.npz) and ERA5's samples (wk-era5_<YYYYMM>.npz) by scripts/verify/weeks_acc.py,
 # in yearly releases verify-weeks-YYYY; every atmospheric-river run's coast (ar-det-<m>_, ar-ens-<m>_<init>.npz) and
 # ERA5's (era5-ar_<day>.npz) by scripts/ar/ar_track.py, in releases verify-ar-YYYY-MM; every warm-conveyor-belt run's
@@ -44,7 +45,7 @@ assets() {
   gh_wait gh api --paginate "repos/$R/releases?per_page=10" \
     -q '.[] | select(.tag_name | test("^verify-(db|z500|upper|weeks|ar|track|rain)-")) | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.digest) \(.id)"' |
     awk '{ d = substr($2, index($2, "_") + 1); f = ($2 ~ /^(z500-|ens-z500|era5-z500_|acc_|ens-msl-|era5-msl_)/) ? "verify-z500" : "verify-db"
-           f = ($2 ~ /^(upa-|era5-upa_)/) ? "verify-upper" : f
+           f = ($2 ~ /^(upa-|era5-upa_|acobs_|acstat_)/) ? "verify-upper" : f
            f = ($2 ~ /^(ar-|era5-ar_)/) ? "verify-ar" : f
            f = ($2 ~ /^(wcb-|era5-wcb_|storm-|era5-storm_)/) ? "verify-track" : f
            f = ($2 ~ /^(ens-grain-|imerg_)/) ? "verify-rain" : f
@@ -91,7 +92,7 @@ tag_of() {
   local d=${1#*_} p=verify-db
   [[ $1 == wk-* ]] && { echo "verify-weeks-${d:0:4}"; return; }
   [[ $1 =~ ^(z500-|ens-z500|era5-z500_|acc_|ens-msl-|era5-msl_) ]] && p=verify-z500
-  [[ $1 =~ ^(upa-|era5-upa_) ]] && p=verify-upper
+  [[ $1 =~ ^(upa-|era5-upa_|acobs_|acstat_) ]] && p=verify-upper
   [[ $1 =~ ^(ar-|era5-ar_) ]] && p=verify-ar
   [[ $1 =~ ^(wcb-|era5-wcb_|storm-|era5-storm_) ]] && p=verify-track
   [[ $1 =~ ^(ens-grain-|imerg_) ]] && p=verify-rain
@@ -152,7 +153,7 @@ case "${1:-}" in
         notes="Every warm-conveyor-belt run (scripts/wcb/wcb_track.py): wcb-ens-ifs_<init>.npz (IFS-ENS 00Z, 12-hourly to 168 h), per lead and stage (inflow, ascent, outflow) how many of the members identified had the stage over each 1 degree column, from the ELIAS 2.0 networks (scripts/wcb/elias.py); era5-wcb_<day>.npz, ERA5 at 00Z through the same networks, each stage's columns (bit-packed); storm-ens-<m>_<init>.npz (IFS-ENS, AIFS-ENS, GEFS, GEPS at 00Z and 12Z), every member's strong cyclone tracks from scripts/ensmaps/ensmaps_cyclones.py, centre by centre (member, step, lat, lon, hPa); era5-storm_<day>.npz, ERA5's strong centres on the day through the same tracker and the points within 300 km of one (bit-packed, 0.5 degree). circulation.html and ens-anomalies.html score them."
       elif [[ $tag == verify-upper-* ]]; then
         title="Upper-air fields database $month"
-        notes="Every single run's upper air (scripts/verify/upper_fields.py) on the WMO 1.5 degree grid: upa-<m>_<init>.npz (GFS, IFS control, AIFS, GDPS at 00Z; height, temperature and wind at 925-50 hPa, specific humidity at 925-300 hPa; the analysis and days 1, 3, 5, 7 and 10) and era5-upa_<day>.npz (ERA5 at 00Z), 16-bit integers at fixed steps (upper_fields.PACK). verification.html maps their errors."
+        notes="Every single run's upper air (scripts/verify/upper_fields.py) on the WMO 1.5 degree grid: upa-<m>_<init>.npz (GFS, IFS control, AIFS, GDPS at 00Z; height, temperature and wind at 925-50 hPa, specific humidity at 925-300 hPa; the analysis and days 1, 3, 5, 7 and 10) and era5-upa_<day>.npz (ERA5 at 00Z), 16-bit integers at fixed steps (upper_fields.PACK); acobs_<day>.npz, the wind and temperature airliners measured within half an hour of 00Z (NOAA MADIS), averaged in boxes of 1.5 degrees and 1,000 ft, and acstat_<day>.parquet, the runs' errors against them (scripts/verify/aircraft.py). verification.html maps their errors."
       elif [[ $tag == verify-z500-* ]]; then
         title="500 hPa height database $month"
         notes="Every model's 500 hPa height (scripts/verify/z500_acc.py) on the WMO 1.5 degree grid: z500-<m>_<init>.npz (deterministic, to day 10), ens-z500-<m>_ (ensemble mean) and ens-z500m-<m>_ (every member, 2.5 degree, 20-90N) to day 15, era5-z500_<day>.npz (ERA5 at 00Z), and acc_<init>.parquet, each run's anomaly correlations against ERA5; the ensembles' mean sea-level pressure ens-msl-<m>_<init>.npz and ERA5's era5-msl_<day>.npz (hPa, 2.5 degree, 20-90N), for the days 1-15 Arctic Oscillation."
