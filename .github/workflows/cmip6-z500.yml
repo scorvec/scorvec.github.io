@@ -13,6 +13,10 @@ on:
       max_members:
         description: "Members per model, for a validation run (0: all)"
         default: "0"
+      forced:
+        description: "The forced runs of cmip6_forced_members.csv (amip, DCPP-C) instead"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,16 +37,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/sst/reference/cmip6_enso_members.csv
+          sparse-checkout: |
+            scripts/sst/reference/cmip6_enso_members.csv
+            scripts/sst/reference/cmip6_forced_members.csv
           sparse-checkout-cone-mode: false
       - id: m
         env:
           MODELS: ${{ inputs.models }}
+          FORCED: ${{ inputs.forced }}
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'EOF'
           import csv, json, os
-          with open("scripts/sst/reference/cmip6_enso_members.csv") as fh:
-              have = sorted({r["source_id"] for r in csv.DictReader(fh) if r["zg"] == "True"})
+          forced = os.environ["FORCED"] == "true"
+          with open(f"scripts/sst/reference/cmip6_{'forced' if forced else 'enso'}_members.csv") as fh:
+              have = sorted({r["source_id"] for r in csv.DictReader(fh) if forced or r["zg"] == "True"})
           want = [m.strip() for m in os.environ["MODELS"].split(",") if m.strip()] or have
           if set(want) - set(have):
               raise SystemExit(f"not in the member list: {sorted(set(want) - set(have))}")
@@ -77,11 +85,12 @@ jobs:
         env:
           MODEL: ${{ matrix.model }}
           MAX_MEMBERS: ${{ inputs.max_members }}
-        run: python scripts/sst/cmip6_z500.py --model "$MODEL" --out z500 --max-members "$MAX_MEMBERS" --workers 2
+          FORCED: ${{ inputs.forced && '--forced' || '' }}
+        run: python scripts/sst/cmip6_z500.py --model "$MODEL" --out z500 --max-members "$MAX_MEMBERS" --workers 2 $FORCED
       - uses: actions/upload-artifact@v7
         with:
           name: z500-${{ matrix.model }}
-          path: z500/z500_${{ matrix.model }}.npz
+          path: z500/z500_*.npz
           retention-days: 7
 
   release:
