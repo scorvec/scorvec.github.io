@@ -36,6 +36,7 @@ PRODUCTS = {
     "/enso.html": {"stamp": ("assets/sst/data/enso_daily.json", "generated")},
     "/skewt/": {"branch": "skewt-data"},
     "/satellite.html": {"stamp": ("assets/sst/anim/pacsat_manifest.json", "ver")},
+    "/aviation.html": {"json": "assets/aviation/hours.json", "field": "made"},
     "/records.html": {"stamp": ("assets/records/days.json", "made")},
     "/climate.html": {"json": "assets/climate/anim/data/meta.json", "field": "generated"},
     "/ar.html": {"stamp": ("assets/ar/anim/ar_det_manifest.json", "generated")},

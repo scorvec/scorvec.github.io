@@ -1,0 +1,45 @@
+<section id="about">
+<h2>The page</h2>
+<p>Turbulence maps usually show either a forecast or what aircraft reported. This page puts the two together: each report from the last four days is set against a forecast made 3 to 14 hours before it, to see which rough air was expected and which came as a surprise. It covers flight levels 200 to 450 (about 20,000 to 45,000&nbsp;ft), and is made again about every half hour. It looks back; it is not a forecast and not for flight planning.</p>
+</section>
+
+<section id="verdicts">
+<h2>Expected, partly expected, surprise</h2>
+<p>The forecast is one index, and what counts is its rank: how much of the sky at that height, between 20 and 62&deg;N, looks at least as rough in an ordinary winter hour.</p>
+<ul>
+<li><b>Expected:</b> moderate or worse turbulence in the roughest 5&nbsp;% of the sky (flagged air).</li>
+<li><b>Partly expected:</b> in the next 15&nbsp;%.</li>
+<li><b>Surprise:</b> anywhere else.</li>
+<li><b>Smoother than forecast:</b> a report of none or light in flagged air.</li>
+</ul>
+<p>The shares are those of an average winter hour, so in a rough spell more than 5&nbsp;% of the sky is flagged and in a quiet one less. With all heights shown, the map shades air that is flagged at any of them, which covers much more of it; choosing one height shows that layer alone. The totals cover the 24 hours up to the time chosen. Reports of one patch of air, a degree of latitude and longitude across, at one height and within three hours, count once, as the worst of them.</p>
+</section>
+
+<section id="reports">
+<h2>The reports</h2>
+<p><b>Pilot reports</b> (triangles without a base, dashes) come from NOAA&rsquo;s Aviation Weather Center within minutes. They are a pilot&rsquo;s own judgement, and depend on the aircraft: the same air feels rougher in a small jet than in a large one. A report of &ldquo;moderate to severe&rdquo; or worse counts as severe. Place and time can be some tens of kilometres and minutes off.</p>
+<p><b>Measured turbulence</b> (discs) is the eddy dissipation rate, or EDR, in m<sup>2/3</sup>&nbsp;s<sup>&minus;1</sup>, which some airliners compute from their own motion. It does not depend on the aircraft. Moderate is 0.20 or more and severe 0.45 or more, the International Civil Aviation Organization&rsquo;s steps for a medium-sized airliner. Airlines share it through NOAA&rsquo;s MADIS archive, which opens it to the public after 48 hours, so the newest two days have pilot reports only, and the totals change in character where the measurements begin. No flight, airline or tail number is kept.</p>
+</section>
+
+<section id="smooth">
+<h2>Why no false alarm rate</h2>
+<p>Most flights through smooth air say nothing, and many avoid air that is forecast rough, or that others have reported. So flagged air without a report is not a false alarm; it is unknown. &ldquo;Smoother than forecast&rdquo; counts only the flagged patches an aircraft did report on. Pilots report bumps more readily than calm, while the instruments report both, so the share is higher where measurements are included.</p>
+</section>
+
+<section id="forecast">
+<h2>The forecast</h2>
+<p>ECMWF&rsquo;s IFS control forecast at 0.25&deg;, from its open data. From its winds and temperatures come the usual indices of clear-air turbulence, among them wind shear, deformation, the Richardson number (how close stratified air is to overturning) and measures of mountain waves. They are combined in one blend, fitted to what airliners measured over two winters, 2024/25 and 2025/26. The ranks come from 90 forecast hours of those winters.</p>
+<p>Over the United States in those winters, away from thunderstorms, the roughest 5&nbsp;% of the sky held about 65&nbsp;% of severe and 35&nbsp;% of moderate pilot reports, but about 6&nbsp;% of ordinary flights; the roughest 20&nbsp;% held about 85&nbsp;%, 70&nbsp;% and 23&nbsp;%. These are the same winters the blend was fitted to, so new ones can do somewhat worse. It has not been tested in summer, and it knows nothing of thunderstorms.</p>
+</section>
+
+<section id="causes">
+<h2>What was behind it</h2>
+<p>Each moderate or worse report gets the first of these that fits:</p>
+<ul>
+<li><b>Thunderstorm near:</b> lightning seen by the GOES satellites within 60&nbsp;km and half an hour. The satellites cover the Americas and the oceans beside them, so elsewhere a storm goes unnoticed.</li>
+<li><b>Mountain wave, named or possible:</b> the pilot names one, or the ground below is rough and a wave carried up from it would leave the air there little stability.</li>
+<li><b>Strong wind shear:</b> shear and deformation among the strongest tenth.</li>
+<li><b>No clear cause:</b> none of these. That can be the wake of another aircraft, a storm without lightning, or something the forecast&rsquo;s grid cannot see.</li>
+</ul>
+<p>These are likely causes from simple tests, not findings. In the two winters, lightning was near 73&nbsp;% of the reports whose pilot named a storm and 3&nbsp;% of the others; the mountain wave test caught 43&nbsp;% of those that named a wave and 15&nbsp;% of the others.</p>
+</section>
