@@ -17,6 +17,9 @@ level's own slope. Each index is taken on the levels within REACH m of the aircr
   wcol    the largest wsd of the column up to 12 km    sf      EDR from the wind's differences over LAG cells
   orog    terrain roughness x the wind 1,500 m up      gust    surface gust        shallow  -height above ground
   mixed   boundary layer top less the height above ground                          speed    wind speed
+  steep   wsd x N / U^2, the wave's steepness           over    1 - N^2 / its box mean, 1 where the wave overturns
+  wri     -Richardson number were the departures from the box mean BOOST times as large, as a finer model's would be
+  edrw    EDR of the energy the waves give up where their momentum flux changes with height, (U . dF/dz / rho)^(1/3)
 
     python scripts/turbulence/hrrr_cases.py --part 0 8 --severe severe --edr edr/events.npz low/events.npz --out cases
 """
@@ -51,10 +54,12 @@ HALF, NEAR, LAG = 15, 5, 4  # cells
 REACH = 300.0  # m
 BANDS, BAND = 9, 1524.0  # 5,000 ft bands, from the sea
 COLUMNS_DRAWN = 30  # random places an hour stands for in the ranks, times its weight
+BOOST = 2.0
+SPAN = 2  # levels up and down between which the waves' loss is taken
 LOWEST = 100.0  # m above ground
 OTHERS = 200
 FIELDS = ("tke", "w", "wgrad", "hvort", "vws", "ri", "def", "ti1", "speed")
-WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed")
+WHOLE = ("wsd", "flux", "wcol", "sf", "orog", "gust", "shallow", "mixed", "steep", "over", "wri", "edrw")
 NAMES = (*(f"{n}_{k}" for n in FIELDS for k in ("max", "box")), *WHOLE)
 EXTRA = ("agl", "rough", "refc")
 
@@ -168,7 +173,23 @@ def local(u, v, w, z, th, tke):
         ti1=vws * de,
         speed=np.hypot(u[mid], v[mid]),
     )
-    return fields | {"def": de}
+    return fields | {"def": de, "n2": n2, "uz": uz, "vz": vz}
+
+
+def waves(n2, uz, vz, box):
+    """`over` and `wri` at every cell of a level, `box` giving the mean round it."""
+    calm = np.maximum(box(n2), 1e-6)
+    sheared = sum((m + BOOST * (a - m)) ** 2 for a, m in ((uz, box(uz)), (vz, box(vz))))
+    stable = calm + BOOST * (n2 - calm)
+    return 1 - n2 / calm, -np.clip(stable / np.maximum(sheared, 1e-7), -5, 100)
+
+
+def given_up(z, rho, u, v, fx, fy):
+    """EDR of the wave energy lost between the first and last of the levels given (box means; fx, fy: u'w' and v'w')."""
+    dz = np.maximum(z[-1] - z[0], 10.0)
+    c = len(z) // 2
+    lost = u[c] * (rho[-1] * fx[-1] - rho[0] * fx[0]) + v[c] * (rho[-1] * fy[-1] - rho[0] * fy[0])
+    return np.cbrt(np.maximum(lost / (rho[c] * dz), 0))
 
 
 def measures(f, height):
@@ -188,6 +209,12 @@ def measures(f, height):
     ground = f["zs"][c, c]
     ridge = int(np.argmin(np.abs(zc - ground - 1500.0)))
     rough, agl = f["zs"].std(), height - ground
+    over, wri = waves(*(fields[n][k - lo] for n in ("n2", "uz", "vz")), np.mean)
+    j = slice(max(k - SPAN, 0), min(k + SPAN, LEVELS - 1) + 1)
+    um, vm, wm = (f[n][j].mean(axis=(1, 2)) for n in "uvw")
+    fx, fy = ((f[n][j] * f["w"][j]).mean(axis=(1, 2)) - m * wm for n, m in (("u", um), ("v", vm)))
+    rho = (f["p"][j] / (RD * f["t"][j])).mean(axis=(1, 2))
+    blow = max(np.hypot(uk.mean(), vk.mean()), 3.0)
     whole = dict(
         wsd=f["wsd"][k],
         flux=np.hypot((uk * drop).mean(), (vk * drop).mean()),
@@ -197,6 +224,10 @@ def measures(f, height):
         gust=f["gust"][c - NEAR : c + NEAR + 1, c - NEAR : c + NEAR + 1].max(),
         shallow=-agl,
         mixed=f["hpbl"].mean() - agl,
+        steep=f["wsd"][k] * np.sqrt(max(fields["n2"][k - lo].mean(), 1e-6)) / blow**2,
+        over=over[near[1:]].max(),
+        wri=wri[near[1:]].max(),
+        edrw=given_up(f["z"][j].mean(axis=(1, 2)), rho, um, vm, fx, fy),
     )
     return [*out, *(whole[n] for n in WHOLE), agl, rough, f["refc"].max()]
 

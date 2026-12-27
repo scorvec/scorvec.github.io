@@ -42,7 +42,7 @@ def test_same():
         h = H.above_sea(f, dict(kind=2 if fl >= M.SEA else 0, alt=fl * 30.48))
         want = dict(zip(H.NAMES, H.measures(f, h)))
         for i, n in enumerate(H.NAMES):
-            rtol = 0.2 if n in ("sf", "tke_box", "vws_box", "ri_box") else 0.06
+            rtol = 0.2 if n in ("sf", "tke_box", "vws_box", "ri_box", "over", "wri", "edrw") else 0.06
             assert np.isclose(got[i, q], want[n], rtol=rtol, atol=1e-9), (fl, n, got[i, q], want[n])
 
 

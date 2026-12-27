@@ -56,6 +56,20 @@ def test_heights():
     assert np.isclose(H.above_sea(f, dict(kind=2, alt=9000.0)), want)
 
 
+def test_waves():
+    """Air as stable everywhere does not overturn, and a wave that folds it does; a flux of a wave against the wind that
+    fades with height leaves its energy behind, and one that does not leaves none."""
+    n2, uz = np.full((SIDE, SIDE), 1e-4), np.full((SIDE, SIDE), 5e-3)
+    over, wri = H.waves(n2, uz, 0 * uz, np.mean)
+    assert np.allclose(over, 0) and np.allclose(wri, -4)
+    ripple = np.sin(2 * np.pi * X / 24e3)
+    over, wri = H.waves(n2 * (1 + 1.1 * ripple), uz, 0 * uz, np.mean)
+    assert over.max() > 1 and wri.max() > 0
+    z, rho, u, v = np.arange(5) * 500.0, np.full(5, 0.4), np.full(5, 40.0), np.zeros(5)
+    assert H.given_up(z, rho, u, v, np.full(5, -0.5), v) == 0
+    assert np.isclose(H.given_up(z, rho, u, v, np.linspace(-0.5, 0, 5), v), (40 * 0.5 / 2000) ** (1 / 3))
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):
