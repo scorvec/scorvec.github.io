@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The air of past HRRR forecasts, on the model's own levels, at the severe reports of large jets and at ordinary flights.
 
-DATA. HRRR forecasts cases.LEADS hours ahead from the native-level files in NOAA's archive on AWS: wind, temperature,
+DATA. HRRR forecasts `ahead` to `ahead` + 9 hours ahead from the native-level files in NOAA's archive on AWS: wind, temperature,
 height, vertical motion and turbulent energy on the first LEVELS hybrid levels, which follow the ground, and a few
 fields at the surface. The reports, the hours drawn and the lightning are as in cases.py, at every height.
 
@@ -40,10 +40,10 @@ water and lightning.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import re
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import cases as C
@@ -114,11 +114,9 @@ def decode(body):
         eccodes.codes_release(g)
 
 
-def listed(valid):
+def listed(valid, ahead=C.AHEAD):
     """The file valid then, its lead (h) and [((field, level or None), bytes)] of what is read from it."""
-    t = dt.datetime.fromtimestamp(valid, dt.UTC)
-    lead = C.LEADS[(t.hour % 12) // 3]
-    run = t - dt.timedelta(hours=lead)
+    run, lead = C.forecast(valid, ahead)
     url = f"{HRRR}/hrrr.{run:%Y%m%d}/conus/hrrr.t{run:%H}z.wrfnatf{lead:02d}.grib2"
     text = C.get(url + ".idx")
     if text is None:
@@ -137,9 +135,9 @@ def listed(valid):
     return url, lead, parts
 
 
-def boxes(valid, rows, cols, pool):
+def boxes(valid, rows, cols, pool, ahead=C.AHEAD):
     """{field: (level, place, y, x)} and {surface field: (place, y, x)} round each place, and the lead (h)."""
-    url, lead, parts = listed(valid)
+    url, lead, parts = listed(valid, ahead)
     span = np.arange(-HALF, HALF + 1)
     j, i = rows[:, None, None] + span[None, :, None], cols[:, None, None] + span[None, None, :]
     out = {k: np.empty((LEVELS, *np.broadcast_shapes(j.shape, i.shape)), np.float32) for k in VARS.values()}
@@ -311,7 +309,7 @@ def above_sea(f, r):
     return float(np.interp(-np.log(pressure(r["alt"])), -lp, f["z"][:, HALF, HALF]))
 
 
-def one(job):
+def one(ahead, job):
     """An hour's rows with the air at each -> (table, points for the ranks)."""
     valid, weight, rows = job
     rng = np.random.default_rng(valid)
@@ -321,7 +319,7 @@ def one(job):
     i = np.concatenate([i, rng.integers(HALF, NX - HALF, n)])
     try:
         with ThreadPoolExecutor(12) as pool:
-            b, lead = boxes(valid, j, i, pool)
+            b, lead = boxes(valid, j, i, pool, ahead)
             far = C.lightning(rows, *C.flashes(valid, pool))
     except (RuntimeError, AssertionError, OSError) as err:
         print(f"  {valid}: {err}", flush=True)
@@ -347,6 +345,7 @@ COLUMNS = (*C.REPORT, *EXTRA, *(f"i_{n}" for n in NAMES))
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ahead", type=int, default=C.AHEAD, help="h: the shortest lead")
     ap.add_argument("--part", type=int, nargs=2, default=(0, 1), metavar=("I", "N"))
     ap.add_argument("--most", type=int, help="stop after so many hours (a trial)")
     ap.add_argument("--others", type=int, default=OTHERS)
@@ -359,7 +358,14 @@ def main() -> int:
     ok = inside(np.array([r["lat"] for r in rows]), np.array([r["lon"] for r in rows]))
     t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
-        return C.gather([r for r, k in zip(rows, ok) if k], sampled, a, lambda jobs: ex.map(one, jobs), COLUMNS, t0)
+        return C.gather(
+            [r for r, k in zip(rows, ok) if k],
+            sampled,
+            a,
+            lambda jobs: ex.map(partial(one, a.ahead), jobs),
+            COLUMNS,
+            t0,
+        )
 
 
 if __name__ == "__main__":
