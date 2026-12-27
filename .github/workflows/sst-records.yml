@@ -1,0 +1,114 @@
+name: SST records side by side
+
+# The El Niño monitor's view of every sea-surface temperature record in the ERSST and OISST study (enso.html#records):
+# scripts/sst/sst_records.py adds the new days and months to release sst-records-v1, sst_records_figures.py draws.
+# 15:10 UTC: after CMC (07:46 the next day) and OISST's day (sst.yml, 13:50).
+# `backfill` fills CMC from 1991 or MUR from September 2002 first (once; 15-25 GB read, reduced as it goes).
+on:
+  schedule:
+  - cron: '10 15 * * *'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Fill this record's history first (only where the store has none)"
+        type: choice
+        options: ['', cmc, mur]
+        default: ''
+  push:
+    branches: [main]
+    paths: [scripts/sst/sst_records_figures.py]
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+  EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+  GH_TOKEN: ${{ github.token }}
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  PACKAGES: numpy pandas xarray netcdf4 h5netcdf h5py fsspec aiohttp scipy earthaccess pyproj matplotlib==3.10.9 cartopy==0.25.0 shapely>=2.0 Pillow
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sst-records
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    if: inputs.backfill
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: >-
+          ${{ fromJSON(inputs.backfill == 'cmc' && '["1991 1997", "1998 2004", "2005 2010", "2011 2015", "2016 2018", "2019 2021", "2022 2024", "2025 2026"]'
+          || '["2002 2006", "2007 2011", "2012 2016", "2017 2021", "2022 2026"]') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet $PACKAGES
+      - name: Read the part
+        run: python scripts/sst/sst_records.py backfill --ref part --record ${{ inputs.backfill }} --years ${{ matrix.part }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sst-part-${{ strategy.job-index }}
+          path: part
+          retention-days: 7
+
+  build:
+    needs: backfill
+    if: ${{ !cancelled() && needs.backfill.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            assets/sst/data
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet $PACKAGES
+      - name: The store
+        run: |
+          mkdir -p ref
+          if gh release view sst-records-v1 >/dev/null 2>&1; then gh release download sst-records-v1 --dir ref
+          else gh release create sst-records-v1 --latest=false --title "SST records" --notes "Monthly 1-degree means and daily Niño-3.4 of the records on enso.html#records (scripts/sst/sst_records.py)."; fi
+      - uses: actions/download-artifact@v7
+        if: inputs.backfill
+        with:
+          pattern: sst-part-*
+          path: parts
+      - name: Join the backfill
+        if: inputs.backfill
+        run: python scripts/sst/sst_records.py merge --ref ref --parts parts
+      - name: New days and months
+        if: github.event_name != 'push'
+        run: |
+          touch before
+          python scripts/sst/sst_records.py update --ref ref
+          find ref -type f -newer before -print0 | xargs -0 -r gh release upload sst-records-v1 --clobber
+      - name: Draw
+        run: python scripts/sst/sst_records.py draw --ref ref
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tar cf /tmp/outs.tar assets/sst/sst_records_*.webp
+          for i in 1 2 3 4 5; do
+            git fetch --filter=blob:none origin main && git reset --hard origin/main
+            tar xf /tmp/outs.tar
+            git add --sparse assets/sst/sst_records_*.webp
+            git diff --cached --quiet && exit 0
+            git commit -m "SST records: $(date -u +%Y-%m-%d)"
+            git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
