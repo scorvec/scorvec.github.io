@@ -21,6 +21,10 @@ on:
       sky:
         description: "Instead: how much of the sky is as rough as a score, from this many hours of the two winters"
         default: ""
+      drift:
+        description: "With sky: only see whether the last 30 days still fit"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -84,9 +88,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy netCDF4 eccodes
-      - run: python -u scripts/aviation/expected.py sky --many "$MANY" 2> >(grep -v ECCODES >&2)
+      - run: python -u scripts/aviation/expected.py "$WHAT" --many "$MANY" 2> >(grep -v ECCODES >&2)
         env:
           MANY: ${{ inputs.sky }}
+          WHAT: ${{ inputs.drift && 'drift' || 'sky' }}
       - uses: actions/upload-artifact@v7
         with:
           name: blend
