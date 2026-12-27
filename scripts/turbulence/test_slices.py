@@ -27,14 +27,15 @@ def patch(u=20.0, v=20.0):
 
 
 def test_cut():
-    x, f, flow = L.cut(patch())
+    x, f, flow, way = L.cut(patch())
+    assert np.allclose(way, 0.5**0.5)
     assert abs(flow - 28.3) < 0.1 and np.allclose(f["u"], flow, atol=0.01) and np.abs(f["v"]).max() < 0.01
     want = 1000 + 1500 / (1 + (x / 12) ** 2)
     assert np.abs(f["zs"] - want).max() < 60, np.abs(f["zs"] - want).max()
 
 
 def test_incoming():
-    x, f, _ = L.cut(patch())
+    x, f, *_ = L.cut(patch())
     (z, th, u, _), p0 = L.incoming(x, f, 1000.0, 26000.0)
     m = (z > 1500) & (z < 17000)
     assert np.abs(th - 295 * np.exp(1e-4 * z / B.G))[m].max() < 1.0 and np.allclose(u, 28.28, atol=0.02)
@@ -42,11 +43,27 @@ def test_incoming():
     assert abs(p0 - want) < 150, (p0, want)
 
 
+def test_observed():
+    """A balloon through the same air gives the same incoming air as the model's columns."""
+    x, f, _, way = L.cut(patch())
+    want, p0 = L.incoming(x, f, 1000.0, 26000.0)
+    a = patch()
+    z, p, t = a["z"][:, 0, 0], np.empty(H.LEVELS), a["t"][:, 0, 0]
+    ex = 1 - B.G**2 / (B.CP * 295 * 1e-4) * (1 - np.exp(-1e-4 * z / B.G))
+    p = 1e5 * ex ** (1 / B.KAPPA)
+    levels = np.column_stack([z, p, t, 0 * z + 20, 0 * z + 20, z / 5])
+    levels[5, 2], levels[7, 3] = np.nan, np.nan
+    got, q0 = L.observed(levels, way, 1000.0, 26000.0)
+    m = got[0] < 17000
+    assert np.abs(got[1] - want[1])[m].max() < 1.5 and np.allclose(got[2], want[2], atol=0.1)
+    assert np.abs(got[3]).max() < 0.1 and abs(p0 - q0) < 200
+
+
 def test_run():
     """Half an hour of the slice: waves over the ridge, and the results in order."""
     hours, L.HOURS = L.HOURS, 0.5
     f = patch()
-    x, along, _ = L.cut(f)
+    x, along, *_ = L.cut(f)
     (near, column, ri, wind, w), _, fields = L.run(x, along, 10500.0)
     L.HOURS = hours
     assert 0 <= near <= column + 1e-6 and ri > 0.2 and 28 < wind < 80 and w > 0.2, (near, column, ri, wind, w)
