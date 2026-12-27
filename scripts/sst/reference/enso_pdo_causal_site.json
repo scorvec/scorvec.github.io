@@ -125,6 +125,22 @@
     0.48
    ],
    "pattern_r_vs_covar": 0.034
+  },
+  "enso_cmip6": {
+   "p": 1.309004413011051e-09,
+   "agree": "16/16",
+   "AL_box": -15.09,
+   "AL_sd": 33.0,
+   "AL_box_sds": -0.46,
+   "pattern_r_vs_covar": 0.773
+  },
+  "enso_era5": {
+   "p": 1.1912187414460447e-05,
+   "n": 67,
+   "AL_box": -15.83,
+   "AL_sd": 31.2,
+   "AL_box_sds": -0.51,
+   "pattern_r_vs_covar": 0.552
   }
  },
  "granger": {
