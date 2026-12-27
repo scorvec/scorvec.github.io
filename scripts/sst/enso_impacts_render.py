@@ -489,6 +489,7 @@ def main() -> int:
         render_z500(made, index)
     render_compare(made, index)
     render_super_summer(made, index)
+    render_nina_summer(made, index)
     if (REF / "enso_pdo_causal_site.npz").exists():
         render_pdo_causal(made, index)
     if (REF / "enso_flavour_impacts_cmip6.npz").exists() and (REF / "enso_flavour_impacts_obs.npz").exists():
@@ -752,6 +753,47 @@ def render_compare(made, index):
             made.append(name)
 
 
+def render_nina_summer(made, index):
+    """The summer between an El Niño winter and a La Niña one, observed and modelled, from
+    reference/enso_nina_summer_site.{npz,json} (cmip6_nina_summer.py)."""
+    import cartopy.crs as ccrs
+
+    z = np.load(REF / "enso_nina_summer_site.npz")
+    meta = json.loads((REF / "enso_nina_summer_site.json").read_text())
+    lat, lon = z["lat"], z["lon"]
+    for v in ("tas", "pr"):
+        lev, cmap = LEV[f"comp_{v}"], "BrBG" if v == "pr" else "RdBu_r"
+
+        def draw(ax, field, sig, v=v, lev=lev, cmap=cmap):
+            dry = dry_mask(None, "JJA", lat, lon) if v == "pr" else None
+            return _panel(ax, field, sig, lat, lon, lev, cmap, EXT, dry)
+
+        years = meta[f"summers_{v}"]
+        name = f"enso_imp_ninasummer_{v}"
+        draw_panels(
+            OUT / f"{name}.webp",
+            [
+                (f"Observed, {len(years)} summers ({OBSNAME[v]})", z[f"{v}|obs|f"], z[f"{v}|obs|s"]),
+                (f"CMIP6, mean of {len(meta['models'])} models", z[f"{v}|cmip6|f"], z[f"{v}|cmip6|s"]),
+            ],
+            True,
+            draw,
+            ccrs.PlateCarree(),
+            (EXT[3] - EXT[2]) / (EXT[1] - EXT[0]),
+            lev,
+            UNIT[f"comp_{v}"],
+            f"JJA {VNAME[v]} when El Niño turns to La Niña",
+            f"Summers between a DJF at or above +0.5 K and one at or below −0.5 K, minus summers after neutral winters · "
+            f"observed {', '.join(map(str, years))} · {meta['events']:,} events in {meta['members']} model runs",
+            "Dots: significant. Observed: Welch t-test, FDR 10 % over the map. CMIP6: across-model t-test, FDR 10 %, and "
+            "≥ 80 % of the models agreeing on the sign. Undotted colours are within the noise. Quadratic trend removed."
+            + " Hatched: normal under 0.3 mm/day, not scored."
+            * (v == "pr"),
+        )
+        index["maps"][name] = {k: meta[k] for k in ("models", "events", "members")} | {"summers": years}
+        made.append(name)
+
+
 CLEV = [-40, -30, -20, -15, -10, -6, -3, -1, 1, 3, 6, 10, 15, 20, 30, 40]
 CAUSAL = [
     (
@@ -886,13 +928,12 @@ def causal_panels(z, meta, clim, made, index):
     proj = ccrs.PlateCarree(central_longitude=180)
     cm = ListedColormap(plt.get_cmap("RdBu_r")(np.linspace(0.06, 0.94, 256)))
     norm = BoundaryNorm(CLEV, cm.N, extend="both")
-    W = 13.0
-    pw = 6.1
-    ph = pw * 80 / 360
-    gap = 0.5
-    top = 0.78
-    bot = 1.0
-    H = top + 4 * (ph + gap) + bot
+    W, pw = 15.0, 4.7
+    ph = pw * 180 / 360
+    gap = 0.72
+    top = 0.85
+    bot = 1.1
+    H = top + 3 * (ph + gap) + bot
     SHORT = {
         "covar_cmip6": "CMIP6 · co-variability",
         "covar_era5": "ERA5 · co-variability",
@@ -904,11 +945,11 @@ def causal_panels(z, meta, clim, made, index):
     }
     fig = plt.figure(figsize=(W, H))
     for i, (k, _title, _) in enumerate(CAUSAL):
-        r_, c_ = divmod(i, 2)
-        x0 = 0.25 + c_ * (pw + 0.35)
+        r_, c_ = divmod(i, 3)
+        x0 = 0.25 + c_ * (pw + 0.2)
         y0 = H - top - (r_ + 1) * (ph + gap) + 0.08
         ax = fig.add_axes([x0 / W, y0 / H, pw / W, ph / H], projection=proj)
-        ax.set_extent([-180, 180, 10, 90], crs=proj)
+        ax.set_extent([-180, 180, -90, 90], crs=proj)
         f, s_ = z[f"{k}|f"], z[f"{k}|s"]
         fc, lc = add_cyclic_point(f, coord=lon)
         mappable = ax.contourf(lc, lat, fc, levels=CLEV, cmap=cm, norm=norm, extend="both", transform=pc)
@@ -920,21 +961,20 @@ def causal_panels(z, meta, clim, made, index):
             )
         house.coasts(ax, lw=0.5)
         r = R[k]
-        ax.text(0, 1.03, SHORT[k], transform=ax.transAxes, fontsize=9.6, fontweight="bold", va="bottom")
+        ax.text(0, 1.11, SHORT[k], transform=ax.transAxes, fontsize=9.6, fontweight="bold", va="bottom")
         ci = f", 95 % CI {r['ci95'][0]:+.1f} to {r['ci95'][1]:+.1f}" if "ci95" in r else ""
         ax.text(
-            1,
-            1.03,
+            0,
+            1.02,
             f"Aleutian box {r['AL_box']:+.1f}{ci}",
             transform=ax.transAxes,
             fontsize=8.2,
             color="#3d3a36",
-            ha="right",
             va="bottom",
         )
-    # the eighth slot: the verdict
-    x0 = 0.25 + (pw + 0.35)
-    y0 = H - top - 4 * (ph + gap) + 0.08
+    # the last two slots: the verdict
+    x0 = 0.25 + (pw + 0.2)
+    y0 = H - top - 3 * (ph + gap) + 0.08
     fig.text(
         x0 / W,
         (y0 + ph) / H,
@@ -968,7 +1008,7 @@ def causal_panels(z, meta, clim, made, index):
     fig.text(
         0.25 / W,
         1 - 0.44 / H,
-        "DJF 500 hPa height per standard deviation of the ENSO-free PDO · top row: same-winter co-variability, "
+        "DJF 500 hPa height per standard deviation of the ENSO-free PDO · first two maps: same-winter co-variability, "
         "for contrast only · the rest: four estimates of the forced response · dots: significant",
         fontsize=9,
         color="#3d3a36",
