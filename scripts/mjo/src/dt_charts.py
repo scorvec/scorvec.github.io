@@ -40,6 +40,7 @@ MODEL, MODEL_LAB = "ifs", "IFS control"
 LEVS = (700, 600, 500, 400, 300, 250, 200, 150, 100)
 STEPS = tuple(range(0, 241, 6))  # 6-hourly to day 10
 A_EARTH, OMEGA, G0, KAPPA = 6.371e6, 7.2921e-5, 9.80665, 0.2857
+PHONE, PHONE_W = "_p", 1080  # the phone copies' suffix and width, pixels
 LAT0 = -80.0  # southern edge of the computation (South America;
 # the NH regional Lambert maps reach ~10N at their
 # corners; tropics: no 2-PVU crossing below 100 hPa = 100 hPa values)
@@ -386,6 +387,15 @@ def _draw(ax, lat, lon, field, pcont, u, v, kind, polar):
     return cf
 
 
+def _phone_copy(fp):
+    """The frame again at PHONE_W pixels, about a third of the bytes: sst_anim.html shows it on phones."""
+    from PIL import Image
+
+    with Image.open(fp) as im:
+        small = im.convert("RGB").resize((PHONE_W, round(im.height * PHONE_W / im.width)), Image.LANCZOS)
+    small.save(fp.with_name(f"{fp.stem}{PHONE}.webp"), quality=82, method=4)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True)
@@ -475,6 +485,7 @@ def main() -> int:
                 # WebP q88: lower, the colours smear along the lines
                 fig.savefig(fp, dpi=DPI, facecolor=house.PAPER, pil_kwargs={"quality": 88, "method": 6})
                 plt.close(fig)
+                _phone_copy(fp)
                 entries[kk].append({"idx": k, "file": fp.name, "date": valid.strftime("%Y-%m-%d"), "label": lab})
         if k % 5 == 0:
             print(f"    step {h:3d} h done ({time.time() - t0:.0f}s)", flush=True)
@@ -482,6 +493,7 @@ def main() -> int:
         "ver": int(pd.Timestamp.now().timestamp()),
         "init": f"{init:%Y-%m-%dT%H:%MZ}",  # aam.yml's check job: is this cycle already published?
         "default": "dt",
+        "phone": PHONE,
         "regions": {
             key(f, rg): {"label": f"{flab} · {R['label']}", "frames": entries[key(f, rg)]}
             for f, flab in FIELDS

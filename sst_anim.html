@@ -415,6 +415,10 @@ async function init() {
 }
     const r = await fetch(`${ANIM_BASE}/${MF}?v=${Date.now()}`);
     manifest = await r.json();
+    // a phone takes the smaller copy of each frame, where the loop has them (manifest.phone: the copies' suffix)
+    if (manifest.phone && Math.min(screen.width, screen.height) <= 600) {
+      for (const g of Object.values(manifest.regions)) for (const f of g.frames) f.file = f.file.replace(/(\.\w+)$/, manifest.phone + "$1");
+    }
   } catch (e) {
     dateEl.textContent = "Failed to load animation manifest.";
     loadingEl.classList.add("hidden");
