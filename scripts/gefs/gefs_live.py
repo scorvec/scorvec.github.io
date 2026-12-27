@@ -336,6 +336,7 @@ MASKABLE = ("t2m", "pr", "zg500", "mslp")  # fields with a hindcast skill table
 MUTED = "#6f6b64"
 # The model named in titles and file names.
 MODEL, PREFIX = "GEFS", "gefs"
+VIEWS = SM.DOMAINS
 
 
 def _plt():
@@ -420,7 +421,7 @@ def week_maps(tag, weeks_anom, weeks_fc, base, titles, out: Path) -> list:
     """Every week on its own in the views that have single maps, on the colours of the week's sheet."""
     title, unit, cmap, _demean, scale = FIELDS[tag]
     names = []
-    for key, dom in SM.DOMAINS.items():
+    for key, dom in VIEWS.items():
         if not dom.get("single"):
             continue
         rows = SM.in_view(R.LAT, dom)
@@ -519,21 +520,6 @@ def _frames_job(spec):
     return f"{key}_{tag}", title, frames
 
 
-def fetch_features() -> None:
-    """The coastlines, borders and states the maps and loops draw, on disk before the render processes start: cartopy
-    downloads a missing Natural Earth shapefile on first use, and processes doing that at once read each other's
-    half-written files (struct.error in shapefile.py)."""
-    import cartopy.feature as cfeature
-
-    for feature, scale in (
-        (cfeature.COASTLINE, "50m"),
-        (cfeature.BORDERS, "50m"),
-        (cfeature.STATES, "50m"),
-        (cfeature.COASTLINE, "110m"),
-    ):
-        next(iter(feature.with_scale(scale).geometries()), None)
-
-
 def daily_loops(A, z, base, anim: Path, procs: int, day1: dt.date | None = None):
     """The daily loops of the fields in A, every domain, and each domain's manifest (fields in ANIM_ORDER). day1 is the
     valid date of the first day, the start date unless given."""
@@ -551,15 +537,15 @@ def daily_loops(A, z, base, anim: Path, procs: int, day1: dt.date | None = None)
             day1 or base,
             str(anim),
         )
-        for k, dom in SM.DOMAINS.items()
+        for k, dom in VIEWS.items()
         for t in ANIM_ORDER
         if t in A
     ]
-    regions = {k: {} for k in SM.DOMAINS}
+    regions = {k: {} for k in VIEWS}
     with ProcessPoolExecutor(procs) as ex:
         for rid, title, frames in ex.map(_frames_job, specs):
             regions[rid.split("_")[0]][rid] = {"label": title, "frames": frames}
-    for k in SM.DOMAINS:
+    for k in VIEWS:
         ordered = {f"{k}_{t}": regions[k][f"{k}_{t}"] for t in ANIM_ORDER if f"{k}_{t}" in regions[k]}
         (anim / f"{PREFIX}_{k}_manifest.json").write_text(
             json.dumps(
@@ -1053,7 +1039,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
         wk = weekly_of(A[tag])
         fc = weekly_of(z[f"e_{tag}"].astype("float64"))
         note = "global mean removed per day" if FIELDS[tag][3] else ""
-        for key, dom in SM.DOMAINS.items():
+        for key, dom in VIEWS.items():
             names.append(map_figure(tag, wk, fc, base, key, dom, out, "weekly", titles, note))
         names += week_maps(tag, wk, fc, base, titles, out)
         if SK is not None and tag in MASKABLE:
@@ -1072,7 +1058,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                     return SK.marks(ax, R.LAT, R.LON, m[0][i], m[1][i], ccrs.PlateCarree())
 
                 mnote = (note + "   ·   " if note else "") + SK.MASK_NOTE[tag]
-                for key, dom in SM.DOMAINS.items():
+                for key, dom in VIEWS.items():
                     names.append(
                         map_figure(
                             tag, wk, fc, base, key, dom, out, "weekly", titles, mnote, hatcher=hat, suffix="_masked"
@@ -1088,7 +1074,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                 diffs.append(np.mean([A[tag][d - 1] - pa[d + gap - 1] for d in com], axis=0))
                 ttl.append(titles[i] + ("" if len(com) == 7 else f" ({len(com)} common days)"))
             pdate = base - dt.timedelta(days=gap)
-            for key, dom in SM.DOMAINS.items():
+            for key, dom in VIEWS.items():
                 names.append(
                     map_figure(
                         tag,
@@ -1104,7 +1090,7 @@ def render(npz: Path, date: str, site: Path, cache: Path, procs: int, runs: Path
                         f"{FIELDS[tag][0]}: this run minus the previous run ({FIELDS[tag][1]})",
                     )
                 )
-    fetch_features()
+    SM.fetch_features()
     n_daily = daily_loops(A, z, base, anim, procs)
     trend = np.load(ref("strat_trend15.npz", cache, ref_dir))
     n_vortex = vortex_loop(z, C2, trend, base, anim, procs, Dr)

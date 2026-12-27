@@ -10,7 +10,7 @@ import numpy as np
 
 # `extent`: west, east, south, north. `box`: the view's edges in its own projection (km: left, right, bottom, top), for
 # a frame the map fills to its corners. `cols`: panels across a weekly sheet, up to six panels and past six. `single`:
-# each week is drawn on its own too (week_map).
+# each week is drawn on its own too (week_map). `states`: state and province lines, drawn unless the view is polar.
 DOMAINS = {
     # Alaska to Newfoundland and central Mexico to the Arctic coast: the open Pacific is in the hemispheric views
     "na": dict(
@@ -33,6 +33,19 @@ DOMAINS = {
     # high-latitude blocking, which the Mercator view cuts off at 70°N. Three panels across, four past six panels.
     "nh": dict(label="Northern Hemisphere", extent=(-180, 180, 20, 90), central=-100, proj="polar", cols=(3, 4)),
 }
+# Ireland and Portugal to Kamchatka and Sri Lanka to the Arctic coast, on equal areas: drawn for AIFS-SUBS only
+# (aifs_subs.VIEWS). No provinces: Russia's and China's would cover the colours.
+EURASIA = dict(
+    label="Eurasia",
+    extent=(-25, 180, 0, 80),
+    box=(-6000, 5550, -4350, 4250),
+    central=75,
+    proj="equal",
+    states=False,
+    cols=(3, 3),
+    dpi=150,
+    loop_dpi=165,
+)
 # the tercile maps are read for the populated part of the continent, and have no polar view
 PROB_DOMAINS = {
     "na": dict(
@@ -65,12 +78,29 @@ def _plt():
     return plt
 
 
+def fetch_features() -> None:
+    """The coastlines, borders and states the maps and loops draw, on disk before the render processes start: cartopy
+    downloads a missing Natural Earth shapefile on first use, and processes doing that at once read each other's
+    half-written files (struct.error in shapefile.py)."""
+    import cartopy.feature as cfeature
+
+    for feature, scale in (
+        (cfeature.COASTLINE, "50m"),
+        (cfeature.BORDERS, "50m"),
+        (cfeature.STATES, "50m"),
+        (cfeature.COASTLINE, "110m"),
+    ):
+        next(iter(feature.with_scale(scale).geometries()), None)
+
+
 def projection(dom):
     import cartopy.crs as ccrs
 
     k = dom.get("proj", "plate")
     if k == "lambert":
         return ccrs.LambertConformal(central_longitude=dom["central"], standard_parallels=(33, 45))
+    if k == "equal":
+        return ccrs.LambertAzimuthalEqualArea(central_longitude=dom["central"], central_latitude=45)
     if k == "merc":
         return ccrs.Mercator(
             central_longitude=dom["central"], min_latitude=dom["extent"][2], max_latitude=dom["extent"][3]
@@ -293,7 +323,7 @@ def panel(ax, lat, lon, v, dom, levels, cmap, over=None, clev=None, clw=0.5):
         ax.clabel(cs, cs.levels[::2], inline=True, fontsize=6, fmt="%.0f")
     house.coasts(ax, lw=0.6, scale="50m")
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), lw=0.45, edgecolor="#4a4a4a")
-    if dom.get("proj") != "polar":
+    if dom.get("states", dom.get("proj") != "polar"):
         ax.add_feature(cfeature.STATES.with_scale("50m"), lw=0.25, edgecolor="#7a7a7a")
     return m
 
