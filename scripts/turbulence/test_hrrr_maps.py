@@ -46,6 +46,18 @@ def test_same():
             assert np.isclose(got[i, q], want[n], rtol=rtol, atol=1e-9), (fl, n, got[i, q], want[n])
 
 
+def test_stack():
+    """A wind that grows with height is found again at the height asked for, and nothing under the ground."""
+    f = air() | dict(w=air()["o"], theta=air()["z"])
+    f["p"] = 1e5 * np.exp(-f["z"] / 8000)
+    got = M.stack(f)
+    low = M.STACK < M.SEA
+    want = M.STACK[low, None, None] * 30.48
+    ok = np.isfinite(got["theta"][low])
+    assert np.allclose(got["theta"][low][ok], np.broadcast_to(want, ok.shape)[ok], atol=2)
+    assert not ok[0].any() and ok[-1].all()
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

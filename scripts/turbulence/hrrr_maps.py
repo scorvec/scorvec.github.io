@@ -4,7 +4,8 @@
 Every index of hrrr_cases.py, by the same formulas, at every THIN-th cell and at the flight levels FLS: the height itself
 below FL180, where altimeters are set to the pressure at the sea, and the height of the pressure above it. Besides
 these, on all the 3 km cells: vertical motion at the flight levels WAVES, the largest turbulent energy in each of the
-LAYERS and within ROTOR m of the ground; and the air on all the levels along the `--line`s, for cross-sections.
+LAYERS and within ROTOR m of the ground; the air every 1,000 ft (STACK) on every other cell, to cut sections from; and
+the air on all the levels along the `--line`s.
 
     python scripts/turbulence/hrrr_maps.py --valid 2026120915 --line 39.8,-109,39.8,-102 --out forecast
 """
@@ -26,6 +27,7 @@ from scipy.ndimage import maximum_filter, uniform_filter
 THIN = 3
 FLS = np.arange(20, 451, 20)
 SEA = 180  # FL below which a flight level is read as a height
+STACK = np.arange(10, 451, 10)
 WAVES = (120, 180, 240, 300, 340, 390)
 LAYERS = ((240, 300), (300, 340), (340, 390), (390, 450))
 ROTOR = 1500.0
@@ -151,6 +153,20 @@ def fine(f):
     return dict(w=w, tke=np.stack(tke), rotor=low)
 
 
+def stack(f):
+    """Vertical motion, potential temperature, wind and turbulent energy at the flight levels STACK, and the terrain, on
+    every other cell; none below the ground."""
+    g = {k: f[k][..., ::2, ::2] for k in ("w", "theta", "u", "v", "tke", "z", "p", "zs")}
+    g["speed"] = np.hypot(g.pop("u"), g.pop("v"))
+    lp = -np.log(g["p"])
+    out = {k: np.empty((STACK.size, *g["zs"].shape), np.float32) for k in ("w", "theta", "speed", "tke")}
+    for q, fl in enumerate(STACK):
+        x, at = (g["z"], fl * 30.48) if fl < SEA else (lp, -np.log(pressure(fl * 30.48)))
+        for k, a in out.items():
+            a[q] = np.where(x[0] > at, np.nan, across(g[k], x, at)) if fl < SEA else across(g[k], x, at)
+    return out | dict(zs=g["zs"], fls=STACK)
+
+
 def section(f, line):
     """The air on every level along a line lat,lon,lat,lon, a cell apart."""
     a, b, c, d = line
@@ -176,6 +192,9 @@ def main() -> int:
             got = everywhere(f, pool)
         np.savez_compressed(a.out / f"{name}_index.npz", names=np.array(H.NAMES), fls=FLS, lead=lead, index=got)
         np.savez_compressed(a.out / f"{name}_fine.npz", lead=lead, zs=f["zs"], waves=WAVES, **fine(f))
+        np.savez_compressed(
+            a.out / f"{name}_stack.npz", lead=lead, **{k: v.astype(np.float16) for k, v in stack(f).items()}
+        )
         for q, line in enumerate(lines):
             np.savez_compressed(a.out / f"{name}_line{q}.npz", line=line, lead=lead, **section(f, line))
         print(f"{name}, {lead} h ahead: |w| to {np.nanmax(got[H.NAMES.index('w_max')]):.1f} m/s", flush=True)
