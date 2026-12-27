@@ -334,6 +334,15 @@ PRODUCTS = [
                 "Months and seasons",
                 [
                     (
+                        "/seasonal.html",
+                        "Seasonal model forecasts",
+                        "Seven C3S systems from six centres, Canada's CanSIPS among them: anomaly maps and tercile probabilities for every C3S model and "
+                        "their mean, the member-level ECMWF SEAS5 outlook (indices, teleconnections, impacts; the polar vortex is on the stratosphere page) "
+                        "and CanSIPS on to twelve months from Canada's own feed.",
+                        "Monthly",
+                        "Seven C3S systems, CanSIPS to a year",
+                    ),
+                    (
                         "/monthly-outlook.html",
                         "Claude's long-range forecast",
                         "An experiment, not an official forecast: designed and run by Claude, issued on the 15th, each of the next seven months of 2 m temperature, precipitation "
@@ -342,15 +351,6 @@ PRODUCTS = [
                         "the hindcast shows they help, dotted where it shows skill, with a running record against ERA5.",
                         "Monthly, on the 15th",
                         "An experiment: seven months ahead",
-                    ),
-                    (
-                        "/seasonal.html",
-                        "Seasonal model forecasts",
-                        "Seven C3S systems from six centres, Canada's CanSIPS among them: anomaly maps and tercile probabilities for every C3S model and "
-                        "their mean, the member-level ECMWF SEAS5 outlook (indices, teleconnections, impacts; the polar vortex is on the stratosphere page) "
-                        "and CanSIPS on to twelve months from Canada's own feed.",
-                        "Monthly",
-                        "Seven C3S systems, CanSIPS to a year",
                     ),
                 ],
             ),
@@ -925,7 +925,7 @@ HOME_FIRST = {
     "/circulation.html#dt",
     "/enso.html",
     "/ssw.html",
-    "/monthly-outlook.html",
+    "/seasonal.html",
     "/satellite.html",
     "/enso.html#imp_reg",
 }
