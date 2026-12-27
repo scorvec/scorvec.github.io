@@ -301,7 +301,7 @@
   <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Model verification page</p>
   <h1>How weather models are scored: verification methods</h1>
   <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/verification.html">Open the model verification page</a></p>
-<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Day 7 skill</a><a href="#leads">Who leads</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#aircraft">Against airliners</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#dropspread">Dropouts: the spread</a><a href="#dropmaps">Dropouts: weather and error</a><a href="#telecon">Teleconnections</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
+<nav class="toc" aria-label="Figures"><dl><dt>Days 1&ndash;10: single runs</dt><dd><a href="#summary">Day 7 skill</a><a href="#leads">Who leads</a><a href="#overview">Every model</a><a href="#scores">Scorecard</a><a href="#growth">Headline variables</a><a href="#lead">One variable</a><a href="#regions">By region</a><a href="#acc">500&nbsp;hPa skill</a><a href="#profiles">Upper air</a><a href="#aircraft">Against airliners</a><a href="#uppermaps">Upper-air maps</a><a href="#stations">Station map</a><a href="#biasmaps">Bias maps</a><a href="#countries">By country</a><a href="#wind">Wind speed</a><a href="#rain">US rain scores</a><a href="#rainmaps">US rain maps</a></dd><dt>Days 1&ndash;15: ensembles</dt><dd><a href="#ens">Scorecard</a><a href="#enslead">Error and spread</a><a href="#ensrel">Probabilities</a><a href="#cyscore">00, 06, 12 and 18Z runs: is one better?</a><a href="#cychange">After a 6 h change, what does the next run do?</a><a href="#dropspread">Dropouts: the spread</a><a href="#dropmaps">Dropouts: weather and error</a><a href="#telecon">Teleconnections</a><a href="#grainscores">Global rain: scores</a><a href="#grainmaps">Global rain: maps</a></dd><dt>Weeks 1&ndash;5</dt><dd><a href="#weeks">GEFS and GEPS</a></dd><dt>Your own plots</dt><dd><a href="#builder">Plot builder</a><a href="#myregion">Your own region</a></dd><dt>AIFS single against AIFS-ENS member 0</dt><dd><a href="#aifs">Scorecard</a><a href="#aifs_lead">Scores by day</a><a href="#aifs_spectra">Power spectra</a><a href="#aifs_loop">Pressure and rain loop</a><a href="#aifs_z500">500 hPa height loop</a><a href="#aifs_t2m">2 m temperature loop</a></dd><dt>Data</dt><dd><a href="#database">The database</a></dd></dl></nav>
 <section id="about">
 <h2>The page</h2>
 <p>NOAA's GFS, ECMWF's physics model (the IFS control, the single unperturbed run of the IFS), ECMWF's AI model (AIFS)
@@ -663,6 +663,37 @@ test against no skill passes a 10% false-discovery rate over the chart and as a 
 ensemble lies on the diagonal. A curve is drawn once the sample
 holds 30 events and 30 non-events, each of its points 30 cases, and a point where the event never came, or always did,
 has no interval.</p>
+</section>
+
+<section id="cyscore">
+<h3>00, 06, 12 and 18Z runs: is one better?</h3>
+<p class="open"><a href="/verification.html#cyscore">Open this figure</a></p>
+<p>GFS, the GEFS mean (NCEP&rsquo;s own), the IFS control and AIFS run four times a day. Here the four are scored on the
+same valid times, 00 and 12Z of every day that has all of them, and at the same lead, so no run gains from being newer or
+from the time of day. The score is the RMSE against ERA5 on a 1.5&deg; grid; the lines are each cycle&rsquo;s error less the mean
+of the four, in per cent, and the shading is the 95% interval. A cycle reaches a given valid hour only at leads 24&nbsp;hours
+apart, so its error at a whole day is read off a curve through the four nearest leads; that adds less than 0.05% from day 2.</p>
+<p>The 00 and 12Z runs are the better ones in every model at short and middle leads. The likely reason, not tested here,
+is that most weather balloons go up for those hours. The gap is small, and an 06Z
+run is still better than the 00Z run before it for the same moment. The IFS control&rsquo;s 06 and 18Z runs end at day 6, so its
+lines stop at day 5.</p>
+</section>
+
+<section id="cychange">
+<h3>After a 6 h change, what does the next run do?</h3>
+<p class="open"><a href="/verification.html#cychange">Open this figure</a></p>
+<p>Take three runs in a row, 00, 06 and 12Z (or 12, 18 and 00Z), and what each says for the same moment, averaged over a
+region. The first two panels count how often the 12Z run is on the same side of the 00Z run as the 06Z was: after any
+change, and after the largest quarter of changes. The last panel is the share of the 06Z run&rsquo;s move that is still there in
+the 12Z run, on average. Shading is the 95% interval, from resampling blocks of ten days. A day is the lead of the first
+run.</p>
+<p><b>How to use it.</b> The first 6&nbsp;hours of a change are part of the whole 12, so some agreement is built in: if each
+run moved at random from the last, the 12Z would be on the same side about 75% of the time and would keep 100% of the
+move. A share below 100% means the next run tends to give some back, more so at longer leads. Shares fitted on every other
+month predicted the 12Z run of the remaining months better than taking the 06Z move in full did, from about day 5 on.</p>
+<p><b>No useful lean.</b> The average change from any cycle to the next is real at some short leads but tiny: at most about
+0.1&nbsp;&deg;C and 4&nbsp;m in any of these regions to day 9. None of the models has a cycle that reliably comes in warmer or
+colder by an amount that matters.</p>
 </section>
 
 <section id="dropspread">
