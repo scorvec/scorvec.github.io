@@ -1,0 +1,63 @@
+name: Turbulence slices (non-linear mountain waves at the reports)
+
+# scripts/turbulence/slices.py: a non-linear slice through severe reports over the mountains and through as windy
+# ordinary flights. Artifact only; nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: 'The run of "Turbulence cases" (HRRR) the reports come from'
+        required: true
+      parts:
+        description: 'A JSON list of the parts of 8 to run'
+        default: '[0, 1, 2, 3, 4, 5, 6, 7]'
+      most:
+        description: 'Hours a part (a trial); empty for all'
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  OMP_NUM_THREADS: 1
+  OPENBLAS_NUM_THREADS: 1
+
+jobs:
+  slices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
+      - run: python scripts/turbulence/test_slices.py
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: cases-*
+          path: cases
+          run-id: ${{ inputs.cases }}
+          github-token: ${{ github.token }}
+      - name: Run the slices
+        env:
+          PART: ${{ matrix.part }}
+          MOST: ${{ inputs.most }}
+        run: python scripts/turbulence/slices.py --cases cases --part "$PART" 8 ${MOST:+--most "$MOST"} --out slices
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slices-${{ matrix.part }}
+          path: slices
+          retention-days: 90

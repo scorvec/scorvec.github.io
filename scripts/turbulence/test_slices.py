@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""slices.py on air made up: the slice lies along the wind over a ridge, and its incoming air is the air put in."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import breaking_wave as B
+import hrrr_cases as H
+import slices as L
+
+
+def patch(u=20.0, v=20.0):
+    """A ridge of 1,500 m lying across a wind from the south-west, over ground at 1,000 m; N = 0.01."""
+    n = 2 * L.REACH + 1
+    y, x = np.meshgrid(np.arange(n) - L.REACH, np.arange(n) - L.REACH, indexing="ij")
+    far = (x + y) / np.sqrt(2) * H.DX
+    zs = 1000 + 1500 / (1 + (far / 12000) ** 2)
+    up = np.linspace(0, 1, H.LEVELS) ** 1.5 * 19000 + 10
+    z = zs + up[:, None, None]
+    th = 295 * np.exp(1e-4 * z / B.G)
+    ex = 1 - B.G**2 / (B.CP * 295 * 1e-4) * (1 - np.exp(-1e-4 * z / B.G))
+    exs = 1 - B.G**2 / (B.CP * 295 * 1e-4) * (1 - np.exp(-1e-4 * zs / B.G))
+    return dict(u=0 * z + u, v=0 * z + v, t=th * ex, z=z, zs=zs, ps=1e5 * exs ** (1 / B.KAPPA))
+
+
+def test_cut():
+    x, f, flow = L.cut(patch())
+    assert abs(flow - 28.3) < 0.1 and np.allclose(f["u"], flow, atol=0.01) and np.abs(f["v"]).max() < 0.01
+    want = 1000 + 1500 / (1 + (x / 12) ** 2)
+    assert np.abs(f["zs"] - want).max() < 60, np.abs(f["zs"] - want).max()
+
+
+def test_incoming():
+    x, f, _ = L.cut(patch())
+    (z, th, u, _), p0 = L.incoming(x, f, 1000.0, 26000.0)
+    m = (z > 1500) & (z < 17000)
+    assert np.abs(th - 295 * np.exp(1e-4 * z / B.G))[m].max() < 1.0 and np.allclose(u, 28.28, atol=0.02)
+    want = 1e5 * (1 - B.G**2 / (B.CP * 295 * 1e-4) * (1 - np.exp(-1e-4 * 1000 / B.G))) ** (1 / B.KAPPA)
+    assert abs(p0 - want) < 150, (p0, want)
+
+
+def test_run():
+    """Half an hour of the slice: waves over the ridge, and the results in order."""
+    hours, L.HOURS = L.HOURS, 0.5
+    f = patch()
+    x, along, _ = L.cut(f)
+    (near, column, ri, wind, w), _, fields = L.run(x, along, 10500.0)
+    L.HOURS = hours
+    assert 0 <= near <= column + 1e-6 and ri > 0.2 and 28 < wind < 80 and w > 0.2, (near, column, ri, wind, w)
+    assert fields["ground"].max() > 2300 and np.isfinite(fields["u"]).all()
+    got = H.above_sea(L.centre(f), dict(kind=3, alt=10668.0))
+    assert abs(got - 10668) < 600, got
+
+
+if __name__ == "__main__":
+    for name, f in list(globals().items()):
+        if name.startswith("test_"):
+            f()
+            print("ok", name)
