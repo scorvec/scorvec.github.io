@@ -274,7 +274,7 @@ jobs:
       #   ocean_kelvin    altimetry sea level (NOAA CoastWatch ERDDAP) + the scatterometer wind strip sst.yml keeps (seeded
       #                   above) + the equatorial 10 m wind the heavy pass fetched
       #   wind200_vpot    200 hPa velocity potential (u@200 from the RMM pull, v@200 fetched)
-      #   waf             the 250 hPa wave pattern, El Niño's share of it and the wave-activity flux (u and v; history seeded above)
+      #   waf             the 250 hPa wave pattern, El Niño's share of it, the wave-activity flux and what the tropical outflow brings (histories seeded above)
       #   eq_hovmoller, soi_forecast, eqsoi_forecast, soi_history  the El Niño page's wind and SOI products
       #   walker, mmsf    the Walker and MMSF analysis histories (the Hadley and Walker loops are drawn by overturn.yml)
       #   wave_trackers   Kelvin and equatorial Rossby trackers (tropical-waves.html): the GMGSI OLR proxy store
@@ -305,7 +305,7 @@ jobs:
           par "200 hPa velocity potential" "the previous loop stays" bash -c "$M python src/wind200_vpot.py --date $D --time $T \
             --anim-dir ../../assets/sst/anim/wind200 --manifest ../../assets/sst/anim/wind200_manifest.json --out ../../assets/sst/wind200.webp"
           par "Wave pattern and El Niño's share" "the previous figures stay" bash -c "$M python src/waf.py --date $D --time $T \
-            --history ../../assets/sst/anim/waf --out-dir ../../assets/sst"
+            --history ../../assets/sst/anim/waf --tropics ../../assets/sst/anim/walker/walker_chi_history.nc --out-dir ../../assets/sst"
           par "Equatorial 10 m wind Hovmöller" "the previous figure stays" bash -c "$M python src/eq_hovmoller.py --date $D --time $T \
             --data-dir data/u10 --out ../../assets/sst/eq_wind_hovmoller.webp --det-out ../../assets/sst/eq_wind_hovmoller_det.webp"
           par "SOI forecast" "the previous figure stays" bash -c "$M python src/soi_forecast.py --date $D --time $T --data-dir data/msl \
@@ -458,7 +458,7 @@ jobs:
                assets/sst/eq_wind_hovmoller.webp assets/sst/eq_wind_hovmoller_det.webp assets/sst/soi_forecast.webp assets/sst/soi_history.webp \
                assets/sst/eqsoi_forecast.webp assets/sst/data/eqsoi_forecast.json scripts/mjo/data/reference/eqsoi_history.json \
                assets/sst/anim/wind200 assets/sst/anim/wind200_manifest.json assets/sst/wind200.webp \
-               assets/sst/wave_share.webp assets/sst/wave_next.webp assets/sst/wave_regions.webp \
+               assets/sst/wave_share.webp assets/sst/wave_next.webp assets/sst/wave_heat.webp assets/sst/wave_regions.webp \
                assets/sst/anim/mslp_wind_manifest.json \
                assets/sst/anim/kelvin_manifest.json assets/sst/kelvin_hov.webp assets/sst/data/kelvin_tracker.json \
                assets/sst/kelvin_trigger.webp assets/sst/data/kelvin_trigger.json \

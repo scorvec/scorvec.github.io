@@ -10,6 +10,8 @@ AIFS-ENS run (50 perturbed and the control), a field a day.
                      30 days' mean, the difference, and the same three by region
   wave_next.webp     the last 5 days and days 1-5, 6-10 and 11-15: ψ′ with the Takaya-Nakamura (2001) wave-activity
                      flux, hatched and without arrows where the members' signs do not agree (sign test, BH-FDR)
+  wave_heat.webp     the same windows beside the wave train that has followed tropical outflow like that of the ten days
+                     before each (wave_heat.nc, build_wave_heat.py), with that outflow drawn along the equator
   wave_regions.webp  day by day, the match with El Niño's pattern and ψ′ in each region, past and forecast
 
 El Niño's pattern is drawn only in the months it holds up in years left out of the fit (heldout_t >= T_MIN), and in a
@@ -48,6 +50,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import store as ecmwf
 import waf_basic as wb
+import walker_chi as wc
 from doycal import noleap_doy  # common-year day of year (29 Feb = 59.5)
 from quantmet.stats import benjamini_hochberg, sign_test
 from quantmet.waf import tn01_flux
@@ -65,6 +68,8 @@ T_MIN = 2.5  # t of the held-out pattern correlations for El Niño's pattern to 
 REF = Path(__file__).resolve().parent.parent / "data" / "reference"
 CLIM = REF / f"waf_clim_coeffs_{LEVEL}.nc"  # U, V, ψ harmonic clims on the DH2 grid
 PATTERN = REF / "wave_nino.nc"
+HEAT = REF / "wave_heat.nc"  # the wave train that follows the tropical outflow (build_wave_heat.py)
+HEAT_LAT = 15.0  # the source: the outflow this near the equator
 NINO = Path(__file__).resolve().parents[3] / "assets" / "sst" / "data" / "nino_history.json"
 SECTOR = (20.0, 80.0, 150.0, 300.0)  # south, north, west, east: where the match with El Niño's pattern is taken
 REGIONS = {  # south, north, west, east
@@ -76,6 +81,9 @@ REGIONS = {  # south, north, west, east
 }
 WINDOWS = ((1, 5), (6, 10), (11, 15))
 LEVELS = np.arange(-24, 25, 3)
+HEAT_LEVELS = np.arange(-12, 12.1, 1.5)
+HEAT_MONTHS = (11, 12, 1, 2, 3)  # the months wave_heat.nc was tested in (enso_site.SEASONS shows the view then)
+OUTFLOW = np.arange(-12, 12.1, 2)  # 1e-6 s-1
 EL_NINO = "#2a7f62"  # El Niño's share, on every figure
 UNIT = "250 hPa ridge (+) and trough (−), 10⁶ m² s⁻¹"
 
@@ -135,6 +143,23 @@ def waves(f: np.ndarray) -> np.ndarray:
     return f - f[..., :-1].mean(-1, keepdims=True)
 
 
+def heat_source(chi: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The 200 hPa divergence (1e-6 s-1) within HEAT_LAT of the equator, in boxes of two rows and two columns, from χ
+    (..., lat, lon; m2/s) on walker_chi.py's strip, whose last column repeats the first; with the boxes' lat, lon."""
+    chi = np.asarray(chi, "float64")[..., : lon.size - 1]
+    dy, dx = np.deg2rad(lat[1] - lat[0]), np.deg2rad(lon[1] - lon[0])
+    cos = np.cos(np.deg2rad(lat))[:, None]
+    half = np.cos(np.deg2rad((lat[1:] + lat[:-1]) / 2))[:, None]
+    flow = half * np.diff(chi, axis=-2) / dy
+    d = np.diff(flow, axis=-2) / dy / cos[1:-1]
+    d = d + ((np.roll(chi, -1, -1) - 2 * chi + np.roll(chi, 1, -1)) / dx**2 / cos**2)[..., 1:-1, :]
+    keep = np.abs(lat[1:-1]) <= HEAT_LAT
+    keep[np.flatnonzero(keep)[len(np.flatnonzero(keep)) // 2 * 2 :]] = False  # whole pairs of rows
+    d, la = d[..., keep, :] / A**2 * 1e6, lat[1:-1][keep]
+    boxes = d.reshape(*d.shape[:-2], la.size // 2, 2, (lon.size - 1) // 2, 2).mean((-3, -1))
+    return boxes, la.reshape(-1, 2).mean(1), lon[:-1].reshape(-1, 2).mean(1)
+
+
 def box_mean(f: np.ndarray, lat: np.ndarray, lon: np.ndarray, box: tuple) -> np.ndarray:
     """Area mean of f (..., lat, lon) over (south, north, west, east)."""
     s, n, w, e = box
@@ -186,6 +211,80 @@ class ElNino:
     @property
     def label(self) -> str:
         return f"Niño-3.4 {self.nino:+.1f} °C in {pd.Timestamp(self.month + '-01'):%B}".replace("-3.4 -", "-3.4 −")
+
+
+class Tropics:
+    """The outflow anomaly along the equator, day by day: the analyses up to the run's start, then every member; and
+    the wave train that has followed outflow like it."""
+
+    def __init__(self, history: Path, cyc: ecmwf.Cycle, init: pd.Timestamp):
+        self.ref = xr.open_dataset(HEAT).load()
+        hist = wc.load_history(history)
+        lat, lon = hist.latitude.values, hist.longitude.values
+        now, ahead = members_chi(cyc, init, lat, lon)
+        t = pd.DatetimeIndex(hist.time.values)
+        first = init.normalize() - pd.Timedelta(days=self.ref.attrs["days"] + 5)
+        keep = (t.hour == 0) & (t <= init) & (t > first)
+        past = self.anomaly(hist.sel(level=200).values[keep], t[keep], lat, lon)
+        days = pd.date_range(first + pd.Timedelta(days=1), init.normalize(), freq="D")
+        da = xr.DataArray(past, coords={"time": t[keep]}, dims=("time", "lat", "lon"))
+        if init.hour == 0:  # the run's own analysis: the job that adds it to the history runs beside this one
+            da = da.sel(time=da.time != np.datetime64(init))
+            own = self.anomaly(now[None], pd.DatetimeIndex([init]), lat, lon)
+            da = xr.concat([da, da[:1].copy(data=own).assign_coords(time=[init])], "time")
+        past = da.reindex(time=days).interpolate_na("time", limit=2).values
+        if not np.isfinite(past).all():
+            raise ValueError(f"{int(keep.sum())} of {len(days)} days of tropical outflow")
+        fc = np.stack([self.anomaly(chi, pd.DatetimeIndex([d] * len(chi)), lat, lon) for d, chi in ahead.items()], 1)
+        self.days = days.append(pd.DatetimeIndex(list(ahead)))
+        self.field = np.concatenate([np.broadcast_to(past, (len(fc), *past.shape)), fc], 1)  # member, day, lat, lon
+
+    def anomaly(self, chi, times, lat, lon) -> np.ndarray:
+        d, slat, slon = heat_source(chi, lat, lon)
+        assert np.allclose(slat, self.ref.slat) and np.allclose(slon, self.ref.slon), "the outflow's boxes moved"
+        w = 2 * np.pi * (noleap_doy(times) - 0.5) / 365
+        terms = np.stack([np.ones(len(w))] + [f(k * w) for k in (1, 2, 3) for f in (np.cos, np.sin)], 1)
+        return d - np.tensordot(terms, self.ref.normal.values, (1, 0))
+
+    def before(self, day: pd.Timestamp) -> np.ndarray:
+        """Each member's mean outflow over the days before `day`."""
+        k = (day - self.days[0]).days
+        return self.field[:, k - self.ref.attrs["days"] : k].mean(1)
+
+    def wave(self, source: np.ndarray) -> np.ndarray:
+        """The pattern (member, lat, lon; 1e6 m2/s, on the reference's grid) that has followed `source`."""
+        r = self.ref
+        return np.tensordot(np.tensordot(source, r.axes.values, ((1, 2), (1, 2))), r.pattern.values, (1, 0))
+
+
+def members_chi(cyc: ecmwf.Cycle, init: pd.Timestamp, lat, lon) -> tuple[np.ndarray, dict]:
+    """χ200 on the strip: the run's analysis, and {day: every member at 00 UTC} to the last day the third window's
+    source needs."""
+    steps = [int((d - init) / pd.Timedelta(hours=1)) for d in pd.date_range(init.normalize(), periods=11)[1:]]
+    pick = lambda da: da.sel(isobaricInhPa=200) if "isobaricInhPa" in da.dims else da  # noqa: E731
+    out = {}
+    w = {}
+    for kind in ("pf", "cf"):
+        for v, levels in (("u", ecmwf.LEVELS_RMM), ("v", (200,))):
+            path = ecmwf.ensure(cyc, ecmwf.Spec("aifs-ens", kind, v, "pl", levels, rmm_days(cyc.time)))
+            w[kind, v] = pick(xr.open_dataset(path, engine="cfgrib", backend_kwargs={"indexpath": ""})[v])
+    start = {v: w["cf", v].sel(step=np.timedelta64(0, "h")).load() for v in "uv"}
+    for h in steps:
+        at = {k: f.sel(step=np.timedelta64(h, "h")).load() for k, f in w.items()}
+        n = at["pf", "u"].sizes["number"]
+        pairs = [(at["pf", "u"].isel(number=k), at["pf", "v"].isel(number=k)) for k in range(n)]
+        chi = [wc.chi_strip(*uv) for uv in [*pairs, (at["cf", "u"], at["cf", "v"])]]
+        assert np.allclose(chi[0][1], lat) and np.allclose(chi[0][2], lon), (
+            "the members' χ is not on the history's grid"
+        )
+        out[init + pd.Timedelta(hours=h)] = np.stack([c[0] for c in chi])
+    return wc.chi_strip(start["u"], start["v"])[0], out
+
+
+def rmm_days(hour: str) -> tuple:
+    import download_aifs
+
+    return tuple(download_aifs.rmm_steps(hour))
 
 
 def flux(psi: np.ndarray, day: pd.Timestamp, clim: xr.Dataset, lat: np.ndarray, lon: np.ndarray):
@@ -342,6 +441,86 @@ def next_figure(past, fc, dates, init, clim, lat, lon, out: Path) -> None:
     plt.close(fig)
 
 
+def heat_figure(tropics: Tropics, past, fc, dates, init, lat, lon, out: Path) -> None:
+    """Each window's waves beside the wave train that has followed the tropical outflow of the ten days before it, that
+    outflow along the foot."""
+    ref = tropics.ref
+    pc = ccrs.PlateCarree()
+    proj = ccrs.PlateCarree(central_longitude=225)
+    windows = [("Last 5 days", init.normalize() - pd.Timedelta(days=4), init.normalize(), past[-5:].mean(0)[None])]
+    windows += [(f"Days {a}–{b}", dates[a - 1], dates[b - 1], fc[:, a - 1 : b].mean(1)) for a, b in WINDOWS]
+    fig = plt.figure(figsize=(14.5, 16.4))
+    shades = {}
+    gs = fig.add_gridspec(4, 2, left=0.025, right=0.985, top=0.915, bottom=0.105, hspace=0.17, wspace=0.03)
+    rlat, rlon = ref.lat.values, np.append(ref.lon.values, 360.0)
+    slon = np.append(ref.slon.values, ref.slon.values[0] + 360)
+    robust = benjamini_hochberg(ref.p.values, FDR_Q)
+    robust = np.concatenate([robust, robust[:, :1]], 1)
+    size = lambda f: float(np.sqrt(np.average(f**2)))  # noqa: E731
+    for k, (name, a, b, psi) in enumerate(windows):
+        source = tropics.before(a)
+        wave = waves_closed(tropics.wave(source))
+        span = f"{a:%-d %b} to {b:%-d %b}"
+        seen = xr.DataArray(psi.mean(0), coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
+        r = float(match(seen.sel(lat=rlat, lon=rlon, method="nearest").values, wave.mean(0), rlat, rlon))
+        for col, (la, lo, f, title) in enumerate(
+            (
+                (lat, lon, psi.mean(0), f"{name} ({span}): the waves"),
+                (rlat, rlon, wave.mean(0), f"What the tropical outflow brings · match {r:+.2f}".replace("-", "−")),
+            )
+        ):
+            ax = fig.add_subplot(gs[k, col], projection=proj)
+            ax.set_extent([-165, 120, -14, 80], crs=proj)
+            n = la >= 20
+            cf = ax.contourf(
+                lo, la[n], f[n], levels=LEVELS if col == 0 else HEAT_LEVELS, cmap="RdBu_r", extend="both", transform=pc
+            )
+            lines = LEVELS if col == 0 else HEAT_LEVELS
+            ax.contour(lo, la[n], f[n], levels=lines[lines != 0], colors="#6a6a6a", linewidths=0.5, transform=pc)
+            s = source.mean(0)
+            cs = ax.contourf(
+                slon,
+                ref.slat,
+                np.concatenate([s, s[:, :1]], 1),
+                levels=OUTFLOW,
+                cmap="BrBG",
+                extend="both",
+                transform=pc,
+            )
+            if col:
+                house.dots(ax, rlat, rlon, robust & (rlat >= 20)[:, None])
+            house.coasts(ax, zorder=5, scale="50m")
+            ax.set_aspect(1.25)
+            ax.set_title(title, fontsize=12)
+            shades[col] = cf
+            shades[2] = cs
+        print(f"  heat {name}: match {r:+.2f}, wave {size(wave.mean(0)[:, :-1]):.1f}, outflow {size(s):.2f}")
+    for cf, rect, ticks, text in (
+        (shades[0], [0.05, 0.07, 0.26, 0.011], LEVELS[::2], "waves: ridge (+), trough (−), 10⁶ m² s⁻¹"),
+        (shades[1], [0.37, 0.07, 0.26, 0.011], HEAT_LEVELS[::2], "brought by the outflow (half the range)"),
+        (shades[2], [0.69, 0.07, 0.26, 0.011], OUTFLOW[::2], "tropical outflow, 10⁻⁶ s⁻¹ (green: more rain)"),
+    ):
+        fig.colorbar(cf, cax=fig.add_axes(rect), orientation="horizontal", ticks=ticks).set_label(text)
+    fig.text(0.025, 0.984, f"What the tropical heating drives · AIFS-ENS, {init:%-d %b %Y %HZ} run", fontsize=15,
+             fontweight="semibold", va="top")  # fmt: skip
+    fig.text(
+        0.025, 0.96,
+        "Along the equator: the outflow over tropical rain in the ten days before each window. Right: the waves that have followed outflow like it.",
+        fontsize=10.5, va="top", color=house.MUTED,
+    )  # fmt: skip
+    house.source(
+        fig, "Dots: the link holds in winters left out of the fit · ERA5 1991–2020, November–March · ECMWF AIFS-ENS"
+    )
+    house.clear(fig)
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+
+
+def waves_closed(f: np.ndarray) -> np.ndarray:
+    """f (..., lat, lon) with its first column repeated at the end."""
+    return np.concatenate([f, f[..., :1]], -1)
+
+
 def regions_figure(el: ElNino, past, pdays, fc, dates, init, lat, lon, out: Path) -> None:
     n = len(pdays)
     days = pdays.append(dates)
@@ -433,6 +612,7 @@ def main() -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--time", default="00")
     ap.add_argument("--history", type=Path, default=Path("assets/sst/anim/waf"), help="folder of the analyses' record")
+    ap.add_argument("--tropics", type=Path, default=Path("assets/sst/anim/walker") / wc.HIST_NAME, help="χ200 analyses")
     ap.add_argument("--out-dir", type=Path, default=Path("assets/sst"))
     a = ap.parse_args()
     clim = _seam_filled(xr.open_dataset(CLIM))
@@ -444,11 +624,11 @@ def main() -> int:
     assert np.allclose(plat, lat) and np.allclose(plon, lon), "the normal's grid is not the live one: rebuild it"
     hist = wb.update_history(a.history / wb.HIST_NAME, wb.record(wb.to3(psi, plat, plon), init, LEVEL))
     dates, fc = forecast(cyc, init, clim, lat, lon)
-    draw(hist, dates, fc, init, clim, lat, lon, a.out_dir)
+    draw(hist, a.tropics, cyc, dates, fc, init, clim, lat, lon, a.out_dir)
     return 0
 
 
-def draw(hist, dates, fc, init, clim, lat, lon, out: Path) -> None:
+def draw(hist, tropics: Path, cyc, dates, fc, init, clim, lat, lon, out: Path) -> None:
     pdays, past = analyses(hist, init, clim, lat, lon)
     days = min(PAST, len(pdays))
     if days < MIN_PAST or not np.isfinite(past).all():
@@ -457,6 +637,11 @@ def draw(hist, dates, fc, init, clim, lat, lon, out: Path) -> None:
     el = ElNino(end - pd.Timedelta(days=days // 2), lat, lon)
     share_figure(el, past, days, end, lat, lon, out / "wave_share.webp")
     next_figure(past, fc, dates, init, clim, lat, lon, out / "wave_next.webp")
+    try:  # the other figures stand without it
+        if init.month in HEAT_MONTHS:
+            heat_figure(Tropics(tropics, cyc, init), past, fc, dates, init, lat, lon, out / "wave_heat.webp")
+    except Exception as ex:  # noqa: BLE001
+        print(f"::warning::the tropical heating figure was not drawn: {type(ex).__name__}: {str(ex)[:150]}")
     regions_figure(el, past, pdays, fc, dates, init, lat, lon, out / "wave_regions.webp")
     shares = {k: None if v is None else round(v, 1) for k, v in el.region.items()}
     print(f"  {el.label}; El Niño's pattern {'drawn' if el.reliable else 'not reliable in this season'}: {shares}")
