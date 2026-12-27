@@ -745,7 +745,7 @@ def _grid_names(ax, places: list, polar: bool, oval: bool = False) -> None:
             at, ha, va = px[np.argmin(np.abs(lat[ok] + 45))], "center", "center"
         else:
             at, ha, va = px[np.argmin(px[:, 1])] + (0.3 * em, 0.4 * em), "left", "bottom"
-        if not (parallel or polar or oval) and at[1] > box.y0 + 0.12 * box.height:
+        if not (parallel or polar or oval) and px[:, 1].min() > box.y0 + 0.12 * box.height:
             continue  # it leaves by a side, where the latitudes are named
         text = ax.text(*ax.transAxes.inverted().transform(at), name, transform=ax.transAxes, fontsize=9, color=INK2,
                        ha=ha, va=va, zorder=8.5)  # fmt: skip
