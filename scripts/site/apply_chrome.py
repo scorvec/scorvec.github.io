@@ -119,6 +119,15 @@ PRODUCTS = [
                         "Heating, PV, and the belts in 50 members",
                     ),
                     (
+                        "/circulation.html#wmax",
+                        "Severe-storm environments",
+                        "Where the ingredients for large hail, damaging wind and tornadoes come together over the next ten days, for the world and "
+                        "seven regions: WMAXSHEAR, which combines CAPE and 0-6 km wind shear, with the share of the 50 IFS-ENS members that make storms where "
+                        "it passes the published criteria, the members' median and the IFS control.",
+                        "Daily",
+                        "CAPE and shear in 50 members, worldwide",
+                    ),
+                    (
                         "/circulation.html#telecon15",
                         "Teleconnections",
                         "The AO, NAO, PNA, EPO, WPO and seven more teleconnection patterns from every member of the IFS-ENS, AIFS-ENS, GEFS and GEPS runs, "
