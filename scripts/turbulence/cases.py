@@ -2,9 +2,10 @@
 """The air of past forecasts at every severe report from a large jet, and at ordinary flights at the same hours.
 
 DATA. Forecasts LEADS hours ahead: the GFS at 0.25 degrees (NOAA's archive on AWS), or the IFS control at 0.25 or, since
-the autumn of 2026, 0.1 degrees (ECMWF open data, Google mirror), or the GDPS at 0.15 (ECCC, the last 50 days). Wind, temperature and height on the model's LEVELS and
-surface pressure, and the wind three hours earlier; from the GFS also CAPE, convective rain, the top of convective cloud and the tropopause. Pilots'
-reports: severe.py. Airliners' EDR: edr_events.py. Lightning: the GOES mappers (GLM), 20 s of every GLM_EVERY minutes.
+the autumn of 2026, 0.1 degrees (ECMWF open data, Google mirror), or the GDPS at 0.15 (ECCC, the last 50 days). Wind,
+temperature and height on the model's LEVELS and surface pressure, and the wind three hours earlier; from the GFS also
+CAPE, convective rain, the top of convective cloud and the tropopause. Pilots' reports: severe.py. Airliners' EDR:
+edr_events.py. Lightning: the GOES mappers (GLM), 20 s of every GLM_EVERY minutes.
 
 HOURS. Every forecast hour (3-hourly) nearest to a severe event at FL200 or above, and OTHERS more drawn at random from
 the rest of the months the EDR list covers, each of which stands for `weight` hours.
