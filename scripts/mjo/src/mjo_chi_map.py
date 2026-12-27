@@ -243,8 +243,9 @@ def render(label, days, n_an, lat, lon, mean, init, nmem, show, out: Path) -> No
         if i == 0:
             for at, name in BASINS:
                 ax.text(at - 180, EDGE + 2, name, ha="center", va="bottom", fontsize=10.5, color=house.MUTED)
-    ax.set_xticks(np.arange(0, 360, 60), crs=ccrs.PlateCarree())
-    ax.set_xticklabels(["0°", "60°E", "120°E", "180°", "120°W", "60°W"], fontsize=10.5)
+    at = np.arange(0, 360, 30)
+    ax.set_xticks(at, crs=ccrs.PlateCarree())
+    ax.set_xticklabels([f"{x}°E" if 0 < x < 180 else f"{360 - x}°W" if x > 180 else f"{x}°" for x in at], fontsize=10.5)
     ax.tick_params(length=3)
 
     fig.text(
