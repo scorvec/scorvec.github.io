@@ -269,7 +269,7 @@ def contents(body: str) -> str:
         if name and figs:
             links = "".join(f'<a href="#{key}">{label}</a>' for key, _, label in figs)
             rows.append(f"<dt>{name.group(1)}</dt><dd>{links}</dd>")
-    return f'<nav class="toc" aria-label="Figures"><dl>{"".join(rows)}</dl></nav>'
+    return f'<nav class="toc" aria-label="Figures"><dl>{"".join(rows)}</dl></nav>' if rows else ""
 
 
 TEMPLATE = re.compile(r'<template id="about-([^"]+)">(.*?)</template>', re.S)
