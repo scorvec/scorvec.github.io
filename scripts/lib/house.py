@@ -711,7 +711,7 @@ def _ticked(axis) -> bool:
 def _map_below(ax) -> bool:
     """Whether the same longitudes run on in another map close under this one, a strip in a stack: the foot of the
     stack names them once."""
-    box, near = ax.get_window_extent(), 0.35 * ax.figure.dpi
+    box, near = ax.get_window_extent(), 0.8 * ax.figure.dpi
     for other in ax.figure.axes:
         if (
             other is ax
