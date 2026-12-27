@@ -2,8 +2,8 @@
 """Pilot reports kept for the turbulence work: NOAA's day by day, past winters from the Iowa Environmental Mesonet.
 
 NOAA's Aviation Weather Center serves the last 30 days, at most CAP reports a request, so a full answer is asked again in
-halves (of the hours, then of the longitudes); it is asked for reports of light or worse turbulence or icing only, since
-most of the rest are positions with no word on either. The Mesonet holds many years; it is asked for one month at a time.
+halves (of the hours, then of the longitudes). Most are positions with no word on turbulence or icing: those are not
+kept, and those that say there was none are. The Mesonet holds many years; it is asked for one month at a time.
 
     python scripts/turbulence/pireps.py noaa --days 2 --out pireps       pireps/pireps-YYYYMM.json.gz, added to
     python scripts/turbulence/pireps.py iem 202411 202412 --out iem      iem/iem-YYYYMM.csv.gz
@@ -21,10 +21,11 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-NOAA = "https://aviationweather.gov/api/data/pirep?format=json&inten=lgt"
+NOAA = "https://aviationweather.gov/api/data/pirep?format=json"
 IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/pireps.py"
 CAP = 400
 HOURS = 4
+SAYS = ("tbInt1", "tbType1", "icgInt1", "icgType1")  # one of these filled: a word on turbulence or icing
 
 
 def get(url, timeout, pause):
@@ -78,7 +79,7 @@ def noaa(days, out):
     end = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0)
     new = []
     for k in range(int(days * 24 / HOURS)):
-        new += window(end - dt.timedelta(hours=k * HOURS), HOURS)
+        new += [x for x in window(end - dt.timedelta(hours=k * HOURS), HOURS) if any(x.get(s) for s in SAYS)]
     months = {}
     for x in new:
         months.setdefault(f"{dt.datetime.fromtimestamp(x['obsTime'], dt.UTC):%Y%m}", []).append(x)
