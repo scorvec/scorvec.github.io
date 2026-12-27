@@ -621,6 +621,17 @@ window.plotly = function () {
     <div class="vfig" id="u-fig" data-noswipe></div>
   </section>
 
+  <section class="card" id="aircraft-card" hidden>
+    <h2>Error by flight level, against airliners</h2>
+    <div class="controls">
+      <label>Quantity<select id="air-qty"></select></label>
+      <label>Region<select id="air-region"></select></label>
+      <label>Lead<select id="air-day"></select></label>
+    </div>
+    <div class="vfig" id="air-fig" data-noswipe></div>
+    <p class="note" id="air-note"></p>
+  </section>
+
   <section class="card" id="uppermap-card" hidden>
     <h2>Error through the atmosphere</h2>
     <div class="controls">
@@ -1153,6 +1164,42 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   }
   const q95 = xs => { const v = xs.filter(x => x != null && isFinite(x)).sort((a, b) => a - b); return v.length ? v[Math.floor(0.95 * (v.length - 1))] : 1; };
   const nice = x => { const e = Math.pow(10, Math.floor(Math.log10(x))); return [1, 2, 2.5, 5, 10].map(m => m * e).find(m => m >= x) || x; };
+
+  // The single runs against what airliners measured, by flight level (scripts/verify/aircraft.py): the chosen period's
+  // days, or the longest there are
+  function drawAircraft(d) {
+    const w = d.windows[W] || d.windows.all, aq = $("air-qty"), ag = $("air-region"), ad = $("air-day");
+    if (!w || w.days < 20) return;
+    const NAMES = { wind: "Wind", t: "Temperature" }, UNIT = { wind: "m/s", t: "K" };
+    fill(aq, Object.keys(NAMES), q => NAMES[q]);
+    fill(ag, Object.keys(d.regions), r => d.regions[r]);
+    fill(ad, Object.keys(w.regions.na.wind.days), n => `Day ${n}`);
+    // the bands of height, the highest at the top
+    const ft = d.bands_ft, us = ft.slice(1).map((_, i) => -i), k = v => Math.round(v / 1000);
+    const axis = { domain: [us[us.length - 1], 0], ticks: us.map((u, i) => ({ u, label: `${k(ft[i])}–${k(ft[i + 1])}` })),
+      fmt: u => `${ft[-u].toLocaleString("en-US")} to ${ft[1 - u].toLocaleString("en-US")} ft` };
+    const render = () => {
+      const q = aq.value, at = w.regions[ag.value][q], ms = ordered(w.models), sc = at.days[ad.value], u = UNIT[q];
+      const era = { name: "ERA5", color: "var(--muted)", shape: "circle", note: "analysis" };
+      const panel = (what, title, refs) => ({ title, flip: true, u: axis, v: what === "rmse" ? { floor: 0 } : {}, dodge: 4, refs,
+        series: ms.filter(m => sc[m][what]).map(m => ({ ...who(m), pts: points(us, sc[m], STAT[what]) })) });
+      const grey = v => ({ ...era, markers: false, pts: us.map((x, i) => ({ u: x, v: v[i] })) });
+      const lean = panel("bias", `${q === "wind" ? "Wind speed" : "Temperature"}, forecast less aircraft (${u})`, [{ v: 0 }]);
+      lean.series.push(grey(at.era5_bias));
+      const size = panel("rmse", `${q === "wind" ? "Vector wind error" : "RMSE"} (${u}) by height (1,000 ft)`, []);
+      size.series.push(grey(at.era5));
+      window.vcharts.draw($("air-fig"), tested({ height: 440, minWidth: 280, legend: [...ms.map(who), era], keys: [CI, zeroKey()],
+        data: { href: "/assets/verification/aircraft.json" },
+        panels: [size, panel("pct", "Error against the IFS control (%)", [{ v: 0 }]), lean] }));
+    };
+    const span = `${w.days} days, ${ymd(w.first)} to ${ymd(w.last)} 00Z`;
+    if (!d.windows[W]) ownDates("aircraft-card", span);
+    $("air-note").textContent = `Aircraft data: NOAA MADIS, ${span}.${w.left_out.length ? ` Too few days yet: ${w.left_out.join(", ")}.` : ""}`;
+    [aq, ag, ad].forEach(el => el.addEventListener("change", render));
+    $("aircraft-card").hidden = false;
+    if (w.regions.na.wind.days["3"]) ad.value = "3";
+    render();
+  }
 
   // The upper-air error maps (scripts/verify/upper_maps.py). A pick's grids are one PNG of the frames store: a model to
   // a row, its mean error left and RMSE right, 16-bit values in red and green and a flag in blue (0 none, 1 a value,
@@ -2603,6 +2650,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   });
   fetch("/assets/verification/weeks.json").then(r => r.ok ? r.json() : null).then(wk => { if (wk) drawWeeks(wk); }).catch(() => {});
   fetch("/assets/verification/upper.json").then(r => r.ok ? r.json() : null).then(u => { if (u) drawUpper(u); }).catch(() => {});
+  fetch("/assets/verification/aircraft.json").then(r => r.ok ? r.json() : null).then(a => { if (a) drawAircraft(a); }).catch(() => {});
 
   // A short list of choices (up to seven short names) is drawn as the site's segmented buttons; the <select> stays,
   // hidden, as the state the charts read and change, so filling it or setting its value redraws the buttons.
@@ -2753,7 +2801,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       ["byday", "Error by day", "headline variables, one variable, or by region",
         [["growth", "Headline variables", "growth-card"], ["lead", "One variable", "lead-card"], ["regions", "By region", "regions-card"]], true],
       ["acc", "500 hPa skill", "anomaly correlation", "acc-card", true],
-      ["upper", "Upper air", "error by pressure level, and on maps", [["profiles", "By level", "profile-card"], ["uppermaps", "Maps", "uppermap-card"]], true],
+      ["upper", "Upper air", "error by level, against airliners, and on maps", [["profiles", "By level", "profile-card"], ["aircraft", "Against airliners", "aircraft-card"], ["uppermaps", "Maps", "uppermap-card"]], true],
       ["maps", "Surface maps", "error at each station, and where the bias is", [["stations", "Each station", "map-card"], ["biasmaps", "Bias maps", "biasmap-card"]]],
       ["places", "Country or region", "errors run by run, in a country or your own box",
         [["countries", "A country", "country-card"], ["myregion", "Your own box", "region-card"]], true],
