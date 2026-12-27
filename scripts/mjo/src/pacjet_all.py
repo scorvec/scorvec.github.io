@@ -266,7 +266,7 @@ def render_axis(docs: dict, out: Path) -> bool:
             ax = PJ._map(fig, rects[k])
             ax.set_extent((PC.MAP_EXTENT[0], PC.MAP_EXTENT[1], *lat), crs=pc)
             normal = PJ.sel_doy(ref.axis_clim, [day], dim="doy")[0]
-            PJ._axis_line(ax, PC.EOF_LON, normal, color=palette.ROLE["normal"], lw=2.0, ls=(0, (5, 3)), zorder=6)
+            PJ._axis_line(ax, PC.EOF_LON, normal, color=palette.ROLE["normal"], lw=2.4, zorder=6)
             for m, d in docs.items():
                 if f"{day:%Y-%m-%d}" not in d["valid"]:
                     continue
@@ -281,7 +281,7 @@ def render_axis(docs: dict, out: Path) -> bool:
             if k == 0:
                 for m in docs:
                     ax.plot([], [], color=palette.MODEL[m], lw=2.8, label=f"{label(m)}: median and middle 80 %")
-                ax.plot([], [], color=palette.ROLE["normal"], lw=2.0, ls=(0, (5, 3)), label="ERA5 normal axis")
+                ax.plot([], [], color=palette.ROLE["normal"], lw=2.4, label="ERA5 normal axis")
                 ax.legend(loc="lower left", fontsize=8.8, ncol=3, framealpha=0.92, edgecolor="none")
     PJ._head(fig, W, H, "North Pacific jet axis: AIFS-ENS and IFS-ENS", runs_line(docs))
     PJ._foot(

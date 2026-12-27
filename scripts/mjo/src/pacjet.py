@@ -394,10 +394,10 @@ def two_panel(share_of, spd, pcore, axis_mean, axis_norm, freq_norm, title, sub,
     )
     ax.clabel(cs, fmt="%d", fontsize=8, inline_spacing=2)
     halo = [pe.Stroke(linewidth=4.2, foreground="white"), pe.Normal()]
-    _axis_line(ax, PC.EOF_LON, axis_norm, color="k", lw=1.8, ls=(0, (5, 3)), zorder=6, path_effects=halo)
+    _axis_line(ax, PC.EOF_LON, axis_norm, color="k", lw=2.0, zorder=6, path_effects=halo)
     _axis_line(ax, lon, axis_mean, color="#c2185b", lw=2.4, zorder=7, path_effects=halo)
     ax.plot([], [], color="#c2185b", lw=2.4, label="jet axis, ensemble mean")
-    ax.plot([], [], color="k", lw=1.8, ls=(0, (5, 3)), label="ERA5 1991–2020 normal axis")
+    ax.plot([], [], color="k", lw=2.0, label="ERA5 1991–2020 normal axis")
     ax.legend(loc="lower left", fontsize=9, framealpha=0.9, edgecolor="none")
     _cbar(fig, cf, rects[0], W, H, "m/s", ticks=SPD_LEV[::2])
     pmap = ListedColormap(P_COL)
@@ -558,7 +558,6 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
             sel_doy(ref.axis_clim, [valid[d]], dim="doy")[0],
             color="k",
             lw=2.0,
-            ls=(0, (5, 3)),
             zorder=7,
         )
         _axis_line(ax, lon, med, color="#f39c12", lw=2.6, zorder=8)
@@ -566,7 +565,7 @@ def render_axis(model, init, valid, U, V, ref, dlabel, out):
         if k == 0:
             ax.plot([], [], color=MCOL[model], lw=1.2, label="each member's axis")
             ax.plot([], [], color="#f39c12", lw=2.6, label="member median (where ≥ half have a core)")
-            ax.plot([], [], color="k", lw=2.0, ls=(0, (5, 3)), label="ERA5 normal axis")
+            ax.plot([], [], color="k", lw=2.2, label="ERA5 normal axis")
             ax.fill_between([], [], [], color="#9e9e9e", alpha=0.35, label="ERA5 10–90% range")
             ax.legend(loc="lower left", fontsize=8.8, ncol=2, framealpha=0.92, edgecolor="none")
         east = (lon >= 150) & (lon <= 240)
