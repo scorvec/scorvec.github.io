@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Was the turbulence forecast? How reports are set against the model · Shawn Corvec</title>
+<meta name="description" content="How aircraft reports of turbulence are set against the forecast: pilot reports and measured EDR, what counts as expected or a surprise, why there is no false alarm rate, the forecast index and the likely causes.">
+<link rel="canonical" href="https://scorvec.com/guides/aviation.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Was the turbulence forecast? How reports are set against the model">
+<meta property="og:description" content="How aircraft reports of turbulence are set against the forecast: pilot reports and measured EDR, what counts as expected or a surprise, why there is no false alarm rate, the forecast index and the likely causes.">
+<meta property="og:url" content="https://scorvec.com/guides/aviation.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "Was the turbulence forecast? How reports are set against the model",
+ "description": "How aircraft reports of turbulence are set against the forecast: pilot reports and measured EDR, what counts as expected or a surprise, why there is no false alarm rate, the forecast index and the likely causes.",
+ "url": "https://scorvec.com/guides/aviation.html",
+ "inLanguage": "en",
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "publisher": {
+  "@id": "https://scorvec.com/#person"
+ },
+ "isPartOf": "https://scorvec.com/aviation.html"
+}
+</script>
+<script src="/assets/site.js?v=dfe58796df" defer></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=86e91edb80">
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .topic { font-size: clamp(1rem, 0.92rem + 0.22vw, 1.14rem); max-width: clamp(46rem, 32rem + 22vw, 60rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* the column widens with the window: ~810 px up to a 1120 px window, ~880 at 1440 px, ~985 at 1920, 60rem max; 18-20 px text, ~90-100 characters a line */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .topic figcaption, .figs figcaption { font-size: clamp(0.88rem, 0.84rem + 0.15vw, 0.95rem); }   /* a step below the text (site.css pins rem) */
+  .topic .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .topic .crumbs a { color: inherit; }
+  .topic h1 { text-align: left; margin: 0 0 0.4rem; }
+  .topic .aka { color: var(--muted); font-size: 0.95em; margin: 0 0 1.6rem; }
+  .topic .now { font-size: 1.08em; margin: 0 0 1.6rem; padding: 0.7rem 0 0.7rem 1rem; border-left: 3px solid var(--accent); }
+  .topic .nums { border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+  .topic .nums :is(th, td) { padding: 0.4rem 1.6rem 0.4rem 0; text-align: left; border-bottom: 1px solid var(--rule); }
+  .topic h2 { margin: 2.2rem 0 0.7rem; text-align: left; }
+  .topic p, .topic li { line-height: 1.6; }
+  .topic ul { padding-left: 1.2rem; }
+  .topic li { margin: 0.45rem 0; }
+  .topic a { color: var(--accent); text-underline-offset: 0.2em; }
+  .topic .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .figs { max-width: clamp(62rem, 48rem + 22vw, 76rem); margin: 1.6rem auto 0; padding: 0 clamp(1rem, 4vw, 3rem); }   /* wider than the text, and widening with it: the live charts are dense */
+  .figs figure { margin: 0 0 2rem; }
+  .figs img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* never wider than the file, nor taller than the window */
+  .figs iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--rule); background: #fff; }
+  .figs figcaption { color: var(--muted); margin-top: 0.5rem; }
+  .live { display: inline-block; margin: 0.6rem 0 0; font-weight: 600; }
+  .related { border-top: 1px solid var(--rule); margin-top: 2.6rem; padding-top: 1.2rem; }
+  .related ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
+  .refs { font-size: 0.95em; }
+  .refs li { margin: 0.4rem 0; }
+  .byline { color: var(--muted); font-size: 0.92em; margin-top: 2.2rem; }
+  .hub-list { list-style: none; padding: 0; }
+  .hub-list li { border-top: 1px solid var(--rule); padding: 1rem 0; margin: 0; }
+  .hub-list a { font-family: var(--f-serif); font-size: 1.3em; text-decoration: none; }
+  .hub-list a:hover { text-decoration: underline; }
+  .hub-list p { margin: 0.3rem 0 0; color: var(--muted); }
+</style><style>
+  .guide .lede { margin: 0 0 1.4rem; }
+  .guide .toc { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.95em; }
+  .guide .toc dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.3rem; margin: 0; }
+  .guide .toc dt { font-weight: 600; }
+  .guide .toc dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .guide .toc dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    .guide .toc dd { margin-bottom: 0.7rem; }
+  }
+  .guide section { scroll-margin-top: 1rem; }
+  .guide section:target { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin-left: calc(-0.9rem - 3px); }   /* the figure the reader came from */
+  .guide h3 { margin: 1.9rem 0 0.15rem; text-align: left; }
+  .guide pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide .open { font-size: 0.92em; margin: 0 0 0.6rem; }
+  .guide .src { font-size: 0.92em; color: var(--muted); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5" aria-current="page">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/aviation.html"><span class="sh-t">Was the turbulence forecast?</span><span class="sh-d">Aircraft reports against the model</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="topic guide">
+  <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Methods</a> › Turbulence reports page</p>
+  <h1>Was the turbulence forecast? How reports are set against the model</h1>
+  <p class="lede">What each figure shows, how it is made, how it is tested and what it is built from. <a href="/aviation.html">Open the turbulence reports page</a></p>
+<nav class="toc" aria-label="Figures"><dl></dl></nav>
+<section id="about">
+<h2>The page</h2>
+<p>Turbulence maps usually show either a forecast or what aircraft reported. This page puts the two together: each report from the last four days is set against a forecast made 3 to 14 hours before it, to see which rough air was expected and which came as a surprise. It covers flight levels 200 to 450 (about 20,000 to 45,000&nbsp;ft), and is made again about every half hour. It looks back; it is not a forecast and not for flight planning.</p>
+</section>
+
+<section id="verdicts">
+<h2>Expected, partly expected, surprise</h2>
+<p>The forecast is one index, and what counts is its rank: how much of the sky at that height, between 20 and 62&deg;N, looks at least as rough in an ordinary winter hour.</p>
+<ul>
+<li><b>Expected:</b> moderate or worse turbulence in the roughest 5&nbsp;% of the sky (flagged air).</li>
+<li><b>Partly expected:</b> in the next 15&nbsp;%.</li>
+<li><b>Surprise:</b> anywhere else.</li>
+<li><b>Smoother than forecast:</b> a report of none or light in flagged air.</li>
+</ul>
+<p>The shares are those of an average winter hour, so in a rough spell more than 5&nbsp;% of the sky is flagged and in a quiet one less. With all heights shown, the map shades air that is flagged at any of them, which covers much more of it; choosing one height shows that layer alone. The totals cover the 24 hours up to the time chosen. Reports of one patch of air, a degree of latitude and longitude across, at one height and within three hours, count once, as the worst of them.</p>
+</section>
+
+<section id="reports">
+<h2>The reports</h2>
+<p><b>Pilot reports</b> (triangles without a base, dashes) come from NOAA&rsquo;s Aviation Weather Center within minutes. They are a pilot&rsquo;s own judgement, and depend on the aircraft: the same air feels rougher in a small jet than in a large one. A report of &ldquo;moderate to severe&rdquo; or worse counts as severe. Place and time can be some tens of kilometres and minutes off.</p>
+<p><b>Measured turbulence</b> (discs) is the eddy dissipation rate, or EDR, in m<sup>2/3</sup>&nbsp;s<sup>&minus;1</sup>, which some airliners compute from their own motion. It does not depend on the aircraft. Moderate is 0.20 or more and severe 0.45 or more, the International Civil Aviation Organization&rsquo;s steps for a medium-sized airliner. Airlines share it through NOAA&rsquo;s MADIS archive, which opens it to the public after 48 hours, so the newest two days have pilot reports only, and the totals change in character where the measurements begin. No flight, airline or tail number is kept.</p>
+</section>
+
+<section id="smooth">
+<h2>Why no false alarm rate</h2>
+<p>Most flights through smooth air say nothing, and many avoid air that is forecast rough, or that others have reported. So flagged air without a report is not a false alarm; it is unknown. &ldquo;Smoother than forecast&rdquo; counts only the flagged patches an aircraft did report on. Pilots report bumps more readily than calm, while the instruments report both, so the share is higher where measurements are included.</p>
+</section>
+
+<section id="forecast">
+<h2>The forecast</h2>
+<p>ECMWF&rsquo;s IFS control forecast at 0.25&deg;, from its open data. From its winds and temperatures come the usual indices of clear-air turbulence, among them wind shear, deformation, the Richardson number (how close stratified air is to overturning) and measures of mountain waves. They are combined in one blend, fitted to what airliners measured over two winters, 2024/25 and 2025/26. The ranks come from 90 forecast hours of those winters.</p>
+<p>Over the United States in those winters, away from thunderstorms, the roughest 5&nbsp;% of the sky held about 65&nbsp;% of severe and 35&nbsp;% of moderate pilot reports, but about 6&nbsp;% of ordinary flights; the roughest 20&nbsp;% held about 85&nbsp;%, 70&nbsp;% and 23&nbsp;%. These are the same winters the blend was fitted to, so new ones can do somewhat worse. It has not been tested in summer, and it knows nothing of thunderstorms.</p>
+</section>
+
+<section id="causes">
+<h2>What was behind it</h2>
+<p>Each moderate or worse report gets the first of these that fits:</p>
+<ul>
+<li><b>Thunderstorm near:</b> lightning seen by the GOES satellites within 60&nbsp;km and half an hour. The satellites cover the Americas and the oceans beside them, so elsewhere a storm goes unnoticed.</li>
+<li><b>Mountain wave, named or possible:</b> the pilot names one, or the ground below is rough and a wave carried up from it would leave the air there little stability.</li>
+<li><b>Strong wind shear:</b> shear and deformation among the strongest tenth.</li>
+<li><b>No clear cause:</b> none of these. That can be the wake of another aircraft, a storm without lightning, or something the forecast&rsquo;s grid cannot see.</li>
+</ul>
+<p>These are likely causes from simple tests, not findings. In the two winters, lightning was near 73&nbsp;% of the reports whose pilot named a storm and 3&nbsp;% of the others; the mountain wave test caught 43&nbsp;% of those that named a wave and 15&nbsp;% of the others.</p>
+</section>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/">Shawn Corvec</a>, meteorologist.</p>
+</article>
+</main>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+      <p class="sf-disclaimer">This data has not been checked for accuracy, may not update reliably and should not be used operationally.</p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

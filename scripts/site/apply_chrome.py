@@ -380,6 +380,14 @@ PRODUCTS = [
                         "Full disc and lightning, zoom to 0.5 km",
                     ),
                     (
+                        "/aviation.html",
+                        "Was the turbulence forecast?",
+                        "Turbulence reported by pilots and measured by airliners over the last four days, set against the forecast made hours "
+                        "before: what was expected, what came as a surprise and what was likely behind it, on a map by flight level.",
+                        "Every 30 minutes",
+                        "Aircraft reports against the model",
+                    ),
+                    (
                         "/skewt/",
                         "Sounding explorer",
                         "Real-time and archived radiosondes worldwide, drawn and analysed in the browser, with launch history and record rings.",
@@ -617,6 +625,7 @@ PAGES = [
         path="recon.html", mode="after-body"
     ),  # Atlantic recon plotter (scripts/recon, recon.yml -> recon-data branch)
     dict(path="ar.html", mode="after-body"),
+    dict(path="aviation.html", mode="after-body"),  # turbulence reports against the forecast (scripts/aviation)
     dict(path="records.html", mode="after-body"),  # yesterday's station records (scripts/records, records.yml)
     dict(path="snow.html", mode="after-body"),  # snow monitor (scripts/snow, snow.yml)
     dict(path="cloud-albedo.html", mode="after-body"),  # CERES cloud and albedo (scripts/radiation, radiation.yml)

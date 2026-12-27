@@ -196,6 +196,14 @@ GUIDES = [
         "the month and all time, how many fall by chance, and the checks a reading has to pass.",
     ),
     dict(
+        slug="aviation",
+        title="Was the turbulence forecast? How reports are set against the model",
+        page="/aviation.html",
+        name="turbulence reports page",
+        desc="How aircraft reports of turbulence are set against the forecast: pilot reports and measured EDR, what counts as "
+        "expected or a surprise, why there is no false alarm rate, the forecast index and the likely causes.",
+    ),
+    dict(
         slug="snow",
         title="Snow cover and depth against normal: methods",
         page="/snow.html",
