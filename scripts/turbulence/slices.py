@@ -10,7 +10,11 @@ number near the aircraft and in the column, its strongest wind at the ground, an
 With --sondes the incoming air is that of the radiosonde upwind (sondes.py) and not the HRRR's, for the cases that have
 one: whether the forecast or the slice is at fault when a severe report is missed.
 
-    python scripts/turbulence/slices.py --cases cases --part 0 8 --out slices
+Where a wave breaks turns on small differences in the air that comes in. With --members N each case is run N times, the
+first as it is and the others with the air, the direction and the place of the slice changed by about the error of a
+forecast of half a day (SPREAD): how often the waves break is then a chance and not a yes or no.
+
+    python scripts/turbulence/slices.py --cases cases --part 0 8 --members 20 --out slices
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ from pathlib import Path
 
 import breaking_wave as B
 import cases as C
+import fast_wave as W
 import hrrr_cases as H
 import numpy as np
 import score as S
@@ -39,6 +44,9 @@ NEAR, THICK = 30, 600.0  # km along and m up or down from the aircraft
 REACH = 56  # cells round the aircraft that are read
 KEEP = ("u", "v", "t", "z")
 FROM = ("up", "aside", "hours", "top")  # the radiosonde: km upwind and aside, hours off, its highest temperature (m)
+# one standard deviation of a member's change: m/s, K, the depth (m) over which those two hold together, degrees, km
+SPREAD = dict(wind=2.5, warm=0.8, deep=1500.0, turn=8.0, aside=8.0)
+BREAKS, HEIGHTS = 0.15, np.arange(1000.0, 15001.0, 250.0)  # EDR; m above the sea, of the chances kept
 RESULT = ("edr_near", "edr_column", "ri_near", "wind", "w_near", "flow", "across", "broke", "height")
 
 
@@ -86,21 +94,24 @@ def patches(valid, places, pool):
     return out
 
 
-def cut(f):
-    """The slice through the middle of a patch along the wind over its ridges: distances (km, 0 at the aircraft), and
+def cut(f, turn=0.0, aside=0.0):
+    """The slice through a patch along the wind over its ridges, through the middle or `aside` km to its left, and turned
+    by `turn` degrees: distances (km, 0 at the aircraft), and
     each field along it, the wind turned to (along, across); its speed, and its direction (east, north)."""
     mid = slice(REACH - 15, REACH + 16)
     high = np.percentile(f["zs"][mid, mid], 95)
     over = (f["z"][:, mid, mid] > high) & (f["z"][:, mid, mid] < high + 2500)
     u, v = (float(f[k][:, mid, mid][over].mean()) for k in "uv")
-    flow = np.hypot(u, v)
+    flow, by = np.hypot(u, v), np.radians(turn)
+    u, v = u * np.cos(by) - v * np.sin(by), v * np.cos(by) + u * np.sin(by)
     x = np.arange(-UP, DOWN + 1.0)
-    cells = REACH + x * STEP / H.DX * v / flow, REACH + x * STEP / H.DX * u / flow
+    along, off = x * STEP / H.DX, aside * 1e3 / H.DX
+    cells = REACH + (along * v + off * u) / flow, REACH + (along * u - off * v) / flow
 
-    def along(a):
+    def read(a):
         return map_coordinates(a, cells, order=1, mode="nearest")
 
-    got = {k: np.stack([along(a) for a in f[k]]) for k in KEEP} | {k: along(f[k]) for k in ("zs", "ps")}
+    got = {k: np.stack([read(a) for a in f[k]]) for k in KEEP} | {k: read(f[k]) for k in ("zs", "ps")}
     got["u"], got["v"] = (got["u"] * u + got["v"] * v) / flow, (got["v"] * u - got["u"] * v) / flow
     return x, got, flow, (u / flow, v / flow)
 
@@ -137,6 +148,31 @@ def profile(air, winds, base, top):
     return (heights, warm, *blown), p[0] * np.exp((z[0] - base) * B.G / (B.RD * t[0]))
 
 
+def changed(enter, rng):
+    """`enter` with smooth random changes to its potential temperature and both winds."""
+
+    def air(x, f, base, top):
+        (z, th, *winds), p = enter(x, f, base, top)
+
+        def smooth(size):
+            a = gaussian_filter1d(rng.standard_normal(z.size + 200), SPREAD["deep"] / 100)[100:-100]
+            return size * a * np.sqrt(2 * np.sqrt(np.pi) * SPREAD["deep"] / 100)
+
+        th = np.maximum.accumulate(th + smooth(SPREAD["warm"]) + 1e-4 * np.arange(z.size))
+        return (z, th, *(w + smooth(SPREAD["wind"]) for w in winds)), p
+
+    return air
+
+
+def chances(x, members):
+    """How often each place (HEIGHTS, x) of the slices breaks."""
+    out = np.zeros((HEIGHTS.size, x.size))
+    for f in members:
+        z, e = f["z"][:, SIDE:-SIDE], f["edr"][:, SIDE:-SIDE].astype(float)
+        out += np.stack([np.interp(HEIGHTS, z[:, i], e[:, i], left=0) for i in range(x.size)], axis=1) >= BREAKS
+    return out / len(members)
+
+
 def run(x, f, height, enter=incoming):
     """The slice run with the air `enter` gives -> its results (RESULT, without the wind's) and fields to look at."""
     base = float(np.percentile(f["zs"], 5))
@@ -147,7 +183,7 @@ def run(x, f, height, enter=incoming):
     ground[[0, -1]] = 0
     for dt in (4.0, 2.0):
         setup = B.Setup(dt=dt, edge=SIDE * STEP * 0.8)
-        got = B.Slice(STEP, base + ground, *enter(x, f, base, setup.top), setup)
+        got = W.Slice(STEP, base + ground, *enter(x, f, base, setup.top), setup)
         most, wind, first = np.zeros_like(got.zc), [0.0], [np.nan]
         near = (np.abs(got.zc - height) < THICK) & (np.abs(where) <= NEAR)
         aloft = (got.zc > base + ground + 1500) & (got.zc < 14500) & (np.abs(where) <= NEAR)
@@ -178,8 +214,8 @@ def sonde(a, way, _x, _f, base, top):
     return observed(a, way, base, top)
 
 
-def one(upwind, job):
-    """An hour's slices -> [(row's number, results, fields, the radiosonde's FROM and station)]."""
+def one(upwind, members, job):
+    """An hour's slices -> [(row's number, results of each member, fields, the radiosonde's FROM and station)]."""
     valid, rows = job
     at = [H.cell(r[2], r[3]) for _, r in rows]
     places = np.round(np.array(at, float)).astype(int)
@@ -205,13 +241,27 @@ def one(upwind, job):
                 (*launch[2:], np.nanmax(np.where(np.isfinite(launch[0][:, 2]), launch[0][:, 0], np.nan))),
                 launch[1],
             )
-        got = run(x, along, height, enter)
-        if got is None:
-            print(f"  {number} {r[0]}: blew up", flush=True)
+        rng, results, fields = np.random.default_rng(number), [], []
+        for m in range(members):
+            if m:
+                x, along, flow, _ = cut(a, *(rng.normal(0, SPREAD[k]) for k in ("turn", "aside")))
+            got = run(x, along, height, changed(enter, rng) if m else enter)
+            if got is None:
+                continue
+            across = float(np.abs(along["v"][:, np.abs(x) < 50]).mean())
+            results.append((*got[0], flow, across, got[1], height))
+            fields.append(got[2])
+        if len(results) < 0.7 * members:
+            print(f"  {number} {r[0]}: {members - len(results)} of {members} blew up", flush=True)
             continue
-        across = float(np.abs(along["v"][:, np.abs(x) < 50]).mean())
-        out.append((number, (*got[0], flow, across, got[1], height), got[2], source))
-        print(f"  {number} {r[0]}: EDR near {got[0][0]:.2f}, column {got[0][1]:.2f}, Ri {got[0][2]:.2f}, wind {got[0][3]:.0f}", flush=True)  # fmt: skip
+        results = np.array(results + [(np.nan,) * len(RESULT)] * (members - len(results)))
+        kept = (
+            fields[0]
+            if members == 1
+            else dict(chance=chances(x, fields).astype(np.float16), ground=fields[0]["ground"])
+        )
+        out.append((number, results, kept, source))
+        print(f"  {number} {r[0]}: breaks near in {np.nanmean(results[:, 0] >= BREAKS):.0%}, in the column in {np.nanmean(results[:, 1] >= BREAKS):.0%}", flush=True)  # fmt: skip
     return out
 
 
@@ -228,6 +278,7 @@ def centre(a):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cases", type=Path, required=True)
+    ap.add_argument("--members", type=int, default=1)
     ap.add_argument("--sondes", type=Path, help="the file of sondes.py")
     ap.add_argument("--part", type=int, nargs=2, default=(0, 1), metavar=("I", "N"))
     ap.add_argument("--most", type=int, help="stop after so many hours (a trial)")
@@ -244,7 +295,7 @@ def main() -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
-        got = [g for some in ex.map(partial(one, upwind), jobs) for g in some]
+        got = [g for some in ex.map(partial(one, upwind, a.members), jobs) for g in some]
     for n, _, fields, _ in got:
         np.savez_compressed(a.out / f"slice{n:03d}.npz", **fields)
     done = [n for n, *_ in got]
@@ -254,7 +305,7 @@ def main() -> int:
         number=done,
         group=np.array([rows[n][0] for n in done], dtype="U16"),
         row=np.array([rows[n][1:] for n in done], float).reshape(-1, 6),
-        result=np.array([r for _, r, *_ in got], float).reshape(-1, len(RESULT)),
+        result=np.array([r for _, r, *_ in got], float).reshape(-1, a.members, len(RESULT)),
         **({"launch": np.array([g[3][0] for g in got]), "station": np.array([g[3][1] for g in got])} if upwind else {}),
         launch_columns=np.array(FROM),
     )

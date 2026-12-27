@@ -15,6 +15,9 @@ on:
         description: 'Take the incoming air from the radiosondes upwind'
         type: boolean
         default: false
+      members:
+        description: 'Runs of each case, all but the first with its air changed a little'
+        default: '1'
       most:
         description: 'Hours a part (a trial); empty for all'
         default: ''
@@ -72,6 +75,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
+      - run: python scripts/turbulence/test_fast_wave.py
       - run: python scripts/turbulence/test_slices.py
       - uses: actions/download-artifact@v7
         with:
@@ -88,9 +92,10 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           MOST: ${{ inputs.most }}
+          MEMBERS: ${{ inputs.members }}
           SONDES: ${{ inputs.sondes && 'sondes/sondes.npz' || '' }}
         run: >-
-          python scripts/turbulence/slices.py --cases cases --part "$PART" 8 ${MOST:+--most "$MOST"}
+          python scripts/turbulence/slices.py --cases cases --part "$PART" 8 --members "$MEMBERS" ${MOST:+--most "$MOST"}
           ${SONDES:+--sondes "$SONDES"} --out slices
       - uses: actions/upload-artifact@v7
         with:

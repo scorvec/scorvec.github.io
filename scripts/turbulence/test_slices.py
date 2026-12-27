@@ -59,6 +59,31 @@ def test_observed():
     assert np.abs(got[3]).max() < 0.1 and abs(p0 - q0) < 200
 
 
+def test_cut_turned():
+    """Turned and set aside: the wind has a part across it, and the ridge, the same everywhere, is met as before."""
+    f = patch()
+    _, a, flow, way = L.cut(f, 90.0)
+    assert np.allclose(way, (-(0.5**0.5), 0.5**0.5)) and np.abs(a["u"]).max() < 0.01 and np.allclose(a["v"], -flow)
+    assert np.ptp(a["zs"]) < 60 and np.abs(L.cut(f, 0.0, 10.0)[1]["zs"] - L.cut(f)[1]["zs"]).max() < 60
+
+
+def test_changed():
+    x, f, *_ = L.cut(patch())
+    want, _ = L.incoming(x, f, 1000.0, 26000.0)
+    rng = np.random.default_rng(1)
+    many = [L.changed(L.incoming, rng)(x, f, 1000.0, 26000.0)[0] for _ in range(60)]
+    off = np.array([m[2] - want[2] for m in many])
+    assert 2.0 < off.std() < 3.0 and abs(off.mean()) < 0.4, (off.std(), off.mean())
+    assert all((np.diff(m[1]) > 0).all() for m in many)
+
+
+def test_chances():
+    z = np.broadcast_to(np.linspace(0, 16000, 81)[:, None], (81, 2 * L.SIDE + 5))
+    calm, rough = (dict(z=z, edr=np.where((z > 8000) & (z < 9000), e, 0)) for e in (0.0, 0.4))
+    got = L.chances(np.arange(5), [calm, rough])
+    assert got[L.HEIGHTS == 8500].min() == 0.5 and got[L.HEIGHTS == 6000].max() == 0
+
+
 def test_run():
     """Half an hour of the slice: waves over the ridge, and the results in order."""
     hours, L.HOURS = L.HOURS, 0.5
