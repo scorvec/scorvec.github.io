@@ -11,6 +11,10 @@ on:
       parts:
         description: 'A JSON list of the parts of 8 to run'
         default: '[0, 1, 2, 3, 4, 5, 6, 7]'
+      sondes:
+        description: 'Take the incoming air from the radiosondes upwind'
+        type: boolean
+        default: false
       most:
         description: 'Hours a part (a trial); empty for all'
         default: ''
@@ -25,7 +29,31 @@ env:
   OPENBLAS_NUM_THREADS: 1
 
 jobs:
+  sondes:
+    if: ${{ inputs.sondes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy
+      - run: python scripts/turbulence/test_sondes.py
+      - run: python scripts/turbulence/sondes.py --out sondes
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sondes
+          path: sondes
+          retention-days: 90
   slices:
+    needs: sondes
+    if: ${{ !cancelled() && needs.sondes.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -51,11 +79,19 @@ jobs:
           path: cases
           run-id: ${{ inputs.cases }}
           github-token: ${{ github.token }}
+      - if: ${{ inputs.sondes }}
+        uses: actions/download-artifact@v7
+        with:
+          name: sondes
+          path: sondes
       - name: Run the slices
         env:
           PART: ${{ matrix.part }}
           MOST: ${{ inputs.most }}
-        run: python scripts/turbulence/slices.py --cases cases --part "$PART" 8 ${MOST:+--most "$MOST"} --out slices
+          SONDES: ${{ inputs.sondes && 'sondes/sondes.npz' || '' }}
+        run: >-
+          python scripts/turbulence/slices.py --cases cases --part "$PART" 8 ${MOST:+--most "$MOST"}
+          ${SONDES:+--sondes "$SONDES"} --out slices
       - uses: actions/upload-artifact@v7
         with:
           name: slices-${{ matrix.part }}
