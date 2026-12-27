@@ -50,7 +50,7 @@ WINDOWS = (30, 90, 180, 365, None)  # newest days; None: all of them
 SHARE = 0.95  # of a window's days a model needs to be in it
 LEAST = 200  # boxes a band needs in a window
 REF = "IFS"
-FIRST = "20260523"  # day 10 of the database's first run
+FIRST = "20260811"  # day 10 of the database's first run
 COLUMNS = ("lat", "lon", "p", "alt", "t", "u", "v", "nt", "nw")
 
 
@@ -246,17 +246,16 @@ def scored(s: pd.DataFrame, models: list[str], num: str, den: str, bias: str) ->
 
 def score(a) -> None:
     every = pd.concat([pd.read_parquet(f) for f in sorted(a.derived.glob("acstat_*.parquet"))], ignore_index=True)
-    days = np.sort(every["valid"].unique())
+    leads = every[every["lead"] > 0].groupby(["valid", "model"])["lead"].nunique()
+    held = leads.unstack().eq(len(LEADS))  # the days each model has every lead
+    days = np.sort(held.index[held[REF]])
     windows = {}
     for w in WINDOWS:
         if w and len(days) < w:
             continue
-        s = every[every["valid"].isin(days[-w:] if w else days)]
-        total = s["valid"].nunique()
-        leads = s[s["lead"] > 0].groupby(["valid", "model"])["lead"].nunique()
-        full = leads.unstack().eq(len(LEADS))
-        models = [m for m in U.MODELS if m in full and full[m].sum() >= SHARE * total]
-        s = s[s["valid"].isin(full.index[full[models].all(axis=1)])]
+        full = held.loc[days[-w:] if w else days]
+        models = [m for m in U.MODELS if m in full and full[m].sum() >= SHARE * len(full)]
+        s = every[every["valid"].isin(full.index[full[models].all(axis=1)])]
         kept = np.sort(s["valid"].unique())
         regions = {}
         for region in REGIONS:
@@ -264,9 +263,11 @@ def score(a) -> None:
             era = here[here["model"] == "ERA5"].groupby("band").sum()
             regions[region] = {}
             for q, cols in dict(wind=("w_e2", "nw", "s_e"), t=("t_e2", "nt", "t_e")).items():
-                near = np.sqrt(era[cols[0]] / era[cols[1]].where(era[cols[1]] >= LEAST))
+                n = era[cols[1]].where(era[cols[1]] >= LEAST)
+                near, lean = np.sqrt(era[cols[0]] / n), era[cols[2]] / n
                 regions[region][q] = dict(
                     era5=[None if np.isnan(v) else round(float(v), 3) for v in near],
+                    era5_bias=[None if np.isnan(v) else round(float(v), 3) for v in lean],
                     boxes=int(era[cols[1]].sum()),
                     days={str(h // 24): scored(here[here["lead"] == h], models, *cols) for h in LEADS},
                 )
