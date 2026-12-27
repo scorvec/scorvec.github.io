@@ -140,7 +140,7 @@ def everywhere(f, pool):
         for q in range(FLS.size):
             out[at["edrw"], q][nearest[q] == k] = lost[nearest[q] == k]
     rough = np.sqrt(np.maximum(mean(zs * zs.astype(np.float64)) - mean(zs.astype(np.float64)) ** 2, 0))
-    above = H.profile(*column[[0, 1, 2, 3, 6], 1:-1], mean(zs), rough)
+    above = H.profile(*column[[0, 1, 2, 3, 6, 4, 5], 1:-1], mean(zs), rough)
     for n, a in above.items():
         out[at[n]] = np.take_along_axis(a, nearest - 1, 0)
     for i, n in enumerate(H.FIELDS):

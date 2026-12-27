@@ -81,10 +81,14 @@ def test_profile():
     z = np.linspace(100, 16000, 60)
     theta = 290 * np.exp(1e-4 * z / H.G)
     rho, ones = 1.2 * np.exp(-z / 8000), np.ones(60)
-    got = H.profile(z, rho, 20 * ones, 0 * ones, theta, 0.0, 150.0)
+    got = H.profile(z, rho, 20 * ones, 0 * ones, theta, -0.3 * ones, 0 * ones, 0.0, 150.0)
     assert np.allclose(got["scorer"], 0.25, rtol=0.02) and abs(got["trap"][0]) < 0.01
+    assert np.allclose(got["through"][z > 1600], np.minimum(0.3 * rho, 1)[z > 1600]) and got["through"][0] == 0
+    stops = np.where(z < 6000, -0.3, 0.1)
+    halted = H.profile(z, rho, 20 * ones, 0 * ones, theta, stops, 0 * ones, 0.0, 150.0)["through"]
+    assert halted[(z > 1600) & (z < 6000)].min() > 0 and halted[z > 6000].max() == 0
     dies = np.where(z < 8000, 20.0, np.maximum(20 - (z - 8000) * 0.01, -5))
-    got = H.profile(z, rho, dies, 0 * ones, theta, 0.0, 150.0)
+    got = H.profile(z, rho, dies, 0 * ones, theta, -0.3 * ones, 0 * ones, 0.0, 150.0)
     at = z[got["satedr"].argmax()]
     assert 8000 < at < 10100 and got["sat"][z < 7000].max() < 1 and got["sat"][(z > 9500) & (z < 9900)].min() == 1
 
