@@ -332,7 +332,8 @@ def main() -> int:
             print(f"::warning::expected turbulence, {valid}: {err}", flush=True)
     index = a.out / "hours.json"
     body = json.loads(index.read_text())
-    body["layers"]["expected"] = R.expire(a.out, "expected", R.hour_of(last - 3600 * KEEP_H + 1))
+    for layer in ("expected", "us"):
+        body["layers"][layer] = R.expire(a.out, layer, R.hour_of(last - 3600 * KEEP_H + 1))
     index.write_text(json.dumps(body, separators=(",", ":")))
     return int(lost > 0 and lost == len(hours))
 
