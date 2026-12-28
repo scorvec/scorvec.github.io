@@ -32,6 +32,11 @@ on:
         description: 'GFS or IFS: reports from pole to pole, not only 10 to 72 N'
         type: boolean
         default: false
+      grid:
+        description: 'HRRR or IFS: only reports on this grid of the HRRR; empty for the US one, or all'
+        type: choice
+        options: ['', us, alaska]
+        default: ''
       most:
         description: 'Hours a part (a trial); empty for all'
         default: ''
@@ -94,6 +99,7 @@ jobs:
           OTHERS: ${{ inputs.others }}
           AHEAD: ${{ inputs.ahead }}
           GLOBE: ${{ inputs.globe }}
+          GRID: ${{ inputs.grid }}
         run: |
           workers=3
           case "$MODEL" in
@@ -101,7 +107,7 @@ jobs:
             gdps) workers=1 ;;
             rrfs | gfs-filaments) workers=2 ;;
           esac
-          shared=(--ahead "$AHEAD" --others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} --out cases)
+          shared=(--ahead "$AHEAD" --others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} ${GRID:+--grid "$GRID"} --out cases)
           if [ "$MODEL" = hrrr ]; then
             lists=(edr/events.npz)
             if [ -f low/events.npz ]; then lists+=(low/events.npz); fi

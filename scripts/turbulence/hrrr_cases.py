@@ -34,6 +34,9 @@ STORMS. The fields STORM of the model's thunderstorms are kept beside the indice
 (`_max`) and in the box (`_box`): reflectivity, the strongest updraft and downdraft of the hour, echo top, the column's
 water and lightning.
 
+GRIDS. `us` is the HRRR of the 48 States; `alaska` its sister over Alaska, the Yukon and northern British Columbia, with the
+same levels and fields, every third hour.
+
     python scripts/turbulence/hrrr_cases.py --part 0 8 --severe severe --edr edr/events.npz low/events.npz --out cases
 """
 
@@ -43,6 +46,7 @@ import argparse
 import re
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
@@ -66,8 +70,7 @@ SURFACE = {
     ("VIL", "entire atmosphere"): "vil",
     ("LTNG", "entire atmosphere"): "ltng",
 }
-NX, NY, DX = 1799, 1059, 3000.0
-LAT0, LON0, LAT1, LON1, R = 38.5, -97.5, 21.138123, -122.719528, 6371229.0
+DX, R = 3000.0, 6371229.0
 HALF, NEAR, LAG = 15, 5, 4  # cells
 REACH = 300.0  # m
 BANDS, BAND = 9, 1524.0  # 5,000 ft bands, from the sea
@@ -85,39 +88,67 @@ STORM = ("refc", "updraft", "downdraft", "etop", "vil", "ltng")
 EXTRA = ("agl", "rough", *(f"{n}_{k}" for n in STORM for k in ("max", "box")))
 
 
-def cell(lat, lon):
-    """The row and column (fractions) of a place on the HRRR's Lambert grid."""
-    n = np.sin(np.deg2rad(LAT0))
+@dataclass(frozen=True)
+class Grid:
+    """A conformal grid of cells of DX from its first place: Lambert's, true at `true` (N) with `up` (E) upright; the polar
+    stereographic is the one true at 90 N, its cells DX at `at`."""
 
-    def xy(la, lo):
-        rho = R * np.cos(np.deg2rad(LAT0)) / n * (np.tan(np.pi / 4 + np.deg2rad(LAT0) / 2) / np.tan(np.pi / 4 + np.deg2rad(la) / 2)) ** n  # fmt: skip
-        a = n * np.deg2rad(lo - LON0)
+    nx: int
+    ny: int
+    lat: float
+    lon: float
+    true: float
+    up: float
+    at: float
+    file: str
+
+    def xy(self, lat, lon):
+        n, half = np.sin(np.deg2rad(self.true)), np.pi / 4 - np.deg2rad(lat) / 2
+        if self.true == 90:
+            rho = R * (1 + np.sin(np.deg2rad(self.at))) * np.tan(half)
+        else:
+            rho = (
+                R
+                * np.cos(np.deg2rad(self.true))
+                / n
+                * (np.tan(half) / np.tan(np.pi / 4 - np.deg2rad(self.true) / 2)) ** n
+            )
+        a = n * np.deg2rad((lon - self.up + 180) % 360 - 180)
         return rho * np.sin(a), -rho * np.cos(a)
 
-    (x, y), (x0, y0) = xy(np.asarray(lat, float), np.asarray(lon, float)), xy(LAT1, LON1)
+
+US = Grid(1799, 1059, 21.138123, -122.719528, 38.5, -97.5, 38.5, "conus/hrrr.t{run:%H}z.wrfnatf{lead:02d}.grib2")
+ALASKA = Grid(1299, 919, 41.612949, -174.882874, 90, -135.0, 60.0, "alaska/hrrr.t{run:%H}z.wrfnatf{lead:02d}.ak.grib2")
+GRIDS = dict(us=US, alaska=ALASKA)
+NX, NY = US.nx, US.ny
+
+
+def cell(lat, lon, grid=US):
+    """The row and column (fractions) of a place on the grid."""
+    (x, y), (x0, y0) = grid.xy(np.asarray(lat, float), np.asarray(lon, float)), grid.xy(grid.lat, grid.lon)
     return (y - y0) / DX, (x - x0) / DX
 
 
-def inside(lat, lon):
-    j, i = cell(lat, lon)
-    return (j > HALF) & (j < NY - 1 - HALF) & (i > HALF) & (i < NX - 1 - HALF)
+def inside(lat, lon, grid=US):
+    j, i = cell(lat, lon, grid)
+    return (j > HALF) & (j < grid.ny - 1 - HALF) & (i > HALF) & (i < grid.nx - 1 - HALF)
 
 
-def decode(body):
+def decode(body, grid=US):
     import eccodes
 
     g = eccodes.codes_new_from_message(body)
     try:
-        assert eccodes.codes_get(g, "Ni") == NX and eccodes.codes_get(g, "jScansPositively") == 1
-        return eccodes.codes_get_values(g).reshape(NY, NX).astype(np.float32)
+        assert eccodes.codes_get(g, "Ni") == grid.nx and eccodes.codes_get(g, "jScansPositively") == 1
+        return eccodes.codes_get_values(g).reshape(grid.ny, grid.nx).astype(np.float32)
     finally:
         eccodes.codes_release(g)
 
 
-def listed(valid, ahead=C.AHEAD):
+def listed(valid, ahead=C.AHEAD, grid=US):
     """The file valid then, its lead (h) and [((field, level or None), bytes)] of what is read from it."""
     run, lead = C.forecast(valid, ahead)
-    url = f"{HRRR}/hrrr.{run:%Y%m%d}/conus/hrrr.t{run:%H}z.wrfnatf{lead:02d}.grib2"
+    url = f"{HRRR}/hrrr.{run:%Y%m%d}/{grid.file.format(run=run, lead=lead)}"
     text = C.get(url + ".idx")
     if text is None:
         raise RuntimeError(f"no {url}")
@@ -135,14 +166,14 @@ def listed(valid, ahead=C.AHEAD):
     return url, lead, parts
 
 
-def boxes(valid, rows, cols, pool, ahead=C.AHEAD):
+def boxes(valid, rows, cols, pool, ahead=C.AHEAD, grid=US):
     """{field: (level, place, y, x)} and {surface field: (place, y, x)} round each place, and the lead (h)."""
-    url, lead, parts = listed(valid, ahead)
+    url, lead, parts = listed(valid, ahead, grid)
     span = np.arange(-HALF, HALF + 1)
     j, i = rows[:, None, None] + span[None, :, None], cols[:, None, None] + span[None, None, :]
     out = {k: np.empty((LEVELS, *np.broadcast_shapes(j.shape, i.shape)), np.float32) for k in VARS.values()}
     for (k, q), body in pool.map(lambda p: (p[0], C.get(url, p[1])), parts):
-        a = decode(body)[j, i]
+        a = decode(body, grid)[j, i]
         if q is None:
             out[k] = a
         else:
@@ -309,17 +340,17 @@ def above_sea(f, r):
     return float(np.interp(-np.log(pressure(r["alt"])), -lp, f["z"][:, HALF, HALF]))
 
 
-def one(ahead, job):
+def one(ahead, grid, job):
     """An hour's rows with the air at each -> (table, points for the ranks)."""
     valid, weight, rows = job
     rng = np.random.default_rng(valid)
     n = round(COLUMNS_DRAWN * weight)
-    j, i = (np.round(x).astype(int) for x in cell([r["lat"] for r in rows], [r["lon"] for r in rows]))
-    j = np.concatenate([j, rng.integers(HALF, NY - HALF, n)])
-    i = np.concatenate([i, rng.integers(HALF, NX - HALF, n)])
+    j, i = (np.round(x).astype(int) for x in cell([r["lat"] for r in rows], [r["lon"] for r in rows], grid))
+    j = np.concatenate([j, rng.integers(HALF, grid.ny - HALF, n)])
+    i = np.concatenate([i, rng.integers(HALF, grid.nx - HALF, n)])
     try:
         with ThreadPoolExecutor(12) as pool:
-            b, lead = boxes(valid, j, i, pool, ahead)
+            b, lead = boxes(valid, j, i, pool, ahead, grid)
             far = C.lightning(rows, *C.flashes(valid, pool))
     except (RuntimeError, AssertionError, OSError) as err:
         print(f"  {valid}: {err}", flush=True)
@@ -353,16 +384,17 @@ def main() -> int:
     ap.add_argument("--severe", type=Path, default=Path("severe"))
     ap.add_argument("--edr", type=Path, nargs="+", default=[Path("edr/events.npz")])
     ap.add_argument("--out", type=Path, default=Path("cases"))
+    ap.add_argument("--grid", choices=tuple(GRIDS), default="us")
     a = ap.parse_args()
     rows, sampled = C.load(a.severe, a.edr, lowest=0)
-    ok = inside(np.array([r["lat"] for r in rows]), np.array([r["lon"] for r in rows]))
+    ok = inside(np.array([r["lat"] for r in rows]), np.array([r["lon"] for r in rows]), GRIDS[a.grid])
     t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
         return C.gather(
             [r for r, k in zip(rows, ok) if k],
             sampled,
             a,
-            lambda jobs: ex.map(partial(one, a.ahead), jobs),
+            lambda jobs: ex.map(partial(one, a.ahead, GRIDS[a.grid]), jobs),
             COLUMNS,
             t0,
         )

@@ -372,8 +372,14 @@ def main() -> int:
     ap.add_argument("--edr", type=Path, nargs="+", default=[Path("edr/events.npz")])
     ap.add_argument("--out", type=Path, default=Path("cases"))
     ap.add_argument("--band", type=float, nargs=2, default=(SOUTH, NORTH), metavar=("SOUTH", "NORTH"))
+    ap.add_argument("--grid", help="only reports on this one of hrrr_cases.py's grids")
     a = ap.parse_args()
     rows, sampled = load(a.severe, a.edr, band=a.band)
+    if a.grid:
+        import hrrr_cases as H  # which takes this file in
+
+        ok = H.inside(np.array([r["lat"] for r in rows]), np.array([r["lon"] for r in rows]), H.GRIDS[a.grid])
+        rows = [r for r, k in zip(rows, ok) if k]
     t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
         return gather(rows, sampled, a, lambda jobs: ex.map(partial(one, a.model, a.ahead, a.band), jobs), COLUMNS, t0)

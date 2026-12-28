@@ -39,6 +39,9 @@ def test_cell():
     x, y = q(-104.7, 39.8)
     assert np.allclose(H.cell(39.8, -104.7), ((y - y0) / 3000, (x - x0) / 3000), atol=1e-3)
     assert H.inside(39.8, -104.7) and not H.inside(60.0, -150.0)
+    assert np.allclose(H.cell(41.612949, 185.117126, H.ALASKA), 0, atol=1e-3)
+    assert np.allclose(H.cell(76.337657, 244.224263, H.ALASKA), (918, 1298), atol=1e-3)
+    assert H.inside(60.57, -140.4, H.ALASKA) and not H.inside(39.8, -104.7, H.ALASKA)
 
 
 def test_slopes():
