@@ -5,6 +5,8 @@
 --data holds what ersst_oisst.py reads, and (ersst-oisst.yml fetches them):
   hadsst4.nc       HadSST.4.2.0.0 anomalies at 5 degrees (Met Office): ships and buoys, empty where nothing reported
   cobe2.nc         COBE-SST2 monthly means at 1 degree (JMA, through NOAA PSL)
+  hadisst.npz      HadISST1 monthly Niño-3.4 (Met Office), from release sst-records-v1; a month behind, so September and
+                   October
   amsr2/YYYY-MM.nc AMSR2 v8.2 microwave satellite monthly means (Remote Sensing Systems), September and October from 2012
   giops.csv        daily Niño-3.4 of Canada's GIOPS ocean analysis at 0.5 m, 00Z, 6-30 November 2026 (kept beside the study:
                    ECCC's server holds about 50 days)
@@ -83,6 +85,19 @@ def cobe(data: Path, ersst: pd.Series) -> dict:
     return gap(autumns(box(anomaly(c))), ersst, 1991)
 
 
+def hadisst(data: Path, d: dict) -> dict:
+    with np.load(data / "hadisst.npz") as z:
+        h = pd.Series(z["n34"], pd.to_datetime(z["months"]))
+    s = {"hadisst": h} | {k: box(d[k]) for k in ("oi", "ersst6")}
+    s = {k: autumns(v, 9, 10) for k, v in s.items()}
+    s = {k: v - v.loc[1991:2020].mean() for k, v in s.items()}
+    return gap(s["hadisst"], s["ersst6"], 1991) | {
+        "oisst": round(float(s["oi"][NOW]), 2),
+        "less_oisst": gap(s["hadisst"], s["oi"], 1991)["now"],
+        "less_oisst_past_min": round(float((s["hadisst"] - s["oi"]).loc[1991 : NOW - 1].min()), 2),
+    }
+
+
 def amsr2(data: Path, d: dict) -> dict:
     out = {}
     for f in sorted((data / "amsr2").glob("*.nc")):
@@ -111,6 +126,7 @@ def main() -> None:
         "ersst5": gap(s["ersst5"], s["ersst6"], 1991),
         "hadsst4": hadsst(args.data, d),
         "cobe2": cobe(args.data, s["ersst6"]),
+        "hadisst_sep_oct": hadisst(args.data, d),
         "amsr2_sep_oct": amsr2(args.data, d),
         "giops_november_temperature": {"giops": round(giops.mean(), 2), "days": len(giops)} | november,
     }

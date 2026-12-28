@@ -48,6 +48,7 @@ jobs:
           done
           cp ../studies/ersst-oisst/{tao,giops}.csv .
           gh release download mur-series-v1 -R "$GITHUB_REPOSITORY" -p nino34_series.json -O mur.json
+          gh release download sst-records-v1 -R "$GITHUB_REPOSITORY" -p hadisst.npz
           wait $big
           ls -la
       - name: Draw the figures
