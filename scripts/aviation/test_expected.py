@@ -41,6 +41,17 @@ def test_told():
         assert [(r["value"], r["wave"], r["type"]) for r in got] == [(3, 1, "B738")]
 
 
+def test_stormy():
+    """rain without CAPE is no storm, a low cloud top stops short of the upper layers, heavy rain is told apart"""
+    f = dict(conv_rain=np.zeros((60, 100)), cape=np.full((60, 100), 800.0), conv_top=np.full((60, 100), 15000.0))
+    for x, rain in ((10, 3.0), (40, 6.0), (60, 3.0), (80, 3.0)):
+        f["conv_rain"][30, x] = rain
+    f["cape"][:, 50:70], f["conv_top"][:, 72:90] = 0.0, 45000.0
+    got = E.stormy(f)
+    assert list(got[:, 30, 10]) == [1] * 5 and list(got[:, 30, 40]) == [2] * 5 and not got[:, 30, 60].any()
+    assert got[0, 30, 80] == 1 and not got[2:, 30, 80].any() and got[0, 30, 14] == 1 and not got[0, 30, 15:20].any()
+
+
 def test_height():
     assert abs(E.height(50000) / 30.48 - 183) < 2 and abs(E.height(20000) / 30.48 - 387) < 2
 

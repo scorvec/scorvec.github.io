@@ -8,6 +8,9 @@ blend counts as the share of the sky, at that height between 20 and 62N, that lo
 roughest twentieth.
 Flight level 200 and up; the blend knows nothing of thunderstorms.
 
+STORMS. Where the IFS has at least RAIN (mm/h, the mean of three hours) and CAPE (J/kg) within some 100 km, up to OVER above
+the cloud top the heat leaving for space tells of; HEAVY rain is marked apart. The world's counterpart of hybrid.py's.
+
 EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest. A report's place and
 height are not exact and a forecast's zone can be a little off, so every report, rough or smooth, is set against the
 roughest air within NEAR_KM and NEAR_FL of it.
@@ -48,7 +51,7 @@ import reports as R
 import severe as V
 from gdps_turb import logistic, pressure
 from reports import KEEP_H
-from scipy.ndimage import maximum_filter
+from scipy.ndimage import maximum_filter, minimum_filter
 
 BLEND = HERE / "blend.json"
 FLAG, RAISED = 0.05, 0.20
@@ -59,6 +62,7 @@ QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough e
 STEPS = 80
 LOWEST = 200
 PLACES = 4000
+RAIN, HEAVY, CAPE, OVER = 2.0, 5.0, 500.0, 2000.0  # mm/h, mm/h, J/kg, m
 BESIDE = (-1, 0, 1)  # h: the two-model maps, made every hour, that share a forecast hour's reports
 WORLD = (-90.0, 90.0)
 FLOOR = 40  # a picture tells nothing apart below it, two thirds of the way to the first shade
@@ -161,15 +165,29 @@ def told(out, valid):
     return rows
 
 
-def air(valid, blend, ahead=AHEAD, band=(C.SOUTH, C.NORTH)):
+def air(valid, blend, ahead=AHEAD, band=(C.SOUTH, C.NORTH), storms=False):
     """The forecast for an hour, its grid, its lead and the indices (layer, lat, lon, index), each the largest of the
     cells round, as at a report."""
     p = 100.0 * np.array(C.LEVELS["ifs"])
     with ThreadPoolExecutor(12) as pool:
-        f, lat, lon, lead = C.fields("ifs", valid, pool, ahead, 0 if is_out(valid, ahead) else BACK, band)
+        f, lat, lon, lead = C.fields("ifs", valid, pool, ahead, 0 if is_out(valid, ahead) else BACK, band, storms)
     got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
     v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
     return f, lat, lon, lead, maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
+
+
+def stormy(f):
+    """The storms' reach in fields of the whole globe -> (layer, lat, lon): 0 none, 1 in it, 2 where the rain is heavy."""
+    q = np.arange(-4, 5)
+    disc = np.hypot(q[:, None], q) <= 4.2
+
+    def near(pick, a):
+        return pick(np.pad(a, ((0, 0), (4, 4)), "wrap"), footprint=disc, mode="nearest")[:, 4:-4]
+
+    rain, cape = (near(maximum_filter, f[n]) for n in ("conv_rain", "cape"))
+    top = height(near(minimum_filter, f["conv_top"]))
+    middle = np.array([30.48 * (a + b) / 2 for a, b in pairwise(edges())])
+    return ((rain >= RAIN).astype(int) + (rain >= HEAVY)) * (cape >= CAPE) * (middle[:, None, None] < top + OVER)
 
 
 def scores(blend, valid):
@@ -353,7 +371,7 @@ def edges():
 
 def height(pa):
     """Metres of pressure altitude of a pressure (Pa) in the standard atmosphere."""
-    return 44330.8 * (1 - (pa / 101325) ** 0.190263) if pa > 22632 else 11000 + 6341.6 * np.log(22632 / pa)
+    return np.where(pa > 22632, 44330.8 * (1 - (pa / 101325) ** 0.190263), 11000 + 6341.6 * np.log(22632 / pa))
 
 
 def main() -> int:
