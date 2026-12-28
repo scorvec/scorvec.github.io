@@ -178,6 +178,8 @@ scripts/strat/*
 !scripts/strat/build_reflection_index.py
 !scripts/strat/reflection_index.py
 !scripts/strat/reflection_ext.py
+!scripts/strat/reflection_response.py
+!scripts/strat/reference/reflection_response.nc
 !scripts/strat/secondary_circ.py
 !scripts/strat/reference/reflection_*_skill.json
 !scripts/strat/descent_watch.py
