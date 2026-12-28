@@ -143,13 +143,13 @@ def forecast(valid, ahead=AHEAD):
     return t - dt.timedelta(hours=lead), lead
 
 
-def fields(model, valid, pool, ahead=AHEAD, back=0):
+def fields(model, valid, pool, ahead=AHEAD, back=0, band=(SOUTH, NORTH)):
     """The forecast for an hour (Unix time) -> {u, v, t, z, and u0, v0 three hours before: (level, lat, lon), and the
-    rest on (lat, lon)}, lat, lon, lead; from the run `back` hours before the usual one."""
+    rest on (lat, lon)}, lat, lon, lead, between the latitudes of `band`; from the run `back` hours before the usual one."""
     run, lead = forecast(valid, ahead)
     run, lead = run - dt.timedelta(hours=back), lead + back
     if model == "gdps":
-        at = dict(region=(SOUTH, NORTH, 0.0, 360.0), hour=f"{run:%H}")
+        at = dict(region=(*band, 0.0, 360.0), hour=f"{run:%H}")
         out, lat, lon = gdps(f"{run:%Y%m%d}", lead, **at)
         was = gdps(f"{run:%Y%m%d}", lead - 3, winds_only=True, **at)[0]
         return out | dict(u0=was["u"], v0=was["v"]), lat, lon, lead
@@ -162,7 +162,7 @@ def fields(model, valid, pool, ahead=AHEAD, back=0):
     out, level = {}, {}
     for (k, q), body in pool.map(lambda x: (x[0], get(x[1], x[2:])), parts):
         a, lat, lon = decode(body)
-        j = (lat >= SOUTH - 1e-6) & (lat <= NORTH + 1e-6)
+        j = (lat >= band[0] - 1e-6) & (lat <= band[1] + 1e-6)
         if k in THREE:
             level[k, q] = a[j]
         else:
@@ -224,7 +224,7 @@ def told(r, kind):
     return numbers | dict(kind=kind, alt=30.48 * float(r["fl"]), value=float(r["grade"]))
 
 
-def load(severe, edr, lowest=200):
+def load(severe, edr, lowest=200, band=(SOUTH, NORTH)):
     """Every row there is from flight level `lowest` up, by kind, and the times of the EDR lists' random samples."""
     with (severe / "events.csv").open() as h:
         reports = sorted(csv.DictReader(h), key=lambda r: int(r["grade"]))
@@ -241,7 +241,7 @@ def load(severe, edr, lowest=200):
         good = ~np.isin(z[p + "plane"], [*z["faulty"], *jumpy(z["kept_plane"], z["kept_edr"])])
         for t, la, lo, al, e in zip(*(z[p + k][good] for k in ("time", "lat", "lon", "alt", "edr"))):
             kept.append(dict(kind=kind, time=t, lat=la, lon=lo, alt=al, value=e, wave=0, storm=0))
-    return [r for r in kept if SOUTH + 1 <= r["lat"] <= NORTH - 1], np.concatenate([z["some_time"] for z in lists])
+    return [r for r in kept if band[0] + 1 <= r["lat"] <= band[1] - 1], np.concatenate([z["some_time"] for z in lists])
 
 
 def hours(rows, sampled, others=OTHERS):
@@ -253,14 +253,14 @@ def hours(rows, sampled, others=OTHERS):
     return dict.fromkeys(severe, 1.0) | {int(h): rest.size / pick.size for h in pick}
 
 
-def one(model, ahead, job):
+def one(model, ahead, band, job):
     """An hour's rows with the air at each -> (table, points for the ranks)."""
     valid, weight, rows = job
     lev = np.array(LEVELS[model])
     p = 100.0 * lev
     try:
         with ThreadPoolExecutor(12) as pool:
-            f, lat, lon, lead = fields(model, valid, pool, ahead)
+            f, lat, lon, lead = fields(model, valid, pool, ahead, band=band)
             got, full = flashes(valid, pool)
     except (RuntimeError, AssertionError, OSError) as err:
         print(f"  {valid}: {err}", flush=True)
@@ -352,11 +352,12 @@ def main() -> int:
     ap.add_argument("--severe", type=Path, default=Path("severe"))
     ap.add_argument("--edr", type=Path, nargs="+", default=[Path("edr/events.npz")])
     ap.add_argument("--out", type=Path, default=Path("cases"))
+    ap.add_argument("--band", type=float, nargs=2, default=(SOUTH, NORTH), metavar=("SOUTH", "NORTH"))
     a = ap.parse_args()
-    rows, sampled = load(a.severe, a.edr)
+    rows, sampled = load(a.severe, a.edr, band=a.band)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers) as ex:
-        return gather(rows, sampled, a, lambda jobs: ex.map(partial(one, a.model, a.ahead), jobs), COLUMNS, t0)
+        return gather(rows, sampled, a, lambda jobs: ex.map(partial(one, a.model, a.ahead, a.band), jobs), COLUMNS, t0)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,10 @@ on:
       parts:
         description: 'A JSON list of the parts of 8 to read'
         default: '[0, 1, 2, 3, 4, 5, 6, 7]'
+      globe:
+        description: 'GFS or IFS: reports from pole to pole, not only 10 to 72 N'
+        type: boolean
+        default: false
       most:
         description: 'Hours a part (a trial); empty for all'
         default: ''
@@ -88,6 +92,7 @@ jobs:
           MODEL: ${{ inputs.model }}
           OTHERS: ${{ inputs.others }}
           AHEAD: ${{ inputs.ahead }}
+          GLOBE: ${{ inputs.globe }}
         run: |
           workers=3
           case "$MODEL" in
@@ -103,6 +108,7 @@ jobs:
           elif [ "$MODEL" = gfs-filaments ]; then
             python scripts/turbulence/filaments.py "${shared[@]}"
           else
+            if [ "$GLOBE" = true ]; then shared+=(--band -90 90 --workers 2); fi
             python scripts/turbulence/cases.py --model "$MODEL" "${shared[@]}"
           fi
       - uses: actions/upload-artifact@v7
