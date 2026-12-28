@@ -20,7 +20,7 @@ rough ground whose wave, carried up to here, would leave little stability. shear
 
 An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
 FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the hour has the two-model picture of
-hybrid.py and the report lies in its area, its share there and nearby; kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
+hybrid.py and the report lies in its area, its share there and nearby, then the mountain waves'; kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
 layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
 
@@ -64,7 +64,7 @@ def due(out, last):
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
         held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
-        same = held.get("within") == [NEAR_KM, NEAR_FL] and ("us" in held) == (out / "us" / f"{f.stem}.png").exists()
+        same = held.get("within") == [NEAR_KM, NEAR_FL] and ("us" in held) == (out / "wave" / f"{f.stem}.png").exists()
         made = held["made"] if same else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
@@ -235,23 +235,25 @@ def nearby(share, edges, k, y, x, fl, lat):
 
 
 def second(out, valid):
-    """The two-model share of the sky (layer, lat, lon) of an hour, its area and grid; None before hybrid.py has made it."""
+    """The shares of the sky of the two-model maps of an hour [(layer, lat, lon)], their area and grid; None before
+    hybrid.py has made them."""
     import hybrid
     from PIL import Image
 
-    f = out / "us" / f"{R.hour_of(valid)}.png"
-    if not f.exists():
+    files = [out / n / f"{R.hour_of(valid)}.png" for n in hybrid.MAPS]
+    if not all(f.exists() for f in files):
         return None
-    return *hybrid.share(np.asarray(Image.open(f), float)), hybrid.LAT, hybrid.LON
+    shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
+    return shares, areas[0], hybrid.LAT, hybrid.LON
 
 
 def beside(two, tops, k, r):
-    """The two-model share at a report and within reach of it; nothing outside the area."""
-    share, area, lat, lon = two
+    """The two-model shares at a report and within reach of it, map by map; nothing outside the area."""
+    shares, area, lat, lon = two
     y, x = (round(float((v - a[0]) / (a[1] - a[0]))) for v, a in ((r["lat"], lat), (r["lon"], lon)))
     if not (0 <= y < lat.size and 0 <= x < lon.size and area[y, x]):
         return []
-    return [round(float(share[k, y, x]), 4), round(nearby(share, tops, k, y, x, r["fl"], lat), 4)]
+    return [round(v, 4) for s in shares for v in (float(s[k, y, x]), nearby(s, tops, k, y, x, r["fl"], lat))]
 
 
 def hour(out, valid, blend):
@@ -332,7 +334,7 @@ def main() -> int:
             print(f"::warning::expected turbulence, {valid}: {err}", flush=True)
     index = a.out / "hours.json"
     body = json.loads(index.read_text())
-    for layer in ("expected", "us"):
+    for layer in ("expected", "us", "wave"):
         body["layers"][layer] = R.expire(a.out, layer, R.hour_of(last - 3600 * KEEP_H + 1))
     index.write_text(json.dumps(body, separators=(",", ":")))
     return int(lost > 0 and lost == len(hours))

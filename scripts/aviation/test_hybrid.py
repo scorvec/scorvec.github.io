@@ -43,13 +43,21 @@ def test_fine_part():
     assert np.allclose(got, want, atol=0.15), (got, want)
 
 
+def test_wave():
+    """rougher ground under the same air raises the wave's total, and rougher air over the same ground"""
+    ground = np.array([1.0, 500.0, 5000.0])
+    low, high = (Y.wave(np.full((5, 3), a), ground, BLEND) for a in (-3.0, 1.0))
+    assert (np.diff(low) > 0).all() and (high > low).all()
+
+
 def test_beside():
     """a report reads the picture at its place; none outside the area"""
     picture = np.zeros((5 * Y.LAT.size, Y.LON.size))
     y, x = np.abs(Y.LAT - 40).argmin(), np.abs(Y.LON + 100).argmin()
     picture[:, x - 50 : x + 50] = 1
     picture[2 * Y.LAT.size + y, x] = 2 * E.STEPS
-    two = *Y.share(picture), Y.LAT, Y.LON
+    share, area = Y.share(picture)
+    two = [share], area, Y.LAT, Y.LON
     at = lambda lon, k=2: E.beside(two, E.edges(), k, dict(lat=40.0, lon=lon, fl=320))  # noqa: E731
     assert at(-100.0) == [0.01, 0.01] and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
     assert at(-103.0)[1] > 0.9 and at(-120.0) == [] and at(10.0) == []

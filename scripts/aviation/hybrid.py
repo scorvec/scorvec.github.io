@@ -6,12 +6,15 @@ one logistic fit to what airliners measured in two winters, 3 to 12 hours ahead.
 and 300 m, as in scripts/turbulence/hrrr_cases.py; a layer has the roughest of the flight levels FLS in it. The blend
 counts as the share of the sky over the HRRR's own area, at that height, that looks at least as rough.
 
+MOUNTAIN WAVES. A second fit, to the moderate or worse reports whose pilot names a mountain wave: that blend and `orog`,
+the roughness of the ground times the wind RIDGE m above it. Of the wave measures tried, none added to these two.
+
     python scripts/aviation/hybrid.py fit --ifs DIR --hrrr DIR          blend_us.json, beside this file
     python scripts/aviation/hybrid.py sample OUT --part 0 8             the blend at random places of winter hours
     python scripts/aviation/hybrid.py sky OUT                           and from those, how much of the sky is as rough
-    python scripts/aviation/hybrid.py hours OUT                         OUT/us/<hour>.png, those not there yet
+    python scripts/aviation/hybrid.py hours OUT                         OUT/us/ and OUT/wave/<hour>.png, those not there yet
 
-The picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
+A picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
 at least 1, and 0 outside the HRRR's area.
 """
 
@@ -21,6 +24,7 @@ import argparse
 import datetime as dt
 import json
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
 from pathlib import Path
 
 import expected as E  # first: it puts scripts/turbulence on the path
@@ -38,11 +42,14 @@ FINE = ("tke", "ri", "ti1", "vws", "def")
 FLS = np.arange(190, 440, 20)
 LAT, LON = np.linspace(53.5, 20.5, 331), np.linspace(-136, -59, 771)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
+RIDGE = 1500.0  # m
+MAPS = ("us", "wave")
 MANY = 64  # hours of them the sky is taken from
 
 
 def matched(ifs, hrrr):
-    """The reports both models have, clear of storms: their kind, weight and the ranks of the indices, the IFS's first."""
+    """The reports both models have, clear of storms: the HRRR's rows, the names of the IFS's
+    indices, their ranks with those of FINE behind, and the rank of `orog`."""
     import score as S
 
     one, two = (S.load(d, (E.LOWEST, 600)) for d in (ifs, hrrr))
@@ -55,7 +62,8 @@ def matched(ifs, hrrr):
     fair = S.clear(one[0])[1][a] & S.clear(two[0])[1][b]
     a, b = a[fair], b[fair]
     pick = [two[1].index(f"{n}_max") for n in FINE]
-    return one[0]["kind"][a], one[0]["weight"][a], one[1], np.hstack([one[2][a], two[2][b][:, pick]])
+    x = np.hstack([one[2][a], two[2][b][:, pick]])
+    return {n: v[b] for n, v in two[0].items()}, one[1], x, two[2][b, two[1].index("orog")]
 
 
 def table(folder, names):
@@ -67,18 +75,25 @@ def table(folder, names):
 
 
 def fit(ifs, hrrr):
-    kind, weight, index, x = matched(ifs, hrrr)
+    d, index, x, orog = matched(ifs, hrrr)
+    kind, weight = d["kind"], d["weight"]
     rng = np.random.default_rng(0)
     rough, flights = np.flatnonzero(kind == 2), np.flatnonzero(kind == 3)
     rough = rng.choice(rough, min(4000, rough.size), replace=False)
     flights = rng.choice(flights, 4 * rough.size, p=weight[flights] / weight[flights].sum())
     q = np.concatenate([rough, flights])
     b = logistic(x[q], np.repeat([1.0, 0.0], [rough.size, flights.size]))[1]
-    fine = table(hrrr, [f"{n}_max" for n in FINE])
-    E.written(
-        dict(index=index, mean=x[q].mean(0), sd=x[q].std(0) + 1e-9, weights=b, table=table(ifs, index), fine=fine),
-        BLEND,
-    )
+    blend = dict(index=index, mean=x[q].mean(0), sd=x[q].std(0) + 1e-9, weights=b)
+    fine = table(hrrr, [*(f"{n}_max" for n in FINE), "orog"])
+    named = np.flatnonzero((d["wave"] == 1) & (kind <= 1) & ((kind == 0) | (d["value"] >= 3)))
+    flights = np.flatnonzero(kind == 3)
+    flights = rng.choice(flights, 6 * named.size, p=weight[flights] / weight[flights].sum())
+    q = np.concatenate([named, flights])
+    x = np.column_stack([b[0] + ((x[q] - blend["mean"]) / blend["sd"]) @ b[1:], orog[q]])
+    w = logistic(x, np.repeat([1.0, 0.0], [named.size, flights.size]), ridge=10.0)[1]
+    print(f"{rough.size} rough and {named.size} waves; the wave's weights {w.round(2)}")
+    blend |= dict(wave_mean=x.mean(0), wave_sd=x.std(0) + 1e-9, wave_weights=w)
+    E.written(blend | dict(table=table(ifs, index), fine=fine[:-1], orog=fine[-1]), BLEND)
 
 
 def held():
@@ -96,7 +111,7 @@ def halves(blend):
 
 
 def read(valid, pool):
-    """The HRRR's hour on its levels round the flight levels: u, v, z, t, tke, p, theta (level, y, x)."""
+    """The HRRR's hour on its levels round the flight levels: u, v, tke, z, p, theta (level, y, x); and `orog`."""
     url, _, parts = H.listed(valid, E.AHEAD)
     spans = dict(parts)
 
@@ -110,10 +125,15 @@ def read(valid, pool):
         lp = lp - G * (z[k] - below) / (RD * 0.5 * (t[k] + tb))
         below, tb = z[k], t[k]
         p[k] = np.exp(lp)
+    above = np.abs(z - zs - RIDGE).argmin(axis=0)
+    ridge = {k: [field((n, k)) for n in "uv"] for k in np.unique(above)}
+    wind = sum(np.hypot(*uv) * (above == k) for k, uv in ridge.items())
+    high = zs.astype(np.float64)
+    rough = np.sqrt(np.maximum(M.mean(high**2) - M.mean(high) ** 2, 0))
     low = max(int(np.flatnonzero((p > pressure(30.48 * FLS[0] - 2 * H.REACH)).all(axis=(1, 2)))[-1]) - 1, 0)
     f = {n: np.stack(list(pool.map(field, [(n, k) for k in range(low, H.LEVELS)]))) for n in ("u", "v", "tke")}
     z, t, p = z[low:], t[low:], p[low:]
-    return f | dict(z=z, p=p, theta=t * (1e5 / p) ** KAPPA)
+    return f | dict(z=z, p=p, theta=t * (1e5 / p) ** KAPPA, orog=rough * M.mean(wind))
 
 
 def fine_part(f, half, tables, pool):
@@ -142,6 +162,14 @@ def fine_part(f, half, tables, pool):
     return out
 
 
+def wave(us, orog, blend):
+    """The total of the mountain wave fit from the blend's (layer, ...) and `orog` (...)."""
+    mean, sd, w = (blend[f"wave_{n}"] for n in ("mean", "sd", "weights"))
+    middle = [30.48 * (a + b) / 2 for a, b in pairwise(E.edges())]
+    rank = [E.rarity(np.interp(orog, blend["orog"][int(h // H.BAND)], E.QUANTILES, left=0.0)) for h in middle]
+    return w[0] + w[1] * (us - mean[0]) / sd[0] + w[2] * (np.stack(rank) - mean[1]) / sd[1]
+
+
 def cells():
     """The HRRR's thinned cell nearest each place of the grid, and whether its boxes lie wholly inside."""
     lat, lon = np.meshgrid(LAT, LON, indexing="ij")
@@ -151,7 +179,7 @@ def cells():
 
 
 def both(valid, blend):
-    """The blend's total over the grid (layer, lat, lon), the same of the IFS's own blend, and the area."""
+    """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, and the area."""
     coarse, fine = halves(blend)
     own = E.held()
     _, lat, lon, _, v = E.air(valid, blend)
@@ -167,22 +195,24 @@ def both(valid, blend):
         f = read(valid, pool)
     with ThreadPoolExecutor(2) as pool:
         part = fine_part(f, fine, blend["fine"], pool)
-    return spread(blend["table"], coarse) + part[:, j, i], spread(own["table"], (own["mean"], own["sd"], own["weights"])), area  # fmt: skip
+    us = spread(blend["table"], coarse) + part[:, j, i]
+    ifs = spread(own["table"], (own["mean"], own["sd"], own["weights"]))
+    return dict(us=us, wave=wave(us, f["orog"][j, i], blend), ifs=ifs), area
 
 
 def sample(out, part, blend):
-    """Both blends at random places of this part's hours -> OUT/sample<part>.npz (blend, layer, place, hour)."""
+    """The blends at random places of this part's hours -> OUT/sample<part>.npz (blend, layer, place, hour)."""
     pick = np.random.default_rng(3).choice(WINTERS, MANY, replace=False)[part[0] :: part[1]]
     got = []
     for valid in map(int, pick):
         try:
-            us, ifs, area = both(valid, blend)
+            totals, area = both(valid, blend)
         except (RuntimeError, AssertionError, OSError) as err:
             print(f"  {valid}: {err}", flush=True)
             continue
         chance = (area * np.cos(np.deg2rad(LAT))[:, None]).ravel()
         q = np.random.default_rng(valid).choice(chance.size, E.PLACES, p=chance / chance.sum())
-        got.append(np.stack([a.reshape(len(a), -1)[:, q] for a in (us, ifs)]))
+        got.append(np.stack([a.reshape(len(a), -1)[:, q] for a in totals.values()]))
         print(f"{valid} read", flush=True)
     out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out / f"sample{part[0]}.npz", got=np.stack(got, axis=-1).astype(np.float32))
@@ -193,10 +223,12 @@ def sky(out, blend):
     print(f"{got.shape[-1]} of {MANY} hours")
     if got.shape[-1] < 0.8 * MANY:
         raise SystemExit("too few hours")
-    blend["sky"], blend["sky_ifs"] = (np.quantile(a.reshape(len(a), -1), E.QUANTILES, axis=1).T for a in got)
+    for n, a in zip(("sky_us", "sky_wave", "sky_ifs"), got):
+        blend[n] = np.quantile(a.reshape(len(a), -1), E.QUANTILES, axis=1).T
     E.written(blend, BLEND)
-    each = [np.mean([np.interp(got[0, k, :, h], s, E.QUANTILES) >= 1 - E.FLAG for k, s in enumerate(blend["sky"])]) for h in range(got.shape[-1])]  # fmt: skip
-    print("share flagged by hour, 5th and 95th of 100:", np.percentile(each, [5, 95]).round(3))
+    for n, a in zip(MAPS, got):
+        each = [np.mean([np.interp(v[:, h], s, E.QUANTILES) >= 1 - E.FLAG for v, s in zip(a, blend[f"sky_{n}"])]) for h in range(a.shape[-1])]  # fmt: skip
+        print(f"{n}, share flagged by hour, 5th and 95th of 100:", np.percentile(each, [5, 95]).round(3))
 
 
 def share(picture):
@@ -208,13 +240,14 @@ def share(picture):
 def hour(out, valid, blend):
     from PIL import Image
 
-    us, _, area = both(valid, blend)
-    got = np.stack([1 - np.interp(a, s, E.QUANTILES, left=0.0) for a, s in zip(us, blend["sky"])])
-    picture = np.where(area, np.clip(-np.log10(np.maximum(got, 1e-4)) * E.STEPS, 1, 255), 0)
-    f = out / "us" / f"{R.hour_of(valid)}.png"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.concatenate(picture).round().astype(np.uint8)).save(f, optimize=True)
-    print(f"{f.stem}: {np.mean(got[:, area] <= E.FLAG):.3f} of the sky flagged", flush=True)
+    totals, area = both(valid, blend)
+    for n in MAPS:
+        got = np.stack([1 - np.interp(a, s, E.QUANTILES, left=0.0) for a, s in zip(totals[n], blend[f"sky_{n}"])])
+        picture = np.where(area, np.clip(-np.log10(np.maximum(got, 1e-4)) * E.STEPS, 1, 255), 0)
+        f = out / n / f"{R.hour_of(valid)}.png"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.concatenate(picture).round().astype(np.uint8)).save(f, optimize=True)
+        print(f"{f.stem} {n}: {np.mean(got[:, area] <= E.FLAG):.3f} of the sky flagged", flush=True)
 
 
 def main() -> int:
@@ -236,7 +269,7 @@ def main() -> int:
         return 0
     last = int(dt.datetime.now(dt.UTC).timestamp() + C.WITHIN) // C.STEP * C.STEP
     for valid in range(last, last - 3600 * R.KEEP_H, -C.STEP):
-        if not (a.out / "us" / f"{R.hour_of(valid)}.png").exists():
+        if not all((a.out / n / f"{R.hour_of(valid)}.png").exists() for n in MAPS):
             try:
                 hour(a.out, valid, held())
             except (RuntimeError, AssertionError, OSError) as err:
