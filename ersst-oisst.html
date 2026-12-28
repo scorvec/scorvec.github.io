@@ -329,11 +329,11 @@
     <li><b>The buoys side with OISST.</b> On the equator at 140°W they averaged 30.3 °C. OISST was 0.1 °C below them, ERSST 1.3 °C below.</li>
     <li><b>So does the previous version of ERSST.</b> ERSSTv5, built from the same kinds of readings and also without satellites, gives +3.14 °C, against
     +3.18 °C in OISST and +2.64 °C in version 6.</li>
-    <li><b>Records from other groups are warmer too.</b> The UK's HadSST4, ships and buoys with no gaps filled in, agrees with OISST. A microwave satellite sensor reads warmer still.
-    Japan's COBE-SST2 falls about halfway between.</li>
-    <li><b>The shortfall therefore looks new in version 6.</b> The main suspect is its new way of filling in the map, a neural network that learned from earlier decades.
+    <li><b>Records from other groups are split.</b> The UK's HadSST4, ships and buoys with no gaps filled in, agrees with OISST. A microwave satellite sensor reads warmer still.
+    Two records that fill their gaps, the UK's HadISST and Japan's COBE-SST2, fall between ERSST and OISST.</li>
+    <li><b>The largest shortfall is in version 6, and it is new there.</b> The main suspect is its new way of filling in the map, a neural network that learned from earlier decades.
     It falls short most where the ocean is furthest beyond the old record.</li>
-    <li><b>The official numbers probably understate this event,</b> by about half a degree. Niño-3.4 had its warmest autumn since 1982 in all three NOAA records.</li>
+    <li><b>The official numbers probably understate this event,</b> by about half a degree if OISST and the buoys are right. Niño-3.4 had its warmest autumn since 1982 in all three NOAA records.</li>
   </ul>
   </section>
 
@@ -375,7 +375,7 @@
   NASA's MUR satellite analysis agrees too: 29.9 °C for the box, the same as OISST, against 29.4 °C in ERSST.</p>
 
   <h2>What other groups' records say</h2>
-  <p>Four more records cover this autumn. Each gap is the record's Niño-3.4 anomaly less ERSSTv6's, on the same base years and months.</p>
+  <p>Four records from other groups cover this autumn, one of them only to October. Each gap is the record's Niño-3.4 anomaly less ERSSTv6's, on the same base years and months.</p>
   <div class="tw"><table class="res">
   <thead><tr><th>Record</th><th>What goes in</th><th>Warmer than ERSSTv6, autumn 2026 (°C)</th><th>Largest earlier gap (°C)</th></tr></thead>
   <tbody>
@@ -383,15 +383,19 @@
   <tr><th scope="row">HadSST4 (UK Met Office)</th><td>Ships and buoys, gaps left empty</td><td>0.50</td><td>0.30 (2012)</td></tr>
   <tr><th scope="row">AMSR2 (Remote Sensing Systems)</th><td>Microwave satellite sensor</td><td>0.92</td><td>0.42 (2015)</td></tr>
   <tr><th scope="row">COBE-SST2 (Japan)</th><td>A long record with gaps filled in</td><td>0.26</td><td>0.30 (2002)</td></tr>
+  <tr><th scope="row">HadISST (UK Met Office)</th><td>Infrared satellites, ships, buoys, gaps filled in</td><td>0.20</td><td>0.21 (1995)</td></tr>
   </tbody></table></div>
-  <p class="tcap">September–November means, earlier years 1991–2025. AMSR2: September–October, against 2012–2020, earlier years 2012–2025.
+  <p class="tcap">September–November means, earlier years 1991–2025. AMSR2 and HadISST: September–October; AMSR2 against 2012–2020, earlier years 2012–2025.
   The earlier gaps here are for autumns only, so OISST's is smaller than the 0.30 °C found over all seasons.</p>
   <ul>
     <li><b>HadSST4 is the most telling.</b> It rests on much the same ship and buoy readings as ERSST but does not fill gaps. It had readings in 17 or 18 of the box's 20 map squares. In those squares
     HadSST4 and OISST both give +3.09 °C, and ERSSTv6 +2.59 °C. The warmth is in the readings; version 6 loses it in processing.</li>
     <li><b>AMSR2 is the most independent.</b> It senses microwaves, not the infrared OISST uses. Its retrieval is described as based on
     <a href="https://images.remss.com/papers/hilburn/Hilburn_AMSR2_SST_2015.pdf">physics rather than buoy readings</a>. Its size needs care: it includes early-afternoon passes, and it also ran well above ERSST in the strong El Niño of 2015.</li>
-    <li><b>COBE-SST2 does not settle it.</b> Its gap is within its usual range, and it is cooler than OISST. So version 6 is not the only filled-in record on the low side.</li>
+    <li><b>HadISST is on the low side.</b> In September–October it gave +2.78 °C, against +3.13 °C in OISST and +2.58 °C in ERSSTv6. It has not been that far below OISST in any autumn since 1982,
+    although it uses satellites as well as ships and buoys. It is not independent of ERSSTv6, whose network learned to fill gaps from HadISST's maps of earlier decades.</li>
+    <li><b>COBE-SST2 is low too,</b> though it has been further below OISST before. So version 6 is not the only filled-in record that reads cooler than OISST this autumn.
+    Filling gaps cannot be the whole reason, because ERSSTv5 also fills them and agrees with OISST.</li>
   </ul>
   <p>Canada's GIOPS ocean analysis is warm as well: 30.3 °C in the box over 6–30 November, against 30.0 °C in OISST and 29.5 °C in ERSSTv6 for the month. It takes in satellites and buoys,
   and its afternoon snapshots run about 0.1 °C warm, so it is supporting evidence only.</p>
@@ -400,7 +404,7 @@
   <p>Versions 5 and 6 draw on the same kinds of readings: ships, buoys and Argo floats, no satellites. They differ mainly in what is done with them. Since version 5 has no shortfall
   this autumn, the cause should be among the things that changed:</p>
   <ul>
-    <li><b>A neural network now fills in the map.</b> Version 5 fitted a set of fixed patterns. Version 6's network learned from maps of 1950–2012, with values scaled by the largest anomaly
+    <li><b>A neural network now fills in the map.</b> Version 5 fitted a set of fixed patterns. Version 6's network learned from HadISST's maps of 1950–2012, with values scaled by the largest anomaly
     in the historical data. An event outside that range asks it to go beyond what it learned.</li>
     <li><b>Smaller changes.</b> Version 6 also screens ship readings against their neighbours, filters out detail finer than 200 km, and no longer averages over three months.</li>
   </ul>
@@ -432,6 +436,7 @@
 
   <h2>What this cannot show</h2>
   <ul>
+    <li>Why HadISST and COBE-SST2 are low as well. Each fills its gaps in its own way, and I have not traced either shortfall.</li>
     <li>Which step of version 6 is responsible. Only NOAA can rerun it one step at a time, and I found no NOAA statement on the cause.</li>
     <li>Whether ERSST will be revised. November is due a routine update in early January. Changing September and October would take a special reprocessing.</li>
     <li>How the gap behaves in the rest of the event. This study stops at November 2026.</li>
@@ -439,14 +444,14 @@
 
   <h2>Data and method</h2>
   <p class="credits">OISST v2.1, ERSSTv6 and ERSSTv5 monthly means from NOAA PSL; TAO/TRITON monthly buoy temperatures from NOAA PMEL through CoastWatch ERDDAP; MUR v4.1 from NASA JPL;
-  HadSST.4.2.0.0 from the Met Office; COBE-SST2 from JMA through NOAA PSL; AMSR2 v8.2 from Remote Sensing Systems; GIOPS from Environment and Climate Change Canada.
+  HadSST.4.2.0.0 and HadISST1 from the Met Office; COBE-SST2 from JMA through NOAA PSL; AMSR2 v8.2 from Remote Sensing Systems; GIOPS from Environment and Climate Change Canada.
   OISST was averaged onto ERSST's 2° cells. Anomalies are from each record's own 1991–2020 months. Niño-3.4 is 5°S–5°N, 170°W–120°W.
   <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/sst/ersst_oisst.py">Code</a> · <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/sst/ersst_oisst_others.py">code for the other records</a> · <a href="/studies/ersst-oisst/numbers.json">Main numbers</a> · <a href="/studies/ersst-oisst/others.json">other records</a></p>
   <ul class="refs">
     <li>Huang, B., and coauthors, 2025: Extended Reconstructed Sea Surface Temperature Version 6 (ERSSTv6): Part I. An Artificial Neural Network Approach. <i>J. Climate</i>. <a href="https://doi.org/10.1175/JCLI-D-23-0707.1">doi:10.1175/JCLI-D-23-0707.1</a></li>
     <li>Huang, B., and coauthors, 2025: ERSSTv6: Part II. Upgrades on Quality Control and Large-scale Filter. <i>J. Climate</i>. <a href="https://doi.org/10.1175/JCLI-D-24-0185.1">doi:10.1175/JCLI-D-24-0185.1</a></li>
   </ul>
-  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 26 December 2026; not updated since.</p>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 26 December 2026; HadISST added 27 December.</p>
   <p class="ai-note"><b>Made with Claude Code.</b> This study is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
 </article>
 </main>
