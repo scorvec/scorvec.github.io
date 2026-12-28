@@ -312,6 +312,7 @@
 </script>
 <script src="/assets/strat_nav.js?v=72aeb14f4f"></script>
 <script>
+var PHONE = matchMedia("(max-width: 700px)");  // too narrow for three maps side by side: the same maps stacked
 window.STAGE = {
   guide: "/guides/reflection.html", groups: STRAT_NAV.groups("reflection"), oneList: true, many: 5,
   products: {
@@ -321,7 +322,7 @@ window.STAGE = {
               img: function (a) { a = a || "aifssubs"; return "/assets/" + a + "/" + a + "_reflection_vortex.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
     index: { label: "Reflection index, every ensemble", img: function () { return "/assets/sst/reflection_index.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
     members: { label: "What the members with an event do next", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
-               img: function (a) { return "/assets/aifssubs/aifssubs_reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-members" },
+               img: function (a) { return "/assets/aifssubs/aifssubs_reflection_after_" + (a || "z500") + (PHONE.matches ? "_phone" : "") + ".webp"; }, bust: "hourly", fit: false, about: "about-members" },
     after: { label: "After past events, observed", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
              img: function (a) { return "/assets/sst/reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-after" },
     model: { label: "The stratosphere's effect, in the model", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },

@@ -171,11 +171,11 @@ def events(out: Path) -> None:
     save(fig, out / "reflection_events.webp")
 
 
-def save(fig, path: Path, ground: str = "white") -> None:
+def save(fig, path: Path, ground: str = "white", dpi: int = 112) -> None:
     import matplotlib.pyplot as plt
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=112, facecolor=ground, pil_kwargs={"quality": 88, "method": 6})
+    fig.savefig(path, dpi=dpi, facecolor=ground, pil_kwargs={"quality": 88, "method": 6})
     plt.close(fig)
     print(f"wrote {path}")
 

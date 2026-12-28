@@ -10,6 +10,7 @@ the members of the same start date and lead and their trend over the years. The 
 draw() is called by reflection_ext.py live: assets/aifssubs/aifssubs_reflection_after_<field>.webp, one row each for ERA5's
 events (reference/reflection_after.nc), the past forecasts' and the run's own, whose event members are set against its other
 members on the same days and tested on as many members drawn at random. With fewer than LEAST events the run has no row.
+<field>_phone.webp has the same maps one below the other, by window.
 """
 
 from __future__ import annotations
@@ -195,6 +196,54 @@ def draw(doc: dict, first: np.ndarray, folder: Path, out: Path) -> None:
             "Days from the start of the event. Dots where the difference is significant.",
         )
         save(fig, out / f"aifssubs_reflection_after_{k}.webp", house.PAPER)
+        few = (
+            ""
+            if mean is not None
+            else f"This run: {n} of {doc['members']} members start an event,\ntoo few to average."
+        )
+        stacked(
+            rows,
+            k,
+            init,
+            f"This run: {n} with an event less {rest} without",
+            few,
+            out / f"aifssubs_reflection_after_{k}_phone.webp",
+        )
+
+
+def stacked(rows: list, k: str, init: pd.Timestamp, run: str, few: str, path: Path) -> None:
+    """The maps of draw()'s rows one below the other for a phone, those of one window together. `run` is the title of
+    the run's own maps; `few` stands in for them where it has none."""
+    import house
+    import matplotlib.pyplot as plt
+    from reflection_past import FIELDS, save, sector
+
+    name, _, unit, cmap = FIELDS[k]
+    shown = [(w, [q for q in rows if np.isfinite(q[3][w]).any()]) for w in range(len(WINDOWS))]
+    wide, tall, title, head, top, foot = 6.0, 3.52, 0.34, 0.5, 1.75, 1.0  # inches: a map, its title, a window's heading
+    high = top + sum(head + len(q) * (tall + title) for _, q in shown) + foot + (0.7 if few else 0)
+    fig = plt.figure(figsize=(wide, high), dpi=112, facecolor=house.PAPER)
+    y = high - top
+    for w, maps in shown:
+        a, b = WINDOWS[w]
+        fig.text(0.03, (y - 0.12) / high, f"Days {a} to {b}", fontsize=15, fontweight="bold", color=house.INK, va="top")
+        y -= head
+        for label, la, lo, m, s in maps:
+            y -= tall + title
+            at = fig.add_gridspec(1, 1, left=0.03, right=0.97, bottom=y / high, top=(y + tall) / high)[0]
+            ax, fill = sector(fig, at, la, lo, m[w], s[w], LEVELS[k], cmap)
+            ax.set_title(label.split(":")[0] if label[0] != "T" else run, loc="left", fontsize=11.5)
+    if few:
+        fig.text(0.03, (y - 0.15) / high, few, fontsize=11.5, fontweight="bold", color=house.INK, va="top")
+    bar = fig.colorbar(fill, cax=fig.add_axes([0.1, 0.62 / high, 0.8, 0.15 / high]), orientation="horizontal")
+    bar.set_label(f"{name}, difference ({unit})")
+    house.masthead(
+        fig,
+        f"AIFS-SUBS, RUN OF {init:%-d %b %Y}".upper(),
+        f"{name} after an event",
+        "Days from the event's start. Dots: significant.",
+    )
+    save(fig, path, house.PAPER, dpi=180)
 
 
 def main() -> int:
