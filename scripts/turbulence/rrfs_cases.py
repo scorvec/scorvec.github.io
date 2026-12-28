@@ -24,7 +24,7 @@ import numpy as np
 from indices import KAPPA, RD, G
 
 RRFS = "https://noaa-rrfs-ops-pds.s3.amazonaws.com"
-PRESSURES = np.arange(725, 74, -25)  # hPa
+PRESSURES = np.arange(725, 99, -25)  # hPa: both have them
 VARS = dict(UGRD="u", VGRD="v", TMP="t", HGT="z", VVEL="o", DZDT="w")
 SOURCES = ("hrrr", "levels", "rrfs")
 WHOLE = ("wsd", "flux")

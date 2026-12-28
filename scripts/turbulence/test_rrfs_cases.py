@@ -31,11 +31,11 @@ def test_levels():
 
 def test_parts():
     """the levels wanted, lowest first, the ground, and nothing else"""
-    text = b"1:0:d=1:HGT:725 mb:6 hour fcst:\n2:10:d=1:TMP:75 mb:x:\n3:30:d=1:TMP:50 mb:x:\n4:40:d=1:HGT:surface:x:\n5:60:d=1:UGRD:30-0 mb above ground:x:"
+    text = b"1:0:d=1:HGT:725 mb:6 hour fcst:\n2:10:d=1:TMP:100 mb:x:\n3:30:d=1:TMP:75 mb:x:\n4:40:d=1:HGT:surface:x:\n5:60:d=1:UGRD:30-0 mb above ground:x:"
     was, C.get = C.get, lambda url: text
     got = Y.parts("")
     C.get = was
-    assert got == [(("z", 0), (0, 9)), (("t", 26), (10, 29)), (("zs", None), (40, 59))]
+    assert got == [(("z", 0), (0, 9)), (("t", 25), (10, 29)), (("zs", None), (40, 59))]
 
 
 if __name__ == "__main__":
