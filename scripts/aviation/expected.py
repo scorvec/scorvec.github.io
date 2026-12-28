@@ -64,7 +64,9 @@ def due(out, last):
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
         held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
-        same = held.get("within") == [NEAR_KM, NEAR_FL] and ("us" in held) == (out / "wave" / f"{f.stem}.png").exists()
+        same = (
+            held.get("within") == [NEAR_KM, NEAR_FL] and ("area" in held) == (out / "wave" / f"{f.stem}.png").exists()
+        )
         made = held["made"] if same else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
@@ -290,7 +292,9 @@ def hour(out, valid, blend):
         lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], rows=listed,
     )  # fmt: skip
     if two:
-        body["us"] = {n: [round(float(a[0]), 4), round(float(a[1] - a[0]), 4)] for n, a in zip(("lat", "lon"), two[2:])}
+        body["area"] = {
+            n: [round(float(a[0]), 4), round(float(a[1] - a[0]), 4)] for n, a in zip(("lat", "lon"), two[2:])
+        }
     (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
     strong = [r for r in listed if (r[8] >= 3 if r[7] == "p" else r[8] >= 0.2)]
     print(f"{tag} ({lead} h ahead): {len(rows)} reports, {len(strong)} moderate or worse, of which flagged {sum(r[10] <= FLAG for r in strong)} ({sum(r[5] <= FLAG for r in strong)} at the very place), raised {sum(FLAG < r[10] <= RAISED for r in strong)}", flush=True)  # fmt: skip
