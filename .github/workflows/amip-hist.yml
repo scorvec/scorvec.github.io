@@ -1,11 +1,17 @@
-name: AMIP runs since 1870 (static reference)
+name: CMIP6 runs since 1870, one influence at a time (static reference)
 
-# Monthly pressure, rain and surface temperature of every CMIP6 amip-hist run (scripts/sst/amip_hist.py), streamed from
-# the Pangeo archive on Google Cloud: how much of the North Atlantic's circulation the observed sea-surface temperatures
-# ask for. Kept as one artifact; nothing is committed. Dispatch only.
+# Monthly pressure, rain and surface temperature of every CMIP6 run given one influence alone (scripts/sst/amip_hist.py),
+# streamed from the Pangeo archive on Google Cloud: how much of the North Atlantic's circulation the observed sea-surface
+# temperatures, aerosols, volcanoes and the sun, or greenhouse gases ask for. Kept as one artifact; nothing is committed.
+# Dispatch only.
 on:
   workflow_dispatch:
     inputs:
+      experiment:
+        description: "The influence"
+        type: choice
+        options: [amip-hist, hist-aer, hist-nat, hist-GHG]
+        default: amip-hist
       limit:
         description: "Runs per job, for a trial (blank: all)"
         default: ""
@@ -14,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: amip-hist
+  group: amip-hist-${{ inputs.experiment }}
   cancel-in-progress: false
 
 env:
@@ -36,7 +42,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install --quiet numpy xarray dask zarr cftime "gcsfs==2026.5.0"
-      - run: python -W ignore scripts/sst/amip_hist.py --part ${{ matrix.part }} --parts 6 --out amip ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }}
+      - run: python -W ignore scripts/sst/amip_hist.py --experiment ${{ inputs.experiment }} --part ${{ matrix.part }} --parts 6 --out amip ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: part-${{ matrix.part }}
@@ -56,6 +62,6 @@ jobs:
       - run: ls amip | wc -l
       - uses: actions/upload-artifact@v7
         with:
-          name: amip-hist
+          name: ${{ inputs.experiment }}
           path: amip
           retention-days: 90
