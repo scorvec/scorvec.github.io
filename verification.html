@@ -811,6 +811,7 @@ window.plotly = function () {
 
   <section class="card" id="cyscore-card" hidden>
     <h2>00, 06, 12 and 18Z runs: is one better?</h2>
+    <div class="controls"><label>Models<select id="cy-group"></select></label></div>
     <p class="note" id="cy-note"></p>
     <img class="fig" id="cy-fig" alt="Error of each model's 00, 06, 12 and 18Z runs against the mean of the four, by forecast day">
   </section>
@@ -818,6 +819,7 @@ window.plotly = function () {
   <section class="card" id="cychange-card" hidden>
     <h2>After a 6 h change, what does the next run do?</h2>
     <div class="controls">
+      <label>Models<select id="cc-group"></select></label>
       <label>Field<select id="cc-field"></select></label>
       <label>Region<select id="cc-region"></select></label>
     </div>
@@ -1958,26 +1960,35 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // each model's four runs of the day against each other, and run-to-run changes (scripts/verify/cycle_scores.py)
   function drawCycles(d) {
     const day = t => ymd(t.replaceAll("-", "")), src = name => `/assets/verification/cycles_${name}.webp?v=${d.last}`;
-    const span = `Every run, ${day(d.first)} to ${day(d.last)} (AIFS from March 2025)`, ms = Object.keys(d.scores);
+    const kinds = { single: "Single runs", ens: "Ensemble means" };
+    const span = g => { // the start most of a group's models share, and the ones that began later
+      const ms = d.groups[g], first = ms.map(m => d.since[m]).sort()[0], late = ms.filter(m => d.since[m] > first);
+      return `Every run, ${day(first)} to ${day(d.last)}` + (late.length ? ` (${late.map(m => `${m} from ${day(d.since[m])}`).join(", ")})` : "");
+    };
     const range = (xs, unit) => { const a = xs.map(Math.round), lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}${unit}` : `${lo}–${hi}${unit}`; };
-    ownDates("cyscore-card", span);
-    ownDates("cychange-card", span);
-    const worth = ms.map(m => d.scores[m].z500.worth), w = [Math.min(...worth), Math.max(...worth)].map(x => x.toFixed(1));
-    $("cy-note").textContent = "Same lead, same valid times; below zero is better. " +
-      `At day 5 the 06 and 18Z runs' extra 500 hPa error equals ${w[0]} to ${w[1]} hours of lead, so a newer run still wins.`;
-    $("cy-fig").src = src("scores");
+    const cy = $("cy-group"), cg = $("cc-group");
+    [cy, cg].forEach(s => fill(s, Object.keys(d.groups), k => kinds[k]));
+    const scores = () => {
+      const worth = d.groups[cy.value].map(m => d.scores[m].z500.worth), w = [Math.min(...worth), Math.max(...worth)].map(x => x.toFixed(1));
+      ownDates("cyscore-card", span(cy.value));
+      $("cy-note").textContent = "Same lead, same valid times; below zero is better. " +
+        `At day 5 the 06 and 18Z runs' extra 500 hPa error equals ${w[0]} to ${w[1]} hours of lead, so a newer run still wins.`;
+      $("cy-fig").src = src(`scores_${cy.value}`);
+    };
+    cy.addEventListener("change", scores);
+    scores();
     const f = $("cc-field"), rg = $("cc-region"), name = { t2m: "2 m temperature", z500: "500 hPa height" };
     fill(f, ["t2m", "z500"], k => name[k]);
     fill(rg, Object.keys(d.boxes), k => d.boxes[k].replace(/^the /, "").replace(/^./, c => c.toUpperCase()));
     const render = () => {
-      const at = (m, key) => { const b = d.changes[m][f.value].boxes[rg.value]; return b[key][b.days.indexOf(5)][0]; };
-      $("cc-fig").src = src(`change_${f.value}_${rg.value}`);
+      const ms = d.groups[cg.value], at = (m, key) => { const b = d.changes[m][f.value].boxes[rg.value]; return b[key][b.days.indexOf(5)][0]; };
+      $("cc-fig").src = src(`change_${cg.value}_${f.value}_${rg.value}`);
+      ownDates("cychange-card", span(cg.value));
       $("cc-fig").alt = `How often a 12 h change keeps the direction of its first 6 h, and how much of it is kept: ${name[f.value]}, ${d.boxes[rg.value]}`;
       $("cc-note").textContent = `Day 5: when the 06Z run moves from the 00Z, the 12Z ends on the same side ${range(ms.map(m => at(m, "same")), "%")} of the time ` +
         `(${range(ms.map(m => at(m, "large")), "%")} after the largest moves) and keeps ${range(ms.map(m => 100 * at(m, "kept")), "%")} of the move on average. The same for 12, 18 and 00Z.`;
     };
-    f.addEventListener("change", render);
-    rg.addEventListener("change", render);
+    [cg, f, rg].forEach(s => s.addEventListener("change", render));
     render();
     $("cyscore-card").hidden = $("cychange-card").hidden = false;
   }
