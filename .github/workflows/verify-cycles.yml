@@ -58,9 +58,9 @@ jobs:
                                     ("AIFS-ENS", "cyc-aifsens", "202507"), ("truth", "era5", "202403")):
               due = [m for m in months if m >= since and (m in fresh or f"{stem}_{m}.npz" not in have)]
               run = []
-              for m in due:  # up to three months in a row to a job
+              for m in due:  # up to three months in a row to a job, one for an ensemble
                   y, k = divmod(int(m[:4]) * 12 + int(m[4:]) - 2, 12)
-                  if run and run[-1] == f"{y}{k + 1:02d}" and len(run) < (1 if what == "IFS-ENS" else 3):
+                  if run and run[-1] == f"{y}{k + 1:02d}" and len(run) < (1 if what.endswith("-ENS") else 3):
                       run.append(m)
                   else:
                       if run:
