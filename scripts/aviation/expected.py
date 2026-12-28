@@ -60,7 +60,8 @@ STEPS = 80
 LOWEST = 200
 PLACES = 4000
 BESIDE = (-1, 0, 1)  # h: the two-model maps, made every hour, that share a forecast hour's reports
-COARSE = 2  # cells of the forecast a cell of the picture
+WORLD = (-90.0, 90.0)
+FLOOR = 40  # a picture tells nothing apart below it, two thirds of the way to the first shade
 
 
 def due(out, last):
@@ -148,7 +149,7 @@ def told(out, valid):
                 t = at + 60 * r[0]
                 if not -C.WITHIN <= t - valid < C.WITHIN or not r[3] or r[3] < LOWEST or r[3] > 450:
                     continue
-                if not C.SOUTH + 1 <= r[1] <= C.NORTH - 1:
+                if abs(r[1]) > 89:
                     continue
                 x = dict(time=t, lat=r[1], lon=r[2], fl=r[3], kind=layer[0], wave=0, type="", value=r[4])
                 if layer == "pilot":
@@ -160,12 +161,12 @@ def told(out, valid):
     return rows
 
 
-def air(valid, blend, ahead=AHEAD):
+def air(valid, blend, ahead=AHEAD, band=(C.SOUTH, C.NORTH)):
     """The forecast for an hour, its grid, its lead and the indices (layer, lat, lon, index), each the largest of the
     cells round, as at a report."""
     p = 100.0 * np.array(C.LEVELS["ifs"])
     with ThreadPoolExecutor(12) as pool:
-        f, lat, lon, lead = C.fields("ifs", valid, pool, ahead, 0 if is_out(valid, ahead) else BACK)
+        f, lat, lon, lead = C.fields("ifs", valid, pool, ahead, 0 if is_out(valid, ahead) else BACK, band)
     got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
     v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
     return f, lat, lon, lead, maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
@@ -272,8 +273,8 @@ def painted(share):
     """The world's picture of the shares (layer, lat from the south, lon)."""
     from PIL import Image
 
-    rare = np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)
-    return Image.fromarray(np.concatenate(rare[:, ::-COARSE, ::COARSE]).round().astype(np.uint8))
+    rare = np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, FLOOR, 255)
+    return Image.fromarray(np.concatenate(rare[:, ::-1]).round().astype(np.uint8))
 
 
 def second(out, valid):
@@ -307,7 +308,7 @@ def beside(two, tops, k, r):
 def hour(out, valid, blend):
     p = 100.0 * np.array(C.LEVELS["ifs"])
     rows = told(out, valid)
-    f, lat, lon, lead, v = air(valid, blend)
+    f, lat, lon, lead, v = air(valid, blend, band=WORLD)
     with ThreadPoolExecutor(12) as pool:
         flashes = C.flashes(valid, pool)
     for r, d in zip(rows, C.lightning(rows, *flashes)):
@@ -332,8 +333,8 @@ def hour(out, valid, blend):
     folder.mkdir(parents=True, exist_ok=True)
     painted(share).save(folder / f"{tag}.png", optimize=True)
     body = dict(
-        valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(tops)], lat=[float(lat[-1]), -COARSE * float(cell)],
-        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], hours=maps(out, valid), early=early(valid, lead), rows=listed,
+        valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(tops)], lat=[float(lat[-1]), -float(cell)],
+        lon=[float(lon[0]), float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], hours=maps(out, valid), early=early(valid, lead), rows=listed,
     )  # fmt: skip
     if two:
         body["area"] = {

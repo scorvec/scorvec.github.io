@@ -372,7 +372,7 @@ def ahead(out, blend, own):
             if not (folder / "storm" / name).exists():
                 storms(folder / "storm" / name, valid, lead)
             if valid % C.STEP == 0 and not (folder / "world" / name).exists():
-                v = E.air(valid, own, lead)[-1]
+                v = E.air(valid, own, lead, E.WORLD)[-1]
                 (folder / "world").mkdir(exist_ok=True)
                 E.painted(np.stack([E.share_of_sky(a, k, own) for k, a in enumerate(v)])).save(folder / "world" / name, optimize=True)  # fmt: skip
         except (RuntimeError, AssertionError, OSError) as err:
@@ -383,7 +383,7 @@ def ahead(out, blend, own):
         raise SystemExit("no hour made")
     body = dict(
         run=tag, hours=made, levels=[list(q) for q in pairwise(E.edges())], steps=E.STEPS,
-        lat=[C.NORTH, -0.25 * E.COARSE], lon=[0.0, 0.25 * E.COARSE],
+        lat=[90.0, -0.25], lon=[0.0, 0.25],
         area=dict(lat=[LAT[0], round(LAT[1] - LAT[0], 4)], lon=[LON[0], round(LON[1] - LON[0], 4)]),
     )  # fmt: skip
     (out / "ahead.json").write_text(json.dumps(body, separators=(",", ":")))
