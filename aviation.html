@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Turbulence Forecast: the Next 48 Hours, and Was It Right? &middot; Shawn Corvec</title>
-<meta name="description" content="Clear-air turbulence forecast for the next 48 hours over the United States and the world, by flight level, and the last four days of aircraft reports set against it.">
+<meta name="description" content="Clear-air turbulence forecast for the next 48 hours over the United States, Alaska and western Canada, and the world, by flight level, and the last four days of aircraft reports set against it.">
 <link rel="canonical" href="https://scorvec.com/aviation.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Turbulence forecast">
-<meta property="og:description" content="Clear-air turbulence forecast for the next 48 hours over the United States and the world, by flight level, and the last four days of aircraft reports set against it.">
+<meta property="og:description" content="Clear-air turbulence forecast for the next 48 hours over the United States, Alaska and western Canada, and the world, by flight level, and the last four days of aircraft reports set against it.">
 <meta property="og:url" content="https://scorvec.com/aviation.html">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://scorvec-store.b-cdn.net" crossorigin>
@@ -33,10 +33,10 @@
   .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4rem; margin: 0 0 0.6rem; }
   .ctl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
   .ctl .cl { color: var(--muted); font-size: 0.95rem; }
-  .ctl > [hidden] { display: none; } .slide { flex: 1 1 260px; } .slide input { flex: 1; min-width: 120px; accent-color: var(--accent); height: 2rem; } .slide output { font-weight: 600; min-width: 13.5rem; }
+  .ctl > [hidden] { display: none; } .slide { flex: 1 1 100%; } .slide input { flex: 1; min-width: 120px; accent-color: var(--accent); height: 2rem; } .slide output { font-weight: 600; min-width: 13.5rem; }
   .tabs { margin: 0.2rem 0 0.8rem; } .tabs button { font-size: 1.05rem; padding: 0.5rem 1.1rem; }
-  .stage { position: relative; } .ahead .map { height: clamp(380px, calc(100svh - 370px), 900px); } main [hidden] { display: none; }
-  .map { position: relative; height: clamp(380px, calc(100svh - 470px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
+  .stage { position: relative; } .ahead .map { height: clamp(380px, calc(100svh - 410px), 900px); } main [hidden] { display: none; }
+  .map { position: relative; height: clamp(380px, calc(100svh - 510px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
   .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .map canvas.drag { cursor: grabbing; } .map canvas.over { cursor: pointer; }
   .map canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -292,11 +292,12 @@
 <p class="lede" id="lede">Clear-air turbulence by flight level, and how aircraft reports compared with the forecast.</p>
 <div class="tiles" id="tiles"></div>
 <div class="ctl">
-  <div><span class="cl" id="l-view">Forecast</span><span class="pills" id="views" role="group" aria-labelledby="l-view"><button type="button" data-v="us" aria-pressed="true">US: HRRR + IFS</button><button type="button" data-v="wave" aria-pressed="false">US: mountain waves</button><button type="button" data-v="world" aria-pressed="false">World: IFS</button></span></div>
-  <div class="slide"><input type="range" id="end" min="0" step="1" aria-label="Time on the map"><output id="endout"></output></div>
+  <div><span class="cl" id="l-area">Area</span><span class="pills" id="areas" role="group" aria-labelledby="l-area"><button type="button" data-v="us" aria-pressed="true">US</button><button type="button" data-v="west" aria-pressed="false">Alaska and western Canada</button><button type="button" data-v="world" aria-pressed="false">World</button></span></div>
+  <div><span class="cl" id="l-kind">Show</span><span class="pills" id="kinds" role="group" aria-labelledby="l-kind"><button type="button" data-v="0" aria-pressed="true">All turbulence</button><button type="button" data-v="1" aria-pressed="false">Mountain waves</button></span></div>
   <div><span class="cl" id="l-fl">Height</span><span class="pills" id="heights" role="group" aria-labelledby="l-fl"></span></div>
   <div id="extra"><span class="pills"><button type="button" id="storms" aria-pressed="true">Storm areas</button></span></div>
   <div><span class="cl" id="l-why">Cause</span><span class="pills" id="whys" role="group" aria-labelledby="l-why"></span></div>
+  <div class="slide"><input type="range" id="end" min="0" step="1" aria-label="Time on the map"><output id="endout"></output></div>
 </div>
 <div class="stage">
 <div class="map" id="map">
@@ -314,14 +315,14 @@
 <div class="wrap"><table id="list"></table></div>
 <button type="button" class="all" id="all" hidden></button>
 </div>
-<p class="fine">Sources: pilot reports, NOAA Aviation Weather Center; measured turbulence, NOAA MADIS, open to the public after 48 hours; forecasts, ECMWF open data (IFS control) and NOAA HRRR, turbulence indices computed here; lightning, NOAA GOES-R mappers. Map: Natural Earth. Not for flight planning.</p>
+<p class="fine">Sources: pilot reports, NOAA Aviation Weather Center; measured turbulence, NOAA MADIS, open to the public after 48 hours; forecasts, ECMWF open data (IFS control) and NOAA HRRR and RRFS, turbulence indices computed here; lightning, NOAA GOES-R mappers. Map: Natural Earth. Not for flight planning.</p>
 </main>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d", { alpha: false }), box = $("map"), pop = $("pop");
-  var ROOT = "https://scorvec-store.b-cdn.net/assets/aviation/", STEP = 108e5, IDX = null, GEO = null, HOURS = [], TIMES = [], AHEAD = null, got = {}, D = null, SHADE = null, shown = [], picked = null;
-  var ST = { tab: /[?&]tab=check\b/.test(location.search) ? "check" : "ahead", at: 0, h: -1, why: "", all: false, storms: true, globe: /[?&]globe=1\b/.test(location.search), view: (/[?&]view=(world|wave)\b/.exec(location.search) || [0, "us"])[1] };
+  var ROOT = "https://scorvec-store.b-cdn.net/assets/aviation/", STEP = 108e5, IDX = null, GEO = null, HOURS = [], TIMES = [], AHEAD = null, WEST = null, got = {}, D = null, SHADE = null, shown = [], picked = null;
+  var ST = { tab: /[?&]tab=check\b/.test(location.search) ? "check" : "ahead", at: 0, h: -1, why: "", all: false, storms: true, globe: /[?&]globe=1\b/.test(location.search), view: (/[?&]view=(world|wave|west_wave|west)\b/.exec(location.search) || [0, "us"])[1] };
   // the verdicts on a report, by the forecast's share of the sky at least as rough: moderate or worse in flagged air, in
   // the air next to it, outside both; and none or light in flagged air
   var SAID = [["Expected", "forecast in the top 5% within 75 km"], ["Partly expected", "top 20% within 75 km"], ["Surprises", "below the top 20% within 75 km"], ["Smooth all the same", "forecast in the top 5% within 75 km"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
@@ -333,6 +334,10 @@
   function clock(t) { return new Date(t).toISOString().slice(11, 16); }
   function day(t) { var d = new Date(t); return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]; }
   function ahead() { return ST.tab === "ahead"; }
+  function west() { return ST.view === "west" || ST.view === "west_wave"; }
+  function area() { return globe() ? "world" : west() ? "west" : "us"; }
+  function waves() { return ST.view === "wave" || ST.view === "west_wave"; }
+  function cast() { return west() ? WEST : AHEAD; } // the forecast the view shows
   function half() { return globe() ? STEP / 2 : STEP / 6; } // the US maps come every hour, the world's every third
   function span(t) { return day(t - half()) + ", " + clock(t - half()) + "\u2013" + clock(t + half()) + " UTC"; }
   // the pilot's code for the aircraft -> its name, by size
@@ -461,7 +466,7 @@
   }
   function shade(img, d, storm) {
     var n = d.levels.length;
-    return { v: highest(img, n), storm: storm ? highest(storm, n) : null, w: img.naturalWidth, h: img.naturalHeight / n, d: d, wave: ST.view === "wave", risk: ahead() && ST.view === "us", sent: false };
+    return { v: highest(img, n), storm: storm ? highest(storm, n) : null, w: img.naturalWidth, h: img.naturalHeight / n, d: d, wave: waves(), risk: ahead() && ST.view === "us", sent: false };
   }
   function base() {
     var dpr = window.devicePixelRatio || 1, s = world * V.z, k = Math.max(1.1, Math.min(2, Math.sqrt(9e6 / (W * H * dpr * dpr)))), b = B.cv, c = b.getContext("2d", { alpha: false });
@@ -644,7 +649,8 @@
   $("zin").onclick = function () { step(2, W / 2, H / 2); };
   $("zout").onclick = function () { step(1 / 2, W / 2, H / 2); };
   $("zfit").onclick = function () { stop(); V = { x: 0.52, y: 0.47, z: 1 }; Q = { lon: -40, lat: 25, z: 1 }; pick(null); };
-  $("zus").onclick = function () { stop(); V = { x: mx(-96), y: my(39), z: Math.max(1, Math.min(W / (world * 0.19), H / (world * 0.115))) }; Q = { lon: -96, lat: 39, z: 2.1 }; pick(null); };
+  $("zus").onclick = function () { var c = west() ? [-141, 62, 0.17, 0.15, 2.3] : [-96, 39, 0.19, 0.115, 2.1]; stop(); V = { x: mx(c[0]), y: my(c[1]), z: Math.max(1, Math.min(W / (world * c[2]), H / (world * c[3]))) }; Q = { lon: c[0], lat: c[1], z: c[4] }; pick(null); };
+  function centre() { $(globe() ? "zfit" : "zus").click(); }
   $("zglobe").onclick = function () { stop(); ST.globe = !ST.globe; B.z = 0; look(); link(); pick(null); };
   function full(on) { box.classList.toggle("full", on); document.documentElement.style.overflow = on ? "hidden" : ""; $("zfull").textContent = on ? "Close" : "Full screen"; }
   $("zfull").onclick = function () { full(!box.classList.contains("full")); };
@@ -676,7 +682,7 @@
     return Object.keys(by).map(function (c) { return by[c].q; });
   }
   function globe() { return ST.view === "world"; }
-  function storms() { return ahead() && ST.view !== "wave"; } // the views that can show them
+  function storms() { return ahead() && !waves(); } // the views that can show them
   var turn = 0;
   function levels(d) {
     put("heights", [["-1", "All"]].concat(d.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; })).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === ST.h) + "\">" + b[1] + "</button>"; }).join(""));
@@ -687,7 +693,7 @@
       var img = new Image(); img.crossOrigin = "anonymous"; img.onload = function () { done(img); }; img.onerror = function () { delete pics[src]; done(null); }; img.src = src;
     });
   }
-  function sources(src) { return [src].concat(storms() && ST.storms ? src.replace("/us/", "/storm/").replace("/world/", "/storm_world/") : []); }
+  function sources(src) { return [src].concat(storms() && ST.storms ? src.replace("/us/", "/storm/").replace("/world/", "/storm_world/").replace("/west/", "/storm_west/") : []); }
   function blank() { // another view starts from an empty map; another hour keeps the last one until its own is there
     var now = ST.tab + ST.view; if (blank.last !== now) { blank.last = now; SHADE = null; pics = {}; B.z = 0; }
   }
@@ -700,9 +706,9 @@
     });
   }
   function coming() { // an hour of the forecast
-    var h = TIMES[ST.at], t = ms(h), run = ms(AHEAD.run), mine = ++turn, file = function (h) { return ROOT + "ahead/" + AHEAD.run + "/" + ST.view + "/" + h + ".png"; }; D = AHEAD; shown = []; picked = null; blank();
+    var h = TIMES[ST.at], t = ms(h), F = cast(), run = ms(F.run), mine = ++turn, file = function (h) { return ROOT + "ahead/" + F.run + "/" + ST.view + "/" + h + ".png"; }; D = F; shown = []; picked = null; blank();
     $("end").value = ST.at; $("endout").textContent = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(t).getUTCDay()] + " " + day(t) + ", " + clock(t) + " UTC, " + (t - run) / 36e5 + " h ahead";
-    $("lede").textContent = (globe() ? "Clear-air turbulence from the IFS" : ST.view === "wave" ? "Mountain wave turbulence near and downwind of ground over 7,000 ft, from the HRRR and IFS together" : "Clear-air turbulence from the HRRR and IFS together") + ", run of " + clock(run) + " UTC on " + day(run) + ".";
+    $("lede").textContent = (waves() ? "Mountain wave turbulence near and downwind of ground over " + (west() ? "6,000" : "7,000") + " ft, from the " : "Clear-air turbulence from the ") + (globe() ? "IFS" : west() ? "HRRR, RRFS and IFS" : "HRRR and IFS") + ", run of " + clock(run) + " UTC on " + day(run) + ".";
     levels(D); key(); draw(); show(file(h), D, mine);
     TIMES.slice(Math.max(0, ST.at - 4), ST.at + 9).forEach(function (h) { sources(file(h)).forEach(picture); });
   }
@@ -733,7 +739,7 @@
   }
   function svg(q, s) { var c = document.createElement("canvas"); c.width = c.height = 52; var x = c.getContext("2d"); x.scale(2, 2); sign(x, 13, 13, q, s); return "<img alt=\"\" width=\"26\" height=\"26\" src=\"" + c.toDataURL() + "\">"; }
   function key() {
-    put("key", "<div class=\"bar\">" + (ST.view === "wave" ? "Mountain wave potential" : "Turbulence potential") + (ST.h < 0 ? " (worst of all heights)" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>Top " + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div>Top 1% = rougher than 99% of winter air</div>" + (ST.view === "wave" ? "<i class=\"lift\"></i><span>Waves possible</span><i class=\"lift weak\"></i><span>Waves weak or absent</span>" : "") + (ahead() ? (ST.view === "us" ? "<i class=\"risk\"></i><span>Elevated severe risk: top 1%</span>" : "") + (storms() && ST.storms ? "<i class=\"storm\"></i><span>Storm turbulence area</span>" + (globe() ? "<i class=\"storm large\"></i><span>The same, CAPE over 1,000 J/kg</span>" : "") : "") : [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: top 5% within 75 km", "Partly expected: top 20% within 75 km", "A surprise: below the top 20%"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in top 5% air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "")));
+    put("key", "<div class=\"bar\">" + (waves() ? "Mountain wave potential" : "Turbulence potential") + (ST.h < 0 ? " (worst of all heights)" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>Top " + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div>Top 1% = rougher than 99% of winter air" + (west() ? " over the US" : "") + "</div>" + (waves() ? "<i class=\"lift\"></i><span>Waves possible</span><i class=\"lift weak\"></i><span>Waves weak or absent</span>" : "") + (ahead() ? (ST.view === "us" ? "<i class=\"risk\"></i><span>Elevated severe risk: top 1%</span>" : "") + (storms() && ST.storms ? "<i class=\"storm\"></i><span>Storm turbulence area</span>" + (globe() ? "<i class=\"storm large\"></i><span>The same, CAPE over 1,000 J/kg</span>" : "") : "") : [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: top 5% within 75 km", "Partly expected: top 20% within 75 km", "A surprise: below the top 20%"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in top 5% air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "")));
   }
   function list() {
     var top = load.day.filter(function (q) { return q.v === 2 && wanted(q); }).sort(function (a, b) { return b.sev - a.sev || b.share - a.share; }), n = ST.all ? Math.min(top.length, 200) : 10;
@@ -747,7 +753,7 @@
     return TIMES.reduce(function (b, h, i) { return Math.abs(ms(h) - t) < Math.abs(ms(TIMES[b]) - t) ? i : b; }, 0);
   }
   function times(t) { // the hours of the view's maps, and the one nearest a time
-    if (ahead()) { TIMES = AHEAD.hours.map(function (x) { return x[0]; }).filter(function (h) { return ms(h) > Date.now() - 18e5 && (!globe() || ms(h) % STEP === 0); }); $("end").max = TIMES.length - 1; ST.at = nearest(t); return; }
+    if (ahead()) { TIMES = cast().hours.map(function (x) { return x[0]; }).filter(function (h) { return ms(h) > Date.now() - 18e5 && (!globe() || ms(h) % STEP === 0); }); $("end").max = TIMES.length - 1; ST.at = nearest(t); return; }
     var first = ms(HOURS[0]) - STEP / 2, end = ms(HOURS[HOURS.length - 1]) + STEP / 2;
     TIMES = globe() ? HOURS : IDX.layers[ST.view].filter(function (h) { return ms(h) > first && ms(h) < end; });
     $("end").max = TIMES.length - 1; ST.at = nearest(t);
@@ -758,20 +764,24 @@
   function link() {
     var q = (ahead() ? [] : ["tab=check"]).concat(ST.view === "us" ? [] : ["view=" + ST.view], ST.globe ? ["globe=1"] : []).join("&"); history.replaceState(null, "", location.pathname + (q ? "?" + q : ""));
   }
+  function press(id, v) { [].forEach.call($(id).children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === v)); }); }
   function look() { // the buttons, and what belongs to the reports alone
-    [].forEach.call($("tabs").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.tab)); });
+    press("tabs", ST.tab);
     $("tiles").hidden = $("after").hidden = ahead(); $("main").classList.toggle("ahead", ahead());
-    [].forEach.call($("views").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.view)); }); $("whys").parentNode.hidden = ahead() || ST.view === "wave"; $("extra").hidden = !storms(); $("zglobe").textContent = ST.globe ? "Flat map" : "Globe"; $("zglobe").setAttribute("aria-pressed", String(ST.globe));
+    press("areas", area()); press("kinds", waves() ? "1" : "0"); $("kinds").parentNode.hidden = globe(); $("areas").children[1].hidden = !ahead() || !WEST; $("zus").textContent = west() ? "Alaska" : "US"; $("whys").parentNode.hidden = ahead() || ST.view === "wave"; $("extra").hidden = !storms(); $("zglobe").textContent = ST.globe ? "Flat map" : "Globe"; $("zglobe").setAttribute("aria-pressed", String(ST.globe));
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b || b.dataset.v === ST.tab) return;
-    ST.tab = b.dataset.v; pick(null); look(); link(); current(); load();
+    var was = west(); ST.tab = b.dataset.v; if (was && !ahead()) ST.view = waves() ? "wave" : "us"; // no reports are set against it yet
+    pick(null); look(); link(); current(); if (was && !west()) centre(); load();
   });
-  $("views").addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b || b.dataset.v === ST.view) return;
-    var was = globe(), t = ms(TIMES[ST.at]); ST.view = b.dataset.v; times(t); if (ST.view === "wave") ST.why = "";
-    link(); look(); if (was !== globe()) $(globe() ? "zfit" : "zus").click(); load();
-  });
+  function go(view) {
+    if (view === ST.view) return;
+    var was = area(), t = ms(TIMES[ST.at]); ST.view = view; times(t); if (view === "wave") ST.why = "";
+    link(); look(); if (was !== area()) centre(); load();
+  }
+  $("areas").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) go(b.dataset.v === "world" || !waves() ? b.dataset.v : b.dataset.v === "west" ? "west_wave" : "wave"); });
+  $("kinds").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) go(west() ? ["west", "west_wave"][b.dataset.v] : ["us", "wave"][b.dataset.v]); });
   $("heights").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.h = +b.dataset.v; load(); } });
   $("storms").onclick = function () { ST.storms = !ST.storms; this.setAttribute("aria-pressed", String(ST.storms)); load(); };
   $("whys").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.why = b.dataset.v; load(); } });
@@ -782,10 +792,12 @@
     var q = list.rows[+b.dataset.i], i = nearest(q.t0); if (i !== ST.at) { ST.at = i; load.keep = q; load(); }
     pick(q); stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; Q = { lon: q.lon, lat: q.y, z: Math.max(Q.z, 3) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
   });
-  Promise.all(["hours", "ahead"].map(function (n) { return fetch(ROOT + n + ".json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function (e) { if (n === "hours") throw e; return null; }); })).then(function (m) {
-    IDX = m[0]; AHEAD = m[1]; HOURS = IDX.layers.expected;
-    if (!AHEAD || !AHEAD.hours.some(function (x) { return ms(x[0]) > Date.now(); })) { ST.tab = "check"; $("tabs").hidden = true; }   // no forecast to show
-    fit(); look(); current(); $(globe() ? "zfit" : "zus").click(); load();
+  Promise.all(["hours", "ahead", "west"].map(function (n) { return fetch(ROOT + n + ".json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function (e) { if (n === "hours") throw e; return null; }); })).then(function (m) {
+    var due = function (f) { return f && f.hours.some(function (x) { return ms(x[0]) > Date.now(); }) ? f : null; };
+    IDX = m[0]; AHEAD = due(m[1]); WEST = due(m[2]); HOURS = IDX.layers.expected;
+    if (!AHEAD) { ST.tab = "check"; $("tabs").hidden = true; }   // no forecast to show
+    if (west() && (!ahead() || !WEST)) ST.view = waves() ? "wave" : "us";
+    fit(); look(); current(); centre(); load();
   }).catch(function () { $("lede").textContent = "The maps could not be loaded. Reload the page to try again."; });
   fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
     GEO = { raw: w, land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; B.z = 0; draw();

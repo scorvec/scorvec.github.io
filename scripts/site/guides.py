@@ -200,7 +200,7 @@ GUIDES = [
         title="Turbulence forecast: how it is made and judged",
         page="/aviation.html",
         name="turbulence forecast page",
-        desc="How the clear-air turbulence forecast is made and judged: the IFS and HRRR indices, what the shades mean out to 48 "
+        desc="How the clear-air turbulence forecast is made and judged: the IFS, HRRR and RRFS indices, what the shades mean out to 48 "
         "hours, pilot reports and measured EDR, what counts as expected or a surprise, and the likely causes.",
     ),
     dict(
