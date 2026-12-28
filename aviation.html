@@ -33,7 +33,7 @@
   .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4rem; margin: 0 0 0.6rem; }
   .ctl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
   .ctl .cl { color: var(--muted); font-size: 0.95rem; }
-  .ctl > .slide[hidden] { display: none; } .slide { flex: 1 1 260px; } .slide input { flex: 1; min-width: 120px; accent-color: var(--accent); height: 2rem; } .slide output { font-weight: 600; min-width: 13.5rem; }
+  .ctl > [hidden] { display: none; } .slide { flex: 1 1 260px; } .slide input { flex: 1; min-width: 120px; accent-color: var(--accent); height: 2rem; } .slide output { font-weight: 600; min-width: 13.5rem; }
   .stage { position: relative; }
   .map { position: relative; height: clamp(380px, calc(100svh - 470px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
   .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -290,6 +290,7 @@
 <p class="lede" id="lede">Turbulence reported by aircraft, set against the forecast made hours earlier.</p>
 <div class="tiles" id="tiles"></div>
 <div class="ctl">
+  <div><span class="cl" id="l-view">Forecast</span><span class="pills" id="views" role="group" aria-labelledby="l-view"><button type="button" data-v="us" aria-pressed="true">US: HRRR + IFS</button><button type="button" data-v="world" aria-pressed="false">World: IFS</button></span></div>
   <div class="slide"><input type="range" id="end" min="0" step="1" aria-label="Time on the map"><output id="endout"></output></div>
   <div><span class="cl" id="l-fl">Height</span><span class="pills" id="heights" role="group" aria-labelledby="l-fl"></span></div>
   <div><span class="cl" id="l-why">Cause</span><span class="pills" id="whys" role="group" aria-labelledby="l-why"></span></div>
@@ -308,17 +309,17 @@
 <h2 id="listh">The surprises</h2>
 <div class="wrap"><table id="list"></table></div>
 <button type="button" class="all" id="all" hidden></button>
-<p class="fine">Sources: pilot reports, NOAA Aviation Weather Center; measured turbulence, NOAA MADIS, open to the public after 48 hours; forecast, ECMWF open data (IFS control), turbulence indices computed here; lightning, NOAA GOES-R mappers. Map: Natural Earth. Not for flight planning.</p>
+<p class="fine">Sources: pilot reports, NOAA Aviation Weather Center; measured turbulence, NOAA MADIS, open to the public after 48 hours; forecasts, ECMWF open data (IFS control) and NOAA HRRR, turbulence indices computed here; lightning, NOAA GOES-R mappers. Map: Natural Earth. Not for flight planning.</p>
 </main>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d", { alpha: false }), box = $("map"), pop = $("pop");
   var ROOT = "https://scorvec-store.b-cdn.net/assets/aviation/", STEP = 108e5, IDX = null, GEO = null, HOURS = [], got = {}, D = null, SHADE = null, shown = [], picked = null;
-  var ST = { at: 0, h: -1, why: "", all: false };
+  var ST = { at: 0, h: -1, why: "", all: false, view: (/[?&]view=(world|wave)\b/.exec(location.search) || [0, "us"])[1] };
   // the verdicts on a report, by the forecast's share of the sky at least as rough: moderate or worse in flagged air, in
   // the air next to it, outside both; and none or light in flagged air
-  var SAID = [["Expected", "in the roughest 5% of the sky"], ["Partly expected", "in the next 15%"], ["Surprises", "outside the roughest 20%"], ["Smoother than forecast", "none or light found"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
+  var SAID = [["Expected", "roughest 5% of the sky within 75 km"], ["Partly expected", "next 15% within 75 km"], ["Surprises", "neither within 75 km"], ["Smooth all the same", "roughest 5% within 75 km"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
   var WHY = { storm: "Thunderstorm near", said: "Mountain wave", hills: "Possible mountain wave", shear: "Strong wind shear", "": "No clear cause" }, CHIP = [["", "All"], ["storm", "Thunderstorm"], ["wave", "Mountain wave"], ["shear", "Wind shear"], ["none", "No clear cause"]];
   var GRADE = ["No turbulence", "Light", "Light to moderate", "Moderate", "Moderate to severe", "Severe", "Extreme"];
 
@@ -390,18 +391,18 @@
   function shade(img, d) {
     var w = img.naturalWidth, n = d.levels.length, h = img.naturalHeight / n, a = document.createElement("canvas"), c = a.getContext("2d", { willReadFrequently: true });
     a.width = w; a.height = img.naturalHeight; c.drawImage(img, 0, 0); var p = c.getImageData(0, 0, w, h * n).data;
-    var top = my(d.lat[0]), low = my(d.lat[0] + d.lat[1] * (h - 1)), out = document.createElement("canvas"), X = 2 * w, Y = Math.round((low - top) * X);
+    var top = my(d.lat[0]), low = my(d.lat[0] + d.lat[1] * (h - 1)), out = document.createElement("canvas"), all = w * d.lon[1] > 359, left = all ? 0 : mx(d.lon[0]), wide = all ? 1 : (w - 1) * d.lon[1] / 360, X = 2 * w, Y = Math.round((low - top) * X / wide);
     out.width = X; out.height = Y; var o = out.getContext("2d"), im = o.createImageData(X, Y), q = im.data, cut = TONE.map(function (t) { return -Math.log10(t[0]) * d.steps; });
     var at = function (j, i) { var m = 0; for (var k = 0; k < n; k++) if (ST.h < 0 || k === ST.h) m = Math.max(m, p[4 * ((k * h + j) * w + i % w)]); return m; };
     for (var y = 0; y < Y; y++) {
-      var lat = Math.atan(Math.sinh((0.5 - top - (y + 0.5) / X) * 2 * Math.PI)) * 180 / Math.PI, j = Math.max(0, Math.min(h - 1.001, (lat - d.lat[0]) / d.lat[1])), j0 = Math.floor(j), fj = j - j0;
+      var lat = Math.atan(Math.sinh((0.5 - top - (y + 0.5) / X * wide) * 2 * Math.PI)) * 180 / Math.PI, j = Math.max(0, Math.min(h - 1.001, (lat - d.lat[0]) / d.lat[1])), j0 = Math.floor(j), fj = j - j0;
       for (var x = 0; x < X; x++) {
-        var i = ((x + 0.5) / X * 360 - 180 - d.lon[0] + 720) % 360 / d.lon[1], i0 = Math.floor(i), fi = i - i0;
+        var i = (((x + 0.5) / X * wide + left) * 360 - 180 - d.lon[0] + 720) % 360 / d.lon[1], i0 = Math.floor(i), fi = i - i0;
         var v = (1 - fj) * ((1 - fi) * at(j0, i0) + fi * at(j0, i0 + 1)) + fj * ((1 - fi) * at(j0 + 1, i0) + fi * at(j0 + 1, i0 + 1)), e = 4 * (y * X + x);
         for (var t = TONE.length - 1; t >= 0; t--) if (v >= cut[t]) { q[e] = TONE[t][1]; q[e + 1] = TONE[t][2]; q[e + 2] = TONE[t][3]; q[e + 3] = 185; break; }
       }
     }
-    o.putImageData(im, 0, 0); return { cv: out, top: top, h: Y / X };
+    o.putImageData(im, 0, 0); return { cv: out, left: left, top: top, w: wide, h: Y / X * wide };
   }
   function base() {
     var dpr = window.devicePixelRatio || 1, s = world * V.z, k = Math.max(1.1, Math.min(2, Math.sqrt(9e6 / (W * H * dpr * dpr)))), b = B.cv, c = b.getContext("2d", { alpha: false });
@@ -415,7 +416,7 @@
       if (GEO) {
         c.setTransform(dpr * s, 0, 0, dpr * s, dpr * left, dpr * top);
         c.fillStyle = "#f6f4ee"; c.fill(GEO.land, "evenodd"); c.fillStyle = "#dfe8ee"; c.fill(GEO.lakes);
-        if (SHADE) c.drawImage(SHADE.cv, 0, SHADE.top, 1, SHADE.h);
+        if (SHADE) c.drawImage(SHADE.cv, SHADE.left, SHADE.top, SHADE.w, SHADE.h);
         c.strokeStyle = "#a9a497"; c.lineWidth = 0.8 / s; c.stroke(GEO.land);
         if (V.z > 2.5) { c.strokeStyle = "#d3cfc4"; c.stroke(GEO.states); }
         c.strokeStyle = "#8f8a7e"; c.lineWidth = 0.9 / s; c.stroke(GEO.borders);
@@ -462,10 +463,10 @@
     pop.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + "px"; pop.style.top = (y - h - 20 > 6 ? y - h - 20 : Math.min(H - h - 6, y + 20)) + "px";
   }
   function title(q) { return q.kind === "e" ? "Measured, EDR " + q.value.toFixed(2) : GRADE[q.value] + (q.value ? " turbulence" : ""); }
-  function sky(q) { return q.share <= 0.05 ? "In the roughest " + (q.share < 0.01 ? "1" : Math.ceil(q.share * 100)) + "% of the sky" : q.share <= 0.2 ? "In the roughest " + Math.ceil(q.share * 100) + "%" : Math.round(q.share * 100) + "% of the sky looked as rough"; }
+  function sky(s) { return s <= 0.2 ? "In the roughest " + Math.max(1, Math.ceil(s * 100)) + "% of the " + (globe() ? "" : "US ") + "sky" : Math.round(s * 100) + "% of the " + (globe() ? "" : "US ") + "sky looked as rough"; }
   function pick(q) {
     picked = q;
-    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smoother than forecast"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>" + esc(plane(q)) + "<br>Forecast: " + sky(q).replace(/^In/, "in") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot") + "</span>";
+    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smooth in flagged air"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>" + esc(plane(q)) + "<br>Forecast there: " + sky(q.here).replace(/^In/, "in") + (q.v < 3 && q.share < q.here ? "<br>Within 75 km: " + sky(q.share).replace(/^In/, "in") : "") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot") + "</span>";
     draw();
   }
   function zoom(f, px, py) {
@@ -548,10 +549,15 @@
   function read(h) { // an hour's reports with their verdicts
     return got[h] = got[h] || fetch(ROOT + "expected/" + h + ".json?v=" + IDX.made.replace(/\D/g, "")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
       var t = ms(h);
-      d.reports = d.rows.map(function (r) {
+      var judged = function (r, here, near) { // by the forecast within reach of the report
         var bad = r[7] === "p" ? r[8] >= 3 : r[8] >= 0.2, calm = r[7] === "p" ? r[8] <= 1 : r[8] < 0.1;
-        return { t0: t + r[0] * 6e4, X: mx(r[2]), Y: my(r[1]), y: r[1], lon: r[2], fl: r[3], k: r[4], share: r[5], why: r[6], kind: r[7], value: r[8], a: r[9], sev: r[7] === "p" ? r[8] >= 4 : r[8] >= 0.45,
-          v: bad ? r[5] <= d.flag ? 0 : r[5] <= d.raised ? 1 : 2 : calm && r[5] <= d.flag ? 3 : -1 };
+        return { t0: t + r[0] * 6e4, X: mx(r[2]), Y: my(r[1]), y: r[1], lon: r[2], fl: r[3], k: r[4], share: near, here: here, why: r[6], kind: r[7], value: r[8], a: r[9], sev: r[7] === "p" ? r[8] >= 4 : r[8] >= 0.45,
+          v: bad ? near <= d.flag ? 0 : near <= d.raised ? 1 : 2 : calm && here <= d.flag ? 3 : -1, calm: calm };
+      };
+      d.both = { world: d.rows.map(function (r) { return judged(r, r[5], r[10]); }), us: [], wave: [] };
+      if (d.area) d.rows.forEach(function (r) { // the two models' share and the mountain waves', each there and nearby
+        if (r.length < 15) return;
+        d.both.us.push(judged(r, r[11], r[12])); if (r[6] === "said" && r[13] !== null) d.both.wave.push(judged(r, r[13], r[14]));
       });
       return d;
     }).catch(function () { delete got[h]; return null; });
@@ -562,6 +568,7 @@
     all.forEach(function (q) { var c = [Math.floor(q.y), Math.floor(q.lon), q.k, Math.round(q.t0 / STEP)].join(), was = by[c], r = q.v < 0 ? 1 : q.v === 3 ? 0 : 2 + q.sev; if (!was || r > was.r) by[c] = { r: r, q: q }; });
     return Object.keys(by).map(function (c) { return by[c].q; });
   }
+  function globe() { return ST.view === "world"; }
   var turn = 0;
   function load() {
     var h = HOURS[ST.at], mine = ++turn; $("end").value = ST.at; $("endout").textContent = span(ms(h));
@@ -570,36 +577,44 @@
       if (mine !== turn) return;
       D = all[all.length - 1]; picked = load.keep || null; load.keep = null; SHADE = null; B.z = 0;
       if (!D) { shown = []; draw(); return; }
-      load.day = [].concat.apply([], all.filter(Boolean).map(function (d) { return d.reports; })); load.hours = 3 * last.length;
+      load.day = [].concat.apply([], all.filter(Boolean).map(function (d) { return d.both[ST.view]; })); load.hours = 3 * last.length;
       $("heights").innerHTML = [["-1", "All"]].concat(D.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; })).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === ST.h) + "\">" + b[1] + "</button>"; }).join("");
       $("whys").innerHTML = CHIP.map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (b[0] === ST.why) + "\">" + b[1] + "</button>"; }).join("");
-      shown = D.reports.filter(wanted).sort(function (a, b) { var o = [1, 2, 3, 0]; return o[a.v] - o[b.v] || a.sev - b.sev; });
+      shown = D.both[ST.view].filter(wanted).sort(function (a, b) { var o = [1, 2, 3, 0]; return o[a.v] - o[b.v] || a.sev - b.sev; });
       tiles(); key(); list(); draw();
       var img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = function () { if (mine === turn) { SHADE = shade(img, D); B.z = 0; draw(); } };
-      img.src = ROOT + "expected/" + h + ".png?v=" + IDX.made.replace(/\D/g, "");
+      img.onload = function () { if (mine === turn) { SHADE = shade(img, globe() ? D : { levels: D.levels, steps: D.steps, lat: D.area.lat, lon: D.area.lon }); B.z = 0; draw(); } };
+      if (globe() || D.area) img.src = ROOT + (globe() ? "expected" : ST.view) + "/" + h + ".png?v=" + IDX.made.replace(/\D/g, "");
     });
   }
   function tiles() {
     var all = once(load.day.filter(function (q) { return ST.h < 0 || q.k === ST.h; })), n = [0, 1, 2, 3].map(function (v) { return all.filter(function (q) { return q.v === v; }).length; }), bad = n[0] + n[1] + n[2];
-    var flagged = all.filter(function (q) { return q.share <= 0.05; }).length;
-    $("tiles").innerHTML = SAID.map(function (t, v) { return "<div class=\"tile v" + v + "\"><b>" + t[0] + "</b><strong>" + (v < 3 ? pct(n[v], bad) : pct(n[3], flagged)) + "</strong><span>" + (v < 3 ? n[v].toLocaleString("en-US") + " of " + bad.toLocaleString("en-US") + " rough patches: " : n[3].toLocaleString("en-US") + " of " + flagged.toLocaleString("en-US") + " flagged patches flown: ") + t[1] + "</span></div>"; }).join("");
-    $("lede").textContent = "Aircraft reports at flight level 200 and above, against the forecast made 3 to 14 hours earlier. Totals: the " + load.hours + " hours to " + clock(ms(HOURS[ST.at]) + STEP / 2) + " UTC on " + day(ms(HOURS[ST.at]) + STEP / 2) + ".";
+    var calm = all.filter(function (q) { return q.calm; }), beside = calm.filter(function (q) { return q.share <= 0.05; }).length;
+    $("tiles").innerHTML = SAID.map(function (t, v) { return "<div class=\"tile v" + v + "\"><b>" + t[0] + "</b><strong>" + (v < 3 ? pct(n[v], bad) : pct(beside, calm.length)) + "</strong><span>" + (v < 3 ? n[v].toLocaleString("en-US") + " of " + bad.toLocaleString("en-US") + " rough patches: " : beside.toLocaleString("en-US") + " of " + calm.length.toLocaleString("en-US") + " smooth patches: ") + t[1] + "</span></div>"; }).join("");
+    $("lede").textContent = "Aircraft reports at flight level 200 and above, " + (globe() ? "against the IFS forecast" : ST.view === "wave" ? "of mountain waves, as their pilots named them, against the mountain wave forecast" : "against a forecast from the HRRR and IFS together") + ", made 3 to 14 hours earlier. Totals: the " + load.hours + " hours to " + clock(ms(HOURS[ST.at]) + STEP / 2) + " UTC on " + day(ms(HOURS[ST.at]) + STEP / 2) + ".";
     var rough = all.filter(function (q) { return q.v >= 0 && q.v < 3; }), why = [["Strong wind shear", ["shear"]], ["Mountain wave, named or possible", ["said", "hills"]], ["Thunderstorm near", ["storm"]], ["No clear cause", [""]]].map(function (w) { return [w[0], rough.filter(function (q) { return w[1].indexOf(q.why) >= 0; })]; });
-    $("causes").innerHTML = rough.length ? "<h2>What was behind it</h2><div class=\"cause\">" + why.map(function (w) { return "<span>" + w[0] + "</span><i>" + [0, 1, 2].map(function (v) { var c = w[1].filter(function (q) { return q.v === v; }).length; return c ? "<u style=\"width:" + (100 * c / rough.length).toFixed(1) + "%;background:" + HUE[v] + "\"></u>" : ""; }).join("") + "</i><b>" + pct(w[1].length, rough.length) + "</b>"; }).join("") + "</div>" : "";
+    $("causes").innerHTML = rough.length && ST.view !== "wave" ? "<h2>What was behind it</h2><div class=\"cause\">" + why.map(function (w) { return "<span>" + w[0] + "</span><i>" + [0, 1, 2].map(function (v) { var c = w[1].filter(function (q) { return q.v === v; }).length; return c ? "<u style=\"width:" + (100 * c / rough.length).toFixed(1) + "%;background:" + HUE[v] + "\"></u>" : ""; }).join("") + "</i><b>" + pct(w[1].length, rough.length) + "</b>"; }).join("") + "</div>" : "";
   }
   function svg(q, s) { var c = document.createElement("canvas"); c.width = c.height = 52; var x = c.getContext("2d"); x.scale(2, 2); sign(x, 13, 13, q, s); return "<img alt=\"\" width=\"26\" height=\"26\" src=\"" + c.toDataURL() + "\">"; }
   function key() {
-    $("key").innerHTML = "<div class=\"bar\">Forecast: share of the sky as rough" + (ST.h < 0 ? ", roughest height" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>" + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div></div>" + [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: in the roughest 5%", "Partly expected: 5 to 20%", "A surprise: outside both"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (D.reports.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "");
+    $("key").innerHTML = "<div class=\"bar\">" + (ST.view === "wave" ? "Mountain waves" : "Forecast") + ": share of the " + (globe() ? "sky" : "US sky") + " as rough" + (ST.h < 0 ? ", roughest height" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>" + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div></div>" + [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: roughest 5% within 75 km", "Partly expected: next 15% within 75 km", "A surprise: neither"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (D.both[ST.view].some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "");
   }
   function list() {
     var top = load.day.filter(function (q) { return q.v === 2 && wanted(q); }).sort(function (a, b) { return b.sev - a.sev || b.share - a.share; }), n = ST.all ? Math.min(top.length, 200) : 10;
     list.rows = top; $("listh").textContent = top.length ? "The surprises, severe first" : "No surprises in these hours";
-    $("list").innerHTML = top.length ? "<thead><tr><th>Report</th><th>Height</th><th>Time (UTC)</th><th class=\"g\">Place</th><th>Forecast</th><th class=\"g\">Likely cause</th></tr></thead><tbody>" + top.slice(0, n).map(function (q, i) {
-      return "<tr class=\"v" + (q.sev ? 2 : 1) + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + title(q) + "</button>" + "<span class=\"ac\">" + esc(plane(q)) + "</span></td><td class=\"n\">" + level(q) + "</td><td class=\"n\">" + day(q.t0) + ", " + clock(q.t0) + "</td><td class=\"n g\">" + Math.abs(q.y).toFixed(1) + "\u00b0N, " + Math.abs(q.lon).toFixed(1) + "\u00b0" + (q.lon < 0 ? "W" : "E") + "</td><td>" + sky(q) + "</td><td class=\"g\">" + WHY[q.why] + "</td></tr>";
+    $("list").innerHTML = top.length ? "<thead><tr><th>Report</th><th>Height</th><th>Time (UTC)</th><th class=\"g\">Place</th><th>Forecast within 75 km</th><th class=\"g\">Likely cause</th></tr></thead><tbody>" + top.slice(0, n).map(function (q, i) {
+      return "<tr class=\"v" + (q.sev ? 2 : 1) + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + title(q) + "</button>" + "<span class=\"ac\">" + esc(plane(q)) + "</span></td><td class=\"n\">" + level(q) + "</td><td class=\"n\">" + day(q.t0) + ", " + clock(q.t0) + "</td><td class=\"n g\">" + Math.abs(q.y).toFixed(1) + "\u00b0N, " + Math.abs(q.lon).toFixed(1) + "\u00b0" + (q.lon < 0 ? "W" : "E") + "</td><td>" + sky(q.share) + "</td><td class=\"g\">" + WHY[q.why] + "</td></tr>";
     }).join("") + "</tbody>" : "";
     $("all").hidden = top.length <= 10; $("all").textContent = ST.all ? "Show the first 10" : "Show " + (top.length > 200 ? "the first 200 of " : "all ") + top.length;
   }
+  function look() { // the view's button; its reports have one cause where it is the waves'
+    [].forEach.call($("views").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.view)); }); $("whys").parentNode.hidden = ST.view === "wave";
+  }
+  $("views").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.dataset.v === ST.view) return;
+    var was = globe(); ST.view = b.dataset.v; if (ST.view === "wave") ST.why = "";
+    history.replaceState(null, "", ST.view === "us" ? location.pathname : "?view=" + ST.view); look(); if (was !== globe()) $(globe() ? "zfit" : "zus").click(); load();
+  });
   $("heights").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.h = +b.dataset.v; load(); } });
   $("whys").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.why = b.dataset.v; load(); } });
   $("end").addEventListener("input", function () { ST.at = +$("end").value; load(); });
@@ -610,7 +625,7 @@
     pick(q); stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
   });
   fetch(ROOT + "hours.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
-    IDX = m; HOURS = m.layers.expected; $("end").max = ST.at = HOURS.length - 1; while (ST.at && ms(HOURS[ST.at]) + STEP / 2 > Date.parse(m.made)) ST.at -= 1; fit(); $("zus").click(); load();
+    IDX = m; HOURS = m.layers.expected; $("end").max = ST.at = HOURS.length - 1; while (ST.at && ms(HOURS[ST.at]) + STEP / 2 > Date.parse(m.made)) ST.at -= 1; fit(); look(); $(globe() ? "zfit" : "zus").click(); load();
   }).catch(function () { $("lede").textContent = "The reports could not be loaded. Reload the page to try again."; });
   fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
     GEO = { land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; B.z = 0; draw();

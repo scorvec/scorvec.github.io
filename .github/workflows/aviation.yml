@@ -18,6 +18,10 @@ on:
         description: "Also redraw the homepage card picture"
         type: boolean
         default: false
+      again:
+        description: "Make the maps and verdicts of every hour again, after a change to a blend"
+        type: boolean
+        default: false
       sky:
         description: "Instead: how much of the sky is as rough as a score, from this many hours of the two winters"
         default: ""
@@ -77,6 +81,9 @@ jobs:
           PILOT: ${{ inputs.pilot || '4' }}
           MADIS: ${{ inputs.madis || '8' }}
         run: python -u scripts/aviation/reports.py assets/aviation --pilot "$PILOT" --madis "$MADIS" || echo "::warning::no pilot reports read"
+      - name: Every hour again
+        if: ${{ inputs.again }}
+        run: rm -r assets/aviation/us assets/aviation/wave assets/aviation/expected
       - name: The two-model forecast over the United States
         run: python -u scripts/aviation/hybrid.py hours assets/aviation 2> >(grep -v ECCODES >&2)
       - name: Set them against the forecast

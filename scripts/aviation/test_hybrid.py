@@ -27,26 +27,29 @@ def test_fine_part():
     raw = air()
     c = raw["zs"].shape[0] // 2 // M.THIN * M.THIN
     whole = H.air({k: v[:, None] if v.ndim == 3 else v[None] for k, v in raw.items()}, 0)
-    f = {k: whole[k].astype(np.float32) for k in ("u", "v", "tke", "z", "p", "theta")}
+    f = {k: whole[k].astype(np.float32) for k in ("u", "v", "tke", "w", "z", "p", "theta")}
     _, half = Y.halves(BLEND)
     with ThreadPoolExecutor(2) as pool:
-        got = Y.fine_part(f, half, BLEND["fine"], pool)[:, c // M.THIN, c // M.THIN]
+        got, strong = (a[:, c // M.THIN, c // M.THIN] for a in Y.fine_part(f, half, BLEND, pool))
     s = slice(c - H.HALF, c + H.HALF + 1)
     box = H.air({k: v[:, None, s, s] if v.ndim == 3 else v[None, s, s] for k, v in raw.items()}, 0)
-    want = np.full(got.size, -np.inf)
+    want, waves = np.full((2, got.size), -np.inf)
     for fl in Y.FLS:
         h = H.above_sea(box, dict(kind=2, alt=30.48 * fl))
         every = dict(zip(H.NAMES, H.measures(box, h)))
         v = np.array([every[f"{n}_max"] for n in Y.FINE])
         k = np.searchsorted(E.edges(), fl, side="right") - 1
-        want[k] = max(want[k], E.total(v, BLEND["fine"][:, min(int(h // H.BAND), H.BANDS - 1)], half))
+        b = min(int(h // H.BAND), H.BANDS - 1)
+        want[k] = max(want[k], E.total(v, BLEND["fine"][:, b], half))
+        waves[k] = max(waves[k], E.rarity(np.interp(every["wsd"], BLEND["wsd"][b], E.QUANTILES, left=0.0)))
     assert np.allclose(got, want, atol=0.15), (got, want)
+    assert np.allclose(strong, waves, atol=0.1), (strong, waves)
 
 
 def test_wave():
-    """rougher ground under the same air raises the wave's total, and rougher air over the same ground"""
-    ground = np.array([1.0, 500.0, 5000.0])
-    low, high = (Y.wave(np.full((5, 3), a), ground, BLEND) for a in (-3.0, 1.0))
+    """stronger waves in the same air raise the total, and rougher air with the same waves"""
+    strong = np.array([0.1, 1.0, 2.0])
+    low, high = (Y.wave(np.full((5, 3), a), strong, BLEND) for a in (-3.0, 1.0))
     assert (np.diff(low) > 0).all() and (high > low).all()
 
 
@@ -57,10 +60,10 @@ def test_beside():
     picture[:, x - 50 : x + 50] = 1
     picture[2 * Y.LAT.size + y, x] = 2 * E.STEPS
     share, area = Y.share(picture)
-    two = [share], area, Y.LAT, Y.LON
+    two = [share, share], [area, area & (Y.LON[x] - 2 < Y.LON)], Y.LAT, Y.LON
     at = lambda lon, k=2: E.beside(two, E.edges(), k, dict(lat=40.0, lon=lon, fl=320))  # noqa: E731
-    assert at(-100.0) == [0.01, 0.01] and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
-    assert at(-103.0)[1] > 0.9 and at(-120.0) == [] and at(10.0) == []
+    assert at(-100.0) == [0.01] * 4 and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
+    assert at(-103.0)[1] > 0.9 and at(-103.0)[2:] == [None, None] and at(-120.0) == [] and at(10.0) == []
 
 
 if __name__ == "__main__":

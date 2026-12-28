@@ -237,7 +237,7 @@ def nearby(share, edges, k, y, x, fl, lat):
 
 
 def second(out, valid):
-    """The shares of the sky of the two-model maps of an hour [(layer, lat, lon)], their area and grid; None before
+    """The shares of the sky of the two-model maps of an hour [(layer, lat, lon)], their areas and grid; None before
     hybrid.py has made them."""
     import hybrid
     from PIL import Image
@@ -246,16 +246,21 @@ def second(out, valid):
     if not all(f.exists() for f in files):
         return None
     shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
-    return shares, areas[0], hybrid.LAT, hybrid.LON
+    return shares, areas, hybrid.LAT, hybrid.LON
 
 
 def beside(two, tops, k, r):
-    """The two-model shares at a report and within reach of it, map by map; nothing outside the area."""
-    shares, area, lat, lon = two
+    """The two-model shares at a report and within reach of it, map by map; nothing outside the area,
+    none for the waves off the hills."""
+    shares, areas, lat, lon = two
     y, x = (round(float((v - a[0]) / (a[1] - a[0]))) for v, a in ((r["lat"], lat), (r["lon"], lon)))
-    if not (0 <= y < lat.size and 0 <= x < lon.size and area[y, x]):
+    if not (0 <= y < lat.size and 0 <= x < lon.size and areas[0][y, x]):
         return []
-    return [round(v, 4) for s in shares for v in (float(s[k, y, x]), nearby(s, tops, k, y, x, r["fl"], lat))]
+    got = []
+    for s, area in zip(shares, areas):
+        here = (float(s[k, y, x]), nearby(s, tops, k, y, x, r["fl"], lat)) if area[y, x] else ()
+        got += [round(v, 4) for v in here] or [None, None]
+    return got
 
 
 def hour(out, valid, blend):

@@ -310,14 +310,20 @@
 
 <section id="verdicts">
 <h2>Expected, partly expected, surprise</h2>
-<p>The forecast is one index, and what counts is its rank: how much of the sky at that height, between 20 and 62&deg;N, looks at least as rough in an ordinary winter hour.</p>
+<p>The forecast is one index, and what counts is its rank: how much of the sky at that height looks at least as rough in an ordinary winter hour. In the US view that is the sky over the United States and its surroundings; in the world view, all of it between 20 and 62&deg;N. So one place can have different shares in different views.</p>
 <ul>
-<li><b>Expected:</b> moderate or worse turbulence in the roughest 5&nbsp;% of the sky (flagged air).</li>
-<li><b>Partly expected:</b> in the next 15&nbsp;%.</li>
-<li><b>Surprise:</b> anywhere else.</li>
-<li><b>Smoother than forecast:</b> a report of none or light in flagged air.</li>
+<li><b>Expected:</b> moderate or worse turbulence with air among the roughest 5&nbsp;% of the sky (flagged air) within 75&nbsp;km and 2,000&nbsp;ft.</li>
+<li><b>Partly expected:</b> with air among the next 15&nbsp;% within that distance.</li>
+<li><b>Surprise:</b> with neither.</li>
+<li><b>Smooth all the same:</b> of the patches where only light turbulence or none was reported, the share with flagged air within that distance.</li>
 </ul>
 <p>The shares are those of an average winter hour, so in a rough spell more than 5&nbsp;% of the sky is flagged and in a quiet one less. The map&rsquo;s five shades mark the roughest 20, 10, 5, 2 and 1&nbsp;% of the sky, so everything from the third shade up is flagged. With all heights shown, it takes the roughest of them at each place, so it shades air that is flagged at any of them, which covers much more of it; choosing one height shows that layer alone. The totals cover the 24 hours up to the time chosen. Reports of one patch of air, a degree of latitude and longitude across, at one height and within three hours, count once, as the worst of them.</p>
+</section>
+
+<section id="near">
+<h2>Why 75 km and 2,000 ft</h2>
+<p>A pilot reports after the bumps, and the place, height and time given are rounded or remembered, so a report can lie beside the air it describes. A forecast zone can be right in kind and slightly off in place, and the forecast hours are three apart, so the air has moved by up to an hour and a half. A rough report just outside a zone is a near miss, not a surprise. The distance is a judgement, about 40 nautical miles, not a measured error. A click on a report gives the forecast at the very place as well.</p>
+<p>The allowance makes any forecast look better, because more of the sky lies near a zone than in one. That is why smooth reports are held to the same distance: the forecast has skill only as far as &ldquo;expected&rdquo; is clearly larger than &ldquo;smooth all the same&rdquo;. From 24 to 27 December 2026, in the world view, the allowance raised the share of severe pilot reports with flagged air from 64 to 95&nbsp;%, of moderate ones from 48 to 75&nbsp;% and of smooth ones from 20 to 43&nbsp;%.</p>
 </section>
 
 <section id="reports">
@@ -328,13 +334,14 @@
 
 <section id="smooth">
 <h2>Why no false alarm rate</h2>
-<p>Most flights through smooth air say nothing, and many avoid air that is forecast rough, or that others have reported. So flagged air without a report is not a false alarm; it is unknown. &ldquo;Smoother than forecast&rdquo; counts only the flagged patches an aircraft did report on. Pilots report bumps more readily than calm, while the instruments report both, so the share is higher where measurements are included.</p>
+<p>Most flights through smooth air say nothing, and many avoid air that is forecast rough, or that others have reported. So flagged air without a report is not a false alarm; it is unknown. &ldquo;Smooth all the same&rdquo; counts only the patches an aircraft did report on. Pilots report bumps more readily than calm, while the instruments report both, so it changes in character where measurements are included. On the map a grey mark is a smooth report in flagged air itself.</p>
 </section>
 
 <section id="forecast">
-<h2>The forecast</h2>
-<p>ECMWF&rsquo;s IFS control forecast at 0.25&deg;, from its open data. From its winds and temperatures come the usual indices of clear-air turbulence, among them wind shear, deformation, the Richardson number (how close stratified air is to overturning) and measures of mountain waves. They are combined in one blend, fitted to what airliners measured over two winters, 2024/25 and 2025/26. The ranks come from 90 forecast hours of those winters.</p>
-<p>Over the United States in those winters, away from thunderstorms, the roughest 5&nbsp;% of the sky held about 65&nbsp;% of severe and 35&nbsp;% of moderate pilot reports, but about 6&nbsp;% of ordinary flights; the roughest 20&nbsp;% held about 85&nbsp;%, 70&nbsp;% and 23&nbsp;%. These are the same winters the blend was fitted to, so new ones can do somewhat worse. It has not been tested in summer, and it knows nothing of thunderstorms.</p>
+<h2>The two forecasts</h2>
+<p><b>World: IFS.</b> ECMWF&rsquo;s IFS control forecast at 0.25&deg;, from its open data. From its winds and temperatures come the usual indices of clear-air turbulence, among them wind shear, deformation, the Richardson number (how close stratified air is to overturning) and measures of mountain waves. They are combined in one blend, fitted to what airliners measured over two winters, 2024/25 and 2025/26. The ranks come from 90 forecast hours of those winters.</p>
+<p><b>US: HRRR + IFS.</b> The same indices with five more from NOAA&rsquo;s 3&nbsp;km HRRR model, read on its own levels, which follow the ground: turbulent energy, the Richardson number, wind shear, deformation, and shear times deformation. It is fitted to the same measurements. On days left out of the fit, a random moderate or worse measurement ranked above a random ordinary flight 92.6&nbsp;% of the time, against 90.7&nbsp;% for the IFS alone and 50&nbsp;% for chance; for severe pilot reports it was 91.7 against 90.3&nbsp;%. The HRRR alone was no better than the IFS. On the first four days of this page, 24 to 27 December 2026, with each flagging the same share of the sky, the two together ranked a severe pilot report above a smooth one 85&nbsp;% of the time and the IFS alone 82&nbsp;%. The ranks come from 64 forecast hours.</p>
+<p>For the IFS blend over the United States in those winters, away from thunderstorms, the roughest 5&nbsp;% of the sky itself, without the 75&nbsp;km, held about 65&nbsp;% of severe and 35&nbsp;% of moderate pilot reports, but about 6&nbsp;% of ordinary flights; the roughest 20&nbsp;% held about 85&nbsp;%, 70&nbsp;% and 23&nbsp;%. These are the same winters the blend was fitted to, so new ones can do somewhat worse. Neither has been tested in summer, and neither knows anything of thunderstorms.</p>
 </section>
 
 <section id="causes">
