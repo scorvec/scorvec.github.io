@@ -90,8 +90,8 @@ EXTRA = ("agl", "rough", *(f"{n}_{k}" for n in STORM for k in ("max", "box")))
 
 @dataclass(frozen=True)
 class Grid:
-    """A conformal grid of cells of DX from its first place: Lambert's, true at `true` (N) with `up` (E) upright; the polar
-    stereographic is the one true at 90 N, its cells DX at `at`."""
+    """A conformal grid of cells of dx from its first place: Lambert's, true at `true` (N) with `up` (E) upright; the polar
+    stereographic is the one true at 90 N, its cells dx at `at`."""
 
     nx: int
     ny: int
@@ -100,7 +100,8 @@ class Grid:
     true: float
     up: float
     at: float
-    file: str
+    file: str = ""
+    dx: float = DX
 
     def xy(self, lat, lon):
         n, half = np.sin(np.deg2rad(self.true)), np.pi / 4 - np.deg2rad(lat) / 2
@@ -126,12 +127,13 @@ NX, NY = US.nx, US.ny
 def cell(lat, lon, grid=US):
     """The row and column (fractions) of a place on the grid."""
     (x, y), (x0, y0) = grid.xy(np.asarray(lat, float), np.asarray(lon, float)), grid.xy(grid.lat, grid.lon)
-    return (y - y0) / DX, (x - x0) / DX
+    return (y - y0) / grid.dx, (x - x0) / grid.dx
 
 
-def inside(lat, lon, grid=US):
+def inside(lat, lon, grid=US, edge=HALF):
+    """Whether a place is more than `edge` cells inside the grid."""
     j, i = cell(lat, lon, grid)
-    return (j > HALF) & (j < grid.ny - 1 - HALF) & (i > HALF) & (i < grid.nx - 1 - HALF)
+    return (j > edge) & (j < grid.ny - 1 - edge) & (i > edge) & (i < grid.nx - 1 - edge)
 
 
 def decode(body, grid=US):

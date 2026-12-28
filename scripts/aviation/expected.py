@@ -305,7 +305,7 @@ def second(out, valid):
     got = {}
     for o, _ in maps(out, valid):
         files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in hybrid.MAPS]
-        shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float), hybrid.US) for f in files))
+        shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
         got[o] = shares, areas, hybrid.US.lat, hybrid.US.lon
     return got
 

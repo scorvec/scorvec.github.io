@@ -31,6 +31,12 @@ def test_levels():
     assert all(np.isnan(got[k]) or abs(got[k] - other[k]) < 1e-3 for k in got)
 
 
+def test_north():
+    """the last cell of the northern files, and which of the Rockies they hold"""
+    assert np.allclose(H.cell(63.97977, -93.711435, Y.NORTH), (1104, 1648), atol=1e-2)
+    assert H.inside(52.87, -118.08, Y.NORTH) and not H.inside(51.18, -115.57, Y.NORTH)
+
+
 def test_parts():
     """the levels wanted, lowest first, the ground, and nothing else"""
     text = b"1:0:d=1:HGT:725 mb:6 hour fcst:\n2:10:d=1:TMP:100 mb:x:\n3:30:d=1:TMP:75 mb:x:\n4:40:d=1:HGT:surface:x:\n5:60:d=1:UGRD:30-0 mb above ground:x:"

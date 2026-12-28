@@ -29,14 +29,15 @@ VARS = dict(UGRD="u", VGRD="v", TMP="t", HGT="z", DZDT="w")
 SOURCES = ("hrrr", "thinned", "rrfs")
 WHOLE = ("wsd", "flux")
 NAMES = tuple(f"{s}_{n}" for s in SOURCES for n in (*H.FIELDS, *WHOLE))
+NORTH = H.Grid(1649, 1105, 40.53, -178.571, 90, -150.0, 60.0, dx=2976.0)  # that of the "ak" files
 LOWEST = 4  # the first of hrrr_cases.py's bands of 5,000 ft drawn for the ranks
 
 
-def files(valid, ahead):
-    """The RRFS's file on pressure levels and the one with its ground."""
+def files(valid, ahead, where="conus"):
+    """The RRFS's file on pressure levels and the one with its ground, over the 48 States or the north (`ak`)."""
     run, lead = C.forecast(valid, ahead)
     day = f"{RRFS}/rrfs.{run:%Y%m%d}/{run:%H}/rrfs.t{run:%H}z"
-    return [f"{day}.{kind}.3km.f{lead:03d}.conus.grib2" for kind in ("prslev", "2dfld")]
+    return [f"{day}.{kind}.3km.f{lead:03d}.{where}.grib2" for kind in ("prslev", "2dfld")]
 
 
 def parts(url):

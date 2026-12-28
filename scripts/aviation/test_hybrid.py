@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, PngImagePlugin
 from test_hrrr_maps import air
 
-BLEND = Y.held(Y.US)
+BLEND = Y.held()
 LAT, LON = Y.US.lat, Y.US.lon
 
 
@@ -91,17 +91,6 @@ def test_between():
         Y.coarse = kept
 
 
-def test_areas():
-    """the US map's grid; St Elias, Fairbanks and Dease Lake on Alaska's, Prince George not; each from the cell there"""
-    assert (LAT.size, LON.size) == (331, 771) and np.allclose(LAT[[0, 135]], [53.5, 40.0])
-    j, i, inside = Y.cells(Y.ALASKA)
-    at = lambda a, b: inside[np.abs(Y.ALASKA.lat - a).argmin(), np.abs(Y.ALASKA.lon - b).argmin()]  # noqa: E731
-    assert at(60.3, -140.9) and at(64.8, -147.7) and at(57.0, -130.0) and not at(54.0, -125.0)
-    back = H.cell(60.3, -140.9, H.ALASKA)
-    y, x = np.abs(Y.ALASKA.lat - 60.3).argmin(), np.abs(Y.ALASKA.lon + 140.9).argmin()
-    assert np.allclose(M.THIN * np.array([j[y, x], i[y, x]]), back, atol=2)
-
-
 def test_lowest():
     """a level to spare under FL190, and every level where a summit is above it"""
     p = np.array([9e4, 7e4, 6e4, 5e4, 4e4])[:, None, None] * np.ones((1, 2, 2))
@@ -157,7 +146,7 @@ def test_beside():
     y, x = np.abs(LAT - 40).argmin(), np.abs(LON + 100).argmin()
     picture[:, x - 50 : x + 50] = 1
     picture[2 * LAT.size + y, x] = 2 * E.STEPS
-    share, area = Y.share(picture, Y.US)
+    share, area = Y.share(picture)
     two = [share, share], [area, area & (LON[x] - 2 < LON)], LAT, LON
     at = lambda lon, k=2: E.beside(two, E.edges(), k, dict(lat=40.0, lon=lon, fl=320))  # noqa: E731
     assert at(-100.0) == [0.01] * 4 and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
