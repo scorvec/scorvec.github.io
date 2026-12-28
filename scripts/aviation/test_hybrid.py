@@ -13,7 +13,8 @@ import numpy as np
 from PIL import Image, PngImagePlugin
 from test_hrrr_maps import air
 
-BLEND = Y.held()
+BLEND = Y.held(Y.US)
+LAT, LON = Y.US.lat, Y.US.lon
 
 
 def test_halves():
@@ -69,25 +70,36 @@ def test_reached():
 
 def test_joined():
     """a valley between two parts and a hole in one are filled, open country beyond them is not"""
-    high = np.zeros((Y.LAT.size, Y.LON.size), bool)
+    high = np.zeros((LAT.size, LON.size), bool)
     high[50:250, 100:200] = high[50:250, 220:300] = True
     high[150:155, 240:245] = False
-    got = Y.joined(high)
+    got = Y.joined(high, Y.US)
     assert got[70:230, 100:300].all() and not got[:, :90].any() and not got[:, 310:].any()
 
 
 def test_between():
     """a third of the way from one IFS hour to the next, a third of the way in value"""
-    kept, Y.coarse = Y.coarse, lambda t, _: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)
+    kept, Y.coarse = Y.coarse, lambda t, *_: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)
     try:
-        assert np.isclose(Y.between(3600)[0], 1 / 3) and Y.between(3600)[2]
-        assert Y.between(10800)[0] == 1 and not Y.between(0)[2]
+        assert np.isclose(Y.between(3600, Y.US)[0], 1 / 3) and Y.between(3600, Y.US)[2]
+        assert Y.between(10800, Y.US)[0] == 1 and not Y.between(0, Y.US)[2]
         asked = []
-        Y.coarse = lambda t, ahead: asked.append((t, ahead)) or (np.zeros(1), np.zeros(1), False)
-        Y.between(3600 * 7, 7)
+        Y.coarse = lambda t, _, ahead: asked.append((t, ahead)) or (np.zeros(1), np.zeros(1), False)
+        Y.between(3600 * 7, Y.US, 7)
         assert asked == [(3600 * 6, 6), (3600 * 9, 9)]  # one run's hours
     finally:
         Y.coarse = kept
+
+
+def test_areas():
+    """the US map's grid; St Elias, Fairbanks and Dease Lake on Alaska's, Prince George not; each from the cell there"""
+    assert (LAT.size, LON.size) == (331, 771) and np.allclose(LAT[[0, 135]], [53.5, 40.0])
+    j, i, inside = Y.cells(Y.ALASKA)
+    at = lambda a, b: inside[np.abs(Y.ALASKA.lat - a).argmin(), np.abs(Y.ALASKA.lon - b).argmin()]  # noqa: E731
+    assert at(60.3, -140.9) and at(64.8, -147.7) and at(57.0, -130.0) and not at(54.0, -125.0)
+    back = H.cell(60.3, -140.9, H.ALASKA)
+    y, x = np.abs(Y.ALASKA.lat - 60.3).argmin(), np.abs(Y.ALASKA.lon + 140.9).argmin()
+    assert np.allclose(M.THIN * np.array([j[y, x], i[y, x]]), back, atol=2)
 
 
 def test_second():
@@ -96,7 +108,7 @@ def test_second():
         for n, tags in (("us", ("2026010105", "2026010106")), ("wave", ("2026010106", "2026010107"))):
             (Path(d) / n).mkdir()
             for t in tags:
-                Image.fromarray(np.full((5 * Y.LAT.size, Y.LON.size), 80, np.uint8)).save(Path(d) / n / f"{t}.png")
+                Image.fromarray(np.full((5 * LAT.size, LON.size), 80, np.uint8)).save(Path(d) / n / f"{t}.png")
         got = E.second(Path(d), 1767247200)  # 2026-01-01 06 UTC
         assert list(got) == [0] and np.allclose(got[0][0][0], 0.1)
 
@@ -133,12 +145,12 @@ def test_wanted():
 
 def test_beside():
     """a report reads the picture at its place; none outside the area"""
-    picture = np.zeros((5 * Y.LAT.size, Y.LON.size))
-    y, x = np.abs(Y.LAT - 40).argmin(), np.abs(Y.LON + 100).argmin()
+    picture = np.zeros((5 * LAT.size, LON.size))
+    y, x = np.abs(LAT - 40).argmin(), np.abs(LON + 100).argmin()
     picture[:, x - 50 : x + 50] = 1
-    picture[2 * Y.LAT.size + y, x] = 2 * E.STEPS
-    share, area = Y.share(picture)
-    two = [share, share], [area, area & (Y.LON[x] - 2 < Y.LON)], Y.LAT, Y.LON
+    picture[2 * LAT.size + y, x] = 2 * E.STEPS
+    share, area = Y.share(picture, Y.US)
+    two = [share, share], [area, area & (LON[x] - 2 < LON)], LAT, LON
     at = lambda lon, k=2: E.beside(two, E.edges(), k, dict(lat=40.0, lon=lon, fl=320))  # noqa: E731
     assert at(-100.0) == [0.01] * 4 and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
     assert at(-103.0)[1] > 0.9 and at(-103.0)[2:] == [None, None] and at(-120.0) == [] and at(10.0) == []

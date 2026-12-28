@@ -30,16 +30,20 @@ on:
         description: "With sky: only see whether the last 30 days still fit"
         type: boolean
         default: false
-      sky_us:
-        description: "Instead: the same for the two-model blend over the United States (scripts/aviation/hybrid.py)"
-        type: boolean
-        default: false
+      sky_area:
+        description: "Instead: the same for the two-model blend over an area of scripts/aviation/hybrid.py"
+        type: choice
+        options: ['', us, alaska]
+        default: ''
+      show:
+        description: "With sky_area: only make its maps of these hours (YYYYMMDDHH, UTC, spaces between), as an artifact"
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: aviation-${{ (inputs.sky || inputs.sky_us) && 'sky' || 'reports' }}
+  group: aviation-${{ (inputs.sky || inputs.sky_area) && 'sky' || 'reports' }}
   cancel-in-progress: false
 
 env:
@@ -47,7 +51,7 @@ env:
 
 jobs:
   build:
-    if: ${{ !inputs.sky && !inputs.sky_us }}
+    if: ${{ !inputs.sky && !inputs.sky_area }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -140,8 +144,8 @@ jobs:
           name: blend
           path: scripts/aviation/blend.json
           retention-days: 7
-  sample-us:
-    if: ${{ inputs.sky_us }}
+  sample-area:
+    if: ${{ inputs.sky_area && !inputs.show }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -159,16 +163,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy netCDF4 eccodes
-      - run: python -u scripts/aviation/hybrid.py sample sample --part "$PART" 8 2> >(grep -v ECCODES >&2)
+      - run: python -u scripts/aviation/hybrid.py sample sample --part "$PART" 8 --area "$AREA" 2> >(grep -v ECCODES >&2)
         env:
           PART: ${{ matrix.part }}
+          AREA: ${{ inputs.sky_area }}
       - uses: actions/upload-artifact@v7
         with:
           name: sample-${{ matrix.part }}
           path: sample
           retention-days: 7
-  sky-us:
-    needs: sample-us
+  sky-area:
+    needs: sample-area
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -186,9 +191,36 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: sample
-      - run: python scripts/aviation/hybrid.py sky sample
+      - run: python scripts/aviation/hybrid.py sky sample --area "$AREA"
+        env:
+          AREA: ${{ inputs.sky_area }}
       - uses: actions/upload-artifact@v7
         with:
-          name: blend-us
-          path: scripts/aviation/blend_us.json
+          name: blend-${{ inputs.sky_area }}
+          path: scripts/aviation/blend_${{ inputs.sky_area }}.json
+          retention-days: 7
+  show-area:
+    if: ${{ inputs.sky_area && inputs.show }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow
+      - run: python -u scripts/aviation/hybrid.py hours maps --area "$AREA" --at $SHOW 2> >(grep -v ECCODES >&2)
+        env:
+          AREA: ${{ inputs.sky_area }}
+          SHOW: ${{ inputs.show }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maps
+          path: maps
           retention-days: 7

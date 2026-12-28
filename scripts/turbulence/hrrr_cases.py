@@ -34,7 +34,7 @@ STORMS. The fields STORM of the model's thunderstorms are kept beside the indice
 (`_max`) and in the box (`_box`): reflectivity, the strongest updraft and downdraft of the hour, echo top, the column's
 water and lightning.
 
-GRIDS. `us` is the HRRR of the 48 States; `alaska` its sister over Alaska, the Yukon and northern British Columbia, with the
+GRIDS. `us` is the HRRR of the 48 States; `alaska` its sister over Alaska, the Yukon and northwestern British Columbia, with the
 same levels and fields, every third hour.
 
     python scripts/turbulence/hrrr_cases.py --part 0 8 --severe severe --edr edr/events.npz low/events.npz --out cases
