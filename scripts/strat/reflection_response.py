@@ -213,8 +213,7 @@ def draw(doc: dict, first: np.ndarray, folder: Path, out: Path) -> None:
 
 def stacked(rows: list, k: str, init: pd.Timestamp, run: str, few: str, path: Path) -> None:
     """The maps of draw()'s rows one below the other for a phone, those of one window together. `run` is the title of
-    the run's own; `few` stands in for the
-    run's own maps where it has none."""
+    the run's own maps; `few` stands in for them where it has none."""
     import house
     import matplotlib.pyplot as plt
     from reflection_past import FIELDS, save, sector
