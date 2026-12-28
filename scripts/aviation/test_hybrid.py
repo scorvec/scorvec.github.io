@@ -102,6 +102,14 @@ def test_areas():
     assert np.allclose(M.THIN * np.array([j[y, x], i[y, x]]), back, atol=2)
 
 
+def test_lowest():
+    """a level to spare under FL190, and every level where a summit is above it"""
+    p = np.array([9e4, 7e4, 6e4, 5e4, 4e4])[:, None, None] * np.ones((1, 2, 2))
+    assert Y.lowest(p) == 1
+    p[:, 0, 0] = np.array([4.9e4, 4.5e4, 4e4, 3.5e4, 3e4])
+    assert Y.lowest(p) == 0
+
+
 def test_second():
     """the hours of a forecast hour whose two maps are both there"""
     with tempfile.TemporaryDirectory() as d:

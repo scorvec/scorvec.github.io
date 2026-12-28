@@ -188,6 +188,12 @@ def halves(blend):
     )
 
 
+def lowest(p):
+    """The first level needed: the second of those all under the flight levels from the top; the first where a summit is
+    above them."""
+    return max(int((p > pressure(30.48 * FLS[0] - 2 * H.REACH)).all(axis=(1, 2)).sum()) - 2, 0)
+
+
 def read(valid, pool, area, ahead=E.AHEAD):
     """The HRRR's hour, from the run at least `ahead` hours before it, on its levels round the flight levels: u, v, tke, w, z, p, theta (level, y, x); the ground, zs; and the wind over the mountains, aloft (u and v, y, x)."""
     url, _, parts = H.listed(valid, ahead, area.grid)
@@ -203,7 +209,7 @@ def read(valid, pool, area, ahead=E.AHEAD):
         lp = lp - G * (z[k] - below) / (RD * 0.5 * (t[k] + tb))
         below, tb = z[k], t[k]
         p[k] = np.exp(lp)
-    low = max(int(np.flatnonzero((p > pressure(30.48 * FLS[0] - 2 * H.REACH)).all(axis=(1, 2)))[-1]) - 1, 0)
+    low = lowest(p)
     f = {n: np.stack(list(pool.map(field, [(n, k) for k in range(low, H.LEVELS)]))) for n in ("u", "v", "tke", "o")}
     z, t, p = z[low:], t[low:], p[low:]
     f["w"] = -f.pop("o") * RD * t / (p * G)
