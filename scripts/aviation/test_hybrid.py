@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """hybrid.py: the map's blend is the one fitted at the reports. python scripts/aviation/test_hybrid.py"""
 
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import hybrid as Y  # first: it puts scripts/turbulence on the path
 import expected as E  # isort: skip
 import hrrr_cases as H
 import hrrr_maps as M
 import numpy as np
+from PIL import Image
 from test_hrrr_maps import air
 
 BLEND = Y.held()
@@ -59,6 +62,26 @@ def test_ranges():
     ground[50, 50], ground[5, 5] = 2500.0, 2400.0
     got = Y.ranges(ground)
     assert got[50, 50 + 33] and not got[50, 50 + 34] and not got[5, 5]
+
+
+def test_between():
+    """a third of the way from one IFS hour to the next, a third of the way in value"""
+    kept, Y.coarse = Y.coarse, lambda t: (np.array([t / 10800.0]), np.array([0.0]))
+    try:
+        assert np.isclose(Y.between(3600)[0], 1 / 3) and Y.between(10800)[0] == 1
+    finally:
+        Y.coarse = kept
+
+
+def test_second():
+    """the hours of a forecast hour whose two maps are both there"""
+    with tempfile.TemporaryDirectory() as d:
+        for n, tags in (("us", ("2026010105", "2026010106")), ("wave", ("2026010106", "2026010107"))):
+            (Path(d) / n).mkdir()
+            for t in tags:
+                Image.fromarray(np.full((5 * Y.LAT.size, Y.LON.size), 80, np.uint8)).save(Path(d) / n / f"{t}.png")
+        got = E.second(Path(d), 1767247200)  # 2026-01-01 06 UTC
+        assert list(got) == [0] and np.allclose(got[0][0][0], 0.1)
 
 
 def test_beside():
