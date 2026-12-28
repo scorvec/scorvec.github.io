@@ -4,7 +4,7 @@ GEFS to day 35: skill on their past forecasts, and the figure.
 
 The index and the event are reflection.py's: 15-day means of the two boxes' v*T* at 100 hPa, so each forecast is joined to
 the analysed days before its start and its index stops a week before its last day. The 15-day ensembles are too short to
-hold most events.
+hold most events. Whether the vortex stays strong is each member's own wind at 60N, 10 hPa, less its drift.
 
     python reflection_ext.py archive --year 2005 --out rf_2005.npz        reflection-rf.yml: the GEFS reforecast's boxes
     python reflection_ext.py test --model aifssubs                        -> reference/reflection_aifssubs_skill.json
@@ -12,9 +12,9 @@ hold most events.
     python reflection_ext.py live --model gefs --date 20261225 --npz boxes.npz --out-dir assets/gefs
 
 archive the GEFSv12 reforecast's Wednesday starts of December to February (control and three members), 00 UTC of every
-        lead day at 0.5 deg, byte-ranged from NOAA's bucket.
+        lead day at 0.5 deg, and the wind at 60N, 10 hPa, byte-ranged from NOAA's bucket.
 test    those, or AIFS-SUBS's hindcast (release aifs-subs-hindcast-v1: ten weekly starts, 22 December to 23 February,
-        twenty years, two members), against ERA5's boxes. The drift is one number per box and week, the mean error over
+        twenty years, two members), against ERA5's boxes. The drift is one number per box (and the wind) and week, the mean error over
         the other winters scaled down by what sampling explains of it. Weekly means of the index are scored against
         the climatology of the day, bootstrap over winters, false-discovery rate over the weeks (pacjet_subs.py's
         rules); the events by how often ERA5 had one when a member did and when it did not.
@@ -42,8 +42,10 @@ import hindcast as HI
 import reflection as RI
 
 BOXES = RI.BOXES
+WIND_FILES = {"aifssubs": "aifssubs2", "gefs": "gefs2"}  # the runs' reductions that hold every member's vortex wind
 MODELS = {"aifssubs": ("AIFS-SUBS", 101), "gefs": ("GEFS", 31)}  # name, live members
 RF_DAYS = range(1, 36)
+RULE = [RI.SMOOTH, RI.WIND, RI.CALM]  # earlier runs' shares are kept only while they mean the same
 
 
 def skill_file(model: str) -> Path:
@@ -71,28 +73,34 @@ def daily_drift(d: np.ndarray, n: int) -> np.ndarray:
     return np.stack([np.interp(np.arange(1, n + 1), at, d[:, k]) for k in range(d.shape[1])], -1)
 
 
+def vortex_wind(f) -> np.ndarray:
+    """(member, day) u at 60N, 10 hPa of a reduction's scalars."""
+    return f["s"][:, [str(x) for x in f["scalars"]].index("u6010N")].astype("float64")
+
+
 def usual_boxes(clim, valid, scale) -> np.ndarray:
     """ERA5's 1991-2020 mean of each box on the valid days, standardised as the index is."""
     return (np.stack([HF.clim_at(clim, "nh", k, "mean", valid) for k in BOXES], -1) - scale[0]) / scale[1]
 
 
 def reforecast_member(start: str, mem: str) -> np.ndarray | None:
-    """(day, box) v*T* of one GEFSv12 reforecast member, or None where a file or a day is missing."""
+    """(day, box and wind) of one GEFSv12 reforecast member, v*T* and u(60N, 10 hPa), or None where a file or a day is
+    missing."""
     import gefs_reforecast as RF
 
     where = {}
-    for var in ("VGRD", "TMP"):
+    for var, height in (("VGRD", "100 mb"), ("TMP", "100 mb"), ("UGRD", "10 mb")):
         for part, name in (("1-10", "pres_abv700mb"), ("10-35", "pres")):
             url = f"{RF.S3}/{start[:4]}/{start}00/{mem}/Days%3A{part}/{var.lower()}_{name}_{start}00_{mem}.grib2"
             try:
                 rows = RF.index(url)
             except OSError:
                 return None
-            where |= {(var, fcst): (url, a, z) for a, z, level, fcst, v in rows if (v, level) == (var, "100 mb")}
+            where |= {(var, fcst): (url, a, z) for a, z, level, fcst, v in rows if (v, level) == (var, height)}
     out = []
     for d in RF_DAYS:
         got = {}
-        for var in ("VGRD", "TMP"):
+        for var in ("VGRD", "TMP", "UGRD"):
             at = where.get((var, f"{24 * d} hour fcst"))
             if at is None:
                 return None
@@ -100,7 +108,7 @@ def reforecast_member(start: str, mem: str) -> np.ndarray | None:
             got[var] = x[:: (len(x) - 1) // 360, :: x.shape[1] // 720]  # 0.25 deg to day 10
         lat, lon = np.linspace(90, -90, 361), np.arange(0, 360, 0.5)
         reg = HF.regional(lat, lon, got["VGRD"], got["TMP"])
-        out.append([reg[k] for k in BOXES])
+        out.append([*(reg[k] for k in BOXES), got["UGRD"][60].mean()])  # row 60: 60N
     return np.array(out)
 
 
@@ -118,7 +126,7 @@ def archive(a) -> int:
 
 
 def past(a) -> tuple[list[pd.Timestamp], np.ndarray]:
-    """(starts, (start, member, day, box) v*T*) of the model's past forecasts."""
+    """(starts, (start, member, day, box and wind)) of the model's past forecasts."""
     if a.model == "gefs":
         parts = [np.load(p) for p in sorted(a.parts)]
         parts = [p for p in parts if len(p["start"])]
@@ -129,8 +137,8 @@ def past(a) -> tuple[list[pd.Timestamp], np.ndarray]:
     inits = [pd.Timestamp(f"{y}-{md[:2]}-{md[2:]}") for md in HI.STARTS for y in HI.YEARS]
 
     def one(init):
-        z = TT.arrays(f"{DT.RELEASE}hc_{init:%m%d}_{init.year}.npz", [f"s_hfr_{k}" for k in BOXES])
-        return np.stack([z[f"s_hfr_{k}"] for k in BOXES], -1)
+        z = TT.arrays(f"{DT.RELEASE}hc_{init:%m%d}_{init.year}.npz", ["s", "scalars", *(f"s_hfr_{k}" for k in BOXES)])
+        return np.stack([*(z[f"s_hfr_{k}"] for k in BOXES), vortex_wind(z)], -1)
 
     with ThreadPoolExecutor(8) as pool:
         return inits, np.stack(list(pool.map(one, inits)))
@@ -142,19 +150,26 @@ def test(a) -> int:
     from pacjet_subs import shrunk
 
     clim = xr.open_dataset(HF.CLIM).load()
-    obs = RI.era5_boxes()
+    obs, vortex = RI.era5_boxes(), RI.vortex_wind()
     scale = RI.norm(obs)
     inits, raw = past(a)
     raw, days, live_members = raw.astype("float64"), raw.shape[2], MODELS[a.model][1]
+    raw, wind = raw[..., :2], raw[..., 2]
+    true_wind = np.stack([vortex.reindex(days_of(i, days)).values for i in inits])
     true = np.stack([obs.reindex(days_of(i, days)).values for i in inits])
     starts = pd.DatetimeIndex(inits)
     winter = (starts.year + (starts.month >= 7)).to_numpy()
     err = weekly(raw.mean(1) - true) / scale[1]
     cv = np.stack([shrunk(err[winter != y], winter[winter != y]) for y in winter])
+    err_wind = weekly((wind.mean(1) - true_wind)[..., None])
+    cv_wind = np.stack([shrunk(err_wind[winter != y], winter[winter != y]) for y in winter])
     # the index of each start, member by member and in ERA5, from RI.BEFORE days before day 1
     f = np.stack([RI.joined(obs, days_of(i, 1)[0], x - daily_drift(d, days) * scale[1], scale)
                   for i, x, d in zip(inits, raw, cv, strict=True)])  # fmt: skip
     o = np.stack([RI.joined(obs, days_of(i, 1)[0], x, scale) for i, x in zip(inits, true, strict=True)])
+    fw = np.stack([RI.joined_wind(vortex, days_of(i, 1)[0], x - daily_drift(d, days)[:, 0])
+                   for i, x, d in zip(inits, wind, cv_wind, strict=True)])  # fmt: skip
+    ow = np.stack([RI.joined_wind(vortex, days_of(i, 1)[0], x[None])[0] for i, x in zip(inits, true_wind, strict=True)])
     clm = np.stack([usual_boxes(clim, days_of(i, days - RI.HALF), scale) for i in inits])
     wf, wo = weekly(f[:, :, RI.BEFORE :]), weekly(o[:, RI.BEFORE :])
     wc = weekly(clm)
@@ -168,7 +183,8 @@ def test(a) -> int:
         "live_members": live_members,
         "score": "MSSS of the index's weekly mean against ERA5's climatology of the day, made fair for the live ensemble",
         "cross_validation": "drift refitted without the start's winter",
-        "drift": dict(zip(BOXES, np.round(shrunk(err, winter).T, 3).tolist(), strict=True)),
+        "drift": dict(zip(BOXES, np.round(shrunk(err, winter).T, 3).tolist(), strict=True))
+        | {"wind": np.round(shrunk(err_wind, winter)[:, 0], 2).tolist()},
         "targets": {},
     }
     parts = {"ri": RI.index, "sib": lambda x: x[..., 0], "can": lambda x: x[..., 1]}
@@ -188,9 +204,10 @@ def test(a) -> int:
             "correlation": [round(float(np.corrcoef(x[:, w], y[:, w])[0, 1]), 3) for w in range(x.shape[1])],
         }
         print(k, json.dumps(doc["targets"][k]))
-    had = np.array([RI.first_event(x, RI.BEFORE) for x in RI.index(o)]) != RI.NO_EVENT
-    said = np.array([[RI.first_event(x, RI.BEFORE) for x in q] for q in RI.index(f)]) != RI.NO_EVENT
-    new = np.array([RI.first_event(x, RI.BEFORE) for x in RI.index(o)]) != RI.UNDER_WAY  # none under way at the start
+    seen = np.array([RI.first_event(x, w, RI.BEFORE) for x, w in zip(RI.index(o), ow, strict=True)])
+    had, new = seen != RI.NO_EVENT, seen != RI.UNDER_WAY  # new: none under way at the start
+    said = np.array([[RI.first_event(x, w, RI.BEFORE) for x, w in zip(q, v, strict=True)]
+                     for q, v in zip(RI.index(f), fw, strict=True)]) != RI.NO_EVENT  # fmt: skip
 
     def gap(i):
         h = np.repeat(had[i][:, None], said.shape[1], 1)
@@ -215,7 +232,7 @@ def test(a) -> int:
     return 0
 
 
-def usual(obs: pd.DataFrame, scale, init: pd.Timestamp, days: int) -> dict:
+def usual(obs: pd.DataFrame, vortex: pd.Series, scale, init: pd.Timestamp, days: int) -> dict:
     """ERA5's winters over the `days` after the start's date, starts up to 10 days either side of it counted too: the share
     with an event, the share with one already under way, and the share whose first event starts in each week."""
     first = []
@@ -223,8 +240,10 @@ def usual(obs: pd.DataFrame, scale, init: pd.Timestamp, days: int) -> dict:
         for off in range(-10, 11, 5):
             v = days_of(pd.Timestamp(y, init.month, min(init.day, 28)) + pd.Timedelta(days=off), days)
             x = obs.reindex(v).values
-            if np.isfinite(x).all():
-                first.append(RI.first_event(RI.index(RI.joined(obs, v[0], x, scale)), RI.BEFORE))
+            w = vortex.reindex(v).values
+            if np.isfinite(x).all() and np.isfinite(w).all():
+                ri = RI.index(RI.joined(obs, v[0], x, scale))
+                first.append(RI.first_event(ri, RI.joined_wind(vortex, v[0], w[None])[0], RI.BEFORE))
     return shares(np.array(first), days)
 
 
@@ -237,14 +256,20 @@ def shares(first: np.ndarray, days: int) -> dict:
     }
 
 
-def members(path: Path, init: pd.Timestamp, seen: pd.DataFrame, scale, skill: dict) -> tuple[np.ndarray, np.ndarray]:
-    """(the run's standardised (member, day, box) less the drift, from RI.BEFORE days before day 1; the day each member's
-    first event starts, as RI.first_event)."""
+def members(path: Path, init: pd.Timestamp, seen: pd.DataFrame, scale, skill: dict) -> np.ndarray:
+    """The run's standardised (member, day, box) less the drift, from RI.BEFORE days before day 1."""
     with np.load(path) as f:
         raw = np.stack([f[f"hfr_{k}"] for k in BOXES], -1).astype("float64")
     drift = daily_drift(np.array([skill["drift"][k] for k in BOXES]).T, raw.shape[1])
-    z = RI.joined(seen[seen.index <= init], days_of(init, 1)[0], raw - drift * scale[1], scale)
-    return z, np.array([RI.first_event(x, RI.BEFORE) for x in RI.index(z)])
+    return RI.joined(seen[seen.index <= init], days_of(init, 1)[0], raw - drift * scale[1], scale)
+
+
+def winds(path: Path, init: pd.Timestamp, vortex: pd.Series, skill: dict) -> np.ndarray:
+    """Every member's (member, day) vortex wind less the drift, from RI.BEFORE days before day 1."""
+    with np.load(path) as f:
+        x = vortex_wind(f)
+    x = x - daily_drift(np.array(skill["drift"]["wind"])[:, None], x.shape[1])[:, 0]
+    return RI.joined_wind(vortex[vortex.index <= init], days_of(init, 1)[0], x)
 
 
 def live(a) -> int:
@@ -257,17 +282,25 @@ def live(a) -> int:
         print(f"{init:%Y-%m-%d} is outside the start dates tested: nothing drawn")
         return 0
     era5 = RI.era5_boxes()
-    scale, seen = RI.norm(era5), RX.analysis(era5)
-    z, first = members(a.npz, init, seen, scale, skill)
+    scale, seen, vortex = RI.norm(era5), RX.analysis(era5), RI.vortex_wind()
+
+    def run(day: pd.Timestamp, path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(boxes, winds, the day each member's first event starts, as RI.first_event)."""
+        z = members(path, day, seen, scale, skill)
+        w = winds(path.with_name(f"{WIND_FILES[a.model]}_{day:%Y%m%d}.npz"), day, vortex, skill)
+        return z, w, np.array([RI.first_event(x, y, RI.BEFORE) for x, y in zip(RI.index(z), w, strict=True)])
+
+    z, wind, first = run(init, a.npz)
+    high = np.array([any(k + n > RI.BEFORE for k, n in RI.runs(x > RI.THRESHOLD)) for x in RI.index(z)])
     days = z.shape[1] - RI.BEFORE + RI.HALF
     out = Path(a.out_dir)
     data = out / "data" / f"{a.model}_reflection.json"
     old = json.loads(data.read_text()) if data.exists() else {}
-    runs = old["runs"] if old.get("smooth") == RI.SMOOTH else {}
+    runs = old["runs"] if old.get("rule") == RULE else {}
     for p in a.npz.parent.glob(f"{a.npz.stem[:-8]}*.npz"):
         day = pd.Timestamp(p.stem[-8:])
         if day < init and f"{day:%Y-%m-%d}" not in runs and in_season(a.model, day):
-            runs[f"{day:%Y-%m-%d}"] = shares(members(p, day, seen, scale, skill)[1], days)["share"]
+            runs[f"{day:%Y-%m-%d}"] = shares(run(day, p)[2], days)["share"]
     now = shares(first, days)
     runs[f"{init:%Y-%m-%d}"] = now["share"]
     since = f"{init - pd.Timedelta(days=9):%Y-%m-%d}"
@@ -275,22 +308,23 @@ def live(a) -> int:
         "model": a.model,
         "init": f"{init:%Y-%m-%d}",
         "members": len(z),
-        "smooth": RI.SMOOTH,
+        "rule": RULE,
         "to": f"{days_of(init, days - RI.HALF)[-1]:%Y-%m-%d}",
         "events": int((first != RI.NO_EVENT).sum()),
+        "ruled_out": int((high & (first == RI.NO_EVENT)).sum()),
         **{k: now[k] for k in ("under_way", "weeks")},
-        "usual": usual(era5, scale, init, days),
+        "usual": usual(era5, vortex, scale, init, days),
         "runs": {k: v for k, v in sorted(runs.items()) if since <= k <= f"{init:%Y-%m-%d}"},
         "generated": f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}",
     }
     data.parent.mkdir(parents=True, exist_ok=True)
-    figure(doc, z, RX.standardised(seen, scale), skill, out / f"{a.model}_reflection.webp")
+    figure(doc, z, wind, RX.standardised(seen, scale).assign(wind=vortex), skill, out / f"{a.model}_reflection.webp")
     data.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
     print(json.dumps(doc))
     return 0
 
 
-def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) -> None:
+def figure(doc: dict, z: np.ndarray, wind: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -301,38 +335,44 @@ def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) 
 
     house.apply()
     colour, init = MODEL[doc["model"]], pd.Timestamp(doc["init"])
-    fig = plt.figure(figsize=(14.2, 9.4), dpi=112)
+    fig = plt.figure(figsize=(14.2, 11.4), dpi=112)
     left = fig.add_gridspec(
-        3, 1, left=0.06, right=0.655, top=0.84, bottom=0.07, hspace=0.42, height_ratios=[1.35, 1, 1]
+        4, 1, left=0.06, right=0.655, top=0.86, bottom=0.05, hspace=0.45, height_ratios=[1.3, 1.1, 1, 1]
     )
-    right = fig.add_gridspec(2, 1, left=0.735, right=0.985, top=0.84, bottom=0.07, hspace=0.42)
+    right = fig.add_gridspec(2, 1, left=0.735, right=0.985, top=0.86, bottom=0.05, hspace=0.35)
     x0 = init - pd.Timedelta(days=21)
     seen = obs[(obs.index >= x0) & (obs.index <= init - pd.Timedelta(days=RI.HALF))]
     z = z[:, RI.BEFORE - RI.HALF :]  # the week before the start leans on the forecast already
+    wind = wind[:, RI.BEFORE - RI.HALF :]
     valid = pd.date_range(init - pd.Timedelta(days=RI.HALF - 1), periods=z.shape[1])
     rows = (
         ("ri", RI.index(z), "ri", "Reflection index: Siberia minus Canada, 15-day means"),
+        ("wind", wind, "wind", "The polar vortex: westerlies at 60°N, 10 hPa"),
         ("sib", z[..., 0], "z_sib", "Siberia: above zero, more wave energy going up than the winter mean"),
         ("can", z[..., 1], "z_can", "Canada: below zero, more coming back down than the winter mean"),
     )
     d = (
-        min(skill["targets"][k]["show"] for k, *_ in rows) * 7 + RI.HALF
-    )  # to the end of the weeks in which all three passed
+        min(skill["targets"][k]["show"] for k in ("ri", *BOXES)) * 7 + RI.HALF
+    )  # to the end of the weeks in which the index and both boxes passed
     for n, (k, x, col, title) in enumerate(rows):
         ax = fig.add_subplot(left[n])
         ax.axhline(0, color=house.MUTED, lw=1.0)
         if k == "ri":
             ax.axhline(RI.THRESHOLD, color="#b3122b", lw=1.4, ls="--")
             ax.text(x0, RI.THRESHOLD, " event level", color="#b3122b", fontsize=10, va="bottom")
+        if k == "wind":
+            ax.axhline(RI.WIND, color="#b3122b", lw=1.4, ls="--")
+            ax.text(x0, RI.WIND, " an event needs this much", color="#b3122b", fontsize=10, va="top")
         for lo, hi, alpha in ((10, 90, 0.16), (25, 75, 0.24)):
             ax.fill_between(valid[:d], *np.percentile(x[:, :d], (lo, hi), axis=0), color=colour, alpha=alpha, lw=0)
         ax.plot(valid[:d], x[:, :d].mean(0), color=colour, lw=2.8)
-        ax.plot(seen.index, seen[col], color=house.INK, lw=2.4)
+        past_ = obs.wind.dropna()[x0:init] if k == "wind" else seen[col]
+        ax.plot(past_.index, past_, color=house.INK, lw=2.4)
         ax.axvline(init, color=house.MUTED, lw=1)
         ax.set_xlim(x0, valid[d - 1])
         ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO, interval=1))
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
-        ax.set_ylabel("sd")
+        ax.set_ylabel("m/s" if k == "wind" else "sd")
         ax.set_title(title, loc="left", fontsize=11.5, fontweight="bold")
     wk = d // 7 - 1
     now, past_ = ([q["under_way"], *q["weeks"][:wk]] for q in (doc, doc["usual"]))
@@ -352,24 +392,20 @@ def figure(doc: dict, z: np.ndarray, obs: pd.DataFrame, skill: dict, out: Path) 
     at = np.arange(len(days))
     ax.bar(at, share, width=0.62, color=[colour if d == doc["init"] else house.MUTED for d in days])
     for i, v in zip(at, share, strict=True):
-        ax.text(i, 1.5, f"{v:.0f}%", ha="center", va="bottom", fontsize=12, fontweight="bold", color="white")
+        inside = v >= 8  # room for the number in the bar
+        ax.text(i, 1.5 if inside else v + 1, f"{v:.0f}%", ha="center", va="bottom", fontsize=12, fontweight="bold", color="white" if inside else house.INK)  # fmt: skip
     ax.axhline(100 * doc["usual"]["share"], color=house.INK, lw=2.6)
     ax.set_xticks(at, [f"{pd.Timestamp(d):%-d %b}" for d in days])
     ax.set_xlim(-0.6, max(len(days), 4) - 0.4)
     ax.set_ylim(0, min(100, max(60, 1.2 * share.max())))
     ax.set_ylabel("% of members")
     ax.set_title("With an event, by run\n(black: past winters)", loc="left", fontsize=11.5, fontweight="bold")
+    fig.text(0.06, 0.972, f"Wave reflection over North America: {MODELS[doc['model']][0]}, {init:%-d %b %Y}", fontsize=17, fontweight="bold", va="top")  # fmt: skip
     fig.text(
-        0.06,
-        0.965,
-        f"Wave reflection over North America: {MODELS[doc['model']][0]}, {init:%-d %b %Y}",
-        fontsize=17,
-        fontweight="bold",
-        va="top",
-    )
-    fig.text(
-        0.06, 0.92, f"{doc['events']} of {doc['members']} members have a reflection event by {pd.Timestamp(doc['to']):%-d %b}; "
-        f"about {100 * doc['usual']['share']:.0f} % of past winters had one in these weeks.", fontsize=12, color=house.INK2, va="top",
+        0.06, 0.938, f"{doc['events']} of {doc['members']} members have a reflection event by {pd.Timestamp(doc['to']):%-d %b}; "
+        f"about {100 * doc['usual']['share']:.0f} % of past winters had one in these weeks.\n"
+        f"{doc['ruled_out']} more reach the event level, but with a weak or collapsing vortex.",
+        fontsize=12, color=house.INK2, va="top", linespacing=1.4,
     )  # fmt: skip
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=112, facecolor="white", pil_kwargs={"quality": 88, "method": 6})

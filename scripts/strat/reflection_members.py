@@ -74,7 +74,7 @@ def main() -> int:
         return 0
     era5 = RI.era5_boxes()
     skill = json.loads(RE.skill_file("aifssubs").read_text())
-    z, _ = RE.members(a.npz, init, RX.analysis(era5), RI.norm(era5), skill)
+    z = RE.members(a.npz, init, RX.analysis(era5), RI.norm(era5), skill)
     ri = RI.index(z)[:, RI.BEFORE + RANKED[0] - 1 : RI.BEFORE + RANKED[1]].mean(1)
     order, third = np.argsort(ri), len(ri) // 3
     less, high = order[:third], order[-third:]

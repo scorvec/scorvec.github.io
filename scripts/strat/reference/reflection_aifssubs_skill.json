@@ -21,6 +21,14 @@
    -0.0,
    0.0,
    0.0
+  ],
+  "wind": [
+   -0.36,
+   -0.0,
+   -0.0,
+   -0.0,
+   -0.0,
+   -0.0
   ]
  },
  "targets": {
@@ -146,17 +154,17 @@
   }
  },
  "events": {
-  "era5": 0.605,
-  "model": 0.62,
-  "era5_when_member_has": 0.839,
-  "era5_when_member_has_not": 0.224,
+  "era5": 0.24,
+  "model": 0.265,
+  "era5_when_member_has": 0.698,
+  "era5_when_member_has_not": 0.075,
   "starts_without_one_under_way": [
-   0.664,
-   0.219
+   0.458,
+   0.065
   ],
   "difference_ci": [
-   0.479,
-   0.732
+   0.418,
+   0.764
   ]
  }
 }

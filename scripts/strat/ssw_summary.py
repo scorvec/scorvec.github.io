@@ -323,7 +323,7 @@ def reflection_event() -> dict | None:
         d = json.loads((REPO / "assets" / EXTENDED / "data" / f"{EXTENDED}_reflection.json").read_text())
     except (OSError, ValueError):
         return None
-    if "smooth" not in d or (pd.Timestamp.now() - pd.Timestamp(d["init"])).days > EXTENDED_MAX_AGE:
+    if "rule" not in d or (pd.Timestamp.now() - pd.Timestamp(d["init"])).days > EXTENDED_MAX_AGE:
         return None
     return {k: d[k] for k in ("init", "to", "events", "members")} | {"usual": d["usual"]["share"]}
 

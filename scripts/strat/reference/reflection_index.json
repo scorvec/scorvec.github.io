@@ -1,5 +1,5 @@
 {
- "built": "2026-12-25",
+ "built": "2026-12-28",
  "builder": "scripts/strat/build_reflection_index.py",
  "period": [
   "1959-01-08",
@@ -16,16 +16,12 @@
    "days": 17
   },
   {
-   "onset": "1959-12-19",
-   "days": 27
-  },
-  {
    "onset": "1962-01-31",
-   "days": 25
+   "days": 18
   },
   {
    "onset": "1964-02-15",
-   "days": 28
+   "days": 19
   },
   {
    "onset": "1965-01-01",
@@ -33,67 +29,27 @@
   },
   {
    "onset": "1966-01-19",
-   "days": 34
+   "days": 22
   },
   {
    "onset": "1967-02-02",
    "days": 38
   },
   {
-   "onset": "1969-12-11",
-   "days": 38
-  },
-  {
-   "onset": "1970-12-30",
-   "days": 13
-  },
-  {
-   "onset": "1972-02-18",
-   "days": 11
-  },
-  {
-   "onset": "1973-01-24",
-   "days": 15
-  },
-  {
    "onset": "1973-12-23",
-   "days": 17
-  },
-  {
-   "onset": "1974-02-08",
-   "days": 44
-  },
-  {
-   "onset": "1975-01-31",
    "days": 10
   },
   {
-   "onset": "1975-03-01",
-   "days": 15
-  },
-  {
-   "onset": "1976-03-04",
-   "days": 20
-  },
-  {
-   "onset": "1976-12-17",
-   "days": 18
+   "onset": "1974-02-08",
+   "days": 19
   },
   {
    "onset": "1977-12-28",
-   "days": 33
-  },
-  {
-   "onset": "1979-01-17",
-   "days": 20
-  },
-  {
-   "onset": "1980-02-11",
-   "days": 29
+   "days": 31
   },
   {
    "onset": "1981-01-17",
-   "days": 22
+   "days": 18
   },
   {
    "onset": "1981-12-21",
@@ -112,124 +68,44 @@
    "days": 19
   },
   {
-   "onset": "1984-02-01",
-   "days": 31
-  },
-  {
-   "onset": "1984-12-12",
-   "days": 12
-  },
-  {
    "onset": "1986-01-29",
-   "days": 19
-  },
-  {
-   "onset": "1987-01-10",
-   "days": 20
-  },
-  {
-   "onset": "1988-02-21",
-   "days": 13
+   "days": 18
   },
   {
    "onset": "1990-01-11",
-   "days": 32
-  },
-  {
-   "onset": "1991-01-17",
-   "days": 10
+   "days": 28
   },
   {
    "onset": "1992-01-02",
-   "days": 20
-  },
-  {
-   "onset": "1992-02-03",
-   "days": 22
-  },
-  {
-   "onset": "1993-02-07",
-   "days": 21
-  },
-  {
-   "onset": "1993-12-12",
-   "days": 48
-  },
-  {
-   "onset": "1994-03-07",
-   "days": 12
-  },
-  {
-   "onset": "1995-01-04",
-   "days": 42
-  },
-  {
-   "onset": "1996-01-21",
-   "days": 48
-  },
-  {
-   "onset": "1997-12-25",
-   "days": 13
-  },
-  {
-   "onset": "1998-03-19",
    "days": 11
   },
   {
-   "onset": "2000-02-29",
-   "days": 14
+   "onset": "1994-01-07",
+   "days": 22
   },
   {
-   "onset": "2001-01-16",
-   "days": 33
-  },
-  {
-   "onset": "2002-01-11",
-   "days": 15
-  },
-  {
-   "onset": "2003-01-06",
-   "days": 10
-  },
-  {
-   "onset": "2003-02-03",
-   "days": 14
-  },
-  {
-   "onset": "2003-02-24",
-   "days": 15
-  },
-  {
-   "onset": "2003-12-26",
+   "onset": "1995-01-04",
    "days": 17
+  },
+  {
+   "onset": "1996-01-21",
+   "days": 41
   },
   {
    "onset": "2004-12-28",
    "days": 11
   },
   {
-   "onset": "2005-02-15",
-   "days": 32
-  },
-  {
-   "onset": "2006-01-04",
+   "onset": "2007-01-22",
    "days": 14
   },
   {
-   "onset": "2007-01-22",
-   "days": 16
-  },
-  {
    "onset": "2008-01-09",
-   "days": 53
+   "days": 17
   },
   {
    "onset": "2008-12-04",
    "days": 21
-  },
-  {
-   "onset": "2010-01-18",
-   "days": 24
   },
   {
    "onset": "2011-12-14",
@@ -237,23 +113,11 @@
   },
   {
    "onset": "2011-12-31",
-   "days": 18
-  },
-  {
-   "onset": "2012-02-02",
-   "days": 12
-  },
-  {
-   "onset": "2012-12-25",
    "days": 13
   },
   {
    "onset": "2014-01-16",
-   "days": 22
-  },
-  {
-   "onset": "2014-02-20",
-   "days": 27
+   "days": 20
   },
   {
    "onset": "2015-02-14",
@@ -261,11 +125,7 @@
   },
   {
    "onset": "2016-01-02",
-   "days": 71
-  },
-  {
-   "onset": "2017-01-27",
-   "days": 10
+   "days": 37
   },
   {
    "onset": "2018-01-12",
@@ -276,10 +136,6 @@
    "days": 19
   },
   {
-   "onset": "2020-12-15",
-   "days": 44
-  },
-  {
    "onset": "2021-12-19",
    "days": 15
   },
@@ -288,59 +144,48 @@
    "days": 12
   },
   {
-   "onset": "2022-03-02",
-   "days": 15
-  },
-  {
    "onset": "2023-01-13",
-   "days": 46
+   "days": 14
   },
   {
    "onset": "2023-12-15",
    "days": 12
   },
   {
-   "onset": "2024-01-04",
-   "days": 17
-  },
-  {
-   "onset": "2024-02-09",
-   "days": 17
-  },
-  {
    "onset": "2025-01-12",
-   "days": 69
+   "days": 54
   },
   {
    "onset": "2026-01-11",
    "days": 12
   }
  ],
+ "left_out": 39,
  "epo_after": [
   {
    "days": [
     -5,
     0
    ],
-   "mean": 0.35,
-   "p": 0.001,
-   "sig": true
+   "mean": 0.24,
+   "p": 0.083,
+   "sig": false
   },
   {
    "days": [
     1,
     5
    ],
-   "mean": -0.25,
-   "p": 0.013,
-   "sig": true
+   "mean": -0.11,
+   "p": 0.456,
+   "sig": false
   },
   {
    "days": [
     6,
     12
    ],
-   "mean": -0.42,
+   "mean": -0.45,
    "p": 0.001,
    "sig": true
   },
@@ -349,8 +194,8 @@
     13,
     24
    ],
-   "mean": 0.13,
-   "p": 0.105,
+   "mean": -0.04,
+   "p": 0.745,
    "sig": false
   }
  ],
@@ -360,37 +205,37 @@
     -5,
     0
    ],
-   "mean": 1.51,
-   "p": 0.001,
-   "sig": true
+   "mean": 0.71,
+   "p": 0.136,
+   "sig": false
   },
   {
    "days": [
     1,
     5
    ],
-   "mean": 0.91,
-   "p": 0.011,
-   "sig": true
+   "mean": 0.86,
+   "p": 0.096,
+   "sig": false
   },
   {
    "days": [
     6,
     12
    ],
-   "mean": -0.72,
-   "p": 0.036,
-   "sig": true
+   "mean": -0.93,
+   "p": 0.048,
+   "sig": false
   },
   {
    "days": [
     13,
     24
    ],
-   "mean": -0.37,
-   "p": 0.175,
+   "mean": -0.88,
+   "p": 0.042,
    "sig": false
   }
  ],
- "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March"
+ "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March with u(60N, 10 hPa) at least 20 m/s on each of them and no reversal in the 30 days after onset"
 }

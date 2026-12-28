@@ -61,8 +61,8 @@ jobs:
                assets/sst/vshape_models.webp assets/sst/runs/vshape_all.webp assets/sst/runs/verify_strat.webp
                assets/sst/runs/descent_all.webp
                assets/sst/runs/reach_all.webp
-               assets/sst/reflection_after_z500.webp assets/sst/reflection_after_slp.webp assets/sst/reflection_after_t2m.webp
-               assets/sst/reflection_model.webp assets/sst/reflection_waves_z500.webp assets/sst/reflection_waves_slp.webp
+               assets/sst/reflection_after_z500.webp
+               assets/sst/reflection_waves_z500.webp assets/sst/reflection_waves_slp.webp
                assets/sst/reflection_waves_t2m.webp assets/sst/reflection_events.webp assets/sst/reflection_index.webp
                assets/sst/pacjet_all.webp assets/sst/pacjet_all_axis.webp"
           draw() {

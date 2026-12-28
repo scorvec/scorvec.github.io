@@ -4,8 +4,8 @@ the eastern Pacific and North America did after them.
 
     python build_reflection_index.py      # -> reference/reflection_index.json (inputs: ERA5_STORE, committed refs)
 
-INDEX and EVENTS as in reflection.py, an event lying whole in December-March (their first two criteria; the third, a
-reflective upper stratosphere, needs winds above 10 hPa the series does not carry).
+INDEX and EVENTS as in reflection.py, an event lying whole in December-March: Messori et al.'s first two criteria, and in
+place of their third, a reflective upper stratosphere, a vortex that stays strong. `left_out` counts what that removes.
 
 AFTER THE EVENTS (ERA5, the local WeatherBench2 1.5 deg daily store):
   epo   PSL's East Pacific Oscillation: 500 hPa height over 20-35N minus 55-65N, 160-125W, standardised by its 1991-2020
@@ -40,10 +40,20 @@ N_NULL = 2000
 BASE = (1991, 2020)
 
 
-def events(ri: pd.Series) -> list[tuple[pd.Timestamp, int]]:
-    """(onset, days) of the events that begin and end within one December-March."""
-    out = [(a, a + n - 1) for a, n in RI.spells(ri.values)]
-    return [(ri.index[a], b - a + 1) for a, b in out if {ri.index[a].month, ri.index[b].month} <= set(RI.DJFM)]
+def in_winter(t: pd.DatetimeIndex, found: list[tuple[int, int]]) -> list[tuple[pd.Timestamp, int]]:
+    """(onset, days) of those that begin and end within one December-March."""
+    return [(t[a], n) for a, n in found if {t[a].month, t[a + n - 1].month} <= set(RI.DJFM)]
+
+
+def events(ri: pd.Series, wind: pd.Series) -> list[tuple[pd.Timestamp, int]]:
+    w = wind.reindex(pd.date_range(ri.index[0], ri.index[-1] + pd.Timedelta(days=RI.CALM)))
+    return in_winter(ri.index, RI.spells(ri.values, w.values))
+
+
+def left_out(ri: pd.Series, kept: list[tuple[pd.Timestamp, int]]) -> list[tuple[pd.Timestamp, int]]:
+    """The spells of a high index with no event in them: the vortex was weak or broke down."""
+    high = in_winter(ri.index, RI.runs(ri.values > RI.THRESHOLD))
+    return [(d, n) for d, n in high if not any(0 <= (k - d).days < n for k, _ in kept)]
 
 
 def anomaly(s: pd.Series, scale: bool) -> pd.Series:
@@ -107,10 +117,14 @@ def main() -> int:
     mean, sd = RI.norm(era5)
     boxes = RI.smooth_frame(era5)
     ri = pd.Series(RI.index((boxes.values - mean) / sd), boxes.index).dropna()
-    ev = events(ri)
+    ev = events(ri, RI.vortex_wind())
+    weak = left_out(ri, ev)
     onsets = [d for d, _ in ev]
     winters = len({d.year - (d.month < 7) for d in ri.index if d.month in RI.DJFM})
-    print(f"{len(ev)} events in {winters} winters, {ri.index[0]:%Y-%m-%d} .. {ri.index[-1]:%Y-%m-%d}", flush=True)
+    print(
+        f"{len(ev)} events ({len(weak)} more left out for the vortex) in {winters} winters, {ri.index[0]:%Y-%m-%d} .. {ri.index[-1]:%Y-%m-%d}",
+        flush=True,
+    )
     since = ri.index[0].year
     epo = anomaly(box("z500", 20, 35, 200, 235, since) - box("z500", 55, 65, 200, 235, since), scale=True)
     tna = anomaly(box("t2m", 30, 60, 240, 290, since), scale=False)
@@ -121,10 +135,12 @@ def main() -> int:
         "period": [f"{ri.index[0]:%Y-%m-%d}", f"{ri.index[-1]:%Y-%m-%d}"],
         "winters": winters,
         "events": [{"onset": f"{d:%Y-%m-%d}", "days": n} for d, n in ev],
+        "left_out": len(weak),
         "epo_after": after(epo, onsets, rng),
         "tna_after": after(tna, onsets, rng),
         "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, "
-        "standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March",
+        "standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March "
+        "with u(60N, 10 hPa) at least 20 m/s on each of them and no reversal in the 30 days after onset",
     }
     from quantmet.stats import benjamini_hochberg
 

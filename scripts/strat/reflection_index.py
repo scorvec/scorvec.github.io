@@ -114,7 +114,7 @@ def render(out: Path = OUT) -> None:
             ax.fill_between(v["valid"], v["ri_p10"], v["ri_p90"], color=STYLE[m], alpha=0.10, lw=0)
         ax.plot(v["valid"], v["ri"], color=STYLE[m], lw=2.6)
     ax.axhline(RI.THRESHOLD, color="#b3122b", lw=1.2, ls="--")
-    ax.text(x0, RI.THRESHOLD, " event level", color="#b3122b", fontsize=10, va="bottom")
+    ax.text(x0, RI.THRESHOLD, " event level, while the vortex stays strong", color="#b3122b", fontsize=10, va="bottom")
     ax.set_title("Reflection index: Siberia minus Canada", loc="left", fontsize=12, fontweight="bold")
     ax.set_ylabel("sd")
     for a, k, title in ((axs[0], "z_sib", "Siberia: above zero, more heat flux up than the winter mean"),

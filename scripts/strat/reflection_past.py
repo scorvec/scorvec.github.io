@@ -3,13 +3,12 @@
 
     python reflection_past.py [--out-dir assets/sst]
 
-reflection_after_{z500,slp,t2m}.webp  ERA5 around the events' onsets less random dates (reference/reflection_after.nc, from
-                                  build_reflection_after.py), dotted where significant
-reflection_model.webp             the same events run in AIFS-SUBS with and without the stratosphere's waves
-                                  (reference/reflection_twins.json, from build_reflection_twins.py)
+reflection_after_<field>.webp     ERA5 around the events' onsets less random dates (reference/reflection_after.nc, from
+                                  build_reflection_after.py), dotted where significant; only the fields that are somewhere
 reflection_waves_{z500,slp,t2m}.webp  what the waves above 30 hPa do in the model after the events, on matched dates, and the
-                                  difference (reference/reflection_twins.nc)
-reflection_events.webp            every event since 1959, a row a winter, and this winter's index so far (reflection_index.
+                                  difference (reference/reflection_twins.nc, from build_reflection_twins.py)
+reflection_events.webp            every event since 1959, a row a winter, the spells of a high index left out because the
+                                  vortex was weak or broke down, and this winter's index so far (reflection_index.
                                   analysis: ERA5, then the AIFS control's analyses)
 assets/site/cards/reflection.webp the homepage card's picture, when it is missing
 """
@@ -60,6 +59,8 @@ def after(out: Path) -> None:
     with xr.open_dataset(RI.REF / "reflection_after.nc") as f:
         d = f.load()
     for k, (name, levels, unit, cmap) in FIELDS.items():
+        if not d[f"{k}_sig"].any():
+            continue
         fig = plt.figure(figsize=(14.0, 11.2), dpi=112, facecolor=house.PAPER)
         gs = fig.add_gridspec(2, 2, left=0.03, right=0.97, top=0.852, bottom=0.115, hspace=0.12, wspace=0.04)
         for n, (a0, a1) in enumerate(json.loads(d.attrs["windows"])):
@@ -76,56 +77,6 @@ def after(out: Path) -> None:
             "Mean of all events less random dates in the same months; dots where the difference is significant.",
         )
         save(fig, out / f"reflection_after_{k}.webp", house.PAPER)
-
-
-BOXES = {  # reflection_twins.json's boxes -> title, units, half-width of the axis, decimals
-    "alaska": ("Alaska (55–70°N, 140–170°W)\n500 hPa height", "m", 110, 0),
-    "hudson": ("Hudson Bay (52–66°N, 75–95°W)\n500 hPa height", "m", 110, 0),
-    "west": ("Western N. America (45–65°N, 110–135°W)\nsea-level pressure (model: estimated)", "hPa", 5.5, 1),
-}
-ROWS = (  # key, label, colour
-    ("observed", "Observed (ERA5)", "#1f2328"),
-    ("model", "Model", "#a2542b"),
-    ("absorbed", "Model, waves absorbed\nabove 30 hPa", "#a2542b"),
-    ("waves_more", "Due to those waves", "#6f6b64"),
-)
-AT = (0, 1, 2, 3.35)  # their heights
-
-
-def model(out: Path) -> None:
-    """Days 7-13 after the events less their matched dates, observed and in the model with and without the stratosphere's
-    waves: the mean and its 95 % range, filled where the range leaves zero out."""
-    import house
-    import matplotlib.pyplot as plt
-
-    d = json.loads((RI.REF / "reflection_twins.json").read_text())
-    fig = plt.figure(figsize=(14.0, 6.6), dpi=112, facecolor=house.PAPER)
-    gs = fig.add_gridspec(1, 3, left=0.175, right=0.98, top=0.7, bottom=0.115, wspace=0.09)
-    for n, (k, (title, unit, half, places)) in enumerate(BOXES.items()):
-        ax = fig.add_subplot(gs[n])
-        ax.set_facecolor(house.PAPER)
-        for y, (row, _, colour) in zip(AT, ROWS, strict=True):
-            m, lo, hi = d["boxes"][k][row]
-            ax.plot([lo, hi], [y, y], color=colour, lw=3, solid_capstyle="butt", zorder=3)
-            ax.plot([m], [y], "o", ms=12, mfc=colour if lo * hi > 0 else house.PAPER, mec=colour, mew=2.2, zorder=4)
-            ax.text(m, y - 0.21, f"{m:+.{places}f}".replace("-", "−"), ha="center", va="bottom", fontsize=11.5, fontweight="semibold", color=house.INK)  # fmt: skip
-        ax.axvline(0, color=house.INK2, lw=1, zorder=1)
-        ax.axhline(2.68, color=house.RULE, lw=1, zorder=1)
-        ax.set_xlim(-half, half)
-        ax.set_ylim(3.75, -0.6)
-        ax.set_yticks(AT, [r[1] for r in ROWS] if n == 0 else [""] * 4, fontsize=11)
-        ax.tick_params(axis="y", length=0)
-        ax.grid(axis="y", visible=False)
-        ax.set_title(title, loc="left", fontsize=11.5, fontweight="bold")
-        ax.set_xlabel(f"event less matched date ({unit})")
-    a, b = d["days"]
-    house.masthead(
-        fig,
-        f"ERA5 AND AIFS-SUBS, {d['pairs']} EVENTS SINCE 1959",
-        f"Days {a} to {b} after a reflection event, observed and in the model",
-        "Difference from dates with the same 500 hPa height over Alaska the week before. Bars: 95 % range; filled dots: the range leaves zero out.",
-    )
-    save(fig, out / "reflection_model.webp", house.PAPER)
 
 
 WAVE_LEVELS = {"z500": np.arange(-70, 71, 10), "slp": np.arange(-3.5, 3.6, 0.5), "t2m": np.arange(-2.5, 2.6, 0.5)}
@@ -170,6 +121,7 @@ def season_day(t: pd.Timestamp) -> int:
 
 
 def events(out: Path) -> None:
+    import build_reflection_index as BR
     import house
     import matplotlib.pyplot as plt
     import reflection_index as RX
@@ -198,15 +150,15 @@ def events(out: Path) -> None:
         for y in part:
             ax.axhline(y, color=house.RULE, lw=0.7, zorder=0)
             axes[y] = ax
-    count = 0
-    for a, n in RI.spells(ri.values):
-        t0, t1 = ri.index[a], ri.index[a + n - 1]
+    kept = BR.events(ri, RI.vortex_wind())
+    count, weak = len(kept), BR.left_out(ri, kept)
+    for t0, n in weak:
         y = t0.year + (t0.month >= 8)
-        if t0.month not in RI.DJFM or t1.month not in RI.DJFM:
-            continue
-        count += 1
-        x0 = season_day(t0)
-        axes[y].barh(y, n, left=x0, height=0.72, color=cmap(norm(ri.iloc[a : a + n].mean())), zorder=3)
+        axes[y].barh(y, n, left=season_day(t0), height=0.5, fc="none", ec=house.MUTED, lw=1.1, zorder=2)
+    for t0, n in kept:
+        y = t0.year + (t0.month >= 8)
+        colour = cmap(norm(ri[t0 : t0 + pd.Timedelta(days=n - 1)].mean()))
+        axes[y].barh(y, n, left=season_day(t0), height=0.72, color=colour, zorder=3)
     if last.month in RI.DJFM:
         x = season_day(last)
         axes[now].plot([x, x], [now - 0.45, now + 0.45], color=house.INK, lw=1.6, zorder=4)
@@ -214,7 +166,8 @@ def events(out: Path) -> None:
     bar = fig.colorbar(plt.cm.ScalarMappable(norm, cmap), cax=fig.add_axes([0.3, 0.07, 0.4, 0.016]), orientation="horizontal")  # fmt: skip
     bar.set_ticks([1, 1.5, 2, 2.5, 3])
     bar.set_label("Mean reflection index over the event (sd)")
-    fig.text(0.075, 0.965, f"Every regional reflection event since 1959: {count} in December–March", fontsize=17, fontweight="bold", va="top")  # fmt: skip
+    fig.text(0.075, 0.975, f"Reflection events with a strong vortex since 1959: {count} in December–March", fontsize=17, fontweight="bold", va="top")  # fmt: skip
+    fig.text(0.075, 0.942, f"Outlined: {len(weak)} spells of a high index not counted, because the vortex was weak or broke down.", fontsize=12, color=house.INK2, va="top")  # fmt: skip
     save(fig, out / "reflection_events.webp")
 
 
@@ -258,7 +211,6 @@ def main() -> int:
     a = ap.parse_args()
     house.apply()
     after(a.out_dir)
-    model(a.out_dir)
     waves(a.out_dir)
     events(a.out_dir)
     card(a.card)
