@@ -609,13 +609,13 @@
     }).join("") + "</tbody>" : "";
     $("all").hidden = top.length <= 10; $("all").textContent = ST.all ? "Show the first 10" : "Show " + (top.length > 200 ? "the first 200 of " : "all ") + top.length;
   }
-  function near(t) { // the place on the slider of the map nearest a time
+  function nearest(t) { // the place on the slider of the map nearest a time
     return TIMES.reduce(function (b, h, i) { return Math.abs(ms(h) - t) < Math.abs(ms(TIMES[b]) - t) ? i : b; }, 0);
   }
   function times(t) { // the hours of the view's maps, and the one nearest a time
     var first = ms(HOURS[0]) - STEP / 2, end = ms(HOURS[HOURS.length - 1]) + STEP / 2;
     TIMES = globe() ? HOURS : IDX.layers[ST.view].filter(function (h) { return ms(h) > first && ms(h) < end; });
-    $("end").max = TIMES.length - 1; ST.at = near(t);
+    $("end").max = TIMES.length - 1; ST.at = nearest(t);
   }
   function look() { // the view's button; its reports have one cause where it is the waves'
     [].forEach.call($("views").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.view)); }); $("whys").parentNode.hidden = ST.view === "wave";
@@ -631,7 +631,7 @@
   $("all").onclick = function () { ST.all = !ST.all; list(); };
   $("list").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    var q = list.rows[+b.dataset.i], i = near(q.t0); if (i !== ST.at) { ST.at = i; load.keep = q; load(); }
+    var q = list.rows[+b.dataset.i], i = nearest(q.t0); if (i !== ST.at) { ST.at = i; load.keep = q; load(); }
     pick(q); stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
   });
   fetch(ROOT + "hours.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
