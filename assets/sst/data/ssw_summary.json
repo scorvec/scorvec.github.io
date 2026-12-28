@@ -1,9 +1,9 @@
 {
- "built": "2026-12-28 02:55Z",
- "newest_init": "2026-12-27 18Z",
+ "built": "2026-12-28 05:16Z",
+ "newest_init": "2026-12-28 00Z",
  "window": [
-  "2026-12-28",
-  "2027-01-11"
+  "2026-12-29",
+  "2027-01-12"
  ],
  "ssw_season": true,
  "names": {
@@ -1558,18 +1558,13 @@
     ]
    },
    "geps": {
-    "init": "2026-12-27 12Z",
+    "init": "2026-12-28 00Z",
     "members": 21,
     "share": 0.0,
     "wmo": 0.0,
-    "u10_min_mean": 26.4,
-    "u10_min_p10": 16.1,
+    "u10_min_mean": 24.7,
+    "u10_min_p10": 16.6,
     "runs": [
-     [
-      "2026-11-27T12",
-      0.0,
-      0.0
-     ],
      [
       "2026-11-28T00",
       0.0,
@@ -1869,6 +1864,11 @@
       "2026-12-27T12",
       0.0,
       0.0
+     ],
+     [
+      "2026-12-28T00",
+      0.0,
+      0.0
      ]
     ]
    }
@@ -1968,20 +1968,20 @@
     "winters": 46
    },
    "geps": {
-    "init": "2026-12-27 12Z",
+    "init": "2026-12-28 00Z",
     "members": 21,
     "days": [
-     "2027-01-07",
-     "2027-01-11"
+     "2027-01-08",
+     "2027-01-12"
     ],
-    "mean": 31.0,
-    "normal": 36.9,
+    "mean": 31.6,
+    "normal": 37.5,
     "anom": -5.9,
     "above": 0.19,
     "p": 0.0072,
     "top10": 0.0,
     "bottom10": 0.0,
-    "winters": 46
+    "winters": 45
    }
   },
   "verdict": "normal",
@@ -2020,14 +2020,14 @@
     "z_sib_max": 0.7
    },
    "geps": {
-    "init": "2026-12-27 12Z",
+    "init": "2026-12-28 00Z",
     "members": 21,
-    "wave2_share": 0.33,
-    "z_peak": 1.3,
+    "wave2_share": 0.32,
+    "z_peak": 1.6,
     "z_peak_day": 15,
-    "flux_min": 11.6,
-    "z_can_min": -0.2,
-    "z_sib_max": 1.1
+    "flux_min": 10.6,
+    "z_can_min": -0.0,
+    "z_sib_max": 1.2
    }
   },
   "wave2_share_mean": 0.35,
@@ -2102,14 +2102,14 @@
     "kind": "top-down"
    },
    "geps": {
-    "init": "2026-12-27 12Z",
+    "init": "2026-12-28 00Z",
     "members": 21,
     "now": false,
-    "cap100_day15": 0.6,
+    "cap100_day15": 0.5,
     "cap10_day15": 0.5,
-    "frac100_day15": 0.19,
+    "frac100_day15": 0.14,
     "cross100": "2026-11-19",
-    "cross10": "2026-10-29",
+    "cross10": null,
     "kind": "top-down"
    }
   },
@@ -2174,15 +2174,15 @@
     "frac100_day15": 0.0
    },
    "geps": {
-    "init": "2026-12-27 12Z",
-    "p_positive": 0.64,
+    "init": "2026-12-28 00Z",
+    "p_positive": 0.62,
     "base_rate": 0.5,
     "window": [
-     "2027-01-12",
-     "2027-02-10"
+     "2027-01-13",
+     "2027-02-11"
     ],
-    "cap100_day15": 0.6,
-    "frac100_day15": 0.19
+    "cap100_day15": 0.5,
+    "frac100_day15": 0.14
    }
   },
   "skill": {
@@ -2234,8 +2234,8 @@
     "random_p": 0.0005
    }
   },
-  "p_positive_mean": 0.6,
-  "cap100_day15_mean": 0.4
+  "p_positive_mean": 0.59,
+  "cap100_day15_mean": 0.3
  },
  "event": null,
  "watch": {
@@ -2861,51 +2861,51 @@
    "geps": {
     "onset": null,
     "window": [
-     "2026-12-28",
-     "2027-01-11"
+     "2026-12-29",
+     "2027-01-12"
     ],
     "items": {
      "source": {
       "days": 15,
-      "value": 0.23,
+      "value": 0.28,
       "met": true,
-      "share": 0.71,
+      "share": 0.81,
       "members": 21,
       "tested": true
      },
      "tilt": {
       "days": 15,
-      "value": 83.1,
+      "value": 100.4,
       "met": true,
-      "share": 0.95,
+      "share": 1.0,
       "members": 21,
       "tested": true
      },
      "flux": {
       "days": 15,
-      "value": 0.53,
+      "value": 0.66,
       "met": true,
-      "share": 0.52,
+      "share": 0.67,
       "members": 21,
       "tested": true
      },
      "upward": {
       "days": 15,
-      "value": 9.5,
+      "value": 9.8,
       "met": true,
       "share": 1.0,
       "members": 21,
       "tested": true
      }
     },
-    "index": 1.0,
+    "index": 1.21,
     "parts": {
-     "source": 0.43,
-     "tilt": 1.4,
-     "flux": 1.34,
-     "upward": 0.84
+     "source": 0.51,
+     "tilt": 1.83,
+     "flux": 1.62,
+     "upward": 0.88
     },
-    "pct": 0.86,
+    "pct": 0.91,
     "runs": [
      [
       "2026-12-17T00",
@@ -2994,6 +2994,10 @@
      [
       "2026-12-27T12",
       1.0
+     ],
+     [
+      "2026-12-28T00",
+      1.21
      ]
     ]
    }
