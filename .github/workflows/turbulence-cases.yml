@@ -14,7 +14,7 @@ on:
       model:
         description: 'The forecasts read'
         type: choice
-        options: [gfs, ifs, ifs-0p1, gdps, hrrr, gfs-filaments]
+        options: [gfs, ifs, ifs-0p1, gdps, hrrr, rrfs, gfs-filaments]
         default: gfs
       ahead:
         description: 'The shortest lead in hours; the longest is 9 h more'
@@ -65,6 +65,7 @@ jobs:
       - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
       - run: python scripts/turbulence/test_cases.py
       - run: python scripts/turbulence/test_hrrr_cases.py
+      - run: python scripts/turbulence/test_rrfs_cases.py
       - run: python scripts/turbulence/test_filaments.py
       - uses: actions/download-artifact@v7
         with:
@@ -98,13 +99,15 @@ jobs:
           case "$MODEL" in
             ifs-0p1) workers=2 ;;
             gdps) workers=1 ;;
-            gfs-filaments) workers=2 ;;
+            rrfs | gfs-filaments) workers=2 ;;
           esac
           shared=(--ahead "$AHEAD" --others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} --out cases)
           if [ "$MODEL" = hrrr ]; then
             lists=(edr/events.npz)
             if [ -f low/events.npz ]; then lists+=(low/events.npz); fi
             python scripts/turbulence/hrrr_cases.py "${shared[@]}" --edr "${lists[@]}"
+          elif [ "$MODEL" = rrfs ]; then
+            python scripts/turbulence/rrfs_cases.py "${shared[@]}"
           elif [ "$MODEL" = gfs-filaments ]; then
             python scripts/turbulence/filaments.py "${shared[@]}"
           else
