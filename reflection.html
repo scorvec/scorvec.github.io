@@ -290,7 +290,7 @@
   function pct(x) { return Math.round(100 * x) + "\u00A0%"; }
   function set(k, t) { document.querySelectorAll('[data-k="' + k + '"]').forEach(function (e) { e.textContent = t; }); }
   function get(u) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).catch(function () { return null; }); }
-  function fresh(d) { return d && Date.now() - at(d.init) < 5 * 864e5; }
+  function fresh(d) { return d && d.rule && Date.now() - at(d.init) < 5 * 864e5; }
   Promise.all([get("/assets/aifssubs/data/aifssubs_reflection.json"), get("/assets/gefs/data/gefs_reflection.json")]).then(function (got) {
     var run = { aifssubs: got[0], gefs: got[1] }, said = [];
     Object.keys(run).forEach(function (m) {
@@ -298,27 +298,29 @@
       if (!fresh(d)) { set(m + "_s", "no recent run: drawn December to early March"); return; }
       set(m + "_l", NAME[m] + ", run of " + md(at(d.init)));
       set(m, d.events + " of " + d.members);
-      set(m + "_s", "members with an event by " + md(at(d.to)) + "; past winters " + pct(d.usual.share));
+      set(m + "_s", "members with an event by " + md(at(d.to)) + "; past winters " + pct(d.usual.share) + "");
       var w = d.weeks.indexOf(Math.max.apply(null, d.weeks)), on = d.under_way > d.weeks[w];
-      said.push((on ? "under way" : md(at(d.init, 7 * w + 1)) + " to " + md(at(d.init, 7 * w + 7))) + " in " + NAME[m] + " (" + pct(on ? d.under_way : d.weeks[w]) + " of members)");
+      if (d.events) said.push((on ? "under way" : md(at(d.init, 7 * w + 1)) + " to " + md(at(d.init, 7 * w + 7))) + " in " + NAME[m] + " (" + pct(on ? d.under_way : d.weeks[w]) + " of members)");
     });
-    document.getElementById("lede").textContent = said.length ? "Most likely start of an event: " + said.join("; ") + "." : "The chance of an event is given for runs from December to early March.";
+    document.getElementById("lede").textContent = said.length ? "Most likely start of an event: " + said.join("; ") + "." : Object.keys(run).some(function (m) { return fresh(run[m]); }) ? "No member has an event." : "The chance of an event is given for runs from December to early March.";
     set("stamp", Object.keys(run).filter(function (m) { return fresh(run[m]); }).map(function (m) { return NAME[m] + " " + md(at(run[m].init)); }).join(" · "));
   });
 })();
 </script>
-<script src="/assets/strat_nav.js?v=98e37e7fc9"></script>
+<script src="/assets/strat_nav.js?v=eccdc12d22"></script>
 <script>
 window.STAGE = {
   guide: "/guides/reflection.html", groups: STRAT_NAV.groups("reflection"), oneList: true, many: 5,
   products: {
     chance: { label: "Chance of a reflection event", a: { label: "Model", items: [["aifssubs", "AIFS-SUBS"], ["gefs", "GEFS"]] },
               img: function (a) { a = a || "aifssubs"; return "/assets/" + a + "/" + a + "_reflection.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
+    vortex: { label: "Each member's vortex", a: { label: "Model", items: [["aifssubs", "AIFS-SUBS"], ["gefs", "GEFS"]] },
+              img: function (a) { a = a || "aifssubs"; return "/assets/" + a + "/" + a + "_reflection_vortex.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
     index: { label: "Reflection index, every ensemble", img: function () { return "/assets/sst/reflection_index.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
     after: { label: "After past events, observed", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
              img: function (a) { return "/assets/sst/reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-after" },
-    model: { label: "The stratosphere's effect, in the model", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"], ["regions", "Three regions"]] },
-             img: function (a) { return a === "regions" ? "/assets/sst/reflection_model.webp" : "/assets/sst/reflection_waves_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-model" },
+    model: { label: "The stratosphere's effect, in the model", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
+             img: function (a) { return "/assets/sst/reflection_waves_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-model" },
     events: { label: "Every event since 1959", img: function () { return "/assets/sst/reflection_events.webp"; }, bust: "hourly", fit: false, about: "about-events" }
   }
 };

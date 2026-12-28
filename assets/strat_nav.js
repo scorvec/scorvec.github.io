@@ -14,7 +14,7 @@
       ["What is driving it?", "vt eddy heat flux warning meter wave driving wave1 wave2 planetary waves ep flux eliassen palm waveguide", [
         ["hub","heatflux","Heat flux, days 1–15"],["hub","heatflux35","Heat flux, extended range"],["hub","waves","Waves 1 and 2"],["hub","epflux","E–P flux"]]],
       ["Are waves being reflected?", "reflection index siberia canada alaska ridge hudson bay north america messori downward wave events surface pressure", [
-        ["reflection","chance","Chance of an event"],["reflection","index","Every ensemble"],["reflection","after","After past events, observed"],["reflection","model","After past events, in the model"],["reflection","events","Past events"]]],
+        ["reflection","chance","Chance of an event"],["reflection","vortex","Each member's vortex"],["reflection","index","Every ensemble"],["reflection","after","After past events, observed"],["reflection","model","After past events, in the model"],["reflection","events","Past events"]]],
       ["Will it reach the surface?", "dripping paint descent downward coupling polar cap height surface imprint ao nao arctic north atlantic oscillation sea level pressure arctic high blocking", [
         ["hub","fdrip15","Dripping paint, days 1–15"],["hub","fdrip","Dripping paint, extended range"],["outlook","surface","Chance of a response"],["hub","telecon","AO and NAO"],["hub","polarcap","Polar-cap pressure"]]],
       ["The season ahead", "seasonal ssw chance odds winter c3s ecmwf seas5 meteo-france dwd cmcc eccc ukmo jma monthly date timing", [
