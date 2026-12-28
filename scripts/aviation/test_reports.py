@@ -57,6 +57,8 @@ def test_save_and_expire():
         assert f.read_text() == was
         R.save(out, "pilot", "2026010106", [[1], [2]])
         assert f.read_text() != was
+        R.save(out, "pilot", "2026010106", [[2], [3]])  # only part of the hour answered
+        assert '"rows":[[1],[2],[3]]' in f.read_text()
         R.save(out, "pilot", "2026010206", [])
         assert R.expire(out, "pilot", "2026010200") == ["2026010206"] and not f.exists()
 

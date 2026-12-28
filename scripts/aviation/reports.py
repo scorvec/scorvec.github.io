@@ -144,10 +144,15 @@ def due(have, now, most):
 
 
 def save(out, layer, tag, rows):
-    """An hour's file, left as it is when nothing in it is new: `made` tells expected.py what to look at again."""
+    """An hour's file with the rows not yet in it; none is taken out, as an answer may hold only part of the hour. Left as
+    it is when nothing is new: `made` tells expected.py what to look at again."""
     f = out / layer / f"{tag}.json"
-    if f.exists() and json.loads(f.read_text())["rows"] == rows:
+    held = json.loads(f.read_text())["rows"] if f.exists() else []
+    known = {json.dumps(r) for r in held}
+    new = [r for r in rows if json.dumps(r) not in known]
+    if f.exists() and not new:
         return
+    rows = sorted(held + new, key=lambda r: r[0])
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(dict(made=f"{NOW:%Y-%m-%dT%H:%MZ}", rows=rows), separators=(",", ":")))
 
