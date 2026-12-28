@@ -143,10 +143,11 @@ def forecast(valid, ahead=AHEAD):
     return t - dt.timedelta(hours=lead), lead
 
 
-def fields(model, valid, pool, ahead=AHEAD):
+def fields(model, valid, pool, ahead=AHEAD, back=0):
     """The forecast for an hour (Unix time) -> {u, v, t, z, and u0, v0 three hours before: (level, lat, lon), and the
-    rest on (lat, lon)}, lat, lon."""
+    rest on (lat, lon)}, lat, lon, lead; from the run `back` hours before the usual one."""
     run, lead = forecast(valid, ahead)
+    run, lead = run - dt.timedelta(hours=back), lead + back
     if model == "gdps":
         at = dict(region=(SOUTH, NORTH, 0.0, 360.0), hour=f"{run:%H}")
         out, lat, lon = gdps(f"{run:%Y%m%d}", lead, **at)

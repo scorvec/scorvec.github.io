@@ -10,7 +10,7 @@ import expected as E  # isort: skip
 import hrrr_cases as H
 import hrrr_maps as M
 import numpy as np
-from PIL import Image
+from PIL import Image, PngImagePlugin
 from test_hrrr_maps import air
 
 BLEND = Y.held()
@@ -66,9 +66,10 @@ def test_ranges():
 
 def test_between():
     """a third of the way from one IFS hour to the next, a third of the way in value"""
-    kept, Y.coarse = Y.coarse, lambda t: (np.array([t / 10800.0]), np.array([0.0]))
+    kept, Y.coarse = Y.coarse, lambda t: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)
     try:
-        assert np.isclose(Y.between(3600)[0], 1 / 3) and Y.between(10800)[0] == 1
+        assert np.isclose(Y.between(3600)[0], 1 / 3) and Y.between(3600)[2]
+        assert Y.between(10800)[0] == 1 and not Y.between(0)[2]
     finally:
         Y.coarse = kept
 
@@ -82,6 +83,26 @@ def test_second():
                 Image.fromarray(np.full((5 * Y.LAT.size, Y.LON.size), 80, np.uint8)).save(Path(d) / n / f"{t}.png")
         got = E.second(Path(d), 1767247200)  # 2026-01-01 06 UTC
         assert list(got) == [0] and np.allclose(got[0][0][0], 0.1)
+
+
+def test_wanted():
+    """a map is made once, and once more when it is early and its own run is out"""
+    kept, out = E.is_out, set()
+    E.is_out = out.__contains__
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            assert Y.wanted(Path(d), 1767250800)  # 2026-01-01 07 UTC
+            note = PngImagePlugin.PngInfo()
+            note.add_text("early", "1")
+            for n in Y.MAPS:
+                (Path(d) / n).mkdir()
+                Image.new("L", (4, 4)).save(Path(d) / n / "2026010107.png", pnginfo=note)
+            out.add(1767247200)
+            assert E.maps(Path(d), 1767247200) == [[1, True]] and not Y.wanted(Path(d), 1767250800)
+            out.add(1767258000)
+            assert Y.wanted(Path(d), 1767250800)
+    finally:
+        E.is_out = kept
 
 
 def test_beside():

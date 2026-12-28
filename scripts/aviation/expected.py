@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Aircraft reports of turbulence set against the forecast: was it expected, and what is likely behind it.
 
-THE FORECAST. The IFS control (0.25 degrees, ECMWF open data), 3 to 14 hours ahead: indices of clear-air turbulence
-(scripts/turbulence/indices.py) in one blend, fitted to what airliners measured in two winters. A blend counts as the
-share of the sky, at that height between 20 and 62N, that looks at least as rough: 0.05 is the roughest twentieth.
+THE FORECAST. The IFS control (0.25 degrees, ECMWF open data), 3 to 12 hours ahead, from the 00 and 12 UTC runs; until
+such a run is out the one BACK hours before it stands in (`early`), and the hour is made again later. In it, indices of
+clear-air turbulence (scripts/turbulence/indices.py) in one blend, fitted to what airliners measured in two winters. A
+blend counts as the share of the sky, at that height between 20 and 62N, that looks at least as rough: 0.05 is the
+roughest twentieth.
 Flight level 200 and up; the blend knows nothing of thunderstorms.
 
 EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest. A report's place and
@@ -20,9 +22,9 @@ rough ground whose wave, carried up to here, would leave little stability. shear
 
 An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
 FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the report's own hour has the two-model
-picture of hybrid.py and it lies in its area, its share there and nearby, then the mountain waves'; `hours` are those
-that have it, from the forecast hour; kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
-layers' rarity, -log10(share) x STEPS, one under another, north up.
+picture of hybrid.py and it lies in its area, its share there and nearby, then the mountain waves'; kind p (a pilot's
+grade 0-6) or e (EDR). `hours`: the hours that have it, from the forecast hour, and whether each is early. The picture
+holds the layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ import datetime as dt
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from functools import partial
+from functools import cache, partial
 from itertools import pairwise
 from pathlib import Path
 
@@ -51,7 +53,7 @@ from scipy.ndimage import maximum_filter
 BLEND = HERE / "blend.json"
 FLAG, RAISED = 0.05, 0.20
 STORM_KM, ROUGH_M, STRONG = 60.0, 200.0, 0.90
-AHEAD = 3
+AHEAD, BACK = 3, 6  # h
 NEAR_KM, NEAR_FL = 75.0, 20  # the first counts the cell that air() already looks round
 QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough end
 STEPS = 80
@@ -62,16 +64,26 @@ COARSE = 2  # cells of the forecast a cell of the picture
 
 
 def due(out, last):
-    """The forecast hours of the last KEEP_H to work out: those not held, and those with reports newer than they are."""
+    """The forecast hours of the last KEEP_H to work out: those not held, those with reports newer than they are
+    and those whose own run has come out since."""
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
         held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
-        maps = [o for o in BESIDE if (out / "wave" / f"{R.hour_of(valid + 3600 * o)}.png").exists()]
-        same = held.get("within") == [NEAR_KM, NEAR_FL] and held.get("hours") == maps
+        same = held.get("within") == [NEAR_KM, NEAR_FL] and held.get("hours") == maps(out, valid)
+        same = same and not (held.get("early") and is_out(valid))
         made = held["made"] if same else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
             yield valid
+
+
+@cache
+def is_out(valid):
+    """Whether the IFS run an hour is due from has come out."""
+    try:
+        return bool(C.ifs(*C.forecast(valid, AHEAD), "0p25"))
+    except RuntimeError:
+        return False
 
 
 def rarity(rank):
@@ -153,7 +165,7 @@ def air(valid, blend):
     cells round, as at a report."""
     p = 100.0 * np.array(C.LEVELS["ifs"])
     with ThreadPoolExecutor(12) as pool:
-        f, lat, lon, lead = C.fields("ifs", valid, pool, AHEAD)
+        f, lat, lon, lead = C.fields("ifs", valid, pool, AHEAD, 0 if is_out(valid) else BACK)
     got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
     v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
     return f, lat, lon, lead, maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
@@ -237,18 +249,36 @@ def nearby(share, edges, k, y, x, fl, lat):
     return float(best)
 
 
+def early(valid, lead):
+    """Whether a lead (h) is that of the run standing in."""
+    return lead != C.forecast(valid, AHEAD)[1]
+
+
+def maps(out, valid):
+    """[[hour of BESIDE, whether its IFS part is from the run standing in]] of the two-model maps hybrid.py has made."""
+    import hybrid
+    from PIL import Image
+
+    got = []
+    for o in BESIDE:
+        files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in hybrid.MAPS]
+        if all(f.exists() for f in files):
+            with Image.open(files[0]) as picture:
+                got.append([o, "early" in picture.info])
+    return got
+
+
 def second(out, valid):
     """{hour of BESIDE: (the shares of the sky of its two-model maps [(layer, lat, lon)], their areas and grid)}, those
-    hybrid.py has made."""
+    of maps()."""
     import hybrid
     from PIL import Image
 
     got = {}
-    for o in BESIDE:
+    for o, _ in maps(out, valid):
         files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in hybrid.MAPS]
-        if all(f.exists() for f in files):
-            shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
-            got[o] = shares, areas, hybrid.LAT, hybrid.LON
+        shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
+        got[o] = shares, areas, hybrid.LAT, hybrid.LON
     return got
 
 
@@ -298,7 +328,7 @@ def hour(out, valid, blend):
     Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
     body = dict(
         valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(tops)], lat=[float(lat[-1]), -COARSE * float(cell)],
-        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], hours=list(two), rows=listed,
+        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], hours=maps(out, valid), early=early(valid, lead), rows=listed,
     )  # fmt: skip
     if two:
         body["area"] = {

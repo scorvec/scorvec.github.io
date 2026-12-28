@@ -18,7 +18,8 @@ vertical motion within 45 km). It counts as the share of the sky there.
     python scripts/aviation/hybrid.py hours OUT                         OUT/us/ and OUT/wave/<hour>.png, those not there yet
 
 A picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
-at least 1, and 0 outside the HRRR's area or, for the waves, away from the high ranges.
+at least 1, and 0 outside the HRRR's area or, for the waves, away from the high ranges. Its text "early" marks a map whose
+IFS part is from a run standing in.
 """
 
 from __future__ import annotations
@@ -189,9 +190,10 @@ def cells():
 
 @lru_cache(maxsize=2)
 def coarse(valid):
-    """The IFS's part of the blend's total and the total of its own blend over the grid (layer, lat, lon), at one of its hours."""
+    """The IFS's part of the blend's total and the total of its own blend over the grid (layer, lat, lon), at one of its
+    hours, and whether they are from the run standing in."""
     blend, own = held(), E.held()
-    _, lat, lon, _, v = E.air(valid, blend)
+    _, lat, lon, lead, v = E.air(valid, blend)
     at = np.meshgrid((LAT - lat[0]) / (lat[1] - lat[0]), (LON - lon[0]) % 360 / (lon[1] - lon[0]), indexing="ij")
 
     def spread(tables, part):
@@ -199,21 +201,27 @@ def coarse(valid):
             [map_coordinates(E.total(a, tables[:, k], part), at, order=1, mode="grid-wrap") for k, a in enumerate(v)]
         )
 
-    return spread(blend["table"], halves(blend)[0]), spread(own["table"], (own["mean"], own["sd"], own["weights"]))
+    ours = spread(blend["table"], halves(blend)[0])
+    return ours, spread(own["table"], (own["mean"], own["sd"], own["weights"])), E.early(valid, lead)
+
+
+def around(valid):
+    """The IFS's hours an hour is made from."""
+    before = valid - valid % C.STEP
+    return [before, before + C.STEP] if valid % C.STEP else [before]
 
 
 def between(valid):
     """coarse() at any hour, in proportion between the IFS's hours round it."""
-    before, late = valid - valid % C.STEP, valid % C.STEP / C.STEP
-    if not late:
-        return coarse(before)
-    return tuple((1 - late) * a + late * b for a, b in zip(coarse(before), coarse(before + C.STEP)))
+    late = valid % C.STEP / C.STEP
+    (a, b, first), (c, d, then) = coarse(around(valid)[0]), coarse(around(valid)[-1])
+    return (1 - late) * a + late * c, (1 - late) * b + late * d, first or then
 
 
 def both(valid, blend):
     """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
-    outside the area, for the waves away from the high ranges."""
-    ours, ifs = between(valid)
+    outside the area, for the waves away from the high ranges; the area; and whether the IFS's run stands in."""
+    ours, ifs, early = between(valid)
     j, i, area = cells()
     with ThreadPoolExecutor(12) as pool:
         f = read(valid, pool)
@@ -222,7 +230,7 @@ def both(valid, blend):
     us = ours + part[:, j, i]
     high = M.thin(ranges(f["zs"]))[j, i]
     got = dict(us=us, wave=wave(us, strong[:, j, i], blend), ifs=ifs)
-    return {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}, area
+    return {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}, area, early
 
 
 def sample(out, part, blend):
@@ -231,7 +239,7 @@ def sample(out, part, blend):
     got = []
     for valid in map(int, pick):
         try:
-            totals, area = both(valid, blend)
+            totals, area, _ = both(valid, blend)
         except (RuntimeError, AssertionError, OSError) as err:
             print(f"  {valid}: {err}", flush=True)
             continue
@@ -263,17 +271,31 @@ def share(picture):
 
 
 def hour(out, valid, blend):
-    from PIL import Image
+    from PIL import Image, PngImagePlugin
 
-    totals, _ = both(valid, blend)
+    totals, _, early = both(valid, blend)
+    note = PngImagePlugin.PngInfo()
+    if early:
+        note.add_text("early", "1")
     for n in MAPS:
         area = np.isfinite(totals[n][0])
         got = np.stack([1 - np.interp(a, s, E.QUANTILES, left=0.0) for a, s in zip(totals[n], blend[f"sky_{n}"])])
         picture = np.where(area, np.clip(-np.log10(np.maximum(got, 1e-4)) * E.STEPS, 1, 255), 0)
         f = out / n / f"{R.hour_of(valid)}.png"
         f.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(np.concatenate(picture).round().astype(np.uint8)).save(f, optimize=True)
+        Image.fromarray(np.concatenate(picture).round().astype(np.uint8)).save(f, optimize=True, pnginfo=note)
         print(f"{f.stem} {n}: {np.mean(got[:, area] <= E.FLAG):.3f} of the sky flagged", flush=True)
+
+
+def wanted(out, valid):
+    """Whether an hour's maps are to be made: not held, or held from a run standing in for one now out."""
+    from PIL import Image
+
+    files = [out / n / f"{R.hour_of(valid)}.png" for n in MAPS]
+    if not all(f.exists() for f in files):
+        return True
+    with Image.open(files[0]) as picture:
+        return "early" in picture.info and all(E.is_out(t) for t in around(valid))
 
 
 def main() -> int:
@@ -296,7 +318,7 @@ def main() -> int:
         return 0
     last = int(dt.datetime.now(dt.UTC).timestamp() + 1800) // 3600 * 3600
     for valid in range(last, last - 3600 * R.KEEP_H, -3600):
-        if not all((a.out / n / f"{R.hour_of(valid)}.png").exists() for n in MAPS):
+        if wanted(a.out, valid):
             try:
                 hour(a.out, valid, held())
             except (RuntimeError, AssertionError, OSError) as err:
