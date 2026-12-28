@@ -1,10 +1,10 @@
 {
- "cycle": "20261226",
- "init": "2026-12-26 00Z",
- "valid": "Dec 26 \u2013 Jan 29",
+ "cycle": "20261227",
+ "init": "2026-12-27 00Z",
+ "valid": "Dec 27 \u2013 Jan 30",
  "members": 31,
- "change_vs": "20261225",
- "generated": "2026-12-27T05:04Z",
+ "change_vs": "20261226",
+ "generated": "2026-12-28T05:05Z",
  "figures": [
   "gefs_na_t2m_weekly.webp",
   "gefs_sa_t2m_weekly.webp",
@@ -162,7 +162,7 @@
  },
  "drift": {
   "inits": 45,
-  "first": "20261007",
-  "last": "20261120"
+  "first": "20261008",
+  "last": "20261121"
  }
 }
