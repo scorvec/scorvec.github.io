@@ -41,6 +41,18 @@
   "record": 2.91,
   "ersst6": 2.64
  },
+ "hadisst_sep_oct": {
+  "now": 0.2,
+  "past_max": 0.21,
+  "past_max_year": 1995,
+  "past_sd": 0.1,
+  "years": "1991-2025",
+  "record": 2.78,
+  "ersst6": 2.58,
+  "oisst": 3.13,
+  "less_oisst": -0.34,
+  "less_oisst_past_min": -0.25
+ },
  "amsr2_sep_oct": {
   "now": 0.92,
   "past_max": 0.42,
