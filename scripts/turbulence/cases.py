@@ -4,7 +4,8 @@
 DATA. Forecasts `ahead` to `ahead` + 9 hours ahead, from the runs of 00 and 12 UTC: the GFS at 0.25 degrees (NOAA's archive on AWS), or the IFS control at 0.25 or, since
 the autumn of 2026, 0.1 degrees (ECMWF open data, Google mirror), or the GDPS at 0.15 (ECCC, the last 50 days). Wind,
 temperature and height on the model's LEVELS and surface pressure, and the wind three hours earlier; from the GFS also
-CAPE, convective rain, the top of convective cloud and the tropopause. Pilots' reports: severe.py. Airliners' EDR:
+CAPE, convective rain, the top of convective cloud and the tropopause; from the IFS at 0.25 CAPE, all rain and, for the
+cloud top, where the air is as cold as the heat leaving for space says (cloud_top). Pilots' reports: severe.py. Airliners' EDR:
 edr_events.py. Lightning: the GOES mappers (GLM), 20 s of every GLM_EVERY minutes.
 
 HOURS. Every forecast hour (3-hourly) nearest to a severe event at FL200 or above, and OTHERS more drawn at random from
@@ -120,8 +121,9 @@ def gfs(run, lead, humid=False):
     return parts
 
 
-def ifs(run, lead, grid):
-    """The same from the IFS control; its 0.1 degree files keep the surface apart."""
+def ifs(run, lead, grid, storms=False):
+    """The same from the IFS control, with what tells of storms if `storms`; its 0.1 degree files keep the surface apart."""
+    names = dict(u="u", v="v", t="t", gh="z", sp="ps") | (dict(tp="rain", ttr="heat", mucape="cape") if storms else {})
     root = f"{IFS}/{run:%Y%m%d/%H}z/ifs/{grid}/oper/{run:%Y%m%d%H}0000-{lead}h-oper-fc"
     parts = []
     for url in (f"{root}-pl", f"{root}-sfc") if grid == "0p1" else (root,):
@@ -130,8 +132,8 @@ def ifs(run, lead, grid):
             raise RuntimeError(f"no {url}")
         for r in map(json.loads, text.decode().splitlines()):
             level = int(r.get("levelist", 0))
-            key = dict(u="u", v="v", t="t", gh="z", sp="ps").get(r["param"])
-            if key == "ps" or (key and r["levtype"] == "pl" and level in LEVELS["ifs"]):
+            key = names.get(r["param"])
+            if key in ("ps", "rain", "heat", "cape") or (key and r["levtype"] == "pl" and level in LEVELS["ifs"]):
                 parts.append(((key, level), url + ".grib2", r["_offset"], r["_offset"] + r["_length"] - 1))
     return parts
 
@@ -143,9 +145,9 @@ def forecast(valid, ahead=AHEAD):
     return t - dt.timedelta(hours=lead), lead
 
 
-def fields(model, valid, pool, ahead=AHEAD, back=0, band=(SOUTH, NORTH)):
+def fields(model, valid, pool, ahead=AHEAD, back=0, band=(SOUTH, NORTH), storms=False):
     """The forecast for an hour (Unix time) -> {u, v, t, z, and u0, v0 three hours before: (level, lat, lon), and the
-    rest on (lat, lon)}, lat, lon, lead, between the latitudes of `band`; from the run `back` hours before the usual one."""
+    rest on (lat, lon)}, lat, lon, lead, between the latitudes of `band`; from the run `back` hours before the usual one; the IFS's with cape, conv_rain (mm/h) and conv_top (Pa) if `storms`."""
     run, lead = forecast(valid, ahead)
     run, lead = run - dt.timedelta(hours=back), lead + back
     if model == "gdps":
@@ -156,9 +158,11 @@ def fields(model, valid, pool, ahead=AHEAD, back=0, band=(SOUTH, NORTH)):
     parts = []
     for past in (0, 3):
         got = (
-            gfs(run, lead - past) if model == "gfs" else ifs(run, lead - past, "0p1" if model == "ifs-0p1" else "0p25")
+            gfs(run, lead - past)
+            if model == "gfs"
+            else ifs(run, lead - past, "0p1" if model == "ifs-0p1" else "0p25", storms)
         )
-        parts += [((f"{k}0", q), *at) for (k, q), *at in got if k in "uv"] if past else got
+        parts += [((f"{k}0", q), *at) for (k, q), *at in got if k in ("u", "v", "rain", "heat")] if past else got
     out, level = {}, {}
     for (k, q), body in pool.map(lambda x: (x[0], get(x[1], x[2:])), parts):
         a, lat, lon = decode(body)
@@ -173,10 +177,25 @@ def fields(model, valid, pool, ahead=AHEAD, back=0, band=(SOUTH, NORTH)):
     if model == "gfs":
         out["conv_top"] = np.where(np.isfinite(out["conv_top"]) & (out["conv_top"] > 0), out["conv_top"], 1e5)
         assert 3e3 < out["trop"].min() < out["trop"].max() < 7e4
+    if storms:  # totals since the run's start, where there are none yet
+        rain, heat = (out.pop(k) - out.pop(f"{k}0", 0.0) for k in ("rain", "heat"))
+        out["conv_rain"] = np.maximum(1000 * rain / 3, 0)
+        out["conv_top"] = cloud_top(out["t"][FIRST:], 100.0 * np.array(LEVELS[model][FIRST:]), -heat / STEP)
     assert all(np.isfinite(v).all() for v in out.values()), "gaps in a field"
     assert 4500 < np.median(out["z"][FIRST]) < 6100 and 4e4 < np.median(out["ps"]) < 1.1e5
     assert out["t"].min() > 180 and out["t"].max() < 330
     return out, lat, lon, lead
+
+
+def cloud_top(t, p, heat):
+    """The pressure (Pa) where the air (K on levels p, from the lowest up) is first as cold as a black body that sends out
+    `heat` (W/m2): the lowest level's if it is so there, 100 hPa if nowhere."""
+    cold = (np.maximum(heat, 1.0) / 5.67e-8) ** 0.25
+    out = np.full(cold.shape, 1e4)
+    for k in range(len(p) - 1, 0, -1):
+        f = np.clip((t[k - 1] - cold) / np.maximum(t[k - 1] - t[k], 0.1), 0, 1)
+        out = np.where(t[k] <= cold, np.exp((1 - f) * np.log(p[k - 1]) + f * np.log(p[k])), out)
+    return np.where(t[0] <= cold, p[0], out)
 
 
 def flashes(valid, pool):
@@ -260,7 +279,7 @@ def one(model, ahead, band, job):
     p = 100.0 * lev
     try:
         with ThreadPoolExecutor(12) as pool:
-            f, lat, lon, lead = fields(model, valid, pool, ahead, band=band)
+            f, lat, lon, lead = fields(model, valid, pool, ahead, band=band, storms=model == "ifs")
             got, full = flashes(valid, pool)
     except (RuntimeError, AssertionError, OSError) as err:
         print(f"  {valid}: {err}", flush=True)
@@ -283,12 +302,12 @@ def one(model, ahead, band, job):
         rough=maximum_filter(X.rough(X.ground(f["z"], p, f["ps"]), 2 * round(0.75 / cell) + 1), near, **round_),
         wind700=np.hypot(f["u"][lev == 700][0], f["v"][lev == 700][0]),
     )
-    if model == "gfs":
+    if "cape" in f:
         flat |= dict(
             cape=maximum_filter(f["cape"], 9, **round_),
             conv_rain=maximum_filter(f["conv_rain"], 9, **round_),
             conv_top=minimum_filter(f["conv_top"], 9, **round_),
-            trop=f["trop"],
+            trop=f.get("trop", np.full_like(f["ps"], np.nan)),
         )
     far = lightning(rows, got, full)
     out = []

@@ -27,6 +27,13 @@ def test_forecast():
     assert C.wanted("ACPCP", "surface", "0-6 hour acc fcst") == ("conv_rain", 6)
 
 
+def test_cloud_top():
+    """a cloud as warm as 500 hPa or warmer, one halfway between two levels, one colder than all of them"""
+    t, p = np.array([[260.0], [240.0], [220.0]]) * np.ones(4), np.array([50000.0, 30000.0, 20000.0])
+    got = C.cloud_top(t, p, 5.67e-8 * np.array([265.0, 230.0, 240.0, 200.0]) ** 4)
+    assert np.allclose(got, [50000, np.sqrt(30000 * 20000), 30000, 10000])
+
+
 def test_hours():
     """An hour with an event stands for itself; the drawn ones share the rest."""
     sampled = C.STEP * np.arange(1000, 2000)
