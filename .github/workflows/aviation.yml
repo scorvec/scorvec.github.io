@@ -1,8 +1,8 @@
-name: Turbulence reports against the forecast
+name: Turbulence forecast and reports
 
 # aviation.html: pilot reports and airliners' measured turbulence of the last four days (scripts/aviation/reports.py) set
-# against the IFS forecast (scripts/aviation/expected.py). Everything goes to the frames store; only the homepage card's
-# picture is committed, when `card` asks for it.
+# against the forecast (scripts/aviation/expected.py), and the forecast of the next 48 hours (scripts/aviation/hybrid.py).
+# Everything goes to the frames store; only the homepage card's picture is committed, when `card` asks for it.
 on:
   schedule:
     - cron: '14,44 * * * *'
@@ -83,11 +83,13 @@ jobs:
         run: python -u scripts/aviation/reports.py assets/aviation --pilot "$PILOT" --madis "$MADIS" || echo "::warning::no pilot reports read"
       - name: Every hour again
         if: ${{ inputs.again }}
-        run: rm -r assets/aviation/us assets/aviation/wave assets/aviation/expected
+        run: rm -rf assets/aviation/us assets/aviation/wave assets/aviation/expected assets/aviation/ahead
       - name: The two-model forecast over the United States
         run: python -u scripts/aviation/hybrid.py hours assets/aviation 2> >(grep -v ECCODES >&2)
       - name: Set them against the forecast
         run: python -u scripts/aviation/expected.py hours assets/aviation 2> >(grep -v ECCODES >&2)
+      - name: The next 48 hours, once a run of both models is complete
+        run: python -u scripts/aviation/hybrid.py ahead assets/aviation 2> >(grep -v ECCODES >&2) || echo "::warning::no forecast of the next 48 hours"
       - name: Publish
         run: python scripts/lib/frames_store.py sync assets/aviation
       - name: The homepage card

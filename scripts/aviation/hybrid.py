@@ -16,7 +16,7 @@ vertical motion within 45 km). It counts as the share of the sky there.
     python scripts/aviation/hybrid.py sample OUT --part 0 8             the blend at random places of winter hours
     python scripts/aviation/hybrid.py sky OUT                           and from those, how much of the sky is as rough
     python scripts/aviation/hybrid.py hours OUT                         OUT/us/ and OUT/wave/<hour>.png, those not there yet
-    python scripts/aviation/hybrid.py ahead OUT                         the same of the next 48 hours, and OUT/world/
+    python scripts/aviation/hybrid.py ahead OUT                         the same of the next 48 hours, in OUT/ahead/
 
 A picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
 at least 1, and 0 outside the HRRR's area or, for the waves, away from the high ranges. Its text "early" marks a map whose
@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from itertools import pairwise
@@ -304,30 +305,36 @@ def newest():
 
 
 def ahead(out, blend, own):
-    """The newest run's maps of the next two days: the two models' as hours() makes them, the IFS's in OUT/world/, and
-    OUT/ahead.json {run, hours: [[hour, lead]], levels, steps, area of the first, lat and lon of the second}."""
-    run, made = newest(), []
+    """The newest run's maps of the next two days in OUT/ahead/<run>/: the two models' as hours() makes them and the
+    IFS's in world/, what is missing of them; and OUT/ahead.json {run, hours: [[hour, lead]], levels, steps, area of the
+    first, lat and lon of the second}. The run before stays, for a page that is open."""
+    run = newest()
+    tag, made = R.hour_of(run), []
+    folder = out / "ahead" / tag
     for lead in LEADS:
         valid = run + 3600 * lead
+        name = f"{R.hour_of(valid)}.png"
         try:
-            hour(out, valid, blend, lead)
-            _, lat, lon, _, v = E.air(valid, own, lead)
+            if not all((folder / n / name).exists() for n in MAPS):
+                hour(folder, valid, blend, lead)
+            if not (folder / "world" / name).exists():
+                v = E.air(valid, own, lead)[-1]
+                (folder / "world").mkdir(exist_ok=True)
+                E.painted(np.stack([E.share_of_sky(a, k, own) for k, a in enumerate(v)])).save(folder / "world" / name, optimize=True)  # fmt: skip
         except (RuntimeError, AssertionError, OSError) as err:
             print(f"::warning::turbulence {lead} h ahead: {err}", flush=True)
             continue
-        f = out / "world" / f"{R.hour_of(valid)}.png"
-        f.parent.mkdir(parents=True, exist_ok=True)
-        E.painted(np.stack([E.share_of_sky(v[k], k, own) for k in range(len(v))])).save(f, optimize=True)
-        made.append([f.stem, lead])
+        made.append([R.hour_of(valid), lead])
     if not made:
         raise SystemExit("no hour made")
-    cell, tops = float(lat[1] - lat[0]), E.edges()
     body = dict(
-        run=R.hour_of(run), hours=made, levels=[list(q) for q in pairwise(tops)], steps=E.STEPS,
-        lat=[float(lat[-1]), -E.COARSE * cell], lon=[float(lon[0]), E.COARSE * cell],
+        run=tag, hours=made, levels=[list(q) for q in pairwise(E.edges())], steps=E.STEPS,
+        lat=[C.NORTH, -0.25 * E.COARSE], lon=[0.0, 0.25 * E.COARSE],
         area=dict(lat=[LAT[0], round(LAT[1] - LAT[0], 4)], lon=[LON[0], round(LON[1] - LON[0], 4)]),
     )  # fmt: skip
     (out / "ahead.json").write_text(json.dumps(body, separators=(",", ":")))
+    for old in sorted((out / "ahead").iterdir())[:-2]:
+        shutil.rmtree(old)
 
 
 def wanted(out, valid):
