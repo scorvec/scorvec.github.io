@@ -64,7 +64,7 @@
   .tag { display: inline-block; border-radius: 999px; padding: 0.12rem 0.7rem; font-size: 0.95rem; font-weight: 600; color: var(--deep); background: var(--soft); }
   .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
   .ac { display: block; color: var(--muted); font-size: 0.9rem; }
-  .legend .bar { grid-column: 1 / -1; justify-self: stretch; } .bar div { display: flex; } .bar i, .bar span { flex: 1; width: auto; } .legend .risk, .legend .storm { height: 12px; background: #963816; border: 2.5px solid #33100a; } .legend .lift { height: 12px; background: #b2cdde; } .legend .weak { background: #dee5e6; } .legend .storm { background: repeating-linear-gradient(135deg, #5a3a96 0 2px, transparent 2px 6px); border-color: #5a3a96; } .bar i { height: 0.8rem; margin: 0.25rem 0 0.1rem; border-radius: 0; }
+  .legend .bar { grid-column: 1 / -1; justify-self: stretch; } .bar div { display: flex; } .bar i, .bar span { flex: 1; width: auto; } .legend .risk, .legend .storm { height: 12px; background: #963816; border: 2.5px solid #33100a; } .legend .lift { height: 12px; background: #b2cdde; } .legend .weak { background: #dee5e6; } .legend .storm { background: repeating-linear-gradient(135deg, #5a3a96 0 2px, transparent 2px 6px); border-color: #5a3a96; } .legend .large { background: repeating-linear-gradient(135deg, #5a3a96 0 1.5px, transparent 1.5px 3.5px); } .bar i { height: 0.8rem; margin: 0.25rem 0 0.1rem; border-radius: 0; } .bar span { white-space: nowrap; padding-right: 0.5em; }
   .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
   @media (max-width: 760px), (pointer: coarse) { .zoom button { width: 44px; height: 44px; } .zoom.wide { display: block; } }
   @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } }
@@ -324,11 +324,10 @@
   var ST = { tab: /[?&]tab=check\b/.test(location.search) ? "check" : "ahead", at: 0, h: -1, why: "", all: false, storms: true, globe: /[?&]globe=1\b/.test(location.search), view: (/[?&]view=(world|wave)\b/.exec(location.search) || [0, "us"])[1] };
   // the verdicts on a report, by the forecast's share of the sky at least as rough: moderate or worse in flagged air, in
   // the air next to it, outside both; and none or light in flagged air
-  var SAID = [["Expected", "roughest 5% of the sky within 75 km"], ["Partly expected", "next 15% within 75 km"], ["Surprises", "neither within 75 km"], ["Smooth all the same", "roughest 5% within 75 km"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
+  var SAID = [["Expected", "forecast in the top 5% within 75 km"], ["Partly expected", "top 20% within 75 km"], ["Surprises", "below the top 20% within 75 km"], ["Smooth all the same", "forecast in the top 5% within 75 km"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
   var WHY = { storm: "Thunderstorm near", said: "Mountain wave", hills: "Possible mountain wave", shear: "Strong wind shear", "": "No clear cause" }, CHIP = [["", "All"], ["storm", "Thunderstorm"], ["wave", "Mountain wave"], ["shear", "Wind shear"], ["none", "No clear cause"]];
   var GRADE = ["No turbulence", "Light", "Light to moderate", "Moderate", "Moderate to severe", "Severe", "Extreme"];
 
-  var AREA = { us: "US sky", wave: "sky near high ranges", world: "sky" };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
   function ms(tag) { return Date.UTC(+tag.slice(0, 4), +tag.slice(4, 6) - 1, +tag.slice(6, 8), +tag.slice(8)); }
   function clock(t) { return new Date(t).toISOString().slice(11, 16); }
@@ -398,7 +397,7 @@
   // ── the shades, drawn by the graphics card at the screen's own sharpness ───────────────────────────────────────
   // a pixel's longitude and latitude (uP: the map's middle x, y and pixels per world width, or the globe's middle and
   // its radius) -> the forecast there, smooth between its cells, and the colour of the tone it reaches; round the
-  // roughest a line, where the mountain waves are a tint, over the storms' reach slanted lines
+  // roughest a line, where the mountain waves are a tint, over the storms' reach slanted lines, closer in the world's where the CAPE is large
   var FRAG = ["#version 300 es", "precision highp float; precision highp int; precision highp sampler2D;",
     "uniform sampler2D uV, uS; uniform vec3 uP; uniform vec2 uWH; uniform vec4 uG; uniform ivec2 uN; uniform float uCut[5]; uniform vec3 uTone[5]; uniform bvec4 uOn; uniform float uD; out vec4 o;",
     "const float PI = 3.14159265;",
@@ -411,13 +410,14 @@
     "  float x = mod(degrees(lon) - uG.x, 360.) / uG.y, y = (degrees(lat) - uG.z) / uG.w; bool off = y < -.5 || y > float(uN.y) - .5 || (!uOn.x && x > float(uN.x - 1));",
     "  int i = int(floor(x)), j = int(floor(y)); float f = x - float(i), g = y - float(j);",
     "  vec4 w = vec4((1. - f) * (1. - g), f * (1. - g), (1. - f) * g, f * g), c = vec4(px(uV, i, j), px(uV, i + 1, j), px(uV, i, j + 1), px(uV, i + 1, j + 1)), ok = step(.5, c);",
-    "  float in_ = dot(w, ok), v = dot(w * ok, c) / max(in_, 1e-3), wave = dot(w, step(1.5, c)), storm = uOn.w ? dot(w, vec4(px(uS, i, j), px(uS, i + 1, j), px(uS, i, j + 1), px(uS, i + 1, j + 1))) / 255. : 0.;",
+    "  float in_ = dot(w, ok), v = dot(w * ok, c) / max(in_, 1e-3), wave = dot(w, step(1.5, c)), storm = 0., large = 0.;",
+    "  if (uOn.w) { vec4 s = vec4(px(uS, i, j), px(uS, i + 1, j), px(uS, i, j + 1), px(uS, i + 1, j + 1)); storm = dot(w, step(64., s)); large = uOn.x ? dot(w, step(192., s)) : 0.; }",
     "  if (in_ > .999) { vec4 a = cub(f), b = cub(g); float t = 0., l = 255.; for (int m = 0; m < 4; m++) for (int n = 0; n < 4; n++) { float k = px(uV, i + n - 1, j + m - 1); l = min(l, k); t += a[n] * b[m] * k; } if (l > .5) v = t; }",
     "  float e = max(fwidth(v), 1e-3), es = max(fwidth(storm), 1e-3); if (off || in_ < .5) { o = vec4(0.); return; }",
     "  vec4 r = vec4(0.); if (uOn.z) r = mix(vec4(.871, .898, .902, 1.), vec4(.698, .804, .871, 1.), step(.5, wave)) * .84;",
     "  for (int k = 0; k < 5; k++) r = mix(r, vec4(uTone[k], 1.) * .78, clamp((v - uCut[k]) / e + .5, 0., 1.));",
     "  if (uOn.w || !uOn.x && !uOn.z) { float d = abs(v - uCut[4]) / e; if (uD > 0.) r = mix(r, vec4(.2, .063, .039, 1.), clamp(.75 * uD + .5 - d, 0., 1.)); }",
-    "  if (storm > .5 && (mod(gl_FragCoord.x - gl_FragCoord.y, 7. * abs(uD)) < 1.5 * abs(uD) || (storm - .5) / es < 1.6 * abs(uD))) r = vec4(.353, .227, .588, 1.);",
+    "  if (storm > .5 && (mod(gl_FragCoord.x - gl_FragCoord.y, (large > .5 ? 3.5 : 7.) * abs(uD)) < 1.5 * abs(uD) || (storm - .5) / es < 1.6 * abs(uD))) r = vec4(.353, .227, .588, 1.);",
     "  o = r;", "}"].join("\n");
   var GL = (function () {
     var c = document.createElement("canvas"), gl = c.getContext("webgl2", { premultipliedAlpha: true, antialias: false }), at = {}, lost = false;
@@ -565,10 +565,10 @@
     pop.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + "px"; pop.style.top = (y - h - 20 > 6 ? y - h - 20 : Math.min(H - h - 6, y + 20)) + "px";
   }
   function title(q) { return q.kind === "e" ? "Measured, EDR " + q.value.toFixed(2) : GRADE[q.value] + (q.value ? " turbulence" : ""); }
-  function sky(s) { return s <= 0.2 ? "In the roughest " + Math.max(1, Math.ceil(s * 100)) + "% of the " + AREA[ST.view] : Math.round(s * 100) + "% of the " + AREA[ST.view] + " looked as rough"; }
+  function sky(s) { return s <= 0.2 ? "Top " + Math.max(1, Math.ceil(s * 100)) + "%" : "Rougher than " + Math.round(100 - s * 100) + "% of winter air"; } // where the forecast ranks the air, by the share of the sky at least as rough
   function pick(q) {
     picked = q;
-    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smooth in flagged air"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>" + esc(plane(q)) + "<br>Forecast there: " + sky(q.here).replace(/^In/, "in") + (q.v < 3 && q.share < q.here ? "<br>Within 75 km: " + sky(q.share).replace(/^In/, "in") : "") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot") + "</span>";
+    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smooth in top 5% air"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>" + esc(plane(q)) + "<br>Forecast there: " + sky(q.here).toLowerCase() + (q.v < 3 && q.share < q.here ? "<br>Within 75 km: " + sky(q.share).toLowerCase() : "") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot") + "</span>";
     draw();
   }
   function zoom(f, px, py) { // the globe about its middle
@@ -676,7 +676,7 @@
     return Object.keys(by).map(function (c) { return by[c].q; });
   }
   function globe() { return ST.view === "world"; }
-  function storms() { return ahead() && ST.view === "us"; } // the view that can show them
+  function storms() { return ahead() && ST.view !== "wave"; } // the views that can show them
   var turn = 0;
   function levels(d) {
     put("heights", [["-1", "All"]].concat(d.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; })).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === ST.h) + "\">" + b[1] + "</button>"; }).join(""));
@@ -687,7 +687,7 @@
       var img = new Image(); img.crossOrigin = "anonymous"; img.onload = function () { done(img); }; img.onerror = function () { delete pics[src]; done(null); }; img.src = src;
     });
   }
-  function sources(src) { return [src].concat(storms() && ST.storms ? src.replace("/us/", "/storm/") : []); }
+  function sources(src) { return [src].concat(storms() && ST.storms ? src.replace("/us/", "/storm/").replace("/world/", "/storm_world/") : []); }
   function blank() { // another view starts from an empty map; another hour keeps the last one until its own is there
     var now = ST.tab + ST.view; if (blank.last !== now) { blank.last = now; SHADE = null; pics = {}; B.z = 0; }
   }
@@ -702,7 +702,7 @@
   function coming() { // an hour of the forecast
     var h = TIMES[ST.at], t = ms(h), run = ms(AHEAD.run), mine = ++turn, file = function (h) { return ROOT + "ahead/" + AHEAD.run + "/" + ST.view + "/" + h + ".png"; }; D = AHEAD; shown = []; picked = null; blank();
     $("end").value = ST.at; $("endout").textContent = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(t).getUTCDay()] + " " + day(t) + ", " + clock(t) + " UTC, " + (t - run) / 36e5 + " h ahead";
-    $("lede").textContent = (globe() ? "Clear-air turbulence from the IFS" : ST.view === "wave" ? "Mountain wave turbulence near and downwind of ground over 7,000 ft, from the HRRR and IFS together" : "Clear-air turbulence from the HRRR and IFS together") + ", run of " + clock(run) + " UTC on " + day(run) + ". The shades rank the air against an average winter.";
+    $("lede").textContent = (globe() ? "Clear-air turbulence from the IFS" : ST.view === "wave" ? "Mountain wave turbulence near and downwind of ground over 7,000 ft, from the HRRR and IFS together" : "Clear-air turbulence from the HRRR and IFS together") + ", run of " + clock(run) + " UTC on " + day(run) + ".";
     levels(D); key(); draw(); show(file(h), D, mine);
     TIMES.slice(Math.max(0, ST.at - 4), ST.at + 9).forEach(function (h) { sources(file(h)).forEach(picture); });
   }
@@ -733,7 +733,7 @@
   }
   function svg(q, s) { var c = document.createElement("canvas"); c.width = c.height = 52; var x = c.getContext("2d"); x.scale(2, 2); sign(x, 13, 13, q, s); return "<img alt=\"\" width=\"26\" height=\"26\" src=\"" + c.toDataURL() + "\">"; }
   function key() {
-    put("key", "<div class=\"bar\">" + (ST.view === "wave" ? "Mountain waves" : "Forecast") + ": share of the " + AREA[ST.view] + " as rough" + (ST.h < 0 ? ", roughest height" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>" + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div></div>" + (ST.view === "wave" ? "<i class=\"lift\"></i><span>Waves possible</span><i class=\"lift weak\"></i><span>Waves weak or absent</span>" : "") + (ahead() ? ST.view === "us" ? "<i class=\"risk\"></i><span>Elevated severe risk: roughest 1%</span>" + (ST.storms ? "<i class=\"storm\"></i><span>Storm turbulence area</span>" : "") : "" : [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: roughest 5% within 75 km", "Partly expected: next 15% within 75 km", "A surprise: neither"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "")));
+    put("key", "<div class=\"bar\">" + (ST.view === "wave" ? "Mountain wave potential" : "Turbulence potential") + (ST.h < 0 ? " (worst of all heights)" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>Top " + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div>Top 1% = rougher than 99% of winter air</div>" + (ST.view === "wave" ? "<i class=\"lift\"></i><span>Waves possible</span><i class=\"lift weak\"></i><span>Waves weak or absent</span>" : "") + (ahead() ? (ST.view === "us" ? "<i class=\"risk\"></i><span>Elevated severe risk: top 1%</span>" : "") + (storms() && ST.storms ? "<i class=\"storm\"></i><span>Storm turbulence area</span>" + (globe() ? "<i class=\"storm large\"></i><span>The same, CAPE over 1,000 J/kg</span>" : "") : "") : [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: top 5% within 75 km", "Partly expected: top 20% within 75 km", "A surprise: below the top 20%"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in top 5% air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "")));
   }
   function list() {
     var top = load.day.filter(function (q) { return q.v === 2 && wanted(q); }).sort(function (a, b) { return b.sev - a.sev || b.share - a.share; }), n = ST.all ? Math.min(top.length, 200) : 10;
