@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """The 00, 06, 12 and 18Z runs of each model against each other, and what one run's change says of the next one's, for
-verification.html, from the archive of cycles.py (release verify-cycles-v1) and ERA5.
+verification.html, from the archive of cycles.py (release verify-cycles-v1) and ERA5: the single runs and the ensemble
+means, a figure of each kind for either (GROUPS).
 
 Cycles    the mean squared error of 500 hPa height over the Northern Hemisphere and of 2 m temperature over North
           America, of all four cycles at the same valid times (00 and 12Z of every day) and the same lead. A cycle
           reaches a given valid hour at leads 24 h apart, so its error at the lead asked for is interpolated through the
-          four nearest (a cubic; on one smooth curve for every cycle that makes differences below 0.05 % from day
-          2). Drawn as the RMSE against the four cycles' mean, with 95 % intervals from the daily differences, their
-          autocorrelation taken in (Newey-West, 20 days). ``worth`` is a difference over the hourly growth of the error.
+          four nearest (a cubic; on one curve for every cycle that makes differences below 0.1 %). Drawn as the RMSE
+          against the four cycles' mean, with 95 % intervals from the daily differences, their autocorrelation taken in
+          (Newey-West, 20 days). ``worth`` is a difference over the hourly growth of the error.
 Changes   means over boxes of North America for one valid time in three runs 6 h apart (00, 06, 12Z or 12, 18, 00Z):
           how often the change over 12 h has the sign of the change over its first 6 h (all pairs, and the quarter with
           the largest first change), and the share of that first change still there after 12 h (least squares through
@@ -37,11 +38,23 @@ from latlon import G15
 
 RELEASE = "https://github.com/scorvec/scorvec.github.io/releases/download/verify-cycles-v1"
 FIRST = "2024-03"
-MODELS = {"GFS": "gfs", "GEFS mean": "gefs", "IFS control": "ifs", "AIFS": "aifs"}
+GROUPS = {  # the names the figures give, and the archive's
+    "single": {"GFS": "gfs", "IFS control": "ifs", "AIFS": "aifs"},
+    "ens": {"GEFS mean": "gefs", "IFS-ENS mean": "ifsens", "AIFS-ENS mean": "aifsens"},
+}
+MODELS = {name: key for group in GROUPS.values() for name, key in group.items()}
+COLOUR = {"gfs": "gfs", "ifs": "ifs", "aifs": "aifs", "gefs": "gefs", "ifsens": "ifs", "aifsens": "aifs"}
 CYCLES = (0, 6, 12, 18)
 CYCLE_COLOUR = {0: "#14365c", 12: "#4a90c4", 6: "#e08a1e", 18: "#b03a2e"}
 LEADS = np.arange(6, 241, 6)
-LONGEST = {("ifs", 6): 144, ("ifs", 18): 144}
+LONGEST = {
+    ("ifs", 6): 144,
+    ("ifs", 18): 144,
+    ("ifsens", 0): 156,
+    ("ifsens", 6): 144,
+    ("ifsens", 12): 156,
+    ("ifsens", 18): 144,
+}
 MISSING = np.iinfo(np.int16).min
 NH = G15.lat >= 0
 NA_ROWS, NA_COLS = (G15.lat >= 15) & (G15.lat <= 75), (G15.lon >= 190) & (G15.lon <= 310)
@@ -243,9 +256,9 @@ def cycles_figure(table: dict, path: Path) -> None:
     house.apply()
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(2, len(MODELS), figsize=(12.5, 7.0), sharex=True, sharey="row", layout="constrained")
+    fig, axes = plt.subplots(2, len(table), figsize=(12.5, 7.6), sharex=True, sharey="row", layout="constrained")
     for row, (v, title) in zip(axes, SCORES.items(), strict=True):
-        for ax, name in zip(row, MODELS, strict=True):
+        for ax, name in zip(row, table, strict=True):
             t = table[name][v]
             days, pct, half = (np.array(t[k], float) for k in ("days", "pct", "half"))
             for k, cycle in enumerate(CYCLES):
@@ -277,10 +290,10 @@ def changes_figure(table: dict, v: str, box: str, path: Path) -> None:
         ("kept", "Share of the first 6 h kept", "share still there after 12 h (%)"),
     )
     for ax, (key, title, label) in zip(axes, panels, strict=True):
-        for name in MODELS:
+        for name in table:
             t = table[name][v]["boxes"][box]
             q = np.array(t[key], float) * (100 if key == "kept" else 1)
-            colour = house.MODEL[MODELS[name]]
+            colour = house.MODEL[COLOUR[MODELS[name]]]
             ax.fill_between(t["days"], q[:, 1], q[:, 2], color=colour, alpha=0.14, lw=0)
             ax.plot(t["days"], q[:, 0], color=colour, lw=2.4, label=name)
         ax.set_title(title, loc="left", fontweight="bold")
@@ -303,19 +316,22 @@ def main() -> None:
     with ProcessPoolExecutor(a.jobs) as pool:
         parts = list(pool.map(month, [(m, a.archive) for m in months]))
     rng = np.random.default_rng(0)
-    scored, moved, last = {}, {}, None
+    scored, moved, since, last = {}, {}, {}, None
     for name, key in MODELS.items():
         runs = Runs(key, [p[key] for p in parts if key in p])
         scored[name] = {v: cycles(runs, k) for k, v in enumerate(SCORES)}
         moved[name] = {v: changes(runs, k, rng) for k, v in enumerate(SCORES)}
+        since[name] = f"{runs.init[0]:%Y-%m-%d}"
         last = max(last or runs.init[-1], runs.init[-1])
         print(name, len(runs.init), "runs;", {v: worth(t) for v, t in scored[name].items()}, flush=True)
-    cycles_figure(scored, a.out / "cycles_scores.webp")
-    for v in SCORES:
-        for box in BOXES:
-            changes_figure(moved, v, box, a.out / f"cycles_change_{v}_{box}.webp")
+    for group, names in GROUPS.items():
+        cycles_figure({n: scored[n] for n in names}, a.out / f"cycles_scores_{group}.webp")
+        for v in SCORES:
+            for box in BOXES:
+                changes_figure({n: moved[n] for n in names}, v, box, a.out / f"cycles_change_{group}_{v}_{box}.webp")
     doc = {
-        "first": f"{FIRST}-01",
+        "groups": {g: list(names) for g, names in GROUPS.items()},
+        "since": since,
         "last": f"{last:%Y-%m-%d}",
         "cycles": CYCLES,
         "boxes": {k: b[0] for k, b in BOXES.items()},

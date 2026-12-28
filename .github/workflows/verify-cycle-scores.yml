@@ -35,7 +35,9 @@ jobs:
           python-version: '3.11'
       - run: pip install --quiet numpy pandas scipy matplotlib==3.10.9 cartopy==0.25.0
       - name: Figures
-        run: python scripts/verify/cycle_scores.py --out assets/verification
+        run: |
+          rm -f assets/verification/cycles*
+          python scripts/verify/cycle_scores.py --out assets/verification
       - name: Commit & push
         run: |
           git config user.name "github-actions[bot]"
