@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """west.py: where its models are, and how their maps are joined. python scripts/aviation/test_west.py"""
 
+import datetime as dt
+import json
+import tempfile
+from pathlib import Path
+
 import expected as E  # first: it puts scripts/turbulence on the path
 import hybrid as Y
 import numpy as np
+import reports as R
 import west as W
+from PIL import Image
 
 LAT, LON = W.ALASKA.lat, W.ALASKA.lon
 
@@ -66,6 +73,53 @@ def test_cut():
     us[1, y, x], us[1, y, x + 1] = 2 * E.STEPS, 1
     got = W.cut(us.reshape(-1, Y.US.lon.size))
     assert at(got, 50.0, -120.0)[1] == 2.0 and at(got, 50.0, -119.9)[1] == 0 and np.isfinite(got).sum() == 2
+
+
+def test_storms():
+    """each part of the map from its own source: the HRRR of Alaska, that of the 48 States, and the world's nearest hour"""
+    valid = 1798761600 + 3600  # an hour after one of the world's
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)
+        world, us = np.zeros((5, 721, 1440), np.uint8), np.zeros((5, Y.US.lat.size, Y.US.lon.size), np.uint8)
+        world[2], us[3] = 128, 255
+        for kind, t, a in (("storm_world", valid - 3600, world), ("storm_world", valid + 7200, 0 * world), ("storm", valid, us)):  # fmt: skip
+            (out / kind).mkdir(exist_ok=True)
+            Image.fromarray(np.concatenate(a)).save(out / kind / f"{R.hour_of(t)}.png")
+        real, Y.storms = (
+            Y.storms,
+            lambda valid, lead, area: np.arange(5)[:, None, None] == np.ones((1, LAT.size, LON.size)),
+        )
+        try:
+            got = W.storms(out, valid, 10)
+        finally:
+            Y.storms = real
+    for lat, lon, layer in ((60.3, -140.9, 1), (51.2, -115.6, 3), (54.5, -118.0, 2), (69.0, -114.0, 2)):
+        assert np.flatnonzero(at(got, lat, lon)).tolist() == [layer], (lat, lon)
+
+
+def test_ready():
+    """a run is the page's once nearly all its hours to come are made; until then what is owed is shared out"""
+    now = int(dt.datetime.now(dt.UTC).timestamp()) // 3600 * 3600
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)
+        run = out / "ahead" / R.hour_of(now - 5 * 3600)
+        for n in ("us", *W.MAPS):
+            (run / n).mkdir(parents=True)
+        for h in range(-3, 40):
+            (run / "us" / f"{R.hour_of(now + 3600 * h)}.png").touch()
+        _, every, ahead, owed = W.hours(out)
+        assert len(every) == 43 and every[0][1] == 2 and ahead == owed and 39 <= len(owed) <= 40
+        for t, _ in owed[:-6]:
+            for n in W.MAPS:
+                (run / n / f"{R.hour_of(t)}.png").touch()
+        W.ready(out)
+        assert not (out / "west.json").exists() and len(W.hours(out)[3]) == 6
+        for t, _ in owed[-6:-2]:
+            for n in W.MAPS:
+                (run / n / f"{R.hour_of(t)}.png").touch()
+        W.ready(out)
+        got = json.loads((out / "west.json").read_text())
+        assert got["run"] == run.name and len(got["hours"]) == len(owed) - 2 and len(got["levels"]) == 5
 
 
 if __name__ == "__main__":

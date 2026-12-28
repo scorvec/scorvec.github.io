@@ -54,11 +54,13 @@ from indices import KAPPA, RD, G
 from scipy.ndimage import binary_fill_holes, distance_transform_edt, map_coordinates, maximum_filter, uniform_filter
 from winds import LEVEL, THIN
 
+SUMMIT, REACH, ASIDE = 2133.6, 400.0, 4.0  # m (7,000 ft), km, and what a km across the wind counts as
+
 
 @dataclass(frozen=True)
 class Area:
-    """Where a map is: the model's grid, the degrees north and east the map spans, 0.1 apart, and how many cells of the
-    grid's edge are left out."""
+    """Where a map is: the model's grid, the degrees north and east the map spans, 0.1 apart, how many cells of the
+    grid's edge are left out, and the height (m) from which ground counts as a high range."""
 
     grid: H.Grid
     north: float
@@ -66,6 +68,7 @@ class Area:
     west: float
     east: float
     edge: int = 8
+    summit: float = SUMMIT
 
     @property
     def lat(self):
@@ -81,7 +84,6 @@ BLEND = E.HERE / "blend_us.json"
 FINE = ("tke", "ri", "ti1", "vws", "def")
 FLS = np.arange(190, 440, 20)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
-SUMMIT, REACH, ASIDE = 2133.6, 400.0, 4.0  # m (7,000 ft), km, and what a km across the wind counts as
 JOIN = 150.0  # km
 NORTHERN = 75.0  # the IFS is read up to here
 WAVES = 0.2
@@ -118,10 +120,10 @@ def table(folder, names):
     return np.moveaxis(np.nanquantile(np.where(np.isfinite(points), points, np.nan), E.QUANTILES, axis=-1), 0, -1)
 
 
-def reached(ground, j, i, u, v):
-    """Whether cells (rows j, columns i) of the HRRR lie within REACH of terrain (m) above SUMMIT, back along the wind (m/s)
-    over them: the way upwind to a point and ASIDE times that from there to the ground, at the least."""
-    away = distance_transform_edt(ground < SUMMIT) * H.DX / 1000
+def reached(ground, j, i, u, v, summit=SUMMIT):
+    """Whether cells (rows j, columns i) of the HRRR lie within REACH of terrain (m) above `summit`, back along the wind
+    (m/s) over them: the way upwind to a point and ASIDE times that from there to the ground, at the least."""
+    away = distance_transform_edt(ground < summit) * H.DX / 1000
     speed = np.maximum(np.hypot(u, v), 1.0)
     out = np.zeros(np.shape(j), bool)
     for s in np.arange(0, REACH + 1, 10.0):
@@ -309,7 +311,7 @@ def both(valid, blend, area=US, ahead=E.AHEAD, model=None):
         part, strong = fine_part(f, m["half"], m["tables"], pool, m["names"])
     us = m["told"](ours + part[:, j, i])
     strong = strong[:, j, i]
-    high = reached(f["zs"], j * M.THIN, i * M.THIN, *(M.thin(a)[j, i] for a in f["aloft"]))
+    high = reached(f["zs"], j * M.THIN, i * M.THIN, *(M.thin(a)[j, i] for a in f["aloft"]), area.summit)
     got = {n: np.where(inside, a, np.nan) for n, a in dict(us=us, wave=wave(us, strong, blend), ifs=ifs).items()}
     return got, strong >= E.rarity(1 - WAVES), high, early
 
@@ -393,16 +395,21 @@ def stormy(updraft, top):
     return (up >= UPDRAFT) & (middle[:, None, None] < top + OVER)
 
 
-def storms(file, valid, lead):
+def storms(valid, lead, area=US):
+    """The storms' reach on the area's map (layer, lat, lon), none outside the model."""
+    url, _, parts = H.listed(valid, lead, area.grid)
+    spans = dict(parts)
+    got = stormy(*(H.decode(C.get(url, spans[n, None]), area.grid) for n in ("updraft", "etop")))
+    j, i, inside = cells(area)
+    return got[:, j, i] & inside
+
+
+def saved(file, reach):
     """The picture of the storms' reach: the layers one under another, 255 in it."""
     from PIL import Image
 
-    url, _, parts = H.listed(valid, lead)
-    spans = dict(parts)
-    got = stormy(*(H.decode(C.get(url, spans[n, None])) for n in ("updraft", "etop")))
-    j, i, inside = cells(US)
     file.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.concatenate(255 * (got[:, j, i] & inside)).astype(np.uint8)).save(file, optimize=True)
+    Image.fromarray(np.concatenate(255 * reach).astype(np.uint8)).save(file, optimize=True)
 
 
 def newest():
@@ -437,7 +444,7 @@ def ahead(out, blend, own):
             if not all((folder / n / name).exists() for n in MAPS):
                 hour(folder, valid, blend, lead)
             if not (folder / "storm" / name).exists():
-                storms(folder / "storm" / name, valid, lead)
+                saved(folder / "storm" / name, storms(valid, lead))
             if valid % C.STEP == 0 and not all((folder / n / name).exists() for n in ("world", "storm_world")):
                 f, _, _, _, v = E.air(valid, own, lead, E.WORLD, storms=True)
                 for n in ("world", "storm_world"):
@@ -459,6 +466,9 @@ def ahead(out, blend, own):
     (out / "ahead.json").write_text(json.dumps(body, separators=(",", ":")))
     for old in sorted((out / "ahead").iterdir())[:-2]:
         shutil.rmtree(old)
+    west = out / "west.json"  # west.py's, of an earlier run until it has made this one's
+    if west.exists() and not (out / "ahead" / json.loads(west.read_text())["run"] / "west").is_dir():
+        west.unlink()
 
 
 def wanted(out, valid):
