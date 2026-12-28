@@ -21,7 +21,7 @@ WEST, EAST, SOUTH, NORTH = -128, -64, 22, 54
 
 def rough(day):
     """[lat, lon, share, severe] of the hours' moderate or worse reports on the card."""
-    for _, la, lo, _, _, share, _, kind, value, _ in day["rows"]:
+    for _, la, lo, _, _, share, _, kind, value in (r[:9] for r in day["rows"]):
         if value >= (3 if kind == "p" else 0.2) and WEST < lo < EAST and SOUTH < la < NORTH:
             yield la, lo, share, value >= (4 if kind == "p" else 0.45)
 

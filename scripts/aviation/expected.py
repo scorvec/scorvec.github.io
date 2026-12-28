@@ -19,8 +19,9 @@ rough ground whose wave, carried up to here, would leave little stability. shear
     python scripts/aviation/expected.py hours OUT                      OUT/expected/<hour>.json and .png, where due
 
 An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
-FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the hour has the two-model picture of
-hybrid.py and the report lies in its area, its share there and nearby, then the mountain waves'; kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
+FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the report's own hour has the two-model
+picture of hybrid.py and it lies in its area, its share there and nearby, then the mountain waves'; `hours` are those
+that have it, from the forecast hour; kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
 layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
 
@@ -56,6 +57,7 @@ QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough e
 STEPS = 80
 LOWEST = 200
 PLACES = 4000
+BESIDE = (-1, 0, 1)  # h: the two-model maps, made every hour, that share a forecast hour's reports
 COARSE = 2  # cells of the forecast a cell of the picture
 
 
@@ -64,9 +66,8 @@ def due(out, last):
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
         held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
-        same = (
-            held.get("within") == [NEAR_KM, NEAR_FL] and ("area" in held) == (out / "wave" / f"{f.stem}.png").exists()
-        )
+        maps = [o for o in BESIDE if (out / "wave" / f"{R.hour_of(valid + 3600 * o)}.png").exists()]
+        same = held.get("within") == [NEAR_KM, NEAR_FL] and held.get("hours") == maps
         made = held["made"] if same else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
@@ -237,16 +238,18 @@ def nearby(share, edges, k, y, x, fl, lat):
 
 
 def second(out, valid):
-    """The shares of the sky of the two-model maps of an hour [(layer, lat, lon)], their areas and grid; None before
-    hybrid.py has made them."""
+    """{hour of BESIDE: (the shares of the sky of its two-model maps [(layer, lat, lon)], their areas and grid)}, those
+    hybrid.py has made."""
     import hybrid
     from PIL import Image
 
-    files = [out / n / f"{R.hour_of(valid)}.png" for n in hybrid.MAPS]
-    if not all(f.exists() for f in files):
-        return None
-    shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
-    return shares, areas, hybrid.LAT, hybrid.LON
+    got = {}
+    for o in BESIDE:
+        files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in hybrid.MAPS]
+        if all(f.exists() for f in files):
+            shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
+            got[o] = shares, areas, hybrid.LAT, hybrid.LON
+    return got
 
 
 def beside(two, tops, k, r):
@@ -285,8 +288,9 @@ def hour(out, valid, blend):
         why = behind(r, rank, hills[y, x])
         near = nearby(share, tops, k, y, x, r["fl"], lat)
         listed.append([round((r["time"] - valid) / 60), r["lat"], r["lon"], r["fl"], k, round(float(share[k, y, x]), 4), why, r["kind"], r["value"], r["type"], round(near, 4)])  # fmt: skip
-        if two:
-            listed[-1] += beside(two, tops, k, r)
+        o = (r["time"] - valid + 1800) // 3600
+        if o in two:
+            listed[-1] += beside(two[o], tops, k, r)
     picture = np.concatenate(np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)[:, ::-COARSE, ::COARSE])
     tag = f"{dt.datetime.fromtimestamp(valid, dt.UTC):%Y%m%d%H}"
     folder = out / "expected"
@@ -294,11 +298,12 @@ def hour(out, valid, blend):
     Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
     body = dict(
         valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(tops)], lat=[float(lat[-1]), -COARSE * float(cell)],
-        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], rows=listed,
+        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], hours=list(two), rows=listed,
     )  # fmt: skip
     if two:
         body["area"] = {
-            n: [round(float(a[0]), 4), round(float(a[1] - a[0]), 4)] for n, a in zip(("lat", "lon"), two[2:])
+            n: [round(float(a[0]), 4), round(float(a[1] - a[0]), 4)]
+            for n, a in zip(("lat", "lon"), next(iter(two.values()))[2:])
         }
     (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
     strong = [r for r in listed if (r[8] >= 3 if r[7] == "p" else r[8] >= 0.2)]

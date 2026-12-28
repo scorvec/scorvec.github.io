@@ -4,7 +4,8 @@
 THE BLEND. Every index of the IFS (0.25 degrees) and FINE of the HRRR (3 km, levels that follow the ground), as ranks in
 one logistic fit to what airliners measured in two winters, 3 to 12 hours ahead. The HRRR's are the largest within 15 km
 and 300 m, as in scripts/turbulence/hrrr_cases.py; a layer has the roughest of the flight levels FLS in it. The blend
-counts as the share of the sky over the HRRR's own area, at that height, that looks at least as rough.
+counts as the share of the sky over the HRRR's own area, at that height, that looks at least as rough. Its maps are made
+every hour, with the IFS's part in proportion between its own hours, three apart.
 
 MOUNTAIN WAVES. A second fit, only within BESIDE km of ground above SUMMIT, to the moderate or worse reports whose pilot names a
 mountain wave: that blend and `wsd`, the strength of the HRRR's own waves at that height (the standard deviation of its
@@ -26,6 +27,7 @@ import argparse
 import datetime as dt
 import json
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import expected as E  # first: it puts scripts/turbulence on the path
@@ -185,11 +187,10 @@ def cells():
     return j, i, H.inside(lat, lon)
 
 
-def both(valid, blend):
-    """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
-    outside the area, for the waves away from the high ranges."""
-    coarse, fine = halves(blend)
-    own = E.held()
+@lru_cache(maxsize=2)
+def coarse(valid):
+    """The IFS's part of the blend's total and the total of its own blend over the grid (layer, lat, lon), at one of its hours."""
+    blend, own = held(), E.held()
     _, lat, lon, _, v = E.air(valid, blend)
     at = np.meshgrid((LAT - lat[0]) / (lat[1] - lat[0]), (LON - lon[0]) % 360 / (lon[1] - lon[0]), indexing="ij")
 
@@ -198,13 +199,27 @@ def both(valid, blend):
             [map_coordinates(E.total(a, tables[:, k], part), at, order=1, mode="grid-wrap") for k, a in enumerate(v)]
         )
 
+    return spread(blend["table"], halves(blend)[0]), spread(own["table"], (own["mean"], own["sd"], own["weights"]))
+
+
+def between(valid):
+    """coarse() at any hour, in proportion between the IFS's hours round it."""
+    before, late = valid - valid % C.STEP, valid % C.STEP / C.STEP
+    if not late:
+        return coarse(before)
+    return tuple((1 - late) * a + late * b for a, b in zip(coarse(before), coarse(before + C.STEP)))
+
+
+def both(valid, blend):
+    """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
+    outside the area, for the waves away from the high ranges."""
+    ours, ifs = between(valid)
     j, i, area = cells()
     with ThreadPoolExecutor(12) as pool:
         f = read(valid, pool)
     with ThreadPoolExecutor(2) as pool:
-        part, strong = fine_part(f, fine, blend, pool)
-    us = spread(blend["table"], coarse) + part[:, j, i]
-    ifs = spread(own["table"], (own["mean"], own["sd"], own["weights"]))
+        part, strong = fine_part(f, halves(blend)[1], blend, pool)
+    us = ours + part[:, j, i]
     high = M.thin(ranges(f["zs"]))[j, i]
     got = dict(us=us, wave=wave(us, strong[:, j, i], blend), ifs=ifs)
     return {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}, area
@@ -279,8 +294,8 @@ def main() -> int:
     if a.what == "sky":
         sky(a.out, held())
         return 0
-    last = int(dt.datetime.now(dt.UTC).timestamp() + C.WITHIN) // C.STEP * C.STEP
-    for valid in range(last, last - 3600 * R.KEEP_H, -C.STEP):
+    last = int(dt.datetime.now(dt.UTC).timestamp() + 1800) // 3600 * 3600
+    for valid in range(last, last - 3600 * R.KEEP_H, -3600):
         if not all((a.out / n / f"{R.hour_of(valid)}.png").exists() for n in MAPS):
             try:
                 hour(a.out, valid, held())
