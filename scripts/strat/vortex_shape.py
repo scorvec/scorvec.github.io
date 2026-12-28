@@ -144,9 +144,9 @@ def edge_wind(z: np.ndarray, lat: np.ndarray = LAT) -> np.ndarray:
 
 
 def numbers(z: np.ndarray) -> np.ndarray:
-    """(field, NUMBERS) of the stored maps z (field, LAT, LON); a vortex with nothing below the edge has no centre."""
+    """(field, NUMBERS) of the stored maps z (field, LAT, LON); the centre is 0 where nothing is below the edge."""
     s = shape(z[None], LAT, LON)
-    return np.stack([edge_wind(z), s["clat"][0], s["state"][0] == STATES.index("split")], -1)
+    return np.stack([edge_wind(z), np.nan_to_num(s["clat"][0]), s["state"][0] == STATES.index("split")], -1)
 
 
 def series(s: dict) -> dict:

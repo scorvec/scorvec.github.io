@@ -6,9 +6,11 @@ down; heatflux100.regional). Each box is averaged over 15 days centred on the da
 standard deviation, those of its 15-day means in December to March 1979/80-2020/21; RI = z(Siberia) - z(Canada). Their event
 is RI above 1 for ten days or more, and on ERA5 that finds the 45 of the corrigendum's Table A1, onsets within a day.
 
-An event counts here only while the polar vortex stays strong: the zonal-mean westerlies at 60N, 10 hPa are at least WIND on
-each of its days and do not reverse in the CALM days after its onset. The index alone also rises when waves break the vortex
-down, and those waves are absorbed, not sent back.
+An event counts here only while the polar vortex is at most stretched and stays strong. On each of its days the vortex at
+10 hPa is in one piece, its centre north of vortex_shape.CENTRE_LAT, and the wind around its own edge at least EDGE; and the
+zonal-mean westerlies at 60N do not reverse in the CALM days after its onset (a sudden warming). The index alone also rises
+when waves break the vortex down, and those waves are absorbed, not sent back. The wind is taken around the edge, wherever
+that lies, because the 60N mean falls when a strong vortex is only stretched.
 
 A 15-day mean needs seven days either side: a forecast is joined to the analysed days before it, and its index stops a
 week before its last day.
@@ -23,20 +25,29 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+import vortex_shape as VS
+
 REF = Path(__file__).resolve().parent / "reference"
 SERIES = tuple(REF / f"vt100_era5{part}.nc" for part in ("_early", ""))  # 1959-1990, then to the last build
 WINDS = (REF / "u60_era5_early.nc", REF / "m2_strat_daily.nc")  # ERA5 to 1979, then MERRA-2
-SEASON = Path(__file__).resolve().parents[2] / "assets" / "sst" / "data" / "strat_season.json"  # then GEOS FP
+SHAPES = REF / "vortex_shape_era5.nc"  # November to April, to 2025/26
+ASSETS = Path(__file__).resolve().parents[2] / "assets"
+SEASON = ASSETS / "sst" / "data" / "strat_season.json"  # then GEOS FP
+SEASON_SHAPES = tuple(
+    ASSETS / m / "data" / f"{m}_reflection.json" for m in ("gefs", "aifssubs")
+)  # then runs' first days
 BOXES = ("sib", "can")
 SMOOTH, HALF = 15, 7
 GAPS = 3  # days of a 15-day mean that may be missing
 THRESHOLD, DAYS = 1.0, 10
-WIND, CALM = 20.0, 30  # m/s; days
-FILL = 5  # days of missing wind bridged
+EDGE, CALM = 48.0, 30  # m/s, the median of ERA5's December-March days since 1958/59; days
+FILL = 5  # missing days bridged
+VORTEX = ("wind", *VS.NUMBERS)  # what a day's vortex is judged by: u at 60N, then around its edge, its centre, split
 DJFM = (12, 1, 2, 3)
 NORM = ("1979-12-01", "2021-03-31")
 BEFORE = 30  # days of index kept before a forecast's start, for the events already under way
 NO_EVENT, UNDER_WAY = -99, -1
+VERDICTS = ("event", "weak", "moved", "split", "warming")
 
 
 def era5_boxes() -> pd.DataFrame:
@@ -60,6 +71,26 @@ def vortex_wind() -> pd.Series:
         live = pd.Series({pd.Timestamp(t): v[k] for t, v in d["days"].items()}, dtype=float)
         parts.append(live[live.index > parts[1].index[-1]])
     return pd.concat(parts).asfreq("D").interpolate(limit=FILL, limit_area="inside")
+
+
+def vortex() -> pd.DataFrame:
+    """The daily VORTEX, 1958 on; its shape in November to April only."""
+    with xr.open_dataset(SHAPES) as e:
+        parts = [e.to_dataframe()[list(VS.NUMBERS)]]
+    for path in SEASON_SHAPES:
+        if path.exists():
+            d = json.loads(path.read_text()).get("shape", {})
+            parts.append(pd.DataFrame.from_dict(d, "index", columns=list(VS.NUMBERS), dtype=float))
+            parts[-1].index = pd.DatetimeIndex(parts[-1].index)
+    s = pd.concat([x for x in parts if len(x)])
+    s = s[~s.index.duplicated(keep="last")].asfreq("D").interpolate(limit=FILL, limit_area="inside")
+    return pd.concat([vortex_wind().rename("wind"), s], axis=1).asfreq("D")[list(VORTEX)]
+
+
+def strong(v: np.ndarray) -> np.ndarray:
+    """(..., VORTEX) -> whether each day's vortex is in one piece, in place and strong; not where it is unknown."""
+    _, edge, centre, split = np.moveaxis(np.asarray(v, float), -1, 0)
+    return (edge >= EDGE) & (centre >= VS.CENTRE_LAT) & (split < 0.5)
 
 
 def smooth(x: np.ndarray) -> np.ndarray:
@@ -92,21 +123,37 @@ def runs(on: np.ndarray) -> list[tuple[int, int]]:
     return [(int(a), int(b - a)) for a, b in edge if b - a >= DAYS]
 
 
-def spells(ri: np.ndarray, wind: np.ndarray) -> list[tuple[int, int]]:
-    """(first day, length) of every event. The wind starts on the index's first day and may run on past its last; where it
-    ends within CALM days of an onset, only the days there are can rule the event out."""
-    ri, wind = np.asarray(ri), np.asarray(wind)
-    on = (ri > THRESHOLD) & (wind[: len(ri)] >= WIND)
-    return [(a, n) for a, n in runs(on) if not (wind[a : a + CALM + 1] < 0).any()]
+def spells(ri: np.ndarray, v: np.ndarray) -> list[tuple[int, int]]:
+    """(first day, length) of every event. The vortex (day, VORTEX) starts on the index's first day and may run on past its
+    last; where it ends within CALM days of an onset, only the days there are can rule the event out."""
+    ri, v = np.asarray(ri), np.asarray(v, float)
+    on = (ri > THRESHOLD) & strong(v[: len(ri)])
+    return [(a, n) for a, n in runs(on) if not (v[a : a + CALM + 1, 0] < 0).any()]
 
 
-def first_event(ri: np.ndarray, wind: np.ndarray, start: int) -> int:
+def first_event(ri: np.ndarray, v: np.ndarray, start: int) -> int:
     """The first event with a day at or after position `start`: its onset counted from there, UNDER_WAY if it began
     earlier, NO_EVENT if there is none."""
-    for a, n in spells(ri, wind):
+    for a, n in spells(ri, v):
         if a + n > start:
             return a - start if a >= start else UNDER_WAY
     return NO_EVENT
+
+
+def verdict(ri: np.ndarray, v: np.ndarray, start: int) -> tuple[str, int, int] | None:
+    """What becomes of the first spell of a high index with a day at or after `start`: (one of VERDICTS, first day, length),
+    or None where the index stays below the threshold. A spell holding an event is one, and its days are the event's."""
+    high = [(a, n) for a, n in runs(np.asarray(ri) > THRESHOLD) if a + n > start]
+    kept = [(a, n) for a, n in spells(ri, v) if a + n > start]
+    if kept or not high:
+        return ("event", *kept[0]) if kept else None
+    a, n = high[0]
+    wind, _, centre, split = np.asarray(v, float)[a : a + CALM + 1].T
+    if (wind < 0).any():
+        return "warming", a, n
+    if (split[:n] >= 0.5).any():
+        return "split", a, n
+    return "moved" if (centre[:n] < VS.CENTRE_LAT).any() else "weak", a, n
 
 
 def joined(before: pd.DataFrame, first: pd.Timestamp, x: np.ndarray, scale) -> np.ndarray:
@@ -117,9 +164,12 @@ def joined(before: pd.DataFrame, first: pd.Timestamp, x: np.ndarray, scale) -> n
     return (smooth(np.concatenate([past, x], -2)) - scale[0]) / scale[1]
 
 
-def joined_wind(before: pd.Series, first: pd.Timestamp, x: np.ndarray) -> np.ndarray:
-    """A forecast's (member, day) vortex wind behind the analysed days, for the days first - BEFORE .. last; the days
-    between the newest analysis and the forecast's first are bridged."""
+def joined_vortex(before: pd.DataFrame, first: pd.Timestamp, x: np.ndarray) -> np.ndarray:
+    """A forecast's (member, day, VORTEX) behind the analysed days, for the days first - BEFORE .. last; the days between
+    the newest analysis and the forecast's first are bridged."""
     past = before.reindex(pd.date_range(end=first - pd.Timedelta(days=1), periods=BEFORE)).values
-    w = np.concatenate([np.broadcast_to(past, (len(x), BEFORE)), x], -1)
-    return pd.DataFrame(w.T).interpolate(limit=FILL, limit_area="inside").to_numpy().T
+    w = np.concatenate([np.broadcast_to(past, (len(x), *past.shape)), x], 1)
+    flat = pd.DataFrame(np.moveaxis(w, 1, 0).reshape(w.shape[1], -1))
+    return np.moveaxis(
+        flat.interpolate(limit=FILL, limit_area="inside").to_numpy().reshape(-1, len(x), x.shape[2]), 0, 1
+    )

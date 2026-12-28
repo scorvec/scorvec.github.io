@@ -17,19 +17,19 @@
   },
   {
    "onset": "1962-01-31",
-   "days": 18
+   "days": 17
   },
   {
    "onset": "1964-02-15",
-   "days": 19
+   "days": 23
   },
   {
    "onset": "1965-01-01",
    "days": 42
   },
   {
-   "onset": "1966-01-19",
-   "days": 22
+   "onset": "1966-01-21",
+   "days": 17
   },
   {
    "onset": "1967-02-02",
@@ -37,7 +37,7 @@
   },
   {
    "onset": "1973-12-23",
-   "days": 10
+   "days": 17
   },
   {
    "onset": "1974-02-08",
@@ -46,6 +46,10 @@
   {
    "onset": "1977-12-28",
    "days": 31
+  },
+  {
+   "onset": "1979-01-17",
+   "days": 17
   },
   {
    "onset": "1981-01-17",
@@ -69,39 +73,43 @@
   },
   {
    "onset": "1986-01-29",
-   "days": 18
+   "days": 19
   },
   {
    "onset": "1990-01-11",
-   "days": 28
+   "days": 30
   },
   {
    "onset": "1992-01-02",
-   "days": 11
+   "days": 20
   },
   {
-   "onset": "1994-01-07",
-   "days": 22
+   "onset": "1993-02-07",
+   "days": 16
+  },
+  {
+   "onset": "1993-12-12",
+   "days": 16
+  },
+  {
+   "onset": "1993-12-29",
+   "days": 24
   },
   {
    "onset": "1995-01-04",
-   "days": 17
+   "days": 23
   },
   {
    "onset": "1996-01-21",
-   "days": 41
+   "days": 45
   },
   {
    "onset": "2004-12-28",
    "days": 11
   },
   {
-   "onset": "2007-01-22",
-   "days": 14
-  },
-  {
    "onset": "2008-01-09",
-   "days": 17
+   "days": 27
   },
   {
    "onset": "2008-12-04",
@@ -113,19 +121,23 @@
   },
   {
    "onset": "2011-12-31",
-   "days": 13
+   "days": 18
   },
   {
    "onset": "2014-01-16",
-   "days": 20
+   "days": 22
   },
   {
-   "onset": "2015-02-14",
-   "days": 15
+   "onset": "2014-02-20",
+   "days": 10
   },
   {
    "onset": "2016-01-02",
-   "days": 37
+   "days": 60
+  },
+  {
+   "onset": "2017-12-01",
+   "days": 32
   },
   {
    "onset": "2018-01-12",
@@ -145,7 +157,7 @@
   },
   {
    "onset": "2023-01-13",
-   "days": 14
+   "days": 19
   },
   {
    "onset": "2023-12-15",
@@ -160,24 +172,24 @@
    "days": 12
   }
  ],
- "left_out": 39,
+ "left_out": 38,
  "epo_after": [
   {
    "days": [
     -5,
     0
    ],
-   "mean": 0.24,
-   "p": 0.083,
-   "sig": false
+   "mean": 0.27,
+   "p": 0.044,
+   "sig": true
   },
   {
    "days": [
     1,
     5
    ],
-   "mean": -0.11,
-   "p": 0.456,
+   "mean": -0.15,
+   "p": 0.311,
    "sig": false
   },
   {
@@ -185,7 +197,7 @@
     6,
     12
    ],
-   "mean": -0.45,
+   "mean": -0.47,
    "p": 0.001,
    "sig": true
   },
@@ -194,8 +206,8 @@
     13,
     24
    ],
-   "mean": -0.04,
-   "p": 0.745,
+   "mean": 0.01,
+   "p": 0.909,
    "sig": false
   }
  ],
@@ -205,8 +217,8 @@
     -5,
     0
    ],
-   "mean": 0.71,
-   "p": 0.136,
+   "mean": 0.72,
+   "p": 0.118,
    "sig": false
   },
   {
@@ -214,28 +226,28 @@
     1,
     5
    ],
-   "mean": 0.86,
-   "p": 0.096,
-   "sig": false
+   "mean": 1.05,
+   "p": 0.043,
+   "sig": true
   },
   {
    "days": [
     6,
     12
    ],
-   "mean": -0.93,
-   "p": 0.048,
-   "sig": false
+   "mean": -0.92,
+   "p": 0.054,
+   "sig": true
   },
   {
    "days": [
     13,
     24
    ],
-   "mean": -0.88,
-   "p": 0.042,
-   "sig": false
+   "mean": -1.09,
+   "p": 0.005,
+   "sig": true
   }
  ],
- "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March with u(60N, 10 hPa) at least 20 m/s on each of them and no reversal in the 30 days after onset"
+ "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March with the 10 hPa vortex on each of them in one piece, centred north of 66N and with at least 48 m/s around its edge, and no reversal of u(60N, 10 hPa) in the 30 days after onset"
 }

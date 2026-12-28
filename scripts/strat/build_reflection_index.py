@@ -45,9 +45,9 @@ def in_winter(t: pd.DatetimeIndex, found: list[tuple[int, int]]) -> list[tuple[p
     return [(t[a], n) for a, n in found if {t[a].month, t[a + n - 1].month} <= set(RI.DJFM)]
 
 
-def events(ri: pd.Series, wind: pd.Series) -> list[tuple[pd.Timestamp, int]]:
-    w = wind.reindex(pd.date_range(ri.index[0], ri.index[-1] + pd.Timedelta(days=RI.CALM)))
-    return in_winter(ri.index, RI.spells(ri.values, w.values))
+def events(ri: pd.Series, vortex: pd.DataFrame) -> list[tuple[pd.Timestamp, int]]:
+    v = vortex.reindex(pd.date_range(ri.index[0], ri.index[-1] + pd.Timedelta(days=RI.CALM)))
+    return in_winter(ri.index, RI.spells(ri.values, v.values))
 
 
 def left_out(ri: pd.Series, kept: list[tuple[pd.Timestamp, int]]) -> list[tuple[pd.Timestamp, int]]:
@@ -117,7 +117,7 @@ def main() -> int:
     mean, sd = RI.norm(era5)
     boxes = RI.smooth_frame(era5)
     ri = pd.Series(RI.index((boxes.values - mean) / sd), boxes.index).dropna()
-    ev = events(ri, RI.vortex_wind())
+    ev = events(ri, RI.vortex())
     weak = left_out(ri, ev)
     onsets = [d for d, _ in ev]
     winters = len({d.year - (d.month < 7) for d in ri.index if d.month in RI.DJFM})
@@ -140,7 +140,8 @@ def main() -> int:
         "tna_after": after(tna, onsets, rng),
         "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, "
         "standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March "
-        "with u(60N, 10 hPa) at least 20 m/s on each of them and no reversal in the 30 days after onset",
+        "with the 10 hPa vortex on each of them in one piece, centred north of 66N and with at least 48 m/s around its edge, "
+        "and no reversal of u(60N, 10 hPa) in the 30 days after onset",
     }
     from quantmet.stats import benjamini_hochberg
 

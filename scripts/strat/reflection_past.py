@@ -150,7 +150,7 @@ def events(out: Path) -> None:
         for y in part:
             ax.axhline(y, color=house.RULE, lw=0.7, zorder=0)
             axes[y] = ax
-    kept = BR.events(ri, RI.vortex_wind())
+    kept = BR.events(ri, RI.vortex())
     count, weak = len(kept), BR.left_out(ri, kept)
     for t0, n in weak:
         y = t0.year + (t0.month >= 8)
