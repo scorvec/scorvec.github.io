@@ -137,7 +137,7 @@ def step_bytes(model: str, init: str, lead: int) -> bytes | None:
 
 def decoded(blob: bytes, members: tuple = (1,)) -> dict[str, np.ndarray] | None:
     """{z, t} of one step on the verification grid, metres and kelvin, the mean over its members; None where a field has
-    another number of them."""
+    another number of them or an ensemble lacks one."""
     import eccodes
 
     total, count, grid, i = {}, {}, {}, 0
@@ -164,7 +164,8 @@ def decoded(blob: bytes, members: tuple = (1,)) -> dict[str, np.ndarray] | None:
         total[key] = total.get(key, 0.0) + v
         count[key] = count.get(key, 0) + 1
         grid[key] = np.linspace(a, b, nj), lon
-    if any(n not in members for n in count.values()):
+    ensemble = members != (1,)
+    if any(n not in members for n in count.values()) or (ensemble and len(count) < 2):
         return None
     out = {}
     for key, v in total.items():
