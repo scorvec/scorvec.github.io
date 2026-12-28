@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""What the sea-surface temperatures since 1870 ask of the North Atlantic: CMIP6 amip-hist runs, 1870-2014.
+"""What each influence since 1870 asks of the North Atlantic: CMIP6 runs given one influence at a time, 1870-2014.
 
-    python amip_hist.py --part 0 --parts 6 --out amip       # one job's runs: <out>/<model>_<member>.npz
+    python amip_hist.py --experiment hist-aer --part 0 --parts 6 --out amip    # one job's runs: <out>/<model>_<member>.npz
 
-Every run is given the observed sea-surface temperature and sea ice from 1870. Read from the Pangeo CMIP6 archive on
-Google Cloud (GMMIP, Amon, one run a time, at most MOST runs of a model); kept, by month from January 1870:
+  amip-hist   the observed sea-surface temperature and sea ice
+  hist-aer    coupled, man-made aerosols alone
+  hist-nat    coupled, volcanoes and the sun alone
+  hist-GHG    coupled, greenhouse gases alone
+
+Read from the Pangeo CMIP6 archive on Google Cloud (Amon, one run a time, at most MOST runs of a model); kept, by month
+from January 1870:
   azores, iceland  sea-level pressure, 36-40N 28-20W and 63-70N 25-16W, hPa
   psl              sea-level pressure, 20-90N, 5 degrees, hPa
   pr               rain, 20S-20N, 5 x 10 degrees, mm/day
@@ -23,6 +28,7 @@ from amip_winters import bins, monthly, under
 
 MOST = 10
 NEEDED = {"psl", "pr", "ts"}
+ACTIVITY = {"amip-hist": "GMMIP", "hist-aer": "DAMIP", "hist-nat": "DAMIP", "hist-GHG": "DAMIP"}
 BOXES = {"azores": (36, 40, 332, 340), "iceland": (63, 70, 335, 344)}
 FIELDS = {
     "psl": (np.arange(22.5, 90, 5), np.arange(2.5, 360, 5), 0.01),
@@ -31,12 +37,13 @@ FIELDS = {
 }
 
 
-def runs() -> list[str]:
-    """CMIP6/GMMIP/<institute>/<model>/amip-hist/<member>/Amon/ of every run that has all three variables."""
+def runs(experiment: str) -> list[str]:
+    """CMIP6/<activity>/<institute>/<model>/<experiment>/<member>/Amon/ of every run that has all three variables."""
     out = []
-    for home in under("CMIP6/GMMIP/"):
-        for model in under(f"CMIP6/GMMIP/{home}/"):
-            top = f"CMIP6/GMMIP/{home}/{model}/amip-hist/"
+    activity = f"CMIP6/{ACTIVITY[experiment]}/"
+    for home in under(activity):
+        for model in under(f"{activity}{home}/"):
+            top = f"{activity}{home}/{model}/{experiment}/"
             every = [f"{top}{r}/Amon/" for r in sorted(under(top))]
             with ThreadPoolExecutor(8) as ex:
                 have = list(ex.map(lambda r: set(under(r)) >= NEEDED, every))
@@ -61,6 +68,7 @@ def extract(run: str) -> dict[str, np.ndarray]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--experiment", choices=ACTIVITY, default="amip-hist")
     ap.add_argument("--part", type=int, default=0)
     ap.add_argument("--parts", type=int, default=1)
     ap.add_argument("--limit", type=int)
@@ -68,7 +76,7 @@ def main() -> None:
     args = ap.parse_args()
     amip_winters.YEARS = (1870, 2014)
     args.out.mkdir(parents=True, exist_ok=True)
-    mine = runs()[args.part :: args.parts][: args.limit]
+    mine = runs(args.experiment)[args.part :: args.parts][: args.limit]
     for run in mine:
         model, _, member = run.split("/")[3:6]
         try:
