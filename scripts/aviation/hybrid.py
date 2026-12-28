@@ -16,6 +16,7 @@ vertical motion within 45 km). It counts as the share of the sky there.
     python scripts/aviation/hybrid.py sample OUT --part 0 8             the blend at random places of winter hours
     python scripts/aviation/hybrid.py sky OUT                           and from those, how much of the sky is as rough
     python scripts/aviation/hybrid.py hours OUT                         OUT/us/ and OUT/wave/<hour>.png, those not there yet
+    python scripts/aviation/hybrid.py ahead OUT                         the same of the next 48 hours, and OUT/world/
 
 A picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
 at least 1, and 0 outside the HRRR's area or, for the waves, away from the high ranges. Its text "early" marks a map whose
@@ -29,6 +30,7 @@ import datetime as dt
 import json
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 import expected as E  # first: it puts scripts/turbulence on the path
@@ -48,6 +50,7 @@ LAT, LON = np.linspace(53.5, 20.5, 331), np.linspace(-136, -59, 771)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
 SUMMIT, BESIDE = 2438.4, 100.0  # m (8,000 ft), km
 MAPS = ("us", "wave")
+LEADS = range(3, 49, 3)  # h, of the forecast
 MANY = 64  # hours of them the sky is taken from
 
 
@@ -121,9 +124,9 @@ def halves(blend):
     )
 
 
-def read(valid, pool):
-    """The HRRR's hour on its levels round the flight levels: u, v, tke, w, z, p, theta (level, y, x); and the ground, zs."""
-    url, _, parts = H.listed(valid, E.AHEAD)
+def read(valid, pool, ahead=E.AHEAD):
+    """The HRRR's hour, from the run at least `ahead` hours before it, on its levels round the flight levels: u, v, tke, w, z, p, theta (level, y, x); and the ground, zs."""
+    url, _, parts = H.listed(valid, ahead)
     spans = dict(parts)
 
     def field(at):
@@ -189,11 +192,11 @@ def cells():
 
 
 @lru_cache(maxsize=2)
-def coarse(valid):
+def coarse(valid, ahead=E.AHEAD):
     """The IFS's part of the blend's total and the total of its own blend over the grid (layer, lat, lon), at one of its
     hours, and whether they are from the run standing in."""
     blend, own = held(), E.held()
-    _, lat, lon, lead, v = E.air(valid, blend)
+    _, lat, lon, lead, v = E.air(valid, blend, ahead)
     at = np.meshgrid((LAT - lat[0]) / (lat[1] - lat[0]), (LON - lon[0]) % 360 / (lon[1] - lon[0]), indexing="ij")
 
     def spread(tables, part):
@@ -202,7 +205,7 @@ def coarse(valid):
         )
 
     ours = spread(blend["table"], halves(blend)[0])
-    return ours, spread(own["table"], (own["mean"], own["sd"], own["weights"])), E.early(valid, lead)
+    return ours, spread(own["table"], (own["mean"], own["sd"], own["weights"])), E.early(valid, lead, ahead)
 
 
 def around(valid):
@@ -211,20 +214,20 @@ def around(valid):
     return [before, before + C.STEP] if valid % C.STEP else [before]
 
 
-def between(valid):
+def between(valid, ahead=E.AHEAD):
     """coarse() at any hour, in proportion between the IFS's hours round it."""
     late = valid % C.STEP / C.STEP
-    (a, b, first), (c, d, then) = coarse(around(valid)[0]), coarse(around(valid)[-1])
+    (a, b, first), (c, d, then) = (coarse(t, ahead) for t in (around(valid)[0], around(valid)[-1]))
     return (1 - late) * a + late * c, (1 - late) * b + late * d, first or then
 
 
-def both(valid, blend):
+def both(valid, blend, ahead=E.AHEAD):
     """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
     outside the area, for the waves away from the high ranges; the area; and whether the IFS's run stands in."""
-    ours, ifs, early = between(valid)
+    ours, ifs, early = between(valid, ahead)
     j, i, area = cells()
     with ThreadPoolExecutor(12) as pool:
-        f = read(valid, pool)
+        f = read(valid, pool, ahead)
     with ThreadPoolExecutor(2) as pool:
         part, strong = fine_part(f, halves(blend)[1], blend, pool)
     us = ours + part[:, j, i]
@@ -270,10 +273,10 @@ def share(picture):
     return 10 ** (-a / E.STEPS), a[0] > 0
 
 
-def hour(out, valid, blend):
+def hour(out, valid, blend, ahead=E.AHEAD):
     from PIL import Image, PngImagePlugin
 
-    totals, _, early = both(valid, blend)
+    totals, _, early = both(valid, blend, ahead)
     note = PngImagePlugin.PngInfo()
     if early:
         note.add_text("early", "1")
@@ -285,6 +288,46 @@ def hour(out, valid, blend):
         f.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(np.concatenate(picture).round().astype(np.uint8)).save(f, optimize=True, pnginfo=note)
         print(f"{f.stem} {n}: {np.mean(got[:, area] <= E.FLAG):.3f} of the sky flagged", flush=True)
+
+
+def newest():
+    """The time of the newest 00 or 12 UTC run whose last hour both models have."""
+    now = dt.datetime.now(dt.UTC).timestamp()
+    for run in range(int(now // 43200) * 43200, int(now) - 3 * 86400, -43200):
+        try:
+            C.ifs(dt.datetime.fromtimestamp(run, dt.UTC), LEADS[-1], "0p25")
+            H.listed(run + 3600 * LEADS[-1], LEADS[-1])
+        except RuntimeError:
+            continue
+        return run
+    raise SystemExit("no run of both models")
+
+
+def ahead(out, blend, own):
+    """The newest run's maps of the next two days: the two models' as hours() makes them, the IFS's in OUT/world/, and
+    OUT/ahead.json {run, hours: [[hour, lead]], levels, steps, area of the first, lat and lon of the second}."""
+    run, made = newest(), []
+    for lead in LEADS:
+        valid = run + 3600 * lead
+        try:
+            hour(out, valid, blend, lead)
+            _, lat, lon, _, v = E.air(valid, own, lead)
+        except (RuntimeError, AssertionError, OSError) as err:
+            print(f"::warning::turbulence {lead} h ahead: {err}", flush=True)
+            continue
+        f = out / "world" / f"{R.hour_of(valid)}.png"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        E.painted(np.stack([E.share_of_sky(v[k], k, own) for k in range(len(v))])).save(f, optimize=True)
+        made.append([f.stem, lead])
+    if not made:
+        raise SystemExit("no hour made")
+    cell, tops = float(lat[1] - lat[0]), E.edges()
+    body = dict(
+        run=R.hour_of(run), hours=made, levels=[list(q) for q in pairwise(tops)], steps=E.STEPS,
+        lat=[float(lat[-1]), -E.COARSE * cell], lon=[float(lon[0]), E.COARSE * cell],
+        area=dict(lat=[LAT[0], round(LAT[1] - LAT[0], 4)], lon=[LON[0], round(LON[1] - LON[0], 4)]),
+    )  # fmt: skip
+    (out / "ahead.json").write_text(json.dumps(body, separators=(",", ":")))
 
 
 def wanted(out, valid):
@@ -300,7 +343,7 @@ def wanted(out, valid):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("fit", "sample", "sky", "hours"))
+    ap.add_argument("what", choices=("fit", "sample", "sky", "hours", "ahead"))
     ap.add_argument("out", nargs="?", type=Path)
     ap.add_argument("--ifs", type=Path)
     ap.add_argument("--hrrr", type=Path)
@@ -315,6 +358,9 @@ def main() -> int:
         return 0
     if a.what == "sky":
         sky(a.out, held())
+        return 0
+    if a.what == "ahead":
+        ahead(a.out, held(), E.held())
         return 0
     last = int(dt.datetime.now(dt.UTC).timestamp() + 1800) // 3600 * 3600
     for valid in range(last, last - 3600 * R.KEEP_H, -3600):

@@ -66,7 +66,7 @@ def test_ranges():
 
 def test_between():
     """a third of the way from one IFS hour to the next, a third of the way in value"""
-    kept, Y.coarse = Y.coarse, lambda t: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)
+    kept, Y.coarse = Y.coarse, lambda t, _: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)
     try:
         assert np.isclose(Y.between(3600)[0], 1 / 3) and Y.between(3600)[2]
         assert Y.between(10800)[0] == 1 and not Y.between(0)[2]

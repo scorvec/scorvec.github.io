@@ -1,0 +1,34 @@
+name: Turbulence, the next 48 hours
+
+# The maps of the newest 00 or 12 UTC run (scripts/aviation/hybrid.py ahead), kept as an artifact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow
+      - run: python -u scripts/aviation/hybrid.py ahead ahead 2> >(grep -v ECCODES >&2)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: turbulence-ahead
+          path: ahead
+          retention-days: 7

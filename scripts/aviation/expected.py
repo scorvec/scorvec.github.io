@@ -78,10 +78,10 @@ def due(out, last):
 
 
 @cache
-def is_out(valid):
-    """Whether the IFS run an hour is due from has come out."""
+def is_out(valid, ahead=AHEAD):
+    """Whether the IFS run an hour is due from, at least `ahead` hours before it, has come out."""
     try:
-        return bool(C.ifs(*C.forecast(valid, AHEAD), "0p25"))
+        return bool(C.ifs(*C.forecast(valid, ahead), "0p25"))
     except RuntimeError:
         return False
 
@@ -160,12 +160,12 @@ def told(out, valid):
     return rows
 
 
-def air(valid, blend):
+def air(valid, blend, ahead=AHEAD):
     """The forecast for an hour, its grid, its lead and the indices (layer, lat, lon, index), each the largest of the
     cells round, as at a report."""
     p = 100.0 * np.array(C.LEVELS["ifs"])
     with ThreadPoolExecutor(12) as pool:
-        f, lat, lon, lead = C.fields("ifs", valid, pool, AHEAD, 0 if is_out(valid) else BACK)
+        f, lat, lon, lead = C.fields("ifs", valid, pool, ahead, 0 if is_out(valid, ahead) else BACK)
     got = X.indices(f, p, lat, lon, dict(u=f["u0"], v=f["v0"]))
     v = np.stack([got[n][C.FIRST :] for n in blend["index"]], axis=-1).astype(np.float32)
     return f, lat, lon, lead, maximum_filter(v, (1, 3, 3, 1), mode=("nearest", "nearest", "wrap", "nearest"))
@@ -249,9 +249,9 @@ def nearby(share, edges, k, y, x, fl, lat):
     return float(best)
 
 
-def early(valid, lead):
+def early(valid, lead, ahead=AHEAD):
     """Whether a lead (h) is that of the run standing in."""
-    return lead != C.forecast(valid, AHEAD)[1]
+    return lead != C.forecast(valid, ahead)[1]
 
 
 def maps(out, valid):
@@ -266,6 +266,14 @@ def maps(out, valid):
             with Image.open(files[0]) as picture:
                 got.append([o, "early" in picture.info])
     return got
+
+
+def painted(share):
+    """The world's picture of the shares (layer, lat from the south, lon)."""
+    from PIL import Image
+
+    rare = np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)
+    return Image.fromarray(np.concatenate(rare[:, ::-COARSE, ::COARSE]).round().astype(np.uint8))
 
 
 def second(out, valid):
@@ -297,8 +305,6 @@ def beside(two, tops, k, r):
 
 
 def hour(out, valid, blend):
-    from PIL import Image
-
     p = 100.0 * np.array(C.LEVELS["ifs"])
     rows = told(out, valid)
     f, lat, lon, lead, v = air(valid, blend)
@@ -321,11 +327,10 @@ def hour(out, valid, blend):
         o = (r["time"] - valid + 1800) // 3600
         if o in two:
             listed[-1] += beside(two[o], tops, k, r)
-    picture = np.concatenate(np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)[:, ::-COARSE, ::COARSE])
     tag = f"{dt.datetime.fromtimestamp(valid, dt.UTC):%Y%m%d%H}"
     folder = out / "expected"
     folder.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
+    painted(share).save(folder / f"{tag}.png", optimize=True)
     body = dict(
         valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(tops)], lat=[float(lat[-1]), -COARSE * float(cell)],
         lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], hours=maps(out, valid), early=early(valid, lead), rows=listed,
