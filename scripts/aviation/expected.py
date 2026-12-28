@@ -9,7 +9,8 @@ roughest twentieth.
 Flight level 200 and up; the blend knows nothing of thunderstorms.
 
 STORMS. Where the IFS has at least RAIN (mm/h, the mean of three hours) and CAPE (J/kg) within some 100 km, up to OVER above
-the cloud top the heat leaving for space tells of; HEAVY rain is marked apart. The world's counterpart of hybrid.py's.
+the cloud top the heat leaving for space tells of; CAPE of LARGE or more is marked apart. The world's counterpart of
+hybrid.py's, whose updrafts this grid cannot have.
 
 EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest. A report's place and
 height are not exact and a forecast's zone can be a little off, so every report, rough or smooth, is set against the
@@ -62,7 +63,7 @@ QUANTILES = 1 - 10 ** -np.linspace(0, 3.3, 100)  # close together at the rough e
 STEPS = 80
 LOWEST = 200
 PLACES = 4000
-RAIN, HEAVY, CAPE, OVER = 2.0, 5.0, 500.0, 2000.0  # mm/h, mm/h, J/kg, m
+RAIN, CAPE, LARGE, OVER = 2.0, 500.0, 1000.0, 2000.0  # mm/h, J/kg, J/kg, m
 BESIDE = (-1, 0, 1)  # h: the two-model maps, made every hour, that share a forecast hour's reports
 WORLD = (-90.0, 90.0)
 FLOOR = 40  # a picture tells nothing apart below it, two thirds of the way to the first shade
@@ -177,7 +178,7 @@ def air(valid, blend, ahead=AHEAD, band=(C.SOUTH, C.NORTH), storms=False):
 
 
 def stormy(f):
-    """The storms' reach in fields of the whole globe -> (layer, lat, lon): 0 none, 1 in it, 2 where the rain is heavy."""
+    """The storms' reach in fields of the whole globe -> (layer, lat, lon): 0 none, 1 in it, 2 where the CAPE is large."""
     q = np.arange(-4, 5)
     disc = np.hypot(q[:, None], q) <= 4.2
 
@@ -187,7 +188,7 @@ def stormy(f):
     rain, cape = (near(maximum_filter, f[n]) for n in ("conv_rain", "cape"))
     top = height(near(minimum_filter, f["conv_top"]))
     middle = np.array([30.48 * (a + b) / 2 for a, b in pairwise(edges())])
-    return ((rain >= RAIN).astype(int) + (rain >= HEAVY)) * (cape >= CAPE) * (middle[:, None, None] < top + OVER)
+    return ((cape >= CAPE).astype(int) + (cape >= LARGE)) * (rain >= RAIN) * (middle[:, None, None] < top + OVER)
 
 
 def scores(blend, valid):

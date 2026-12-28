@@ -366,8 +366,11 @@ def newest():
 
 def ahead(out, blend, own):
     """The newest run's maps of the next two days in OUT/ahead/<run>/, but for hours gone by: the two models' as hours()
-    makes them and, at the IFS's own hours, its in world/; the storms' reach in storm/, what is missing of them; and OUT/ahead.json {run, hours: [[hour,
-    lead]], levels, steps, area of the first, lat and lon of the second}. The run before stays, for a page that is open."""
+    makes them and, at the IFS's own hours, its in world/; the storms' reach in storm/ and storm_world/ (128, and 255 where
+    the CAPE is large), what is missing of them; and OUT/ahead.json {run, hours: [[hour, lead]], levels, steps, area of the
+    first, lat and lon of the second}. The run before stays, for a page that is open."""
+    from PIL import Image
+
     run = newest()
     tag, made = R.hour_of(run), []
     folder = out / "ahead" / tag
@@ -381,9 +384,12 @@ def ahead(out, blend, own):
                 hour(folder, valid, blend, lead)
             if not (folder / "storm" / name).exists():
                 storms(folder / "storm" / name, valid, lead)
-            if valid % C.STEP == 0 and not (folder / "world" / name).exists():
-                v = E.air(valid, own, lead, E.WORLD)[-1]
-                (folder / "world").mkdir(exist_ok=True)
+            if valid % C.STEP == 0 and not all((folder / n / name).exists() for n in ("world", "storm_world")):
+                f, _, _, _, v = E.air(valid, own, lead, E.WORLD, storms=True)
+                for n in ("world", "storm_world"):
+                    (folder / n).mkdir(exist_ok=True)
+                reach = np.array([0, 128, 255], np.uint8)[np.concatenate(E.stormy(f)[:, ::-1])]
+                Image.fromarray(reach).save(folder / "storm_world" / name, optimize=True)
                 E.painted(np.stack([E.share_of_sky(a, k, own) for k, a in enumerate(v)])).save(folder / "world" / name, optimize=True)  # fmt: skip
         except (RuntimeError, AssertionError, OSError) as err:
             print(f"::warning::turbulence {lead} h ahead: {err}", flush=True)
