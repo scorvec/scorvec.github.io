@@ -44,6 +44,7 @@ SST = {
     "ersst6": "#b4541f",
     "ersst5": "#af9000",
     "hadsst4": "#5a6f2b",
+    "hadisst": "#d81e2c",
     "cobe2": "#b0306a",
     "mur": "#1f77b4",
     "cmc": "#2f7d4f",

@@ -21,6 +21,7 @@ NAMES = {
     "giops": "GIOPS",
     "amsr2": "AMSR2",
     "hadsst4": "HadSST4",
+    "hadisst": "HadISST",
     "cobe2": "COBE-SST2",
     "ersst5": "ERSSTv5",
     "ersst6": "ERSSTv6",
@@ -33,6 +34,7 @@ WHAT = {
     "giops": "Canada: ocean model fitted to observations",
     "amsr2": "Microwave satellite alone",
     "hadsst4": "UK: ships and buoys, gaps left empty",
+    "hadisst": "UK: satellites, ships, buoys, gaps filled in",
     "cobe2": "Japan: gaps filled in",
     "ersst5": "NOAA: buoys, ships, floats",
     "ersst6": "NOAA: the official indices' record",
@@ -199,34 +201,38 @@ def fig_monthly(table: pd.DataFrame, out: Path) -> None:
 
 def fig_maps(recs: dict, month: str, out: Path, less: bool) -> None:
     pc = ccrs.PlateCarree()
-    order = [k for k in NAMES if k in recs and not (less and k == "oisst")]
-    fig = plt.figure(figsize=(13, 6.6))
-    gs = fig.add_gridspec(3, 3, left=0.03, right=0.985, top=0.88, bottom=0.13, hspace=0.12, wspace=0.05)
+    held = [k for k in NAMES if k in recs and not (less and k == "oisst")]
+    order = [k for k in held if month in recs[k]["months"]]
+    rows = -(-len(order) // 3)
+    high = 1.5 + 1.7 * rows
+    fig = plt.figure(figsize=(13, high))
+    gs = fig.add_gridspec(
+        rows, 3, left=0.03, right=0.985, top=1 - 0.79 / high, bottom=0.86 / high, hspace=0.12, wspace=0.05
+    )
     step = np.arange(-1.6, 1.61, 0.2) if less else np.arange(-5, 5.1, 0.5)
     cmap = plt.get_cmap("PuOr_r" if less else "RdBu_r", len(step) + 1)
     norm = plt.matplotlib.colors.BoundaryNorm(step, cmap.N, extend="both")
     for n, k in enumerate(order):
         ax = fig.add_subplot(gs[n], projection=ccrs.PlateCarree(central_longitude=200))
         ax.set_extent([140, 287, -20, 20], pc)
-        rec, note = recs[k], ""
-        if month in rec["months"]:
-            a, d, _ = anomaly(recs, k, "sst", month)
-            h = (rec["lat"][1] - rec["lat"][0]) / 2
-            x = np.append(rec["lon"] - h, rec["lon"][-1] + h)
-            y = np.append(rec["lat"] - h, rec["lat"][-1] + h)
-            mesh = ax.pcolormesh(x, y, d if less else a, cmap=cmap, norm=norm, transform=pc, rasterized=True)
-        else:
-            note = f": {pd.Timestamp(month):%B} not in yet"
+        rec = recs[k]
+        a, d, _ = anomaly(recs, k, "sst", month)
+        h = (rec["lat"][1] - rec["lat"][0]) / 2
+        x = np.append(rec["lon"] - h, rec["lon"][-1] + h)
+        y = np.append(rec["lat"] - h, rec["lat"][-1] + h)
+        mesh = ax.pcolormesh(x, y, d if less else a, cmap=cmap, norm=norm, transform=pc, rasterized=True)
         house.coasts(ax)
         b = BOX
         ax.plot([b[2], b[3], b[3], b[2], b[2]], [b[0], b[0], b[1], b[1], b[0]], color=house.INK, lw=1.1, transform=pc)
-        ax.set_title(NAMES[k] + ("*" if k == "giops" else "") + note, fontsize=11.5, loc="left", weight="semibold")
-    cax = fig.add_axes([0.3, 0.075, 0.4, 0.018])
+        ax.set_title(NAMES[k] + ("*" if k == "giops" else ""), fontsize=11.5, loc="left", weight="semibold")
+    cax = fig.add_axes([0.3, 0.495 / high, 0.4, 0.119 / high])
     bar = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=step[::4] if less else np.arange(-5, 6))
     bar.set_label("Record minus OISST (°C)" if less else "Anomaly (°C)", fontsize=11)
     what = "each record less OISST" if less else "sea-surface temperature anomaly in every record"
-    fig.suptitle(f"{pd.Timestamp(month):%B %Y}: {what}", y=0.965, fontsize=13)
-    house.source(fig, "Box: Niño-3.4. *Against OISST's normal: GIOPS has no past years here. " + CREDIT)
+    fig.suptitle(f"{pd.Timestamp(month):%B %Y}: {what}", y=1 - 0.23 / high, fontsize=13)
+    late = ", ".join(NAMES[k] for k in held if k not in order)
+    late = f"{pd.Timestamp(month):%B} not in yet: {late}. " if late else ""
+    house.source(fig, f"Box: Niño-3.4. {late}*Against OISST's normal: GIOPS has no past years here. " + CREDIT)
     save(fig, out, "diff" if less else "maps")
 
 

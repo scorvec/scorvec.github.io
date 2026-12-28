@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Niño-3.4 and the tropical Pacific in every sea-surface temperature record of the ERSST and OISST study, kept current.
 
-records   OISST v2.1, ERSSTv6, ERSSTv5 (NOAA PSL), COBE-SST2 (JMA, through PSL), HadSST.4 (Met Office), MUR 0.25°
-          v4.2 (NASA JPL) and CMC 0.1° (Canadian Meteorological Centre; its 0.2° version before 2016), both daily GHRSST files
+records   OISST v2.1, ERSSTv6, ERSSTv5 (NOAA PSL), COBE-SST2 (JMA, through PSL), HadSST.4 and HadISST1 (Met Office;
+          HadISST1 comes a month after the others), MUR 0.25° v4.2 (NASA JPL) and CMC 0.1° (Canadian Meteorological Centre; its 0.2° version before 2016), both daily GHRSST files
           from NASA PO.DAAC, GIOPS (Environment and Climate Change Canada's ocean analysis and forecast, the mean of its first
           24 hours at 0.5 m; its server holds about 50 days, so the record starts on 6 November 2026) and AMSR2 v8.2
           (Remote Sensing Systems, microwave). TAO/TRITON buoys beside them (PMEL)
@@ -25,10 +25,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import io
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import urllib.parse
@@ -54,6 +56,7 @@ FILES = {
     "ersst5": f"{PSL}/noaa.ersst.v5/sst.mnmean.nc",
     "cobe2": f"{PSL}/COBE2/sst.mon.mean.nc",
     "hadsst4": "https://www.metoffice.gov.uk/hadobs/hadsst4/data/data/HadSST.4.2.0.0_median.nc",
+    "hadisst": "https://www.metoffice.gov.uk/hadobs/hadisst/data/HadISST_sst.nc.gz",
 }
 RSS = "https://data.remss.com/amsr2/ocean/L3/v08.2"
 PMEL = "https://www.pmel.noaa.gov"
@@ -195,7 +198,7 @@ def whole_file(name: str, path: Path) -> tuple:
     """(months, maps, box means, lat, lon) of one of the monthly files, from 1982."""
     with xr.open_dataset(path) as ds:
         da = ds["tos" if name == "hadsst4" else "sst"]
-        if name == "hadsst4":
+        if name in ("hadsst4", "hadisst"):
             da = da.rename(latitude="lat", longitude="lon")
         da = da.assign_coords(lon=da["lon"] % 360).sortby("lon").sortby("lat").sel(time=slice("1982", None))
         months = month_names(da["time"].values)
@@ -208,7 +211,7 @@ def whole_file(name: str, path: Path) -> tuple:
         maps, box = [], []
         for k in range(0, da.sizes["time"], 24):
             for a in da.isel(time=slice(k, k + 24)).values:
-                x = grid.cut(a)
+                x = grid.cut(np.where(a > -3, a, np.nan))  # HadISST1 marks ice with -1000
                 maps.append(grid.cells(x))
                 box.append(grid.box(x))
         return months, np.stack(maps), box, LAT, LON
@@ -224,7 +227,12 @@ def update_files(ref: Path) -> None:
             if stamp and state.get(name) == stamp and (ref / f"{name}.npz").exists():
                 continue
             with tempfile.TemporaryDirectory() as t:
-                got = whole_file(name, get(url, Path(t) / "x.nc", timeout=600))
+                path = get(url, Path(t) / "x.nc", timeout=600)
+                if url.endswith(".gz"):
+                    packed = path.rename(Path(t) / "x.nc.gz")
+                    with gzip.open(packed) as f, open(path, "wb") as g:
+                        shutil.copyfileobj(f, g, 1 << 22)
+                got = whole_file(name, path)
         except OSError as e:
             print(f"::warning::{name}: {e}; the months held stay", flush=True)
             continue
