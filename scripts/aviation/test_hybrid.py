@@ -67,6 +67,15 @@ def test_reached():
     assert list(Y.reached(ground, j, i, np.zeros(7), np.full(7, 20.0))[:6]) == [False, False, True, False, True, True]
 
 
+def test_joined():
+    """a valley between two parts and a hole in one are filled, open country beyond them is not"""
+    high = np.zeros((Y.LAT.size, Y.LON.size), bool)
+    high[50:250, 100:200] = high[50:250, 220:300] = True
+    high[150:155, 240:245] = False
+    got = Y.joined(high)
+    assert got[70:230, 100:300].all() and not got[:, :90].any() and not got[:, 310:].any()
+
+
 def test_between():
     """a third of the way from one IFS hour to the next, a third of the way in value"""
     kept, Y.coarse = Y.coarse, lambda t, _: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)

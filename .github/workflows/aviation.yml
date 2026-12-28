@@ -49,7 +49,7 @@ jobs:
   build:
     if: ${{ !inputs.sky && !inputs.sky_us }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     permissions:
       contents: write
     env:

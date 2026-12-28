@@ -9,7 +9,8 @@ every hour, with the IFS's part in proportion between its own hours, three apart
 
 MOUNTAIN WAVES. A second fit, only within REACH km downwind of ground above SUMMIT, to the moderate or worse reports whose
 pilot names a mountain wave: that blend and `flux`, the momentum the HRRR's own waves carry up at that height, within 45
-km. It counts as the share of the sky there. The map marks waves where that flux is among the sky's strongest WAVES.
+km. It counts as the share of the sky there. The map takes in the gaps of up to 2 x JOIN km between those parts, and
+marks waves where that flux is among the sky's strongest WAVES.
 
 STORMS. For the hours ahead, where the HRRR has an updraft of at least UPDRAFT within AROUND km in the hour, up to OVER
 above its highest echo top there. A layer is in it by its middle height. Not part of the blends, which are for clear air.
@@ -46,7 +47,7 @@ import numpy as np
 import reports as R
 from gdps_turb import logistic, pressure
 from indices import KAPPA, RD, G
-from scipy.ndimage import distance_transform_edt, map_coordinates, maximum_filter, uniform_filter
+from scipy.ndimage import binary_fill_holes, distance_transform_edt, map_coordinates, maximum_filter, uniform_filter
 from winds import LEVEL, THIN
 
 BLEND = E.HERE / "blend_us.json"
@@ -55,6 +56,7 @@ FLS = np.arange(190, 440, 20)
 LAT, LON = np.linspace(53.5, 20.5, 331), np.linspace(-136, -59, 771)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
 SUMMIT, REACH, ASIDE = 2438.4, 400.0, 4.0  # m (8,000 ft), km, and what a km across the wind counts as
+JOIN = 150.0  # km
 WAVES = 0.2
 MAPS = ("us", "wave")
 UPDRAFT, OVER, AROUND = 4.0, 1500.0, 52.0  # m/s, m, km
@@ -100,6 +102,13 @@ def reached(ground, j, i, u, v):
         inside = (a >= 0) & (a < away.shape[0]) & (b >= 0) & (b < away.shape[1])
         out[inside] |= s + ASIDE * away[a[inside], b[inside]] <= REACH
     return out
+
+
+def joined(high):
+    """An area of the grid LAT, LON with the gaps of up to 2 x JOIN km between its parts, and its holes, filled in."""
+    cell = 111.2 * (LAT[0] - LAT[1]), 111.2 * (LON[1] - LON[0]) * np.cos(np.deg2rad(LAT.mean()))
+    wide = distance_transform_edt(~high, sampling=cell) <= JOIN
+    return high | binary_fill_holes(distance_transform_edt(wide, sampling=cell) > JOIN)
 
 
 def fit(ifs, hrrr, ground, winds):
@@ -256,6 +265,7 @@ def both(valid, blend, ahead=E.AHEAD):
     us = ours + part[:, j, i]
     strong = strong[:, j, i]
     high = reached(f["zs"], j * M.THIN, i * M.THIN, *(M.thin(a)[j, i] for a in f["aloft"]))
+    high = joined(high)
     got = dict(us=us, wave=wave(us, strong, blend), ifs=ifs)
     got = {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}
     return got, strong >= E.rarity(1 - WAVES), early
