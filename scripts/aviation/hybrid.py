@@ -6,17 +6,18 @@ one logistic fit to what airliners measured in two winters, 3 to 12 hours ahead.
 and 300 m, as in scripts/turbulence/hrrr_cases.py; a layer has the roughest of the flight levels FLS in it. The blend
 counts as the share of the sky over the HRRR's own area, at that height, that looks at least as rough.
 
-MOUNTAIN WAVES. A second fit, only over ground rougher than HILLS, to the moderate or worse reports whose pilot names a
+MOUNTAIN WAVES. A second fit, only within BESIDE km of ground above SUMMIT, to the moderate or worse reports whose pilot names a
 mountain wave: that blend and `wsd`, the strength of the HRRR's own waves at that height (the standard deviation of its
-vertical motion within 45 km). It counts as the share of the sky over such ground.
+vertical motion within 45 km). It counts as the share of the sky there.
 
-    python scripts/aviation/hybrid.py fit --ifs DIR --hrrr DIR          blend_us.json, beside this file
+    python scripts/aviation/hybrid.py fit --ifs DIR --hrrr DIR --ground FILE   blend_us.json, beside this file
+                                                                        (FILE: the HRRR's terrain, m, as .npy)
     python scripts/aviation/hybrid.py sample OUT --part 0 8             the blend at random places of winter hours
     python scripts/aviation/hybrid.py sky OUT                           and from those, how much of the sky is as rough
     python scripts/aviation/hybrid.py hours OUT                         OUT/us/ and OUT/wave/<hour>.png, those not there yet
 
 A picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
-at least 1, and 0 outside the HRRR's area or, for the waves, off the hills.
+at least 1, and 0 outside the HRRR's area or, for the waves, away from the high ranges.
 """
 
 from __future__ import annotations
@@ -35,21 +36,21 @@ import numpy as np
 import reports as R
 from gdps_turb import logistic, pressure
 from indices import KAPPA, RD, G
-from scipy.ndimage import map_coordinates, maximum_filter
+from scipy.ndimage import distance_transform_edt, map_coordinates, maximum_filter
 
 BLEND = E.HERE / "blend_us.json"
 FINE = ("tke", "ri", "ti1", "vws", "def")
 FLS = np.arange(190, 440, 20)
 LAT, LON = np.linspace(53.5, 20.5, 331), np.linspace(-136, -59, 771)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
-HILLS = 75.0  # m, the standard deviation of the ground within 45 km
+SUMMIT, BESIDE = 2438.4, 100.0  # m (8,000 ft), km
 MAPS = ("us", "wave")
 MANY = 64  # hours of them the sky is taken from
 
 
 def matched(ifs, hrrr):
     """The reports both models have, clear of storms: the IFS's rows, the names of its indices, their
-    ranks with those of FINE behind, the rank of `wsd` and how rough the ground is."""
+    ranks with those of FINE behind, and the rank of `wsd`."""
     import score as S
 
     one, two = (S.load(d, (E.LOWEST, 600)) for d in (ifs, hrrr))
@@ -63,7 +64,7 @@ def matched(ifs, hrrr):
     a, b = a[fair], b[fair]
     pick = [two[1].index(f"{n}_max") for n in FINE]
     x = np.hstack([one[2][a], two[2][b][:, pick]])
-    return {n: v[a] for n, v in one[0].items()}, one[1], x, two[2][b, two[1].index("wsd")], two[0]["rough"][b]
+    return {n: v[a] for n, v in one[0].items()}, one[1], x, two[2][b, two[1].index("wsd")]
 
 
 def table(folder, names):
@@ -74,9 +75,15 @@ def table(folder, names):
     return np.moveaxis(np.nanquantile(np.where(np.isfinite(points), points, np.nan), E.QUANTILES, axis=-1), 0, -1)
 
 
-def fit(ifs, hrrr):
-    d, index, x, wsd, ground = matched(ifs, hrrr)
-    hills = ground >= HILLS
+def ranges(ground):
+    """Whether each cell of the HRRR lies within BESIDE km of terrain (m) above SUMMIT."""
+    return distance_transform_edt(ground < SUMMIT) * H.DX / 1000 <= BESIDE
+
+
+def fit(ifs, hrrr, ground):
+    d, index, x, wsd = matched(ifs, hrrr)
+    j, i = (np.round(a).astype(int) for a in H.cell(d["lat"], d["lon"]))
+    high = ranges(np.load(ground))[j, i]
     kind, weight = d["kind"], d["weight"]
     rng = np.random.default_rng(0)
     rough, flights = np.flatnonzero(kind == 2), np.flatnonzero(kind == 3)
@@ -86,8 +93,8 @@ def fit(ifs, hrrr):
     b = logistic(x[q], np.repeat([1.0, 0.0], [rough.size, flights.size]))[1]
     blend = dict(index=index, mean=x[q].mean(0), sd=x[q].std(0) + 1e-9, weights=b)
     fine = table(hrrr, [*(f"{n}_max" for n in FINE), "wsd"])
-    named = np.flatnonzero(hills & (d["wave"] == 1) & (kind <= 1) & ((kind == 0) | (d["value"] >= 3)))
-    flights = np.flatnonzero(hills & (kind == 3))
+    named = np.flatnonzero(high & (d["wave"] == 1) & (kind <= 1) & ((kind == 0) | (d["value"] >= 3)))
+    flights = np.flatnonzero(high & (kind == 3))
     flights = rng.choice(flights, 6 * named.size, p=weight[flights] / weight[flights].sum())
     q = np.concatenate([named, flights])
     x = np.column_stack([b[0] + ((x[q] - blend["mean"]) / blend["sd"]) @ b[1:], wsd[q]])
@@ -180,7 +187,7 @@ def cells():
 
 def both(valid, blend):
     """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
-    outside the area, for the waves off the hills."""
+    outside the area, for the waves away from the high ranges."""
     coarse, fine = halves(blend)
     own = E.held()
     _, lat, lon, _, v = E.air(valid, blend)
@@ -198,10 +205,9 @@ def both(valid, blend):
         part, strong = fine_part(f, fine, blend, pool)
     us = spread(blend["table"], coarse) + part[:, j, i]
     ifs = spread(own["table"], (own["mean"], own["sd"], own["weights"]))
-    high = f["zs"].astype(np.float64)
-    hills = np.sqrt(np.maximum(M.mean(high**2) - M.mean(high) ** 2, 0))[j, i] >= HILLS
+    high = M.thin(ranges(f["zs"]))[j, i]
     got = dict(us=us, wave=wave(us, strong[:, j, i], blend), ifs=ifs)
-    return {n: np.where(area & hills if n == "wave" else area, a, np.nan) for n, a in got.items()}, area
+    return {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}, area
 
 
 def sample(out, part, blend):
@@ -261,10 +267,11 @@ def main() -> int:
     ap.add_argument("out", nargs="?", type=Path)
     ap.add_argument("--ifs", type=Path)
     ap.add_argument("--hrrr", type=Path)
+    ap.add_argument("--ground", type=Path)
     ap.add_argument("--part", type=int, nargs=2, default=(0, 1), metavar=("I", "N"))
     a = ap.parse_args()
     if a.what == "fit":
-        fit(a.ifs, a.hrrr)
+        fit(a.ifs, a.hrrr, a.ground)
         return 0
     if a.what == "sample":
         sample(a.out, a.part, held())
