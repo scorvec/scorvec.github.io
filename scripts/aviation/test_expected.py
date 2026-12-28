@@ -46,18 +46,17 @@ def test_height():
 
 
 def test_nearby():
-    """the roughest air within reach, across the date line and into the next layer; for a smooth report the calmest"""
+    """the roughest air within reach, across the date line and into the next layer"""
     lat, edges = np.arange(20, 62.1, 0.25), [180, 240, 300]
     share = np.full((2, lat.size, 1440), 0.5)
     y = 80  # 40N, where a cell is 21 km wide
     share[0, y, 1438] = 0.01
 
-    def reach(x, fl, smooth=False, k=0):
-        return E.nearby(share, edges, k, y, x, fl, lat, smooth)
+    def reach(x, fl, k=0):
+        return E.nearby(share, edges, k, y, x, fl, lat)
 
     assert reach(0, 200) == 0.01 and reach(4, 200) == 0.5
     assert reach(1438, 250, k=1) == 0.01 and reach(1438, 270, k=1) == 0.5
-    assert reach(1438, 200, smooth=True) == 0.5
 
 
 if __name__ == "__main__":

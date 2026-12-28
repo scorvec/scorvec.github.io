@@ -7,8 +7,8 @@ share of the sky, at that height between 20 and 62N, that looks at least as roug
 Flight level 200 and up; the blend knows nothing of thunderstorms.
 
 EXPECTED. `flagged` the roughest FLAG of the sky, `raised` the next up to RAISED, `calm` the rest. A report's place and
-height are not exact and a forecast's zone can be a little off, so a report is judged by the air within NEAR_KM and
-NEAR_FL of it: a rough one by the roughest of it, a smooth one (which speaks against the forecast) by the calmest.
+height are not exact and a forecast's zone can be a little off, so every report, rough or smooth, is set against the
+roughest air within NEAR_KM and NEAR_FL of it.
 
 BEHIND IT. storm: lightning within STORM_KM and half an hour (GOES mappers). said: the pilot names a mountain wave. hills:
 rough ground whose wave, carried up to here, would leave little stability. shear: strong shear and deformation.
@@ -63,7 +63,7 @@ def due(out, last):
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
         held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
-        made = held["made"] if held.get("near") == [NEAR_KM, NEAR_FL] else ""
+        made = held["made"] if held.get("within") == [NEAR_KM, NEAR_FL] else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
             yield valid
@@ -213,22 +213,18 @@ def written(blend):
     BLEND.write_text(json.dumps(short, separators=(",", ":")) + "\n")
 
 
-def nearby(share, edges, k, y, x, fl, lat, smooth):
-    """The least share of the sky within reach of a report (for a smooth one the largest, at its own height)."""
+def nearby(share, edges, k, y, x, fl, lat):
+    """The least share of the sky, so the roughest air, within reach of a report."""
     cell = abs(lat[1] - lat[0])
     reach = NEAR_KM / 111.2 / cell - 1
-    ks = (
-        [k]
-        if smooth
-        else [j for j in range(len(share)) if edges[j] - NEAR_FL <= fl <= edges[j + 1] + NEAR_FL or j == k]
-    )
+    ks = [j for j in range(len(share)) if edges[j] - NEAR_FL <= fl <= edges[j + 1] + NEAR_FL or j == k]
     best = share[k, y, x]
     for dy in range(-int(reach), int(reach) + 1):
         if not 0 <= y + dy < lat.size:
             continue
         half = int(np.sqrt(reach**2 - dy**2) / np.cos(np.deg2rad(lat[y + dy])))
         there = share[np.ix_(ks, [y + dy], np.arange(x - half, x + half + 1) % share.shape[2])]
-        best = max(best, there.max()) if smooth else min(best, there.min())
+        best = min(best, there.min())
     return float(best)
 
 
@@ -251,8 +247,7 @@ def hour(out, valid, blend):
         y, x = round((r["lat"] - lat[0]) / cell), round(r["lon"] % 360 / cell) % lon.size
         rank = dict(zip(blend["index"], ranks(v[k, y, x], blend["table"][:, k])))
         why = behind(r, rank, hills[y, x])
-        smooth = r["value"] <= 1 if r["kind"] == "p" else r["value"] < 0.1
-        near = nearby(share, edges, k, y, x, r["fl"], lat, smooth)
+        near = nearby(share, edges, k, y, x, r["fl"], lat)
         listed.append([round((r["time"] - valid) / 60), r["lat"], r["lon"], r["fl"], k, round(float(share[k, y, x]), 4), why, r["kind"], r["value"], r["type"], round(near, 4)])  # fmt: skip
     picture = np.concatenate(np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)[:, ::-COARSE, ::COARSE])
     tag = f"{dt.datetime.fromtimestamp(valid, dt.UTC):%Y%m%d%H}"
@@ -261,7 +256,7 @@ def hour(out, valid, blend):
     Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
     body = dict(
         valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(edges)], lat=[float(lat[-1]), -COARSE * float(cell)],
-        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, near=[NEAR_KM, NEAR_FL], rows=listed,
+        lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], rows=listed,
     )  # fmt: skip
     (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
     strong = [r for r in listed if (r[8] >= 3 if r[7] == "p" else r[8] >= 0.2)]
