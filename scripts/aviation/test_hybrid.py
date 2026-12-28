@@ -85,6 +85,16 @@ def test_second():
         assert list(got) == [0] and np.allclose(got[0][0][0], 0.1)
 
 
+def test_storms():
+    """a storm reaches 52 km to the side and 1,500 m above its top; a weak updraft or an echo alone does not"""
+    updraft, top = np.zeros((300, 300)), np.zeros((300, 300))
+    updraft[150, 150], top[150, 150], top[30, 30], updraft[250, 250] = 5.0, 8000.0, 12000.0, 3.0
+    got = Y.stormy(updraft, top)
+    middle = [15.24 * (a + b) for a, b in zip(E.edges()[:-1], E.edges()[1:])]
+    assert [bool(q) for q in got[:, 50, 50]] == [m < 9500 for m in middle] and 0 < got[:, 50, 50].sum() < len(middle)
+    assert got[0, 50, 55] and not got[0, 50, 56] and not got[:, 10, 10].any() and not got[:, 83, 83].any()
+
+
 def test_wanted():
     """a map is made once, and once more when it is early and its own run is out"""
     kept, out = E.is_out, set()

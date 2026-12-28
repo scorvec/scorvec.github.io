@@ -11,6 +11,9 @@ MOUNTAIN WAVES. A second fit, only within BESIDE km of ground above SUMMIT, to t
 mountain wave: that blend and `wsd`, the strength of the HRRR's own waves at that height (the standard deviation of its
 vertical motion within 45 km). It counts as the share of the sky there.
 
+STORMS. For the hours ahead, where the HRRR has an updraft of at least UPDRAFT within AROUND km in the hour, up to OVER
+above its highest echo top there. A layer is in it by its middle height. Not part of the blends, which are for clear air.
+
     python scripts/aviation/hybrid.py fit --ifs DIR --hrrr DIR --ground FILE   blend_us.json, beside this file
                                                                         (FILE: the HRRR's terrain, m, as .npy)
     python scripts/aviation/hybrid.py sample OUT --part 0 8             the blend at random places of winter hours
@@ -51,6 +54,7 @@ LAT, LON = np.linspace(53.5, 20.5, 331), np.linspace(-136, -59, 771)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
 SUMMIT, BESIDE = 2438.4, 100.0  # m (8,000 ft), km
 MAPS = ("us", "wave")
+UPDRAFT, OVER, AROUND = 4.0, 1500.0, 52.0  # m/s, m, km
 LEADS = range(3, 49, 3)  # h, of the forecast
 MANY = 64  # hours of them the sky is taken from
 
@@ -291,6 +295,29 @@ def hour(out, valid, blend, ahead=E.AHEAD):
         print(f"{f.stem} {n}: {np.mean(got[:, area] <= E.FLAG):.3f} of the sky flagged", flush=True)
 
 
+def stormy(updraft, top):
+    """Whether the middle of every layer is in a storm's reach -> (layer, y, x) on the thinned grid, from the strongest
+    updraft (m/s) and the echo top (m) of the HRRR's cells."""
+    step = H.DX * M.THIN / 1000
+    q = np.arange(-(AROUND // step), AROUND // step + 1) * step
+    disc = np.hypot(q[:, None], q) <= AROUND
+    up, top = (maximum_filter(M.thin(maximum_filter(a, M.THIN)), footprint=disc) for a in (updraft, top))
+    middle = np.array([30.48 * (a + b) / 2 for a, b in pairwise(E.edges())])
+    return (up >= UPDRAFT) & (middle[:, None, None] < top + OVER)
+
+
+def storms(file, valid, lead):
+    """The picture of the storms' reach: the layers one under another, 255 in it."""
+    from PIL import Image
+
+    url, _, parts = H.listed(valid, lead)
+    spans = dict(parts)
+    got = stormy(*(H.decode(C.get(url, spans[n, None])) for n in ("updraft", "etop")))
+    j, i, area = cells()
+    file.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.concatenate(255 * (got[:, j, i] & area)).astype(np.uint8)).save(file, optimize=True)
+
+
 def newest():
     """The time of the newest 00 or 12 UTC run whose last hour both models have."""
     now = dt.datetime.now(dt.UTC).timestamp()
@@ -306,8 +333,8 @@ def newest():
 
 def ahead(out, blend, own):
     """The newest run's maps of the next two days in OUT/ahead/<run>/: the two models' as hours() makes them and the
-    IFS's in world/, what is missing of them; and OUT/ahead.json {run, hours: [[hour, lead]], levels, steps, area of the
-    first, lat and lon of the second}. The run before stays, for a page that is open."""
+    IFS's in world/, the storms' reach in storm/, what is missing of them; and OUT/ahead.json {run, hours: [[hour,
+    lead]], levels, steps, area of the first, lat and lon of the second}. The run before stays, for a page that is open."""
     run = newest()
     tag, made = R.hour_of(run), []
     folder = out / "ahead" / tag
@@ -317,6 +344,8 @@ def ahead(out, blend, own):
         try:
             if not all((folder / n / name).exists() for n in MAPS):
                 hour(folder, valid, blend, lead)
+            if not (folder / "storm" / name).exists():
+                storms(folder / "storm" / name, valid, lead)
             if not (folder / "world" / name).exists():
                 v = E.air(valid, own, lead)[-1]
                 (folder / "world").mkdir(exist_ok=True)
