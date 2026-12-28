@@ -26,6 +26,7 @@ import argparse
 import datetime as dt
 import json
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import expected as E  # first: it puts scripts/turbulence on the path
@@ -185,11 +186,10 @@ def cells():
     return j, i, H.inside(lat, lon)
 
 
-def both(valid, blend):
-    """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
-    outside the area, for the waves away from the high ranges."""
-    coarse, fine = halves(blend)
-    own = E.held()
+@lru_cache(maxsize=2)
+def coarse(valid):
+    """The IFS's part of the blend's total and the total of its own blend over the grid (layer, lat, lon), at one of its hours."""
+    blend, own = held(), E.held()
     _, lat, lon, _, v = E.air(valid, blend)
     at = np.meshgrid((LAT - lat[0]) / (lat[1] - lat[0]), (LON - lon[0]) % 360 / (lon[1] - lon[0]), indexing="ij")
 
@@ -198,13 +198,27 @@ def both(valid, blend):
             [map_coordinates(E.total(a, tables[:, k], part), at, order=1, mode="grid-wrap") for k, a in enumerate(v)]
         )
 
+    return spread(blend["table"], halves(blend)[0]), spread(own["table"], (own["mean"], own["sd"], own["weights"]))
+
+
+def between(valid):
+    """coarse() at any hour, in proportion between the IFS's hours round it."""
+    before, late = valid - valid % C.STEP, valid % C.STEP / C.STEP
+    if not late:
+        return coarse(before)
+    return tuple((1 - late) * a + late * b for a, b in zip(coarse(before), coarse(before + C.STEP)))
+
+
+def both(valid, blend):
+    """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
+    outside the area, for the waves away from the high ranges."""
+    ours, ifs = between(valid)
     j, i, area = cells()
     with ThreadPoolExecutor(12) as pool:
         f = read(valid, pool)
     with ThreadPoolExecutor(2) as pool:
-        part, strong = fine_part(f, fine, blend, pool)
-    us = spread(blend["table"], coarse) + part[:, j, i]
-    ifs = spread(own["table"], (own["mean"], own["sd"], own["weights"]))
+        part, strong = fine_part(f, halves(blend)[1], blend, pool)
+    us = ours + part[:, j, i]
     high = M.thin(ranges(f["zs"]))[j, i]
     got = dict(us=us, wave=wave(us, strong[:, j, i], blend), ifs=ifs)
     return {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}, area
