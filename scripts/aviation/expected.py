@@ -251,7 +251,7 @@ def second(out, valid):
 
 def beside(two, tops, k, r):
     """The two-model shares at a report and within reach of it, map by map; nothing outside the area,
-    none for the waves off the hills."""
+    none for the waves away from the high ranges."""
     shares, areas, lat, lon = two
     y, x = (round(float((v - a[0]) / (a[1] - a[0]))) for v, a in ((r["lat"], lat), (r["lon"], lon)))
     if not (0 <= y < lat.size and 0 <= x < lon.size and areas[0][y, x]):
