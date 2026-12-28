@@ -7,22 +7,23 @@ and 300 m, as in scripts/turbulence/hrrr_cases.py; a layer has the roughest of t
 counts as the share of the sky over the HRRR's own area, at that height, that looks at least as rough. Its maps are made
 every hour, with the IFS's part in proportion between its own hours, three apart.
 
-MOUNTAIN WAVES. A second fit, only within BESIDE km of ground above SUMMIT, to the moderate or worse reports whose pilot names a
-mountain wave: that blend and `wsd`, the strength of the HRRR's own waves at that height (the standard deviation of its
-vertical motion within 45 km). It counts as the share of the sky there.
+MOUNTAIN WAVES. A second fit, only within REACH km downwind of ground above SUMMIT, to the moderate or worse reports whose
+pilot names a mountain wave: that blend and `flux`, the momentum the HRRR's own waves carry up at that height, within 45
+km. It counts as the share of the sky there. The map marks waves where that flux is among the sky's strongest WAVES.
 
 STORMS. For the hours ahead, where the HRRR has an updraft of at least UPDRAFT within AROUND km in the hour, up to OVER
 above its highest echo top there. A layer is in it by its middle height. Not part of the blends, which are for clear air.
 
-    python scripts/aviation/hybrid.py fit --ifs DIR --hrrr DIR --ground FILE   blend_us.json, beside this file
-                                                                        (FILE: the HRRR's terrain, m, as .npy)
+    python scripts/aviation/hybrid.py fit --ifs DIR --hrrr DIR --ground FILE --winds FILE   blend_us.json, beside this
+                                  file (the HRRR's terrain, m, as .npy; the winds of scripts/turbulence/winds.py)
     python scripts/aviation/hybrid.py sample OUT --part 0 8             the blend at random places of winter hours
     python scripts/aviation/hybrid.py sky OUT                           and from those, how much of the sky is as rough
     python scripts/aviation/hybrid.py hours OUT                         OUT/us/ and OUT/wave/<hour>.png, those not there yet
     python scripts/aviation/hybrid.py ahead OUT                         the same of the next 48 hours, in OUT/ahead/
 
 A picture holds the layers of expected.py one under another, north up, on the grid LAT, LON: -log10(share) x STEPS,
-at least 1, and 0 outside the HRRR's area or, for the waves, away from the high ranges. Its text "early" marks a map whose
+at least 1, and 0 outside the HRRR's area or, for the waves, out of the high ranges' reach, where 1 is air in reach
+without waves. Its text "early" marks a map whose
 IFS part is from a run standing in.
 """
 
@@ -45,14 +46,16 @@ import numpy as np
 import reports as R
 from gdps_turb import logistic, pressure
 from indices import KAPPA, RD, G
-from scipy.ndimage import distance_transform_edt, map_coordinates, maximum_filter
+from scipy.ndimage import distance_transform_edt, map_coordinates, maximum_filter, uniform_filter
+from winds import LEVEL, THIN
 
 BLEND = E.HERE / "blend_us.json"
 FINE = ("tke", "ri", "ti1", "vws", "def")
 FLS = np.arange(190, 440, 20)
 LAT, LON = np.linspace(53.5, 20.5, 331), np.linspace(-136, -59, 771)
 WINTERS = [t for y in (2024, 2025) for t in range(E.stamp(y, 11, 15), E.stamp(y + 1, 4, 15), C.STEP)]
-SUMMIT, BESIDE = 2438.4, 100.0  # m (8,000 ft), km
+SUMMIT, REACH, ASIDE = 2438.4, 400.0, 4.0  # m (8,000 ft), km, and what a km across the wind counts as
+WAVES = 0.2
 MAPS = ("us", "wave")
 UPDRAFT, OVER, AROUND = 4.0, 1500.0, 52.0  # m/s, m, km
 LEADS = range(3, 49, 3)  # h, of the forecast
@@ -61,7 +64,7 @@ MANY = 64  # hours of them the sky is taken from
 
 def matched(ifs, hrrr):
     """The reports both models have, clear of storms: the IFS's rows, the names of its indices, their
-    ranks with those of FINE behind, and the rank of `wsd`."""
+    ranks with those of FINE behind, and the rank of `flux`."""
     import score as S
 
     one, two = (S.load(d, (E.LOWEST, 600)) for d in (ifs, hrrr))
@@ -75,7 +78,7 @@ def matched(ifs, hrrr):
     a, b = a[fair], b[fair]
     pick = [two[1].index(f"{n}_max") for n in FINE]
     x = np.hstack([one[2][a], two[2][b][:, pick]])
-    return {n: v[a] for n, v in one[0].items()}, one[1], x, two[2][b, two[1].index("wsd")]
+    return {n: v[a] for n, v in one[0].items()}, one[1], x, two[2][b, two[1].index("flux")]
 
 
 def table(folder, names):
@@ -86,15 +89,27 @@ def table(folder, names):
     return np.moveaxis(np.nanquantile(np.where(np.isfinite(points), points, np.nan), E.QUANTILES, axis=-1), 0, -1)
 
 
-def ranges(ground):
-    """Whether each cell of the HRRR lies within BESIDE km of terrain (m) above SUMMIT."""
-    return distance_transform_edt(ground < SUMMIT) * H.DX / 1000 <= BESIDE
+def reached(ground, j, i, u, v):
+    """Whether cells (rows j, columns i) of the HRRR lie within REACH of terrain (m) above SUMMIT, back along the wind (m/s)
+    over them: the way upwind to a point and ASIDE times that from there to the ground, at the least."""
+    away = distance_transform_edt(ground < SUMMIT) * H.DX / 1000
+    speed = np.maximum(np.hypot(u, v), 1.0)
+    out = np.zeros(np.shape(j), bool)
+    for s in np.arange(0, REACH + 1, 10.0):
+        a, b = (np.round(q - s * 1000 / H.DX * w / speed).astype(int) for q, w in ((j, v), (i, u)))
+        inside = (a >= 0) & (a < away.shape[0]) & (b >= 0) & (b < away.shape[1])
+        out[inside] |= s + ASIDE * away[a[inside], b[inside]] <= REACH
+    return out
 
 
-def fit(ifs, hrrr, ground):
-    d, index, x, wsd = matched(ifs, hrrr)
+def fit(ifs, hrrr, ground, winds):
+    d, index, x, flux = matched(ifs, hrrr)
     j, i = (np.round(a).astype(int) for a in H.cell(d["lat"], d["lon"]))
-    high = ranges(np.load(ground))[j, i]
+    air = np.load(winds)
+    held = np.searchsorted(air["hours"], d["valid"])
+    assert (air["hours"][held] == d["valid"]).all()
+    y, z = ((a // THIN).clip(0, n - 1) for a, n in zip((j, i), air["u"].shape[2:]))
+    high = reached(np.load(ground), j, i, *(air[n][held, 0, y, z].astype(float) for n in "uv"))
     kind, weight = d["kind"], d["weight"]
     rng = np.random.default_rng(0)
     rough, flights = np.flatnonzero(kind == 2), np.flatnonzero(kind == 3)
@@ -103,16 +118,16 @@ def fit(ifs, hrrr, ground):
     q = np.concatenate([rough, flights])
     b = logistic(x[q], np.repeat([1.0, 0.0], [rough.size, flights.size]))[1]
     blend = dict(index=index, mean=x[q].mean(0), sd=x[q].std(0) + 1e-9, weights=b)
-    fine = table(hrrr, [*(f"{n}_max" for n in FINE), "wsd"])
+    fine = table(hrrr, [*(f"{n}_max" for n in FINE), "flux"])
     named = np.flatnonzero(high & (d["wave"] == 1) & (kind <= 1) & ((kind == 0) | (d["value"] >= 3)))
     flights = np.flatnonzero(high & (kind == 3))
     flights = rng.choice(flights, 6 * named.size, p=weight[flights] / weight[flights].sum())
     q = np.concatenate([named, flights])
-    x = np.column_stack([b[0] + ((x[q] - blend["mean"]) / blend["sd"]) @ b[1:], wsd[q]])
+    x = np.column_stack([b[0] + ((x[q] - blend["mean"]) / blend["sd"]) @ b[1:], flux[q]])
     w = logistic(x, np.repeat([1.0, 0.0], [named.size, flights.size]), ridge=10.0)[1]
     print(f"{rough.size} rough and {named.size} waves; the wave's weights {w.round(2)}")
     blend |= dict(wave_mean=x.mean(0), wave_sd=x.std(0) + 1e-9, wave_weights=w)
-    E.written(blend | dict(table=table(ifs, index), fine=fine[:-1], wsd=fine[-1]), BLEND)
+    E.written(blend | dict(table=table(ifs, index), fine=fine[:-1], flux=fine[-1]), BLEND)
 
 
 def held():
@@ -130,7 +145,7 @@ def halves(blend):
 
 
 def read(valid, pool, ahead=E.AHEAD):
-    """The HRRR's hour, from the run at least `ahead` hours before it, on its levels round the flight levels: u, v, tke, w, z, p, theta (level, y, x); and the ground, zs."""
+    """The HRRR's hour, from the run at least `ahead` hours before it, on its levels round the flight levels: u, v, tke, w, z, p, theta (level, y, x); the ground, zs; and the wind over the mountains, aloft (u and v, y, x)."""
     url, _, parts = H.listed(valid, ahead)
     spans = dict(parts)
 
@@ -148,12 +163,13 @@ def read(valid, pool, ahead=E.AHEAD):
     f = {n: np.stack(list(pool.map(field, [(n, k) for k in range(low, H.LEVELS)]))) for n in ("u", "v", "tke", "o")}
     z, t, p = z[low:], t[low:], p[low:]
     f["w"] = -f.pop("o") * RD * t / (p * G)
-    return f | dict(z=z, p=p, theta=t * (1e5 / p) ** KAPPA, zs=zs)
+    aloft = [uniform_filter(field((n, LEVEL[0])), THIN) for n in "uv"]
+    return f | dict(z=z, p=p, theta=t * (1e5 / p) ** KAPPA, zs=zs, aloft=aloft)
 
 
 def fine_part(f, half, blend, pool):
     """The HRRR's part of the total in every layer of expected.py on the thinned grid -> (layer, y, x), and the rarity of
-    its waves' strength there."""
+    the momentum its waves carry there."""
     n, near = len(f["z"]), 2 * H.NEAR + 1
 
     def level(k):
@@ -161,9 +177,9 @@ def fine_part(f, half, blend, pool):
         got = H.local(f["u"][s], f["v"][s], np.zeros_like(f["u"][s]), f["z"][s], f["theta"][s], f["tke"][s])
         top = np.stack([M.thin(maximum_filter(got[q][0], near, mode="nearest")) for q in FINE], axis=-1)
         w = f["w"][k]
-        return top, np.sqrt(np.maximum(M.mean(w * w) - M.mean(w) ** 2, 0))
+        return top, np.hypot(*(M.mean(a * w) - M.mean(a) * M.mean(w) for a in (f["u"][k], f["v"][k])))
 
-    top, wsd = map(np.stack, zip(*pool.map(level, range(1, n - 1))))
+    top, flux = map(np.stack, zip(*pool.map(level, range(1, n - 1))))
     z, lp = M.thin(f["z"]), -np.log(M.thin(f["p"]))
     edges = E.edges()
     out, strong = (np.full((len(edges) - 1, *z.shape[1:]), -np.inf, np.float32) for _ in range(2))
@@ -172,13 +188,13 @@ def fine_part(f, half, blend, pool):
         away = np.abs(z[1:-1] - h)
         on = (away <= H.REACH) | (away == away.min(axis=0))
         v = np.where(on[..., None], top, -np.inf).max(axis=0)
-        at = np.take_along_axis(wsd, away.argmin(axis=0)[None], 0)[0]
+        at = np.take_along_axis(flux, away.argmin(axis=0)[None], 0)[0]
         band = np.minimum(h // H.BAND, H.BANDS - 1).astype(int)
         k = int(np.searchsorted(edges, fl, side="right")) - 1
         for b in np.unique(band):
             m = band == b
             out[k][m] = np.maximum(out[k][m], E.total(v[m], blend["fine"][:, b], half))
-            strong[k][m] = np.maximum(strong[k][m], E.rarity(np.interp(at[m], blend["wsd"][b], E.QUANTILES, left=0.0)))
+            strong[k][m] = np.maximum(strong[k][m], E.rarity(np.interp(at[m], blend["flux"][b], E.QUANTILES, left=0.0)))
     return out, strong
 
 
@@ -228,7 +244,8 @@ def between(valid, ahead=E.AHEAD):
 
 def both(valid, blend, ahead=E.AHEAD):
     """{us, wave: the blends' totals over the grid (layer, lat, lon), ifs: that of the IFS's own blend}, not a number
-    outside the area, for the waves away from the high ranges; the area; and whether the IFS's run stands in."""
+    outside the area, for the waves out of the high ranges' reach; where the HRRR has waves (layer, lat, lon); and whether
+    the IFS's run stands in."""
     ours, ifs, early = between(valid, ahead)
     j, i, area = cells()
     with ThreadPoolExecutor(12) as pool:
@@ -236,9 +253,11 @@ def both(valid, blend, ahead=E.AHEAD):
     with ThreadPoolExecutor(2) as pool:
         part, strong = fine_part(f, halves(blend)[1], blend, pool)
     us = ours + part[:, j, i]
-    high = M.thin(ranges(f["zs"]))[j, i]
-    got = dict(us=us, wave=wave(us, strong[:, j, i], blend), ifs=ifs)
-    return {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}, area, early
+    strong = strong[:, j, i]
+    high = reached(f["zs"], j * M.THIN, i * M.THIN, *(M.thin(a)[j, i] for a in f["aloft"]))
+    got = dict(us=us, wave=wave(us, strong, blend), ifs=ifs)
+    got = {n: np.where(area & high if n == "wave" else area, a, np.nan) for n, a in got.items()}
+    return got, strong >= E.rarity(1 - WAVES), early
 
 
 def sample(out, part, blend):
@@ -247,11 +266,11 @@ def sample(out, part, blend):
     got = []
     for valid in map(int, pick):
         try:
-            totals, area, _ = both(valid, blend)
+            totals, _, _ = both(valid, blend)
         except (RuntimeError, AssertionError, OSError) as err:
             print(f"  {valid}: {err}", flush=True)
             continue
-        chance = (area * np.cos(np.deg2rad(LAT))[:, None]).ravel()
+        chance = (cells()[2] * np.cos(np.deg2rad(LAT))[:, None]).ravel()
         q = np.random.default_rng(valid).choice(chance.size, E.PLACES, p=chance / chance.sum())
         got.append(np.stack([a.reshape(len(a), -1)[:, q] for a in totals.values()]))
         print(f"{valid} read", flush=True)
@@ -281,14 +300,17 @@ def share(picture):
 def hour(out, valid, blend, ahead=E.AHEAD):
     from PIL import Image, PngImagePlugin
 
-    totals, _, early = both(valid, blend, ahead)
+    totals, waves, early = both(valid, blend, ahead)
     note = PngImagePlugin.PngInfo()
     if early:
         note.add_text("early", "1")
     for n in MAPS:
         area = np.isfinite(totals[n][0])
         got = np.stack([1 - np.interp(a, s, E.QUANTILES, left=0.0) for a, s in zip(totals[n], blend[f"sky_{n}"])])
-        picture = np.where(area, np.clip(-np.log10(np.maximum(got, 1e-4)) * E.STEPS, 1, 255), 0)
+        picture = np.clip(-np.log10(np.maximum(got, 1e-4)) * E.STEPS, 1, 255)
+        if n == "wave":
+            picture = np.where(waves, np.maximum(picture, 2), 1)
+        picture = np.where(area, picture, 0)
         f = out / n / f"{R.hour_of(valid)}.png"
         f.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(np.concatenate(picture).round().astype(np.uint8)).save(f, optimize=True, pnginfo=note)
@@ -384,10 +406,11 @@ def main() -> int:
     ap.add_argument("--ifs", type=Path)
     ap.add_argument("--hrrr", type=Path)
     ap.add_argument("--ground", type=Path)
+    ap.add_argument("--winds", type=Path)
     ap.add_argument("--part", type=int, nargs=2, default=(0, 1), metavar=("I", "N"))
     a = ap.parse_args()
     if a.what == "fit":
-        fit(a.ifs, a.hrrr, a.ground)
+        fit(a.ifs, a.hrrr, a.ground, a.winds)
         return 0
     if a.what == "sample":
         sample(a.out, a.part, held())
