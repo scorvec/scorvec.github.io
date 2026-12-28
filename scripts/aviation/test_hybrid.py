@@ -53,6 +53,14 @@ def test_wave():
     assert (np.diff(low) > 0).all() and (high > low).all()
 
 
+def test_ranges():
+    """a cell counts to 100 km from ground above 8,000 ft, and no lower peak does"""
+    ground = np.zeros((101, 101))
+    ground[50, 50], ground[5, 5] = 2500.0, 2400.0
+    got = Y.ranges(ground)
+    assert got[50, 50 + 33] and not got[50, 50 + 34] and not got[5, 5]
+
+
 def test_beside():
     """a report reads the picture at its place; none outside the area"""
     picture = np.zeros((5 * Y.LAT.size, Y.LON.size))
