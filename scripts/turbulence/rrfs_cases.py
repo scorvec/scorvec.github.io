@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""The same reports in the air of three forecasts on one 3 km grid: the HRRR on its own levels, the HRRR on pressure
-levels, and the RRFS, which NOAA gives on pressure levels alone.
+"""The same reports in the air of three forecasts on one 3 km grid: the HRRR on its own levels, those thinned to the
+pressure levels of the RRFS, and the RRFS, which NOAA gives on pressure levels alone.
 
-The first two differ only in their levels, so they tell what those cost; the last two only in the model. Reports, hours,
-boxes and indices are those of hrrr_cases.py, from FL200 up; the pressure levels (PRESSURES) are 25 hPa apart. Of its indices
-the largest within 15 km (FIELDS), and of the box the spread of the vertical motion and the waves' momentum flux. The
-RRFS and the pressure levels have no turbulent energy.
+The first two differ only in their levels, so they tell what those cost; the last two only in the model. (The HRRR's own
+pressure-level files would not do: they are smoothed, the RRFS's are not.) Reports, hours, boxes and indices are those of
+hrrr_cases.py, from FL200 up; the pressure levels (PRESSURES) are 25 hPa apart. Of its indices the largest within 15 km
+(FIELDS), and of the box the spread of the vertical motion and the waves' momentum flux. The RRFS has no turbulent energy.
 
     python scripts/turbulence/rrfs_cases.py --part 0 8 --severe severe --edr edr/events.npz --out cases
 """
@@ -21,26 +21,22 @@ from pathlib import Path
 import cases as C
 import hrrr_cases as H
 import numpy as np
-from indices import KAPPA, RD, G
+from indices import KAPPA
 
 RRFS = "https://noaa-rrfs-ops-pds.s3.amazonaws.com"
-PRESSURES = np.arange(725, 99, -25)  # hPa: both have them
-VARS = dict(UGRD="u", VGRD="v", TMP="t", HGT="z", VVEL="o", DZDT="w")
-SOURCES = ("hrrr", "levels", "rrfs")
+PRESSURES = np.arange(725, 99, -25)  # hPa
+VARS = dict(UGRD="u", VGRD="v", TMP="t", HGT="z", DZDT="w")
+SOURCES = ("hrrr", "thinned", "rrfs")
 WHOLE = ("wsd", "flux")
 NAMES = tuple(f"{s}_{n}" for s in SOURCES for n in (*H.FIELDS, *WHOLE))
 LOWEST = 4  # the first of hrrr_cases.py's bands of 5,000 ft drawn for the ranks
 
 
 def files(valid, ahead):
-    """[(source, url)] of the two on pressure levels, and the RRFS's ground."""
+    """The RRFS's file on pressure levels and the one with its ground."""
     run, lead = C.forecast(valid, ahead)
     day = f"{RRFS}/rrfs.{run:%Y%m%d}/{run:%H}/rrfs.t{run:%H}z"
-    return [
-        ("levels", f"{H.HRRR}/hrrr.{run:%Y%m%d}/conus/hrrr.t{run:%H}z.wrfprsf{lead:02d}.grib2"),
-        ("rrfs", f"{day}.prslev.3km.f{lead:03d}.conus.grib2"),
-        ("ground", f"{day}.2dfld.3km.f{lead:03d}.conus.grib2"),
-    ]
+    return [f"{day}.{kind}.3km.f{lead:03d}.conus.grib2" for kind in ("prslev", "2dfld")]
 
 
 def parts(url):
@@ -59,15 +55,14 @@ def parts(url):
     return out
 
 
-def boxes(url, rows, cols, pool, only=None):
+def boxes(urls, rows, cols, pool):
     """{field: (level, place, y, x)} round each place, and zs (place, y, x)."""
     span = np.arange(-H.HALF, H.HALF + 1)
     j, i = rows[:, None, None] + span[None, :, None], cols[:, None, None] + span[None, None, :]
-    want = [p for p in parts(url) if only is None or p[0][0] in only]
-    names = {k for (k, _), _ in want}
-    assert only or (len(names - {"zs", "o", "w"}) == 4 and len(want) >= 5 * PRESSURES.size), url
-    out = {k: np.empty((PRESSURES.size, *np.broadcast_shapes(j.shape, i.shape)), np.float32) for k in names - {"zs"}}
-    for (k, q), body in pool.map(lambda p: (p[0], C.get(url, p[1])), want):
+    want = [(url, *p) for url, ground in zip(urls, (False, True)) for p in parts(url) if (p[0][0] == "zs") == ground]
+    assert len({p[1] for p in want}) == len(want) == len(VARS) * PRESSURES.size + 1, urls
+    out = {k: np.empty((PRESSURES.size, *np.broadcast_shapes(j.shape, i.shape)), np.float32) for k in VARS.values()}
+    for (k, q), body in pool.map(lambda p: (p[1], C.get(p[0], p[2])), want):
         a = H.decode(body)[j, i]
         if q is None:
             out[k] = a
@@ -81,10 +76,22 @@ def air(b, q):
     f = {k: v[:, q] if v.ndim == 4 else v[q] for k, v in b.items()}
     f["p"] = np.broadcast_to(100.0 * PRESSURES[:, None, None], f["t"].shape)
     f["theta"] = f["t"] * (1e5 / f["p"]) ** KAPPA
-    if "w" not in f:
-        f["w"] = -f["o"] * RD * f["t"] / (f["p"] * G)
     f["tke"] = np.full_like(f["t"], np.nan)
     return f
+
+
+def thinned(f):
+    """A column of the HRRR's own levels at PRESSURES, straight in the logarithm of the pressure between them."""
+    lp, out = -np.log(f["p"]), {}
+    above = [np.clip((lp < q).sum(axis=0), 1, len(lp) - 1)[None] for q in -np.log(100.0 * PRESSURES)]
+    low, high = (np.concatenate([np.take_along_axis(lp, k - s, 0) for k in above]) for s in (1, 0))
+    part = (-np.log(100.0 * PRESSURES)[:, None, None] - low) / (high - low)
+    for n in ("u", "v", "t", "z", "w", "tke"):
+        a, b = (np.concatenate([np.take_along_axis(f[n], k - s, 0) for k in above]) for s in (1, 0))
+        out[n] = a + part * (b - a)
+    out["p"] = np.broadcast_to(100.0 * PRESSURES[:, None, None], out["t"].shape)
+    out["theta"] = out["t"] * (1e5 / out["p"]) ** KAPPA
+    return out
 
 
 def measures(f, height):
@@ -112,21 +119,22 @@ def one(ahead, job):
     try:
         with ThreadPoolExecutor(12) as pool:
             native, lead = H.boxes(valid, j, i, pool, ahead)
-            got = {s: boxes(url, j, i, pool, {"zs"} if s == "ground" else None) for s, url in files(valid, ahead)}
+            rrfs = boxes(files(valid, ahead), j, i, pool)
             far = C.lightning(rows, *C.flashes(valid, pool))
     except (RuntimeError, AssertionError, OSError) as err:
         print(f"  {valid}: {err}", flush=True)
         return None
 
     def three(q):
-        return [H.air(native, q), air(got["levels"], q), air(got["rrfs"], q)]
+        f = H.air(native, q)
+        return [f, thinned(f), air(rrfs, q)]
 
     out = []
     for q, (r, d) in enumerate(zip(rows, far)):
         air_ = three(q)
         got_ = [x for f in air_ for x in measures(f, H.above_sea(f, r))]
         band = min(int(max(H.above_sea(air_[0], r), 0) // H.BAND), H.BANDS - 1)
-        rough = [native["zs"][q].std(), got["ground"]["zs"][q].std()]
+        rough = [native["zs"][q].std(), rrfs["zs"][q].std()]
         out.append((r["kind"], r["time"], r["lat"], r["lon"], r["alt"], r["value"], r["wave"], r["storm"], valid, lead, weight, band, d, *rough, *got_))  # fmt: skip
     points = np.full((len(NAMES), H.BANDS, n), np.nan, np.float32)
     for q in range(n):
