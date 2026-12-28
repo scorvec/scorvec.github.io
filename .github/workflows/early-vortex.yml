@@ -1,0 +1,66 @@
+name: Polar vortex before 1959 (static reference)
+
+# Heights of ERA5 (winters 1941-1961, daily) and JRA-3Q (1947 on, monthly) for the polar vortex before the satellites
+# (scripts/strat/early_vortex.py). Kept as one artifact; nothing is committed. Dispatch only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: early-vortex
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - era5 --first 1941 --last 1943
+          - era5 --first 1944 --last 1946
+          - era5 --first 1947 --last 1949
+          - era5 --first 1950 --last 1952
+          - era5 --first 1953 --last 1955
+          - era5 --first 1956 --last 1958
+          - era5 --first 1959 --last 1961
+          - jra3q --first 1947 --last 1986
+          - jra3q --first 1987 --last 2026
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/strat
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet numpy pandas xarray dask zarr gcsfs netCDF4
+      - run: python -W ignore scripts/strat/early_vortex.py ${{ matrix.part }} --out early
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: part-${{ strategy.job-index }}
+          path: early
+          retention-days: 7
+
+  join:
+    needs: extract
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: early
+      - run: ls early | wc -l
+      - uses: actions/upload-artifact@v7
+        with:
+          name: early-vortex
+          path: early
+          retention-days: 90
