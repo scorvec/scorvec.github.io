@@ -37,7 +37,8 @@ SEASONS = {
     "wheat": (11, 12, 1, 2, 3),  # the waves the tropical outflow brings: tested in these months
     "sacz": (11, 12, 1, 2, 3),  # the South Atlantic Convergence Zone: a feature of the wet season
 }
-OFF_SEASON = {"tc"} | {k for k, months in SEASONS.items() if datetime.now(UTC).month not in months}  # tc: by hand
+# tc and wmax (severe-storm environments: its criteria flag far too much) are left out by hand
+OFF_SEASON = {"tc", "wmax"} | {k for k, months in SEASONS.items() if datetime.now(UTC).month not in months}
 _SEASON = re.compile(
     r"(?:^[ \t]*)?(?:<!--|/\*) season:(\w+) (?:-->|\*/).*?(?:<!--|/\*) /season:\1 (?:-->|\*/)\n?", re.S | re.M
 )

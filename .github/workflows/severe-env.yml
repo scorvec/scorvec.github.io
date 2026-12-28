@@ -2,12 +2,12 @@ name: Severe-storm environments (IFS-ENS)
 
 # circulation.html#wmax: WMAXSHEAR in every member of the 00 UTC IFS-ENS, days 1-10, for the world and seven regions
 # (scripts/severe/wmax.py), from the Google Cloud mirror of ECMWF's open data ONLY, byte-ranged step by step and never
-# cached. The newest 00Z run complete on the mirror (~08:50Z); the later slot is a backstop that stops at once when the
-# page already shows the run.
+# cached. The newest 00Z run complete on the mirror (~08:50Z); it stops at once when the page already shows the run.
 on:
-  schedule:
-    - cron: '25 9 * * *'
-    - cron: '40 11 * * *'
+  # off the site for now (enso_site.OFF_SEASON): no schedule
+  # schedule:
+  #   - cron: '25 9 * * *'
+  #   - cron: '40 11 * * *'
   workflow_dispatch:
     inputs:
       date:

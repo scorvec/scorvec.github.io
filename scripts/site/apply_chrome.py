@@ -527,7 +527,8 @@ PRODUCTS = [
     ),
 ]
 # Seasonal products left out of the menus and the homepage for now; their pages stay up.
-OFF_SEASON = {"/circulation.html#tc", "/recon.html"}  # tropical cyclones, until the next hurricane season
+# Tropical cyclones, until the next hurricane season; severe-storm environments, until their criteria are stricter.
+OFF_SEASON = {"/circulation.html#tc", "/recon.html", "/circulation.html#wmax"}
 PRODUCTS = [
     (title, blurb, [(sub, [item for item in items if item[0] not in OFF_SEASON]) for sub, items in columns])
     for title, blurb, columns in PRODUCTS
