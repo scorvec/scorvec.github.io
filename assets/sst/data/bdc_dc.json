@@ -1,11 +1,11 @@
 {
- "cycle": "20261227_00",
- "made": "2026-12-27T22:32Z",
+ "cycle": "20261228_00",
+ "made": "2026-12-28T12:56Z",
  "units": "1e9 kg/s",
  "method": "downward control: psi* = -(2 pi a cos phi / g) * int_top^p (div F / (a cos phi) + X) / fhat dp",
  "gwd_source": {
   "analysis": "GEOS FP assim tavg3_3d_udt_Nv DUDTGWD, calendar-day mean of 4 windows",
-  "forecast": "mean of the last 5 analysis days (5 on file), held fixed"
+  "forecast": "mean of the last 5 analysis days (4 on file), held fixed"
  },
  "climatology": {
   "source": "MERRA-2 GMI replay (merra2_gmi inst3_3d_met_Np + tavg24_3d_dad_Np), 00Z every 10th day",
@@ -49,7 +49,7 @@
     "2026-12-27"
    ],
    "n": 30,
-   "geosfp_mean": 9.27,
+   "geosfp_mean": 9.26,
    "offset_removed": -1.49,
    "geosfp_adjusted": 10.76,
    "merra2_normal": 8.76,
@@ -83,7 +83,7 @@
    "anomaly": -0.09,
    "anomaly_pct": -0.7,
    "z": -0.06,
-   "p": 0.955,
+   "p": 0.956,
    "significant_5pct": false,
    "sd_parts": {
     "geosfp_sampling": 1.42,
@@ -93,7 +93,7 @@
    },
    "noise_model": {
     "step_days": 1.0,
-    "inflation": 3.812,
+    "inflation": 3.81,
     "rho_lag1": 0.572
    }
   }
@@ -104,35 +104,35 @@
    "analysis_mean": 7.65,
    "merra2_normal_same_days": 7.58,
    "share_inside_merra2_10_90": 0.77,
-   "forecast_day0": 8.53,
-   "analysis_same_day": 8.97,
+   "forecast_day0": 10.25,
+   "analysis_same_day": null,
    "merra2_q10_q50_q90_day0": [
-    4.37,
-    8.38,
-    13.26
+    4.35,
+    8.37,
+    13.24
    ],
-   "forecast_d1_10_mean": 7.16,
-   "merra2_normal_d1_10": 8.56,
+   "forecast_d1_10_mean": 5.95,
+   "merra2_normal_d1_10": 8.54,
    "ep_part_mean": 6.77,
    "gw_part_mean": 0.87,
-   "ana_increment_would_add": 0.89
+   "ana_increment_would_add": 0.88
   },
   "F100": {
    "analysis_days": 105,
    "analysis_mean": 9.61,
    "merra2_normal_same_days": 9.82,
    "share_inside_merra2_10_90": 0.75,
-   "forecast_day0": 22.52,
-   "analysis_same_day": 22.22,
+   "forecast_day0": 18.49,
+   "analysis_same_day": null,
    "merra2_q10_q50_q90_day0": [
-    8.75,
-    13.43,
-    19.32
+    8.77,
+    13.45,
+    19.36
    ],
-   "forecast_d1_10_mean": 11.91,
-   "merra2_normal_d1_10": 13.86,
+   "forecast_d1_10_mean": 10.42,
+   "merra2_normal_d1_10": 13.87,
    "ep_part_mean": 8.62,
-   "gw_part_mean": 0.98,
+   "gw_part_mean": 0.99,
    "ana_increment_would_add": 1.47
   }
  },
@@ -146,7 +146,7 @@
     },
     "F100": {
      "bias": -0.03,
-     "rmse": 0.296,
+     "rmse": 0.295,
      "n": 104
     }
    },
@@ -157,8 +157,8 @@
      "n": 104
     },
     "F100": {
-     "bias": 0.556,
-     "rmse": 0.625,
+     "bias": 0.555,
+     "rmse": 0.624,
      "n": 104
     }
    }
@@ -171,8 +171,8 @@
      "n": 100
     },
     "F100": {
-     "bias": -0.094,
-     "rmse": 0.39,
+     "bias": -0.095,
+     "rmse": 0.389,
      "n": 100
     }
    },
@@ -183,8 +183,8 @@
      "n": 100
     },
     "F100": {
-     "bias": 0.561,
-     "rmse": 0.631,
+     "bias": 0.56,
+     "rmse": 0.63,
      "n": 100
     }
    }
@@ -209,7 +209,7 @@
      "n": 95
     },
     "F100": {
-     "bias": 0.568,
+     "bias": 0.567,
      "rmse": 0.639,
      "n": 95
     }
@@ -953,78 +953,78 @@
    "F100": 15.89
   },
   "2026-12-27": {
-   "F70": 8.97,
+   "F70": 8.96,
    "F70_ep": 6.99,
-   "F70_gw": 1.98,
-   "F100": 22.22
+   "F70_gw": 1.97,
+   "F100": 22.26
   }
  },
  "forecast": {
-  "2026-12-27": {
-   "F70": 8.53,
-   "F70_ep": 6.99,
-   "F70_gw": 1.54,
-   "F100": 22.52
-  },
   "2026-12-28": {
-   "F70": 10.16,
-   "F70_ep": 8.63,
-   "F70_gw": 1.53,
-   "F100": 18.14
+   "F70": 10.25,
+   "F70_ep": 8.64,
+   "F70_gw": 1.61,
+   "F100": 18.49
   },
   "2026-12-29": {
-   "F70": 7.6,
-   "F70_ep": 6.07,
-   "F70_gw": 1.54,
-   "F100": 11.49
+   "F70": 7.46,
+   "F70_ep": 5.84,
+   "F70_gw": 1.62,
+   "F100": 12.19
   },
   "2026-12-30": {
-   "F70": 7.35,
-   "F70_ep": 5.8,
-   "F70_gw": 1.55,
-   "F100": 13.36
+   "F70": 7.76,
+   "F70_ep": 6.13,
+   "F70_gw": 1.63,
+   "F100": 11.43
   },
   "2026-12-31": {
-   "F70": 7.92,
-   "F70_ep": 6.35,
-   "F70_gw": 1.57,
-   "F100": 9.16
+   "F70": 6.59,
+   "F70_ep": 4.94,
+   "F70_gw": 1.65,
+   "F100": 8.84
   },
   "2027-01-01": {
-   "F70": 7.27,
-   "F70_ep": 5.7,
-   "F70_gw": 1.57,
-   "F100": 10.32
+   "F70": 4.97,
+   "F70_ep": 3.32,
+   "F70_gw": 1.65,
+   "F100": 8.67
   },
   "2027-01-02": {
-   "F70": 5.98,
-   "F70_ep": 4.41,
-   "F70_gw": 1.57,
-   "F100": 13.37
+   "F70": 5.81,
+   "F70_ep": 4.15,
+   "F70_gw": 1.67,
+   "F100": 10.91
   },
   "2027-01-03": {
-   "F70": 5.1,
-   "F70_ep": 3.51,
-   "F70_gw": 1.59,
-   "F100": 11.2
+   "F70": 7.61,
+   "F70_ep": 5.93,
+   "F70_gw": 1.69,
+   "F100": 12.08
   },
   "2027-01-04": {
-   "F70": 7.26,
-   "F70_ep": 5.66,
-   "F70_gw": 1.6,
-   "F100": 11.79
+   "F70": 6.46,
+   "F70_ep": 4.76,
+   "F70_gw": 1.7,
+   "F100": 11.35
   },
   "2027-01-05": {
-   "F70": 6.81,
-   "F70_ep": 5.22,
-   "F70_gw": 1.59,
-   "F100": 7.97
+   "F70": 4.88,
+   "F70_ep": 3.19,
+   "F70_gw": 1.69,
+   "F100": 6.98
   },
   "2027-01-06": {
-   "F70": 6.14,
-   "F70_ep": 4.56,
-   "F70_gw": 1.58,
-   "F100": 12.26
+   "F70": 3.83,
+   "F70_ep": 2.13,
+   "F70_gw": 1.69,
+   "F100": 9.79
+  },
+  "2027-01-07": {
+   "F70": 4.09,
+   "F70_ep": 2.39,
+   "F70_gw": 1.71,
+   "F100": 11.98
   }
  },
  "series_30d": {
@@ -1583,60 +1583,67 @@
     "p90": 10.39
    },
    "2026-12-30": {
-    "geosfp_30d": 10.7,
+    "geosfp_30d": 10.71,
     "forecast": true,
     "normal": 8.76,
     "p10": 7.13,
     "p90": 10.39
    },
    "2026-12-31": {
-    "geosfp_30d": 10.78,
+    "geosfp_30d": 10.74,
     "forecast": true,
     "normal": 8.76,
     "p10": 7.13,
     "p90": 10.39
    },
    "2027-01-01": {
-    "geosfp_30d": 10.81,
+    "geosfp_30d": 10.7,
     "forecast": true,
     "normal": 8.75,
     "p10": 7.13,
     "p90": 10.38
    },
    "2027-01-02": {
-    "geosfp_30d": 10.78,
+    "geosfp_30d": 10.67,
     "forecast": true,
     "normal": 8.75,
     "p10": 7.13,
     "p90": 10.37
    },
    "2027-01-03": {
-    "geosfp_30d": 10.5,
+    "geosfp_30d": 10.47,
     "forecast": true,
     "normal": 8.74,
     "p10": 7.12,
     "p90": 10.36
    },
    "2027-01-04": {
-    "geosfp_30d": 10.29,
+    "geosfp_30d": 10.23,
     "forecast": true,
     "normal": 8.73,
     "p10": 7.11,
     "p90": 10.35
    },
    "2027-01-05": {
-    "geosfp_30d": 10.07,
+    "geosfp_30d": 9.95,
     "forecast": true,
     "normal": 8.72,
     "p10": 7.11,
     "p90": 10.34
    },
    "2027-01-06": {
-    "geosfp_30d": 9.95,
+    "geosfp_30d": 9.76,
     "forecast": true,
     "normal": 8.71,
     "p10": 7.1,
     "p90": 10.32
+   },
+   "2027-01-07": {
+    "geosfp_30d": 9.73,
+    "forecast": true,
+    "normal": 8.7,
+    "p10": 7.08,
+    "p90": 10.31
    }
   },
   "F100": {
@@ -1687,14 +1694,14 @@
     "forecast": false,
     "normal": 7.37,
     "p10": 5.61,
-    "p90": 9.13
+    "p90": 9.12
    },
    "2026-10-19": {
     "geosfp_30d": 6.67,
     "forecast": false,
     "normal": 7.4,
     "p10": 5.65,
-    "p90": 9.16
+    "p90": 9.15
    },
    "2026-10-20": {
     "geosfp_30d": 6.41,
@@ -1742,14 +1749,14 @@
     "geosfp_30d": 7.47,
     "forecast": false,
     "normal": 7.69,
-    "p10": 5.94,
+    "p10": 5.95,
     "p90": 9.43
    },
    "2026-10-27": {
     "geosfp_30d": 7.5,
     "forecast": false,
     "normal": 7.74,
-    "p10": 5.99,
+    "p10": 6.0,
     "p90": 9.48
    },
    "2026-10-28": {
@@ -2009,7 +2016,7 @@
     "forecast": false,
     "normal": 10.74,
     "p10": 8.9,
-    "p90": 12.58
+    "p90": 12.57
    },
    "2026-12-04": {
     "geosfp_30d": 8.06,
@@ -2085,7 +2092,7 @@
     "geosfp_30d": 10.3,
     "forecast": false,
     "normal": 11.81,
-    "p10": 9.91,
+    "p10": 9.92,
     "p90": 13.71
    },
    "2026-12-15": {
@@ -2142,7 +2149,7 @@
     "forecast": false,
     "normal": 12.51,
     "p10": 10.57,
-    "p90": 14.46
+    "p90": 14.45
    },
    "2026-12-23": {
     "geosfp_30d": 12.12,
@@ -2180,76 +2187,83 @@
     "p90": 14.86
    },
    "2026-12-28": {
-    "geosfp_30d": 13.14,
+    "geosfp_30d": 13.15,
     "forecast": true,
     "normal": 12.97,
     "p10": 10.99,
     "p90": 14.94
    },
    "2026-12-29": {
-    "geosfp_30d": 13.15,
+    "geosfp_30d": 13.19,
     "forecast": true,
     "normal": 13.03,
     "p10": 11.06,
     "p90": 15.01
    },
    "2026-12-30": {
-    "geosfp_30d": 13.54,
+    "geosfp_30d": 13.51,
     "forecast": true,
     "normal": 13.1,
     "p10": 11.12,
     "p90": 15.08
    },
    "2026-12-31": {
-    "geosfp_30d": 13.73,
+    "geosfp_30d": 13.69,
     "forecast": true,
     "normal": 13.16,
     "p10": 11.17,
     "p90": 15.15
    },
    "2027-01-01": {
-    "geosfp_30d": 13.9,
+    "geosfp_30d": 13.8,
     "forecast": true,
     "normal": 13.22,
     "p10": 11.23,
     "p90": 15.21
    },
    "2027-01-02": {
-    "geosfp_30d": 14.07,
+    "geosfp_30d": 13.89,
     "forecast": true,
     "normal": 13.28,
     "p10": 11.28,
     "p90": 15.27
    },
    "2027-01-03": {
-    "geosfp_30d": 14.23,
+    "geosfp_30d": 14.09,
     "forecast": true,
     "normal": 13.33,
     "p10": 11.33,
     "p90": 15.33
    },
    "2027-01-04": {
-    "geosfp_30d": 14.25,
+    "geosfp_30d": 14.09,
     "forecast": true,
     "normal": 13.38,
     "p10": 11.38,
     "p90": 15.38
    },
    "2027-01-05": {
-    "geosfp_30d": 14.08,
+    "geosfp_30d": 13.88,
     "forecast": true,
     "normal": 13.43,
     "p10": 11.42,
     "p90": 15.44
    },
    "2027-01-06": {
-    "geosfp_30d": 14.1,
+    "geosfp_30d": 13.82,
     "forecast": true,
     "normal": 13.47,
     "p10": 11.46,
     "p90": 15.48
+   },
+   "2027-01-07": {
+    "geosfp_30d": 14.0,
+    "forecast": true,
+    "normal": 13.52,
+    "p10": 11.5,
+    "p90": 15.53
    }
   }
  },
- "runtime_s": 17
+ "runtime_s": 563
 }
