@@ -7,8 +7,10 @@ standard deviation, those of its 15-day means in December to March 1979/80-2020/
 is RI above 1 for ten days or more, and on ERA5 that finds the 45 of the corrigendum's Table A1, onsets within a day.
 
 An event counts here only while the polar vortex is at most stretched and stays strong. On each of its days the vortex at
-10 hPa is in one piece, its centre north of vortex_shape.CENTRE_LAT, and the wind around its own edge at least EDGE; and the
-zonal-mean westerlies at 60N do not reverse in the CALM days after its onset (a sudden warming). The index alone also rises
+10 hPa is in one piece, its centre north of vortex_shape.CENTRE_LAT, and the wind around its own edge at least EDGE, or the
+median of the time of year where that is lower; and the
+zonal-mean westerlies at 60N do not reverse in the CALM days after its onset (a sudden warming), nor the edge wind fall among
+the weakest FLOOR % of ERA5's days at that time of year (a near miss, as in January 1998). The index alone also rises
 when waves break the vortex down, and those waves are absorbed, not sent back. The wind is taken around the edge, wherever
 that lies, because the 60N mean falls when a strong vortex is only stretched.
 
@@ -19,6 +21,7 @@ week before its last day.
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +29,7 @@ import pandas as pd
 import xarray as xr
 
 import vortex_shape as VS
+from quantmet.degdays import doy366
 
 REF = Path(__file__).resolve().parent / "reference"
 SERIES = tuple(REF / f"vt100_era5{part}.nc" for part in ("_early", ""))  # 1959-1990, then to the last build
@@ -41,13 +45,15 @@ SMOOTH, HALF = 15, 7
 GAPS = 3  # days of a 15-day mean that may be missing
 THRESHOLD, DAYS = 1.0, 10
 EDGE, CALM = 48.0, 30  # m/s, the median of ERA5's December-March days since 1958/59; days
+FLOOR, NEAR = 20, 15  # %, of the ERA5 days within NEAR days of the date
 FILL = 5  # missing days bridged
-VORTEX = ("wind", *VS.NUMBERS)  # what a day's vortex is judged by: u at 60N, then around its edge, its centre, split
+MEASURED = ("wind", *VS.NUMBERS)  # u at 60N, the wind around the vortex's edge, its centre, whether it is split
+VORTEX = (*MEASURED, "surplus", "spare")  # what a day's vortex is judged by: those, and its edge wind less bars()
 DJFM = (12, 1, 2, 3)
 NORM = ("1979-12-01", "2021-03-31")
 BEFORE = 30  # days of index kept before a forecast's start, for the events already under way
 NO_EVENT, UNDER_WAY = -99, -1
-VERDICTS = ("event", "weak", "moved", "split", "warming")
+VERDICTS = ("event", "weak", "moved", "split", "near", "warming")
 
 
 def era5_boxes() -> pd.DataFrame:
@@ -84,13 +90,33 @@ def vortex() -> pd.DataFrame:
             parts[-1].index = pd.DatetimeIndex(parts[-1].index)
     s = pd.concat([x for x in parts if len(x)])
     s = s[~s.index.duplicated(keep="last")].asfreq("D").interpolate(limit=FILL, limit_area="inside")
-    return pd.concat([vortex_wind().rename("wind"), s], axis=1).asfreq("D")[list(VORTEX)]
+    s = pd.concat([vortex_wind().rename("wind"), s], axis=1).asfreq("D")[list(MEASURED)]
+    need, floor = bars(s.index).T
+    return s.assign(surplus=s.edge - need, spare=s.edge - floor)
+
+
+@lru_cache(maxsize=1)
+def _bars() -> np.ndarray:
+    with xr.open_dataset(SHAPES) as e:
+        edge = e.edge.to_series()
+    slot = np.asarray(doy366(edge.index))
+    out = np.full((366, 2), np.nan)
+    for k in np.unique(slot):
+        out[k] = np.percentile(edge.values[np.abs((slot - k + 183) % 366 - 183) <= NEAR], [50, FLOOR])
+    out[:, 0] = np.minimum(out[:, 0], EDGE)
+    return out
+
+
+def bars(days: pd.DatetimeIndex) -> np.ndarray:
+    """(day, 2) edge winds: what an event needs, EDGE or the median of ERA5's days at that time of year where it is lower,
+    and what FLOOR % of those days fall below; NaN in May to October."""
+    return _bars()[np.asarray(doy366(days))]
 
 
 def strong(v: np.ndarray) -> np.ndarray:
     """(..., VORTEX) -> whether each day's vortex is in one piece, in place and strong; not where it is unknown."""
-    _, edge, centre, split = np.moveaxis(np.asarray(v, float), -1, 0)
-    return (edge >= EDGE) & (centre >= VS.CENTRE_LAT) & (split < 0.5)
+    _, _, centre, split, surplus, _ = np.moveaxis(np.asarray(v, float), -1, 0)
+    return (surplus >= 0) & (centre >= VS.CENTRE_LAT) & (split < 0.5)
 
 
 def smooth(x: np.ndarray) -> np.ndarray:
@@ -128,7 +154,7 @@ def spells(ri: np.ndarray, v: np.ndarray) -> list[tuple[int, int]]:
     last; where it ends within CALM days of an onset, only the days there are can rule the event out."""
     ri, v = np.asarray(ri), np.asarray(v, float)
     on = (ri > THRESHOLD) & strong(v[: len(ri)])
-    return [(a, n) for a, n in runs(on) if not (v[a : a + CALM + 1, 0] < 0).any()]
+    return [(a, n) for a, n in runs(on) if not (v[a : a + CALM + 1][:, [0, -1]] < 0).any()]
 
 
 def first_event(ri: np.ndarray, v: np.ndarray, start: int) -> int:
@@ -148,11 +174,13 @@ def verdict(ri: np.ndarray, v: np.ndarray, start: int) -> tuple[str, int, int] |
     if kept or not high:
         return ("event", *kept[0]) if kept else None
     a, n = high[0]
-    wind, _, centre, split = np.asarray(v, float)[a : a + CALM + 1].T
+    wind, _, centre, split, _, spare = np.asarray(v, float)[a : a + CALM + 1].T
     if (wind < 0).any():
         return "warming", a, n
     if (split[:n] >= 0.5).any():
         return "split", a, n
+    if (spare < 0).any():
+        return "near", a, n
     return "moved" if (centre[:n] < VS.CENTRE_LAT).any() else "weak", a, n
 
 
@@ -165,11 +193,11 @@ def joined(before: pd.DataFrame, first: pd.Timestamp, x: np.ndarray, scale) -> n
 
 
 def joined_vortex(before: pd.DataFrame, first: pd.Timestamp, x: np.ndarray) -> np.ndarray:
-    """A forecast's (member, day, VORTEX) behind the analysed days, for the days first - BEFORE .. last; the days between
+    """A forecast's (member, day, MEASURED) as (member, day, VORTEX) behind the analysed days, for the days first - BEFORE .. last; the days between
     the newest analysis and the forecast's first are bridged."""
-    past = before.reindex(pd.date_range(end=first - pd.Timedelta(days=1), periods=BEFORE)).values
+    past = before[list(MEASURED)].reindex(pd.date_range(end=first - pd.Timedelta(days=1), periods=BEFORE)).values
     w = np.concatenate([np.broadcast_to(past, (len(x), *past.shape)), x], 1)
     flat = pd.DataFrame(np.moveaxis(w, 1, 0).reshape(w.shape[1], -1))
-    return np.moveaxis(
-        flat.interpolate(limit=FILL, limit_area="inside").to_numpy().reshape(-1, len(x), x.shape[2]), 0, 1
-    )
+    w = np.moveaxis(flat.interpolate(limit=FILL, limit_area="inside").to_numpy().reshape(-1, len(x), x.shape[2]), 0, 1)
+    level = bars(pd.date_range(first - pd.Timedelta(days=BEFORE), periods=w.shape[1]))
+    return np.concatenate([w, w[..., 1:2] - level], -1)

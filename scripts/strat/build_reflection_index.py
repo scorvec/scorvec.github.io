@@ -140,8 +140,8 @@ def main() -> int:
         "tna_after": after(tna, onsets, rng),
         "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, "
         "standardised over December-March 1979/80-2020/21, ERA5; event = RI > 1 for 10+ days within December-March "
-        "with the 10 hPa vortex on each of them in one piece, centred north of 66N and with at least 48 m/s around its edge, "
-        "and no reversal of u(60N, 10 hPa) in the 30 days after onset",
+        "with the 10 hPa vortex on each of them in one piece, centred north of 66N and with at least 48 m/s (or the date's median, if lower) around its edge, "
+        "and in the 30 days after onset no reversal of u(60N, 10 hPa) and no edge wind among the weakest fifth for the date",
     }
     from quantmet.stats import benjamini_hochberg
 

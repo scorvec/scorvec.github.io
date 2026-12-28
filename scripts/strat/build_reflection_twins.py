@@ -5,7 +5,7 @@ them absorbed (the runs of wave_twins_aifs.py).
     python build_reflection_twins.py --runs DIR --pairs pairs.json
         # -> reference/reflection_twins.json, reflection_twins.nc (inputs: ERA5_STORE, the runs)
 
-Each event is paired with a day of another winter that had the same 500 hPa height over Alaska in the week before, within
+The pairs whose event is one of reflection_index.json's are used. Each event is paired with a day of another winter that had the same 500 hPa height over Alaska in the week before, within
 15 days of the season, and no event near. Days 7-13, two members a date averaged. The runs carry no sea-level pressure:
 it is estimated at each point from 500 and 100 hPa height and 2 m temperature by a regression on ERA5's daily anomalies,
 fitted on the even winters and checked on the odd ones (`slp_check`). Ranges are 95 %, winters resampled.
@@ -31,6 +31,7 @@ from scipy.stats import t as student
 
 OUT = BA.BR.HERE / "reference" / "reflection_twins.json"
 DAYS = (7, 13)
+NEAR = 3  # days between a run's event date and the onset of the event it stands for
 LAT, LON = np.arange(21.0, 79.6, 1.5), np.arange(150.0, 309.1, 1.5)
 BOXES = {  # name -> field, south, north, west, east
     "alaska": ("z500", 55, 70, 190, 220),
@@ -125,7 +126,12 @@ def main() -> int:
     ap.add_argument("--runs", type=Path, required=True)
     ap.add_argument("--pairs", type=Path, required=True)
     a = ap.parse_args()
-    pairs = [(p["event"], p["match"]) for p in json.loads(a.pairs.read_text())]
+    onsets = [pd.Timestamp(e["onset"]) for e in json.loads(BA.BR.OUT.read_text())["events"]]
+    pairs = [
+        (p["event"], p["match"])
+        for p in json.loads(a.pairs.read_text())
+        if min(abs(pd.Timestamp(p["event"]) - d) for d in onsets) <= pd.Timedelta(days=NEAR)
+    ]
     w, w_matched = (np.array([winter(pd.Timestamp(p[n])) for p in pairs]) for n in (0, 1))
 
     era5, t = {}, None

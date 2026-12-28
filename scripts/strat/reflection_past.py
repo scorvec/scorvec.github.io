@@ -167,7 +167,7 @@ def events(out: Path) -> None:
     bar.set_ticks([1, 1.5, 2, 2.5, 3])
     bar.set_label("Mean reflection index over the event (sd)")
     fig.text(0.075, 0.975, f"Reflection events with a strong vortex since 1959: {count} in December–March", fontsize=17, fontweight="bold", va="top")  # fmt: skip
-    fig.text(0.075, 0.942, f"Outlined: {len(weak)} spells of a high index not counted, because the vortex was weak or broke down.", fontsize=12, color=house.INK2, va="top")  # fmt: skip
+    fig.text(0.075, 0.942, f"Outlined: {len(weak)} spells of a high index not counted, because the vortex was weak, broke down or nearly did.", fontsize=12, color=house.INK2, va="top")  # fmt: skip
     save(fig, out / "reflection_events.webp")
 
 

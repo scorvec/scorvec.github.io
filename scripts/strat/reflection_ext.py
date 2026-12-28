@@ -47,17 +47,18 @@ import vortex_shape as VS
 
 BOXES = RI.BOXES
 VORTEX_FILES = {"aifssubs": ("aifssubs2", "aifssubs_z10"), "gefs": ("gefs2", "gefs2")}  # members' scalars, 10 hPa maps
-DRIFTS = 2  # the drift is taken off the first two of RI.VORTEX, the two winds
+DRIFTS = 2  # the drift is taken off the first two of RI.MEASURED, the two winds
 VERDICTS = {  # RI.VERDICTS: label, colour
     "event": ("reflection event: stretched at most, and strong", "#1b7f4b"),
     "weak": ("vortex weakens", "#8a8378"),
     "moved": ("vortex shifts off the pole", "#e39b3c"),
     "split": ("vortex splits", "#a3262a"),
+    "near": ("close to a sudden warming", "#8d6cab"),
     "warming": ("sudden warming", "#4b3b66"),
 }
 MODELS = {"aifssubs": ("AIFS-SUBS", 101), "gefs": ("GEFS", 31)}  # name, live members
 RF_DAYS = range(1, 36)
-RULE = [RI.SMOOTH, RI.EDGE, RI.CALM]  # earlier runs' shares are kept only while they mean the same
+RULE = [RI.SMOOTH, RI.EDGE, RI.CALM, RI.FLOOR]  # earlier runs' shares are kept only while they mean the same
 
 
 def skill_file(model: str) -> Path:
@@ -86,14 +87,14 @@ def daily_drift(d: np.ndarray, n: int) -> np.ndarray:
 
 
 def less_drift(v: np.ndarray, drift: np.ndarray) -> np.ndarray:
-    """(member, day, RI.VORTEX) with the drift (week, DRIFTS) taken off its first DRIFTS."""
+    """(member, day, RI.MEASURED) with the drift (week, DRIFTS) taken off its first DRIFTS."""
     v = v.copy()
     v[..., :DRIFTS] -= daily_drift(drift, v.shape[1])
     return v
 
 
 def vortex_of(f, z10: np.ndarray) -> np.ndarray:
-    """(member, day, RI.VORTEX) of a reduction's scalars and its members' 10 hPa maps (member, day, VS.LAT, VS.LON)."""
+    """(member, day, RI.MEASURED) of a reduction's scalars and its members' 10 hPa maps (member, day, VS.LAT, VS.LON)."""
     wind = f["s"][:, [str(x) for x in f["scalars"]].index("u6010N")]
     shape = VS.numbers(z10.reshape(-1, *z10.shape[2:]).astype("float64")).reshape(*z10.shape[:2], -1)
     return np.concatenate([wind[..., None], shape], -1)
@@ -105,7 +106,7 @@ def usual_boxes(clim, valid, scale) -> np.ndarray:
 
 
 def reforecast_member(start: str, mem: str) -> np.ndarray | None:
-    """(day, BOXES and RI.VORTEX) of one GEFSv12 reforecast member, or None where a file or a day is missing."""
+    """(day, BOXES and RI.MEASURED) of one GEFSv12 reforecast member, or None where a file or a day is missing."""
     import gefs_reforecast as RF
 
     where = {}
@@ -147,7 +148,7 @@ def archive(a) -> int:
 
 
 def past(a) -> tuple[list[pd.Timestamp], np.ndarray]:
-    """(starts, (start, member, day, BOXES and RI.VORTEX)) of the model's past forecasts."""
+    """(starts, (start, member, day, BOXES and RI.MEASURED)) of the model's past forecasts."""
     if a.model == "gefs":
         parts = [np.load(p) for p in sorted(a.parts)]
         parts = [p for p in parts if len(p["start"])]
@@ -178,7 +179,7 @@ def test(a) -> int:
     inits, raw = past(a)
     raw, days, live_members = raw.astype("float64"), raw.shape[2], MODELS[a.model][1]
     raw, vort = raw[..., :2], raw[..., 2:]
-    true_vort = np.stack([vortex.reindex(days_of(i, days)).values for i in inits])
+    true_vort = np.stack([vortex[list(RI.MEASURED)].reindex(days_of(i, days)).values for i in inits])
     true = np.stack([obs.reindex(days_of(i, days)).values for i in inits])
     starts = pd.DatetimeIndex(inits)
     winter = (starts.year + (starts.month >= 7)).to_numpy()
@@ -265,7 +266,7 @@ def usual(obs: pd.DataFrame, vortex: pd.DataFrame, scale, init: pd.Timestamp, da
         for off in range(-10, 11, 5):
             v = days_of(pd.Timestamp(y, init.month, min(init.day, 28)) + pd.Timedelta(days=off), days)
             x = obs.reindex(v).values
-            w = vortex.reindex(v).values
+            w = vortex[list(RI.MEASURED)].reindex(v).values
             if np.isfinite(x).all() and np.isfinite(w).all():
                 ri = RI.index(RI.joined(obs, v[0], x, scale))
                 first.append(RI.first_event(ri, RI.joined_vortex(vortex, v[0], w[None])[0], RI.BEFORE))
@@ -290,7 +291,7 @@ def members(path: Path, init: pd.Timestamp, seen: pd.DataFrame, scale, skill: di
 
 
 def member_vortex(model: str, folder: Path, day: pd.Timestamp) -> tuple[np.ndarray, np.ndarray] | None:
-    """Every member's (member, day, RI.VORTEX) and 10 hPa maps, or None where the folder lacks the run's files."""
+    """Every member's (member, day, RI.MEASURED) and 10 hPa maps, or None where the folder lacks the run's files."""
     scalars, maps = (folder / f"{name}_{day:%Y%m%d}.npz" for name in VORTEX_FILES[model])
     if not (scalars.exists() and maps.exists()):
         return None
@@ -406,7 +407,8 @@ def figure(
             ax.axhline(RI.THRESHOLD, color="#b3122b", lw=1.4, ls="--")
             ax.text(x0, RI.THRESHOLD, " event level", color="#b3122b", fontsize=10, va="bottom")
         if k == "edge":
-            ax.axhline(RI.EDGE, color="#b3122b", lw=1.4, ls="--")
+            dates = pd.date_range(x0, valid[d - 1])
+            ax.plot(dates, RI.bars(dates)[:, 0], color="#b3122b", lw=1.4, ls="--")
             ax.text(x0, RI.EDGE - 1.5, " an event needs this much", color="#b3122b", fontsize=10, va="top")
         at = slice(RI.HALF if k == "edge" else 0, d)  # a day's wind leans on no other day
         for lo, hi, alpha in ((10, 90, 0.16), (25, 75, 0.24)):
@@ -448,6 +450,7 @@ def figure(
     ax.set_title("With an event, by run\n(black: past winters)", loc="left", fontsize=11.5, fontweight="bold")
     lost = {
         "warming": "with a sudden warming",
+        "near": "close to one",
         "split": "with a split vortex",
         "moved": "with a vortex off the pole",
         "weak": "with a weak vortex",
@@ -482,8 +485,8 @@ def sheet(doc: dict, z10: np.ndarray, v: np.ndarray, found: list, out: Path) -> 
         if f is None:
             continue
         kind, a, n = f
-        span = slice(max(a, RI.BEFORE), a + (RI.CALM + 1 if kind == "warming" else n))
-        worst = np.nanargmin(v[m, span, 0 if kind == "warming" else 1]) + span.start
+        span = slice(max(a, RI.BEFORE), a + (RI.CALM + 1 if kind in ("near", "warming") else n))
+        worst = np.nanargmin(v[m, span, {"warming": 0, "near": -1}.get(kind, -2)]) + span.start
         cases.append((RI.VERDICTS.index(kind), -v[m, worst, 1], m, worst))
     cases.sort()
     cols = 12

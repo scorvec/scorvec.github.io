@@ -172,17 +172,17 @@
   }
  },
  "events": {
-  "era5": 0.285,
+  "era5": 0.29,
   "model": 0.318,
-  "era5_when_member_has": 0.717,
-  "era5_when_member_has_not": 0.084,
+  "era5_when_member_has": 0.669,
+  "era5_when_member_has_not": 0.114,
   "starts_without_one_under_way": [
-   0.438,
-   0.067
+   0.417,
+   0.104
   ],
   "difference_ci": [
-   0.426,
-   0.754
+   0.327,
+   0.718
   ]
  }
 }
