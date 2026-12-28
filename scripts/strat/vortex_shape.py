@@ -49,6 +49,8 @@ STATE_LABEL = {
     "none": "no vortex below the edge",
 }
 OUT = RR.REPO / "assets" / "sst"
+LAT, LON = 90 - 1.5 * np.arange(48), 1.5 * np.arange(240)  # the members' stored 10 hPa maps, 90 to 19.5N
+NUMBERS = ("edge", "centre", "split")  # numbers(): m/s, deg N, 0 or 1
 
 
 def geometry(f: np.ndarray, lat: np.ndarray, lon: np.ndarray, edge: float) -> np.ndarray:
@@ -114,6 +116,37 @@ def shape(z: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> dict:
     state = np.where(count >= 2, 2, np.where(g[:, 0] < CENTRE_LAT, 1, 0))
     state = np.where(np.isnan(g[:, 0]), 3, state)
     return {"clat": g[:, 0].reshape(n, nl), "ar": g[:, 1].reshape(n, nl), "state": state.reshape(n, nl)}
+
+
+def edge_wind(z: np.ndarray, lat: np.ndarray = LAT) -> np.ndarray:
+    """The wind around the vortex's own edge, m/s, for the 10 hPa heights z (field, lat, lon), north to south from the
+    pole: the geostrophic speed's area mean between the two height contours that enclose the areas of the caps north of 65 and
+    55N. A stretched or shifted vortex keeps it, where the zonal-mean wind at 60N falls."""
+    phi = np.deg2rad(lat)
+    dy = np.gradient(z, phi, axis=1)
+    dx = (
+        (np.roll(z, -1, 2) - np.roll(z, 1, 2))
+        / (2 * np.deg2rad(lat[0] - lat[1]))
+        / np.maximum(np.cos(phi), 0.02)[:, None]
+    )
+    speed = 9.80665 / (2 * 7.292e-5 * np.sin(phi)[:, None] * 6.371e6) * np.hypot(dx, dy)
+    step = np.deg2rad(lat[0] - lat[1]) / 2
+    rows = np.sin(np.minimum(phi + step, np.pi / 2)) - np.sin(phi - step)  # each row's share of a hemisphere's area
+    area = np.repeat(rows / z.shape[2], z.shape[2])
+    ring = [1 - np.sin(np.deg2rad(x)) for x in (65, 55)]
+    out = []
+    for h, v in zip(z.reshape(len(z), -1), speed.reshape(len(z), -1), strict=True):
+        order = np.argsort(h)
+        inside = np.cumsum(area[order])
+        k = order[(inside >= ring[0]) & (inside <= ring[1])]
+        out.append((v[k] * area[k]).sum() / area[k].sum())
+    return np.array(out)
+
+
+def numbers(z: np.ndarray) -> np.ndarray:
+    """(field, NUMBERS) of the stored maps z (field, LAT, LON); a vortex with nothing below the edge has no centre."""
+    s = shape(z[None], LAT, LON)
+    return np.stack([edge_wind(z), s["clat"][0], s["state"][0] == STATES.index("split")], -1)
 
 
 def series(s: dict) -> dict:

@@ -1,0 +1,74 @@
+name: Polar vortex shape reference (ERA5 10 hPa, 1958-2026)
+
+# Dispatch-only: scripts/strat/build_vortex_shape.py -> scripts/strat/reference/vortex_shape_era5.nc, the vortex's edge
+# wind, centre and pieces each day of November to April, which the reflection index's events are judged by. The daily
+# maps stay in the run's artifacts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat
+            scripts/lib
+            scripts/mjo
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -r scripts/mjo/requirements-mjo.txt
+      - run: python -u scripts/strat/build_vortex_shape.py fetch --part ${{ matrix.part }}/8 --out shape_${{ matrix.part }}.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vortex-shape-${{ matrix.part }}
+          path: shape_*.npz
+          retention-days: 7
+  pack:
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/strat
+            scripts/lib
+            scripts/mjo
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -r scripts/mjo/requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: vortex-shape-*
+          path: parts
+          merge-multiple: true
+      - run: python scripts/strat/build_vortex_shape.py pack parts/shape_*.npz
+      - name: Commit the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          F=scripts/strat/reference/vortex_shape_era5.nc; cp "$F" "$RUNNER_TEMP/"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/$(basename "$F")" "$F"; git add -f "$F"
+            git diff --staged --quiet && exit 0
+            git commit -q -m "Polar vortex shape reference: ERA5 10 hPa, November to April since 1958"
+            git push -q origin HEAD:main && exit 0
+            sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
