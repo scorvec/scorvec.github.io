@@ -19,7 +19,8 @@ rough ground whose wave, carried up to here, would leave little stability. shear
     python scripts/aviation/expected.py hours OUT                      OUT/expected/<hour>.json and .png, where due
 
 An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
-FL, layer, share, behind, kind, value, type of aircraft, share nearby], kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
+FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the hour has the two-model picture of
+hybrid.py and the report lies in its area, its share there and nearby; kind p (a pilot's grade 0-6) or e (EDR). The picture holds the
 layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
 
@@ -63,7 +64,8 @@ def due(out, last):
     for valid in range(last, last - 3600 * KEEP_H, -C.STEP):
         f = out / "expected" / f"{R.hour_of(valid)}.json"
         held = json.loads(f.read_text()) if f.exists() and f.with_suffix(".png").exists() else {}
-        made = held["made"] if held.get("within") == [NEAR_KM, NEAR_FL] else ""
+        same = held.get("within") == [NEAR_KM, NEAR_FL] and ("us" in held) == (out / "us" / f"{f.stem}.png").exists()
+        made = held["made"] if same else ""
         news = [out / n / f"{R.hour_of(valid + 3600 * h)}.json" for h in range(-2, 2) for n in ("pilot", "edr")]
         if not made or any(json.loads(g.read_text())["made"] > made for g in news if g.exists()):
             yield valid
@@ -207,10 +209,14 @@ def stamp(*day):
     return int(dt.datetime(*day, tzinfo=dt.UTC).timestamp())
 
 
-def written(blend):
-    """blend.json, five figures a number."""
+def held():
+    return {k: v if k == "index" else np.array(v) for k, v in json.loads(BLEND.read_text()).items()}
+
+
+def written(blend, to=BLEND):
+    """The blend's file, five figures a number."""
     short = {k: v if k == "index" else np.vectorize(lambda z: float(f"{z:.5g}"))(v).tolist() for k, v in blend.items()}
-    BLEND.write_text(json.dumps(short, separators=(",", ":")) + "\n")
+    to.write_text(json.dumps(short, separators=(",", ":")) + "\n")
 
 
 def nearby(share, edges, k, y, x, fl, lat):
@@ -228,6 +234,26 @@ def nearby(share, edges, k, y, x, fl, lat):
     return float(best)
 
 
+def second(out, valid):
+    """The two-model share of the sky (layer, lat, lon) of an hour, its area and grid; None before hybrid.py has made it."""
+    import hybrid
+    from PIL import Image
+
+    f = out / "us" / f"{R.hour_of(valid)}.png"
+    if not f.exists():
+        return None
+    return *hybrid.share(np.asarray(Image.open(f), float)), hybrid.LAT, hybrid.LON
+
+
+def beside(two, tops, k, r):
+    """The two-model share at a report and within reach of it; nothing outside the area."""
+    share, area, lat, lon = two
+    y, x = (round(float((v - a[0]) / (a[1] - a[0]))) for v, a in ((r["lat"], lat), (r["lon"], lon)))
+    if not (0 <= y < lat.size and 0 <= x < lon.size and area[y, x]):
+        return []
+    return [round(float(share[k, y, x]), 4), round(nearby(share, tops, k, y, x, r["fl"], lat), 4)]
+
+
 def hour(out, valid, blend):
     from PIL import Image
 
@@ -239,28 +265,38 @@ def hour(out, valid, blend):
     for r, d in zip(rows, C.lightning(rows, *flashes)):
         r["far"] = d if np.isfinite(d) else 9999.0
     share = np.stack([share_of_sky(v[k], k, blend) for k in range(len(v))])
-    edges = [round(float(height(q)) / 30.48) for q in p[C.FIRST :]]
+    tops = edges()
     hills = maximum_filter(X.rough(X.ground(f["z"], p, f["ps"]), 7), 3, mode=("nearest", "wrap"))
+    two = second(out, valid)
     cell, listed = lat[1] - lat[0], []
     for r in rows:
         k = int(np.clip(np.searchsorted(-p[C.FIRST :], -float(pressure(30.48 * r["fl"]))) - 1, 0, len(v) - 1))
         y, x = round((r["lat"] - lat[0]) / cell), round(r["lon"] % 360 / cell) % lon.size
         rank = dict(zip(blend["index"], ranks(v[k, y, x], blend["table"][:, k])))
         why = behind(r, rank, hills[y, x])
-        near = nearby(share, edges, k, y, x, r["fl"], lat)
+        near = nearby(share, tops, k, y, x, r["fl"], lat)
         listed.append([round((r["time"] - valid) / 60), r["lat"], r["lon"], r["fl"], k, round(float(share[k, y, x]), 4), why, r["kind"], r["value"], r["type"], round(near, 4)])  # fmt: skip
+        if two:
+            listed[-1] += beside(two, tops, k, r)
     picture = np.concatenate(np.clip(-np.log10(np.maximum(share, 1e-4)) * STEPS, 0, 255)[:, ::-COARSE, ::COARSE])
     tag = f"{dt.datetime.fromtimestamp(valid, dt.UTC):%Y%m%d%H}"
     folder = out / "expected"
     folder.mkdir(parents=True, exist_ok=True)
     Image.fromarray(picture.round().astype(np.uint8)).save(folder / f"{tag}.png", optimize=True)
     body = dict(
-        valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(edges)], lat=[float(lat[-1]), -COARSE * float(cell)],
+        valid=tag, made=f"{dt.datetime.now(dt.UTC):%Y-%m-%dT%H:%MZ}", lead=lead, levels=[list(q) for q in pairwise(tops)], lat=[float(lat[-1]), -COARSE * float(cell)],
         lon=[float(lon[0]), COARSE * float(cell)], steps=STEPS, flag=FLAG, raised=RAISED, within=[NEAR_KM, NEAR_FL], rows=listed,
     )  # fmt: skip
+    if two:
+        body["us"] = {n: [round(float(a[0]), 4), round(float(a[1] - a[0]), 4)] for n, a in zip(("lat", "lon"), two[2:])}
     (folder / f"{tag}.json").write_text(json.dumps(body, separators=(",", ":")))
     strong = [r for r in listed if (r[8] >= 3 if r[7] == "p" else r[8] >= 0.2)]
     print(f"{tag} ({lead} h ahead): {len(rows)} reports, {len(strong)} moderate or worse, of which flagged {sum(r[10] <= FLAG for r in strong)} ({sum(r[5] <= FLAG for r in strong)} at the very place), raised {sum(FLAG < r[10] <= RAISED for r in strong)}", flush=True)  # fmt: skip
+
+
+def edges():
+    """The flight levels between which the layers lie."""
+    return [round(float(height(100.0 * q)) / 30.48) for q in C.LEVELS["ifs"][C.FIRST :]]
 
 
 def height(pa):
@@ -278,7 +314,7 @@ def main() -> int:
     if a.what == "fit":
         fit(a.cases)
         return 0
-    blend = {k: v if k == "index" else np.array(v) for k, v in json.loads(BLEND.read_text()).items()}
+    blend = held()
     if a.what == "sky":
         sky(blend, a.many)
         written(blend)

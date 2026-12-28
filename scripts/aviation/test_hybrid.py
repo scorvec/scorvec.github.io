@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""hybrid.py: the map's blend is the one fitted at the reports. python scripts/aviation/test_hybrid.py"""
+
+from concurrent.futures import ThreadPoolExecutor
+
+import hybrid as Y  # first: it puts scripts/turbulence on the path
+import expected as E  # isort: skip
+import hrrr_cases as H
+import hrrr_maps as M
+import numpy as np
+from test_hrrr_maps import air
+
+BLEND = Y.held()
+
+
+def test_halves():
+    """the two models' parts add up to the whole fit"""
+    n, m = len(BLEND["index"]), len(Y.FINE)
+    x = E.rarity(np.random.default_rng(0).random((50, n + m)))
+    whole = BLEND["weights"][0] + ((x - BLEND["mean"]) / BLEND["sd"]) @ BLEND["weights"][1:]
+    parts = [b[0] + ((x[:, s] - a) / d) @ b[1:] for (a, d, b), s in zip(Y.halves(BLEND), (slice(n), slice(n, None)))]
+    assert np.allclose(whole, sum(parts))
+
+
+def test_fine_part():
+    """a layer has the roughest of its flight levels, each as at an aircraft there"""
+    raw = air()
+    c = raw["zs"].shape[0] // 2 // M.THIN * M.THIN
+    whole = H.air({k: v[:, None] if v.ndim == 3 else v[None] for k, v in raw.items()}, 0)
+    f = {k: whole[k].astype(np.float32) for k in ("u", "v", "tke", "z", "p", "theta")}
+    _, half = Y.halves(BLEND)
+    with ThreadPoolExecutor(2) as pool:
+        got = Y.fine_part(f, half, BLEND["fine"], pool)[:, c // M.THIN, c // M.THIN]
+    s = slice(c - H.HALF, c + H.HALF + 1)
+    box = H.air({k: v[:, None, s, s] if v.ndim == 3 else v[None, s, s] for k, v in raw.items()}, 0)
+    want = np.full(got.size, -np.inf)
+    for fl in Y.FLS:
+        h = H.above_sea(box, dict(kind=2, alt=30.48 * fl))
+        every = dict(zip(H.NAMES, H.measures(box, h)))
+        v = np.array([every[f"{n}_max"] for n in Y.FINE])
+        k = np.searchsorted(E.edges(), fl, side="right") - 1
+        want[k] = max(want[k], E.total(v, BLEND["fine"][:, min(int(h // H.BAND), H.BANDS - 1)], half))
+    assert np.allclose(got, want, atol=0.15), (got, want)
+
+
+def test_beside():
+    """a report reads the picture at its place; none outside the area"""
+    picture = np.zeros((5 * Y.LAT.size, Y.LON.size))
+    y, x = np.abs(Y.LAT - 40).argmin(), np.abs(Y.LON + 100).argmin()
+    picture[:, x - 50 : x + 50] = 1
+    picture[2 * Y.LAT.size + y, x] = 2 * E.STEPS
+    two = *Y.share(picture), Y.LAT, Y.LON
+    at = lambda lon, k=2: E.beside(two, E.edges(), k, dict(lat=40.0, lon=lon, fl=320))  # noqa: E731
+    assert at(-100.0) == [0.01, 0.01] and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
+    assert at(-103.0)[1] > 0.9 and at(-120.0) == [] and at(10.0) == []
+
+
+if __name__ == "__main__":
+    for name, f in list(globals().items()):
+        if name.startswith("test_"):
+            f()
+            print("ok", name)
