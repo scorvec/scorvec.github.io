@@ -58,7 +58,7 @@ SUMMIT, REACH, ASIDE = 2438.4, 400.0, 4.0  # m (8,000 ft), km, and what a km acr
 WAVES = 0.2
 MAPS = ("us", "wave")
 UPDRAFT, OVER, AROUND = 4.0, 1500.0, 52.0  # m/s, m, km
-LEADS = range(3, 49, 3)  # h, of the forecast
+LEADS = range(3, 49)  # h, of the forecast; the IFS has every third
 MANY = 64  # hours of them the sky is taken from
 
 
@@ -236,9 +236,10 @@ def around(valid):
 
 
 def between(valid, ahead=E.AHEAD):
-    """coarse() at any hour, in proportion between the IFS's hours round it."""
+    """coarse() at any hour, in proportion between the IFS's hours round it: with a lead of its own, both from its run."""
     late = valid % C.STEP / C.STEP
-    (a, b, first), (c, d, then) = (coarse(t, ahead) for t in (around(valid)[0], around(valid)[-1]))
+    ends = around(valid)[0], around(valid)[-1]
+    (a, b, first), (c, d, then) = (coarse(t, ahead if ahead == E.AHEAD else ahead + (t - valid) // 3600) for t in ends)
     return (1 - late) * a + late * c, (1 - late) * b + late * d, first or then
 
 
@@ -354,21 +355,23 @@ def newest():
 
 
 def ahead(out, blend, own):
-    """The newest run's maps of the next two days in OUT/ahead/<run>/: the two models' as hours() makes them and the
-    IFS's in world/, the storms' reach in storm/, what is missing of them; and OUT/ahead.json {run, hours: [[hour,
+    """The newest run's maps of the next two days in OUT/ahead/<run>/, but for hours gone by: the two models' as hours()
+    makes them and, at the IFS's own hours, its in world/; the storms' reach in storm/, what is missing of them; and OUT/ahead.json {run, hours: [[hour,
     lead]], levels, steps, area of the first, lat and lon of the second}. The run before stays, for a page that is open."""
     run = newest()
     tag, made = R.hour_of(run), []
     folder = out / "ahead" / tag
     for lead in LEADS:
         valid = run + 3600 * lead
+        if valid < dt.datetime.now(dt.UTC).timestamp() - 1800:
+            continue
         name = f"{R.hour_of(valid)}.png"
         try:
             if not all((folder / n / name).exists() for n in MAPS):
                 hour(folder, valid, blend, lead)
             if not (folder / "storm" / name).exists():
                 storms(folder / "storm" / name, valid, lead)
-            if not (folder / "world" / name).exists():
+            if valid % C.STEP == 0 and not (folder / "world" / name).exists():
                 v = E.air(valid, own, lead)[-1]
                 (folder / "world").mkdir(exist_ok=True)
                 E.painted(np.stack([E.share_of_sky(a, k, own) for k, a in enumerate(v)])).save(folder / "world" / name, optimize=True)  # fmt: skip

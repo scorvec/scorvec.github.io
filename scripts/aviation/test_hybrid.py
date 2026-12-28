@@ -73,6 +73,10 @@ def test_between():
     try:
         assert np.isclose(Y.between(3600)[0], 1 / 3) and Y.between(3600)[2]
         assert Y.between(10800)[0] == 1 and not Y.between(0)[2]
+        asked = []
+        Y.coarse = lambda t, ahead: asked.append((t, ahead)) or (np.zeros(1), np.zeros(1), False)
+        Y.between(3600 * 7, 7)
+        assert asked == [(3600 * 6, 6), (3600 * 9, 9)]  # one run's hours
     finally:
         Y.coarse = kept
 
