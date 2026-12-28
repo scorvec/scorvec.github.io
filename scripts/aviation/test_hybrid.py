@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
 """hybrid.py: the map's blend is the one fitted at the reports. python scripts/aviation/test_hybrid.py"""
 
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import hybrid as Y  # first: it puts scripts/turbulence on the path
 import expected as E  # isort: skip
 import hrrr_cases as H
 import hrrr_maps as M
 import numpy as np
-from PIL import Image, PngImagePlugin
 from test_hrrr_maps import air
 
 BLEND = Y.held()
-LAT, LON = Y.US.lat, Y.US.lon
+LAT, LON = Y.places(Y.US.span)
 
 
 def test_halves():
@@ -73,7 +70,7 @@ def test_joined():
     high = np.zeros((LAT.size, LON.size), bool)
     high[50:250, 100:200] = high[50:250, 220:300] = True
     high[150:155, 240:245] = False
-    got = Y.joined(high, Y.US)
+    got = Y.joined(high, 37.0)
     assert got[70:230, 100:300].all() and not got[:, :90].any() and not got[:, 310:].any()
 
 
@@ -81,11 +78,11 @@ def test_between():
     """a third of the way from one IFS hour to the next, a third of the way in value"""
     kept, Y.coarse = Y.coarse, lambda t, *_: (np.array([t / 10800.0]), np.array([0.0]), t == 10800)
     try:
-        assert np.isclose(Y.between(3600, Y.US)[0], 1 / 3) and Y.between(3600, Y.US)[2]
-        assert Y.between(10800, Y.US)[0] == 1 and not Y.between(0, Y.US)[2]
+        assert np.isclose(Y.between(3600, Y.US.span)[0], 1 / 3) and Y.between(3600, Y.US.span)[2]
+        assert Y.between(10800, Y.US.span)[0] == 1 and not Y.between(0, Y.US.span)[2]
         asked = []
         Y.coarse = lambda t, _, ahead: asked.append((t, ahead)) or (np.zeros(1), np.zeros(1), False)
-        Y.between(3600 * 7, Y.US, 7)
+        Y.between(3600 * 7, Y.US.span, 7)
         assert asked == [(3600 * 6, 6), (3600 * 9, 9)]  # one run's hours
     finally:
         Y.coarse = kept
@@ -99,17 +96,6 @@ def test_lowest():
     assert Y.lowest(p) == 0
 
 
-def test_second():
-    """the hours of a forecast hour whose two maps are both there"""
-    with tempfile.TemporaryDirectory() as d:
-        for n, tags in (("us", ("2026010105", "2026010106")), ("wave", ("2026010106", "2026010107"))):
-            (Path(d) / n).mkdir()
-            for t in tags:
-                Image.fromarray(np.full((5 * LAT.size, LON.size), 80, np.uint8)).save(Path(d) / n / f"{t}.png")
-        got = E.second(Path(d), 1767247200)  # 2026-01-01 06 UTC
-        assert list(got) == [0] and np.allclose(got[0][0][0], 0.1)
-
-
 def test_storms():
     """a storm reaches 52 km to the side and 1,500 m above its top; a weak updraft or an echo alone does not"""
     updraft, top = np.zeros((300, 300)), np.zeros((300, 300))
@@ -118,39 +104,6 @@ def test_storms():
     middle = [15.24 * (a + b) for a, b in zip(E.edges()[:-1], E.edges()[1:])]
     assert [bool(q) for q in got[:, 50, 50]] == [m < 9500 for m in middle] and 0 < got[:, 50, 50].sum() < len(middle)
     assert got[0, 50, 55] and not got[0, 50, 56] and not got[:, 10, 10].any() and not got[:, 83, 83].any()
-
-
-def test_wanted():
-    """a map is made once, and once more when it is early and its own run is out"""
-    kept, out = E.is_out, set()
-    E.is_out = out.__contains__
-    try:
-        with tempfile.TemporaryDirectory() as d:
-            assert Y.wanted(Path(d), 1767250800)  # 2026-01-01 07 UTC
-            note = PngImagePlugin.PngInfo()
-            note.add_text("early", "1")
-            for n in Y.MAPS:
-                (Path(d) / n).mkdir()
-                Image.new("L", (4, 4)).save(Path(d) / n / "2026010107.png", pnginfo=note)
-            out.add(1767247200)
-            assert E.maps(Path(d), 1767247200) == [[1, True]] and not Y.wanted(Path(d), 1767250800)
-            out.add(1767258000)
-            assert Y.wanted(Path(d), 1767250800)
-    finally:
-        E.is_out = kept
-
-
-def test_beside():
-    """a report reads the picture at its place; none outside the area"""
-    picture = np.zeros((5 * LAT.size, LON.size))
-    y, x = np.abs(LAT - 40).argmin(), np.abs(LON + 100).argmin()
-    picture[:, x - 50 : x + 50] = 1
-    picture[2 * LAT.size + y, x] = 2 * E.STEPS
-    share, area = Y.share(picture)
-    two = [share, share], [area, area & (LON[x] - 2 < LON)], LAT, LON
-    at = lambda lon, k=2: E.beside(two, E.edges(), k, dict(lat=40.0, lon=lon, fl=320))  # noqa: E731
-    assert at(-100.0) == [0.01] * 4 and at(-100.4)[0] > 0.9 and at(-100.4)[1] == 0.01
-    assert at(-103.0)[1] > 0.9 and at(-103.0)[2:] == [None, None] and at(-120.0) == [] and at(10.0) == []
 
 
 if __name__ == "__main__":

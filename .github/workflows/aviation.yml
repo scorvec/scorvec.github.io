@@ -1,8 +1,8 @@
 name: Turbulence forecast and reports
 
 # aviation.html: pilot reports and airliners' measured turbulence of the last four days (scripts/aviation/reports.py) set
-# against the forecast (scripts/aviation/expected.py), and the forecast of the next 48 hours (scripts/aviation/hybrid.py;
-# from Alaska to the Rockies scripts/aviation/west.py, in parts of their own once the United States' is out).
+# against the forecast (scripts/aviation/expected.py), and the forecast of the next 48 hours (scripts/aviation/north.py). A
+# new run's maps of North America are made by `parts`, side by side; the page keeps the run before until they are there.
 # Everything goes to the frames store; only the homepage card's picture is committed, when `card` asks for it.
 on:
   schedule:
@@ -35,15 +35,15 @@ on:
         description: "Instead: the same for the two-model blend over the United States (scripts/aviation/hybrid.py)"
         type: boolean
         default: false
-      west:
-        description: "Instead: the maps from Alaska to the Rockies (scripts/aviation/west.py) of these hours (YYYYMMDDHH, UTC, spaces between), as an artifact"
+      trial:
+        description: "Instead: the maps of North America of these past hours (YYYYMMDDHH, UTC, spaces between), as an artifact"
         default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: aviation-${{ (inputs.sky || inputs.sky_us || inputs.west) && 'sky' || 'reports' }}
+  group: aviation-${{ (inputs.sky || inputs.sky_us || inputs.trial) && 'sky' || 'reports' }}
   cancel-in-progress: false
 
 env:
@@ -56,14 +56,14 @@ env:
 
 jobs:
   build:
-    if: ${{ !inputs.sky && !inputs.sky_us && !inputs.west }}
+    if: ${{ !inputs.sky && !inputs.sky_us && !inputs.trial }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
       contents: write
     outputs:
-      west: ${{ steps.west.outputs.parts }}
-      run: ${{ steps.west.outputs.run }}
+      shares: ${{ steps.owed.outputs.shares }}
+      run: ${{ steps.owed.outputs.run }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,7 +81,7 @@ jobs:
       - run: python scripts/aviation/test_reports.py
       - run: python scripts/aviation/test_expected.py
       - run: python scripts/aviation/test_hybrid.py
-      - run: python scripts/aviation/test_west.py
+      - run: python scripts/aviation/test_north.py
       - name: The days so far
         run: python scripts/lib/frames_store.py seed assets/aviation
       - name: Read the reports
@@ -95,22 +95,22 @@ jobs:
           AGAIN: ${{ inputs.again }}
         run: |
           rm -rf assets/aviation/expected assets/aviation/ahead/*/world
-          if [ "$AGAIN" = all ]; then rm -rf assets/aviation/us assets/aviation/wave assets/aviation/ahead; fi
-      - name: The two-model forecast over the United States
-        run: python -u scripts/aviation/hybrid.py hours assets/aviation 2> >(grep -v ECCODES >&2)
+          if [ "$AGAIN" = all ]; then rm -rf assets/aviation/north assets/aviation/north_wave assets/aviation/ahead; fi
+      - name: The forecast over North America for the newest hours
+        run: python -u scripts/aviation/north.py hours assets/aviation 2> >(grep -v ECCODES >&2)
       - name: Set them against the forecast
         run: python -u scripts/aviation/expected.py hours assets/aviation 2> >(grep -v ECCODES >&2)
-      - name: The next 48 hours, once a run of both models is complete
-        run: python -u scripts/aviation/hybrid.py ahead assets/aviation 2> >(grep -v ECCODES >&2) || echo "::warning::no forecast of the next 48 hours"
+      - name: The world's next 48 hours, once a run of both models is complete
+        run: python -u scripts/aviation/north.py world assets/aviation 2> >(grep -v ECCODES >&2) || echo "::warning::no forecast of the next 48 hours"
       - name: Publish
         run: python scripts/lib/frames_store.py sync assets/aviation
-      - name: What is owed from Alaska to the Rockies
-        id: west
+      - name: What is still to be made for North America
+        id: owed
         run: |
-          parts=$(python scripts/aviation/west.py owed assets/aviation)
-          run=$(ls assets/aviation/ahead | tail -1)
-          echo "run $run, parts ${parts:-none}"
-          { echo "parts=$parts"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+          shares=$(python scripts/aviation/north.py owed assets/aviation)
+          run=$(python -c 'import json; print(json.load(open("assets/aviation/ahead.json"))["run"])')
+          echo "run $run; ${shares:-nothing owed}"
+          { echo "shares=$shares"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
       - name: The homepage card
         if: ${{ inputs.card }}
         run: |
@@ -129,15 +129,15 @@ jobs:
             sleep 5
           done
           echo "push failed after retries"; exit 1
-  ahead-west:
+  parts:
     needs: build
-    if: ${{ needs.build.outputs.west }}
+    if: ${{ needs.build.outputs.shares }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.build.outputs.west) }}
+        hours: ${{ fromJSON(needs.build.outputs.shares) }}
     env:
       HERE: assets/aviation/ahead/${{ needs.build.outputs.run }}
     steps:
@@ -152,15 +152,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
-      - run: python scripts/lib/frames_store.py seed $HERE
-      - run: python -u scripts/aviation/west.py ahead assets/aviation --part $PART $PARTS 2> >(grep -v ECCODES >&2)
+      - run: python scripts/lib/frames_store.py seed $HERE/storm_world
+      - run: python -u scripts/aviation/north.py make assets/aviation --at $HOURS 2> >(grep -v ECCODES >&2)
         env:
-          PART: ${{ matrix.part }}
-          PARTS: ${{ strategy.job-total }}
-      - run: python scripts/lib/frames_store.py sync +$HERE/west +$HERE/west_wave +$HERE/storm_west
-  ready-west:
-    needs: [build, ahead-west]
-    if: ${{ !cancelled() && needs.build.outputs.west }}
+          HOURS: ${{ matrix.hours }}
+      - run: python scripts/lib/frames_store.py sync +assets/aviation
+  ready:
+    needs: [build, parts]
+    if: ${{ !cancelled() && needs.build.outputs.shares }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -177,9 +176,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
-      - run: python scripts/lib/frames_store.py seed $HERE
-      - run: python scripts/aviation/west.py ready assets/aviation
-      - run: python scripts/lib/frames_store.py sync +assets/aviation/west.json
+      - run: |
+          mkdir -p assets/aviation
+          python scripts/lib/frames_store.py files $HERE | grep png | python scripts/aviation/north.py ready assets/aviation
+      - run: python scripts/lib/frames_store.py sync +assets/aviation/north.json
   sky:
     if: ${{ inputs.sky }}
     runs-on: ubuntu-latest
@@ -258,8 +258,8 @@ jobs:
           name: blend-us
           path: scripts/aviation/blend_us.json
           retention-days: 7
-  west:
-    if: ${{ inputs.west }}
+  trial:
+    if: ${{ inputs.trial }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -274,11 +274,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow
-      - run: python -u scripts/aviation/west.py maps maps --at $HOURS 2> >(grep -v ECCODES >&2)
+      - run: python -u scripts/aviation/north.py make maps --at $HOURS 2> >(grep -v ECCODES >&2)
         env:
-          HOURS: ${{ inputs.west }}
+          HOURS: ${{ inputs.trial }}
       - uses: actions/upload-artifact@v7
         with:
-          name: west
+          name: trial
           path: maps
           retention-days: 7

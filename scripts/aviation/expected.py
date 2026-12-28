@@ -25,8 +25,8 @@ rough ground whose wave, carried up to here, would leave little stability. shear
     python scripts/aviation/expected.py hours OUT                      OUT/expected/<hour>.json and .png, where due
 
 An hour's file: {valid, made, lead, levels: [[lowest, highest FL]], lat, lon, rows}, a row [minutes from the hour, lat, lon,
-FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the report's own hour has the two-model
-picture of hybrid.py and it lies in its area, its share there and nearby, then the mountain waves'; kind p (a pilot's
+FL, layer, share, behind, kind, value, type of aircraft, share nearby] and, where the report's own hour has a
+picture of north.py and it lies on that map, its share there and nearby, then the mountain waves'; kind p (a pilot's
 grade 0-6) or e (EDR). `hours`: the hours that have it, from the forecast hour, and whether each is early. The picture
 holds the layers' rarity, -log10(share) x STEPS, one under another, north up.
 """
@@ -64,7 +64,7 @@ STEPS = 80
 LOWEST = 200
 PLACES = 4000
 RAIN, CAPE, LARGE, OVER = 2.0, 500.0, 1000.0, 2000.0  # mm/h, J/kg, J/kg, m
-BESIDE = (-1, 0, 1)  # h: the two-model maps, made every hour, that share a forecast hour's reports
+BESIDE = (-1, 0, 1)  # h: the maps of North America, made every hour, that share a forecast hour's reports
 WORLD = (-90.0, 90.0)
 FLOOR = 40  # a picture tells nothing apart below it, two thirds of the way to the first shade
 
@@ -275,13 +275,13 @@ def early(valid, lead, ahead=AHEAD):
 
 
 def maps(out, valid):
-    """[[hour of BESIDE, whether its IFS part is from the run standing in]] of the two-model maps hybrid.py has made."""
-    import hybrid
+    """[[hour of BESIDE, whether its IFS part is from the run standing in]] of the maps north.py has made."""
+    import north
     from PIL import Image
 
     got = []
     for o in BESIDE:
-        files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in hybrid.MAPS]
+        files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in north.MAPS]
         if all(f.exists() for f in files):
             with Image.open(files[0]) as picture:
                 got.append([o, "early" in picture.info])
@@ -297,21 +297,21 @@ def painted(share):
 
 
 def second(out, valid):
-    """{hour of BESIDE: (the shares of the sky of its two-model maps [(layer, lat, lon)], their areas and grid)}, those
-    of maps()."""
-    import hybrid
+    """{hour of BESIDE: (the shares of the sky of its maps of North America [(layer, lat, lon)], where they have
+    one, and their grid)}, those of maps()."""
+    import north
     from PIL import Image
 
     got = {}
     for o, _ in maps(out, valid):
-        files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in hybrid.MAPS]
-        shares, areas = zip(*(hybrid.share(np.asarray(Image.open(f), float)) for f in files))
-        got[o] = shares, areas, hybrid.US.lat, hybrid.US.lon
+        files = [out / n / f"{R.hour_of(valid + 3600 * o)}.png" for n in north.MAPS]
+        shares, areas = zip(*(north.share(np.asarray(Image.open(f), float)) for f in files))
+        got[o] = shares, areas, north.LAT, north.LON
     return got
 
 
 def beside(two, tops, k, r):
-    """The two-model shares at a report and within reach of it, map by map; nothing outside the area,
+    """The shares at a report and within reach of it on the maps of North America, one by one; nothing off them,
     none for the waves away from the high ranges."""
     shares, areas, lat, lon = two
     y, x = (round(float((v - a[0]) / (a[1] - a[0]))) for v, a in ((r["lat"], lat), (r["lon"], lon)))
@@ -376,6 +376,8 @@ def height(pa):
 
 
 def main() -> int:
+    import north
+
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("what", choices=("fit", "sky", "drift", "hours"))
     ap.add_argument("out", nargs="?", type=Path)
@@ -403,7 +405,7 @@ def main() -> int:
             print(f"::warning::expected turbulence, {valid}: {err}", flush=True)
     index = a.out / "hours.json"
     body = json.loads(index.read_text())
-    for layer in ("expected", "us", "wave"):
+    for layer in ("expected", *north.MAPS):
         body["layers"][layer] = R.expire(a.out, layer, R.hour_of(last - 3600 * KEEP_H + 1))
     index.write_text(json.dumps(body, separators=(",", ":")))
     return int(lost > 0 and lost == len(hours))
