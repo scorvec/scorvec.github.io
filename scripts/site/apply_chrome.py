@@ -390,11 +390,11 @@ PRODUCTS = [
                     ),
                     (
                         "/aviation.html",
-                        "Was the turbulence forecast?",
-                        "Turbulence reported by pilots and measured by airliners over the last four days, set against the forecast made hours "
-                        "before: what was expected, what came as a surprise and what was likely behind it, on a map by flight level.",
+                        "Turbulence forecast",
+                        "Clear-air turbulence over the next 48 hours by flight level, over the United States and the world, and the last four "
+                        "days of reports from pilots and airliners set against it: what was expected and what came as a surprise.",
                         "Every 30 minutes",
-                        "Aircraft reports against the model",
+                        "Next 48 hours, and how the last days went",
                     ),
                     (
                         "/skewt/",

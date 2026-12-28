@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Was the Turbulence Forecast? Aircraft Reports Against the Model &middot; Shawn Corvec</title>
-<meta name="description" content="Turbulence reported by pilots and measured by airliners, set against the forecast: what was expected, what came as a surprise and what was likely behind it.">
+<title>Turbulence Forecast: the Next 48 Hours, and Was It Right? &middot; Shawn Corvec</title>
+<meta name="description" content="Clear-air turbulence forecast for the next 48 hours over the United States and the world, by flight level, and the last four days of aircraft reports set against it.">
 <link rel="canonical" href="https://scorvec.com/aviation.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Was the turbulence forecast?">
-<meta property="og:description" content="Turbulence reported by pilots and measured by airliners, set against the forecast: what was expected, what came as a surprise and what was likely behind it.">
+<meta property="og:title" content="Turbulence forecast">
+<meta property="og:description" content="Clear-air turbulence forecast for the next 48 hours over the United States and the world, by flight level, and the last four days of aircraft reports set against it.">
 <meta property="og:url" content="https://scorvec.com/aviation.html">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://scorvec-store.b-cdn.net" crossorigin>
@@ -34,7 +34,8 @@
   .ctl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
   .ctl .cl { color: var(--muted); font-size: 0.95rem; }
   .ctl > [hidden] { display: none; } .slide { flex: 1 1 260px; } .slide input { flex: 1; min-width: 120px; accent-color: var(--accent); height: 2rem; } .slide output { font-weight: 600; min-width: 13.5rem; }
-  .stage { position: relative; }
+  .tabs { margin: 0.2rem 0 0.8rem; } .tabs button { font-size: 1.05rem; padding: 0.5rem 1.1rem; }
+  .stage { position: relative; } .ahead .map { height: clamp(380px, calc(100svh - 370px), 900px); } main [hidden] { display: none; }
   .map { position: relative; height: clamp(380px, calc(100svh - 470px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
   .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .map canvas.drag { cursor: grabbing; } .map canvas.over { cursor: pointer; }
@@ -63,7 +64,7 @@
   .tag { display: inline-block; border-radius: 999px; padding: 0.12rem 0.7rem; font-size: 0.95rem; font-weight: 600; color: var(--deep); background: var(--soft); }
   .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
   .ac { display: block; color: var(--muted); font-size: 0.9rem; }
-  .legend .bar { grid-column: 1 / -1; justify-self: stretch; } .bar div { display: flex; } .bar i, .bar span { flex: 1; width: auto; } .bar i { height: 0.8rem; margin: 0.25rem 0 0.1rem; border-radius: 0; }
+  .legend .bar { grid-column: 1 / -1; justify-self: stretch; } .bar div { display: flex; } .bar i, .bar span { flex: 1; width: auto; } .legend .risk { height: 12px; background: #963816; border: 2.5px solid #33100a; } .bar i { height: 0.8rem; margin: 0.25rem 0 0.1rem; border-radius: 0; }
   .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
   @media (max-width: 760px), (pointer: coarse) { .zoom button { width: 44px; height: 44px; } .zoom.wide { display: block; } }
   @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } }
@@ -71,7 +72,7 @@
     .cause { grid-template-columns: 1fr auto; } .cause span { grid-column: 1 / -1; }
     main { padding: 1rem 16px 2rem; } .lede { margin-bottom: 0.7rem; } .ctl .cl { display: none; } .slide output { min-width: 0; }
     .tiles { gap: 0.4rem; } .tile { padding: 0.4rem 0.6rem 0.5rem; } .tile span { font-size: 0.875rem; } .tile strong { font-size: 1.35rem; }
-    .map { height: clamp(320px, 62svh, 640px); }
+    .map, .ahead .map { height: clamp(320px, 62svh, 640px); }
     .legend { position: static; margin: 0.5rem 0 0; box-shadow: none; gap: 0.15rem 0.5rem; padding: 0.45rem 0.6rem; font-size: 0.875rem; }
     #list .g { display: none; } #list th, #list td { padding-left: 0.4rem; padding-right: 0.4rem; }
   }
@@ -217,7 +218,7 @@
                 <ul>
                   <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
                   <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
-                  <li><a href="/aviation.html" aria-current="page"><span class="sh-t">Was the turbulence forecast?</span><span class="sh-d">Aircraft reports against the model</span></a></li>
+                  <li><a href="/aviation.html" aria-current="page"><span class="sh-t">Turbulence forecast</span><span class="sh-d">Next 48 hours, and how the last days went</span></a></li>
                   <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
                   <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
                 </ul>
@@ -286,8 +287,9 @@
 </header>
 <!-- sh:end -->
 <main id="main">
-<h1>Was the turbulence forecast?</h1>
-<p class="lede" id="lede">Turbulence reported by aircraft, set against the forecast made hours earlier.</p>
+<h1>Turbulence forecast</h1>
+<div class="pills tabs" id="tabs" role="group" aria-label="What to show"><button type="button" data-v="ahead" aria-pressed="true">Next 48 hours</button><button type="button" data-v="check" aria-pressed="false">Was it right?</button></div>
+<p class="lede" id="lede">Clear-air turbulence by flight level, and how aircraft reports compared with the forecast.</p>
 <div class="tiles" id="tiles"></div>
 <div class="ctl">
   <div><span class="cl" id="l-view">Forecast</span><span class="pills" id="views" role="group" aria-labelledby="l-view"><button type="button" data-v="us" aria-pressed="true">US: HRRR + IFS</button><button type="button" data-v="wave" aria-pressed="false">US: mountain waves</button><button type="button" data-v="world" aria-pressed="false">World: IFS</button></span></div>
@@ -304,19 +306,21 @@
 </div>
 <div class="legend" id="key"></div>
 </div>
-<p class="more"><a href="/guides/aviation.html">How the reports are judged</a></p>
+<p class="more"><a href="/guides/aviation.html">How the forecast is made and judged</a></p>
+<div id="after">
 <div id="causes"></div>
 <h2 id="listh">The surprises</h2>
 <div class="wrap"><table id="list"></table></div>
 <button type="button" class="all" id="all" hidden></button>
+</div>
 <p class="fine">Sources: pilot reports, NOAA Aviation Weather Center; measured turbulence, NOAA MADIS, open to the public after 48 hours; forecasts, ECMWF open data (IFS control) and NOAA HRRR, turbulence indices computed here; lightning, NOAA GOES-R mappers. Map: Natural Earth. Not for flight planning.</p>
 </main>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d", { alpha: false }), box = $("map"), pop = $("pop");
-  var ROOT = "https://scorvec-store.b-cdn.net/assets/aviation/", STEP = 108e5, IDX = null, GEO = null, HOURS = [], TIMES = [], got = {}, D = null, SHADE = null, shown = [], picked = null;
-  var ST = { at: 0, h: -1, why: "", all: false, view: (/[?&]view=(world|wave)\b/.exec(location.search) || [0, "us"])[1] };
+  var ROOT = "https://scorvec-store.b-cdn.net/assets/aviation/", STEP = 108e5, IDX = null, GEO = null, HOURS = [], TIMES = [], AHEAD = null, got = {}, D = null, SHADE = null, shown = [], picked = null;
+  var ST = { tab: /[?&]tab=check\b/.test(location.search) ? "check" : "ahead", at: 0, h: -1, why: "", all: false, view: (/[?&]view=(world|wave)\b/.exec(location.search) || [0, "us"])[1] };
   // the verdicts on a report, by the forecast's share of the sky at least as rough: moderate or worse in flagged air, in
   // the air next to it, outside both; and none or light in flagged air
   var SAID = [["Expected", "roughest 5% of the sky within 75 km"], ["Partly expected", "next 15% within 75 km"], ["Surprises", "neither within 75 km"], ["Smooth all the same", "roughest 5% within 75 km"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
@@ -328,6 +332,7 @@
   function ms(tag) { return Date.UTC(+tag.slice(0, 4), +tag.slice(4, 6) - 1, +tag.slice(6, 8), +tag.slice(8)); }
   function clock(t) { return new Date(t).toISOString().slice(11, 16); }
   function day(t) { var d = new Date(t); return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]; }
+  function ahead() { return ST.tab === "ahead"; }
   function half() { return globe() ? STEP / 2 : STEP / 6; } // the US maps come every hour, the world's every third
   function span(t) { return day(t - half()) + ", " + clock(t - half()) + "\u2013" + clock(t + half()) + " UTC"; }
   // the pilot's code for the aircraft -> its name, by size
@@ -393,15 +398,18 @@
     var w = img.naturalWidth, n = d.levels.length, h = img.naturalHeight / n, a = document.createElement("canvas"), c = a.getContext("2d", { willReadFrequently: true });
     a.width = w; a.height = img.naturalHeight; c.drawImage(img, 0, 0); var p = c.getImageData(0, 0, w, h * n).data;
     var top = my(d.lat[0]), low = my(d.lat[0] + d.lat[1] * (h - 1)), out = document.createElement("canvas"), all = w * d.lon[1] > 359, left = all ? 0 : mx(d.lon[0]), wide = all ? 1 : (w - 1) * d.lon[1] / 360, X = 2 * w, Y = Math.round((low - top) * X / wide);
-    out.width = X; out.height = Y; var o = out.getContext("2d"), im = o.createImageData(X, Y), q = im.data, cut = TONE.map(function (t) { return -Math.log10(t[0]) * d.steps; });
+    out.width = X; out.height = Y; var o = out.getContext("2d"), im = o.createImageData(X, Y), q = im.data, cut = TONE.map(function (t) { return -Math.log10(t[0]) * d.steps; }), risk = ahead() && ST.view === "us" ? new Uint8Array(X * Y) : null;
     var at = function (j, i) { var m = 0; for (var k = 0; k < n; k++) if (ST.h < 0 || k === ST.h) m = Math.max(m, p[4 * ((k * h + j) * w + i % w)]); return m; };
     for (var y = 0; y < Y; y++) {
       var lat = Math.atan(Math.sinh((0.5 - top - (y + 0.5) / X * wide) * 2 * Math.PI)) * 180 / Math.PI, j = Math.max(0, Math.min(h - 1.001, (lat - d.lat[0]) / d.lat[1])), j0 = Math.floor(j), fj = j - j0;
       for (var x = 0; x < X; x++) {
         var i = (((x + 0.5) / X * wide + left) * 360 - 180 - d.lon[0] + 720) % 360 / d.lon[1], i0 = Math.floor(i), fi = i - i0;
         var v = (1 - fj) * ((1 - fi) * at(j0, i0) + fi * at(j0, i0 + 1)) + fj * ((1 - fi) * at(j0 + 1, i0) + fi * at(j0 + 1, i0 + 1)), e = 4 * (y * X + x);
-        for (var t = TONE.length - 1; t >= 0; t--) if (v >= cut[t]) { q[e] = TONE[t][1]; q[e + 1] = TONE[t][2]; q[e + 2] = TONE[t][3]; q[e + 3] = 185; break; }
+        for (var t = TONE.length - 1; t >= 0; t--) if (v >= cut[t]) { q[e] = TONE[t][1]; q[e + 1] = TONE[t][2]; q[e + 2] = TONE[t][3]; q[e + 3] = 185; if (risk && t === TONE.length - 1) risk[y * X + x] = 1; break; }
       }
+    }
+    if (risk) for (y = 1; y < Y - 1; y++) for (x = 1; x < X - 1; x++) { // a line round the roughest air
+      i = y * X + x; if (risk[i] && !(risk[i - 1] && risk[i + 1] && risk[i - X] && risk[i + X])) { e = 4 * i; q[e] = 51; q[e + 1] = 16; q[e + 2] = 10; q[e + 3] = 255; }
     }
     o.putImageData(im, 0, 0); return { cv: out, left: left, top: top, w: wide, h: Y / X * wide };
   }
@@ -571,7 +579,22 @@
   }
   function globe() { return ST.view === "world"; }
   var turn = 0;
+  function levels(d) {
+    $("heights").innerHTML = [["-1", "All"]].concat(d.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; })).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === ST.h) + "\">" + b[1] + "</button>"; }).join("");
+  }
+  function show(src, d, mine) { // the forecast's picture of the hour, once it is there
+    var img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = function () { if (mine === turn) { SHADE = shade(img, globe() ? d : { levels: d.levels, steps: d.steps, lat: d.area.lat, lon: d.area.lon }); B.z = 0; draw(); } };
+    img.src = src;
+  }
+  function coming() { // an hour of the forecast
+    var h = TIMES[ST.at], t = ms(h), run = ms(AHEAD.run), mine = ++turn; D = AHEAD; shown = []; picked = null; SHADE = null; B.z = 0;
+    $("end").value = ST.at; $("endout").textContent = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(t).getUTCDay()] + " " + day(t) + ", " + clock(t) + " UTC, " + (t - run) / 36e5 + " h ahead";
+    $("lede").textContent = (globe() ? "Clear-air turbulence from the IFS" : ST.view === "wave" ? "Mountain wave turbulence within 100 km of ground over 8,000 ft, from the HRRR and IFS together" : "Clear-air turbulence from the HRRR and IFS together") + ", run of " + clock(run) + " UTC on " + day(run) + ". The shades rank the air against an average winter.";
+    levels(D); key(); draw(); show(ROOT + "ahead/" + AHEAD.run + "/" + ST.view + "/" + h + ".png", D, mine);
+  }
   function load() {
+    if (ahead()) { coming(); return; }
     var h = TIMES[ST.at], at = ms(h), end = at + half(), begin = end - 864e5, mine = ++turn; $("end").value = ST.at; $("endout").textContent = span(at);
     var last = HOURS.filter(function (x) { return ms(x) + STEP / 2 > begin && ms(x) - STEP / 2 < end; });
     Promise.all(last.map(read)).then(function (all) {
@@ -580,13 +603,11 @@
       if (!D) { shown = []; draw(); return; }
       load.day = [].concat.apply([], all.filter(Boolean).map(function (d) { return d.both[ST.view]; })).filter(function (q) { return q.t0 >= begin && q.t0 < end; }); load.hours = Math.round((end - Math.max(begin, ms(HOURS[0]) - STEP / 2)) / 36e5);
       load.early = globe() ? D.early : (D.hours || []).some(function (x) { return x[0] === Math.round((at - ms(D.valid)) / 36e5) && x[1]; });
-      $("heights").innerHTML = [["-1", "All"]].concat(D.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; })).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === ST.h) + "\">" + b[1] + "</button>"; }).join("");
+      levels(D);
       $("whys").innerHTML = CHIP.map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (b[0] === ST.why) + "\">" + b[1] + "</button>"; }).join("");
       shown = load.day.filter(function (q) { return q.t0 >= at - half() && wanted(q); }).sort(function (a, b) { var o = [1, 2, 3, 0]; return o[a.v] - o[b.v] || a.sev - b.sev; });
       tiles(); key(); list(); draw();
-      var img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = function () { if (mine === turn) { SHADE = shade(img, globe() ? D : { levels: D.levels, steps: D.steps, lat: D.area.lat, lon: D.area.lon }); B.z = 0; draw(); } };
-      if (globe() || D.area) img.src = ROOT + (globe() ? "expected" : ST.view) + "/" + h + ".png?v=" + IDX.made.replace(/\D/g, "");
+      if (globe() || D.area) show(ROOT + (globe() ? "expected" : ST.view) + "/" + h + ".png?v=" + IDX.made.replace(/\D/g, ""), D, mine);
     });
   }
   function tiles() {
@@ -599,7 +620,7 @@
   }
   function svg(q, s) { var c = document.createElement("canvas"); c.width = c.height = 52; var x = c.getContext("2d"); x.scale(2, 2); sign(x, 13, 13, q, s); return "<img alt=\"\" width=\"26\" height=\"26\" src=\"" + c.toDataURL() + "\">"; }
   function key() {
-    $("key").innerHTML = "<div class=\"bar\">" + (ST.view === "wave" ? "Mountain waves" : "Forecast") + ": share of the " + AREA[ST.view] + " as rough" + (ST.h < 0 ? ", roughest height" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>" + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div></div>" + [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: roughest 5% within 75 km", "Partly expected: next 15% within 75 km", "A surprise: neither"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "");
+    $("key").innerHTML = "<div class=\"bar\">" + (ST.view === "wave" ? "Mountain waves" : "Forecast") + ": share of the " + AREA[ST.view] + " as rough" + (ST.h < 0 ? ", roughest height" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>" + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div></div>" + (ahead() ? ST.view === "us" ? "<i class=\"risk\"></i><span>Elevated severe risk: roughest 1%</span>" : "" : [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: roughest 5% within 75 km", "Partly expected: next 15% within 75 km", "A surprise: neither"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in flagged air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : ""));
   }
   function list() {
     var top = load.day.filter(function (q) { return q.v === 2 && wanted(q); }).sort(function (a, b) { return b.sev - a.sev || b.share - a.share; }), n = ST.all ? Math.min(top.length, 200) : 10;
@@ -613,17 +634,30 @@
     return TIMES.reduce(function (b, h, i) { return Math.abs(ms(h) - t) < Math.abs(ms(TIMES[b]) - t) ? i : b; }, 0);
   }
   function times(t) { // the hours of the view's maps, and the one nearest a time
+    if (ahead()) { TIMES = AHEAD.hours.map(function (x) { return x[0]; }).filter(function (h) { return ms(h) > Date.now() - STEP / 2; }); $("end").max = TIMES.length - 1; ST.at = nearest(t); return; }
     var first = ms(HOURS[0]) - STEP / 2, end = ms(HOURS[HOURS.length - 1]) + STEP / 2;
     TIMES = globe() ? HOURS : IDX.layers[ST.view].filter(function (h) { return ms(h) > first && ms(h) < end; });
     $("end").max = TIMES.length - 1; ST.at = nearest(t);
   }
-  function look() { // the view's button; its reports have one cause where it is the waves'
-    [].forEach.call($("views").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.view)); }); $("whys").parentNode.hidden = ST.view === "wave";
+  function current() { // the newest hour of the reports whose time is up
+    times(Date.parse(IDX.made)); while (!ahead() && ST.at && ms(TIMES[ST.at]) + half() > Date.parse(IDX.made)) ST.at -= 1;
   }
+  function link() {
+    var q = (ahead() ? [] : ["tab=check"]).concat(ST.view === "us" ? [] : ["view=" + ST.view]).join("&"); history.replaceState(null, "", location.pathname + (q ? "?" + q : ""));
+  }
+  function look() { // the buttons, and what belongs to the reports alone
+    [].forEach.call($("tabs").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.tab)); });
+    $("tiles").hidden = $("after").hidden = ahead(); $("main").classList.toggle("ahead", ahead());
+    [].forEach.call($("views").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === ST.view)); }); $("whys").parentNode.hidden = ahead() || ST.view === "wave";
+  }
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.dataset.v === ST.tab) return;
+    ST.tab = b.dataset.v; pick(null); look(); link(); current(); load();
+  });
   $("views").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b || b.dataset.v === ST.view) return;
     var was = globe(), t = ms(TIMES[ST.at]); ST.view = b.dataset.v; times(t); if (ST.view === "wave") ST.why = "";
-    history.replaceState(null, "", ST.view === "us" ? location.pathname : "?view=" + ST.view); look(); if (was !== globe()) $(globe() ? "zfit" : "zus").click(); load();
+    link(); look(); if (was !== globe()) $(globe() ? "zfit" : "zus").click(); load();
   });
   $("heights").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.h = +b.dataset.v; load(); } });
   $("whys").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.why = b.dataset.v; load(); } });
@@ -634,9 +668,11 @@
     var q = list.rows[+b.dataset.i], i = nearest(q.t0); if (i !== ST.at) { ST.at = i; load.keep = q; load(); }
     pick(q); stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
   });
-  fetch(ROOT + "hours.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (m) {
-    IDX = m; HOURS = m.layers.expected; times(Date.parse(m.made)); while (ST.at && ms(TIMES[ST.at]) + half() > Date.parse(m.made)) ST.at -= 1; fit(); look(); $(globe() ? "zfit" : "zus").click(); load();
-  }).catch(function () { $("lede").textContent = "The reports could not be loaded. Reload the page to try again."; });
+  Promise.all(["hours", "ahead"].map(function (n) { return fetch(ROOT + n + ".json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function (e) { if (n === "hours") throw e; return null; }); })).then(function (m) {
+    IDX = m[0]; AHEAD = m[1]; HOURS = IDX.layers.expected;
+    if (!AHEAD || !AHEAD.hours.some(function (x) { return ms(x[0]) > Date.now(); })) { ST.tab = "check"; $("tabs").hidden = true; }   // no forecast to show
+    fit(); look(); current(); $(globe() ? "zfit" : "zus").click(); load();
+  }).catch(function () { $("lede").textContent = "The maps could not be loaded. Reload the page to try again."; });
   fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
     GEO = { land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; B.z = 0; draw();
   });

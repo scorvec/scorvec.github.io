@@ -197,11 +197,11 @@ GUIDES = [
     ),
     dict(
         slug="aviation",
-        title="Was the turbulence forecast? How reports are set against the model",
+        title="Turbulence forecast: how it is made and judged",
         page="/aviation.html",
-        name="turbulence reports page",
-        desc="How aircraft reports of turbulence are set against the forecast: pilot reports and measured EDR, what counts as "
-        "expected or a surprise, why there is no false alarm rate, the forecast index and the likely causes.",
+        name="turbulence forecast page",
+        desc="How the clear-air turbulence forecast is made and judged: the IFS and HRRR indices, what the shades mean out to 48 "
+        "hours, pilot reports and measured EDR, what counts as expected or a surprise, and the likely causes.",
     ),
     dict(
         slug="snow",
