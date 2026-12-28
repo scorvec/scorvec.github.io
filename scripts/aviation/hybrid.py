@@ -48,8 +48,8 @@ MANY = 64  # hours of them the sky is taken from
 
 
 def matched(ifs, hrrr):
-    """The reports both models have, clear of storms: the HRRR's rows, the names of the IFS's
-    indices, their ranks with those of FINE behind, and the rank of `orog`."""
+    """The reports both models have, clear of storms: the IFS's rows, the names of its indices, their
+    ranks with those of FINE behind, and the rank of `orog`."""
     import score as S
 
     one, two = (S.load(d, (E.LOWEST, 600)) for d in (ifs, hrrr))
@@ -63,7 +63,7 @@ def matched(ifs, hrrr):
     a, b = a[fair], b[fair]
     pick = [two[1].index(f"{n}_max") for n in FINE]
     x = np.hstack([one[2][a], two[2][b][:, pick]])
-    return {n: v[b] for n, v in two[0].items()}, one[1], x, two[2][b, two[1].index("orog")]
+    return {n: v[a] for n, v in one[0].items()}, one[1], x, two[2][b, two[1].index("orog")]
 
 
 def table(folder, names):
