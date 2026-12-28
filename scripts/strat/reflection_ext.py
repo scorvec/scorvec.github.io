@@ -365,6 +365,10 @@ def live(a) -> int:
     sheet(doc, z10, v, found, out / f"{a.model}_reflection_vortex.webp")
     data.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
     print(json.dumps(doc))
+    if a.model == "aifssubs":
+        import reflection_response
+
+        reflection_response.draw(doc, first, a.npz.parent, out)
     return 0
 
 

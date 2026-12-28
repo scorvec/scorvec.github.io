@@ -269,6 +269,9 @@
 <template id="about-chance">
 <p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2 and ARCO-ERA5) &middot; ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), 101 members run here each day &middot; GEFS reforecast 2000&ndash;2019 (NOAA, AWS Open Data) &middot; updated each 00/12Z cycle and with each 06/18Z GEFS run</p>
 </template>
+<template id="about-members">
+<p class="chart-sources">AIFS-SUBS v0.1 (ECMWF&rsquo;s weights, CC&nbsp;BY&nbsp;4.0), the latest run and past forecasts started from ERA5 &middot; ERA5 (Copernicus Climate Change Service; WeatherBench&nbsp;2)</p>
+</template>
 <template id="about-after">
 <p class="chart-sources">Messori, G., Kretschmer, M., Lee, S.&nbsp;H. and Wendt, V. (2022), Stratospheric downward wave reflection events modulate North American weather regimes and cold spells, <i>Weather Clim. Dynam.</i> 3, 1215&ndash;1236, and their corrigendum (2024) &middot; ERA5 daily fields, 1.5&deg; (Copernicus Climate Change Service; WeatherBench&nbsp;2) &middot; built once from the record since 1959</p>
 </template>
@@ -307,7 +310,7 @@
   });
 })();
 </script>
-<script src="/assets/strat_nav.js?v=eccdc12d22"></script>
+<script src="/assets/strat_nav.js?v=72aeb14f4f"></script>
 <script>
 window.STAGE = {
   guide: "/guides/reflection.html", groups: STRAT_NAV.groups("reflection"), oneList: true, many: 5,
@@ -317,6 +320,8 @@ window.STAGE = {
     vortex: { label: "Each member's vortex", a: { label: "Model", items: [["aifssubs", "AIFS-SUBS"], ["gefs", "GEFS"]] },
               img: function (a) { a = a || "aifssubs"; return "/assets/" + a + "/" + a + "_reflection_vortex.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
     index: { label: "Reflection index, every ensemble", img: function () { return "/assets/sst/reflection_index.webp"; }, bust: "hourly", fit: false, about: "about-chance" },
+    members: { label: "What the members with an event do next", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
+               img: function (a) { return "/assets/aifssubs/aifssubs_reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-members" },
     after: { label: "After past events, observed", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
              img: function (a) { return "/assets/sst/reflection_after_" + (a || "z500") + ".webp"; }, bust: "hourly", fit: false, about: "about-after" },
     model: { label: "The stratosphere's effect, in the model", a: { label: "Map", items: [["z500", "500 hPa height"], ["slp", "Sea-level pressure"], ["t2m", "2 m temperature"]] },
