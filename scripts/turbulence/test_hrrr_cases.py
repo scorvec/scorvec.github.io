@@ -35,7 +35,7 @@ def test_cell():
     from pyproj import Proj
 
     q = Proj(proj="lcc", lat_1=38.5, lat_2=38.5, lat_0=38.5, lon_0=-97.5, R=H.R)
-    x0, y0 = q(H.LON1, H.LAT1)
+    x0, y0 = q(H.US.lon, H.US.lat)
     x, y = q(-104.7, 39.8)
     assert np.allclose(H.cell(39.8, -104.7), ((y - y0) / 3000, (x - x0) / 3000), atol=1e-3)
     assert H.inside(39.8, -104.7) and not H.inside(60.0, -150.0)
