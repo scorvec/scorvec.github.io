@@ -2,6 +2,7 @@
 """The polar vortex before 1959: heights of two reanalyses that reach back past the satellites.
 
     python early_vortex.py era5 --first 1941 --last 1943 --out early   # winters (November to March), 00 UTC
+    python early_vortex.py era5 --season rest --first 1941 --last 1943 --out early   # April to October of the same years
     python early_vortex.py jra3q --first 1948 --last 1957 --out early  # calendar years, monthly means
 
   era5    ERA5 from its public copy on Google Cloud, 37 levels at 0.25 degrees: the zonal-mean height by latitude, the first
@@ -10,7 +11,7 @@
   jra3q   the Japan Meteorological Agency's JRA-3Q monthly means at 1.25 degrees (NCAR Geoscience Data Exchange, d640002),
           the zonal-mean height by latitude and level
 
-Heights in metres, pressure in hPa. One file per winter or year.
+Heights in metres, pressure in hPa. One file per winter, rest of a year or year.
 """
 
 from __future__ import annotations
@@ -68,17 +69,25 @@ def era5_day(ds: xr.Dataset, day: pd.Timestamp) -> dict[str, np.ndarray]:
     return out
 
 
-def era5(first: int, last: int, out: Path) -> None:
+def era5(first: int, last: int, out: Path, season: str) -> None:
     ds = xr.open_zarr(ARCO, chunks=None, storage_options={"token": "anon"})
     lat = ds.latitude.values
     grid = {"level": ds.level.values, "zonal_lat": lat[lat >= SOUTH][::4]}
-    for winter in range(first, last + 1):
-        days = pd.date_range(f"{winter - 1}-11-01", f"{winter}-03-31")
+    for year in range(first, last + 1):
+        winter = season == "winter"
+        days = pd.date_range(
+            *((f"{year - 1}-11-01", f"{year}-03-31") if winter else (f"{year}-04-01", f"{year}-10-31"))
+        )
         with ThreadPoolExecutor(WORKERS) as pool:
             rows = list(pool.map(lambda d: era5_day(ds, d), days))
         fields = {k: np.stack([r[k] for r in rows]) for k in rows[0]}
-        np.savez_compressed(out / f"era5_{winter}.npz", time=days.values.astype("datetime64[D]"), **grid, **fields)
-        print(winter, len(days), "days", flush=True)
+        np.savez_compressed(
+            out / f"era5_{'' if winter else 'rest_'}{year}.npz",
+            time=days.values.astype("datetime64[D]"),
+            **grid,
+            **fields,
+        )
+        print(year, len(days), "days", flush=True)
 
 
 def jra_month(month: pd.Timestamp) -> tuple[np.ndarray, ...] | None:
@@ -105,7 +114,7 @@ def jra_month(month: pd.Timestamp) -> tuple[np.ndarray, ...] | None:
     raise OSError(f"{month:%Y-%m}: not served in {TRIES} tries")
 
 
-def jra3q(first: int, last: int, out: Path) -> None:
+def jra3q(first: int, last: int, out: Path, _season: str) -> None:
     for year in range(first, last + 1):
         months = [m for m in pd.date_range(f"{year}-01-01", periods=12, freq="MS") if m.month in (1, 2, 3, 11, 12)]
         got = {m: v for m in months if (v := jra_month(m)) is not None}
@@ -125,10 +134,11 @@ def main() -> None:
     ap.add_argument("source", choices=("era5", "jra3q"))
     ap.add_argument("--first", type=int, required=True)
     ap.add_argument("--last", type=int, required=True)
+    ap.add_argument("--season", choices=("winter", "rest"), default="winter")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    {"era5": era5, "jra3q": jra3q}[a.source](a.first, a.last, a.out)
+    {"era5": era5, "jra3q": jra3q}[a.source](a.first, a.last, a.out, a.season)
 
 
 if __name__ == "__main__":

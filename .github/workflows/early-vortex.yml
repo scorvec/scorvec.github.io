@@ -1,9 +1,15 @@
 name: Polar vortex before 1959 (static reference)
 
-# Heights of ERA5 (winters 1941-1961, daily) and JRA-3Q (1947 on, monthly) for the polar vortex before the satellites
+# Heights of ERA5 (1941-1961, daily) and JRA-3Q (1947 on, monthly) for the polar vortex before the satellites
 # (scripts/strat/early_vortex.py). Kept as one artifact; nothing is committed. Dispatch only.
 on:
   workflow_dispatch:
+    inputs:
+      season:
+        description: "ERA5 months: November to March (with JRA-3Q), or the rest of the year"
+        type: choice
+        options: [winter, rest]
+        default: winter
 
 permissions:
   contents: read
@@ -40,7 +46,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install --quiet numpy pandas xarray dask zarr gcsfs netCDF4
-      - run: python -W ignore scripts/strat/early_vortex.py ${{ matrix.part }} --out early
+      - run: python -W ignore scripts/strat/early_vortex.py ${{ matrix.part }} --season ${{ inputs.season }} --out early
+        if: ${{ inputs.season == 'winter' || startsWith(matrix.part, 'era5') }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -61,6 +68,6 @@ jobs:
       - run: ls early | wc -l
       - uses: actions/upload-artifact@v7
         with:
-          name: early-vortex
+          name: early-vortex-${{ inputs.season }}
           path: early
           retention-days: 90
