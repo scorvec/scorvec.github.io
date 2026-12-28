@@ -44,7 +44,7 @@ def test_fine_part():
         k = np.searchsorted(E.edges(), fl, side="right") - 1
         b = min(int(h // H.BAND), H.BANDS - 1)
         want[k] = max(want[k], E.total(v, BLEND["fine"][:, b], half))
-        waves[k] = max(waves[k], E.rarity(np.interp(every["wsd"], BLEND["wsd"][b], E.QUANTILES, left=0.0)))
+        waves[k] = max(waves[k], E.rarity(np.interp(every["flux"], BLEND["flux"][b], E.QUANTILES, left=0.0)))
     assert np.allclose(got, want, atol=0.15), (got, want)
     assert np.allclose(strong, waves, atol=0.1), (strong, waves)
 
@@ -56,12 +56,15 @@ def test_wave():
     assert (np.diff(low) > 0).all() and (high > low).all()
 
 
-def test_ranges():
-    """a cell counts to 100 km from ground above 8,000 ft, and no lower peak does"""
-    ground = np.zeros((101, 101))
-    ground[50, 50], ground[5, 5] = 2500.0, 2400.0
-    got = Y.ranges(ground)
-    assert got[50, 50 + 33] and not got[50, 50 + 34] and not got[5, 5]
+def test_reached():
+    """ground above 8,000 ft reaches 400 km downwind and 100 km across or against the wind, and no lower peak does"""
+    ground = np.zeros((401, 401))
+    ground[200, 200], ground[20, 380] = 2500.0, 2400.0
+    j = np.array([200, 200, 200, 200, 233, 236, 20])
+    i = np.array([330, 338, 167, 164, 200, 200, 385])
+    got = Y.reached(ground, j, i, np.full(7, 20.0), np.zeros(7))
+    assert list(got) == [True, False, True, False, True, False, False]
+    assert list(Y.reached(ground, j, i, np.zeros(7), np.full(7, 20.0))[:6]) == [False, False, True, False, True, True]
 
 
 def test_between():

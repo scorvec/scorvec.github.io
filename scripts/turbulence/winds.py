@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The HRRR's wind over the mountains at the hours of a run of "Turbulence cases".
 
-At the levels LEVEL, some 5 and 7.5 km high over the ranges, as the mean of 17 x 17 cells (51 km), in m/s.
+At the levels LEVEL, some 5 and 7.5 km high over the ranges, as the mean of 17 x 17 cells (51 km), in m/s. The fit of
+the mountain waves in scripts/aviation/hybrid.py takes the first.
 
     python scripts/turbulence/winds.py CASES OUT.npz      hours; u and v (hour, level, y, x)
 """
