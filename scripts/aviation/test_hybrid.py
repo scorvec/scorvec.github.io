@@ -57,9 +57,9 @@ def test_wave():
 
 
 def test_reached():
-    """ground above 8,000 ft reaches 400 km downwind and 100 km across or against the wind, and no lower peak does"""
+    """ground above 7,000 ft reaches 400 km downwind and 100 km across or against the wind, and no lower peak does"""
     ground = np.zeros((401, 401))
-    ground[200, 200], ground[20, 380] = 2500.0, 2400.0
+    ground[200, 200], ground[20, 380] = 2200.0, 2100.0
     j = np.array([200, 200, 200, 200, 233, 236, 20])
     i = np.array([330, 338, 167, 164, 200, 200, 385])
     got = Y.reached(ground, j, i, np.full(7, 20.0), np.zeros(7))
