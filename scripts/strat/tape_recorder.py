@@ -649,25 +649,13 @@ def _pax(ax, pb, pt, km=True):
         sec.tick_params(colors=MUTED, labelsize=8.2)
 
 
-def _wrap(fig, text, y, x=0.055, size=8.6, width=None):
-    import textwrap
-
-    W = fig.get_figwidth()
-    lines = []
-    for para in text.split("\n"):
-        lines += textwrap.wrap(para, width=width or int((1 - 2 * x) * W * 14.2))
-    fig.text(x, y, "\n".join(lines), ha="left", va="bottom", fontsize=size, color=MUTED, linespacing=1.4)
-
-
 def _head(fig, title, sub, x=0.055):
-    import textwrap
-
-    W, Hh = fig.get_figwidth(), fig.get_figheight()
+    """The title and its one-line subtitle; returns the figure height left under them."""
+    Hh = fig.get_figheight()
     y = 1 - 0.28 / Hh
     fig.text(x, y, title, ha="left", va="top", fontsize=15, fontweight="bold", color=INK)
-    lines = textwrap.wrap(sub, width=int((1 - 2 * x) * W * 12.6))
-    fig.text(x, y - 0.36 / Hh, "\n".join(lines), ha="left", va="top", fontsize=9.6, color=MUTED, linespacing=1.35)
-    return y - (0.36 + 0.19 * len(lines)) / Hh
+    fig.text(x, y - 0.36 / Hh, sub, ha="left", va="top", fontsize=10, color=MUTED)
+    return y - 0.55 / Hh
 
 
 def _plt():
@@ -703,7 +691,7 @@ def _pedges(levs):
     return np.exp(np.r_[lp[0] + (lp[0] - mid[0]), mid, lp[-1] + (lp[-1] - mid[-1])])
 
 
-def fig_section(cen, V, S, levs, last_mls, fp_end, kind, clim_mean, clim_at, traj, path, subtitle_extra=""):
+def fig_section(cen, V, S, levs, last_mls, fp_end, kind, clim_mean, clim_at, traj, path):
     plt = _plt()
     import matplotlib.dates as mdates
     from matplotlib.colors import BoundaryNorm, ListedColormap
@@ -722,19 +710,12 @@ def fig_section(cen, V, S, levs, last_mls, fp_end, kind, clim_mean, clim_at, tra
     fig = plt.figure(figsize=(12.6, 7.4), dpi=130)
     if kind == "dev":
         title = "Aura MLS + GEOS FP · Tropical water-vapour tape recorder · 10°S–10°N"
-        sub = (
-            "Water vapour minus its mean over the period shown at each level, 10-day means: the dry (brown) and moist (green) "
-            "bands are written at the tropopause by the annual cycle of cold-point temperature and carried up by the "
-            "Brewer–Dobson circulation. Dashed: where a band would be if it rose at the MLS climatological ascent speed."
-        )
+        sub = "Water vapour minus its mean at each level, 10-day means. Dashed: a band rising at the usual speed."
     else:
         title = "Aura MLS + GEOS FP · Tropical water-vapour anomaly · 10°S–10°N"
-        sub = (
-            "Water vapour minus the MLS 2005–2021 seasonal climatology (before the January 2022 Hunga eruption), 10-day "
-            "means: what is different from a normal year, with the seasonal tape-recorder bands removed."
-        )
-    top = _head(fig, title, sub + subtitle_extra)
-    ax = fig.add_axes([0.065, 0.265, 0.855, top - 0.3])
+        sub = "Water vapour minus the MLS 2005–2021 normal for the time of year, 10-day means."
+    top = _head(fig, title, sub)
+    ax = fig.add_axes([0.065, 0.2, 0.855, top - 0.245])
     te = _edges_time(cen)
     Zm = np.ma.masked_invalid(Z)
     cf = ax.pcolormesh(te, _pedges(levs), Zm.T, cmap=cmap, norm=norm, shading="flat")
@@ -748,9 +729,8 @@ def fig_section(cen, V, S, levs, last_mls, fp_end, kind, clim_mean, clim_at, tra
     loc = mdates.MonthLocator(bymonth=(1, 4, 7, 10))
     ax.xaxis.set_major_locator(loc)
     ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
-    # source strip under the section
-    # below the date labels (at 0.228 the strip covered them: "Oct", "2024", "Apr" half hidden; 2026-10-08 sweep)
-    sx = fig.add_axes([0.065, 0.205, 0.855, 0.014])
+    # source strip under the section, below the date labels
+    sx = fig.add_axes([0.065, 0.135, 0.855, 0.014])
     sx.set_xlim(te[0], te[-1])
     sx.axis("off")
     colors = {2: NAVY, 1: "#9fb3c8", 3: SIENNA}
@@ -763,33 +743,24 @@ def fig_section(cen, V, S, levs, last_mls, fp_end, kind, clim_mean, clim_at, tra
         1.005,
         "last MLS day ",
         transform=ax.get_xaxis_transform(),
-        fontsize=8.2,
+        fontsize=9,
         color=MUTED,
         va="bottom",
         ha="right",
     )
-    cax = fig.add_axes([0.35, 0.112, 0.3, 0.016])
+    cax = fig.add_axes([0.35, 0.045, 0.3, 0.016])
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal", ticks=lv, extend="both")
     cb.outline.set_visible(False)
-    cb.ax.tick_params(labelsize=8.2, colors=INK)
+    cb.ax.tick_params(labelsize=9, colors=INK)
     cb.ax.xaxis.set_label_position("top")
-    cb.set_label("drier ← ppmv → moister", fontsize=9, color=INK, labelpad=3)
-    fig.text(0.065, 0.176, "strip: ", fontsize=8.2, color=MUTED, va="center")
+    cb.set_label("drier ← ppmv → moister", fontsize=10, color=INK, labelpad=3)
     for x, s, lab in (
-        (0.098, 2, "Aura MLS measured"),
-        (0.215, 1, "MLS, filled across the radiometer's off weeks"),
-        (0.47, 3, f"GEOS FP on the MLS scale, to {fp_end:%b %-d}"),
+        (0.065, 2, "Aura MLS measured"),
+        (0.235, 1, "MLS, filled across the radiometer's off weeks"),
+        (0.58, 3, f"GEOS FP on the MLS scale, to {fp_end:%b %-d}"),
     ):
-        fig.patches.append(plt.Rectangle((x, 0.170), 0.012, 0.012, transform=fig.transFigure, color=colors[s]))
-        fig.text(x + 0.016, 0.176, lab, fontsize=8.2, color=INK, va="center")
-    _wrap(
-        fig,
-        "Aura MLS v6 (NASA JPL / GES DISC), 10°S–10°N daily means of screened profiles; its 190-GHz radiometer has "
-        "run about one week a month since May 2024 and about four days a month since early 2026, so the recent MLS "
-        "record is monthly snapshots. GEOS FP (NASA GMAO) does not assimilate stratospheric water vapour; it is used "
-        "only after the last MLS day, shifted onto the MLS scale by their mean difference over the 60 days before it.",
-        0.012,
-    )
+        fig.patches.append(plt.Rectangle((x, 0.099), 0.012, 0.012, transform=fig.transFigure, color=colors[s]))
+        fig.text(x + 0.016, 0.105, lab, fontsize=9, color=INK, va="center")
     _save(fig, path)
 
 
@@ -809,34 +780,34 @@ def fig_record(cen, V, S, levs, clim_at, path, last_mls):
     top = _head(
         fig,
         f"Aura MLS · Tropical water-vapour anomaly, {cen[0]:%Y}–{last_mls:%Y} · 10°S–10°N",
-        "Monthly means minus the 2005–2021 seasonal climatology, 100 to 3 hPa. Dry and moist anomalies enter at the "
-        "tropopause (set by cold-point temperature, ENSO and the QBO) and rise; the Hunga eruption (15 January 2022) "
-        "put about 150 Tg of water directly into the stratosphere.",
+        "Monthly means minus the 2005–2021 normal for the time of year, 100 to 3 hPa.",
     )
-    ax = fig.add_axes([0.065, 0.2, 0.855, top - 0.235])
+    ax = fig.add_axes([0.065, 0.165, 0.855, top - 0.21])
     te = _edges_time(cen)
     cf = ax.pcolormesh(te, _pedges(levs), np.ma.masked_invalid(Z).T, cmap=cmap, norm=norm, shading="flat")
     _pax(ax, 100, levs[-1])
     _style(ax)
     ax.grid(False)
     ax.axvline(pd.Timestamp("2022-01-15"), color=INK, lw=0.8, ls=":")
-    ax.text(pd.Timestamp("2022-01-15"), 1.005, " Hunga", transform=ax.get_xaxis_transform(), fontsize=8.2, color=MUTED)
+    ax.text(
+        pd.Timestamp("2022-01-15"),
+        1.005,
+        " Hunga",
+        transform=ax.get_xaxis_transform(),
+        fontsize=9,
+        color=MUTED,
+        va="bottom",
+    )
     ax.xaxis.set_major_locator(mdates.YearLocator(2))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
     ax.xaxis.set_minor_locator(mdates.YearLocator(1))
     ax.set_xlim(te[0], te[-1])
-    cax = fig.add_axes([0.35, 0.10, 0.3, 0.018])
+    cax = fig.add_axes([0.35, 0.05, 0.3, 0.018])
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal", ticks=lv, extend="both")
     cb.outline.set_visible(False)
-    cb.ax.tick_params(labelsize=8.2, colors=INK)
+    cb.ax.tick_params(labelsize=9, colors=INK)
     cb.ax.xaxis.set_label_position("top")
-    cb.set_label("drier ← ppmv → moister", fontsize=9, color=INK, labelpad=3)
-    _wrap(
-        fig,
-        "Aura MLS v6 (NASA JPL / GES DISC), screened per the v6 data-quality document; months with fewer than 2 "
-        "measured days are left blank (since May 2024 the radiometer runs only a few days a month).",
-        0.015,
-    )
+    cb.set_label("drier ← ppmv → moister", fontsize=10, color=INK, labelpad=3)
     _save(fig, path)
 
 
@@ -849,11 +820,9 @@ def fig_ascent(levs, clim_w, clim_se, clim_sd, n_years, cur, cur_se, cur_end, fp
     top = _head(
         fig,
         "Aura MLS · Ascent speed of the tape recorder vs the Brewer–Dobson w* · tropics",
-        "The ascent speed is the slope of the bands: the height gained per day by the phase of the annual cycle "
-        "(time of the moist maximum at each level, from an annual harmonic fitted over 12 months). It is compared "
-        "with the residual vertical velocity w* of the site's Brewer–Dobson product.",
+        "Height gained per day by the annual cycle's moist maximum, against the residual vertical velocity w*.",
     )
-    ax = fig.add_axes([0.065, 0.32, 0.36, top - 0.36])
+    ax = fig.add_axes([0.065, 0.36, 0.36, top - 0.4])
     _style(ax)
     p = np.array(levs)
     t95 = SS.t.ppf(0.975, n_years - 1)  # the mean of n_years yearly values
@@ -915,20 +884,12 @@ def fig_ascent(levs, clim_w, clim_se, clim_sd, n_years, cur, cur_se, cur_end, fp
     ax.set_yticks([100, 70, 50, 40, 30])
     ax.set_yticklabels(["100", "70", "50", "40", "30"])
     ax.set_xlim(0, 0.85)
-    ax.set_xlabel("ascent speed, mm/s", fontsize=9.2, color=INK)
-    ax.set_ylabel("hPa", fontsize=9.2, color=INK)
+    ax.set_xlabel("ascent speed, mm/s", fontsize=10, color=INK)
+    ax.set_ylabel("hPa", fontsize=10, color=INK)
     ax.set_title("profile", loc="left", fontsize=11, fontweight="bold", color=INK)
     ax.set_xlim(0, 0.6)
-    ax.legend(
-        fontsize=8.0,
-        frameon=False,
-        loc="upper left",
-        bbox_to_anchor=(-0.02, -0.1),
-        ncol=2,
-        handlelength=2.0,
-        columnspacing=1.2,
-    )
-    ax2 = fig.add_axes([0.52, 0.32, 0.45, top - 0.36])
+    ax.legend(fontsize=9, frameon=False, loc="upper left", bbox_to_anchor=(-0.02, -0.17), handlelength=2.0)
+    ax2 = fig.add_axes([0.52, 0.36, 0.45, top - 0.4])
     _style(ax2)
     for lab, key, col in (("83–46 hPa", "low", NAVY), ("46–26 hPa", "high", "#5a78b4")):
         ys = sorted(yr[key])
@@ -948,7 +909,7 @@ def fig_ascent(levs, clim_w, clim_se, clim_sd, n_years, cur, cur_se, cur_end, fp
                 capsize=3,
                 label="12 months to the last MLS day" if key == "low" else None,
             )
-    ax2.set_ylabel("ascent speed, mm/s", fontsize=9.2, color=INK)
+    ax2.set_ylabel("ascent speed, mm/s", fontsize=10, color=INK)
     import house
     from matplotlib.ticker import MaxNLocator
 
@@ -957,43 +918,23 @@ def fig_ascent(levs, clim_w, clim_se, clim_sd, n_years, cur, cur_se, cur_end, fp
         "layer means by year (shading: 2005–2021 mean ± 1 sd)", loc="left", fontsize=11, fontweight="bold", color=INK
     )
     ax2.legend(
-        fontsize=8.2, frameon=True, framealpha=0.9, edgecolor="none", loc="upper left", ncol=1
+        fontsize=9, frameon=True, framealpha=0.9, edgecolor="none", loc="upper left", ncol=1
     )  # readable over the lines
     house.legend_room(ax2)
-    s, h = stats["low"], stats["high"]
-    hi_txt = (
-        f"46–26 hPa: {h['clim_mean']:.2f} (±{h['clim_sd']:.2f}); last 12 months {h['current']:.2f} ± "
-        f"{1.96 * h['current_se']:.2f}, {'significantly ' + ('faster' if h['z'] > 0 else 'slower') if h['p'] < 0.05 else 'not significantly different'} "
-        f"({pfmt(h['p'])}). "
-        if h.get("current") is not None
-        else ""
-    )
-    txt = (
-        f"83–46 hPa (17.5–21.5 km): 2005–2021 mean {s['clim_mean']:.2f} mm/s (single years ±{s['clim_sd']:.2f}); "
-        + (
-            f"last 12 months {s['current']:.2f} ± {1.96 * s['current_se']:.2f}, "
-            f"{'significantly ' + ('faster' if s['z'] > 0 else 'slower') if s['p'] < 0.05 else 'not significantly different'} "
-            f"(z = {s['z']:+.1f}, {pfmt(s['p'])}). "
-            if s.get("current") is not None
-            else ""
+    # the last 12 months against the single years, a line per layer under the panel
+    lines = ["Last 12 months against 2005–2021:"]
+    for name, key in (("83–46 hPa", "low"), ("46–26 hPa", "high")):
+        st = stats[key]
+        if st.get("current") is not None:
+            how = ("faster" if st["z"] > 0 else "slower") if st["p"] < 0.05 else "not significant"
+            lines.append(
+                f"{name}: {st['current']:.2f} ± {1.96 * st['current_se']:.2f} vs {st['clim_mean']:.2f} mm/s, "
+                f"{how} ({pfmt(st['p'])})"
+            )
+    if len(lines) > 1:
+        ax2.text(
+            0.0, -0.19, "\n".join(lines), transform=ax2.transAxes, fontsize=10, color=INK, va="top", linespacing=1.6
         )
-        + hi_txt
-        + (
-            f"MERRA-2 w* at 70 hPa {wref['merra2_dc_70']['annual']:.2f} mm/s (annual mean {wref['merra2_dc_70']['years']}, "
-            f"mean over the turnaround latitudes, ~±25–35°)"
-            if "merra2_dc_70" in wref
-            else ""
-        )
-        + (
-            f"; GEOS FP over the last 30 days {wref['bdc_dc_70']['geosfp_30d']:.2f} by downward control and "
-            f"{wref.get('geosfp_direct_70', float('nan')):.2f} from the analysed ω*. "
-            if "bdc_dc_70" in wref
-            else ". "
-        )
-        + "The tape recorder moves with w* plus vertical mixing into the tropical pipe, and published comparisons find it "
-        "a little faster than reanalysis w* (Brehon et al. 2026: 0.21–0.33 mm/s, slowest near 50 hPa)."
-    )
-    _wrap(fig, txt, 0.012)
     _save(fig, path)
 
 
@@ -1005,13 +946,10 @@ def fig_entry(mls, fpq_adj, fpt, clim_at, t0, last_mls, fp_end, stats, tstats, p
     top = _head(
         fig,
         "Aura MLS + GEOS FP · Water vapour entering the stratosphere · 10°S–10°N",
-        "The entry value is set by the coldest point of the tropical tropopause: colder air holds less water. "
-        "MLS measured days (dots) and their 30-day means, GEOS FP on the MLS scale after the last MLS day (and on "
-        "the days without MLS inside the tested 30 days), against the MLS 2005–2021 normal and its 10–90 % range of "
-        "30-day means; bottom, GEOS FP's 100 hPa temperature.",
+        "30-day means against the MLS 2005–2021 normal; dots: MLS measured days. Bottom: GEOS FP's 100 hPa temperature.",
     )
     gs = fig.add_gridspec(
-        3, 1, height_ratios=[1, 1, 0.75], hspace=0.5, left=0.065, right=0.975, top=top - 0.075, bottom=0.14
+        3, 1, height_ratios=[1, 1, 0.75], hspace=0.62, left=0.065, right=0.975, top=top - 0.115, bottom=0.07
     )
     days = pd.date_range(t0, fp_end)
     lead = pd.date_range(t0 - pd.Timedelta(days=29), fp_end)  # the normal as the same trailing 30-day mean
@@ -1042,14 +980,14 @@ def fig_entry(mls, fpq_adj, fpt, clim_at, t0, last_mls, fp_end, stats, tstats, p
             ax.plot(fr.index, fr.values, color=SIENNA, lw=2.0, label="GEOS FP on the MLS scale, 30-day mean")
         ax.axvline(last_mls, color=MUTED, lw=0.8, ls=":")
         ax.set_xlim(days[0], days[-1])
-        ax.set_ylabel("ppmv", fontsize=9, color=INK)
+        ax.set_ylabel("ppmv", fontsize=10, color=INK)
         sig = f"significant at 5 %, {pfmt(st['p'])}" if st["p"] < 0.05 else f"not significant, {pfmt(st['p'])}"
         ax.set_title(f"{L:g} hPa", loc="left", fontsize=12, fontweight="bold", color=INK)
         ax.set_title(
             f"30 days to {st['window'][1]} ({st['source']}): {st['value']:.2f} ppmv vs normal {st['normal']:.2f} "
             f"({st['anom']:+.2f}, {sig})",
             loc="right",
-            fontsize=9.6,
+            fontsize=10,
             color=INK,
         )
         ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 4, 7, 10)))
@@ -1057,11 +995,13 @@ def fig_entry(mls, fpq_adj, fpt, clim_at, t0, last_mls, fp_end, stats, tstats, p
         if i == 0:
             fig.legend(
                 *ax.get_legend_handles_labels(),
-                fontsize=8.4,
+                fontsize=9,
                 frameon=False,
                 ncol=4,
                 loc="upper left",
-                bbox_to_anchor=(0.06, top - 0.005),
+                bbox_to_anchor=(0.055, top - 0.005),
+                columnspacing=1.0,
+                handlelength=1.8,
             )
     ax = fig.add_subplot(gs[2])
     _style(ax)
@@ -1076,23 +1016,17 @@ def fig_entry(mls, fpq_adj, fpt, clim_at, t0, last_mls, fp_end, stats, tstats, p
     ax.fill_between(ta.index, 0, ta.values, where=ta.values < 0, color="#5a78b4", lw=0, interpolate=True)
     ax.axhline(0, color="#9aa1a9", lw=0.8)
     ax.set_xlim(days[0], days[-1])
-    ax.set_ylabel("K", fontsize=9, color=INK)
+    ax.set_ylabel("K", fontsize=10, color=INK)
     ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 4, 7, 10)))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
     ax.set_title(
-        "GEOS FP 100 hPa temperature anomaly, 15-day running mean (its own 2018–2025 normal)",
+        "GEOS FP 100 hPa temperature anomaly, 15-day mean",
         loc="left",
-        fontsize=11,
+        fontsize=12,
         fontweight="bold",
         color=INK,
     )
-    _wrap(
-        fig,
-        tstats["text"] + " Significance: t test of the 30-day mean against the MLS year-to-year spread of 30-day means "
-        "for the same dates (2005–2021, the normal's own sampling error included) plus, for the GEOS FP days, its hindcast error on the MLS scale "
-        f"({tstats['rmse100']:.2f} ppmv at 100 hPa, {tstats['rmse70']:.2f} at 70 hPa, rms of monthly means).",
-        0.012,
-    )
+    ax.set_title(f"last 30 days: {tstats['last30']:+.2f} K", loc="right", fontsize=10, color=INK)
     _save(fig, path)
 
 
@@ -1342,12 +1276,6 @@ def render(mls, fpq, fpt, out):
     tv = r_ * np.sqrt((neff - 2) / (1 - r_**2))
     p_r = float(2 * SS.t.sf(abs(tv), neff - 2))
     t30 = float(ta[ta.index > fpt.index.max() - pd.Timedelta(days=30)].mean())
-    ttext = (
-        f"Monthly 100 hPa water (MLS) against GEOS FP's 100 hPa temperature, {j[ok][0]:%Y-%m}–{j[ok][-1]:%Y-%m}: "
-        f"r = {r_:.2f}, {slope:+.2f} ppmv per K ({'significant' if p_r < 0.05 else 'not significant'}, "
-        f"{'p < 0.001' if p_r < 0.001 else f'p = {p_r:.3f}'}, "
-        f"autocorrelation-adjusted). Last 30 days of GEOS FP: {t30:+.2f} K."
-    )
     fig_entry(
         m2,
         fadj,
@@ -1357,7 +1285,7 @@ def render(mls, fpq, fpt, out):
         last_mls,
         fp_end,
         estats,
-        {"series": ta_d, "text": ttext, "rmse100": sd30[100.0], "rmse70": sd30[70.0]},
+        {"series": ta_d, "last30": t30},
         out / "tape_entry.webp",
         sd_doy,
     )

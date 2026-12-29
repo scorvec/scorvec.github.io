@@ -379,7 +379,7 @@ window.STAGE = {
           frame: function (a) { if (a !== "aifssubs" && a !== "gefs") return null; return "sst_anim.html?embed=1&manifest=bdc_" + a + "_manifest.json&region=bdc_" + a; },
           img: function (a) { return "assets/sst/bdc_dc_" + (a === "sec" ? "section" : "upwelling") + ".webp"; }, bust: "hourly", about: "about-bdc", fit: false,
           cap: function (a) { return a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here), trailing 7-day means, planetary waves 1–3; not yet verified." : a === "gefs" ? "GEFS, trailing 7-day means, planetary waves 1–3; not yet verified."
-                                      : a === "sec" ? "30-day mean; shaded only where significant." : "GEOS FP analyses and forecast against the MERRA-2 range."; }},
+                                      : a === "sec" ? "30-day mean; green outline: significant." : "GEOS FP analyses and forecast against the MERRA-2 range."; }},
   aoa: {label: "Age of stratospheric air (MERRA-2 GMI)", a: {label: "View", items: [["clim","Climatology"],["cycle","Seasonal cycle"],["trend","Trend"],["enso","ENSO"],["qbo","QBO"]]},
           b: function (a) { return a === "clim" ? {label: "Season", items: [["ann","Annual"],["djf","DJF"],["mam","MAM"],["jja","JJA"],["son","SON"]]}
                                  : a === "trend" ? {label: "Period", items: [["all","1980–2019"],["p04","2004–2019"]]} : null; },

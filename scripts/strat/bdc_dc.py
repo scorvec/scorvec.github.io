@@ -87,7 +87,7 @@ STATISTICS (the site rule: every claim states its test).
   year-to-year variance of 30-day means (estimate clipped at 0 plus one standard error - conservative), the normal's
   standard error, and the overlap offset's. Band = MERRA-2 10-90 % range of a 30-day mean of daily values from the same
   variance model. Section: the same z-test per point, Benjamini-Hochberg false-discovery rate 10 % over 100-1 hPa and
-  15-80 deg; only passing points are shaded.
+  15-80 deg; the whole difference is shaded and the passing points are outlined.
 
 USAGE (run manually; nothing here writes into assets/ or commits)
     python bdc_dc.py clim                        # MERRA-2 climatology from the archive on disk (~15 s)
@@ -1043,7 +1043,7 @@ def trailing_normal(C, key, days, nm):
 YLIM = {"F70": (0, 12), "F100": (0, 18)}  # fixed scales; the top steps up by 2 only if a line needs it
 
 
-def fig_upwelling(C, an, fc, cyc, stats, notes, off, nm, path):
+def fig_upwelling(C, an, fc, cyc, stats, off, nm, path):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -1060,7 +1060,7 @@ def fig_upwelling(C, an, fc, cyc, stats, notes, off, nm, path):
     t1 = fc.index.max() + pd.Timedelta(days=1)
     days = pd.date_range(t0 - pd.Timedelta(days=1), t1, freq="D")
     fig = plt.figure(figsize=(12.4, 7.9), dpi=130)
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.55, 1], hspace=0.28, left=0.058, right=0.978, top=0.88, bottom=0.135)
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.55, 1], hspace=0.28, left=0.058, right=0.978, top=0.88, bottom=0.065)
     for i, (key, lev) in enumerate((("F70", 70), ("F100", 100))):
         ax = fig.add_subplot(gs[i])
         _style(ax)
@@ -1114,7 +1114,7 @@ def fig_upwelling(C, an, fc, cyc, stats, notes, off, nm, path):
                 0.035,
                 "forecast →",
                 transform=ax.get_xaxis_transform(),
-                fontsize=8.5,
+                fontsize=9.5,
                 color=MUTED,
                 va="bottom",
             )
@@ -1137,7 +1137,6 @@ def fig_upwelling(C, an, fc, cyc, stats, notes, off, nm, path):
         color=MUTED,
         va="top",
     )
-    fig.text(0.058, 0.018, notes, fontsize=8.8, color=MUTED, va="bottom", linespacing=1.45)
     house.clear(fig)
     fig.savefig(path.with_suffix(".webp"), format="webp", pil_kwargs={"quality": 90})
     fig.savefig(path.with_suffix(".png"))
@@ -1228,7 +1227,7 @@ def flow_arrows(ax, lat, p, psi, css, min_px=110, avoid_lat=9.0):
                     )
 
 
-def fig_section(C, sec, lat, cyc, off, path):
+def fig_section(C, sec, lat, path):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -1254,7 +1253,7 @@ def fig_section(C, sec, lat, cyc, off, path):
     cmap.set_under("#26345f")
     norm = BoundaryNorm(lv, cmap.N)
     fig = plt.figure(figsize=(11.6, 6.7), dpi=130)
-    ax = fig.add_axes([0.065, 0.255, 0.915, 0.60])
+    ax = fig.add_axes([0.065, 0.2, 0.915, 0.655])
     cf = ax.contourf(
         lat,
         p,
@@ -1316,28 +1315,20 @@ def fig_section(C, sec, lat, cyc, off, path):
         color=MUTED,
         va="top",
     )
-    cax = fig.add_axes([0.30, 0.178, 0.45, 0.023])  # was 0.155: its label touched the footnote
+    cax = fig.add_axes([0.38, 0.105, 0.45, 0.023])
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal", ticks=lv)
-    cb.ax.tick_params(labelsize=8.5, colors=INK)
+    cb.ax.tick_params(labelsize=9, colors=INK)
     cb.outline.set_visible(False)
-    cb.set_label("weaker ← circulation strength, % of MERRA-2 normal → stronger", fontsize=9.5, color=INK)
-    foot = (
-        f"Shading: the whole difference. Test: z per point against MERRA-2 ({len(C['years'])} years {C['years'][0]}–"
-        f"{C['years'][-1]}; day-to-day and year-to-year variance),\nfalse-discovery rate 10 % over 100–1 hPa and 15–80°."
-        + (
-            f" The GEOS FP–MERRA-2 difference measured on {off['n']} same days in 2018–19 (a seasonal fit) is removed first."
-            if off is not None
-            else ""
-        )
-        + "\n"
-        + (
-            "Green outline: significant."
-            if nsig
-            else "No point is significant: the shading is within the usual spread."
-        )
-        + " Blank: the normal circulation is too weak for a percentage."
+    cb.set_label("weaker ← % of MERRA-2 normal → stronger", fontsize=10, color=INK)
+    fig.text(
+        0.065,
+        0.115,
+        ("Green outline: significant" if nsig else "No point is significant") + "\nBlank: normal too weak for a %",
+        fontsize=9.5,
+        color=MUTED,
+        va="center",
+        linespacing=1.5,
     )
-    fig.text(0.065, 0.02, foot, fontsize=8.8, color=MUTED, va="bottom", linespacing=1.45)
     house.clear(fig)
     fig.savefig(path.with_suffix(".webp"), format="webp", pil_kwargs={"quality": 90})
     fig.savefig(path.with_suffix(".png"))
@@ -1402,10 +1393,6 @@ def render():
     cyc_t = pd.Timestamp(cyc[:8])
     X_fc, n_gw = persisted_gwd(an, GW, cyc_t, GWD_PERSIST_DAYS)
     fc, _PS_fc, _ = forecast_frame(fcf, X_fc)
-    gwd_note = (
-        f"Gravity-wave drag: GEOS FP's own analyses; the forecast holds the last {GWD_PERSIST_DAYS} days' mean drag "
-        "(GEOS FP publishes no forecast wind tendencies)."
-    )
     stats, val, nm = {}, {}, {}
     for key in ("F70", "F100"):
         nm[key] = noise_model(C, an, key)
@@ -1430,22 +1417,9 @@ def render():
             "gw_part_mean": round(float(an[f"{key}_gw"].mean()), 2),
             "ana_increment_would_add": round(float(an[f"{key}_ana"].mean()), 2),
         }
-    if off is None:
-        scale_note = "GEOS FP is not adjusted to MERRA-2 (no same-day comparison on file)."
-    else:
-        scale_note = (
-            f"GEOS FP is shifted by its same-day difference from MERRA-2 ({off['n']} days in 2018–19) fitted as a function of "
-            f"the season, over the last {WIN} days {-stats['F70']['offset_removed']:+.1f} (70 hPa) and "
-            f"{-stats['F100']['offset_removed']:+.1f} (100 hPa); the weaker gravity-wave drag averages "
-            f"{-off['F70_gw']['diff']:+.1f} / {-off['F100_gw']['diff']:+.1f}."
-        )
-    notes = (
-        gwd_note + "\n" + scale_note + "\nTest: z-test of the " + f"{WIN}-day mean against MERRA-2's day-to-day and "
-        "year-to-year variance plus the errors of the normal and of the shift."
-    )
-    fig_upwelling(C, an, fc, cyc, stats, notes, off, nm, OUT / "bdc_dc_upwelling")
+    fig_upwelling(C, an, fc, cyc, stats, off, nm, OUT / "bdc_dc_upwelling")
     sec = section_stats(C, S, an, PS_an, off, lat)
-    fig_section(C, sec, lat, cyc, off, OUT / "bdc_dc_section")
+    fig_section(C, sec, lat, OUT / "bdc_dc_section")
     js = {
         "cycle": cyc,
         "made": pd.Timestamp.utcnow().strftime("%Y-%m-%dT%H:%MZ"),
