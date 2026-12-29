@@ -13,11 +13,17 @@ A run is in a truth's window when that truth covers all five valid days. For eac
   RMSE         the root-mean-square error, untested. Wind: the vector error's
 and the same of the zonal mean over latitude and pressure (the cross-sections), tested over each section.
 
+Each pair of models is compared on the runs both windows hold (MIN_RUNS at least): the difference of their mean errors
+and of their RMSEs, the first model less the second, each tested the same way on the paired run differences (of the
+error, and of the squared error).
+
 Written to OUT (published to the frames store as assets/verification/upper/):
   <truth>_d<day>_<var><level>.png   the grids, 16-bit integers in the PNG's red and green (high and low byte,
                                     offset by 32768, PACK steps), a flag in blue (0 no value, 1 value, 2 a significant
                                     mean error), alpha 255: mean error left, RMSE right, a model to a row (MODELS)
-  <truth>_xs_<var>.json             the cross-sections
+  <truth>_d<day>_<var><level>_vs.png  the pairs' differences the same way, a pair to a row (PAIRS), the flag 2 where
+                                    the difference is significant, on both sides
+  <truth>_xs_<var>.json             the cross-sections, the models' and the pairs'
   coast.json                        coastlines and borders over the maps, lon/lat polylines (overlay)
 and the manifest assets/verification/upper.json.
 
@@ -28,6 +34,7 @@ and the manifest assets/verification/upper.json.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -45,6 +52,7 @@ MIN_RUNS = 20  # a model with fewer runs in the window is left off that truth's 
 DAYS = (1, 3, 5, 7, 10)
 TRUTHS = ("era5", "own")
 MODELS = tuple(U.MODELS)
+PAIRS = tuple(itertools.combinations(MODELS, 2))  # each compared as the first less the second
 MAP_VARS = ("z", "t", "u", "v", "wind", "q")
 # the grids' 16-bit steps (z m, t K, winds m/s, q kg/kg) and the units the page shows
 PACK = {"z": 0.1, "t": 0.01, "u": 0.01, "v": 0.01, "wind": 0.01, "q": 1e-6}
@@ -143,6 +151,21 @@ def stats(err: np.ndarray, sq: np.ndarray | None) -> tuple[np.ndarray, np.ndarra
     return mean, sig, rmse
 
 
+def versus(ea: np.ndarray, eb: np.ndarray, sqa: np.ndarray, sqb: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Two models on the runs they share (runs x cells: their errors and squared errors): the difference of the mean
+    errors and of the RMSEs, the first less the second, each with its significance, from the paired run differences."""
+    from mverify.significance import fdr
+
+    mean, p = mean_test((ea - eb).T, MIN_RUNS)
+    msig = fdr(p, FDR_Q) & np.isfinite(mean)
+    dsq = sqa - sqb
+    tested, p = mean_test(dsq.T, MIN_RUNS)
+    both = np.isfinite(dsq)  # the RMSEs over the same runs
+    rmse = [np.sqrt(np.nanmean(np.where(both, sq, np.nan), axis=0)) for sq in (sqa, sqb)]
+    diff = np.where(np.isfinite(tested), rmse[0] - rmse[1], np.nan)
+    return mean, msig, diff, fdr(p, FDR_Q) & np.isfinite(diff)
+
+
 def as_list(x: np.ndarray, decimals: int, shape: tuple) -> list:
     """Nested lists of ``x`` rounded, None where it is not finite (JSON has no NaN)."""
     r = np.round(x.astype(np.float64), decimals).reshape(shape).astype(object)
@@ -150,8 +173,9 @@ def as_list(x: np.ndarray, decimals: int, shape: tuple) -> list:
     return r.tolist()
 
 
-def to_png(rows: list[tuple[np.ndarray, np.ndarray, np.ndarray] | None], step: float, path: Path) -> None:
-    """A model to a row of [mean error | RMSE], 16-bit in red and green, the flag in blue (module docstring)."""
+def to_png(rows: list[tuple | None], step: float, path: Path) -> None:
+    """A row to each (mean error, its significance, RMSE, its significance or None for untested) as [mean error |
+    RMSE], 16-bit in red and green, the flag in blue (module docstring)."""
     from PIL import Image
 
     ny, nx = G15.shape
@@ -160,8 +184,9 @@ def to_png(rows: list[tuple[np.ndarray, np.ndarray, np.ndarray] | None], step: f
     for i, row in enumerate(rows):
         if row is None:
             continue
-        mean, sig, rmse = row
-        for j, (val, flag) in enumerate(((mean, np.where(sig, 2, 1)), (rmse, np.ones(rmse.shape, int)))):
+        mean, sig, rmse, rsig = row
+        flags = (np.where(sig, 2, 1), np.ones(rmse.shape, int) if rsig is None else np.where(rsig, 2, 1))
+        for j, (val, flag) in enumerate(zip((mean, rmse), flags)):
             v, ok = val.reshape(ny, nx), np.isfinite(val.reshape(ny, nx))
             q = (np.clip(np.round(np.where(ok, v, 0) / step), -32767, 32767) + 32768).astype(np.uint16)
             tile = img[i * ny : (i + 1) * ny, j * nx : (j + 1) * nx]
@@ -197,57 +222,96 @@ def build(a) -> None:
     have = {p.name for p in a.derived.glob("*.npz")}
     win = windows(have)
     era5 = Fields({n[9:17]: a.derived / n for n in sorted(have) if n.startswith("era5-upa_")})
-    a.out.mkdir(parents=True, exist_ok=True)
-    maps: dict[tuple, list] = {}
-    sections: dict[tuple, dict] = {}
-    used = {t: {} for t in TRUTHS}
-    for mi, m in enumerate(MODELS):
+    fcs = {}
+    for m in MODELS:
         pre = f"upa-{U.MODELS[m]}_"
-        fc = Fields({n[len(pre) : len(pre) + 10]: a.derived / n for n in sorted(have) if n.startswith(pre)})
-        for truth in TRUTHS:
-            runs = win[truth][m]
-            if len(runs) < MIN_RUNS:
-                print(f"{m} against {truth}: {len(runs)} runs, left off", flush=True)
-                continue
-            used[truth][m] = {"runs": len(runs), "first": runs[0], "last": runs[-1]}
-            for day in DAYS:
-                e = errors(fc, fc if truth == "own" else era5, runs, day, truth == "own")
-                for var in MAP_VARS:
-                    sq = e["wind_vec"] if var == "wind" else None
-                    for li, lev in enumerate(levels_of(var)):
-                        key = (truth, day, var, lev)
-                        maps.setdefault(key, [None] * len(MODELS))[mi] = stats(
-                            e[var][:, li].reshape(len(runs), -1),
-                            None if sq is None else sq[:, li].reshape(len(runs), -1),
+        fcs[m] = Fields({n[len(pre) : len(pre) + 10]: a.derived / n for n in sorted(have) if n.startswith(pre)})
+    a.out.mkdir(parents=True, exist_ok=True)
+    sections: dict[tuple, dict] = {}
+    used, paired, shares = ({t: {} for t in TRUTHS} for _ in range(3))
+    count = 0
+    for truth in TRUTHS:
+        runs = {m: win[truth][m] for m in MODELS if len(win[truth][m]) >= MIN_RUNS}
+        for m in MODELS:
+            if m in runs:
+                used[truth][m] = {"runs": len(runs[m]), "first": runs[m][0], "last": runs[m][-1]}
+                print(f"{m} against {truth}: {len(runs[m])} runs, {runs[m][0]} to {runs[m][-1]}", flush=True)
+            else:
+                print(f"{m} against {truth}: {len(win[truth][m])} runs, left off", flush=True)
+        shared = {}  # each pair's rows of the runs both windows hold
+        for pair in PAIRS:
+            both = sorted(set(runs.get(pair[0], ())) & set(runs.get(pair[1], ())))
+            if len(both) >= MIN_RUNS:
+                shared[pair] = [np.array([runs[m].index(r) for r in both]) for m in pair]
+                paired[truth]["|".join(pair)] = {"runs": len(both), "first": both[0], "last": both[-1]}
+        for day in DAYS:
+            e = {m: errors(fcs[m], fcs[m] if truth == "own" else era5, r, day, truth == "own") for m, r in runs.items()}
+            maps: dict[tuple, list] = {}
+            pairs: dict[tuple, list] = {}
+            for var in MAP_VARS:
+                levels, f, nd = levels_of(var), SHOW.get(var, 1.0), DECIMALS[var]
+                sq = {m: x["wind_vec"] if var == "wind" else x[var] ** 2 for m, x in e.items()}
+                zm = {m: np.nanmean(x[var], axis=3) for m, x in e.items()}  # runs x level x lat
+                zsq = {m: np.nanmean(x, axis=3) for m, x in sq.items()}
+                shape = (len(levels), G15.shape[0])
+                body = sections.setdefault((truth, var), {"days": {}, "pairs": {}})
+                for m in runs:
+                    n = len(runs[m])
+                    for li, lev in enumerate(levels):
+                        maps.setdefault((var, lev), [None] * len(MODELS))[MODELS.index(m)] = (
+                            *stats(e[m][var][:, li].reshape(n, -1), sq[m][:, li].reshape(n, -1)),
+                            None,
                         )
-                    zm = np.nanmean(e[var], axis=3)  # runs x level x lat
-                    zsq = np.nanmean(sq if sq is not None else e[var] ** 2, axis=3)
-                    mean, sig, _ = stats(zm.reshape(len(runs), -1), None)
-                    rmse = np.sqrt(np.nanmean(zsq, axis=0)).ravel()
-                    f, nd = SHOW.get(var, 1.0), DECIMALS[var]
-                    sections.setdefault((truth, var), {}).setdefault(str(day), {})[m] = {
-                        "mean": as_list(mean * f, nd, zm.shape[1:]),
-                        "sig": sig.astype(int).reshape(zm.shape[1:]).tolist(),
-                        "rmse": as_list(rmse * f, nd, zm.shape[1:]),
+                    mean, sig, _ = stats(zm[m].reshape(n, -1), None)
+                    rmse = np.sqrt(np.nanmean(zsq[m], axis=0)).ravel()
+                    body["days"].setdefault(str(day), {})[m] = {
+                        "mean": as_list(mean * f, nd, shape),
+                        "sig": sig.astype(int).reshape(shape).tolist(),
+                        "rmse": as_list(rmse * f, nd, shape),
                     }
-            print(f"{m} against {truth}: {len(runs)} runs, {runs[0]} to {runs[-1]}", flush=True)
-        del fc
-    shares = {}
-    for (truth, day, var, lev), rows in maps.items():
-        to_png(rows, PACK[var], a.out / f"{truth}_d{day}_{var}{lev}.png")
-        shares.setdefault(truth, {}).setdefault(str(day), {})[f"{var}{lev}"] = [
-            None if r is None else [int(np.isfinite(r[0]).sum()), int(r[1].sum())] for r in rows
-        ]
+                for pair, rows in shared.items():
+                    (ma, ia), (mb, ib) = zip(pair, rows)
+                    n = len(ia)
+                    for li, lev in enumerate(levels):
+                        pairs.setdefault((var, lev), [None] * len(PAIRS))[PAIRS.index(pair)] = versus(
+                            e[ma][var][ia, li].reshape(n, -1),
+                            e[mb][var][ib, li].reshape(n, -1),
+                            sq[ma][ia, li].reshape(n, -1),
+                            sq[mb][ib, li].reshape(n, -1),
+                        )
+                    mean, sig, diff, rsig = versus(
+                        zm[ma][ia].reshape(n, -1),
+                        zm[mb][ib].reshape(n, -1),
+                        zsq[ma][ia].reshape(n, -1),
+                        zsq[mb][ib].reshape(n, -1),
+                    )
+                    body["pairs"].setdefault(str(day), {})["|".join(pair)] = {
+                        "mean": as_list(mean * f, nd, shape),
+                        "sig": sig.astype(int).reshape(shape).tolist(),
+                        "rmse": as_list(diff * f, nd, shape),
+                        "rsig": rsig.astype(int).reshape(shape).tolist(),
+                    }
+            for (var, lev), rows in maps.items():
+                to_png(rows, PACK[var], a.out / f"{truth}_d{day}_{var}{lev}.png")
+                shares[truth].setdefault(str(day), {})[f"{var}{lev}"] = [
+                    None if r is None else [int(np.isfinite(r[0]).sum()), int(r[1].sum())] for r in rows
+                ]
+            for (var, lev), rows in pairs.items():
+                to_png(rows, PACK[var], a.out / f"{truth}_d{day}_{var}{lev}_vs.png")
+            count += len(maps) + len(pairs)
+            del e  # a day's errors of every model at a time
     for (truth, var), body in sections.items():
         (a.out / f"{truth}_xs_{var}.json").write_text(
-            json.dumps({"levels": levels_of(var), "lat": G15.lat.tolist(), "days": body}, separators=(",", ":"))
+            json.dumps({"levels": levels_of(var), "lat": G15.lat.tolist(), **body}, separators=(",", ":"))
         )
     overlay(a.out / "coast.json")
     manifest = {
         "updated": f"{pd.Timestamp.now(tz='UTC'):%Y-%m-%dT%H:%MZ}",
         "models": list(MODELS),
+        "pairs": [list(p) for p in PAIRS],
         "days": list(DAYS),
         "truths": used,
+        "paired": paired,
         "vars": {
             v: {"levels": list(levels_of(v)), "unit": UNITS[v], "step": PACK[v] * SHOW.get(v, 1.0)} for v in MAP_VARS
         },
@@ -264,7 +328,7 @@ def build(a) -> None:
     }
     a.manifest.parent.mkdir(parents=True, exist_ok=True)
     a.manifest.write_text(json.dumps(manifest, separators=(",", ":")) + "\n")
-    print(f"{len(maps)} maps, {len(sections)} sections", flush=True)
+    print(f"{count} maps, {len(sections)} sections", flush=True)
 
 
 def main() -> None:

@@ -643,6 +643,7 @@ window.plotly = function () {
       <label id="x-level-l">Level<select id="x-level"></select></label>
       <label>Lead<select id="x-day"></select></label>
       <label id="x-model-l" hidden>Model<select id="x-model"></select></label>
+      <label id="x-vs-l" hidden>Difference from<select id="x-vs"></select></label>
       <span class="ctl" id="x-zoom-l">Zoom<span class="pills" role="group" aria-label="Zoom"><button type="button" id="x-zin"
         aria-label="Zoom in">+</button><button type="button" id="x-zout" aria-label="Zoom out">−</button><button type="button"
         id="x-reset" disabled>Whole globe</button></span></span>
@@ -1241,10 +1242,12 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
   // 2 a significant mean error); the cross-sections are JSON. Both are drawn here, in stepped colours, with the mean
   // error grey where it is within the noise. The maps share one view, zoomed (the buttons, a double click, a pinch or
   // ctrl and the wheel) and panned by dragging, drawn at the screen's resolution under vector coastlines (coast.json).
+  // "Difference from" draws each model less the one picked, from the pairs' grids (<pick>_vs.png, a pair to a row, the
+  // flag 2 where the difference is significant): coloured throughout, dotted where it is beyond the noise.
   function drawUpper(U) {
     const truths = ["era5", "own"].filter(t => U.truths[t] && Object.keys(U.truths[t]).length);
     if (!truths.length) return;
-    const xt = $("x-truth"), xw = $("x-view"), xs = $("x-show"), xv = $("x-var"), xl = $("x-level"), xd = $("x-day"), xm = $("x-model");
+    const xt = $("x-truth"), xw = $("x-view"), xs = $("x-show"), xv = $("x-var"), xl = $("x-level"), xd = $("x-day"), xm = $("x-model"), xvs = $("x-vs");
     const NAME = { z: "Height", t: "Temperature", u: "West–east wind", v: "South–north wind", wind: "Wind speed", q: "Specific humidity" };
     fill(xt, truths, t => t === "era5" ? "ERA5" : "Own analysis");
     fill(xw, ["map", "section"], w => w === "map" ? "Map" : "By latitude");
@@ -1255,7 +1258,9 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     fill(xm, phone.matches ? U.models : ["all", ...U.models], m => m === "all" ? "All" : m);
     fill(xl, U.vars[xv.value].levels.map(String), p => `${p} hPa`);
     if (U.vars[xv.value].levels.includes(500)) xl.value = "500";
-    const G = U.grid, NY = G.ny, NX = G.nx, GREY = [220, 217, 210], MAXZ = 8;
+    const G = U.grid, NY = G.ny, NX = G.nx, GREY = [220, 217, 210], MAXZ = 8, DOT = "rgba(20,20,20,0.85)", HALO = "rgba(255,255,255,0.5)";
+    const VERSUS = ["#0b4f52", "#167678", "#8dc0c1", "#f2f0ea", "#dcb786", "#a66117", "#6b3a08"];   // BETTER to WORSE
+    const PAIRS = U.pairs || [];
     const memo = {};
     const once = (key, f) => memo[key] || (memo[key] = f().then(d => { if (!d) delete memo[key]; return d; }, () => { delete memo[key]; return null; }));
     async function bitmap(name) {
@@ -1267,25 +1272,26 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       }
       return null;
     }
-    // one pick's grids: per model { mean, rmse, sig } (NaN where none; sig 0/1), null for a model not on the maps
-    const grids = (name, step) => once(name, async () => {
+    // one pick's grids, a row to each of rows (the models, or the pairs): { mean, rmse, sig, rsig } (NaN where none;
+    // sig and rsig 0/1, the flags of the mean and of the RMSE), null for a row not on the maps
+    const grids = (name, step, rows) => once(name, async () => {
       const bmp = await bitmap(name);
       if (!bmp) return null;
       const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
       const g = c.getContext("2d", { willReadFrequently: true });
       g.drawImage(bmp, 0, 0);
       const px = g.getImageData(0, 0, c.width, c.height).data;
-      return U.models.map((m, i) => {
-        const o = { mean: new Float32Array(NY * NX), rmse: new Float32Array(NY * NX), sig: new Float32Array(NY * NX) };
+      return rows.map((m, i) => {
+        const o = { mean: new Float32Array(NY * NX), rmse: new Float32Array(NY * NX), sig: new Float32Array(NY * NX), rsig: new Float32Array(NY * NX) };
         let any = false;
         for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
           const k = y * NX + x;
           ["mean", "rmse"].forEach((q, j) => {
-            const a = ((i * NY + y) * c.width + j * NX + x) * 4;
-            if (!px[a + 2]) { o[q][k] = NaN; if (!j) o.sig[k] = NaN; return; }
+            const a = ((i * NY + y) * c.width + j * NX + x) * 4, f = j ? o.rsig : o.sig;
+            if (!px[a + 2]) { o[q][k] = f[k] = NaN; return; }
             any = true;
             o[q][k] = (px[a] * 256 + px[a + 1] - 32768) * step;
-            if (!j) o.sig[k] = px[a + 2] === 2 ? 1 : 0;
+            f[k] = px[a + 2] === 2 ? 1 : 0;
           });
         }
         return any ? o : null;
@@ -1327,11 +1333,34 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         ctx.stroke();
       });
     }
-    // stepped colours: ten for the mean error about zero, eight for RMSE from zero, scaled to the pick's values
-    function bins(show, vals, step) {
-      const top = q95(show === "mean" ? vals.map(Math.abs) : vals), s = top > 0 ? nice(top) : 10 * step;
-      const n = show === "mean" ? 10 : 8, lo = show === "mean" ? -s : 0;
-      const css = [...Array(n)].map((_, k) => ramp(show === "mean" ? DIV : SEQ, (k + 0.5) / n));
+    // a pair's row as the model less the one picked: the row is the pair's first less its second
+    const turned = (g, typed) => {
+      const neg = a => typed ? a.map(x => -x) : a.map(row => row.map(x => x == null ? null : -x));
+      return { mean: neg(g.mean), rmse: neg(g.rmse), sig: g.sig, rsig: g.rsig };
+    };
+    // dots at these points: dark on a pale ring, to read on the lightest and the darkest step alike
+    function dots(ctx, at, rad) {
+      [[HALO, rad * 1.6], [DOT, rad]].forEach(([col, r]) => {
+        ctx.fillStyle = col; ctx.beginPath();
+        at.forEach(([x, y]) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); });
+        ctx.fill();
+      });
+    }
+    // where a difference is beyond the noise: dots on a lattice of the screen, over the cells flagged
+    function drawDots(ctx, f, W, H, dpr) {
+      const gap = 7 * dpr, wide = vbox.x1 - vbox.x0, tall = vbox.y1 - vbox.y0, at = [];
+      for (let y = gap / 2; y < H; y += gap) for (let x = gap / 2; x < W; x += gap) {
+        const gy = Math.max(0, Math.min(NY - 1, Math.round((vbox.y1 - tall * y / H - G.lat0) / G.dlat)));
+        const gx = ((Math.round((vbox.x0 + wide * x / W - G.lon0) / G.dlon) % NX) + NX) % NX;
+        if (f[gy * NX + gx] === 1) at.push([x, y]);
+      }
+      dots(ctx, at, 1.05 * dpr);
+    }
+    // stepped colours: ten about zero (a mean error, a difference), eight for RMSE from zero, scaled to the pick's values
+    function bins(div, stops, vals, step) {
+      const top = q95(div ? vals.map(Math.abs) : vals), s = top > 0 ? nice(top) : 10 * step;
+      const n = div ? 10 : 8, lo = div ? -s : 0;
+      const css = [...Array(n)].map((_, k) => ramp(stops, (k + 0.5) / n));
       return { n, lo, hi: s, css, rgb: css.map(c => c.match(/\d+/g).map(Number)),
         at: v => Math.max(0, Math.min(n - 1, Math.floor((v - lo) / (s - lo) * n))) };
     }
@@ -1343,7 +1372,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       const f = document.createElement("figure"), cv = document.createElement("canvas");
       f.innerHTML = `<figcaption>${esc(m)}</figcaption>`;
       f.append(cv); box.append(f);
-      return { m, f, cv };
+      return { m, f, cv, cap: f.firstChild };
     });
     let shown = null;   // what is drawn, for the hover readout
     // the cross-section's frame: latitude across (south left), a band to each level, the lowest at the bottom
@@ -1356,7 +1385,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     // the maps at the screen's resolution in the shared view: the shown models only (all four, or the one picked)
     function paintMaps() {
       if (!shown || shown.view !== "map") return;
-      const { per, show, b, coast } = shown, dpr = Math.min(2, window.devicePixelRatio || 1), solo = box.classList.contains("solo");
+      const { per, show, b, coast, cmp } = shown, dpr = Math.min(2, window.devicePixelRatio || 1), solo = box.classList.contains("solo");
       const samplers = {};
       figs.forEach((o, i) => {
         const g = per[i];
@@ -1364,14 +1393,15 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         const W = Math.round((o.f.clientWidth || 360) * dpr), H = Math.round(W / 2), s = samplers[W] || (samplers[W] = sampler(W, H));
         const cv = o.cv, ctx = cv.getContext("2d");
         if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-        const img = ctx.createImageData(W, H), d = img.data, a = g[show], mean = show === "mean";
+        const img = ctx.createImageData(W, H), d = img.data, a = g[show], masked = !cmp && show === "mean";
         for (let q = 0, k = 0; q < H; q++) for (let p = 0; p < W; p++, k += 4) {
           const x = bil(a, s, p, q);
           if (x !== x) continue;
-          const c = mean && !(bil(g.sig, s, p, q) >= 0.5) ? GREY : b.rgb[b.at(x)];
+          const c = masked && !(bil(g.sig, s, p, q) >= 0.5) ? GREY : b.rgb[b.at(x)];
           d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
         }
         ctx.putImageData(img, 0, 0);
+        if (cmp) drawDots(ctx, show === "rmse" ? g.rsig : g.sig, W, H, dpr);
         if (coast) drawCoast(ctx, coast, W, H, dpr);
         const wide = vbox.x1 - vbox.x0, tall = vbox.y1 - vbox.y0;
         const grat = Graticule.of({ w: W / dpr, h: H / dpr, flat: true, ll: (x, y) => [vbox.x0 + x * dpr / W * wide, vbox.y1 - y * dpr / H * tall],
@@ -1440,13 +1470,21 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       fill(xl, spec.levels.map(String), p => `${p} hPa`, true);
       if (!spec.levels.includes(+xl.value)) xl.value = String(spec.levels.includes(500) ? 500 : spec.levels[0]);
       const lev = +xl.value, ticket = (render.n = (render.n || 0) + 1);
-      const data = view === "map" ? await grids(`${truth}_d${day}_${v}${lev}.png`, step)
+      const others = U.models.filter(m => Object.keys((U.paired || {})[truth] || {}).some(k => k.split("|").includes(m)));
+      fill(xvs, ["", ...others], m => m || "None", true);
+      $("x-vs-l").hidden = !others.length;
+      const vs = xvs.value, cmp = !!vs, flag = g => cmp && show === "rmse" ? g.rsig : g.sig;
+      const data = view === "map" ? await grids(`${truth}_d${day}_${v}${lev}${cmp ? "_vs" : ""}.png`, step, cmp ? PAIRS : U.models)
         : await once(`${truth}_xs_${v}`, () => firstJson(window.frameUrls(`assets/verification/upper/${truth}_xs_${v}.json`)));
       const coast = view === "map" ? await once("coast", () => firstJson(window.frameUrls("assets/verification/upper/coast.json"))) : null;
       if (ticket !== render.n) return;   // a newer pick is on its way
       $("x-hover").textContent = "";
       if (!data) { shown = null; figs.forEach(o => { o.f.hidden = true; }); $("x-note").textContent = "No maps tonight."; return; }
-      const per = view === "map" ? data : U.models.map(m => (data.days[day] || {})[m] || null);
+      const per = !cmp ? (view === "map" ? data : U.models.map(m => (data.days[day] || {})[m] || null)) : U.models.map(m => {
+        const k = m === vs ? -1 : PAIRS.findIndex(p => p.includes(m) && p.includes(vs));
+        const g = k < 0 ? null : view === "map" ? data[k] : ((data.pairs || {})[day] || {})[PAIRS[k].join("|")];
+        return !g ? null : PAIRS[k][0] === m ? g : turned(g, view === "map");
+      });
       const have = U.models.filter((m, i) => per[i]);
       const picks = phone.matches ? have : ["all", ...have];
       fill(xm, picks, m => m === "all" ? "All" : m, true);
@@ -1460,10 +1498,12 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         if (view === "map") g[show].forEach((x, k) => { if (x === x) { vals.push(x); if (g.sig[k] === 1) strong.push(x); } });
         else g[show].forEach((row, i) => row.forEach((x, j) => { if (x != null) { vals.push(x); if (g.sig[i][j]) strong.push(x); } }));
       });
-      const b = bins(show, show === "mean" && strong.length ? strong : vals, step);
+      const div = cmp || show === "mean";
+      const b = bins(div, cmp && show === "rmse" ? VERSUS : div ? DIV : SEQ, !cmp && show === "mean" && strong.length ? strong : vals, step);
       figs.forEach((o, i) => {
         const g = per[i];
         o.f.hidden = !g;
+        o.cap.textContent = cmp ? `${o.m} − ${vs}` : o.m;
         o.f.classList.toggle("on", o.m === xm.value);
         if (!g) return;
         const cv = o.cv, ctx = cv.getContext("2d");
@@ -1476,11 +1516,21 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
             lat.forEach((la, j) => {
               const x = g[show][li][j];
               if (x == null) return;
-              const c = show === "mean" && !g.sig[li][j] ? `rgb(${GREY})` : b.css[b.at(x)];
+              const c = !cmp && show === "mean" && !g.sig[li][j] ? `rgb(${GREY})` : b.css[b.at(x)];
               ctx.fillStyle = c;
               ctx.fillRect(XS.l + (lat.length - 1 - j) * cw, y0, cw + 0.6, y1 - y0 + 0.6);   // lat runs north to south
             });
           });
+          if (cmp) {   // three staggered rows of dots to a level, over the cells beyond the noise
+            const f = flag(g), at = [];
+            data.levels.forEach((p, li) => {
+              const [y0, y1] = geo.band(li);
+              lat.forEach((la, j) => [0, 1, 2].forEach(row => {
+                if (f[li][j] && j % 2 === row % 2) at.push([XS.l + (lat.length - 0.5 - j) * cw, y0 + (row + 0.5) * (y1 - y0) / 3]);
+              }));
+            });
+            dots(ctx, at, 1.2);
+          }
           ctx.fillStyle = ink(); ctx.font = "12px 'Source Sans 3', sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "right";
           data.levels.forEach((p, li) => { const [y0, y1] = geo.band(li); ctx.fillText(String(p), XS.l - 5, (y0 + y1) / 2); });
           ctx.textAlign = "center"; ctx.textBaseline = "top";
@@ -1488,21 +1538,27 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
           o.geo = geo;
         }
       });
-      shown = { view, show, per, data, step, unit: spec.unit, lev, b, coast };
+      shown = { view, show, per, data, step, unit: spec.unit, lev, b, coast, cmp, vs };
       paintMaps();
       $("x-ramp").style.background = `linear-gradient(90deg, ${b.css.map((c, k) => `${c} ${100 * k / b.n}% ${100 * (k + 1) / b.n}%`).join(",")})`;
       $("x-ticks").innerHTML = [0, 0.25, 0.5, 0.75, 1].map(f => b.lo + f * (b.hi - b.lo))
-        .map((t, j) => `<span>${j === 4 ? "≥ " : j === 0 && show === "mean" ? "≤ " : ""}${+t.toFixed(Math.max(0, Math.round(-Math.log10(step * 10))))}</span>`).join("");
+        .map((t, j) => `<span>${j === 4 ? "≥ " : j === 0 && div ? "≤ " : ""}${+t.toFixed(Math.max(0, Math.round(-Math.log10(step * 10))))}</span>`).join("");
       const ref = truth === "era5" ? "ERA5" : "analysis";
-      $("x-cap").textContent = (show === "mean" ? `${v === "wind" ? "Speed error" : "Mean error"}, forecast − ${ref}` : v === "wind" ? "Vector RMSE" : "RMSE") +
-        ` (${spec.unit})${show === "mean" ? "; grey: within the noise" : ""}`;
+      const what = show === "mean" ? (v === "wind" ? "Speed error" : "Mean error") : v === "wind" ? "Vector RMSE" : "RMSE";
+      $("x-cap").textContent = cmp
+        ? `${what}, model − ${vs} (${spec.unit}); ${show === "rmse" ? `teal: smaller error than ${vs}; ` : ""}dots: beyond the noise`
+        : `${what}${show === "mean" ? `, forecast − ${ref}` : ""} (${spec.unit})${show === "mean" ? "; grey: within the noise" : ""}`;
       // the window of runs, once for the models that share it
       const t = U.truths[truth], spans = {};
-      Object.keys(t).forEach(m => { const k = `${t[m].runs} 00Z runs from ${ymd(t[m].first)} to ${ymd(t[m].last)}`; (spans[k] = spans[k] || []).push(esc(m)); });
+      if (cmp) Object.entries(U.paired[truth]).forEach(([pair, w]) => {   // the runs each shown model shares with the one picked
+        const ms = pair.split("|"), k = `${w.runs} 00Z runs both have, from ${ymd(w.first)} to ${ymd(w.last)}`;
+        if (ms.includes(vs)) (spans[k] = spans[k] || []).push(esc(ms.find(m => m !== vs)));
+      });
+      else Object.keys(t).forEach(m => { const k = `${t[m].runs} 00Z runs from ${ymd(t[m].first)} to ${ymd(t[m].last)}`; (spans[k] = spans[k] || []).push(esc(m)); });
       const groups = Object.entries(spans);
       ownDates("uppermap-card", groups.length === 1 ? `The ${groups[0][0]}` : groups.map(([k, ms]) => `${ms.join(", ")}: ${k}`).join("; "));
       let note = "";
-      const sh = view === "map" && show === "mean" && ((U.shares[truth] || {})[day] || {})[`${v}${lev}`];
+      const sh = !cmp && view === "map" && show === "mean" && ((U.shares[truth] || {})[day] || {})[`${v}${lev}`];
       if (sh) note += `Share of the map beyond the noise: ${U.models.map((m, i) => sh[i] && `${esc(m)} ${Math.round(100 * sh[i][1] / sh[i][0])}%`).filter(Boolean).join(", ")}.`;
       if (truth === "own" && t.AIFS) note += " AIFS starts from the IFS analysis.";
       $("x-note").innerHTML = note;
@@ -1510,28 +1566,29 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     function hover(ev, o) {
       if (!shown) return;
       const r = o.cv.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * o.cv.width, py = (ev.clientY - r.top) / r.height * o.cv.height;
-      const { view, show, per, data, step, unit } = shown, word = show === "mean" ? "" : "RMSE ";
+      const { view, show, per, data, step, unit, cmp, vs } = shown, word = show === "mean" ? "" : "RMSE ";
+      const flag = g => cmp && show === "rmse" ? g.rsig : g.sig, tested = cmp || show === "mean";
       let where, vals;
       if (view === "map") {
         const lat = vbox.y1 - (vbox.y1 - vbox.y0) * py / o.cv.height, lon = vbox.x0 + (vbox.x1 - vbox.x0) * px / o.cv.width;
         const y = Math.max(0, Math.min(NY - 1, Math.round((lat - G.lat0) / G.dlat))), x = ((Math.round((lon - G.lon0) / G.dlon) % NX) + NX) % NX, k = y * NX + x;
         const lo = Math.round(lon);
         where = `${latTxt(G.lat0 + y * G.dlat)} ${Math.abs(lo)}°${lo >= 0 ? "E" : "W"}, ${shown.lev} hPa`;
-        vals = per.map(g => g && [g[show][k], show === "mean" ? g.sig[k] === 1 : true]);
+        vals = per.map(g => g && [g[show][k], tested ? flag(g)[k] === 1 : true]);
       } else {
         const li = o.geo ? o.geo.at(py) : -1, pw = XS.w - XS.l - XS.r, j = data.lat.length - 1 - Math.floor((px - XS.l) / pw * data.lat.length);
         if (li < 0 || j < 0 || j >= data.lat.length) { $("x-hover").textContent = ""; return; }
         where = `${latTxt(data.lat[j])}, ${data.levels[li]} hPa, zonal mean`;
-        vals = per.map(g => g && [g[show][li][j], show === "mean" ? !!g.sig[li][j] : true]);
+        vals = per.map(g => g && [g[show][li][j], tested ? !!flag(g)[li][j] : true]);
       }
       $("x-hover").innerHTML = `${where}: ` + U.models.map((m, i) => vals[i] &&
-        `${esc(m)} ${word}${fmt(vals[i][0], step)}${vals[i][1] ? "" : " (noise)"}`).filter(Boolean).join(", ") + ` ${esc(unit)}`;
+        `${esc(m)}${cmp ? ` − ${esc(vs)}` : ""} ${word}${fmt(vals[i][0], step)}${vals[i][1] ? "" : " (noise)"}`).filter(Boolean).join(", ") + ` ${esc(unit)}`;
     }
     figs.forEach(o => {
       o.cv.addEventListener("mousemove", ev => hover(ev, o));
       o.cv.addEventListener("click", ev => hover(ev, o));
     });
-    [xt, xw, xs, xv, xl, xd, xm, phone].forEach(el => el.addEventListener("change", render));
+    [xt, xw, xs, xv, xl, xd, xm, xvs, phone].forEach(el => el.addEventListener("change", render));
     $("uppermap-card").hidden = false;
     render();
   }
