@@ -358,7 +358,18 @@ def pca(X: np.ndarray, w: np.ndarray, keep: float = VAR_KEEP):
     """(scores (N, r), variances (r,), explained share): EOFs of the weighted deviations, `keep` of the spread."""
     W = w / w.sum()
     D = X - (W[:, None] * X).sum(0)
-    _, S, Vt = np.linalg.svd(np.sqrt(W)[:, None] * D, full_matrices=False)
+    A = np.sqrt(W)[:, None] * D
+    if not np.isfinite(A).all():
+        raise ValueError(f"{int((~np.isfinite(X)).any(1).sum())} of {X.shape[0]} members hold a missing value")
+    try:
+        _, S, Vt = np.linalg.svd(A, full_matrices=False)
+    except np.linalg.LinAlgError:  # LAPACK's divide-and-conquer driver gave up on a finite matrix: the QR one
+        from scipy.linalg import svd
+
+        log(
+            f"::warning::svd: the divide-and-conquer driver did not converge on {A.shape}, |a| <= {np.abs(A).max():.3g}"
+        )
+        _, S, Vt = svd(A, full_matrices=False, lapack_driver="gesvd")
     var = S**2
     share = np.cumsum(var) / var.sum()
     r = int(np.searchsorted(share, keep) + 1)
@@ -466,7 +477,12 @@ def solve(job: dict) -> dict:
         cos = np.cos(np.deg2rad(GRIDS[b][0][la]))
         X = vectors(z, m, dk, dates)
         own = np.stack([X[mi == i].mean(0) for i in range(nm)])  # each ensemble's mean: the models' part, kept apart
-        Y, var, share = pca(X - own[mi], w)
+        try:
+            Y, var, share = pca(X - own[mi], w)
+        except ValueError as e:
+            raise ValueError(
+                f"{dk}, {dates[0]} to {dates[-1]}, members {np.bincount(mi, minlength=nm).tolist()}: {e}"
+            ) from e
         pat = main_pattern(Y, w, var, share, rng)
         pc = Y[:, 0] / np.sqrt(var[0])  # the members along the pattern, in their within-ensemble standard deviations
         rz, rm = (
