@@ -357,7 +357,28 @@ the whole 30&deg;S&ndash;30&deg;N belt with its own 20&deg;S&ndash;20&deg;N mean
 subtracted. That last one is RONI's arithmetic drawn as a map: the same
 subtraction the index makes at Ni&ntilde;o-3.4, applied everywhere, so you can
 see which basins the Pacific is warm or cool <i>against</i>.</p>
-<p class="src"><b>Sources.</b> NOAA OISST v2.1 (PSL, NCEI fallback) &middot; 1/4&deg; &middot; anomalies vs 1991&ndash;2020 &middot; 90-day animation &middot; daily</p>
+<p><b>Source</b> draws the same four maps from another daily record: <b>MUR</b> (NASA), <b>CMC</b> (Canadian
+Meteorological Centre) or <b>GIOPS</b> (Environment and Climate Change Canada&rsquo;s ocean analysis, at 0.5&nbsp;m);
+<a href="#records">what each is made from</a>. Each is averaged onto OISST&rsquo;s quarter-degree squares, where at least
+half the square is water in that record, and drawn on the same colours. A record&rsquo;s anomaly is taken against its own
+normal: its mean for the calendar month over its own years within 1991&ndash;2020 (from September 1991 for CMC, from
+September 2002 for MUR), less OISST&rsquo;s over those same months, plus OISST&rsquo;s 1991&ndash;2020 normal for the day.
+That is the normal the side-by-side view uses, so a standing difference between two records does not show as an anomaly.
+GIOPS has no past years here, so its maps are its temperature less OISST&rsquo;s normal, and carry whatever standing
+difference there is between the two. The newest week of MUR and CMC is read again each day, since a day&rsquo;s first
+analysis can be replaced by a later one.</p>
+<p><b>Interactive, with differences</b> draws the same fields on the page from each day&rsquo;s values instead of from
+pictures: OISST and the three other records behind one switch, any of the last 90 days on the slider, and
+<b>Difference from</b>, which subtracts a second record from the first, square by square, wherever both have a value.
+A difference is brown where the first record is the warmer and purple where it is the cooler, in steps from
+0.1&nbsp;&deg;C. With Anomaly it is the difference between the two anomalies, each against its own normal, so the
+usual offset between the two records for the time of year is already taken out; with Absolute SST it is the
+difference between the temperatures themselves. With a mean-removed field, the difference&rsquo;s own mean over the same
+squares is removed. The numbers under the maps are area-weighted means over the squares drawn: for a difference, the
+squares both records have. Point at a map, or touch it, for the value in one square; + and &minus;, a pinch or a double
+click zoom in and out, and a drag moves a map that is zoomed in. Values are kept to 0.02&nbsp;&deg;C; a running
+loop is drawn on half-degree squares, and so is a phone&rsquo;s map until it is zoomed in.</p>
+<p class="src"><b>Sources.</b> NOAA OISST v2.1 (PSL, NCEI fallback) &middot; 1/4&deg; &middot; anomalies vs 1991&ndash;2020 &middot; 90-day animation &middot; daily &middot; MUR 0.25&deg; v4.2, NASA JPL (PO.DAAC) &middot; CMC 0.1&deg;, Canadian Meteorological Centre (GHRSST, NASA PO.DAAC) &middot; GIOPS, Environment and Climate Change Canada</p>
 </section>
 
 <section id="indices">

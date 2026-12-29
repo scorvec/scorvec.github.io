@@ -12,9 +12,15 @@ normal    OISST's 1991-2020 normal for the day plus, by calendar month, the reco
           against OISST's normal
 frames    assets/sst/anim/<record>_<field>/D<yyyymmdd>.webp (frames store), drawn for the days whose field, normal or
           drawing code is new; manifest assets/sst/anim/sstsrc_manifest.json
+tiles     the same days, and OISST's, as data for the map drawn in the browser (assets/sstmap.js): assets/sst/maps/
+          <record>/a<yyyymmdd>.webp the anomaly and t<yyyymmdd>.webp the temperature, 50 steps to the degree in the red
+          and green bytes (0: no value), north at the top, with a half-resolution copy of each (_h); written for the
+          days that are new or changed, listed with the colour ladders in assets/sst/data/sstmap.json. The
+          files of days that left the loop are named in --prune
 
   python scripts/sst/sst_sources.py update --ref DIR
   python scripts/sst/sst_sources.py draw --ref DIR
+  python scripts/sst/sst_sources.py tiles --ref DIR --prune FILE
   python scripts/sst/sst_sources.py past --record cmc --years 1991 1997 --out DIR      # one part, for `normal`
   python scripts/sst/sst_sources.py normal --ref DIR --parts DIR
 """
@@ -45,6 +51,13 @@ from sst_records import FILES, GHRSST, GIOPS_FIRST, ROOT, get, ghrsst_fields, gi
 
 ANIM = ROOT / "assets" / "sst" / "anim"
 MANIFEST = ANIM / "sstsrc_manifest.json"
+TILES = ROOT / "assets" / "sst" / "maps"
+INDEX = ROOT / "assets" / "sst" / "data" / "sstmap.json"
+PER, LOW, WRITER = (
+    50,
+    {"a": -20.0, "t": -5.0},
+    1,
+)  # a tile's steps to the degree and lowest values; the writer's version
 DAYS, REVISIT, GIOPS_KEPT = (
     90,
     7,
@@ -57,6 +70,7 @@ BASE, LEAST = ("1991", "2020"), 8  # the normal's years; the fewest of them a ca
 MONTH_DAYS = 20  # a month of the past counts with this many days
 NAMES = {"mur": "MUR", "cmc": "CMC", "giops": "GIOPS"}
 SOURCES = {
+    "oisst": "NOAA OISST v2.1 daily, 0.25°",
     "mur": "NASA JPL MUR v4.2 daily, 0.25°",
     "cmc": "CMC daily analysis, 0.1° on 0.25° cells",
     "giops": "ECCC GIOPS ocean analysis, 0.5 m, on 0.25° cells",
@@ -356,19 +370,175 @@ def draw(ref: Path) -> None:
     MANIFEST.write_text(json.dumps({"days": DAYS, "ver": int(time.time()), "regions": regions}, indent=1) + "\n")
 
 
+# ---- data for the map drawn in the browser ----------------------------------------------------------------------------
+
+
+def ladders() -> dict:
+    """The colour steps of the page's maps: the site's anomaly and temperature ladders, and one for a difference."""
+    import mapstyle as MS
+    from matplotlib import colormaps
+    from matplotlib.colors import to_hex
+
+    def of(style: dict) -> dict:
+        cmap, n = style["cmap"], len(style["levels"]) - 1
+        return {
+            "levels": [round(float(x), 3) for x in style["levels"]],
+            "colours": [to_hex(cmap(k)) for k in range(n)],
+            "under": to_hex(cmap.get_under()),
+            "over": to_hex(cmap.get_over()),
+            "ticks": [round(float(x), 3) for x in style["ticks"]],
+        }
+
+    pos = [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0]
+    side = colormaps["PuOr_r"](np.linspace(0, 1, 2 * len(pos) + 1))  # purple below, brown above, as the records' maps
+    k = len(pos)
+    diff = {
+        "levels": [-x for x in pos[::-1]] + pos,
+        "colours": [*(to_hex(c) for c in side[1:k]), MS.SST_NEUTRAL, *(to_hex(c) for c in side[k + 1 : -1])],
+        "under": to_hex(side[0]),
+        "over": to_hex(side[-1]),
+        "ticks": [-2.0, -1.0, -0.4, 0.0, 0.4, 1.0, 2.0],
+    }
+    return {"anom": of(MS.sst_anom_style(7.0)), "abs": of(MS.sst_abs_style()), "diff": diff, "land": MS.SST_LAND}
+
+
+def halved(x: np.ndarray) -> np.ndarray:
+    """Means over two cells by two, where two or more of the four have a value."""
+    b = np.stack([x[0::2, 0::2], x[1::2, 0::2], x[0::2, 1::2], x[1::2, 1::2]])
+    ok = np.isfinite(b)
+    n = ok.sum(0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n >= 2, np.where(ok, b, 0.0).sum(0) / n, np.nan)
+
+
+def tile(job: tuple) -> None:
+    """A field as an image the page reads: its steps above `low` plus one in the red and green bytes, north at the top."""
+    from PIL import Image
+
+    x, low, path = job
+    with np.errstate(invalid="ignore"):
+        v = np.where(np.isfinite(x), np.clip(np.round((x - low) * PER) + 1, 1, 65535), 0).astype("u2")[::-1]
+    rgb = np.zeros((*v.shape, 3), "u1")
+    rgb[..., 0], rgb[..., 1] = v >> 8, v & 255
+    Image.fromarray(rgb).save(path, "WEBP", lossless=True, quality=100, method=4)
+
+
+def oisst_days() -> dict:
+    """{day: temperature} of OISST's newest days, from the year files on disk (sst.yml's cache), else downloaded."""
+    import re
+
+    import oisst9120
+
+    files = sorted(
+        f for f in oisst9120.DATA.glob("sst.day.mean.*.nc") if re.fullmatch(r"sst\.day\.mean\.\d{4}\.nc", f.name)
+    )
+    if not files:
+        year = dt.datetime.now(dt.UTC).year
+        files = [oisst9120.ensure_mean(y) for y in (year - 1, year)]
+    out = {}
+    for f in files[-2:]:
+        with xr.open_dataset(f) as ds:
+            da = ds["sst"].isel(time=slice(-DAYS, None)).load()
+        if not (np.allclose(da["lat"], OLAT) and np.allclose(da["lon"], OLON)):
+            raise SystemExit(f"{f.name} is not on the cells expected")
+        out |= {f"{t}"[:10]: x for t, x in zip(da["time"].values, da.values, strict=True)}
+    return {d: out[d] for d in sorted(out)[-DAYS:]}
+
+
+def tiles(ref: Path, prune: Path) -> None:
+    import oisst9120
+
+    clim = oisst9120.ltm()
+    if not (np.allclose(clim["lat"], OLAT) and np.allclose(clim["lon"], OLON)):
+        raise SystemExit("OISST's normal is not on the cells expected")
+    old = json.loads(INDEX.read_text())["records"] if INDEX.exists() else {}
+    records, gone, jobs = {}, [], []
+    for name in SOURCES:
+        z = load(ref / f"{name}_normal.npz")
+        days = (
+            {d: pack(x, 100) for d, x in oisst_days().items()}
+            if name == "oisst"
+            else Maps(ref / f"{name}_maps.npz").days
+        )
+        was = old.get(name, {}).get("of", {})
+        if not days or (name in GHRSST and not z):
+            print(
+                f"::warning::{name}: {'no normal yet' if days else 'no days held'}; its tiles stay as they are",
+                flush=True,
+            )
+            if name in old:
+                records[name] = old[name]
+            continue
+        gap = unpack(z["gap"], 1000) if z else None
+        base = zlib.crc32(z["gap"].tobytes() if z else b"", WRITER)
+        of = {d: f"{zlib.crc32(days[d].tobytes(), base):08x}" for d in sorted(days)}
+        (TILES / name).mkdir(parents=True, exist_ok=True)
+        for d in of:
+            if was.get(d) == of[d]:
+                continue
+            t = unpack(days[d], 100)
+            normal = oisst9120.clim_for([np.datetime64(d)]).values[0]
+            if gap is not None:
+                normal = normal + gap_on(dt.date.fromisoformat(d), gap)
+            for k, x in (("a", t - normal), ("t", t)):
+                stem = TILES / name / f"{k}{d.replace('-', '')}"
+                jobs += [(x, LOW[k], f"{stem}.webp"), (halved(x), LOW[k], f"{stem}_h.webp")]
+            if len(jobs) >= 64:  # a few hundred MB of fields at most
+                write(jobs)
+        gone += [
+            f"assets/sst/maps/{name}/{k}{d.replace('-', '')}{h}.webp"
+            for d in was
+            if d not in of
+            for k in LOW
+            for h in ("", "_h")
+        ]
+        if z:
+            span = (str(z["months"][0])[:4], str(z["months"][-1])[:4])
+            against = (
+                "its own 1991–2020 normal"
+                if span == BASE
+                else f"its own {span[0]}–{span[1]} normal, moved to 1991–2020 with OISST"
+            )
+        else:
+            against = "its 1991–2020 normal" if name == "oisst" else "OISST’s 1991–2020 normal"
+        records[name] = {"name": NAMES.get(name, "OISST"), "source": SOURCES[name], "against": against, "of": of}
+        print(f"{name}: {len(of)} days to {max(of)}", flush=True)
+    write(jobs)
+    grid = {"ny": OLAT.size, "nx": OLON.size, "north": 90.0, "west": 0.0, "step": STEP}
+    INDEX.parent.mkdir(parents=True, exist_ok=True)
+    INDEX.write_text(
+        json.dumps(
+            {"grid": grid, "per": PER, "low": LOW, "ladders": ladders(), "records": records}, separators=(",", ":")
+        )
+        + "\n"
+    )
+    prune.write_text(" ".join(gone) + "\n")
+
+
+def write(jobs: list) -> None:
+    """Write these tiles, and empty the list."""
+    with ProcessPoolExecutor() as pool:
+        list(pool.map(tile, jobs))
+    print(f"{len(jobs)} tiles", flush=True)
+    jobs.clear()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", choices=("update", "draw", "past", "normal"))
+    ap.add_argument("what", choices=("update", "draw", "tiles", "past", "normal"))
     ap.add_argument("--ref", type=Path)
     ap.add_argument("--parts", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--record", choices=GHRSST)
     ap.add_argument("--years", type=int, nargs=2)
+    ap.add_argument("--prune", type=Path)
     a = ap.parse_args()
     if a.what == "update":
         update(a.ref)
     elif a.what == "draw":
         draw(a.ref)
+    elif a.what == "tiles":
+        tiles(a.ref, a.prune)
     elif a.what == "past":
         a.out.mkdir(parents=True, exist_ok=True)
         past(a.out, a.record, *a.years)

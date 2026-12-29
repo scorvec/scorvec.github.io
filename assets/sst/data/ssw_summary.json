@@ -1,5 +1,5 @@
 {
- "built": "2026-12-29 01:28Z",
+ "built": "2026-12-29 02:39Z",
  "newest_init": "2026-12-28 18Z",
  "window": [
   "2026-12-29",
@@ -18,18 +18,13 @@
  "ssw": {
   "models": {
    "aifs": {
-    "init": "2026-12-28 12Z",
+    "init": "2026-12-28 18Z",
     "members": 51,
     "share": 0.0,
     "wmo": 0.0,
-    "u10_min_mean": 29.9,
-    "u10_min_p10": 23.4,
+    "u10_min_mean": 29.8,
+    "u10_min_p10": 24.3,
     "runs": [
-     [
-      "2026-11-28T12",
-      0.0,
-      0.0
-     ],
      [
       "2026-11-28T18",
       0.0,
@@ -627,6 +622,11 @@
      ],
      [
       "2026-12-28T12",
+      0.0,
+      0.0
+     ],
+     [
+      "2026-12-28T18",
       0.0,
       0.0
      ]
@@ -1924,17 +1924,17 @@
  "strength": {
   "models": {
    "aifs": {
-    "init": "2026-12-28 12Z",
+    "init": "2026-12-28 18Z",
     "members": 51,
     "days": [
      "2027-01-08",
      "2027-01-12"
     ],
-    "mean": 35.2,
+    "mean": 35.0,
     "normal": 37.5,
-    "anom": -2.3,
-    "above": 0.35,
-    "p": 0.0489,
+    "anom": -2.5,
+    "above": 0.27,
+    "p": 0.00177,
     "top10": 0.0,
     "bottom10": 0.0,
     "winters": 45
@@ -1989,19 +1989,19 @@
    }
   },
   "verdict": "weaker",
-  "anom_mean": -2.3
+  "anom_mean": -2.4
  },
  "waves": {
   "models": {
    "aifs": {
-    "init": "2026-12-28 12Z",
+    "init": "2026-12-28 18Z",
     "members": 50,
-    "wave2_share": 0.29,
-    "z_peak": 1.4,
-    "z_peak_day": 15,
-    "flux_min": 12.0,
+    "wave2_share": 0.3,
+    "z_peak": 1.3,
+    "z_peak_day": 13,
+    "flux_min": 7.8,
     "z_can_min": 0.2,
-    "z_sib_max": 0.9
+    "z_sib_max": 0.7
    },
    "ifs": {
     "init": "2026-12-28 12Z",
@@ -2040,22 +2040,22 @@
  "descent": {
   "models": {
    "aifs": {
-    "init": "2026-12-28 12Z",
+    "init": "2026-12-28 18Z",
     "members": 51,
     "now": false,
-    "cap100_day15": 0.7,
-    "cap10_day15": -0.1,
-    "frac100_day15": 0.22,
+    "cap100_day15": 0.6,
+    "cap10_day15": -0.0,
+    "frac100_day15": 0.14,
     "cross100": "2026-11-19",
     "cross10": null,
     "kind": "top-down"
    },
    "aifsc": {
-    "init": "2026-12-28 12Z",
+    "init": "2026-12-28 18Z",
     "members": 1,
     "now": false,
-    "cap100_day15": 0.7,
-    "cap10_day15": -0.5,
+    "cap100_day15": 0.3,
+    "cap10_day15": 0.3,
     "frac100_day15": null,
     "cross100": "2026-11-19",
     "cross10": null,
@@ -2122,9 +2122,9 @@
  },
  "reflect": {
   "verdict": "absorbing",
-  "shear_init": "2026-12-28 12Z",
-  "shear_min": 6.5,
-  "shear_max": 45.9,
+  "shear_init": "2026-12-28 18Z",
+  "shear_min": 3.2,
+  "shear_max": 46.3,
   "shear_normal": 7.7,
   "zonal_mean_downward": [],
   "canada_downward": [],
@@ -2153,7 +2153,7 @@
      "2027-02-11"
     ],
     "cap100_day15": 0.7,
-    "frac100_day15": 0.22
+    "frac100_day15": 0.14
    },
    "ifs": {
     "init": "2026-12-28 12Z",
@@ -2250,12 +2250,12 @@
   ],
   "models": {
    "aifs": {
-    "init": "2026-12-28 12Z",
-    "share": 0.49,
+    "init": "2026-12-28 18Z",
+    "share": 0.27,
     "usual": 0.18,
-    "days_more": 5,
+    "days_more": 0,
     "days": 5,
-    "any_day": 0.63
+    "any_day": 0.47
    },
    "ifs": {
     "init": "2026-12-28 12Z",
@@ -2278,45 +2278,45 @@
     "items": {
      "source": {
       "days": 15,
-      "value": 0.12,
+      "value": 0.01,
       "met": true,
-      "share": 0.68,
+      "share": 0.52,
       "members": 50,
       "tested": true
      },
      "tilt": {
       "days": 15,
-      "value": 113.7,
+      "value": 99.0,
       "met": true,
-      "share": 0.98,
+      "share": 0.92,
       "members": 50,
       "tested": true
      },
      "flux": {
       "days": 15,
-      "value": 0.55,
-      "met": true,
-      "share": 0.56,
+      "value": 0.42,
+      "met": false,
+      "share": 0.36,
       "members": 50,
       "tested": true
      },
      "upward": {
       "days": 15,
-      "value": 11.1,
+      "value": 7.2,
       "met": true,
       "share": 1.0,
       "members": 50,
       "tested": true
      }
     },
-    "index": 1.22,
+    "index": 0.87,
     "parts": {
-     "source": 0.25,
-     "tilt": 2.17,
-     "flux": 1.39,
-     "upward": 1.08
+     "source": 0.08,
+     "tilt": 1.8,
+     "flux": 1.11,
+     "upward": 0.49
     },
-    "pct": 0.91,
+    "pct": 0.82,
     "runs": [
      [
       "2026-12-17T00",
@@ -2505,6 +2505,10 @@
      [
       "2026-12-28T12",
       1.22
+     ],
+     [
+      "2026-12-28T18",
+      0.87
      ]
     ]
    },
