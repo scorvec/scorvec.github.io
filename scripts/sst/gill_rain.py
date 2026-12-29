@@ -317,7 +317,6 @@ def render(out: Path, rows: list, fc_rows: list, init, lat, lon, cal: dict) -> N
     from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
-    import textwrap
 
     vp_cmap = LinearSegmentedColormap.from_list(
         "vpot", ["#1b5e20", "#43a047", "#86c98a", "#cfe8cf", "#ffffff", "#fbe2bd", "#f0a64b", "#df6a1e", "#a8330f"]
@@ -329,21 +328,21 @@ def render(out: Path, rows: list, fc_rows: list, init, lat, lon, cal: dict) -> N
     rain_lev = np.array([-12, -8, -5, -3, -1.5, -0.5, 0.5, 1.5, 3, 5, 8, 12], float)
     nobs, nfc = len(rows), len(fc_rows)
     nrow = nobs + nfc
-    head_in, foot_in, row_in, gap_in = 1.40, 0.80, 1.02, (0.42 if nfc else 0.0)
+    head_in, foot_in, row_in, gap_in = 1.0, 1.05, 1.14, (0.72 if nfc else 0.0)
     H = head_in + foot_in + row_in * nrow + gap_in
     W = 16.0
     fig = plt.figure(figsize=(W, H))
     pc = ccrs.PlateCarree(central_longitude=180)
     vnorm = BoundaryNorm(vp_lev, vp_cmap.N, extend="both")
     rnorm = BoundaryNorm(rain_lev, rain_cmap.N, extend="both")
-    lef, rig = 0.035, 0.995
+    lef, rig = 0.008, 0.995
     colw = (rig - lef) / 4.0
 
     def row_axes(r):
         y_top = H - head_in - row_in * r - (gap_in if r >= nobs else 0.0)
         out_ = [
             fig.add_axes(
-                [lef + c * colw + 0.004, (y_top - row_in + 0.24) / H, colw - 0.008, (row_in - 0.30) / H],
+                [lef + c * colw + 0.004, (y_top - row_in + 0.40) / H, colw - 0.008, (row_in - 0.42) / H],
                 projection=pc,
             )
             for c in range(4)
@@ -372,31 +371,17 @@ def render(out: Path, rows: list, fc_rows: list, init, lat, lon, cal: dict) -> N
     def note(ax, txt, bold=False):
         ax.text(
             0.0,
-            -0.06,
+            -0.07,
             txt,
             transform=ax.transAxes,
-            fontsize=8.6,
+            fontsize=12,
             va="top",
             color=INK,
             fontweight="bold" if bold else "normal",
         )
 
-    def sig_txt(st, key):
-        q = cal["null_r_q95"][key]
-        return "significant" if st["r"] > q else "not significant"
-
-    cols = [
-        "IMERG Late rain anomaly",
-        "Gill response: χ200 + 850 hPa wind",
-        "Observed χ200 (AIFS-ENS analyses)",
-        "Observed − Gill (residual)",
-    ]
-    fcols = [
-        "AIFS-ENS rain anomaly (bias removed)",
-        "Gill response to the forecast rain",
-        "AIFS-ENS χ200 (drift removed)",
-        "Forecast − Gill (residual)",
-    ]
+    cols = ["Rain anomaly (IMERG)", "Gill response, χ200", "Observed χ200", "Observed − Gill"]
+    fcols = ["Forecast rain anomaly", "Gill response, χ200", "Forecast χ200", "Forecast − Gill"]
     cf_r = cf_v = None
     allrows = [(r, False) for r in rows] + [(r, True) for r in fc_rows]
     for i, (rw, is_fc) in enumerate(allrows):
@@ -405,7 +390,7 @@ def render(out: Path, rows: list, fc_rows: list, init, lat, lon, cal: dict) -> N
         head = fcols if is_fc else cols
         if i == 0 or (is_fc and i == nobs):
             for c in range(4):
-                axs[c].set_title(head[c], fontsize=10, loc="left", fontweight="bold", pad=3)
+                axs[c].set_title(head[c], fontsize=13, loc="left", fontweight="bold", pad=4)
         cf_r = draw(axs[0], to_gill(rw["rain"]), GM.LAT2, GM.LON2, "rain", last)
         cf_v = draw(axs[1], rw["gill"], lat, lon, "chi", last)
         # 850 hPa wind as 6° × 12° box means (a point sample of a response to 2° heating is mostly grid-scale noise)
@@ -434,86 +419,51 @@ def render(out: Path, rows: list, fc_rows: list, init, lat, lon, cal: dict) -> N
                 f"{QKEY:g} m/s",
                 labelpos="W",
                 coordinates="axes",
-                fontproperties={"size": 8.4},
+                fontproperties={"size": 11},
                 labelsep=0.05,
             )
         draw(axs[2], rw["obs"], lat, lon, "chi", last)
         draw(axs[3], rw["obs"] - rw["gill"], lat, lon, "chi", last)
         st = rw["stats"]
         key = "w28" if rw.get("days", 7) > 8 else "w7"
-        span = f"{rw['start'].day} {rw['start']:%b} –\n{rw['end'].day} {rw['end']:%b}"
-        lab = f"Week {rw['lead']}\n{span}" if is_fc else (f"28 days\n{span}" if rw.get("days", 7) > 8 else span)
-        axs[0].text(
-            -0.012,
-            0.5,
-            lab,
-            transform=axs[0].transAxes,
-            rotation=90,
-            ha="right",
-            va="center",
-            fontsize=8.6,
-            linespacing=1.1,
-            fontweight="bold",
-            color=INK,
-        )
-        note(axs[0], f"{rw['nrain']} IMERG days" if not is_fc else f"ensemble mean of 51 members, {init:%d %b %H}Z")
-        note(
-            axs[1],
-            f"r {st['r']:+.2f} vs {'forecast' if is_fc else 'observed'} ({sig_txt(st, key)}) · explains {100 * max(st['share'], -9.99):.0f}%".replace(
-                "-", "−"
-            ),
-            bold=True,
-        )
-        note(axs[2], f"RMS {st['rms_obs'] / 1e6:.1f}" + ("" if is_fc else f" · {rw['nchi']} analyses"))
-        note(
-            axs[3],
-            f"RMS {st['rms_res'] / 1e6:.1f}  ({100 * st['rms_res'] ** 2 / max(st['rms_obs'] ** 2, 1e-9):.0f}% of the variance)",
-        )
+        span = f"{rw['start'].day} {rw['start']:%b} – {rw['end'].day} {rw['end']:%b}"
+        lab = f"Week {rw['lead']} · {span}" if is_fc else (f"28 days · {span}" if rw.get("days", 7) > 8 else span)
+        note(axs[0], lab, bold=True)
+        fit = f"r {st['r']:+.2f} · explains {100 * max(st['share'], -9.99):.0f} %".replace("-", "−")
+        note(axs[1], fit if st["r"] > cal["null_r_q95"][key] else f"{fit} · not significant")
     if nfc:
-        yb = (H - head_in - row_in * nobs - gap_in * 0.35) / H
+        yb = (H - head_in - row_in * nobs - gap_in * 0.22) / H
         fig.text(
             lef,
             yb,
-            f"FORECAST — AIFS-ENS {init:%d %b %Y %H}Z, ensemble mean",
-            fontsize=10,
+            f"Forecast: AIFS-ENS {init:%-d %b %Y %H}Z, ensemble mean",
+            fontsize=14,
             fontweight="bold",
             color="#1b365d",
             va="center",
         )
         fig.add_artist(
-            plt.Line2D([lef, rig], [yb - 0.10 / H, yb - 0.10 / H], transform=fig.transFigure, color="#1b365d", lw=0.8)
+            plt.Line2D([lef, rig], [yb + 0.2 / H, yb + 0.2 / H], transform=fig.transFigure, color="#1b365d", lw=0.8)
         )
     # colour bars
-    yb = 0.40 / H
-    cax = fig.add_axes([0.06, yb, 0.30, 0.10 / H])
+    yb = 0.68 / H
+    cax = fig.add_axes([0.03, yb, 0.42, 0.12 / H])
     cb = fig.colorbar(cf_r, cax=cax, orientation="horizontal", ticks=rain_lev)
-    cb.ax.tick_params(labelsize=8.4)
-    cb.set_label("rain anomaly, mm/day  (1 mm/day ≈ 29 W m⁻² of latent heating)", fontsize=9)
-    cax2 = fig.add_axes([0.44, yb, 0.42, 0.10 / H])
+    cb.ax.tick_params(labelsize=11)
+    cb.set_label("rain anomaly, mm/day", fontsize=12)
+    cax2 = fig.add_axes([0.53, yb, 0.44, 0.12 / H])
     cb2 = fig.colorbar(cf_v, cax=cax2, orientation="horizontal", ticks=vp_lev)
-    cb2.ax.tick_params(labelsize=8.4)
-    cb2.set_label("χ200 anomaly, 10⁶ m² s⁻¹  (green = upper-level divergence, rising air)", fontsize=9)
-    fig.text(rig, 0.06 / H, "IMERG V07 Late · AIFS-ENS · ERA5 · Gill (1980)", fontsize=8, color=MUTED, ha="right")
+    cb2.ax.tick_params(labelsize=11)
+    cb2.set_label("χ200 anomaly, 10⁶ m² s⁻¹ (green: rising air, outflow aloft)", fontsize=12)
     fig.text(
         lef,
         1 - 0.14 / H,
-        "What tropical rainfall explains of the upper-level circulation: the Gill (1980) model forced by observed and forecast rain",
-        fontsize=15.5,
+        "What tropical rain explains of the upper-level circulation",
+        fontsize=19,
         fontweight="bold",
         ha="left",
         va="top",
         color=INK,
-    )
-    blurb = (
-        f"Heating = latent heat of the rainfall anomaly (1 mm/day ≈ 29 W m⁻²) on the first baroclinic mode, 20°S–20°N. One heating scale and the damping "
-        f"(ε = {cal['eps']:g}, a {cal['damp_days']:.1f}-day time scale) were fitted once to ERA5 weekly anomalies 2001–2020 and are not re-tuned: there the Gill χ200 explains "
-        f"{100 * cal['share_w7']:.0f}% of the weekly anomaly variance (95% CI {100 * cal['share_w7_ci'][0]:.0f}–{100 * cal['share_w7_ci'][1]:.0f}%, out of sample "
-        f"{100 * cal['share_w7_oos']:.0f}%), median pattern r {cal['r_w7_median']:.2f}. Statistics over {STAT_LAT:.0f}°S–{STAT_LAT:.0f}°N (dotted); "
-        f"a week's r is called significant when it beats 95% of same-season weeks paired with another year's rain (r > {cal['null_r_q95']['w7']:.2f}; 28-day r > {cal['null_r_q95']['w28']:.2f}). "
-        "The residual is what latent heating in the deep tropics does not account for (extratropical forcing, higher vertical modes, the model's simplicity); it is not attributed further."
-    )
-    fig.text(
-        lef, 1 - 0.50 / H, "\n".join(textwrap.wrap(blurb, 232)), fontsize=8.6, color=MUTED, va="top", linespacing=1.35
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=DPI, facecolor="white")
