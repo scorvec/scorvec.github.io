@@ -2,9 +2,10 @@ name: Hadley and Walker cells each winter against ENSO (ERA5 DJF since 1959/60 -
 
 # Builder of scripts/mjo/data/reference/<cell>_djf.nc and assets/sst/<cell>_djf_enso.webp (scripts/mjo/src/
 # hadley_djf.py): every winter's DJF-mean metrics of the northern Hadley cell or the Pacific Walker cell from ERA5 at
-# 00 UTC, the climatologies' statistic, against its DJF RONI and its E and C indices (ERSSTv6). Each part reduces its
-# winters to the daily field the cell's metrics read (zonal-mean v; the equatorial divergent u) from WeatherBench2 or,
-# after January 2023, ARCO-ERA5 (anonymous GCS); the build job forms the table, draws the figure and commits both.
+# 00 UTC, the climatologies' statistic, against its DJF RONI and its E and C indices (ERSSTv6). The Hadley cell's daily
+# zonal-mean v comes from release hadley-history-v1 (hadley-history.yml); the Walker cell's parts reduce its winters to
+# the equatorial divergent u from WeatherBench2 or, after January 2023, ARCO-ERA5 (anonymous GCS). The build job forms
+# the table, draws the figure and commits both.
 # Rerun once a new winter's March is three months past; plot_only redraws the figure from the committed table.
 on:
   workflow_dispatch:
@@ -27,7 +28,7 @@ env:
 
 jobs:
   plan:
-    if: ${{ !inputs.plot_only }}
+    if: ${{ !inputs.plot_only && inputs.cell == 'walker' }}
     runs-on: ubuntu-latest
     outputs:
       parts: ${{ steps.list.outputs.parts }}
@@ -60,10 +61,10 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install -r scripts/mjo/requirements-mjo.txt
-      - name: The cell's daily field for the winters
+      - name: The Walker cell's daily field for the winters
         run: |
           mkdir -p out
-          python scripts/mjo/src/hadley_djf.py fetch --cell ${{ inputs.cell }} --windows "${{ matrix.part.windows }}" --out out/${{ matrix.part.name }}.npz
+          python scripts/mjo/src/hadley_djf.py fetch --windows "${{ matrix.part.windows }}" --out out/${{ matrix.part.name }}.npz
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.cell }}djf-${{ matrix.part.name }}
@@ -72,7 +73,7 @@ jobs:
 
   build:
     needs: part
-    if: ${{ always() && (needs.part.result == 'success' || inputs.plot_only) }}
+    if: ${{ always() && (needs.part.result == 'success' || inputs.plot_only || inputs.cell == 'hadley') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -82,8 +83,13 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Daily zonal-mean v (release hadley-history-v1)
+        if: ${{ !inputs.plot_only && inputs.cell == 'hadley' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download hadley-history-v1 -R "$GITHUB_REPOSITORY" -p 'vbar_*.npz' -D parts
       - uses: actions/download-artifact@v7
-        if: ${{ !inputs.plot_only }}
+        if: ${{ !inputs.plot_only && inputs.cell == 'walker' }}
         with:
           pattern: ${{ inputs.cell }}djf-*
           path: parts

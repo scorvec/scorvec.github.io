@@ -23,9 +23,12 @@ because their edges wander ~10 deg between years.
 Both are on the 1.5 deg latitude bands of WeatherBench2 (6-hourly, conservative), and every map and metric compared with
 them is read on the same bands (band_v; at 0.25 deg the cells read ~0.08 x 10^10 kg/s stronger).
 
-    python src/build_hadley_clim.py fetch --years 1991 1995 --out part.npz   # 00 UTC zonal-mean v from WeatherBench2
-    python src/build_hadley_clim.py fetch --start 2023-06-28 --end 2024-04-03 --source arco --out p.npz   # after 2022
-    python src/build_hadley_clim.py build part*.npz        # -> data/reference/hadley_clim.nc + mmsf_clim_coeffs.nc
+The daily zonal-mean v is fetched once and kept (release hadley-history-v1, every day from 1959; hadley-history.yml);
+this climatology, the El Nino events (hadley_enso) and the winters (hadley_djf) are all built from those files.
+
+    python src/build_hadley_clim.py fetch --start 1959-01-01 --end 1964-12-31 --out vbar_1959.npz   # WeatherBench2
+    python src/build_hadley_clim.py fetch --start 2023-01-01 --end 2023-12-31 --source arco --out p.npz   # after 2022
+    python src/build_hadley_clim.py build vbar_*.npz       # -> data/reference/hadley_clim.nc + mmsf_clim_coeffs.nc
 """
 
 from __future__ import annotations
@@ -150,12 +153,6 @@ def fetch_arco(t0: pd.Timestamp, t1: pd.Timestamp) -> dict:
     return {"date": np.array(days, "datetime64[D]"), "vbar": np.asarray(rows)}
 
 
-def fetch(y0: int, y1: int) -> dict:
-    """The climatology's years, with the margins its centred windows reach into."""
-    half = pd.Timedelta(days=WIN // 2)
-    return fetch_wb2(pd.Timestamp(f"{y0}-01-01") - half, pd.Timestamp(f"{y1}-12-31") + half)
-
-
 def build(paths) -> xr.Dataset:
     acc_d, acc_v = [], []
     for p in paths:
@@ -231,19 +228,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch")
-    f.add_argument("--years", type=int, nargs=2, help="whole years (the climatology)")
-    f.add_argument("--start", help="or a date range, YYYY-MM-DD (an event)")
-    f.add_argument("--end")
+    f.add_argument("--start", required=True, help="YYYY-MM-DD")
+    f.add_argument("--end", required=True)
     f.add_argument("--source", choices=("wb2", "arco"), default="wb2")
     f.add_argument("--out", required=True)
     b = sub.add_parser("build")
     b.add_argument("parts", nargs="+")
     a = ap.parse_args()
     if a.cmd == "fetch":
-        if a.years:
-            doc = fetch(*a.years)
-        else:
-            doc = (fetch_arco if a.source == "arco" else fetch_wb2)(pd.Timestamp(a.start), pd.Timestamp(a.end))
+        doc = (fetch_arco if a.source == "arco" else fetch_wb2)(pd.Timestamp(a.start), pd.Timestamp(a.end))
         np.savez_compressed(a.out, **doc)
         return 0
     out, harmonic = build(a.parts)

@@ -4,17 +4,18 @@
 
 For each winter, the DJF mean of the daily cell metrics of ERA5's centred 7-day-mean circulation at 00 UTC - the
 climatologies' statistic: the Hadley cell's from zonal-mean v (build_hadley_clim.metrics, on its 1.5 deg bands), the
-Walker cell's from the equatorial divergent zonal wind (build_walker_metrics.metrics); WeatherBench2 to January 2023,
-ARCO-ERA5 after - less the 1991-2020 climatology at each day, against the winter's DJF RONI (CPC's official index) and
+Walker cell's from the equatorial divergent zonal wind (build_walker_metrics.metrics; WeatherBench2 to January 2023,
+ARCO-ERA5 after) - less the 1991-2020 climatology at each day, against the winter's DJF RONI (CPC's official index) and
 its DJF E and C indices (Takahashi et al. 2011: the eastern- and central-Pacific modes, from ERSSTv6 on the site's own EOFs,
 c3s_enso_flavour). The cells' edges drift poleward over the decades, so each relation is a partial correlation on the
 winter's year (the linear trend removed from both series), tested on the effective sample size of two lag-1
 autocorrelated series (Bretherton et al. 1999) and Holm-adjusted across the figure's tests; a fit is drawn only where
 the adjusted p is below ALPHA, and a panel without one says so.
 
-    python src/hadley_djf.py plan                                     # the fetch parts (JSON, for hadley-djf.yml)
-    python src/hadley_djf.py fetch [--cell walker] --windows 1959-11-28:1960-03-03:wb2,... --out part.npz
-    python src/hadley_djf.py build [--cell walker] part*.npz          # -> CELLS[cell]["out"]
+    python src/hadley_djf.py build vbar_*.npz                         # the Hadley cell, from release hadley-history-v1
+    python src/hadley_djf.py plan                                     # the Walker cell's fetch parts (JSON)
+    python src/hadley_djf.py fetch --windows 1959-11-28:1960-03-03:wb2,... --out part.npz
+    python src/hadley_djf.py build --cell walker part*.npz            # -> CELLS[cell]["out"]
     python src/hadley_djf.py plot [--cell walker]                     # -> CELLS[cell]["fig"]
 """
 
@@ -103,20 +104,16 @@ def plan() -> list[dict]:
     ]
 
 
-def fetch(windows: str, cell: str) -> dict:
-    """The daily 00 UTC field the cell's metrics read: zonal-mean v (Hadley) or the equatorial divergent u (Walker)."""
+def fetch(windows: str) -> dict:
+    """The daily 00 UTC field the Walker cell's metrics read, the equatorial divergent u. (The Hadley cell's, the
+    zonal-mean v, is held day by day in release hadley-history-v1.)"""
     days, rows = [], []
     for w in windows.split(","):
         t0, t1, src = w.split(":")
-        t0, t1 = pd.Timestamp(t0), pd.Timestamp(t1)
-        if cell == "walker":
-            doc = W.fetch(t0, t1, src)
-            rows.append(doc["ud"])
-        else:
-            doc = (B.fetch_arco if src == "arco" else B.fetch_wb2)(t0, t1)
-            rows.append(doc["vbar"])
+        doc = W.fetch(pd.Timestamp(t0), pd.Timestamp(t1), src)
+        rows.append(doc["ud"])
         days.append(doc["date"])
-    return {"date": np.concatenate(days), "x": np.concatenate(rows)}
+    return {"date": np.concatenate(days), "ud": np.concatenate(rows)}
 
 
 def metrics(x: np.ndarray, cell: str) -> dict:
@@ -129,7 +126,7 @@ def build(paths, cell: str) -> xr.Dataset:
     for p in paths:
         with np.load(p) as f:
             acc_d.append(f["date"])
-            acc_x.append(f["x"])
+            acc_x.append(f["ud" if cell == "walker" else "vbar"])
     date, first = np.unique(np.concatenate(acc_d), return_index=True)
     field = np.concatenate(acc_x)[first]
     pos = {d: i for i, d in enumerate(pd.DatetimeIndex(date))}
@@ -306,13 +303,13 @@ def main() -> int:
     b = sub.add_parser("build")
     b.add_argument("parts", nargs="+")
     p = sub.add_parser("plot")
-    for s in (f, b, p):
+    for s in (b, p):
         s.add_argument("--cell", choices=sorted(CELLS), default="hadley")
     a = ap.parse_args()
     if a.cmd == "plan":
         print(json.dumps(plan()))
     elif a.cmd == "fetch":
-        np.savez_compressed(a.out, **fetch(a.windows, a.cell))
+        np.savez_compressed(a.out, **fetch(a.windows))
     elif a.cmd == "build":
         ds = build(a.parts, a.cell)
         ds.to_netcdf(CELLS[a.cell]["out"])

@@ -965,6 +965,8 @@ are described by the zonal-mean <b>meridional mass streamfunction</b></p>
 difference of $\Psi$ between them, and the streamlines are its contours. With this convention $\Psi>0$ is a clockwise
 cell when latitude runs north to the right and pressure increases downward, which is the Northern Hemisphere Hadley
 cell.</p>
+<p>Computed from data on pressure levels, the mass flux of a column does not sum exactly to zero, so in practice the
+column mean of $[v]$ is taken off first and $\Psi$ is zero at the top and at the surface.</p>
 
 <h2>Strength and edges</h2>
 <ul>

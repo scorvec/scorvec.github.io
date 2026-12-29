@@ -2,11 +2,18 @@ name: Hadley and Walker climatologies (ERA5 1991-2020 at 00 UTC)
 
 # Builder of the ERA5 1991-2020 00 UTC references in scripts/mjo/data/reference: hadley_clim.nc (the metrics of each
 # day's centred 7-day-mean zonal-mean v) and mmsf_clim_coeffs.nc (the harmonic Psi the maps subtract), both
-# scripts/mjo/src/build_hadley_clim.py, and walker_clim_coeffs.nc (build_walker_clim.py), all from WeatherBench2 (1.5 deg;
-# anonymous GCS). Each part reduces five years to daily 00 UTC zonal means; the build job forms both Hadley files;
-# the Walker job fits its own; the commit job commits the three.
+# scripts/mjo/src/build_hadley_clim.py from the daily zonal-mean v kept in release hadley-history-v1
+# (hadley-history.yml), and walker_clim_coeffs.nc (build_walker_clim.py, from WeatherBench2: 1.5 deg, anonymous GCS).
+# The commit job commits what was built. After the Hadley files change, the cells' other references follow from the
+# same history: hadley-events.yml, hadley-djf.yml, then overturn.yml with rebuild_frames.
 on:
   workflow_dispatch:
+    inputs:
+      cells:
+        description: the climatologies to build
+        type: choice
+        options: [both, hadley, walker]
+        default: both
 
 permissions:
   contents: write
@@ -16,33 +23,8 @@ env:
   MJO_CACHE: /tmp/mjo_cache     # the builders' download cache (scripts/lib/localdirs.py); scratch on the runner
 
 jobs:
-  part:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        years: [[1991, 1995], [1996, 2000], [2001, 2005], [2006, 2010], [2011, 2015], [2016, 2020]]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - name: Install Python dependencies
-        run: pip install -r scripts/mjo/requirements-mjo.txt
-      - name: Daily zonal-mean v
-        run: |
-          mkdir -p out
-          python scripts/mjo/src/build_hadley_clim.py fetch --years ${{ matrix.years[0] }} ${{ matrix.years[1] }} \
-            --out out/vbar_${{ matrix.years[0] }}.npz
-      - uses: actions/upload-artifact@v7
-        with:
-          name: hadclim-${{ matrix.years[0] }}
-          path: out/*.npz
-          retention-days: 5
-
   build:
-    needs: part
+    if: ${{ inputs.cells != 'walker' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -52,11 +34,10 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install -r scripts/mjo/requirements-mjo.txt
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: hadclim-*
-          path: parts
-          merge-multiple: true
+      - name: Daily zonal-mean v (release hadley-history-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download hadley-history-v1 -R "$GITHUB_REPOSITORY" -p 'vbar_*.npz' -D parts
       - name: Climatologies
         run: python scripts/mjo/src/build_hadley_clim.py build parts/*.npz
       - uses: actions/upload-artifact@v7
@@ -68,6 +49,7 @@ jobs:
           retention-days: 5
 
   walker:
+    if: ${{ inputs.cells != 'hadley' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -88,6 +70,7 @@ jobs:
 
   commit:
     needs: [build, walker]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.walker.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

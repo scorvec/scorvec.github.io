@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Meridional mass streamfunction Ψ(φ,p) from the AIFS-ENS 0-h analysis.
 
-    Ψ(φ,p) = (2π a cosφ / g) ∫_0^p [v] dp'        [v] = zonal-mean meridional wind
+    Ψ(φ,p) = (2π a cosφ / g) ∫_0^p ([v] - <[v]>) dp'     [v] = zonal-mean meridional wind, <.> its column mean
     units 10^10 kg s^-1.  Ψ>0 ⇒ clockwise cell in the (φ,p) plane (northward aloft).
 
 Each cycle's zonal-mean v is appended to a rolling history (HIST, the last MAXN cycles, gaps filled from ERA5). The
@@ -45,11 +45,18 @@ def download_v(date: str, time: str, dd: Path | None = None) -> Path:
 
 
 def streamfunction(vbar: np.ndarray, p_pa: np.ndarray, lat: np.ndarray) -> np.ndarray:
-    """Ψ(p,lat) in 10^10 kg/s from zonal-mean v (lev,lat), p ascending (Pa)."""
+    """Ψ(p,lat) in 10^10 kg/s from zonal-mean v (lev,lat), p ascending (Pa): the mass flux summed down from the top
+    level, less the column's net flux spread evenly in pressure, so Ψ is zero at the top and at the bottom level.
+
+    On these levels a column's flux never sums to zero: some lie below the ground, the air above the top one is left
+    out, and a model need not conserve mass (AIFS-ENS forecasts leave about twice the residual of IFS-ENS or GEFS).
+    Summed downward the residual grows into the lower half of the cells; taking it out is the same as taking the
+    column-mean [v] off every level."""
     psi = np.zeros_like(vbar)
     for k in range(1, len(p_pa)):
         dp = p_pa[k] - p_pa[k - 1]
         psi[k] = psi[k - 1] + 0.5 * (vbar[k] + vbar[k - 1]) * dp
+    psi -= psi[-1] * ((p_pa - p_pa[0]) / (p_pa[-1] - p_pa[0]))[:, None]
     psi *= 2 * np.pi * A * np.cos(np.deg2rad(lat))[None, :] / G
     return psi / SCALE
 

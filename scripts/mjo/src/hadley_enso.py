@@ -4,14 +4,13 @@
 An event is a July-March whose RONI (CPC's official ENSO index since February 2026, assets/sst/data/cpc_official.json)
 peaks at EVENT_MIN or more; STRONG ones are coloured. For each, every day's cell intensity and poleward edges are read
 off ERA5's centred 7-day-mean zonal-mean v - the statistic, the 1.5 deg bands and the data of the climatology
-(build_hadley_clim; WeatherBench2 to January 2023, ARCO-ERA5 after) - and drawn beside this season's analysed 7-day means
+(build_hadley_clim; the daily history of release hadley-history-v1) - and drawn beside this season's analysed 7-day means
 (overturn_hist's archive, less the analysis offset) and the forecasts (overturn_fc, all ensembles' members pooled).
 Every series sits at its window's MIDPOINT, so the centred event windows, the trailing analysed weeks and the forecast
 windows line up. Each event is drawn on its own and no composite is formed: the figure places this season among the
 events and claims nothing about El Niño's average effect.
 
-    python src/hadley_enso.py list                      # the events and their fetch windows (JSON, for the workflow)
-    python src/hadley_enso.py events part*.npz          # -> data/reference/hadley_events.nc
+    python src/hadley_enso.py events vbar_*.npz         # -> data/reference/hadley_events.nc
     python src/hadley_enso.py plot --out assets/sst/hadley_enso.webp
 """
 
@@ -288,15 +287,12 @@ def plot(out: Path):
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list")
     e = sub.add_parser("events")
     e.add_argument("parts", nargs="+")
     p = sub.add_parser("plot")
     p.add_argument("--out", default="assets/sst/hadley_enso.webp")
     a = ap.parse_args()
-    if a.cmd == "list":
-        print(json.dumps(events()))
-    elif a.cmd == "events":
+    if a.cmd == "events":
         ds = build_events(a.parts)
         ds.to_netcdf(OUT)
         print(f"wrote {OUT}")
