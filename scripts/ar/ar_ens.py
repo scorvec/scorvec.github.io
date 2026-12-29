@@ -397,8 +397,12 @@ def _ready(system, d, hh):
         return A.http_get(gefs_url(d, hh, "gep30", 360) + ".idx", src="aws-s3") is not None
     import requests
 
-    r = requests.head(GEPS_URL.format(d=d, c=hh, v="VGRD_ISBL_0850", L=360), headers={"User-Agent": A.UA}, timeout=30)
-    return r.status_code == 200
+    url = GEPS_URL.format(d=d, c=hh, v="VGRD_ISBL_0850", L=360)
+    try:
+        return requests.head(url, headers={"User-Agent": A.UA}, timeout=30).status_code == 200
+    except requests.RequestException as e:  # the server not answering must not stop the other systems' plan
+        print(f"  geps {d} {hh}Z: {type(e).__name__} from the server", file=sys.stderr, flush=True)
+        return False
 
 
 def latest(system, t_end=None):
