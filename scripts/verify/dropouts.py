@@ -52,6 +52,7 @@ WORST, APART, SEASON, DRAWS, FDR_Q = 0.05, 5, 20, 4000, 0.10
 CASES = 6  # of a region, drawn one by one
 SHOWN = 0.02  # share of a map's cells dotted before its row of maps is drawn
 FLOW = (-2, 0, LEAD)
+WIDE = 1.55  # the type scale of the figures with three panels a row: their text as large on the page as a case's
 
 
 def read(name: str, month: str) -> dict | None:
@@ -192,7 +193,7 @@ def maps_figure(rows: list, n: int, where: str, path: Path) -> None:
     import house
     import matplotlib.pyplot as plt
 
-    house.apply()
+    house.apply(WIDE)
     high = 4.95 * len(rows) + 0.75
     fig = plt.figure(figsize=(15.5, high))
     grid = fig.add_gridspec(len(rows), 4, width_ratios=[1, 1, 1, 0.035], wspace=0.05, hspace=0.12,
@@ -256,8 +257,8 @@ def chance_figure(table: dict, path: Path) -> None:
     import house
     import matplotlib.pyplot as plt
 
-    house.apply()
-    fig, axes = plt.subplots(1, 3, figsize=(15.5, 5.6), sharey=True, layout="constrained")
+    house.apply(WIDE)
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 6.2), sharey=True, layout="constrained")
     for ax, (key, by) in zip(axes, table.items(), strict=True):
         for k, (m, v) in enumerate(by.items()):
             x, y = np.arange(5) + 0.4 * (k - 0.5), np.array(v["share"])
@@ -266,7 +267,7 @@ def chance_figure(table: dict, path: Path) -> None:
         ax.axhline(100 * WORST, color=house.MUTED, ls="--", lw=1.4, label="any run")
         ax.set_xticks(range(5), ["least", "", "middle", "", "most"])
         ax.set_title(REGIONS[key][0].removeprefix("the "))
-        ax.set_xlabel("how much the members disagreed at day 5")
+        ax.set_xlabel("members' disagreement at day 5")
     axes[0].set_ylabel("runs that became a dropout (%)")
     axes[0].legend(loc="upper left")
     fig.savefig(path, dpi=150, format="webp", pil_kwargs={"quality": 92, "method": 4})
