@@ -13,10 +13,13 @@ model's newest.
             once they land, save_t2m), which is drawn along the pattern but is no part of it. A model's lead-dependent drift is removed by the regimes' rule (regimes_ecmwf), on these
             fields: the archive of its 00Z runs' ensemble-mean anomalies (DRIFT_KEEP runs, the Actions cache), lead-L
             forecast less the day-1 forecast of the run started on its valid day, shrunk n / (n + 10), at the leads with
-            >= 10 verified runs
+            >= 10 verified runs (a pair counts where both hold a value at every point: a run none of whose members
+            reached every day has no mean, and adds nothing)
   periods   by VALID date from the newest run's first full day: the windows days 3-5, 6-10 and 11-15, each the mean over
             its days, cut to the days every model in it holds (a model holding fewer than 3 of them is left out of the
-            window), and each day 1..DAYS_MAX, its daily mean, from the models holding it
+            window), and each day 1..DAYS_MAX, its daily mean, from the models holding it. A model holds a day that at
+            least MEMBERS_MIN of its members hold with a value at every point, and is in a window with that share of
+            its members complete on the window's days
   domains   regime_core's two sector boxes (Euro-Atlantic, North America and Pacific), the hemisphere 20-90N and South
             America's box
   vector    each field divided by its domain-mean climatological standard deviation for the window's length and time of
@@ -95,6 +98,7 @@ WINDOW_DAYS = (1, 3, 4, 5)  # the periods' lengths the SD table holds: a day, th
 HALF = 15  # +- days of the time of year
 WINDOWS = (("d3_5", 3, 5), ("d6_10", 6, 10), ("d11_15", 11, 15))
 DAYS_MAX = 16  # the days taken one by one (GEFS and GEPS hold the 16th)
+MEMBERS_MIN = 0.5  # a model is in a period with at least this share of its members complete on the period's days
 VAR_KEEP = 0.80  # the EOFs kept: this share of the members' spread
 P_EOF = 0.20  # the main difference's test of its leading EOF against the second, false discovery rate over an update
 P_MODELS = 0.05  # the between-ensemble share of the spread against random deals of the members, the same way
@@ -169,8 +173,10 @@ def update_drift(path: Path | None, first: dt.date, cycle: str, mean: np.ndarray
             v = f"{t0 + dt.timedelta(days=L):%Y%m%d}"
             if v >= f"{first:%Y%m%d}" or v not in runs:
                 continue
-            acc[L] += f[L] - runs[v][0]
-            n[L] += 1
+            d = f[L] - runs[v][0]
+            if np.isfinite(d).all():  # a run without a mean (no member reached every day) adds nothing
+                acc[L] += d
+                n[L] += 1
     drift = np.zeros(mean.shape, np.float32)
     use = [L for L in range(min(DRIFT_DAYS, mean.shape[0])) if n[L] >= DRIFT_MIN]
     for L in use:
@@ -245,7 +251,8 @@ def save_t2m(out: Path, mod, cycle: str, days: list, T, ok_t) -> None:
 def load(paths: list[Path], cycle: str | None = None) -> list[dict]:
     """Each model's run in the fields given: the newest, or the one from `cycle` (a file from another start is left
     out, so the runs pooled share one start). A file of a run's finer 2 m temperature (save_t2m) replaces the one its
-    fields hold ("fine")."""
+    fields hold ("fine"). A member's day without a value at every point of both fields is not held (ok), and `held`
+    lists the days that MEMBERS_MIN of the members hold."""
     runs, finer = {}, {}
     for p in paths:
         with np.load(p) as z:
@@ -260,8 +267,18 @@ def load(paths: list[Path], cycle: str | None = None) -> list[dict]:
         if cycle and r["cycle"] != cycle:
             log(f"  {LABEL[key]} {r['cycle']} left out: not from the {cycle} start")
             continue
-        if key not in runs or r["cycle"] > runs[key]["cycle"]:
-            runs[key] = r
+        if key in runs and r["cycle"] <= runs[key]["cycle"]:
+            continue
+        whole = np.all(
+            [np.isfinite(r[k]).all((2, 3)) for k in ("z", "m", "zs", "ms") if k in r], axis=0
+        )  # (members, days)
+        if (r["ok"] & ~whole).any():
+            lost = [r["valid"][k] for k in np.flatnonzero((r["ok"] & ~whole).any(0))]
+            log(f"::warning::{LABEL[key]} {r['cycle']}: fields with missing values on {len(lost)} days "
+                f"({lost[0]} to {lost[-1]}), left out there")  # fmt: skip
+        r["ok"] = r["ok"] & whole
+        r["held"] = [d for k, d in enumerate(r["valid"]) if r["ok"][:, k].mean() >= MEMBERS_MIN]
+        runs[key] = r
     for key, r in runs.items():
         f = finer.get((key, r["cycle"]))
         r["fine"] = f is not None and f["valid"] == r["valid"] and f["ts"].shape[0] == r["ok"].shape[0]
@@ -275,11 +292,17 @@ def window_dates(models: list[dict], a: int, b: int) -> tuple[list[str], list[di
     first = max(r["valid"][0] for r in models)
     t0 = dt.date.fromisoformat(first)
     want = [f"{t0 + dt.timedelta(days=d - 1):%Y-%m-%d}" for d in range(a, b + 1)]
-    ins = [r for r in models if sum(d in r["valid"] for d in want) >= 3]
-    dates = [d for d in want if all(d in r["valid"] for r in ins)]
+    ins = [r for r in models if sum(d in r["held"] for d in want) >= 3]
+    dates = [d for d in want if all(d in r["held"] for r in ins)]
+    ins = [r for r in ins if complete(r, dates).size >= MEMBERS_MIN * len(r["ok"])]
     if len(dates) < 3 or not ins:
         return [], []
     return dates, ins
+
+
+def complete(r: dict, dates: list[str]) -> np.ndarray:
+    """The run's members that hold every one of `dates`."""
+    return np.flatnonzero(r["ok"][:, [r["valid"].index(d) for d in dates]].all(1))
 
 
 def members(ins: list[dict], dates: list[str]) -> dict:
@@ -292,7 +315,7 @@ def members(ins: list[dict], dates: list[str]) -> dict:
     zs, ms = {b: [] for b in blocks}, {b: [] for b in blocks}
     for k, r in enumerate(ins):
         cols = [r["valid"].index(d) for d in dates]
-        full = np.flatnonzero(r["ok"][:, cols].all(1))
+        full = complete(r, dates)
         mi += [k] * full.size
         for b in blocks:
             e = "" if b == "n" else b
@@ -385,7 +408,7 @@ def periods(models: list[dict]) -> list[dict]:
     t0 = dt.date.fromisoformat(max(r["valid"][0] for r in models))
     for n in range(1, DAYS_MAX + 1):
         d = f"{t0 + dt.timedelta(days=n - 1):%Y-%m-%d}"
-        ins = [r for r in models if d in r["valid"]]
+        ins = [r for r in models if d in r["held"]]
         if ins:
             out.append({"key": f"day{n:02d}", "kind": "day", "days": [n, n], "dates": [d], "ins": ins})
     return out

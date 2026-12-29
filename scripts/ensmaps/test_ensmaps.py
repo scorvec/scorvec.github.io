@@ -481,6 +481,35 @@ def clusters():
         check(not day["pattern"]["shown"] and "size" not in day["pattern"] and "na.z" not in man["days"][0]["layers"],
               "no pattern where the members differ by noise alone: nothing of it published")  # fmt: skip
 
+        # a run none of whose members reached every day has no mean: the drift archive takes it and counts nothing of it
+        first = pd.Timestamp("2026-01-20").date()
+        runs = {
+            f"{first - pd.Timedelta(days=k):%Y%m%d}": rng.standard_normal((EC.DRIFT_DAYS, 2, 3, 4))
+            for k in range(1, 16)
+        }
+        runs["20260110"] = np.full((EC.DRIFT_DAYS, 2, 3, 4), np.nan)
+        np.savez(tmp / "drift.npz", dates=np.array(sorted(runs)), f=np.stack([runs[k] for k in sorted(runs)]))
+        drift, used = EC.update_drift(tmp / "drift.npz", first, "2026012012", np.zeros((16, 2, 3, 4), np.float32))
+        check(
+            np.isfinite(drift).all() and used == [2, 3, 4], f"a run without a mean in the archive: drift on days {used}"
+        )
+        # and fields with missing values on days 2 to 14 (marked complete): that ensemble is left out there, not the rest
+        r = dict(np.load(paths[1]))
+        r["z"][:, 1:14] = np.nan
+        np.savez(paths[1], **r)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            EC.run(paths, tmp, tmp / "lists", None, 2)
+        man = json.loads((tmp / "assets/models/ensmaps_clusters.json").read_text())
+        ins = {x["key"]: x["models"] for x in man["windows"] + man["days"]}
+        check(
+            "::warning::AIFS-ENS 2026010400: fields with missing values on 13 days" in err.getvalue()
+            and all("aifs" not in ins[k] for k in ("d3_5", "d6_10", "d11_15", "day02", "day14"))
+            and all("aifs" in ins[k] for k in ("day01", "day15"))
+            and len(ins["d6_10"]) == 3,
+            "an ensemble's days with missing values are left out of the pool, the other three still published",
+        )
+
 
 def super_ens():
     print("super")
