@@ -240,15 +240,17 @@ def polar(
     ax.set_extent([-180, 180, -90, -edge] if southern else [-180, 180, edge, 90], crs=pc)
     turn = np.linspace(0, 2 * np.pi, 200)
     ax.set_boundary(mpath.Path(np.column_stack([np.sin(turn), np.cos(turn)]) * 0.5 + 0.5), transform=ax.transAxes)
-    lonc = np.append(lon, lon[0] + 360.0)  # the seam closed
+    # contoured on the map's own plane, the seam closed: shapes projected after contouring can come out inside out
+    xy = proj.transform_points(pc, *np.meshgrid(np.append(lon, lon[0] + 360.0), lat))
+    x, y = (np.where(np.abs(lat)[:, None] < 90, xy[..., k], 0.0) for k in (0, 1))  # the pole is the plane's origin
 
     def cyc(a):
         return np.concatenate([a, a[:, :1]], axis=1)
 
-    cf = ax.contourf(lonc, lat, cyc(field), levels=lev, cmap=cmap, extend="both", transform=pc, zorder=1)
+    cf = ax.contourf(x, y, cyc(field), levels=lev, cmap=cmap, extend="both", zorder=1)
     top = np.ceil(np.abs(G["mean"]).max() / mean_step) * mean_step
     lines = [v for v in np.arange(-top, top + 1, mean_step) if v]
-    cs = ax.contour(lonc, lat, cyc(G["mean"]), levels=lines, colors=house.INK, linewidths=0.75, transform=pc, zorder=3)
+    cs = ax.contour(x, y, cyc(G["mean"]), levels=lines, colors=house.INK, linewidths=0.75, zorder=3)
     ax.clabel(cs, cs.levels[::2], fmt="%d", fontsize=8.5, inline_spacing=2)
     house.coasts(ax, lw=0.6, zorder=2)
     for v in G.get("ring", ()):
