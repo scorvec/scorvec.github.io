@@ -255,9 +255,6 @@
   </div>
   <div class="lightbox" id="lightbox"><img alt=""></div>
   <div class="dom-holder" id="dom-holder"></div>
-<template id="about-ir">
-<p class="chart-sources">NOAA GMGSI longwave-IR global mosaic (GOES-E/W + Himawari + Meteosat) &middot; McIDAS brightness-temperature calibration &middot; hourly, rolling 72&nbsp;h</p>
-</template>
 </main>
 <style>
   /* the key to the loops' colours: scripts/sst/pacific_satellite.py IR_NODES, 180 to 300 K */
@@ -294,9 +291,9 @@ window.STAGE = {
 ],
   products: {
   pacsat: {label: "Tropical Pacific", frame: function () { return "sst_anim.html?embed=1&manifest=pacsat_manifest.json&region=pacsat"; },
-          ratio: function () { return "1259/700"; }, about: "about-ir", cap: irKey},
+          ratio: function () { return "1259/700"; }, cap: irKey},
   samsat: {label: "South & Central America", frame: function () { return "sst_anim.html?embed=1&manifest=samsat_manifest.json&region=samsat"; },
-          ratio: function () { return "1454/1587"; }, about: "about-ir", cap: irKey}
+          ratio: function () { return "1454/1587"; }, cap: irKey}
 }
 };
 </script>
