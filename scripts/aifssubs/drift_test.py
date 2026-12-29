@@ -304,8 +304,10 @@ def numbers(names, err):
 
 
 # --------------------------------------------------------------------------------------------- the groups
-def degree_days(fc, ob, at, fit):
-    """National GWHDD of the forecasts against CPC's own, with the 2 m temperature's drift taken off each way."""
+def degree_days(fc, ob, at, fit, also=None):
+    """National GWHDD of the forecasts against CPC's own, with the 2 m temperature's drift taken off each way. also:
+    from the cells' error (start, year, lead, cell), more to take off after the shrunk drift; each is tested against
+    the shrunk drift alone."""
     import degdays_fit as F
     import reduce
 
@@ -315,7 +317,8 @@ def degree_days(fc, ob, at, fit):
         return x[..., *reduce.US_BOX].reshape(*x.shape[:-2], -1)[..., cell].astype("float64")
 
     f, o = cells(fc), cells(ob)
-    got = drifts(f - o[at])
+    err = f - o[at]
+    got = drifts(err)
     index = pd.DatetimeIndex(pd.to_datetime(fit["days"]))
     init = [[pd.Timestamp(f"{y}-{md[:2]}-{md[2:]}") for y in YEARS] for md in STARTS]
 
@@ -337,6 +340,11 @@ def degree_days(fc, ob, at, fit):
     out = {k: change(raw**2, squares(f - d[1]) ** 2) for k, d in got.items()}
     tell("GWHDD against CPC", out)
     print("  GWHDD mean error by week as it is:", np.round(np.nanmean(raw, (0, 1)), 2))
+    if also:
+        base = f - got["shrunk"][1]
+        more = {k: change(squares(base) ** 2, squares(base - x) ** 2) for k, x in also(err).items()}
+        tell("GWHDD against the shrunk drift", more)
+        out |= more
     return out
 
 

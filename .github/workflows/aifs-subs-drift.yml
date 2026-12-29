@@ -5,6 +5,7 @@ name: AIFS-SUBS drift test
 # With momentum=true: how far ahead the hindcast forecasts the angular momentum (aam_test.py).
 # With jet=true: how far ahead it forecasts the North Pacific jet (scripts/mjo/src/pacjet_subs.py; result committed).
 # With bdc=true: not a test, the hindcast's normal of the Brewer-Dobson circulation (bdc_forecast.py; committed).
+# With enso=true: whether the part of the error that goes with El Niño can be taken off as well (enso_test.py).
 # With keep=true the drift of the fields the site corrects goes into release aifs-subs-ref-v1, where aifs-subs.yml reads it.
 on:
   workflow_dispatch:
@@ -26,6 +27,9 @@ on:
         default: "false"
       bdc:
         description: "true: the hindcast's normal of the Brewer-Dobson circulation instead (commits it)"
+        default: "false"
+      enso:
+        description: "true: the test of an El Niño term on top of the drift instead"
         default: "false"
 permissions:
   contents: write
@@ -157,8 +161,41 @@ jobs:
           name: aifs-subs-aam-test
           path: aifssubs_aam_*
           retention-days: 30
+  enso:
+    if: inputs.enso == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [t2m, mslp, pr, height, u, v]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+            assets/sst/data
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs matplotlib
+      - name: Test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -D ref
+          python -u scripts/aifssubs/enso_test.py "$GROUP" --nino assets/sst/data/nino_history.json \
+            --fit ref/aifssubs_degdays_fit.npz --out "aifssubs_enso_$GROUP"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aifs-subs-enso-${{ matrix.group }}
+          path: aifssubs_enso_*
+          retention-days: 30
   test:
-    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true' && inputs.bdc != 'true'
+    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true' && inputs.bdc != 'true' && inputs.enso != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
