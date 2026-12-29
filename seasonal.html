@@ -1270,7 +1270,7 @@ var NINO = (function () {
     function draw() {
       var meta = J.indices.filter(function (x) { return x.key === cur; })[0] || J.indices[0];
       pills("c3sIdxPick", J.indices.map(function (ix) { return [ix.key, ix.label]; }), meta.key, function (v) { cur = v; draw(); });
-      still("c3sIdxPlot", "c3sidx/" + meta.key, meta.label + ", every C3S system and their mean, " + J.issue_label + " issue");
+      still("c3sIdxPlot", "c3sidx/" + meta.key, meta.label + ", C3S systems and their mean, " + J.issue_label + " issue");
       document.getElementById("c3sIdxUpdated").textContent = J.issue_label + " issue";
     }
     draw();

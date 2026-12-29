@@ -174,7 +174,9 @@ window.STAGE = {
                                     if (a === "nao" && b !== "cmip6") return "assets/sst/strat_hist_" + (c || "nao") + ".webp?v=__CACHE__";
                                     return "assets/sst/strat_hist_" + ((a === "map" || a === "map2") ? "follows_" + m + c + "_" + w : a + (b === "cmip6" ? "_cmip6" : "")) + ".webp?v=__CACHE__"; },
           fit: false, about: "about-shfollow",
-          cap: function (a, b) { return b === "cmip6" ? "9 CMIP6 models; shown where they robustly agree." : "ERA5, every event since 1980; significant only."; }},
+          cap: function (a, b) { var map = a === "map" || a === "map2";
+                                 return b === "cmip6" ? "9 CMIP6 models; " + (map ? "dots where they robustly agree." : "shown where they robustly agree.")
+                                                      : "ERA5, every event since 1980; " + (map ? "dots where significant." : "significant only."); }},
   shtiming: {label: "Lead and lag of each signal around sudden warmings", img: function () { return "assets/sst/ssw_timing.webp?v=__CACHE__"; }, fit: false, about: "about-shtiming",
           cap: function () { return "28 MERRA-2 warmings; colour only where significant."; }},
   shqbo: {label: "The QBO and the polar vortex", img: function () { return "assets/sst/ssw_qbo.webp?v=__CACHE__"; }, fit: false, about: "about-shqbo",

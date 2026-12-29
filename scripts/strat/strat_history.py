@@ -712,46 +712,28 @@ def follows_map(D, E, s, w, out):
     below = fig_header(
         fig,
         f"2 m temperature, {WIN_LABEL[w]} after {SET_LABEL[s]}",
-        f"Mean anomaly over {n} events (ERA5, against each point's seasonal cycle and trend); contours: 500 hPa height "
-        f"anomaly every 20 m (dashed negative). {SIG_NOTE}; both fields are blank where not significant. "
-        f"North America at the bottom.",
+        f"Mean anomaly over {n} events (ERA5). Dots: significant. Contours: 500 hPa height anomaly every 20 m "
+        f"(dashed negative), heavier where significant. North America at the bottom.",
         x=0.05,
     )
     ax = polar_axes(fig, [0.03, 0.1, 0.94, below - 0.14], lat0=20, central=-80)
     pc = ccrs.PlateCarree()
     lv = np.arange(-3.5, 3.51, 0.5)
-    mc, lc = cyclic(np.where(sig, m, np.nan), lon)
+    mc, lc = cyclic(m, lon)
     cf = ax.contourf(lc, lat, mc, levels=lv, cmap="RdBu_r", extend="both", transform=pc)
-    zc, _ = cyclic(np.where(zsig, z, np.nan), lon)
+    house.dots(ax, lat, lon, sig)
     zl = [x for x in np.arange(-200, 201, 20) if x != 0]
+    cs = ax.contour(lc, lat, cyclic(z, lon)[0], levels=zl, colors=INK, linewidths=0.6, transform=pc)
+    ax.clabel(cs, fmt="%d", fontsize=7)
     if zsig.any():
-        cs = ax.contour(lc, lat, zc, levels=zl, colors=INK, linewidths=0.9, transform=pc)
-        ax.clabel(cs, fmt="%d", fontsize=7)
+        zc = cyclic(np.where(zsig, z, np.nan), lon)[0]
+        ax.contour(lc, lat, zc, levels=zl, colors=INK, linewidths=1.2, transform=pc)
     house.coasts(ax)
     ax.gridlines(lw=0.4, color="#999", ylocs=[30, 45, 60, 75], xlocs=np.arange(-180, 181, 45))
-    if not sig.any():
-        ax.text(
-            0.5,
-            0.5,
-            "No significant temperature signal",
-            transform=ax.transAxes,
-            ha="center",
-            va="center",
-            fontsize=15,
-            color=INK,
-            bbox=dict(facecolor="white", edgecolor="#9aa3ad", boxstyle="round,pad=0.5"),
-        )
     cax = fig.add_axes([0.2, 0.065, 0.6, 0.013])
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal")
     cb.ax.tick_params(labelsize=8)
-    cb.ax.set_title("2 m temperature anomaly, K (significant cells only)", fontsize=9, color=INK, pad=3)
-    fig.text(
-        0.05,
-        0.018,
-        f"{int(sig.sum())} of {sig.size} grid cells significant for temperature, {int(zsig.sum())} for 500 hPa height.",
-        fontsize=8.8,
-        color=MUTED,
-    )
+    cb.ax.set_title("2 m temperature anomaly, K", fontsize=9, color=INK, pad=3)
     save(fig, out)
     return int(sig.sum()), int(zsig.sum())
 
@@ -854,51 +836,30 @@ def follows_map_cmip6(F, s, w, out, lim):
     below = fig_header(
         fig,
         f"2 m temperature, {WIN_LABEL[w]} after {nev:,} {SET_LABEL[s]} in CMIP6",
-        f"Mean of the {nm} CMIP6 models' composites, models weighted equally ({yrs:,} model-years). Monthly anomalies from each "
-        f"run's own running climatology; the window is overlap-weighted over calendar months (each day carries its month's "
-        f"anomaly), so it is smoother than the ERA5 version. Contours: sea-level pressure anomaly every 0.5 hPa (dashed "
-        f"negative), in place of ERA5's 500 hPa height. Shaded and contoured only where robust: "
-        + F_TEST.format(what="the map")
-        + "; blank = not robust. North America at the bottom.",
+        f"Mean of {nm} CMIP6 models' composites, each model one vote ({yrs:,} model-years). Dots: robust across the "
+        f"models. Contours: sea-level pressure anomaly every 0.5 hPa (dashed negative), heavier where robust. "
+        f"North America at the bottom.",
         x=0.05,
     )
     ax = polar_axes(fig, [0.03, 0.1, 0.94, below - 0.105], lat0=20, central=-80)
     pc = ccrs.PlateCarree()
     lv = np.round(np.arange(-lim, lim + 1e-9, lim / 7), 3)
-    mc, la = with_pole(np.where(sig, m, np.nan), lat)
+    mc, la = with_pole(m, lat)
     mc, lc = cyclic(mc, lon)
     cf = ax.contourf(lc, la, mc, levels=lv, cmap="RdBu_r", extend="both", transform=pc)
+    house.dots(ax, lat, lon, sig)
+    zl = [x for x in np.arange(-6, 6.01, 0.5) if abs(x) > 1e-9]
+    cs = ax.contour(lc, la, cyclic(with_pole(pm, lat)[0], lon)[0], levels=zl, colors=INK, linewidths=0.6, transform=pc)
+    ax.clabel(cs, fmt="%g", fontsize=7)
     if psig.any():
-        zc, _ = with_pole(np.where(psig, pm, np.nan), lat)
-        zc, _ = cyclic(zc, lon)
-        zl = [x for x in np.arange(-6, 6.01, 0.5) if abs(x) > 1e-9]
-        cs = ax.contour(lc, la, zc, levels=zl, colors=INK, linewidths=0.9, transform=pc)
-        ax.clabel(cs, fmt="%g", fontsize=7)
+        zc = cyclic(with_pole(np.where(psig, pm, np.nan), lat)[0], lon)[0]
+        ax.contour(lc, la, zc, levels=zl, colors=INK, linewidths=1.2, transform=pc)
     house.coasts(ax)
     ax.gridlines(lw=0.4, color="#999", ylocs=[30, 45, 60, 75], xlocs=np.arange(-180, 181, 45))
-    if not sig.any():
-        ax.text(
-            0.5,
-            0.5,
-            "No robust temperature signal",
-            transform=ax.transAxes,
-            ha="center",
-            va="center",
-            fontsize=15,
-            color=INK,
-            bbox=dict(facecolor="white", edgecolor="#9aa3ad", boxstyle="round,pad=0.5"),
-        )
     cax = fig.add_axes([0.2, 0.065, 0.6, 0.013])
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal")
     cb.ax.tick_params(labelsize=8)
-    cb.ax.set_title("2 m temperature anomaly, K (robust cells only)", fontsize=9, color=INK, pad=3)
-    fig.text(
-        0.05,
-        0.018,
-        f"{int(sig.sum())} of {sig.size} grid cells (2.5°) robust for temperature, {int(psig.sum())} for sea-level pressure.",
-        fontsize=8.8,
-        color=MUTED,
-    )
+    cb.ax.set_title("2 m temperature anomaly, K", fontsize=9, color=INK, pad=3)
     save(fig, out)
     return int(sig.sum()), int(psig.sum())
 

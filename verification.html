@@ -1237,8 +1237,8 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
 
   // The upper-air error maps (scripts/verify/upper_maps.py). A pick's grids are one PNG of the frames store: a model to
   // a row, its mean error left and RMSE right, 16-bit values in red and green and a flag in blue (0 none, 1 a value,
-  // 2 a significant mean error); the cross-sections are JSON. Both are drawn here, in stepped colours, with the mean
-  // error grey where it is within the noise. The maps share one view, zoomed (the buttons, a double click, a pinch or
+  // 2 a significant mean error); the cross-sections are JSON. Both are drawn here, in stepped colours, the mean error
+  // coloured throughout and dotted where it is beyond the noise. The maps share one view, zoomed (the buttons, a double click, a pinch or
   // ctrl and the wheel) and panned by dragging, drawn at the screen's resolution under vector coastlines (coast.json).
   // "Difference from" draws each model less the one picked, from the pairs' grids (<pick>_vs.png, a pair to a row, the
   // flag 2 where the difference is significant): coloured throughout, dotted where it is beyond the noise.
@@ -1256,7 +1256,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     fill(xm, phone.matches ? U.models : ["all", ...U.models], m => m === "all" ? "All" : m);
     fill(xl, U.vars[xv.value].levels.map(String), p => `${p} hPa`);
     if (U.vars[xv.value].levels.includes(500)) xl.value = "500";
-    const G = U.grid, NY = G.ny, NX = G.nx, GREY = [220, 217, 210], MAXZ = 8, DOT = "rgba(20,20,20,0.85)", HALO = "rgba(255,255,255,0.5)";
+    const G = U.grid, NY = G.ny, NX = G.nx, MAXZ = 8, DOT = "rgba(20,20,20,0.85)", HALO = "rgba(255,255,255,0.5)";
     const PAIRS = U.pairs || [];
     const memo = {};
     const once = (key, f) => memo[key] || (memo[key] = f().then(d => { if (!d) delete memo[key]; return d; }, () => { delete memo[key]; return null; }));
@@ -1390,15 +1390,15 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         const W = Math.round((o.f.clientWidth || 360) * dpr), H = Math.round(W / 2), s = samplers[W] || (samplers[W] = sampler(W, H));
         const cv = o.cv, ctx = cv.getContext("2d");
         if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-        const img = ctx.createImageData(W, H), d = img.data, a = g[show], masked = !cmp && show === "mean";
+        const img = ctx.createImageData(W, H), d = img.data, a = g[show];
         for (let q = 0, k = 0; q < H; q++) for (let p = 0; p < W; p++, k += 4) {
           const x = bil(a, s, p, q);
           if (x !== x) continue;
-          const c = masked && !(bil(g.sig, s, p, q) >= 0.5) ? GREY : b.rgb[b.at(x)];
+          const c = b.rgb[b.at(x)];
           d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
         }
         ctx.putImageData(img, 0, 0);
-        if (cmp) drawDots(ctx, show === "rmse" ? g.rsig : g.sig, W, H, dpr);
+        if (cmp || show === "mean") drawDots(ctx, cmp && show === "rmse" ? g.rsig : g.sig, W, H, dpr);
         if (coast) drawCoast(ctx, coast, W, H, dpr);
         const wide = vbox.x1 - vbox.x0, tall = vbox.y1 - vbox.y0;
         const grat = Graticule.of({ w: W / dpr, h: H / dpr, flat: true, ll: (x, y) => [vbox.x0 + x * dpr / W * wide, vbox.y1 - y * dpr / H * tall],
@@ -1488,15 +1488,15 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       if (!picks.includes(xm.value)) xm.value = picks[0];
       $("x-model-l").hidden = have.length < 2;
       box.classList.toggle("solo", xm.value !== "all");
-      // the scale from the shown values: the significant mean errors (all of them when none is), or every RMSE
-      const vals = [], strong = [];
+      // the scale from the shown values
+      const vals = [];
       per.forEach(g => {
         if (!g) return;
-        if (view === "map") g[show].forEach((x, k) => { if (x === x) { vals.push(x); if (g.sig[k] === 1) strong.push(x); } });
-        else g[show].forEach((row, i) => row.forEach((x, j) => { if (x != null) { vals.push(x); if (g.sig[i][j]) strong.push(x); } }));
+        if (view === "map") g[show].forEach(x => { if (x === x) vals.push(x); });
+        else g[show].forEach(row => row.forEach(x => { if (x != null) vals.push(x); }));
       });
       const div = cmp || show === "mean";
-      const b = bins(div, div ? DIV : SEQ, !cmp && show === "mean" && strong.length ? strong : vals, step);
+      const b = bins(div, div ? DIV : SEQ, vals, step);
       figs.forEach((o, i) => {
         const g = per[i];
         o.f.hidden = !g;
@@ -1513,12 +1513,11 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
             lat.forEach((la, j) => {
               const x = g[show][li][j];
               if (x == null) return;
-              const c = !cmp && show === "mean" && !g.sig[li][j] ? `rgb(${GREY})` : b.css[b.at(x)];
-              ctx.fillStyle = c;
+              ctx.fillStyle = b.css[b.at(x)];
               ctx.fillRect(XS.l + (lat.length - 1 - j) * cw, y0, cw + 0.6, y1 - y0 + 0.6);   // lat runs north to south
             });
           });
-          if (cmp) {   // three staggered rows of dots to a level, over the cells beyond the noise
+          if (cmp || show === "mean") {   // three staggered rows of dots to a level, over the cells beyond the noise
             const f = flag(g), at = [];
             data.levels.forEach((p, li) => {
               const [y0, y1] = geo.band(li);
@@ -1544,7 +1543,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       const what = show === "mean" ? (v === "wind" ? "Speed error" : "Mean error") : v === "wind" ? "Vector RMSE" : "RMSE";
       $("x-cap").textContent = cmp
         ? `${what}, model − ${vs} (${spec.unit}); ${show === "rmse" ? `blue: smaller error than ${vs}; ` : ""}dots: beyond the noise`
-        : `${what}${show === "mean" ? `, forecast − ${ref}` : ""} (${spec.unit})${show === "mean" ? "; grey: within the noise" : ""}`;
+        : `${what}${show === "mean" ? `, forecast − ${ref}` : ""} (${spec.unit})${show === "mean" ? "; dots: beyond the noise" : ""}`;
       // the window of runs, once for the models that share it
       const t = U.truths[truth], spans = {};
       if (cmp) Object.entries(U.paired[truth]).forEach(([pair, w]) => {   // the runs each shown model shares with the one picked
