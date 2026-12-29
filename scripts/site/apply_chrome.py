@@ -391,7 +391,7 @@ PRODUCTS = [
                     (
                         "/aviation.html",
                         "Turbulence forecast",
-                        "Clear-air turbulence over the next 48 hours by flight level, over the United States, Alaska and western Canada, and the world, "
+                        "Clear-air turbulence over the next 48 hours by flight level, over North America and the world, "
                         "and the last four days of reports from pilots and airliners set against it: what was expected and what came as a surprise.",
                         "Every 30 minutes",
                         "Next 48 hours, and how the last days went",
