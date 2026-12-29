@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29 12:06 UTC",
+ "generated": "2026-12-29 13:52 UTC",
  "acc": {
   "NH_30": {
    "window": {
@@ -342,7 +342,56 @@
    "data": "rainskill_365.json"
   }
  },
- "grain": {},
+ "grain": {
+  "data": {
+   "30": "grain_30.json",
+   "90": "grain_90.json",
+   "180": "grain_180.json",
+   "all": "grain_all.json"
+  },
+  "maps": {
+   "ratio_0": "grain_ratio_0.webp",
+   "ratio_0_GEFS": "grain_ratio_0_GEFS.webp",
+   "ratio_0_IFS-ENS": "grain_ratio_0_IFS-ENS.webp",
+   "ratio_0_AIFS-ENS": "grain_ratio_0_AIFS-ENS.webp",
+   "ratio_1": "grain_ratio_1.webp",
+   "ratio_1_GEFS": "grain_ratio_1_GEFS.webp",
+   "ratio_1_IFS-ENS": "grain_ratio_1_IFS-ENS.webp",
+   "ratio_1_AIFS-ENS": "grain_ratio_1_AIFS-ENS.webp",
+   "ratio_2": "grain_ratio_2.webp",
+   "ratio_2_GEFS": "grain_ratio_2_GEFS.webp",
+   "ratio_2_IFS-ENS": "grain_ratio_2_IFS-ENS.webp",
+   "ratio_2_AIFS-ENS": "grain_ratio_2_AIFS-ENS.webp",
+   "skill_0": "grain_skill_0.webp",
+   "skill_0_GEFS": "grain_skill_0_GEFS.webp",
+   "skill_0_IFS-ENS": "grain_skill_0_IFS-ENS.webp",
+   "skill_0_AIFS-ENS": "grain_skill_0_AIFS-ENS.webp",
+   "skill_1": "grain_skill_1.webp",
+   "skill_1_GEFS": "grain_skill_1_GEFS.webp",
+   "skill_1_IFS-ENS": "grain_skill_1_IFS-ENS.webp",
+   "skill_1_AIFS-ENS": "grain_skill_1_AIFS-ENS.webp",
+   "skill_2": "grain_skill_2.webp",
+   "skill_2_GEFS": "grain_skill_2_GEFS.webp",
+   "skill_2_IFS-ENS": "grain_skill_2_IFS-ENS.webp",
+   "skill_2_AIFS-ENS": "grain_skill_2_AIFS-ENS.webp",
+   "obs": "grain_obs.webp"
+  },
+  "groups": [
+   "days 1-3",
+   "days 4-7",
+   "days 8-15"
+  ],
+  "models": [
+   "GEFS",
+   "IFS-ENS",
+   "AIFS-ENS"
+  ],
+  "window": {
+   "first": "2026051300",
+   "last": "2026120700",
+   "runs": 209
+  }
+ },
  "bias": {
   "single": {
    "maps": {

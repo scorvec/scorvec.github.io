@@ -151,6 +151,12 @@ def save(fig, path: Path) -> str:
     return path.name
 
 
+def between(first, last) -> str:
+    """A span of dates in words; the first carries its year when that is not the last one's."""
+    year = "" if first.year == last.year else f" {first:%Y}"
+    return f"{first:%-d %b}{year} to {last:%-d %b %Y}"
+
+
 def name_of(w) -> str:
     return str(w or "all")
 
@@ -474,7 +480,7 @@ def rain_figs(derived: Path, out: Path) -> dict:
             ratio_bar(fig, fig.add_axes((0.2, 0.065, 0.6, 0.024)),
                       "forecast ÷ Stage IV  (brown: too little, green: too much; dots: significant)")  # fmt: skip
             fig.suptitle(f"{title}, {glabel}", x=0.01, y=0.985, ha="left")
-            fig.text(0.01, 0.93, f"00Z runs {first:%-d %b} to {last:%-d %b %Y} on the 0.5° common grid · dots: "
+            fig.text(0.01, 0.93, f"00Z runs {between(first, last)} on the 0.5° common grid · dots: "
                      "significant at a 10 % false-discovery rate", color=house.INK2, fontsize=15)  # fmt: skip
             manifest[f"{metric}_{g}"] = save(fig, out / f"rain_{metric}_{g}.webp")
             for m in models:  # the same maps one model a picture, for a screen too narrow for four side by side
@@ -491,7 +497,7 @@ def rain_figs(derived: Path, out: Path) -> dict:
         fig.subplots_adjust(left=0.01, right=0.99, top=0.9, bottom=0.14)
         figs = [(fig, ax, None, "", f"Stage IV over the same days: {RAIN_OBS[metric]}", 0.01)]
         figs.append((*narrow(), "_narrow", f"Stage IV: {RAIN_OBS[metric]}", 0.02))
-        figs[1][0].text(0.02, 0.875, f"the forecasts' days, {first:%-d %b} to {last:%-d %b %Y}", color=house.INK2,
+        figs[1][0].text(0.02, 0.875, f"the forecasts' days, {between(first, last)}", color=house.INK2,
                         fontsize=14)  # fmt: skip
         for fig, ax, cax, tag, heading, x in figs:
             base(ax)
@@ -551,7 +557,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
         cb.ax.set_xticklabels([f"{e:.2g}" for e in edges])
         cb.set_label(label)
 
-    span = f"{z['window'][2]} runs at 00Z, {first:%-d %b} to {last:%-d %b %Y}"
+    span = f"{z['window'][2]} runs at 00Z, {between(first, last)}"
     manifest = {}
     rows = -(-len(models) // 2)
     for metric, (title, short, label, key) in GRAIN_MAPS.items():
@@ -595,7 +601,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
     fig.colorbar(im, cax=fig.add_axes((0.2, 0.13, 0.6, 0.026)), orientation="horizontal", extend="max").set_label(
         "mm a day"
     )
-    fig.suptitle(f"IMERG over the same days: mean 24 h rain, {first:%-d %b} to {last + pd.Timedelta(days=15):%-d %b %Y}",
+    fig.suptitle(f"IMERG over the same days: mean 24 h rain, {between(first, last + pd.Timedelta(days=15))}",
                  x=0.01, ha="left")  # fmt: skip
     manifest["obs"] = save(fig, out / "grain_obs.webp")
     print("global rain: maps drawn", flush=True)
@@ -933,7 +939,7 @@ def bias_kind(derived: Path, out: Path, kind: str) -> dict:
             bias_bar(fig, fig.add_axes((0.2, 0.095, 0.6, 0.024)), cmap, norm,
                      f"forecast − observed ({unit}); blue: too low, red: too high; dots: significant")  # fmt: skip
             fig.suptitle(f"{what}: {whose} at day {day}", x=0.01, y=0.985, ha="left")
-            fig.text(0.01, 0.93, f"00Z runs {first:%-d %b} to {last:%-d %b %Y} against the surface stations (GHCNh), "
+            fig.text(0.01, 0.93, f"00Z runs {between(first, last)} against the surface stations (GHCNh), "
                      f"smoothed over {BIAS_KM:.0f} km · dots: significant at a 10 % false-discovery rate",
                      color=house.INK2, fontsize=15)  # fmt: skip
             entry = {"file": save(fig, out / f"bias_{kind}_{key}.webp"), "models": {}}
