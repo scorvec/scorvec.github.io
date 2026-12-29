@@ -1,8 +1,8 @@
 name: Verification figures
 
 # Redraws verification.html's figures from the verification database without matching any run: the windows' scores
-# and rain maps (mverify_scores.windows), the ensembles' windows (ens_verify.py windows), the 500 hPa anomaly
-# correlations and scripts/verify/verify_figs.py, published and committed as the nightly (verification.yml) does. Half
+# and rain maps (mverify_scores.windows), the ensembles' windows (ens_verify.py windows) and their global rain
+# (ens_rain_global.py windows), the 500 hPa anomaly correlations and scripts/verify/verify_figs.py, published and committed as the nightly (verification.yml) does. Half
 # an hour where the nightly takes hours, for a change to the figures; the nightly keeps doing it all every day. The
 # station series and the nightly's ten runs (scores.json, wind_dist.json) are the nightly's alone; the countries'
 # table is the nightly's (its cache), brought up to date here without being kept. Dispatch only. Its
@@ -43,6 +43,10 @@ jobs:
           scripts/verify/verifydb.sh fetch stn 90 "$D"
           scripts/verify/verifydb.sh fetch ens-stn 90 "$D"
           scripts/verify/verifydb.sh fetch rain 365 "$D"
+          # the ensembles' global rain sums and IMERG's days (scripts/verify/ens_rain_global.py)
+          names=$(grep -E '^(ens-grain-[a-z]+_[0-9]{10}|imerg_[0-9]{8})\.npz$' "$RUNNER_TEMP/have.txt" || true)
+          # shellcheck disable=SC2086  # the file names are meant to split
+          [ -z "$names" ] || scripts/verify/verifydb.sh get "$D" $names
           # the gauge totals that have failed quality control (scripts/verify/gauge_qc.py)
           gh release download verify-gauge-qc -D "$D" -p 'failed_totals_*.parquet'
           names=$(python scripts/verify/z500_acc.py recent --have "$RUNNER_TEMP/have.txt")
@@ -59,6 +63,7 @@ jobs:
           mverify_scores.windows(Path(sys.argv[1]))
           EOF
           python scripts/verify/ens_verify.py windows --derived "$RUNNER_TEMP/derived"
+          python scripts/verify/ens_rain_global.py windows --derived "$RUNNER_TEMP/derived" --out "$RUNNER_TEMP/derived"
       - name: Country table from the nightly
         uses: actions/cache/restore@v6
         with:
