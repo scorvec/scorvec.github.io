@@ -320,7 +320,7 @@
   <header>
     <div class="eyebrow">Monthly, from the Copernicus C3S multi-system seasonal ensemble and ECCC&rsquo;s twelve-month CanSIPS feed, <span id="issueLabel">latest issue</span></div>
     <h1>Seasonal model forecasts</h1>
-    <p class="sub">Seven C3S systems from six centres, each read against its own hindcast; Canada&rsquo;s CanSIPS also runs on to twelve months.</p>
+    <p class="sub">Seven C3S systems from six centres, each read against its own hindcast; ECCC&rsquo;s CanSIPS also runs on to twelve months.</p>
     <div class="chips" id="chips">
       <div class="chip"><div class="l">Loading forecast feed&hellip;</div><div class="v neut">&mdash;</div></div>
     </div>
@@ -679,7 +679,7 @@ var NINO = (function () {
   function issueLabel(ym) { return mmm(ym.slice(0, 4) + "-" + ym.slice(4)); }
   // the month a card opens on: the first one with more than ten days still to come
   function liveMonth(ms) { var t = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 7); return ms.filter(function (m) { return m >= t; })[0] || ms[ms.length - 1]; }
-  function fmt(v, d) { return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
+  function fmt(v, d) { return v == null ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d == null ? 2 : d); }
   function meta(key) { for (var i = 0; i < J.index_meta.length; i++) if (J.index_meta[i].key === key) return J.index_meta[i]; return {label: key, units: "", note: ""}; }
 
   // the index charts are stills, one per index and averaging (assets/sst/charts/s5idx_<key>_<m|s>.webp)
@@ -1375,7 +1375,7 @@ var NINO = (function () {
   var PL = $("dom-cs-plume");
   if (!OC || !PL) return;
   var st = { idx: "n34", smooth: false, cd: null }, NC3S = 6;
-  function fmt(v, d) { return v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
+  function fmt(v, d) { return v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d == null ? 2 : d); }
   function draw() {
     var E = st.cd.issues[st.cd.latest], valid = E.valid_months, useR = st.idx === "roni";
     var sh = NINO.shift(useR ? "rnino34" : "nino34");
