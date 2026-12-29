@@ -342,7 +342,7 @@ def meter_title(warn: dict | None, n_mem: int) -> str:
 
 def draw_meter(ax, warn: dict | None):
     """The SSW warning meter: a gauge of the W-day mean flux with the record's warning level, where the analysis
-    stands now and where the members peak in the forecast; returns the caption lines (the record's odds)."""
+    stands now and where the members peak in the forecast."""
     ax.set_facecolor("#ffffff")
     for sp in ("top", "right", "left"):
         ax.spines[sp].set_visible(False)
@@ -364,7 +364,7 @@ def draw_meter(ax, warn: dict | None):
             color=MUTED,
             va="center",
         )
-        return None
+        return
     T, W, rec = warn["threshold"], warn["window_days"], warn["record"]
     mm = warn["member_max"]
     box = ax.get_position()  # the gauge gives its left end to the rows' names
@@ -394,23 +394,6 @@ def draw_meter(ax, warn: dict | None):
     ax.plot([mm["p10"], mm["p90"]], [rows[1][0]] * 2, color=C_MEAN, lw=7, solid_capstyle="butt", alpha=0.45, zorder=4)
     ax.plot([mm["p50"]], [rows[1][0]], marker="|", ms=16, mew=2.2, color=C_MEAN, zorder=5)
     ax.set_xlabel(f"mean [v′T′] of the last {W} days, K m s⁻¹", fontsize=9, color=INK, labelpad=2)
-    lead, lo, up = rec["lead_days_first_warning"], *rec["precision_ci90"]
-    line1 = (
-        f"A burst of wave driving usually comes before a major sudden warming. The meter follows the flux averaged over "
-        f"the last {W} days against {T:g} K m s⁻¹, the level that best marks those bursts on the record."
-    )
-    line2 = (
-        f"ERA5, {rec['n_winters']} winters: the {W}-day mean climbed to the level {rec['episodes']} times in "
-        f"{rec['season']} and a major warming followed within {rec['lead_days']} days {rec['episodes_followed']} times "
-        f"({100 * rec['precision']:.0f} % [{100 * lo:.0f}–{100 * up:.0f}]), against {100 * rec['base_rate']:.0f} % "
-        f"after any {rec['season']} day."
-    )
-    line3 = (
-        f"{rec['events_warned']} of the {rec['n_events']} major warmings on record had it at the level in the 30 days "
-        f"before, first a median {lead['median']:.0f} days ahead. Each winter is scored with the level chosen on the "
-        f"other winters. Reaching it raises the odds; it is not a forecast of a warming."
-    )
-    return line1, line2, line3
 
 
 def style(ax):
@@ -434,7 +417,7 @@ def bias_note(tab, corrected: bool) -> str:
 
 def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out, note, model="AIFS-ENS", warn=None):
     H = "Northern" if north else "Southern"
-    fig = plt.figure(figsize=(13.2, 10.6 if north else 9.0), dpi=130)
+    fig = plt.figure(figsize=(13.2, 10.0 if north else 9.0), dpi=130)
     gs = fig.add_gridspec(
         3 if north else 2,
         2,
@@ -445,7 +428,7 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
         left=GS_LEFT,
         right=0.955,
         top=0.89,
-        bottom=0.125 if north else 0.06,
+        bottom=0.07 if north else 0.06,
     )  # right margin: room for the colour bar's label (the figure is saved uncropped)
     fig.suptitle(
         f"{model} · 100 hPa eddy heat flux [v′T′], {int(BAND[0])}–{int(BAND[1])}°{'N' if north else 'S'} · {H} Hemisphere",
@@ -637,10 +620,7 @@ def render(hemi, north, valid, mem, ctrl, lat, hov, obs, clim, init, n_mem, out,
 
     if north:  # E: the SSW warning meter (the record of sudden warmings is Northern Hemisphere only)
         ax = fig.add_subplot(gs[2, :])
-        lines = draw_meter(ax, warn)
-        if lines:
-            # one block from the foot of the figure up: house.clear wraps it and grows the figure under the meter
-            fig.text(GS_LEFT, 0.008, " ".join(lines), fontsize=8.6, color=MUTED, va="bottom", linespacing=1.35)
+        draw_meter(ax, warn)
         box = ax.get_position()
         ax.set_title(
             meter_title(warn, n_mem),
