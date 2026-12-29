@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       figure:
-        description: "The figure, from the repository's root: studies/aifs-aam-budget/closure_tracking.webp"
+        description: "The figure, from the repository's root: studies/aifs-aam-budget/residual.webp"
         required: true
       box:
         description: "The square to cut, in the figure's pixels: left top right bottom"

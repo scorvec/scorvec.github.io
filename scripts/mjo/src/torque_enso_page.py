@@ -898,7 +898,7 @@ def main() -> int:
 
   <h3>The forecast side</h3>
   <p>A physics model whose torques drain angular momentum should lose it in free forecasts, and IFS-ENS does: in the site's winter
-  2025–26 test it loses 0.31 ×10²⁵ kg m² s⁻¹ by day 15 while closing its own torque budget
+  2025–26 test it is 0.73 ×10²⁵ kg m² s⁻¹ below the analysis by day 15 while its own torque budget closes
   (<a href="/aifs-aam-budget.html">Do ECMWF's AI weather models conserve angular momentum?</a>). The data-driven AIFS-ENS, trained
   on analyses that already contain the correction, shows no global drain. The comparison is not like for like: the seasons and
   IFS cycles differ, and an increment is not a free-forecast drift.</p>

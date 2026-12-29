@@ -12,7 +12,7 @@
 <meta property="og:title" content="Do ECMWF's AI weather models conserve angular momentum, mass, water and energy?">
 <meta property="og:description" content="Budget tests of ECMWF's AIFS-ENS against the physics-based IFS-ENS: does each forecast's change in atmospheric angular momentum match its own torques, and does it keep the atmosphere's dry mass, water and energy? Winter 2025–26, 30 cycles, days 1–15.">
 <meta property="og:url" content="https://scorvec.com/aifs-aam-budget.html">
-<meta property="og:image" content="https://scorvec.com/studies/aifs-aam-budget/closure_global.webp">
+<meta property="og:image" content="https://scorvec.com/studies/aifs-aam-budget/residual.webp">
 <meta property="og:site_name" content="Shawn Corvec">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
@@ -25,12 +25,12 @@
  "url": "https://scorvec.com/aifs-aam-budget.html",
  "inLanguage": "en",
  "datePublished": "2026-10-01",
- "dateModified": "2026-10-13",
+ "dateModified": "2026-12-28",
  "author": {
   "@id": "https://scorvec.com/#person"
  },
  "image": [
-  "https://scorvec.com/studies/aifs-aam-budget/closure_global.webp"
+  "https://scorvec.com/studies/aifs-aam-budget/residual.webp"
  ],
  "keywords": "AIFS, AIFS-ENS, IFS, angular momentum budget, mass conservation, water budget, energy conservation, mountain torque, friction torque, machine learning weather prediction"
 }
@@ -322,39 +322,40 @@
 <article class="study">
   <p class="crumbs"><a href="/">Home</a> › Studies › AI models and conservation laws</p>
   <h1>Do ECMWF's AI weather models conserve angular momentum, mass, water and energy?</h1>
-  <p class="dek">Budget tests of ECMWF's data-driven models (AIFS-ENS and AIFS single) against its physics-based ensemble (IFS-ENS), with
-  ERA5 as the reference: angular momentum first, then dry-air mass, water and energy. One winter (2025–26), 30 forecast cycles,
-  days 1–15. The versions that replaced both AI models in May 2026 are tested <a href="#versions">at the end</a>.</p>
+  <p class="dek">Budget tests of ECMWF's data-driven models (AIFS-ENS and AIFS single) against its physics-based ensemble
+  (IFS-ENS), with ERA5 as the reference: angular momentum first, then mass, water and energy. One winter (2025–26), 30 start
+  dates, days 1–15. The versions that replaced both AI models in May 2026 are tested <a href="#versions">at the end</a>.</p>
 
   <section class="lede">
   <h2>The short answer</h2>
   <ul>
-    <li><b>Version 1, in service to May 2026: through day 10, about as well as the reanalysis it learned from; after day 10, no.</b> The atmosphere's angular momentum
-    can change only through torques at the surface: pressure pushing on mountains and the drag of the ground on the wind. AIFS
-    computes no torques, so the test is whether its winds and surface pressure are consistent with the torques they imply. Once its
-    drifting mass is allowed for, AIFS-ENS's torques track the day-to-day changes as well as IFS-ENS's through day 10
-    (0.87 and 0.88 of the variance against 0.87 and 0.90) and a little less well after (0.83 against 0.91). What does not close
-    is the level: a steady unexplained gain of 5 to 8 Hadley through day 10, the same sign as ERA5's own (+10), and about 19
-    after.</li>
-    <li><b>Three things lie behind it.</b> AIFS does not conserve the total mass of the atmosphere, which is the largest source
-    of day-to-day scatter. It carries a steady excess on days 1–8 that is within the error of the friction and orography used
-    here, so its cause is open. And in week 2 its mountain torque over the Andes falls about 20 Hadley below ERA5's, while its
-    winds do not respond.</li>
-    <li><b>No cost to accuracy was detectable, beyond the mass term in the first days.</b> AIFS-ENS's total angular momentum is
-    closer to ERA5 than IFS-ENS's (0.52 against 0.79 ×10<sup>25</sup> kg m² s⁻¹ at day 10), and its 500 hPa height error cannot
-    be told apart from IFS-ENS's with this sample. The inconsistency matters for anything that reads the <i>mechanism</i>, such
-    as attributing a jet change to a mountain torque, and most past day 10.</li>
-    <li><b>Mass, water and energy.</b> By day 15 AIFS-ENS has gained 18 Pa of dry air and AIFS single has lost 14 (IFS-ENS: +1),
-    and AIFS-ENS's runs scatter by 24 Pa against 3. AIFS-ENS rains 0.26 mm a day (9%) less than IFS-ENS at every lead. All three
-    lose column energy against their own analyses. AIFS publishes no evaporation or net fluxes, so its water and energy budgets
-    cannot be closed. <a href="#conservation">Details below</a>.</li>
-    <li><b>Version 2 fixes one of the three causes.</b> Both AI models were replaced in May 2026. Run again on autumn 2026
-    against autumn 2025, the loss of mountain torque in week 2 is gone. The mass still drifts; a steady excess of 16 to 17 Hadley over
-    IFS-ENS remains at every lead; its torques now track the day-to-day changes less well than IFS-ENS's from the first days
-    (by 0.04 to 0.08 of the variance); and the energy drift has changed sign. <a href="#versions">Details below</a>.</li>
+    <li><b>No, and neither does the reanalysis they learned from.</b> The atmosphere's angular momentum can change only
+    through torques at the surface: pressure pushing on mountains and the drag of the ground on the wind. AIFS computes no
+    torques, so the test is whether its winds and surface pressure are consistent with the torques they imply. Through
+    day 10 both AI models gain 5 to 10 Hadley a day more than their torques supply. ERA5 gains 10: a reanalysis takes in
+    observations every day, and they add momentum that no torque accounts for.</li>
+    <li><b>The physics model closes its budget, and drifts for it.</b> IFS-ENS's angular momentum changes by what its
+    torques supply, at every lead. Against the analysis it loses 5 to 7 Hadley a day through day 10, and by day 10 its
+    total is 0.55 ×10<sup>25</sup> kg m² s⁻¹ low. Both AI models stay within about 0.1 of the analysis.
+    Following the analysis and closing the budget are different things, and each kind of model does one of them.</li>
+    <li><b>After day 10, AIFS-ENS fails in its own way.</b> Its mountain torque falls 15 Hadley below ERA5's,
+    most of it over the Andes, and its winds do not respond: the unexplained gain rises to about 20 Hadley. AIFS single
+    shows no such fall. Past day 10 a torque from AIFS-ENS cannot be read as the cause of a change in its winds.</li>
+    <li><b>Neither AI model conserves mass.</b> By day 15 AIFS-ENS has gained 18 Pa of dry air and AIFS single has lost
+    14 (IFS-ENS: +1), and the change differs from run to run by 24 and 30 Pa against 3. Most of it is set by the start
+    date, and the two AI models drift alike (correlation 0.73 at day 10). In the angular momentum budget it adds
+    day-to-day scatter; with it removed, the torques of all three systems account for 0.87 to 0.90 of the day-to-day
+    changes through day 10, as ERA5's do.</li>
+    <li><b>Water and energy.</b> AIFS-ENS rains 0.26 to 0.33 mm a day (about 9%) less than IFS-ENS at every lead. All
+    three lose column energy against their own analyses. AIFS publishes no evaporation or net fluxes, so its water and
+    energy budgets cannot be closed. <a href="#conservation">Details below</a>.</li>
+    <li><b>Version 2 fixes the mountain torque.</b> Both AI models were replaced in May 2026. Run again on autumn 2026
+    against autumn 2025, the loss of mountain torque in week 2 is gone. The rest stands: the AI models' unexplained gain
+    stays near ERA5's, IFS-ENS stays near balance and still falls behind the analysis, the mass still drifts, and
+    the energy drift has changed sign. <a href="#versions">Details below</a>.</li>
   </ul>
   </section>
-  <figure id="cartoon-test"><div class="art-wide"><svg viewBox="0 0 960 350" class="art" role="img" aria-label="Two balances. In IFS-ENS the change in angular momentum and the mountain plus friction torques balance. In AIFS-ENS the change in angular momentum outweighs the torques: a steady gain that no torque explains."><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f5fa8" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f5fa8"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#c0392b" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#c0392b"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a steady gain no torque explains</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg></div><div class="art-narrow"><svg viewBox="0 0 480 350" class="art" role="img" aria-label="Two balances. In IFS-ENS the change in angular momentum and the mountain plus friction torques balance. In AIFS-ENS the change in angular momentum outweighs the torques: a steady gain that no torque explains."><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f5fa8" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f5fa8"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#c0392b" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#c0392b"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a steady gain no torque explains</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg><svg viewBox="480 0 480 350" class="art" aria-hidden="true"><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f5fa8" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f5fa8"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#c0392b" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#c0392b"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a steady gain no torque explains</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg></div><figcaption>The test. If a forecast is physically consistent, the change in its angular momentum equals the torques its own surface pressure and winds imply. IFS-ENS balances. AIFS-ENS tracks the day-to-day changes but carries a steady gain that no torque accounts for, small through day 10 and larger after. A sketch, not data.</figcaption></figure>
+  <figure id="cartoon-test"><div class="art-wide"><svg viewBox="0 0 960 350" class="art" role="img" aria-label="Two balances. In IFS-ENS the change in angular momentum and the mountain plus friction torques balance. In AIFS-ENS the change in angular momentum outweighs the torques, as it does in ERA5."><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f4b6e" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f4b6e"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#b4541f" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#b4541f"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a gain no torque explains, as in ERA5</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg></div><div class="art-narrow"><svg viewBox="0 0 480 350" class="art" role="img" aria-label="Two balances. In IFS-ENS the change in angular momentum and the mountain plus friction torques balance. In AIFS-ENS the change in angular momentum outweighs the torques, as it does in ERA5."><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f4b6e" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f4b6e"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#b4541f" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#b4541f"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a gain no torque explains, as in ERA5</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg><svg viewBox="480 0 480 350" class="art" aria-hidden="true"><rect width="960" height="350" rx="14" fill="#f6f4ee"/><text x="245.0" y="48.0" font-size="23" text-anchor="middle" fill="#1f4b6e" font-weight="700">IFS-ENS</text><path d="M211 230 L245 160 L279 230 Z" fill="#8b8478"/><line x1="113.0" y1="160.0" x2="377.0" y2="160.0" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="113.0" y1="160.0" x2="113.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="21.0" y="200.0" width="184" height="54" rx="9" fill="#1f4b6e"/><text x="113.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="113.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="377.0" y1="160.0" x2="377.0" y2="200.0" stroke="#1c1c1a" stroke-width="2.5"/><rect x="285.0" y="200.0" width="184" height="54" rx="9" fill="#6f6b64"/><text x="377.0" y="222.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="377.0" y="243.0" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="135.0" y="287.0" width="220.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="245.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">balances at every lead</text><text x="715.0" y="48.0" font-size="23" text-anchor="middle" fill="#b4541f" font-weight="700">AIFS-ENS</text><path d="M681 230 L715 160 L749 230 Z" fill="#8b8478"/><line x1="584.6" y1="180.6" x2="845.4" y2="139.4" stroke="#1c1c1a" stroke-width="7" stroke-linecap="round"/><line x1="584.6" y1="180.6" x2="584.6" y2="220.6" stroke="#1c1c1a" stroke-width="2.5"/><rect x="492.6" y="220.6" width="184" height="54" rx="9" fill="#b4541f"/><text x="584.6" y="242.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">change in</text><text x="584.6" y="263.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">angular momentum</text><line x1="845.4" y1="139.4" x2="845.4" y2="179.4" stroke="#1c1c1a" stroke-width="2.5"/><rect x="753.4" y="179.4" width="184" height="54" rx="9" fill="#6f6b64"/><text x="845.4" y="201.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">mountain +</text><text x="845.4" y="222.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">friction torques</text><rect x="560.0" y="287.0" width="310.0" height="31.0" rx="15.5" fill="#fff" fill-opacity="0.94"/><text x="715.0" y="310.0" font-size="18" text-anchor="middle" fill="#1c1c1a" font-weight="600">a gain no torque explains, as in ERA5</text><line x1="480" y1="30" x2="480" y2="320" stroke="#c9c5bb" stroke-width="1.5" stroke-dasharray="4 6"/></svg></div><figcaption>The test. If a forecast is physically consistent, the change in its angular momentum equals the torques its own surface pressure and winds imply. IFS-ENS balances. AIFS-ENS gains a little more each day than its torques supply, as the reanalysis it learned from does, and much more after day 10. A sketch, not data.</figcaption></figure>
 
   <h2>Why the question</h2>
   <p>About the Earth's axis, the atmosphere's angular momentum $M$ (the winds plus the mass carried round by the rotating Earth) obeys</p>
@@ -373,9 +374,9 @@
 
   <h2>What was done</h2>
   <ul>
-    <li><b>Forecasts</b>: ECMWF open data, 30 cycles at 00Z, every third day from 1 December 2025 to 26 February 2026,
-    days 1–15, none missing. Per cycle: four AIFS-ENS runs (member 0 and perturbed members 1–3), four IFS-ENS runs (the control
-    and members 1–3) and the deterministic AIFS single. Fields: surface pressure and 10 m wind every 6 hours, IFS's own
+    <li><b>Forecasts</b>: ECMWF open data, 30 start dates at 00Z, every third day from 1 December 2025 to 26 February 2026,
+    days 1–15, none missing. Per start date: four AIFS-ENS runs (member 0 and perturbed members 1–3), four IFS-ENS runs (the
+    control and members 1–3) and the deterministic AIFS single. Fields: surface pressure and 10 m wind every 6 hours, IFS's own
     accumulated surface stress, and winds on the 13 published pressure levels (1000–50 hPa) every 24 hours. Each model's own
     orography is used.</li>
     <li><b>Reference</b>: ERA5 for 1 December 2025 to 16 March 2026, hourly surface fields with its turbulent and gravity-wave
@@ -383,241 +384,297 @@
     <li><b>Budget</b>: lead day $k$ is the 24-hour window ending at hour $24k$. The residual $R$ is the change in $M$ across the
     window minus the mountain and friction torques averaged over it at 6-hourly steps, which cancels the daily and twice-daily
     pressure tides to first order. The hemispheric budgets also subtract the angular momentum carried across the equator.</li>
-    <li><b>Measures</b>: the mean of $R$ is a steady offset. Tracking, 1 − var($R$)/var($dM/dt$), is the share of the day-to-day
-    change the torques account for. The explained fraction, 1 − mean($R^2$)/var($dM/dt$), mixes the two. "Mass drift removed"
-    takes out the angular momentum change caused by a change in the model's total mass (Cause 1).</li>
-    <li><b>Friction</b>: AIFS publishes no surface stress, so every model gets the same bulk estimate,
-    $\tau = C_d\,\rho\,|V_{10}|\,u_{10}$, with the site's per-cell drag coefficient, recalibrated over land and sea against ERA5's own
-    stress for this winter (cross-validated r = 0.94, RMSE 4.7 Hadley). Against IFS-ENS's own stress the estimate correlates at
-    0.76 to 0.85 and is biased by about 3 to 4 Hadley (Figure 8), so mean residuals below about 5 Hadley are within the method's
-    error. Gravity-wave drag is not published for any forecast and stays in the residual. 1 Hadley = 10<sup>18</sup> N m.</li>
-    <li><b>Statistics</b>: moving-block bootstrap over cycles (blocks of three, 2,000 resamples), with model differences paired on
-    the same cycles; brackets are 95% intervals. "Significant" means two-sided p &lt; 0.05 at that lead day, with no correction
-    for testing 15 lead days, so a count such as "4 of 5 days" shows how consistent a difference is, not that many
-    confirmations. Several hundred tests are made in all, and results near p = 0.05 would not survive a correction for that.</li>
+    <li><b>Measures</b>: the mean of $R$ is a steady imbalance, and a positive one is a gain that no torque accounts for. The
+    share of the day-to-day change the torques account for is 1 − var($R$)/var($dM/dt$). Each system is also set against
+    ERA5 term by term on the same valid days: the change in $M$, the mountain torque and the friction torque. "Mass drift
+    removed" takes out the change in angular momentum caused by a change in a model's total mass
+    (<a href="#mass">below</a>).</li>
+    <li><b>Friction</b>: AIFS publishes no surface stress, so every system, ERA5 included, gets the same bulk estimate,
+    $\tau = C_d\,\rho\,|V_{10}|\,u_{10}$, with the site's per-cell drag coefficient, fitted over land and sea to ERA5's own
+    stress for this winter (cross-validated r = 0.94, RMSE 4.7 Hadley). The fit sets the level: with another season's fit
+    every mean residual, ERA5's included, moves by 3 to 4 Hadley, and the differences between systems by less than 1.
+    Against IFS-ENS's own stress the estimate correlates at 0.76 to 0.85 and runs 3 to 4 Hadley below it (Figure 8). Gravity-wave drag is not published
+    for any forecast and stays in the residual. 1 Hadley = 10<sup>18</sup> N m.</li>
+    <li><b>Statistics</b>: moving-block bootstrap over start dates (blocks of three, 2,000 resamples), with differences paired
+    on the same start dates. Brackets are 95% intervals, and a difference is called significant when its interval excludes
+    zero; in the tables, differences that are not are set in grey. Many tests are made and the winter sections apply no
+    correction across them, so a result near the edge of its interval would not survive one.</li>
   </ul>
 
   <h2>Results</h2>
   <h3>The global budget</h3>
-  <div class='tw'><table class='res'><thead><tr><th></th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Tracking, mass drift removed: the share of the day-to-day change the torques account for</th></tr><tr><th scope='row'>AIFS-ENS</th><td>0.87 <span class='sig'>(0.84 to 0.91)</span></td><td>0.88 <span class='sig'>(0.84 to 0.89)</span></td><td>0.83 <span class='sig'>(0.79 to 0.86)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>0.87 <span class='sig'>(0.82 to 0.92)</span></td><td>0.90 <span class='sig'>(0.86 to 0.91)</span></td><td>0.91 <span class='sig'>(0.88 to 0.93)</span></td></tr><tr><th scope='row'>AIFS single</th><td>0.89 <span class='sig'>(0.83 to 0.93)</span></td><td>0.90 <span class='sig'>(0.85 to 0.93)</span></td><td>0.87 <span class='sig'>(0.82 to 0.91)</span></td></tr><tr><th scope='row'>ERA5, same days</th><td>0.90 <span class='sig'>(0.85 to 0.93)</span></td><td>0.91 <span class='sig'>(0.86 to 0.93)</span></td><td>0.90 <span class='sig'>(0.86 to 0.93)</span></td></tr><tr class='diff'><th scope='row'>AIFS-ENS minus IFS-ENS</th><td>+0.00 <span class='sig'>(−0.04 to +0.03)</span></td><td>−0.02 <span class='sig'>(−0.05 to +0.02)</span></td><td>−0.08 <span class='sig'>(−0.11 to −0.04)</span></td></tr><tr class='diff'><th scope='row'>AIFS single minus IFS-ENS</th><td>+0.02 <span class='sig'>(−0.03 to +0.06)</span></td><td>+0.00 <span class='sig'>(−0.03 to +0.04)</span></td><td>−0.04 <span class='sig'>(−0.09 to +0.00)</span></td></tr><tr class='grp'><th colspan='4'>Mean residual, mass drift removed (Hadley)</th></tr><tr><th scope='row'>AIFS-ENS</th><td>+4.9 <span class='sig'>(+3.0 to +7.7)</span></td><td>+8.0 <span class='sig'>(+5.4 to +10.9)</span></td><td>+19.5 <span class='sig'>(+16.2 to +22.1)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>−0.1 <span class='sig'>(−1.9 to +3.0)</span></td><td>+0.6 <span class='sig'>(−1.1 to +2.4)</span></td><td>+0.7 <span class='sig'>(−0.8 to +2.0)</span></td></tr><tr><th scope='row'>AIFS single</th><td>+9.6 <span class='sig'>(+7.0 to +12.2)</span></td><td>+7.6 <span class='sig'>(+5.8 to +8.8)</span></td><td>+3.5 <span class='sig'>(+0.8 to +6.0)</span></td></tr><tr><th scope='row'>ERA5, same days</th><td>+10.1</td><td>+10.1</td><td>+10.8</td></tr><tr class='grp'><th colspan='4'>Explained fraction, as diagnosed</th></tr><tr><th scope='row'>AIFS-ENS</th><td>0.73</td><td>0.72</td><td>0.11</td></tr><tr><th scope='row'>IFS-ENS</th><td>0.87</td><td>0.90</td><td>0.91</td></tr><tr><th scope='row'>AIFS single</th><td>0.43</td><td>0.50</td><td>0.45</td></tr><tr><th scope='row'>ERA5, same days</th><td>0.78</td><td>0.79</td><td>0.78</td></tr><tr class='diff'><th scope='row'>AIFS-ENS minus IFS-ENS</th><td>−0.19 <span class='sig'>(4 of 5 days)</span></td><td>−0.22 <span class='sig'>(5 of 5 days)</span></td><td>−0.87 <span class='sig'>(5 of 5 days)</span></td></tr></tbody></table></div>
-  <p class="tcap">Global residual over each band of lead days, with 95% intervals in brackets. ERA5 has no mass drift to remove.
-  In the explained fraction's "minus" row the count is the number of lead days in the band where the difference is significant.</p>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Mean residual, mass drift removed (Hadley)</th></tr><tr><th scope='row'>ERA5 on the same days</th><td>+10.1 <span class='ci'>(+7.5 to +12.7)</span></td><td>+10.1 <span class='ci'>(+7.5 to +12.5)</span></td><td>+10.8 <span class='ci'>(+8.2 to +12.9)</span></td></tr><tr><th scope='row'>AIFS-ENS</th><td>+4.9 <span class='ci'>(+3.0 to +7.7)</span></td><td>+8.0 <span class='ci'>(+5.4 to +10.9)</span></td><td>+19.5 <span class='ci'>(+16.2 to +22.1)</span></td></tr><tr><th scope='row'>AIFS single</th><td>+9.6 <span class='ci'>(+7.0 to +12.2)</span></td><td>+7.6 <span class='ci'>(+5.8 to +8.8)</span></td><td>+3.5 <span class='ci'>(+0.8 to +6.0)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>−0.1 <span class='ci'>(−1.9 to +3.0)</span></td><td>+0.6 <span class='ci'>(−1.1 to +2.4)</span></td><td>+0.7 <span class='ci'>(−0.8 to +2.0)</span></td></tr><tr class='grp'><th colspan='4'>Share of the day-to-day change the torques account for, mass drift removed</th></tr><tr><th scope='row'>ERA5 on the same days</th><td>0.90 <span class='ci'>(0.85 to 0.93)</span></td><td>0.91 <span class='ci'>(0.86 to 0.93)</span></td><td>0.90 <span class='ci'>(0.86 to 0.93)</span></td></tr><tr><th scope='row'>AIFS-ENS</th><td>0.87 <span class='ci'>(0.84 to 0.91)</span></td><td>0.88 <span class='ci'>(0.84 to 0.89)</span></td><td>0.83 <span class='ci'>(0.79 to 0.86)</span></td></tr><tr><th scope='row'>AIFS single</th><td>0.89 <span class='ci'>(0.83 to 0.93)</span></td><td>0.90 <span class='ci'>(0.85 to 0.93)</span></td><td>0.87 <span class='ci'>(0.82 to 0.91)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>0.87 <span class='ci'>(0.82 to 0.92)</span></td><td>0.90 <span class='ci'>(0.86 to 0.91)</span></td><td>0.91 <span class='ci'>(0.88 to 0.93)</span></td></tr><tr><th scope='row'>IFS-ENS with its own friction torque</th><td>0.96 <span class='ci'>(0.94 to 0.97)</span></td><td>0.96 <span class='ci'>(0.95 to 0.97)</span></td><td>0.97 <span class='ci'>(0.96 to 0.98)</span></td></tr><tr><th scope='row'>AIFS-ENS minus ERA5</th><td class='ns'>−0.02 <span class='ci'>(−0.04 to 0.00)</span></td><td class='ns'>−0.03 <span class='ci'>(−0.08 to +0.03)</span></td><td>−0.07 <span class='ci'>(−0.12 to −0.02)</span></td></tr><tr><th scope='row'>AIFS single minus ERA5</th><td class='ns'>0.00 <span class='ci'>(−0.04 to +0.02)</span></td><td class='ns'>0.00 <span class='ci'>(−0.04 to +0.03)</span></td><td class='ns'>−0.03 <span class='ci'>(−0.08 to +0.02)</span></td></tr></tbody></table></div>
+  <p class="tcap">Each band of lead days, with 95% intervals in brackets. ERA5 has no mass drift to remove.</p>
   <ul>
-    <li><b>IFS-ENS closes its budget to within the method's error.</b> With the shared bulk friction its residual averages about
-    zero, partly by cancellation: the friction estimate is biased by a few Hadley and the missing gravity-wave drag has the
-    opposite sign. With IFS's own surface stress the residual is −3.0 Hadley in the mean on days 2–15 (spread 5.4), about the
-    size of the missing gravity-wave drag (ERA5: −5.2 ± 2.2), and the torques track 0.96 to 0.97 of the variance.</li>
-    <li><b>AIFS-ENS tracks as well as IFS-ENS through day 10 once its mass drift is removed.</b> As diagnosed, its tracking is
-    0.08 below IFS-ENS's on days 1–10 (0.79 and 0.82 against 0.87 and 0.90, both differences significant). With the mass drift
-    removed the difference is +0.00 and −0.02, neither significant. On days 11–15 it is 0.08 lower (significant), and the level
-    fails: a mean residual of +19.5 Hadley, against +4.9 and +8.0 in the first two bands.</li>
-    <li><b>AIFS single</b> tracks only 0.61, 0.62 and 0.45 of the variance as diagnosed, and nearly all of the shortfall is its
-    mass drift. With that removed it tracks 0.89, 0.90 and 0.87, no different from IFS-ENS, and what is left is a mean residual
-    of +9.6, +7.6 and +3.5 Hadley.</li>
-    <li><b>The explained fraction</b> falls to 0.11 for AIFS-ENS in week 2 (Figure 1, right). Nearly all of that fall is the
-    steady gain, not worse tracking.</li>
+    <li><b>ERA5 does not close.</b> Its angular momentum rises by about 10 Hadley a day more than its torques supply, in
+    every band, while the torques account for 0.90 of the day-to-day change
+    (<a href="#reference">more below</a>).</li>
+    <li><b>IFS-ENS closes, to within the method's error.</b> With the shared friction estimate its residual averages about
+    zero, partly by cancellation: the estimate is a few Hadley off and the missing gravity-wave drag has the opposite
+    sign. With IFS's own surface stress the residual is −3.5, −3.1 and −2.9 Hadley, about the size of the missing
+    gravity-wave drag (ERA5: −5.2 ± 2.2).</li>
+    <li><b>Both AI models sit between the two through day 10.</b> AIFS single is close to ERA5, at +9.6 and
+    +7.6 Hadley. AIFS-ENS is halfway on days 1–5 (+4.9) and nearer ERA5 on days 6–10
+    (+8.0). After day 10 AIFS-ENS's gain rises to +19.5 and AIFS single's falls to
+    +3.5.</li>
+    <li><b>Day to day, all four behave alike through day 10.</b> With the mass drift removed, AIFS-ENS's torques account for
+    0.87, 0.88 and 0.83 of the day-to-day change in the three bands and AIFS single's for 0.89, 0.90 and 0.87, against ERA5's
+    0.90, 0.91 and 0.90. Only AIFS-ENS on days 11–15 is significantly below ERA5. The friction estimate costs every system some of
+    this share: with its own stress, IFS-ENS's rises from 0.87, 0.90 and 0.91 to 0.96, 0.96 and 0.97. AIFS has no stress to make
+    that check with.</li>
   </ul>
-  <figure id="fig1"><a href="/studies/aifs-aam-budget/closure_global.webp" class="zoom"><img src="/studies/aifs-aam-budget/closure_global.webp" width="1500" height="524" alt="Spread, mean and explained fraction of the global angular momentum budget residual by lead day for AIFS-ENS, IFS-ENS, AIFS single and ERA5" loading="lazy"></a><figcaption><b>Figure 1.</b> The global budget by lead day. Residual R = the forecast's change in angular momentum minus its own mountain and friction torques. Left: day-to-day spread of R. Middle: its mean. Right: the explained fraction, 1 − mean(R²)/var(dM/dt), which includes the mean residual and so can fall below zero. Shading: 95% block-bootstrap intervals over cycles. AIFS-ENS and IFS-ENS are four members × 30 cycles each, and AIFS single is 30 runs.</figcaption></figure>
+  <figure id="fig1"><a href="/studies/aifs-aam-budget/residual.webp" class="zoom"><img src="/studies/aifs-aam-budget/residual.webp" width="2000" height="854" alt="Mean residual of the global angular momentum budget, and the share of the day-to-day change the torques account for, by lead day, for ERA5, AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 1.</b> The global budget by lead day, mass drift removed. Left: the mean residual, the change in angular momentum minus the mountain and friction torques. Right: the share of the day-to-day change the torques account for. Shading: 95% intervals. AIFS-ENS and IFS-ENS are four runs from each of 30 start dates, AIFS single one.</figcaption></figure>
+
+  <h3>Where each model parts from the analysis</h3>
+  <p>The residual is the change in angular momentum less the two torques, so a model's residual differs from ERA5's only
+  where one of those three differs. The table and Figure 2 set each against ERA5 on the same valid days.</p>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Change in angular momentum minus ERA5's (Hadley), mass drift removed</th></tr><tr><th scope='row'>AIFS-ENS</th><td>−2.4 <span class='ci'>(−3.3 to −1.0)</span></td><td class='ns'>+0.5 <span class='ci'>(−2.0 to +3.2)</span></td><td class='ns'>−1.5 <span class='ci'>(−6.6 to +4.8)</span></td></tr><tr><th scope='row'>AIFS single</th><td class='ns'>−0.6 <span class='ci'>(−2.3 to +0.9)</span></td><td class='ns'>+1.4 <span class='ci'>(−2.8 to +5.5)</span></td><td class='ns'>+0.8 <span class='ci'>(−5.6 to +8.1)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>−6.8 <span class='ci'>(−7.9 to −5.2)</span></td><td>−4.6 <span class='ci'>(−7.2 to −1.5)</span></td><td class='ns'>−4.0 <span class='ci'>(−8.5 to +0.7)</span></td></tr><tr class='grp'><th colspan='4'>Mountain torque minus ERA5's (Hadley)</th></tr><tr><th scope='row'>AIFS-ENS</th><td class='ns'>−0.3 <span class='ci'>(−1.6 to +1.1)</span></td><td class='ns'>−2.6 <span class='ci'>(−6.1 to +0.3)</span></td><td>−14.9 <span class='ci'>(−20.9 to −8.4)</span></td></tr><tr><th scope='row'>AIFS single</th><td>−2.0 <span class='ci'>(−2.9 to −1.0)</span></td><td class='ns'>−0.9 <span class='ci'>(−4.5 to +2.2)</span></td><td class='ns'>+2.1 <span class='ci'>(−3.6 to +7.8)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td class='ns'>+0.6 <span class='ci'>(−0.4 to +1.7)</span></td><td class='ns'>−1.4 <span class='ci'>(−4.5 to +1.3)</span></td><td class='ns'>−2.3 <span class='ci'>(−8.8 to +3.2)</span></td></tr><tr class='grp'><th colspan='4'>Friction torque minus ERA5's (Hadley)</th></tr><tr><th scope='row'>AIFS-ENS</th><td>+3.0 <span class='ci'>(+2.6 to +3.6)</span></td><td>+5.2 <span class='ci'>(+4.3 to +6.3)</span></td><td>+4.7 <span class='ci'>(+2.2 to +7.3)</span></td></tr><tr><th scope='row'>AIFS single</th><td>+1.8 <span class='ci'>(+1.4 to +2.4)</span></td><td>+4.9 <span class='ci'>(+3.7 to +6.5)</span></td><td>+5.9 <span class='ci'>(+3.0 to +8.8)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>+2.7 <span class='ci'>(+2.0 to +3.1)</span></td><td>+6.4 <span class='ci'>(+5.2 to +7.9)</span></td><td>+8.3 <span class='ci'>(+5.3 to +12.0)</span></td></tr><tr class='grp'><th colspan='4'>Residual minus ERA5's: the first less the other two (Hadley)</th></tr><tr><th scope='row'>AIFS-ENS</th><td>−5.1 <span class='ci'>(−6.6 to −3.2)</span></td><td>−2.1 <span class='ci'>(−3.5 to −0.3)</span></td><td>+8.7 <span class='ci'>(+5.9 to +11.6)</span></td></tr><tr><th scope='row'>AIFS single</th><td class='ns'>−0.5 <span class='ci'>(−2.2 to +1.2)</span></td><td>−2.6 <span class='ci'>(−5.2 to −0.1)</span></td><td>−7.2 <span class='ci'>(−10.2 to −3.9)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>−10.1 <span class='ci'>(−10.8 to −8.6)</span></td><td>−9.6 <span class='ci'>(−11.2 to −7.7)</span></td><td>−10.0 <span class='ci'>(−11.7 to −8.2)</span></td></tr></tbody></table></div>
+  <p class="tcap">Model minus ERA5 on the same valid days, with 95% intervals. Grey: the interval includes zero.</p>
+  <ul>
+    <li><b>IFS-ENS loses angular momentum against the analysis</b>: 6.8 Hadley a day on days 1–5 and
+    4.6 on days 6–10. This is measured directly from its winds and surface pressure and does not depend
+    on the friction estimate or the orography.</li>
+    <li><b>The AI models keep it.</b> AIFS-ENS's change is within 2.4 Hadley a day of ERA5's in every band and AIFS
+    single's within 1.4; only AIFS-ENS on days 1–5 differs significantly.</li>
+    <li><b>The torques do not separate the models through day 10.</b> All three mountain torques are within a few Hadley of
+    ERA5's. The friction estimate from every model's surface winds runs 2 to 8 Hadley above ERA5's and grows with lead, in
+    all three alike. So of the 5.0 and 7.4 Hadley by which AIFS-ENS's residual exceeds IFS-ENS's
+    on days 1–5 and 6–10, 4.5 and 5.1 lie in the change in angular momentum itself.</li>
+    <li><b>After day 10 AIFS-ENS's mountain torque falls away</b>, by −14.9 (−20.9 to −8.4) Hadley on days 11–15,
+    while its angular momentum goes on changing as ERA5's does (<a href="#andes">below</a>).</li>
+  </ul>
+  <p>The reading that fits is this. ERA5's residual is largely the momentum its observations add: measured from January
+  2025 to October 2026, its twice-daily assimilation adds the equivalent of +8 Hadley that no torque supplies
+  (<a href="/torque-enso.html">Why the atmosphere spins up in El Niño</a>, section 7). A forecast gets no such
+  additions. IFS-ENS conserves, so it falls behind the analysis at a rate of the same order. AIFS was trained
+  to reproduce analysed states, first ERA5 and then ECMWF's operational analyses (Lang et al., 2024a, b), additions
+  included: it keeps the analysis's angular momentum, and with it the analysis's imbalance. Huang et al. (1999) and
+  Berrisford et al. (2011) trace such imbalances in reanalyses to errors in the model behind them.</p>
+  <figure id="fig2"><a href="/studies/aifs-aam-budget/against_era5.webp" class="zoom"><img src="/studies/aifs-aam-budget/against_era5.webp" width="2000" height="723" alt="Change in angular momentum, mountain torque and friction torque of AIFS-ENS, AIFS single and IFS-ENS minus ERA5's on the same valid days, by lead day" loading="lazy"></a><figcaption><b>Figure 2.</b> Each model minus ERA5 on the same valid days, by lead day: the change in angular momentum with the mass drift removed (left), the mountain torque (middle) and the friction torque from the bulk estimate (right). Shading: 95% intervals.</figcaption></figure>
 
   <h3>By hemisphere</h3>
-  <div class='tw'><table class='res'><thead><tr><th>AIFS-ENS minus IFS-ENS</th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr><th scope='row'>NH: explained fraction</th><td>−0.07 <span class='sig'>(1 of 5 days)</span></td><td>−0.05 <span class='sig'>(1 of 5 days)</span></td><td>−0.22 <span class='sig'>(4 of 5 days)</span></td></tr><tr><th scope='row'>NH: spread (Hadley)</th><td>+1.6 <span class='sig'>(2 of 5 days)</span></td><td>+1.7 <span class='sig'>(4 of 5 days)</span></td><td>+2.5 <span class='sig'>(2 of 5 days)</span></td></tr><tr><th scope='row'>SH: explained fraction</th><td>−0.38 <span class='sig'>(5 of 5 days)</span></td><td>−0.42 <span class='sig'>(5 of 5 days)</span></td><td>−1.55 <span class='sig'>(5 of 5 days)</span></td></tr><tr><th scope='row'>SH: spread (Hadley)</th><td>+2.3 <span class='sig'>(4 of 5 days)</span></td><td>+2.5 <span class='sig'>(5 of 5 days)</span></td><td>+2.7 <span class='sig'>(4 of 5 days)</span></td></tr></tbody></table></div>
-  <p class="tcap">After removing the transport across the equator. The lower explained fraction is mainly a Southern Hemisphere
-  one; the extra spread is similar in both.</p>
-  <figure id="fig2"><a href="/studies/aifs-aam-budget/closure_hemispheres.webp" class="zoom"><img src="/studies/aifs-aam-budget/closure_hemispheres.webp" width="1500" height="1065" alt="Hemispheric angular momentum budget residual spread and explained fraction by lead, AIFS-ENS, IFS-ENS, AIFS single and ERA5" loading="lazy"></a><figcaption><b>Figure 2.</b> Northern (top) and Southern (bottom) Hemisphere budgets, as Figure 1. Each hemisphere's budget also takes off the transport across the equator, the mass flux and the flux of relative angular momentum, computed from the same 13 levels once a day; that term is the least certain in the study.</figcaption></figure>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>days 1–5</th><th>days 6–10</th><th>days 11–15</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Northern Hemisphere: mean residual (Hadley)</th></tr><tr><th scope='row'>ERA5 on the same days</th><td>+2.2 <span class='ci'>(+0.6 to +4.1)</span></td><td>+2.5 <span class='ci'>(+0.8 to +4.0)</span></td><td>+2.6 <span class='ci'>(+0.5 to +4.4)</span></td></tr><tr><th scope='row'>AIFS-ENS</th><td>+0.2 <span class='ci'>(−1.5 to +2.2)</span></td><td>+1.7 <span class='ci'>(−0.4 to +3.6)</span></td><td>+4.0 <span class='ci'>(+1.4 to +6.3)</span></td></tr><tr><th scope='row'>AIFS single</th><td>+1.9 <span class='ci'>(−0.7 to +4.8)</span></td><td>+0.3 <span class='ci'>(−2.4 to +2.8)</span></td><td>−4.7 <span class='ci'>(−6.7 to −2.5)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>−2.6 <span class='ci'>(−4.2 to −0.2)</span></td><td>−1.9 <span class='ci'>(−3.5 to −0.1)</span></td><td>−1.4 <span class='ci'>(−2.8 to −0.1)</span></td></tr><tr class='grp'><th colspan='4'>Southern Hemisphere: mean residual (Hadley)</th></tr><tr><th scope='row'>ERA5 on the same days</th><td>+7.8 <span class='ci'>(+6.6 to +9.1)</span></td><td>+7.6 <span class='ci'>(+6.4 to +8.8)</span></td><td>+8.1 <span class='ci'>(+7.2 to +8.9)</span></td></tr><tr><th scope='row'>AIFS-ENS</th><td>+6.1 <span class='ci'>(+4.6 to +8.1)</span></td><td>+7.1 <span class='ci'>(+6.0 to +8.4)</span></td><td>+17.3 <span class='ci'>(+15.7 to +18.5)</span></td></tr><tr><th scope='row'>AIFS single</th><td>+7.4 <span class='ci'>(+4.7 to +10.2)</span></td><td>+7.1 <span class='ci'>(+4.1 to +9.7)</span></td><td>+5.4 <span class='ci'>(+3.2 to +7.2)</span></td></tr><tr><th scope='row'>IFS-ENS</th><td>+2.6 <span class='ci'>(+1.6 to +4.0)</span></td><td>+2.5 <span class='ci'>(+1.9 to +3.1)</span></td><td>+2.2 <span class='ci'>(+1.4 to +2.8)</span></td></tr></tbody></table></div>
+  <p class="tcap">Mean residual in each hemisphere as diagnosed, after removing the transport across the equator.</p>
+  <p>ERA5's imbalance is mostly a Southern Hemisphere one, about 8 of its 10 Hadley; of the momentum its assimilation
+  adds, 83% goes into that hemisphere. Both AI models carry the same split through day 10, with 6 to 7 Hadley in the south
+  and 0 to 2 in the north, where IFS-ENS has +2.5 in the south and −2 in the north. Most of the rise in AIFS-ENS's
+  residual after day 10 is in the south as well.
+  The transport across the equator (the mass flux and the flux of relative angular momentum) is computed from the same
+  13 levels once a day, and is the least certain term in the study.</p>
+  <figure id="fig3"><a href="/studies/aifs-aam-budget/hemispheres.webp" class="zoom"><img src="/studies/aifs-aam-budget/hemispheres.webp" width="2000" height="854" alt="Mean residual of the Northern and Southern Hemisphere angular momentum budgets by lead day for ERA5, AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 3.</b> The mean residual in each hemisphere by lead day, as diagnosed. Shading: 95% intervals.</figcaption></figure>
 
-  <h3>Cause 1: the total mass of the atmosphere drifts</h3>
-  <p>AIFS predicts surface pressure freely, and its global mean wanders: by day 10 the run-to-run spread of the global-mean
-  surface pressure is 0.24 hPa in AIFS-ENS and 0.31 hPa in AIFS single. IFS holds it fixed with a global mass fixer. Air that
-  appears or disappears changes the mass part of the angular momentum with no torque to account for it. Removing that effect
-  takes AIFS-ENS's tracking from 0.79, 0.82 and 0.75 to 0.87, 0.88 and 0.83 (Figure 4), and its extra residual spread over
-  IFS-ENS on days 2–9 from +2.5 Hadley (+1.7 to +3.6) to +0.7 (−0.0 to +1.7). Mass non-conservation is the main source of
-  the extra scatter.</p>
-  <figure id="fig3"><a href="/studies/aifs-aam-budget/mass_drift.webp" class="zoom"><img src="/studies/aifs-aam-budget/mass_drift.webp" width="1483" height="582" alt="Change of global-mean surface pressure since the start of the forecast, mean and spread, AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 3.</b> Change in global-mean surface pressure since the start of the forecast: mean (left) and spread across runs (right). IFS-ENS is flat at zero.</figcaption></figure>
-  <figure id="fig4"><a href="/studies/aifs-aam-budget/closure_tracking.webp" class="zoom"><img src="/studies/aifs-aam-budget/closure_tracking.webp" width="1500" height="523" alt="Mean budget residual by lead day, and the share of the tendency the torques track with the mean residual left out, as diagnosed and with the mass drift removed, for AIFS-ENS, IFS-ENS, AIFS single and ERA5" loading="lazy"></a><figcaption><b>Figure 4.</b> The mean residual (left) and the tracking by lead day, as diagnosed (middle) and with the mass drift removed (right), where the three forecast systems agree through day 10. Shading: 95% block-bootstrap intervals over cycles.</figcaption></figure>
+  <h3 id="mass">The mass of the atmosphere drifts</h3>
+  <p>AIFS predicts surface pressure freely, and its global mean wanders: by day 10 the change since the start differs from
+  run to run by 24 Pa in AIFS-ENS and 31 Pa in AIFS single. IFS holds it fixed with a
+  global mass fixer. The drift is not random from run to run. At day 10 the four AIFS-ENS runs of one start date differ
+  among themselves by 10 Pa and the start dates by 22, and AIFS single's drift from the same start dates
+  correlates 0.73 (0.54 to 0.87) with AIFS-ENS's (Figure 4, right). Most of it is set by the starting
+  state.</p>
+  <p>Air that appears or disappears changes the mass part of the angular momentum with no torque to account for it. On
+  average that is 1 to 2 Hadley of AIFS-ENS's gain. Day to day it is the main source of scatter: removing it raises the
+  share of the change that AIFS-ENS's torques account for from 0.79, 0.82 and 0.75 to 0.87, 0.88 and 0.83, and AIFS single's
+  from 0.61, 0.62 and 0.45 to 0.89, 0.90 and 0.87.</p>
+  <figure id="fig4"><a href="/studies/aifs-aam-budget/mass.webp" class="zoom"><img src="/studies/aifs-aam-budget/mass.webp" width="2037" height="723" alt="Change in global-mean surface pressure since the start of the forecast: mean, spread across runs, and AIFS single against AIFS-ENS by start date at day 10" loading="lazy"></a><figcaption><b>Figure 4.</b> Change in global-mean surface pressure since the start of the forecast. Left: the mean over all runs, with 95% intervals. Middle: how much it differs from run to run. Right: by day 10, AIFS single's change against the mean of AIFS-ENS's four runs, one dot per start date. IFS-ENS lies along zero.</figcaption></figure>
 
-  <h3>Cause 2: a steady excess on days 1–8, cause open</h3>
-  <p>After the mass correction, AIFS-ENS's angular momentum still rises by 4 to 7 Hadley more than its torques allow,
-  significantly more than IFS-ENS's near-zero. An excess of that size is within what the friction estimate and the orography
-  can produce (see Caveats), so it cannot be told apart from an error of the diagnostic. ERA5, which AIFS was trained on before
-  fine-tuning on ECMWF's operational analyses (Lang et al., 2024a, b), shows a similar excess (+10 Hadley on the same days).
-  That is expected of a reanalysis, where assimilating observations adds momentum that no torque supplies; Veerman and
-  van Heerwaarden (2019) found the same in ERA-20C. One reading is that AIFS has learned the analysed evolution, observation
-  increments included, and not a closed budget.</p>
-  <p>A later study on this site measured those increments
-  (<a href="/torque-enso.html">Why the atmosphere spins up in El Niño</a>, section 7). At its twice-daily assimilation windows
-  ERA5 adds the equivalent of +9.6 Hadley, out of an imbalance of +15.7 with every term on all 37 levels. AIFS-ENS's excess
-  has the same sign, and AIFS single's on days 1–5 (+9.6) nearly the same size. But the pattern does not fit: 83% of ERA5's
-  increment goes into the Southern Hemisphere, while AIFS-ENS loses Southern Hemisphere angular momentum against the analysis
-  (significant at 8 of the 13 leads from day 3) and gains it in the north. That AIFS learned the increments is plausible, not
-  shown. Huang et al. (1999) read a similar reanalysis imbalance as model error, mainly in gravity-wave drag.</p>
+  <h3 id="andes">The Andes in week 2</h3>
+  <p>On days 13–15 AIFS-ENS's global mountain torque is 19 Hadley below ERA5's on the same days (95% interval 11 to 27), 16
+  of it in the Southern Hemisphere (11 to 22). For IFS-ENS (−3) and AIFS single (0) the difference is not significant. Split
+  by mountain range, almost all of it sits over the Andes: −20 Hadley in the box of Figures 5 and 6, 14 of that between
+  15°S and 35°S. The sum is a small difference between much larger values of opposite sign on the two flanks of the range,
+  so it depends on the box: 4° wider on each side, it is −17 for AIFS-ENS and −5 for IFS-ENS.</p>
+  <p>A torque that negative means too strong a contrast across the range, high pressure to the west and low to the east,
+  or a small shift of the pressure pattern against the orography; these data cannot tell which. Either would brake the
+  westerlies if it acted on them. AIFS-ENS's angular momentum does not fall to match: on days 11–15 its change is within
+  1.5 Hadley a day of ERA5's. Its gain of mass also speeds up over these days (Figure 4), so the two may be linked. The
+  split by range and the map are descriptive; only the global and hemispheric values were tested. In autumn 2025 the
+  same version lost as much mountain torque (−16 Hadley), half in each hemisphere, so the Andes are where it fell this
+  winter and not a fixed place. This winter was weak La Niña to neutral.</p>
+  <figure id="fig5"><a href="/studies/aifs-aam-budget/ranges.webp" class="zoom"><img src="/studies/aifs-aam-budget/ranges.webp" width="2000" height="945" alt="Mountain torque minus ERA5's summed over each mountain range, days 1 to 3 and days 13 to 15, for AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 5.</b> Mountain torque minus ERA5's at the same valid times, summed over each range: days 1–3 (left) and 13–15 (right). Means over all runs, with no intervals. The Andes box is 78–64°W, 56°S–12°N. The bars for everywhere else in IFS-ENS and AIFS single are standing offsets from day 1, not drifts.</figcaption></figure>
 
-  <h3>Cause 3: the Andes in week 2</h3>
-  <p>On days 13–15 AIFS-ENS's global mountain torque is 19 Hadley below ERA5's on the same days (95% interval 11 to 27), 16 of
-  it in the Southern Hemisphere (11 to 22). For IFS-ENS (−3) and AIFS single (0) the difference is not significant. Split by
-  mountain range, nearly all of it (about −20 Hadley) sits over the central Andes, from about 15°S to 35°S (Figures 5 and 6).
-  A torque that negative implies too strong a high-to-the-west, low-to-the-east pressure contrast across the range, which
-  should brake the westerlies. The model's angular momentum does not fall to match, so the torque is not acting on its own
-  winds. AIFS-ENS's gain of mass also speeds up over days 11–15 (Figure 3), so causes 1 and 3 may not be independent. The
-  split by range and the map are descriptive; only the global and hemispheric values were tested. This winter was weak La Niña
-  to neutral, and the bias in an El Niño has not been tested.</p>
-  <figure id="fig5"><a href="/studies/aifs-aam-budget/mountain_ranges.webp" class="zoom"><img src="/studies/aifs-aam-budget/mountain_ranges.webp" width="1500" height="477" alt="Mountain torque minus ERA5 by mountain range for days 1 to 3 and 13 to 15, AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 5.</b> Mountain torque minus ERA5 at the same valid times, summed over each range (the Andes here are 78–64°W): days 1–3 (left) and 13–15 (right). Means over runs, with no intervals. The "rest" bars of IFS-ENS (near −9 Hadley) and AIFS single (near −6) are standing offsets from day 1, not drifts.</figcaption></figure>
-  <figure id="fig6"><a href="/studies/aifs-aam-budget/andes_map.webp" class="zoom"><img src="/studies/aifs-aam-budget/andes_map.webp" width="1500" height="645" alt="Maps of South America showing mountain torque minus ERA5 on days 13 to 15 in 2-degree cells for AIFS-ENS, IFS-ENS and AIFS single; AIFS-ENS is negative along the central Andes" loading="lazy"></a><figcaption><b>Figure 6.</b> Mountain torque minus ERA5 on days 13–15, in 2° cells, means over all runs. Each title gives the sum over a wider Andes box than Figure 5's, 82–60°W, so the two sums differ. Neighbouring cells of opposite sign are the two flanks of the range; the sum is what the budget feels. No intervals.</figcaption></figure>
+  <figure id="fig6"><a href="/studies/aifs-aam-budget/andes.webp" class="zoom"><img src="/studies/aifs-aam-budget/andes.webp" width="2000" height="907" alt="Maps of South America showing mountain torque minus ERA5's on days 13 to 15 in 2 degree cells for AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 6.</b> Mountain torque minus ERA5's on days 13–15, in 2° cells, means over all runs, with the Andes box of Figure 5 and its sum. Neighbouring cells of opposite sign are the two flanks of the range; the sum is what the budget feels. No intervals.</figcaption></figure>
 
 
   <h2>Does it matter for accuracy?</h2>
   <ul>
-    <li><b>Angular momentum</b>: AIFS-ENS's total angular momentum, wind and mass terms together, is closer to ERA5 than
-    IFS-ENS's: 0.52 against 0.79 ×10<sup>25</sup> kg m² s⁻¹ at day 10 (difference −0.28, 95% interval −0.37 to −0.14) and 0.83
-    against 1.14 at day 15. The wind term alone is closer at every lead, significantly so at days 5 and 15. The mass term shows
-    the drift early: its error is 0.07 against 0.03 at day 1 and 0.16 against 0.11 at day 3 (both significant). ERA5 is the
-    truth here, and AIFS was trained toward it.</li>
-    <li><b>500 hPa height</b> (20–90°N, RMSE): 112 m for AIFS-ENS against 115 m for IFS-ENS at day 10. The difference is
-    <span class="ns">n.s.</span> at days 5, 10 and 15; these are four single members per ensemble, which gives little power to
-    see one.</li>
-    <li><b>Run by run</b>: within a cycle, the AIFS-ENS member with the larger unexplained change by day 10 has the larger
-    total angular momentum error (r = 0.35, 95% interval 0.18 to 0.50), so the unexplained change does go into error. No link
-    to the day-10 500 hPa error was detectable for any model, a null from 30 cycles and not evidence of no effect.</li>
+    <li><b>Angular momentum</b>: by root-mean-square error AIFS-ENS's total angular momentum, wind and mass terms together,
+    is closer to ERA5 than IFS-ENS's: 0.52 against 0.79 ×10<sup>25</sup> kg m² s⁻¹ at day 10. All of that is
+    IFS-ENS's drift. Its mean error is −0.55 (−0.67 to −0.39) at day 10 and −0.73 at day 15, where
+    AIFS-ENS's is −0.06 and −0.04. With each model's mean error removed, AIFS-ENS is worse
+    in the first days, where its mass drift shows (0.17 against 0.11 at day 3 and
+    0.30 against 0.20 at day 5, both significant), and no different after
+    (0.51 against 0.57 at day 10). ERA5 is the truth here, and AIFS was trained toward it.</li>
+    <li><b>500 hPa height</b> (20–90°N, root-mean-square error): 112 m for AIFS-ENS against 115 m for IFS-ENS at day 10,
+    a difference that is not significant at days 5, 10 or 15. These are four single members per ensemble, which gives
+    little power to see one.</li>
+    <li><b>Run by run</b>: among the runs of one start date, the AIFS-ENS member with the larger unexplained change by day 10
+    has the larger error in total angular momentum (r = 0.35, 95% interval 0.18 to 0.50), so the unexplained change does
+    go into error. No link to the day-10 500 hPa error was detectable for any model, a null from 30 start dates and not
+    evidence of no effect.</li>
   </ul>
-  <figure id="fig7"><a href="/studies/aifs-aam-budget/terms_vs_era5.webp" class="zoom"><img src="/studies/aifs-aam-budget/terms_vs_era5.webp" width="1500" height="797" alt="Correlation and RMSE against ERA5 of the angular momentum tendency, mountain torque and friction torque by lead, three models" loading="lazy"></a><figcaption><b>Figure 7.</b> Each budget term against ERA5 at the same valid day: accuracy, not consistency. No intervals are drawn.</figcaption></figure>
-  <p>The inconsistency matters for products that read the mechanism, such as a torque budget (this site's
-  <a href="/aam.html">angular momentum page</a> takes its torques from IFS-ENS). Past about day 10 an AIFS-ENS torque is not a
-  cause of its angular momentum change in the way an IFS torque is. The largest contributor, the mass drift, is also the most
-  fixable: global mass constraints of the kind Sha et al. (2025) added to another AI model would remove it, though a hard
-  corrector can also hide a degrading raw model (Chapman et al., 2026).</p>
+  <figure id="fig7"><a href="/studies/aifs-aam-budget/accuracy.webp" class="zoom"><img src="/studies/aifs-aam-budget/accuracy.webp" width="2000" height="854" alt="Mean error and case-to-case error of total angular momentum against ERA5 by lead day for AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 7.</b> Total angular momentum against ERA5 at the same valid time. Left: the mean error. Right: the error from case to case, with the mean error at that lead removed. Shading: 95% intervals.</figcaption></figure>
+
+  <p>So the two kinds of model fail in different ways. IFS-ENS is consistent with itself and drifts from the analysis;
+  closing the budget does not by itself keep a forecast on track. AIFS stays on the analysis and is not consistent with
+  itself. That matters for products that read the mechanism, such as a torque budget (this site's
+  <a href="/aam.html">angular momentum page</a> takes its torques from IFS-ENS): past about day 10 an AIFS-ENS torque is
+  not a cause of its angular momentum change in the way an IFS torque is. The mass drift is the most fixable part. Global
+  mass constraints of the kind Sha et al. (2025) added to another AI model would remove it, though a hard corrector can
+  also hide a degrading raw model (Chapman et al., 2026). Yik et al. (2026) go further and penalise the residual of this
+  same budget while training a model, with a tolerance set by ERA5's own residual.</p>
 
   <h2>Caveats</h2>
   <ul>
-    <li>Two models from one centre, one winter (December–February 2025–26), 30 cycles and four members per ensemble. The
-    Southern Hemisphere and Andes results depend on the model version and may depend on the season
+    <li>Two models from one centre, one winter (December–February 2025–26), 30 start dates and four members per ensemble.
+    The Southern Hemisphere and Andes results depend on the model version and on the season
     (<a href="#versions">version 2, below</a>).</li>
-    <li>Only the 13 published pressure levels (1000–50 hPa) were available. They are AIFS's own levels. For IFS, which runs on
-    137, they are a subsample, and ERA5 measures what that costs: its daily change in angular momentum on these 13 levels
-    differs from the one on all 37 by 5.3 Hadley rms, against day-to-day swings of 30, with no mean difference (−0.4 Hadley,
-    95% interval −1.2 to +0.5). Fewer levels add scatter, not a bias, so they cannot account for AIFS-ENS's biased
-    residuals.</li>
-    <li>Friction is a calibrated bulk estimate for every model. It adds about 7–8 Hadley of noise to IFS-ENS's residual and
-    about 5 to ERA5's; for AIFS, which has no stress to check it against, the noise is unknown. It responds to each model's own
-    10 m wind, so it is not neutral between models (Figure 8).</li>
-    <li>The mean mountain torque depends on the resolution of the orography, and the three systems have different native grids,
-    all diagnosed here at 0.25°. With the friction estimate this puts a systematic uncertainty of at least 5 Hadley on every
-    mean residual, the size of Cause 2.</li>
-    <li>Gravity-wave drag is not available from any forecast and stays in the residual. ERA5 puts it at about −5 Hadley this
-    winter, too small and too steady to explain the difference between the models.</li>
-    <li>The mass correction assumes the spurious air is spread like the real air. It is a diagnostic split, not an exact one.</li>
-    <li>ERA5 is the reference for accuracy, and it is itself an analysis made with the IFS.</li>
-    <li>A literature search found no earlier angular momentum budget test of an AI weather model, which is not proof that none
-    exists. The test has long been used on physics-based models (Bell et al., 1991).</li>
+    <li>Only the 13 published pressure levels (1000–50 hPa) were available. They are AIFS's own levels. For IFS, which runs
+    on 137, they are a subsample, and ERA5 measures what that costs: its daily change in angular momentum on these 13
+    levels differs from the one on all 37 by 5.3 Hadley rms, against day-to-day swings of 30, with no mean difference
+    (−0.4 Hadley, 95% interval −1.2 to +0.5). Fewer levels add scatter, not a bias.</li>
+    <li>Friction is a bulk estimate for every system, fitted to ERA5 over the same winter, so ERA5's mean residual is the
+    same with it as with ERA5's own stress. It adds 7 to 8 Hadley of noise to IFS-ENS's residual and about 5 to ERA5's; for
+    AIFS, which has no stress to check it against, the noise is unknown. It responds to each model's own 10 m wind
+    (Figure 8).</li>
+    <li>The mean mountain torque depends on the resolution of the orography, and the three systems have different native
+    grids, all diagnosed here at 0.25°. With the friction fit, that puts about 5 Hadley of uncertainty on any mean
+    residual taken alone. The change in angular momentum is measured directly and carries neither uncertainty.</li>
+    <li>Gravity-wave drag is not available from any forecast and stays in the residual. ERA5 puts it at about −5 Hadley
+    this winter.</li>
+    <li>The mass correction assumes the spurious air is spread like the real air. It is a diagnostic split, not an exact
+    one.</li>
+    <li>ERA5 is the reference for accuracy, and it is itself an analysis made with an earlier IFS. The forecasts start
+    from ECMWF's operational analyses, not from ERA5.</li>
+    <li>A literature search found no earlier angular momentum budget test of an operational AI weather model, which is
+    not proof that none exists. The test has long been used on physics-based models (Bell et al., 1991).</li>
   </ul>
-  <figure id="fig8"><a href="/studies/aifs-aam-budget/friction_proxy.webp" class="zoom"><img src="/studies/aifs-aam-budget/friction_proxy.webp" width="1500" height="453" alt="Bulk friction torque against ERA5 turbulent stress torque, and against IFS's own surface stress torque by lead" loading="lazy"></a><figcaption><b>Figure 8.</b> The friction estimate: against ERA5's turbulent stress (left), and in IFS-ENS against the model's own stress by lead (middle, right).</figcaption></figure>
+  <figure id="fig8"><a href="/studies/aifs-aam-budget/friction.webp" class="zoom"><img src="/studies/aifs-aam-budget/friction.webp" width="2000" height="723" alt="The bulk friction estimate against ERA5's own friction torque day by day, and against IFS-ENS's own friction torque by lead day" loading="lazy"></a><figcaption><b>Figure 8.</b> The friction estimate. Left: against ERA5's own friction torque, one dot per day. Middle and right: in IFS-ENS, its correlation with the model's own friction torque and its mean difference from it, by lead day.</figcaption></figure>
 
-  <h2>The reference: a reanalysis does not close either</h2>
-  <div class='tw'><table class='res'><thead><tr><th>ERA5, 105 days</th><th>mean</th><th>sd</th><th>explained</th></tr></thead><tbody><tr><th scope='row'>bulk friction, 13 levels (as for the forecasts)</th><td>+10.5</td><td>9.3</td><td>0.79</td></tr><tr><th scope='row'>ERA5's own turbulent stress, 13 levels</th><td>+10.5</td><td>8.1</td><td>0.81</td></tr><tr><th scope='row'>+ ERA5 gravity-wave drag</th><td>+15.6</td><td>7.4</td><td>0.68</td></tr><tr><th scope='row'>+ all 37 levels, hourly mountain torque</th><td>+15.7</td><td>5.3</td><td>0.69</td></tr></tbody></table></div>
-  <p class="tcap">ERA5's own budget over the same winter, in Hadley; the spread of its daily tendency is 31.</p>
-  <p>ERA5's torques track about 90% of its daily change, but it runs a steady excess of +10 to +16 Hadley; the "explained"
-  column falls when gravity-wave drag is added only because that offset grows. Huang, Sardeshmukh and Weickmann (1999) found
-  the same kind of imbalance in the NCEP reanalysis and put it down to model error, mainly in gravity-wave drag. Berrisford
-  et al. (2011) found it in ECMWF's earlier reanalyses, with a residual roughly proportional to the analysis increment.</p>
+  <h2 id="reference">The reference: a reanalysis does not close either</h2>
+  <div class='tw'><table class='res'><thead><tr><th>ERA5, 105 days</th><th>mean residual</th><th>its day-to-day spread</th><th>share accounted for</th></tr></thead><tbody><tr><th scope='row'>bulk friction, 13 levels (as for the forecasts)</th><td>+10.5</td><td>9.3</td><td>0.91</td></tr><tr><th scope='row'>ERA5's own turbulent stress, 13 levels</th><td>+10.5</td><td>8.1</td><td>0.93</td></tr><tr><th scope='row'>+ ERA5 gravity-wave drag</th><td>+15.6</td><td>7.4</td><td>0.94</td></tr><tr><th scope='row'>+ all 37 levels, hourly mountain torque</th><td>+15.7</td><td>5.3</td><td>0.97</td></tr></tbody></table></div>
+  <p class="tcap">ERA5's own budget over the same winter, in Hadley; its angular momentum changes by about 31 Hadley from
+  one day to the next.</p>
+  <p>The more complete the budget, the better ERA5's torques follow its daily changes, up to 0.97 of them, and the larger
+  its steady gain, up to +16 Hadley. Huang, Sardeshmukh and Weickmann (1999) found the same kind of imbalance in the NCEP
+  reanalysis and put it down to model error, mainly in gravity-wave drag. Veerman and van Heerwaarden (2019) found it in
+  ERA-20C, and Berrisford et al. (2011) in ECMWF's earlier reanalyses, with a residual roughly proportional to the
+  analysis increment.</p>
 
   <h2 id="conservation">Beyond angular momentum: mass, water and energy</h2>
-  <p>The same runs were tested against three more conservation laws, with every relevant field the open data publish: surface
-  pressure and total column water every 24 hours, precipitation, downward surface radiation, and temperature, humidity and
-  geopotential on the 13 pressure levels. AIFS publishes no evaporation, no net or top-of-atmosphere radiation and no turbulent
-  heat fluxes, so its water and energy budgets cannot be closed from fluxes. What can be tested is how the stored quantities
-  drift.</p>
+  <p>The same runs were tested against three more conservation laws, with every relevant field the open data publish:
+  surface pressure and total column water every 24 hours, precipitation, downward surface radiation, and temperature,
+  humidity and geopotential on the 13 pressure levels. AIFS publishes no evaporation, no net or top-of-atmosphere radiation
+  and no turbulent heat fluxes, so its water and energy budgets cannot be closed from fluxes. What can be tested is how
+  the stored quantities drift.</p>
 
   <h3>Mass: the dry air should never change</h3>
-  <p>Dry air has no sources, so its total should stay fixed; total pressure may change only by the weight of the water gained or
-  lost. IFS instead holds total pressure fixed (within 0.1 Pa; Malardel et al., 2019), so its dry air moves by the small amount
-  its column water does (+1.4 Pa by day 15). AIFS constrains neither.</p>
+  <p>Dry air has no sources, so its total should stay fixed; total pressure may change only by the weight of the water
+  gained or lost. IFS instead holds total pressure fixed (within 0.1 Pa; Malardel et al., 2019), so its dry air moves by
+  the small amount its column water does (+1.4 Pa by day 15). AIFS constrains neither.</p>
   <ul>
-    <li><b>AIFS-ENS gains dry air</b>: +18.0 Pa by day 15 (95% interval +8.1 to +26.9), which is +16.6 (+6.3 to +25.9) more than
-    IFS-ENS on the same cycles. The difference is significant on days 1, 2 and 12–15. 16 Pa of global-mean pressure is about
-    8&nbsp;×&nbsp;10<sup>14</sup> kg of air, 0.016% of the atmosphere.</li>
-    <li><b>AIFS single loses dry air</b>: −13.5 Pa by day 15 (−26.8 to −0.8), significantly below IFS-ENS only on days 14 and
-    15. The two AIFS models drift in opposite directions, so the sign is not a property of AIFS.</li>
-    <li><b>The scatter is the larger problem.</b> By day 15 the run-to-run spread of the change is 24 Pa for AIFS-ENS and
-    30 Pa for AIFS single, against 3 Pa for IFS-ENS. This is the mass drift behind the extra scatter in the angular momentum
-    budget.</li>
+    <li><b>AIFS-ENS gains dry air</b>: +18.0 Pa by day 15 (95% interval +8.1 to +26.9), which is +16.6 (+6.3 to +25.9) more
+    than IFS-ENS on the same start dates. The difference is significant on days 1, 2 and 12–15. 16 Pa of global-mean
+    pressure is about 8 × 10<sup>14</sup> kg of air, 0.016% of the atmosphere.</li>
+    <li><b>AIFS single loses dry air</b>: −13.5 Pa by day 15 (−26.8 to −0.8), significantly below IFS-ENS only on days 14
+    and 15. The two AIFS models drift in opposite directions on average, so the sign is not a property of AIFS.</li>
+    <li><b>The differences between runs are the larger problem.</b> By day 15 the change differs from run to run by 24 Pa
+    for AIFS-ENS and 30 Pa for AIFS single, against 3 Pa for IFS-ENS (Figure 4 shows the total pressure, which differs
+    from the dry air by under 3 Pa).</li>
   </ul>
-  <figure id="fig9"><a href="/studies/aifs-aam-budget/cons_mass.webp" class="zoom"><img src="/studies/aifs-aam-budget/cons_mass.webp" width="1965" height="687" alt="Change of global-mean surface pressure and of dry-air pressure since the start of the forecast, and its run-to-run spread, for AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 9.</b> Change in total air (left) and dry air (middle, surface pressure minus the weight of the column water) since the start of each forecast, and the spread of the dry-air change across runs (right).</figcaption></figure>
 
   <h3>Water: what falls must evaporate or come out of the column</h3>
   <p>Globally, the change in column water equals evaporation minus precipitation. Without evaporation the budget cannot be
   closed. What the data do show:</p>
   <ul>
-    <li><b>AIFS-ENS rains less</b>: 2.75 mm a day globally at day 10 against IFS-ENS's 3.01, a difference of −0.26 (95% interval
-    −0.28 to −0.24), significant at every lead from day 1. AIFS single sits between them (2.92). ERA5's December–February mean
-    is 2.87 mm a day, so the two ensembles sit about equally far from it on opposite sides. This is a difference between
-    models, not a test of a budget.</li>
-    <li><b>Column water is steady.</b> After the first day every model's global column water changes by less than 0.05 mm a
-    day, so each run's implied evaporation nearly equals its rain. On day 1 AIFS-ENS loses 0.13 mm of column water, a spin-down
-    that IFS does not show.</li>
-    <li>Against each model's own analysis at day 15, column water is lower by 0.27 kg m<sup>−2</sup> (AIFS-ENS), 0.24 (IFS-ENS)
-    and 0.11 (AIFS single), about 1%.</li>
+    <li><b>AIFS-ENS rains less</b>: 2.75 mm a day globally at day 10 against IFS-ENS's 3.01, a difference of −0.26 (95%
+    interval −0.28 to −0.24), and of 0.26 to 0.33 over all leads, significant at every one. AIFS single sits between them
+    (2.92). ERA5's December–February mean is 2.87 mm a day, so the two ensembles sit about equally far from it on opposite
+    sides. This is a difference between models, not a test of a budget.</li>
+    <li><b>Column water is steady.</b> After the first day every model's global column water changes by less than 0.05 mm
+    a day, so each run's implied evaporation nearly equals its rain. On day 1 AIFS-ENS loses 0.13 mm of column water, a
+    spin-down that IFS does not show.</li>
+    <li><b>Against each model's own analysis</b> at day 15, column water is lower by 0.27 kg m<sup>−2</sup> (AIFS-ENS), 0.24
+    (IFS-ENS) and 0.11 (AIFS single), about 1%.</li>
+    <li><b>AIFS's two measures of its own water disagree.</b> Summed over its 13 pressure levels, AIFS's water vapour falls
+    further than its column-water field does: by 0.05 kg m<sup>−2</sup> more in AIFS-ENS and 0.10 more in AIFS single at
+    day 15, where IFS-ENS's two agree to 0.04 with the opposite sign (the differences from IFS-ENS are significant at days
+    3, 9 and 15). The two are separate outputs of AIFS and nothing ties them together. A drift in the shape of its humidity
+    profile that 13 levels resolve poorly would look the same.</li>
   </ul>
-  <figure id="fig10"><a href="/studies/aifs-aam-budget/cons_water.webp" class="zoom"><img src="/studies/aifs-aam-budget/cons_water.webp" width="1965" height="702" alt="Global precipitation, change in column water and implied evaporation by lead day for AIFS-ENS, IFS-ENS and AIFS single" loading="lazy"></a><figcaption><b>Figure 10.</b> The global water budget by lead day: precipitation (left), change in column water (middle) and the evaporation they imply (right).</figcaption></figure>
+  <figure id="fig9"><a href="/studies/aifs-aam-budget/water.webp" class="zoom"><img src="/studies/aifs-aam-budget/water.webp" width="2000" height="723" alt="Global precipitation, change in column water and the evaporation they imply, by lead day, for AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 9.</b> The global water budget by lead day: precipitation (left), the change in column water (middle) and the evaporation the two imply (right). Shading: 95% intervals.</figcaption></figure>
 
   <h3>Energy: drift against the analysis</h3>
   <p>The total energy of the column (internal, potential and latent; kinetic energy, about 0.05% of it, is left out) is
   $\int (c_pT + Lq)\,dp/g$ plus a surface term $\Phi_s p_s/g$ whose change in these runs is below 0.01 W m<sup>−2</sup>. It
-  changes only through radiation and surface fluxes, which AIFS does not publish. The test that remains is drift: each control
-  run against its own model's analysis at the valid time, at days 3, 6, 9, 12 and 15. The analysis is not a conservation law,
-  so this measures how far each model wanders from the observed energy state, not a budget residual.</p>
+  changes only through radiation and surface fluxes, which AIFS does not publish. The test that remains is drift: each
+  control run against its own model's analysis at the valid time, at days 3, 6, 9, 12 and 15. The analysis is not a
+  conservation law, so this measures how far each model wanders from the observed energy state, not a budget residual.</p>
   <ul>
     <li><b>All three lose energy.</b> Over 15 days the loss averages 2.0 W m<sup>−2</sup> for AIFS-ENS, 1.6 for IFS-ENS and
     2.8 for AIFS single, mostly as cooling. The physics model drifts too, so it is no reference of perfection here.</li>
-    <li><b>At fixed mass both AIFS models lose more than IFS-ENS, in a step.</b> The column integral runs to each forecast's
-    own surface pressure, so air that AIFS gains or loses is counted as energy. At fixed mass (energy per unit mass, times the
-    analysis's mass) the day-15 losses are 2.2, 1.5 and 2.4 W m<sup>−2</sup>. AIFS-ENS's gap to IFS-ENS is −0.68 (−1.15 to
-    −0.35), significant at all five leads, and AIFS single's is −0.90 (−1.34 to −0.31). As energy, AIFS-ENS's gap is
-    0.51 MJ m<sup>−2</sup> by day 3 and still 0.46 to 0.49 at days 6 to 12: it loses that energy in its first three days and
-    then drifts at IFS-ENS's rate through day 12.</li>
-    <li>AIFS-ENS's downward solar radiation at the surface is lower than IFS-ENS's at every lead (2.2 W m<sup>−2</sup> at
+    <li><b>At fixed mass both AIFS models lose more than IFS-ENS this winter, in a step.</b> The column integral runs to
+    each forecast's own surface pressure, so air that AIFS gains or loses is counted as energy. At fixed mass (energy per
+    unit mass, times the analysis's mass; Figure 10) the day-15 losses are 2.2, 1.5 and 2.4 W m<sup>−2</sup>. AIFS-ENS's
+    gap to IFS-ENS is −0.68 (−1.15 to −0.35), significant at all five leads, and AIFS single's is −0.90 (−1.34 to −0.31).
+    As energy, AIFS-ENS's gap is 0.51 MJ m<sup>−2</sup> by day 3 and still 0.46 to 0.49 at days 6 to 12: it loses that
+    energy in its first three days and then drifts at IFS-ENS's rate. In autumn 2025 the same versions' day-15 gaps
+    were smaller and not significant (−0.25 and −0.01), so the size of the gap depends on the season.</li>
+    <li><b>Less sunlight reaches the surface in AIFS-ENS</b> than in IFS-ENS at every lead (2.2 W m<sup>−2</sup> less at
     day 1, growing to 3.6 at day 15; significant). Without net or top-of-atmosphere radiation this cannot be tied to the
     energy drift.</li>
   </ul>
-  <figure id="fig11"><a href="/studies/aifs-aam-budget/cons_energy.webp" class="zoom"><img src="/studies/aifs-aam-budget/cons_energy.webp" width="1965" height="813" alt="Column energy change against the verifying analysis at days 3 to 15, its components at day 15, and downward surface solar radiation by lead" loading="lazy"></a><figcaption><b>Figure 11.</b> Column energy against each model's own analysis (left), by component at day 15 (middle), and downward solar radiation at the surface (right).</figcaption></figure>
-  <p>Levels above 50 hPa are left out of the column energy, and the mass and water results use the published total column
-  water, which includes cloud water and ice.</p>
+  <figure id="fig10"><a href="/studies/aifs-aam-budget/energy.webp" class="zoom"><img src="/studies/aifs-aam-budget/energy.webp" width="2000" height="854" alt="Column energy against each model's own analysis at fixed mass, and sunlight reaching the surface, by lead day, for AIFS-ENS, AIFS single and IFS-ENS" loading="lazy"></a><figcaption><b>Figure 10.</b> Left: column energy minus each model's own analysis at fixed mass, as the mean rate over the lead. Right: sunlight reaching the surface, global mean. Shading: 95% intervals.</figcaption></figure>
+
+  <p>The 13 levels stop at 50 hPa; the air above 75 hPa, 7.6% of the column, is given the 50 hPa level's temperature and
+  humidity. The mass and water results use the published total column water, which includes cloud water and ice.</p>
 
   <!-- versions:start -->
   <h2 id="versions">After the upgrade: version 2 of both AI models</h2>
   <p>On 12 May 2026 ECMWF replaced all three systems: AIFS-ENS and AIFS single went to version 2 and IFS-ENS to cycle
   50r1. To see which findings survive, the calculation was run again on the same dates a year apart, so that only the
   version differs and not the season: 23 forecasts every third day from 1 September to 6 November 2025 (version 1,
-  cycle 49r1) and 23 on the same dates in 2026 (version 2, cycle 50r1), with the same members, fields, friction
-  estimate and bootstrap.</p>
+  cycle 49r1) and 23 on the same dates in 2026 (version 2, cycle 50r1), with the same members, fields and bootstrap,
+  and the friction estimate fitted to ERA5 in each season.</p>
   <p>The two autumns are different weather, so a change between them is not paired; its interval combines the two years'
   intervals. ERA5's own residual was about 5 Hadley larger in autumn 2026 than in autumn 2025
-  (+5.3 (+2.9 to +7.6) on days 1–5), so a level is read against ERA5 or IFS-ENS of the same year.
+  (+5.3 (+2.9 to +7.6) on days 1–5), so a level is read against ERA5 of the same year.
   138 changes were tested, and only those that pass a false-discovery screen at 5% (Benjamini–Hochberg;
   47 do) are given as changes.</p>
-  <div class='tw'><table class='res'><thead><tr><th></th><th>autumn 2025, version 1</th><th>autumn 2026, version 2</th><th>change</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Angular momentum (Hadley; tracking is a share of variance)</th></tr><tr><th scope='row'>AIFS-ENS mountain torque minus ERA5's, days 13–15</th><td>−16.1 <span class='ci'>(−22.8 to −7.5)</span></td><td>+0.9 <span class='ci'>(−4.5 to +7.1)</span></td><td>+17.1 <span class='ci'>(+7.5 to +26.7)</span></td></tr><tr><th scope='row'>AIFS-ENS mean residual minus ERA5's, days 1–5</th><td>−1.1 <span class='ci'>(−3.4 to +0.7)</span></td><td>+4.8 <span class='ci'>(+2.4 to +7.0)</span></td><td>+5.9 <span class='ci'>(+2.9 to +9.0)</span></td></tr><tr><th scope='row'>the same, days 11–15</th><td>+9.7 <span class='ci'>(+7.0 to +12.7)</span></td><td>+3.5 <span class='ci'>(+1.3 to +5.4)</span></td><td>−6.2 <span class='ci'>(−9.7 to −2.6)</span></td></tr><tr><th scope='row'>IFS-ENS tracking, days 6–10</th><td>0.85 <span class='ci'>(0.77 to 0.89)</span></td><td>0.96 <span class='ci'>(0.92 to 0.97)</span></td><td>+0.10 <span class='ci'>(+0.04 to +0.17)</span></td></tr><tr><th scope='row'>AIFS-ENS tracking minus IFS-ENS's, days 6–10</th><td>+0.05 <span class='ci'>(+0.02 to +0.12)</span></td><td>−0.05 <span class='ci'>(−0.08 to −0.03)</span></td><td>−0.09 <span class='ci'>(−0.15 to −0.04)</span></td></tr><tr class='grp'><th colspan='4'>Mass (Pa of global-mean pressure)</th></tr><tr><th scope='row'>AIFS single, spread across forecasts of the change by day 10</th><td>24.6 <span class='ci'>(19.1 to 28.8)</span></td><td>16.1 <span class='ci'>(10.7 to 18.5)</span></td><td>−8.5 <span class='ci'>(−14.7 to −2.2)</span></td></tr><tr class='grp'><th colspan='4'>Energy (W m⁻²) and rain (mm a day)</th></tr><tr><th scope='row'>AIFS-ENS column energy against its own analysis, day 15</th><td>−1.80 <span class='ci'>(−2.30 to −1.34)</span></td><td>+1.65 <span class='ci'>(+1.47 to +1.87)</span></td><td>+3.45 <span class='ci'>(+2.93 to +3.97)</span></td></tr><tr><th scope='row'>AIFS single, the same</th><td>−1.56 <span class='ci'>(−1.87 to −1.33)</span></td><td>+1.33 <span class='ci'>(+0.73 to +1.87)</span></td><td>+2.89 <span class='ci'>(+2.26 to +3.52)</span></td></tr><tr><th scope='row'>AIFS-ENS rain minus IFS-ENS's, day 15</th><td>−0.26 <span class='ci'>(−0.29 to −0.23)</span></td><td>−0.18 <span class='ci'>(−0.20 to −0.15)</span></td><td>+0.09 <span class='ci'>(+0.05 to +0.13)</span></td></tr><tr><th scope='row'>AIFS single rain minus IFS-ENS's, day 10</th><td>−0.06 <span class='ci'>(−0.10 to −0.04)</span></td><td>+0.04 <span class='ci'>(+0.02 to +0.07)</span></td><td>+0.11 <span class='ci'>(+0.07 to +0.15)</span></td></tr></tbody></table></div>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>autumn 2025, version 1</th><th>autumn 2026, version 2</th><th>change</th></tr></thead><tbody><tr class='grp'><th colspan='4'>Angular momentum (Hadley)</th></tr><tr><th scope='row'>AIFS-ENS mountain torque minus ERA5's, days 13–15</th><td>−16.1 <span class='ci'>(−22.8 to −7.5)</span></td><td>+0.9 <span class='ci'>(−4.5 to +7.1)</span></td><td>+17.1 <span class='ci'>(+7.5 to +26.7)</span></td></tr><tr><th scope='row'>AIFS-ENS mean residual minus ERA5's, days 1–5</th><td>−1.1 <span class='ci'>(−3.4 to +0.7)</span></td><td>+4.8 <span class='ci'>(+2.4 to +7.0)</span></td><td>+5.9 <span class='ci'>(+2.9 to +9.0)</span></td></tr><tr><th scope='row'>the same, days 11–15</th><td>+9.7 <span class='ci'>(+7.0 to +12.7)</span></td><td>+3.5 <span class='ci'>(+1.3 to +5.4)</span></td><td>−6.2 <span class='ci'>(−9.7 to −2.6)</span></td></tr><tr class='grp'><th colspan='4'>Mass (Pa of global-mean pressure)</th></tr><tr><th scope='row'>AIFS single: how much the change by day 10 differs between start dates</th><td>24.6 <span class='ci'>(19.1 to 28.8)</span></td><td>16.1 <span class='ci'>(10.7 to 18.5)</span></td><td>−8.5 <span class='ci'>(−14.7 to −2.2)</span></td></tr><tr class='grp'><th colspan='4'>Energy (W m⁻²) and rain (mm a day)</th></tr><tr><th scope='row'>AIFS-ENS column energy against its own analysis, day 15</th><td>−1.80 <span class='ci'>(−2.30 to −1.34)</span></td><td>+1.65 <span class='ci'>(+1.47 to +1.87)</span></td><td>+3.45 <span class='ci'>(+2.93 to +3.97)</span></td></tr><tr><th scope='row'>AIFS single, the same</th><td>−1.56 <span class='ci'>(−1.87 to −1.33)</span></td><td>+1.33 <span class='ci'>(+0.73 to +1.87)</span></td><td>+2.89 <span class='ci'>(+2.26 to +3.52)</span></td></tr><tr><th scope='row'>AIFS-ENS rain minus IFS-ENS's, day 15</th><td>−0.26 <span class='ci'>(−0.29 to −0.23)</span></td><td>−0.18 <span class='ci'>(−0.20 to −0.15)</span></td><td>+0.09 <span class='ci'>(+0.05 to +0.13)</span></td></tr><tr><th scope='row'>AIFS single rain minus IFS-ENS's, day 10</th><td>−0.06 <span class='ci'>(−0.10 to −0.04)</span></td><td>+0.04 <span class='ci'>(+0.02 to +0.07)</span></td><td>+0.11 <span class='ci'>(+0.07 to +0.15)</span></td></tr></tbody></table></div>
   <p class="tcap">Estimates with 95% intervals. "Minus" rows are differences paired on the same forecasts within a year;
-  tracking against IFS-ENS is with the mass drift removed.</p>
-  <figure id="fig12"><a href="/studies/aifs-aam-budget/versions.webp" class="zoom"><img src="/studies/aifs-aam-budget/versions.webp" width="1500" height="959" alt="Four panels by lead day comparing autumn 2025 with autumn 2026: AIFS-ENS mountain torque minus ERA5, the mean residual of both AIFS models minus that of IFS-ENS, the spread of the global-mean pressure change across forecasts, and column energy against each model's own analysis" loading="lazy"></a><figcaption><b>Figure 12.</b> Version 1 (autumn 2025, dashed) against version 2 (autumn 2026, solid) by lead day, with 95% bands. <b>a</b> AIFS-ENS's mountain torque minus ERA5's. <b>b</b> Each AIFS model's mean residual minus IFS-ENS's, mass drift removed. <b>c</b> How much the change in global-mean surface pressure differs between forecasts; IFS-ENS lies along zero. <b>d</b> Column energy at fixed mass against each model's own analysis.</figcaption></figure>
+  the residuals are as diagnosed, and removing the mass drift changes them by less than 1 Hadley.</p>
+  <figure id="fig11"><a href="/studies/aifs-aam-budget/version2.webp" class="zoom"><img src="/studies/aifs-aam-budget/version2.webp" width="2000" height="1527" alt="Four panels by lead day comparing autumn 2025 with autumn 2026: AIFS-ENS mountain torque minus ERA5's, the change in angular momentum of IFS-ENS and AIFS-ENS minus ERA5's, how much the change in global-mean pressure differs between start dates, and column energy against each model's own analysis" loading="lazy"></a><figcaption><b>Figure 11.</b> Version 1 (autumn 2025, dashed) against version 2 (autumn 2026, solid) by lead day, with 95% bands. Top left: AIFS-ENS's mountain torque minus ERA5's. Top right: the change in angular momentum of IFS-ENS and AIFS-ENS minus ERA5's, mass drift removed. Bottom left: how much the change in global-mean surface pressure differs between start dates; IFS-ENS lies along zero. Bottom right: column energy at fixed mass against each model's own analysis.</figcaption></figure>
   <ul>
-    <li><b>Fixed: the mountain torque no longer falls away in week 2</b> (Cause 3). AIFS-ENS's mountain torque minus
-    ERA5's on days 13–15 went from −16.1 (−22.8 to −7.5) Hadley to +0.9 (−4.5 to +7.1).</li>
-    <li><b>Changed, not removed: the steady excess</b> (Cause 2). Version 1's residual could not be told from ERA5's
-    through day 10 and was 9.7 Hadley above it after. Version 2's no longer grows with
-    lead but sits above ERA5's throughout, by 4.8, 3.0 and 3.5 Hadley in the three bands of lead days.
-    Against IFS-ENS the excess is 17.4, 16.0 and 15.7 Hadley for AIFS-ENS and 13.7, 12.8 and 13.2 for
-    AIFS single. Its cause is still open.</li>
-    <li><b>Not fixed: the mass</b> (Cause 1). The change in AIFS-ENS's global-mean pressure still differs between
-    forecasts by 9.9, 11.8 and 14.8 Pa at days 5, 10 and 15, against
-    0.06 Pa in IFS-ENS. AIFS single still loses mass, −14.7, −28.5 and −34.2 Pa
-    by the same days, though its scatter at day 10 fell from 24.6 to
-    16.1 Pa.</li>
-    <li><b>IFS-ENS improved, so AIFS-ENS now trails it on tracking.</b> With the mass drift removed, version 2's torques
-    track 0.90, 0.91 and 0.87 of the variance (AIFS-ENS) and
-    0.95, 0.95 and 0.93 (AIFS single). IFS-ENS's are 0.94, 0.96 and 0.95,
-    higher than a year before on days 6–15, which leaves AIFS-ENS lower in all three bands, by
-    0.04, 0.05 and 0.08.</li>
+    <li><b>Fixed: the mountain torque no longer falls away in week 2.</b> AIFS-ENS's mountain torque minus ERA5's on
+    days 13–15 went from −16.1 (−22.8 to −7.5) Hadley to +0.9 (−4.5 to +7.1).</li>
+    <li><b>Unchanged: the AI models' gain stays near ERA5's</b>, which was about 13 Hadley in autumn 2025 and
+    19 in 2026. Version 1 of AIFS-ENS was within 1.1 Hadley of it through day 10 and
+    9.7 above it after. Version 2 no longer grows with lead: it sits 4.8, 3.0 and 3.5 Hadley above
+    ERA5's in the three bands of lead days. AIFS single went from 3.3, 5.8 and 5.2 above ERA5's to within
+    0.7 of it in every band (mass drift removed).</li>
+    <li><b>Unchanged: IFS-ENS stays near balance and falls behind the analysis.</b> Its residual is +2 to
+    +4 Hadley in 2025 and +5 to +6 in 2026, which is 9 to 13 below
+    ERA5's. Against the analysis it loses
+    4.6 and 5.6 Hadley a day on days 1–5 and 6–10 in 2025 and 7.8 and 7.9 in 2026,
+    and by day 10 its total angular momentum is 0.53 and 0.65 ×10<sup>25</sup> kg m² s⁻¹ low. Version 1 of AIFS-ENS
+    also ran low in autumn 2025 (−0.35 at day 10); version 2 does not. AIFS single is within 0.1 in both.</li>
+    <li><b>Not fixed: the mass.</b> The change in AIFS-ENS's global-mean pressure still differs between start dates by
+    9.9, 11.8 and 14.8 Pa at days 5, 10 and 15, against 0.06 Pa in IFS-ENS. Version 1's was
+    8.2, 10.5 and 11.6 in the same season and 20, 22 and 22 in winter, so the drift is about twice as large
+    in winter. AIFS single still loses mass, −14.7, −28.5 and −34.2 Pa by the same days, though its differences between
+    start dates at day 10 fell from 24.6 to 16.1 Pa.</li>
+    <li><b>Day to day, AIFS is unchanged.</b> With the mass drift removed, version 2's torques account for
+    0.90, 0.91 and 0.87 of the day-to-day change (AIFS-ENS) and 0.95, 0.95 and 0.93 (AIFS single),
+    against ERA5's 0.92, 0.93 and 0.93. In both autumns AIFS-ENS is within 0.02 of ERA5 through day 10.
+    IFS-ENS's share with the shared friction estimate rose, from 0.85 to 0.96 on days 6–10,
+    but that is the estimate and not the model: with IFS's own friction torque the share is 0.95 to 0.98 in both
+    years, and the estimate's scatter about that torque fell from 8 to 4 Hadley
+    with cycle 50r1.</li>
     <li><b>Energy: the drift changed sign.</b> Version 1 of both AIFS models lost column energy against its own
     analysis, as IFS-ENS does. Version 2 gains it: +1.30, +1.78 and +1.65 W m⁻² at days 3, 9 and 15 for
     AIFS-ENS and +1.63, +1.31 and +1.33 for AIFS single, against −1.46, −1.82 and −1.56 for IFS-ENS. By
-    day 9 both the heat and the water vapour in the column are above the analysis.</li>
+    day 9 both the heat and the water vapour in the column are above the analysis. IFS-ENS's own value at day 3 moved the
+    other way with its new cycle, from +0.34 to −1.46 W m⁻², and that cycle also makes the
+    analyses all three are measured against.</li>
     <li><b>Water.</b> AIFS-ENS still rains less than IFS-ENS, by 0.18 mm a day at day 15
     where it was 0.26. AIFS single's smaller deficit is gone
     (−0.06 to +0.04 mm a day at day 10). Less sunlight reaches the surface in
@@ -627,7 +684,7 @@
   <p><b>Limits.</b> One autumn of each version, 23 forecasts and four AIFS-ENS runs per forecast, in two different
   years. All three systems changed on the same day, so a difference from IFS-ENS mixes two upgrades; the comparisons
   with ERA5 do not. ERA5 for autumn 2026 is the preliminary release, with two verifying days missing. The split of the
-  mountain torque by range and the accuracy tests were not repeated.</p>
+  mountain torque by range was not repeated.</p>
   <!-- versions:end -->
 
   <h2>References</h2>
@@ -644,8 +701,9 @@
     <li>Sha, Y., J. S. Schreck, W. Chapman and D. J. Gagne, 2025: Improving AI weather prediction models using global mass and energy conservation schemes. <i>J. Adv. Model. Earth Syst.</i>, 17, e2025MS005138. <a href="https://doi.org/10.1029/2025MS005138">doi:10.1029/2025MS005138</a></li>
     <li>Carver, R. W., and A. Merose, 2023: ARCO-ERA5: An analysis-ready cloud-optimized reanalysis dataset. <i>22nd Conf. on Artificial Intelligence for Environmental Science</i>, Denver, CO, Amer. Meteor. Soc., 4A.1.</li>
     <li>Chapman, W. E., J. Schreck and Y. Sha, 2026: Hard conservation correctors can hide a degrading model when training autoregressive emulators. <a href="https://arxiv.org/abs/2607.18416">arXiv:2607.18416</a></li>
-      <li>Berrisford, P., P. Kållberg, S. Kobayashi, D. Dee, S. Uppala, A. J. Simmons, P. Poli and H. Sato, 2011: Atmospheric conservation properties in ERA-Interim. <i>Q. J. R. Meteorol. Soc.</i>, 137, 1381–1399. <a href="https://doi.org/10.1002/qj.864">doi:10.1002/qj.864</a></li>
+    <li>Berrisford, P., P. Kållberg, S. Kobayashi, D. Dee, S. Uppala, A. J. Simmons, P. Poli and H. Sato, 2011: Atmospheric conservation properties in ERA-Interim. <i>Q. J. R. Meteorol. Soc.</i>, 137, 1381–1399. <a href="https://doi.org/10.1002/qj.864">doi:10.1002/qj.864</a></li>
     <li>Malardel, S., M. Diamantakis, A. Agusti-Panareda and J. Flemming, 2019: Dry mass versus total mass conservation in the IFS. ECMWF Tech. Memo. 849. <a href="https://doi.org/10.21957/s3ho2aq29">doi:10.21957/s3ho2aq29</a></li>
+    <li>Yik, W., D. Durran, A. Subramaniam and C. Bouvier, 2026: A deep learning weather prediction model that learns transferable dynamics from reanalysis: evidence from an out-of-distribution aquaplanet test. <a href="https://arxiv.org/abs/2612.08463">arXiv:2612.08463</a></li>
     <li>Moldovan, G., and co-authors, 2026: AIFS Single 1.1.0: an update to ECMWF's machine-learned weather forecast model AIFS. <i>Geosci. Model Dev.</i>, 19, 4703–4724. <a href="https://doi.org/10.5194/gmd-19-4703-2026">doi:10.5194/gmd-19-4703-2026</a></li>
   </ol>
 
@@ -655,10 +713,10 @@
   <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; reduced and modified for this study; ECMWF does not accept any liability whatsoever
   for any error or omission in the data, their availability, or for any loss or damage arising from their use. Reference:
   ERA5 (Hersbach et al., 2020), Copernicus Climate Change Service (C3S) / ECMWF, CC BY 4.0, via the ARCO-ERA5 store on Google Cloud (Carver and Merose, 2023);
-  contains modified Copernicus Climate Change Service information 2026. Neither ECMWF nor the European Commission is
+  contains modified Copernicus Climate Change Service information 2026. ERA5's December–February means of precipitation, evaporation and surface radiation are its monthly means from the Copernicus Climate Data Store. Neither ECMWF nor the European Commission is
   responsible for any use of this information. About 128 GB of forecast fields and 95 GB of ERA5 were read for the angular
   momentum study, and a further 28 GB of forecast fields for the mass, water and energy extension.</p>
-  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 1 October 2026; mass, water and energy added 2 October 2026; energy totals corrected 12 October 2026; the measured ERA5 increments added to Cause 2, Cause 3 and the caveats 13 October 2026; conclusions reworded after a review, and the comparison with version 2 of the AI models added, 30 November 2026.</p>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 1 October 2026; last revised 28 December 2026 after a second review, which traced the AI models' unexplained gain to the analyses they learned from, corrected two tables and redrew every figure.</p>
   <p class="ai-note"><b>Made with Claude Code.</b> This study is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
 </article>
 </main>
