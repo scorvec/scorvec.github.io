@@ -4,9 +4,10 @@ name: SST records side by side
 # scripts/sst/sst_records.py adds the new days and months to release sst-records-v1, sst_records_figures.py draws.
 # 15:10 UTC: after CMC (07:46 the next day) and OISST's day (sst.yml, 13:50).
 # `backfill` fills CMC from 1991 or MUR from September 2002 first (once; 15-25 GB read, reduced as it goes).
-# The same job keeps the last 90 days of MUR, CMC and GIOPS on OISST's cells and draws their map loops for
-# enso.html#sstmaps (scripts/sst/sst_sources.py); `normals` reads MUR's and CMC's years to 2020 for those maps' normals
-# first (once; about 40 GB read, reduced as it goes).
+# The same job keeps the last 90 days of MUR, CMC and GIOPS on OISST's cells, draws their map loops for
+# enso.html#sstmaps and writes the days, with OISST's, as the fields of the map the page draws (enso.html#sstmap;
+# scripts/sst/sst_sources.py); `normals` reads MUR's and CMC's years to 2020 for those maps' normals first (once;
+# about 40 GB read, reduced as it goes).
 on:
   schedule:
   - cron: '10 15 * * *'
@@ -40,7 +41,7 @@ env:
   GH_TOKEN: ${{ github.token }}
   MPLBACKEND: Agg
   PYTHONUNBUFFERED: '1'
-  PACKAGES: numpy pandas xarray netcdf4 h5netcdf h5py fsspec aiohttp scipy earthaccess pyproj matplotlib==3.10.9 cartopy==0.25.0 shapely>=2.0 Pillow
+  PACKAGES: numpy pandas xarray netcdf4 h5netcdf h5py fsspec aiohttp scipy earthaccess pyproj matplotlib==3.10.9 cartopy==0.25.0 shapely>=2.0 Pillow boto3
 
 permissions:
   contents: write
@@ -195,6 +196,29 @@ jobs:
             git add --sparse assets/sst/anim/sstsrc_manifest.json
             git diff --cached --quiet && exit 0
             git commit -m "SST maps of the other records: $(date -u +%Y-%m-%d)"
+            git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+      # The same days, and OISST's (the year files of sst.yml's cache), as data for the map the page draws itself. Only
+      # new or changed days are written, so the store's folder is added to and the days that left are named to it.
+      - name: Fields for the map on the page
+        if: github.event_name != 'push'
+        run: |
+          python scripts/sst/sst_sources.py tiles --ref ref --prune /tmp/gone.txt
+          python scripts/lib/frames_store.py sync +assets/sst/maps
+          GONE=$(cat /tmp/gone.txt)
+          if [ -n "$GONE" ]; then python scripts/lib/frames_store.py prune $GONE; fi
+      - name: Commit the fields' list
+        if: github.event_name != 'push'
+        run: |
+          cp assets/sst/data/sstmap.json /tmp/sstmap.json
+          for i in 1 2 3 4 5; do
+            git fetch --filter=blob:none origin main && git reset --hard origin/main
+            cp /tmp/sstmap.json assets/sst/data/sstmap.json
+            git add --sparse assets/sst/data/sstmap.json
+            git diff --cached --quiet && exit 0
+            git commit -m "SST map fields: $(date -u +%Y-%m-%d)"
             git push && exit 0
             sleep $((i * 5))
           done
