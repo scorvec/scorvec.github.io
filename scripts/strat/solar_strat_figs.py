@@ -472,7 +472,8 @@ def forest(
     unit: str = "",
     d: int = 1,
 ) -> str:
-    """Estimates with their 95% intervals, a row per label. series: [(name, colour, [(beta, se) | None per row])]."""
+    """Estimates with their 95% intervals, a row per label. series: [(name, colour, [(beta, half) | None per row])],
+    half being the interval's half-width."""
     W, top = 480, 46 if len(series) > 1 else 14
     x0, x1, y0 = left, W - 18, top
     y1 = y0 + row_h * len(rows)
@@ -489,10 +490,10 @@ def forest(
         for k, (name, colour, vals) in enumerate(series):
             if vals[i] is None:
                 continue
-            beta, se = vals[i]
+            beta, half = vals[i]
             y = yc + (k - (len(series) - 1) / 2) * 15
-            a, c = max(xlim[0], beta - 1.96 * se), min(xlim[1], beta + 1.96 * se)
-            tip = f"{html.unescape(r).replace('|', ' ')}{', ' + name if len(series) > 1 else ''}: {num(beta, d)} ± {1.96 * se:.{d}f}{unit}"
+            a, c = max(xlim[0], beta - half), min(xlim[1], beta + half)
+            tip = f"{html.unescape(r).replace('|', ' ')}{', ' + name if len(series) > 1 else ''}: {num(beta, d)} ± {half:.{d}f}{unit}"
             b.append(
                 f"<g><title>{esc(tip)}</title>"
                 f'<line x1="{lin(a, *xlim, x0, x1):.1f}" y1="{y:.1f}" x2="{lin(c, *xlim, x0, x1):.1f}" y2="{y:.1f}" stroke="{colour}" stroke-width="2.5" stroke-linecap="round"/>'
@@ -517,7 +518,8 @@ def heat(
     gap: float = 1,
 ) -> str:
     """A grid of cells on the diverging scale. M[row][col], rows from the top. xl: [(col, label)], yl: [(row, label)].
-    dots: a mask of cells to mark; box: (row0, row1, col0, col1) outlined."""
+    dots: a mask of cells to mark; box: (row0, row1, col0, col1) outlined. Where cells lie past ±lim the key ends in
+    a point on that side and its label reads "≥" or "≤"."""
     M = np.array(M, float)
     ny, nx = M.shape
     W, top = 480, 38 if title else 12
@@ -561,12 +563,19 @@ def heat(
         b.append(
             f'<rect x="{k0 + kw * k / n:.1f}" y="{yk}" width="{kw / n + 0.6:.1f}" height="12" fill="{diverging(v, lim)}"/>'
         )
+    past = {-lim: np.nanmin(M) < -lim, 0: False, lim: np.nanmax(M) > lim}
     for v, a in ((-lim, "start"), (0, "middle"), (lim, "end")):
+        x = lin(v, -lim, lim, k0, k0 + kw)
+        if past[v]:
+            tip = x + (10 if v > 0 else -10)
+            b.append(f'<path d="M{x:.1f} {yk} L{tip:.1f} {yk + 6} L{x:.1f} {yk + 12} Z" fill="{diverging(v, lim)}"/>')
         b.append(
             text(
-                lin(v, -lim, lim, k0, k0 + kw),
+                x,
                 yk + 31,
-                ("0" if v == 0 else num(v, 0 if lim >= 2 else 1)) + (unit if v > 0 else ""),
+                ("≥ " if past[v] and v > 0 else "≤ " if past[v] else "")
+                + ("0" if v == 0 else num(v, 0 if lim >= 2 else 1))
+                + (unit if v > 0 else ""),
                 TS,
                 a,
                 MUTED,
@@ -594,8 +603,9 @@ def scatter(
 ) -> str:
     """Points with their least-squares line; `note` is written in the top corner (the correlation). With `first` (a
     mask of the points in the first of two groups) that group is drawn filled with a solid line and the rest open with
-    a dashed one, and `notes` holds a corner line for each."""
-    W, H, x0, x1, y0, y1 = 480, 396, 56, 464, 66, 322
+    a dashed one, and `notes` holds a line of the key for each, drawn in a row above the frame."""
+    drop = 28 if notes else 0  # room for that row
+    W, H, x0, x1, y0, y1 = 480, 396 + drop, 56, 464, 66 + drop, 322 + drop
     xs, ys = np.array(xs, float), np.array(ys, float)
     b = [text(8, 22, title, HS, "start", INK, 600), text(8, 46, ylabel, LS, "start", MUTED)]
     b.append(_frame(x0, x1, y0, y1, xlim, xticks, xlabel))
@@ -631,14 +641,14 @@ def scatter(
             )
     if note:
         b.append(text(x1 - 4, y0 + 22, note, HS, "end", INK, 600))
-    for k, (full, s) in enumerate(notes):  # a dot in the group's style, then its line of text
-        y = y0 + 20 + 23 * k
-        cx = x1 - 4 - 0.47 * LS * max(len(html.unescape(t)) for _, t in notes) - 14  # the dots in one column
+    x = 8.0
+    for full, s in notes:  # a dot in the group's style, then its line of text
         look = f'fill="{colour}"' if full else f'fill="#fff" stroke="{colour}" stroke-width="2"'
         b.append(
-            f'<circle cx="{cx:.1f}" cy="{y - 6}" r="{5.5 if full else 4.8}" {look}/>'
-            + text(x1 - 4, y, s, LS, "end", INK, 600)
+            f'<circle cx="{x + 6:.1f}" cy="66" r="{5.5 if full else 4.8}" {look}/>'
+            + text(x + 19, 72, s, LS, "start", INK, 600)
         )
+        x += 40 + 0.5 * LS * len(html.unescape(s))
     return svg(W, H, "".join(b), label)
 
 
@@ -672,9 +682,9 @@ def bars(groups: list, ymax: float, yticks: list, ylabel: str, label: str, title
     return svg(W, H, "".join(b), label)
 
 
-def timeline(years: list, wind: list, flux: list, used: set, label: str, narrow: bool = False) -> str:
-    """The vortex wind of every winter above the solar flux of the same winters; solar maxima shaded through both.
-    narrow: drawn half as wide, with the same type, for a phone."""
+def timeline(years: list, wind: list, flux: list, used: set, active: float, label: str, narrow: bool = False) -> str:
+    """The vortex wind of every winter above the solar flux of the same winters; the winters with a flux above
+    `active` shaded through both. narrow: drawn half as wide, with the same type, for a phone."""
     W, x0, x1 = (500, 44, 436) if narrow else (960, 56, 880)
     a0, a1, b0, b1 = 46, 256, 326, 440  # the two panels' tops and bottoms
     xlim = (years[0] - 1, years[-1] + 1)
@@ -683,10 +693,10 @@ def timeline(years: list, wind: list, flux: list, used: set, label: str, narrow:
     step = X[1] - X[0]
     b = []
     k = 0
-    while k < len(years):  # solar maxima: runs of winters with the flux at 150 or more
-        if flux[k] >= 150:
+    while k < len(years):  # runs of winters with the flux above `active`
+        if flux[k] > active:
             j = k
-            while j + 1 < len(years) and flux[j + 1] >= 150:
+            while j + 1 < len(years) and flux[j + 1] > active:
                 j += 1
             b.append(
                 f'<rect x="{X[k] - step / 2:.1f}" y="{a0}" width="{X[j] - X[k] + step:.1f}" height="{b1 - a0}" fill="{ORANGE}" fill-opacity="0.11"/>'
