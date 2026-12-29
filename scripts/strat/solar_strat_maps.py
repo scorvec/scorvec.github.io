@@ -364,7 +364,7 @@ def draw_maps(sets: dict, site: Path) -> dict:
 
     def one(name: str, title: str, sub: str, G: dict, panel: dict, lim: tuple, **kw) -> dict:
         drawn = polar(site / f"map_{name}.webp", title, sub, G, panel["beta"], levels(*lim), per, panel["sig"], **kw)
-        return dict(drawn, **told(panel))
+        return dict(drawn, **told(panel, G["lat"]))
 
     V = sets["vortex"]
     years = f"{winter(V['years'][0])} to {winter(V['years'][-1])}"
@@ -415,10 +415,15 @@ def draw_maps(sets: dict, site: Path) -> dict:
     return out
 
 
-def told(panel: dict) -> dict:
-    """What the page says of a map: its extremes, the cells that pass and the smallest q."""
-    b, q = panel["beta"], panel["q"]
-    return dict(min=float(b.min()), max=float(b.max()), sig=int(panel["sig"].sum()), q_min=float(np.nanmin(q)))
+def told(panel: dict, lat: np.ndarray) -> dict:
+    """What the page says of a map: its extremes, the cells that pass, the smallest q and, where cells pass, their
+    latitudes and how many of them are positive."""
+    b, q, sig = panel["beta"], panel["q"], panel["sig"]
+    out = dict(min=float(b.min()), max=float(b.max()), sig=int(sig.sum()), q_min=float(np.nanmin(q)))
+    if sig.any():
+        rows = lat[sig.any(1)]
+        out.update(sig_lat=[float(rows.min()), float(rows.max())], sig_up=int((b[sig] > 0).sum()))
+    return out
 
 
 def nan(a) -> np.ndarray:
