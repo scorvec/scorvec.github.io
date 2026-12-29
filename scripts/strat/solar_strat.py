@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Solar ultraviolet, energetic particles and the stratosphere: three tests on observations. Analysis only: nothing
-goes to the site; the report, JSON and figures go to release solar-strat-v1 and an artifact (solar-strat.yml).
+"""Solar ultraviolet, energetic particles and the stratosphere: three tests on observations. The report, JSON and
+figures go to release solar-strat-v1 and an artifact (solar-strat.yml); the study page is written from the JSON and
+shows the maps and sections of solar_strat_maps.py.
 
 QUESTIONS
   A  Does stratospheric ozone follow the 11-year ultraviolet cycle, where, and by how much?
@@ -60,6 +61,15 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
      u at 60N at each level 1-100 hPa, November to March, 1979/80 on, FDR 5 %; the Labitzke-van Loon split
      (January-February u at 60N, 10 hPa, against F10.7, by the sign of QBO30).
 
+AMENDMENT 11 (2026-12-29; maps for the page, made after every result was seen: descriptive, none of them a test, and
+  no verdict rests on one; solar_strat_maps.py):
+  ERA5's monthly zonal wind on its 2.5° grid at 1, 3 and 10 hPa, reduced from the GRIBs the release holds (no new
+  request; era5_maps.npz), as M1's F10.7 and Ap coefficients and M2's interaction at every grid cell: the
+  December-February wind at 10 hPa north of 20N in the winters of C's primary set that ERA5 holds whole (C's own
+  target is the joined ERA5 and MERRA-2 wind; the maps are ERA5 alone), the November and December wind at 1-3 hPa
+  north of 10N in F's winters, December again without the winter F's one-left-out check names, and the
+  September-October wind at 10 hPa south of 20S in G's years. Each cell's p from one set of surrogates drawn in that
+  script's own run, so no test's draws change; dots where a map's cells pass FDR 5 % within the map.
 AMENDMENT 10 (2026-12-29; two checks asked for by a second review of the page, neither of them a test):
   C  Power by simulation. The page had taken the effect this record finds four times in five from a normal
      approximation (2.8 standard errors; Holm's first step likewise), which is not the test in use: the surrogates'
@@ -441,6 +451,40 @@ def reduce_era5(raw: Path, dest: Path, name: str = "u") -> None:
     print(f"  {dest.name}: {len(months)} months {months[0]}..{months[-1]}", flush=True)
 
 
+MAP_LEVELS = (1, 3, 10)  # the levels the page's maps are drawn at
+
+
+def reduce_maps(raws: list[Path], dest: Path) -> None:
+    """The wind GRIBs -> u on the grid at MAP_LEVELS [month, level, lat, lon] (lat north to south), for the maps."""
+    import eccodes
+
+    fields, lat, lon = {}, None, None
+    for raw in raws:
+        with open(raw, "rb") as fh:
+            while (h := eccodes.codes_grib_new_from_file(fh)) is not None:
+                try:
+                    lev = eccodes.codes_get_long(h, "level")
+                    if eccodes.codes_get(h, "shortName") != "u" or lev not in MAP_LEVELS:
+                        continue
+                    ym = eccodes.codes_get_long(h, "dataDate") // 100
+                    nj, ni = eccodes.codes_get_long(h, "Nj"), eccodes.codes_get_long(h, "Ni")
+                    la1 = eccodes.codes_get_double(h, "latitudeOfFirstGridPointInDegrees")
+                    la2 = eccodes.codes_get_double(h, "latitudeOfLastGridPointInDegrees")
+                    lo1 = eccodes.codes_get_double(h, "longitudeOfFirstGridPointInDegrees")
+                    step = eccodes.codes_get_double(h, "iDirectionIncrementInDegrees")
+                    if eccodes.codes_get_long(h, "bitmapPresent") or eccodes.codes_get_long(h, "iScansNegatively"):
+                        raise ValueError(f"u {lev} hPa {ym}: missing points, or longitudes that run westward")
+                    v = eccodes.codes_get_values(h).reshape(nj, ni)
+                    lat, lon = np.linspace(max(la1, la2), min(la1, la2), nj), lo1 + step * np.arange(ni)
+                    fields[(lev, ym)] = v[::-1] if la1 < la2 else v
+                finally:
+                    eccodes.codes_release(h)
+    months = sorted({k[1] for k in fields})
+    u = np.stack([np.stack([fields[(p, m)] for p in MAP_LEVELS]) for m in months]).astype(np.float16)
+    np.savez_compressed(dest, ym=np.array(months), level=np.array(MAP_LEVELS), lat=lat, lon=lon, u=u)
+    print(f"  {dest.name}: {len(months)} months {months[0]}..{months[-1]}, {u.shape[2]} x {u.shape[3]}", flush=True)
+
+
 def reduce_merra2(dest: Path) -> None:
     """The held MERRA-2 daily zonal-mean u -> monthly means of the days present (a month needs 20) on ERA5's 2.5°
     latitudes and ERA5_LEVELS, from 1980-01: m2_strat north of 40N (every level), m2_zmu at 50S-37.5N (100-10 hPa);
@@ -574,6 +618,16 @@ def fetch(budget_min: float, refresh: bool) -> int:
                 upload(raw)
         reduce_era5(raw, table, "t")
         upload(table)
+    maps = d / "era5_maps.npz"  # no request: the wind GRIBs the release holds, on their grid (no test waits for it)
+    if maps.exists():
+        print(f"  {maps.name}: held", flush=True)
+    else:
+        raws = [d / "raw" / f"{u['unit']}.grib" for u in era5_units(ERA5_SPANS + ERA5_LATE)]
+        if all(r.exists() or release_file(r) for r in raws):
+            reduce_maps(raws, maps)
+            upload(maps)
+        else:
+            print("::warning::era5_maps.npz: a wind GRIB is not in the release, so the page's maps wait", flush=True)
     print(f"fetch done in {(time.time() - t0) / 60:.1f} min; missing: {missing or 'none'}", flush=True)
     return 0 if not missing else 2
 
@@ -1476,12 +1530,14 @@ def test_h(ix: pd.DataFrame, w: Winds, e: Era5T) -> dict:
     )
 
 
-def test_g(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
-    """The southern vortex (ERA5's u at 60S, 10 hPa) against the QBO, ENSO, F10.7 and Ap of the southern winter."""
-    u = e.at(10, -60)
+def southern_years() -> list[int]:
+    return [y for y in range(1979, ERA5_LATE[-1][1] + 1) if y not in VOLCANIC]
+
+
+def southern(ix: pd.DataFrame, w: Winds, yrs: list[int]) -> pd.DataFrame:
+    """One row per southern winter: the QBO of May-June, the ONI of July, F10.7 of June-August, Ap of May-July."""
     q30, q50 = w.band(30, -5, 5), w.band(50, -5, 5)
-    yrs = [y for y in range(1979, ERA5_LATE[-1][1] + 1) if y not in VOLCANIC]
-    W = pd.DataFrame(
+    return pd.DataFrame(
         [
             dict(
                 year=y,
@@ -1490,16 +1546,29 @@ def test_g(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
                 oni=float(ix["oni"].get(period(y, 7), np.nan)),
                 f107=winter_mean(ix["f107"], y, 6, 3),
                 ap=winter_mean(ix["ap"], y, 5, 3),
-                **{name: days_mean(u, y, months) for name, months in G_TARGETS.items()},
             )
             for y in yrs
         ]
     ).set_index("year")
+
+
+def southern_windows(span: pd.PeriodIndex, S: np.ndarray, yrs: list[int]) -> tuple[np.ndarray, np.ndarray]:
+    """The surrogates' F10.7 and Ap over the same months as `southern`."""
+    return window_means(span, S, yrs, 0, 6, 3), window_means(span, S, yrs, 1, 5, 3)
+
+
+def test_g(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
+    """The southern vortex (ERA5's u at 60S, 10 hPa) against the QBO, ENSO, F10.7 and Ap of the southern winter."""
+    u = e.at(10, -60)
+    yrs = southern_years()
+    W = southern(ix, w, yrs).assign(
+        **{name: [days_mean(u, y, months) for y in yrs] for name, months in G_TARGETS.items()}
+    )
     if W.isna().any().any():
         raise SystemExit(f"the southern table has gaps:\n{W[W.isna().any(axis=1)]}")
     span, S = surrogates(ix)
     Y = W[list(G_TARGETS)].to_numpy()
-    r = vortex_fits(W, Y, window_means(span, S, yrs, 0, 6, 3), window_means(span, S, yrs, 1, 5, 3))
+    r = vortex_fits(W, Y, *southern_windows(span, S, yrs))
     res = {k: v.tolist() for k, v in r.items() if isinstance(v, np.ndarray)}
     return dict(
         unit="m/s per standard deviation of the predictor",
@@ -1912,14 +1981,20 @@ def report(res: dict) -> str:
     return "\n".join(L)
 
 
+def indices(d: Path) -> pd.DataFrame:
+    """Monthly F10.7, Ap and the ONI."""
+    ix = gfz_monthly(d / "gfz_kp_ap_sn_f107.txt")
+    ix["oni"] = oni_monthly(d / "cpc_oni.txt")
+    return ix
+
+
 def build() -> None:
     warnings.filterwarnings("ignore", "Mean of empty slice", RuntimeWarning)  # cells and months without data
     warnings.filterwarnings("ignore", "invalid value encountered", RuntimeWarning)
     d = folder()
     out = d / "out"
     out.mkdir(parents=True, exist_ok=True)
-    ix = gfz_monthly(d / "gfz_kp_ap_sn_f107.txt")
-    ix["oni"] = oni_monthly(d / "cpc_oni.txt")
+    ix = indices(d)
     w = Winds(d)
     qbo, var = qbo_eofs(w)
     res = dict(
@@ -1978,9 +2053,9 @@ def build() -> None:
 
 
 def site(dest: Path) -> None:
-    """What the study page is written from: solar_strat.json, into `dest` (the page draws its own charts from it). The
-    page rests on the records that carry no notice-before-publication request, so SWOOSH's tests (A, B) stay in the
-    release's report only."""
+    """What the study page is written from, into `dest`: solar_strat.json (the page draws its charts from it) and the
+    maps and sections solar_strat_maps.py drew. The page rests on the records that carry no notice-before-publication
+    request, so SWOOSH's tests (A, B) stay in the release's report only."""
     out = folder() / "out"
     dest.mkdir(parents=True, exist_ok=True)
     res = json.loads((out / "solar_strat.json").read_text())
@@ -1989,6 +2064,9 @@ def site(dest: Path) -> None:
     res["sources"].pop("swoosh", None)
     (dest / "solar_strat.json").write_text(json.dumps(res, separators=(",", ":")))
     print(f"  {dest / 'solar_strat.json'}", flush=True)
+    for p in sorted((out / "site").glob("*.webp")):
+        shutil.copy2(p, dest / p.name)
+        print(f"  {dest / p.name}", flush=True)
 
 
 def main() -> None:

@@ -193,6 +193,7 @@ scripts/strat/*
 !scripts/strat/solar_strat.py
 !scripts/strat/solar_strat_page.py
 !scripts/strat/solar_strat_figs.py
+!scripts/strat/solar_strat_maps.py
 # GEPS subseasonal vortex products (subseasonal.html, built with scripts/geps)
 !scripts/strat/strat_maps.py
 !scripts/strat/strat_series.py
