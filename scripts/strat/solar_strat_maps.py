@@ -6,8 +6,8 @@ Maps (amendment 11 of solar_strat.py; descriptive, none of them a test). ERA5's 
 as the coefficient of each solar term at every grid cell, in the model and the winters of the test the map sits beside:
   vortex  the December-February wind at 10 hPa north of 20N: F10.7 and Ap (M1) and F10.7 x QBO (M2), in the winters of
           C's primary set that ERA5 holds whole;
-  jet     the November and the December wind at 1-3 hPa north of 10N: F10.7 (M1), in F's winters, and December again
-          without the winter F's one-left-out check names;
+  jet     the December wind at 1-3 hPa north of 10N: F10.7 (M1), in F's winters, and again without the winter F's
+          one-left-out check names for that month;
   south   the September-October wind at 10 hPa south of 20S: F10.7 and Ap (M1), in G's years.
 Each cell's p is the share of one set of phase-randomised surrogates whose coefficient is at least as large; dots mark
 the cells that pass a false-discovery rate of 5 % within their map (the row at the pole is left out of that count).
@@ -152,23 +152,21 @@ def analyse(d: Path, res: dict) -> dict:
         ring=(60,),
     )
     yrs = [y for y in W.index if y >= 1979 and y not in ss.VOLCANIC]
-    fs, aps = ss.window_means(span, S, yrs, 0, 11, 3), ss.window_means(span, S, yrs, 1, 10, 3)
-    for key, month in (("jet_nov", 11), ("jet_dec", 12)):
-        table, Y, fs_, aps_ = group(
-            key,
-            W.loc[yrs],
-            fs,
-            aps,
-            F.mean(ss.F_LEVELS, yrs, (month,), tropics),
-            F.lat[tropics],
-            dict(f107=0),
-            ring=ss.F_LATS,
-        )
+    table, Y, fs, aps = group(
+        "jet",
+        W.loc[yrs],
+        ss.window_means(span, S, yrs, 0, 11, 3),
+        ss.window_means(span, S, yrs, 1, 10, 3),
+        F.mean(ss.F_LEVELS, yrs, (12,), tropics),
+        F.lat[tropics],
+        dict(f107=0),
+        ring=ss.F_LATS,
+    )
     out = int(res["F"]["left_out"]["p_max_year"][res["F"]["targets"].index("Dec")])
     keep = np.array(table.index) != out
-    real, null = rows(table[keep], fs_[:, keep], aps_[:, keep])
-    sets["jet_dec"]["panels"]["without"] = fit(Y[keep], real, null, 0, np.abs(F.lat[tropics]) < 89)
-    sets["jet_dec"]["out"] = out
+    real, null = rows(table[keep], fs[:, keep], aps[:, keep])
+    sets["jet"]["panels"]["without"] = fit(Y[keep], real, null, 0, np.abs(F.lat[tropics]) < 89)
+    sets["jet"]["out"] = out
     yrs = ss.southern_years()
     group(
         "south",
@@ -390,21 +388,17 @@ def draw_maps(sets: dict, site: Path) -> dict:
             panels={k: one(f"vortex_{k}", name, sub, V, V["panels"][k], lim) for k, name in names},
         )
     )
-    N, D = sets["jet_nov"], sets["jet_dec"]
-    lim = tidy(reach([*N["panels"].values(), *D["panels"].values()]))
-    sub = "wind at 1–3 hPa per standard deviation of solar flux"
-    shown = (
-        ("nov", "November", N, "f107"),
-        ("dec", "December", D, "f107"),
-        ("without", f"December without {winter(D['out'])}", D, "without"),
-    )
+    J = sets["jet"]
+    lim = tidy(reach(J["panels"].values()))
+    sub = "December wind at 1–3 hPa, per standard deviation of solar flux"
+    shown = (("f107", "Every winter"), ("without", f"Without {winter(J['out'])}"))
     out["jet"] = dict(
-        n=len(D["years"]),
-        winters=f"{winter(D['years'][0])} to {winter(D['years'][-1])}",
-        cells=D["cells"],
+        n=len(J["years"]),
+        winters=f"{winter(J['years'][0])} to {winter(J['years'][-1])}",
+        cells=J["cells"],
         lim=lim[0],
-        out=D["out"],
-        panels={k: one(f"jet_{k}", name, sub, g, g["panels"][q], lim, mean_step=20) for k, name, g, q in shown},
+        out=J["out"],
+        panels={k: one(f"jet_{k}", name, sub, J, J["panels"][k], lim, mean_step=20) for k, name in shown},
     )
     Sth = sets["south"]
     lim = tidy(reach(Sth["panels"].values()))
