@@ -1175,12 +1175,10 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       "WMO Unified Data Policy).";
   }
 
-  // Station maps: sequential colours for RMSE, diverging blue below zero and red above for bias, and the page's
-  // better/worse pair for a difference between two models.
+  // Maps: sequential colours for RMSE, diverging blue below zero and red above for bias and for a difference in
+  // RMSE between two models (blue: the smaller error).
   const SEQ = ["#fcfbf6", "#f6e3a6", "#f2b45f", "#e0743d", "#b8412f", "#7d1d2f", "#3e0d2a"];
   const DIV = ["#24527f", "#5b8fbf", "#a9c8e2", "#f2f0ea", "#efb29a", "#cf5e47", "#8f1f24"];
-  // a difference in RMSE between two models: the page's better (teal) and worse (amber-brown) through the same neutral
-  const DIFF = ["#0c4f51", "#3f8f90", "#a6cfcd", "#f2f0ea", "#e5c08f", "#b97a2a", "#6e3d0c"];
   // The text colour for a cell filled with `base` at alpha `a` over the page: white where it reads at 4.5:1, the
   // page ink where that does, else the fill at full strength (every base colour carries white at 4.5:1).
   const PAGE = [250, 250, 248], INK = "#1c1c1a";
@@ -1259,7 +1257,6 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
     fill(xl, U.vars[xv.value].levels.map(String), p => `${p} hPa`);
     if (U.vars[xv.value].levels.includes(500)) xl.value = "500";
     const G = U.grid, NY = G.ny, NX = G.nx, GREY = [220, 217, 210], MAXZ = 8, DOT = "rgba(20,20,20,0.85)", HALO = "rgba(255,255,255,0.5)";
-    const VERSUS = ["#0b4f52", "#167678", "#8dc0c1", "#f2f0ea", "#dcb786", "#a66117", "#6b3a08"];   // BETTER to WORSE
     const PAIRS = U.pairs || [];
     const memo = {};
     const once = (key, f) => memo[key] || (memo[key] = f().then(d => { if (!d) delete memo[key]; return d; }, () => { delete memo[key]; return null; }));
@@ -1499,7 +1496,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         else g[show].forEach((row, i) => row.forEach((x, j) => { if (x != null) { vals.push(x); if (g.sig[i][j]) strong.push(x); } }));
       });
       const div = cmp || show === "mean";
-      const b = bins(div, cmp && show === "rmse" ? VERSUS : div ? DIV : SEQ, !cmp && show === "mean" && strong.length ? strong : vals, step);
+      const b = bins(div, div ? DIV : SEQ, !cmp && show === "mean" && strong.length ? strong : vals, step);
       figs.forEach((o, i) => {
         const g = per[i];
         o.f.hidden = !g;
@@ -1546,7 +1543,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       const ref = truth === "era5" ? "ERA5" : "analysis";
       const what = show === "mean" ? (v === "wind" ? "Speed error" : "Mean error") : v === "wind" ? "Vector RMSE" : "RMSE";
       $("x-cap").textContent = cmp
-        ? `${what}, model − ${vs} (${spec.unit}); ${show === "rmse" ? `teal: smaller error than ${vs}; ` : ""}dots: beyond the noise`
+        ? `${what}, model − ${vs} (${spec.unit}); ${show === "rmse" ? `blue: smaller error than ${vs}; ` : ""}dots: beyond the noise`
         : `${what}${show === "mean" ? `, forecast − ${ref}` : ""} (${spec.unit})${show === "mean" ? "; grey: within the noise" : ""}`;
       // the window of runs, once for the models that share it
       const t = U.truths[truth], spans = {};
@@ -2453,7 +2450,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
         lo = 0; hi = nice(q95(models.flatMap(m => l.scores[m].rmse[i])) || 1); stops = SEQ;
       } else {
         const src = s === "bias" ? models.flatMap(m => l.scores[m].bias[i]) : vals;
-        hi = nice(q95(src.filter(v => v != null).map(Math.abs)) || 1); lo = -hi; stops = s === "bias" ? DIV : DIFF;
+        hi = nice(q95(src.filter(v => v != null).map(Math.abs)) || 1); lo = -hi; stops = DIV;
       }
       dots.clearLayers();
       // the largest errors are drawn last, on top
@@ -2472,7 +2469,7 @@ python -c "import pandas as pd; print(pd.read_parquet('sfc_2026101500.parquet').
       const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => lo + f * (hi - lo));
       $("m-ticks").innerHTML = ticks.map((t, j) => `<span>${j === 4 && s === "rmse" ? "≥ " : ""}${+t.toFixed(Math.abs(hi) < 2 ? 2 : 1)}</span>`).join("");
       $("m-cap").textContent = s === "rmse" ? `${a} RMSE (${u})` : s === "bias" ? `${a} ${isWind ? "speed bias" : "bias"}, forecast − observed (${u})`
-        : `${a} RMSE minus ${b} RMSE (${u}); teal where ${a} is better`;
+        : `${a} RMSE minus ${b} RMSE (${u}); blue where ${a} is better`;
       $("map-note").innerHTML = `${esc(l.label)} against ${esc(l.truth)}, day ${+ml.value / 24}, ${runs}; ` +
         `${idx.length.toLocaleString()} stations.`;
     }

@@ -355,8 +355,9 @@ says its error is significantly smaller than every other model's, and several sm
 be told apart from the smallest. The bars at the top give each model's share of those variable-days, solid where it is
 the smallest alone and faint where it is tied, with its wins and losses over every pair under the counts. The
 head-to-head table counts, for each pair, the variable-days on which each model is significantly ahead: teal where the
-row model leads, amber-brown where it trails. Those two colours mean smaller and larger error everywhere on the page,
-and neither is a model's own colour.</p>
+row model leads, amber-brown where it trails. Those two colours mean smaller and larger error in every table on the
+page, and neither is a model's own colour. A map of the difference in RMSE between two models is blue where the first
+model's error is the smaller and red where it is the larger.</p>
 <p>A tie says the runs so far cannot separate the models, not that they are equal; the longer windows of the run
 switch separate more of them. The line under the head-to-head table gives the days it counts.</p>
 </section>
@@ -498,8 +499,8 @@ claim of a difference. The colour steps are scaled to each picture, the four mod
 <p><b>Difference from</b> draws each model less the one picked, over the runs both windows hold (20 at least). The
 difference of the two mean errors, and of the two RMSEs, is tested on the paired run differences (of the error, and of
 the squared error) with the same t-test and the same 10% false-discovery rate over the map. These maps are coloured
-throughout, with dots where the difference is unlikely to be noise; for RMSE, teal is where the model's error is the
-smaller of the two. Against their own analyses the two models are scored against different truths.</p>
+throughout, with dots where the difference is unlikely to be noise; for RMSE, blue is where the model's error is the
+smaller of the two and red where it is the larger. Against their own analyses the two models are scored against different truths.</p>
 <p><b>By latitude</b> shows the zonal mean: each run's error averaged around each latitude circle, at each level, with
 the same test over the latitude&ndash;level cells of each picture. Hover or tap a map for every model's value there.</p>
 </section>
