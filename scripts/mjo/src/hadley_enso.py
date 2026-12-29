@@ -152,12 +152,6 @@ def plume(v: np.ndarray) -> dict:
     return {p: np.where(ok, np.nanpercentile(v, p, axis=0), np.nan) for p in (10, 50, 90)}
 
 
-WEEKS_NOTE = (
-    "\ndots: GEFS weeks 3–5 (the previous day's run), less its drift on its 2000–2019 reforecast, the weeks with "
-    "significant skill"
-)
-
-
 def weeks_plume(ax, v: np.ndarray, ends: pd.DatetimeIndex, color: str):
     """GEFS's weeks 3-5 (overturn_fc's "weeks": member x week, only the weeks that passed) as the members' median and
     10-90 % at each week's last day; nothing when no week passed."""
@@ -196,18 +190,18 @@ def clim_at(cl: xr.Dataset, key: str, doy, stat: str) -> np.ndarray:
     return (0.5 * (lo + hi)).values
 
 
-def finish(fig, axes, title: str, foot: str, out: Path):
-    """Title, the shared legend and the footnote at their measured heights (no dead space), then save."""
+def finish(fig, axes, title: str, sub: str, out: Path):
+    """Title, a one-line subtitle and the shared legend at their measured heights (no dead space), then save."""
     inv, r = fig.transFigure.inverted(), fig.canvas.get_renderer()
     st = fig.suptitle(title, fontsize=13, fontweight="bold", x=0.005, y=0.995, ha="left", va="top")
     st.set_in_layout(False)  # placed by hand above the legend
+    below = inv.transform(st.get_window_extent(r))[0, 1] - 0.012
+    sb = fig.text(0.005, below, sub, fontsize=9, color=house.MUTED, ha="left", va="top")
     hs, ls = np.ravel(axes)[0].get_legend_handles_labels()
-    below = inv.transform(st.get_window_extent(r))[0, 1] - 0.01
+    below = inv.transform(sb.get_window_extent(r))[0, 1] - 0.008
     leg = fig.legend(hs, ls, fontsize=8, ncol=4, loc="upper left", bbox_to_anchor=(0.004, below), frameon=False)
-    ft = fig.text(0.005, 0.005, foot, fontsize=7.8, color="0.35", ha="left", va="bottom")
     top = inv.transform(leg.get_window_extent(r))[0, 1]
-    bottom = inv.transform(ft.get_window_extent(r))[1, 1]
-    fig.tight_layout(pad=0.4, rect=(0, bottom + 0.005, 1, top - 0.005))
+    fig.tight_layout(pad=0.4, rect=(0, 0, 1, top - 0.005))
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=110)
     plt.close(fig)
@@ -279,10 +273,7 @@ def plot(out: Path):
         fig,
         axes,
         "Hadley cells through El Niño: this season against every El Niño since 1963 (ERA5)",
-        "7-day means at 00 UTC, at their midpoint · events: July–March RONI peak ≥ +1.0 (CPC) · intensity = peak |Ψ| in "
-        "the cell, edge = Ψ(300–700 hPa)=0 on the descending flank, all on 1.5° bands\nthis season: analysis less its mean "
-        "offset from ERA5; forecasts: members less their model's drift against ERA5 · each event on its own "
-        "(no composite) · 1991/92 also carries Pinatubo",
+        "7-day means from July to March; the El Niños are the seasons whose RONI peaked at +1.0 or more.",
         out,
     )
 

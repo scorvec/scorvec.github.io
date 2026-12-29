@@ -63,7 +63,6 @@ CELLS = {
             ("nh_psi", "Northern cell intensity", "DJF anomaly of |Ψ|max (10¹⁰ kg s⁻¹)"),
         ),
         "title": "Northern Hadley cell in winter",
-        "what": "the 7-day-mean cells at 00 UTC",
     },
     "walker": {
         "out": B.REF / "walker_djf.nc",
@@ -75,7 +74,6 @@ CELLS = {
             ("asc_lon", "Indo-Pacific ascent longitude", "DJF anomaly (° longitude; + = east)"),
         ),
         "title": "Pacific Walker cell in winter",
-        "what": "the 7-day-mean cell at 00 UTC",
     },
 }
 INDICES = (("roni", "DJF RONI (CPC)"), ("E", "DJF E index (eastern-Pacific mode)"))
@@ -293,11 +291,7 @@ def plot(cell: str):
         fig,
         axes,
         f"{cfg['title']} against ENSO's strength and flavour, DJF {w0}/{str(w0 + 1)[2:]}–{w1}/{str(w1 + 1)[2:]} (ERA5)",
-        f"each point one winter: DJF mean of {cfg['what']}, less ERA5's 1991–2020 climatology, with the "
-        "linear trend over the winters removed · E index: Takahashi et al. (2011), ERSSTv6\npartial correlation on the "
-        "year, effective sample size from the lag-1 autocorrelation of both series, Holm-adjusted across the four panels\n"
-        "a line is drawn only where significant (p < 0.05); a result that one winter carries is flagged (each winter "
-        "left out in turn) · labelled: |RONI| ≥ 1.8",
+        "Each point one winter's mean less ERA5's 1991–2020 normal, trend removed; a line only where significant.",
         cfg["fig"],
     )
 

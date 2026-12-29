@@ -44,16 +44,14 @@ import overturn as O
 import overturn_hist as H
 from doycal import noleap_doy
 
-DAYS = 120  # analysed days shown
-OBS_C = "#0b3d6b"  # analysed series
-MED_C = "#8a5a00"  # climatological median
+DAYS = 60  # analysed days shown: with the weeks ahead, the forecast takes a third of the chart
 B1 = "#c9d8e6"  # p10-p90
 B2 = "#9dbad3"  # p25-p75
 MODEL_C = house.MODEL
 PANELS = (
-    ("nh_psi", "Northern cell intensity", "|Ψ|max  (10¹⁰ kg s⁻¹)", True),
+    ("nh_psi", "Northern cell intensity", "peak streamfunction (10¹⁰ kg/s)", True),
     ("nh_edge_pole", "Northern cell poleward edge", "latitude (°N)", False),
-    ("sh_psi", "Southern cell intensity", "|Ψ|max  (10¹⁰ kg s⁻¹)", True),
+    ("sh_psi", "Southern cell intensity", "peak streamfunction (10¹⁰ kg/s)", True),
     ("sh_edge_pole", "Southern cell poleward edge", "latitude (°S)", False),
 )
 
@@ -111,9 +109,9 @@ def main() -> int:
         ax.fill_between(
             span, np.minimum(c["p25"], c["p75"]), np.maximum(c["p25"], c["p75"]), color=B2, lw=0, label="p25–p75"
         )
-        ax.plot(span, c["p50"], color=MED_C, lw=1.6, ls=(0, (5, 2)), label="ERA5 median 1991–2020")
+        ax.plot(span, c["p50"], color=house.ROLE["normal"], lw=1.6, ls=(0, (5, 2)), label="ERA5 median 1991–2020")
         o = obs[key].values.astype(float) * flip
-        ax.plot(obs.index, o, color=OBS_C, lw=2.1, label="analysis (7-day mean)")
+        ax.plot(obs.index, o, color=house.ROLE["observed"], lw=2.1, label="analysis (7-day mean)")
         if fc:
             for m, d in fc["models"].items():
                 x = np.array(d[key], float) * flip  # (member, lead)
@@ -140,14 +138,13 @@ def main() -> int:
         if not is_psi:  # latitude axes read naturally as absolute degrees
             ax.yaxis.set_major_formatter(lambda v, _: f"{abs(v):.0f}°")
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
-    run = f" + forecasts from {fc['init'][:10]} 00Z" if fc else ""
     E.finish(
         fig,
         axes,
-        f"Hadley cell intensity & poleward edge — analysis{run} vs ERA5 1991–2020",
-        "7-day means at 00 UTC · intensity = peak |Ψ| in the cell · edge = Ψ(300–700 hPa)=0 on the descending flank · "
-        "bands = ERA5's 7-day means across years\nanalysis less its mean offset from ERA5 · forecasts: members less their "
-        f"model's drift against ERA5 (median and 10–90 %){E.WEEKS_NOTE if wk else ''}",
+        "Hadley cells: intensity and poleward edge against normal",
+        "7-day means: the analysis"
+        + (f", then the forecasts from {pd.Timestamp(fc['init'][:10]):%-d %b %Y} 00Z" if fc else "")
+        + ".",
         Path(a.out),
     )
     return 0

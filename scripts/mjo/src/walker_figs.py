@@ -40,12 +40,11 @@ import overturn as O
 import overturn_hist as H
 from doycal import noleap_doy
 
-DAYS = 120  # analysed days in the series
+DAYS = 60  # analysed days in the series: with the weeks ahead, the forecast takes a third of the chart
 MODEL_C = house.MODEL
-PANELS = (("pac", "Pacific Walker cell strength", "10¹⁰ kg s⁻¹"), ("asc_lon", "Indo-Pacific ascent longitude", "°E"))
-NOTE = (
-    "strength = mean Ψ_W over 140°E–160°W, 300–700 hPa (negative = reversed) · ascent = centroid of the rising motion "
-    "between 90°E and 120°W, 300–700 hPa"
+PANELS = (
+    ("pac", "Pacific Walker cell strength", "streamfunction, 140°E–160°W (10¹⁰ kg/s)"),
+    ("asc_lon", "Indo-Pacific ascent longitude", "longitude (°E)"),
 )
 
 
@@ -104,14 +103,13 @@ def series(out: Path):
         ax.grid(alpha=0.25, lw=0.6)
         ax.tick_params(labelsize=8.5)
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
-    run = f" + forecasts from {fc['init'][:10]} 00Z" if fc else ""
     E.finish(
         fig,
         axes,
-        f"Walker circulation strength & position — analysis{run} vs ERA5 1991–2020",
-        f"7-day means at 00 UTC · {NOTE}\nanalysis less its mean offset from ERA5 · forecasts: members less their "
-        f"model's drift against ERA5 (median and 10–90 %){E.WEEKS_NOTE if wk else ''} · bands = ERA5's 7-day means "
-        "across years",
+        "Walker circulation: the Pacific cell's strength and where the air rises, against normal",
+        "7-day means: the analysis"
+        + (f", then the forecasts from {pd.Timestamp(fc['init'][:10]):%-d %b %Y} 00Z" if fc else "")
+        + ".",
         out,
     )
 
@@ -167,8 +165,7 @@ def enso(out: Path):
         fig,
         axes,
         "Walker circulation through El Niño: this season against every El Niño since 1963 (ERA5)",
-        f"7-day means at 00 UTC, at their midpoint · events: July–March RONI peak ≥ +1.0 (CPC)\n{NOTE}\nthis season: analysis less its mean offset from ERA5; forecasts: members less their model's drift "
-        "against ERA5 · each event on its own (no composite) · 1991/92 also carries Pinatubo",
+        "7-day means from July to March; the El Niños are the seasons whose RONI peaked at +1.0 or more.",
         out,
     )
 
