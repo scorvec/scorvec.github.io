@@ -186,7 +186,6 @@ CAT_LABELS = [
 # Pre-TAO events from two MONTHLY ocean reanalyses, the index rebuilt on the same 8 points (reanalysis_hc.py,
 # run offline; the small monthly table and its validation are committed, nothing is fetched here).
 RA_CSV = REF / "reanalysis_hc_monthly.csv"
-RA_VALIDATION = REF / "reanalysis_hc_validation.json"
 RA_EVENTS = [1982]
 RA_COLOR = EVENT[1982]
 
@@ -333,15 +332,13 @@ def _cpc_latest(cur: pd.DataFrame, meta: dict) -> str:
         return ""
 
 
-def reanalysis_events() -> tuple[pd.DataFrame | None, dict]:
-    """Monthly ORAS5 / GODAS versions of the index (deg C, own 1991-2020 climatologies) + validation."""
+def reanalysis_events() -> pd.DataFrame | None:
+    """Monthly ORAS5 / GODAS versions of the index (deg C, own 1991-2020 climatologies)."""
     try:
-        ra = pd.read_csv(RA_CSV, index_col=0, parse_dates=True)[["oras5", "godas"]]
-        rv = json.loads(RA_VALIDATION.read_text()).get("validation", {})
-        return ra, rv
+        return pd.read_csv(RA_CSV, index_col=0, parse_dates=True)[["oras5", "godas"]]
     except Exception as e:  # noqa: BLE001
         print(f"::warning::reanalysis events unavailable ({e}); chart drawn without 1982-83")
-        return None, {}
+        return None
 
 
 def _ra_detrend(ra: pd.DataFrame) -> pd.DataFrame:
@@ -354,48 +351,6 @@ def _ra_detrend(ra: pd.DataFrame) -> pd.DataFrame:
     return ra.sub(k * (ss.decimal_year(mid) - ss.TREND_REF), axis=0)
 
 
-def _ra_note(rv: dict, years: list, detr: bool) -> str:
-    """Footnote for the reanalysis lines: what they are, how certain, and how they score against TAO."""
-    ev = ", ".join(f"{y}–{str(y + 1)[2:]}" for y in years)
-    txt = (
-        f"{ev} (brown, before the TAO array): the same index rebuilt from two MONTHLY ocean reanalyses, ECMWF ORAS5 "
-        "and NOAA NCEP GODAS – same 8 equatorial points (±0.5°), 0–300 m mean potential temperature, anomaly vs "
-        "each reanalysis' own 1991–2020 monthly climatology, plotted mid-month; shading = the spread between the two. "
-        "Before TAO (1985–94) the reanalyses rest mostly on XBTs; 1982/83 is less certain."
-    )
-    o, g = rv.get("oras5_vs_tao6_1993on"), rv.get("godas_vs_tao6_1993on")
-    if o and g:
-        txt += (
-            f" Check against this TAO index, monthly 1993–2026 (≥6 moorings live): ORAS5 r {o['r']:.2f}, "
-            f"RMS {o['rms']:.2f} °C (n {o['n']}); GODAS r {g['r']:.2f}, RMS {g['rms']:.2f} °C."
-        )
-    sp, mx = rv.get("oras5_vs_godas_1982_83"), rv.get("oras5_minus_godas_1982_83_maxabs")
-    if sp and mx and 1982 in years:
-        m = pd.Timestamp(mx["month"] + "-01")
-        txt += (
-            f" In 1982–83 the two differ by up to {abs(mx['value']):.1f} °C ({m:%b %Y}; RMS {sp['rms']:.2f} °C, "
-            f"against {rv.get('oras5_vs_godas_1993on', {}).get('rms', float('nan')):.2f} °C since 1993)."
-        )
-    e = {k: rv.get(f"events_{k}", {}) for k in ("oras5", "godas", "tao6")}
-    try:
-        if detr:
-            raise KeyError("peaks are quoted on the raw chart only")
-        txt += (
-            f" Same basis, peak monthly value 1982–83: ORAS5 {e['oras5']['1982']['max']:+.2f}, GODAS "
-            f"{e['godas']['1982']['max']:+.2f} °C; 1997–98: ORAS5 {e['oras5']['1997']['max']:+.2f}, GODAS "
-            f"{e['godas']['1997']['max']:+.2f}, TAO {e['tao6']['1997']['max']:+.2f} °C."
-        )
-    except (KeyError, TypeError):
-        pass
-    if detr:
-        txt += " Detrended with the TAO 1991–2020 trend (8-point, 0–300 m mean), extended back before 1991."
-    txt += (
-        " ORAS5: generated using Copernicus Climate Change Service information "
-        f"{datetime.utcnow():%Y}; GODAS: NOAA NCEP via NOAA PSL."
-    )
-    return txt
-
-
 def heat_content(
     frames: dict,
     cur_year: int,
@@ -403,7 +358,6 @@ def heat_content(
     meta: dict,
     detr: bool = False,
     ra: pd.DataFrame | None = None,
-    rv: dict | None = None,
 ):
     fig = plt.figure(figsize=(9.5, 6.6))
     gs = fig.add_gridspec(2, 1, height_ratios=[5, 1.05], hspace=0.08)
@@ -514,7 +468,7 @@ def heat_content(
         extent=(-0.5, 730.5, len(order) - 0.5, -0.5),
     )
     axc.set_yticks(range(len(order)))
-    axc.set_yticklabels([f"{y}" for y in order], fontsize=7.5)
+    axc.set_yticklabels([f"{y}" for y in order], fontsize=8.5)
     for r in range(len(order) + 1):
         axc.axhline(r - 0.5, color="0.75", lw=0.5)
     ticks = [pd.Timestamp(2001, m, 1).dayofyear - 1 for m in (1, 4, 7, 10)]
@@ -522,7 +476,7 @@ def heat_content(
     axc.set_xticks(ticks)
     axc.set_xticklabels(
         [f"{m}\nYr0" for m in ("Jan", "Apr", "Jul", "Oct")] + [f"{m}\nYr1" for m in ("Jan", "Apr", "Jul", "Oct")],
-        fontsize=8,
+        fontsize=9,
     )
     axc.set_xlim(0, 730)
     from matplotlib.patches import Patch
@@ -530,28 +484,16 @@ def heat_content(
     used = sorted({int(v) for v in np.unique(M[np.isfinite(M)])})
     axc.legend(
         handles=[Patch(facecolor=CAT_COLORS[k], edgecolor="0.5", label=CAT_LABELS[k]) for k in used],
-        fontsize=7,
+        fontsize=8.5,
         ncol=2,
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.42),
+        bbox_to_anchor=(0.5, -0.5),
         frameon=False,
     )
-    axc.set_ylabel("coverage", fontsize=7.5)
+    axc.set_ylabel("coverage", fontsize=8.5)
 
-    v = meta.get("validation", {})
-    lines = []
-    if ra_years:
-        lines.append(_ra_note(rv or {}, ra_years, detr))
-    if v.get("summary_line"):
-        lines.append(v["summary_line"])
-    cl = "" if detr else _cpc_latest(frames[cur_year], meta)  # the check is on the raw index
-    if cl:
-        lines.append(cl)
-    if lines:
-        import textwrap
-
-        txt = "\n".join(textwrap.fill(l, 150) for l in lines)
-        fig.text(0.01, -0.035, txt, fontsize=7.6, color="#4a4744", ha="left", va="top")
+    if not detr:  # the check against CPC's index is on the raw index, and goes to the log
+        print(_cpc_latest(frames[cur_year], meta))
     fig.savefig(out, dpi=120, bbox_inches="tight")
     plt.close(fig)
     cur = frames[cur_year]
@@ -637,8 +579,8 @@ def main() -> int:
     xsec(events, cur_year, match, ASSETS / "subsurface_events_xsec.webp", yoff=yoff)
     g = reanalysis_fill(meta)
     frames = {y: hc_frame(d, g, False) for y, d in dss.items()}
-    ra, rv = reanalysis_events()
-    heat_content(frames, cur_year, ASSETS / "subsurface_events_hc.webp", meta, ra=ra, rv=rv)
+    ra = reanalysis_events()
+    heat_content(frames, cur_year, ASSETS / "subsurface_events_hc.webp", meta, ra=ra)
     write_json(frames, cur_year, meta)
 
     # de-trended companions: remove the 1991–2020 secular trend so the analog
@@ -653,7 +595,6 @@ def main() -> int:
         meta,
         detr=True,
         ra=None if ra is None else _ra_detrend(ra),
-        rv=rv,
     )
     return 0
 
