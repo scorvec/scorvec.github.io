@@ -18,19 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from svgdraw import GRID, INK, MUTED, badge, esc, head, lin, pill, svg, text, wave
 
 BLUE, ORANGE = "#2f6fb0", "#c8611f"  # the two series colours
-NEG, MID, POS = (47, 111, 176), (241, 239, 233), (196, 73, 31)  # the diverging scale: below zero, zero, above
 NIGHT, SKY, AMBER, NOX, OZONE = "#16284a", "#dfeaf5", "#f2a93b", "#8a5fb5", "#2f9c8f"
 TS, LS, HS = 16, 16.5, 17  # text in a 480-unit panel: ticks, labels, titles
 
 
 def num(x: float, d: int = 1) -> str:
     return ("−" if x < 0 else "+") + f"{abs(x):.{d}f}"
-
-
-def diverging(v: float, lim: float) -> str:
-    f = max(-1.0, min(1.0, v / lim))
-    end = POS if f > 0 else NEG
-    return "#" + "".join(f"{round(m + (e - m) * abs(f)):02x}" for m, e in zip(MID, end))
 
 
 def molecule(x: float, y: float, n: int, r: float = 8, fill: str = OZONE) -> str:
@@ -500,88 +493,6 @@ def forest(
                 f'<circle cx="{lin(beta, *xlim, x0, x1):.1f}" cy="{y:.1f}" r="5.5" fill="{colour}" stroke="#fff" stroke-width="2"/></g>'
             )
     return svg(W, y1 + 60, "".join(b), label)
-
-
-def heat(
-    M,
-    xl: list,
-    yl: list,
-    lim: float,
-    unit: str,
-    label: str,
-    title: str = "",
-    dots=None,
-    box=None,
-    left: float = 64,
-    cell_h: float = 0,
-    xtitle: str = "",
-    gap: float = 1,
-) -> str:
-    """A grid of cells on the diverging scale. M[row][col], rows from the top. xl: [(col, label)], yl: [(row, label)].
-    dots: a mask of cells to mark; box: (row0, row1, col0, col1) outlined. Where cells lie past ±lim the key ends in
-    a point on that side and its label reads "≥" or "≤"."""
-    M = np.array(M, float)
-    ny, nx = M.shape
-    W, top = 480, 38 if title else 12
-    x0, x1 = left, W - 16
-    cw = (x1 - x0) / nx
-    ch = cell_h or min(40.0, 250 / ny)
-    y1 = top + ch * ny
-    b = [text(x0, 22, title, HS, "start", INK, 600)] if title else []
-    for i in range(ny):
-        for j in range(nx):
-            v = M[i, j]
-            x, y = x0 + j * cw, top + i * ch
-            if not np.isfinite(v):
-                b.append(
-                    f'<rect x="{x:.1f}" y="{y:.1f}" width="{cw:.1f}" height="{ch:.1f}" fill="#fff" stroke="{GRID}" stroke-width="0.5"/>'
-                )
-                continue
-            b.append(
-                f'<rect x="{x:.1f}" y="{y:.1f}" width="{cw:.2f}" height="{ch:.2f}" fill="{diverging(v, lim)}" stroke="#fff" stroke-width="{gap}">'
-                f"<title>{num(v)}{unit}</title></rect>"
-            )
-            if dots is not None and dots[i][j]:
-                b.append(
-                    f'<circle cx="{x + cw / 2:.1f}" cy="{y + ch / 2:.1f}" r="{min(2.6, cw / 4, ch / 4):.1f}" fill="{INK}"/>'
-                )
-    if box:
-        r0, r1, c0, c1 = box
-        b.append(
-            f'<rect x="{x0 + c0 * cw:.1f}" y="{top + r0 * ch:.1f}" width="{(c1 - c0) * cw:.1f}" height="{(r1 - r0) * ch:.1f}" fill="none" stroke="{INK}" stroke-width="2"/>'
-        )
-    for j, s in xl:
-        b.append(text(x0 + (j + 0.5) * cw, y1 + 22, s, TS, "middle", MUTED))
-    for i, s in yl:
-        b.append(text(x0 - 9, top + (i + 0.5) * ch + 6, s, TS, "end", MUTED))
-    yk = y1 + (56 if xtitle else 40)
-    if xtitle:
-        b.append(text((x0 + x1) / 2, y1 + 44, xtitle, LS, "middle", MUTED))
-    k0, kw, n = x0 + 30, x1 - x0 - 60, 40  # the colour key
-    for k in range(n):
-        v = lim * (2 * (k + 0.5) / n - 1)
-        b.append(
-            f'<rect x="{k0 + kw * k / n:.1f}" y="{yk}" width="{kw / n + 0.6:.1f}" height="12" fill="{diverging(v, lim)}"/>'
-        )
-    past = {-lim: np.nanmin(M) < -lim, 0: False, lim: np.nanmax(M) > lim}
-    for v, a in ((-lim, "start"), (0, "middle"), (lim, "end")):
-        x = lin(v, -lim, lim, k0, k0 + kw)
-        if past[v]:
-            tip = x + (10 if v > 0 else -10)
-            b.append(f'<path d="M{x:.1f} {yk} L{tip:.1f} {yk + 6} L{x:.1f} {yk + 12} Z" fill="{diverging(v, lim)}"/>')
-        b.append(
-            text(
-                x,
-                yk + 31,
-                ("≥ " if past[v] and v > 0 else "≤ " if past[v] else "")
-                + ("0" if v == 0 else num(v, 0 if lim >= 2 else 1))
-                + (unit if v > 0 else ""),
-                TS,
-                a,
-                MUTED,
-            )
-        )
-    return svg(W, yk + 40, "".join(b), label)
 
 
 def scatter(

@@ -3,7 +3,8 @@
 
 Every number and chart is read from studies/solar-strat/solar_strat.json, which solar-strat.yml commits after the
 tests (solar_strat.py site); none is typed by hand, and each sentence about significance is chosen by the result.
-The cartoons and charts are inline SVG (solar_strat_figs.py).
+The cartoons and charts are inline SVG (solar_strat_figs.py); the maps and the latitude-level and month-level grids
+are pictures the same job drew beside the results file (solar_strat_maps.py).
 
     python scripts/strat/solar_strat_page.py --site .
 """
@@ -11,6 +12,7 @@ The cartoons and charts are inline SVG (solar_strat_figs.py).
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import sys
 from pathlib import Path
@@ -73,8 +75,11 @@ STYLE = """
     .art-narrow svg + svg { margin-top: 0.4rem; }
   }
   .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 0.8rem 0.7rem 0.4rem; }
+  .panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 0.8rem 0.7rem 0.4rem; }
   .panel.pic { padding: 0; border: none; background: none; }
+  .panel.shot { padding: 0; overflow: hidden; }   /* a picture drawn by the study's job, on the same ground */
+  .panel.shot img { display: block; width: 100%; height: auto; }
+  .panel.solo { max-width: 38rem; margin-inline: auto; }   /* one chart alone: no wider than a pair's would be */
   .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.8rem; align-items: center; margin: 1rem 0 1.4rem; }
   .split > div > p:first-child { margin-top: 0; }
   .split figure { margin: 0; }
@@ -284,8 +289,47 @@ def chip(kind: str, s: str, lim: str = "") -> str:
 
 def figure(panels: list, cap: str) -> str:
     """A row of chart panels over one caption; a cartoon's panel carries no frame."""
-    cells = "".join(f'<div class="panel{" pic" if "cartoon" in p[:60] else ""}">{p}</div>' for p in panels)
+    kinds = (" pic" if "cartoon" in p[:60] else " shot" if p.startswith("<img") else "" for p in panels)
+    cells = "".join(f'<div class="panel{k}">{p}</div>' for k, p in zip(kinds, panels))
     return f'<figure><div class="panels">{cells}</div><figcaption>{cap}</figcaption></figure>'
+
+
+def shot(entry: dict, alt: str) -> str:
+    """One of the pictures the study's job drew (solar_strat_maps.py), served beside its results file."""
+    return (
+        f'<img src="/studies/solar-strat/{entry["file"]}" width="{entry["w"]}" height="{entry["h"]}" '
+        f'alt="{html.escape(alt)}" loading="lazy" decoding="async">'
+    )
+
+
+def passing(panels: dict, cells: int, names: dict) -> tuple[str, str]:
+    """What a set of maps shows of its false-discovery test: a sentence for the text, and the end of the caption's
+    note on the dots. names: each map's key and what the sentence calls it ("the map for the solar cycle")."""
+    hit = {k: panels[k] for k in names if panels[k]["sig"]}
+    if not hit:
+        many = "either map" if len(names) == 2 else f"any of the {COUNT[len(names)]} maps"
+        return f"None of the {cells:,} grid cells on {many} passes a 5% false-discovery rate.", "; none does"
+
+    def one(k: str, q: dict) -> str:
+        lo, hi = sorted(abs(v) for v in q["sig_lat"])
+        side = "N" if q["sig_lat"][1] > 0 else "S"
+        where = f"at {lo:g}&deg;{side}" if lo == hi else f"between {lo:g}&deg; and {hi:g}&deg;{side}"
+        up, down = q["sig_up"], q["sig"] - q["sig_up"]
+        sign = (
+            "the wind more westerly in each"
+            if not down
+            else "the wind less westerly in each"
+            if not up
+            else f"the wind more westerly in {up:,} and less in {down:,}"
+        )
+        return f"{q['sig']:,} of the {cells:,} grid cells on {names[k]} ({where}; {sign})"
+
+    rest = [names[k] for k in names if k not in hit]
+    return (
+        f"A 5% false-discovery rate is passed by {'; '.join(one(k, q) for k, q in hit.items())}."
+        + (f" No cell passes on {' or on '.join(rest)}." if rest else ""),
+        "",
+    )
 
 
 def table(head: list, rows: str) -> str:
@@ -303,10 +347,6 @@ def beyond(lim: float, unit: str, *maps) -> str:
     return (
         f" The colours stop at &plusmn;{lim:g}{unit}; the largest cell is {num(top)}{unit}." if abs(top) > lim else ""
     )
-
-
-def nearest(levels: list, p: float) -> int:
-    return int(np.argmin(np.abs(np.log(np.array(levels, float)) - np.log(p))))
 
 
 def trend_note(res: dict, base: list, unit: str, d: int = 1) -> str:
@@ -339,6 +379,8 @@ def main() -> int:
     data = Path(a.data) if a.data else site / "studies" / "solar-strat"
     R = json.loads((data / "solar_strat.json").read_text())
     A2, B2, C, D, J = R["A2"], R["B2"], R["C"], R["D"], R["join"]
+    MAPS = R["maps"]
+    SEC = MAPS["sections"]
     day = R["generated"][:10]
     full = {m[:3]: m for m in MONTHS}
 
@@ -379,7 +421,6 @@ def main() -> int:
         for r, g, q, n in zip(trop, long, long_holm, layer_names)
     )
     up = range(len(lay) - 1, -1, -1)  # the layers from the top down
-    lat = A2["lat"]
     fig_ozone = figure(
         [
             F.forest(
@@ -395,25 +436,15 @@ def main() -> int:
                 unit="%",
                 d=2,
             ),
-            F.heat(
-                [A2["beta"][i] for i in up],
-                [
-                    (lat.index(v), s)
-                    for v, s in ((-62.5, "60°S"), (-32.5, "30°S"), (-2.5, "Eq"), (27.5, "30°N"), (57.5, "60°N"))
-                ],
-                [(k, layer_names[i]) for k, i in enumerate(up)],
-                2,
-                "%",
-                "Ozone's response to the solar cycle by latitude and layer since 1984.",
-                "Since 1984, by latitude and layer (hPa)",
-                dots=[[q is not None and q < ALPHA for q in A2["q"][i]] for i in up],
-                box=(0, len(lay), lat.index(-17.5), lat.index(17.5) + 1),
-                left=78,
+            shot(
+                SEC["ozone"],
+                "Ozone's response to the solar cycle at every latitude and in each of the six layers since 1984, with "
+                "the tropics boxed and dots on the cells that pass the false-discovery test.",
             ),
         ],
         "Ozone&rsquo;s response to 100 units of solar flux in the SBUV record. Left: the tropics, layer by layer, with 95% "
         "intervals. Right: every latitude since 1984 (box: the tropics; dots: significant at a 5% false-discovery rate; "
-        "white: no data in the polar night).",
+        "hatched: no data in the polar night).",
     )
 
     # ── 2: particles and polar ozone (MLS) ───────────────────────────────────
@@ -506,26 +537,6 @@ def main() -> int:
             note=f"r = {num(r['r_ap'], 2)}",
         )
 
-    def b_heat(h, name):
-        lev, prim = h["level"], [r["month"] for r in h["primary"]]
-        rows = range(len(lev) - 1, -1, -1)  # from the top down
-        lo, hi = B2["layer_hpa"]
-        inside = [k for k, i in enumerate(rows) if lo * 0.99 <= lev[i] <= hi * 1.01]
-        nm = range(len(h["months"]))
-        return F.heat(
-            [[h["beta"][m][i] for m in nm] for i in rows],
-            list(enumerate(h["months"])),
-            [(len(lev) - 1 - nearest(lev, p), f"{p:g} hPa") for p in (0.1, 1, 10, 100)],
-            8,
-            "%",
-            f"{name} polar ozone's response to geomagnetic activity by month and level.",
-            f"{name}: by month and level",
-            dots=[[h["q"][m][i] is not None and h["q"][m][i] < ALPHA for m in nm] for i in rows],
-            box=(inside[0], inside[-1] + 1, h["months"].index(prim[0]), h["months"].index(prim[-1]) + 1),
-            left=84,
-            gap=0.5,
-        )
-
     def swing(h) -> float:
         """The winter-to-winter spread (%) of the tested layer in the first tested month."""
         return float(np.nanstd([np.nan if v is None else v for v in h["layer_series"][h["primary"][0]["month"]]]))
@@ -538,11 +549,18 @@ def main() -> int:
         "allows for the solar cycle and a trend.",
     )
     fig_particles_map = figure(
-        [b_heat(north, "North"), b_heat(south, "South")],
+        [
+            shot(
+                SEC[f"particles_{k}"],
+                f"{k.capitalize()}ern polar ozone's response to geomagnetic activity at every level from 100 to "
+                "0.1 hPa in the six months after midwinter, with the tested layer and months boxed.",
+            )
+            for k in ("north", "south")
+        ],
         "Polar ozone&rsquo;s response to one standard deviation of winter geomagnetic activity, month by month and level by level "
         "(box: the tested layer and months; dots: significant at a 5% false-discovery rate). A loss carried down by "
         "sinking air would show as a blue streak descending through the winter."
-        + beyond(8, "%", north["beta"], south["beta"]),
+        + beyond(SEC["particles_north"]["lim"], "%", north["beta"], south["beta"]),
     )
 
     # ── 3: polar-cap temperature ─────────────────────────────────────────────
@@ -558,20 +576,6 @@ def main() -> int:
         for i, t in enumerate(D["targets"])
     )
 
-    def d_heat(key, name):
-        g = D["grid"][key]
-        return F.heat(
-            g["beta"],
-            list(enumerate(D["months"])),
-            [(i, f"{p:g} hPa") for i, p in enumerate(D["level"])],
-            3,
-            "&#8239;K",
-            f"The polar cap's temperature response to {name} by month and level.",
-            name[0].upper() + name[1:],
-            dots=[[q is not None and q < ALPHA for q in row] for row in g["q"]],
-            left=84,
-        )
-
     fig_temp_forest = F.forest(
         ["Upper|Dec&ndash;Jan", "Upper|Feb&ndash;Mar", "Lower|Dec&ndash;Jan", "Lower|Feb&ndash;Mar"],
         [
@@ -586,10 +590,18 @@ def main() -> int:
         row_h=62,
         unit=" K",
     )
+    d_dots = sum(q is not None and q < ALPHA for k in ("ap", "f107") for row in D["grid"][k]["q"] for q in row)
     fig_temp = figure(
-        [d_heat("ap", "geomagnetic activity"), d_heat("f107", "the solar cycle")],
-        "The same response at every level and month from November to March (dots would mark cells significant at a 5% "
-        "false-discovery rate; there are none).",
+        [
+            shot(
+                SEC[f"temperature_{k}"],
+                f"The polar cap's temperature response to {name} at nine levels from 100 to 1 hPa, month by month from "
+                "November to March.",
+            )
+            for k, name in (("ap", "geomagnetic activity"), ("f107", "the solar cycle"))
+        ],
+        "The same response at every level and month from November to March (dots: cells significant at a 5% "
+        f"false-discovery rate{'' if d_dots else '; there are none'}).",
     )
 
     # ── 4: the polar vortex ──────────────────────────────────────────────────
@@ -716,6 +728,7 @@ def main() -> int:
         else "Month by month and level by level no cell of the solar coefficient passes the false-discovery test; a "
         f"December&ndash;February mean could hide an effect that changes sign through the winter ({cite('kodera02')})."
     )
+    g_dots = sum(q is not None and q < ALPHA for row in g["q"] for q in row)
     fig_drivers = figure(
         [
             F.forest(
@@ -743,22 +756,36 @@ def main() -> int:
                 row_h=50,
                 unit=" m/s",
             ),
-            F.heat(
-                g["beta"],
-                list(enumerate(g["months"])),
-                [(i, f"{p:g} hPa") for i, p in enumerate(g["level"])],
-                7,
-                "&#8239;m/s",
-                "The response of the wind at 60°N to the solar cycle by month and level.",
-                "Solar cycle, by month and level",
-                dots=[[q is not None and q < ALPHA for q in row] for row in g["q"]],
-                left=84,
+            shot(
+                SEC["vortex"],
+                "The response of the wind at 60°N to the solar cycle at nine levels from 100 to 1 hPa, month by month "
+                "from November to March.",
             ),
         ],
         f"Left: what one standard deviation of each driver does to the December&ndash;February vortex wind, with 95% intervals "
         f"(one standard deviation is {sd_f:.0f} flux units or {sd_a:.0f} Ap units; the wind varies by {sd_djf:.0f}&nbsp;m/s from winter to "
         "winter). Right: the solar cycle&rsquo;s effect on the wind at 60&deg;N at every level and month from November to March, "
-        "1979/80 on, also per standard deviation (dots would mark cells that pass the false-discovery test; none does).",
+        f"1979/80 on, also per standard deviation (dots: cells that pass the false-discovery test{'' if g_dots else '; none does'}).",
+    )
+    V = MAPS["vortex"]
+    v_names = dict(f107="the solar cycle", ap="geomagnetic activity", qbo="the solar cycle's interaction with the QBO")
+    v_told, v_none = passing(V["panels"], V["cells"], {k: f"the map for {v}" for k, v in v_names.items()})
+    fig_vortex_maps = figure(
+        [
+            shot(
+                V["mean"],
+                "A map of the Northern Hemisphere from the pole to 20°N: the average December to February wind at "
+                "10 hPa, a ring of westerlies near 60°N.",
+            ),
+            *(
+                shot(V["panels"][k], f"The same map: the change in that wind with {name}, cell by cell.")
+                for k, name in v_names.items()
+            ),
+        ],
+        f"ERA5&rsquo;s December&ndash;February wind at 10&nbsp;hPa in {V['n']} winters ({V['winters'].replace(' to ', '&ndash;')}, eruption winters out). "
+        "Top left: the average wind; the vortex is the ring of westerlies near 60&deg;N (dotted). The other three: the "
+        "change in that wind for one standard deviation more of each driver, from the same fit as the test (lines: the "
+        f"average wind, every 10&nbsp;m/s; dots: cells that pass a 5% false-discovery rate{v_none}).",
     )
 
     # the claim's own winters against the ones since: a split made after the result was seen
@@ -929,39 +956,39 @@ def main() -> int:
         ]
         j_sig = [full[t] for t, q in zip(Rj["targets"], fj["p_holm"]) if q < ALPHA]
         G_ = Rj["grid"]
-        order = np.argsort(G_["lat"])  # the equator on the left
-        la = [G_["lat"][i] for i in order]
-        box = (
-            G_["level"].index(Rj["box"]["levels"][0]),
-            G_["level"].index(Rj["box"]["levels"][-1]) + 1,
-            la.index(Rj["box"]["lat"][0]),
-            la.index(Rj["box"]["lat"][1]) + 1,
-        )
         g_dots = sum(q is not None and q < ALPHA for mth in G_["q"] for row in mth for q in row)
         fig_j = figure(
             [
-                F.heat(
-                    [[G_["beta"][m][lev][i] for i in order] for lev in range(len(G_["level"]))],
-                    [(la.index(v), s) for v, s in ((0, "Eq"), (30, "30°N"), (60, "60°N"), (90, "90°N"))],
-                    [(i, f"{p:g} hPa") for i, p in enumerate(G_["level"])],
-                    5,
-                    "&#8239;m/s",
-                    f"The solar cycle's effect on the zonal wind in {full[name]} by latitude and level.",
-                    full[name],
-                    dots=[
-                        [G_["q"][m][lev][i] is not None and G_["q"][m][lev][i] < ALPHA for i in order]
-                        for lev in range(len(G_["level"]))
-                    ],
-                    box=box if name in Rj["targets"] else None,
-                    left=84,
-                    gap=0.5,
+                shot(
+                    SEC[f"jet_{name.lower()}"],
+                    f"The solar cycle's effect on the westerly wind in {full[name]} from the equator to the pole and "
+                    "from 100 to 1 hPa, over lines of the month's average wind"
+                    + (", with the tested region boxed." if name in Rj["targets"] else "."),
                 )
-                for m, name in enumerate(G_["months"])
+                for name in G_["months"]
             ],
             "The solar cycle&rsquo;s effect on the westerly wind from the equator to the pole, month by month, per standard "
             f"deviation of solar flux ({f_sd:.0f} units), in {G_['n']} winters of ERA5 from 1979/80{'' if G_['n'] == Rj['n'] else ', the newest left out until its later months are in'} "
-            f"(box: the tested region; dots: cells that pass the false-discovery test{'' if g_dots else '; none does'}). The route predicts a faster jet in the box in early winter, moving "
-            "poleward and downward in the later panels." + beyond(5, "&nbsp;m/s", G_["beta"]),
+            f"(lines: the month&rsquo;s average wind, every 10&nbsp;m/s; box: the tested region; dots: cells that pass the false-discovery test{'' if g_dots else '; none does'}). The route predicts a faster jet in the box in early winter, moving "
+            "poleward and downward in the later panels." + beyond(SEC["jet_dec"]["lim"], "&nbsp;m/s", G_["beta"]),
+        )
+        JM = MAPS["jet"]
+        gone = f"{JM['out']}/{(JM['out'] + 1) % 100:02d}"
+        j_told, j_none = passing(
+            JM["panels"], JM["cells"], dict(f107="the map of every winter", without=f"the map without {gone}")
+        )
+        fig_jm = figure(
+            [
+                shot(
+                    JM["panels"]["f107"],
+                    "A map from the pole to 10°N of the change in December's wind at 1 to 3 hPa with the solar cycle, "
+                    "in every winter of the test.",
+                ),
+                shot(JM["panels"]["without"], f"The same map with the winter of {gone} left out."),
+            ],
+            f"December&rsquo;s wind at 1&ndash;3&nbsp;hPa for one standard deviation more solar flux, on the map. Left: the {JM['n']} "
+            f"winters of the test. Right: the same without {gone} (lines: the average wind, every 20&nbsp;m/s; dotted: "
+            f"the tested band, {Rj['box']['lat'][0]}&ndash;{Rj['box']['lat'][1]}&deg;N; dots: cells that pass a 5% false-discovery rate{j_none}).",
         )
         temp, h_sig = "", []
         if Rh := R.get("H"):
@@ -1038,7 +1065,11 @@ def main() -> int:
   Per 100 flux units the jet changes by {"; ".join(f"{num(e[0])}&nbsp;m/s in {full[t]} (95% interval {span(e[1], e[2])}, {pval(q)} after correction)" for e, t, q in zip(est, Rj["targets"], fj["p_holm"]))},
   against a year-to-year spread of {min(Rj["sd"]):.0f} to {max(Rj["sd"]):.0f}&nbsp;m/s. ERA5&rsquo;s winds near 1&nbsp;hPa rest on satellite temperatures
   whose instruments changed over the period, which this test does not remove. {trend_note(Rj, Rj["f107"]["beta"], "&nbsp;m/s")}</p></div>
-{temp}{why}""")
+{temp}{why}
+  <p><b>On the map.</b> December&rsquo;s fit at every point north of 10&deg;N, with every winter and with {gone} left
+  out. The largest change anywhere on the map is {num(JM["panels"]["f107"]["max"])}&nbsp;m/s per standard deviation of
+  solar flux with every winter and {num(JM["panels"]["without"]["max"])}&nbsp;m/s without that one. {j_told}</p>
+  {fig_jm}""")
         extra_cards["jet"] = (
             chip("yes", "Found", "in " + " and ".join(j_sig))
             if j_sig
@@ -1094,6 +1125,22 @@ def main() -> int:
             "the solar cycle), with 95% intervals. Right: the wind of September&ndash;October against the solar flux of the same winter, "
             "one dot a year.",
         )
+        SM = MAPS["south"]
+        s_names = dict(f107="the solar cycle", ap="geomagnetic activity")
+        s_told, s_none = passing(SM["panels"], SM["cells"], {k: f"the map for {v}" for k, v in s_names.items()})
+        fig_sm = figure(
+            [
+                shot(
+                    SM["panels"][k],
+                    f"A map of the Southern Hemisphere from the pole to 20°S: the change in the September to October "
+                    f"wind at 10 hPa with {name}, cell by cell.",
+                )
+                for k, name in s_names.items()
+            ],
+            f"ERA5&rsquo;s September&ndash;October wind at 10&nbsp;hPa in {SM['n']} years ({SM['years'].replace(' to ', '&ndash;')}): the change for one "
+            "standard deviation more solar flux (left) and geomagnetic activity (right). Lines: the average wind, every "
+            f"10&nbsp;m/s; dotted: 60&deg;S; dots: cells that pass a 5% false-discovery rate{s_none}.",
+        )
         more.append(f"""
   <h3 id="south">The southern vortex</h3>
   <p><b>The test.</b> The same question in the other hemisphere: ERA5&rsquo;s wind at 60&deg;S and 10&nbsp;hPa in
@@ -1102,7 +1149,9 @@ def main() -> int:
   {fig_s}
   <div class="result"><p><b>The result.</b> {"At least one of the six tests passes the correction." if s_any else f"None of the six tests is significant (smallest p {min(p for row in Rs['p_sur'] for p in row):.2f} before correction)."}
   Per 100 flux units the wind changes by {" and ".join(f"{num(e[0])}&nbsp;m/s in {n} (95% interval {span(e[1], e[2])})" for e, n in zip(est100, names))},
-  against a year-to-year spread of {min(Rs["sd"]):.0f} to {max(Rs["sd"]):.0f}&nbsp;m/s. {trend_note(Rs, Rs["beta"][0], "&nbsp;m/s")}</p></div>
+  against a year-to-year spread of {min(Rs["sd"]):.0f} to {max(Rs["sd"]):.0f}&nbsp;m/s. {trend_note(Rs, Rs["beta"][0], "&nbsp;m/s")}
+  At every point south of 20&deg;S: {s_told[0].lower()}{s_told[1:]}</p></div>
+  {fig_sm}
 """)
     more_html = (
         f"""
@@ -1314,7 +1363,7 @@ def main() -> int:
   geomagnetic activity and the solar cycle: an upper layer (1&ndash;5&nbsp;hPa) and a lower one (30&ndash;100&nbsp;hPa), each in
   December&ndash;January and in February&ndash;March.</p>
    </div>
-   <figure><div class="panel">{fig_temp_forest}</div><figcaption>The cap&rsquo;s temperature for one standard deviation of
+   <figure><div class="panel solo">{fig_temp_forest}</div><figcaption>The cap&rsquo;s temperature for one standard deviation of
    geomagnetic activity and of the solar cycle, with 95% intervals.{d_zero}</figcaption></figure>
   </div>
   {fig_temp}
@@ -1346,6 +1395,9 @@ def main() -> int:
   Sun. And among the climate models that resolve the stratosphere, the polar jet&rsquo;s response to the solar cycle
   differs from one model to the next ({cite("mitchell15")}).</p></div>
   {fig_drivers}
+  <p><b>On the map.</b> The test follows the wind at one latitude. The same fit at every point of the 10&nbsp;hPa map
+  asks whether the Sun moves the vortex somewhere that index does not see. {v_told}</p>
+  {fig_vortex_maps}
   {table([f"Wind (m/s per standard deviation; multiply the solar column by {per100:.1f} for 100 flux units)", "Solar cycle", "p", "Geomagnetic activity", "p", "Solar cycle &times; QBO", "p"], c_rows)}
 
   <h3 id="labitzke">The QBO route</h3>
@@ -1371,7 +1423,8 @@ def main() -> int:
   first run, and every later change is recorded there as a numbered amendment. Two changes matter for reading this
   page: the temperature test was added after the others had been seen, and the split of the QBO winters by era, the
   checks on the northern ozone result and the wider intervals were added after a review of this page. A second review
-  added the simulation of what the vortex test can find and the jet result with one winter left out.</p>
+  added the simulation of what the vortex test can find and the jet result with one winter left out. The maps of the
+  wind were drawn last, with every result known: they describe, and no verdict rests on one.</p>
   <p><b>The fits.</b> Tropical ozone is fitted month by month with the solar flux, the QBO, El&nbsp;Ni&ntilde;o and a trend that
   turns in 1997, allowing for month-to-month memory. Polar ozone is fitted winter by winter with geomagnetic activity,
   the solar flux and a trend, and nothing for the state of the vortex. The vortex wind and the cap temperature are
@@ -1380,7 +1433,7 @@ def main() -> int:
   The months and winters after the large eruptions are left out.</p>
   <p><b>Significance.</b> Tests of one kind share a correction for multiple testing ({cite("holm79")}): the six ozone layers,
   each hemisphere&rsquo;s three months, and the twelve vortex tests (three terms in four periods). The dots on the maps
-  use a 5% false-discovery rate ({cite("bh95")}). Because about six solar cycles are few, each vortex and temperature p comes
+  and grids use a 5% false-discovery rate within each panel ({cite("bh95")}). Because about six solar cycles are few, each vortex and temperature p comes
   from 5,000 surrogate solar series with the real ones&rsquo; spectrum (phase randomisation, {cite("ebisuzaki97")};
   {C["surrogate_span"][:7]}&ndash;{C["surrogate_span"][-7:]}), and their intervals use the wider of the regression&rsquo;s standard
   error and the coefficient&rsquo;s spread across the surrogates, with Student&rsquo;s t for the winters in the fit. A p from
@@ -1388,8 +1441,9 @@ def main() -> int:
   <p><b>The winds.</b> ERA5 to 1979 and MERRA-2 after, joined on their eight shared years. The two agree there
   (correlation {J["u60_10"]["r"]:.3f}), but those are satellite years; before 1979 the wind at 10&nbsp;hPa rests on balloon
   soundings and is less certain. MERRA-2 months are means of the days held: {J["days_north"]["months_short"]} months lack some days,
-  none with fewer than {J["days_north"]["fewest"]}. The code is
-  <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>.</p>
+  none with fewer than {J["days_north"]["fewest"]}. The maps use ERA5 alone. The code is
+  <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>; the maps are drawn by
+  <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat_maps.py">solar_strat_maps.py</a>.</p>
   <p><b>What this leaves open.</b> Sixty winters hold about six solar cycles, and twenty hold two, so the tests can find
   only large effects. We followed one index of the vortex, the wind at 60&deg;N and 10&nbsp;hPa, in the same winter.
   Not tested: {"; ".join(u for u in untested if u)}; March and the waves that drive the vortex; the nitrogen oxides themselves, which satellites
