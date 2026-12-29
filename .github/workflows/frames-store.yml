@@ -1,4 +1,4 @@
-name: Frames store (cutover)
+name: Frames store
 
 # Dispatch-only tool for moving the animation frames off the orphan `frames` branch into the frames store (Bunny
 # Storage through its S3 API; scripts/lib/frames_store.py does the work, nothing here talks to the store itself).
@@ -12,24 +12,30 @@ name: Frames store (cutover)
 #            tip. dry_run lists what would be uploaded, by directory, and changes nothing. replace also re-sends every
 #            file whose content differs from the tip: a file a publisher wrote while a long migrate ran can have been
 #            overwritten by the older tip copy, and the branch (written after the store) holds the newest one.
+#   remove   deletes what a retired product left in the store: the files and directories in `paths`, with spaces between.
+#            For good, so with dry_run first, which counts them; and while no job of that product is running, which
+#            would send its copy back.
 #
 # Without the FRAMES_S3_* secrets it stops at "Store configured". The confirm input must be STORE.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check (round trip on a scratch key) or migrate (the frames branch tip into the store)'
+        description: 'check (round trip on a scratch key), migrate (the frames branch tip into the store) or remove (paths)'
         type: choice
-        options: [check, migrate]
+        options: [check, migrate, remove]
         default: check
       dry_run:
-        description: 'migrate: list what would be uploaded, upload nothing'
+        description: 'migrate, remove: list what would be uploaded or deleted, change nothing'
         type: boolean
         default: true
       replace:
         description: 'migrate: also re-send files whose content differs from the frames branch tip'
         type: boolean
         default: false
+      paths:
+        description: 'remove: the files and directories, from assets/ down'
+        default: ''
       confirm:
         description: 'Type STORE to run'
         required: true
@@ -104,3 +110,13 @@ jobs:
           set -euo pipefail
           tops=$(find frames-tip -mindepth 1 -maxdepth 1 ! -name .git -printf '+%P\n' | sort)
           python scripts/lib/frames_store.py sync --root frames-tip $NOREP --dry-run $tops
+
+      - name: Remove
+        if: inputs.mode == 'remove'
+        env:
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          read -ra paths <<< "$PATHS"
+          python scripts/lib/frames_store.py prune $DRY "${paths[@]}"
