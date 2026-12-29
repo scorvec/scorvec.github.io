@@ -695,7 +695,15 @@ def dots(ax, lat, lon, sig, size: float = 1.0) -> None:
     )
     pitch = width * np.hypot(*(middle[1] - middle[0])[:2]) / (east - west)
     skip = max(1, int(np.ceil(3.2 / pitch)))
-    keep = (i % skip == skip // 2) & (j % skip == skip // 2)
+    # where the meridians close in (towards the pole of a polar map) a row keeps every 2nd, 4th, ... of its dots
+    row = [
+        ax.projection.transform_points(ccrs.PlateCarree(), np.full(len(lat), np.mean(lon) + d), np.asarray(lat))[:, :2]
+        for d in (0, abs(lon[1] - lon[0]))
+    ]
+    zonal = np.nan_to_num(width * np.hypot(*(row[1] - row[0]).T) / (east - west))  # no width at the pole itself
+    closer = pitch / np.maximum(zonal, 1e-9)
+    every = skip * 2 ** np.clip(np.round(np.log2(np.maximum(closer, 1))), 0, 30).astype(np.int64)
+    keep = (i % skip == skip // 2) & ((j - skip // 2) % every[i] == 0)
     if keep.any():
         ax.scatter(*xy[keep].T, s=1.7 * size, c=INK, lw=0, zorder=3)
     if not i.size:
