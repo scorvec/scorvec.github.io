@@ -60,6 +60,16 @@ DESIGN (fixed before the first run; a change after it is an amendment, reported 
      u at 60N at each level 1-100 hPa, November to March, 1979/80 on, FDR 5 %; the Labitzke-van Loon split
      (January-February u at 60N, 10 hPa, against F10.7, by the sign of QBO30).
 
+AMENDMENT 10 (2026-12-29; two checks asked for by a second review of the page, neither of them a test):
+  C  Power by simulation. The page had taken the effect this record finds four times in five from a normal
+     approximation (2.8 standard errors; Holm's first step likewise), which is not the test in use: the surrogates'
+     null widens when the target itself holds an 11-year signal. Here, for each target of the primary set: synthetic
+     targets made of M0's fit to the real one, a planted F10.7 coefficient times the winters' own standardised F10.7
+     and white noise with M1's residual standard deviation, 2000 for each planted size (1.5 to 8 OLS standard errors
+     of the real fit, in steps of a quarter); each one's p from C's own surrogates; the size at which four in five
+     have p < 0.05, and p < 0.05 / 12 (Holm's first step), by linear interpolation between the sizes.
+  F, H  F10.7's coefficient in each month with one winter left out in turn, with the surrogates' p: its range, and
+     the largest p with the winter that gives it (as amendment 6 has for B).
 AMENDMENT 9 (2026-11-30; a check asked for after F's results were seen: F's December map looked like a larger
   temperature contrast across the subtropics. The contrast the wind shear implies had already been worked out from the
   held winds by thermal wind, +2.5 K per 100 sfu between 1 and 10 hPa in December with an interval of -1.3 to +6.3, so
@@ -1149,6 +1159,63 @@ def vortex_fits(W: pd.DataFrame, Y: np.ndarray, fs: np.ndarray, aps: np.ndarray)
     )
 
 
+POWER_SIZES = np.arange(1.5, 8.01, 0.25)  # the planted coefficients, in OLS standard errors of the real fit
+POWER_REPLICATES = 2000
+
+
+def power(W: pd.DataFrame, Y: np.ndarray, fs: np.ndarray, aps: np.ndarray, family: int) -> dict:
+    """The F10.7 coefficient (M1, per standard deviation) that the surrogate test finds four times in five in each
+    column of Y, at the 5 % level and at Holm's first step of `family` tests. Synthetic targets: M0's fit to the real
+    one, a planted coefficient and white noise with M1's residual spread, each tested against the null of fs, aps
+    [N, winter] exactly as vortex_fits tests the real one."""
+    rng = np.random.default_rng(20261229)  # its own stream, so the tests' surrogates stay as they were
+    base = np.column_stack([np.ones(len(W)), zs(W.qbo30), zs(W.qbo50), zs(W.oni)])
+    zf = zs(W.f107)
+    X1 = np.column_stack([base, zf, zs(W.ap)])
+    # a coefficient is one row of its design's pseudo-inverse times the target: a row per surrogate, and the real one
+    null = np.stack([np.linalg.pinv(np.column_stack([base, zs(f), zs(a)]))[4] for f, a in zip(fs, aps)])
+    real = np.linalg.pinv(X1)[4]
+    b1, se1, *_ = ols(X1, Y)
+    fit0 = base @ np.linalg.lstsq(base, Y, rcond=None)[0]
+    sd = np.sqrt(((Y - X1 @ b1) ** 2).sum(0) / (len(W) - X1.shape[1]))
+    levels = (ALPHA, ALPHA / family)
+    found = []
+    for m in range(Y.shape[1]):
+        sizes = POWER_SIZES * se1[4, m]
+        share = np.empty((len(sizes), len(levels)))
+        for i, b in enumerate(sizes):
+            T = fit0[:, [m]] + b * zf[:, None] + rng.normal(0, sd[m], (len(W), POWER_REPLICATES))
+            p = (1 + (np.abs(null @ T) >= np.abs(real @ T)).sum(0)) / (1 + len(null))
+            share[i] = [(p < a).mean() for a in levels]
+        row = []
+        for k in range(len(levels)):
+            i = int(np.argmax(share[:, k] >= 0.8))
+            if i == 0:
+                raise SystemExit(f"power: four in five is outside the planted sizes ({share[:, k].round(2).tolist()})")
+            row.append(float(np.interp(0.8, share[i - 1 : i + 1, k], sizes[i - 1 : i + 1])))
+        found.append(row)
+    return dict(levels=list(levels), replicates=POWER_REPLICATES, found_4_in_5=found)
+
+
+def left_out_m1(W: pd.DataFrame, Y: np.ndarray, fs: np.ndarray, aps: np.ndarray) -> dict:
+    """F10.7's coefficient (M1) in each column of Y with one winter left out in turn, per 100 sfu: its range, and the
+    largest surrogate p with the winter that gives it and the coefficient without that winter."""
+    beta, p = np.empty((len(W), Y.shape[1])), np.empty((len(W), Y.shape[1]))
+    for i in range(len(W)):
+        keep = np.arange(len(W)) != i
+        r = vortex_fits(W[keep], Y[keep], fs[:, keep], aps[:, keep])
+        beta[i], p[i] = r["beta"][0] * 100 / W.f107[keep].std(ddof=0), r["p_sur"][0]
+    worst, cols = p.argmax(0), np.arange(Y.shape[1])
+    return dict(
+        unit="per 100 sfu",
+        beta_min=beta.min(0).tolist(),
+        beta_max=beta.max(0).tolist(),
+        p_max=p[worst, cols].tolist(),
+        p_max_year=[int(W.index[i]) for i in worst],
+        beta_at_p_max=beta[worst, cols].tolist(),
+    )
+
+
 def test_c(ix: pd.DataFrame, w: Winds) -> dict:
     from quantmet.stats import fdr_adjust
 
@@ -1164,19 +1231,17 @@ def test_c(ix: pd.DataFrame, w: Winds) -> dict:
     out["surrogate_gaps"] = surrogate_span(ix)[1]
     for name, yrs in sets.items():
         sub = W.loc[yrs]
-        r = vortex_fits(
-            sub,
-            sub[list(TARGETS)].to_numpy(),
-            window_means(span, S, yrs, 0, 11, 3),
-            window_means(span, S, yrs, 1, 10, 3),
-        )
+        Y = sub[list(TARGETS)].to_numpy()
+        fs, aps = window_means(span, S, yrs, 0, 11, 3), window_means(span, S, yrs, 1, 10, 3)
+        r = vortex_fits(sub, Y, fs, aps)
         res = {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in r.items() if k != "m0"}
         res["m0"] = {k: v.tolist() for k, v in r["m0"].items()}
         res["m0_terms"] = ["qbo30", "qbo50", "oni"]
         res["winters"] = [f"{y}/{(y + 1) % 100:02d}" for y in yrs]
         if name == "primary":
             res["p_holm"] = holm(r["p_sur"].ravel()).reshape(r["p_sur"].shape).tolist()
-            res["with_trend"] = with_trend(sub, sub[list(TARGETS)].to_numpy())
+            res["with_trend"] = with_trend(sub, Y)
+            res["power"] = power(sub, Y, fs, aps, r["p_sur"].size)
         out[name] = res
     yrs = sets["satellite_era"]
     sub = W.loc[yrs]
@@ -1348,6 +1413,7 @@ def test_f(ix: pd.DataFrame, w: Winds, e: Era5) -> dict:
         f107=dict(_terms(r, 0), p_holm=holm(r["p_sur"][0]).tolist()),
         ap=_terms(r, 1),
         with_trend=with_trend(sub, Y),
+        left_out=left_out_m1(sub, Y, fs, aps),
         sd=Y.std(0).tolist(),
         table=dict(year=yrs, f107=sub.f107.tolist(), **{nm: Y[:, i].tolist() for i, nm in enumerate(names)}),
         grid=dict(
@@ -1394,6 +1460,7 @@ def test_h(ix: pd.DataFrame, w: Winds, e: Era5T) -> dict:
         f107=dict(_terms(r, 0), p_holm=holm(r["p_sur"][0]).tolist()),
         ap=_terms(r, 1),
         with_trend=with_trend(sub, Y),
+        left_out=left_out_m1(sub, Y, fs, aps),
         mean=Y.mean(0).tolist(),
         sd=Y.std(0).tolist(),
         table=dict(year=yrs, f107=sub.f107.tolist(), **{nm: Y[:, i].tolist() for i, nm in enumerate(names)}),
@@ -1681,6 +1748,16 @@ def clean(x):
     return x
 
 
+def left_out_line(res: dict, unit: str) -> str:
+    """One line of the report: F10.7's coefficient with a winter left out in turn."""
+    lo = res["left_out"]
+    return "  one winter left out, per 100 sfu: " + "  ".join(
+        f"{t} {lo['beta_min'][j]:+.2f} to {lo['beta_max'][j]:+.2f} {unit}, largest sur p {lo['p_max'][j]:.3f} "
+        f"without {lo['p_max_year'][j]} ({lo['beta_at_p_max'][j]:+.2f})"
+        for j, t in enumerate(res["targets"])
+    )
+
+
 def report(res: dict) -> str:
     L = []
     c = res["join"]
@@ -1752,6 +1829,13 @@ def report(res: dict) -> str:
                 f"         {terms}\n         R² M0 {P['r2'][0][j]:.2f}, +M1 {P['dr2'][0][j]:+.3f} (p {P['p_dr2'][0][j]:.3f}), "
                 f"+M2 {P['dr2'][1][j]:+.3f} (p {P['p_dr2'][1][j]:.3f})"
             )
+        if pw := P.get("power"):
+            L.append(
+                f"    F10.7 found four times in five ({pw['replicates']} synthetic targets a size): "
+                + "  ".join(
+                    f"{t} {a:.2f} (Holm's first step {b:.2f})" for t, (a, b) in zip(C["targets"], pw["found_4_in_5"])
+                )
+            )
     for phase in ("west", "east"):
         s = C["labitzke"][phase]
         L.append(f"  Labitzke split, QBO30 {phase}: r(F10.7, u JF) {s['r']:+.2f}, n {s['n']}")
@@ -1800,6 +1884,7 @@ def report(res: dict) -> str:
                 f"  {t}: F10.7 {f['beta'][j]:+.2f} ± {1.96 * max(f['se'][j], f['sd_sur'][j]):.2f} (sur p {f['p_sur'][j]:.3f}, Holm {f['p_holm'][j]:.3f})  "
                 f"Ap {F['ap']['beta'][j]:+.2f} (sur p {F['ap']['p_sur'][j]:.3f})  sd of the target {F['sd'][j]:.1f} m/s"
             )
+        L.append(left_out_line(F, "m/s"))
     if G := res.get("G"):
         L += ["", f"G  u 60S 10 hPa, ERA5 (exploratory), {G['unit']}; {G['years']} ({G['n']} years)"]
         for j, t in enumerate(G["targets"]):
@@ -1823,6 +1908,7 @@ def report(res: dict) -> str:
                 f"  {t}: F10.7 {f['beta'][j]:+.2f} ± {1.96 * max(f['se'][j], f['sd_sur'][j]):.2f} (sur p {f['p_sur'][j]:.3f}, Holm {f['p_holm'][j]:.3f})  "
                 f"Ap {H['ap']['beta'][j]:+.2f} (sur p {H['ap']['p_sur'][j]:.3f})  the target: mean {H['mean'][j]:.1f} K, sd {H['sd'][j]:.1f} K"
             )
+        L.append(left_out_line(H, "K"))
     return "\n".join(L)
 
 
