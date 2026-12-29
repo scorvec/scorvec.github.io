@@ -56,6 +56,7 @@ PANELS = (
     ("sh_edge_pole", "Southern cell poleward edge", "latitude (°S)"),
 )
 STRONG_C = ["#b5482a", "#d08a1e", "#2e7d32", "#1f6fa8", "#7b3fa0", "#c2185b"]
+SMOOTH = 15  # days: the running median that takes the cell finder's jumps out of a past event's line
 
 
 def season_days(y: int) -> pd.DatetimeIndex:
@@ -172,6 +173,28 @@ def weeks_plume(ax, v: np.ndarray, ends: pd.DatetimeIndex, color: str):
     )
 
 
+def past_events(ax, x, ev: xr.Dataset, v: np.ndarray, strong: list) -> np.ndarray:
+    """The past El Niños on a panel, from v (event x day), each smoothed by a centred running median over SMOOTH
+    days: the moderate ones as the band from their lowest to their highest, the strong ones a line each. Returns
+    the smoothed values."""
+    v = pd.DataFrame(np.asarray(v, float).T).rolling(SMOOTH, center=True, min_periods=SMOOTH // 2).median().to_numpy().T
+    names = list(ev.event.values)
+    rest = [i for i, e in enumerate(names) if e not in strong]
+    if rest:
+        ax.fill_between(
+            x,
+            np.fmin.reduce(v[rest], axis=0),
+            np.fmax.reduce(v[rest], axis=0),
+            color="#e2d3bb",
+            alpha=0.75,
+            lw=0,
+            label=f"the {len(rest)} moderate El Niños (RONI +1.0 to +2.0), lowest to highest",
+        )
+    for c, e in zip(STRONG_C, strong):
+        ax.plot(x, v[names.index(e)], color=c, lw=1.5, label=f"{e} (RONI {float(ev.peak.sel(event=e)):+.1f})")
+    return v
+
+
 def limits(ax, events: np.ndarray, *shown):
     """Robust limits from the events - a day whose edge the cell finder misplaces (a cell too weak to bound) must not
     squash the rest - widened to hold this season's analysis and forecast in full."""
@@ -227,24 +250,7 @@ def plot(out: Path):
             label="ERA5 1991–2020, 10–90 %",
         )
         ax.plot(x, clim_at(cl, key, doy, "p50") * flip, color="#8a5a00", lw=1.3, ls=(0, (5, 2)), label="ERA5 median")
-        for e in ev.event.values:
-            if e not in strong:
-                ax.plot(
-                    x,
-                    ev[key].sel(event=e).values * flip,
-                    color="#9aa3ad",
-                    lw=0.7,
-                    alpha=0.45,
-                    label="moderate El Niño (RONI +1.0 to +2.0)" if e == ev.event.values[0] else None,
-                )
-        for c, e in zip(STRONG_C, strong):
-            ax.plot(
-                x,
-                ev[key].sel(event=e).values * flip,
-                color=c,
-                lw=1.4,
-                label=f"{e} (RONI {float(ev.peak.sel(event=e)):+.1f})",
-            )
+        past = past_events(ax, x, ev, ev[key].values * flip, strong)
         if len(obs):
             ax.plot(obs.index, obs[key].values * flip, color="#111", lw=2.6, label=f"{y}/{str(y + 1)[2:]} analysis")
         shown = [obs[key].values * flip] if len(obs) else []
@@ -261,19 +267,20 @@ def plot(out: Path):
                 ls=(0, (3, 1.5)),
                 label=f"forecast {init} (3 ensembles, median and 10–90 %)",
             )
-        limits(ax, ev[key].values * flip, *shown)
+        limits(ax, past, *shown)
         ax.set_title(title, fontsize=11, fontweight="bold", loc="left")
         ax.set_ylabel(ylab, fontsize=9)
         ax.grid(alpha=0.25, lw=0.6)
         ax.tick_params(labelsize=8.5)
         if key.endswith("edge_pole"):
+            ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5))  # whole degrees: the labels round
             ax.yaxis.set_major_formatter(lambda v_, _: f"{abs(v_):.0f}°")
         ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
     finish(
         fig,
         axes,
         "Hadley cells through El Niño: this season against every El Niño since 1963 (ERA5)",
-        "7-day means from July to March; the El Niños are the seasons whose RONI peaked at +1.0 or more.",
+        f"7-day means from July to March, the past events smoothed over {SMOOTH} days; El Niños: RONI peaked at +1.0 or more.",
         out,
     )
 

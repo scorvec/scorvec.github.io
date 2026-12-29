@@ -125,20 +125,7 @@ def enso(out: Path):
         lo, hi = E.clim_at(cl, key, doy, "p10"), E.clim_at(cl, key, doy, "p90")
         ax.fill_between(x, lo, hi, color="#e3e9ef", lw=0, label="ERA5 1991–2020, 10–90 %")
         ax.plot(x, E.clim_at(cl, key, doy, "p50"), color="#8a5a00", lw=1.3, ls=(0, (5, 2)), label="ERA5 median")
-        moderate = [e for e in ev.event.values if e not in strong]
-        for e in moderate:
-            ax.plot(
-                x,
-                ev[key].sel(event=e).values,
-                color="#9aa3ad",
-                lw=0.7,
-                alpha=0.45,
-                label="moderate El Niño (RONI +1.0 to +2.0)" if e == moderate[0] else None,
-            )
-        for c, e in zip(E.STRONG_C, strong):
-            ax.plot(
-                x, ev[key].sel(event=e).values, color=c, lw=1.4, label=f"{e} (RONI {float(ev.peak.sel(event=e)):+.1f})"
-            )
+        past = E.past_events(ax, x, ev, ev[key].values, strong)
         shown = [obs[key].values] if len(obs) else []
         if len(obs):
             ax.plot(obs.index, obs[key], color="#111", lw=2.6, label=f"{y}/{str(y + 1)[2:]} analysis")
@@ -155,7 +142,7 @@ def enso(out: Path):
                 ls=(0, (3, 1.5)),
                 label=f"forecast {init} (3 ensembles, median and 10–90 %)",
             )
-        E.limits(ax, ev[key].values, *shown)
+        E.limits(ax, past, *shown)
         ax.set_title(title, fontsize=11, fontweight="bold", loc="left")
         ax.set_ylabel(ylab, fontsize=9)
         ax.grid(alpha=0.25, lw=0.6)
@@ -165,7 +152,7 @@ def enso(out: Path):
         fig,
         axes,
         "Walker circulation through El Niño: this season against every El Niño since 1963 (ERA5)",
-        "7-day means from July to March; the El Niños are the seasons whose RONI peaked at +1.0 or more.",
+        f"7-day means from July to March, the past events smoothed over {E.SMOOTH} days; El Niños: RONI peaked at +1.0 or more.",
         out,
     )
 
