@@ -125,7 +125,7 @@ jobs:
           mkdir -p ref
           if gh release view sst-records-v1 >/dev/null 2>&1; then gh release download sst-records-v1 --dir ref
           else gh release create sst-records-v1 --latest=false --title "SST records" --notes "Monthly 1-degree means and daily Niño-3.4 of the records on enso.html#records (scripts/sst/sst_records.py)."; fi
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: inputs.backfill
         with:
           pattern: sst-part-*
@@ -133,7 +133,7 @@ jobs:
       - name: Join the backfill
         if: inputs.backfill
         run: python scripts/sst/sst_records.py merge --ref ref --parts parts
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: inputs.normals
         with:
           pattern: sst-past-*
