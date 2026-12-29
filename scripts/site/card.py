@@ -1,7 +1,7 @@
 """A homepage card's picture from a figure of the site: one panel's square, without its title or axes' text.
 
 python scripts/site/card.py studies/aifs-aam-budget/residual.webp assets/site/cards/aifs_aam_budget.webp \
-    --box 86 70 478 462
+    --box 410 180 970 740
 """
 
 from __future__ import annotations
