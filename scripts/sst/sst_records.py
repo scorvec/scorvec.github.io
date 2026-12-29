@@ -242,14 +242,12 @@ def update_files(ref: Path) -> None:
         print(f"{name}: through {got[0][-1]}", flush=True)
 
 
-def ghrsst_days(path: Path, collection: str, first: dt.date, last: dt.date) -> Days:
-    """The daily analyses of these days that the store lacks."""
+def ghrsst_fields(collection: str, first: dt.date, last: dt.date, held=()):
+    """(day, latitudes, longitudes, temperature in °C over water) of each daily analysis of these days not in `held`."""
     import earthaccess
 
-    held = Days(path)
     earthaccess.login(strategy="environment")
     session = earthaccess.get_requests_https_session()
-    grid = None
     for year in range(first.year, last.year + 1):
         a, b = max(first, dt.date(year, 1, 1)), min(last, dt.date(year, 12, 31))
         span = (f"{a - dt.timedelta(1)}", f"{b + dt.timedelta(1)}")  # a MUR day starts at 21 UTC the day before
@@ -259,7 +257,7 @@ def ghrsst_days(path: Path, collection: str, first: dt.date, last: dt.date) -> D
             u = next(x for x in g.data_links() if x.endswith(".nc"))
             stamp = re.search(r"(\d{8})", u.rsplit("/", 1)[-1])[1]
             d = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:]}"
-            if d not in held.n34 and f"{a}" <= d <= f"{b}":
+            if d not in held and f"{a}" <= d <= f"{b}":
                 urls[d] = u
 
         def one(d, urls=urls):
@@ -280,31 +278,44 @@ def ghrsst_days(path: Path, collection: str, first: dt.date, last: dt.date) -> D
                     if raw is None:
                         continue
                     with xr.open_dataset(io.BytesIO(raw), engine="h5netcdf") as ds:
-                        grid = grid or Grid(ds["lat"].values, ds["lon"].values)
-                        x = grid.cut(ds["analysed_sst"][0].values)
-                        water = grid.cut(ds["mask"][0].values).astype(int) & 1
-                    x = np.where(water == 1, x - 273.15, np.nan)
-                    held.add(d, grid.cells(x), grid.box(x))
+                        x = ds["analysed_sst"][0].values
+                        water = ds["mask"][0].values.astype(int) & 1
+                        yield d, ds["lat"].values, ds["lon"].values, np.where(water == 1, x - 273.15, np.nan)
         print(f"{collection} {year}: {len(days)} new days", flush=True)
+
+
+def ghrsst_days(path: Path, collection: str, first: dt.date, last: dt.date) -> Days:
+    """The daily analyses of these days that the store lacks."""
+    held, grid = Days(path), None
+    for d, lat, lon, x in ghrsst_fields(collection, first, last, held.n34):
+        grid = grid or Grid(lat, lon)
+        part = grid.cut(x)
+        held.add(d, grid.cells(part), grid.box(part))
     held.save()
     return held
 
 
-def update_giops(ref: Path) -> Days:
+def giops_field(day: dt.date) -> tuple:
+    """(latitudes, longitudes, temperature in °C at 0.5 m) of the first 24 hours of this day's GIOPS run."""
     import fsspec
     import h5py
 
+    url = GIOPS.format(d=f"{day:%Y%m%d}")
+    with fsspec.open(url, block_size=2**20, cache_type="readahead").open() as f, h5py.File(f) as h:
+        x = h["votemper"][0, 0].astype("f8")
+        return h["latitude"][:], h["longitude"][:], np.where(x < 1e10, x - 273.15, np.nan)
+
+
+def update_giops(ref: Path) -> Days:
     held, grid = Days(ref / "giops_days.npz"), None
     day = GIOPS_FIRST
     while day <= dt.datetime.now(dt.UTC).date():
         d = f"{day}"
         if d not in held.n34 and day > dt.date.today() - dt.timedelta(60):
-            url = GIOPS.format(d=f"{day:%Y%m%d}")
             try:
-                with fsspec.open(url, block_size=2**20, cache_type="readahead").open() as f, h5py.File(f) as h:
-                    grid = grid or Grid(h["latitude"][:], h["longitude"][:])
-                    x = grid.cut(h["votemper"][0, 0])
-                x = np.where(x < 1e10, x - 273.15, np.nan)
+                lat, lon, x = giops_field(day)
+                grid = grid or Grid(lat, lon)
+                x = grid.cut(x)
                 held.add(d, grid.cells(x), grid.box(x))
             except (OSError, FileNotFoundError) as e:
                 print(f"GIOPS {d}: {type(e).__name__}", flush=True)

@@ -494,14 +494,12 @@ def render_sst_map(
 def _frame_task(args):
     """Process-pool worker: rebuild a light DataArray from the passed arrays and render
     one frame. (Passing raw numpy + coords avoids pickling lazy/dask DataArrays.)"""
-    vals, lat_vals, lon_vals, la, lo, kind, title, out, ann = args
+    vals, lat_vals, lon_vals, la, lo, kind, title, out, ann, *sub = args  # sub: another record's source line
     import xarray as xr
 
     field = xr.DataArray(vals, dims=(la, lo), coords={la: lat_vals, lo: lon_vals})
-    if kind in _ONE_PANEL_KINDS:
-        render_1panel_frame(field, la, lo, kind, title, out, annotation=ann)
-    else:
-        render_2panel_frame(field, la, lo, kind, title, out, annotation=ann)
+    render = render_1panel_frame if kind in _ONE_PANEL_KINDS else render_2panel_frame
+    render(field, la, lo, kind, title, out, annotation=ann, sub=sub[0] if sub else None)
 
 
 def render_product_anim(field_full, la, lo, product_id, n_days=ANIM_DAYS, annotator=None):

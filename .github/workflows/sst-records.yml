@@ -4,6 +4,9 @@ name: SST records side by side
 # scripts/sst/sst_records.py adds the new days and months to release sst-records-v1, sst_records_figures.py draws.
 # 15:10 UTC: after CMC (07:46 the next day) and OISST's day (sst.yml, 13:50).
 # `backfill` fills CMC from 1991 or MUR from September 2002 first (once; 15-25 GB read, reduced as it goes).
+# The same job keeps the last 90 days of MUR, CMC and GIOPS on OISST's cells and draws their map loops for
+# enso.html#sstmaps (scripts/sst/sst_sources.py); `normals` reads MUR's and CMC's years to 2020 for those maps' normals
+# first (once; about 40 GB read, reduced as it goes).
 on:
   schedule:
   - cron: '10 15 * * *'
@@ -14,11 +17,23 @@ on:
         type: choice
         options: ['', cmc, mur]
         default: ''
+      normals:
+        description: "Read MUR's and CMC's years to 2020 for the maps' normals first"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: [scripts/sst/sst_records_figures.py]
 
 env:
+  # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py). Unset secrets leave these empty and frames go
+  # to the `frames` branch alone; the repository variable FRAMES_BRANCH=off retires the branch (frames_env.sh).
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  FRAMES_BRANCH: ${{ vars.FRAMES_BRANCH }}
   PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
   EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
   EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
@@ -61,17 +76,45 @@ jobs:
           path: part
           retention-days: 7
 
-  build:
-    needs: backfill
-    if: ${{ !cancelled() && needs.backfill.result != 'failure' }}
+  past:
+    if: inputs.normals
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [cmc 1991 1997, cmc 1998 2004, cmc 2005 2010, cmc 2011 2015, cmc 2016 2017, cmc 2018 2020,
+               mur 2002 2006, mur 2007 2011, mur 2012 2016, mur 2017 2020]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet $PACKAGES
+      - name: Read the part
+        run: |
+          set -- ${{ matrix.part }}
+          python scripts/sst/sst_sources.py past --out past --record "$1" --years "$2" "$3"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sst-past-${{ strategy.job-index }}
+          path: past
+          retention-days: 7
+
+  build:
+    needs: [backfill, past]
+    if: ${{ !cancelled() && needs.backfill.result != 'failure' && needs.past.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             scripts
             assets/sst/data
+            assets/sst/anim
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -89,11 +132,22 @@ jobs:
       - name: Join the backfill
         if: inputs.backfill
         run: python scripts/sst/sst_records.py merge --ref ref --parts parts
+      - uses: actions/download-artifact@v7
+        if: inputs.normals
+        with:
+          pattern: sst-past-*
+          path: past
+      - name: The maps' normals
+        if: inputs.normals
+        run: |
+          python scripts/sst/sst_sources.py normal --ref ref --parts past
+          gh release upload sst-records-v1 ref/*_normal.npz --clobber
       - name: New days and months
         if: github.event_name != 'push'
         run: |
           touch before
           python scripts/sst/sst_records.py update --ref ref
+          python scripts/sst/sst_sources.py update --ref ref
           find ref -type f -newer before -print0 | xargs -0 -r gh release upload sst-records-v1 --clobber
       - name: Draw
         run: python scripts/sst/sst_records.py draw --ref ref
@@ -108,6 +162,39 @@ jobs:
             git add --sparse assets/sst/sst_records_*.webp
             git diff --cached --quiet && exit 0
             git commit -m "SST records: $(date -u +%Y-%m-%d)"
+            git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+      # The map loops of the other records. OISST's 1991-2020 daily normal comes from sst.yml's cache (the same paths,
+      # or the entry does not match); without it the script downloads the file from PSL.
+      - name: OISST's normal
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            scripts/sst/data/sst.day.mean.ltm.1991-2020.nc
+            scripts/sst/data/sst.day.mean.*.nc
+          key: oisst-data-
+          restore-keys: |
+            oisst-data-
+      - name: Map loops of MUR, CMC and GIOPS
+        if: github.event_name != 'push'
+        run: |
+          DIRS=$(for r in mur cmc giops; do for f in anomaly absolute relative tropical_rel; do echo "assets/sst/anim/${r}_$f"; done; done)
+          scripts/lib/fetch_frames_ci.sh $DIRS || echo "::warning::none of these loops' frames to start from"
+          python scripts/sst/sst_sources.py draw --ref ref
+          scripts/lib/publish_frames_ci.sh $DIRS
+      - name: Commit the loops' list
+        if: github.event_name != 'push'
+        run: |
+          cp assets/sst/anim/sstsrc_manifest.json /tmp/sstsrc_manifest.json
+          for i in 1 2 3 4 5; do
+            git fetch --filter=blob:none origin main && git reset --hard origin/main
+            cp /tmp/sstsrc_manifest.json assets/sst/anim/sstsrc_manifest.json
+            git add --sparse assets/sst/anim/sstsrc_manifest.json
+            git diff --cached --quiet && exit 0
+            git commit -m "SST maps of the other records: $(date -u +%Y-%m-%d)"
             git push && exit 0
             sleep $((i * 5))
           done
