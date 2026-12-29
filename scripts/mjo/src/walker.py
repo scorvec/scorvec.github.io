@@ -16,9 +16,9 @@ rotational flow (which dwarfs u_D near the equator) is cleanly removed.
 
 Each cycle's u_D(λ, p) is appended to a rolling history (HIST), and the tropical χ strip to the weekly-departure
 history in the --anim-dir on the frames branch. The loops are drawn elsewhere from it (overturn_hist.py, the analysed
-7-day means kept since July 2025; overturn_fc.py, the forecasts) with this module's streamfunction, climatology, Pacific
-Walker cell index (mean Ψ_W over 140°E–160°W, 300–700 hPa: positive = normal circulation; near zero or negative =
-collapsed/reversed, as in a strong El Niño) and plot.
+7-day means kept since July 2025; overturn_fc.py, the forecasts) with this module's streamfunction, climatology and
+Pacific Walker cell index (mean Ψ_W over 140°E–160°W, 300–700 hPa: positive = normal circulation; near zero or negative =
+collapsed/reversed, as in a strong El Niño), and drawn with cells_frame.py.
 
     python src/walker.py --date 20260718 --time 00 --anim-dir assets/sst/anim/walker
 """
@@ -31,15 +31,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-import house
-
-house.apply()
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
@@ -165,103 +156,40 @@ def clim_psi(coeffs: xr.DataArray, doy: float) -> np.ndarray:
     return np.tensordot(basis, coeffs.values, axes=(0, 0))
 
 
-def plot_psi(psi, p_hpa, lon, out: Path, title: str, vlim, psi_abs, pidx, pclim, psi_clim=None, foot=None):
-    fig, ax = plt.subplots(figsize=(14.5, 5.1))
-    levs = np.linspace(-vlim, vlim, 21)
-    cf = ax.contourf(lon, p_hpa, psi, levels=levs, cmap="RdBu_r", extend="both")
-    # absolute-cell contours at WALKER magnitudes (the cells run ±1-3 ×10¹⁰,
-    # not the Hadley ±20): black = TODAY's cells, green = the climatological
-    # cells (both: solid positive / dashed negative), so displacement/collapse
-    # reads directly.
-    # 0.25 spacing (2026-07-25, was 0.5 capped at ±3): dense enough that the
-    # forecast and climo cell shapes read against each other.
-    _steps = np.arange(0.25, 4.01, 0.25)
-    clev = np.concatenate([-_steps[::-1], _steps])
-    cs = ax.contour(lon, p_hpa, psi_abs, levels=clev, colors="k", linewidths=0.7)
-    ax.clabel(cs, levels=[-3, -2, -1, -0.5, 0.5, 1, 2, 3], fmt="%g", fontsize=7.5, inline=True)
-    ax.contour(lon, p_hpa, psi_abs, levels=[0], colors="k", linewidths=1.1)
-    if psi_clim is not None:
-        # Same sign convention as the black forecast lines (solid = positive,
-        # dashed = negative) so colour alone separates forecast vs climo.
-        ax.contour(
-            lon,
-            p_hpa,
-            psi_clim,
-            levels=clev[clev < 0],
-            colors="#1e8c3a",
-            linewidths=0.9,
-            linestyles="dashed",
-            alpha=0.95,
-        )
-        ax.contour(
-            lon,
-            p_hpa,
-            psi_clim,
-            levels=clev[clev > 0],
-            colors="#1e8c3a",
-            linewidths=0.9,
-            linestyles="solid",
-            alpha=0.95,
-        )
-    # vertical-motion arrows: band continuity ⇒ [ω] ∝ −∂Ψ_W/∂λ, so ASCENT (up
-    # arrow, +V in quiver) ∝ +∂Ψ_W/∂λ; normalized like the MMSF plot, weak
-    # columns hidden.
-    dpsidl = np.gradient(psi_abs, np.deg2rad(lon), axis=1)
-    wn = dpsidl / (np.nanpercentile(np.abs(dpsidl), 96) or 1.0)
-    wn[np.abs(wn) < 0.12] = np.nan
-    sj = max(1, lon.size // 30)
-    LONm, Pm = np.meshgrid(lon, p_hpa)
-    ax.quiver(
-        LONm[::2, ::sj],
-        Pm[::2, ::sj],
-        np.zeros_like(wn)[::2, ::sj],
-        wn[::2, ::sj],
-        angles="uv",
-        scale_units="height",
-        scale=9,
-        width=0.0026,
-        headwidth=4,
-        headlength=5,
-        color="0.15",
-        alpha=0.8,
-        pivot="mid",
-        zorder=6,
-    )
-    ax.set_ylim(1000, 100)
-    ax.set_yscale("log")
-    ax.set_yticks([1000, 850, 700, 500, 300, 200, 100])
-    ax.set_yticklabels([1000, 850, 700, 500, 300, 200, 100])
-    ax.minorticks_off()
-    # Indo-Pacific focus: eastern Indian Ocean (70°E) through 60°W — the
-    # Africa/western-IO segment and the Atlantic add no Walker information
-    ax.set_xlim(70, 300)
-    ax.set_xticks(range(90, 301, 30))
-    ax.set_xticklabels(["90°E", "120°E", "150°E", "180°", "150°W", "120°W", "90°W", "60°W"])
-    ax.set_ylabel("pressure (hPa)", fontsize=11.5)  # x ticks are self-labelling
-    ax.tick_params(labelsize=11)
-    for x, lab in ((120, "Maritime\nContinent"), (255, "E Pacific"), (293, "S America")):
-        house.halo(ax.text(x, 118, lab, ha="center", va="top", fontsize=8.5, color="0.35", style="italic", zorder=6))
-    ax.set_title(title, fontsize=13.5, fontweight="bold")
-    cb = fig.colorbar(cf, ax=ax, pad=0.015, ticks=levs[::2])
-    cb.set_label("Ψ_W anomaly  (10¹⁰ kg s⁻¹)", fontsize=10.5)
-    cb.ax.tick_params(labelsize=9.5)
-    fig.text(
-        0.5,
-        0.005,
-        foot
-        or f"5°S–5°N divergent wind (χ, spherical harmonics) · colour = Ψ_W′ vs ERA5 1991–2020 · "
-        f"black = today\u2019s cells · green = climatological cells\n"
-        f"dashed = negative (reversed) cell · arrows = vertical motion · "
-        f"Pacific cell {pidx:+.1f} (clim {pclim:+.1f}) ×10¹⁰ kg/s — lower = weaker Walker",
-        ha="center",
-        fontsize=8.8,
-        color="0.35",
-    )
-    fig.tight_layout()
-    fig.subplots_adjust(bottom=0.155)  # reserve room for the 2-line footer (fig.text is invisible to tight_layout)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=110, bbox_inches="tight")
-    plt.close(fig)
+METRICS = REF / "walker_metric_clim.nc"  # ERA5's weekly Pacific index and ascent longitude by day of year
+_MC = {}
+
+
+def metric_normal(doy: float) -> dict | None:
+    """ERA5's median, mean and sd of the Pacific cell index ("pac") and the ascent longitude ("asc_lon") for a
+    common-year day (build_walker_metrics.py); None where the file is not there."""
+    if not METRICS.exists():
+        return None
+    if "ds" not in _MC:
+        _MC["ds"] = xr.open_dataset(METRICS)
+    x = min(max(float(doy), 1.0), 365.0)  # 29 Feb (59.5) between 28 Feb and 1 Mar
+    r = 0.5 * (_MC["ds"].sel(doy=int(np.floor(x))) + _MC["ds"].sel(doy=int(np.ceil(x))))
+    return {k: {st: float(r[k].sel(stat=st)) for st in ("p50", "mean", "sd")} for k in ("pac", "asc_lon")}
+
+
+def east(lon: float) -> str:
+    """A longitude's name: 175°E, 140°W."""
+    v = (round(lon) + 180) % 360 - 180
+    return f"{abs(v)}°" + ("" if v in (0, -180) else "EW"[v < 0])
+
+
+def strength_line(psi: np.ndarray, p_hpa: np.ndarray, lon: np.ndarray, doy: float) -> str:
+    """The Pacific cell and the rising branch against ERA5's normal for the day, as one line over a frame."""
+    pac, asc = pac_index(psi, p_hpa, lon), ascent_lon(psi, p_hpa, lon)
+    n = metric_normal(doy)
+
+    def against(v, k, name):
+        return f" (normal {name(n[k]['p50'])}, {(v - n[k]['mean']) / n[k]['sd']:+.1f}\u03c3)" if n else ""
+
+    line = f"Pacific cell {pac:+.2f} \u00d710\u00b9\u2070 kg/s" + against(pac, "pac", lambda v: f"{v:+.2f}")
+    if np.isfinite(asc):
+        line += f"  \u00b7  Indo-Pacific rising branch centred {east(asc)}" + against(asc, "asc_lon", east)
+    return line
 
 
 def main() -> int:

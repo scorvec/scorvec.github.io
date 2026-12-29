@@ -12,9 +12,9 @@ Pacific Walker cell index and the Indo-Pacific ascent longitude (walker.pac_inde
 
 The loops (assets/sst/anim/{mmsf,walker}_fc_<region>, one region per ensemble and one for all of them pooled) lead in
 with the last LEAD_IN analysed weeks (overturn_hist.py's frames, on the same fixed colour scale), then show the members'
-mean anomaly ONLY where at least AGREE of the members give it the same sign; elsewhere the ensemble does not say which
-way the cell departs, and the frame leaves it blank. A model without a drift reference is left out rather than drawn
-raw: its drift would read as an anomaly.
+mean anomaly everywhere, dotted where at least AGREE of the members give it the same sign; elsewhere the ensemble does
+not say which way the cell departs. A model without a drift reference is left out rather than drawn raw: its drift
+would read as an anomaly.
 
 GEFS runs on to day 35: its weeks 3-5 (overturn_rf.WEEKS) are its members' weekly means less GEFS's drift at those weeks,
 measured on its 2000-2019 reforecast against ERA5 (overturn_rf.py), appended to the GEFS loops and given to the series
@@ -40,6 +40,9 @@ import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+import cells_frame as CF
+import house
 import overturn as O
 import overturn_hist as H
 import overturn_rf as RFX
@@ -51,8 +54,9 @@ from mmsf import LEVELS
 
 LEADS = list(range(16))  # days
 WIN = 7  # trailing window, days (as the analysed frames)
-AGREE = 0.8  # shade an anomaly only where this share of the members gives it one sign
+AGREE = 0.8  # dot an anomaly where this share of the members gives it one sign
 LEAD_IN = 14  # analysed weeks the forecast loops open with
+SOURCE = {"aifs": "ECMWF AIFS-ENS (open data)", "ifs": "ECMWF IFS-ENS (open data)", "gefs": "NOAA GEFS"}
 KEYS = ("nh_psi", "nh_edge_pole", "sh_psi", "sh_edge_pole")
 P_PA = np.asarray(LEVELS, float) * 100.0
 P_HPA = np.asarray(LEVELS, float)
@@ -94,11 +98,11 @@ class Sums:
     def __init__(self, nlon: int):
         self.n = 0
         shape_m, shape_w = (len(LEADS), len(LEVELS), B.LAT15.size), (len(LEADS), len(LEVELS), nlon)
-        self.m, self.mpos, self.ma = np.zeros(shape_m), np.zeros(shape_m), np.zeros(shape_m)
-        self.w, self.wpos, self.wa = np.zeros(shape_w), np.zeros(shape_w), np.zeros(shape_w)
+        self.mpos, self.ma = np.zeros(shape_m), np.zeros(shape_m)  # members above the climatology, their sum
+        self.wpos, self.wa = np.zeros(shape_w), np.zeros(shape_w)
 
     def add(self, other: Sums):
-        for k in ("m", "mpos", "ma", "w", "wpos", "wa"):
+        for k in ("mpos", "ma", "wpos", "wa"):
             setattr(self, k, getattr(self, k) + getattr(other, k))
         self.n += other.n
 
@@ -126,26 +130,29 @@ def windows(vb, ud, hist_v, hist_u, init, cm, cw, lon):
             pw = walker.streamfunction(wu, P_PA)
             res["pac"][i, j] = walker.pac_index(pw, P_HPA, lon)
             res["asc_lon"][i, j] = walker.ascent_lon(pw, P_HPA, lon)
-            S.m[j] += psi - clim_m[j]
             S.mpos[j] += psi > clim_m[j]
             S.ma[j] += psi
-            S.w[j] += pw - clim_w[j]
             S.wpos[j] += pw > clim_w[j]
             S.wa[j] += pw
     return res, S, mids, clim_m, clim_w
 
 
-def agreed(mean, pos, n):
-    """The members' mean anomaly where at least AGREE of them share its sign, NaN (blank) elsewhere."""
+def credit(models) -> str:
+    """A frame's credit line, for the ensembles in it."""
+    return ", ".join(SOURCE[m] for m in models) + " · normal: ERA5 1991–2020"
+
+
+def agreed(pos, n):
+    """Where at least AGREE of the members give the anomaly one sign."""
     share = pos / n
-    return np.where((share >= AGREE) | (share <= 1 - AGREE), mean, np.nan)
+    return (share >= AGREE) | (share <= 1 - AGREE)
 
 
 def gefs_weeks(init: pd.Timestamp, cm, cw, lon) -> dict | None:
     """GEFS weeks 3-5 of the 00Z run the day before init (the last whose days 16-35 are all published): every member's
     weekly zonal-mean v (in the climatology's bands) and divergent u less GEFS's reforecast drift, reduced to what the
-    loops and the series need (per week the sums of the anomaly, the members above the climatology and the full
-    fields; every member's metrics); None without the reference or with no week that passed."""
+    loops and the series need (per week the members above the climatology and the sum of the full fields; every
+    member's metrics); None without the reference or with no week that passed."""
     if not RFX.SKILL.exists():
         return None
     show = {k: v["show"] for k, v in json.loads(RFX.SKILL.read_text())["targets"].items()}
@@ -163,7 +170,7 @@ def gefs_weeks(init: pd.Timestamp, cm, cw, lon) -> dict | None:
         "run": run,
         "end": [run + pd.Timedelta(days=z) for _, z in RFX.WEEKS],
         "metrics": {k: np.full((vb.shape[0], nw), np.nan) for k in (*KEYS, "pac", "asc_lon")},
-        **{k: [] for k in ("m", "mpos", "ma", "w", "wpos", "wa", "clim_m", "clim_w")},
+        **{k: [] for k in ("mpos", "ma", "wpos", "wa", "clim_m", "clim_w")},
     }
     for w, (a, z) in enumerate(RFX.WEEKS):
         days = [d - RFX.DAYS[0] for d in range(a, z + 1)]
@@ -180,7 +187,6 @@ def gefs_weeks(init: pd.Timestamp, cm, cw, lon) -> dict | None:
             out["metrics"]["pac"][i, w] = walker.pac_index(pw[i], P_HPA, lon)
             out["metrics"]["asc_lon"][i, w] = walker.ascent_lon(pw[i], P_HPA, lon)
         for key, x, c in (("m", psi, cmw), ("w", pw, cww)):
-            out[key].append((x - c).sum(0))
             out[key + "pos"].append((x > c).sum(0))
             out[key + "a"].append(x.sum(0))
         out["clim_m"].append(cmw)
@@ -194,8 +200,8 @@ def gefs_weeks(init: pd.Timestamp, cm, cw, lon) -> dict | None:
 
 
 def render(regions: dict, init, mids, clim_m, clim_w, lon, anim_root: Path, manifests: dict, weeks: dict | None = None):
-    """The two loops: per region, leads 0..15 of the agreed mean anomaly over the members' mean cells; the GEFS region
-    then GEFS's weeks 3-5 that passed (gefs_weeks)."""
+    """The two loops: per region, leads 0..15 of the members' mean anomaly, dotted where they agree, over their mean
+    cells; the GEFS region then GEFS's weeks 3-5 that passed (gefs_weeks)."""
     lat = B.LAT15
     vm, vw = H.VLIM["mmsf"], H.VLIM["walker"]  # the analysed weeks' scale: lead-in and forecast read as one loop
     for prod in ("mmsf", "walker"):
@@ -229,47 +235,51 @@ def render(regions: dict, init, mids, clim_m, clim_w, lon, anim_root: Path, mani
                 {"file": f"../{hist_dir}/{f['file']}", "date": f["date"], "label": f"analysis · {f['label']}"}
                 for f in lead
             ]
+            sub = f"{name} {init:%-d %b %Y} 00Z: the mean of {S.n} members, each less its model's drift against ERA5."
+            by = credit([m for m in regions if m != "blend"] if rid == "blend" else [rid])
             for j in LEADS:
                 end = init + pd.Timedelta(days=j)
                 lab = f"+{j} d · 7-day mean ending {end:%a %b %-d}"
                 fp = d / f"F{j:02d}.webp"
-                title = f"{name} {init:%Y-%m-%d} 00Z — 7-day mean ending {end:%Y-%m-%d} (+{j} d)"
-                agree = f"shown where ≥{AGREE:.0%} of the {S.n} members agree on its sign · members less their model's drift against ERA5"
+                when = f"7-day mean ending {end:%-d %b %Y} (+{j} d)"
+                look = dict(
+                    whose="members' mean", colour=house.MODEL.get(rid), members=f"≥{AGREE:.0%} of members agree"
+                )
                 if prod == "mmsf":
                     psa = S.ma[j] / S.n
-                    mmsf.plot_psi(
-                        agreed(S.m[j] / S.n, S.mpos[j], S.n),
+                    CF.hadley(
+                        fp,
+                        psa,
+                        clim_m[j],
                         P_HPA,
                         lat,
-                        fp,
-                        f"Ψ′ forecast, {title}",
-                        anom=True,
-                        vlim=vm,
-                        psi_abs=psa,
+                        vm,
+                        f"Hadley cells against normal, {when}",
+                        sub,
+                        by,
                         # the cells against the climatology on its own 1.5 deg bands (build_hadley_clim)
-                        texts=mmsf.strength_texts(mmsf.hadley_strength(psa, clim_m[j], P_HPA, lat, doy=mids[j])),
-                        foot=f"colour = members' mean Ψ′ vs ERA5 1991–2020, {agree} · black = members' mean Ψ · arrows = vertical motion",
+                        mmsf.strength_line(mmsf.hadley_strength(psa, clim_m[j], P_HPA, lat, doy=mids[j])),
+                        agree=agreed(S.mpos[j], S.n),
+                        **look,
                     )
                 else:
                     pwa = S.wa[j] / S.n
-                    pidx = walker.pac_index(pwa, P_HPA, lon)
-                    pcl = walker.pac_index(clim_w[j], P_HPA, lon)
-                    walker.plot_psi(
-                        agreed(S.w[j] / S.n, S.wpos[j], S.n),
+                    CF.walker(
+                        fp,
+                        pwa,
+                        clim_w[j],
                         P_HPA,
                         lon,
-                        fp,
-                        f"Ψ_W′ forecast, {title}",
+                        walker.BAND,
                         vw,
-                        pwa,
-                        pidx,
-                        pcl,
-                        psi_clim=clim_w[j],
-                        foot=f"colour = members' mean Ψ_W′ vs ERA5 1991–2020, {agree}\n"
-                        f"black = members' mean cells · green = climatological cells · dashed = reversed · "
-                        f"Pacific cell {pidx:+.1f} (clim {pcl:+.1f}) ×10¹⁰ kg/s — lower = weaker Walker",
+                        f"Walker circulation against normal, {when}",
+                        sub,
+                        by,
+                        walker.strength_line(pwa, P_HPA, lon, mids[j]),
+                        agree=agreed(S.wpos[j], S.n),
+                        **look,
                     )
-                    lab += f" · Pacific {pidx:+.1f}"
+                    lab += f" · Pacific {walker.pac_index(pwa, P_HPA, lon):+.1f}"
                 frames.append({"file": fp.name, "date": f"{end:%Y-%m-%d}", "label": lab})
             if rid == "gefs" and weeks:
                 frames += week_frames(prod, weeks, name, d, lat, lon, vm if prod == "mmsf" else vw)
@@ -285,52 +295,52 @@ def week_frames(prod: str, wk: dict, name: str, d: Path, lat, lon, vlim) -> list
     leads are."""
     frames = []
     n = wk["n"]
+    look = dict(whose="members' mean", colour=house.MODEL["gefs"], members=f"≥{AGREE:.0%} of members agree")
+    sub = f"{name} {wk['run']:%-d %b %Y} 00Z: the mean of {n} members, each less GEFS's drift at that week on its reforecast."
     for w in range(wk["show"]["psi" if prod == "mmsf" else "psi_w"]):
         a, z = RFX.WEEKS[w]
         end = wk["end"][w]
         fp = d / f"W{w + 3}.webp"
-        title = f"{name} {wk['run']:%Y-%m-%d} 00Z — week {w + 3}, days {a}–{z}, ending {end:%Y-%m-%d}"
-        agree = (
-            f"shown where ≥{AGREE:.0%} of the {n} members agree on its sign · members less GEFS's drift against ERA5 "
-            "at that week, from its 2000–2019 reforecast"
-        )
+        when = f"week {w + 3} (days {a}–{z}) ending {end:%-d %b %Y}"
+        mid = RFX.week_mid(wk["run"], w)
         if prod == "mmsf":
             psa = wk["ma"][w] / n
-            mmsf.plot_psi(
-                agreed(wk["m"][w] / n, wk["mpos"][w], n),
+            CF.hadley(
+                fp,
+                psa,
+                wk["clim_m"][w],
                 P_HPA,
                 lat,
-                fp,
-                f"Ψ′ forecast, {title}",
-                anom=True,
-                vlim=vlim,
-                psi_abs=psa,
-                texts=mmsf.strength_texts(
-                    mmsf.hadley_strength(psa, wk["clim_m"][w], P_HPA, lat, doy=RFX.week_mid(wk["run"], w))
-                ),
-                foot=f"colour = members' mean Ψ′ vs ERA5 1991–2020, {agree} · black = members' mean Ψ · arrows = "
-                "vertical motion",
+                vlim,
+                f"Hadley cells against normal, {when}",
+                sub,
+                credit(["gefs"]),
+                mmsf.strength_line(mmsf.hadley_strength(psa, wk["clim_m"][w], P_HPA, lat, doy=mid)),
+                agree=agreed(wk["mpos"][w], n),
+                **look,
             )
             lab = f"week {w + 3} of the {wk['run']:%b %-d} run · ending {end:%a %b %-d}"
         else:
             pwa = wk["wa"][w] / n
-            pidx, pcl = walker.pac_index(pwa, P_HPA, lon), walker.pac_index(wk["clim_w"][w], P_HPA, lon)
-            walker.plot_psi(
-                agreed(wk["w"][w] / n, wk["wpos"][w], n),
+            CF.walker(
+                fp,
+                pwa,
+                wk["clim_w"][w],
                 P_HPA,
                 lon,
-                fp,
-                f"Ψ_W′ forecast, {title}",
+                walker.BAND,
                 vlim,
-                pwa,
-                pidx,
-                pcl,
-                psi_clim=wk["clim_w"][w],
-                foot=f"colour = members' mean Ψ_W′ vs ERA5 1991–2020, {agree}\n"
-                f"black = members' mean cells · green = climatological cells · dashed = reversed · "
-                f"Pacific cell {pidx:+.1f} (clim {pcl:+.1f}) ×10¹⁰ kg/s — lower = weaker Walker",
+                f"Walker circulation against normal, {when}",
+                sub,
+                credit(["gefs"]),
+                walker.strength_line(pwa, P_HPA, lon, mid),
+                agree=agreed(wk["wpos"][w], n),
+                **look,
             )
-            lab = f"week {w + 3} of the {wk['run']:%b %-d} run · ending {end:%a %b %-d} · Pacific {pidx:+.1f}"
+            lab = (
+                f"week {w + 3} of the {wk['run']:%b %-d} run · ending {end:%a %b %-d} · "
+                f"Pacific {walker.pac_index(pwa, P_HPA, lon):+.1f}"
+            )
         frames.append({"file": fp.name, "date": f"{end:%Y-%m-%d}", "label": lab})
     return frames
 

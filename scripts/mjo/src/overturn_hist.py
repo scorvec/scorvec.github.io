@@ -33,6 +33,7 @@ import xarray as xr
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
 import build_hadley_clim as B
+import cells_frame as CF
 import overturn as O
 import mmsf
 import walker
@@ -45,18 +46,24 @@ ARCHIVE = ANIM / "overturn_hist" / "analysis_daily.npz"  # one 00 UTC analysis a
 FIRST = pd.Timestamp("2025-07-01")  # the AIFS-ENS open data begins here
 WIN = 7
 VLIM = {"mmsf": 7.5, "walker": 1.0}  # fixed: p99 of |anomaly| over the analysed weeks (2026-10-16)
+SUB = {  # what a frame shades, under its title
+    "mmsf": "Mass streamfunction of the zonal-mean flow less ERA5's 1991–2020 normal for the date, 7-day mean.",
+    "walker": "Mass streamfunction of the east–west divergent flow in the belt less ERA5's 1991–2020 normal for the "
+    "date, 7-day mean.",
+}
+CREDIT = "ECMWF AIFS-ENS analyses (open data), less their mean offset from ERA5 · normal: ERA5 1991–2020"
 P_PA = np.asarray(LEVELS, float) * 100.0
 P_HPA = np.asarray(LEVELS, float)
 PRODUCTS = {
     "mmsf": {
         "dir": "mmsf_hist",
         "still": "mmsf_anom.webp",
-        "label": "Meridional mass streamfunction anomaly (7-day mean, Ψ′ vs ERA5 1991-2020)",
+        "label": "Hadley cells against normal (7-day mean, streamfunction less ERA5 1991-2020)",
     },
     "walker": {
         "dir": "walker_hist",
         "still": "walker_anom.webp",
-        "label": "Walker circulation anomaly (7-day mean, Ψ_W′ vs ERA5 1991-2020)",
+        "label": "Walker circulation against normal (7-day mean, streamfunction less ERA5 1991-2020)",
     },
 }
 
@@ -173,18 +180,17 @@ def render(rebuild: bool = False):
         # on the climatology's 1.5 deg bands, map and labels alike (build_hadley_clim)
         psi, pc = mmsf.streamfunction(B.band_v(vb, O.LAT), P_PA, B.LAT15), mmsf.clim_psi(cm, mid)
         hs = mmsf.hadley_strength(psi, pc, P_HPA, B.LAT15, doy=mid)
-        mmsf.plot_psi(
-            psi - pc,
+        CF.hadley(
+            ANIM / "mmsf_hist" / frame_name(end),
+            psi,
+            pc,
             P_HPA,
             B.LAT15,
-            ANIM / "mmsf_hist" / frame_name(end),
-            f"Meridional mass streamfunction anomaly Ψ′ — 7-day mean ending {end:%Y-%m-%d}",
-            anom=True,
-            vlim=VLIM["mmsf"],
-            psi_abs=psi,
-            texts=mmsf.strength_texts(hs),
-            foot="colour = Ψ′ anomaly vs ERA5 1991–2020 (the analysis less its mean offset from ERA5)   ·   "
-            "black contours = absolute Ψ (10¹⁰ kg s⁻¹)   ·   arrows = vertical motion (up = ascent; length ∝ strength)",
+            VLIM["mmsf"],
+            f"Hadley cells against normal, week ending {end:%-d %b %Y}",
+            SUB["mmsf"],
+            CREDIT,
+            mmsf.strength_line(hs),
         )
         drawn["mmsf"][key] = {
             "file": frame_name(end),
@@ -193,23 +199,23 @@ def render(rebuild: bool = False):
             "hadley": hs,
         }
         pw, pcw = walker.streamfunction(ud, P_PA), walker.clim_psi(cw, mid)
-        pidx, pcl = walker.pac_index(pw, P_HPA, lon), walker.pac_index(pcw, P_HPA, lon)
-        walker.plot_psi(
-            pw - pcw,
+        CF.walker(
+            ANIM / "walker_hist" / frame_name(end),
+            pw,
+            pcw,
             P_HPA,
             lon,
-            ANIM / "walker_hist" / frame_name(end),
-            f"Walker circulation anomaly Ψ_W′ — 7-day mean ending {end:%Y-%m-%d}",
+            walker.BAND,
             VLIM["walker"],
-            pw,
-            pidx,
-            pcl,
-            psi_clim=pcw,
+            f"Walker circulation against normal, week ending {end:%-d %b %Y}",
+            SUB["walker"],
+            CREDIT,
+            walker.strength_line(pw, P_HPA, lon, mid),
         )
         drawn["walker"][key] = {
             "file": frame_name(end),
             "date": key,
-            "label": f"week ending {end:%a %b %d} · Pacific {pidx:+.1f}",
+            "label": f"week ending {end:%a %b %d} · Pacific {walker.pac_index(pw, P_HPA, lon):+.1f}",
         }
         new += 1
     for prod, cfg in PRODUCTS.items():

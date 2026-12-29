@@ -6,7 +6,8 @@
 
 Each cycle's zonal-mean v is appended to a rolling history (HIST, the last MAXN cycles, gaps filled from ERA5). The
 loops are drawn elsewhere from it: overturn_hist.py keeps every day's mean for good and draws the analysed 7-day
-means, overturn_fc.py the forecasts; both use this module's streamfunction, climatology, cell finder and plot.
+means, overturn_fc.py the forecasts; both use this module's streamfunction, climatology and cell finder, and draw with
+cells_frame.py.
 
     python src/mmsf.py --date 20260602 --time 00
 """
@@ -19,15 +20,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-import house
-
-house.apply()
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ecmwf"))
@@ -326,122 +318,21 @@ def hadley_strength(psi_abs, psi_clim, p_hpa, lat, doy=None):
     return out
 
 
-def strength_texts(hs):
-    """One self-describing corner label per cell."""
-    txt = []
-    for key, x, name in (("sh", -27.0, "Southern"), ("nh", 27.0, "Northern")):
+def strength_line(hs) -> str:
+    """The cells' strengths against normal, as one line over a frame."""
+    parts = []
+    for key, name in (("nh", "Northern"), ("sh", "Southern")):
         d = hs.get(key)
         if not d or d.get("normal") is None:
             continue
-        lab = "ERA5 median" if d.get("normal_basis") == "era5_median" else "normal"
-        sig = "" if d.get("sigma") is None else f"   ({d['sigma']:+.1f}\u03c3)"
-        if d["pct_of_normal"] is not None:
-            second = f"{lab} {abs(d['normal']):.1f}   \u2192   {d['pct_of_normal']:.0f}%{sig}"
-        else:
-            second = f"{lab} {abs(d['normal']):.1f}   \u2192   {d['anom']:+.1f}{sig}"
-        txt.append(
-            {
-                "x": x,
-                "y": 118.0,
-                "size": 8.5,
-                "color": "#1a1a1a",
-                "s": (f"{name} cell   |\u03a8|max = {abs(d['psi']):.1f} @ {d['core_lat']:+.0f}\u00b0\n{second}"),
-            }
+        sig = "" if d.get("sigma") is None else f" ({d['sigma']:+.1f}\u03c3)"
+        against = (
+            f"{d['pct_of_normal']:.0f} % of normal"
+            if d["pct_of_normal"] is not None
+            else f"{abs(d['psi']) - abs(d['normal']):+.1f} against normal"
         )
-    return txt
-
-
-def nice_lim(x):
-    """Round a colour-scale half-range up to 10 x a round step, so the 21 levels and the colour-bar ticks (every
-    second level) are round numbers (2026-10-08 sweep: the raw percentile gave ticks like 0.222, 0.444, 0.666)."""
-    if not np.isfinite(x) or x <= 0:
-        return 1.0
-    k = 10.0 ** np.floor(np.log10(x / 10.0))
-    for m in (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.5, 10.0):
-        if 10 * m * k >= x * (1 - 1e-9):
-            return float(10 * m * k)
-    return float(100 * k)
-
-
-def plot_psi(psi, p_hpa, lat, out: Path, title: str, anom=False, vlim=None, psi_abs=None, texts=None, foot=None):
-    fig, ax = plt.subplots(figsize=(10, 5.2))
-    mlat = (lat >= -45) & (lat <= 45)  # tropics/subtropics focus
-    lim = vlim if vlim is not None else nice_lim(float(np.nanpercentile(np.abs(psi[:, mlat]), 99.5)))
-    levs = np.linspace(-lim, lim, 21)
-    cf = ax.contourf(lat[mlat], p_hpa, psi[:, mlat], levels=levs, cmap="RdBu_r", extend="both")
-    if psi_abs is not None:
-        # absolute Ψ as black contours = the actual overturning cells (every 5 units)
-        clev = np.array([v for v in range(-100, 101, 5) if v != 0])
-        cs = ax.contour(lat[mlat], p_hpa, psi_abs[:, mlat], levels=clev, colors="k", linewidths=1.0)
-        ax.clabel(cs, levels=[v for v in clev if v % 20 == 0], fmt="%d", fontsize=6, inline=True)
-        ax.contour(lat[mlat], p_hpa, psi_abs[:, mlat], levels=[0], colors="k", linewidths=0.9)  # cell boundary
-        # vertical-motion arrows: length ∝ ascent/descent strength. ω ∝ −∂Ψ/∂φ/cosφ,
-        # so "up" (rising) ∝ +∂Ψ/∂lat/cosφ; flat/weak columns are hidden.
-        LATg = lat[mlat]
-        PA = psi_abs[:, mlat]
-        wvert = np.gradient(PA, LATg, axis=1) / np.cos(np.deg2rad(LATg))[None, :]
-        wn = wvert / (np.nanpercentile(np.abs(wvert), 96) or 1.0)
-        wn[np.abs(wn) < 0.12] = np.nan
-        sj = max(1, LATg.size // 22)
-        LATm, Pm = np.meshgrid(LATg, p_hpa)
-        ax.quiver(
-            LATm[:, ::sj],
-            Pm[:, ::sj],
-            np.zeros_like(wn)[:, ::sj],
-            wn[:, ::sj],
-            angles="uv",
-            scale_units="height",
-            scale=9,
-            width=0.0028,
-            headwidth=4,
-            headlength=5,
-            color="0.15",
-            alpha=0.8,
-            pivot="mid",
-            zorder=6,
-        )
-    else:
-        ax.contour(lat[mlat], p_hpa, psi[:, mlat], levels=[0], colors="0.3", linewidths=0.7)
-    ax.set_ylim(1000, 100)
-    ax.set_yscale("log")
-    ax.set_yticks([1000, 850, 700, 500, 300, 200, 100])
-    ax.set_yticklabels([1000, 850, 700, 500, 300, 200, 100])
-    ax.minorticks_off()  # the log axis also labelled its minor ticks ("4×10²", "6×10²")
-    ax.set_xlabel("latitude")
-    ax.set_ylabel("pressure (hPa)")
-    ax.set_xlim(-45, 45)
-    ax.set_xticks([-45, -30, -15, 0, 15, 30, 45])
-    ax.axvline(0, color="0.6", lw=0.6)
-    ax.set_title(title, fontsize=12, fontweight="bold")
-    cb = fig.colorbar(cf, ax=ax, pad=0.02, ticks=levs[::2])
-    cb.set_label(("Ψ anomaly" if anom else "Ψ") + "  (10¹⁰ kg s⁻¹)", fontsize=9)
-    for t in texts or []:
-        ax.text(
-            t["x"],
-            t["y"],
-            t["s"],
-            ha="center",
-            va="top",
-            fontsize=t["size"],
-            color=t["color"],
-            zorder=8,
-            linespacing=1.35,
-            bbox=dict(boxstyle="round,pad=0.28", fc="white", ec="0.75", alpha=0.85, lw=0.6),
-        )
-    if psi_abs is not None:
-        fig.text(
-            0.5,
-            0.005,
-            foot
-            or "colour = Ψ′ anomaly (vs ERA5 clim)   ·   black contours = absolute Ψ (10¹⁰ kg s⁻¹)   ·   arrows = vertical motion (up = ascent; length ∝ strength)",
-            ha="center",
-            fontsize=8,
-            color="0.35",
-        )
-    fig.tight_layout()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=110, bbox_inches="tight")
-    plt.close(fig)
+        parts.append(f"{name} cell {abs(d['psi']):.1f}, {against}{sig}")
+    return "  \u00b7  ".join([*parts, "\u00d710\u00b9\u2070 kg/s"]) if parts else ""
 
 
 def main() -> int:
