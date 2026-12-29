@@ -145,7 +145,11 @@ jobs:
           n=0
           while read -r id path; do
             if grep -qxF "$path" live; then echo "$id $path" >> keep; continue; fi
-            gh api "$api/actions/workflows/$id/runs?per_page=100" --paginate --jq '.workflow_runs[] | "\(.id) \(.status)"' > runs
+            # with its last run gone GitHub forgets the workflow, and its id answers 404: nothing is left of it
+            if ! gh api "$api/actions/workflows/$id/runs?per_page=100" --paginate --jq '.workflow_runs[] | "\(.id) \(.status)"' > runs 2> err; then
+              if grep -q 'HTTP 404' err; then echo "$path: no runs left"; else echo "::warning::$path: its runs were not listed"; echo "$id $path" >> keep; fi
+              continue
+            fi
             echo "$path: $(wc -l < runs) runs"
             left=0
             while read -r run status; do
