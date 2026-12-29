@@ -41,7 +41,7 @@ from matplotlib.ticker import PercentFormatter
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import house
 
-house.apply()
+house.apply(1.6)  # several panels a row, shown well under their drawn width
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -64,26 +64,13 @@ C = {
 QBO_URL = "https://www.atmohub.kit.edu/data/qbo.dat"
 
 
-def fig_header(fig, title, sub, x=0.045, y=None):
+def fig_header(fig, title, sub="", x=0.045, y=None):
     W, H = fig.get_figwidth(), fig.get_figheight()
     y = 1 - 0.28 / H if y is None else y
     fig.text(x, y, title, ha="left", va="top", fontsize=15, fontweight="bold", color=INK)
     lines = textwrap.wrap(sub, width=int((1 - 2 * x) * W * 12.6))
-    fig.text(x, y - 0.36 / H, "\n".join(lines), ha="left", va="top", fontsize=9.6, color=MUTED, linespacing=1.35)
+    fig.text(x, y - 0.36 / H, "\n".join(lines), ha="left", va="top", fontsize=10, color=MUTED, linespacing=1.35)
     return y - (0.36 + 0.19 * len(lines)) / H
-
-
-def footer(fig, text):
-    fig.text(
-        0.045,
-        0.012,
-        "\n".join(textwrap.wrap(text, width=int(0.91 * fig.get_figwidth() * 14.2))),
-        ha="left",
-        va="bottom",
-        fontsize=8.2,
-        color=MUTED,
-        linespacing=1.3,
-    )
 
 
 def style(ax):
@@ -114,19 +101,13 @@ def fig_timing(R, out):
     lags = np.array(T["lags"])
     order = ["vT100", "u10", "Tcap10", "dTtr_e5", "Ttr_e5"]
     cols = [C["hf"], C["u"], C["cap"], C["cool"], C["tt"]]
-    fig = plt.figure(figsize=(13.4, 9.2), dpi=125)
+    fig = plt.figure(figsize=(13.4, 10.2), dpi=125)
     top = fig_header(
         fig,
         "Who moves first around a sudden warming",
-        f"Composite of the {T['n_events']} major warmings on MERRA-2, 1981–2026, in standard deviations, each event "
-        "measured from its own level 60–90 days before and compared with dates that had the same westerly history. "
-        "Colour where the difference is significant (false discovery rate 10 % over lags); grey where it is not. The "
-        "planetary-wave heat flux rises about two weeks before the central date, the vortex weakens and the tropical lower "
-        "stratosphere cools in step with it. Before that, neither the vortex nor the tropics differ significantly from "
-        "comparable dates: the vortex is not anomalously strong beforehand (it is weak 2–3 months before, then recovers to "
-        "normal), and on all winter days neither its strength nor its structure predicts a warming three to six weeks ahead.",
+        f"Mean of {T['n_events']} major warmings, in standard deviations. Colour: significant.",
     )
-    gs = fig.add_gridspec(len(order), 1, left=0.07, right=0.975, top=top - 0.02, bottom=0.115, hspace=0.42)
+    gs = fig.add_gridspec(len(order), 1, left=0.075, right=0.975, top=top - 0.045, bottom=0.085, hspace=0.55)
     axs = []
     for i, (k, col) in enumerate(zip(order, cols)):
         s = T["series"][k]
@@ -142,13 +123,13 @@ def fig_timing(R, out):
         if s["onset"] is not None and s["onset"] >= lags[0]:
             ax.axvline(s["onset"], color=col, lw=1.1, ls="--")
             ax.annotate(
-                f"onset day {s['onset']:+d}",
+                f"onset day {s['onset']:+d}".replace("-", "−"),
                 (s["onset"], 0),
                 xytext=(-5, -3),
                 textcoords="offset points",
                 ha="right",
                 va="top",
-                fontsize=8.5,
+                fontsize=9,
                 color=INK,
             )
         ax.set_title(f"{s['label']} ({s['source']})", loc="left", fontsize=10, color=INK, pad=3)
@@ -156,56 +137,45 @@ def fig_timing(R, out):
         style(ax)
         if i < len(order) - 1:
             plt.setp(ax.get_xticklabels(), visible=False)
-    axs[-1].set_xlabel("days from the central date (first easterly day at 60°N, 10 hPa)", fontsize=9.5, color=INK)
+    axs[-1].set_xlabel("days from the central date", fontsize=9.5, color=INK)
     axs[-1].set_xlim(lags[0], lags[-1])
-    footer(
-        fig,
-        "Cooling rate = 10-day change of the 100–50 hPa layer temperature (negative = cooling = faster upwelling). Heat flux, wind and "
-        "polar cap: MERRA-2 daily means (NASA GMAO), wind gap-filled from NCEP R1; tropics: ERA5 heights (C3S). The brief warming of the "
-        "tropical layer near day −42 passes the test but is a five-day stretch that predicts nothing. Static reference, rebuilt 2026-09-30.",
-    )
+    fig.align_ylabels(axs)
     save(fig, out)
 
 
 # ---------------------------------------------------------------- 2. the QBO
 def fig_qbo(R, out):
+    from matplotlib.patches import Patch
+
     Q = R["qbo"]
-    fig = plt.figure(figsize=(13.4, 7.4), dpi=125)
-    top = fig_header(
-        fig,
-        "The QBO and the polar vortex",
-        "Left: an easterly QBO in October–November goes with a weaker vortex that winter (observed, 1958–2026). Middle: the same "
-        "relation at 50 hPa, one dot per winter. Right: in five CMIP6 models with a realistic QBO, winters with an easterly "
-        "QBO at 30–70 hPa have more sudden warmings. Grey = not significant.",
-    )
+    fig = plt.figure(figsize=(13.4, 7.0), dpi=125)
+    top = fig_header(fig, "The QBO and the polar vortex")
     gs = fig.add_gridspec(
-        1, 3, left=0.06, right=0.985, top=top - 0.06, bottom=0.16, wspace=0.32, width_ratios=[1, 1.05, 1.25]
+        1, 3, left=0.085, right=0.985, top=top - 0.1, bottom=0.2, wspace=0.42, width_ratios=[1, 1.05, 1.15]
     )
     ax = fig.add_subplot(gs[0])
     lv = Q["levels"]
     y = np.arange(len(lv))
-    for off, key, lab, col in ((-0.19, "nd", "Nov–Dec vortex", C["u"]), (0.19, "jf", "Jan–Feb vortex", C["all"])):
+    for off, key, col in ((-0.19, "nd", C["u"]), (0.19, "jf", C["all"])):
         v = [r[f"r_{key}"] for r in lv]
         sig = [r[f"sig_{key}"] for r in lv]
-        ax.barh(y + off, v, height=0.36, color=[col if s else NS for s in sig], label=lab)
-        for yy, vv, s, _r in zip(y + off, v, sig, lv):
+        ax.barh(y + off, v, height=0.36, color=[col if s else NS for s in sig])
+        for yy, vv, s in zip(y + off, v, sig):
             ax.text(
                 vv + (0.015 if vv >= 0 else -0.015),
                 yy,
-                f"{vv:+.2f}" + ("" if s else " n.s."),
+                f"{vv:+.2f}".replace("-", "−"),
                 va="center",
                 ha="left" if vv >= 0 else "right",
-                fontsize=8,
+                fontsize=8.5,
                 color=INK if s else MUTED,
             )
     ax.set_yticks(y, [f"{r['lev']} hPa" for r in lv])
     ax.invert_yaxis()
-    ax.set_xlim(-0.45, 0.72)
+    ax.set_xlim(-0.5, 0.78)
     ax.axvline(0, color="#9aa3ad", lw=0.8)
-    ax.set_xlabel("correlation of the Oct–Nov equatorial wind\nwith u(60°N, 10 hPa)", fontsize=9)
-    ax.set_title("Observed, 68 winters", loc="left", fontsize=10.5, color=INK)
-    from matplotlib.patches import Patch
-
+    ax.set_xlabel("correlation, Oct–Nov QBO wind\nand the vortex wind", fontsize=9)
+    ax.set_title(f"Observed, {len(Q['winters'])} winters", loc="left", fontsize=10.5, color=INK)
     ax.legend(
         handles=[
             Patch(color=C["u"], label="Nov–Dec vortex"),
@@ -215,6 +185,8 @@ def fig_qbo(R, out):
         frameon=False,
         fontsize=8.5,
         loc="lower right",
+        handlelength=1.2,
+        borderaxespad=0.1,
     )
     style(ax)
     ax = fig.add_subplot(gs[1])
@@ -222,52 +194,47 @@ def fig_qbo(R, out):
     x = np.array([p["q50"] for p in pts])
     yv = np.array([p["u_nd"] for p in pts])
     ss = np.array([p["ssw"] for p in pts])
-    ax.scatter(x[ss == 0], yv[ss == 0], s=22, color="#9aa3ad", label="no warming that winter", zorder=3)
-    ax.scatter(x[ss == 1], yv[ss == 1], s=26, color=C["cap"], label="a warming that winter", zorder=3)
+    ax.scatter(x[ss == 0], yv[ss == 0], s=22, color="#9aa3ad", label="no warming", zorder=3)
+    ax.scatter(x[ss == 1], yv[ss == 1], s=26, color=C["cap"], label="a warming", zorder=3)
     rg = Q["regression_q50"]["u_nd"]
     xx = np.linspace(-35, 20, 50)
     ax.plot(xx, rg["a"] + rg["b"] * xx, color=INK, lw=1.6)
     ax.axvline(0, color="#9aa3ad", lw=0.8)
-    ax.set_xlabel("Oct–Nov equatorial wind at 50 hPa (m/s)\n← easterly QBO   westerly QBO →", fontsize=9)
-    ax.set_ylabel("Nov–Dec mean u(60°N, 10 hPa), m/s", fontsize=9)
-    ax.set_title(
-        f"r = {rg['r']:+.2f} ({pfmt(rg['p'])}): +{rg['b']:.2f} m/s per m/s", loc="left", fontsize=10.5, color=INK
-    )
-    ax.legend(frameon=True, framealpha=1, edgecolor="#d8d4cc", fontsize=8, loc="lower right")  # (a key, not dots)
+    ax.set_xlabel("Oct–Nov wind at 50 hPa, m/s\n← easterly   westerly →", fontsize=9)
+    ax.set_ylabel("Nov–Dec vortex wind, m/s", fontsize=9)
+    ax.set_title(f"At 50 hPa: r = {rg['r']:+.2f}", loc="left", fontsize=10.5, color=INK)
+    ax.legend(frameon=True, framealpha=1, edgecolor="#d8d4cc", fontsize=8.5, loc="best")  # (a key, not dots)
     style(ax)
     ax = fig.add_subplot(gs[2])
     ht = Q["cmip6"]
     y = np.arange(len(ht))
-    for off, key, lab, col in ((0.19, "e", "QBO easterly", C["e"]), (-0.19, "w", "QBO westerly", C["w"])):
+    for off, key, lab, col in ((0.19, "e", "easterly QBO", C["e"]), (-0.19, "w", "westerly", C["w"])):
         ax.barh(y + off, [h[key] for h in ht], height=0.36, color=[col if h["sig"] else NS for h in ht], label=lab)
     for i, h in enumerate(ht):
         note = ax.text(
-            0.985,
+            0.99,
             i,
-            f"odds ratio {h['or']:.2f}{'' if h['sig'] else ' n.s.'}   {h['agree']}/{h['models']} models",
+            f"{h['or']:.2f}",
             transform=ax.get_yaxis_transform(),
             ha="right",
             va="center",
-            fontsize=8,
-            color=INK,
+            fontsize=8.5,
+            color=INK if h["sig"] else MUTED,
             zorder=4,
         )
         house.halo(note)  # (the gridlines stop short of it)
+    ax.text(0.99, -0.78, "odds\nratio", transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=8.5,
+            color=MUTED, linespacing=1.0)  # fmt: skip
     ax.set_yticks(y, [f"{h['lev']} hPa" for h in ht])
     ax.invert_yaxis()
-    ax.set_xlim(0, 1.0)
+    ax.set_xlim(0, 0.9)
     ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
-    ax.set_xlabel("share of winters with a Dec–Mar sudden warming", fontsize=9)
-    ax.set_title(f"CMIP6, QBO models, {Q['cmip6_winters']:,} winters", loc="left", fontsize=10.5, color=INK)
-    ax.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.45, 1.0), ncol=2)
+    ax.set_xlabel("winters with a sudden warming", fontsize=9)
+    ax.set_title("Five CMIP6 models", loc="left", fontsize=10.5, color=INK)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left", ncol=2, handlelength=1.2, columnspacing=1.0,
+              borderaxespad=0.1)  # fmt: skip
     style(ax)
-    ax.set_ylim(len(ht) - 0.4, -1.1)
-    footer(
-        fig,
-        "Observed: FU Berlin/KIT QBO; vortex = MERRA-2 from 1980, NCEP R1 before; FDR 10 % over the levels. The share of winters with a warming "
-        "by QBO phase is not significant in the observations after that correction and is not drawn. CMIP6: UKESM1-0-LL, MRI-ESM2-0, "
-        "CESM2-WACCM(-FV2), HadGEM3-GC31-LL; Cochran–Mantel–Haenszel test, FDR 10 %.",
-    )
+    ax.set_ylim(len(ht) - 0.4, -1.35)
     save(fig, out)
 
 
@@ -276,61 +243,39 @@ def fig_enso(R, out):
     N = R["enso"]
     bins = N["bins"]
     x = np.arange(len(bins))
-    T = N["tests"]
     fig = plt.figure(figsize=(13.4, 6.6), dpi=125)
-    top = fig_header(
-        fig,
-        "El Niño and sudden warmings in climate models",
-        f"{N['n_winters']:,} winters and {N['n_events']:,} December–March warmings in 9 stratosphere-resolving CMIP6 models. Stronger "
-        f"El Niños bring more warmings ({T['strong_vs_neutral']['a']:.0%} of strong El Niño winters against {T['strong_vs_neutral']['b']:.0%} "
-        f"of neutral ones, {pfmt(T['strong_vs_neutral']['p'])}, all {T['strong_vs_neutral']['models']} models agree) and push them later "
-        f"into the winter. The observed winters since 1957 are too few to test this (El Niño and La Niña against neutral: Fisher p "
-        f"{T['obs_en_vs_neutral_p']:.2f} and {T['obs_ln_vs_neutral_p']:.2f}), so they are not drawn.",
-    )
-    gs = fig.add_gridspec(1, 2, left=0.06, right=0.985, top=top - 0.09, bottom=0.2, wspace=0.2, width_ratios=[1.45, 1])
+    top = fig_header(fig, "El Niño and sudden warmings in climate models")
+    gs = fig.add_gridspec(1, 2, left=0.085, right=0.985, top=top - 0.1, bottom=0.2, wspace=0.26, width_ratios=[1.5, 1])
     ax = fig.add_subplot(gs[0])
     for name, lab, col, off in (
-        ("all", "all 9 models", C["all"], -0.15),
-        ("qbo_w", "QBO models, westerly QBO", C["w"], 0.0),
-        ("qbo_e", "QBO models, easterly QBO", C["e"], 0.15),
+        ("all", "all nine models", C["all"], -0.15),
+        ("qbo_w", "westerly QBO (five models)", C["w"], 0.0),
+        ("qbo_e", "easterly QBO (five models)", C["e"], 0.15),
     ):
         rows = N["dose"][name]
         v = np.array([r["share"] if r["share"] is not None else np.nan for r in rows], float)
         lo = np.array([r["ci"][0] if r["ci"] else np.nan for r in rows], float)
         hi = np.array([r["ci"][1] if r["ci"] else np.nan for r in rows], float)
         ax.errorbar(x + off, v, yerr=[v - lo, hi - v], fmt="o-", color=col, ms=4.5, lw=1.5, capsize=0, label=lab)
-    ax.set_xticks(x, bins, fontsize=8.5)
+    ax.set_xticks(x, [b.replace(" to ", "\nto ") for b in bins], fontsize=8.5)
     ax.set_ylim(0, 0.95)
-    ax.set_xlabel("December–February Niño-3.4 (K; model values rescaled to the observed spread)", fontsize=9)
+    ax.set_xlabel("December–February Niño-3.4, K", fontsize=9)
     ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
-    ax.set_ylabel("winters with a warming", fontsize=9)
-    ax.legend(frameon=False, fontsize=8.2, loc="upper left")
+    ax.set_title("Winters with a warming", loc="left", fontsize=10.5, color=INK)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
     style(ax)
     ax = fig.add_subplot(gs[1])
     for i, (cls, lab) in enumerate(
         (("ln", "La Niña"), ("neutral", "neutral"), ("en", "El Niño"), ("strong", "strong El Niño"))
     ):
         v = [N["months"][cls][m] for m in ("12", "1", "2", "3")]
-        ax.bar(
-            np.arange(4) + (i - 1.5) * 0.2, v, width=0.19, color=C[cls], label=f"{lab} ({N['months_n'][cls]:,} events)"
-        )
+        ax.bar(np.arange(4) + (i - 1.5) * 0.2, v, width=0.19, color=C[cls], label=lab)
     ax.set_xticks(range(4), ["Dec", "Jan", "Feb", "Mar"])
     ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
-    ax.set_ylabel("share of the class's events", fontsize=9)
-    lt = T["late_en_vs_neutral"]
-    ax.set_title(
-        f"Month of the warming: Feb–Mar share El Niño {lt['a']:.0%}\nvs neutral {lt['b']:.0%} ({pfmt(lt['p'])}, {lt['agree']} of 9 models)",
-        loc="left",
-        fontsize=10,
-        color=INK,
-    )
-    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax.set_title("Month of the warming, share of each class", loc="left", fontsize=10.5, color=INK)
+    ax.set_ylim(0, 0.52)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left", ncol=2, handlelength=1.2, columnspacing=1.0)
     style(ax)
-    footer(
-        fig,
-        "CMIP6 piControl, historical, SSP and AMIP runs; each run's Niño-3.4 against its own 31-year running climatology. Test: "
-        "Cochran–Mantel–Haenszel across model × experiment strata. Bars: 95 % bootstrap intervals. Observed: CPC ONI.",
-    )
     save(fig, out)
 
 
@@ -404,13 +349,12 @@ def card(R, out, out_json, repo):
     k = min(max(k, 0), len(O["bins"]) - 1)
     cell = O["lookup"][ph][k]
     base = O["base"]
-    rows = [("All winters (models)", base["share"], None, base["n"], base["p_decjan"], base["p_febmar"], C["neutral"])]
+    rows = [("All winters (models)", base["share"], None, base["p_decjan"], base["p_febmar"], C["neutral"])]
     rows.append(
         (
             f"QBO {'westerly' if ph == 'W' else 'easterly'}, Niño-3.4 {O['bins'][k]} K",
             cell["share"],
             cell["ci"],
-            cell["n"],
             cell["p_decjan"],
             cell["p_febmar"],
             C["strong"],
@@ -425,7 +369,6 @@ def card(R, out, out_json, repo):
                 else f"… one class warmer ({O['bins'][k + 1]} K)",
                 c2["share"],
                 c2["ci"],
-                c2["n"],
                 c2["p_decjan"],
                 c2["p_febmar"],
                 "#d98a7c",
@@ -445,28 +388,26 @@ def card(R, out, out_json, repo):
             "r": g["r"],
             "p": g["p"],
         }
-    fig = plt.figure(figsize=(13.4, 6.4), dpi=125)
+    fig = plt.figure(figsize=(13.4, 7.0), dpi=125)
     top = fig_header(
         fig,
         f"Seasonal odds for winter {wy}/{str(wy + 1)[2:]}: what the QBO and ENSO say",
-        f"Model-based. The QBO at 50 hPa is {q:+.1f} m/s ({qlab}, {qsrc}) and ENSO's latest ONI is {en['oni']:+.1f} °C ({en['oni_season']}; "
-        f"RONI {en['roni']:+.1f}). Left: the share of CMIP6 winters with a sudden warming in that state, and when in the winter. "
-        "Right: the vortex the observed QBO relation expects.",
+        f"QBO at 50 hPa {q:+.1f} m/s ({qlab}) · ONI {en['oni']:+.1f} °C ({en['oni_season']})".replace("-", "−"),
     )
     gs = fig.add_gridspec(
-        1, 2, left=0.03, right=0.985, top=top - 0.07, bottom=0.17, wspace=0.12, width_ratios=[1.25, 0.85]
+        1, 2, left=0.03, right=0.985, top=top - 0.1, bottom=0.21, wspace=0.2, width_ratios=[1.25, 0.85]
     )
     ax = fig.add_subplot(gs[0])
-    for i, (lab, v, ci, n, dj, fm, col) in enumerate(rows):
+    for i, (lab, v, ci, dj, fm, col) in enumerate(rows):
         yb = i * 1.5
-        ax.text(0.0, yb - 0.5, lab, fontsize=9.2, color=INK, va="center", fontweight="bold" if i == 1 else "normal")
+        ax.text(0.0, yb - 0.5, lab, fontsize=9.5, color=INK, va="center", fontweight="bold" if i == 1 else "normal")
         ax.barh(yb, v, color=col, height=0.5)
         if ci:
             ax.plot(ci, [yb, yb], color=INK, lw=1.3)
         share = ax.text(
             (ci[1] if ci else v) + 0.015,
             yb,
-            f"{v:.0%}",
+            f"{100 * v:.0f} %",
             va="center",
             fontsize=10,
             color=INK,
@@ -477,17 +418,17 @@ def card(R, out, out_json, repo):
         ax.text(
             0.0,
             yb + 0.48,
-            f"n {n:,} winters · a warming in Dec–Jan {dj:.0%}, in Feb–Mar {fm:.0%}",
-            fontsize=8.2,
+            f"in Dec–Jan {100 * dj:.0f} %, in Feb–Mar {100 * fm:.0f} %",
+            fontsize=8.5,
             color=MUTED,
             va="center",
         )
     ax.axvline(O["obs_base"], color=INK, ls=":", lw=1.1)
     ax.text(
         O["obs_base"] + 0.01,
-        (len(rows) - 1) * 1.5 + 0.95,
-        f"observed, all winters {O['obs_base']:.0%}",
-        fontsize=8,
+        -0.82,
+        f"observed, all winters {100 * O['obs_base']:.0f} %",
+        fontsize=8.5,
         color=INK,
         va="center",
     )
@@ -495,8 +436,8 @@ def card(R, out, out_json, repo):
     ax.set_ylim((len(rows) - 1) * 1.5 + 1.2, -1.0)
     ax.set_xlim(0, 1)
     ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0, symbol=" %"))
-    ax.set_xlabel("share of winters with a Dec–Mar sudden warming (95 % interval)", fontsize=9)
-    ax.set_title("CMIP6, 5 models with a realistic QBO", loc="left", fontsize=10.5, color=INK)
+    ax.set_xlabel("winters with a sudden warming (95 % interval)", fontsize=9)
+    ax.set_title("Five CMIP6 models", loc="left", fontsize=10.5, color=INK)
     style(ax)
     ax.spines["left"].set_visible(False)
     ax = fig.add_subplot(gs[1])
@@ -509,7 +450,7 @@ def card(R, out, out_json, repo):
         ax.text(
             p["pred"],
             i - 0.3,
-            f"{p['pred']:.0f} m/s (normal {p['clim']:.0f}; r {p['r']:+.2f})",
+            f"{p['pred']:.0f} m/s (normal {p['clim']:.0f})",
             ha="center",
             fontsize=8.5,
             color=INK,
@@ -517,14 +458,9 @@ def card(R, out, out_json, repo):
     ax.set_yticks([0, 1], labs)
     ax.set_ylim(1.6, -0.7)
     ax.set_xlim(0, 60)
-    ax.set_xlabel("u(60°N, 10 hPa) from the QBO alone (m/s)\nblue: 90 % range; black tick: normal", fontsize=9)
+    ax.set_xlabel("vortex wind from the QBO alone, m/s\nbar: 90 % range · tick: normal", fontsize=9)
     ax.set_title("Observed QBO → vortex", loc="left", fontsize=10.5, color=INK)
     style(ax)
-    footer(
-        fig,
-        "Models: UKESM1-0-LL, MRI-ESM2-0, CESM2-WACCM(-FV2), HadGEM3-GC31-LL; QBO = Oct–Nov wind at 50 hPa; Niño-3.4 = DJF, rescaled to the observed "
-        "spread. The El Niño and QBO effects are significant in the models (p < 1e-10); the observed record alone is too short to confirm the El Niño one.",
-    )
     save(fig, out)
     d = {
         "winter": f"{wy}/{str(wy + 1)[2:]}",
@@ -551,10 +487,10 @@ def card(R, out, out_json, repo):
 # ---------------------------------------------------------------- 5. momentum budget of past warmings
 MB_REF = HERE / "reference" / "mbudget_history.json"
 MB_TERMS = (
-    ("dudt", "observed ∂ū/∂t", INK),
-    ("epd", "resolved waves (EP-flux divergence)", "#eb6834"),
-    ("cor", "Coriolis on the residual flow  f̂ v̄*", "#2a78d6"),
-    ("vad", "vertical advection  −w̄* ∂ū/∂z", "#eda100"),
+    ("dudt", "wind change", INK),
+    ("epd", "resolved waves", "#eb6834"),
+    ("cor", "Coriolis force", "#2a78d6"),
+    ("vad", "vertical advection", "#eda100"),
     ("gwd", "gravity-wave drag", "#1baf7a"),
     ("resid", "residual", "#8a8f96"),
 )
@@ -562,8 +498,8 @@ MB_WAVES = (
     ("epd_k1", "wave 1", "#4a3aa7"),
     ("epd_k2", "wave 2", "#e87ba4"),
     ("epd_k3p", "waves 3+", "#eda100"),
-    ("oro", "orographic GWD", "#1baf7a"),
-    ("nog", "non-orographic GWD", "#008300"),
+    ("oro", "orographic drag", "#1baf7a"),
+    ("nog", "other gravity-wave drag", "#008300"),
 )
 
 
@@ -572,97 +508,95 @@ def _arr(x):
 
 
 def fig_mbudget(M, L, st, out):
+    from matplotlib.lines import Line2D
+
     S = M["sets"][st][str(L)]
     lags = np.array(M["lags"])
     n = M["sets"][st]["n"]
-    fig = plt.figure(figsize=(13.4, 9.6), dpi=125)
-    nall = M["sets"]["all"]["n"]
-    lab = f"all {n}" if st == "all" else f"the {n} deepest (the top third by depth) of the {nall}"
+    fig = plt.figure(figsize=(13.4, 11.0), dpi=125)
+    lab = f"{n}" if st == "all" else f"the {n} deepest of {M['sets']['all']['n']}"
     top = fig_header(
         fig,
-        f"Momentum budget of past sudden warmings: 55–65°N, {L} hPa" + ("" if st == "all" else ", deepest events"),
-        f"Every term of the transformed-Eulerian-mean budget (the live Momentum budget item's operator) composited over {lab} "
-        "major warmings of 1980–2019 in MERRA-2 (GMI replay), as departures from the same calendar days in other winters, 5-day means. "
-        "Thick where the departure is significant against 2,000 season-matched random dates (p < 0.05), thin where it is not. "
-        "A negative term slows the westerly vortex.",
+        f"Momentum budget of past warmings, 55–65°N, {L} hPa" + ("" if st == "all" else ", deepest events"),
+        f"Mean of {lab} major warmings, 1980–2019. Thick: significant. A negative term slows the vortex.",
     )
     gs = fig.add_gridspec(
-        3, 1, left=0.075, right=0.73, top=top - 0.02, bottom=0.115, hspace=0.3, height_ratios=[0.8, 1.35, 1]
+        3, 1, left=0.085, right=0.7, top=top - 0.045, bottom=0.08, hspace=0.32, height_ratios=[0.8, 1.7, 1]
     )
     ax = fig.add_subplot(gs[0])
     u = S["u"]
     c = _arr(u["comp"])
     nl = _arr(u["null"])
     p = _arr(u["p"])
-    ax.plot(lags, nl, color=MUTED, lw=1.2, ls="--", label="normal (same days, other winters)")
+    ax.plot(lags, nl, color=MUTED, lw=1.2, ls="--")
     ax.plot(lags, c, color=NS, lw=1.6)
-    ax.plot(lags, np.where(p < 0.05, c, np.nan), color=C["u"], lw=2.6, label="composite")
+    ax.plot(lags, np.where(p < 0.05, c, np.nan), color=C["u"], lw=2.6)
     ax.axhline(0, color="#9aa3ad", lw=0.8)
     ax.axvline(0, color="#9aa3ad", lw=0.9, ls=":")
     ax.set_ylabel("m/s", fontsize=9)
-    ax.set_title(f"Zonal-mean wind, 55–65°N, {L} hPa", loc="left", fontsize=10, color=INK)
-    ax.legend(frameon=False, fontsize=8, loc="lower left")
+    ax.set_title("Zonal-mean wind", loc="left", fontsize=10.5, color=INK)
+    ax.legend(
+        handles=[
+            Line2D([], [], color=C["u"], lw=2.4, label="the warmings"),
+            Line2D([], [], color=MUTED, lw=1.2, ls="--", label="normal"),
+        ],
+        frameon=False,
+        fontsize=8.5,
+        loc="upper left",
+        bbox_to_anchor=(1.01, 1.0),
+    )
     style(ax)
     plt.setp(ax.get_xticklabels(), visible=False)
+    win = {key: S[key]["windows"]["-20..-1"] for key, _, _ in MB_TERMS}
     for gi, terms, title in (
         (1, MB_TERMS, "Budget terms, departure from normal"),
-        (2, MB_WAVES, "Resolved waves by wavenumber and gravity-wave drag by kind, departure from normal"),
+        (2, MB_WAVES, "Waves by wavenumber, drag by kind"),
     ):
         ax2 = fig.add_subplot(gs[gi], sharex=ax)
+        hs = []
         for key, name, col in terms:
             if key not in S:
                 continue
             a = _arr(S[key]["comp"]) - _arr(S[key]["null"])
             pp = _arr(S[key]["p"])
             ax2.plot(lags, a, color=col, lw=1.0, alpha=0.45)
-            ax2.plot(lags, np.where(pp < 0.05, a, np.nan), color=col, lw=2.6, label=name)
-            ax2.plot([], [], color=col, lw=2.6) if False else None
+            ax2.plot(lags, np.where(pp < 0.05, a, np.nan), color=col, lw=2.6)
+            mean = ""
+            if gi == 1:  # the key carries each term's mean over the 20 days before the central date
+                w = win[key]
+                mean = f"  {w['comp'] - w['null']:+.2f}".replace("-", "−") + ("" if w["p"] < 0.05 else " n.s.")
+            hs.append(Line2D([], [], color=col, lw=2.4, label=name + mean))
         ax2.axhline(0, color="#9aa3ad", lw=0.8)
         ax2.axvline(0, color="#9aa3ad", lw=0.9, ls=":")
         ax2.set_ylabel("m/s per day", fontsize=9)
-        ax2.set_title(title, loc="left", fontsize=10, color=INK)
-        from matplotlib.lines import Line2D
-
-        hs = [Line2D([], [], color=col, lw=2.4, label=name) for key, name, col in terms if key in S]
-        if gi == 1:
-            ax2.legend(handles=hs, frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-        else:
-            ax2.legend(handles=hs, frameon=False, fontsize=7.8, loc="lower left", ncol=3)
+        ax2.set_title(title, loc="left", fontsize=10.5, color=INK)
+        ax2.legend(
+            handles=hs,
+            title="mean, days −20 to −1" if gi == 1 else None,
+            title_fontsize=8.5,
+            alignment="left",
+            frameon=False,
+            fontsize=8.5,
+            loc="upper left",
+            bbox_to_anchor=(1.01, 1.0),
+            labelspacing=0.35,
+        )
         style(ax2)
         if gi == 1:
             plt.setp(ax2.get_xticklabels(), visible=False)
+            off = S["offset"]
+            ax2.text(
+                1.03,
+                0.0,
+                f"Coriolis offsets {100 * off['fraction']:.0f} %\nof the extra wave drag\n({100 * off['ci90'][0]:.0f} to {100 * off['ci90'][1]:.0f} %)",
+                transform=ax2.transAxes,
+                fontsize=8.5,
+                color=INK,
+                va="bottom",
+                linespacing=1.25,
+            )
     ax2.set_xlabel("days from the central date", fontsize=9.5)
     ax2.set_xlim(lags[0], lags[-1])
-    # numbers box
-    w = "-20..-1"
-    rows = []
-    for key, _name, _ in MB_TERMS:
-        W = S[key]["windows"][w]
-        d = W["comp"] - W["null"]
-        short = {
-            "dudt": "observed du/dt",
-            "epd": "resolved waves",
-            "cor": "Coriolis",
-            "vad": "vertical advection",
-            "gwd": "gravity-wave drag",
-            "resid": "residual",
-        }[key]
-        rows.append(f"{short:19s} {d:+5.2f}  {'p ' + format(W['p'], '.3f') if W['p'] >= 0.001 else 'p<0.001'}")
-    off = S["offset"]
-    txt = (
-        "Days −20 to −1, departure (m/s per day)\n\n"
-        + "\n".join(rows)
-        + f"\n\nCoriolis offsets {off['fraction']:.0%} of the extra\nwave drag, days −20 to +5\n(90 % interval {off['ci90'][0]:.0%} to {off['ci90'][1]:.0%})"
-    )
-    fig.text(0.748, 0.40, txt, fontsize=8.2, family="DejaVu Sans Mono", color=INK, va="top")
-    footer(
-        fig,
-        "MERRA-2 GMI replay (NASA GMAO, NCCS): 00Z states, 2 × 2.5°, and daily-mean gravity-wave drag (total and orographic). Single 00Z "
-        "snapshots scatter by 2–7 m/s per day about the daily mean, and a fixed analysis hour biases the absolute Coriolis term, so every "
-        "term is shown as a departure from the same hour on the same calendar days in other winters, which cancels that bias. The replay "
-        "has no analysis-increment term: its residual holds the assimilation's push. Events 1980–2019; static reference, built "
-        f"{M['built']}.",
-    )
     save(fig, out)
 
 
