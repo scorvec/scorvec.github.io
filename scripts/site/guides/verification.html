@@ -179,6 +179,11 @@ Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: coloured where
 grey where it was tested and is within it. The wind speed map is the error of the speed; its RMSE is the vector
 wind's, which counts errors of direction too. RMSE is drawn without a test, as the size of the error rather than a
 claim of a difference. The colour steps are scaled to each picture, the four models on one scale.</p>
+<p><b>Difference from</b> draws each model less the one picked, over the runs both windows hold (20 at least). The
+difference of the two mean errors, and of the two RMSEs, is tested on the paired run differences (of the error, and of
+the squared error) with the same t-test and the same 10% false-discovery rate over the map. These maps are coloured
+throughout, with dots where the difference is unlikely to be noise; for RMSE, teal is where the model's error is the
+smaller of the two. Against their own analyses the two models are scored against different truths.</p>
 <p><b>By latitude</b> shows the zonal mean: each run's error averaged around each latitude circle, at each level, with
 the same test over the latitude&ndash;level cells of each picture. Hover or tap a map for every model's value there.</p>
 </section>

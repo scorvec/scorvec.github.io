@@ -1,23 +1,23 @@
 {
-  "updated": "2026-12-28T22:28Z",
+  "updated": "2026-12-29T00:20Z",
   "stations": {
     "NGTA": {
       "name": "Tarawa",
       "lat": 1.4,
       "lon": 173.0,
-      "time": "2026-12-28T22:00Z",
-      "dir": 50,
-      "spd_kt": 6,
-      "u_ms": -2.4
+      "time": "2026-12-28T23:00Z",
+      "dir": 100,
+      "spd_kt": 8,
+      "u_ms": -4.1
     },
     "PLCH": {
       "name": "Christmas Is.",
       "lat": 2.0,
       "lon": -157.5,
-      "time": "2026-12-28T22:00Z",
-      "dir": 40,
-      "spd_kt": 11,
-      "u_ms": -3.6
+      "time": "2026-12-29T00:00Z",
+      "dir": 60,
+      "spd_kt": 10,
+      "u_ms": -4.5
     }
   }
 }
