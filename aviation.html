@@ -371,7 +371,7 @@
   function fit() { // the smallest zoom shows the world once across, or fills the height
     var dpr = window.devicePixelRatio || 1;
     W = box.clientWidth; H = box.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    world = Math.max(W, H / 0.72); B.z = 0;
+    world = W && H ? Math.max(W, H / 0.72) : 0; B.z = 0;   // 0 until the box has both a width and a height
     draw();
   }
   function least() { return Math.min(1, H / (0.88 * world)); } // from pole to pole, though the world then repeats sideways
