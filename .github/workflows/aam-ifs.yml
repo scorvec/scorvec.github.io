@@ -141,7 +141,8 @@ jobs:
         working-directory: scripts/mjo
         timeout-minutes: 10
         run: |
-          python src/earth_rotation.py --out data/reference/earth_rotation.csv.gz \
+          # stopped before the step's limit, here and below: a slow server leaves a note and the build goes on
+          timeout 8m python src/earth_rotation.py --out data/reference/earth_rotation.csv.gz \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Length of day"
       # GFZ's consistent ESMGFZ v2 set for the oceans-and-land-water view: complete years once (the first run fetches
       # ~130 yearly files, ~40 MB), the incomplete ones on Mondays.
@@ -149,7 +150,7 @@ jobs:
         working-directory: scripts/mjo
         timeout-minutes: 20
         run: |
-          python src/earth_rotation.py --water --out data/reference/earth_rotation_water.csv.gz \
+          timeout 15m python src/earth_rotation.py --water --out data/reference/earth_rotation_water.csv.gz \
             || "$GITHUB_WORKSPACE/scripts/lib/degraded.sh" "Oceans and land water"
       # ERA5T lags real time by ~5 days; each run adds the complete days the file lacks (60 at most, ~10 s a day on a
       # runner; a day an earlier run left out included), continuing the 1959-2026 history in torque_daily_era5.csv.gz.
