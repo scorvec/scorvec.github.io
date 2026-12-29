@@ -66,9 +66,9 @@ AMENDMENT 11 (2026-12-29; maps for the page, made after every result was seen: d
   ERA5's monthly zonal wind on its 2.5° grid at 1, 3 and 10 hPa, reduced from the GRIBs the release holds (no new
   request; era5_maps.npz), as M1's F10.7 and Ap coefficients and M2's interaction at every grid cell: the
   December-February wind at 10 hPa north of 20N in the winters of C's primary set that ERA5 holds whole (C's own
-  target is the joined ERA5 and MERRA-2 wind; the maps are ERA5 alone), the November and December wind at 1-3 hPa
-  north of 10N in F's winters, December again without the winter F's one-left-out check names, and the
-  September-October wind at 10 hPa south of 20S in G's years. Each cell's p from one set of surrogates drawn in that
+  target is the joined ERA5 and MERRA-2 wind; the maps are ERA5 alone), the December wind at 1-3 hPa north of 10N in
+  F's winters, and again without the winter F's one-left-out check names for December, and the September-October
+  wind at 10 hPa south of 20S in G's years. Each cell's p from one set of surrogates drawn in that
   script's own run, so no test's draws change; dots where a map's cells pass FDR 5 % within the map.
 AMENDMENT 10 (2026-12-29; two checks asked for by a second review of the page, neither of them a test):
   C  Power by simulation. The page had taken the effect this record finds four times in five from a normal
