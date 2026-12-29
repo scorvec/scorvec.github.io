@@ -11,7 +11,8 @@ name: Solar cycle, geomagnetic activity, ozone and the polar vortex (analysis on
 # 1998-2025; the earlier years come out of the wind GRIBs the release already holds.
 # The inputs (ERA5 monthly zonal means and their GRIBs, the MERRA-2 table, the ozone records, the GFZ and CPC index
 # files), the report, the JSON and the figures go to the release `solar-strat-v1` and an artifact; the results file
-# the study page (solar-strat.html) is written from is committed to studies/solar-strat/.
+# the study page (solar-strat.html) is written from is committed to studies/solar-strat/, with the page's maps and
+# sections (solar_strat_maps.py: ERA5's wind on its grid, reduced once from the GRIBs the release holds).
 #
 # CDS: ONE key, so this shares the `seas5` concurrency group with seas5.yml, seas5-lead7.yml and
 # c3s.yml, and every request is sequential (cds_seq). Resumable: each ERA5 decade is uploaded to the release
@@ -86,6 +87,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/strat/solar_strat.py
+            scripts/strat/solar_strat_maps.py
             scripts/strat/reference/strat_history.nc
             scripts/strat/reference/strat_history_events.json
             studies/solar-strat/
@@ -101,7 +103,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess
+          pip install --quiet numpy pandas scipy xarray netCDF4 h5netcdf matplotlib==3.10.9 eccodes cdsapi earthaccess cartopy==0.25.0
           pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # Prais-Winsten, BH-FDR, pinned to the tag
 
       - name: CDS credentials
@@ -142,7 +144,11 @@ jobs:
           python scripts/strat/solar_strat.py build
           { echo '```'; cat "$SOLAR_DIR/out/solar_strat_report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      # the study page (solar_strat_page.py) is written from this file and draws its own charts from it
+      - name: Maps and sections for the page
+        if: steps.fetch.outputs.rc == '0'
+        run: python scripts/strat/solar_strat_maps.py
+
+      # the study page (solar_strat_page.py) is written from the results file and shows these pictures
       - name: Results for the study page
         if: steps.fetch.outputs.rc == '0'
         run: |
