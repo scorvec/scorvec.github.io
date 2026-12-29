@@ -1,0 +1,71 @@
+name: Homepage card
+
+# A homepage card's picture cut from a figure already in the repository (scripts/site/card.py): for a page whose
+# figures no job redraws, such as a study. The pages that are redrawn make their card in their own workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      figure:
+        description: "The figure, from the repository's root: studies/aifs-aam-budget/closure_tracking.webp"
+        required: true
+      box:
+        description: "The square to cut, in the figure's pixels: left top right bottom"
+        required: true
+      card:
+        description: "The card's name, as apply_chrome.home_card gives it for the page: aifs_aam_budget"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-card
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIGURE: ${{ inputs.figure }}
+      BOX: ${{ inputs.box }}
+      CARD: ${{ inputs.card }}
+    steps:
+      - name: Names
+        run: |
+          if ! [[ "$CARD" =~ ^[a-z0-9_-]+$ && "$FIGURE" =~ ^[A-Za-z0-9_./-]+$ && "$FIGURE" != *..* && "$BOX" =~ ^[0-9\ ]+$ ]]; then
+            echo "::error::not a card's name, a figure's path or a box"; exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/site/
+            /scripts/constraints.txt
+            /assets/site/cards/
+            /${{ inputs.figure }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet Pillow
+      - run: |
+          read -ra box <<< "$BOX"
+          python scripts/site/card.py "$FIGURE" "$RUNNER_TEMP/card.webp" --box "${box[@]}"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/card.webp" "assets/site/cards/$CARD.webp"
+            git add "assets/site/cards/$CARD.webp"
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "data update: homepage card $CARD"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

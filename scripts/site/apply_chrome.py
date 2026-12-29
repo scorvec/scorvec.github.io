@@ -958,7 +958,6 @@ HOME_CARDS = REPO / "assets/site/cards"
 # subject's
 CARD_STEMS = {
     "/mjo.html#mi": "mjo",
-    "/aifs-aam-budget.html": "verification",
     "/torque-enso.html": "aam",
     "/ersst-oisst.html": "enso",
     "/solar-strat.html": "stratosphere_shwinters",
