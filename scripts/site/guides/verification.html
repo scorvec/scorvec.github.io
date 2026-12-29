@@ -176,8 +176,8 @@ model, most at short leads. AIFS starts from the IFS analysis, so its own analys
 newest 60 runs (two months) whose five valid days it covers; a model with fewer than 20 such runs is left off that truth's maps. The maps zoom with the buttons, a double click, a pinch or ctrl and the wheel, and pan by dragging; the Model picker shows one model across the card.</p>
 <p>A cell's mean error is the mean of its run errors, tested with the scorecards' t-test and its allowance for runs
 that resemble the run before (the lag-1 autocorrelation pooled over the map), and the cells of each map go through the
-Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: coloured where the error is unlikely to be noise,
-grey where it was tested and is within it. The wind speed map is the error of the speed; its RMSE is the vector
+Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: every cell is coloured, and dots mark where the
+error is unlikely to be noise. The wind speed map is the error of the speed; its RMSE is the vector
 wind's, which counts errors of direction too. RMSE is drawn without a test, as the size of the error rather than a
 claim of a difference. The colour steps are scaled to each picture, the four models on one scale.</p>
 <p><b>Difference from</b> draws each model less the one picked, over the runs both windows hold (20 at least). The
@@ -216,8 +216,8 @@ the stations weigh as much as about three within 300&nbsp;km, so oceans and empt
 <p>A cell's bias is the mean of its 30 run errors, tested with the scorecards' t-test and its allowance for runs that
 resemble the run before (the lag-1 autocorrelation pooled over the map). The test is on the cell's own series, so
 stations that share their weather are not counted as independent. The p values of all the cells of a map go through
-the Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: filled contours mark a bias unlikely to be noise,
-grey areas were tested and are within it. A station's error includes how well its site matches the model's grid box
+the Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: the contours are filled wherever the stations
+reach, and dots mark a bias unlikely to be noise. A station's error includes how well its site matches the model's grid box
 (a valley station under a model's smoothed hills reads cold), which the smoothing dilutes but cannot remove where one
 station stands alone. The maps are pictures made each night; a phone shows them one model at a time.</p>
 </section>
@@ -302,8 +302,8 @@ cannot.</p>
 the group's runs that reach the amount less whether Stage IV did), averaged over the runs that verify that day, goes
 through the scorecard's paired t-test with its allowance for days that resemble the day before, once a cell has 8 days
 (and for a frequency bias, 5 days on which Stage IV reaches the amount). The p values of all the cells of a map then
-go through the Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: coloured cells are ones whose bias is
-unlikely to be noise, grey ones were tested and are within it. The models with 95% of the year's runs are mapped on
+go through the Benjamini&ndash;Hochberg procedure at a 10% false-discovery rate: every tested cell is coloured, and
+dots mark the ones whose bias is unlikely to be noise. The models with 95% of the year's runs are mapped on
 the runs they all have, and one with fewer (GDPS, whose runs reach back only to September 2026) on its own runs, which
 the note under the maps gives. The maps are pictures made each night; a phone shows them one model at a time.</p>
 </section>
@@ -461,9 +461,9 @@ adjustment.</p>
 <section id="grainmaps">
 <h3>Global rain: maps</h3>
 <p>Two maps for each ensemble and lead group, on 1&deg; cells over the newest year of runs in the database: the
-ensemble mean's total rain divided by IMERG's, and the CRPS skill against the cell's own climate. A cell is coloured
-only where its test over the runs (the mean's error, or the CRPS against the climate's) passes a 10% false-discovery
-rate over the map; cells tested and within the noise are grey. The map beneath shows IMERG's mean rain over the same
+ensemble mean's total rain divided by IMERG's, and the CRPS skill against the cell's own climate. Every tested cell
+is coloured, and dots mark where its test over the runs (the mean's error, or the CRPS against the climate's) passes
+a 10% false-discovery rate over the map. The map beneath shows IMERG's mean rain over the same
 days.</p>
 </section>
 

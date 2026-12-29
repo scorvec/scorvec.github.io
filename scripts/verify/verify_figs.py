@@ -10,7 +10,7 @@ page, and what the database holds (database: each model's runs).
         paired difference from the IFS control and each ensemble mean's from the IFS-ENS mean, each kind of model on its
         own window (the ensembles' newest runs reach day 15 days after the single runs' reach day 10).
   rain  Rain against Stage IV cell by cell (mverify_scores.rain_map): the ratio of the totals and the frequency
-        biases at 1, 10 and 25 mm for each lead group, significant cells only (rain_<map>_<group>.webp: the four
+        biases at 1, 10 and 25 mm for each lead group, dotted where significant (rain_<map>_<group>.webp: the four
         models side by side; rain_<map>_<group>_<model>.webp: one model, for a phone), and what the analysis gave over
         the same days (rain_<map>_obs.webp, rain_<map>_obs_narrow.webp); and for each window of runs and 24 h window, the
         equitable threat score by threshold and the fractions skill score by neighbourhood on the common grid
@@ -18,7 +18,7 @@ page, and what the database holds (database: each model's runs).
   grain The ensembles' 24 h rain over the globe against IMERG (ens_rain_global.py): for each window of runs the
         scores by region and day (grain_<window>.json, as that script writes them), and for the newest year of runs
         the maps per lead group of the ensemble mean's rain over IMERG's and of the CRPS skill against each cell's own
-        climate, significant cells coloured (grain_<map>_<group>.webp: the ensembles two to a row;
+        climate, dotted where significant (grain_<map>_<group>.webp: the ensembles two to a row;
         grain_<map>_<group>_<model>.webp: one, for a phone), with IMERG's mean rain over the same days
         (grain_obs.webp).
   bias  Each model's mean error at the surface stations over the newest 30 runs, smoothed onto a 1 deg world map for
@@ -29,7 +29,7 @@ page, and what the database holds (database: each model's runs).
         run is its stations' summed errors over their pairs, each station weighted by exp(-(d/BIAS_KM)^2) (within
         3 BIAS_KM); a cell is drawn where the weights of stations with BIAS_MIN_N runs sum to BIAS_MIN_WEIGHT (about
         three stations within BIAS_KM). Its bias is the mean of its run series, tested as the scorecards' means are
-        (t on the series, the variance inflated for the map's pooled lag-1 autocorrelation), coloured only where
+        (t on the series, the variance inflated for the map's pooled lag-1 autocorrelation), dotted where
         Benjamini-Hochberg passes at FDR_Q over the map's cells: the run series carry the errors' own day-to-day
         and neighbour-to-neighbour correlation.
   countries  The G20 countries' errors run by run (country_series.py's table of the station sums by country): per
@@ -116,13 +116,12 @@ RAIN_OBS = {
     "fb10": "share of days with 10 mm or more",
     "fb25": "share of days with 25 mm or more",
 }
-NOT_SIG = "#dcd9d1"  # tested, not significant
 GRAIN_SKILL_EDGES = [-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]
 GRAIN_MAPS = {  # a map's title, its title on a phone's figure, its colour bar's label and key
     "ratio": ("Total rain, ensemble mean ÷ IMERG", "rain, mean ÷ IMERG", "ensemble mean ÷ IMERG",
-              "brown: too little · green: too much · grey: within the noise"),
+              "brown: too little · green: too much · dots: significant"),
     "skill": ("CRPS skill against the cell's own climate", "CRPS skill against climate", "CRPS skill",
-              "blue: better than the climate · red: worse · grey: within the noise"),
+              "blue: better than the climate · red: worse · dots: significant"),
 }  # fmt: skip
 GRAIN_EXTENT = (-180.0, 180.0, -60.0, 60.0)
 NARROW = 6.0  # inches across a map drawn for a phone: at the wide figures' type it reads at a third of their width
@@ -412,7 +411,7 @@ def acc_figs(derived: Path, clim: Path, out: Path) -> dict:
 
 # --------------------------------------------------------------------------- rain
 def rain_figs(derived: Path, out: Path) -> dict:
-    """The rain maps: per map and lead group the four models side by side, significant cells only."""
+    """The rain maps: per map and lead group the four models side by side, dotted where significant."""
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
     from mverify.precip.maps import LEAD_GROUPS
@@ -431,7 +430,6 @@ def rain_figs(derived: Path, out: Path) -> dict:
     cmap = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(RAIN_EDGES) + 1)))
     cmap.set_extremes(under=cmap(0), over=cmap(cmap.N - 1))
     norm = BoundaryNorm(RAIN_EDGES, cmap.N, extend="both")
-    grey = ListedColormap([NOT_SIG])
     w = summary["window"]
 
     def base(ax):
@@ -445,9 +443,8 @@ def rain_figs(derived: Path, out: Path) -> dict:
         """One model's map of a metric and lead group; its runs and the share of its tested cells that pass."""
         v, s = z[f"{m}/{metric}"][g], z[f"{m}/{metric}_sig"][g]
         base(ax)
-        tested = np.isfinite(v)
-        ax.pcolormesh(xe, ye, np.where(tested & ~s, 1.0, np.nan), cmap=grey, transform=pc, rasterized=True)
-        ax.pcolormesh(xe, ye, np.where(s, v, np.nan), cmap=cmap, norm=norm, transform=pc, rasterized=True)
+        ax.pcolormesh(xe, ye, v, cmap=cmap, norm=norm, transform=pc, rasterized=True)
+        house.dots(ax, lat, lon, s)
         k = summary["models"][m]["maps"][metric][g]
         share = k["significant"] / k["tested"] if k["tested"] else 0
         return f"{summary['models'][m]['runs']} runs, {share:.0%} of {k['tested']:,} cells significant"
@@ -475,15 +472,15 @@ def rain_figs(derived: Path, out: Path) -> dict:
             for ax in axes.flat[len(models) :]:
                 ax.set_visible(False)
             ratio_bar(fig, fig.add_axes((0.2, 0.065, 0.6, 0.024)),
-                      "forecast ÷ Stage IV  (brown: too little, green: too much; grey: tested, within the noise)")  # fmt: skip
+                      "forecast ÷ Stage IV  (brown: too little, green: too much; dots: significant)")  # fmt: skip
             fig.suptitle(f"{title}, {glabel}", x=0.01, y=0.985, ha="left")
-            fig.text(0.01, 0.93, f"00Z runs {first:%-d %b} to {last:%-d %b %Y} on the 0.5° common grid · cells "
+            fig.text(0.01, 0.93, f"00Z runs {first:%-d %b} to {last:%-d %b %Y} on the 0.5° common grid · dots: "
                      "significant at a 10 % false-discovery rate", color=house.INK2, fontsize=15)  # fmt: skip
             manifest[f"{metric}_{g}"] = save(fig, out / f"rain_{metric}_{g}.webp")
             for m in models:  # the same maps one model a picture, for a screen too narrow for four side by side
                 fig, ax, cax = narrow()
                 fig.text(0.02, 0.875, panel(ax, m, metric, g), color=house.INK2, fontsize=14)
-                ratio_bar(fig, cax, "forecast ÷ Stage IV\nbrown: too little · green: too much · grey: within the noise")
+                ratio_bar(fig, cax, "forecast ÷ Stage IV\nbrown: too little · green: too much · dots: significant")
                 fig.suptitle(f"{m}: {what[0].lower()}{what[1:]}, {glabel}", x=0.02, y=0.975, ha="left")
                 manifest[f"{metric}_{g}_{m}"] = save(fig, out / f"rain_{metric}_{g}_{m}.webp")
         # what the analysis gave over the days of the maps (the reference model's days, every lead group alike)
@@ -526,7 +523,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
     first, last = (pd.to_datetime(str(t), format="%Y%m%d%H") for t in z["window"][:2])
     ye, xe = z["lat_edges"], z["lon_edges"]
     pc = ccrs.PlateCarree()
-    grey = ListedColormap([NOT_SIG])
+    yc, xc = (ye[:-1] + ye[1:]) / 2, (xe[:-1] + xe[1:]) / 2
     wet = ListedColormap(plt.get_cmap("BrBG")(np.linspace(0.04, 0.96, len(RAIN_EDGES) + 1)))
     shades = [0.08, 0.2, 0.3, 0.4, 0.6, 0.67, 0.72, 0.77, 0.82, 0.87, 0.92]  # three reds and under, six blues and over
     skill = ListedColormap(plt.get_cmap("RdBu")(shades))
@@ -541,8 +538,8 @@ def grain_figs(derived: Path, out: Path) -> dict:
         cmap, norm, _ = looks[metric]
         ax.set_extent(GRAIN_EXTENT, pc)
         tested = np.isfinite(v)
-        ax.pcolormesh(xe, ye, np.where(tested & ~sig, 1.0, np.nan), cmap=grey, transform=pc, rasterized=True)
-        ax.pcolormesh(xe, ye, np.where(sig, v, np.nan), cmap=cmap, norm=norm, transform=pc, rasterized=True)
+        ax.pcolormesh(xe, ye, v, cmap=cmap, norm=norm, transform=pc, rasterized=True)
+        house.dots(ax, yc, xc, sig)
         house.coasts(ax, lw=0.6)
         ax.set_frame_on(False)
         return f"{sig.sum() / max(tested.sum(), 1):.0%} of {int(tested.sum()):,} cells significant"
@@ -573,7 +570,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
                 f"{label}\n{key}",
             )
             fig.suptitle(f"{title}, {glabel}", x=0.01, y=1 - 0.18 / fig.get_figheight(), ha="left")
-            fig.text(0.01, 1 - 0.62 / fig.get_figheight(), f"{span} · 1° cells, 60°S to 60°N · cells significant at a "
+            fig.text(0.01, 1 - 0.62 / fig.get_figheight(), f"{span} · 1° cells, 60°S to 60°N · dots: significant at a "
                      "10 % false-discovery rate", color=house.INK2, fontsize=15)  # fmt: skip
             manifest[f"{metric}_{g}"] = save(fig, out / f"grain_{metric}_{g}.webp")
             for m in models:  # one ensemble a picture, for a screen too narrow to read the tall figure
@@ -584,7 +581,7 @@ def grain_figs(derived: Path, out: Path) -> dict:
                     fig,
                     fig.add_axes((0.07, 0.3, 0.86, 0.035)),
                     metric,
-                    f"{label}\n{key.replace(' · grey', chr(10) + 'grey')}",
+                    f"{label}\n{key.replace(' · dots', chr(10) + 'dots')}",
                 )
                 fig.suptitle(f"{m}, {glabel}:\n{short}", x=0.02, y=0.985, ha="left")
                 manifest[f"{metric}_{g}_{m}"] = save(fig, out / f"grain_{metric}_{g}_{m}.webp")
@@ -855,17 +852,15 @@ def bias_runs(derived: Path, prefix: str, inits: list[str]) -> pd.DataFrame:
 
 
 def bias_panel(ax, field, cmap, norm) -> str:
-    """One model's bias map: filled contours where significant, grey where mapped and within the noise; its note."""
+    """One model's bias map: filled contours wherever mapped, dotted where significant; its note."""
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
 
     v, sig, shown, nsig = field
     pc = ccrs.PlateCarree()
     ax.set_extent((-180, 180, -60, 85), pc)
-    ax.contourf(BIAS_LON, BIAS_LAT, np.where(np.isfinite(v) & ~sig, 1.0, np.nan), levels=[0.5, 1.5],
-                colors=[NOT_SIG], transform=pc)  # fmt: skip
-    ax.contourf(BIAS_LON, BIAS_LAT, np.where(sig, v, np.nan), levels=norm.boundaries, cmap=cmap, norm=norm,
-                extend="both", transform=pc)  # fmt: skip
+    ax.contourf(BIAS_LON, BIAS_LAT, v, levels=norm.boundaries, cmap=cmap, norm=norm, extend="both", transform=pc)
+    house.dots(ax, BIAS_LAT, BIAS_LON, sig)
     house.coasts(ax, lw=0.5)
     ax.add_feature(cfeature.BORDERS.with_scale("110m"), edgecolor="#8c887f", lw=0.35)
     ax.set_frame_on(False)
@@ -936,10 +931,10 @@ def bias_kind(derived: Path, out: Path, kind: str) -> dict:
             for ax in axes.flat[len(fields) :]:
                 ax.set_visible(False)
             bias_bar(fig, fig.add_axes((0.2, 0.095, 0.6, 0.024)), cmap, norm,
-                     f"forecast − observed ({unit}); blue: too low, red: too high; grey: within the noise")  # fmt: skip
+                     f"forecast − observed ({unit}); blue: too low, red: too high; dots: significant")  # fmt: skip
             fig.suptitle(f"{what}: {whose} at day {day}", x=0.01, y=0.985, ha="left")
             fig.text(0.01, 0.93, f"00Z runs {first:%-d %b} to {last:%-d %b %Y} against the surface stations (GHCNh), "
-                     f"smoothed over {BIAS_KM:.0f} km · coloured where significant at a 10 % false-discovery rate",
+                     f"smoothed over {BIAS_KM:.0f} km · dots: significant at a 10 % false-discovery rate",
                      color=house.INK2, fontsize=15)  # fmt: skip
             entry = {"file": save(fig, out / f"bias_{kind}_{key}.webp"), "models": {}}
             for m, field in fields.items():  # one model a picture, for a phone
@@ -947,7 +942,7 @@ def bias_kind(derived: Path, out: Path, kind: str) -> dict:
                 ax = fig.add_axes((0.01, 0.3, 0.98, 0.56), projection=proj)
                 fig.text(0.02, 0.875, bias_panel(ax, field, cmap, norm), color=house.INK2, fontsize=14)
                 bias_bar(fig, fig.add_axes((0.07, 0.235, 0.86, 0.035)), cmap, norm,
-                         f"forecast − observed ({unit})\nblue: too low · red: too high · grey: within the noise",
+                         f"forecast − observed ({unit})\nblue: too low · red: too high · dots: significant",
                          sparse=True)  # fmt: skip
                 fig.suptitle(f"{name[m]}: {what[0].lower()}{what[1:]}, day {day}", x=0.02, y=0.975, ha="left")
                 file = out / f"bias_{kind}_{key}_{m.replace('-', '')}.webp"
