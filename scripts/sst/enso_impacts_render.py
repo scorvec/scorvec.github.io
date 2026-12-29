@@ -958,32 +958,30 @@ def causal_panels(z, meta, clim, made, index):
 
     plt = _plt()
     import cartopy.crs as ccrs
-    import textwrap
     from cartopy.util import add_cyclic_point
     from matplotlib.colors import BoundaryNorm, ListedColormap
 
     lat, lon = z["lat"], z["lon"]
-    R = meta["rows"]
     pc = ccrs.PlateCarree()
     proj = ccrs.PlateCarree(central_longitude=180)
     cm = ListedColormap(plt.get_cmap("RdBu_r")(np.linspace(0.06, 0.94, 256)))
     norm = BoundaryNorm(CLEV, cm.N, extend="both")
     W, pw = 15.0, 4.7
     ph = pw * 180 / 360
-    gap = 0.72
-    top = 0.85
-    bot = 1.1
+    gap = 0.6
+    top = 1.0
+    bot = 1.25
     H = top + 3 * (ph + gap) + bot
     SHORT = {
         "enso_cmip6": "ENSO itself, CMIP6",
         "enso_era5": "ENSO itself, ERA5",
-        "covar_cmip6": "PDO, same winter, CMIP6 · not an effect",
-        "covar_era5": "PDO, same winter, ERA5 · not an effect",
-        "lag": "PDO forced · CMIP6, lagged",
-        "frank2": "PDO forced · CMIP6, Frankignoul",
-        "amip": "PDO forced · AMIP",
-        "dcpp_ipsl": "PDO forced · IPSL pacemaker",
-        "dcpp_hadgem": "PDO forced · HadGEM3 pacemaker",
+        "covar_cmip6": "PDO, same winter, CMIP6: not an effect",
+        "covar_era5": "PDO, same winter, ERA5: not an effect",
+        "lag": "PDO's effect: CMIP6, lagged",
+        "frank2": "PDO's effect: CMIP6, Frankignoul",
+        "amip": "PDO's effect: AMIP",
+        "dcpp_ipsl": "PDO's effect: IPSL pacemaker",
+        "dcpp_hadgem": "PDO's effect: HadGEM3 pacemaker",
     }
     fig = plt.figure(figsize=(W, H))
     for i, k in enumerate(CAUSAL_SHEET):
@@ -1002,56 +1000,29 @@ def causal_panels(z, meta, clim, made, index):
                 lc, lat, cc, levels=np.arange(5000, 6000, 100), colors="#666", linewidths=0.35, alpha=0.7, transform=pc
             )
         house.coasts(ax, lw=0.5)
-        r = R[k]
-        ax.text(0, 1.11, SHORT[k], transform=ax.transAxes, fontsize=9.6, fontweight="bold", va="bottom")
-        ax.text(
-            0,
-            1.02,
-            _box(r),
-            transform=ax.transAxes,
-            fontsize=8.2,
-            color="#3d3a36",
-            va="bottom",
-        )
+        ax.text(0, 1.03, SHORT[k], transform=ax.transAxes, fontsize=12, fontweight="bold", va="bottom")
     fig.text(
         0.25 / W,
         1 - 0.12 / H,
         "How much does the PDO drive the winter atmosphere, next to ENSO?",
-        fontsize=14,
+        fontsize=17,
         fontweight="bold",
         va="top",
     )
     fig.text(
         0.25 / W,
-        1 - 0.44 / H,
-        "\n".join(
-            textwrap.wrap(
-                "DJF 500 hPa height per standard deviation of each index, in standard deviations of normal winter "
-                "variability · dots: significant · Aleutian box: ENSO "
-                f"{_sds(R['enso_cmip6']['AL_box_sds'])} in the models, the PDO's own effect {_sds(R['lag']['AL_box_sds'])} "
-                f"lagged and {_sds(R['amip']['AL_box_sds'])} in AMIP",
-                165,
-            )
-        ),
-        fontsize=9,
+        1 - 0.5 / H,
+        "Winter 500 hPa height per standard deviation of each index. Dots: significant.",
+        fontsize=11.5,
         color="#3d3a36",
         va="top",
     )
-    cax = fig.add_axes([0.3, 0.62 / H, 0.4, 0.12 / H])
+    cax = fig.add_axes([0.2, 0.8 / H, 0.6, 0.14 / H])
     cb = fig.colorbar(mappable, cax=cax, orientation="horizontal", extend="both", spacing="uniform", ticks=CLEV)
-    cb.set_label(CUNIT.format("index"), fontsize=8.5, labelpad=1)
-    cb.ax.set_xticklabels([f"{t:g}" for t in CLEV])
-    cb.ax.tick_params(labelsize=7, pad=1)
-    fig.text(
-        0.25 / W,
-        0.1 / H,
-        "Tests: CMIP6 across-model t-test FDR 10 % and ≥ 80 % sign agreement; ERA5 OLS t-test FDR 10 %; pacemakers "
-        "Welch t-test of pos vs neg winters FDR 10 %. Normal variability: each source's own winters. Contours: ERA5 DJF mean height every 100 m.",
-        fontsize=7.4,
-        color=MUTED,
-        va="bottom",
-    )
-    fig.savefig(OUT / "enso_imp_pdocause_all.webp", dpi=95, facecolor="white", pil_kwargs={"quality": 84, "method": 6})
+    cb.set_label("standard deviations of normal winter variability", fontsize=11.5, labelpad=3)
+    cb.ax.set_xticklabels([f"{t:g}".replace("-", "\u2212") for t in CLEV])
+    cb.ax.tick_params(labelsize=10.5, pad=2)
+    fig.savefig(OUT / "enso_imp_pdocause_all.webp", dpi=120, facecolor="white", pil_kwargs={"quality": 84, "method": 6})
     plt.close(fig)
     made.append("enso_imp_pdocause_all")
     index["maps"]["enso_imp_pdocause_all"] = {"panels": [k for k, *_ in CAUSAL]}
