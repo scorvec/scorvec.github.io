@@ -662,6 +662,17 @@ def sys_colour(m: dict) -> str:
     return SYSTEM.get(m["id"]) or m.get("color") or house.MUTED
 
 
+def system_mean(got: list) -> np.ndarray:
+    """The mean over SYSTEMS of [(model, series)]: one centre's component models share one weight (the two ECCC
+    models make CanSIPS), and a month counts only where at least half the systems, and two, have it."""
+    centre = [m["id"].rsplit("_", 1)[0] for m, _ in got]
+    w = np.array([1.0 / centre.count(c) for c in centre])[:, None]
+    y = np.array([v for _, v in got], float)
+    have = np.where(np.isfinite(y), w, 0.0).sum(axis=0)
+    mean = np.nansum(np.where(np.isfinite(y), y * w, 0.0), axis=0) / np.where(have > 0, have, np.nan)
+    return np.where(have >= max(2, int(w.sum()) // 2), mean, np.nan)
+
+
 def cat_axis(ax, labels: list[str]) -> None:
     """Month names ('Nov 2026') as categories: the year under the first and under every January."""
     ax.set_xlim(-0.5, len(labels) - 0.5)
@@ -687,14 +698,19 @@ def c3s(out: Path) -> dict:
                 "note": "Niño-3.4 minus the 20°S–20°N tropical mean, RONI-scaled by calendar month",
             }
         got = [(m, y + base_shift(H, key, months)) for m, y in got if y.size and np.isfinite(y).any()]
+        out_of = [m["label"] for m, _ in got if not keep(m["label"])] if key in ENSO_BOXES else []
+        if out_of:  # the Niño boxes leave out the systems of enso_models.py; the mean is taken again without them
+            got = [(m, y) for m, y in got if keep(m["label"]) and m["id"] != "mmm"]
+            got = [({"id": "mmm", "label": "Multi-model mean"}, system_mean(got)), *got]
         if not got:
             continue
         sh = Sheet(
-            f"{ix['label']}, every C3S system · {J['issue_label']} issue",
+            f"{ix['label']}, {'C3S systems' if out_of else 'every C3S system'} · {J['issue_label']} issue",
             f"{ix.get('note', '').rstrip('. ')}. Each line is a system's ensemble mean against its own 1993–2016 hindcast".lstrip(
                 ". "
             )
-            + (", then on the 1991–2020 base." if key in ENSO_BOXES else "."),
+            + (", then on the 1991–2020 base." if key in ENSO_BOXES else ".")
+            + (f" {' and '.join(out_of)} left out." if out_of else ""),
             right=2.45,
         )
         ax = sh.axes()
