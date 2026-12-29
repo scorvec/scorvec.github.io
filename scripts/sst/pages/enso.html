@@ -107,7 +107,7 @@
     </div>
   </div>
 <template id="about-sstmaps">
-<p class="chart-sources">NOAA OISST v2.1 (PSL, NCEI fallback) &middot; 1/4&deg; &middot; anomalies vs 1991&ndash;2020 &middot; 90-day animation &middot; daily</p>
+<p class="chart-sources">NOAA OISST v2.1 (PSL, NCEI fallback) &middot; 1/4&deg; &middot; anomalies vs 1991&ndash;2020 &middot; 90-day animation &middot; daily &middot; MUR 0.25&deg; v4.2, NASA JPL (PO.DAAC) &middot; CMC 0.1&deg;, Canadian Meteorological Centre (GHRSST, NASA PO.DAAC) &middot; GIOPS, Environment and Climate Change Canada</p>
 </template>
 <template id="about-indices">
 <p class="chart-sources">NOAA OISST v2.1 daily &middot; cosine-weighted box means &middot; base 1991&ndash;2020 &middot; monthly: NOAA ERSSTv6 box means, CPC ONI and RONI</p>
@@ -274,8 +274,10 @@ window.STAGE = {
 ],
   products: {
   sstmaps: {label: "SST anomaly maps", a: {label: "Field", items: [["anomaly","Anomaly"],["absolute","Absolute SST"],["relative","Global mean removed"],["tropical_rel","Tropics, tropical mean removed"]]},
-          frame: function (a) { return "sst_anim.html?embed=1&region=" + a + "&regions=" + a; }, about: "about-sstmaps",
-          cap: function (a) { return {anomaly: "NOAA OISST v2.1, last 90 days, against 1991–2020.", absolute: "NOAA OISST v2.1, last 90 days.", relative: "Anomaly less the global mean.", tropical_rel: "Anomaly less the 20°S–20°N mean."}[a]; }},
+          b: {label: "Source", items: [["oisst","OISST"],["mur","MUR"],["cmc","CMC"],["giops","GIOPS"]]},
+          frame: function (a, b) { var r = b && b !== "oisst" ? b + "_" + a : a; return "sst_anim.html?embed=1" + (r === a ? "" : "&manifest=sstsrc_manifest.json") + "&region=" + r + "&regions=" + r; }, about: "about-sstmaps",
+          cap: function (a, b) { var other = {mur: "NASA JPL MUR 0.25°", cmc: "CMC 0.1°", giops: "ECCC GIOPS ocean analysis, 0.5 m"}[b], days = b === "giops" ? "" : ", last 90 days", base = b === "giops" ? "against OISST’s 1991–2020 normal" : "against 1991–2020";
+            return {anomaly: (other || "NOAA OISST v2.1") + days + ", " + base + ".", absolute: (other || "NOAA OISST v2.1") + days + ".", relative: (other ? other + ": a" : "A") + "nomaly less the global mean.", tropical_rel: (other ? other + ": a" : "A") + "nomaly less the 20°S–20°N mean."}[a]; }},
   indices: {label: "Daily ENSO indices", dom: function () { return "dom-indices"; }, about: "about-indices",
           cap: function () { return "Box means against 1991–2020: daily from NOAA OISST v2.1, monthly from ERSSTv6 with CPC’s ONI and RONI."; }},
   records: {label: "Every SST record side by side", a: {label: "View", items: [["daily","Day by day"],["monthly","Month by month"],["maps","Maps"],["diff","Maps, less OISST"],["table","Numbers"]]},
