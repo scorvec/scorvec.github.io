@@ -5,8 +5,8 @@
 
 The model (18 levels to 2 hPa, four of them at 30 hPa and above, a 24 h step) starts from ERA5 as in the hindcasts. In "a30"
 what departs from the zonal mean in z, t, u and v is weakened after every step, before the model reads the state again: by the
-factor a relaxation of up to 2 a day leaves of it (0.77 at 50 hPa, 0.37 at 30, 0.14 from 10 up), the profile of
-wave_twins.py. The zonal mean stays free. Both twins of a member draw the same noise, so day 1 is the same in both.
+factor a relaxation of up to 2 a day leaves of it (0.77 at 50 hPa, 0.37 at 30, 0.14 from 10 up). The zonal mean stays
+free. Both twins of a member draw the same noise, so day 1 is the same in both.
 A file per date and member: daily fields of days 0-14 of the Northern Hemisphere at 1.5 degrees, "free" whole and "a30" as
 free less absorbed.
 """
