@@ -704,13 +704,10 @@ def c3s(out: Path) -> dict:
             got = [({"id": "mmm", "label": "Multi-model mean"}, system_mean(got)), *got]
         if not got:
             continue
+        note = ix.get("note", "").rstrip(". ") or "Each line is a system's ensemble mean"
         sh = Sheet(
             f"{ix['label']}, {'C3S systems' if out_of else 'every C3S system'} · {J['issue_label']} issue",
-            f"{ix.get('note', '').rstrip('. ')}. Each line is a system's ensemble mean against its own 1993–2016 hindcast".lstrip(
-                ". "
-            )
-            + (", then on the 1991–2020 base." if key in ENSO_BOXES else ".")
-            + (f" {' and '.join(out_of)} left out." if out_of else ""),
+            note + (f" · {' and '.join(out_of)} left out" if out_of else ""),
             right=2.45,
         )
         ax = sh.axes()
