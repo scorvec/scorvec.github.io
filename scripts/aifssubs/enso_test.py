@@ -114,17 +114,12 @@ def fields(tag, fc, ob, at, n, demean):
     """The test of one map field, by region, and its maps. demean: the map is drawn without the global mean."""
     from scipy import stats
 
-    w = np.broadcast_to(np.cos(np.deg2rad(DT.LAT))[:, None], (len(DT.LAT), len(DT.LON))).reshape(-1)
-    lat, lon = (x.reshape(-1) for x in np.meshgrid(DT.LAT, DT.LON, indexing="ij"))
-    inside = np.array(
-        [(lat >= s) & (lat <= t) & (((lon >= a) & (lon <= b)) | (lon + 360 <= b)) for s, t, a, b in DT.REGIONS.values()]
-    )
-    W = inside * w
+    W = DT.weights()
     ways = ("drift", "enso")
     one, two = (dict.fromkeys(ways, 0) for _ in range(2))  # the weighted sums of the error and of its square
     keep = {k: [] for k in ("observed", "noise", "error", "variance")}
     every = np.ones(n.shape, bool)
-    for c in np.array_split(np.arange(w.size), 12):
+    for c in np.array_split(np.arange(W.shape[1]), 12):
         f, o = (x.reshape(*x.shape[:-2], -1)[..., c] for x in (fc, ob))
         truth = o[at].astype("float64")
         err = f.astype("float64") - truth

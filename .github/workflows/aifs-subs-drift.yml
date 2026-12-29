@@ -6,6 +6,7 @@ name: AIFS-SUBS drift test
 # With jet=true: how far ahead it forecasts the North Pacific jet (scripts/mjo/src/pacjet_subs.py; result committed).
 # With bdc=true: not a test, the hindcast's normal of the Brewer-Dobson circulation (bdc_forecast.py; committed).
 # With enso=true: whether the part of the error that goes with El Niño can be taken off as well (enso_test.py).
+# With trail=true: whether the error of the forecasts that verified in the last four weeks can be (trail_test.py).
 # With keep=true the drift of the fields the site corrects goes into release aifs-subs-ref-v1, where aifs-subs.yml reads it.
 on:
   workflow_dispatch:
@@ -30,6 +31,9 @@ on:
         default: "false"
       enso:
         description: "true: the test of an El Niño term on top of the drift instead"
+        default: "false"
+      trail:
+        description: "true: the test of a correction that follows the last four weeks' error instead"
         default: "false"
 permissions:
   contents: write
@@ -161,10 +165,12 @@ jobs:
           name: aifs-subs-aam-test
           path: aifssubs_aam_*
           retention-days: 30
-  enso:
-    if: inputs.enso == 'true'
+  further:
+    if: inputs.enso == 'true' || inputs.trail == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      TEST: ${{ inputs.trail == 'true' && 'trail' || 'enso' }}
     strategy:
       fail-fast: false
       matrix:
@@ -187,15 +193,16 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p aifssubs_degdays_fit.npz -D ref
-          python -u scripts/aifssubs/enso_test.py "$GROUP" --nino assets/sst/data/nino_history.json \
-            --fit ref/aifssubs_degdays_fit.npz --out "aifssubs_enso_$GROUP"
+          more=(); if [ "$TEST" = enso ]; then more=(--nino assets/sst/data/nino_history.json); fi
+          python -u "scripts/aifssubs/${TEST}_test.py" "$GROUP" "${more[@]}" \
+            --fit ref/aifssubs_degdays_fit.npz --out "aifssubs_${TEST}_$GROUP"
       - uses: actions/upload-artifact@v7
         with:
-          name: aifs-subs-enso-${{ matrix.group }}
-          path: aifssubs_enso_*
+          name: aifs-subs-${{ env.TEST }}-${{ matrix.group }}
+          path: aifssubs_${{ env.TEST }}_*
           retention-days: 30
   test:
-    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true' && inputs.bdc != 'true' && inputs.enso != 'true'
+    if: inputs.tails != 'true' && inputs.momentum != 'true' && inputs.jet != 'true' && inputs.bdc != 'true' && inputs.enso != 'true' && inputs.trail != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:

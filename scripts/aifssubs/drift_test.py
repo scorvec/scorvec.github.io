@@ -249,18 +249,23 @@ def tell(name, rows):
         )
 
 
-def fields(tag, fc, ob, at, demean):
-    """The test of one map field, by region, and its shrunk drift. demean: the map is drawn without the global mean."""
+def weights():
+    """(region, grid point): the area weight of each grid point inside each of REGIONS, zero outside it."""
     w = np.broadcast_to(np.cos(np.deg2rad(LAT))[:, None], (len(LAT), len(LON))).reshape(-1)
     lat, lon = (x.reshape(-1) for x in np.meshgrid(LAT, LON, indexing="ij"))
     inside = np.array(
         [(lat >= s) & (lat <= n) & (((lon >= a) & (lon <= b)) | (lon + 360 <= b)) for s, n, a, b in REGIONS.values()]
     )
-    W = inside * w
+    return inside * w
+
+
+def fields(tag, fc, ob, at, demean):
+    """The test of one map field, by region, and its shrunk drift. demean: the map is drawn without the global mean."""
+    W = weights()
     ways = ("raw", "plain", "line", "shrunk")
     one, two = (dict.fromkeys(ways, 0) for _ in range(2))  # the weighted sums of the error and of its square
     keep = []
-    for c in np.array_split(np.arange(w.size), 12):
+    for c in np.array_split(np.arange(W.shape[1]), 12):
         f, o = (x.reshape(*x.shape[:-2], -1)[..., c] for x in (fc, ob))
         err = f.astype("float64") - o[at]
         got = drifts(err)
